@@ -1,0 +1,42 @@
+# OpenCAD2D
+
+Desktopowy edytor CAD 2D napisany w **C++23** oraz **Qt 6 Widgets** z obsługą formatu **DXF**.
+
+## Cel projektu
+
+Projekt edukacyjno-portfoliowy wzorowany na klasycznym przepływie pracy z AutoCAD (interfejs z ciemnym motywem, linia poleceń z aliasami, warstwy, precyzyjne przyciąganie obiektów OSNAP, operacje z pełną historią Undo/Redo w oparciu o wzorzec `Command`).
+
+## Architektura
+
+Rdzeń obliczeniowy i model dokumentu (`src/core/*`) są całkowicie niezależne od biblioteki Qt (używają wyłącznie standardowej biblioteki C++23) i pokryte testami jednostkowymi w **Catch2**.
+
+- `core_geometry` — prymitywy geometryczne (`Vec2`, `Angle`, `Line`, `Circle`, `Arc`), tolerancje (`EPS`, `isClose`) i przecięcia
+- `core_model` — `Document`, `Layer`, hierarchia encji (`Entity`), silne identyfikatory (`EntityId`, `LayerId`)
+- `core_commands` — wzorzec `Command` oraz `UndoStack`
+- `core_index` — indeks przestrzenny do zapytań okienkowych i hit-testu
+- `core_snap` — silnik punktów charakterystycznych (OSNAP) i trybu Ortho
+- `io_native` — zapis i odczyt natywnego formatu JSON (`schema_version`)
+- `io_dxf` — izolowany adapter nad biblioteką `libdxfrw` (`IDxfReader`, `IDxfWriter`)
+- `tools` — interaktywne narzędzia rysunkowe i edycyjne jako automaty stanów
+- `ui` — własny widget `Canvas`, dokowalne panele, wstążka/paski narzędzi, linia poleceń i okno główne (`QMainWindow`)
+- `app` — punkt wejścia aplikacji (`main.cpp`)
+
+Szczegółowa specyfikacja i roadmapa znajdują się w pliku [docs/PLAN.md](docs/PLAN.md), a opis architektury w [docs/architecture.md](docs/architecture.md).
+
+## Budowanie projektu (CLion / CMake)
+
+### Wymagania
+- Kompilator wspierający **C++23** (GCC 13+, Clang 17+, MSVC 19.38+)
+- **CMake 3.25+**
+- **Qt 6** (`Core`, `Gui`, `Widgets`)
+- **Catch2 v3** (pobierane automatycznie przez `FetchContent` lub z `vcpkg`)
+
+### Szybki start w CLion
+1. Otwórz folder `opencad2d` w CLion.
+2. CLion automatycznie wykryje profile z `CMakePresets.json` (`debug`, `release`, `asan-ubsan`).
+3. Jeśli używasz zewnętrznej instalacji Qt 6 (np. `C:/Qt/6.x.x/mingw_64` lub `msvc2022_64`), ustaw `CMAKE_PREFIX_PATH` w ustawieniach CMake w CLion lub aktywuj integrację `vcpkg`.
+4. Zbuduj cel `opencad2d_app` (uruchomienie aplikacji) lub `opencad2d_tests` (testy jednostkowe).
+
+## Licencja
+
+Projekt udostępniany na licencji **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). Szczegóły w pliku [LICENSE](LICENSE).

@@ -1,0 +1,61 @@
+# Plan projektu: OpenCAD2D
+
+Desktopowy edytor CAD 2D w C++23 i Qt 6 z obsługą DXF.
+Specyfikacja, architektura i roadmapa implementacji (wersja 1.0).
+
+| Parametr | Decyzja |
+|---|---|
+| Platforma | Desktop: Windows, macOS, Linux |
+| Język | C++23 |
+| GUI | Qt 6 Widgets |
+| Build | CMake + vcpkg |
+| DXF | libdxfrw (przez adapter) |
+| Licencja | GPL-3.0-or-later |
+| Charakter | Projekt osobisty (nauka i portfolio) |
+| Nazwa robocza | OpenCAD2D |
+
+## 1. Cel i założenia
+- **Cel**: desktopowy program do rysunku technicznego 2D, inspirowany pracą w AutoCAD: rysowanie i edycja obiektów, warstwy, precyzyjne wskazywanie punktów (snapy), linia poleceń oraz import i eksport DXF.
+- **Zasady przewodnie**:
+  1. Precyzja geometrii ważniejsza niż wygląd.
+  2. Rdzeń (model, geometria, polecenia) jest niezależny od Qt i testowalny.
+  3. Każda zmiana dokumentu przechodzi przez obiekt `Command`, co daje undo/redo.
+  4. Po każdym etapie program działa i ma testy.
+  5. Format wewnętrzny jest bogatszy niż DXF, a DXF służy tylko do wymiany danych.
+
+## 2. Zakres MVP (Poziom A)
+| Obszar | Funkcje |
+|---|---|
+| Rysowanie | Line, Polyline (z łukami), Circle, Arc, Rectangle |
+| Edycja | Erase, Move, Copy, Rotate, Scale, Mirror |
+| Selekcja | Klik, okno (window), przecięcie (crossing), uchwyty (grips) |
+| Precyzja | Snapy: endpoint, midpoint, center, intersection; Ortho; siatka; wpisywanie współrzędnych (`x,y`, `@dx,dy`, `@dist<kąt`) |
+| Widok | Pan, zoom do kursora, Zoom Extents, siatka |
+| Warstwy | Nazwa, kolor, widoczność, blokada; kolor ByLayer |
+| Interfejs | Canvas, linia poleceń z aliasami (L, C, M, CO, RO), panel warstw, pasek statusu, styl AutoCAD + wytyczne uczelni (`acad.cuix`) |
+| Pliki | Format natywny (JSON), import i eksport DXF (`LINE`, `CIRCLE`, `ARC`, `LWPOLYLINE`, warstwy) |
+| Historia | Undo/Redo |
+
+## 3. Architektura modułów (CMake)
+- `core_geometry` — `Vec2`, `Angle`, `Line`, `Circle`, `Arc`, przecięcia, odległości, tolerancje (tylko STL)
+- `core_model` — `Document`, `Layer`, encje, identyfikatory (`core_geometry`)
+- `core_commands` — `Command`, `UndoStack`, polecenia edycyjne (`core_model`)
+- `core_index` — Siatka przestrzenna: hit-test, zapytania okienkowe (`core_model`)
+- `core_snap` — Silnik snapów, Ortho (`core_model`, `core_index`)
+- `io_native` — Zapis i odczyt JSON ze `schema_version` (`core_model`, Qt Core)
+- `io_dxf` — Adapter do `libdxfrw` (`core_model`, `libdxfrw`)
+- `tools` — Narzędzia interaktywne jako automaty stanów (`core_*`)
+- `ui` — Canvas, panele, paski narzędzi, linia poleceń, okno główne (`Qt Widgets`, `tools`)
+- `app` — `main()`, ustawienia, skróty (`wszystko`)
+
+## 4. Roadmapa MVP
+- **Etap 0. Szkielet** — Repozytorium, CMake + presety, vcpkg, clang-format/tidy, Catch2, CI, puste okno Qt
+- **Etap 1. Geometria** — `Vec2`, `Angle`, `EPS`/`isClose`, `Line`, `Circle`, `Arc`, odległości, przecięcia
+- **Etap 2. Widok** — Własny widget canvas, transformacje świat↔ekran, pan, zoom do kursora, siatka, współrzędne w pasku statusu
+- **Etap 3. Model i rysowanie** — `Document`, encje, `Layer`, `Command`, `UndoStack`, obserwatorzy, narzędzia rysunkowe, linia poleceń
+- **Etap 4. Selekcja i edycja** — Hit-test, okno i przecięcie, grips; Erase, Move, Copy, Rotate, Scale, Mirror
+- **Etap 5. Import DXF** — Integracja `libdxfrw`, `IDxfReader`, adapter, raport importu, Zoom Extents
+- **Etap 6. Snapy i precyzja** — Endpoint, midpoint, center, intersection, Ortho, wpisywanie współrzędnych
+- **Etap 7. Warstwy** — Panel warstw, kolor ByLayer, widoczność, blokada
+- **Etap 8. Zapis i eksport** — JSON ze `schema_version`, `IDxfWriter` i eksport DXF
+- **Etap 9. Szlif MVP** — Dokumentacja, benchmark 50 tys. obiektów, instalatory CPack, wersja 1.0
