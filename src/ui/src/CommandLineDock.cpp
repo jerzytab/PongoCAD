@@ -255,7 +255,7 @@ void CommandLineDock::onReturnPressed() {
     inputEdit_->clear();
 
     if (text.isEmpty()) {
-        appendHistory(QStringLiteral("Polecenie:"));
+        emit commandSubmitted(QString{});
         return;
     }
 

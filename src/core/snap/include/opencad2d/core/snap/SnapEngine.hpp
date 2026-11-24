@@ -1,6 +1,10 @@
 #pragma once
 
 #include <opencad2d/core/geometry/Vec2.hpp>
+#include <opencad2d/core/model/Document.hpp>
+
+#include <optional>
+#include <string_view>
 
 namespace opencad2d::core::snap {
 
@@ -9,14 +13,41 @@ enum class SnapType {
     Endpoint,
     Midpoint,
     Center,
+    GeomCenter,
+    Quadrant,
     Intersection,
+    Perpendicular,
+    Tangent,
+    Nearest,
     Grid
+};
+
+struct SnapSettings {
+    bool osnapEnabled{true};
+    bool gridSnapEnabled{false};
+
+    bool endpoint{true};
+    bool midpoint{true};
+    bool center{true};
+    bool geomCenter{false};
+    bool quadrant{false};
+    bool intersection{true};
+    bool perpendicular{false};
+    bool tangent{false};
+    bool nearest{false};
 };
 
 struct SnapResult {
     SnapType type{SnapType::None};
     geometry::Vec2 point{};
+    double distance{0.0};
+
+    [[nodiscard]] constexpr bool isValid() const noexcept {
+        return type != SnapType::None;
+    }
 };
+
+[[nodiscard]] std::string_view snapTypePolishName(SnapType type) noexcept;
 
 class SnapEngine {
 public:
@@ -25,8 +56,19 @@ public:
     [[nodiscard]] bool isEnabled() const noexcept;
     void setEnabled(bool enabled) noexcept;
 
+    [[nodiscard]] const SnapSettings& settings() const noexcept;
+    void setSettings(const SnapSettings& newSettings) noexcept;
+
+    [[nodiscard]] SnapResult findBestSnap(
+        const model::Document& document,
+        const geometry::Vec2& cursorWorld,
+        double apertureRadiusWorld,
+        std::optional<geometry::Vec2> referencePoint = std::nullopt,
+        double gridStepWorld = 10.0
+    ) const;
+
 private:
-    bool enabled_{true};
+    SnapSettings settings_{};
 };
 
 } // namespace opencad2d::core::snap

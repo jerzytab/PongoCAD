@@ -162,6 +162,7 @@ void MainWindow::recordCommand(const QString& commandName) {
     if (commandDock_) {
         commandDock_->triggerCommand(commandName);
     }
+    onCommandSubmitted(commandName);
 }
 
 void MainWindow::configureToolbarContextMenu(QToolBar* toolbar) {
@@ -722,6 +723,9 @@ void MainWindow::showPolarTrackingMenu(QWidget* anchor) {
             195,
             [this, &menu, i, lead = QString::fromUtf8(kPresets[i].lead)](QLabel*) {
                 polarAnglePresetIndex_ = i;
+                if (canvasWidget_) {
+                    canvasWidget_->setPolarStepDegrees(lead.toDouble());
+                }
                 menu.close();
                 recordCommand(QStringLiteral("POLARANG_%1").arg(lead));
             }
@@ -827,6 +831,19 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
             [this, flagPtr, labelStr](QLabel* checkLbl) {
                 *flagPtr = !(*flagPtr);
                 checkLbl->setText(*flagPtr ? QStringLiteral("✓") : QString{});
+                if (canvasWidget_) {
+                    auto s = canvasWidget_->snapSettings();
+                    s.endpoint = osnapEndpoint_;
+                    s.midpoint = osnapMidpoint_;
+                    s.center = osnapCenter_;
+                    s.geomCenter = osnapGeomCenter_;
+                    s.quadrant = osnapQuadrant_;
+                    s.intersection = osnapIntersection_;
+                    s.perpendicular = osnapPerpendicular_;
+                    s.tangent = osnapTangent_;
+                    s.nearest = osnapNearest_;
+                    canvasWidget_->setSnapSettings(s);
+                }
                 recordCommand(QStringLiteral("OSNAP_%1").arg(labelStr.toUpper()));
             }
         );
@@ -2324,6 +2341,20 @@ void MainWindow::setupTopToolbarsRow2() {
         QStringLiteral("Ustawia bieżącą warstwę rysunku i prezentuje jej stan"),
         QStringLiteral("Wszystkie nowo rysowane obiekty są umieszczane na bieżącej warstwie. Ikony pokazują stan: Włączona (żarówka), Zamrożona (słońce), Zablokowana (kłódka) oraz Kolor.")
     ));
+    connect(
+        layerCombo_,
+        &QComboBox::currentIndexChanged,
+        this,
+        [this](int idx) {
+            if (idx >= 0) {
+                const core::model::LayerId layerId{static_cast<std::uint64_t>(idx + 1)};
+                document_.setActiveLayerId(layerId);
+                if (canvasWidget_) {
+                    canvasWidget_->applyLayerToSelection(layerId);
+                }
+            }
+        }
+    );
     layersToolbar_->addWidget(layerCombo_);
 
     registerToolAction(
@@ -2367,6 +2398,47 @@ void MainWindow::setupTopToolbarsRow2() {
         QStringLiteral("Ustawia kolor dla nowych lub wybranych obiektów"),
         QStringLiteral("Opcja JakWarstwa powoduje, że obiekty dziedziczą kolor przypisany do warstwy, na której się znajdują.")
     ));
+    connect(
+        colorCombo_,
+        &QComboBox::currentIndexChanged,
+        this,
+        [this](int idx) {
+            using opencad2d::core::model::ColorRgb;
+            ColorRgb chosen = ColorRgb::fromByLayer();
+            switch (idx) {
+                case 0:
+                case 1:
+                    chosen = ColorRgb::fromByLayer();
+                    break;
+                case 2:
+                    chosen = ColorRgb{255, 70, 70, false};
+                    break;
+                case 3:
+                    chosen = ColorRgb{255, 220, 50, false};
+                    break;
+                case 4:
+                    chosen = ColorRgb{70, 225, 95, false};
+                    break;
+                case 5:
+                    chosen = ColorRgb{0, 220, 255, false};
+                    break;
+                case 6:
+                    chosen = ColorRgb{75, 145, 255, false};
+                    break;
+                case 7:
+                    chosen = ColorRgb{235, 85, 235, false};
+                    break;
+                case 8:
+                default:
+                    chosen = ColorRgb{235, 240, 246, false};
+                    break;
+            }
+            document_.setActiveColor(chosen);
+            if (canvasWidget_) {
+                canvasWidget_->applyColorToSelection(chosen);
+            }
+        }
+    );
     propertiesToolbar_->addWidget(colorCombo_);
 
     propertiesToolbar_->addSeparator();
@@ -4380,6 +4452,7 @@ void MainWindow::setupCentralWorkspace() {
     grid->setSpacing(0);
 
     canvasWidget_ = new CanvasWidget{drawingPageWidget_};
+    canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
     connect(
         canvasWidget_,
         &CanvasWidget::cursorWorldPositionChanged,
@@ -4401,6 +4474,16 @@ void MainWindow::setupCentralWorkspace() {
                 commandDock_->appendHistory(QStringLiteral("Polecenie: %1").arg(cmd));
             }
             onCommandSubmitted(cmd);
+        }
+    );
+    connect(
+        canvasWidget_,
+        &CanvasWidget::consoleMessageRequested,
+        this,
+        [this](const QString& msg) {
+            if (commandDock_) {
+                commandDock_->appendHistory(msg);
+            }
         }
     );
 
@@ -4685,33 +4768,61 @@ void MainWindow::setupStatusBar() {
     }
 
     // 4. Tryb skoku (Snap Mode - F9) + ▾ (Screenshot 2)
+    QToolButton* snapBtn = nullptr;
     statusSnapGroup_ = makeIconToggleGroup(
         CadIconId::StatusSnapMode,
         QStringLiteral("Tryb skoku (F9)"),
         QStringLiteral("Ogranicza ruch kursora do określonych odstępów siatki lub kątów biegunowych"),
         QStringLiteral("Kliknij strzałkę obok ikony, aby wybrać Skok biegunowy, Skok siatki lub Ustawienia lokalizacji."),
         false,
-        [this](QWidget* anchor) { showSnapModeMenu(anchor); }
+        [this](QWidget* anchor) { showSnapModeMenu(anchor); },
+        &snapBtn
     );
+    if (snapBtn) {
+        connect(snapBtn, &QToolButton::toggled, this, [this](bool checked) {
+            if (canvasWidget_) {
+                canvasWidget_->setGridSnapEnabled(checked);
+            }
+        });
+    }
 
     // 5. Tryb orto (Ortho - F8)
+    QToolButton* orthoBtn = nullptr;
     statusOrthoGroup_ = makeIconToggleGroup(
         CadIconId::StatusOrtho,
         QStringLiteral("Tryb Orto (F8)"),
         QStringLiteral("Ogranicza ruch kursora do kierunków poziomych i pionowych"),
         QStringLiteral("Wymusza rysowanie i przesuwanie obiektów wyłącznie równolegle do osi X oraz Y (0°, 90°, 180°, 270°)."),
-        false
+        false,
+        nullptr,
+        &orthoBtn
     );
+    if (orthoBtn) {
+        connect(orthoBtn, &QToolButton::toggled, this, [this](bool checked) {
+            if (canvasWidget_) {
+                canvasWidget_->setOrthoEnabled(checked);
+            }
+        });
+    }
 
     // 6. Śledzenie biegunowe (Polar Tracking - F10) + ▾ (Screenshot 3)
+    QToolButton* polarBtn = nullptr;
     statusPolarGroup_ = makeIconToggleGroup(
         CadIconId::StatusPolar,
         QStringLiteral("Śledzenie biegunowe (F10)"),
         QStringLiteral("Prowadzi kursor wzdłuż określonych kątów przyrostowych"),
         QStringLiteral("Kliknij strzałkę, aby wybrać kąt przyrostowy (90°, 45°, 30°, 23°, 18°, 15°, 10°, 5°) lub Ustawienia śledzenia."),
         true,
-        [this](QWidget* anchor) { showPolarTrackingMenu(anchor); }
+        [this](QWidget* anchor) { showPolarTrackingMenu(anchor); },
+        &polarBtn
     );
+    if (polarBtn) {
+        connect(polarBtn, &QToolButton::toggled, this, [this](bool checked) {
+            if (canvasWidget_) {
+                canvasWidget_->setPolarTrackingEnabled(checked);
+            }
+        });
+    }
 
     // 7. Kreślenie izometryczne (Isometric Drafting) + ▾ (Screenshot 4)
     statusIsoGroup_ = makeIconToggleGroup(
@@ -4734,14 +4845,23 @@ void MainWindow::setupStatusBar() {
     );
 
     // 9. Lokalizacja obiektu 2D (OSNAP - F3) + ▾ (Screenshot 5)
+    QToolButton* osnapBtn = nullptr;
     statusOSnapGroup_ = makeIconToggleGroup(
         CadIconId::StatusOSnap,
         QStringLiteral("Lokalizacja obiektu 2D (F3)"),
         QStringLiteral("Przyciąga kursor do dokładnych punktów geometrycznych na obiektach 2D"),
         QStringLiteral("Kliknij strzałkę, aby wybrać aktywne tryby przyciągania (Punkt końcowy, Punkt symetrii, Środek, Punkt przecięcia, Przedłużenie i inne)."),
         true,
-        [this](QWidget* anchor) { showOsnapMenu(anchor); }
+        [this](QWidget* anchor) { showOsnapMenu(anchor); },
+        &osnapBtn
     );
+    if (osnapBtn) {
+        connect(osnapBtn, &QToolButton::toggled, this, [this](bool checked) {
+            if (canvasWidget_) {
+                canvasWidget_->setOsnapEnabled(checked);
+            }
+        });
+    }
 
     // 10. Widoczność opisu (Annotation Visibility)
     statusAnnoVisGroup_ = makeIconToggleGroup(
@@ -4883,27 +5003,91 @@ void MainWindow::onCursorWorldPositionChanged(double worldX, double worldY) {
 }
 
 void MainWindow::onCommandSubmitted(const QString& commandText) {
-    const QString upper = commandText.toUpper();
-    lastCommand_ = upper;
-    recentCommands_.removeAll(upper);
-    recentCommands_.prepend(upper);
+    QString upper = commandText.trimmed().toUpper();
+    if (upper.isEmpty()) {
+        if (canvasWidget_ && canvasWidget_->activeDrawTool() != ActiveDrawTool::None) {
+            canvasWidget_->finishActiveTool();
+            return;
+        }
+        if (lastCommand_.isEmpty()) {
+            return;
+        }
+        upper = lastCommand_;
+        if (commandDock_) {
+            commandDock_->triggerCommand(upper);
+        }
+    } else {
+        lastCommand_ = upper;
+        recentCommands_.removeAll(upper);
+        recentCommands_.prepend(upper);
+    }
 
     if (upper == QStringLiteral("L") || upper == QStringLiteral("LINIA") || upper == QStringLiteral("LINE")) {
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Line);
+        }
         commandDock_->appendHistory(QStringLiteral("LINIA Określ pierwszy punkt:"));
     } else if (upper == QStringLiteral("C") || upper == QStringLiteral("OKRĄG") || upper == QStringLiteral("CIRCLE")) {
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Circle);
+        }
         commandDock_->appendHistory(QStringLiteral("OKRĄG Określ środek okręgu lub [3P/2P/Styczny]:"));
     } else if (upper == QStringLiteral("PL") || upper == QStringLiteral("PLINIA") || upper == QStringLiteral("PLINE") || upper == QStringLiteral("POLYLINE")) {
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Polyline);
+        }
         commandDock_->appendHistory(QStringLiteral("PLINIA Określ punkt początkowy:"));
     } else if (upper == QStringLiteral("XL") || upper == QStringLiteral("PROSTA") || upper == QStringLiteral("XLINE")) {
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Line);
+        }
         commandDock_->appendHistory(QStringLiteral("PROSTA Określ punkt lub [Pozioma/Pionowa/Kąt/Dwusieczna/Odsunięcie]:"));
     } else if (upper == QStringLiteral("RAY") || upper == QStringLiteral("PROMIEŃ")) {
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Line);
+        }
         commandDock_->appendHistory(QStringLiteral("PROMIEŃ Określ punkt początkowy:"));
     } else if (upper == QStringLiteral("POL") || upper == QStringLiteral("WIELOBOK") || upper == QStringLiteral("POLYGON")) {
-        commandDock_->appendHistory(QStringLiteral("WIELOBOK Podaj liczbę boków <4>:"));
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Polygon);
+        }
+        commandDock_->appendHistory(QStringLiteral("WIELOBOK Określ środek wieloboku:"));
     } else if (upper == QStringLiteral("REC") || upper == QStringLiteral("PROSTOKĄT") || upper == QStringLiteral("RECTANG")) {
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Rectangle);
+        }
         commandDock_->appendHistory(QStringLiteral("PROSTOKĄT Określ pierwszy narożnik:"));
     } else if (upper == QStringLiteral("A") || upper == QStringLiteral("ŁUK") || upper == QStringLiteral("ARC")) {
-        commandDock_->appendHistory(QStringLiteral("ŁUK Określ punkt początkowy łuku lub [Środek]:"));
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Arc);
+        }
+        commandDock_->appendHistory(QStringLiteral("ŁUK Określ punkt początkowy łuku:"));
+    } else if (upper == QStringLiteral("COFNIJ") || upper == QStringLiteral("U") || upper == QStringLiteral("UNDO")) {
+        if (undoStack_.canUndo()) {
+            const QString desc = QString::fromUtf8(undoStack_.undoDescription());
+            undoStack_.undo(document_);
+            if (canvasWidget_) {
+                canvasWidget_->update();
+            }
+            commandDock_->appendHistory(
+                QStringLiteral("Cofnięto: %1").arg(desc.isEmpty() ? QStringLiteral("operację") : desc)
+            );
+        } else {
+            commandDock_->appendHistory(QStringLiteral("Brak operacji do cofnięcia."));
+        }
+    } else if (upper == QStringLiteral("PONÓW") || upper == QStringLiteral("REDO")) {
+        if (undoStack_.canRedo()) {
+            const QString desc = QString::fromUtf8(undoStack_.redoDescription());
+            undoStack_.redo(document_);
+            if (canvasWidget_) {
+                canvasWidget_->update();
+            }
+            commandDock_->appendHistory(
+                QStringLiteral("Ponowiono: %1").arg(desc.isEmpty() ? QStringLiteral("operację") : desc)
+            );
+        } else {
+            commandDock_->appendHistory(QStringLiteral("Brak operacji do ponowienia."));
+        }
     } else if (upper == QStringLiteral("SPL") || upper == QStringLiteral("SPLAJN") || upper == QStringLiteral("SPLINE")) {
         commandDock_->appendHistory(QStringLiteral("SPLAJN Określ pierwszy punkt lub [Metoda/Węzły/Obiekt]:"));
     } else if (upper == QStringLiteral("EL") || upper == QStringLiteral("ELIPSA") || upper == QStringLiteral("ELLIPSE")) {
@@ -4911,17 +5095,29 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
     } else if (upper == QStringLiteral("H") || upper == QStringLiteral("KRESKOWANIE") || upper == QStringLiteral("HATCH")) {
         commandDock_->appendHistory(QStringLiteral("KRESKOWANIE Wskaż punkt wewnętrzny lub [Wybierz obiekty/Ustawienia]:"));
     } else if (upper == QStringLiteral("M") || upper == QStringLiteral("PRZESUŃ") || upper == QStringLiteral("MOVE")) {
-        commandDock_->appendHistory(QStringLiteral("PRZESUŃ Wybierz obiekty:"));
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Move);
+        }
     } else if (upper == QStringLiteral("CO") || upper == QStringLiteral("KOPIUJ") || upper == QStringLiteral("COPY")) {
-        commandDock_->appendHistory(QStringLiteral("KOPIUJ Wybierz obiekty:"));
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Copy);
+        }
     } else if (upper == QStringLiteral("RO") || upper == QStringLiteral("OBRÓĆ") || upper == QStringLiteral("ROTATE")) {
-        commandDock_->appendHistory(QStringLiteral("OBRÓĆ Wybierz obiekty:"));
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Rotate);
+        }
     } else if (upper == QStringLiteral("SC") || upper == QStringLiteral("SKALA") || upper == QStringLiteral("SCALE")) {
-        commandDock_->appendHistory(QStringLiteral("SKALA Wybierz obiekty:"));
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Scale);
+        }
     } else if (upper == QStringLiteral("O") || upper == QStringLiteral("ODSUNIĘCIE") || upper == QStringLiteral("OFFSET")) {
-        commandDock_->appendHistory(QStringLiteral("ODSUNIĘCIE Określ odległość odsunięcia lub [Przez/Usuń/Warstwa]:"));
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Offset);
+        }
     } else if (upper == QStringLiteral("MI") || upper == QStringLiteral("LUSTRO") || upper == QStringLiteral("MIRROR")) {
-        commandDock_->appendHistory(QStringLiteral("LUSTRO Wybierz obiekty:"));
+        if (canvasWidget_) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::Mirror);
+        }
     } else if (upper == QStringLiteral("TR") || upper == QStringLiteral("PRZETNIJ") || upper == QStringLiteral("TRIM")) {
         commandDock_->appendHistory(QStringLiteral("PRZETNIJ Wybierz obiekt do przycięcia lub kliknij z klawiszem Shift, aby wydłużyć:"));
     } else if (upper == QStringLiteral("EX") || upper == QStringLiteral("WYDŁUŻ") || upper == QStringLiteral("EXTEND")) {
@@ -4930,10 +5126,18 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
         commandDock_->appendHistory(QStringLiteral("ZAOKRĄGL Wybierz pierwszy obiekt lub [Cofnij/Polilinia/Promień/Przetnij/Wiele]:"));
     } else if (upper == QStringLiteral("CHA") || upper == QStringLiteral("FAZUJ") || upper == QStringLiteral("CHAMFER")) {
         commandDock_->appendHistory(QStringLiteral("FAZUJ Wybierz pierwszą linię lub [Cofnij/Polilinia/Odległość/Kąt/Przetnij/Metoda/Wiele]:"));
-    } else if (upper == QStringLiteral("E") || upper == QStringLiteral("WYMAŻ") || upper == QStringLiteral("ERASE")) {
-        commandDock_->appendHistory(QStringLiteral("WYMAŻ Wybierz obiekty:"));
+    } else if (upper == QStringLiteral("E") || upper == QStringLiteral("WYMAŻ") || upper == QStringLiteral("USUŃ") || upper == QStringLiteral("ERASE")) {
+        if (canvasWidget_) {
+            canvasWidget_->eraseSelection();
+        }
     } else if (upper == QStringLiteral("X") || upper == QStringLiteral("ROZBIJ") || upper == QStringLiteral("EXPLODE")) {
-        commandDock_->appendHistory(QStringLiteral("ROZBIJ Wybierz obiekty:"));
+        if (canvasWidget_) {
+            canvasWidget_->explodeSelection();
+        }
+    } else if (upper == QStringLiteral("WYBIERZWSZYSTKO") || upper == QStringLiteral("SELECTALL")) {
+        if (canvasWidget_) {
+            canvasWidget_->selectAll();
+        }
     } else if (upper == QStringLiteral("DIM") || upper == QStringLiteral("WYMIAR") || upper == QStringLiteral("DLI") || upper == QStringLiteral("WYMZESP")) {
         commandDock_->appendHistory(QStringLiteral("WYMIAR Wybierz obiekty lub określ początek pierwszej linii pomocniczej:"));
     } else if (upper == QStringLiteral("GRID") || upper == QStringLiteral("SIATKA")) {

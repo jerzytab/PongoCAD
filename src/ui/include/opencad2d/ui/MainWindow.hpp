@@ -1,5 +1,8 @@
 #pragma once
 
+#include <opencad2d/core/commands/Command.hpp>
+#include <opencad2d/core/model/Document.hpp>
+
 #include <QMainWindow>
 #include <QPoint>
 #include <QString>
@@ -105,6 +108,8 @@ private:
     QDialog* docTabHoverPopup_{nullptr};
     std::vector<QAction*> drawingOnlyMenuActions_{};
 
+    core::model::Document document_{};
+    core::commands::UndoStack undoStack_{};
     CanvasWidget* canvasWidget_{nullptr};
     CommandLineDock* commandDock_{nullptr};
     QLabel* coordsLabel_{nullptr};

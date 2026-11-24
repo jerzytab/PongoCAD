@@ -1,8 +1,11 @@
 #pragma once
 
 #include <opencad2d/core/model/Document.hpp>
+#include <opencad2d/core/model/Entity.hpp>
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -17,12 +20,142 @@ public:
     virtual void undo(model::Document& document) = 0;
 };
 
+class AddEntityCommand final : public Command {
+public:
+    explicit AddEntityCommand(
+        model::EntityGeometry geometry,
+        std::string cmdDescription = "Dodaj obiekt"
+    );
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+    [[nodiscard]] model::EntityId createdEntityId() const noexcept {
+        return savedEntity_.has_value() ? savedEntity_->id : model::EntityId{};
+    }
+
+private:
+    model::EntityGeometry initialGeometry_;
+    std::string description_;
+    std::optional<model::Entity> savedEntity_{};
+};
+
+class RemoveEntitiesCommand final : public Command {
+public:
+    explicit RemoveEntitiesCommand(
+        std::vector<model::EntityId> entityIds,
+        std::string cmdDescription = "Wymaż obiekty"
+    );
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::EntityId> targetIds_;
+    std::string description_;
+    std::vector<model::Entity> removedEntities_{};
+};
+
+class AddEntitiesCommand final : public Command {
+public:
+    struct NewEntitySpec {
+        model::EntityGeometry geometry;
+        std::optional<model::LayerId> layerId{std::nullopt};
+        std::optional<model::ColorRgb> color{std::nullopt};
+    };
+
+    explicit AddEntitiesCommand(
+        std::vector<NewEntitySpec> specs,
+        std::string cmdDescription = "Dodaj obiekty"
+    );
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+    [[nodiscard]] const std::vector<model::Entity>& createdEntities() const noexcept {
+        return savedEntities_;
+    }
+
+private:
+    std::vector<NewEntitySpec> specs_;
+    std::string description_;
+    std::vector<model::Entity> savedEntities_{};
+};
+
+class ModifyEntitiesCommand final : public Command {
+public:
+    ModifyEntitiesCommand(
+        std::vector<model::Entity> beforeEntities,
+        std::vector<model::Entity> afterEntities,
+        std::string cmdDescription = "Modyfikuj obiekty"
+    );
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::Entity> beforeEntities_;
+    std::vector<model::Entity> afterEntities_;
+    std::string description_;
+};
+
+class ReplaceEntitiesCommand final : public Command {
+public:
+    ReplaceEntitiesCommand(
+        std::vector<model::EntityId> toRemoveIds,
+        std::vector<AddEntitiesCommand::NewEntitySpec> toAddSpecs,
+        std::string cmdDescription = "Rozbij obiekty"
+    );
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::EntityId> toRemoveIds_;
+    std::vector<AddEntitiesCommand::NewEntitySpec> toAddSpecs_;
+    std::string description_;
+    std::vector<model::Entity> removedEntities_{};
+    std::vector<model::Entity> addedEntities_{};
+};
+
+/// Replaces the whole layer table (and the active layer) in one undoable step.
+/// Used by the Layer Properties Manager (WARSTWA / LAYER).
+class SetLayersCommand final : public Command {
+public:
+    SetLayersCommand(
+        std::vector<model::Layer> beforeLayers,
+        model::LayerId beforeActive,
+        std::vector<model::Layer> afterLayers,
+        model::LayerId afterActive,
+        std::string cmdDescription = "Właściwości warstw"
+    );
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::Layer> beforeLayers_;
+    model::LayerId beforeActive_;
+    std::vector<model::Layer> afterLayers_;
+    model::LayerId afterActive_;
+    std::string description_;
+};
+
 class UndoStack {
 public:
     void executeAndPush(std::unique_ptr<Command> command, model::Document& document);
 
     [[nodiscard]] bool canUndo() const noexcept;
     [[nodiscard]] bool canRedo() const noexcept;
+
+    [[nodiscard]] std::string_view undoDescription() const noexcept;
+    [[nodiscard]] std::string_view redoDescription() const noexcept;
 
     void undo(model::Document& document);
     void redo(model::Document& document);

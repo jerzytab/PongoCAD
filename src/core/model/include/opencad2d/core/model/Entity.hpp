@@ -1,0 +1,131 @@
+#pragma once
+
+#include <opencad2d/core/geometry/BoundingBox.hpp>
+#include <opencad2d/core/geometry/Primitives.hpp>
+#include <opencad2d/core/geometry/Vec2.hpp>
+#include <opencad2d/core/model/Ids.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace opencad2d::core::model {
+
+struct ColorRgb {
+    std::uint8_t r{230};
+    std::uint8_t g{235};
+    std::uint8_t b{242};
+    bool byLayer{true};
+
+    constexpr ColorRgb() noexcept = default;
+    constexpr ColorRgb(std::uint8_t red, std::uint8_t green, std::uint8_t blue, bool isByLayer = false) noexcept
+        : r{red}, g{green}, b{blue}, byLayer{isByLayer} {}
+
+    [[nodiscard]] static constexpr ColorRgb fromByLayer() noexcept {
+        return ColorRgb{230, 235, 242, true};
+    }
+
+    [[nodiscard]] constexpr bool operator==(const ColorRgb&) const noexcept = default;
+};
+
+struct Layer {
+    LayerId id{};
+    std::string name{"0"};
+    ColorRgb color{230, 235, 242, false};
+    bool visible{true};
+    bool frozen{false};
+    bool locked{false};
+};
+
+using EntityGeometry = std::variant<
+    geometry::LineSegment,
+    geometry::Circle,
+    geometry::Arc,
+    geometry::Polyline
+>;
+
+[[nodiscard]] EntityGeometry translateGeometry(
+    const EntityGeometry& geom,
+    const geometry::Vec2& delta
+) noexcept;
+
+[[nodiscard]] EntityGeometry rotateGeometry(
+    const EntityGeometry& geom,
+    const geometry::Vec2& basePoint,
+    geometry::Angle deltaAngle
+) noexcept;
+
+[[nodiscard]] EntityGeometry scaleGeometry(
+    const EntityGeometry& geom,
+    const geometry::Vec2& basePoint,
+    double factor
+) noexcept;
+
+[[nodiscard]] EntityGeometry mirrorGeometry(
+    const EntityGeometry& geom,
+    const geometry::Vec2& axisP1,
+    const geometry::Vec2& axisP2
+) noexcept;
+
+[[nodiscard]] std::optional<EntityGeometry> offsetGeometry(
+    const EntityGeometry& geom,
+    double distance,
+    const geometry::Vec2& sidePoint
+) noexcept;
+
+[[nodiscard]] std::vector<EntityGeometry> explodeGeometry(const EntityGeometry& geom);
+
+[[nodiscard]] std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom);
+
+[[nodiscard]] EntityGeometry applyGripMove(
+    const EntityGeometry& geom,
+    std::size_t gripIndex,
+    const geometry::Vec2& newPos
+);
+
+[[nodiscard]] bool isGeometryInsideWindow(
+    const EntityGeometry& geom,
+    const geometry::BoundingBox& box
+) noexcept;
+
+[[nodiscard]] bool doesGeometryCrossOrInsideBox(
+    const EntityGeometry& geom,
+    const geometry::BoundingBox& box
+) noexcept;
+
+struct Entity {
+    EntityId id{};
+    LayerId layerId{1};
+    ColorRgb color{ColorRgb::fromByLayer()};
+    EntityGeometry geometry{};
+
+    [[nodiscard]] geometry::BoundingBox boundingBox() const noexcept {
+        return std::visit(
+            [](const auto& geom) { return geom.boundingBox(); },
+            geometry
+        );
+    }
+
+    [[nodiscard]] geometry::Vec2 closestPoint(const geometry::Vec2& point) const noexcept {
+        return std::visit(
+            [&point](const auto& geom) { return geom.closestPoint(point); },
+            geometry
+        );
+    }
+
+    [[nodiscard]] double distanceToPoint(const geometry::Vec2& point) const noexcept {
+        return std::visit(
+            [&point](const auto& geom) { return geom.distanceToPoint(point); },
+            geometry
+        );
+    }
+
+    [[nodiscard]] std::vector<geometry::Vec2> gripPoints() const {
+        return computeGripPoints(geometry);
+    }
+};
+
+} // namespace opencad2d::core::model

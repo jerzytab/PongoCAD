@@ -1,10 +1,559 @@
 #include <opencad2d/core/model/Document.hpp>
 
+#include <opencad2d/core/geometry/Intersections.hpp>
+#include <opencad2d/core/geometry/Tolerance.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <utility>
 
 namespace opencad2d::core::model {
 
-Document::Document() = default;
+namespace {
+
+[[nodiscard]] geometry::Vec2 reflectPointAcrossLine(
+    const geometry::Vec2& pt,
+    const geometry::Vec2& p1,
+    const geometry::Vec2& p2
+) noexcept {
+    const auto d = p2 - p1;
+    const double lenSq = d.lengthSquared();
+    if (geometry::isZero(lenSq)) {
+        return pt;
+    }
+    const double t = (pt - p1).dot(d) / lenSq;
+    const auto proj = p1 + d * t;
+    return proj * 2.0 - pt;
+}
+
+[[nodiscard]] bool segmentCrossesOrInsideBox(
+    const geometry::LineSegment& seg,
+    const geometry::BoundingBox& box
+) noexcept {
+    if (box.contains(seg.start) || box.contains(seg.end)) {
+        return true;
+    }
+    if (!box.intersects(seg.boundingBox())) {
+        return false;
+    }
+    const geometry::Vec2 c00{box.min.x, box.min.y};
+    const geometry::Vec2 c10{box.max.x, box.min.y};
+    const geometry::Vec2 c11{box.max.x, box.max.y};
+    const geometry::Vec2 c01{box.min.x, box.max.y};
+
+    const std::array<geometry::LineSegment, 4> edges{
+        geometry::LineSegment{c00, c10},
+        geometry::LineSegment{c10, c11},
+        geometry::LineSegment{c11, c01},
+        geometry::LineSegment{c01, c00}
+    };
+    for (const auto& edge : edges) {
+        if (!geometry::intersectSegments(seg, edge).empty()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+[[nodiscard]] bool arcCrossesOrInsideBox(
+    const geometry::Arc& arc,
+    const geometry::BoundingBox& box
+) noexcept {
+    if (box.contains(arc.startPoint()) || box.contains(arc.endPoint()) || box.contains(arc.midPoint())) {
+        return true;
+    }
+    if (!box.intersects(arc.boundingBox())) {
+        return false;
+    }
+    const geometry::Vec2 c00{box.min.x, box.min.y};
+    const geometry::Vec2 c10{box.max.x, box.min.y};
+    const geometry::Vec2 c11{box.max.x, box.max.y};
+    const geometry::Vec2 c01{box.min.x, box.max.y};
+
+    const std::array<geometry::LineSegment, 4> edges{
+        geometry::LineSegment{c00, c10},
+        geometry::LineSegment{c10, c11},
+        geometry::LineSegment{c11, c01},
+        geometry::LineSegment{c01, c00}
+    };
+    for (const auto& edge : edges) {
+        if (!geometry::intersectSegmentArc(edge, arc).empty()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+EntityGeometry translateGeometry(
+    const EntityGeometry& geom,
+    const geometry::Vec2& delta
+) noexcept {
+    return std::visit(
+        [&](const auto& item) -> EntityGeometry {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+                return geometry::LineSegment{item.start + delta, item.end + delta};
+            } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+                return geometry::Circle{item.center + delta, item.radius};
+            } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+                return geometry::Arc{item.center + delta, item.radius, item.startAngle, item.endAngle};
+            } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
+                geometry::Polyline result = item;
+                for (auto& v : result.vertices) {
+                    v.position += delta;
+                }
+                return result;
+            }
+        },
+        geom
+    );
+}
+
+EntityGeometry rotateGeometry(
+    const EntityGeometry& geom,
+    const geometry::Vec2& basePoint,
+    geometry::Angle deltaAngle
+) noexcept {
+    return std::visit(
+        [&](const auto& item) -> EntityGeometry {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+                return geometry::LineSegment{
+                    item.start.rotatedAround(basePoint, deltaAngle),
+                    item.end.rotatedAround(basePoint, deltaAngle)
+                };
+            } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+                return geometry::Circle{
+                    item.center.rotatedAround(basePoint, deltaAngle),
+                    item.radius
+                };
+            } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+                return geometry::Arc{
+                    item.center.rotatedAround(basePoint, deltaAngle),
+                    item.radius,
+                    (item.startAngle + deltaAngle).normalizedTwoPi(),
+                    (item.endAngle + deltaAngle).normalizedTwoPi()
+                };
+            } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
+                geometry::Polyline result = item;
+                for (auto& v : result.vertices) {
+                    v.position = v.position.rotatedAround(basePoint, deltaAngle);
+                }
+                return result;
+            }
+        },
+        geom
+    );
+}
+
+EntityGeometry scaleGeometry(
+    const EntityGeometry& geom,
+    const geometry::Vec2& basePoint,
+    double factor
+) noexcept {
+    const double safeFactor = std::max(std::abs(factor), 1e-6);
+    auto scalePt = [&](const geometry::Vec2& pt) {
+        return basePoint + (pt - basePoint) * safeFactor;
+    };
+
+    return std::visit(
+        [&](const auto& item) -> EntityGeometry {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+                return geometry::LineSegment{scalePt(item.start), scalePt(item.end)};
+            } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+                return geometry::Circle{scalePt(item.center), item.radius * safeFactor};
+            } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+                return geometry::Arc{
+                    scalePt(item.center),
+                    item.radius * safeFactor,
+                    item.startAngle,
+                    item.endAngle
+                };
+            } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
+                geometry::Polyline result = item;
+                for (auto& v : result.vertices) {
+                    v.position = scalePt(v.position);
+                }
+                return result;
+            }
+        },
+        geom
+    );
+}
+
+EntityGeometry mirrorGeometry(
+    const EntityGeometry& geom,
+    const geometry::Vec2& axisP1,
+    const geometry::Vec2& axisP2
+) noexcept {
+    if (geometry::areClose(axisP1, axisP2)) {
+        return geom;
+    }
+
+    return std::visit(
+        [&](const auto& item) -> EntityGeometry {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+                return geometry::LineSegment{
+                    reflectPointAcrossLine(item.start, axisP1, axisP2),
+                    reflectPointAcrossLine(item.end, axisP1, axisP2)
+                };
+            } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+                return geometry::Circle{
+                    reflectPointAcrossLine(item.center, axisP1, axisP2),
+                    item.radius
+                };
+            } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+                const auto pStart = reflectPointAcrossLine(item.startPoint(), axisP1, axisP2);
+                const auto pMid = reflectPointAcrossLine(item.midPoint(), axisP1, axisP2);
+                const auto pEnd = reflectPointAcrossLine(item.endPoint(), axisP1, axisP2);
+                if (auto mirroredArc = geometry::Arc::fromThreePoints(pStart, pMid, pEnd)) {
+                    return *mirroredArc;
+                }
+                return item;
+            } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
+                geometry::Polyline result = item;
+                for (auto& v : result.vertices) {
+                    v.position = reflectPointAcrossLine(v.position, axisP1, axisP2);
+                    v.bulge = -v.bulge;
+                }
+                return result;
+            }
+        },
+        geom
+    );
+}
+
+std::optional<EntityGeometry> offsetGeometry(
+    const EntityGeometry& geom,
+    double distance,
+    const geometry::Vec2& sidePoint
+) noexcept {
+    const double d = std::abs(distance);
+    if (d <= geometry::kDefaultEps) {
+        return std::nullopt;
+    }
+
+    return std::visit(
+        [&](const auto& item) -> std::optional<EntityGeometry> {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+                const auto dir = item.direction();
+                if (geometry::isZero(dir.lengthSquared())) {
+                    return std::nullopt;
+                }
+                const auto normal = dir.perpCcw();
+                const double sign = ((sidePoint - item.start).dot(normal) >= 0.0) ? 1.0 : -1.0;
+                const auto shift = normal * (sign * d);
+                return EntityGeometry{geometry::LineSegment{item.start + shift, item.end + shift}};
+            } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+                const double distToCenter = item.center.distanceTo(sidePoint);
+                const double newRadius = (distToCenter >= item.radius)
+                    ? (item.radius + d)
+                    : (item.radius - d);
+                if (newRadius <= geometry::kDefaultEps) {
+                    return std::nullopt;
+                }
+                return EntityGeometry{geometry::Circle{item.center, newRadius}};
+            } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+                const double distToCenter = item.center.distanceTo(sidePoint);
+                const double newRadius = (distToCenter >= item.radius)
+                    ? (item.radius + d)
+                    : (item.radius - d);
+                if (newRadius <= geometry::kDefaultEps) {
+                    return std::nullopt;
+                }
+                return EntityGeometry{geometry::Arc{item.center, newRadius, item.startAngle, item.endAngle}};
+            } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
+                const std::size_t n = item.vertices.size();
+                const std::size_t segCount = item.segmentCount();
+                if (segCount == 0 || n < 2) {
+                    return std::nullopt;
+                }
+
+                // Determine offset sign from the closest segment to sidePoint
+                std::size_t bestSeg = 0;
+                double bestDist = 1e30;
+                for (std::size_t i = 0; i < segCount; ++i) {
+                    const geometry::LineSegment seg{
+                        item.vertices[i].position,
+                        item.vertices[(i + 1) % n].position
+                    };
+                    const double distSeg = seg.distanceToPoint(sidePoint);
+                    if (distSeg < bestDist) {
+                        bestDist = distSeg;
+                        bestSeg = i;
+                    }
+                }
+                const geometry::LineSegment refSeg{
+                    item.vertices[bestSeg].position,
+                    item.vertices[(bestSeg + 1) % n].position
+                };
+                const auto refNormal = refSeg.direction().perpCcw();
+                const double sign = ((sidePoint - refSeg.start).dot(refNormal) >= 0.0) ? 1.0 : -1.0;
+
+                std::vector<geometry::LineSegment> shiftedSegs;
+                shiftedSegs.reserve(segCount);
+                for (std::size_t i = 0; i < segCount; ++i) {
+                    const geometry::LineSegment seg{
+                        item.vertices[i].position,
+                        item.vertices[(i + 1) % n].position
+                    };
+                    const auto nrm = seg.direction().perpCcw() * (sign * d);
+                    shiftedSegs.emplace_back(seg.start + nrm, seg.end + nrm);
+                }
+
+                geometry::Polyline result;
+                result.closed = item.closed;
+                result.vertices.resize(n);
+
+                for (std::size_t i = 0; i < n; ++i) {
+                    result.vertices[i].bulge = item.vertices[i].bulge;
+                    if (!item.closed && i == 0) {
+                        result.vertices[i].position = shiftedSegs.front().start;
+                    } else if (!item.closed && i == n - 1) {
+                        result.vertices[i].position = shiftedSegs.back().end;
+                    } else {
+                        const auto& prevLine = shiftedSegs[(i + segCount - 1) % segCount];
+                        const auto& nextLine = shiftedSegs[i % segCount];
+                        if (auto hit = geometry::intersectInfiniteLines(
+                                prevLine.start, prevLine.end, nextLine.start, nextLine.end)) {
+                            result.vertices[i].position = *hit;
+                        } else {
+                            result.vertices[i].position = nextLine.start;
+                        }
+                    }
+                }
+                return EntityGeometry{std::move(result)};
+            }
+        },
+        geom
+    );
+}
+
+std::vector<EntityGeometry> explodeGeometry(const EntityGeometry& geom) {
+    std::vector<EntityGeometry> parts;
+    if (const auto* poly = std::get_if<geometry::Polyline>(&geom)) {
+        const std::size_t n = poly->vertices.size();
+        const std::size_t segCount = poly->segmentCount();
+        parts.reserve(segCount);
+        for (std::size_t i = 0; i < segCount; ++i) {
+            const auto& v1 = poly->vertices[i];
+            const auto& v2 = poly->vertices[(i + 1) % n];
+            if (auto arcOpt = geometry::bulgeToArc(v1.position, v2.position, v1.bulge)) {
+                parts.emplace_back(*arcOpt);
+            } else if (!geometry::areClose(v1.position, v2.position)) {
+                parts.emplace_back(geometry::LineSegment{v1.position, v2.position});
+            }
+        }
+    }
+    return parts;
+}
+
+std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
+    return std::visit(
+        [](const auto& item) -> std::vector<geometry::Vec2> {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+                return {item.start, item.midpoint(), item.end};
+            } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+                const auto quads = item.quadrantPoints();
+                return {item.center, quads[0], quads[1], quads[2], quads[3]};
+            } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+                return {item.center, item.startPoint(), item.midPoint(), item.endPoint()};
+            } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
+                std::vector<geometry::Vec2> grips;
+                const std::size_t n = item.vertices.size();
+                const std::size_t segCount = item.segmentCount();
+                grips.reserve(n + segCount);
+                for (const auto& v : item.vertices) {
+                    grips.push_back(v.position);
+                }
+                for (std::size_t i = 0; i < segCount; ++i) {
+                    const auto& v1 = item.vertices[i];
+                    const auto& v2 = item.vertices[(i + 1) % n];
+                    if (auto arcOpt = geometry::bulgeToArc(v1.position, v2.position, v1.bulge)) {
+                        grips.push_back(arcOpt->midPoint());
+                    } else {
+                        grips.push_back(geometry::midpoint(v1.position, v2.position));
+                    }
+                }
+                return grips;
+            }
+        },
+        geom
+    );
+}
+
+EntityGeometry applyGripMove(
+    const EntityGeometry& geom,
+    std::size_t gripIndex,
+    const geometry::Vec2& newPos
+) {
+    return std::visit(
+        [&](const auto& item) -> EntityGeometry {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+                if (gripIndex == 0) {
+                    return geometry::LineSegment{newPos, item.end};
+                }
+                if (gripIndex == 1) {
+                    const auto delta = newPos - item.midpoint();
+                    return geometry::LineSegment{item.start + delta, item.end + delta};
+                }
+                if (gripIndex == 2) {
+                    return geometry::LineSegment{item.start, newPos};
+                }
+                return item;
+            } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+                if (gripIndex == 0) {
+                    return geometry::Circle{newPos, item.radius};
+                }
+                const double newR = item.center.distanceTo(newPos);
+                if (newR > geometry::kDefaultEps) {
+                    return geometry::Circle{item.center, newR};
+                }
+                return item;
+            } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+                if (gripIndex == 0) {
+                    const auto delta = newPos - item.center;
+                    return geometry::Arc{item.center + delta, item.radius, item.startAngle, item.endAngle};
+                }
+                auto p1 = item.startPoint();
+                auto p2 = item.midPoint();
+                auto p3 = item.endPoint();
+                if (gripIndex == 1) {
+                    p1 = newPos;
+                } else if (gripIndex == 2) {
+                    p2 = newPos;
+                } else if (gripIndex == 3) {
+                    p3 = newPos;
+                }
+                if (auto updated = geometry::Arc::fromThreePoints(p1, p2, p3)) {
+                    return *updated;
+                }
+                return item;
+            } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
+                geometry::Polyline result = item;
+                const std::size_t n = result.vertices.size();
+                if (gripIndex < n) {
+                    result.vertices[gripIndex].position = newPos;
+                } else {
+                    const std::size_t segIdx = gripIndex - n;
+                    if (segIdx < result.segmentCount()) {
+                        const std::size_t i1 = segIdx;
+                        const std::size_t i2 = (segIdx + 1) % n;
+                        const auto mid = geometry::midpoint(
+                            result.vertices[i1].position,
+                            result.vertices[i2].position
+                        );
+                        const auto delta = newPos - mid;
+                        result.vertices[i1].position += delta;
+                        result.vertices[i2].position += delta;
+                    }
+                }
+                return result;
+            }
+        },
+        geom
+    );
+}
+
+bool isGeometryInsideWindow(
+    const EntityGeometry& geom,
+    const geometry::BoundingBox& box
+) noexcept {
+    if (!box.isValid()) {
+        return false;
+    }
+    const auto entityBox = std::visit(
+        [](const auto& item) { return item.boundingBox(); },
+        geom
+    );
+    return entityBox.isValid() && box.containsBox(entityBox);
+}
+
+bool doesGeometryCrossOrInsideBox(
+    const EntityGeometry& geom,
+    const geometry::BoundingBox& box
+) noexcept {
+    if (!box.isValid()) {
+        return false;
+    }
+    if (isGeometryInsideWindow(geom, box)) {
+        return true;
+    }
+
+    return std::visit(
+        [&](const auto& item) -> bool {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+                return segmentCrossesOrInsideBox(item, box);
+            } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+                if (!box.intersects(item.boundingBox())) {
+                    return false;
+                }
+                for (const auto& q : item.quadrantPoints()) {
+                    if (box.contains(q)) {
+                        return true;
+                    }
+                }
+                const geometry::Vec2 c00{box.min.x, box.min.y};
+                const geometry::Vec2 c10{box.max.x, box.min.y};
+                const geometry::Vec2 c11{box.max.x, box.max.y};
+                const geometry::Vec2 c01{box.min.x, box.max.y};
+                const std::array<geometry::LineSegment, 4> edges{
+                    geometry::LineSegment{c00, c10},
+                    geometry::LineSegment{c10, c11},
+                    geometry::LineSegment{c11, c01},
+                    geometry::LineSegment{c01, c00}
+                };
+                for (const auto& edge : edges) {
+                    if (!geometry::intersectSegmentCircle(edge, item).empty()) {
+                        return true;
+                    }
+                }
+                return false;
+            } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+                return arcCrossesOrInsideBox(item, box);
+            } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
+                if (!box.intersects(item.boundingBox())) {
+                    return false;
+                }
+                const std::size_t n = item.vertices.size();
+                const std::size_t segCount = item.segmentCount();
+                for (std::size_t i = 0; i < segCount; ++i) {
+                    const auto& v1 = item.vertices[i];
+                    const auto& v2 = item.vertices[(i + 1) % n];
+                    if (auto arcOpt = geometry::bulgeToArc(v1.position, v2.position, v1.bulge)) {
+                        if (arcCrossesOrInsideBox(*arcOpt, box)) {
+                            return true;
+                        }
+                    } else if (segmentCrossesOrInsideBox(
+                                   geometry::LineSegment{v1.position, v2.position}, box)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        },
+        geom
+    );
+}
+
+Document::Document() {
+    layers_ = {
+        Layer{LayerId{1}, "0", ColorRgb{230, 235, 242, false}, true, false, false},
+        Layer{LayerId{2}, "Wymiary", ColorRgb{0, 210, 255, false}, true, false, false},
+        Layer{LayerId{3}, "Osie", ColorRgb{255, 75, 75, false}, true, false, false},
+        Layer{LayerId{4}, "Ukryte", ColorRgb{255, 210, 50, false}, true, false, false},
+        Layer{LayerId{5}, "Kreskowanie", ColorRgb{70, 220, 100, false}, true, false, false},
+    };
+}
 
 const std::string& Document::name() const noexcept {
     return name_;
@@ -14,8 +563,225 @@ void Document::setName(std::string newName) {
     name_ = std::move(newName);
 }
 
+const std::vector<Layer>& Document::layers() const noexcept {
+    return layers_;
+}
+
+const Layer* Document::findLayer(LayerId id) const noexcept {
+    const auto it = std::find_if(
+        layers_.begin(),
+        layers_.end(),
+        [id](const Layer& l) { return l.id == id; }
+    );
+    return (it != layers_.end()) ? &(*it) : nullptr;
+}
+
+LayerId Document::activeLayerId() const noexcept {
+    return activeLayerId_;
+}
+
+void Document::setActiveLayerId(LayerId id) noexcept {
+    if (findLayer(id) != nullptr) {
+        activeLayerId_ = id;
+    }
+}
+
+const Layer* Document::findLayerByName(std::string_view name) const noexcept {
+    const auto it = std::find_if(
+        layers_.begin(),
+        layers_.end(),
+        [name](const Layer& l) { return l.name == name; }
+    );
+    return (it != layers_.end()) ? &(*it) : nullptr;
+}
+
+std::string Document::makeUniqueLayerName(std::string_view baseName) const {
+    std::string base{baseName.empty() ? std::string_view{"Warstwa"} : baseName};
+    if (findLayerByName(base) == nullptr) {
+        return base;
+    }
+    for (int i = 1; i < 100000; ++i) {
+        std::string candidate = base + std::to_string(i);
+        if (findLayerByName(candidate) == nullptr) {
+            return candidate;
+        }
+    }
+    return base + "_" + std::to_string(nextLayerId_);
+}
+
+LayerId Document::addLayer(std::string name, ColorRgb color) {
+    const LayerId id{nextLayerId_++};
+    color.byLayer = false;
+    layers_.push_back(Layer{id, makeUniqueLayerName(name), color, true, false, false});
+    return id;
+}
+
+bool Document::updateLayer(const Layer& updated) {
+    const auto it = std::find_if(
+        layers_.begin(),
+        layers_.end(),
+        [&updated](const Layer& l) { return l.id == updated.id; }
+    );
+    if (it == layers_.end() || updated.name.empty()) {
+        return false;
+    }
+    if (const Layer* sameName = findLayerByName(updated.name)) {
+        if (sameName->id != updated.id) {
+            return false;
+        }
+    }
+    // Layer "0" cannot be renamed (AutoCAD rule)
+    Layer copy = updated;
+    if (it->id == LayerId{1}) {
+        copy.name = it->name;
+    }
+    // Current layer cannot be frozen (AutoCAD rule)
+    if (copy.id == activeLayerId_) {
+        copy.frozen = false;
+    }
+    copy.color.byLayer = false;
+    *it = std::move(copy);
+    return true;
+}
+
+std::size_t Document::entityCountOnLayer(LayerId id) const noexcept {
+    return static_cast<std::size_t>(std::count_if(
+        entities_.begin(),
+        entities_.end(),
+        [id](const Entity& e) { return e.layerId == id; }
+    ));
+}
+
+bool Document::canRemoveLayer(LayerId id) const noexcept {
+    if (id == LayerId{1} || id == activeLayerId_ || findLayer(id) == nullptr) {
+        return false;
+    }
+    return entityCountOnLayer(id) == 0;
+}
+
+bool Document::removeLayer(LayerId id) {
+    if (!canRemoveLayer(id)) {
+        return false;
+    }
+    std::erase_if(layers_, [id](const Layer& l) { return l.id == id; });
+    return true;
+}
+
+void Document::setLayers(std::vector<Layer> newLayers, LayerId newActive) {
+    if (newLayers.empty()) {
+        return;
+    }
+    layers_ = std::move(newLayers);
+    for (const auto& l : layers_) {
+        if (l.id.value >= nextLayerId_) {
+            nextLayerId_ = l.id.value + 1;
+        }
+    }
+    activeLayerId_ = (findLayer(newActive) != nullptr) ? newActive : layers_.front().id;
+}
+
+ColorRgb Document::activeColor() const noexcept {
+    return activeColor_;
+}
+
+void Document::setActiveColor(ColorRgb color) noexcept {
+    activeColor_ = color;
+}
+
+ColorRgb Document::resolveEntityColor(const Entity& entity) const noexcept {
+    if (!entity.color.byLayer) {
+        return entity.color;
+    }
+    if (const Layer* layer = findLayer(entity.layerId)) {
+        return layer->color;
+    }
+    return ColorRgb{230, 235, 242, false};
+}
+
 std::size_t Document::entityCount() const noexcept {
-    return 0;
+    return entities_.size();
+}
+
+const std::vector<Entity>& Document::entities() const noexcept {
+    return entities_;
+}
+
+const Entity* Document::findEntity(EntityId id) const noexcept {
+    const auto it = std::find_if(
+        entities_.begin(),
+        entities_.end(),
+        [id](const Entity& e) { return e.id == id; }
+    );
+    return (it != entities_.end()) ? &(*it) : nullptr;
+}
+
+EntityId Document::addEntity(
+    EntityGeometry geometry,
+    std::optional<LayerId> layerId,
+    std::optional<ColorRgb> color
+) {
+    const EntityId id{nextEntityId_++};
+    entities_.push_back(Entity{
+        id,
+        layerId.value_or(activeLayerId_),
+        color.value_or(activeColor_),
+        std::move(geometry)
+    });
+    return id;
+}
+
+void Document::restoreEntity(const Entity& entity) {
+    if (findEntity(entity.id) != nullptr) {
+        return;
+    }
+    entities_.push_back(entity);
+    if (entity.id.value >= nextEntityId_) {
+        nextEntityId_ = entity.id.value + 1;
+    }
+}
+
+bool Document::updateEntity(const Entity& updated) {
+    const auto it = std::find_if(
+        entities_.begin(),
+        entities_.end(),
+        [id = updated.id](const Entity& e) { return e.id == id; }
+    );
+    if (it == entities_.end()) {
+        return false;
+    }
+    *it = updated;
+    return true;
+}
+
+std::optional<Entity> Document::removeEntity(EntityId id) {
+    const auto it = std::find_if(
+        entities_.begin(),
+        entities_.end(),
+        [id](const Entity& e) { return e.id == id; }
+    );
+    if (it == entities_.end()) {
+        return std::nullopt;
+    }
+    Entity removed = std::move(*it);
+    entities_.erase(it);
+    return removed;
+}
+
+void Document::clearEntities() noexcept {
+    entities_.clear();
+}
+
+geometry::BoundingBox Document::computeExtents() const noexcept {
+    geometry::BoundingBox box;
+    for (const auto& entity : entities_) {
+        if (const Layer* layer = findLayer(entity.layerId)) {
+            if (!layer->visible || layer->frozen) {
+                continue;
+            }
+        }
+        box.expandToInclude(entity.boundingBox());
+    }
+    return box;
 }
 
 } // namespace opencad2d::core::model

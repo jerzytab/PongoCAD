@@ -1,13 +1,366 @@
 #include <opencad2d/core/snap/SnapEngine.hpp>
 
+#include <opencad2d/core/geometry/Intersections.hpp>
+#include <opencad2d/core/geometry/Tolerance.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <vector>
+
 namespace opencad2d::core::snap {
 
+namespace {
+
+using SimplePrimitive = std::variant<
+    geometry::LineSegment,
+    geometry::Circle,
+    geometry::Arc
+>;
+
+void decomposeToPrimitives(
+    const model::EntityGeometry& geom,
+    std::vector<SimplePrimitive>& out
+) {
+    std::visit(
+        [&](const auto& item) {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, geometry::LineSegment> ||
+                          std::is_same_v<T, geometry::Circle> ||
+                          std::is_same_v<T, geometry::Arc>) {
+                out.emplace_back(item);
+            } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
+                const std::size_t n = item.vertices.size();
+                const std::size_t segCount = item.segmentCount();
+                for (std::size_t i = 0; i < segCount; ++i) {
+                    const auto& v1 = item.vertices[i];
+                    const auto& v2 = item.vertices[(i + 1) % n];
+                    if (auto arcOpt = geometry::bulgeToArc(v1.position, v2.position, v1.bulge)) {
+                        out.emplace_back(*arcOpt);
+                    } else {
+                        out.emplace_back(geometry::LineSegment{v1.position, v2.position});
+                    }
+                }
+            }
+        },
+        geom
+    );
+}
+
+std::vector<geometry::Vec2> intersectPrimitives(
+    const SimplePrimitive& a,
+    const SimplePrimitive& b
+) noexcept {
+    return std::visit(
+        [](const auto& pa, const auto& pb) -> std::vector<geometry::Vec2> {
+            using TA = std::decay_t<decltype(pa)>;
+            using TB = std::decay_t<decltype(pb)>;
+
+            if constexpr (std::is_same_v<TA, geometry::LineSegment> &&
+                          std::is_same_v<TB, geometry::LineSegment>) {
+                return geometry::intersectSegments(pa, pb);
+            } else if constexpr (std::is_same_v<TA, geometry::LineSegment> &&
+                                 std::is_same_v<TB, geometry::Circle>) {
+                return geometry::intersectSegmentCircle(pa, pb);
+            } else if constexpr (std::is_same_v<TA, geometry::Circle> &&
+                                 std::is_same_v<TB, geometry::LineSegment>) {
+                return geometry::intersectSegmentCircle(pb, pa);
+            } else if constexpr (std::is_same_v<TA, geometry::LineSegment> &&
+                                 std::is_same_v<TB, geometry::Arc>) {
+                return geometry::intersectSegmentArc(pa, pb);
+            } else if constexpr (std::is_same_v<TA, geometry::Arc> &&
+                                 std::is_same_v<TB, geometry::LineSegment>) {
+                return geometry::intersectSegmentArc(pb, pa);
+            } else if constexpr (std::is_same_v<TA, geometry::Circle> &&
+                                 std::is_same_v<TB, geometry::Circle>) {
+                return geometry::intersectCircleCircle(pa, pb);
+            } else if constexpr (std::is_same_v<TA, geometry::Circle> &&
+                                 std::is_same_v<TB, geometry::Arc>) {
+                return geometry::intersectCircleArc(pa, pb);
+            } else if constexpr (std::is_same_v<TA, geometry::Arc> &&
+                                 std::is_same_v<TB, geometry::Circle>) {
+                return geometry::intersectCircleArc(pb, pa);
+            } else if constexpr (std::is_same_v<TA, geometry::Arc> &&
+                                 std::is_same_v<TB, geometry::Arc>) {
+                return geometry::intersectArcArc(pa, pb);
+            }
+        },
+        a,
+        b
+    );
+}
+
+} // namespace
+
+std::string_view snapTypePolishName(SnapType type) noexcept {
+    switch (type) {
+        case SnapType::None:
+            return "";
+        case SnapType::Endpoint:
+            return "Koniec";
+        case SnapType::Midpoint:
+            return "Symetria";
+        case SnapType::Center:
+            return "Środek";
+        case SnapType::GeomCenter:
+            return "Środek geometryczny";
+        case SnapType::Quadrant:
+            return "Kwadrant";
+        case SnapType::Intersection:
+            return "Przecięcie";
+        case SnapType::Perpendicular:
+            return "Prostopadłość";
+        case SnapType::Tangent:
+            return "Styczność";
+        case SnapType::Nearest:
+            return "Bliski";
+        case SnapType::Grid:
+            return "Siatka";
+    }
+    return "";
+}
+
 bool SnapEngine::isEnabled() const noexcept {
-    return enabled_;
+    return settings_.osnapEnabled;
 }
 
 void SnapEngine::setEnabled(bool enabled) noexcept {
-    enabled_ = enabled;
+    settings_.osnapEnabled = enabled;
+}
+
+const SnapSettings& SnapEngine::settings() const noexcept {
+    return settings_;
+}
+
+void SnapEngine::setSettings(const SnapSettings& newSettings) noexcept {
+    settings_ = newSettings;
+}
+
+SnapResult SnapEngine::findBestSnap(
+    const model::Document& document,
+    const geometry::Vec2& cursorWorld,
+    double apertureRadiusWorld,
+    std::optional<geometry::Vec2> referencePoint,
+    double gridStepWorld
+) const {
+    SnapResult bestExact{};
+    bestExact.distance = apertureRadiusWorld;
+
+    SnapResult bestNearest{};
+    bestNearest.distance = apertureRadiusWorld;
+
+    auto considerExact = [&](SnapType type, const geometry::Vec2& pt, double triggerDist) {
+        if (triggerDist <= bestExact.distance) {
+            bestExact.type = type;
+            bestExact.point = pt;
+            bestExact.distance = triggerDist;
+        }
+    };
+
+    if (settings_.osnapEnabled && apertureRadiusWorld > 0.0) {
+        std::vector<const model::Entity*> visibleEntities;
+        visibleEntities.reserve(document.entityCount());
+
+        for (const auto& entity : document.entities()) {
+            if (const auto* layer = document.findLayer(entity.layerId)) {
+                if (!layer->visible || layer->frozen) {
+                    continue;
+                }
+            }
+            visibleEntities.push_back(&entity);
+        }
+
+        // 1. Single-entity OSNAP modes
+        for (const auto* entity : visibleEntities) {
+            std::visit(
+                [&](const auto& item) {
+                    using T = std::decay_t<decltype(item)>;
+
+                    if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+                        if (settings_.endpoint) {
+                            considerExact(SnapType::Endpoint, item.start, cursorWorld.distanceTo(item.start));
+                            considerExact(SnapType::Endpoint, item.end, cursorWorld.distanceTo(item.end));
+                        }
+                        if (settings_.midpoint) {
+                            const auto mid = item.midpoint();
+                            considerExact(SnapType::Midpoint, mid, cursorWorld.distanceTo(mid));
+                        }
+                        if (settings_.perpendicular && referencePoint.has_value()) {
+                            const double t = item.projectParameter(*referencePoint);
+                            if (t >= -geometry::kDefaultEps && t <= 1.0 + geometry::kDefaultEps) {
+                                const auto foot = item.pointAt(std::clamp(t, 0.0, 1.0));
+                                considerExact(SnapType::Perpendicular, foot, cursorWorld.distanceTo(foot));
+                            }
+                        }
+                    } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+                        if (settings_.center) {
+                            const double dCenter = cursorWorld.distanceTo(item.center);
+                            const double dRim = item.distanceToPoint(cursorWorld);
+                            // Trigger Center snap when hovering near center OR near circle rim
+                            considerExact(SnapType::Center, item.center, std::min(dCenter, dRim + 1e-4));
+                        }
+                        if (settings_.quadrant) {
+                            for (const auto& q : item.quadrantPoints()) {
+                                considerExact(SnapType::Quadrant, q, cursorWorld.distanceTo(q));
+                            }
+                        }
+                        if (settings_.perpendicular && referencePoint.has_value()) {
+                            const auto dir = (*referencePoint - item.center).normalized();
+                            if (!geometry::isZero(dir.lengthSquared())) {
+                                const auto p1 = item.center + dir * item.radius;
+                                const auto p2 = item.center - dir * item.radius;
+                                considerExact(SnapType::Perpendicular, p1, cursorWorld.distanceTo(p1));
+                                considerExact(SnapType::Perpendicular, p2, cursorWorld.distanceTo(p2));
+                            }
+                        }
+                        if (settings_.tangent && referencePoint.has_value()) {
+                            const auto v = *referencePoint - item.center;
+                            const double d = v.length();
+                            if (d > item.radius + geometry::kDefaultEps) {
+                                const double alpha = std::acos(std::clamp(item.radius / d, -1.0, 1.0));
+                                const double baseRad = v.angle().radians();
+                                const auto t1 = item.pointAt(geometry::Angle::fromRadians(baseRad + alpha));
+                                const auto t2 = item.pointAt(geometry::Angle::fromRadians(baseRad - alpha));
+                                considerExact(SnapType::Tangent, t1, cursorWorld.distanceTo(t1));
+                                considerExact(SnapType::Tangent, t2, cursorWorld.distanceTo(t2));
+                            }
+                        }
+                    } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+                        if (settings_.endpoint) {
+                            const auto pStart = item.startPoint();
+                            const auto pEnd = item.endPoint();
+                            considerExact(SnapType::Endpoint, pStart, cursorWorld.distanceTo(pStart));
+                            considerExact(SnapType::Endpoint, pEnd, cursorWorld.distanceTo(pEnd));
+                        }
+                        if (settings_.midpoint) {
+                            const auto pMid = item.midPoint();
+                            considerExact(SnapType::Midpoint, pMid, cursorWorld.distanceTo(pMid));
+                        }
+                        if (settings_.center) {
+                            const double dCenter = cursorWorld.distanceTo(item.center);
+                            const double dRim = item.distanceToPoint(cursorWorld);
+                            considerExact(SnapType::Center, item.center, std::min(dCenter, dRim + 1e-4));
+                        }
+                        if (settings_.quadrant) {
+                            constexpr std::array<double, 4> kQuadDeg{0.0, 90.0, 180.0, 270.0};
+                            for (double deg : kQuadDeg) {
+                                const auto ang = geometry::Angle::fromDegrees(deg);
+                                if (item.containsAngle(ang)) {
+                                    const auto q = item.center + geometry::Vec2::fromPolar(item.radius, ang);
+                                    considerExact(SnapType::Quadrant, q, cursorWorld.distanceTo(q));
+                                }
+                            }
+                        }
+                    } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
+                        const std::size_t n = item.vertices.size();
+                        const std::size_t segCount = item.segmentCount();
+                        if (settings_.endpoint) {
+                            for (const auto& v : item.vertices) {
+                                considerExact(
+                                    SnapType::Endpoint,
+                                    v.position,
+                                    cursorWorld.distanceTo(v.position)
+                                );
+                            }
+                        }
+                        if (settings_.midpoint) {
+                            for (std::size_t i = 0; i < segCount; ++i) {
+                                const auto& v1 = item.vertices[i];
+                                const auto& v2 = item.vertices[(i + 1) % n];
+                                if (auto arcOpt = geometry::bulgeToArc(v1.position, v2.position, v1.bulge)) {
+                                    const auto mid = arcOpt->midPoint();
+                                    considerExact(SnapType::Midpoint, mid, cursorWorld.distanceTo(mid));
+                                } else {
+                                    const auto mid = geometry::midpoint(v1.position, v2.position);
+                                    considerExact(SnapType::Midpoint, mid, cursorWorld.distanceTo(mid));
+                                }
+                            }
+                        }
+                        if (settings_.geomCenter && item.closed && n >= 3) {
+                            geometry::Vec2 centroid{0.0, 0.0};
+                            for (const auto& v : item.vertices) {
+                                centroid += v.position;
+                            }
+                            centroid = centroid / static_cast<double>(n);
+                            const double dCenter = cursorWorld.distanceTo(centroid);
+                            const double dEdge = item.distanceToPoint(cursorWorld);
+                            considerExact(
+                                SnapType::GeomCenter,
+                                centroid,
+                                std::min(dCenter, dEdge + 2e-4)
+                            );
+                        }
+                        if (settings_.perpendicular && referencePoint.has_value()) {
+                            for (std::size_t i = 0; i < segCount; ++i) {
+                                const geometry::LineSegment seg{
+                                    item.vertices[i].position,
+                                    item.vertices[(i + 1) % n].position
+                                };
+                                const double t = seg.projectParameter(*referencePoint);
+                                if (t >= -geometry::kDefaultEps && t <= 1.0 + geometry::kDefaultEps) {
+                                    const auto foot = seg.pointAt(std::clamp(t, 0.0, 1.0));
+                                    considerExact(SnapType::Perpendicular, foot, cursorWorld.distanceTo(foot));
+                                }
+                            }
+                        }
+                    }
+                },
+                entity->geometry
+            );
+
+            if (settings_.nearest) {
+                const auto cp = entity->closestPoint(cursorWorld);
+                const double d = cursorWorld.distanceTo(cp);
+                if (d <= bestNearest.distance) {
+                    bestNearest.type = SnapType::Nearest;
+                    bestNearest.point = cp;
+                    bestNearest.distance = d;
+                }
+            }
+        }
+
+        // 2. Pairwise Intersection OSNAP (only for entities whose inflated AABB contains cursorWorld)
+        if (settings_.intersection) {
+            std::vector<SimplePrimitive> nearbyPrimitives;
+            for (const auto* entity : visibleEntities) {
+                if (entity->boundingBox().inflated(apertureRadiusWorld).contains(cursorWorld)) {
+                    decomposeToPrimitives(entity->geometry, nearbyPrimitives);
+                }
+            }
+            for (std::size_t i = 0; i < nearbyPrimitives.size(); ++i) {
+                for (std::size_t j = i + 1; j < nearbyPrimitives.size(); ++j) {
+                    const auto hits = intersectPrimitives(nearbyPrimitives[i], nearbyPrimitives[j]);
+                    for (const auto& hit : hits) {
+                        const double d = cursorWorld.distanceTo(hit);
+                        // Give Intersection a tiny priority boost over Endpoint when they coincide
+                        considerExact(SnapType::Intersection, hit, std::max(0.0, d - 1e-5));
+                    }
+                }
+            }
+        }
+    }
+
+    if (bestExact.isValid()) {
+        return bestExact;
+    }
+    if (bestNearest.isValid()) {
+        return bestNearest;
+    }
+
+    // 3. Grid Snap (F9) fallback when enabled
+    if (settings_.gridSnapEnabled && gridStepWorld > geometry::kDefaultEps) {
+        const geometry::Vec2 snappedGrid{
+            std::round(cursorWorld.x / gridStepWorld) * gridStepWorld,
+            std::round(cursorWorld.y / gridStepWorld) * gridStepWorld
+        };
+        return SnapResult{
+            SnapType::Grid,
+            snappedGrid,
+            cursorWorld.distanceTo(snappedGrid)
+        };
+    }
+
+    return SnapResult{};
 }
 
 } // namespace opencad2d::core::snap
