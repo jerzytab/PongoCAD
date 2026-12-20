@@ -1,0 +1,129 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <opencad2d/core/commands/Command.hpp>
+#include <opencad2d/core/geometry/Primitives.hpp>
+#include <opencad2d/core/model/Document.hpp>
+#include <opencad2d/ui/CanvasWidget.hpp>
+
+#include <QCoreApplication>
+#include <QImage>
+#include <QResizeEvent>
+
+#include <memory>
+
+namespace {
+
+namespace geo = opencad2d::core::geometry;
+namespace model = opencad2d::core::model;
+using opencad2d::ui::CanvasWidget;
+
+constexpr int kWidth = 400;
+constexpr int kHeight = 300;
+
+/// Off-screen canvas over a shared document.
+struct TestCanvas {
+    CanvasWidget canvas;
+
+    TestCanvas(model::Document& doc, opencad2d::core::commands::UndoStack& undo) {
+        canvas.setDocumentAndUndoStack(&doc, &undo);
+        canvas.resize(kWidth, kHeight);
+        QResizeEvent resize{QSize{kWidth, kHeight}, QSize{}};
+        QCoreApplication::sendEvent(&canvas, &resize);
+    }
+
+    QImage render() {
+        QImage image{kWidth, kHeight, QImage::Format_ARGB32_Premultiplied};
+        canvas.render(&image);
+        return image;
+    }
+};
+
+struct Fixture {
+    model::Document doc;
+    opencad2d::core::commands::UndoStack undo;
+
+    Fixture() {
+        doc.addEntity(geo::LineSegment{{0.0, 0.0}, {100.0, 50.0}});
+        doc.addEntity(geo::Circle{{40.0, 20.0}, 15.0});
+    }
+
+    /// What a canvas that never painted before shows for the same state.
+    QImage freshRender(bool selectAll) {
+        TestCanvas fresh{doc, undo};
+        fresh.canvas.zoomExtents();
+        if (selectAll) {
+            fresh.canvas.selectAll();
+        }
+        return fresh.render();
+    }
+};
+
+} // namespace
+
+TEST_CASE("Canvas scene cache follows document changes", "[ui][render]") {
+    Fixture f;
+    TestCanvas cached{f.doc, f.undo};
+    cached.canvas.zoomExtents();
+    const QImage before = cached.render();
+    CHECK(before == f.freshRender(false));
+
+    // Same extents, extra geometry inside them.
+    f.doc.addEntity(geo::LineSegment{{0.0, 50.0}, {100.0, 0.0}});
+    const QImage after = cached.render();
+    CHECK(after != before);
+    CHECK(after == f.freshRender(false));
+
+    // Hiding and showing the layer are document changes too. (A fresh canvas
+    // would zoom to different extents, so compare with this canvas' images.)
+    auto layer = *f.doc.findLayer(f.doc.entities().front().layerId);
+    layer.visible = false;
+    f.doc.updateLayer(layer);
+    CHECK(cached.render() != after);
+    layer.visible = true;
+    f.doc.updateLayer(layer);
+    CHECK(cached.render() == after);
+}
+
+TEST_CASE("Canvas scene cache follows selection and view changes", "[ui][render]") {
+    Fixture f;
+    TestCanvas cached{f.doc, f.undo};
+    cached.canvas.zoomExtents();
+    const QImage plain = cached.render();
+
+    cached.canvas.selectAll();
+    const QImage selected = cached.render();
+    CHECK(selected != plain);
+    CHECK(selected == f.freshRender(true));
+
+    cached.canvas.clearSelection();
+    CHECK(cached.render() == plain);
+
+    cached.canvas.panByScreenDelta(25.0, 0.0);
+    CHECK(cached.render() != plain);
+    cached.canvas.panByScreenDelta(-25.0, 0.0);
+    CHECK(cached.render() == plain);
+
+    cached.canvas.setGridVisible(false);
+    CHECK(cached.render() != plain);
+}
+
+TEST_CASE("Canvas scene cache is dropped when the document is replaced", "[ui][render]") {
+    Fixture first;
+    TestCanvas cached{first.doc, first.undo};
+    cached.canvas.zoomExtents();
+    const QImage firstImage = cached.render();
+
+    // Same revision count, different content.
+    auto second = std::make_unique<Fixture>();
+    second->doc.updateEntity([&] {
+        auto e = second->doc.entities().back();
+        e.geometry = geo::Circle{{40.0, 20.0}, 5.0};
+        return e;
+    }());
+    first.doc.updateEntity(first.doc.entities().back());
+    REQUIRE(second->doc.revision() == first.doc.revision());
+
+    cached.canvas.setDocumentAndUndoStack(&second->doc, &second->undo);
+    CHECK(cached.render() != firstImage);
+    CHECK(cached.render() == second->freshRender(false));
+}

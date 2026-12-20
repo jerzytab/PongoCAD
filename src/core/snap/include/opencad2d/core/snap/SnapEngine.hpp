@@ -35,6 +35,14 @@ struct SnapSettings {
     bool perpendicular{false};
     bool tangent{false};
     bool nearest{false};
+
+    // Kept so the OSNAP menu has one source of truth; SnapEngine does not
+    // find these yet.
+    bool node{false};
+    bool extension{true};
+    bool insertion{false};
+    bool apparentIntersection{false};
+    bool parallel{false};
 };
 
 struct SnapResult {

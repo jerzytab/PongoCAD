@@ -1,5 +1,10 @@
 add_library(opencad2d_tools STATIC
+    src/CommandCatalog.cpp
+    src/BuiltinTools.hpp
+    src/DrawTools.cpp
+    src/ModifyTools.cpp
     src/Tool.cpp
+    src/ToolInput.cpp
 )
 add_library(OpenCAD2D::tools ALIAS opencad2d_tools)
 

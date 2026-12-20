@@ -1,0 +1,128 @@
+#include <opencad2d/tools/CommandCatalog.hpp>
+
+namespace opencad2d::tools {
+
+namespace {
+
+constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
+    {"LINIA", "L", "LINE", "LINIA (L)"},
+    {"PLINIA", "PL", "PLINE", "PLINIA (PL)", {"POLYLINE"}},
+    {"PROSTA", "XL", "XLINE", "PROSTA (XL)"},
+    {"PROMIEŃ", "RAY", "RAY", "PROMIEŃ (RAY)"},
+    {"WIELOBOK", "POL", "POLYGON", "WIELOBOK (POL)"},
+    {"PROSTOKĄT", "REC", "RECTANG", "PROSTOKĄT (REC)"},
+    {"ŁUK", "A", "ARC", "ŁUK (A)"},
+    {"OKRĄG", "C", "CIRCLE", "OKRĄG (C)"},
+    {"CHMURKA", "REVCLOUD", "REVCLOUD", "CHMURKA"},
+    {"SPLAJN", "SPL", "SPLINE", "SPLAJN (SPL)"},
+    {"ELIPSA", "EL", "ELLIPSE", "ELIPSA (EL)"},
+    {"BLOK", "B", "BLOCK", "BLOK (B)"},
+    {"WSTAW", "I", "INSERT", "WSTAW (I)"},
+    {"PUNKT", "PO", "POINT", "PUNKT (PO)"},
+    {"KRESKOWANIE", "H", "HATCH", "KRESKOWANIE (H)"},
+    {"GRADIENT", "GD", "GRADIENT", "GRADIENT (GD)"},
+    {"REGION", "REG", "REGION", "REGION (REG)"},
+    {"TABELA", "TB", "TABLE", "TABELA (TB)"},
+    {"WTEKST", "T", "MTEXT", "WTEKST (T)"},
+    {"WYMAŻ", "E", "ERASE", "WYMAŻ (E)", {"USUŃ"}},
+    {"KOPIUJ", "CO", "COPY", "KOPIUJ (CO)"},
+    {"LUSTRO", "MI", "MIRROR", "LUSTRO (MI)"},
+    {"ODSUNIĘCIE", "O", "OFFSET", "ODSUNIĘCIE (O)"},
+    {"SZYK", "AR", "ARRAY", "SZYK (AR)"},
+    {"PRZESUŃ", "M", "MOVE", "PRZESUŃ (M)"},
+    {"OBRÓĆ", "RO", "ROTATE", "OBRÓĆ (RO)"},
+    {"SKALA", "SC", "SCALE", "SKALA (SC)"},
+    {"ROZCIĄGNIJ", "S", "STRETCH", "ROZCIĄGNIJ (S)"},
+    {"PRZETNIJ", "TR", "TRIM", "PRZETNIJ (TR)"},
+    {"WYDŁUŻ", "EX", "EXTEND", "WYDŁUŻ (EX)"},
+    {"PRZERWIJ", "BR", "BREAK", "PRZERWIJ (BR)"},
+    {"POŁĄCZ", "J", "JOIN", "POŁĄCZ (J)"},
+    {"FAZUJ", "CHA", "CHAMFER", "FAZUJ (CHA)"},
+    {"ZAOKRĄGL", "F", "FILLET", "ZAOKRĄGL (F)"},
+    {"ROZBIJ", "X", "EXPLODE", "ROZBIJ (X)"},
+    {"WYMIAR", "DIM", "DIM", "WYMIAR (DIM)"},
+    {"WYMZESP", "DLI", "DIMLINEAR", "WYMZESP (DLI)"},
+    {"WYMPROM", "DRA", "DIMRADIUS", "WYMPROM (DRA)"},
+    {"WYMŚRED", "DDI", "DIMDIAMETER", "WYMŚRED (DDI)"},
+    {"WYMKĄT", "DAN", "DIMANGULAR", "WYMKĄT (DAN)"},
+    {"WARSTWA", "LA", "LAYER", "WARSTWA (LA)"},
+    {"WŁAŚCIWOŚCI", "PR", "PROPERTIES", "WŁAŚCIWOŚCI (PR)"},
+    {"DOPASUJ", "MA", "MATCHPROP", "DOPASUJ (MA)"},
+    {"ZOOM", "Z", "ZOOM", "ZOOM (Z)", {"ZE"}},
+    {"PAN", "P", "PAN", "PAN (P)"},
+    {"SIATKA", "GRID", "GRID", "SIATKA (GRID)"},
+    {"OSNAP", "OS", "OSNAP", "OSNAP (OS)"},
+    {"ORTO", "ORTHO", "ORTHO", "ORTO (F8)"},
+    {"KALKULATOR", "QC", "QUICKCALC", "KALKULATOR (QC)"},
+    {"OPCJE", "OP", "OPTIONS", "OPCJE (OP)"},
+    // Typed but not offered as suggestions.
+    {"COFNIJ", "U", "UNDO", "COFNIJ (U)", {}, false},
+    {"PONÓW", "REDO", "REDO", "PONÓW", {}, false},
+    {"WYBIERZWSZYSTKO", "SELECTALL", "SELECTALL", "WYBIERZWSZYSTKO", {}, false},
+});
+
+bool matchesAnyName(const CommandInfo& info, std::string_view text) noexcept {
+    if (text == info.name || text == info.shortAlias || text == info.englishName) {
+        return true;
+    }
+    for (const auto alias : info.extraAliases) {
+        if (!alias.empty() && text == alias) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+std::span<const CommandInfo> standardCommands() noexcept {
+    return kStandardCommands;
+}
+
+const CommandInfo* findCommand(std::span<const CommandInfo> commands, std::string_view upperText) noexcept {
+    if (upperText.empty()) {
+        return nullptr;
+    }
+    for (const auto& info : commands) {
+        if (matchesAnyName(info, upperText)) {
+            return &info;
+        }
+    }
+    return nullptr;
+}
+
+std::vector<const CommandInfo*> suggestCommands(
+    std::span<const CommandInfo> commands,
+    std::string_view upperQuery,
+    std::size_t maxResults
+) {
+    std::vector<const CommandInfo*> prefixMatches;
+    std::vector<const CommandInfo*> substringMatches;
+    if (upperQuery.empty()) {
+        return prefixMatches;
+    }
+
+    for (const auto& info : commands) {
+        if (!info.suggested) {
+            continue;
+        }
+        const bool isPrefix =
+            info.name.starts_with(upperQuery) ||
+            info.shortAlias.starts_with(upperQuery) ||
+            info.englishName.starts_with(upperQuery);
+        if (isPrefix) {
+            prefixMatches.push_back(&info);
+        } else if (info.name.find(upperQuery) != std::string_view::npos ||
+                   info.englishName.find(upperQuery) != std::string_view::npos) {
+            substringMatches.push_back(&info);
+        }
+    }
+
+    prefixMatches.insert(prefixMatches.end(), substringMatches.begin(), substringMatches.end());
+    if (prefixMatches.size() > maxResults) {
+        prefixMatches.resize(maxResults);
+    }
+    return prefixMatches;
+}
+
+} // namespace opencad2d::tools

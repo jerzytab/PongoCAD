@@ -4,11 +4,20 @@ add_library(opencad2d_ui STATIC
     include/opencad2d/ui/CommandLineDock.hpp
     include/opencad2d/ui/MainWindow.hpp
     include/opencad2d/ui/Theme.hpp
+    include/opencad2d/ui/Viewport.hpp
     src/CadIcons.cpp
     src/CanvasWidget.cpp
+    src/CanvasWidgetOverlays.cpp
+    src/CanvasWidgetPaint.cpp
     src/CommandLineDock.cpp
     src/MainWindow.cpp
+    src/MainWindowMenus.cpp
+    src/MainWindowShared.hpp
+    src/MainWindowStartPage.cpp
+    src/MainWindowStatusBar.cpp
+    src/MainWindowToolbars.cpp
     src/Theme.cpp
+    src/Viewport.cpp
 )
 add_library(OpenCAD2D::ui ALIAS opencad2d_ui)
 

@@ -9,9 +9,10 @@ target_include_directories(opencad2d_core_index
         $<INSTALL_INTERFACE:include>
 )
 
+# Depends only on geometry: core_model owns an index (see docs/adr/0002).
 target_link_libraries(opencad2d_core_index
     PUBLIC
-        OpenCAD2D::core_model
+        OpenCAD2D::core_geometry
     PRIVATE
         opencad2d_warnings
         opencad2d_sanitizers

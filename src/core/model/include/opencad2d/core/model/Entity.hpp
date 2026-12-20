@@ -96,6 +96,11 @@ using EntityGeometry = std::variant<
     const geometry::BoundingBox& box
 ) noexcept;
 
+/// Bounding box widened to every point the entity can be picked or snapped
+/// at. It differs from the geometric box for arcs, whose centre (a snap
+/// target) may lie outside the arc itself. Used as the spatial index key box.
+[[nodiscard]] geometry::BoundingBox searchBounds(const EntityGeometry& geom) noexcept;
+
 struct Entity {
     EntityId id{};
     LayerId layerId{1};
