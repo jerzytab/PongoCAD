@@ -7,6 +7,9 @@
 #include <QPoint>
 #include <QString>
 #include <QStringList>
+#include <functional>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 class QComboBox;
@@ -73,6 +76,17 @@ private:
     void applyLockState();
     void recordCommand(const QString& commandName);
 
+    // Keep toolbar controls in step with the document (also after undo/redo).
+    void onDocumentChanged();
+    void refreshLayerControls();
+    void refreshColorControl();
+    void applyCurrentLayer(core::model::LayerId layerId);
+    void applyCurrentColor(core::model::ColorRgb color);
+
+    /// Maps canonical command names (tools::standardCommands) to actions.
+    void registerCommandHandlers();
+    void appendHistory(const QString& line);
+
     void registerToolAction(
         QToolBar* toolbar,
         int iconId,
@@ -110,6 +124,7 @@ private:
 
     core::model::Document document_{};
     core::commands::UndoStack undoStack_{};
+    std::unordered_map<std::string, std::function<void()>> commandHandlers_{};
     CanvasWidget* canvasWidget_{nullptr};
     CommandLineDock* commandDock_{nullptr};
     QLabel* coordsLabel_{nullptr};
@@ -167,22 +182,6 @@ private:
     int polarAnglePresetIndex_{0};
     int isoplaneIndex_{0};
     QString currentAnnoScale_{QStringLiteral("1:1")};
-
-    // 2D Object Snap (OSNAP) flags (defaults match Screenshot 5)
-    bool osnapEndpoint_{true};
-    bool osnapMidpoint_{true};
-    bool osnapCenter_{true};
-    bool osnapGeomCenter_{false};
-    bool osnapNode_{false};
-    bool osnapQuadrant_{false};
-    bool osnapIntersection_{true};
-    bool osnapExtension_{true};
-    bool osnapInsertion_{false};
-    bool osnapPerpendicular_{false};
-    bool osnapTangent_{false};
-    bool osnapNearest_{false};
-    bool osnapApparentInt_{false};
-    bool osnapParallel_{false};
 
     // Status Bar Customization (☰) visibility flags (defaults match Screenshot 1)
     QWidget* statusCoordsGroup_{nullptr};

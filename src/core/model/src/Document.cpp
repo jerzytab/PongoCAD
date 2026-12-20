@@ -545,6 +545,19 @@ bool doesGeometryCrossOrInsideBox(
     );
 }
 
+geometry::BoundingBox searchBounds(const EntityGeometry& geom) noexcept {
+    return std::visit(
+        [](const auto& item) {
+            auto box = item.boundingBox();
+            if constexpr (std::is_same_v<std::decay_t<decltype(item)>, geometry::Arc>) {
+                box.expandToInclude(item.center);
+            }
+            return box;
+        },
+        geom
+    );
+}
+
 Document::Document() {
     layers_ = {
         Layer{LayerId{1}, "0", ColorRgb{230, 235, 242, false}, true, false, false},
@@ -610,6 +623,7 @@ std::string Document::makeUniqueLayerName(std::string_view baseName) const {
 }
 
 LayerId Document::addLayer(std::string name, ColorRgb color) {
+    ++revision_;
     const LayerId id{nextLayerId_++};
     color.byLayer = false;
     layers_.push_back(Layer{id, makeUniqueLayerName(name), color, true, false, false});
@@ -617,6 +631,7 @@ LayerId Document::addLayer(std::string name, ColorRgb color) {
 }
 
 bool Document::updateLayer(const Layer& updated) {
+    ++revision_;
     const auto it = std::find_if(
         layers_.begin(),
         layers_.end(),
@@ -660,6 +675,7 @@ bool Document::canRemoveLayer(LayerId id) const noexcept {
 }
 
 bool Document::removeLayer(LayerId id) {
+    ++revision_;
     if (!canRemoveLayer(id)) {
         return false;
     }
@@ -668,6 +684,7 @@ bool Document::removeLayer(LayerId id) {
 }
 
 void Document::setLayers(std::vector<Layer> newLayers, LayerId newActive) {
+    ++revision_;
     if (newLayers.empty()) {
         return;
     }
@@ -706,13 +723,44 @@ const std::vector<Entity>& Document::entities() const noexcept {
     return entities_;
 }
 
-const Entity* Document::findEntity(EntityId id) const noexcept {
-    const auto it = std::find_if(
+std::vector<Entity>::iterator Document::lowerBound(EntityId id) noexcept {
+    return std::lower_bound(
         entities_.begin(),
         entities_.end(),
-        [id](const Entity& e) { return e.id == id; }
+        id,
+        [](const Entity& e, EntityId key) { return e.id < key; }
     );
-    return (it != entities_.end()) ? &(*it) : nullptr;
+}
+
+std::vector<Entity>::const_iterator Document::lowerBound(EntityId id) const noexcept {
+    return std::lower_bound(
+        entities_.begin(),
+        entities_.end(),
+        id,
+        [](const Entity& e, EntityId key) { return e.id < key; }
+    );
+}
+
+void Document::indexEntity(const Entity& entity) {
+    spatialIndex_.insert(entity.id.value, searchBounds(entity.geometry));
+}
+
+const Entity* Document::findEntity(EntityId id) const noexcept {
+    const auto it = lowerBound(id);
+    return (it != entities_.end() && it->id == id) ? &(*it) : nullptr;
+}
+
+std::vector<const Entity*> Document::queryEntities(const geometry::BoundingBox& area) const {
+    const auto keys = spatialIndex_.query(area);
+    std::vector<const Entity*> result;
+    result.reserve(keys.size());
+    // Keys come back ascending, i.e. in draw order.
+    for (const auto key : keys) {
+        if (const Entity* entity = findEntity(EntityId{key})) {
+            result.push_back(entity);
+        }
+    }
+    return result;
 }
 
 EntityId Document::addEntity(
@@ -720,55 +768,113 @@ EntityId Document::addEntity(
     std::optional<LayerId> layerId,
     std::optional<ColorRgb> color
 ) {
+    ++revision_;
     const EntityId id{nextEntityId_++};
+    // nextEntityId_ exceeds every stored id, so appending keeps the order.
     entities_.push_back(Entity{
         id,
         layerId.value_or(activeLayerId_),
         color.value_or(activeColor_),
         std::move(geometry)
     });
+    indexEntity(entities_.back());
     return id;
 }
 
 void Document::restoreEntity(const Entity& entity) {
-    if (findEntity(entity.id) != nullptr) {
+    restoreEntities(std::span<const Entity>{&entity, 1});
+}
+
+void Document::restoreEntities(std::span<const Entity> restored) {
+    ++revision_;
+    std::vector<Entity> incoming;
+    incoming.reserve(restored.size());
+    for (const auto& entity : restored) {
+        if (findEntity(entity.id) == nullptr) {
+            incoming.push_back(entity);
+        }
+    }
+    if (incoming.empty()) {
         return;
     }
-    entities_.push_back(entity);
-    if (entity.id.value >= nextEntityId_) {
-        nextEntityId_ = entity.id.value + 1;
+    std::sort(incoming.begin(), incoming.end(), [](const Entity& a, const Entity& b) {
+        return a.id < b.id;
+    });
+    incoming.erase(
+        std::unique(incoming.begin(), incoming.end(), [](const Entity& a, const Entity& b) {
+            return a.id == b.id;
+        }),
+        incoming.end()
+    );
+
+    for (const auto& entity : incoming) {
+        indexEntity(entity);
     }
+    nextEntityId_ = std::max(nextEntityId_, incoming.back().id.value + 1);
+
+    const auto middle = static_cast<std::ptrdiff_t>(entities_.size());
+    entities_.insert(
+        entities_.end(),
+        std::make_move_iterator(incoming.begin()),
+        std::make_move_iterator(incoming.end())
+    );
+    std::inplace_merge(
+        entities_.begin(),
+        entities_.begin() + middle,
+        entities_.end(),
+        [](const Entity& a, const Entity& b) { return a.id < b.id; }
+    );
 }
 
 bool Document::updateEntity(const Entity& updated) {
-    const auto it = std::find_if(
-        entities_.begin(),
-        entities_.end(),
-        [id = updated.id](const Entity& e) { return e.id == id; }
-    );
-    if (it == entities_.end()) {
+    ++revision_;
+    const auto it = lowerBound(updated.id);
+    if (it == entities_.end() || it->id != updated.id) {
         return false;
     }
     *it = updated;
+    indexEntity(*it);
     return true;
 }
 
 std::optional<Entity> Document::removeEntity(EntityId id) {
-    const auto it = std::find_if(
-        entities_.begin(),
-        entities_.end(),
-        [id](const Entity& e) { return e.id == id; }
-    );
-    if (it == entities_.end()) {
+    ++revision_;
+    const auto it = lowerBound(id);
+    if (it == entities_.end() || it->id != id) {
         return std::nullopt;
     }
     Entity removed = std::move(*it);
     entities_.erase(it);
+    spatialIndex_.remove(id.value);
+    return removed;
+}
+
+std::vector<Entity> Document::removeEntities(std::span<const EntityId> ids) {
+    ++revision_;
+    std::vector<EntityId> targets{ids.begin(), ids.end()};
+    std::sort(targets.begin(), targets.end());
+
+    std::vector<Entity> removed;
+    std::size_t write = 0;
+    for (std::size_t read = 0; read < entities_.size(); ++read) {
+        if (std::binary_search(targets.begin(), targets.end(), entities_[read].id)) {
+            spatialIndex_.remove(entities_[read].id.value);
+            removed.push_back(std::move(entities_[read]));
+        } else {
+            if (write != read) {
+                entities_[write] = std::move(entities_[read]);
+            }
+            ++write;
+        }
+    }
+    entities_.resize(write);
     return removed;
 }
 
 void Document::clearEntities() noexcept {
+    ++revision_;
     entities_.clear();
+    spatialIndex_.clear();
 }
 
 geometry::BoundingBox Document::computeExtents() const noexcept {

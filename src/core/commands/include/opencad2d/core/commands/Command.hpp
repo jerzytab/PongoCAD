@@ -3,6 +3,7 @@
 #include <opencad2d/core/model/Document.hpp>
 #include <opencad2d/core/model/Entity.hpp>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -147,8 +148,59 @@ private:
     std::string description_;
 };
 
+/// Sets the layer used for newly drawn entities (CLAYER).
+class SetActiveLayerCommand final : public Command {
+public:
+    explicit SetActiveLayerCommand(model::LayerId layerId, std::string cmdDescription = "Warstwa bieżąca");
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::LayerId newLayer_;
+    model::LayerId previousLayer_{};
+    std::string description_;
+};
+
+/// Sets the colour used for newly drawn entities (CECOLOR).
+class SetActiveColorCommand final : public Command {
+public:
+    explicit SetActiveColorCommand(model::ColorRgb color, std::string cmdDescription = "Kolor bieżący");
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::ColorRgb newColor_;
+    model::ColorRgb previousColor_{};
+    std::string description_;
+};
+
+/// Runs several commands as one undo step; undo goes in reverse order.
+class CompositeCommand final : public Command {
+public:
+    explicit CompositeCommand(std::string cmdDescription);
+
+    void add(std::unique_ptr<Command> command);
+    [[nodiscard]] bool empty() const noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<std::unique_ptr<Command>> commands_;
+    std::string description_;
+};
+
 class UndoStack {
 public:
+    /// Called after every execute, undo and redo, so views can refresh.
+    using ChangeListener = std::function<void()>;
+    void setChangeListener(ChangeListener listener);
+
     void executeAndPush(std::unique_ptr<Command> command, model::Document& document);
 
     [[nodiscard]] bool canUndo() const noexcept;
@@ -163,8 +215,11 @@ public:
     void clear() noexcept;
 
 private:
+    void notifyChanged() const;
+
     std::vector<std::unique_ptr<Command>> history_;
     std::size_t currentIndex_{0};
+    ChangeListener changeListener_{};
 };
 
 } // namespace opencad2d::core::commands

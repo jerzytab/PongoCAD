@@ -4,6 +4,19 @@
 
 namespace opencad2d::core::commands {
 
+namespace {
+
+std::vector<model::EntityId> idsOf(const std::vector<model::Entity>& entities) {
+    std::vector<model::EntityId> ids;
+    ids.reserve(entities.size());
+    for (const auto& entity : entities) {
+        ids.push_back(entity.id);
+    }
+    return ids;
+}
+
+} // namespace
+
 AddEntityCommand::AddEntityCommand(
     model::EntityGeometry geometry,
     std::string cmdDescription
@@ -44,18 +57,11 @@ std::string_view RemoveEntitiesCommand::description() const noexcept {
 }
 
 void RemoveEntitiesCommand::execute(model::Document& document) {
-    removedEntities_.clear();
-    for (const auto id : targetIds_) {
-        if (auto removed = document.removeEntity(id)) {
-            removedEntities_.push_back(std::move(*removed));
-        }
-    }
+    removedEntities_ = document.removeEntities(targetIds_);
 }
 
 void RemoveEntitiesCommand::undo(model::Document& document) {
-    for (const auto& entity : removedEntities_) {
-        document.restoreEntity(entity);
-    }
+    document.restoreEntities(removedEntities_);
 }
 
 AddEntitiesCommand::AddEntitiesCommand(
@@ -71,9 +77,7 @@ std::string_view AddEntitiesCommand::description() const noexcept {
 
 void AddEntitiesCommand::execute(model::Document& document) {
     if (!savedEntities_.empty()) {
-        for (const auto& entity : savedEntities_) {
-            document.restoreEntity(entity);
-        }
+        document.restoreEntities(savedEntities_);
     } else {
         savedEntities_.reserve(specs_.size());
         for (const auto& spec : specs_) {
@@ -86,9 +90,7 @@ void AddEntitiesCommand::execute(model::Document& document) {
 }
 
 void AddEntitiesCommand::undo(model::Document& document) {
-    for (const auto& entity : savedEntities_) {
-        document.removeEntity(entity.id);
-    }
+    document.removeEntities(idsOf(savedEntities_));
 }
 
 ModifyEntitiesCommand::ModifyEntitiesCommand(
@@ -130,16 +132,9 @@ std::string_view ReplaceEntitiesCommand::description() const noexcept {
 }
 
 void ReplaceEntitiesCommand::execute(model::Document& document) {
-    removedEntities_.clear();
-    for (const auto id : toRemoveIds_) {
-        if (auto removed = document.removeEntity(id)) {
-            removedEntities_.push_back(std::move(*removed));
-        }
-    }
+    removedEntities_ = document.removeEntities(toRemoveIds_);
     if (!addedEntities_.empty()) {
-        for (const auto& entity : addedEntities_) {
-            document.restoreEntity(entity);
-        }
+        document.restoreEntities(addedEntities_);
     } else {
         addedEntities_.reserve(toAddSpecs_.size());
         for (const auto& spec : toAddSpecs_) {
@@ -152,12 +147,8 @@ void ReplaceEntitiesCommand::execute(model::Document& document) {
 }
 
 void ReplaceEntitiesCommand::undo(model::Document& document) {
-    for (const auto& entity : addedEntities_) {
-        document.removeEntity(entity.id);
-    }
-    for (const auto& entity : removedEntities_) {
-        document.restoreEntity(entity);
-    }
+    document.removeEntities(idsOf(addedEntities_));
+    document.restoreEntities(removedEntities_);
 }
 
 SetLayersCommand::SetLayersCommand(
@@ -185,6 +176,79 @@ void SetLayersCommand::undo(model::Document& document) {
     document.setLayers(beforeLayers_, beforeActive_);
 }
 
+SetActiveLayerCommand::SetActiveLayerCommand(model::LayerId layerId, std::string cmdDescription)
+    : newLayer_{layerId}
+    , description_{std::move(cmdDescription)} {}
+
+std::string_view SetActiveLayerCommand::description() const noexcept {
+    return description_;
+}
+
+void SetActiveLayerCommand::execute(model::Document& document) {
+    previousLayer_ = document.activeLayerId();
+    document.setActiveLayerId(newLayer_);
+}
+
+void SetActiveLayerCommand::undo(model::Document& document) {
+    document.setActiveLayerId(previousLayer_);
+}
+
+SetActiveColorCommand::SetActiveColorCommand(model::ColorRgb color, std::string cmdDescription)
+    : newColor_{color}
+    , description_{std::move(cmdDescription)} {}
+
+std::string_view SetActiveColorCommand::description() const noexcept {
+    return description_;
+}
+
+void SetActiveColorCommand::execute(model::Document& document) {
+    previousColor_ = document.activeColor();
+    document.setActiveColor(newColor_);
+}
+
+void SetActiveColorCommand::undo(model::Document& document) {
+    document.setActiveColor(previousColor_);
+}
+
+CompositeCommand::CompositeCommand(std::string cmdDescription)
+    : description_{std::move(cmdDescription)} {}
+
+void CompositeCommand::add(std::unique_ptr<Command> command) {
+    if (command) {
+        commands_.push_back(std::move(command));
+    }
+}
+
+bool CompositeCommand::empty() const noexcept {
+    return commands_.empty();
+}
+
+std::string_view CompositeCommand::description() const noexcept {
+    return description_;
+}
+
+void CompositeCommand::execute(model::Document& document) {
+    for (auto& command : commands_) {
+        command->execute(document);
+    }
+}
+
+void CompositeCommand::undo(model::Document& document) {
+    for (auto it = commands_.rbegin(); it != commands_.rend(); ++it) {
+        (*it)->undo(document);
+    }
+}
+
+void UndoStack::setChangeListener(ChangeListener listener) {
+    changeListener_ = std::move(listener);
+}
+
+void UndoStack::notifyChanged() const {
+    if (changeListener_) {
+        changeListener_();
+    }
+}
+
 void UndoStack::executeAndPush(std::unique_ptr<Command> command, model::Document& document) {
     if (!command) {
         return;
@@ -198,6 +262,7 @@ void UndoStack::executeAndPush(std::unique_ptr<Command> command, model::Document
     command->execute(document);
     history_.push_back(std::move(command));
     currentIndex_ = history_.size();
+    notifyChanged();
 }
 
 bool UndoStack::canUndo() const noexcept {
@@ -228,6 +293,7 @@ void UndoStack::undo(model::Document& document) {
     }
     --currentIndex_;
     history_[currentIndex_]->undo(document);
+    notifyChanged();
 }
 
 void UndoStack::redo(model::Document& document) {
@@ -236,6 +302,7 @@ void UndoStack::redo(model::Document& document) {
     }
     history_[currentIndex_]->execute(document);
     ++currentIndex_;
+    notifyChanged();
 }
 
 void UndoStack::clear() noexcept {

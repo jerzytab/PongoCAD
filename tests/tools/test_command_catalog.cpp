@@ -1,0 +1,68 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <opencad2d/tools/CommandCatalog.hpp>
+
+#include <set>
+#include <string_view>
+
+using opencad2d::tools::findCommand;
+using opencad2d::tools::standardCommands;
+using opencad2d::tools::suggestCommands;
+
+TEST_CASE("Command catalog resolves every kind of name to the canonical command", "[tools][commands]") {
+    const auto commands = standardCommands();
+
+    REQUIRE(findCommand(commands, "L") != nullptr);
+    CHECK(findCommand(commands, "L")->name == "LINIA");
+    CHECK(findCommand(commands, "LINE")->name == "LINIA");
+    CHECK(findCommand(commands, "LINIA")->name == "LINIA");
+    CHECK(findCommand(commands, "POLYLINE")->name == "PLINIA");
+    CHECK(findCommand(commands, "USUŃ")->name == "WYMAŻ");
+    CHECK(findCommand(commands, "ZE")->name == "ZOOM");
+    CHECK(findCommand(commands, "U")->name == "COFNIJ");
+    CHECK(findCommand(commands, "SELECTALL")->name == "WYBIERZWSZYSTKO");
+
+    CHECK(findCommand(commands, "") == nullptr);
+    CHECK(findCommand(commands, "NIEMA") == nullptr);
+    CHECK(findCommand(commands, "l") == nullptr); // callers upper-case input
+}
+
+TEST_CASE("Command catalog has no alias shared by two commands", "[tools][commands]") {
+    std::set<std::string_view> seen;
+    for (const auto& info : standardCommands()) {
+        std::set<std::string_view> own{info.name, info.shortAlias, info.englishName};
+        for (const auto alias : info.extraAliases) {
+            if (!alias.empty()) {
+                own.insert(alias);
+            }
+        }
+        for (const auto alias : own) {
+            INFO("alias " << alias << " of " << info.name);
+            CHECK(seen.insert(alias).second);
+        }
+    }
+}
+
+TEST_CASE("Command suggestions prefer prefixes and respect the limit", "[tools][commands]") {
+    const auto commands = standardCommands();
+
+    const auto lin = suggestCommands(commands, "LIN", 7);
+    REQUIRE_FALSE(lin.empty());
+    CHECK(lin.front()->name == "LINIA");
+    // PLINIA only contains "LIN", so it comes after the prefix matches.
+    bool sawPlinia = false;
+    for (const auto* info : lin) {
+        if (info->name == "PLINIA") {
+            sawPlinia = true;
+        }
+    }
+    CHECK(sawPlinia);
+
+    CHECK(suggestCommands(commands, "", 7).empty());
+    CHECK(suggestCommands(commands, "W", 3).size() == 3);
+
+    // Hidden commands are never suggested.
+    for (const auto* info : suggestCommands(commands, "COF", 7)) {
+        CHECK(info->name != "COFNIJ");
+    }
+}

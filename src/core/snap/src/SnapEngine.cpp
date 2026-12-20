@@ -158,17 +158,18 @@ SnapResult SnapEngine::findBestSnap(
     };
 
     if (settings_.osnapEnabled && apertureRadiusWorld > 0.0) {
-        std::vector<const model::Entity*> visibleEntities;
-        visibleEntities.reserve(document.entityCount());
-
-        for (const auto& entity : document.entities()) {
-            if (const auto* layer = document.findLayer(entity.layerId)) {
-                if (!layer->visible || layer->frozen) {
-                    continue;
-                }
-            }
-            visibleEntities.push_back(&entity);
-        }
+        // Every snap candidate lies on the entity or at an arc/circle centre,
+        // all covered by searchBounds, and within the aperture of the cursor,
+        // so the aperture square selects every entity that can contribute.
+        const geometry::BoundingBox aperture{
+            cursorWorld - geometry::Vec2{apertureRadiusWorld, apertureRadiusWorld},
+            cursorWorld + geometry::Vec2{apertureRadiusWorld, apertureRadiusWorld}
+        };
+        auto visibleEntities = document.queryEntities(aperture);
+        std::erase_if(visibleEntities, [&document](const model::Entity* entity) {
+            const auto* layer = document.findLayer(entity->layerId);
+            return layer != nullptr && (!layer->visible || layer->frozen);
+        });
 
         // 1. Single-entity OSNAP modes
         for (const auto* entity : visibleEntities) {

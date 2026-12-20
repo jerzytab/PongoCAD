@@ -4,35 +4,32 @@
 #include <opencad2d/core/geometry/Primitives.hpp>
 #include <opencad2d/core/geometry/Vec2.hpp>
 #include <opencad2d/core/model/Document.hpp>
+#include <opencad2d/core/model/SelectionSet.hpp>
 #include <opencad2d/core/snap/SnapEngine.hpp>
+#include <opencad2d/tools/Tool.hpp>
+#include <opencad2d/ui/Viewport.hpp>
 
 #include <QColor>
+#include <QPen>
+#include <QPixmap>
 #include <QPointF>
 #include <QRectF>
+#include <QSize>
 #include <QString>
 #include <QWidget>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
 #include <vector>
 
 class QKeyEvent;
 
 namespace opencad2d::ui {
 
-enum class ActiveDrawTool {
-    None,
-    Line,
-    Polyline,
-    Rectangle,
-    Polygon,
-    Circle,
-    Arc,
-    Move,
-    Copy,
-    Rotate,
-    Scale,
-    Mirror,
-    Offset,
-    Erase
-};
+/// Kept for the UI code; the tools themselves live in the tools module.
+using ActiveDrawTool = tools::ToolKind;
 
 class CanvasWidget final : public QWidget {
     Q_OBJECT
@@ -77,14 +74,17 @@ public:
     void cancelActiveTool();
 
     // Selection & Modify operations (Stage 4)
-    [[nodiscard]] const std::vector<core::model::EntityId>& selectedEntityIds() const noexcept;
+    [[nodiscard]] std::span<const core::model::EntityId> selectedEntityIds() const noexcept;
     [[nodiscard]] bool isEntitySelected(core::model::EntityId id) const noexcept;
     void clearSelection();
     void selectAll();
     void eraseSelection();
     void explodeSelection();
-    void applyLayerToSelection(core::model::LayerId layerId);
-    void applyColorToSelection(core::model::ColorRgb color);
+    /// Undoable change of the selected entities' layer/colour, or nullptr when
+    /// nothing would change. The caller decides how to push it (e.g. merged
+    /// with a change of the current layer into one undo step).
+    [[nodiscard]] std::unique_ptr<core::commands::Command> makeSelectionLayerChange(core::model::LayerId layerId);
+    [[nodiscard]] std::unique_ptr<core::commands::Command> makeSelectionColorChange(core::model::ColorRgb color);
 
     // OSNAP, Grid Snap & Polar Tracking (Stage 6)
     [[nodiscard]] const core::snap::SnapSettings& snapSettings() const noexcept;
@@ -119,11 +119,23 @@ protected:
     void wheelEvent(QWheelEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void leaveEvent(QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
     void drawGrid(QPainter& painter) const;
     void drawEntities(QPainter& painter) const;
+    /// Background, grid and entities from a pixmap, re-rendered only when
+    /// the document, selection, view or size changed.
+    void drawSceneLayer(QPainter& painter);
+    void drawHoverHighlight(QPainter& painter) const;
+    [[nodiscard]] QPen entityPen(const core::model::Entity& entity) const;
+    [[nodiscard]] bool isEntityLayerShown(const core::model::Entity& entity) const noexcept;
+    /// Grip-edit preview and the hovered/active grip (per frame).
     void drawSelectionGrips(QPainter& painter) const;
+    /// Plain grips of the visible selected entities (scene cache).
+    void drawGrips(QPainter& painter) const;
+    void drawGripSquare(QPainter& painter, const core::geometry::Vec2& world, bool hot) const;
+    [[nodiscard]] bool gripsShown() const noexcept;
     void drawSelectionWindow(QPainter& painter) const;
     void drawActiveToolPreview(QPainter& painter) const;
     void drawPolarTrackingGuide(QPainter& painter) const;
@@ -152,19 +164,22 @@ private:
     void submitDynamicInput();
 
     [[nodiscard]] core::geometry::Vec2 effectiveTargetWorldPoint() const noexcept;
-    void handleToolPointCommitted(const core::geometry::Vec2& worldPt);
     bool handleToolTypedInput(const QString& input);
-    void commitEntity(core::model::EntityGeometry geom, const char* description);
+    /// Runs `action` on the active tool and drops the tool once it finishes.
+    void withActiveTool(const std::function<void(tools::Tool&, tools::ToolHost&)>& action);
+    [[nodiscard]] std::unique_ptr<core::commands::Command> makeSelectionChange(
+        const std::function<bool(core::model::Entity&)>& change,
+        const char* description
+    );
 
     [[nodiscard]] std::optional<core::model::EntityId> hitTestEntityAtScreen(
         const QPointF& screenPos
-    ) const noexcept;
+    ) const;
     [[nodiscard]] std::optional<GripHandle> hitTestGripAtScreen(
         const QPointF& screenPos
     ) const;
     void finalizeSelectionWindow(const QPointF& endScreenPos, bool shiftHeld);
     void pruneInvalidSelections();
-    void promptModifyBasePoint();
     [[nodiscard]] bool isPointAcquisitionActive() const noexcept;
     void updateActiveSnap();
 
@@ -175,9 +190,7 @@ private:
     core::model::Document* document_{nullptr};
     core::commands::UndoStack* undoStack_{nullptr};
 
-    core::geometry::Vec2 panOffsetWorld_{50.0, 15.0};
-    double pixelsPerUnit_{2.4};
-    int viewRotationQuarterTurns_{0};
+    Viewport viewport_{};
     bool gridVisible_{true};
     bool orthoEnabled_{false};
     bool paperSpaceMode_{false};
@@ -189,13 +202,27 @@ private:
     QPointF lastMousePos_{};
     QPointF currentMousePos_{};
 
-    ActiveDrawTool activeTool_{ActiveDrawTool::None};
-    std::vector<core::geometry::Vec2> toolPoints_{};
+    class ToolHostAdapter;
+    std::unique_ptr<tools::Tool> tool_{};
+    tools::ToolSettings toolSettings_{};
     bool awaitingToolSelection_{false};
-    double offsetDistance_{15.0};
-    std::optional<core::model::EntityId> offsetTargetId_{};
 
-    std::vector<core::model::EntityId> selectedIds_{};
+    core::model::SelectionSet selection_{};
+
+    struct SceneCacheKey {
+        std::uintptr_t document{0};
+        std::uint64_t documentRevision{0};
+        std::uint64_t selectionRevision{0};
+        std::uint64_t viewRevision{0};
+        QSize size{};
+        int dprPercent{100};
+        bool gridVisible{true};
+        bool gripsShown{false};
+
+        bool operator==(const SceneCacheKey&) const = default;
+    };
+    QPixmap sceneCache_{};
+    std::optional<SceneCacheKey> sceneCacheKey_{};
     std::optional<core::model::EntityId> hoveredEntityId_{};
     std::optional<GripHandle> hoveredGrip_{};
     std::optional<GripHandle> activeGrip_{};

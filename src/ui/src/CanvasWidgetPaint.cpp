@@ -1,0 +1,665 @@
+// CanvasWidget painting: grid, entities, selection, tool previews, snap markers.
+
+#include <opencad2d/ui/CadIcons.hpp>
+#include <opencad2d/ui/CanvasWidget.hpp>
+#include <opencad2d/ui/Theme.hpp>
+
+#include <QContextMenuEvent>
+#include <QCursor>
+#include <QFont>
+#include <QFontMetricsF>
+#include <QKeyEvent>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPen>
+#include <QPolygonF>
+#include <QResizeEvent>
+#include <QStringList>
+#include <QWheelEvent>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace opencad2d::ui {
+
+void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
+    QPainter painter{this};
+
+    if (paperSpaceMode_) {
+        drawPaperSpace(painter);
+        drawPaperSpaceUcsIcon(painter);
+        if ((cursorInside_ || dynamicInputActive_) && !isPanning_) {
+            drawCrosshair(painter);
+        }
+        if (dynamicInputActive_ && !isPanning_) {
+            drawDynamicInput(painter);
+        }
+        return;
+    }
+
+    drawSceneLayer(painter);
+    drawHoverHighlight(painter);
+    drawSelectionGrips(painter);
+    drawSelectionWindow(painter);
+    drawActiveToolPreview(painter);
+    drawPolarTrackingGuide(painter);
+    drawOsnapMarker(painter);
+
+    drawViewportHeader(painter);
+    drawUcsIcon(painter);
+    drawViewCube(painter);
+
+    if ((cursorInside_ || dynamicInputActive_) && !isPanning_ && !hoveringViewCube_) {
+        drawCrosshair(painter);
+    }
+    if (dynamicInputActive_ && !isPanning_) {
+        drawDynamicInput(painter);
+    }
+}
+
+void CanvasWidget::drawGrid(QPainter& painter) const {
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, false);
+
+    const double w = static_cast<double>(width());
+    const double h = static_cast<double>(height());
+    if (w <= 0.0 || h <= 0.0 || viewport_.pixelsPerUnit() <= 0.0) {
+        painter.restore();
+        return;
+    }
+
+    // AutoCAD 2027 adaptive infinite 5x5 grid:
+    // Each major grid cell is subdivided into 5x5 minor cells.
+    // As you zoom out, 5 minor cells merge into 1 minor cell of the next level (factor of 5^k).
+    // As you zoom in, each cell subdivides infinitely into 5x5 smaller cells.
+    const double minorStepWorld = viewport_.gridMinorStep();
+
+    const auto c00 = screenToWorld(QPointF{0.0, 0.0});
+    const auto c10 = screenToWorld(QPointF{w, 0.0});
+    const auto c01 = screenToWorld(QPointF{0.0, h});
+    const auto c11 = screenToWorld(QPointF{w, h});
+
+    const double worldLeft = std::min({c00.x, c10.x, c01.x, c11.x});
+    const double worldRight = std::max({c00.x, c10.x, c01.x, c11.x});
+    const double worldBottom = std::min({c00.y, c10.y, c01.y, c11.y});
+    const double worldTop = std::max({c00.y, c10.y, c01.y, c11.y});
+
+    const auto startIdxX = static_cast<std::int64_t>(std::floor(worldLeft / minorStepWorld));
+    const auto endIdxX = static_cast<std::int64_t>(std::ceil(worldRight / minorStepWorld));
+    const auto startIdxY = static_cast<std::int64_t>(std::floor(worldBottom / minorStepWorld));
+    const auto endIdxY = static_cast<std::int64_t>(std::ceil(worldTop / minorStepWorld));
+
+    const int q = viewport_.quarterTurns();
+    const bool xLinesVertical = (q % 2 == 0);
+
+    const QPen minorPen{QColor{0x27, 0x2e, 0x38}, 1.0};
+    const QPen majorPen{QColor{0x32, 0x3b, 0x47}, 1.0};
+
+    auto drawConstantXLine = [&](double wx) {
+        const QPointF pt = worldToScreen({wx, 0.0});
+        if (xLinesVertical) {
+            const double sx = std::round(pt.x());
+            painter.drawLine(QPointF{sx, 0.0}, QPointF{sx, h});
+        } else {
+            const double sy = std::round(pt.y());
+            painter.drawLine(QPointF{0.0, sy}, QPointF{w, sy});
+        }
+    };
+
+    auto drawConstantYLine = [&](double wy) {
+        const QPointF pt = worldToScreen({0.0, wy});
+        if (xLinesVertical) {
+            const double sy = std::round(pt.y());
+            painter.drawLine(QPointF{0.0, sy}, QPointF{w, sy});
+        } else {
+            const double sx = std::round(pt.x());
+            painter.drawLine(QPointF{sx, 0.0}, QPointF{sx, h});
+        }
+    };
+
+    // 1. Draw Minor Grid Lines (non-multiples of 5)
+    painter.setPen(minorPen);
+    for (std::int64_t ix = startIdxX; ix <= endIdxX; ++ix) {
+        if (ix % 5 == 0) {
+            continue;
+        }
+        drawConstantXLine(static_cast<double>(ix) * minorStepWorld);
+    }
+    for (std::int64_t iy = startIdxY; iy <= endIdxY; ++iy) {
+        if (iy % 5 == 0) {
+            continue;
+        }
+        drawConstantYLine(static_cast<double>(iy) * minorStepWorld);
+    }
+
+    // 2. Draw Major Grid Lines (every 5th line, anchored at World 0,0)
+    painter.setPen(majorPen);
+    for (std::int64_t ix = startIdxX; ix <= endIdxX; ++ix) {
+        if (ix % 5 != 0) {
+            continue;
+        }
+        drawConstantXLine(static_cast<double>(ix) * minorStepWorld);
+    }
+    for (std::int64_t iy = startIdxY; iy <= endIdxY; ++iy) {
+        if (iy % 5 != 0) {
+            continue;
+        }
+        drawConstantYLine(static_cast<double>(iy) * minorStepWorld);
+    }
+
+    // 3. Draw World Origin (0,0) Colored Positive X (Red) and Y (Green) Axes (rotated by q * 90 deg)
+    const QPointF originScreen = worldToScreen({0.0, 0.0});
+    const double ox = std::round(originScreen.x());
+    const double oy = std::round(originScreen.y());
+
+    auto drawPositiveAxisRay = [&](int dirMode, const QColor& color) {
+        // dirMode: 0 = right, 1 = down, 2 = left, 3 = up
+        painter.setPen(QPen{color, 1.0});
+        if (dirMode == 0 && oy >= 0.0 && oy <= h && ox < w) {
+            painter.drawLine(QPointF{std::max(0.0, ox), oy}, QPointF{w, oy});
+        } else if (dirMode == 1 && ox >= 0.0 && ox <= w && oy < h) {
+            painter.drawLine(QPointF{ox, std::max(0.0, oy)}, QPointF{ox, h});
+        } else if (dirMode == 2 && oy >= 0.0 && oy <= h && ox > 0.0) {
+            painter.drawLine(QPointF{0.0, oy}, QPointF{std::min(w, ox), oy});
+        } else if (dirMode == 3 && ox >= 0.0 && ox <= w && oy > 0.0) {
+            painter.drawLine(QPointF{ox, 0.0}, QPointF{ox, std::min(h, oy)});
+        }
+    };
+
+    // For q=0: +X is right (0), +Y is up (3)
+    // For q=1 (90 CW): +X is down (1), +Y is right (0)
+    // For q=2 (180): +X is left (2), +Y is down (1)
+    // For q=3 (90 CCW): +X is up (3), +Y is left (2)
+    drawPositiveAxisRay(q, QColor{0x6e, 0x2c, 0x2f});
+    drawPositiveAxisRay((q + 3) % 4, QColor{0x2b, 0x66, 0x35});
+
+    painter.restore();
+}
+
+void CanvasWidget::drawArcWorld(QPainter& painter, const core::geometry::Arc& arc) const {
+    // Enough segments to keep the chord within kMaxChordErrorPx of the true
+    // arc at the current zoom: tiny arcs get a few, huge arcs up to 256.
+    constexpr double kMaxChordErrorPx = 0.25;
+    const double sweepRad = arc.sweepAngle().radians();
+    const double startRad = arc.startAngle.normalizedTwoPi().radians();
+    const double radiusPx = arc.radius * viewport_.pixelsPerUnit();
+    double stepRad = sweepRad;
+    if (radiusPx > kMaxChordErrorPx) {
+        stepRad = 2.0 * std::acos(1.0 - kMaxChordErrorPx / radiusPx);
+    }
+    const int steps = std::clamp(static_cast<int>(std::ceil(sweepRad / std::max(stepRad, 1e-6))), 2, 256);
+
+    QPolygonF polyline;
+    polyline.reserve(steps + 1);
+    for (int i = 0; i <= steps; ++i) {
+        const double t = static_cast<double>(i) / static_cast<double>(steps);
+        const auto a = core::geometry::Angle::fromRadians(startRad + t * sweepRad);
+        polyline.append(worldToScreen(arc.center + core::geometry::Vec2::fromPolar(arc.radius, a)));
+    }
+    painter.drawPolyline(polyline);
+}
+
+void CanvasWidget::drawEntityGeometry(
+    QPainter& painter,
+    const core::model::EntityGeometry& geom,
+    const QPen& pen
+) const {
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+
+    std::visit(
+        [&](const auto& item) {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, core::geometry::LineSegment>) {
+                painter.drawLine(worldToScreen(item.start), worldToScreen(item.end));
+            } else if constexpr (std::is_same_v<T, core::geometry::Circle>) {
+                const QPointF centerScreen = worldToScreen(item.center);
+                const double rPx = item.radius * viewport_.pixelsPerUnit();
+                painter.drawEllipse(centerScreen, rPx, rPx);
+            } else if constexpr (std::is_same_v<T, core::geometry::Arc>) {
+                drawArcWorld(painter, item);
+            } else if constexpr (std::is_same_v<T, core::geometry::Polyline>) {
+                const std::size_t segCount = item.segmentCount();
+                for (std::size_t i = 0; i < segCount; ++i) {
+                    const auto& v1 = item.vertices[i];
+                    const auto& v2 = item.vertices[(i + 1) % item.vertices.size()];
+                    if (auto arcOpt = core::geometry::bulgeToArc(v1.position, v2.position, v1.bulge)) {
+                        drawArcWorld(painter, *arcOpt);
+                    } else {
+                        painter.drawLine(
+                            worldToScreen(v1.position),
+                            worldToScreen(v2.position)
+                        );
+                    }
+                }
+            }
+        },
+        geom
+    );
+}
+
+QPen CanvasWidget::entityPen(const core::model::Entity& entity) const {
+    const auto rgb = document_->resolveEntityColor(entity);
+    // Cosmetic 1 px: QPainter's fast stroker; wider pens take the slow path.
+    QPen pen{QColor{rgb.r, rgb.g, rgb.b}, 1.0};
+    pen.setCosmetic(true);
+    return pen;
+}
+
+bool CanvasWidget::isEntityLayerShown(const core::model::Entity& entity) const noexcept {
+    const auto* layer = document_->findLayer(entity.layerId);
+    return layer == nullptr || (layer->visible && !layer->frozen);
+}
+
+void CanvasWidget::drawEntities(QPainter& painter) const {
+    if (!document_) {
+        return;
+    }
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    // AutoCAD 2027 selection glow + dashed blue highlight
+    const QPen glowPen{QColor{0x2b, 0x78, 0xe4, 95}, 3.6};
+    QPen selPen{QColor{0x66, 0xb2, 0xff}, 1.5, Qt::DashLine};
+    selPen.setDashPattern({5.0, 3.0});
+
+    // Only what the screen shows, widened by the selection glow width.
+    const auto visible = viewport_.visibleWorldBounds().inflated(viewport_.pixelsToWorld(4.0));
+    for (const auto* entity : document_->queryEntities(visible)) {
+        if (!isEntityLayerShown(*entity)) {
+            continue;
+        }
+        if (selection_.contains(entity->id)) {
+            drawEntityGeometry(painter, entity->geometry, glowPen);
+            drawEntityGeometry(painter, entity->geometry, selPen);
+        } else {
+            drawEntityGeometry(painter, entity->geometry, entityPen(*entity));
+        }
+    }
+
+    painter.restore();
+}
+
+void CanvasWidget::drawHoverHighlight(QPainter& painter) const {
+    if (!document_ || !hoveredEntityId_ || selection_.contains(*hoveredEntityId_)) {
+        return;
+    }
+    const auto* entity = document_->findEntity(*hoveredEntityId_);
+    if (!entity || !isEntityLayerShown(*entity)) {
+        return;
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    const QPen hoverGlow{QColor{0x66, 0xb2, 0xff, 80}, 3.2};
+    drawEntityGeometry(painter, entity->geometry, hoverGlow);
+    drawEntityGeometry(painter, entity->geometry, entityPen(*entity));
+    painter.restore();
+}
+
+void CanvasWidget::drawSceneLayer(QPainter& painter) {
+    const qreal dpr = devicePixelRatioF();
+    const SceneCacheKey key{
+        reinterpret_cast<std::uintptr_t>(document_),
+        document_ ? document_->revision() : 0,
+        selection_.revision(),
+        viewport_.revision(),
+        size(),
+        qRound(dpr * 100.0),
+        gridVisible_,
+        gripsShown()
+    };
+    if (!sceneCacheKey_ || *sceneCacheKey_ != key) {
+        const QSize pixelSize = (QSizeF{size()} * dpr).toSize();
+        if (sceneCache_.size() != pixelSize) {
+            sceneCache_ = QPixmap{pixelSize};
+        }
+        sceneCache_.setDevicePixelRatio(dpr);
+        QPainter cachePainter{&sceneCache_};
+        cachePainter.fillRect(rect(), CadPalette::kCanvasBg);
+        if (gridVisible_) {
+            drawGrid(cachePainter);
+        }
+        drawEntities(cachePainter);
+        drawGrips(cachePainter);
+        sceneCacheKey_ = key;
+    }
+    painter.drawPixmap(0, 0, sceneCache_);
+}
+
+bool CanvasWidget::gripsShown() const noexcept {
+    return document_ != nullptr && !selection_.empty() && !(tool_ && !awaitingToolSelection_);
+}
+
+void CanvasWidget::drawGripSquare(QPainter& painter, const core::geometry::Vec2& world, bool hot) const {
+    constexpr double kGripHalfSize = 3.5;
+    const QPointF gs = worldToScreen(world);
+    const QRectF gripRect{
+        std::round(gs.x()) - kGripHalfSize,
+        std::round(gs.y()) - kGripHalfSize,
+        kGripHalfSize * 2.0,
+        kGripHalfSize * 2.0
+    };
+    if (hot) {
+        painter.setPen(QPen{QColor{0xff, 0xff, 0xff}, 1.0});
+        painter.setBrush(QColor{0xff, 0x45, 0x38});
+    } else {
+        painter.setPen(QPen{QColor{0xc8, 0xe4, 0xff}, 1.0});
+        painter.setBrush(QColor{0x00, 0x78, 0xff});
+    }
+    painter.drawRect(gripRect);
+}
+
+void CanvasWidget::drawGrips(QPainter& painter) const {
+    if (!gripsShown()) {
+        return;
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, false);
+    const auto visible = viewport_.visibleWorldBounds().inflated(viewport_.pixelsToWorld(5.0));
+    for (const auto id : selection_.ids()) {
+        const auto* entity = document_->findEntity(id);
+        if (!entity || !core::model::searchBounds(entity->geometry).intersects(visible)) {
+            continue;
+        }
+        for (const auto& grip : entity->gripPoints()) {
+            drawGripSquare(painter, grip, false);
+        }
+    }
+    painter.restore();
+}
+
+void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
+    if (!gripsShown()) {
+        return;
+    }
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, false);
+
+    // If currently dragging a grip, draw live preview of the modified entity
+    if (activeGrip_.has_value()) {
+        if (const auto* entity = document_->findEntity(activeGrip_->entityId)) {
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            const auto targetWorld = effectiveTargetWorldPoint();
+            const auto previewGeom = core::model::applyGripMove(
+                entity->geometry, activeGrip_->gripIndex, targetWorld
+            );
+            const QPen previewPen{QColor{0xff, 0xb4, 0x54}, 1.5};
+            drawEntityGeometry(painter, previewGeom, previewPen);
+
+            QPen dashPen{QColor{0xf0, 0x9a, 0x3e, 210}, 1.0, Qt::DashLine};
+            dashPen.setDashPattern({5.0, 4.0});
+            painter.setPen(dashPen);
+            const QPointF s1 = worldToScreen(activeGrip_->worldPos);
+            const QPointF s2 = worldToScreen(targetWorld);
+            painter.drawLine(s1, s2);
+
+            const double dist = activeGrip_->worldPos.distanceTo(targetWorld);
+            drawDimensionBadge(
+                painter,
+                (s1 + s2) * 0.5 + QPointF{10.0, -24.0},
+                QStringLiteral("%1").arg(dist, 0, 'f', 4),
+                true
+            );
+            painter.setRenderHint(QPainter::Antialiasing, false);
+        }
+    }
+
+    // The plain grips come from the scene cache; only the hot ones are
+    // drawn per frame.
+    if (hoveredGrip_) {
+        drawGripSquare(painter, hoveredGrip_->worldPos, true);
+    }
+    if (activeGrip_) {
+        drawGripSquare(painter, activeGrip_->worldPos, true);
+    }
+
+    painter.restore();
+}
+
+void CanvasWidget::drawSelectionWindow(QPainter& painter) const {
+    if (!selectionBoxActive_) {
+        return;
+    }
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, false);
+
+    const QPointF p1 = selectionBoxStartScreen_;
+    const QPointF p2 = currentMousePos_;
+    const QRectF boxRect = QRectF{p1, p2}.normalized();
+    const bool isWindowMode = (p2.x() >= p1.x());
+
+    if (isWindowMode) {
+        // AutoCAD Blue Window selection (left-to-right: solid border, translucent blue fill)
+        painter.setPen(QPen{QColor{0x58, 0xa6, 0xff}, 1.0, Qt::SolidLine});
+        painter.setBrush(QColor{0x1e, 0x69, 0xd2, 58});
+    } else {
+        // AutoCAD Green Crossing selection (right-to-left: dashed border, translucent green fill)
+        QPen dashPen{QColor{0x4c, 0xd9, 0x64}, 1.0, Qt::DashLine};
+        dashPen.setDashPattern({4.0, 3.0});
+        painter.setPen(dashPen);
+        painter.setBrush(QColor{0x22, 0xaf, 0x4b, 58});
+    }
+
+    painter.drawRect(boxRect);
+    painter.restore();
+}
+
+void CanvasWidget::drawDimensionBadge(
+    QPainter& painter,
+    const QPointF& screenPos,
+    const QString& text,
+    bool highlightBlue
+) const {
+    painter.save();
+    QFont font{QStringLiteral("Consolas")};
+    font.setPixelSize(11);
+    font.setBold(true);
+    painter.setFont(font);
+
+    const QFontMetricsF fm{font};
+    const double textW = fm.horizontalAdvance(text) + 12.0;
+    const double boxH = 20.0;
+    const QRectF boxRect{screenPos.x(), screenPos.y(), textW, boxH};
+
+    painter.setPen(QPen{highlightBlue ? QColor{0x38, 0x8b, 0xf2} : QColor{0x6c, 0x74, 0x82}, 1.2});
+    painter.setBrush(highlightBlue ? QColor{0x2b, 0x5c, 0x9e, 230} : QColor{0x2d, 0x33, 0x3d, 230});
+    painter.drawRoundedRect(boxRect, 2.0, 2.0);
+
+    painter.setPen(QColor{0xff, 0xff, 0xff});
+    painter.drawText(boxRect, Qt::AlignCenter, text);
+    painter.restore();
+}
+
+void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
+    if (!tool_ || awaitingToolSelection_ || !document_) {
+        return;
+    }
+    const auto preview = tool_->preview(*document_, selection_.ids(), effectiveTargetWorldPoint());
+    if (preview.shapes.empty() && preview.labels.empty()) {
+        return;
+    }
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    const QPen rubberPen{QColor{0xe6, 0xeb, 0xf2}, 1.35};
+    const QPen ghostPen{QColor{0x66, 0xb2, 0xff, 215}, 1.4};
+    QPen guidePen{QColor{0xf0, 0x9a, 0x3e, 210}, 1.0, Qt::DashLine};
+    guidePen.setDashPattern({5.0, 4.0});
+
+    for (const auto& shape : preview.shapes) {
+        const QPen* pen = &rubberPen;
+        if (shape.style == tools::PreviewStyle::Ghost) {
+            pen = &ghostPen;
+        } else if (shape.style == tools::PreviewStyle::Guide) {
+            pen = &guidePen;
+        }
+        drawEntityGeometry(painter, shape.geometry, *pen);
+    }
+    for (const auto& label : preview.labels) {
+        drawDimensionBadge(
+            painter,
+            worldToScreen(label.anchor) + QPointF{label.offsetX, label.offsetY},
+            QString::fromStdString(label.text),
+            label.highlight
+        );
+    }
+
+    painter.restore();
+}
+
+void CanvasWidget::drawPolarTrackingGuide(QPainter& painter) const {
+    if (!polarGuideActive_ || !isPointAcquisitionActive()) {
+        return;
+    }
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    const QPointF baseScreen = worldToScreen(polarGuideBaseWorld_);
+    const auto farWorld = polarGuideBaseWorld_ + core::geometry::Vec2::fromPolar(
+        50000.0 / std::max(viewport_.pixelsPerUnit(), 1e-6),
+        core::geometry::Angle::fromDegrees(polarGuideAngleDeg_)
+    );
+    const QPointF farScreen = worldToScreen(farWorld);
+
+    QPen polarPen{QColor{0x44, 0xd8, 0x5c, 210}, 1.15, Qt::DashLine};
+    polarPen.setDashPattern({6.0, 4.0});
+    painter.setPen(polarPen);
+    painter.drawLine(baseScreen, farScreen);
+
+    const auto targetWorld = effectiveTargetWorldPoint();
+    const double dist = polarGuideBaseWorld_.distanceTo(targetWorld);
+    drawDimensionBadge(
+        painter,
+        currentMousePos_ + QPointF{16.0, 18.0},
+        QStringLiteral("Biegunowe: %1 < %2°")
+            .arg(dist, 0, 'f', 4)
+            .arg(polarGuideAngleDeg_, 0, 'f', 0),
+        false
+    );
+
+    painter.restore();
+}
+
+void CanvasWidget::drawOsnapMarker(QPainter& painter) const {
+    if (!isPointAcquisitionActive() ||
+        !currentSnap_.isValid() ||
+        currentSnap_.type == core::snap::SnapType::Grid) {
+        return;
+    }
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    const QPointF sp = worldToScreen(currentSnap_.point);
+    const double x = sp.x();
+    const double y = sp.y();
+    constexpr double r = 5.5;
+
+    const QColor markerGreen{0x38, 0xe5, 0x4d};
+    painter.setPen(QPen{markerGreen, 1.9});
+    painter.setBrush(Qt::NoBrush);
+
+    switch (currentSnap_.type) {
+        case core::snap::SnapType::None:
+        case core::snap::SnapType::Grid:
+            break;
+
+        case core::snap::SnapType::Endpoint: {
+            painter.drawRect(QRectF{x - r, y - r, r * 2.0, r * 2.0});
+            break;
+        }
+
+        case core::snap::SnapType::Midpoint: {
+            QPolygonF tri;
+            tri << QPointF{x, y - r - 1.0}
+                << QPointF{x - r - 0.5, y + r}
+                << QPointF{x + r + 0.5, y + r};
+            painter.drawPolygon(tri);
+            break;
+        }
+
+        case core::snap::SnapType::Center: {
+            painter.drawEllipse(QPointF{x, y}, r, r);
+            break;
+        }
+
+        case core::snap::SnapType::GeomCenter: {
+            painter.drawEllipse(QPointF{x, y}, r, r);
+            painter.drawLine(QPointF{x - 3.0, y}, QPointF{x + 3.0, y});
+            painter.drawLine(QPointF{x, y - 3.0}, QPointF{x, y + 3.0});
+            break;
+        }
+
+        case core::snap::SnapType::Quadrant: {
+            QPolygonF diamond;
+            diamond << QPointF{x, y - r - 1.0}
+                    << QPointF{x + r + 1.0, y}
+                    << QPointF{x, y + r + 1.0}
+                    << QPointF{x - r - 1.0, y};
+            painter.drawPolygon(diamond);
+            break;
+        }
+
+        case core::snap::SnapType::Intersection: {
+            painter.drawLine(QPointF{x - r, y - r}, QPointF{x + r, y + r});
+            painter.drawLine(QPointF{x - r, y + r}, QPointF{x + r, y - r});
+            break;
+        }
+
+        case core::snap::SnapType::Perpendicular: {
+            painter.drawLine(QPointF{x - r, y - r}, QPointF{x - r, y + r});
+            painter.drawLine(QPointF{x - r, y + r}, QPointF{x + r, y + r});
+            painter.drawLine(QPointF{x - r, y}, QPointF{x, y});
+            painter.drawLine(QPointF{x, y}, QPointF{x, y + r});
+            break;
+        }
+
+        case core::snap::SnapType::Tangent: {
+            painter.drawEllipse(QPointF{x, y + 1.0}, r - 1.0, r - 1.0);
+            painter.drawLine(QPointF{x - r - 1.0, y - r}, QPointF{x + r + 1.0, y - r});
+            break;
+        }
+
+        case core::snap::SnapType::Nearest: {
+            QPolygonF hourglass;
+            hourglass << QPointF{x - r, y - r}
+                      << QPointF{x + r, y - r}
+                      << QPointF{x - r, y + r}
+                      << QPointF{x + r, y + r};
+            painter.drawPolygon(hourglass);
+            break;
+        }
+    }
+
+    // Draw AutoCAD OSNAP tooltip badge next to the green marker
+    const QString label = QString::fromUtf8(core::snap::snapTypePolishName(currentSnap_.type));
+    if (!label.isEmpty()) {
+        QFont font{QStringLiteral("Segoe UI")};
+        font.setPixelSize(11);
+        painter.setFont(font);
+        const QFontMetricsF fm{font};
+        const double badgeW = fm.horizontalAdvance(label) + 12.0;
+        const double badgeH = 19.0;
+        const QRectF badgeRect{x + 11.0, y + 10.0, badgeW, badgeH};
+
+        painter.setPen(QPen{markerGreen, 1.0});
+        painter.setBrush(QColor{0x23, 0x28, 0x30, 235});
+        painter.drawRect(badgeRect);
+
+        painter.setPen(QColor{0xee, 0xf2, 0xf7});
+        painter.drawText(badgeRect, Qt::AlignCenter, label);
+    }
+
+    painter.restore();
+}
+
+} // namespace opencad2d::ui

@@ -1,5 +1,89 @@
 #include <opencad2d/tools/Tool.hpp>
 
+#include "BuiltinTools.hpp"
+
 namespace opencad2d::tools {
-// Base tool anchor
+
+bool Tool::requiresSelection() const noexcept {
+    return false;
+}
+
+void Tool::start(ToolHost& /*host*/) {}
+
+bool Tool::onNumber(ToolHost& /*host*/, double /*value*/, const core::geometry::Vec2& /*cursor*/) {
+    return false;
+}
+
+bool Tool::onKeyword(ToolHost& /*host*/, std::string_view /*keyword*/) {
+    return false;
+}
+
+void Tool::finish(ToolHost& host) {
+    host.prompt("Polecenie:");
+    markFinished();
+}
+
+void Tool::cancel(ToolHost& host) {
+    host.prompt("Polecenie: *Anulowano*");
+    markFinished();
+}
+
+bool Tool::acquiresPoints() const noexcept {
+    return true;
+}
+
+bool Tool::treatsPairAsRelative() const noexcept {
+    return false;
+}
+
+std::optional<core::geometry::Vec2> Tool::trackingBase() const noexcept {
+    return std::nullopt;
+}
+
+ToolPreview Tool::preview(
+    const core::model::Document& /*document*/,
+    std::span<const core::model::EntityId> /*selection*/,
+    const core::geometry::Vec2& /*target*/
+) const {
+    return {};
+}
+
+std::optional<core::geometry::Vec2> Tool::lastPoint() const noexcept {
+    if (points_.empty()) {
+        return std::nullopt;
+    }
+    return points_.back();
+}
+
+bool Tool::isFinished() const noexcept {
+    return finished_;
+}
+
+void Tool::markFinished() noexcept {
+    finished_ = true;
+}
+
+std::unique_ptr<Tool> makeTool(ToolKind kind) {
+    switch (kind) {
+        case ToolKind::None:
+            return nullptr;
+        case ToolKind::Line:
+        case ToolKind::Polyline:
+        case ToolKind::Rectangle:
+        case ToolKind::Polygon:
+        case ToolKind::Circle:
+        case ToolKind::Arc:
+            return detail::makeDrawTool(kind);
+        case ToolKind::Move:
+        case ToolKind::Copy:
+        case ToolKind::Rotate:
+        case ToolKind::Scale:
+        case ToolKind::Mirror:
+        case ToolKind::Offset:
+        case ToolKind::Erase:
+            return detail::makeModifyTool(kind);
+    }
+    return nullptr;
+}
+
 } // namespace opencad2d::tools
