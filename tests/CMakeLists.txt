@@ -79,3 +79,13 @@ target_link_libraries(opencad2d_benchmarks
         Catch2::Catch2WithMain
         opencad2d_warnings
 )
+
+# Developer tool: UI screenshots for visual review (not a test).
+if(TARGET OpenCAD2D::ui)
+    add_executable(opencad2d_ui_snapshot snapshot/ui_snapshot.cpp)
+    target_link_libraries(opencad2d_ui_snapshot PRIVATE OpenCAD2D::ui opencad2d_warnings)
+    set_target_properties(opencad2d_ui_snapshot PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+    if(TARGET opencad2d_app)
+        add_dependencies(opencad2d_ui_snapshot opencad2d_app)
+    endif()
+endif()

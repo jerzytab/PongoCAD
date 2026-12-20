@@ -72,7 +72,7 @@ void addDarkStatusMenuRow(
         "  text-align: left;"
         "}"
         "QPushButton:hover {"
-        "  background-color: #45688e;"
+        "  background-color: #3574f0;"
         "}"
     ));
 
@@ -84,7 +84,7 @@ void addDarkStatusMenuRow(
     checkLbl->setFixedWidth(12);
     checkLbl->setAlignment(Qt::AlignCenter);
     checkLbl->setStyleSheet(QStringLiteral(
-        "color: #d6dce5; font-size: 12px; font-weight: bold; background: transparent; border: none;"
+        "color: #dfe1e5; font-size: 12px; font-weight: bold; background: transparent; border: none;"
     ));
     checkLbl->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     layout->addWidget(checkLbl);
@@ -211,7 +211,7 @@ void MainWindow::showPolarTrackingMenu(QWidget* anchor) {
     for (int i = 0; i < 8; ++i) {
         const QString html = QStringLiteral(
             "<span style='color:#ffffff; font-weight:600;'>%1</span>"
-            "<span style='color:#b8c0cc;'>%2</span>"
+            "<span style='color:#b4b8bf;'>%2</span>"
         ).arg(QString::fromUtf8(kPresets[i].lead), QString::fromUtf8(kPresets[i].rest));
 
         addDarkStatusMenuRow(
@@ -588,8 +588,8 @@ void MainWindow::setupStatusBar() {
     hamburgerBtn->setFixedHeight(22);
     hamburgerBtn->setToolTip(QStringLiteral("Opcje zakładek Model i Układ"));
     hamburgerBtn->setStyleSheet(QStringLiteral(
-        "QToolButton { background: transparent; color: #38a5e0; border: none; padding: 0 6px; font-size: 13px; font-weight: bold; }"
-        "QToolButton:hover { color: #6bc2ff; }"
+        "QToolButton { background: transparent; color: #3574f0; border: none; padding: 0 6px; font-size: 13px; font-weight: bold; }"
+        "QToolButton:hover { color: #548af7; }"
     ));
     connect(hamburgerBtn, &QToolButton::clicked, this, [this, hamburgerBtn]() {
         showLayoutTabsMenu(hamburgerBtn->mapToGlobal(QPoint{0, -310}));
@@ -606,9 +606,9 @@ void MainWindow::setupStatusBar() {
             layoutTabButtons_.push_back(btn);
         } else {
             btn->setStyleSheet(QStringLiteral(
-                "QToolButton { background-color: transparent; color: #cfd4dc;"
+                "QToolButton { background-color: transparent; color: #ced0d6;"
                 " border: none; padding: 0 8px; font-size: 11px; }"
-                "QToolButton:hover { color: #ffffff; background-color: #323842; }"
+                "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
             ));
         }
         connect(btn, &QToolButton::clicked, this, [this, layoutIndex]() {
@@ -634,42 +634,39 @@ void MainWindow::setupStatusBar() {
     rsLayout->setContentsMargins(4, 1, 2, 1);
     rsLayout->setSpacing(1);
 
+    // JetBrains status bar widgets: flat, rounded hover, muted "selected" fill when on.
     const QString statusBtnStyle = QStringLiteral(
         "QToolButton {"
-        "  background-color: #2b3038;"
-        "  color: #dcdfe5;"
-        "  border: 1px solid #3c434f;"
+        "  background-color: transparent;"
+        "  color: #ced0d6;"
+        "  border: none;"
+        "  border-radius: 4px;"
         "  padding: 0 5px;"
         "  font-size: 11px;"
         "}"
         "QToolButton:checked {"
-        "  background-color: #427ab3;"
-        "  color: #ffffff;"
-        "  border: 1px solid #639cd9;"
+        "  background-color: #2e436e;"
+        "  color: #dfe1e5;"
         "}"
         "QToolButton:hover {"
-        "  background-color: #38404c;"
-        "  border: 1px solid #636e7e;"
+        "  background-color: #393b40;"
         "}"
         "QToolButton:checked:hover {"
-        "  background-color: #4c86c2;"
-        "  border: 1px solid #7ab0eb;"
+        "  background-color: #35538f;"
         "}"
     );
 
     const QString statusArrowStyle = QStringLiteral(
         "QToolButton {"
-        "  background-color: #2b3038;"
-        "  color: #cfd4dc;"
-        "  border-top: 1px solid #3c434f;"
-        "  border-right: 1px solid #3c434f;"
-        "  border-bottom: 1px solid #3c434f;"
-        "  border-left: none;"
+        "  background-color: transparent;"
+        "  color: #ced0d6;"
+        "  border: none;"
+        "  border-radius: 4px;"
         "  padding: 0 2px;"
         "  font-size: 9px;"
         "}"
         "QToolButton:hover {"
-        "  background-color: #38404c;"
+        "  background-color: #393b40;"
         "  color: #ffffff;"
         "}"
     );
@@ -728,7 +725,7 @@ void MainWindow::setupStatusBar() {
     coordsLabel_->setFixedHeight(22);
     coordsLabel_->setAlignment(Qt::AlignCenter);
     coordsLabel_->setStyleSheet(QStringLiteral(
-        "background-color: #2b3038; color: #cfd4dc; border: 1px solid #3c434f;"
+        "background-color: #2b2d30; color: #ced0d6; border: 1px solid #43454a;"
         " font-family: 'Consolas', monospace; font-size: 11px; padding: 0 6px;"
     ));
     coordsLayout->addWidget(coordsLabel_);
@@ -752,14 +749,14 @@ void MainWindow::setupStatusBar() {
     ));
     modelBtn->setStyleSheet(QStringLiteral(
         "QToolButton {"
-        "  background-color: #2b3038;"
-        "  color: #dcdfe5;"
-        "  border: 1px solid #3c434f;"
+        "  background-color: #2b2d30;"
+        "  color: #dfe1e5;"
+        "  border: 1px solid #43454a;"
         "  padding: 0 7px;"
         "  font-size: 11px;"
         "}"
         "QToolButton:hover {"
-        "  background-color: #38404c;"
+        "  background-color: #43454a;"
         "  color: #ffffff;"
         "}"
     ));

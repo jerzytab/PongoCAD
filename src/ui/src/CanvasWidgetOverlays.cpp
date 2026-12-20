@@ -32,7 +32,7 @@ void CanvasWidget::drawViewportHeader(QPainter& painter) const {
     QFont font = painter.font();
     font.setPixelSize(11);
     painter.setFont(font);
-    painter.setPen(QColor{0x9d, 0xa5, 0xb4});
+    painter.setPen(QColor{0x9d, 0xa0, 0xa8});
     painter.drawText(
         QPointF{10.0, 18.0},
         QStringLiteral("[-][Góra][Model szkieletowy 2D]")
@@ -70,7 +70,7 @@ void CanvasWidget::drawUcsIcon(QPainter& painter) const {
     const QPointF xEnd{baseX + c * axisLen, baseY + s * axisLen};
     const QPointF yEnd{baseX + s * axisLen, baseY - c * axisLen};
 
-    painter.setPen(QPen{QColor{0xc8, 0xd0, 0xdc}, 1.0});
+    painter.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.0});
 
     // Origin square
     painter.drawRect(QRectF{baseX - 4.0, baseY - 4.0, 8.0, 8.0});
@@ -110,8 +110,8 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
     painter.translate(centerX, centerY);
     painter.rotate(rotDeg);
 
-    painter.setPen(QPen{QColor{0x6f, 0x77, 0x85, hoveringViewCube_ ? 235 : 180}, 1.2});
-    painter.setBrush(QColor{0x4b, 0x52, 0x5e, hoveringViewCube_ ? 195 : 140});
+    painter.setPen(QPen{QColor{0x6f, 0x73, 0x7a, hoveringViewCube_ ? 235 : 180}, 1.2});
+    painter.setBrush(QColor{0x4e, 0x51, 0x57, hoveringViewCube_ ? 195 : 140});
     painter.drawEllipse(QPointF{0.0, 0.0}, outerRadius, outerRadius);
 
     painter.setBrush(CadPalette::kCanvasBg);
@@ -122,7 +122,7 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
     compassFont.setPixelSize(9);
     compassFont.setBold(true);
     painter.setFont(compassFont);
-    painter.setPen(QColor{0xd5, 0xdc, 0xe6});
+    painter.setPen(QColor{0xdf, 0xe1, 0xe5});
 
     painter.drawText(QRectF{-12.0, -outerRadius, 24.0, 12.0}, Qt::AlignCenter, QStringLiteral("PN"));
     painter.drawText(QRectF{-12.0, innerRadius - 1.0, 24.0, 12.0}, Qt::AlignCenter, QStringLiteral("Pd"));
@@ -131,11 +131,11 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
 
     // Center "GÓRA" cube face
     const QRectF cubeRect{-19.0, -19.0, 38.0, 38.0};
-    painter.setPen(QPen{QColor{0x9d, 0xa6, 0xb5}, 1.2});
-    painter.setBrush(QColor{0x6c, 0x73, 0x80, hoveringViewCube_ ? 240 : 210});
+    painter.setPen(QPen{QColor{0x9d, 0xa0, 0xa8}, 1.2});
+    painter.setBrush(QColor{0x6f, 0x73, 0x7a, hoveringViewCube_ ? 240 : 210});
     painter.drawRect(cubeRect);
 
-    painter.setPen(QColor{0x1e, 0x22, 0x29});
+    painter.setPen(QColor{0x1e, 0x1f, 0x22});
     painter.drawText(cubeRect, Qt::AlignCenter, QStringLiteral("GÓRA"));
     painter.restore();
 
@@ -150,11 +150,11 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
         {
             painter.save();
             const QColor fillCol = leftHovered
-                ? QColor{0x58, 0xa6, 0xff, 245}
-                : QColor{0x74, 0x7d, 0x8c, 220};
+                ? QColor{0x35, 0x74, 0xf0, 245}
+                : QColor{0x6f, 0x73, 0x7a, 220};
             const QColor strokeCol = leftHovered
                 ? QColor{0xff, 0xff, 0xff}
-                : QColor{0xb8, 0xc2, 0xd1};
+                : QColor{0xb4, 0xb8, 0xbf};
 
             const QPointF c = leftBtn.center();
             QPainterPath path;
@@ -178,11 +178,11 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
         {
             painter.save();
             const QColor fillCol = rightHovered
-                ? QColor{0x58, 0xa6, 0xff, 245}
-                : QColor{0x74, 0x7d, 0x8c, 220};
+                ? QColor{0x35, 0x74, 0xf0, 245}
+                : QColor{0x6f, 0x73, 0x7a, 220};
             const QColor strokeCol = rightHovered
                 ? QColor{0xff, 0xff, 0xff}
-                : QColor{0xb8, 0xc2, 0xd1};
+                : QColor{0xb4, 0xb8, 0xbf};
 
             const QPointF c = rightBtn.center();
             QPainterPath path;
@@ -205,15 +205,15 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
 
     // "GUW" dropdown pill below compass
     const QRectF guwRect{centerX - 19.0, centerY + outerRadius + 6.0, 38.0, 14.0};
-    painter.setPen(QPen{QColor{0x6c, 0x73, 0x80}, 1.0});
-    painter.setBrush(QColor{0x55, 0x5c, 0x68, 190});
+    painter.setPen(QPen{QColor{0x6f, 0x73, 0x7a}, 1.0});
+    painter.setBrush(QColor{0x5a, 0x5d, 0x63, 190});
     painter.drawRoundedRect(guwRect, 2.0, 2.0);
 
     QFont guwFont = painter.font();
     guwFont.setPixelSize(8);
     guwFont.setBold(false);
     painter.setFont(guwFont);
-    painter.setPen(QColor{0xdc, 0xe2, 0xec});
+    painter.setPen(QColor{0xdf, 0xe1, 0xe5});
     painter.drawText(guwRect, Qt::AlignCenter, QStringLiteral("GUW ▾"));
 
     painter.restore();
@@ -226,8 +226,8 @@ void CanvasWidget::drawPaperSpace(QPainter& painter) const {
     const double w = static_cast<double>(width());
     const double h = static_cast<double>(height());
 
-    // 1. Medium-grey Paper Space pasteboard background (Screenshot: #828282)
-    painter.fillRect(rect(), QColor{0x82, 0x82, 0x82});
+    // 1. Medium-grey Paper Space pasteboard background (Screenshot: #868a91)
+    painter.fillRect(rect(), QColor{0x86, 0x8a, 0x91});
 
     if (w <= 0.0 || h <= 0.0) {
         painter.restore();
@@ -248,13 +248,13 @@ void CanvasWidget::drawPaperSpace(QPainter& painter) const {
 
     // Subtle drop shadow behind the white paper sheet
     painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor{0x50, 0x50, 0x50, 140});
+    painter.setBrush(QColor{0x4e, 0x51, 0x57, 140});
     painter.drawRect(paperRect.translated(4.0, 4.0));
-    painter.setBrush(QColor{0x64, 0x64, 0x64, 100});
+    painter.setBrush(QColor{0x5a, 0x5d, 0x63, 100});
     painter.drawRect(paperRect.translated(2.0, 2.0));
 
     // White sheet fill
-    painter.setPen(QPen{QColor{0x5e, 0x5e, 0x5e}, 1.0});
+    painter.setPen(QPen{QColor{0x5a, 0x5d, 0x63}, 1.0});
     painter.setBrush(QColor{0xff, 0xff, 0xff});
     painter.drawRect(paperRect);
 
@@ -267,7 +267,7 @@ void CanvasWidget::drawPaperSpace(QPainter& painter) const {
         paperW - 2.0 * marginX,
         paperH - 2.0 * marginY
     };
-    QPen dashPen{QColor{0x8c, 0x8c, 0x8c}, 1.0, Qt::DashLine};
+    QPen dashPen{QColor{0x86, 0x8a, 0x91}, 1.0, Qt::DashLine};
     dashPen.setDashPattern({4.0, 4.0});
     painter.setPen(dashPen);
     painter.setBrush(Qt::NoBrush);
@@ -289,7 +289,7 @@ void CanvasWidget::drawPaperSpace(QPainter& painter) const {
         const double stepY = vpH / static_cast<double>(kMinorRows);
 
         // Minor grid lines
-        painter.setPen(QPen{QColor{0xdc, 0xdc, 0xdc}, 1.0});
+        painter.setPen(QPen{QColor{0xdf, 0xe1, 0xe5}, 1.0});
         for (int col = 1; col < kMinorCols; ++col) {
             if (col % 5 == 0) {
                 continue;
@@ -306,7 +306,7 @@ void CanvasWidget::drawPaperSpace(QPainter& painter) const {
         }
 
         // Major grid lines (every 5th line)
-        painter.setPen(QPen{QColor{0xb5, 0xb5, 0xb5}, 1.0});
+        painter.setPen(QPen{QColor{0xb4, 0xb8, 0xbf}, 1.0});
         for (int col = 5; col < kMinorCols; col += 5) {
             if (col == 5) {
                 continue; // Drawn as Red vertical axis below
@@ -325,7 +325,7 @@ void CanvasWidget::drawPaperSpace(QPainter& painter) const {
         painter.drawLine(QPointF{redAxisX, vpTop}, QPointF{redAxisX, vpTop + vpH});
 
         // Viewport dark border (top, left, right, and bottom-left segment before redAxisX)
-        painter.setPen(QPen{QColor{0x2b, 0x2b, 0x2b}, 1.0});
+        painter.setPen(QPen{QColor{0x2b, 0x2d, 0x30}, 1.0});
         painter.drawLine(QPointF{vpLeft, vpTop}, QPointF{vpLeft + vpW, vpTop});
         painter.drawLine(QPointF{vpLeft, vpTop}, QPointF{vpLeft, vpTop + vpH});
         painter.drawLine(QPointF{vpLeft + vpW, vpTop}, QPointF{vpLeft + vpW, vpTop + vpH});
@@ -335,7 +335,7 @@ void CanvasWidget::drawPaperSpace(QPainter& painter) const {
         painter.setPen(QPen{QColor{0x3d, 0x99, 0x4b}, 1.2});
         painter.drawLine(QPointF{redAxisX, vpTop + vpH}, QPointF{vpLeft + vpW, vpTop + vpH});
     } else {
-        painter.setPen(QPen{QColor{0x2b, 0x2b, 0x2b}, 1.0});
+        painter.setPen(QPen{QColor{0x2b, 0x2d, 0x30}, 1.0});
         painter.setBrush(Qt::NoBrush);
         painter.drawRect(viewportRect);
     }
@@ -392,7 +392,7 @@ void CanvasWidget::drawCrosshair(QPainter& painter) const {
     const double pickboxHalf = 4.0;
 
     const QColor crosshairColor = paperSpaceMode_
-        ? QColor{0x1e, 0x22, 0x28}
+        ? QColor{0x1e, 0x1f, 0x22}
         : QColor{0xe6, 0xeb, 0xf2};
     painter.setPen(QPen{crosshairColor, 1.0});
     painter.setBrush(Qt::NoBrush);
@@ -458,7 +458,7 @@ void CanvasWidget::drawDynamicInput(QPainter& painter) {
     const QRectF textFieldRect{baseX + 24.0, baseY, boxW - 24.0, inputH};
 
     painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor{0x38, 0x3f, 0x4b});
+    painter.setBrush(QColor{0x39, 0x3b, 0x40});
     painter.drawRect(badgeRect);
 
     const QPixmap cmdPix = CadIcons::icon(CadIconId::CommandLineIcon, 14).pixmap(14, 14);
@@ -471,7 +471,7 @@ void CanvasWidget::drawDynamicInput(QPainter& painter) {
     painter.setBrush(QColor{0xff, 0xff, 0xff});
     painter.drawRect(textFieldRect);
 
-    painter.setPen(QPen{QColor{0x38, 0x8b, 0xf2}, 1.5});
+    painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.5});
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(inputBoxRect);
 
@@ -479,7 +479,7 @@ void CanvasWidget::drawDynamicInput(QPainter& painter) {
     inputFont.setPixelSize(12);
     inputFont.setBold(true);
     painter.setFont(inputFont);
-    painter.setPen(QColor{0x18, 0x1a, 0x1f});
+    painter.setPen(QColor{0x1e, 0x1f, 0x22});
 
     const QRectF textDrawRect = textFieldRect.adjusted(6.0, 0.0, -6.0, 0.0);
     painter.drawText(textDrawRect, Qt::AlignLeft | Qt::AlignVCenter, dynamicInputText_);
@@ -488,7 +488,7 @@ void CanvasWidget::drawDynamicInput(QPainter& painter) {
     const QFontMetricsF fm{inputFont};
     const double textW = fm.horizontalAdvance(dynamicInputText_);
     const double caretX = std::min(textDrawRect.x() + textW + 1.5, textDrawRect.right() - 2.0);
-    painter.setPen(QPen{QColor{0x2f, 0x65, 0xca}, 1.5});
+    painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.5});
     painter.drawLine(QPointF{caretX, baseY + 4.0}, QPointF{caretX, baseY + inputH - 4.0});
 
     // 2. Autocomplete Suggestions Dropdown List below the input box
@@ -496,7 +496,7 @@ void CanvasWidget::drawDynamicInput(QPainter& painter) {
         const double listTop = baseY + inputH + 2.0;
         const QRectF listRect{baseX, listTop, boxW, listH};
 
-        painter.setPen(QPen{QColor{0x7b, 0x82, 0x8f}, 1.0});
+        painter.setPen(QPen{QColor{0x86, 0x8a, 0x91}, 1.0});
         painter.setBrush(QColor{0xf2, 0xf4, 0xf7});
         painter.drawRect(listRect);
 
@@ -510,8 +510,8 @@ void CanvasWidget::drawDynamicInput(QPainter& painter) {
 
             const bool isSelected = (static_cast<int>(i) == dynamicSelectedIndex_);
             if (isSelected) {
-                painter.setPen(QPen{QColor{0x38, 0x8b, 0xf2}, 1.0});
-                painter.setBrush(QColor{0xd2, 0xe4, 0xfc});
+                painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.0});
+                painter.setBrush(QColor{0xdf, 0xe1, 0xe5});
                 painter.drawRect(item.itemRect.adjusted(1.0, 1.0, -1.0, -1.0));
             }
 
@@ -527,7 +527,7 @@ void CanvasWidget::drawDynamicInput(QPainter& painter) {
             // Command label
             rowFont.setBold(isSelected);
             painter.setFont(rowFont);
-            painter.setPen(QColor{0x18, 0x1a, 0x1f});
+            painter.setPen(QColor{0x1e, 0x1f, 0x22});
             painter.drawText(
                 QRectF{baseX + 28.0, rowY, boxW - 34.0, rowH},
                 Qt::AlignLeft | Qt::AlignVCenter,

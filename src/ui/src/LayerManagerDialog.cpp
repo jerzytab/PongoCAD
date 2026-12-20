@@ -86,13 +86,13 @@ constexpr std::array<AciColor, 9> kAciPalette{{
     QPixmap pix = makePixmap();
     QPainter p{&pix};
     p.setRenderHint(QPainter::Antialiasing, true);
-    const QColor glass = on ? QColor{0xf5, 0xd0, 0x3b} : QColor{0x4c, 0x5d, 0x80};
+    const QColor glass = on ? QColor{0xf5, 0xd0, 0x3b} : QColor{0x2e, 0x43, 0x6e};
     const QColor outline = on ? QColor{0xb8, 0x8d, 0x0b} : QColor{0x2f, 0x3a, 0x52};
     p.setPen(QPen{outline, 1.0});
     p.setBrush(glass);
     p.drawEllipse(QPointF{8.0, 6.5}, 4.6, 4.6);
-    p.setBrush(QColor{0x9a, 0xa2, 0xb0});
-    p.setPen(QPen{QColor{0x5e, 0x66, 0x73}, 0.8});
+    p.setBrush(QColor{0x9d, 0xa0, 0xa8});
+    p.setPen(QPen{QColor{0x5a, 0x5d, 0x63}, 0.8});
     p.drawRect(QRectF{6.0, 10.5, 4.0, 3.5});
     return QIcon{pix};
 }
@@ -103,7 +103,7 @@ constexpr std::array<AciColor, 9> kAciPalette{{
     p.setRenderHint(QPainter::Antialiasing, true);
     if (frozen) {
         // Blue snowflake
-        p.setPen(QPen{QColor{0x6c, 0xb6, 0xff}, 1.4});
+        p.setPen(QPen{QColor{0x54, 0x8a, 0xf7}, 1.4});
         for (int i = 0; i < 3; ++i) {
             const double a = static_cast<double>(i) * 3.14159265358979 / 3.0;
             const double dx = std::cos(a) * 6.0;
@@ -131,8 +131,8 @@ constexpr std::array<AciColor, 9> kAciPalette{{
     QPixmap pix = makePixmap();
     QPainter p{&pix};
     p.setRenderHint(QPainter::Antialiasing, true);
-    const QColor body = locked ? QColor{0xe0, 0xa8, 0x2e} : QColor{0xa9, 0xb1, 0xbe};
-    p.setPen(QPen{QColor{0x6f, 0x77, 0x84}, 1.4});
+    const QColor body = locked ? QColor{0xe0, 0xa8, 0x2e} : QColor{0xb4, 0xb8, 0xbf};
+    p.setPen(QPen{QColor{0x6f, 0x73, 0x7a}, 1.4});
     p.setBrush(Qt::NoBrush);
     QPainterPath shackle;
     if (locked) {
@@ -162,8 +162,8 @@ constexpr std::array<AciColor, 9> kAciPalette{{
         p.drawLine(QPointF{6.5, 12.0}, QPointF{13.0, 4.0});
     } else {
         // Small "layer sheet" glyph
-        p.setPen(QPen{QColor{0x7c, 0x86, 0x96}, 1.0});
-        p.setBrush(QColor{0x3a, 0x41, 0x4d});
+        p.setPen(QPen{QColor{0x86, 0x8a, 0x91}, 1.0});
+        p.setBrush(QColor{0x43, 0x45, 0x4a});
         QPolygonF sheet;
         sheet << QPointF{2.0, 9.0} << QPointF{8.0, 6.0} << QPointF{14.0, 9.0} << QPointF{8.0, 12.0};
         p.drawPolygon(sheet);
@@ -174,55 +174,55 @@ constexpr std::array<AciColor, 9> kAciPalette{{
 QString dialogStyleSheet() {
     return QStringLiteral(R"(
         QDialog {
-            background-color: #2b2f36;
-            color: #e4e7ec;
+            background-color: #2b2d30;
+            color: #dfe1e5;
             font-family: 'Segoe UI', sans-serif;
             font-size: 12px;
         }
-        QLabel { color: #e4e7ec; background: transparent; }
+        QLabel { color: #dfe1e5; background: transparent; }
         QLineEdit {
-            background-color: #1e2228;
-            color: #e4e7ec;
-            border: 1px solid #4a515d;
+            background-color: #1e1f22;
+            color: #dfe1e5;
+            border: 1px solid #4e5157;
             padding: 3px 6px;
         }
-        QLineEdit:focus { border: 1px solid #388bf2; }
+        QLineEdit:focus { border: 1px solid #3574f0; }
         QPushButton {
-            background-color: #3a414c;
+            background-color: #43454a;
             color: #eef2f7;
-            border: 1px solid #4f5866;
+            border: 1px solid #5a5d63;
             padding: 4px 14px;
             min-height: 20px;
         }
-        QPushButton:hover { background-color: #45688e; border-color: #5d8cc0; }
-        QPushButton:pressed { background-color: #2f5679; }
-        QPushButton:disabled { color: #7c8492; background-color: #33383f; }
+        QPushButton:hover { background-color: #3574f0; border-color: #3574f0; }
+        QPushButton:pressed { background-color: #2e436e; }
+        QPushButton:disabled { color: #868a91; background-color: #393b40; }
         QPushButton#toolBtn {
             padding: 3px 8px;
             text-align: left;
         }
         QTableWidget {
-            background-color: #22262c;
-            alternate-background-color: #262b32;
-            color: #e4e7ec;
-            gridline-color: #333a44;
-            border: 1px solid #3c434f;
-            selection-background-color: #336e96;
+            background-color: #2b2d30;
+            alternate-background-color: #2b2d30;
+            color: #dfe1e5;
+            gridline-color: #393b40;
+            border: 1px solid #43454a;
+            selection-background-color: #2e436e;
             selection-color: #ffffff;
         }
         QHeaderView::section {
-            background-color: #343a44;
-            color: #d5dbe4;
+            background-color: #393b40;
+            color: #dfe1e5;
             border: none;
-            border-right: 1px solid #262a30;
-            border-bottom: 1px solid #262a30;
+            border-right: 1px solid #2b2d30;
+            border-bottom: 1px solid #2b2d30;
             padding: 4px 6px;
             font-weight: 600;
         }
         QTableWidget QLineEdit {
-            background-color: #ffffff;
-            color: #181a1f;
-            border: 1px solid #388bf2;
+            background-color: #2b2d30;
+            color: #dfe1e5;
+            border: 1px solid #3574f0;
         }
     )");
 }
@@ -359,7 +359,7 @@ void LayerManagerDialog::buildUi() {
     // --- Bottom row: status + OK / Anuluj / Zastosuj ---------------------------------
     auto* bottomRow = new QHBoxLayout{};
     statusLabel_ = new QLabel{this};
-    statusLabel_->setStyleSheet(QStringLiteral("color: #9da6b5;"));
+    statusLabel_->setStyleSheet(QStringLiteral("color: #9da0a8;"));
     bottomRow->addWidget(statusLabel_);
     bottomRow->addStretch();
 
@@ -711,9 +711,9 @@ void LayerManagerDialog::showColorMenu(int row) {
 
     QMenu menu{this};
     menu.setStyleSheet(QStringLiteral(
-        "QMenu { background-color: #323842; color: #e4e7ec; border: 1px solid #525a68; }"
+        "QMenu { background-color: #393b40; color: #dfe1e5; border: 1px solid #5a5d63; }"
         "QMenu::item { padding: 4px 18px 4px 8px; }"
-        "QMenu::item:selected { background-color: #336e96; }"
+        "QMenu::item:selected { background-color: #2e436e; }"
     ));
 
     for (std::size_t i = 0; i < kAciPalette.size(); ++i) {

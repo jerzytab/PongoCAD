@@ -85,9 +85,9 @@ int colorComboIndexFor(const core::model::ColorRgb& color) {
 QString darkPopupMenuStyleSheet() {
     return QStringLiteral(R"(
         QMenu {
-            background-color: #323842;
-            color: #e4e7ec;
-            border: 1px solid #525a68;
+            background-color: #393b40;
+            color: #dfe1e5;
+            border: 1px solid #5a5d63;
             padding: 4px 0px;
             font-family: 'Segoe UI', sans-serif;
             font-size: 12px;
@@ -97,19 +97,19 @@ QString darkPopupMenuStyleSheet() {
         }
         QMenu::item {
             padding: 4px 20px 4px 6px;
-            color: #e4e7ec;
+            color: #dfe1e5;
             background-color: transparent;
         }
         QMenu::item:selected {
-            background-color: #336e96;
+            background-color: #2e436e;
             color: #ffffff;
         }
         QMenu::item:disabled {
-            color: #7c8492;
+            color: #868a91;
         }
         QMenu::separator {
             height: 1px;
-            background: #474f5c;
+            background: #4e5157;
             margin: 4px 1px;
         }
     )");
@@ -120,7 +120,7 @@ MainWindow::MainWindow(QWidget* parent)
     : QMainWindow{parent} {
     setWindowTitle(QStringLiteral("MicroCAD  2D Practice Drawings.dwg"));
     resize(1440, 860);
-    setStyleSheet(Theme::autoCad2027StyleSheet());
+    // The style sheet is application-wide: Theme::apply() in main().
 
     setDockOptions(
         QMainWindow::AnimatedDocks |
@@ -243,19 +243,19 @@ QString MainWindow::formatRichToolTip(
     const QString& commandName
 ) {
     QString html = QStringLiteral(
-        "<div style='max-width: 310px; color: #353535;'>"
-        "<div style='font-weight: bold; font-size: 12px; color: #262626; margin-bottom: 6px;'>%1</div>"
+        "<div style='max-width: 310px; color: #393b40;'>"
+        "<div style='font-weight: bold; font-size: 12px; color: #1e1f22; margin-bottom: 6px;'>%1</div>"
         "<div style='font-size: 12px; margin-bottom: 8px;'>%2</div>"
     ).arg(title.toHtmlEscaped(), summary.toHtmlEscaped());
 
     if (!details.isEmpty()) {
         html += QStringLiteral(
-            "<div style='font-size: 11px; color: #4a4a4a; line-height: 1.35;'>%1</div>"
+            "<div style='font-size: 11px; color: #43454a; line-height: 1.35;'>%1</div>"
         ).arg(details.toHtmlEscaped());
     }
     if (!commandName.isEmpty()) {
         html += QStringLiteral(
-            "<div style='font-size: 10px; color: #6e6e6e; margin-top: 6px;'>Polecenie: <b>%1</b></div>"
+            "<div style='font-size: 10px; color: #6f737a; margin-top: 6px;'>Polecenie: <b>%1</b></div>"
         ).arg(commandName.toHtmlEscaped());
     }
     html += QStringLiteral("</div>");
@@ -286,19 +286,17 @@ void MainWindow::switchToStartTab() {
 
     const QString activeTabStyle = QStringLiteral(
         "QToolButton {"
-        "  background-color: #363b42;"
-        "  color: #ffffff;"
-        "  font-weight: bold;"
-        "  border-top: 2px solid #388bf2;"
-        "  border-left: 1px solid #494f59;"
-        "  border-right: 1px solid #494f59;"
+        "  background-color: #2b2d30;"
+        "  color: #dfe1e5;"
+        "  font-weight: normal;"
+        "  border: none; border-bottom: 2px solid #3574f0;"
         "  padding: 0 12px;"
-        "  font-size: 11px;"
+        "  font-size: 12px;"
         "}"
     );
     const QString inactiveTabStyle = QStringLiteral(
-        "QToolButton { background-color: #262b33; color: #9da5b4; border: none; padding: 0 10px; font-size: 11px; }"
-        "QToolButton:hover { color: #ffffff; background-color: #2f3540; }"
+        "QToolButton { background-color: #2b2d30; color: #9da0a8; border: none; padding: 0 10px; font-size: 11px; }"
+        "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
     );
 
     if (startTabBtn_) {
@@ -344,19 +342,17 @@ void MainWindow::switchToDrawingTab(int docIndex) {
 
     const QString activeTabStyle = QStringLiteral(
         "QToolButton {"
-        "  background-color: #363b42;"
-        "  color: #ffffff;"
-        "  font-weight: bold;"
-        "  border-top: 2px solid #388bf2;"
-        "  border-left: 1px solid #494f59;"
-        "  border-right: 1px solid #494f59;"
+        "  background-color: #2b2d30;"
+        "  color: #dfe1e5;"
+        "  font-weight: normal;"
+        "  border: none; border-bottom: 2px solid #3574f0;"
         "  padding: 0 10px;"
-        "  font-size: 11px;"
+        "  font-size: 12px;"
         "}"
     );
     const QString inactiveTabStyle = QStringLiteral(
-        "QToolButton { background-color: #262b33; color: #9da5b4; border: none; padding: 0 10px; font-size: 11px; }"
-        "QToolButton:hover { color: #ffffff; background-color: #2f3540; }"
+        "QToolButton { background-color: #2b2d30; color: #9da0a8; border: none; padding: 0 10px; font-size: 11px; }"
+        "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
     );
 
     if (startTabBtn_) {
@@ -405,12 +401,10 @@ void MainWindow::switchToLayoutTab(int layoutIndex) {
 
     const QString activeLayoutStyle = QStringLiteral(
         "QToolButton {"
-        "  background-color: #3d4450;"
-        "  color: #ffffff;"
-        "  font-weight: bold;"
-        "  border-top: 2px solid #4ba3e3;"
-        "  border-left: 1px solid #525967;"
-        "  border-right: 1px solid #525967;"
+        "  background-color: #2b2d30;"
+        "  color: #dfe1e5;"
+        "  font-weight: normal;"
+        "  border-top: 2px solid #3574f0;"
         "  border-bottom: none;"
         "  padding: 0 10px;"
         "  font-size: 11px;"
@@ -419,14 +413,14 @@ void MainWindow::switchToLayoutTab(int layoutIndex) {
     const QString inactiveLayoutStyle = QStringLiteral(
         "QToolButton {"
         "  background-color: transparent;"
-        "  color: #cfd4dc;"
+        "  color: #ced0d6;"
         "  border: none;"
         "  padding: 0 8px;"
         "  font-size: 11px;"
         "}"
         "QToolButton:hover {"
         "  color: #ffffff;"
-        "  background-color: #323842;"
+        "  background-color: #393b40;"
         "}"
     );
 
@@ -498,7 +492,7 @@ void MainWindow::setupCentralWorkspace() {
     auto* docTabsBar = new QWidget{wrapper};
     docTabsBar->setFixedHeight(26);
     docTabsBar->setStyleSheet(QStringLiteral(
-        "background-color: #1f2329; border-bottom: 1px solid #353a42;"
+        "background-color: #1e1f22; border-bottom: 1px solid #393b40;"
     ));
     auto* tabsLayout = new QHBoxLayout{docTabsBar};
     tabsLayout->setContentsMargins(6, 0, 6, 0);
@@ -506,7 +500,7 @@ void MainWindow::setupCentralWorkspace() {
 
     auto* menuBtn = new QToolButton{docTabsBar};
     menuBtn->setText(QStringLiteral("☰"));
-    menuBtn->setStyleSheet(QStringLiteral("color: #b0b7c3; border: none; padding: 2px 6px;"));
+    menuBtn->setStyleSheet(QStringLiteral("color: #b4b8bf; border: none; padding: 2px 6px;"));
     connect(menuBtn, &QToolButton::clicked, this, [this, menuBtn]() {
         QMenu m{this};
         m.setStyleSheet(darkPopupMenuStyleSheet());
@@ -570,7 +564,7 @@ void MainWindow::setupCentralWorkspace() {
         QStringLiteral("Tworzy nową zakładkę dokumentu na podstawie domyślnego szablonu.")
     ));
     newDocPlus->setFixedSize(22, 22);
-    newDocPlus->setStyleSheet(QStringLiteral("color: #cfd4dc; font-size: 14px; border: none;"));
+    newDocPlus->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 14px; border: none;"));
     connect(newDocPlus, &QToolButton::clicked, this, [this]() {
         switchToDrawingTab(0);
         recordCommand(QStringLiteral("NOWY"));
@@ -647,7 +641,7 @@ void MainWindow::setupCentralWorkspace() {
     });
 
     auto* cornerBox = new QWidget{drawingPageWidget_};
-    cornerBox->setStyleSheet(QStringLiteral("background-color: #dcdfe4;"));
+    cornerBox->setStyleSheet(QStringLiteral("background-color: #2b2d30;"));
 
     grid->addWidget(canvasWidget_, 0, 0);
     grid->addWidget(vScroll, 0, 1);

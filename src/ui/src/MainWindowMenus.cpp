@@ -432,8 +432,8 @@ void MainWindow::showApplicationMenu() {
     popup->setAttribute(Qt::WA_DeleteOnClose, true);
     popup->setFixedSize(620, 560);
     popup->setStyleSheet(QStringLiteral(
-        "QDialog { background-color: #2f343d; border: 1px solid #555d6b; }"
-        "QLabel { color: #e4e7ec; font-family: 'Segoe UI', sans-serif; }"
+        "QDialog { background-color: #393b40; border: 1px solid #5a5d63; }"
+        "QLabel { color: #dfe1e5; font-family: 'Segoe UI', sans-serif; }"
     ));
 
     auto* mainLayout = new QVBoxLayout{popup};
@@ -447,9 +447,9 @@ void MainWindow::showApplicationMenu() {
     searchEdit->setFixedSize(410, 26);
     searchEdit->setStyleSheet(QStringLiteral(
         "QLineEdit {"
-        "  background-color: #363c46;"
+        "  background-color: #393b40;"
         "  color: #ffffff;"
-        "  border: 1px solid #4ba3ff;"
+        "  border: 1px solid #3574f0;"
         "  padding: 2px 8px;"
         "  font-size: 12px;"
         "}"
@@ -458,14 +458,14 @@ void MainWindow::showApplicationMenu() {
     mainLayout->addLayout(topSearchRow);
 
     auto* centerFrame = new QFrame{popup};
-    centerFrame->setStyleSheet(QStringLiteral("QFrame { border: 1px solid #454c59; }"));
+    centerFrame->setStyleSheet(QStringLiteral("QFrame { border: 1px solid #4e5157; }"));
     auto* colsLayout = new QHBoxLayout{centerFrame};
     colsLayout->setContentsMargins(0, 0, 0, 0);
     colsLayout->setSpacing(0);
 
     auto* leftCol = new QWidget{centerFrame};
     leftCol->setFixedWidth(185);
-    leftCol->setStyleSheet(QStringLiteral("background-color: #2b3038; border-right: 1px solid #454c59;"));
+    leftCol->setStyleSheet(QStringLiteral("background-color: #2b2d30; border-right: 1px solid #4e5157;"));
     auto* leftLayout = new QVBoxLayout{leftCol};
     leftLayout->setContentsMargins(4, 8, 4, 8);
     leftLayout->setSpacing(2);
@@ -480,10 +480,10 @@ void MainWindow::showApplicationMenu() {
         btn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         btn->setStyleSheet(QStringLiteral(
             "QToolButton {"
-            "  background: transparent; color: #e4e7ec; border: none;"
+            "  background: transparent; color: #dfe1e5; border: none;"
             "  text-align: left; padding-left: 6px; font-size: 12px;"
             "}"
-            "QToolButton:hover { background-color: #3d4654; color: #ffffff; }"
+            "QToolButton:hover { background-color: #43454a; color: #ffffff; }"
         ));
         connect(btn, &QToolButton::clicked, popup, [this, popup, cmd]() {
             popup->close();
@@ -501,7 +501,7 @@ void MainWindow::showApplicationMenu() {
 
     auto* sep1 = new QFrame{leftCol};
     sep1->setFrameShape(QFrame::HLine);
-    sep1->setStyleSheet(QStringLiteral("color: #454c59;"));
+    sep1->setStyleSheet(QStringLiteral("color: #4e5157;"));
     leftLayout->addWidget(sep1);
 
     addAppMenuRow(CadIconId::Publish, QStringLiteral("Opublikuj"), QStringLiteral("OPUBLIKUJ"), true);
@@ -510,24 +510,24 @@ void MainWindow::showApplicationMenu() {
 
     auto* sep2 = new QFrame{leftCol};
     sep2->setFrameShape(QFrame::HLine);
-    sep2->setStyleSheet(QStringLiteral("color: #454c59;"));
+    sep2->setStyleSheet(QStringLiteral("color: #4e5157;"));
     leftLayout->addWidget(sep2);
 
     addAppMenuRow(CadIconId::LayerDelete, QStringLiteral("Zamknij"), QStringLiteral("ZAMKNIJ"), true);
     leftLayout->addStretch();
 
     auto* rightCol = new QWidget{centerFrame};
-    rightCol->setStyleSheet(QStringLiteral("background-color: #363c46; border: none;"));
+    rightCol->setStyleSheet(QStringLiteral("background-color: #393b40; border: none;"));
     auto* rightLayout = new QVBoxLayout{rightCol};
     rightLayout->setContentsMargins(14, 12, 14, 12);
     rightLayout->setSpacing(8);
 
     auto* headerLabel = new QLabel{QStringLiteral("📄  Najnowsze dokumenty"), rightCol};
-    headerLabel->setStyleSheet(QStringLiteral("font-size: 12px; font-weight: bold; color: #e4e7ec;"));
+    headerLabel->setStyleSheet(QStringLiteral("font-size: 12px; font-weight: bold; color: #dfe1e5;"));
     rightLayout->addWidget(headerLabel);
 
     auto* subHeaderLabel = new QLabel{QStringLiteral("Według listy uporządkowanej ▾"), rightCol};
-    subHeaderLabel->setStyleSheet(QStringLiteral("font-size: 11px; color: #b8c0cc; margin-bottom: 6px;"));
+    subHeaderLabel->setStyleSheet(QStringLiteral("font-size: 11px; color: #b4b8bf; margin-bottom: 6px;"));
     rightLayout->addWidget(subHeaderLabel);
 
     const QStringList recentFiles{
@@ -547,8 +547,8 @@ void MainWindow::showApplicationMenu() {
         rowBtn->setFixedHeight(28);
         rowBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         rowBtn->setStyleSheet(QStringLiteral(
-            "QToolButton { background: transparent; color: #e4e7ec; border: none; text-align: left; font-size: 12px; }"
-            "QToolButton:hover { background-color: #464e5c; color: #ffffff; }"
+            "QToolButton { background: transparent; color: #dfe1e5; border: none; text-align: left; font-size: 12px; }"
+            "QToolButton:hover { background-color: #4e5157; color: #ffffff; }"
         ));
         connect(rowBtn, &QToolButton::clicked, popup, [this, popup, fileName]() {
             popup->close();
@@ -569,10 +569,10 @@ void MainWindow::showApplicationMenu() {
 
     const QString bottomBtnStyle = QStringLiteral(
         "QPushButton {"
-        "  background-color: #3a404a; color: #e4e7ec; border: 1px solid #6c7482;"
+        "  background-color: #43454a; color: #dfe1e5; border: 1px solid #6f737a;"
         "  padding: 4px 12px; font-size: 12px;"
         "}"
-        "QPushButton:hover { background-color: #48505e; border: 1px solid #8c96a8; }"
+        "QPushButton:hover { background-color: #4e5157; border: 1px solid #9da0a8; }"
     );
 
     auto* optionsBtn = new QPushButton{QStringLiteral("Opcje"), popup};
@@ -1298,7 +1298,7 @@ void MainWindow::setupMenuBar() {
     searchCollapseBtn_->setFixedSize(16, 20);
     searchCollapseBtn_->setToolTip(QStringLiteral("Zwiń / rozwiń pole wyszukiwania"));
     searchCollapseBtn_->setStyleSheet(QStringLiteral(
-        "QToolButton { color: #cfd4dc; border: none; font-size: 11px; }"
+        "QToolButton { color: #ced0d6; border: none; font-size: 11px; }"
         "QToolButton:hover { color: #ffffff; }"
     ));
     rightLayout->addWidget(searchCollapseBtn_);
@@ -1309,9 +1309,9 @@ void MainWindow::setupMenuBar() {
     searchEdit_->setFixedHeight(20);
     searchEdit_->setStyleSheet(QStringLiteral(
         "QLineEdit {"
-        "  background-color: #464c58;"
-        "  color: #e4e7ec;"
-        "  border: 1px solid #58606e;"
+        "  background-color: #4e5157;"
+        "  color: #dfe1e5;"
+        "  border: 1px solid #5a5d63;"
         "  padding: 1px 6px;"
         "  font-style: italic;"
         "  font-size: 11px;"
@@ -1346,8 +1346,8 @@ void MainWindow::setupMenuBar() {
     signInBtn->setFixedHeight(20);
     signInBtn->setToolTip(QStringLiteral("Zaloguj się do konta Autodesk"));
     signInBtn->setStyleSheet(QStringLiteral(
-        "QToolButton { background: transparent; color: #dcdfe5; border: none; padding: 0 6px; font-size: 11px; }"
-        "QToolButton:hover { color: #ffffff; background-color: #363c46; }"
+        "QToolButton { background: transparent; color: #dfe1e5; border: none; padding: 0 6px; font-size: 11px; }"
+        "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
     ));
     connect(signInBtn, &QToolButton::clicked, this, [this]() {
         recordCommand(QStringLiteral("ZALOGUJ"));
@@ -1357,7 +1357,7 @@ void MainWindow::setupMenuBar() {
     auto* sepLine1 = new QFrame{rightCorner};
     sepLine1->setFrameShape(QFrame::VLine);
     sepLine1->setFixedHeight(14);
-    sepLine1->setStyleSheet(QStringLiteral("color: #464c58; margin: 0 2px;"));
+    sepLine1->setStyleSheet(QStringLiteral("color: #4e5157; margin: 0 2px;"));
     rightLayout->addWidget(sepLine1);
 
     auto* appStoreBtn = new QToolButton{rightCorner};
@@ -1365,8 +1365,8 @@ void MainWindow::setupMenuBar() {
     appStoreBtn->setFixedHeight(20);
     appStoreBtn->setToolTip(QStringLiteral("Sklep Autodesk App Store"));
     appStoreBtn->setStyleSheet(QStringLiteral(
-        "QToolButton { background: transparent; color: #cfd4dc; border: none; padding: 0 4px; font-size: 11px; }"
-        "QToolButton:hover { color: #ffffff; background-color: #363c46; }"
+        "QToolButton { background: transparent; color: #ced0d6; border: none; padding: 0 4px; font-size: 11px; }"
+        "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
     ));
     connect(appStoreBtn, &QToolButton::clicked, this, [this]() {
         recordCommand(QStringLiteral("APPSTORE"));
@@ -1376,7 +1376,7 @@ void MainWindow::setupMenuBar() {
     auto* sepLine = new QFrame{rightCorner};
     sepLine->setFrameShape(QFrame::VLine);
     sepLine->setFixedHeight(16);
-    sepLine->setStyleSheet(QStringLiteral("color: #464c58; margin: 0 4px;"));
+    sepLine->setStyleSheet(QStringLiteral("color: #4e5157; margin: 0 4px;"));
     rightLayout->addWidget(sepLine);
 
     helpDropdownButton_ = new QToolButton{rightCorner};

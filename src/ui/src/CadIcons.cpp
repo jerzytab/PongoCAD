@@ -12,19 +12,19 @@ namespace opencad2d::ui {
 
 namespace {
 
-constexpr QColor kGeomWhite{0xec, 0xf1, 0xf8};
-constexpr QColor kGeomShadow{0x3b, 0x44, 0x54};
-constexpr QColor kPaperFill{0xf4, 0xf6, 0xfa};
-constexpr QColor kPaperBorder{0x5a, 0x65, 0x78};
-constexpr QColor kAccentCyan{0x2b, 0xb8, 0xff};
-constexpr QColor kAccentBlue{0x1e, 0x78, 0xd6};
-constexpr QColor kAccentGold{0xf5, 0xb0, 0x25};
-constexpr QColor kAccentRed{0xd9, 0x38, 0x3a};
-constexpr QColor kAccentGreen{0x3c, 0xc4, 0x6c};
+constexpr QColor kGeomWhite{0xce, 0xd0, 0xd6};
+constexpr QColor kGeomShadow{0xce, 0xd0, 0xd6};
+constexpr QColor kPaperFill{0x2b, 0x2d, 0x30};
+constexpr QColor kPaperBorder{0xce, 0xd0, 0xd6};
+constexpr QColor kAccentCyan{0x54, 0x8a, 0xf7};
+constexpr QColor kAccentBlue{0x54, 0x8a, 0xf7};
+constexpr QColor kAccentGold{0xf2, 0xc5, 0x5c};
+constexpr QColor kAccentRed{0xdb, 0x5c, 0x5c};
+constexpr QColor kAccentGreen{0x5f, 0xb8, 0x65};
 
 void drawVertex(QPainter& p, double x, double y, const QColor& fill = kAccentBlue) {
     p.save();
-    p.setPen(QPen{QColor{0x18, 0x20, 0x2c}, 0.7});
+    p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 0.7});
     p.setBrush(fill);
     p.drawRect(QRectF{x - 1.8, y - 1.8, 3.6, 3.6});
     p.restore();
@@ -35,11 +35,9 @@ void drawContrastedLine(
     QPointF a,
     QPointF b,
     const QColor& color = kGeomWhite,
-    double width = 1.5
+    double width = 1.3
 ) {
     p.save();
-    p.setPen(QPen{kGeomShadow, width + 1.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
-    p.drawLine(a, b);
     p.setPen(QPen{color, width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
     p.drawLine(a, b);
     p.restore();
@@ -72,7 +70,7 @@ void drawLayerStackBase(QPainter& p) {
             QPointF{9.5, yOffset + 3.0}
         });
     };
-    drawPlane(12.5, QColor{0xc2, 0xcc, 0xdc});
+    drawPlane(12.5, QColor{0x39, 0x3b, 0x40});
     drawPlane(8.0, kPaperFill);
 }
 
@@ -108,19 +106,29 @@ QIcon CadIcons::icon(CadIconId id, int size) {
     p.setRenderHint(QPainter::Antialiasing, true);
     p.scale(static_cast<double>(size) / 20.0, static_cast<double>(size) / 20.0);
 
-    const QPen geomPen{kGeomWhite, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin};
-    const QPen shadowPen{kGeomShadow, 2.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin};
+    const QPen geomPen{kGeomWhite, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin};
+    const QPen shadowPen{QColor{Qt::transparent}, 2.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin};
     const QPen cyanPen{kAccentCyan, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin};
 
     switch (id) {
         case CadIconId::AppLogoA: {
-            p.setPen(QPen{QColor{0x90, 0x18, 0x1a}, 1.0});
-            p.setBrush(kAccentRed);
-            p.drawRoundedRect(QRectF{2.0, 2.0, 16.0, 16.0}, 3.0, 3.0);
-            p.setPen(QPen{Qt::white, 2.1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
-            p.drawLine(QPointF{5.5, 15.5}, QPointF{10.0, 4.5});
-            p.drawLine(QPointF{10.0, 4.5}, QPointF{14.5, 15.5});
-            p.drawLine(QPointF{7.2, 11.8}, QPointF{12.8, 11.8});
+            // JetBrains-style product logo: gradient tile with the "MC" abbreviation.
+            QLinearGradient tile{QPointF{1.0, 19.0}, QPointF{19.0, 1.0}};
+            tile.setColorAt(0.0, QColor{0x35, 0x74, 0xf0});
+            tile.setColorAt(0.55, QColor{0x7b, 0x5c, 0xf0});
+            tile.setColorAt(1.0, QColor{0xe0, 0x5c, 0xb0});
+            p.setPen(Qt::NoPen);
+            p.setBrush(tile);
+            p.drawRoundedRect(QRectF{1.0, 1.0, 18.0, 18.0}, 4.5, 4.5);
+            QFont f = p.font();
+            f.setFamilies({QStringLiteral("Segoe UI"), QStringLiteral("Inter")});
+            f.setPixelSize(8);
+            f.setWeight(QFont::Black);
+            p.setFont(f);
+            p.setPen(Qt::white);
+            p.drawText(QRectF{1.0, 1.5, 18.0, 17.0}, Qt::AlignCenter, QStringLiteral("MC"));
+            p.setPen(QPen{Qt::white, 1.4, Qt::SolidLine, Qt::FlatCap});
+            p.drawLine(QPointF{4.5, 15.6}, QPointF{9.5, 15.6});
             break;
         }
         case CadIconId::NewFile: {
@@ -128,13 +136,13 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             break;
         }
         case CadIconId::OpenFile: {
-            p.setPen(QPen{QColor{0x6c, 0x53, 0x28}, 1.1});
-            p.setBrush(QColor{0xf2, 0xc7, 0x6e});
+            p.setPen(QPen{QColor{0xf2, 0xc5, 0x5c}, 1.1});
+            p.setBrush(QColor{0xf2, 0xc5, 0x5c});
             p.drawPolygon(QPolygonF{
                 QPointF{2.5, 5.5}, QPointF{7.5, 5.5}, QPointF{9.0, 7.0},
                 QPointF{16.5, 7.0}, QPointF{16.5, 16.0}, QPointF{2.5, 16.0}
             });
-            p.setBrush(QColor{0xff, 0xdf, 0x94});
+            p.setBrush(QColor{0xf2, 0xc5, 0x5c});
             p.drawPolygon(QPolygonF{
                 QPointF{2.5, 16.0}, QPointF{4.5, 9.5}, QPointF{18.0, 9.5}, QPointF{16.5, 16.0}
             });
@@ -142,14 +150,14 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::SaveFile:
         case CadIconId::SaveAsFile: {
-            p.setPen(QPen{QColor{0x36, 0x45, 0x5c}, 1.1});
-            p.setBrush(QColor{0x6e, 0x84, 0xa3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.1});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7});
             p.drawRoundedRect(QRectF{3.0, 3.0, 14.0, 14.0}, 1.5, 1.5);
             p.setBrush(kPaperFill);
             p.drawRect(QRectF{5.5, 3.0, 9.0, 5.5});
             p.drawRect(QRectF{5.0, 11.0, 10.0, 6.0});
             if (id == CadIconId::SaveAsFile) {
-                p.setPen(QPen{QColor{0x80, 0x50, 0x10}, 1.0});
+                p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.0});
                 p.setBrush(kAccentGold);
                 p.drawPolygon(QPolygonF{
                     QPointF{11.0, 16.0}, QPointF{16.5, 10.5}, QPointF{18.5, 12.5}, QPointF{13.0, 18.0}
@@ -161,7 +169,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         case CadIconId::PlotterMgr: {
             drawPaperSheet(p, 6.0, 2.0, 8.0, 6.0);
             p.setPen(QPen{kPaperBorder, 1.1});
-            p.setBrush(QColor{0x9a, 0xa4, 0xb5});
+            p.setBrush(QColor{0x43, 0x45, 0x4a});
             p.drawRoundedRect(QRectF{3.0, 7.5, 14.0, 6.5}, 1.5, 1.5);
             p.setBrush(kPaperFill);
             p.drawRect(QRectF{5.5, 12.0, 9.0, 5.5});
@@ -170,7 +178,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         case CadIconId::PrintPreview: {
             drawPaperSheet(p, 3.5, 2.5, 11.0, 14.0);
             p.setPen(QPen{kAccentBlue, 1.5});
-            p.setBrush(QColor{0x96, 0xd8, 0xff, 160});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7, 160});
             p.drawEllipse(QPointF{12.5, 12.0}, 3.8, 3.8);
             p.setPen(QPen{kGeomShadow, 2.0, Qt::SolidLine, Qt::RoundCap});
             p.drawLine(QPointF{15.2, 14.8}, QPointF{18.0, 17.5});
@@ -196,7 +204,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         case CadIconId::ETransmit:
         case CadIconId::GeoLocation: {
             p.setPen(QPen{kAccentBlue, 1.2});
-            p.setBrush(QColor{0x5c, 0xb8, 0xff});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7});
             p.drawEllipse(QPointF{10.0, 10.0}, 6.5, 6.5);
             p.setBrush(kAccentGreen);
             p.drawEllipse(QPointF{8.5, 8.5}, 3.0, 2.2);
@@ -415,7 +423,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::DrawDonut: {
             p.setPen(QPen{kGeomShadow, 1.2});
-            p.setBrush(QColor{0xc2, 0xcc, 0xdc});
+            p.setBrush(QColor{0x39, 0x3b, 0x40});
             p.drawEllipse(QPointF{10.0, 10.0}, 6.8, 6.8);
             p.setBrush(kPaperFill);
             p.drawEllipse(QPointF{10.0, 10.0}, 3.0, 3.0);
@@ -577,7 +585,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::SearchMagnifier: {
             p.setPen(QPen{kGeomWhite, 1.6});
-            p.setBrush(QColor{0x55, 0x5d, 0x6b});
+            p.setBrush(QColor{0xce, 0xd0, 0xd6});
             p.drawEllipse(QPointF{8.5, 8.5}, 5.2, 5.2);
             p.setPen(QPen{kAccentGold, 2.0, Qt::SolidLine, Qt::RoundCap});
             p.drawLine(QPointF{12.5, 12.5}, QPointF{17.0, 17.0});
@@ -609,20 +617,20 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         case CadIconId::PasteClip:
         case CadIconId::PasteBlock:
         case CadIconId::PasteSpecial: {
-            p.setPen(QPen{QColor{0x6b, 0x4c, 0x2b}, 1.1});
-            p.setBrush(QColor{0xc4, 0x9a, 0x6c});
+            p.setPen(QPen{QColor{0xf2, 0xc5, 0x5c}, 1.1});
+            p.setBrush(QColor{0xe0, 0x88, 0x55});
             p.drawRoundedRect(QRectF{3.0, 3.5, 11.0, 13.5}, 1.5, 1.5);
-            p.setBrush(QColor{0x8a, 0x94, 0xa6});
+            p.setBrush(QColor{0x6f, 0x73, 0x7a});
             p.drawRect(QRectF{6.0, 2.0, 5.0, 2.5});
             drawPaperSheet(p, 7.5, 6.5, 9.5, 11.0);
             break;
         }
         case CadIconId::SelectAll: {
-            p.setPen(QPen{QColor{0x1f, 0x7a, 0x3f}, 1.2});
+            p.setPen(QPen{QColor{0x5f, 0xb8, 0x65}, 1.2});
             p.setBrush(kAccentGreen);
             p.drawRect(QRectF{3.5, 3.5, 11.5, 11.5});
             p.setPen(QPen{kGeomShadow, 1.3});
-            p.setBrush(Qt::white);
+            p.setBrush(kPaperFill);
             p.drawPolygon(QPolygonF{
                 QPointF{11.0, 11.0}, QPointF{11.0, 17.5}, QPointF{13.5, 15.5}, QPointF{16.5, 16.5}
             });
@@ -642,7 +650,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             break;
         }
         case CadIconId::MatchProperties: {
-            p.setPen(QPen{QColor{0x7a, 0x4e, 0x1d}, 1.8, Qt::SolidLine, Qt::RoundCap});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.8, Qt::SolidLine, Qt::RoundCap});
             p.drawLine(QPointF{4.0, 16.0}, QPointF{11.0, 9.0});
             p.setPen(Qt::NoPen);
             p.setBrush(kAccentGold);
@@ -678,7 +686,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::ZoomRealtime: {
             p.setPen(QPen{kPaperBorder, 1.4});
-            p.setBrush(QColor{0xb8, 0xe2, 0xff, 160});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7, 160});
             p.drawEllipse(QPointF{8.5, 8.5}, 5.0, 5.0);
             p.setPen(QPen{kGeomShadow, 2.0, Qt::SolidLine, Qt::RoundCap});
             p.drawLine(QPointF{12.2, 12.2}, QPointF{16.5, 16.5});
@@ -691,14 +699,14 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{2.5, 2.5, 11.0, 9.5});
             p.setPen(QPen{kPaperBorder, 1.4});
-            p.setBrush(QColor{0xb8, 0xe2, 0xff, 180});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7, 180});
             p.drawEllipse(QPointF{12.5, 12.5}, 4.0, 4.0);
             p.drawLine(QPointF{15.3, 15.3}, QPointF{18.0, 18.0});
             break;
         }
         case CadIconId::ZoomPrevious: {
             p.setPen(QPen{kPaperBorder, 1.4});
-            p.setBrush(QColor{0xb8, 0xe2, 0xff, 180});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7, 180});
             p.drawEllipse(QPointF{8.5, 8.5}, 4.8, 4.8);
             p.drawLine(QPointF{12.0, 12.0}, QPointF{16.0, 16.0});
             drawContrastedLine(p, QPointF{11.0, 8.5}, QPointF{6.5, 8.5}, kAccentGold, 1.5);
@@ -725,7 +733,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             f.setPixelSize(12);
             f.setBold(true);
             p.setFont(f);
-            p.setPen(QColor{0x25, 0x2c, 0x38});
+            p.setPen(QColor{0xce, 0xd0, 0xd6});
             p.drawText(QRectF{0.0, 0.0, 20.0, 20.0}, Qt::AlignCenter, QStringLiteral("?"));
             break;
         }
@@ -746,7 +754,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         case CadIconId::Redraw:
         case CadIconId::ModErase: {
             p.save();
-            p.setPen(QPen{QColor{0x5a, 0x45, 0x20}, 1.1});
+            p.setPen(QPen{QColor{0xf2, 0xc5, 0x5c}, 1.1});
             p.setBrush(kAccentGold);
             p.drawPolygon(QPolygonF{
                 QPointF{5.0, 14.0}, QPointF{12.5, 4.5}, QPointF{16.0, 7.5}, QPointF{8.5, 17.0}
@@ -761,7 +769,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::SteeringWheels: {
             p.setPen(QPen{kPaperBorder, 1.3});
-            p.setBrush(QColor{0xd8, 0xe0, 0xec});
+            p.setBrush(QColor{0x39, 0x3b, 0x40});
             p.drawEllipse(QPointF{10.0, 10.0}, 7.0, 7.0);
             p.setBrush(kAccentBlue);
             p.drawEllipse(QPointF{10.0, 10.0}, 2.8, 2.8);
@@ -783,7 +791,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::CreateCamera: {
             p.setPen(QPen{kPaperBorder, 1.2});
-            p.setBrush(QColor{0xd0, 0xd7, 0xe3});
+            p.setBrush(QColor{0x39, 0x3b, 0x40});
             p.drawRoundedRect(QRectF{3.0, 6.0, 14.0, 10.0}, 2.0, 2.0);
             p.setBrush(kAccentBlue);
             p.drawEllipse(QPointF{10.0, 11.0}, 3.0, 3.0);
@@ -793,49 +801,49 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::Hide3D: {
             p.setPen(QPen{kPaperBorder, 1.1});
-            p.setBrush(QColor{0xc8, 0xd0, 0xdc});
+            p.setBrush(QColor{0x39, 0x3b, 0x40});
             p.drawRect(QRectF{4.5, 7.5, 11.0, 9.0});
             p.setBrush(kAccentCyan);
             p.drawEllipse(QPointF{10.0, 5.5}, 3.0, 2.0);
             break;
         }
         case CadIconId::DwgRef: {
-            drawFileBadge(p, QStringLiteral("DWG"), QColor{0x1e, 0x5c, 0xa8});
+            drawFileBadge(p, QStringLiteral("DWG"), QColor{0x54, 0x8a, 0xf7});
             break;
         }
         case CadIconId::DwfUnderlay: {
-            drawFileBadge(p, QStringLiteral("DWF"), QColor{0x8c, 0x26, 0x26});
+            drawFileBadge(p, QStringLiteral("DWF"), QColor{0xdb, 0x5c, 0x5c});
             break;
         }
         case CadIconId::DgnUnderlay: {
-            drawFileBadge(p, QStringLiteral("DGN"), QColor{0x3c, 0x6e, 0x47});
+            drawFileBadge(p, QStringLiteral("DGN"), QColor{0x5f, 0xb8, 0x65});
             break;
         }
         case CadIconId::Import3ds: {
-            drawFileBadge(p, QStringLiteral("3DS"), QColor{0x2b, 0x54, 0x7e});
+            drawFileBadge(p, QStringLiteral("3DS"), QColor{0x54, 0x8a, 0xf7});
             break;
         }
         case CadIconId::ImportSat: {
-            drawFileBadge(p, QStringLiteral("SAT"), QColor{0x3a, 0x4b, 0x63});
+            drawFileBadge(p, QStringLiteral("SAT"), QColor{0x54, 0x8a, 0xf7});
             break;
         }
         case CadIconId::ImportDxb: {
-            drawFileBadge(p, QStringLiteral("DXB"), QColor{0x7a, 0x28, 0x28});
+            drawFileBadge(p, QStringLiteral("DXB"), QColor{0xdb, 0x5c, 0x5c});
             break;
         }
         case CadIconId::ImportWmf: {
-            drawFileBadge(p, QStringLiteral("WMF"), QColor{0x4b, 0x56, 0x68});
+            drawFileBadge(p, QStringLiteral("WMF"), QColor{0xce, 0xd0, 0xd6});
             break;
         }
         case CadIconId::RasterImage: {
             p.setPen(QPen{kPaperBorder, 1.1});
-            p.setBrush(QColor{0x48, 0xa8, 0xf0});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7});
             p.drawRect(QRectF{3.0, 3.5, 14.0, 13.0});
             p.setBrush(kAccentGreen);
             p.drawPolygon(QPolygonF{
                 QPointF{3.5, 16.0}, QPointF{8.5, 10.5}, QPointF{13.0, 14.0}, QPointF{16.5, 11.5}, QPointF{16.5, 16.0}
             });
-            p.setBrush(Qt::white);
+            p.setBrush(kPaperFill);
             p.drawEllipse(QPointF{7.0, 7.0}, 1.8, 1.8);
             break;
         }
@@ -853,7 +861,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         case CadIconId::LayoutFromTemplate: {
             drawPaperSheet(p, 3.0, 3.5, 14.0, 13.0);
             p.setPen(QPen{kGeomShadow, 1.1});
-            p.setBrush(QColor{0x9c, 0xa8, 0xba});
+            p.setBrush(QColor{0x43, 0x45, 0x4a});
             p.drawPolygon(QPolygonF{QPointF{5.0, 6.0}, QPointF{5.0, 14.0}, QPointF{13.0, 14.0}});
             break;
         }
@@ -870,7 +878,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::Hyperlink: {
             p.setPen(QPen{kAccentBlue, 1.2});
-            p.setBrush(QColor{0x75, 0xc8, 0xff});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7});
             p.drawEllipse(QPointF{10.0, 9.5}, 6.0, 6.0);
             p.drawEllipse(QPointF{10.0, 9.5}, 3.0, 6.0);
             p.drawLine(QPointF{4.0, 9.5}, QPointF{16.0, 9.5});
@@ -925,8 +933,8 @@ QIcon CadIcons::icon(CadIconId id, int size) {
                     QPointF{10.0, yOffset + 3.2}
                 });
             };
-            drawSheetLayer(13.5, QColor{0x9a, 0xa6, 0xb8});
-            drawSheetLayer(10.0, QColor{0xc5, 0xd0, 0xe0});
+            drawSheetLayer(13.5, QColor{0x43, 0x45, 0x4a});
+            drawSheetLayer(10.0, QColor{0x39, 0x3b, 0x40});
             drawSheetLayer(6.5, kAccentCyan);
             break;
         }
@@ -1062,7 +1070,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::DrawInsertBlock: {
             p.setPen(QPen{kGeomShadow, 1.2});
-            p.setBrush(QColor{0x55, 0xb8, 0xff});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7});
             p.drawRect(QRectF{4.5, 8.0, 11.0, 8.5});
             p.setBrush(kAccentGold);
             p.drawPolygon(QPolygonF{QPointF{3.5, 8.0}, QPointF{10.0, 3.0}, QPointF{16.5, 8.0}});
@@ -1256,7 +1264,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.setBrush(kPaperFill);
             p.drawRect(QRectF{3.5, 7.5, 8.5, 8.5});
             p.setPen(QPen{kAccentBlue, 1.3});
-            p.setBrush(QColor{0x88, 0xc8, 0xff, 120});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7, 120});
             p.drawPolygon(QPolygonF{
                 QPointF{4.5, 5.5}, QPointF{8.0, 2.5}, QPointF{16.5, 2.5}, QPointF{13.0, 5.5}
             });
@@ -1269,7 +1277,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         // Status Bar Icons (AutoCAD 2027)
         // =====================================================================
         case CadIconId::StatusGrid: {
-            p.setPen(QPen{QColor{0xee, 0xf2, 0xf7}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             for (double v : {5.0, 10.0, 15.0}) {
                 p.drawLine(QPointF{3.0, v}, QPointF{17.0, v});
                 p.drawLine(QPointF{v, 3.0}, QPointF{v, 17.0});
@@ -1278,7 +1286,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::StatusSnapMode: {
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor{0xee, 0xf2, 0xf7});
+            p.setBrush(QColor{0xce, 0xd0, 0xd6});
             for (double y : {5.0, 10.0, 15.0}) {
                 for (double x : {5.0, 10.0, 15.0}) {
                     p.drawRect(QRectF{x - 1.2, y - 1.2, 2.4, 2.4});
@@ -1287,16 +1295,16 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             break;
         }
         case CadIconId::StatusOrtho: {
-            p.setPen(QPen{QColor{0xee, 0xf2, 0xf7}, 1.4});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.4});
             p.drawLine(QPointF{4.5, 3.5}, QPointF{4.5, 15.5});
             p.drawLine(QPointF{4.5, 15.5}, QPointF{16.5, 15.5});
-            p.setPen(QPen{QColor{0xee, 0xf2, 0xf7}, 1.1});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.1});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{4.5, 11.0, 4.5, 4.5});
             break;
         }
         case CadIconId::StatusPolar: {
-            p.setPen(QPen{QColor{0xee, 0xf2, 0xf7}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.setBrush(Qt::NoBrush);
             p.drawEllipse(QPointF{9.5, 10.0}, 6.0, 6.0);
             p.drawLine(QPointF{9.5, 10.0}, QPointF{17.0, 10.0});
@@ -1305,73 +1313,73 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::StatusIsoDraft:
         case CadIconId::StatusIsoplaneLeft: {
-            p.setPen(QPen{QColor{0x44, 0xd6, 0x6c}, 1.4});
+            p.setPen(QPen{QColor{0x5f, 0xb8, 0x65}, 1.4});
             p.drawLine(QPointF{10.0, 2.5}, QPointF{10.0, 17.5});
-            p.setPen(QPen{QColor{0xe5, 0x55, 0x55}, 1.4});
+            p.setPen(QPen{QColor{0xdb, 0x5c, 0x5c}, 1.4});
             p.drawLine(QPointF{3.5, 4.5}, QPointF{16.5, 15.5});
             p.setPen(QPen{Qt::white, 1.1});
-            p.setBrush(QColor{0x2b, 0x30, 0x38});
+            p.setBrush(QColor{0x39, 0x3b, 0x40});
             p.drawRect(QRectF{8.6, 8.6, 2.8, 2.8});
             break;
         }
         case CadIconId::StatusIsoplaneTop: {
-            p.setPen(QPen{QColor{0x44, 0xd6, 0x6c}, 1.4});
+            p.setPen(QPen{QColor{0x5f, 0xb8, 0x65}, 1.4});
             p.drawLine(QPointF{3.0, 13.5}, QPointF{17.0, 6.5});
-            p.setPen(QPen{QColor{0xe5, 0x55, 0x55}, 1.4});
+            p.setPen(QPen{QColor{0xdb, 0x5c, 0x5c}, 1.4});
             p.drawLine(QPointF{3.0, 6.5}, QPointF{17.0, 13.5});
             p.setPen(QPen{Qt::white, 1.1});
-            p.setBrush(QColor{0x2b, 0x30, 0x38});
+            p.setBrush(QColor{0x39, 0x3b, 0x40});
             p.drawRect(QRectF{8.6, 8.6, 2.8, 2.8});
             break;
         }
         case CadIconId::StatusIsoplaneRight: {
-            p.setPen(QPen{QColor{0x44, 0xd6, 0x6c}, 1.4});
+            p.setPen(QPen{QColor{0x5f, 0xb8, 0x65}, 1.4});
             p.drawLine(QPointF{10.0, 2.5}, QPointF{10.0, 17.5});
-            p.setPen(QPen{QColor{0xe5, 0x55, 0x55}, 1.4});
+            p.setPen(QPen{QColor{0xdb, 0x5c, 0x5c}, 1.4});
             p.drawLine(QPointF{3.5, 15.5}, QPointF{16.5, 4.5});
             p.setPen(QPen{Qt::white, 1.1});
-            p.setBrush(QColor{0x2b, 0x30, 0x38});
+            p.setBrush(QColor{0x39, 0x3b, 0x40});
             p.drawRect(QRectF{8.6, 8.6, 2.8, 2.8});
             break;
         }
         case CadIconId::StatusOTrack: {
-            p.setPen(QPen{QColor{0xee, 0xf2, 0xf7}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.drawLine(QPointF{3.5, 15.5}, QPointF{14.5, 4.5});
             p.drawLine(QPointF{3.5, 15.5}, QPointF{16.5, 15.5});
-            p.setBrush(Qt::white);
+            p.setBrush(kPaperFill);
             p.drawRect(QRectF{7.6, 9.6, 2.6, 2.6});
             break;
         }
         case CadIconId::StatusOSnap: {
-            p.setPen(QPen{QColor{0xee, 0xf2, 0xf7}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{5.0, 5.0, 11.5, 11.5});
-            p.setBrush(QColor{0x3c, 0x78, 0xb5});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7});
             p.drawRect(QRectF{3.0, 3.0, 4.2, 4.2});
             break;
         }
         case CadIconId::StatusAnnoVis: {
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor{0xee, 0xf2, 0xf7});
+            p.setBrush(QColor{0xce, 0xd0, 0xd6});
             p.drawPolygon(QPolygonF{
                 QPointF{9.0, 3.0}, QPointF{14.5, 16.5}, QPointF{9.0, 13.5}, QPointF{3.5, 16.5}
             });
-            p.setBrush(QColor{0x35, 0x58, 0x85});
+            p.setBrush(QColor{0x54, 0x8a, 0xf7});
             p.drawEllipse(QPointF{9.0, 10.5}, 1.8, 1.8);
-            p.setPen(QPen{QColor{0xee, 0xf2, 0xf7}, 1.2});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawEllipse(QPointF{15.2, 5.2}, 2.4, 2.4);
             break;
         }
         case CadIconId::StatusAutoScale: {
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor{0xd5, 0xdc, 0xe6});
+            p.setBrush(QColor{0xce, 0xd0, 0xd6});
             p.drawPolygon(QPolygonF{
                 QPointF{8.5, 3.5}, QPointF{14.0, 16.5}, QPointF{8.5, 13.5}, QPointF{3.0, 16.5}
             });
-            p.setBrush(QColor{0x2b, 0x30, 0x38});
+            p.setBrush(QColor{0x39, 0x3b, 0x40});
             p.drawEllipse(QPointF{8.5, 10.8}, 1.7, 1.7);
-            p.setPen(QPen{QColor{0xee, 0xf2, 0xf7}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.drawLine(QPointF{16.0, 3.0}, QPointF{13.8, 6.8});
             p.drawLine(QPointF{13.8, 6.8}, QPointF{16.5, 6.8});
             p.drawLine(QPointF{16.5, 6.8}, QPointF{14.2, 10.5});
@@ -1379,35 +1387,35 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::StatusAnnoScale: {
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor{0xd5, 0xdc, 0xe6});
+            p.setBrush(QColor{0xce, 0xd0, 0xd6});
             p.drawPolygon(QPolygonF{
                 QPointF{10.0, 3.5}, QPointF{15.5, 16.5}, QPointF{10.0, 13.5}, QPointF{4.5, 16.5}
             });
-            p.setBrush(QColor{0x2b, 0x30, 0x38});
+            p.setBrush(QColor{0x39, 0x3b, 0x40});
             p.drawEllipse(QPointF{10.0, 10.8}, 1.8, 1.8);
             break;
         }
         case CadIconId::StatusWorkspaceGear: {
-            p.setPen(QPen{QColor{0xd5, 0xdc, 0xe6}, 2.0});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 2.0});
             p.drawLine(QPointF{10.0, 2.8}, QPointF{10.0, 17.2});
             p.drawLine(QPointF{2.8, 10.0}, QPointF{17.2, 10.0});
             p.drawLine(QPointF{4.8, 4.8}, QPointF{15.2, 15.2});
             p.drawLine(QPointF{15.2, 4.8}, QPointF{4.8, 15.2});
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor{0xd5, 0xdc, 0xe6});
+            p.setBrush(QColor{0xce, 0xd0, 0xd6});
             p.drawEllipse(QPointF{10.0, 10.0}, 5.0, 5.0);
-            p.setBrush(QColor{0x2b, 0x30, 0x38});
+            p.setBrush(QColor{0x39, 0x3b, 0x40});
             p.drawEllipse(QPointF{10.0, 10.0}, 2.2, 2.2);
             break;
         }
         case CadIconId::StatusAnnoMonitor: {
-            p.setPen(QPen{QColor{0xd5, 0xdc, 0xe6}, 1.8});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.8});
             p.drawLine(QPointF{10.0, 4.0}, QPointF{10.0, 16.0});
             p.drawLine(QPointF{4.0, 10.0}, QPointF{16.0, 10.0});
             break;
         }
         case CadIconId::StatusIsolateObjects: {
-            p.setPen(QPen{QColor{0xd5, 0xdc, 0xe6}, 1.2});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{3.0, 3.0, 5.5, 5.5});
             p.drawEllipse(QPointF{14.0, 8.5}, 3.0, 3.0);
@@ -1415,7 +1423,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             break;
         }
         case CadIconId::StatusCleanScreen: {
-            p.setPen(QPen{QColor{0xd5, 0xdc, 0xe6}, 1.2});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{3.0, 4.0, 14.0, 12.0});
             p.drawLine(QPointF{5.0, 6.0}, QPointF{8.0, 6.0});
@@ -1425,7 +1433,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             break;
         }
         case CadIconId::StatusCustomize: {
-            p.setPen(QPen{QColor{0xd5, 0xdc, 0xe6}, 1.8});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.8});
             p.drawLine(QPointF{3.5, 5.5}, QPointF{16.5, 5.5});
             p.drawLine(QPointF{3.5, 10.0}, QPointF{16.5, 10.0});
             p.drawLine(QPointF{3.5, 14.5}, QPointF{16.5, 14.5});
@@ -1435,49 +1443,49 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         // 2D Object Snap (OSNAP) Popup Menu Icons (Screenshot 5)
         // =====================================================================
         case CadIconId::OsnapEndpoint: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.drawLine(QPointF{4.5, 15.5}, QPointF{15.5, 4.5});
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.2});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{2.8, 13.8, 3.6, 3.6});
             p.drawRect(QRectF{13.6, 2.6, 3.6, 3.6});
             break;
         }
         case CadIconId::OsnapMidpoint: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.drawLine(QPointF{3.5, 16.5}, QPointF{16.5, 3.5});
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.2});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{8.2, 8.2, 3.6, 3.6});
             break;
         }
         case CadIconId::OsnapCenter: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.setBrush(Qt::NoBrush);
             p.drawEllipse(QPointF{10.0, 10.0}, 6.5, 6.5);
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.2});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.2});
             p.drawRect(QRectF{8.2, 8.2, 3.6, 3.6});
             break;
         }
         case CadIconId::OsnapGeometricCenter: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{3.5, 3.5, 13.0, 13.0});
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.2});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.2});
             p.drawRect(QRectF{8.2, 8.2, 3.6, 3.6});
             break;
         }
         case CadIconId::OsnapNode: {
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.3});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.3});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{8.0, 8.0, 4.0, 4.0});
             break;
         }
         case CadIconId::OsnapQuadrant: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.2});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawEllipse(QPointF{10.0, 10.0}, 6.0, 6.0);
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.2});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.2});
             p.drawRect(QRectF{8.4, 2.4, 3.2, 3.2});
             p.drawRect(QRectF{8.4, 14.4, 3.2, 3.2});
             p.drawRect(QRectF{2.4, 8.4, 3.2, 3.2});
@@ -1485,16 +1493,16 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             break;
         }
         case CadIconId::OsnapIntersection: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.drawLine(QPointF{3.5, 3.5}, QPointF{16.5, 16.5});
             p.drawLine(QPointF{16.5, 3.5}, QPointF{3.5, 16.5});
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.2});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{8.2, 8.2, 3.6, 3.6});
             break;
         }
         case CadIconId::OsnapExtension: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.4});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.4});
             p.drawLine(QPointF{2.5, 10.0}, QPointF{10.5, 10.0});
             p.drawPoint(QPointF{12.8, 10.0});
             p.drawPoint(QPointF{15.0, 10.0});
@@ -1502,54 +1510,54 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             break;
         }
         case CadIconId::OsnapInsertion: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.2});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{4.0, 4.5, 8.0, 7.5});
             p.drawEllipse(QPointF{13.0, 11.5}, 3.5, 3.5);
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.2});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.2});
             p.drawRect(QRectF{2.8, 10.5, 3.4, 3.4});
             break;
         }
         case CadIconId::OsnapPerpendicular: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.drawLine(QPointF{3.5, 14.5}, QPointF{16.5, 14.5});
             p.drawLine(QPointF{10.0, 4.0}, QPointF{10.0, 14.5});
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.2});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{8.2, 12.7, 3.6, 3.6});
             break;
         }
         case CadIconId::OsnapTangent: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.setBrush(Qt::NoBrush);
             p.drawEllipse(QPointF{10.5, 11.5}, 5.0, 5.0);
             p.drawLine(QPointF{3.5, 4.5}, QPointF{16.0, 8.5});
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.2});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.2});
             p.drawRect(QRectF{6.8, 4.8, 3.4, 3.4});
             break;
         }
         case CadIconId::OsnapNearest: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.drawLine(QPointF{3.5, 16.5}, QPointF{16.5, 3.5});
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.2});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{8.2, 8.2, 3.4, 3.4});
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.2});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.2});
             p.drawRect(QRectF{12.5, 12.5, 3.2, 3.2});
             break;
         }
         case CadIconId::OsnapApparentIntersection: {
-            QPen dashed{QColor{0xb0, 0xb8, 0xc5}, 1.3, Qt::DashLine};
+            QPen dashed{QColor{0x43, 0x45, 0x4a}, 1.3, Qt::DashLine};
             p.setPen(dashed);
             p.drawLine(QPointF{3.5, 3.5}, QPointF{16.5, 16.5});
             p.drawLine(QPointF{16.5, 3.5}, QPointF{3.5, 16.5});
-            p.setPen(QPen{QColor{0xe5, 0xaa, 0x7a}, 1.2});
+            p.setPen(QPen{QColor{0xe0, 0x88, 0x55}, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{8.2, 8.2, 3.6, 3.6});
             break;
         }
         case CadIconId::OsnapParallel: {
-            p.setPen(QPen{QColor{0xb0, 0xb8, 0xc5}, 1.3});
+            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
             p.drawLine(QPointF{3.5, 14.5}, QPointF{14.5, 3.5});
             p.drawLine(QPointF{6.0, 17.0}, QPointF{17.0, 6.0});
             break;
@@ -1575,10 +1583,10 @@ QIcon CadIcons::layerRowIcon(
     QPainter p{&pix};
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    p.setPen(QPen{QColor{0x55, 0x45, 0x15}, 0.8});
-    p.setBrush(on ? kAccentGold : QColor{0x77, 0x7c, 0x85});
+    p.setPen(QPen{QColor{0xf2, 0xc5, 0x5c}, 0.8});
+    p.setBrush(on ? kAccentGold : QColor{0x6f, 0x73, 0x7a});
     p.drawEllipse(QPointF{6.0, 6.5}, 4.0, 4.0);
-    p.fillRect(QRectF{4.2, 10.0, 3.6, 3.0}, QColor{0x55, 0x5a, 0x62});
+    p.fillRect(QRectF{4.2, 10.0, 3.6, 3.0}, QColor{0xce, 0xd0, 0xd6});
 
     p.setBrush(frozen ? kAccentCyan : kAccentGold);
     p.drawEllipse(QPointF{19.0, 8.0}, 3.5, 3.5);
@@ -1586,13 +1594,13 @@ QIcon CadIcons::layerRowIcon(
     p.drawLine(QPointF{19.0, 2.0}, QPointF{19.0, 14.0});
     p.drawLine(QPointF{13.0, 8.0}, QPointF{25.0, 8.0});
 
-    p.setPen(QPen{locked ? kAccentRed : QColor{0x5e, 0x64, 0x70}, 1.2});
-    p.setBrush(locked ? kAccentGold : QColor{0x95, 0x9c, 0xa8});
+    p.setPen(QPen{locked ? kAccentRed : QColor{0xce, 0xd0, 0xd6}, 1.2});
+    p.setBrush(locked ? kAccentGold : QColor{0x6f, 0x73, 0x7a});
     p.drawRect(QRectF{29.0, 7.0, 8.0, 6.0});
     p.setBrush(Qt::NoBrush);
     p.drawArc(QRectF{30.0, 3.0, 6.0, 6.0}, 0, 180 * 16);
 
-    p.setPen(QPen{QColor{0x30, 0x34, 0x3b}, 1.0});
+    p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.0});
     p.setBrush(layerColor);
     p.drawRect(QRectF{42.0, 3.0, 10.0, 10.0});
 
@@ -1604,7 +1612,7 @@ QIcon CadIcons::colorSwatchIcon(const QColor& color) {
     pix.fill(Qt::transparent);
 
     QPainter p{&pix};
-    p.setPen(QPen{QColor{0x2b, 0x2f, 0x36}, 1.0});
+    p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.0});
     p.setBrush(color);
     p.drawRect(1, 1, 11, 11);
     return QIcon{pix};

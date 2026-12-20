@@ -50,18 +50,18 @@ namespace {
 
 QPixmap renderStartCardPreview(int cardIndex, int width, int height) {
     QPixmap pix{width, height};
-    pix.fill(QColor{0x29, 0x2d, 0x33});
+    pix.fill(QColor{0x2b, 0x2d, 0x30});
 
     QPainter p{&pix};
     p.setRenderHint(QPainter::Antialiasing, true);
 
     // Top dark header strip of preview
-    p.fillRect(0, 0, width, 26, QColor{0x1e, 0x22, 0x28});
+    p.fillRect(0, 0, width, 26, QColor{0x1e, 0x1f, 0x22});
 
     const QRectF previewRect{0.0, 26.0, static_cast<double>(width), 92.0};
     if (cardIndex == 0) {
         // Card 0: 2D Practice Drawings (dark background + white mechanical gears/circles on left)
-        p.fillRect(previewRect, QColor{0x1c, 0x20, 0x26});
+        p.fillRect(previewRect, QColor{0x1e, 0x1f, 0x22});
         p.setPen(QPen{QColor{0xe6, 0xeb, 0xf2}, 1.0});
         p.setBrush(Qt::NoBrush);
         p.drawEllipse(QPointF{12.0, 62.0}, 8.0, 8.0);
@@ -73,11 +73,11 @@ QPixmap renderStartCardPreview(int cardIndex, int width, int height) {
         p.drawPoint(QPointF{48.0, 69.0});
     } else if (cardIndex == 1) {
         // Card 1: AutoCAD_CWP (clean dark viewport)
-        p.fillRect(previewRect, QColor{0x1c, 0x20, 0x26});
+        p.fillRect(previewRect, QColor{0x1e, 0x1f, 0x22});
     } else if (cardIndex == 2) {
         // Card 2: Floor Plan Sample (white background + colorful architectural rooms on top-right)
         p.fillRect(previewRect, Qt::white);
-        p.setPen(QPen{QColor{0x00, 0xb8, 0xd4}, 1.1});
+        p.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.1});
         p.drawRect(QRectF{64.0, 28.0, 38.0, 26.0});
         p.drawLine(QPointF{74.0, 28.0}, QPointF{74.0, 74.0});
         p.setPen(QPen{QColor{0xd5, 0x00, 0xf9}, 1.1});
@@ -92,12 +92,12 @@ QPixmap renderStartCardPreview(int cardIndex, int width, int height) {
         p.drawRect(QRectF{58.0, 32.0, 16.0, 14.0});
     } else if (cardIndex == 3) {
         // Card 3: Data Extraction... (white sheet with gray frame + blue elevation blocks & tables)
-        p.fillRect(previewRect, QColor{0x76, 0x7c, 0x85});
+        p.fillRect(previewRect, QColor{0x6f, 0x73, 0x7a});
         p.fillRect(QRectF{8.0, 30.0, width - 16.0, 84.0}, Qt::white);
-        p.setPen(QPen{QColor{0x22, 0x22, 0x22}, 1.0});
+        p.setPen(QPen{QColor{0x1e, 0x1f, 0x22}, 1.0});
         p.drawRect(QRectF{12.0, 33.0, width - 24.0, 76.0});
 
-        p.setPen(QPen{QColor{0x1e, 0x40, 0xff}, 1.0});
+        p.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.0});
         // Multi-bay elevation schematic
         for (double x : {22.0, 52.0, 82.0}) {
             p.drawRect(QRectF{x, 42.0, 24.0, 22.0});
@@ -110,18 +110,18 @@ QPixmap renderStartCardPreview(int cardIndex, int width, int height) {
         p.drawLine(QPointF{16.0, 94.0}, QPointF{112.0, 94.0});
 
         // Right-side data tables
-        p.setPen(QPen{QColor{0x33, 0x33, 0x33}, 0.9});
+        p.setPen(QPen{QColor{0x2b, 0x2d, 0x30}, 0.9});
         p.drawRect(QRectF{118.0, 38.0, 28.0, 32.0});
         p.drawRect(QRectF{118.0, 74.0, 28.0, 30.0});
     } else {
         // Card 4: Assembly Sample (white sheet with red border + green/red mechanical linkage + top-right table)
-        p.fillRect(previewRect, QColor{0xd5, 0xd8, 0xde});
+        p.fillRect(previewRect, QColor{0xce, 0xd0, 0xd6});
         p.fillRect(QRectF{4.0, 28.0, width - 8.0, 88.0}, Qt::white);
         p.setPen(QPen{QColor{0xcc, 0x22, 0x22}, 1.0});
         p.drawRect(QRectF{6.0, 30.0, width - 12.0, 84.0});
 
         // Top-right dark table block
-        p.fillRect(QRectF{122.0, 32.0, 36.0, 24.0}, QColor{0x18, 0x18, 0x18});
+        p.fillRect(QRectF{122.0, 32.0, 36.0, 24.0}, QColor{0x1e, 0x1f, 0x22});
         p.setPen(QPen{Qt::white, 0.8});
         for (double y = 36.0; y <= 52.0; y += 4.0) {
             p.drawLine(QPointF{124.0, y}, QPointF{155.0, y});
@@ -137,13 +137,13 @@ QPixmap renderStartCardPreview(int cardIndex, int width, int height) {
         p.setPen(QPen{QColor{0xd6, 0x22, 0x22}, 1.1});
         p.drawLine(QPointF{14.0, 48.0}, QPointF{85.0, 95.0});
         p.drawLine(QPointF{38.0, 40.0}, QPointF{95.0, 58.0});
-        p.setPen(QPen{QColor{0x22, 0x22, 0x22}, 1.1});
+        p.setPen(QPen{QColor{0x1e, 0x1f, 0x22}, 1.1});
         p.drawArc(QRectF{60.0, 46.0, 78.0, 56.0}, -30 * 16, 130 * 16);
     }
 
     // DWG file icon badge overlapping bottom-left of preview (x=12, y=106, 20x20)
-    p.setPen(QPen{QColor{0x8a, 0x94, 0xa6}, 1.0});
-    p.setBrush(QColor{0x2b, 0x6c, 0xb0});
+    p.setPen(QPen{QColor{0x9d, 0xa0, 0xa8}, 1.0});
+    p.setBrush(QColor{0x35, 0x74, 0xf0});
     p.drawRect(QRectF{12.0, 107.0, 17.0, 19.0});
     p.setPen(Qt::NoPen);
     p.setBrush(QColor{0xe5, 0xa9, 0x3b});
@@ -153,9 +153,9 @@ QPixmap renderStartCardPreview(int cardIndex, int width, int height) {
     p.drawLine(QPointF{18.0, 110.0}, QPointF{18.0, 117.0});
 
     // Diagonal pushpin icon at bottom-right (x=140, y=115)
-    p.setPen(QPen{QColor{0x96, 0x9f, 0xad}, 1.3});
+    p.setPen(QPen{QColor{0x9d, 0xa0, 0xa8}, 1.3});
     p.drawLine(QPointF{142.0, 123.0}, QPointF{146.0, 119.0});
-    p.setBrush(QColor{0x96, 0x9f, 0xad});
+    p.setBrush(QColor{0x9d, 0xa0, 0xa8});
     p.drawPolygon(QPolygonF{
         QPointF{145.0, 116.0}, QPointF{151.0, 113.0}, QPointF{153.0, 115.0}, QPointF{148.0, 121.0}
     });
@@ -168,8 +168,8 @@ QIcon makeMonitorStorageIcon() {
     pix.fill(Qt::transparent);
     QPainter p{&pix};
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen{QColor{0x9a, 0xa2, 0xb0}, 1.3});
-    p.setBrush(QColor{0x9a, 0xa2, 0xb0});
+    p.setPen(QPen{QColor{0x9d, 0xa0, 0xa8}, 1.3});
+    p.setBrush(QColor{0x9d, 0xa0, 0xa8});
     p.drawRoundedRect(QRectF{2.0, 2.5, 12.0, 8.0}, 1.0, 1.0);
     p.drawLine(QPointF{8.0, 11.0}, QPointF{8.0, 13.5});
     p.drawLine(QPointF{4.5, 13.5}, QPointF{11.5, 13.5});
@@ -198,7 +198,7 @@ QIcon makeListViewIcon() {
     QPixmap pix{16, 16};
     pix.fill(Qt::transparent);
     QPainter p{&pix};
-    p.setPen(QPen{QColor{0xcf, 0xd5, 0xdf}, 1.4});
+    p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.4});
     for (int y : {4, 8, 12}) {
         p.drawPoint(3, y);
         p.drawLine(6, y, 13, y);
@@ -225,7 +225,7 @@ QIcon makeFunnelFilterIcon() {
     QPainter p{&pix};
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor{0xae, 0xb6, 0xc4});
+    p.setBrush(QColor{0xb4, 0xb8, 0xbf});
     p.drawPolygon(QPolygonF{
         QPointF{2.5, 3.5}, QPointF{13.5, 3.5}, QPointF{9.2, 8.5},
         QPointF{9.2, 13.0}, QPointF{6.8, 12.0}, QPointF{6.8, 8.5}
@@ -239,12 +239,12 @@ QIcon makeClearFunnelIcon() {
     QPainter p{&pix};
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor{0x56, 0x94, 0xc8});
+    p.setBrush(QColor{0x35, 0x74, 0xf0});
     p.drawPolygon(QPolygonF{
         QPointF{1.5, 3.0}, QPointF{13.5, 3.0}, QPointF{9.0, 8.5},
         QPointF{9.0, 14.0}, QPointF{6.2, 12.5}, QPointF{6.2, 8.5}
     });
-    p.setPen(QPen{QColor{0x56, 0x94, 0xc8}, 1.5});
+    p.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.5});
     p.drawLine(QPointF{11.5, 11.5}, QPointF{15.5, 15.5});
     p.drawLine(QPointF{15.5, 11.5}, QPointF{11.5, 15.5});
     return QIcon{pix};
@@ -255,8 +255,8 @@ QPixmap makeDwgSmallPixmap() {
     pix.fill(Qt::transparent);
     QPainter p{&pix};
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen{QColor{0x8a, 0x94, 0xa6}, 1.0});
-    p.setBrush(QColor{0x2b, 0x6c, 0xb0});
+    p.setPen(QPen{QColor{0x9d, 0xa0, 0xa8}, 1.0});
+    p.setBrush(QColor{0x35, 0x74, 0xf0});
     p.drawRect(QRectF{2.0, 1.0, 14.0, 16.0});
     p.setPen(Qt::NoPen);
     p.setBrush(QColor{0xe5, 0xa9, 0x3b});
@@ -278,10 +278,10 @@ QPixmap makeRadioIndicatorPixmap(bool selected) {
         p.setPen(Qt::NoPen);
         p.setBrush(Qt::white);
         p.drawEllipse(QPointF{9.0, 9.0}, 7.5, 7.5);
-        p.setBrush(QColor{0x3e, 0x44, 0x4f});
+        p.setBrush(QColor{0x43, 0x45, 0x4a});
         p.drawEllipse(QPointF{9.0, 9.0}, 3.2, 3.2);
     } else {
-        p.setPen(QPen{QColor{0x8c, 0x95, 0xa4}, 1.2});
+        p.setPen(QPen{QColor{0x9d, 0xa0, 0xa8}, 1.2});
         p.setBrush(Qt::NoBrush);
         p.drawEllipse(QPointF{9.0, 9.0}, 7.2, 7.2);
     }
@@ -293,8 +293,8 @@ QPixmap makeCheckboxIndicatorPixmap(bool checked) {
     pix.fill(Qt::transparent);
     QPainter p{&pix};
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen{checked ? QColor{0x58, 0x93, 0xc9} : QColor{0x8c, 0x95, 0xa4}, 1.2});
-    p.setBrush(checked ? QColor{0x3b, 0x51, 0x66} : Qt::NoBrush);
+    p.setPen(QPen{checked ? QColor{0x35, 0x74, 0xf0} : QColor{0x9d, 0xa0, 0xa8}, 1.2});
+    p.setBrush(checked ? QColor{0x2e, 0x43, 0x6e} : Qt::NoBrush);
     p.drawRect(QRectF{2.0, 2.0, 14.0, 14.0});
     if (checked) {
         p.setPen(QPen{Qt::white, 1.8});
@@ -309,22 +309,22 @@ QPixmap renderLayoutHoverThumbnail(bool isModel) {
         QPixmap pix{182, 138};
         pix.fill(Qt::transparent);
         QPainter p{&pix};
-        p.fillRect(QRect{0, 36, 182, 66}, QColor{0x1e, 0x23, 0x2a});
+        p.fillRect(QRect{0, 36, 182, 66}, QColor{0x1e, 0x1f, 0x22});
         return pix;
     }
     QPixmap pix{182, 138};
     pix.fill(Qt::white);
     QPainter p{&pix};
-    p.setPen(QPen{QColor{0x8c, 0x92, 0x9c}, 1.0});
+    p.setPen(QPen{QColor{0x86, 0x8a, 0x91}, 1.0});
     p.drawRect(0, 0, 181, 137);
 
     // Outer dashed printable margin
-    QPen dashPen{QColor{0x33, 0x33, 0x33}, 1.0, Qt::DashLine};
+    QPen dashPen{QColor{0x2b, 0x2d, 0x30}, 1.0, Qt::DashLine};
     p.setPen(dashPen);
     p.drawRect(12, 5, 157, 127);
 
     // Inner solid viewport frame
-    p.setPen(QPen{QColor{0x22, 0x22, 0x22}, 1.0});
+    p.setPen(QPen{QColor{0x1e, 0x1f, 0x22}, 1.0});
     p.drawRect(28, 17, 125, 102);
     return pix;
 }
@@ -340,16 +340,16 @@ void MainWindow::showRecentFileContextMenu(
     const QString prevStyle = cardOrRow ? cardOrRow->styleSheet() : QString{};
     if (cardOrRow && cardOrRow->width() < 220) {
         cardOrRow->setStyleSheet(QStringLiteral(
-            "QPushButton { background-color: #292d33; border: 2px solid #4ba3e3; }"
+            "QPushButton { background-color: #2b2d30; border: 2px solid #3574f0; }"
         ));
     }
 
     QMenu menu{this};
     menu.setStyleSheet(QStringLiteral(R"(
         QMenu {
-            background-color: #3e444f;
+            background-color: #43454a;
             color: #eef2f7;
-            border: 1px solid #2b3038;
+            border: 1px solid #2b2d30;
             padding: 6px 0px;
             font-family: 'Segoe UI', sans-serif;
             font-size: 12px;
@@ -360,12 +360,12 @@ void MainWindow::showRecentFileContextMenu(
             background-color: transparent;
         }
         QMenu::item:selected {
-            background-color: #4b5361;
+            background-color: #4e5157;
             color: #ffffff;
         }
         QMenu::separator {
             height: 1px;
-            background: #525967;
+            background: #5a5d63;
             margin: 6px 0px;
         }
     )"));
@@ -412,7 +412,7 @@ void MainWindow::showStartFilterPopup(QWidget* funnelAnchor) {
     // Screenshot 4: Filter popup under funnel button [⏷] in "Początek"
     if (funnelAnchor) {
         funnelAnchor->setStyleSheet(QStringLiteral(
-            "QToolButton { background-color: #3b5166; border: 1px solid #4ba3e3; border-radius: 2px; }"
+            "QToolButton { background-color: #2e436e; border: 1px solid #3574f0; border-radius: 2px; }"
         ));
     }
 
@@ -420,7 +420,7 @@ void MainWindow::showStartFilterPopup(QWidget* funnelAnchor) {
     popup->setAttribute(Qt::WA_DeleteOnClose, true);
     popup->setFixedWidth(262);
     popup->setStyleSheet(QStringLiteral(
-        "QDialog { background-color: #3e444f; border: 1px solid #2b3038; }"
+        "QDialog { background-color: #43454a; border: 1px solid #2b2d30; }"
         "QLabel { font-family: 'Segoe UI', sans-serif; background: transparent; border: none; }"
     ));
 
@@ -430,21 +430,21 @@ void MainWindow::showStartFilterPopup(QWidget* funnelAnchor) {
 
     auto* headerLbl = new QLabel{QStringLiteral("FILTRUJ"), popup};
     headerLbl->setStyleSheet(QStringLiteral(
-        "color: #9da6b5; font-size: 12px; font-weight: bold; padding: 14px 18px 12px 18px;"
+        "color: #9da0a8; font-size: 12px; font-weight: bold; padding: 14px 18px 12px 18px;"
     ));
     vLayout->addWidget(headerLbl);
 
     auto makeSep = [&]() {
         auto* sep = new QFrame{popup};
         sep->setFrameShape(QFrame::HLine);
-        sep->setStyleSheet(QStringLiteral("background-color: #4f5664; border: none; max-height: 1px;"));
+        sep->setStyleSheet(QStringLiteral("background-color: #5a5d63; border: none; max-height: 1px;"));
         vLayout->addWidget(sep);
     };
     makeSep();
 
     auto* modHeader = new QLabel{QStringLiteral("DATA MODYFIKACJI"), popup};
     modHeader->setStyleSheet(QStringLiteral(
-        "color: #9da6b5; font-size: 10px; font-weight: bold; padding: 12px 18px 8px 18px;"
+        "color: #9da0a8; font-size: 10px; font-weight: bold; padding: 12px 18px 8px 18px;"
     ));
     vLayout->addWidget(modHeader);
 
@@ -471,7 +471,7 @@ void MainWindow::showStartFilterPopup(QWidget* funnelAnchor) {
         rowBtn->setCursor(Qt::PointingHandCursor);
         rowBtn->setStyleSheet(QStringLiteral(
             "QPushButton { background: transparent; border: none; }"
-            "QPushButton:hover { background-color: #484f5c; }"
+            "QPushButton:hover { background-color: #4e5157; }"
         ));
         auto* rl = new QHBoxLayout{rowBtn};
         rl->setContentsMargins(18, 0, 18, 0);
@@ -500,7 +500,7 @@ void MainWindow::showStartFilterPopup(QWidget* funnelAnchor) {
 
     auto* typeHeader = new QLabel{QStringLiteral("TYP PLIKU"), popup};
     typeHeader->setStyleSheet(QStringLiteral(
-        "color: #9da6b5; font-size: 10px; font-weight: bold; padding: 12px 18px 8px 18px;"
+        "color: #9da0a8; font-size: 10px; font-weight: bold; padding: 12px 18px 8px 18px;"
     ));
     vLayout->addWidget(typeHeader);
 
@@ -509,7 +509,7 @@ void MainWindow::showStartFilterPopup(QWidget* funnelAnchor) {
     dwgRowBtn->setCursor(Qt::PointingHandCursor);
     dwgRowBtn->setStyleSheet(QStringLiteral(
         "QPushButton { background: transparent; border: none; }"
-        "QPushButton:hover { background-color: #484f5c; }"
+        "QPushButton:hover { background-color: #4e5157; }"
     ));
     auto* dwgLayout = new QHBoxLayout{dwgRowBtn};
     dwgLayout->setContentsMargins(18, 0, 18, 0);
@@ -545,8 +545,8 @@ void MainWindow::showStartFilterPopup(QWidget* funnelAnchor) {
     clearBtn->setFixedHeight(44);
     clearBtn->setCursor(Qt::PointingHandCursor);
     clearBtn->setStyleSheet(QStringLiteral(
-        "QPushButton { background: transparent; color: #5694c8; border: none; font-size: 12px; }"
-        "QPushButton:hover { background-color: #464d59; color: #78b4e8; }"
+        "QPushButton { background: transparent; color: #3574f0; border: none; font-size: 12px; }"
+        "QPushButton:hover { background-color: #4e5157; color: #548af7; }"
     ));
     connect(clearBtn, &QPushButton::clicked, popup, [this, updateRadios, dwgCheckLbl]() {
         startFilterDateIndex_ = 0;
@@ -560,7 +560,7 @@ void MainWindow::showStartFilterPopup(QWidget* funnelAnchor) {
         if (funnelAnchor) {
             funnelAnchor->setStyleSheet(QStringLiteral(
                 "QToolButton { background: transparent; border: none; }"
-                "QToolButton:hover { background-color: #3d434d; }"
+                "QToolButton:hover { background-color: #43454a; }"
             ));
         }
     });
@@ -596,7 +596,7 @@ void MainWindow::showDocTabHoverPreview(QWidget* tabAnchor, int docIndex) {
     popup->setAttribute(Qt::WA_DeleteOnClose, true);
     popup->setFixedSize(630, 300);
     popup->setStyleSheet(QStringLiteral(
-        "QDialog { background-color: #2c3139; border: 1px solid #1c2026; }"
+        "QDialog { background-color: #2b2d30; border: 1px solid #1e1f22; }"
         "QLabel { color: #e6eaf0; font-family: 'Segoe UI', sans-serif; background: transparent; border: none; }"
     ));
     docTabHoverPopup_ = popup;
@@ -635,7 +635,7 @@ void MainWindow::showDocTabHoverPreview(QWidget* tabAnchor, int docIndex) {
         itemBtn->setCursor(Qt::PointingHandCursor);
         itemBtn->setStyleSheet(QStringLiteral(
             "QPushButton { background: transparent; border: 1px solid transparent; }"
-            "QPushButton:hover { background-color: #363c46; border: 1px solid #5294e2; }"
+            "QPushButton:hover { background-color: #393b40; border: 1px solid #3574f0; }"
         ));
         auto* il = new QVBoxLayout{itemBtn};
         il->setContentsMargins(2, 16, 2, 6);
@@ -687,7 +687,7 @@ void MainWindow::showDocTabHoverPreview(QWidget* tabAnchor, int docIndex) {
 
 QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     auto* page = new QWidget{parent};
-    page->setStyleSheet(QStringLiteral("background-color: #343941;"));
+    page->setStyleSheet(QStringLiteral("background-color: #393b40;"));
 
     auto* mainHLayout = new QHBoxLayout{page};
     mainHLayout->setContentsMargins(0, 0, 0, 0);
@@ -699,7 +699,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     auto* sidebar = new QWidget{page};
     sidebar->setFixedWidth(226);
     sidebar->setStyleSheet(QStringLiteral(
-        "background-color: #292d33; border-right: 1px solid #1f2329;"
+        "background-color: #2b2d30; border-right: 1px solid #1e1f22;"
     ));
     auto* sbLayout = new QVBoxLayout{sidebar};
     sbLayout->setContentsMargins(0, 32, 0, 18);
@@ -728,14 +728,14 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         mainBtn->setCursor(Qt::PointingHandCursor);
         mainBtn->setStyleSheet(QStringLiteral(
             "QPushButton {"
-            "  background-color: #23272d;"
+            "  background-color: #2b2d30;"
             "  color: #e4e8f0;"
-            "  border: 1px solid #5a6270;"
+            "  border: 1px solid #5a5d63;"
             "  text-align: left;"
             "  padding-left: 12px;"
             "  font-size: 12px;"
             "}"
-            "QPushButton:hover { background-color: #323842; color: #ffffff; }"
+            "QPushButton:hover { background-color: #393b40; color: #ffffff; }"
         ));
         connect(mainBtn, &QPushButton::clicked, this, [cb = std::move(onMainClick)]() {
             if (cb) {
@@ -748,16 +748,16 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         arrowBtn->setCursor(Qt::PointingHandCursor);
         arrowBtn->setStyleSheet(QStringLiteral(
             "QPushButton {"
-            "  background-color: #23272d;"
-            "  color: #cfd5df;"
-            "  border-top: 1px solid #5a6270;"
-            "  border-right: 1px solid #5a6270;"
-            "  border-bottom: 1px solid #5a6270;"
+            "  background-color: #2b2d30;"
+            "  color: #ced0d6;"
+            "  border-top: 1px solid #5a5d63;"
+            "  border-right: 1px solid #5a5d63;"
+            "  border-bottom: 1px solid #5a5d63;"
             "  border-left: none;"
             "  font-size: 12px;"
             "  padding-bottom: 3px;"
             "}"
-            "QPushButton:hover { background-color: #323842; color: #ffffff; }"
+            "QPushButton:hover { background-color: #393b40; color: #ffffff; }"
         ));
         connect(arrowBtn, &QPushButton::clicked, this, [rowWrap, cb = std::move(onArrowClick)]() {
             if (cb) {
@@ -824,7 +824,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         btn->setStyleSheet(active
             ? QStringLiteral(
                 "QPushButton {"
-                "  background-color: #363c44;"
+                "  background-color: #393b40;"
                 "  color: #ffffff;"
                 "  font-weight: bold;"
                 "  font-size: 12px;"
@@ -835,13 +835,13 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
             : QStringLiteral(
                 "QPushButton {"
                 "  background-color: transparent;"
-                "  color: #d0d6e0;"
+                "  color: #ced0d6;"
                 "  font-size: 12px;"
                 "  border: none;"
                 "  text-align: left;"
                 "  padding-left: 24px;"
                 "}"
-                "QPushButton:hover { background-color: #31363f; color: #ffffff; }")
+                "QPushButton:hover { background-color: #393b40; color: #ffffff; }")
         );
         sbLayout->addWidget(btn);
     };
@@ -854,7 +854,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
 
     auto* divLine = new QFrame{sidebar};
     divLine->setFrameShape(QFrame::HLine);
-    divLine->setStyleSheet(QStringLiteral("background-color: #3e444e; border: none; max-height: 1px; margin: 0 24px;"));
+    divLine->setStyleSheet(QStringLiteral("background-color: #43454a; border: none; max-height: 1px; margin: 0 24px;"));
     sbLayout->addWidget(divLine);
     sbLayout->addSpacing(14);
 
@@ -872,13 +872,13 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         linkBtn->setStyleSheet(QStringLiteral(
             "QPushButton {"
             "  background: transparent;"
-            "  color: #429ce3;"
+            "  color: #3574f0;"
             "  border: none;"
             "  text-align: left;"
             "  padding: 5px 24px;"
             "  font-size: 12px;"
             "}"
-            "QPushButton:hover { color: #7bc0f7; }"
+            "QPushButton:hover { color: #548af7; }"
         ));
         connect(linkBtn, &QPushButton::clicked, this, [this]() {
             recordCommand(QStringLiteral("HELP"));
@@ -892,7 +892,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     // Right Content Area (Ostatnie, Sort/Search Toolbar, Stacked Grid & List Views)
     // =========================================================================
     auto* contentArea = new QWidget{page};
-    contentArea->setStyleSheet(QStringLiteral("background-color: #343941; border: none;"));
+    contentArea->setStyleSheet(QStringLiteral("background-color: #393b40; border: none;"));
     auto* contentLayout = new QVBoxLayout{contentArea};
     contentLayout->setContentsMargins(36, 28, 12, 24);
     contentLayout->setSpacing(0);
@@ -911,8 +911,8 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     megaphoneBtn->setFixedSize(28, 28);
     megaphoneBtn->setToolTip(QStringLiteral("Ogłoszenia i powiadomienia produktu"));
     megaphoneBtn->setStyleSheet(QStringLiteral(
-        "QToolButton { background-color: #e86427; border: none; border-radius: 2px; }"
-        "QToolButton:hover { background-color: #f4763b; }"
+        "QToolButton { background-color: #3574f0; border: none; border-radius: 4px; }"
+        "QToolButton:hover { background-color: #3d7af2; }"
     ));
     headerRow->addWidget(megaphoneBtn);
     contentLayout->addLayout(headerRow);
@@ -924,11 +924,11 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     filterRow->setSpacing(6);
 
     const QString activeViewBtnStyle = QStringLiteral(
-        "QToolButton { background-color: #3b5166; border: 1px solid #5893c9; border-radius: 2px; }"
+        "QToolButton { background-color: #2e436e; border: 1px solid #3574f0; border-radius: 2px; }"
     );
     const QString inactiveViewBtnStyle = QStringLiteral(
         "QToolButton { background: transparent; border: 1px solid transparent; }"
-        "QToolButton:hover { background-color: #3d434d; }"
+        "QToolButton:hover { background-color: #43454a; }"
     );
 
     auto* listViewBtn = new QToolButton{contentArea};
@@ -949,7 +949,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
 
     filterRow->addSpacing(6);
     auto* sortLbl = new QLabel{QStringLiteral("Sortuj według"), contentArea};
-    sortLbl->setStyleSheet(QStringLiteral("color: #cfd5df; font-size: 12px;"));
+    sortLbl->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 12px;"));
     filterRow->addWidget(sortLbl);
 
     auto* sortCombo = new QComboBox{contentArea};
@@ -961,9 +961,9 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     });
     sortCombo->setStyleSheet(QStringLiteral(
         "QComboBox {"
-        "  background-color: #292d33;"
+        "  background-color: #2b2d30;"
         "  color: #e4e8f0;"
-        "  border: 1px solid #454c58;"
+        "  border: 1px solid #4e5157;"
         "  padding: 2px 8px;"
         "  font-size: 12px;"
         "}"
@@ -975,7 +975,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     sortDirBtn->setFixedSize(24, 28);
     sortDirBtn->setToolTip(QStringLiteral("Kierunek sortowania"));
     sortDirBtn->setStyleSheet(QStringLiteral(
-        "QToolButton { background: transparent; color: #cfd5df; border: none; font-size: 13px; }"
+        "QToolButton { background: transparent; color: #ced0d6; border: none; font-size: 13px; }"
         "QToolButton:hover { color: #ffffff; }"
     ));
     connect(sortDirBtn, &QToolButton::clicked, this, [sortDirBtn]() {
@@ -995,9 +995,9 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     recentSearchEdit->setFixedSize(245, 28);
     recentSearchEdit->setStyleSheet(QStringLiteral(
         "QLineEdit {"
-        "  background-color: #292d33;"
+        "  background-color: #2b2d30;"
         "  color: #e4e8f0;"
-        "  border: 1px solid #48505c;"
+        "  border: 1px solid #4e5157;"
         "  padding: 2px 8px;"
         "  font-size: 12px;"
         "}"
@@ -1010,13 +1010,13 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     recentSearchBtn->setFixedSize(28, 28);
     recentSearchBtn->setStyleSheet(QStringLiteral(
         "QToolButton {"
-        "  background-color: #3f4550;"
-        "  border-top: 1px solid #48505c;"
-        "  border-right: 1px solid #48505c;"
-        "  border-bottom: 1px solid #48505c;"
+        "  background-color: #43454a;"
+        "  border-top: 1px solid #4e5157;"
+        "  border-right: 1px solid #4e5157;"
+        "  border-bottom: 1px solid #4e5157;"
         "  border-left: none;"
         "}"
-        "QToolButton:hover { background-color: #4d5563; }"
+        "QToolButton:hover { background-color: #4e5157; }"
     ));
     swLayout->addWidget(recentSearchBtn);
     filterRow->addWidget(searchWrap);
@@ -1028,7 +1028,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     funnelBtn->setToolTip(QStringLiteral("Filtruj ostatnio używane pliki"));
     funnelBtn->setStyleSheet(QStringLiteral(
         "QToolButton { background: transparent; border: none; }"
-        "QToolButton:hover { background-color: #3d434d; }"
+        "QToolButton:hover { background-color: #43454a; }"
     ));
     connect(funnelBtn, &QToolButton::clicked, this, [this, funnelBtn]() {
         showStartFilterPopup(funnelBtn);
@@ -1042,7 +1042,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     tableGearBtn->setToolTip(QStringLiteral("Ustawienia kolumn listy"));
     tableGearBtn->setStyleSheet(QStringLiteral(
         "QToolButton { background: transparent; border: none; }"
-        "QToolButton:hover { background-color: #3d434d; }"
+        "QToolButton:hover { background-color: #43454a; }"
     ));
     tableGearBtn->setVisible(false);
     filterRow->addWidget(tableGearBtn);
@@ -1121,12 +1121,12 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         cardBtn->setContextMenuPolicy(Qt::CustomContextMenu);
         cardBtn->setStyleSheet(QStringLiteral(
             "QPushButton {"
-            "  background-color: #292d33;"
-            "  border: 1px solid #23272c;"
+            "  background-color: #2b2d30;"
+            "  border: 1px solid #2b2d30;"
             "}"
             "QPushButton:hover {"
-            "  background-color: #2e333a;"
-            "  border: 1px solid #5294e2;"
+            "  background-color: #2b2d30;"
+            "  border: 1px solid #3574f0;"
             "}"
         ));
 
@@ -1155,7 +1155,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
 
         auto* cardDate = new QLabel{QString::fromUtf8(kCards[i].shortDate), textWrap};
         cardDate->setStyleSheet(QStringLiteral(
-            "color: #b0b7c3; font-size: 11px; background: transparent; border: none;"
+            "color: #b4b8bf; font-size: 11px; background: transparent; border: none;"
         ));
         twLayout->addWidget(cardDate);
         twLayout->addStretch(1);
@@ -1193,7 +1193,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
 
     auto* tableFrame = new QFrame{listPage};
     tableFrame->setStyleSheet(QStringLiteral(
-        "QFrame { background-color: #343941; border: 1px solid #2b3038; }"
+        "QFrame { background-color: #393b40; border: 1px solid #2b2d30; }"
     ));
     auto* tfLayout = new QVBoxLayout{tableFrame};
     tfLayout->setContentsMargins(0, 0, 0, 0);
@@ -1212,9 +1212,9 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         }
         cell->setFixedHeight(36);
         cell->setStyleSheet(QStringLiteral(
-            "background-color: #2c3139;"
-            "border-right: 1px solid #3c424c;"
-            "border-bottom: 1px solid #3c424c;"
+            "background-color: #2b2d30;"
+            "border-right: 1px solid #43454a;"
+            "border-bottom: 1px solid #43454a;"
             "border-top: none; border-left: none;"
         ));
         auto* cl = new QHBoxLayout{cell};
@@ -1228,7 +1228,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
             cl->addStretch();
             auto* arr = new QLabel{QStringLiteral("↓"), cell};
             arr->setStyleSheet(QStringLiteral(
-                "color: #cfd5df; font-size: 12px; border: none; background: transparent;"
+                "color: #ced0d6; font-size: 12px; border: none; background: transparent;"
             ));
             cl->addWidget(arr);
         }
@@ -1255,11 +1255,11 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         rowBtn->setContextMenuPolicy(Qt::CustomContextMenu);
         rowBtn->setStyleSheet(QStringLiteral(
             "QPushButton {"
-            "  background-color: #343941;"
+            "  background-color: #393b40;"
             "  border: none;"
-            "  border-bottom: 1px solid #3c424c;"
+            "  border-bottom: 1px solid #43454a;"
             "}"
-            "QPushButton:hover { background-color: #3d434d; }"
+            "QPushButton:hover { background-color: #43454a; }"
         ));
 
         auto* rl = new QHBoxLayout{rowBtn};
@@ -1275,7 +1275,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
             c->setAttribute(Qt::WA_TransparentForMouseEvents, true);
             c->setStyleSheet(QStringLiteral(
                 "background: transparent;"
-                "border-right: 1px solid #3c424c;"
+                "border-right: 1px solid #43454a;"
                 "border-top: none; border-left: none; border-bottom: none;"
             ));
             return c;
@@ -1348,7 +1348,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
             fc->setFixedWidth(fixedW);
         }
         fc->setStyleSheet(QStringLiteral(
-            "background: transparent; border-right: 1px solid #2d323a; border-top: none; border-left: none; border-bottom: none;"
+            "background: transparent; border-right: 1px solid #2b2d30; border-top: none; border-left: none; border-bottom: none;"
         ));
         return fc;
     };

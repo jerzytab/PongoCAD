@@ -96,8 +96,8 @@ void CanvasWidget::drawGrid(QPainter& painter) const {
     const int q = viewport_.quarterTurns();
     const bool xLinesVertical = (q % 2 == 0);
 
-    const QPen minorPen{QColor{0x27, 0x2e, 0x38}, 1.0};
-    const QPen majorPen{QColor{0x32, 0x3b, 0x47}, 1.0};
+    const QPen minorPen{CadPalette::kGridMinor, 1.0};
+    const QPen majorPen{CadPalette::kGridMajor, 1.0};
 
     auto drawConstantXLine = [&](double wx) {
         const QPointF pt = worldToScreen({wx, 0.0});
@@ -264,8 +264,8 @@ void CanvasWidget::drawEntities(QPainter& painter) const {
     painter.setRenderHint(QPainter::Antialiasing, true);
 
     // AutoCAD 2027 selection glow + dashed blue highlight
-    const QPen glowPen{QColor{0x2b, 0x78, 0xe4, 95}, 3.6};
-    QPen selPen{QColor{0x66, 0xb2, 0xff}, 1.5, Qt::DashLine};
+    const QPen glowPen{QColor{0x35, 0x74, 0xf0, 95}, 3.6};
+    QPen selPen{QColor{0x54, 0x8a, 0xf7}, 1.5, Qt::DashLine};
     selPen.setDashPattern({5.0, 3.0});
 
     // Only what the screen shows, widened by the selection glow width.
@@ -295,7 +295,7 @@ void CanvasWidget::drawHoverHighlight(QPainter& painter) const {
     }
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
-    const QPen hoverGlow{QColor{0x66, 0xb2, 0xff, 80}, 3.2};
+    const QPen hoverGlow{QColor{0x54, 0x8a, 0xf7, 80}, 3.2};
     drawEntityGeometry(painter, entity->geometry, hoverGlow);
     drawEntityGeometry(painter, entity->geometry, entityPen(*entity));
     painter.restore();
@@ -348,8 +348,8 @@ void CanvasWidget::drawGripSquare(QPainter& painter, const core::geometry::Vec2&
         painter.setPen(QPen{QColor{0xff, 0xff, 0xff}, 1.0});
         painter.setBrush(QColor{0xff, 0x45, 0x38});
     } else {
-        painter.setPen(QPen{QColor{0xc8, 0xe4, 0xff}, 1.0});
-        painter.setBrush(QColor{0x00, 0x78, 0xff});
+        painter.setPen(QPen{QColor{0xdf, 0xe1, 0xe5}, 1.0});
+        painter.setBrush(QColor{0x35, 0x74, 0xf0});
     }
     painter.drawRect(gripRect);
 }
@@ -437,8 +437,8 @@ void CanvasWidget::drawSelectionWindow(QPainter& painter) const {
 
     if (isWindowMode) {
         // AutoCAD Blue Window selection (left-to-right: solid border, translucent blue fill)
-        painter.setPen(QPen{QColor{0x58, 0xa6, 0xff}, 1.0, Qt::SolidLine});
-        painter.setBrush(QColor{0x1e, 0x69, 0xd2, 58});
+        painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.0, Qt::SolidLine});
+        painter.setBrush(QColor{0x35, 0x74, 0xf0, 58});
     } else {
         // AutoCAD Green Crossing selection (right-to-left: dashed border, translucent green fill)
         QPen dashPen{QColor{0x4c, 0xd9, 0x64}, 1.0, Qt::DashLine};
@@ -468,8 +468,8 @@ void CanvasWidget::drawDimensionBadge(
     const double boxH = 20.0;
     const QRectF boxRect{screenPos.x(), screenPos.y(), textW, boxH};
 
-    painter.setPen(QPen{highlightBlue ? QColor{0x38, 0x8b, 0xf2} : QColor{0x6c, 0x74, 0x82}, 1.2});
-    painter.setBrush(highlightBlue ? QColor{0x2b, 0x5c, 0x9e, 230} : QColor{0x2d, 0x33, 0x3d, 230});
+    painter.setPen(QPen{highlightBlue ? QColor{0x35, 0x74, 0xf0} : QColor{0x6f, 0x73, 0x7a}, 1.2});
+    painter.setBrush(highlightBlue ? QColor{0x2e, 0x43, 0x6e, 230} : QColor{0x2b, 0x2d, 0x30, 230});
     painter.drawRoundedRect(boxRect, 2.0, 2.0);
 
     painter.setPen(QColor{0xff, 0xff, 0xff});
@@ -490,7 +490,7 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
     painter.setRenderHint(QPainter::Antialiasing, true);
 
     const QPen rubberPen{QColor{0xe6, 0xeb, 0xf2}, 1.35};
-    const QPen ghostPen{QColor{0x66, 0xb2, 0xff, 215}, 1.4};
+    const QPen ghostPen{QColor{0x54, 0x8a, 0xf7, 215}, 1.4};
     QPen guidePen{QColor{0xf0, 0x9a, 0x3e, 210}, 1.0, Qt::DashLine};
     guidePen.setDashPattern({5.0, 4.0});
 
@@ -652,7 +652,7 @@ void CanvasWidget::drawOsnapMarker(QPainter& painter) const {
         const QRectF badgeRect{x + 11.0, y + 10.0, badgeW, badgeH};
 
         painter.setPen(QPen{markerGreen, 1.0});
-        painter.setBrush(QColor{0x23, 0x28, 0x30, 235});
+        painter.setBrush(QColor{0x2b, 0x2d, 0x30, 235});
         painter.drawRect(badgeRect);
 
         painter.setPen(QColor{0xee, 0xf2, 0xf7});

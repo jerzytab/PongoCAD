@@ -50,8 +50,8 @@ public:
         setCursor(Qt::SizeVerCursor);
         setToolTip(QStringLiteral("Przeciągnij w górę lub w dół, aby zmienić wysokość konsoli"));
         setStyleSheet(QStringLiteral(
-            "QWidget { background-color: #3e4450; }"
-            "QWidget:hover { background-color: #388bf2; }"
+            "QWidget { background-color: #43454a; }"
+            "QWidget:hover { background-color: #3574f0; }"
         ));
     }
 
@@ -121,7 +121,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
         "Przeciągnij górną krawędź konsoli lub prawy dolny róg, aby zmienić jej rozmiar."
     ));
     leftStrip->setStyleSheet(QStringLiteral(
-        "background-color: #2b2f36; border-right: 1px solid #1b1e23;"
+        "background-color: #2b2d30; border-right: 1px solid #1e1f22;"
     ));
 
     auto* stripLayout = new QVBoxLayout{leftStrip};
@@ -131,14 +131,14 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     auto* gripLabel = new QLabel{QStringLiteral("⋮⋮"), leftStrip};
     gripLabel->setAlignment(Qt::AlignCenter);
     gripLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-    gripLabel->setStyleSheet(QStringLiteral("color: #9aa3b2; font-size: 11px; font-weight: bold;"));
+    gripLabel->setStyleSheet(QStringLiteral("color: #9da0a8; font-size: 11px; font-weight: bold;"));
 
     auto* closeBtn = new QToolButton{leftStrip};
     closeBtn->setText(QStringLiteral("×"));
     closeBtn->setCursor(Qt::ArrowCursor);
     closeBtn->setToolTip(QStringLiteral("Zamknij okno linii poleceń"));
     closeBtn->setFixedSize(16, 16);
-    closeBtn->setStyleSheet(QStringLiteral("color: #cfd4dc; font-weight: bold; border: none;"));
+    closeBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-weight: bold; border: none;"));
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::close);
 
     auto* floatBtn = new QToolButton{leftStrip};
@@ -146,7 +146,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     floatBtn->setCursor(Qt::ArrowCursor);
     floatBtn->setToolTip(QStringLiteral("Odepnij / zadokuj konsolę (okno pływające)"));
     floatBtn->setFixedSize(16, 16);
-    floatBtn->setStyleSheet(QStringLiteral("color: #cfd4dc; font-size: 10px; border: none;"));
+    floatBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 10px; border: none;"));
     connect(floatBtn, &QToolButton::clicked, this, [this]() {
         setFloating(!isFloating());
     });
@@ -156,7 +156,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     wrenchBtn->setCursor(Qt::ArrowCursor);
     wrenchBtn->setToolTip(QStringLiteral("Opcje linii poleceń"));
     wrenchBtn->setFixedSize(16, 16);
-    wrenchBtn->setStyleSheet(QStringLiteral("color: #cfd4dc; font-size: 9px; border: none;"));
+    wrenchBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 9px; border: none;"));
 
     stripLayout->addWidget(gripLabel);
     stripLayout->addWidget(closeBtn, 0, Qt::AlignHCenter);
@@ -180,10 +180,10 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     historyEdit_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
     historyEdit_->setStyleSheet(QStringLiteral(
         "QPlainTextEdit {"
-        "  background-color: #d6d9df;"
-        "  color: #181a1f;"
+        "  background-color: #1e1f22;"
+        "  color: #ced0d6; border: none;"
         "  font-family: 'Consolas', 'Segoe UI', monospace;"
-        "  font-size: 11px;"
+        "  font-size: 12px;"
         "  padding: 2px 4px;"
         "}"
     ));
@@ -194,7 +194,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     auto* inputRow = new QWidget{container};
     inputRow->setFixedHeight(24);
     inputRow->setStyleSheet(QStringLiteral(
-        "background-color: #ffffff; border-top: 1px solid #9da3ae;"
+        "background-color: #2b2d30; border-top: 1px solid #393b40;"
     ));
     auto* inputLayout = new QHBoxLayout{inputRow};
     inputLayout->setContentsMargins(4, 0, 2, 0);
@@ -204,7 +204,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     promptIcon->setFixedSize(18, 16);
     promptIcon->setAlignment(Qt::AlignCenter);
     promptIcon->setStyleSheet(QStringLiteral(
-        "background-color: #eef0f4; color: #2b3038; border: 1px solid #8c93a0;"
+        "background-color: #393b40; color: #ced0d6; border: none; border-radius: 3px;"
         "font-family: 'Consolas', monospace; font-size: 9px; font-weight: bold;"
     ));
 
@@ -213,10 +213,10 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     inputEdit_->setFrame(false);
     inputEdit_->setStyleSheet(QStringLiteral(
         "QLineEdit {"
-        "  background-color: #ffffff;"
-        "  color: #181a1f;"
+        "  background-color: #2b2d30;"
+        "  color: #dfe1e5; border: none; padding: 0px;"
         "  font-family: 'Segoe UI', sans-serif;"
-        "  font-size: 11px;"
+        "  font-size: 12px;"
         "}"
     ));
     connect(inputEdit_, &QLineEdit::returnPressed, this, &CommandLineDock::onReturnPressed);
