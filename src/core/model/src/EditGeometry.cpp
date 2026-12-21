@@ -1,0 +1,750 @@
+#include <opencad2d/core/model/EditGeometry.hpp>
+
+#include <opencad2d/core/geometry/Angle.hpp>
+#include <opencad2d/core/geometry/Intersections.hpp>
+#include <opencad2d/core/geometry/Tolerance.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <initializer_list>
+#include <limits>
+#include <utility>
+#include <variant>
+
+namespace opencad2d::core::model {
+
+namespace {
+
+namespace geo = geometry;
+using geo::Angle;
+using geo::Vec2;
+
+constexpr double kParamEps = 1e-9; // along a segment, where 1 = whole segment
+constexpr double kLengthEps = 1e-9;
+
+std::unexpected<EditError> fail(std::string message) {
+    return std::unexpected{EditError{std::move(message)}};
+}
+
+template <typename... Fs>
+struct Overloaded : Fs... {
+    using Fs::operator()...;
+};
+
+// ---------------------------------------------------------------------------
+// Path: every object as a chain of straight or arc segments (DXF bulges).
+// A position on a path is a parameter s in [0, n]: segment floor(s), and the
+// fraction s - floor(s) along it (by length for lines, by angle for arcs).
+// ---------------------------------------------------------------------------
+
+struct Segment {
+    Vec2 a;
+    Vec2 b;
+    double bulge{0.0};
+
+    [[nodiscard]] bool isArc() const noexcept { return !geo::isZero(bulge, 1e-12); }
+    /// Signed included angle: > 0 counter-clockwise.
+    [[nodiscard]] double sweep() const noexcept { return 4.0 * std::atan(bulge); }
+
+    [[nodiscard]] Vec2 center() const noexcept {
+        const Vec2 chord = b - a;
+        const double length = chord.length();
+        return geo::midpoint(a, b) + chord.perpCcw() / length * (0.5 * length / std::tan(0.5 * sweep()));
+    }
+    [[nodiscard]] double radius() const noexcept { return a.distanceTo(center()); }
+
+    [[nodiscard]] Vec2 pointAt(double t) const noexcept {
+        if (!isArc()) {
+            return geo::lerp(a, b, t);
+        }
+        const Vec2 c = center();
+        return c + (a - c).rotated(Angle::fromRadians(sweep() * t));
+    }
+
+    /// Parameter of a point on the segment's line or circle. Not clamped: for
+    /// lines it may be negative or above 1, for arcs it is in [0, 2π/|sweep|).
+    [[nodiscard]] double paramOf(const Vec2& p) const noexcept {
+        if (!isArc()) {
+            return geo::LineSegment{a, b}.projectParameter(p);
+        }
+        const Vec2 c = center();
+        const Vec2 from = a - c;
+        const Vec2 to = p - c;
+        double turn = std::atan2(from.cross(to), from.dot(to)); // (-π, π]
+        const double s = sweep();
+        if (s < 0.0) {
+            turn = -turn;
+        }
+        if (turn < -1e-12) {
+            turn += geo::kTwoPi;
+        }
+        return turn / std::abs(s);
+    }
+
+    [[nodiscard]] Segment sub(double t0, double t1) const noexcept {
+        Segment out{pointAt(t0), pointAt(t1), 0.0};
+        if (isArc()) {
+            out.bulge = std::tan(sweep() * (t1 - t0) / 4.0);
+        }
+        return out;
+    }
+
+    [[nodiscard]] Segment reversed() const noexcept { return Segment{b, a, -bulge}; }
+
+    [[nodiscard]] double length() const noexcept {
+        return isArc() ? radius() * std::abs(sweep()) : a.distanceTo(b);
+    }
+};
+
+using Primitive = std::variant<geo::LineSegment, geo::Arc, geo::Circle>;
+
+Primitive primitiveOf(const Segment& seg) {
+    if (!seg.isArc()) {
+        return geo::LineSegment{seg.a, seg.b};
+    }
+    const Vec2 c = seg.center();
+    const double r = seg.a.distanceTo(c);
+    const Angle from = (seg.a - c).angle();
+    const Angle to = (seg.b - c).angle();
+    return seg.sweep() > 0.0 ? geo::Arc{c, r, from, to} : geo::Arc{c, r, to, from};
+}
+
+struct Path {
+    std::vector<Segment> segments;
+    bool closed{false};
+
+    [[nodiscard]] double size() const noexcept { return static_cast<double>(segments.size()); }
+
+    [[nodiscard]] Vec2 front() const { return segments.front().a; }
+    [[nodiscard]] Vec2 back() const { return segments.back().b; }
+
+    /// Parameter of the point of the path closest to p.
+    [[nodiscard]] double closestParam(const Vec2& p) const {
+        double bestParam = 0.0;
+        double bestDistance = std::numeric_limits<double>::max();
+        for (std::size_t i = 0; i < segments.size(); ++i) {
+            const auto& seg = segments[i];
+            double t = 0.0;
+            if (seg.isArc()) {
+                const auto arc = std::get<geo::Arc>(primitiveOf(seg));
+                t = std::clamp(seg.paramOf(arc.closestPoint(p)), 0.0, 1.0);
+            } else {
+                t = geo::LineSegment{seg.a, seg.b}.clampedParameter(p);
+            }
+            const double distance = seg.pointAt(t).distanceTo(p);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestParam = static_cast<double>(i) + t;
+            }
+        }
+        return bestParam;
+    }
+
+    /// The part from s0 to s1 (s0 < s1), as an open path.
+    [[nodiscard]] Path extract(double s0, double s1) const {
+        Path out;
+        const auto first = static_cast<std::size_t>(std::max(0.0, std::floor(s0)));
+        for (std::size_t i = first; i < segments.size(); ++i) {
+            const double base = static_cast<double>(i);
+            if (base >= s1) {
+                break;
+            }
+            const double t0 = std::max(s0 - base, 0.0);
+            const double t1 = std::min(s1 - base, 1.0);
+            if (t1 - t0 > kParamEps) {
+                out.segments.push_back(segments[i].sub(t0, t1));
+            }
+        }
+        return out;
+    }
+
+    /// Closed paths: from s0 forward through the seam to s1.
+    [[nodiscard]] Path extractWrapping(double s0, double s1) const {
+        if (s0 < s1) {
+            return extract(s0, s1);
+        }
+        Path out = extract(s0, size());
+        const Path rest = extract(0.0, s1);
+        out.segments.insert(out.segments.end(), rest.segments.begin(), rest.segments.end());
+        return out;
+    }
+
+    [[nodiscard]] Path reversed() const {
+        Path out;
+        out.closed = closed;
+        for (auto it = segments.rbegin(); it != segments.rend(); ++it) {
+            out.segments.push_back(it->reversed());
+        }
+        return out;
+    }
+
+    [[nodiscard]] double length() const {
+        double total = 0.0;
+        for (const auto& seg : segments) {
+            total += seg.length();
+        }
+        return total;
+    }
+};
+
+enum class SourceKind { Line, Arc, Circle, Polyline };
+
+/// A path plus what it was made from, to turn pieces back into the same kind.
+struct Shape {
+    Path path;
+    SourceKind kind{SourceKind::Line};
+    Vec2 center{};   // arcs and circles
+    double radius{}; // arcs and circles
+};
+
+Shape shapeOf(const EntityGeometry& geometry) {
+    return std::visit(
+        Overloaded{
+            [](const geo::LineSegment& g) {
+                return Shape{Path{{Segment{g.start, g.end, 0.0}}, false}, SourceKind::Line};
+            },
+            [](const geo::Arc& g) {
+                const double sweep = g.sweepAngle().radians();
+                return Shape{Path{{Segment{g.startPoint(), g.endPoint(), std::tan(sweep / 4.0)}}, false},
+                             SourceKind::Arc, g.center, g.radius};
+            },
+            [](const geo::Circle& g) {
+                // Two half circles, counter-clockwise from angle 0.
+                const Vec2 east = g.center + Vec2{g.radius, 0.0};
+                const Vec2 west = g.center - Vec2{g.radius, 0.0};
+                return Shape{Path{{Segment{east, west, 1.0}, Segment{west, east, 1.0}}, true},
+                             SourceKind::Circle, g.center, g.radius};
+            },
+            [](const geo::Polyline& g) {
+                Shape shape{Path{{}, g.closed}, SourceKind::Polyline};
+                const std::size_t n = g.vertices.size();
+                const std::size_t count = g.closed ? n : (n == 0 ? 0 : n - 1);
+                for (std::size_t i = 0; i < count; ++i) {
+                    const auto& v = g.vertices[i];
+                    shape.path.segments.push_back(Segment{v.position, g.vertices[(i + 1) % n].position, v.bulge});
+                }
+                return shape;
+            },
+        },
+        geometry
+    );
+}
+
+/// A piece of a shape as an object of the same kind (circles give arcs).
+std::optional<EntityGeometry> geometryOf(const Shape& shape, const Path& piece) {
+    if (piece.segments.empty() || piece.length() <= kLengthEps) {
+        return std::nullopt;
+    }
+    switch (shape.kind) {
+        case SourceKind::Line:
+            return geo::LineSegment{piece.front(), piece.back()};
+        case SourceKind::Arc:
+        case SourceKind::Circle:
+            // Arc and circle paths run counter-clockwise.
+            return geo::Arc{shape.center, shape.radius, (piece.front() - shape.center).angle(),
+                            (piece.back() - shape.center).angle()};
+        case SourceKind::Polyline: {
+            geo::Polyline out;
+            out.closed = piece.closed;
+            for (const auto& seg : piece.segments) {
+                out.vertices.emplace_back(seg.a, seg.bulge);
+            }
+            if (!piece.closed) {
+                out.vertices.emplace_back(piece.back(), 0.0);
+            }
+            return out;
+        }
+    }
+    return std::nullopt;
+}
+
+std::vector<Primitive> primitivesOf(const EntityGeometry& geometry) {
+    if (const auto* circle = std::get_if<geo::Circle>(&geometry)) {
+        return {*circle};
+    }
+    if (const auto* arc = std::get_if<geo::Arc>(&geometry)) {
+        return {*arc};
+    }
+    std::vector<Primitive> out;
+    for (const auto& seg : shapeOf(geometry).path.segments) {
+        if (seg.a.distanceTo(seg.b) > kLengthEps) {
+            out.push_back(primitiveOf(seg));
+        }
+    }
+    return out;
+}
+
+std::vector<Vec2> intersect(const Primitive& first, const Primitive& second) {
+    return std::visit(
+        Overloaded{
+            [](const geo::LineSegment& a, const geo::LineSegment& b) { return geo::intersectSegments(a, b); },
+            [](const geo::LineSegment& a, const geo::Arc& b) { return geo::intersectSegmentArc(a, b); },
+            [](const geo::LineSegment& a, const geo::Circle& b) { return geo::intersectSegmentCircle(a, b); },
+            [](const geo::Arc& a, const geo::LineSegment& b) { return geo::intersectSegmentArc(b, a); },
+            [](const geo::Arc& a, const geo::Arc& b) { return geo::intersectArcArc(a, b); },
+            [](const geo::Arc& a, const geo::Circle& b) { return geo::intersectCircleArc(b, a); },
+            [](const geo::Circle& a, const geo::LineSegment& b) { return geo::intersectSegmentCircle(b, a); },
+            [](const geo::Circle& a, const geo::Arc& b) { return geo::intersectCircleArc(a, b); },
+            [](const geo::Circle& a, const geo::Circle& b) { return geo::intersectCircleCircle(a, b); },
+        },
+        first,
+        second
+    );
+}
+
+/// Where the infinite line or full circle a segment lies on meets a primitive.
+std::vector<Vec2> intersectCarrier(const Segment& seg, const Primitive& other) {
+    if (seg.isArc()) {
+        const geo::Circle circle{seg.center(), seg.radius()};
+        return intersect(circle, other);
+    }
+    return std::visit(
+        Overloaded{
+            [&](const geo::LineSegment& s) -> std::vector<Vec2> {
+                const auto hit = geo::intersectInfiniteLines(seg.a, seg.b, s.start, s.end);
+                if (!hit) {
+                    return {};
+                }
+                const double t = s.projectParameter(*hit);
+                return t >= -kParamEps && t <= 1.0 + kParamEps ? std::vector<Vec2>{*hit} : std::vector<Vec2>{};
+            },
+            [&](const geo::Arc& arc) {
+                std::vector<Vec2> out;
+                for (const auto& p : geo::intersectLineCircle(seg.a, seg.b, geo::Circle{arc.center, arc.radius})) {
+                    if (arc.containsAngle((p - arc.center).angle())) {
+                        out.push_back(p);
+                    }
+                }
+                return out;
+            },
+            [&](const geo::Circle& circle) { return geo::intersectLineCircle(seg.a, seg.b, circle); },
+        },
+        other
+    );
+}
+
+/// Parameters where the path is crossed by the cutters, sorted, without repeats.
+std::vector<double> cutParams(const Path& path, std::span<const EntityGeometry> cutters) {
+    std::vector<Primitive> cutterPrimitives;
+    for (const auto& cutter : cutters) {
+        const auto prims = primitivesOf(cutter);
+        cutterPrimitives.insert(cutterPrimitives.end(), prims.begin(), prims.end());
+    }
+    std::vector<double> params;
+    for (std::size_t i = 0; i < path.segments.size(); ++i) {
+        const auto& seg = path.segments[i];
+        if (seg.a.distanceTo(seg.b) <= kLengthEps) {
+            continue;
+        }
+        const Primitive self = primitiveOf(seg);
+        for (const auto& cutter : cutterPrimitives) {
+            for (const auto& hit : intersect(self, cutter)) {
+                const double t = seg.paramOf(hit);
+                if (t >= -kParamEps && t <= 1.0 + kParamEps) {
+                    double s = static_cast<double>(i) + std::clamp(t, 0.0, 1.0);
+                    if (path.closed && s >= path.size() - kParamEps) {
+                        s = 0.0; // the seam
+                    }
+                    params.push_back(s);
+                }
+            }
+        }
+    }
+    std::ranges::sort(params);
+    const auto [first, last] = std::ranges::unique(params, [](double a, double b) { return b - a <= 1e-7; });
+    params.erase(first, last);
+    return params;
+}
+
+std::vector<EntityGeometry> piecesOf(const Shape& shape, std::initializer_list<Path> pieces) {
+    std::vector<EntityGeometry> out;
+    for (const auto& piece : pieces) {
+        if (auto geometry = geometryOf(shape, piece)) {
+            out.push_back(std::move(*geometry));
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+std::vector<Vec2> intersectGeometries(const EntityGeometry& a, const EntityGeometry& b) {
+    std::vector<Vec2> out;
+    const auto primsB = primitivesOf(b);
+    for (const auto& primA : primitivesOf(a)) {
+        for (const auto& primB : primsB) {
+            for (const auto& p : intersect(primA, primB)) {
+                const bool seen = std::ranges::any_of(out, [&](const Vec2& q) { return q.distanceTo(p) <= 1e-7; });
+                if (!seen) {
+                    out.push_back(p);
+                }
+            }
+        }
+    }
+    return out;
+}
+
+// --- TRIM -------------------------------------------------------------------
+
+std::expected<std::vector<EntityGeometry>, EditError> trimGeometry(
+    const EntityGeometry& target,
+    std::span<const EntityGeometry> cutters,
+    const Vec2& pick
+) {
+    const Shape shape = shapeOf(target);
+    const Path& path = shape.path;
+    if (path.segments.empty()) {
+        return fail("Tego obiektu nie można uciąć.");
+    }
+    const double n = path.size();
+    const double sp = path.closestParam(pick);
+    const auto cuts = cutParams(path, cutters);
+
+    if (!path.closed) {
+        std::optional<double> lower;
+        std::optional<double> upper;
+        for (const double s : cuts) {
+            if (s <= kParamEps || s >= n - kParamEps) {
+                continue; // a cutter touching an end cuts nothing
+            }
+            if (s < sp) {
+                lower = s;
+            } else if (s > sp && !upper) {
+                upper = s;
+            }
+        }
+        if (!lower && !upper) {
+            return fail("Ten fragment nie leży między krawędziami tnącymi.");
+        }
+        return piecesOf(shape, {lower ? path.extract(0.0, *lower) : Path{}, upper ? path.extract(*upper, n) : Path{}});
+    }
+
+    if (cuts.size() < 2) {
+        return fail("Obiekt zamknięty trzeba przeciąć w co najmniej dwóch miejscach.");
+    }
+    // The cuts just before and after the pick, around the seam if needed.
+    double lower = cuts.back();
+    double upper = cuts.front();
+    for (const double s : cuts) {
+        if (s < sp) {
+            lower = s;
+        }
+    }
+    for (auto it = cuts.rbegin(); it != cuts.rend(); ++it) {
+        if (*it > sp) {
+            upper = *it;
+        }
+    }
+    return piecesOf(shape, {path.extractWrapping(upper, lower)});
+}
+
+// --- EXTEND -----------------------------------------------------------------
+
+std::expected<EntityGeometry, EditError> extendGeometry(
+    const EntityGeometry& target,
+    std::span<const EntityGeometry> boundaries,
+    const Vec2& pick
+) {
+    const Shape shape = shapeOf(target);
+    if (shape.path.closed || shape.path.segments.empty()) {
+        return fail("Obiektu zamkniętego nie można wydłużyć.");
+    }
+    // Work on the end nearer the pick: the start is extended on the reversed path.
+    const bool atStart = shape.path.closestParam(pick) < shape.path.size() / 2.0;
+    Path path = atStart ? shape.path.reversed() : shape.path;
+
+    Segment& last = path.segments.back();
+    const double fullTurn = last.isArc() ? geo::kTwoPi / std::abs(last.sweep()) : 0.0;
+    std::optional<double> best;
+    for (const auto& boundary : boundaries) {
+        for (const auto& prim : primitivesOf(boundary)) {
+            for (const auto& hit : intersectCarrier(last, prim)) {
+                const double t = last.paramOf(hit);
+                const bool ahead = t > 1.0 + kParamEps && (!last.isArc() || t < fullTurn - kParamEps);
+                if (ahead && (!best || t < *best)) {
+                    best = t;
+                }
+            }
+        }
+    }
+    if (!best) {
+        return fail("W tym kierunku nie ma krawędzi, do której można wydłużyć.");
+    }
+    last = last.sub(0.0, *best);
+    if (atStart) {
+        path = path.reversed();
+    }
+    auto geometry = geometryOf(shape, path);
+    if (!geometry) {
+        return fail("Nie udało się wydłużyć obiektu.");
+    }
+    return std::move(*geometry);
+}
+
+// --- BREAK ------------------------------------------------------------------
+
+std::expected<std::vector<EntityGeometry>, EditError> breakGeometry(
+    const EntityGeometry& target,
+    const Vec2& first,
+    const Vec2& second
+) {
+    const Shape shape = shapeOf(target);
+    const Path& path = shape.path;
+    if (path.segments.empty()) {
+        return fail("Tego obiektu nie można przerwać.");
+    }
+    const double n = path.size();
+    const double sa = path.closestParam(first);
+    const double sb = path.closestParam(second);
+    const bool samePoint = std::abs(sa - sb) <= kParamEps;
+
+    if (path.closed) {
+        if (samePoint) {
+            return fail("Obiektu zamkniętego nie można przerwać w jednym punkcie.");
+        }
+        return piecesOf(shape, {path.extractWrapping(sb, sa)});
+    }
+    if (samePoint) {
+        if (sa <= kParamEps || sa >= n - kParamEps) {
+            return fail("Punkt przerwania leży na końcu obiektu.");
+        }
+        return piecesOf(shape, {path.extract(0.0, sa), path.extract(sa, n)});
+    }
+    const double lo = std::min(sa, sb);
+    const double hi = std::max(sa, sb);
+    auto pieces = piecesOf(shape, {path.extract(0.0, lo), path.extract(hi, n)});
+    if (pieces.empty()) {
+        return fail("Przerwanie usunęłoby cały obiekt.");
+    }
+    return pieces;
+}
+
+// --- FILLET / CHAMFER -------------------------------------------------------
+
+namespace {
+
+struct Corner {
+    Vec2 point;    // where the infinite lines cross
+    Vec2 firstDir; // unit, from the corner towards the kept part of the first line
+    Vec2 secondDir;
+    double firstReach; // how far the kept part reaches from the corner
+    double secondReach;
+};
+
+std::expected<Corner, EditError> cornerOf(
+    const geo::LineSegment& first,
+    const Vec2& firstPick,
+    const geo::LineSegment& second,
+    const Vec2& secondPick
+) {
+    if (first.length() <= kLengthEps || second.length() <= kLengthEps) {
+        return fail("Linia ma zerową długość.");
+    }
+    const auto point = geo::intersectInfiniteLines(first.start, first.end, second.start, second.end);
+    if (!point) {
+        return fail("Linie są równoległe.");
+    }
+    const auto keptDirection = [&](const geo::LineSegment& line, const Vec2& pick) {
+        Vec2 dir = line.direction();
+        // The pick, or failing that the farther end, says which side stays.
+        Vec2 probe = pick - *point;
+        if (probe.length() <= kLengthEps) {
+            probe = (line.start.distanceTo(*point) > line.end.distanceTo(*point) ? line.start : line.end) - *point;
+        }
+        return probe.dot(dir) < 0.0 ? -dir : dir;
+    };
+    Corner corner{*point, keptDirection(first, firstPick), keptDirection(second, secondPick), 0.0, 0.0};
+    corner.firstReach = std::max((first.start - *point).dot(corner.firstDir), (first.end - *point).dot(corner.firstDir));
+    corner.secondReach =
+        std::max((second.start - *point).dot(corner.secondDir), (second.end - *point).dot(corner.secondDir));
+    return corner;
+}
+
+/// The line from its far end on the kept side to `newEnd`, keeping the
+/// original direction of the line.
+geo::LineSegment cutBack(const geo::LineSegment& line, const Vec2& corner, const Vec2& keptDir, const Vec2& newEnd) {
+    const bool startIsFar = (line.start - corner).dot(keptDir) >= (line.end - corner).dot(keptDir);
+    return startIsFar ? geo::LineSegment{line.start, newEnd} : geo::LineSegment{newEnd, line.end};
+}
+
+} // namespace
+
+std::expected<CornerEdit, EditError> filletLines(
+    const geo::LineSegment& first,
+    const Vec2& firstPick,
+    const geo::LineSegment& second,
+    const Vec2& secondPick,
+    double radius
+) {
+    if (radius < 0.0) {
+        return fail("Promień nie może być ujemny.");
+    }
+    const auto corner = cornerOf(first, firstPick, second, secondPick);
+    if (!corner) {
+        return std::unexpected{corner.error()};
+    }
+    const Vec2 p = corner->point;
+    if (geo::isZero(radius)) {
+        return CornerEdit{cutBack(first, p, corner->firstDir, p), cutBack(second, p, corner->secondDir, p), std::nullopt};
+    }
+    const double cosPhi = std::clamp(corner->firstDir.dot(corner->secondDir), -1.0, 1.0);
+    const double phi = std::acos(cosPhi);
+    if (phi <= 1e-9 || phi >= geo::kPi - 1e-9) {
+        return fail("Linie są współliniowe.");
+    }
+    const double tangentDistance = radius / std::tan(phi / 2.0);
+    if (tangentDistance > corner->firstReach + kLengthEps || tangentDistance > corner->secondReach + kLengthEps) {
+        return fail("Promień jest za duży dla tych linii.");
+    }
+    const Vec2 t1 = p + corner->firstDir * tangentDistance;
+    const Vec2 t2 = p + corner->secondDir * tangentDistance;
+    const Vec2 center = p + (corner->firstDir + corner->secondDir).normalized() * (radius / std::sin(phi / 2.0));
+
+    // The fillet is the short arc between the tangent points (π - φ).
+    const Angle a1 = (t1 - center).angle();
+    const Angle a2 = (t2 - center).angle();
+    const bool ccwFromFirst = geo::isClose(geo::ccwSweepRadians(a1, a2), geo::kPi - phi, 1e-6);
+    const geo::Arc arc = ccwFromFirst ? geo::Arc{center, radius, a1, a2} : geo::Arc{center, radius, a2, a1};
+
+    return CornerEdit{cutBack(first, p, corner->firstDir, t1), cutBack(second, p, corner->secondDir, t2), arc};
+}
+
+std::expected<CornerEdit, EditError> chamferLines(
+    const geo::LineSegment& first,
+    const Vec2& firstPick,
+    const geo::LineSegment& second,
+    const Vec2& secondPick,
+    double firstDistance,
+    double secondDistance
+) {
+    if (firstDistance < 0.0 || secondDistance < 0.0) {
+        return fail("Odległość fazy nie może być ujemna.");
+    }
+    const auto corner = cornerOf(first, firstPick, second, secondPick);
+    if (!corner) {
+        return std::unexpected{corner.error()};
+    }
+    if (firstDistance > corner->firstReach + kLengthEps || secondDistance > corner->secondReach + kLengthEps) {
+        return fail("Faza jest dłuższa niż linia.");
+    }
+    const Vec2 p = corner->point;
+    const Vec2 c1 = p + corner->firstDir * firstDistance;
+    const Vec2 c2 = p + corner->secondDir * secondDistance;
+    std::optional<EntityGeometry> bevel;
+    if (c1.distanceTo(c2) > kLengthEps) {
+        bevel = geo::LineSegment{c1, c2};
+    }
+    return CornerEdit{cutBack(first, p, corner->firstDir, c1), cutBack(second, p, corner->secondDir, c2), bevel};
+}
+
+// --- JOIN -------------------------------------------------------------------
+
+namespace {
+
+EntityGeometry chainGeometry(const Path& chain, double tolerance) {
+    const auto& segs = chain.segments;
+    const bool closed = segs.size() > 1 && chain.front().distanceTo(chain.back()) <= tolerance;
+
+    if (!closed) {
+        // Collinear lines -> one line.
+        const Vec2 overall = chain.back() - chain.front();
+        const bool straight = std::ranges::all_of(segs, [&](const Segment& s) {
+            const Vec2 d = s.b - s.a;
+            return !s.isArc() && std::abs(d.normalized().cross(overall.normalized())) <= 1e-9 && d.dot(overall) > 0.0;
+        });
+        if (straight && overall.length() > kLengthEps) {
+            return geo::LineSegment{chain.front(), chain.back()};
+        }
+        // Arcs of one circle, all the same way round -> one arc.
+        const Segment& head = segs.front();
+        if (head.isArc()) {
+            const Vec2 c = head.center();
+            const double r = head.radius();
+            double totalSweep = 0.0;
+            const bool oneCircle = std::ranges::all_of(segs, [&](const Segment& s) {
+                totalSweep += s.sweep();
+                return s.isArc() && (s.sweep() > 0.0) == (head.sweep() > 0.0) && s.center().distanceTo(c) <= tolerance
+                    && geo::isClose(s.radius(), r, tolerance);
+            });
+            if (oneCircle && std::abs(totalSweep) < geo::kTwoPi - 1e-9) {
+                const Angle from = (chain.front() - c).angle();
+                const Angle to = (chain.back() - c).angle();
+                return head.sweep() > 0.0 ? geo::Arc{c, r, from, to} : geo::Arc{c, r, to, from};
+            }
+        }
+    }
+
+    geo::Polyline poly;
+    poly.closed = closed;
+    for (const auto& s : segs) {
+        poly.vertices.emplace_back(s.a, s.bulge);
+    }
+    if (!closed) {
+        poly.vertices.emplace_back(chain.back(), 0.0);
+    }
+    return poly;
+}
+
+} // namespace
+
+std::vector<JoinedChain> joinGeometries(std::span<const EntityGeometry> pieces, double tolerance) {
+    std::vector<std::optional<Path>> paths;
+    for (const auto& piece : pieces) {
+        Shape shape = shapeOf(piece);
+        const bool joinable = shape.kind != SourceKind::Circle && !shape.path.closed && !shape.path.segments.empty();
+        paths.push_back(joinable ? std::optional{std::move(shape.path)} : std::nullopt);
+    }
+
+    std::vector<JoinedChain> out;
+    std::vector<bool> used(paths.size(), false);
+    const auto near = [tolerance](const Vec2& a, const Vec2& b) { return a.distanceTo(b) <= tolerance; };
+
+    for (std::size_t seed = 0; seed < paths.size(); ++seed) {
+        if (used[seed] || !paths[seed]) {
+            continue;
+        }
+        used[seed] = true;
+        Path chain = *paths[seed];
+        std::vector<std::size_t> sources{seed};
+
+        bool grew = true;
+        while (grew) {
+            grew = false;
+            for (std::size_t j = 0; j < paths.size(); ++j) {
+                if (used[j] || !paths[j]) {
+                    continue;
+                }
+                const Path& other = *paths[j];
+                std::optional<Path> append;
+                std::optional<Path> prepend;
+                if (near(chain.back(), other.front())) {
+                    append = other;
+                } else if (near(chain.back(), other.back())) {
+                    append = other.reversed();
+                } else if (near(chain.front(), other.back())) {
+                    prepend = other;
+                } else if (near(chain.front(), other.front())) {
+                    prepend = other.reversed();
+                }
+                if (append) {
+                    chain.segments.insert(chain.segments.end(), append->segments.begin(), append->segments.end());
+                } else if (prepend) {
+                    chain.segments.insert(chain.segments.begin(), prepend->segments.begin(), prepend->segments.end());
+                } else {
+                    continue;
+                }
+                used[j] = true;
+                sources.push_back(j);
+                grew = true;
+            }
+        }
+        if (sources.size() > 1) {
+            std::ranges::sort(sources);
+            out.push_back(JoinedChain{chainGeometry(chain, tolerance), std::move(sources)});
+        }
+    }
+    return out;
+}
+
+} // namespace opencad2d::core::model

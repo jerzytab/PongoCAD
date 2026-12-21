@@ -298,3 +298,152 @@ TEST_CASE("Offset starts on a single selected object", "[tools]") {
     tool->onPoint(host, geo::Vec2{10.0, 0.0});
     CHECK(geo::isClose(geometryOf<geo::Circle>(host.doc.entities().back()).radius, 7.0, 1e-9));
 }
+
+// --- Stage 6: everyday editing -----------------------------------------------
+
+namespace {
+
+model::EntityId addLine(FakeHost& host, double x1, double y1, double x2, double y2) {
+    return host.doc.addEntity(geo::LineSegment{geo::Vec2{x1, y1}, geo::Vec2{x2, y2}});
+}
+
+bool hasLine(const model::Document& doc, const geo::Vec2& a, const geo::Vec2& b) {
+    for (const auto& e : doc.entities()) {
+        if (const auto* l = std::get_if<geo::LineSegment>(&e.geometry)) {
+            const bool same = (geo::areClose(l->start, a, 1e-7) && geo::areClose(l->end, b, 1e-7))
+                || (geo::areClose(l->start, b, 1e-7) && geo::areClose(l->end, a, 1e-7));
+            if (same) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+std::size_t countOf(const model::Document& doc, std::size_t variantIndex) {
+    std::size_t n = 0;
+    for (const auto& e : doc.entities()) {
+        n += e.geometry.index() == variantIndex ? 1U : 0U;
+    }
+    return n;
+}
+
+} // namespace
+
+TEST_CASE("PRZETNIJ cuts out the picked piece and can be undone", "[tools][edit]") {
+    FakeHost host;
+    addLine(host, 0, 0, 10, 0);
+    addLine(host, 3, -1, 3, 1);
+    addLine(host, 7, -1, 7, 1);
+    auto tool = started(ToolKind::Trim, host);
+    CHECK_FALSE(tool->acquiresPoints());
+
+    tool->onPoint(host, {5.0, 0.0});
+    CHECK(host.doc.entityCount() == 4);
+    CHECK(hasLine(host.doc, {0, 0}, {3, 0}));
+    CHECK(hasLine(host.doc, {7, 0}, {10, 0}));
+    CHECK_FALSE(tool->isFinished()); // keeps trimming until Enter
+
+    host.undo.undo(host.doc);
+    CHECK(host.doc.entityCount() == 3);
+    CHECK(hasLine(host.doc, {0, 0}, {10, 0}));
+}
+
+TEST_CASE("PRZETNIJ explains why nothing was cut", "[tools][edit]") {
+    FakeHost host;
+    addLine(host, 0, 0, 10, 0);
+    auto tool = started(ToolKind::Trim, host);
+    tool->onPoint(host, {5.0, 0.0});
+    CHECK(host.doc.entityCount() == 1);
+    CHECK(host.prompts.back().find("krawędziami tnącymi") != std::string::npos);
+}
+
+TEST_CASE("EXTEND (WYDLUZ) extends the picked end to the boundary", "[tools][edit]") {
+    FakeHost host;
+    addLine(host, 0, 0, 10, 0);
+    addLine(host, 15, -5, 15, 5);
+    auto tool = started(ToolKind::Extend, host);
+    tool->onPoint(host, {9.0, 0.0});
+    CHECK(hasLine(host.doc, {0, 0}, {15, 0}));
+}
+
+TEST_CASE("FILLET (ZAOKRAGL) uses the radius typed after the P option", "[tools][edit]") {
+    FakeHost host;
+    addLine(host, 2, 0, 10, 0);
+    addLine(host, 0, 3, 0, 10);
+    auto tool = started(ToolKind::Fillet, host);
+    CHECK(tool->onKeyword(host, "P"));
+    CHECK(tool->onNumber(host, 2.0, {}));
+    CHECK(geo::isClose(host.toolSettings.filletRadius, 2.0));
+
+    tool->onPoint(host, {8.0, 0.0});
+    tool->onPoint(host, {0.0, 8.0});
+    CHECK(tool->isFinished());
+    CHECK(hasLine(host.doc, {2, 0}, {10, 0}));
+    CHECK(hasLine(host.doc, {0, 2}, {0, 10}));
+    CHECK(countOf(host.doc, 2) == 1); // the arc
+
+    host.undo.undo(host.doc);
+    CHECK(host.doc.entityCount() == 2);
+    CHECK(hasLine(host.doc, {0, 3}, {0, 10}));
+}
+
+TEST_CASE("FILLET (ZAOKRAGL) works on lines only for now", "[tools][edit]") {
+    FakeHost host;
+    host.doc.addEntity(geo::Circle{geo::Vec2{0.0, 0.0}, 5.0});
+    auto tool = started(ToolKind::Fillet, host);
+    tool->onPoint(host, {5.0, 0.0});
+    CHECK(host.prompts.back().find("linie") != std::string::npos);
+    CHECK_FALSE(tool->isFinished());
+}
+
+TEST_CASE("FAZUJ takes two distances after the O option", "[tools][edit]") {
+    FakeHost host;
+    addLine(host, 0, 0, 10, 0);
+    addLine(host, 0, 0, 0, 10);
+    auto tool = started(ToolKind::Chamfer, host);
+    CHECK(tool->onKeyword(host, "O"));
+    CHECK(tool->onNumber(host, 2.0, {}));
+    CHECK(tool->onNumber(host, 3.0, {}));
+    tool->onPoint(host, {8.0, 0.0});
+    tool->onPoint(host, {0.0, 8.0});
+    CHECK(hasLine(host.doc, {2, 0}, {10, 0}));
+    CHECK(hasLine(host.doc, {0, 3}, {0, 10}));
+    CHECK(hasLine(host.doc, {2, 0}, {0, 3}));
+}
+
+TEST_CASE("PRZERWIJ removes the part between the pick and the second point", "[tools][edit]") {
+    FakeHost host;
+    addLine(host, 0, 0, 10, 0);
+    auto tool = started(ToolKind::Break, host);
+    CHECK_FALSE(tool->acquiresPoints());
+    tool->onPoint(host, {3.0, 0.0});
+    CHECK(tool->acquiresPoints());
+    tool->onPoint(host, {7.0, 0.0});
+    CHECK(tool->isFinished());
+    CHECK(hasLine(host.doc, {0, 0}, {3, 0}));
+    CHECK(hasLine(host.doc, {7, 0}, {10, 0}));
+}
+
+TEST_CASE("PRZERWIJPUNKT splits a line in two", "[tools][edit]") {
+    FakeHost host;
+    addLine(host, 0, 0, 10, 0);
+    auto tool = started(ToolKind::BreakAtPoint, host);
+    tool->onPoint(host, {6.0, 0.0});
+    tool->onPoint(host, {4.0, 0.0});
+    CHECK(hasLine(host.doc, {0, 0}, {4, 0}));
+    CHECK(hasLine(host.doc, {4, 0}, {10, 0}));
+}
+
+TEST_CASE("JOIN (POLACZ) joins the selected lines that meet", "[tools][edit]") {
+    FakeHost host;
+    host.selected = {addLine(host, 0, 0, 5, 0), addLine(host, 5, 0, 10, 0)};
+    auto tool = makeTool(ToolKind::Join);
+    REQUIRE(tool);
+    CHECK(tool->requiresSelection());
+    tool->start(host);
+    CHECK(tool->isFinished());
+    CHECK(host.doc.entityCount() == 1);
+    CHECK(hasLine(host.doc, {0, 0}, {10, 0}));
+    CHECK(host.selected.empty());
+}

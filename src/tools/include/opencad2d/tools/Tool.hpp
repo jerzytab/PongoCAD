@@ -29,12 +29,22 @@ enum class ToolKind {
     Scale,
     Mirror,
     Offset,
-    Erase
+    Erase,
+    Trim,
+    Extend,
+    Fillet,
+    Chamfer,
+    Break,
+    BreakAtPoint,
+    Join
 };
 
 /// Values remembered between tool runs (like AutoCAD's OFFSETDIST).
 struct ToolSettings {
     double offsetDistance{15.0};
+    double filletRadius{0.0};
+    double chamferFirstDistance{0.0};
+    double chamferSecondDistance{0.0};
 };
 
 /// What a tool may do to the outside world. Implemented by the canvas; tests

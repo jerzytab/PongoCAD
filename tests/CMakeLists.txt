@@ -1,6 +1,7 @@
 add_executable(opencad2d_tests
     core/test_geometry_smoke.cpp
     core/model/test_document.cpp
+    core/model/test_edit_geometry.cpp
     core/model/test_selection_set.cpp
     core/commands/test_commands.cpp
     core/snap/test_snap_engine.cpp

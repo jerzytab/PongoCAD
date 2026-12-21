@@ -66,6 +66,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"PRZETNIJ", CadIconId::ModTrim},
         {"WYDŁUŻ", CadIconId::ModExtend},
         {"PRZERWIJ", CadIconId::ModBreak},
+        {"PRZERWIJPUNKT", CadIconId::ModBreakAtPoint},
         {"POŁĄCZ", CadIconId::ModJoin},
         {"FAZUJ", CadIconId::ModChamfer},
         {"ZAOKRĄGL", CadIconId::ModFillet},
@@ -827,7 +828,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 
         // Update hovered grip and hovered entity when in selection mode
         if (!selectionBoxActive_ && !activeGrip_.has_value() &&
-            (!tool_ || awaitingToolSelection_ || tool_->kind() == ActiveDrawTool::Offset)) {
+            (!tool_ || awaitingToolSelection_ || !tool_->acquiresPoints())) {
             if (!tool_) {
                 hoveredGrip_ = hitTestGripAtScreen(currentMousePos_);
             } else {

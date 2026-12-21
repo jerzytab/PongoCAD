@@ -235,6 +235,8 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
     menu.setStyleSheet(darkPopupMenuStyleSheet());
 
     // The canvas' SnapSettings are the only copy of the OSNAP modes.
+    // Only modes SnapEngine implements; node, extension, insertion, apparent
+    // intersection and parallel come back with points, blocks and tracking.
     using Flag = bool core::snap::SnapSettings::*;
     struct OsnapEntry {
         CadIconId icon;
@@ -246,16 +248,11 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
         {CadIconId::OsnapMidpoint, "Punkt symetrii", &core::snap::SnapSettings::midpoint},
         {CadIconId::OsnapCenter, "Środek", &core::snap::SnapSettings::center},
         {CadIconId::OsnapGeometricCenter, "Środek geometryczny", &core::snap::SnapSettings::geomCenter},
-        {CadIconId::OsnapNode, "Punkt", &core::snap::SnapSettings::node},
         {CadIconId::OsnapQuadrant, "Kwadrant", &core::snap::SnapSettings::quadrant},
         {CadIconId::OsnapIntersection, "Punkt przecięcia", &core::snap::SnapSettings::intersection},
-        {CadIconId::OsnapExtension, "Przedłużenie", &core::snap::SnapSettings::extension},
-        {CadIconId::OsnapInsertion, "Punkt wstawienia", &core::snap::SnapSettings::insertion},
         {CadIconId::OsnapPerpendicular, "Prostopadle", &core::snap::SnapSettings::perpendicular},
         {CadIconId::OsnapTangent, "Styczna", &core::snap::SnapSettings::tangent},
         {CadIconId::OsnapNearest, "Najbliższy punkt", &core::snap::SnapSettings::nearest},
-        {CadIconId::OsnapApparentIntersection, "Pozorne przecięcie", &core::snap::SnapSettings::apparentIntersection},
-        {CadIconId::OsnapParallel, "Równolegle", &core::snap::SnapSettings::parallel},
     };
 
     for (const auto& entry : entries) {

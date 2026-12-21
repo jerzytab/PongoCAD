@@ -827,6 +827,13 @@ void MainWindow::registerCommandHandlers() {
     on("SKALA", tool(ActiveDrawTool::Scale));
     on("ODSUNIĘCIE", tool(ActiveDrawTool::Offset));
     on("LUSTRO", tool(ActiveDrawTool::Mirror));
+    on("PRZETNIJ", tool(ActiveDrawTool::Trim));
+    on("WYDŁUŻ", tool(ActiveDrawTool::Extend));
+    on("ZAOKRĄGL", tool(ActiveDrawTool::Fillet));
+    on("FAZUJ", tool(ActiveDrawTool::Chamfer));
+    on("PRZERWIJ", tool(ActiveDrawTool::Break));
+    on("PRZERWIJPUNKT", tool(ActiveDrawTool::BreakAtPoint));
+    on("POŁĄCZ", tool(ActiveDrawTool::Join));
 
     on("PAN", [this] { appendHistory(QStringLiteral("PAN Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok.")); });
     on("WARSTWA", [this] { openLayerManager(); });

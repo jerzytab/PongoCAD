@@ -82,6 +82,14 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::Offset:
         case ToolKind::Erase:
             return detail::makeModifyTool(kind);
+        case ToolKind::Trim:
+        case ToolKind::Extend:
+        case ToolKind::Fillet:
+        case ToolKind::Chamfer:
+        case ToolKind::Break:
+        case ToolKind::BreakAtPoint:
+        case ToolKind::Join:
+            return detail::makeEditTool(kind);
     }
     return nullptr;
 }

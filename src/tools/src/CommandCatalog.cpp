@@ -36,6 +36,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"PRZETNIJ", "TR", "TRIM", "PRZETNIJ (TR)", {"UTNIJ"}},
     {"WYDŁUŻ", "EX", "EXTEND", "WYDŁUŻ (EX)", {"PRZEDŁUŻ"}},
     {"PRZERWIJ", "BR", "BREAK", "PRZERWIJ (BR)"},
+    {"PRZERWIJPUNKT", "BRP", "BREAKATPOINT", "PRZERWIJPUNKT (BRP)"},
     {"POŁĄCZ", "J", "JOIN", "POŁĄCZ (J)"},
     {"FAZUJ", "CHA", "CHAMFER", "FAZUJ (CHA)"},
     {"ZAOKRĄGL", "F", "FILLET", "ZAOKRĄGL (F)", {"ZAOKRĄGLIJ"}},
