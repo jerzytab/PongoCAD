@@ -64,7 +64,7 @@ TEST_CASE("Native format names its format and schema version", "[io][native]") {
     const auto json = native::serialize(makeSampleDrawing());
 
     CHECK(json.find(R"("format": "microcad-drawing")") != std::string::npos);
-    CHECK(json.find(R"("schema_version": 7)") != std::string::npos);
+    CHECK(json.find(R"("schema_version": 8)") != std::string::npos);
 }
 
 TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
@@ -78,7 +78,7 @@ TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
     }
     SECTION("newer schema version") {
         const auto result = native::deserialize(
-            replaceFirst(valid, R"("schema_version": 7)", R"("schema_version": 99)")
+            replaceFirst(valid, R"("schema_version": 8)", R"("schema_version": 99)")
         );
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().message.find("99") != std::string::npos);
@@ -160,5 +160,25 @@ TEST_CASE("Texts of older files get the Standard style, unknown styles are refus
         std::string bad = v6;
         bad.replace(bad.find(R"("content")"), 0, wrong);
         CHECK_FALSE(opencad2d::io::native::deserialize(bad).has_value());
+    }
+}
+
+TEST_CASE("Native reader refuses broken blocks", "[io][native][block]") {
+    using namespace opencad2d::core;
+    model::Document doc;
+    model::Entity line;
+    line.geometry = geometry::LineSegment{{0.0, 0.0}, {1.0, 0.0}};
+    doc.addEntity(model::Insert{model::makeBlock("Klamra", {}, {line}), {2.0, 3.0}, 1.0, 1.0, {}});
+    const auto valid = native::serialize(doc);
+    REQUIRE(native::deserialize(valid).has_value());
+    for (const auto& [from, to] : {
+             std::pair{R"("block": "Klamra")", R"("block": "Inny")"},
+             std::pair{R"("name": "Klamra")", R"("name": "")"},
+             std::pair{R"("scale_x": 1)", R"("scale_x": 0)"},
+         }) {
+        INFO(to);
+        const auto broken = replaceFirst(valid, from, to);
+        REQUIRE(broken != valid);
+        CHECK_FALSE(native::deserialize(broken).has_value());
     }
 }

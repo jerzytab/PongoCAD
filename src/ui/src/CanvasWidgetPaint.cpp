@@ -2,6 +2,7 @@
 
 #include <opencad2d/core/geometry/Dashes.hpp>
 #include <opencad2d/core/geometry/Tolerance.hpp>
+#include <opencad2d/core/model/Block.hpp>
 #include <opencad2d/ui/CadIcons.hpp>
 #include <opencad2d/ui/CanvasWidget.hpp>
 #include <opencad2d/ui/Theme.hpp>
@@ -404,6 +405,19 @@ void CanvasWidget::drawHatchWorld(QPainter& painter, const core::geometry::Hatch
     painter.drawLines(strokes);
 }
 
+namespace {
+
+/// The parts of a block, hatches first so that they cover nothing.
+std::vector<core::model::Entity> partsInDrawOrder(const core::model::Entity& insert) {
+    auto parts = core::model::partsOf(insert);
+    std::ranges::stable_partition(parts, [](const auto& part) {
+        return std::holds_alternative<core::geometry::Hatch>(part.geometry);
+    });
+    return parts;
+}
+
+} // namespace
+
 void CanvasWidget::drawEntityGeometry(
     QPainter& painter,
     const core::model::EntityGeometry& geom,
@@ -458,6 +472,14 @@ void CanvasWidget::drawEntityGeometry(
                 const QPointF p = worldToScreen(item.position);
                 painter.drawLine(p - QPointF{kArm, kArm}, p + QPointF{kArm, kArm});
                 painter.drawLine(p - QPointF{kArm, -kArm}, p + QPointF{kArm, -kArm});
+            } else if constexpr (std::is_same_v<T, core::model::Insert>) {
+                core::model::Entity whole;
+                whole.geometry = item;
+                for (const auto& part : partsInDrawOrder(whole)) {
+                    if (isEntityLayerShown(part)) {
+                        drawEntityGeometry(painter, part.geometry, pen);
+                    }
+                }
             } else if constexpr (std::is_same_v<T, core::geometry::Polyline>) {
                 const std::size_t segCount = item.segmentCount();
                 for (std::size_t i = 0; i < segCount; ++i) {
@@ -541,7 +563,7 @@ void CanvasWidget::drawEntity(QPainter& painter, const core::model::Entity& enti
                     }
                 }
             } else {
-                drawEntityGeometry(painter, entity.geometry, pen); // point, text, dimension, hatch
+                drawEntityGeometry(painter, entity.geometry, pen); // point, text, dimension, hatch, block
             }
         },
         entity.geometry
@@ -551,6 +573,37 @@ void CanvasWidget::drawEntity(QPainter& painter, const core::model::Entity& enti
 bool CanvasWidget::isEntityLayerShown(const core::model::Entity& entity) const noexcept {
     const auto* layer = document_->findLayer(entity.layerId);
     return layer == nullptr || (layer->visible && !layer->frozen);
+}
+
+void CanvasWidget::drawInOwnLook(QPainter& painter, const core::model::Entity& entity) const {
+    if (!std::holds_alternative<core::model::Insert>(entity.geometry)) {
+        drawEntity(painter, entity, entityPen(entity));
+        return;
+    }
+    for (const auto& part : partsInDrawOrder(entity)) {
+        if (isEntityLayerShown(part)) {
+            drawEntity(painter, part, entityPen(part));
+        }
+    }
+}
+
+QPixmap CanvasWidget::blockPreview(const core::model::BlockPtr& block, const QSize& size, qreal devicePixelRatio) {
+    QPixmap pixmap{(QSizeF{size} * devicePixelRatio).toSize()};
+    pixmap.setDevicePixelRatio(devicePixelRatio);
+    pixmap.fill(CadPalette::kCanvasBg);
+    if (!document_ || !block) {
+        return pixmap;
+    }
+    core::model::Entity whole;
+    whole.geometry = core::model::Insert{block, {}, 1.0, 1.0, {}};
+    const auto shown = viewport_;
+    viewport_.setScreenSize(QSizeF{size});
+    viewport_.fitBox(whole.boundingBox(), 6.0);
+    QPainter painter{&pixmap};
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    drawInOwnLook(painter, whole);
+    viewport_ = shown;
+    return pixmap;
 }
 
 void CanvasWidget::drawEntities(QPainter& painter) const {
@@ -583,7 +636,7 @@ void CanvasWidget::drawEntities(QPainter& painter) const {
             const bool dashed = !document_->resolveEntityLinetype(*entity).pattern.empty();
             drawEntity(painter, *entity, dashed ? QPen{selPen.color(), selPen.widthF()} : selPen);
         } else {
-            drawEntity(painter, *entity, entityPen(*entity));
+            drawInOwnLook(painter, *entity);
         }
     }
 
@@ -602,7 +655,7 @@ void CanvasWidget::drawHoverHighlight(QPainter& painter) const {
     painter.setRenderHint(QPainter::Antialiasing, true);
     const QPen hoverGlow{QColor{0x54, 0x8a, 0xf7, 80}, 3.2};
     drawEntityGeometry(painter, entity->geometry, hoverGlow);
-    drawEntity(painter, *entity, entityPen(*entity));
+    drawInOwnLook(painter, *entity);
     painter.restore();
 }
 

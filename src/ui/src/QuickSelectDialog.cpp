@@ -57,6 +57,7 @@ QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool
     type_->addItem(QStringLiteral("Tekst"), static_cast<int>(tools::QuickSelectType::Text));
     type_->addItem(QStringLiteral("Wymiar"), static_cast<int>(tools::QuickSelectType::Dimension));
     type_->addItem(QStringLiteral("Kreskowanie"), static_cast<int>(tools::QuickSelectType::Hatch));
+    type_->addItem(QStringLiteral("Blok"), static_cast<int>(tools::QuickSelectType::Insert));
     form->addRow(QStringLiteral("Typ obiektu:"), type_);
 
     layerOp_ = makeOperatorCombo(this);
@@ -82,9 +83,6 @@ QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool
         QStringLiteral("5 Niebieski"), QStringLiteral("6 Magenta"), QStringLiteral("7 Biały"),
     };
     for (int i = 0; i < colorNames.size(); ++i) {
-        if (i == 1) {
-            continue; // JakBlok: no blocks yet
-        }
         const auto rgb = colorForComboIndex(i);
         color_->addItem(CadIcons::colorSwatchIcon(QColor{rgb.r, rgb.g, rgb.b}), colorNames[i], i);
     }

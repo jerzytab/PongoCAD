@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
+#include <utility>
 
 namespace opencad2d::core::model {
 
@@ -35,6 +37,28 @@ geo::Polyline frameOf(const geo::Text& text) {
         );
     }
     return frame;
+}
+
+/// The objects, with the parts of blocks in place of the blocks; `parts` owns those.
+std::vector<const Entity*> withBlocksOpened(
+    std::span<const Entity* const> entities, const Document& document, std::deque<Entity>& parts
+) {
+    std::vector<const Entity*> out;
+    for (const auto* entity : entities) {
+        if (!isShown(document, *entity)) {
+            continue;
+        }
+        if (!std::holds_alternative<Insert>(entity->geometry)) {
+            out.push_back(entity);
+            continue;
+        }
+        for (auto& part : partsOf(*entity)) {
+            if (isShown(document, part)) {
+                out.push_back(&parts.emplace_back(std::move(part)));
+            }
+        }
+    }
+    return out;
 }
 
 bool cross(const geo::Polyline& a, const geo::Polyline& b) {
@@ -148,7 +172,8 @@ std::optional<std::vector<geo::Polyline>> HatchBoundary::around(const geo::Vec2&
             }
             std::vector<const Entity*> shown;
             std::vector<geo::Polyline> frames;
-            for (const auto* entity : nearby) {
+            std::deque<Entity> blockParts;
+            for (const auto* entity : withBlocksOpened(nearby, *document_, blockParts)) {
                 if (!isShown(*document_, *entity)) {
                     continue;
                 }
@@ -192,7 +217,8 @@ std::vector<geo::Polyline> outlinesOf(const Document& document, std::span<const 
             entities.push_back(entity);
         }
     }
-    return geo::RegionFinder{boundaryCurves(entities)}.outlines();
+    std::deque<Entity> blockParts;
+    return geo::RegionFinder{boundaryCurves(withBlocksOpened(entities, document, blockParts))}.outlines();
 }
 
 } // namespace opencad2d::core::model

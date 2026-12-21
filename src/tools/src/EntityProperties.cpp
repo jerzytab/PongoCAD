@@ -244,6 +244,24 @@ std::vector<GeometryProperty<geo::Hatch>> hatchProperties() {
     };
 }
 
+std::vector<GeometryProperty<model::Insert>> insertProperties() {
+    using I = model::Insert;
+    const auto allowed = [](double v) { return std::abs(v) > geo::kDefaultEps; };
+    return {
+        {"position.x", "Położenie X", PropertyKind::Number, [](const I& i) { return i.position.x; },
+         [](I& i, double v) { i.position.x = v; return true; }},
+        {"position.y", "Położenie Y", PropertyKind::Number, [](const I& i) { return i.position.y; },
+         [](I& i, double v) { i.position.y = v; return true; }},
+        {"scale.x", "Skala X", PropertyKind::Number, [](const I& i) { return i.scaleX; },
+         [allowed](I& i, double v) { i.scaleX = v; return allowed(v); }},
+        {"scale.y", "Skala Y", PropertyKind::Number, [](const I& i) { return i.scaleY; },
+         [allowed](I& i, double v) { i.scaleY = v; return allowed(v); }},
+        {"rotation", "Obrót", PropertyKind::Angle,
+         [](const I& i) { return i.rotation.normalizedTwoPi().degrees(); },
+         [](I& i, double v) { i.rotation = geo::Angle::fromDegrees(v); return true; }},
+    };
+}
+
 std::string replaceAll(std::string text, std::string_view from, std::string_view to) {
     for (std::size_t at = 0; (at = text.find(from, at)) != std::string::npos; at += to.size()) {
         text.replace(at, from.size(), to);
@@ -371,6 +389,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Dimension& d) { return dimensionName(d.kind); },
             [](const geo::Hatch&) { return std::string_view{"Kreskowanie"}; },
             [](const geo::Spline&) { return std::string_view{"Splajn"}; },
+            [](const model::Insert&) { return std::string_view{"Odniesienie do bloku"}; },
         },
         geometry
     );
@@ -457,6 +476,17 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
             [&](const geo::Point&) { appendGeometryRows(sheet, entities, pointProperties()); },
             [&](const geo::Ellipse&) { appendGeometryRows(sheet, entities, ellipseProperties()); },
             [&](const geo::Spline&) { appendGeometryRows(sheet, entities, splineProperties()); },
+            [&](const model::Insert&) {
+                PropertyRow row{"block", "Blok", "Nazwa", PropertyKind::Text, std::nullopt, true};
+                if (const auto name = common<std::string>(
+                        entities, [](const model::Entity& e) { return std::get<model::Insert>(e.geometry).blockName(); },
+                        std::equal_to<>{}
+                    )) {
+                    row.value = *name;
+                }
+                sheet.rows.push_back(std::move(row));
+                appendGeometryRows(sheet, entities, insertProperties());
+            },
             [&](const geo::Text&) {
                 sheet.rows.push_back(contentRow("Tekst", "Zawartość"));
                 PropertyRow styleRow{"text_style", "Tekst", "Styl", PropertyKind::TextStyle, std::nullopt, false};
@@ -664,6 +694,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     [&](const geo::Polyline&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
                     [&](const geo::Dimension&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
                     [&](const geo::Hatch&) { return editGeometry(entities, hatchProperties(), key, *number); },
+                    [&](const model::Insert&) { return editGeometry(entities, insertProperties(), key, *number); },
                 },
                 entities.front()->geometry
             );
@@ -713,6 +744,10 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Spline>) {
                         return true; // nothing of a spline is edited here
+                    } else if constexpr (std::is_same_v<G, model::Insert>) {
+                        return geo::areClose(g.position, h.position, 1e-12) && geo::isClose(g.scaleX, h.scaleX, 1e-12)
+                            && geo::isClose(g.scaleY, h.scaleY, 1e-12)
+                            && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Dimension>) {
                         return g.text == h.text && g.style == h.style;
                     } else {
@@ -766,6 +801,8 @@ std::vector<model::EntityId> quickSelect(
                 return std::holds_alternative<geo::Dimension>(g);
             case QuickSelectType::Hatch:
                 return std::holds_alternative<geo::Hatch>(g);
+            case QuickSelectType::Insert:
+                return std::holds_alternative<model::Insert>(g);
         }
         return false;
     };

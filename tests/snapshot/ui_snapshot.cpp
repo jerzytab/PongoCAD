@@ -10,9 +10,11 @@
 #include <opencad2d/ui/LayerManagerDialog.hpp>
 #include <opencad2d/ui/DimensionStyleDialog.hpp>
 #include <opencad2d/ui/HatchDialog.hpp>
+#include <opencad2d/ui/InsertBlockDialog.hpp>
 #include <opencad2d/ui/LinetypeDialog.hpp>
 #include <opencad2d/ui/TextStyleDialog.hpp>
 #include <opencad2d/core/commands/Command.hpp>
+#include <opencad2d/core/model/Block.hpp>
 #include <opencad2d/core/model/Document.hpp>
 #include <opencad2d/core/model/HatchBoundary.hpp>
 #include <opencad2d/tools/EntityProperties.hpp>
@@ -436,8 +438,94 @@ int main(int argc, char* argv[]) {
         && panel.grab().save(out.filePath(QStringLiteral("properties_text.png")));
     std::printf("text styles: %s\n", okTextStyles ? "ok" : "FAILED");
 
+    // Stage 8a: a floor plan and a flange, all of it from blocks.
+    namespace model = opencad2d::core::model;
+    model::Document blockDoc;
+    opencad2d::core::commands::UndoStack blockUndo;
+    const auto part = [](model::EntityGeometry geometry, model::LayerId layer = model::LayerId{1},
+                         model::ColorRgb color = model::ColorRgb::fromByLayer()) {
+        model::Entity entity;
+        entity.geometry = std::move(geometry);
+        entity.layerId = layer;
+        entity.color = color;
+        return entity;
+    };
+    const auto doors = blockDoc.addLayer("Drzwi", model::ColorRgb{255, 180, 60});
+    const auto furniture = blockDoc.addLayer("Meble", model::ColorRgb{120, 200, 255});
+    const auto axes = blockDoc.findLayerByName("Osie")->id;
+    Dimension doorDim;
+    doorDim.first = {0, 0};
+    doorDim.second = {90, 0};
+    doorDim.linePoint = {45, -25};
+    auto planStyles = blockDoc.dimensionStyles();
+    planStyles.styles[0].scale = 4.0;
+    blockDoc.setDimensionStyles(planStyles);
+    blockDoc.defineBlock(model::makeBlock("Drzwi 90", {}, {
+        part(geo::LineSegment{{0, 0}, {0, 90}}),
+        part(geo::Arc{{0, 0}, 90, {}, geo::Angle::fromDegrees(90)}),
+        part(doorDim, blockDoc.findLayerByName("Wymiary")->id),
+    }));
+    blockDoc.defineBlock(model::makeBlock("Krzesło", {}, {
+        part(geo::Polyline{{{{-22, -20}, 0}, {{22, -20}, 0}, {{22, 20}, 0.5}, {{-22, 20}, 0}}, true}),
+    }));
+    geo::Hatch tableTop;
+    tableTop.pattern = *geo::findHatchPattern("ANSI31");
+    tableTop.scale = 5.0;
+    tableTop.loops = {geo::Polyline{{{{60, 0}, 1.0}, {{-60, 0}, 1.0}}, true}};
+    std::vector<model::Entity> set{part(geo::Circle{{0, 0}, 60}), part(tableTop, blockDoc.findLayerByName("Kreskowanie")->id)};
+    for (int i = 0; i < 6; ++i) {
+        const auto angle = geo::Angle::fromDegrees(60.0 * i);
+        set.push_back(part(model::Insert{
+            blockDoc.findBlock("Krzesło"), geo::Vec2::fromPolar(88, angle), 1, 1, angle - geo::Angle::fromDegrees(90)
+        }, model::LayerId{1}, model::ColorRgb::fromByBlock()));
+    }
+    set.push_back(part(Text{{0, 0}, 14, {}, "Stół", geo::TextAlignH::Center, geo::TextAlignV::Middle}));
+    blockDoc.defineBlock(model::makeBlock("Stół z krzesłami", {}, set));
+    std::vector<model::Entity> flange{part(geo::Circle{{0, 0}, 50}), part(geo::Circle{{0, 0}, 20})};
+    for (int i = 0; i < 8; ++i) {
+        flange.push_back(part(geo::Circle{geo::Vec2::fromPolar(36, geo::Angle::fromDegrees(45.0 * i)), 5}));
+    }
+    flange.push_back(part(geo::LineSegment{{-58, 0}, {58, 0}}, axes));
+    flange.push_back(part(geo::LineSegment{{0, -58}, {0, 58}}, axes));
+    blockDoc.defineBlock(model::makeBlock("Kołnierz DN50", {}, flange));
+    const auto put = [&](const char* name, geo::Vec2 at, double sx, double sy, double degrees, model::LayerId layer,
+                         std::optional<model::ColorRgb> color = std::nullopt) {
+        return blockDoc.addEntity(
+            model::Insert{blockDoc.findBlock(name), at, sx, sy, geo::Angle::fromDegrees(degrees)}, layer, color
+        );
+    };
+    blockDoc.addEntity(geo::Polyline{{{{90, 0}, 0}, {{700, 0}, 0}, {{700, 400}, 0}, {{0, 400}, 0}, {{0, 0}, 0}}, false});
+    put("Drzwi 90", {0, 0}, 1, 1, 0, doors);
+    put("Drzwi 90", {700, 300}, 1, -1, 180, doors);
+    put("Stół z krzesłami", {200, 250}, 1, 1, 0, furniture);
+    put("Stół z krzesłami", {470, 220}, 1.5, 0.8, 0, furniture, model::ColorRgb{255, 120, 160});
+    put("Kołnierz DN50", {850, 330}, 1.6, 1.6, 0, model::LayerId{1});
+    put("Kołnierz DN50", {850, 120}, 1.6, 0.6, 20, model::LayerId{1});
+    const auto chosenInsert = put("Drzwi 90", {240, 0}, 0.7, 0.7, 0, doors);
+    opencad2d::ui::CanvasWidget plan;
+    plan.setDocumentAndUndoStack(&blockDoc, &blockUndo);
+    plan.resize(1500, 800);
+    plan.show();
+    settle();
+    plan.zoomExtents();
+    plan.setSelection(std::array{chosenInsert});
+    settle();
+    opencad2d::tools::ToolSettings insertSettings;
+    insertSettings.insertBlock = "Stół z krzesłami";
+    opencad2d::ui::InsertBlockDialog insertDialog{
+        blockDoc.blocks(), insertSettings,
+        [&](const model::BlockPtr& block, const QSize& size) { return plan.blockPreview(block, size, 1.0); }
+    };
+    insertDialog.show();
+    panel.showSheet(blockDoc, opencad2d::tools::describeSelection(blockDoc, std::array{chosenInsert}));
+    settle();
+    const bool okBlocks = plan.grab().save(out.filePath(QStringLiteral("blocks.png")))
+        && insertDialog.grab().save(out.filePath(QStringLiteral("insert_dialog.png")))
+        && panel.grab().save(out.filePath(QStringLiteral("properties_block.png")));
+    std::printf("blocks: %s\n", okBlocks ? "ok" : "FAILED");
+
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks ? 0 : 1;
 }

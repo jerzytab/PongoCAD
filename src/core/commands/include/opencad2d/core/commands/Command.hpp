@@ -237,6 +237,21 @@ private:
     std::string description_;
 };
 
+/// BLOK: adds a block definition or replaces the one with that name.
+class DefineBlockCommand final : public Command {
+public:
+    explicit DefineBlockCommand(model::BlockPtr block, std::string cmdDescription = "BLOK");
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::BlockPtr block_;
+    std::vector<model::BlockPtr> previousBlocks_{};
+    std::string description_;
+};
+
 /// Runs several commands as one undo step; undo goes in reverse order.
 class CompositeCommand final : public Command {
 public:

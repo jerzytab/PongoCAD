@@ -122,6 +122,7 @@ private:
     void applyDimensionStyle(const QString& name);
     void openDimensionStyleDialog();
     void startHatching();
+    void startInsertingBlock();
 
     /// Maps canonical command names (tools::standardCommands) to actions.
     void registerCommandHandlers();

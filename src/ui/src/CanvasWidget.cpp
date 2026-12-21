@@ -266,7 +266,7 @@ void CanvasWidget::explodeSelection() {
     }
     if (selection_.empty()) {
         emit consoleMessageRequested(
-            QStringLiteral("ROZBIJ Najpierw zaznacz polilinie, prostokąty lub wieloboki do rozbicia.")
+            QStringLiteral("ROZBIJ Najpierw zaznacz bloki, polilinie, wymiary lub kreskowania do rozbicia.")
         );
         return;
     }
@@ -279,11 +279,11 @@ void CanvasWidget::explodeSelection() {
         if (!entity) {
             continue;
         }
-        auto parts = core::model::explodeGeometry(entity->geometry);
+        auto parts = core::model::explodeEntity(*entity);
         if (!parts.empty()) {
             toRemove.push_back(id);
-            for (auto& part : parts) {
-                toAdd.push_back(core::commands::AddEntitiesCommand::NewEntitySpec::like(*entity, std::move(part)));
+            for (const auto& part : parts) {
+                toAdd.push_back(core::commands::AddEntitiesCommand::NewEntitySpec::like(part, part.geometry));
             }
         }
     }
@@ -307,7 +307,7 @@ void CanvasWidget::explodeSelection() {
     );
     clearSelection();
     emit consoleMessageRequested(
-        QStringLiteral("ROZBIJ Rozbito obiektów: %1 (utworzono %2 segmentów).")
+        QStringLiteral("ROZBIJ Rozbito obiektów: %1 (utworzono %2).")
             .arg(explodedCount)
             .arg(createdCount)
     );

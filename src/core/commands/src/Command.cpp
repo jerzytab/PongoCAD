@@ -265,6 +265,23 @@ void SetTextStylesCommand::undo(model::Document& document) {
     document.setTextStyles(previousStyles_);
 }
 
+DefineBlockCommand::DefineBlockCommand(model::BlockPtr block, std::string cmdDescription)
+    : block_{std::move(block)}
+    , description_{std::move(cmdDescription)} {}
+
+std::string_view DefineBlockCommand::description() const noexcept {
+    return description_;
+}
+
+void DefineBlockCommand::execute(model::Document& document) {
+    previousBlocks_ = document.blocks();
+    document.defineBlock(block_);
+}
+
+void DefineBlockCommand::undo(model::Document& document) {
+    document.setBlocks(previousBlocks_);
+}
+
 CompositeCommand::CompositeCommand(std::string cmdDescription)
     : description_{std::move(cmdDescription)} {}
 

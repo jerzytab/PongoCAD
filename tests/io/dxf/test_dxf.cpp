@@ -20,6 +20,7 @@ using opencad2d::test::LineSegment;
 using opencad2d::test::makeSampleDrawing;
 using opencad2d::test::Polyline;
 using opencad2d::test::requireSameDrawing;
+using opencad2d::test::samePoint;
 
 // DXF stores numbers as text with 16 significant digits and angles in degrees.
 constexpr double kDxfEps = 1e-9;
@@ -121,8 +122,8 @@ TEST_CASE("DXF import reads an AutoCAD R12 drawing", "[io][dxf]") {
         CHECK(doc.findLayerByName("NIEZDEFINIOWANA") != nullptr);
     }
 
-    SECTION("supported entities in order, block contents ignored") {
-        REQUIRE(doc.entityCount() == 5);
+    SECTION("supported entities in order, with a block") {
+        REQUIRE(doc.entityCount() == 6);
         const auto& line = std::get<LineSegment>(doc.entities()[0].geometry);
         CHECK(isClose(line.start.x, 1.5));
         CHECK(isClose(line.end.y, -2.5));
@@ -137,11 +138,14 @@ TEST_CASE("DXF import reads an AutoCAD R12 drawing", "[io][dxf]") {
         CHECK(isClose(arc.endPoint().y, 10.0, kDxfEps));
     }
 
-    SECTION("unsupported entities are reported") {
-        const auto& report = imported->report;
-        CHECK(report.importedEntities == 5);
-        CHECK(report.skippedEntities == 1);
-        CHECK(report.skippedByType.at("INSERT") == 1);
+    SECTION("blocks are inserted") {
+        CHECK(imported->report.importedEntities == 6);
+        CHECK(imported->report.skippedEntities == 0);
+        REQUIRE(doc.blocks().size() == 1);
+        const auto& insert = std::get<opencad2d::core::model::Insert>(doc.entities()[4].geometry);
+        CHECK(insert.blockName() == "SRUBA");
+        CHECK(isClose(insert.boundingBox().min.x, 3.0));
+        CHECK(isClose(insert.boundingBox().max.x, 4.0));
     }
 }
 
@@ -180,7 +184,7 @@ TEST_CASE("DXF dimensions carry a picture block and valid subclasses", "[io][dxf
     std::erase(text, '\r');
 
     CHECK(text.find("*D6\n") != std::string::npos);
-    CHECK(text.find("*D7\n") == std::string::npos);
+    CHECK(text.find("*D13\n") == std::string::npos);
     CHECK(text.find("AcDb3PointAngularDimension\n") != std::string::npos);
     // Dimension styles name the handle of their text style.
     const auto textStyle = text.find("AcDbTextStyleTableRecord\n  2\nKreślarski\n"); // not the header
@@ -314,4 +318,91 @@ TEST_CASE("DXF import of hatches written by other programs", "[io][dxf][hatch]")
     REQUIRE(own.pattern.lines.size() == 2);
     CHECK(own.pattern.lines[0].dashes == std::vector{1.0, -0.5});
     CHECK(isClose(own.lineSpacing(), 2.0));
+}
+
+namespace {
+
+/// A drawing with only the given blocks and entities, each written as
+/// "code value" lines.
+std::string blocksDxf(std::string_view blocks, std::string_view entities) {
+    std::string text = "0 SECTION\n2 BLOCKS\n";
+    text += blocks;
+    text += "0 ENDSEC\n0 SECTION\n2 ENTITIES\n";
+    text += entities;
+    text += "0 ENDSEC\n0 EOF\n";
+    std::string out;
+    std::size_t at = 0;
+    while (at < text.size()) {
+        const auto end = text.find('\n', at);
+        const auto line = text.substr(at, end - at);
+        const auto space = line.find(' ');
+        out += line.substr(0, space) + "\r\n" + line.substr(space + 1) + "\r\n";
+        at = end + 1;
+    }
+    return out;
+}
+
+dxf::ImportResult readText(const std::string& text) {
+    const auto path = tempPath(u8"blocks.dxf");
+    {
+        std::ofstream file{path, std::ios::binary};
+        file << text;
+    }
+    auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    return std::move(*imported);
+}
+
+constexpr std::string_view kUnitLine =
+    "0 BLOCK\n8 0\n2 ODCINEK\n70 0\n10 0.0\n20 0.0\n"
+    "0 LINE\n8 0\n62 0\n6 BYBLOCK\n370 -2\n10 0.0\n20 0.0\n11 1.0\n21 0.5\n0 ENDBLK\n8 0\n";
+
+} // namespace
+
+TEST_CASE("DXF block contents marked ByBlock take the look of the insert", "[io][dxf][block]") {
+    const auto result = readText(blocksDxf(kUnitLine, "0 INSERT\n8 OPIS\n62 1\n2 ODCINEK\n10 5.0\n20 0.0\n"));
+    const auto& doc = result.document;
+    REQUIRE(doc.entityCount() == 1);
+    const auto parts = opencad2d::core::model::partsOf(doc.entities()[0]);
+    REQUIRE(parts.size() == 1);
+    CHECK(doc.resolveEntityColor(parts[0]) == ColorRgb{255, 0, 0});
+    CHECK(doc.findLayer(parts[0].layerId)->name == "OPIS");
+    CHECK(parts[0].linetype.isByLayer());
+    CHECK(parts[0].lineweight.isByLayer());
+}
+
+TEST_CASE("DXF insert arrays, mirrored planes and attributes", "[io][dxf][block]") {
+    const auto result = readText(blocksDxf(
+        kUnitLine,
+        "0 INSERT\n8 0\n2 odcinek\n10 10.0\n20 0.0\n50 90.0\n70 2\n71 3\n44 4.0\n45 5.0\n"
+        "0 INSERT\n8 0\n66 1\n2 ODCINEK\n10 -7.0\n20 2.0\n41 2.0\n42 2.0\n50 90.0\n210 0.0\n220 0.0\n230 -1.0\n"
+        "0 ATTRIB\n8 0\n10 0.0\n20 0.0\n40 2.5\n1 S235\n2 STAL\n0 SEQEND\n8 0\n"
+    ));
+    const auto& doc = result.document;
+    REQUIRE(doc.entityCount() == 7);
+    using opencad2d::core::model::Insert;
+    // Columns run along the turned x axis, rows across it.
+    const auto& last = std::get<Insert>(doc.entities()[5].geometry);
+    CHECK(isClose(last.position.x, 0.0));
+    CHECK(isClose(last.position.y, 4.0));
+
+    const auto parts = opencad2d::core::model::partsOf(doc.entities()[6]);
+    const auto& line = std::get<LineSegment>(parts.at(0).geometry);
+    CHECK(samePoint(line.start, {7.0, 2.0}, 1e-9));
+    CHECK(samePoint(line.end, {8.0, 4.0}, 1e-9));
+
+    CHECK(result.report.importedEntities == 7);
+    CHECK(result.report.skippedByType.at("ATTRIB (atrybuty bloków)") == 1);
+}
+
+TEST_CASE("DXF inserts without a usable block are reported", "[io][dxf][block]") {
+    const auto result = readText(blocksDxf(
+        "0 BLOCK\n8 0\n2 PETLA\n70 0\n10 0.0\n20 0.0\n"
+        "0 INSERT\n8 0\n2 PETLA\n10 1.0\n20 0.0\n0 LINE\n8 0\n10 0.0\n20 0.0\n11 1.0\n21 0.0\n0 ENDBLK\n8 0\n",
+        "0 INSERT\n8 0\n2 BRAK\n10 0.0\n20 0.0\n0 INSERT\n8 0\n2 PETLA\n10 0.0\n20 0.0\n"
+    ));
+    CHECK(result.document.entityCount() == 1);
+    CHECK(result.document.findBlock("PETLA")->entities.size() == 1);
+    CHECK(result.report.skippedByType.at("INSERT (brak bloku)") == 2);
 }

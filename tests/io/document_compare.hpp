@@ -105,6 +105,10 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     }
                 }
                 return true;
+            } else if constexpr (std::is_same_v<T, core::model::Insert>) {
+                return lhs.blockName() == rhs.blockName()
+                    && samePoint(lhs.position, rhs.position, eps) && isClose(lhs.scaleX, rhs.scaleX, eps)
+                    && isClose(lhs.scaleY, rhs.scaleY, eps) && isClose(lhs.rotation.radians(), rhs.rotation.radians(), eps);
             } else if constexpr (std::is_same_v<T, core::geometry::Text>) {
                 return samePoint(lhs.position, rhs.position, eps) && isClose(lhs.height, rhs.height, eps)
                     && isClose(lhs.rotation.radians(), rhs.rotation.radians(), eps) && lhs.content == rhs.content
@@ -126,6 +130,29 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
         },
         a
     );
+}
+
+/// Entities in order, with their looks; ids are compared only when asked.
+inline void requireSameEntities(
+    const Document& expected, const std::vector<Entity>& expectedEntities,
+    const Document& actual, const std::vector<Entity>& actualEntities, bool compareIds, double eps
+) {
+    REQUIRE(actualEntities.size() == expectedEntities.size());
+    for (std::size_t i = 0; i < expectedEntities.size(); ++i) {
+        const Entity& e = expectedEntities[i];
+        const Entity& a = actualEntities[i];
+        INFO("entity #" << i);
+        CHECK(sameGeometry(e.geometry, a.geometry, eps));
+        CHECK(a.color == e.color);
+        CHECK(a.linetype.isByLayer() == e.linetype.isByLayer());
+        CHECK(actual.resolveEntityLinetype(a).name == expected.resolveEntityLinetype(e).name);
+        CHECK(a.lineweight == e.lineweight);
+        CHECK(isClose(a.linetypeScale, e.linetypeScale));
+        CHECK(actual.findLayer(a.layerId)->name == expected.findLayer(e.layerId)->name);
+        if (compareIds) {
+            CHECK(a.id == e.id);
+        }
+    }
 }
 
 /// Layers by name, entities in order; ids are compared only when asked
@@ -176,22 +203,15 @@ inline void requireSameDrawing(const Document& expected, const Document& actual,
         CHECK(*other == style);
     }
 
-    REQUIRE(actual.entityCount() == expected.entityCount());
-    for (std::size_t i = 0; i < expected.entityCount(); ++i) {
-        const Entity& e = expected.entities()[i];
-        const Entity& a = actual.entities()[i];
-        INFO("entity #" << i);
-        CHECK(sameGeometry(e.geometry, a.geometry, eps));
-        CHECK(a.color == e.color);
-        CHECK(a.linetype.isByLayer() == e.linetype.isByLayer());
-        CHECK(actual.resolveEntityLinetype(a).name == expected.resolveEntityLinetype(e).name);
-        CHECK(a.lineweight == e.lineweight);
-        CHECK(isClose(a.linetypeScale, e.linetypeScale));
-        CHECK(actual.findLayer(a.layerId)->name == expected.findLayer(e.layerId)->name);
-        if (compareIds) {
-            CHECK(a.id == e.id);
-        }
+    REQUIRE(actual.blocks().size() == expected.blocks().size());
+    for (const auto& block : expected.blocks()) {
+        INFO(block->name);
+        const auto other = actual.findBlock(block->name);
+        REQUIRE(other != nullptr);
+        CHECK(samePoint(other->base, block->base, eps));
+        requireSameEntities(expected, block->entities, actual, other->entities, compareIds, eps);
     }
+    requireSameEntities(expected, expected.entities(), actual, actual.entities(), compareIds, eps);
 }
 
 /// Every entity type, an explicit colour, layer flags, Polish characters,
@@ -341,6 +361,22 @@ inline Document makeSampleDrawing() {
     quarter.knots = {0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
     quarter.weights = {1.0, 0.7071067811865476, 1.0};
     doc.addEntity(quarter);
+
+    // Blocks: every kind of object, a nested block, looks taken from the insert.
+    std::vector<Entity> contents = doc.entities();
+    contents[0].layerId = core::model::LayerId{1};
+    contents[0].color = ColorRgb::fromByBlock();
+    const auto everything = core::model::makeBlock("Złącze śrubowe", {1.5, -2.0}, contents);
+    REQUIRE(doc.defineBlock(everything));
+    Entity nested;
+    nested.geometry = core::model::Insert{everything, {5.0, 6.0}, 0.5, 0.5, Angle::fromDegrees(45.0)};
+    Entity line;
+    line.geometry = LineSegment{Vec2{0.0, 0.0}, Vec2{1.0, 0.0}};
+    line.layerId = axes;
+    line.linetypeScale = 3.0;
+    REQUIRE(doc.defineBlock(core::model::makeBlock("PARA", {}, {line, nested})));
+    doc.addEntity(core::model::Insert{doc.findBlock("PARA"), {-50.0, 20.0}, 2.0, -1.5, Angle::fromDegrees(30.0)}, axes);
+    doc.addEntity(core::model::Insert{everything, {0.0, 0.0}, 1.0, 1.0, {}}, axes, ColorRgb{255, 0, 0});
 
     doc.setActiveLayerId(axes);
     doc.setActiveColor(ColorRgb{12, 34, 56});

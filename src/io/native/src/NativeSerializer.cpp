@@ -50,6 +50,9 @@ QJsonArray point(const geo::Vec2& p) {
 }
 
 QJsonValue color(const model::ColorRgb& c) {
+    if (c.byBlock) {
+        return QStringLiteral("byblock");
+    }
     if (c.byLayer) {
         return QStringLiteral("bylayer");
     }
@@ -185,6 +188,15 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     object.insert("text_shift", *g.textShift);
                 }
                 return object;
+            } else if constexpr (std::is_same_v<T, model::Insert>) {
+                return QJsonObject{
+                    {"type", "insert"},
+                    {"block", qstr(g.blockName())},
+                    {"position", point(g.position)},
+                    {"scale_x", g.scaleX},
+                    {"scale_y", g.scaleY},
+                    {"rotation_rad", g.rotation.radians()},
+                };
             } else {
                 static_assert(std::is_same_v<T, geo::Text>);
                 QJsonObject object{
@@ -238,6 +250,14 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
         object.insert("linetype_scale", entity.linetypeScale);
     }
     return object;
+}
+
+QJsonObject blockObject(const model::Document& document, const model::BlockDefinition& block) {
+    QJsonArray entities;
+    for (const auto& entity : block.entities) {
+        entities.append(entityObject(document, entity));
+    }
+    return {{"name", qstr(block.name)}, {"base", point(block.base)}, {"entities", entities}};
 }
 
 QJsonObject layerObject(const model::Document& document, const model::Layer& layer) {
@@ -374,6 +394,9 @@ Result<model::ColorRgb> readColor(const QJsonObject& object, const QString& wher
     if (value->isString() && value->toString() == QStringLiteral("bylayer")) {
         return model::ColorRgb::fromByLayer();
     }
+    if (value->isString() && value->toString() == QStringLiteral("byblock")) {
+        return model::ColorRgb::fromByBlock();
+    }
     if (!value->isObject()) {
         return fail(QStringLiteral("%1: niepoprawny kolor").arg(where));
     }
@@ -482,7 +505,7 @@ Result<model::Layer> readLayer(const QJsonObject& object, const model::Document&
     layer.id = model::LayerId{*layerId};
     layer.name = name->toString().toStdString();
     layer.color = *layerColor;
-    layer.color.byLayer = false;
+    layer.color.byLayer = layer.color.byBlock = false;
     layer.visible = *visible;
     layer.frozen = *frozen;
     layer.locked = *locked;
@@ -939,6 +962,25 @@ Result<model::EntityGeometry> readGeometry(
         if (!dimension) return std::unexpected{dimension.error()};
         return std::move(*dimension);
     }
+    if (type == QStringLiteral("insert")) {
+        auto position = readPoint(object, "position", where);
+        auto scaleX = number(object, "scale_x", where);
+        auto scaleY = number(object, "scale_y", where);
+        auto rotation = number(object, "rotation_rad", where);
+        if (!position) return std::unexpected{position.error()};
+        if (!scaleX) return std::unexpected{scaleX.error()};
+        if (!scaleY) return std::unexpected{scaleY.error()};
+        if (!rotation) return std::unexpected{rotation.error()};
+        if (geo::isZero(*scaleX) || geo::isZero(*scaleY)) {
+            return fail(QStringLiteral("%1: skala bloku nie może być zerem").arg(where));
+        }
+        const QString name = object.value(QStringLiteral("block")).toString();
+        auto block = document.findBlock(name.toStdString());
+        if (!block) {
+            return fail(QStringLiteral("%1: blok \"%2\" nie istnieje").arg(where, name));
+        }
+        return model::Insert{std::move(block), *position, *scaleX, *scaleY, geo::Angle::fromRadians(*rotation)};
+    }
     return fail(QStringLiteral("%1: nieznany typ obiektu \"%2\"").arg(where, type));
 }
 
@@ -1024,22 +1066,42 @@ Result<model::Document> readDocument(const QJsonObject& root) {
         return std::ranges::any_of(layers, [layerId](const model::Layer& l) { return l.id.value == layerId; });
     };
 
-    std::vector<model::Entity> entities;
-    entities.reserve(static_cast<std::size_t>(entitiesJson->size()));
-    for (qsizetype i = 0; i < entitiesJson->size(); ++i) {
-        const QString where = QStringLiteral("entities[%1]").arg(i);
-        auto entity = readEntity((*entitiesJson)[i].toObject(), document, where);
-        if (!entity) {
-            return std::unexpected{entity.error()};
+    const auto readEntities = [&](const QJsonArray& list, const QString& path) -> Result<std::vector<model::Entity>> {
+        std::vector<model::Entity> entities;
+        entities.reserve(static_cast<std::size_t>(list.size()));
+        for (qsizetype i = 0; i < list.size(); ++i) {
+            const QString where = QStringLiteral("%1[%2]").arg(path).arg(i);
+            auto entity = readEntity(list[i].toObject(), document, where);
+            if (!entity) {
+                return std::unexpected{entity.error()};
+            }
+            if (!hasLayer(entity->layerId.value)) {
+                return fail(QStringLiteral("%1: warstwa %2 nie istnieje").arg(where).arg(entity->layerId.value));
+            }
+            if (!entities.empty() && entity->id.value <= entities.back().id.value) {
+                return fail(QStringLiteral("%1: identyfikatory obiektów muszą rosnąć").arg(where));
+            }
+            entities.push_back(std::move(*entity));
         }
-        if (!hasLayer(entity->layerId.value)) {
-            return fail(QStringLiteral("%1: warstwa %2 nie istnieje").arg(where).arg(entity->layerId.value));
+        return entities;
+    };
+
+    // A block comes after those it contains. Older files have none.
+    const auto blocks = root.value(QLatin1String{"blocks"}).toArray();
+    for (qsizetype i = 0; i < blocks.size(); ++i) {
+        const auto object = blocks[i].toObject();
+        const auto where = QStringLiteral("blocks[%1]").arg(i);
+        const auto name = object.value(QLatin1String{"name"}).toString().toStdString();
+        auto base = readPoint(object, "base", where);
+        auto contents = readEntities(object.value(QLatin1String{"entities"}).toArray(), where + ".entities");
+        if (!base) return std::unexpected{base.error()};
+        if (!contents) return std::unexpected{contents.error()};
+        if (document.findBlock(name) || !document.defineBlock(model::makeBlock(name, *base, std::move(*contents)))) {
+            return fail(QStringLiteral("%1: niepoprawna definicja bloku").arg(where));
         }
-        if (!entities.empty() && entity->id.value <= entities.back().id.value) {
-            return fail(QStringLiteral("%1: identyfikatory obiektów muszą rosnąć").arg(where));
-        }
-        entities.push_back(std::move(*entity));
     }
+    auto entities = readEntities(*entitiesJson, QStringLiteral("entities"));
+    if (!entities) return std::unexpected{entities.error()};
 
     auto activeLayer = id(root, "active_layer", QStringLiteral("plik"));
     auto activeColor = readColor(root.value(QStringLiteral("active")).toObject(), QStringLiteral("active"));
@@ -1056,7 +1118,7 @@ Result<model::Document> readDocument(const QJsonObject& root) {
 
     document.setName(root.value(QStringLiteral("name")).toString().toStdString());
     document.setLayers(std::move(layers), model::LayerId{*activeLayer});
-    document.restoreEntities(entities);
+    document.restoreEntities(*entities);
     document.setActiveColor(*activeColor);
     document.setLineSettings({activeStyle->linetype, activeStyle->lineweight, *scale});
     return document;
@@ -1074,6 +1136,10 @@ std::string serialize(const model::Document& document) {
         entities.append(entityObject(document, entity));
     }
 
+    QJsonArray blocks;
+    for (const auto& block : document.blocks()) {
+        blocks.append(blockObject(document, *block));
+    }
     QJsonArray linetypes;
     for (const auto& linetype : document.linetypes()) {
         linetypes.append(linetypeObject(linetype));
@@ -1103,6 +1169,7 @@ std::string serialize(const model::Document& document) {
         {"dimension_styles", dimensionStyles},
         {"active_dimension_style", qstr(document.currentDimensionStyle().name)},
         {"layers", layers},
+        {"blocks", blocks},
         {"entities", entities},
     };
     return QJsonDocument{root}.toJson(QJsonDocument::Indented).toStdString();

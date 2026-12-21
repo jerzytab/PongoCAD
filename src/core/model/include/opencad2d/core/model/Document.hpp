@@ -2,6 +2,7 @@
 
 #include <opencad2d/core/geometry/BoundingBox.hpp>
 #include <opencad2d/core/index/SpatialIndex.hpp>
+#include <opencad2d/core/model/Block.hpp>
 #include <opencad2d/core/model/Entity.hpp>
 #include <opencad2d/core/model/Ids.hpp>
 
@@ -49,9 +50,10 @@ public:
     /// exist or the new name collides with another layer.
     bool updateLayer(const Layer& updated);
     /// Returns false when the layer cannot be deleted (layer "0", active layer, or
-    /// a layer that still contains entities).
+    /// a layer still used by entities or blocks).
     [[nodiscard]] bool canRemoveLayer(LayerId id) const noexcept;
     bool removeLayer(LayerId id);
+    /// Counts the contents of block definitions too.
     [[nodiscard]] std::size_t entityCountOnLayer(LayerId id) const noexcept;
     /// Replaces the full layer table (used by undo/redo of layer edits).
     void setLayers(std::vector<Layer> newLayers, LayerId newActive);
@@ -96,6 +98,20 @@ public:
     /// Replaces the table and restyles the dimensions. An empty table or a
     /// current index outside it is ignored.
     void setDimensionStyles(DimensionStyles styles);
+
+    // Blocks. Inserts share the definitions of this table; it is ordered so
+    // that a block comes after those it contains. A definition that arrives
+    // with an insert is added.
+    [[nodiscard]] const std::vector<BlockPtr>& blocks() const noexcept;
+    /// Ignores ASCII case, as DXF does; null for an unknown name.
+    [[nodiscard]] BlockPtr findBlock(std::string_view name) const noexcept;
+    /// Whether the block has a name, does not contain itself and is not too large.
+    [[nodiscard]] bool canDefineBlock(const BlockPtr& block) const noexcept;
+    /// Adds a block, or replaces the one with that name in every insert.
+    /// False, with nothing changed, unless canDefineBlock().
+    bool defineBlock(const BlockPtr& block);
+    /// Replaces the whole table (undo).
+    void setBlocks(std::vector<BlockPtr> blocks);
 
     /// The entity's own linetype or its layer's; never null.
     [[nodiscard]] const Linetype& resolveEntityLinetype(const Entity& entity) const noexcept;
@@ -149,9 +165,11 @@ private:
     [[nodiscard]] std::vector<Entity>::iterator lowerBound(EntityId id) noexcept;
     [[nodiscard]] std::vector<Entity>::const_iterator lowerBound(EntityId id) const noexcept;
     void indexEntity(const Entity& entity);
-    /// Give texts and dimensions the values their styles have in the tables;
-    /// a style missing there is added.
+    /// Give texts, dimensions and inserts what the tables have under their names;
+    /// what is missing there is added.
     void matchStyles(EntityGeometry& geometry);
+    [[nodiscard]] BlockPtr matched(const BlockDefinition& block);
+    void restyleInserts();
     void matchTextStyle(geometry::TextStyle& style);
     void matchDimensionStyle(geometry::DimensionStyle& style);
 
@@ -163,6 +181,7 @@ private:
     LineSettings lineSettings_{};
     TextStyles textStyles_{};
     DimensionStyles dimensionStyles_{};
+    std::vector<BlockPtr> blocks_{};
     std::vector<Entity> entities_{};
     index::SpatialIndex spatialIndex_{};
     std::uint64_t nextEntityId_{1};

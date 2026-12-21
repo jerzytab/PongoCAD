@@ -105,13 +105,15 @@ int toTrueColor(const model::ColorRgb& c) {
     return (int{c.r} << 16) | (int{c.g} << 8) | int{c.b};
 }
 
-/// True colour wins over ACI. ByLayer (256) and ByBlock (0; blocks are not
-/// supported) both follow the layer.
+/// True colour wins over ACI, where 0 is ByBlock and 256 ByLayer.
 model::ColorRgb entityColor(const DRW_Entity& e) {
     if (e.color24 >= 0) {
         return fromTrueColor(e.color24);
     }
-    if (e.color <= 0 || e.color >= 256) {
+    if (e.color == DRW::ColorByBlock) {
+        return model::ColorRgb::fromByBlock();
+    }
+    if (e.color < 0 || e.color >= 256) {
         return model::ColorRgb::fromByLayer();
     }
     return aciToRgb(e.color);
@@ -192,7 +194,7 @@ geo::Angle obliqueFrom(double degrees) {
 
 model::Lineweight fromDxfWeight(DRW_LW_Conv::lineWidth weight) {
     const int value = DRW_LW_Conv::lineWidth2dxfInt(weight);
-    // ByBlock (-2): blocks are not supported, so nothing overrides the default.
+    // ByBlock (-2) outside a block: nothing overrides the default.
     return value == -2 ? model::Lineweight::standard() : model::Lineweight{value};
 }
 
@@ -206,10 +208,15 @@ struct RawHatch {
     std::vector<geo::Spline> splines;
 };
 
+struct RawFile {
+    std::vector<RawHatch> hatches; ///< in file order
+    std::size_t attributes{0};     ///< values shown next to inserts
+};
+
 class Collector final : public DRW_Interface {
 public:
-    /// `hatchLines`: pattern lines of every HATCH in the file, in order.
-    explicit Collector(std::vector<RawHatch> rawHatches) : rawHatches_{std::move(rawHatches)} {}
+    /// `raw`: what libdxfrw does not tell about the file.
+    explicit Collector(RawFile raw) : attributes_{raw.attributes}, rawHatches_{std::move(raw.hatches)} {}
 
     void addHeader(const DRW_Header* data) override {
         const auto it = data->vars.find("$CLAYER");
@@ -259,10 +266,51 @@ public:
         upsertLayer(std::move(layer));
     }
 
-    // Block definitions: their contents only appear through INSERT.
-    void addBlock(const DRW_Block&) override { inBlock_ = true; }
+    // The pictures of dimensions ("*D1") and the layouts are left out: we
+    // draw dimensions ourselves and have no layouts yet.
+    void addBlock(const DRW_Block& data) override {
+        inBlock_ = true;
+        const auto startsWith = [&](std::string_view prefix) {
+            return data.name.size() >= prefix.size() && sameName(std::string_view{data.name}.substr(0, prefix.size()), prefix);
+        };
+        collecting_ = !data.name.empty() && !startsWith("*D") && !startsWith("*MODEL_SPACE") && !startsWith("*PAPER_SPACE")
+            && !startsWith("$MODEL_SPACE") && !startsWith("$PAPER_SPACE");
+        if (collecting_) {
+            blocks_.push_back(PendingBlock{data.name, point(data.basePoint), {}});
+        }
+    }
     void setBlock(const int) override {}
-    void endBlock() override { inBlock_ = false; }
+    void endBlock() override { inBlock_ = collecting_ = false; }
+
+    /// The block is only named here; finish() finds its definition.
+    void addInsert(const DRW_Insert& data) override {
+        constexpr int kMostCopies = 100'000;
+        const int columns = std::max(data.colcount, 1);
+        const int rows = std::max(data.rowcount, 1);
+        if (columns > kMostCopies / rows) {
+            skip("INSERT (zbyt duży szyk)");
+            return;
+        }
+        auto& named = namedBlocks_[data.name];
+        if (!named) {
+            named = model::makeBlock(data.name, {}, {});
+        }
+        // Drawn with its Z axis into the screen, it is seen mirrored.
+        const double flip = data.extPoint.z < 0.0 ? -1.0 : 1.0;
+        model::Insert insert;
+        insert.block = named;
+        insert.scaleX = (geo::isZero(data.xscale) ? 1.0 : data.xscale) * flip;
+        insert.scaleY = geo::isZero(data.yscale) ? 1.0 : data.yscale;
+        insert.rotation = geo::Angle::fromRadians(data.angle * flip);
+        for (int row = 0; row < rows; ++row) {
+            for (int column = 0; column < columns; ++column) {
+                const auto step = geo::Vec2{column * data.colspace, row * data.rowspace}
+                                      .rotated(geo::Angle::fromRadians(data.angle));
+                insert.position = {(data.basePoint.x + step.x) * flip, data.basePoint.y + step.y};
+                add(data, insert);
+            }
+        }
+    }
 
     void addLine(const DRW_Line& data) override {
         add(data, geo::LineSegment{point(data.basePoint), point(data.secPoint)});
@@ -573,7 +621,6 @@ public:
     // Not supported yet: counted so the import report can name them.
     void addRay(const DRW_Ray&) override { skip("RAY"); }
     void addXline(const DRW_Xline&) override { skip("XLINE"); }
-    void addInsert(const DRW_Insert&) override { skip("INSERT"); }
     void addTrace(const DRW_Trace&) override { skip("TRACE"); }
     void add3dFace(const DRW_3Dface&) override { skip("3DFACE"); }
     void addSolid(const DRW_Solid&) override { skip("SOLID"); }
@@ -653,14 +700,7 @@ public:
             const auto* linetype = it != layerLinetypes_.end() ? doc.findLinetypeByName(it->second) : nullptr;
             layer.linetype = linetype != nullptr ? linetype->id : model::LinetypeId::continuous();
         }
-        const auto linetypeId = [&doc](const std::string& name) {
-            if (sameName(name, "BYLAYER") || name.empty()) {
-                return model::LinetypeId::byLayer();
-            }
-            const auto* linetype = doc.findLinetypeByName(name);
-            return linetype != nullptr ? linetype->id : model::LinetypeId::continuous();
-        };
-        doc.setLineSettings({linetypeId(activeLinetype_), activeLineweight_, linetypeScale_});
+        doc.setLineSettings({linetypeId(doc, activeLinetype_), activeLineweight_, linetypeScale_});
 
         std::vector<model::Layer> layers;
         layers.push_back(layers_[layerIndex_.at("0")]);
@@ -682,13 +722,25 @@ public:
         }
         doc.setTextStyles(std::move(textStyles_));
         setDimensionStyles(doc);
+        for (std::size_t i = 0; i < blocks_.size(); ++i) {
+            defineBlock(doc, blocks_[i].name);
+        }
+        if (attributes_ > 0) {
+            report_.skippedEntities += attributes_;
+            report_.skippedByType["ATTRIB (atrybuty bloków)"] = attributes_;
+        }
         for (auto& pending : entities_) {
+            if (const auto* insert = std::get_if<model::Insert>(&pending.geometry);
+                insert != nullptr && !doc.findBlock(insert->blockName())) {
+                skip("INSERT (brak bloku)");
+                continue;
+            }
             doc.addEntity(
                 std::move(pending.geometry), pending.layer, pending.color,
-                linetypeId(pending.linetype), pending.lineweight, pending.linetypeScale
+                linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale
             );
         }
-        report_.importedEntities = entities_.size();
+        report_.importedEntities = doc.entityCount();
         result.report = std::move(report_);
         return result;
     }
@@ -701,6 +753,13 @@ private:
         std::string linetype;
         model::Lineweight lineweight;
         double linetypeScale{1.0};
+    };
+
+    struct PendingBlock {
+        std::string name;
+        geo::Vec2 base;
+        std::vector<PendingEntity> entities;
+        bool used{false};
     };
 
     /// A name missing from the table falls back to the first style, usually
@@ -748,17 +807,63 @@ private:
     }
 
     void add(const DRW_Entity& e, model::EntityGeometry geometry) {
-        if (inBlock_) {
+        if (inBlock_ && !collecting_) {
             return;
         }
-        if (e.space != DRW::ModelSpace) {
+        if (!inBlock_ && e.space != DRW::ModelSpace) {
             skip("obiekt w arkuszu (paper space)");
             return;
         }
-        entities_.push_back(PendingEntity{
+        PendingEntity pending{
             std::move(geometry), layerFor(e.layer), entityColor(e),
             e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0
-        });
+        };
+        if (inBlock_) {
+            // Linetypes and weights have no "ByBlock" of their own here. The
+            // layer is the closest: on layer "0" it is that of the insert.
+            if (sameName(pending.linetype, "BYBLOCK")) {
+                pending.linetype = "BYLAYER";
+            }
+            if (e.lWeight == DRW_LW_Conv::widthByBlock) {
+                pending.lineweight = model::Lineweight::byLayer();
+            }
+        }
+        (inBlock_ ? blocks_.back().entities : entities_).push_back(std::move(pending));
+    }
+
+    /// Adds the named block to the document, those inside it first. False if
+    /// the file has no such block or it cannot be drawn.
+    bool defineBlock(model::Document& doc, const std::string& name, int depth = 0) {
+        if (doc.findBlock(name)) {
+            return true;
+        }
+        const auto it = std::ranges::find_if(blocks_, [&](const PendingBlock& b) { return !b.used && sameName(b.name, name); });
+        constexpr int kDeepest = 64;
+        if (it == blocks_.end() || depth > kDeepest) {
+            return false;
+        }
+        it->used = true;
+        std::vector<model::Entity> entities;
+        for (auto& pending : it->entities) {
+            if (const auto* insert = std::get_if<model::Insert>(&pending.geometry);
+                insert != nullptr && !defineBlock(doc, insert->blockName(), depth + 1)) {
+                skip("INSERT (brak bloku)");
+                continue;
+            }
+            entities.push_back(model::Entity{
+                {}, pending.layer, pending.color, std::move(pending.geometry),
+                linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale
+            });
+        }
+        return doc.defineBlock(model::makeBlock(it->name, it->base, std::move(entities)));
+    }
+
+    static model::LinetypeId linetypeId(const model::Document& doc, const std::string& name) {
+        if (sameName(name, "BYLAYER") || name.empty()) {
+            return model::LinetypeId::byLayer();
+        }
+        const auto* linetype = doc.findLinetypeByName(name);
+        return linetype != nullptr ? linetype->id : model::LinetypeId::continuous();
     }
 
     /// The parts every DIMENSION has. The style is only named here: the
@@ -787,11 +892,15 @@ private:
     /// The styles of the file replace the default one. "Standard", which every
     /// file has, is kept only when something uses it.
     void setDimensionStyles(model::Document& doc) {
-        const auto used = [this](const std::string& name) {
-            return sameName(name, activeDimensionStyle_) || std::ranges::any_of(entities_, [&](const PendingEntity& e) {
+        const auto usedBy = [](const std::vector<PendingEntity>& entities, const std::string& name) {
+            return std::ranges::any_of(entities, [&](const PendingEntity& e) {
                 const auto* d = std::get_if<geo::Dimension>(&e.geometry);
                 return d != nullptr && sameName(d->style.name, name);
             });
+        };
+        const auto used = [&](const std::string& name) {
+            return sameName(name, activeDimensionStyle_) || usedBy(entities_, name)
+                || std::ranges::any_of(blocks_, [&](const PendingBlock& b) { return usedBy(b.entities, name); });
         };
         model::DimensionStyles table;
         table.styles.clear();
@@ -955,7 +1064,7 @@ private:
     }
 
     void skip(const std::string& typeName) {
-        if (inBlock_) {
+        if (inBlock_ && !collecting_) {
             return;
         }
         ++report_.skippedEntities;
@@ -980,7 +1089,11 @@ private:
     std::string activeDimensionStyle_;
     std::vector<PendingEntity> entities_;
     ImportReport report_;
+    std::vector<PendingBlock> blocks_;
+    std::unordered_map<std::string, model::BlockPtr> namedBlocks_; ///< empty stand-ins
     bool inBlock_{false};
+    bool collecting_{false}; ///< the contents of this block are kept
+    std::size_t attributes_{0};
     std::vector<RawHatch> rawHatches_;
     std::size_t hatchesSeen_{0};
 };
@@ -1033,9 +1146,11 @@ std::string withoutEmbeddedObjects(const std::string& dxf) {
 }
 
 /// Pattern lines (as written: turned and scaled) and spline edges of every
-/// HATCH, in file order. libdxfrw skips them. ASCII DXF only.
-std::vector<RawHatch> rawHatchesOf(const std::string& dxf) {
-    std::vector<RawHatch> all;
+/// HATCH, in file order, and the number of ATTRIBs. libdxfrw skips them.
+/// ASCII DXF only.
+RawFile rawFileOf(const std::string& dxf) {
+    RawFile file;
+    auto& all = file.hatches;
     std::size_t at = 0;
     const auto nextLine = [&] {
         const auto end = std::min(dxf.find('\n', at), dxf.size());
@@ -1053,6 +1168,7 @@ std::vector<RawHatch> rawHatchesOf(const std::string& dxf) {
         const auto code = nextLine();
         const auto value = at < dxf.size() ? nextLine() : std::string_view{};
         if (code == "0") {
+            file.attributes += value == "ATTRIB" ? 1U : 0U;
             inHatch = value == "HATCH";
             inPattern = false;
             if (inHatch) {
@@ -1112,12 +1228,12 @@ std::vector<RawHatch> rawHatchesOf(const std::string& dxf) {
             }
         }
     }
-    return all;
+    return file;
 }
 
 /// Cleans the scratch copy of what libdxfrw would misread and collects what
 /// it would miss.
-std::vector<RawHatch> prepareFile(const std::filesystem::path& path) {
+RawFile prepareFile(const std::filesystem::path& path) {
     std::string content;
     {
         std::ifstream in{path, std::ios::binary};
@@ -1131,7 +1247,7 @@ std::vector<RawHatch> prepareFile(const std::filesystem::path& path) {
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
     }
-    return rawHatchesOf(content);
+    return rawFileOf(content);
 }
 
 class LibDxfrwReader final : public IDxfReader {
@@ -1218,20 +1334,41 @@ public:
     }
 
     /// Programs draw a DIMENSION from an anonymous block with its picture:
-    /// *D1, *D2... in the order of the entities.
-    void writeBlockRecords() override {
-        for (const auto& entity : document_.entities()) {
-            if (std::holds_alternative<geo::Dimension>(entity.geometry)) {
-                writer_.writeBlockRecord(dimensionBlock(++dimensionBlocks_));
+    /// *D1, *D2... in the order in which the dimensions are written.
+    template <typename Visit>
+    void eachDimension(Visit visit) const {
+        const auto among = [&](const std::vector<model::Entity>& entities) {
+            for (const auto& entity : entities) {
+                if (const auto* d = std::get_if<geo::Dimension>(&entity.geometry)) {
+                    visit(*d);
+                }
             }
+        };
+        for (const auto& block : document_.blocks()) {
+            among(block->entities);
+        }
+        among(document_.entities());
+    }
+
+    void writeBlockRecords() override {
+        int index = 0;
+        eachDimension([&](const geo::Dimension&) { writer_.writeBlockRecord(dimensionBlock(++index)); });
+        for (const auto& block : document_.blocks()) {
+            writer_.writeBlockRecord(block->name);
         }
     }
 
     void writeBlocks() override {
         int index = 0;
-        for (const auto& entity : document_.entities()) {
-            if (const auto* d = std::get_if<geo::Dimension>(&entity.geometry)) {
-                writeDimensionBlock(dimensionBlock(++index), *d);
+        eachDimension([&](const geo::Dimension& d) { writeDimensionBlock(dimensionBlock(++index), d); });
+        for (const auto& block : document_.blocks()) {
+            DRW_Block out;
+            out.name = block->name;
+            out.flags = block->name.starts_with('*') ? 1 : 0; // anonymous
+            out.basePoint = coord(block->base);
+            writer_.writeBlock(&out);
+            for (const auto& entity : block->entities) {
+                std::visit([&](const auto& g) { write(entity, g); }, entity.geometry);
             }
         }
     }
@@ -1341,6 +1478,10 @@ private:
             out.color24 = -1;
         } else {
             setColor(out.color, out.color24, entity.color);
+        }
+        if (entity.color.byBlock) {
+            out.color = DRW::ColorByBlock;
+            out.color24 = -1;
         }
         if (const auto* linetype = document_.findLinetype(entity.linetype)) {
             out.lineType = linetype->name; // "BYLAYER" otherwise
@@ -1485,6 +1626,18 @@ private:
         }
     }
 
+    void write(const model::Entity& entity, const model::Insert& g) {
+        DRW_Insert out;
+        setCommon(out, entity);
+        out.name = g.blockName();
+        out.basePoint = coord(g.position);
+        out.xscale = g.scaleX;
+        out.yscale = g.scaleY;
+        out.zscale = 1.0;
+        out.angle = g.rotation.radians();
+        writer_.writeInsert(&out);
+    }
+
     static std::string dimensionBlock(int index) { return "*D" + std::to_string(index); }
 
     void writeDimensionBlock(const std::string& name, const geo::Dimension& d) {
@@ -1494,11 +1647,12 @@ private:
         writer_.writeBlock(&block);
 
         // Everything takes the look of the DIMENSION ("ByBlock").
-        const auto byBlock = [](DRW_Entity& out) {
+        const auto byBlock = [this](DRW_Entity& out) {
             out.layer = "0";
             out.color = DRW::ColorByBlock;
             out.lineType = "BYBLOCK";
             out.lWeight = DRW_LW_Conv::widthByBlock;
+            linetypeScales_.push_back(1.0);
         };
         const auto parts = d.parts();
         for (const auto& line : parts.lines) {
@@ -1612,7 +1766,6 @@ private:
     std::vector<double> linetypeScales_;
     std::vector<const geo::Hatch*> hatches_;
     std::vector<const geo::Spline*> splines_;
-    int dimensionBlocks_{0};
     int dimensionsWritten_{0};
 };
 
@@ -1728,7 +1881,7 @@ void completeFile(
             inEntities = inEntities && value != "ENDSEC";
             hatch += value == "HATCH" ? 1U : 0U;
             spline += value == "SPLINE" ? 1U : 0U;
-        } else if (code == "2" && value == "ENTITIES") {
+        } else if (record == "SECTION" && code == "2" && (value == "BLOCKS" || value == "ENTITIES")) {
             inEntities = true;
         } else if (record == "STYLE" && (code == "5" || code == "2")) {
             (code == "5" ? styleHandle : styleName) = value;

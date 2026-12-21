@@ -1,7 +1,9 @@
 add_library(opencad2d_core_model STATIC
+    src/Block.cpp
     src/Document.cpp
     src/EditGeometry.cpp
     src/HatchBoundary.cpp
+    src/Names.hpp
     src/SelectionSet.cpp
 )
 add_library(OpenCAD2D::core_model ALIAS opencad2d_core_model)

@@ -9,6 +9,8 @@
 #include <span>
 #include <utility>
 
+#include "Names.hpp"
+
 namespace opencad2d::core::model {
 
 namespace {
@@ -96,12 +98,6 @@ namespace {
         }
     }
     return false;
-}
-
-/// Names in DXF tables do not depend on ASCII case.
-[[nodiscard]] bool sameName(std::string_view a, std::string_view b) noexcept {
-    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
-    return std::ranges::equal(a, b, {}, lower, lower);
 }
 
 template <typename Move>
@@ -207,6 +203,10 @@ EntityGeometry translateGeometry(
                 auto result = item;
                 result.position += delta;
                 return result;
+            } else if constexpr (std::is_same_v<T, Insert>) {
+                auto result = item;
+                result.position += delta;
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
                 for (auto& v : result.vertices) {
@@ -266,6 +266,11 @@ EntityGeometry rotateGeometry(
                 result.rotation = (item.rotation + deltaAngle).normalizedTwoPi();
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
+                auto result = item;
+                result.position = item.position.rotatedAround(basePoint, deltaAngle);
+                result.rotation = (item.rotation + deltaAngle).normalizedTwoPi();
+                return result;
+            } else if constexpr (std::is_same_v<T, Insert>) {
                 auto result = item;
                 result.position = item.position.rotatedAround(basePoint, deltaAngle);
                 result.rotation = (item.rotation + deltaAngle).normalizedTwoPi();
@@ -330,6 +335,12 @@ EntityGeometry scaleGeometry(
                 auto result = item;
                 result.position = scalePt(item.position);
                 result.height = item.height * safeFactor;
+                return result;
+            } else if constexpr (std::is_same_v<T, Insert>) {
+                auto result = item;
+                result.position = scalePt(item.position);
+                result.scaleX *= safeFactor;
+                result.scaleY *= safeFactor;
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
@@ -411,6 +422,14 @@ EntityGeometry mirrorGeometry(
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 return mirrorText(item, axisP1, axisP2);
+            } else if constexpr (std::is_same_v<T, Insert>) {
+                // Mirroring is turning by twice the axis angle after a flip of y.
+                auto result = item;
+                result.position = reflectPointAcrossLine(item.position, axisP1, axisP2);
+                const auto axis = (axisP2 - axisP1).angle();
+                result.rotation = (axis + axis - item.rotation).normalizedTwoPi();
+                result.scaleY = -item.scaleY;
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
                 for (auto& v : result.vertices) {
@@ -468,7 +487,8 @@ std::optional<EntityGeometry> offsetGeometry(
                                  std::is_same_v<T, geometry::Dimension> ||
                                  std::is_same_v<T, geometry::Hatch> ||
                                  std::is_same_v<T, geometry::Spline> ||
-                                 std::is_same_v<T, geometry::Ellipse>) {
+                                 std::is_same_v<T, geometry::Ellipse> ||
+                                 std::is_same_v<T, Insert>) {
                 // A curve parallel to an ellipse or a spline is not one.
                 return std::nullopt;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
@@ -609,7 +629,7 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 return item.gripPoints();
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 return item.gripPoints();
-            } else if constexpr (std::is_same_v<T, geometry::Text>) {
+            } else if constexpr (std::is_same_v<T, geometry::Text> || std::is_same_v<T, Insert>) {
                 return {item.position};
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 std::vector<geometry::Vec2> grips;
@@ -693,7 +713,7 @@ EntityGeometry applyGripMove(
                 return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 return item.withGripMoved(gripIndex, newPos);
-            } else if constexpr (std::is_same_v<T, geometry::Text>) {
+            } else if constexpr (std::is_same_v<T, geometry::Text> || std::is_same_v<T, Insert>) {
                 auto result = item;
                 result.position = newPos;
                 return result;
@@ -799,6 +819,13 @@ bool doesGeometryCrossOrInsideBox(
                     || std::ranges::any_of(parts.arcs, [&](const auto& a) { return arcCrossesOrInsideBox(a, box); });
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 return textCrossesBox(item, box);
+            } else if constexpr (std::is_same_v<T, Insert>) {
+                Entity whole;
+                whole.geometry = item;
+                return box.intersects(item.boundingBox())
+                    && std::ranges::any_of(partsOf(whole), [&](const Entity& part) {
+                           return doesGeometryCrossOrInsideBox(part.geometry, box);
+                       });
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 if (!box.intersects(item.boundingBox())) {
                     return false;
@@ -831,6 +858,9 @@ geometry::BoundingBox searchBounds(const EntityGeometry& geom) noexcept {
             using T = std::decay_t<decltype(item)>;
             if constexpr (std::is_same_v<T, geometry::Arc> || std::is_same_v<T, geometry::Ellipse>) {
                 box.expandToInclude(item.center);
+            }
+            if constexpr (std::is_same_v<T, Insert>) {
+                box.expandToInclude(item.position);
             }
             if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 for (const auto& p : item.definitionPoints()) {
@@ -923,7 +953,7 @@ std::string Document::makeUniqueLayerName(std::string_view baseName) const {
 LayerId Document::addLayer(std::string name, ColorRgb color) {
     ++revision_;
     const LayerId id{nextLayerId_++};
-    color.byLayer = false;
+    color.byLayer = color.byBlock = false;
     layers_.push_back(Layer{id, makeUniqueLayerName(name), color});
     return id;
 }
@@ -952,17 +982,20 @@ bool Document::updateLayer(const Layer& updated) {
     if (copy.id == activeLayerId_) {
         copy.frozen = false;
     }
-    copy.color.byLayer = false;
+    copy.color.byLayer = copy.color.byBlock = false;
     *it = std::move(copy);
     return true;
 }
 
 std::size_t Document::entityCountOnLayer(LayerId id) const noexcept {
-    return static_cast<std::size_t>(std::count_if(
-        entities_.begin(),
-        entities_.end(),
-        [id](const Entity& e) { return e.layerId == id; }
-    ));
+    const auto on = [id](const std::vector<Entity>& entities) {
+        return static_cast<std::size_t>(std::ranges::count(entities, id, &Entity::layerId));
+    };
+    std::size_t count = on(entities_);
+    for (const auto& block : blocks_) {
+        count += on(block->entities);
+    }
+    return count;
 }
 
 bool Document::canRemoveLayer(LayerId id) const noexcept {
@@ -1080,6 +1113,7 @@ void Document::setDimensionStyles(DimensionStyles styles) {
             indexEntity(entity);
         }
     }
+    restyleInserts();
 }
 
 const TextStyles& Document::textStyles() const noexcept {
@@ -1111,6 +1145,101 @@ void Document::setTextStyles(TextStyles styles) {
             indexEntity(entity);
         }
     }
+    restyleInserts();
+}
+
+const std::vector<BlockPtr>& Document::blocks() const noexcept {
+    return blocks_;
+}
+
+BlockPtr Document::findBlock(std::string_view name) const noexcept {
+    const auto it = std::ranges::find_if(blocks_, [&](const BlockPtr& b) { return sameName(b->name, name); });
+    return it != blocks_.end() ? *it : nullptr;
+}
+
+bool Document::canDefineBlock(const BlockPtr& block) const noexcept {
+    if (!block || block->name.empty() || block->isTooLarge()) {
+        return false;
+    }
+    // The contents may name blocks this table knows in another shape.
+    for (const auto& entity : block->entities) {
+        const auto* insert = std::get_if<Insert>(&entity.geometry);
+        if (insert == nullptr || !insert->block) {
+            continue;
+        }
+        const auto known = findBlock(insert->block->name);
+        const auto& inner = known ? *known : *insert->block;
+        if (sameName(inner.name, block->name) || usesBlock(inner, block->name)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool Document::defineBlock(const BlockPtr& block) {
+    if (!canDefineBlock(block)) {
+        return false;
+    }
+    if (!findBlock(block->name)) {
+        ++revision_;
+        auto added = matched(*block); // may add nested blocks first
+        blocks_.push_back(std::move(added));
+        return true;
+    }
+    auto table = blocks_;
+    *std::ranges::find_if(table, [&](const BlockPtr& b) { return sameName(b->name, block->name); }) = block;
+    setBlocks(std::move(table));
+    return true;
+}
+
+void Document::setBlocks(std::vector<BlockPtr> blocks) {
+    ++revision_;
+    blocks_.clear();
+    // Contained blocks first, so that the others find their new definitions.
+    std::vector<bool> visited(blocks.size(), false);
+    const auto add = [&](const auto& self, std::size_t index) -> void {
+        if (visited[index]) {
+            return;
+        }
+        visited[index] = true;
+        for (const auto& entity : blocks[index]->entities) {
+            const auto* insert = std::get_if<Insert>(&entity.geometry);
+            if (insert == nullptr || !insert->block) {
+                continue;
+            }
+            const auto inner = std::ranges::find_if(blocks, [&](const BlockPtr& b) {
+                return sameName(b->name, insert->block->name);
+            });
+            if (inner != blocks.end()) {
+                self(self, static_cast<std::size_t>(inner - blocks.begin()));
+            }
+        }
+        auto block = matched(*blocks[index]);
+        blocks_.push_back(std::move(block));
+    };
+    for (std::size_t i = 0; i < blocks.size(); ++i) {
+        add(add, i);
+    }
+    for (auto& entity : entities_) {
+        if (std::holds_alternative<Insert>(entity.geometry)) {
+            matchStyles(entity.geometry);
+            indexEntity(entity);
+        }
+    }
+}
+
+BlockPtr Document::matched(const BlockDefinition& block) {
+    auto entities = block.entities;
+    for (auto& entity : entities) {
+        matchStyles(entity.geometry);
+    }
+    return makeBlock(block.name, block.base, std::move(entities));
+}
+
+void Document::restyleInserts() {
+    if (!blocks_.empty()) {
+        setBlocks(std::exchange(blocks_, {}));
+    }
 }
 
 void Document::matchStyles(EntityGeometry& geometry) {
@@ -1118,6 +1247,12 @@ void Document::matchStyles(EntityGeometry& geometry) {
         matchTextStyle(text->style);
     } else if (auto* dimension = std::get_if<geometry::Dimension>(&geometry)) {
         matchDimensionStyle(dimension->style);
+    } else if (auto* insert = std::get_if<Insert>(&geometry); insert != nullptr && insert->block) {
+        if (!findBlock(insert->block->name)) {
+            auto added = matched(*insert->block);
+            blocks_.push_back(std::move(added));
+        }
+        insert->block = findBlock(insert->block->name);
     }
 }
 

@@ -2,10 +2,12 @@
 
 #include <opencad2d/core/geometry/Intersections.hpp>
 #include <opencad2d/core/geometry/Tolerance.hpp>
+#include <opencad2d/core/model/Block.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <deque>
 #include <vector>
 
 namespace opencad2d::core::snap {
@@ -226,6 +228,19 @@ SnapResult SnapEngine::findBestSnap(
             return layer != nullptr && (!layer->visible || layer->frozen);
         });
 
+        // Inserts stay in the list for their insertion points; what they draw
+        // joins it, kept alive by `blockParts`.
+        std::deque<model::Entity> blockParts;
+        for (std::size_t i = 0, count = visibleEntities.size(); i < count; ++i) {
+            for (auto& part : model::partsOf(*visibleEntities[i])) {
+                const auto* layer = document.findLayer(part.layerId);
+                const bool shown = layer == nullptr || (layer->visible && !layer->frozen);
+                if (shown && model::searchBounds(part.geometry).intersects(aperture)) {
+                    visibleEntities.push_back(&blockParts.emplace_back(std::move(part)));
+                }
+            }
+        }
+
         // 1. Single-entity OSNAP modes
         for (const auto* entity : visibleEntities) {
             std::visit(
@@ -323,7 +338,7 @@ SnapResult SnapEngine::findBestSnap(
                                 considerExact(SnapType::Endpoint, p, cursorWorld.distanceTo(p));
                             }
                         }
-                    } else if constexpr (std::is_same_v<T, geometry::Text>) {
+                    } else if constexpr (std::is_same_v<T, geometry::Text> || std::is_same_v<T, model::Insert>) {
                         if (settings_.insertion) {
                             considerExact(SnapType::Insertion, item.position, cursorWorld.distanceTo(item.position));
                         }
@@ -430,8 +445,9 @@ SnapResult SnapEngine::findBestSnap(
                 entity->geometry
             );
 
-            // Text, dimensions and hatches are there to be picked, not to land on.
+            // Text, dimensions, hatches and whole blocks are there to be picked, not to land on.
             if (settings_.nearest && !std::holds_alternative<geometry::Text>(entity->geometry)
+                && !std::holds_alternative<model::Insert>(entity->geometry)
                 && !std::holds_alternative<geometry::Dimension>(entity->geometry)
                 && !std::holds_alternative<geometry::Hatch>(entity->geometry)) {
                 const auto cp = entity->closestPoint(cursorWorld);

@@ -7,6 +7,7 @@
 #include <opencad2d/ui/LayerManagerDialog.hpp>
 #include <opencad2d/ui/DimensionStyleDialog.hpp>
 #include <opencad2d/ui/HatchDialog.hpp>
+#include <opencad2d/ui/InsertBlockDialog.hpp>
 #include <opencad2d/ui/LinetypeDialog.hpp>
 #include <opencad2d/ui/PropertiesPanel.hpp>
 #include <opencad2d/ui/QuickSelectDialog.hpp>
@@ -45,6 +46,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QWidgetAction>
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <memory>
@@ -58,8 +60,8 @@ namespace opencad2d::ui {
 
 namespace {
 
-// Colour combo: index 0 = ByLayer, 1 = ByBlock (treated as ByLayer until
-// blocks exist), then the seven AutoCAD index colours in combo order.
+// Colour combo: index 0 = ByLayer, 1 = ByBlock, then the seven AutoCAD
+// index colours in combo order.
 constexpr std::array<core::model::ColorRgb, 7> kIndexColors{{
     {255, 70, 70},   // 1 Czerwony
     {255, 220, 50},  // 2 Żółty
@@ -74,6 +76,9 @@ constexpr int kFirstIndexColorItem = 2;
 } // namespace
 
 core::model::ColorRgb colorForComboIndex(int idx) {
+    if (idx == 1) {
+        return core::model::ColorRgb::fromByBlock();
+    }
     const int colorSlot = idx - kFirstIndexColorItem;
     if (colorSlot < 0 || colorSlot >= static_cast<int>(kIndexColors.size())) {
         return core::model::ColorRgb::fromByLayer();
@@ -84,6 +89,9 @@ core::model::ColorRgb colorForComboIndex(int idx) {
 int colorComboIndexFor(const core::model::ColorRgb& color) {
     if (color.byLayer) {
         return 0;
+    }
+    if (color.byBlock) {
+        return 1;
     }
     for (std::size_t i = 0; i < kIndexColors.size(); ++i) {
         if (kIndexColors[i] == color) {
@@ -421,6 +429,27 @@ void MainWindow::startHatching() {
         canvasWidget_->toolSettings() = dialog.settings();
         canvasWidget_->startDrawTool(ActiveDrawTool::Hatch);
     }
+}
+
+void MainWindow::startInsertingBlock() {
+    if (!canvasWidget_) {
+        return;
+    }
+    const bool any = std::ranges::any_of(document_.blocks(), [](const auto& b) { return !b->name.starts_with('*'); });
+    if (any) {
+        InsertBlockDialog dialog{
+            document_.blocks(), canvasWidget_->toolSettings(),
+            [this](const core::model::BlockPtr& block, const QSize& size) {
+                return canvasWidget_->blockPreview(block, size, devicePixelRatioF());
+            },
+            this
+        };
+        if (dialog.exec() != QDialog::Accepted) {
+            return;
+        }
+        canvasWidget_->toolSettings() = dialog.settings();
+    }
+    canvasWidget_->startDrawTool(ActiveDrawTool::InsertBlock); // says so when there are no blocks
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
@@ -1027,6 +1056,8 @@ void MainWindow::registerCommandHandlers() {
     on("TEKST", tool(ActiveDrawTool::TextSingle));
     on("WTEKST", tool(ActiveDrawTool::TextMultiline));
     on("KRESKOWANIE", [this] { startHatching(); });
+    on("BLOK", tool(ActiveDrawTool::MakeBlock));
+    on("WSTAW", [this] { startInsertingBlock(); });
     on("WYMIAR", tool(ActiveDrawTool::Dimension));
     on("WYMLINIOWY", tool(ActiveDrawTool::DimLinear));
     on("WYMNORMALNY", tool(ActiveDrawTool::DimAligned));

@@ -9,6 +9,7 @@
 #include <opencad2d/core/geometry/Text.hpp>
 #include <opencad2d/core/geometry/Vec2.hpp>
 #include <opencad2d/core/model/Ids.hpp>
+#include <opencad2d/core/model/Insert.hpp>
 #include <opencad2d/core/model/LineStyle.hpp>
 
 #include <cstddef>
@@ -25,6 +26,7 @@ struct ColorRgb {
     std::uint8_t g{235};
     std::uint8_t b{242};
     bool byLayer{true};
+    bool byBlock{false}; ///< the colour of the insert; white outside a block
 
     constexpr ColorRgb() noexcept = default;
     constexpr ColorRgb(std::uint8_t red, std::uint8_t green, std::uint8_t blue, bool isByLayer = false) noexcept
@@ -32,6 +34,12 @@ struct ColorRgb {
 
     [[nodiscard]] static constexpr ColorRgb fromByLayer() noexcept {
         return ColorRgb{230, 235, 242, true};
+    }
+
+    [[nodiscard]] static constexpr ColorRgb fromByBlock() noexcept {
+        ColorRgb color{230, 235, 242};
+        color.byBlock = true;
+        return color;
     }
 
     [[nodiscard]] constexpr bool operator==(const ColorRgb&) const noexcept = default;
@@ -58,7 +66,8 @@ using EntityGeometry = std::variant<
     geometry::Text,
     geometry::Dimension,
     geometry::Hatch,
-    geometry::Spline
+    geometry::Spline,
+    Insert
 >;
 
 [[nodiscard]] EntityGeometry translateGeometry(
@@ -90,6 +99,7 @@ using EntityGeometry = std::variant<
     const geometry::Vec2& sidePoint
 ) noexcept;
 
+/// Empty for an insert: its pieces have looks of their own (explodeEntity).
 [[nodiscard]] std::vector<EntityGeometry> explodeGeometry(const EntityGeometry& geom);
 
 [[nodiscard]] std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom);

@@ -113,6 +113,16 @@ void Viewport::zoomToBox(const core::geometry::BoundingBox& box) noexcept {
     keepWorldPointAt(box.center(), QPointF{screenSize_.width() * 0.5, screenSize_.height() * 0.5});
 }
 
+void Viewport::fitBox(const core::geometry::BoundingBox& box, double margin) noexcept {
+    ++revision_;
+    quarterTurns_ = 0;
+    const double across = (screenSize_.width() - 2.0 * margin) / std::max(box.width(), 1e-9);
+    const double up = (screenSize_.height() - 2.0 * margin) / std::max(box.height(), 1e-9);
+    pixelsPerUnit_ = std::clamp(std::min(across, up), 1e-6, 1e6);
+    panOffsetWorld_ = {0.0, 0.0};
+    keepWorldPointAt(box.center(), QPointF{screenSize_.width() * 0.5, screenSize_.height() * 0.5});
+}
+
 void Viewport::rotateQuarterTurns(int delta) noexcept {
     ++revision_;
     const QPointF centerScreen{screenSize_.width() * 0.5, screenSize_.height() * 0.5};

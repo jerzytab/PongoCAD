@@ -38,6 +38,8 @@ public:
     void zoomAt(const QPointF& anchorScreen, double factor) noexcept;
     /// Fits `box` into the screen with a margin and resets the rotation.
     void zoomToBox(const core::geometry::BoundingBox& box) noexcept;
+    /// Fits any box, however small, into the screen less a margin in pixels.
+    void fitBox(const core::geometry::BoundingBox& box, double margin) noexcept;
     /// Rotates by quarter turns around the screen centre.
     void rotateQuarterTurns(int delta) noexcept;
     void resetView() noexcept;

@@ -4,6 +4,7 @@
 #include <opencad2d/core/geometry/Intersections.hpp>
 #include <opencad2d/core/geometry/Spline.hpp>
 #include <opencad2d/core/geometry/Tolerance.hpp>
+#include <opencad2d/core/model/Block.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -236,6 +237,7 @@ Shape shapeOf(const EntityGeometry& geometry) {
             [](const geo::Dimension&) { return Shape{}; },
             [](const geo::Hatch&) { return Shape{}; },
             [](const geo::Spline&) { return Shape{}; },
+            [](const Insert&) { return Shape{}; },
         },
         geometry
     );
@@ -270,6 +272,16 @@ std::optional<EntityGeometry> geometryOf(const Shape& shape, const Path& piece) 
 }
 
 std::vector<Primitive> primitivesOf(const EntityGeometry& geometry) {
+    if (std::holds_alternative<Insert>(geometry)) {
+        Entity whole;
+        whole.geometry = geometry;
+        std::vector<Primitive> all;
+        for (const auto& part : partsOf(whole)) {
+            const auto some = primitivesOf(part.geometry);
+            all.insert(all.end(), some.begin(), some.end());
+        }
+        return all;
+    }
     if (const auto* circle = std::get_if<geo::Circle>(&geometry)) {
         return {*circle};
     }

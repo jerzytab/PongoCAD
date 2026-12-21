@@ -8,6 +8,7 @@ add_library(opencad2d_ui STATIC
     include/opencad2d/ui/TextStyleDialog.hpp
     include/opencad2d/ui/GlyphPainter.hpp
     include/opencad2d/ui/HatchDialog.hpp
+    include/opencad2d/ui/InsertBlockDialog.hpp
     include/opencad2d/ui/LinetypeDialog.hpp
     include/opencad2d/ui/PropertiesPanel.hpp
     include/opencad2d/ui/QuickSelectDialog.hpp
@@ -25,6 +26,7 @@ add_library(opencad2d_ui STATIC
     src/TextStyleDialog.cpp
     src/GlyphPainter.cpp
     src/HatchDialog.cpp
+    src/InsertBlockDialog.cpp
     src/LinetypeDialog.cpp
     src/LineStyleWidgets.cpp
     src/LineStyleWidgets.hpp

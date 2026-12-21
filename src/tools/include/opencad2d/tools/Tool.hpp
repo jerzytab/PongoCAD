@@ -32,6 +32,8 @@ enum class ToolKind {
     TextSingle,
     TextMultiline,
     Hatch,
+    MakeBlock,      ///< BLOK: the selection becomes a block
+    InsertBlock,    ///< WSTAW
     Dimension,      ///< kind chosen by the picked object
     DimLinear,
     DimAligned,
@@ -67,6 +69,10 @@ struct ToolSettings {
     double hatchScale{1.0};
     double hatchRotation{0.0}; ///< degrees
     bool splineByFit{true};    ///< through the points, not pulled by them
+    std::string insertBlock;   ///< name; empty until one is made or chosen
+    double insertScaleX{1.0};
+    double insertScaleY{1.0};
+    double insertRotation{0.0}; ///< degrees
 };
 
 /// What a tool may do to the outside world. Implemented by the canvas; tests

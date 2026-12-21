@@ -83,6 +83,9 @@ public:
     [[nodiscard]] std::span<const core::model::EntityId> selectedEntityIds() const noexcept;
     /// Values the tools offer next time: hatch pattern, text height, radius...
     [[nodiscard]] tools::ToolSettings& toolSettings() noexcept { return toolSettings_; }
+
+    /// A picture of the block alone, in the colours it has in this drawing.
+    [[nodiscard]] QPixmap blockPreview(const core::model::BlockPtr& block, const QSize& size, qreal devicePixelRatio);
     [[nodiscard]] bool isEntitySelected(core::model::EntityId id) const noexcept;
     void clearSelection();
     void selectAll();
@@ -168,6 +171,8 @@ private:
         const core::model::EntityGeometry& geom,
         const QPen& pen
     ) const;
+    /// Colour, linetype and lineweight as set; blocks part by part.
+    void drawInOwnLook(QPainter& painter, const core::model::Entity& entity) const;
     /// An entity in its own linetype and lineweight, or in `pen` when highlighted.
     void drawEntity(QPainter& painter, const core::model::Entity& entity, const QPen& pen) const;
     /// Dashes of a path given in world points, only where it is visible.
