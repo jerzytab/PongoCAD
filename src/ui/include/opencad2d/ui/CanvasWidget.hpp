@@ -10,6 +10,8 @@
 #include <opencad2d/tools/Tool.hpp>
 #include <opencad2d/ui/Viewport.hpp>
 
+#include <QHash>
+#include <QPainterPath>
 #include <QColor>
 #include <QPen>
 #include <QPixmap>
@@ -113,6 +115,9 @@ public:
     void rotateView90(int deltaQuarterTurns);
 
     bool handleDynamicKeyPress(QKeyEvent* event);
+    /// Command-line text for the running command: coordinates, an option or a
+    /// line of text. False when no command can use it.
+    bool submitToolInput(const QString& input);
 
 signals:
     void cursorWorldPositionChanged(double worldX, double worldY);
@@ -158,6 +163,9 @@ private:
         const QPen& pen
     ) const;
     void drawArcWorld(QPainter& painter, const core::geometry::Arc& arc) const;
+    void drawEllipseWorld(QPainter& painter, const core::geometry::Ellipse& ellipse) const;
+    void drawTextWorld(QPainter& painter, const core::geometry::Text& text) const;
+    [[nodiscard]] const QPainterPath& glyphPath(const QString& line) const;
     void drawDimensionBadge(
         QPainter& painter,
         const QPointF& screenPos,
@@ -177,6 +185,9 @@ private:
 
     [[nodiscard]] core::geometry::Vec2 effectiveTargetWorldPoint() const noexcept;
     bool handleToolTypedInput(const QString& input);
+    /// Keys while the active tool takes free text (TEKST, WTEKST).
+    bool handleTextKeyPress(const QKeyEvent& event);
+    void setTypedText(const QString& text);
     /// Runs `action` on the active tool and drops the tool once it finishes.
     void withActiveTool(const std::function<void(tools::Tool&, tools::ToolHost&)>& action);
     [[nodiscard]] std::unique_ptr<core::commands::Command> makeSelectionChange(
@@ -261,6 +272,9 @@ private:
 
     bool dynamicInputActive_{false};
     QString dynamicInputText_{};
+    QString typedText_{}; ///< the line being typed into a text tool
+    /// Outline of each drawn text line at kGlyphSize px, before fitting.
+    mutable QHash<QString, QPainterPath> glyphPaths_{};
     int dynamicSelectedIndex_{0};
     std::vector<DynamicSuggestion> dynamicSuggestions_{};
 };

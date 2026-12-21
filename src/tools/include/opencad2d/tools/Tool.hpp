@@ -23,6 +23,13 @@ enum class ToolKind {
     Polygon,
     Circle,
     Arc,
+    Point,          ///< one point
+    PointMultiple,  ///< points until Enter
+    Ellipse,        ///< by the ends of an axis
+    EllipseCenter,  ///< by the centre
+    EllipseArc,
+    TextSingle,
+    TextMultiline,
     Move,
     Copy,
     Rotate,
@@ -45,6 +52,7 @@ struct ToolSettings {
     double filletRadius{0.0};
     double chamferFirstDistance{0.0};
     double chamferSecondDistance{0.0};
+    double textHeight{2.5};
 };
 
 /// What a tool may do to the outside world. Implemented by the canvas; tests
@@ -111,6 +119,14 @@ public:
     /// number means nothing to the tool in its current state.
     virtual bool onNumber(ToolHost& host, double value, const core::geometry::Vec2& cursor);
     virtual bool onKeyword(ToolHost& host, std::string_view keyword);
+
+    /// True while the tool takes free text: every printable key belongs to it
+    /// (case and spaces kept) and Enter sends the line through onText().
+    [[nodiscard]] virtual bool wantsText() const noexcept;
+    /// The line typed so far, for the preview.
+    virtual void onTextChanged(std::string_view typed);
+    /// A finished line (UTF-8); an empty one completes the text.
+    virtual void onText(ToolHost& host, std::string_view line);
 
     /// Enter: completes the command.
     virtual void finish(ToolHost& host);

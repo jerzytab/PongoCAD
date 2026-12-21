@@ -10,6 +10,7 @@
 #include <opencad2d/core/commands/Command.hpp>
 #include <opencad2d/core/model/Document.hpp>
 #include <opencad2d/tools/EntityProperties.hpp>
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <opencad2d/ui/Theme.hpp>
 
@@ -149,8 +150,47 @@ int main(int argc, char* argv[]) {
     settle();
     const bool okTracking = canvas.grab().save(out.filePath(QStringLiteral("tracking.png")));
 
+
+    // Stage 7: every annotation object, one of them selected, and a text
+    // being typed.
+    opencad2d::core::model::Document sheetDoc;
+    opencad2d::core::commands::UndoStack sheetUndo;
+    using geo::Text;
+    sheetDoc.addEntity(geo::LineSegment{{0.0, 0.0}, {120.0, 0.0}});
+    sheetDoc.addEntity(geo::Ellipse{{30.0, 40.0}, geo::Vec2{22.0, 0.0}.rotated(geo::Angle::fromDegrees(20.0)), 0.5, {}, {}});
+    sheetDoc.addEntity(geo::Ellipse{
+        {85.0, 40.0}, {20.0, 0.0}, 0.6, geo::Angle::fromDegrees(-30.0), geo::Angle::fromDegrees(200.0)
+    });
+    sheetDoc.addEntity(geo::Point{{30.0, 40.0}});
+    sheetDoc.addEntity(geo::Point{{85.0, 40.0}});
+    sheetDoc.addEntity(Text{{0.0, 3.0}, 5.0, geo::Angle{}, "Zażółć gęślą jaźń Ø20 ±0,1"});
+    sheetDoc.addEntity(Text{{125.0, 0.0}, 5.0, geo::Angle::fromDegrees(90.0), "pionowo 60"});
+    const auto notes = sheetDoc.addEntity(Text{
+        {60.0, -8.0}, 4.0, geo::Angle{}, "UWAGI:\nFazować krawędzie 1x45°\nWyśrodkowane",
+        geo::TextAlignH::Center, geo::TextAlignV::Top
+    });
+    opencad2d::ui::CanvasWidget sheet;
+    sheet.setDocumentAndUndoStack(&sheetDoc, &sheetUndo);
+    sheet.resize(1000, 640);
+    sheet.show();
+    settle();
+    sheet.zoomExtents();
+    sheet.setSelection(std::array{notes});
+    settle();
+    const bool okSheet = sheet.grab().save(out.filePath(QStringLiteral("annotation.png")));
+    sheet.clearSelection();
+    sheet.startDrawTool(opencad2d::tools::ToolKind::TextMultiline);
+    for (const char* input : {"0,75", "5", "Pierwszy wiersz"}) {
+        sheet.submitToolInput(QString::fromUtf8(input));
+    }
+    QKeyEvent key{QEvent::KeyPress, Qt::Key_D, Qt::NoModifier, QStringLiteral("drugi")};
+    sheet.handleDynamicKeyPress(&key);
+    settle();
+    const bool okTyping = sheet.grab().save(out.filePath(QStringLiteral("typing.png")));
+    std::printf("annotation.png: %s\ntyping.png: %s\n", okSheet ? "ok" : "FAILED", okTyping ? "ok" : "FAILED");
+
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping ? 0 : 1;
 }

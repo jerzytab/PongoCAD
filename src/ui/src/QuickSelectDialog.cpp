@@ -51,6 +51,9 @@ QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool
     type_->addItem(QStringLiteral("Okrąg"), static_cast<int>(tools::QuickSelectType::Circle));
     type_->addItem(QStringLiteral("Łuk"), static_cast<int>(tools::QuickSelectType::Arc));
     type_->addItem(QStringLiteral("Polilinia"), static_cast<int>(tools::QuickSelectType::Polyline));
+    type_->addItem(QStringLiteral("Punkt"), static_cast<int>(tools::QuickSelectType::Point));
+    type_->addItem(QStringLiteral("Elipsa"), static_cast<int>(tools::QuickSelectType::Ellipse));
+    type_->addItem(QStringLiteral("Tekst"), static_cast<int>(tools::QuickSelectType::Text));
     form->addRow(QStringLiteral("Typ obiektu:"), type_);
 
     layerOp_ = makeOperatorCombo(this);

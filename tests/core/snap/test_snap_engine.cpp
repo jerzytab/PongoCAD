@@ -201,3 +201,15 @@ TEST_CASE("SnapEngine grid snap is used only when no object snap applies", "[cor
     // A zero grid step disables the fallback.
     CHECK_FALSE(snap.findBestSnap(doc, Vec2{44.0, 33.0}, kAperture, std::nullopt, 0.0).isValid());
 }
+
+TEST_CASE("Quadrant on a circle beats the centre reached over its rim", "[core][snap]") {
+    opencad2d::core::model::Document doc;
+    doc.addEntity(opencad2d::core::geometry::Circle{{0.0, 0.0}, 50.0});
+    opencad2d::core::snap::SnapEngine snap;
+    auto settings = snap.settings();
+    settings.quadrant = true;
+    snap.setSettings(settings);
+    CHECK(snap.findBestSnap(doc, {50.5, 0.5}, 2.0).type == opencad2d::core::snap::SnapType::Quadrant);
+    // Elsewhere on the rim the centre is still offered.
+    CHECK(snap.findBestSnap(doc, {35.4, 35.4}, 2.0).type == opencad2d::core::snap::SnapType::Center);
+}

@@ -12,6 +12,17 @@
 
 namespace opencad2d::core::geometry {
 
+/// POINT object: a node other geometry can snap to.
+struct Point {
+    Vec2 position{};
+
+    [[nodiscard]] constexpr BoundingBox boundingBox() const noexcept {
+        return BoundingBox{position, position};
+    }
+    [[nodiscard]] constexpr Vec2 closestPoint(const Vec2& /*point*/) const noexcept { return position; }
+    [[nodiscard]] double distanceToPoint(const Vec2& point) const noexcept { return position.distanceTo(point); }
+};
+
 struct LineSegment {
     Vec2 start{};
     Vec2 end{};

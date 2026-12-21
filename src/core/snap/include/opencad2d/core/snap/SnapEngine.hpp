@@ -14,6 +14,8 @@ enum class SnapType {
     Midpoint,
     Center,
     GeomCenter,
+    Node,
+    Insertion,
     Quadrant,
     Intersection,
     Perpendicular,
@@ -35,13 +37,13 @@ struct SnapSettings {
     bool perpendicular{false};
     bool tangent{false};
     bool nearest{false};
+    bool node{true};       ///< POINT objects
+    bool insertion{false}; ///< insertion point of text
 
     // Extension is found by core/snap/Tracking (from acquired points).
     bool extension{true};
-    // Not found yet (not in the OSNAP menu): node, insertion, apparent
+    // Not found yet (not in the OSNAP menu): apparent
     // intersection, parallel.
-    bool node{false};
-    bool insertion{false};
     bool apparentIntersection{false};
     bool parallel{false};
 };

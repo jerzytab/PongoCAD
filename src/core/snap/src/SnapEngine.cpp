@@ -15,7 +15,8 @@ namespace {
 using SimplePrimitive = std::variant<
     geometry::LineSegment,
     geometry::Circle,
-    geometry::Arc
+    geometry::Arc,
+    geometry::Ellipse
 >;
 
 void decomposeToPrimitives(
@@ -27,7 +28,8 @@ void decomposeToPrimitives(
             using T = std::decay_t<decltype(item)>;
             if constexpr (std::is_same_v<T, geometry::LineSegment> ||
                           std::is_same_v<T, geometry::Circle> ||
-                          std::is_same_v<T, geometry::Arc>) {
+                          std::is_same_v<T, geometry::Arc> ||
+                          std::is_same_v<T, geometry::Ellipse>) {
                 out.emplace_back(item);
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 const std::size_t n = item.vertices.size();
@@ -45,6 +47,19 @@ void decomposeToPrimitives(
         },
         geom
     );
+}
+
+template <typename T>
+std::vector<geometry::Vec2> intersectWithEllipse(const T& other, const geometry::Ellipse& ellipse) {
+    if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+        return geometry::intersectSegmentEllipse(other, ellipse);
+    } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+        return geometry::intersectCircleEllipse(other, ellipse);
+    } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+        return geometry::intersectArcEllipse(other, ellipse);
+    } else {
+        return geometry::intersectEllipseEllipse(other, ellipse);
+    }
 }
 
 std::vector<geometry::Vec2> intersectPrimitives(
@@ -83,6 +98,11 @@ std::vector<geometry::Vec2> intersectPrimitives(
             } else if constexpr (std::is_same_v<TA, geometry::Arc> &&
                                  std::is_same_v<TB, geometry::Arc>) {
                 return geometry::intersectArcArc(pa, pb);
+            } else if constexpr (std::is_same_v<TA, geometry::Ellipse>) {
+                return intersectWithEllipse(pb, pa);
+            } else {
+                static_assert(std::is_same_v<TB, geometry::Ellipse>);
+                return intersectWithEllipse(pa, pb);
             }
         },
         a,
@@ -104,6 +124,10 @@ std::string_view snapTypePolishName(SnapType type) noexcept {
             return "Środek";
         case SnapType::GeomCenter:
             return "Środek geometryczny";
+        case SnapType::Node:
+            return "Punkt";
+        case SnapType::Insertion:
+            return "Punkt wstawienia";
         case SnapType::Quadrant:
             return "Kwadrant";
         case SnapType::Intersection:
@@ -157,6 +181,16 @@ SnapResult SnapEngine::findBestSnap(
         }
     };
 
+    // A centre may also be reached by resting on the curve around it, but only
+    // when nothing on that curve (quadrant, crossing, end) is in reach.
+    SnapResult bestRemote{};
+    bestRemote.distance = apertureRadiusWorld;
+    auto considerRemote = [&](SnapType type, const geometry::Vec2& pt, double curveDist) {
+        if (curveDist <= bestRemote.distance) {
+            bestRemote = SnapResult{type, pt, curveDist};
+        }
+    };
+
     if (settings_.osnapEnabled && apertureRadiusWorld > 0.0) {
         // Every snap candidate lies on the entity or at an arc/circle centre,
         // all covered by searchBounds, and within the aperture of the cursor,
@@ -197,8 +231,8 @@ SnapResult SnapEngine::findBestSnap(
                         if (settings_.center) {
                             const double dCenter = cursorWorld.distanceTo(item.center);
                             const double dRim = item.distanceToPoint(cursorWorld);
-                            // Trigger Center snap when hovering near center OR near circle rim
-                            considerExact(SnapType::Center, item.center, std::min(dCenter, dRim + 1e-4));
+                            considerExact(SnapType::Center, item.center, dCenter);
+                            considerRemote(SnapType::Center, item.center, dRim);
                         }
                         if (settings_.quadrant) {
                             for (const auto& q : item.quadrantPoints()) {
@@ -240,7 +274,8 @@ SnapResult SnapEngine::findBestSnap(
                         if (settings_.center) {
                             const double dCenter = cursorWorld.distanceTo(item.center);
                             const double dRim = item.distanceToPoint(cursorWorld);
-                            considerExact(SnapType::Center, item.center, std::min(dCenter, dRim + 1e-4));
+                            considerExact(SnapType::Center, item.center, dCenter);
+                            considerRemote(SnapType::Center, item.center, dRim);
                         }
                         if (settings_.quadrant) {
                             constexpr std::array<double, 4> kQuadDeg{0.0, 90.0, 180.0, 270.0};
@@ -250,6 +285,45 @@ SnapResult SnapEngine::findBestSnap(
                                     const auto q = item.center + geometry::Vec2::fromPolar(item.radius, ang);
                                     considerExact(SnapType::Quadrant, q, cursorWorld.distanceTo(q));
                                 }
+                            }
+                        }
+                    } else if constexpr (std::is_same_v<T, geometry::Point>) {
+                        if (settings_.node) {
+                            considerExact(SnapType::Node, item.position, cursorWorld.distanceTo(item.position));
+                        }
+                    } else if constexpr (std::is_same_v<T, geometry::Text>) {
+                        if (settings_.insertion) {
+                            considerExact(SnapType::Insertion, item.position, cursorWorld.distanceTo(item.position));
+                        }
+                    } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
+                        const auto consider = [&](SnapType type, const geometry::Vec2& p) {
+                            considerExact(type, p, cursorWorld.distanceTo(p));
+                        };
+                        if (settings_.endpoint && !item.isFull()) {
+                            consider(SnapType::Endpoint, item.startPoint());
+                            consider(SnapType::Endpoint, item.endPoint());
+                        }
+                        if (settings_.center) {
+                            const double dCenter = cursorWorld.distanceTo(item.center);
+                            const double dRim = item.distanceToPoint(cursorWorld);
+                            considerExact(SnapType::Center, item.center, dCenter);
+                            considerRemote(SnapType::Center, item.center, dRim);
+                        }
+                        if (settings_.quadrant) {
+                            for (const auto& q : item.axisEnds()) {
+                                if (item.containsParam(item.paramTowards(q))) {
+                                    consider(SnapType::Quadrant, q);
+                                }
+                            }
+                        }
+                        if (settings_.perpendicular && referencePoint.has_value()) {
+                            for (const auto& p : item.perpendicularPointsFrom(*referencePoint)) {
+                                consider(SnapType::Perpendicular, p);
+                            }
+                        }
+                        if (settings_.tangent && referencePoint.has_value()) {
+                            for (const auto& p : item.tangentPointsFrom(*referencePoint)) {
+                                consider(SnapType::Tangent, p);
                             }
                         }
                     } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
@@ -285,11 +359,8 @@ SnapResult SnapEngine::findBestSnap(
                             centroid = centroid / static_cast<double>(n);
                             const double dCenter = cursorWorld.distanceTo(centroid);
                             const double dEdge = item.distanceToPoint(cursorWorld);
-                            considerExact(
-                                SnapType::GeomCenter,
-                                centroid,
-                                std::min(dCenter, dEdge + 2e-4)
-                            );
+                            considerExact(SnapType::GeomCenter, centroid, dCenter);
+                            considerRemote(SnapType::GeomCenter, centroid, dEdge);
                         }
                         if (settings_.perpendicular && referencePoint.has_value()) {
                             for (std::size_t i = 0; i < segCount; ++i) {
@@ -309,7 +380,8 @@ SnapResult SnapEngine::findBestSnap(
                 entity->geometry
             );
 
-            if (settings_.nearest) {
+            // Text is an area to pick, not a curve to land on.
+            if (settings_.nearest && !std::holds_alternative<geometry::Text>(entity->geometry)) {
                 const auto cp = entity->closestPoint(cursorWorld);
                 const double d = cursorWorld.distanceTo(cp);
                 if (d <= bestNearest.distance) {
@@ -343,6 +415,9 @@ SnapResult SnapEngine::findBestSnap(
 
     if (bestExact.isValid()) {
         return bestExact;
+    }
+    if (bestRemote.isValid()) {
+        return bestRemote;
     }
     if (bestNearest.isValid()) {
         return bestNearest;

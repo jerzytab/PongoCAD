@@ -50,6 +50,17 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     && isClose(lhs.startPoint().y, rhs.startPoint().y, eps)
                     && isClose(lhs.endPoint().x, rhs.endPoint().x, eps)
                     && isClose(lhs.endPoint().y, rhs.endPoint().y, eps);
+            } else if constexpr (std::is_same_v<T, core::geometry::Point>) {
+                return samePoint(lhs.position, rhs.position, eps);
+            } else if constexpr (std::is_same_v<T, core::geometry::Ellipse>) {
+                return samePoint(lhs.center, rhs.center, eps) && samePoint(lhs.majorAxis, rhs.majorAxis, eps)
+                    && isClose(lhs.ratio, rhs.ratio, eps) && lhs.isFull() == rhs.isFull()
+                    && samePoint(lhs.startPoint(), rhs.startPoint(), eps)
+                    && samePoint(lhs.endPoint(), rhs.endPoint(), eps);
+            } else if constexpr (std::is_same_v<T, core::geometry::Text>) {
+                return samePoint(lhs.position, rhs.position, eps) && isClose(lhs.height, rhs.height, eps)
+                    && isClose(lhs.rotation.radians(), rhs.rotation.radians(), eps) && lhs.content == rhs.content
+                    && lhs.alignH == rhs.alignH && lhs.alignV == rhs.alignV;
             } else {
                 if (lhs.closed != rhs.closed || lhs.vertices.size() != rhs.vertices.size()) {
                     return false;
@@ -128,6 +139,16 @@ inline Document makeSampleDrawing() {
     poly.closed = true;
     doc.addEntity(poly);
     doc.addEntity(LineSegment{Vec2{0.1, 0.2}, Vec2{0.30000000000000004, 1e-12}});
+    using namespace core::geometry;
+    doc.addEntity(Point{Vec2{-3.5, 8.25}});
+    doc.addEntity(Ellipse{Vec2{20.0, 10.0}, Vec2{6.0, 2.0}, 0.4, Angle{}, Angle{}}, axes);
+    doc.addEntity(Ellipse{Vec2{0.0, 40.0}, Vec2{0.0, 9.0}, 0.75, Angle::fromDegrees(20.0), Angle::fromDegrees(250.0)});
+    doc.addEntity(Text{Vec2{5.0, 5.0}, 3.5, Angle::fromDegrees(30.0), "Zażółć gęślą jaźń 100%"});
+    doc.addEntity(Text{Vec2{7.0, 5.0}, 2.5, Angle{}, "Ø20 ±0,1", TextAlignH::Right, TextAlignV::Middle});
+    doc.addEntity(Text{
+        Vec2{1.0, 90.0}, 5.0, Angle::fromDegrees(90.0), "Uwagi {1}:\nścieżka C:\\temp\n\nkoniec",
+        TextAlignH::Center, TextAlignV::Top
+    });
     REQUIRE(doc.removeEntity(gap).has_value());
 
     doc.setActiveLayerId(axes);

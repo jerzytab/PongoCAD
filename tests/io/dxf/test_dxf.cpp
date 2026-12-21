@@ -121,7 +121,7 @@ TEST_CASE("DXF import reads an AutoCAD R12 drawing", "[io][dxf]") {
     }
 
     SECTION("supported entities in order, block contents ignored") {
-        REQUIRE(doc.entityCount() == 4);
+        REQUIRE(doc.entityCount() == 5);
         const auto& line = std::get<LineSegment>(doc.entities()[0].geometry);
         CHECK(isClose(line.start.x, 1.5));
         CHECK(isClose(line.end.y, -2.5));
@@ -138,9 +138,8 @@ TEST_CASE("DXF import reads an AutoCAD R12 drawing", "[io][dxf]") {
 
     SECTION("unsupported entities are reported") {
         const auto& report = imported->report;
-        CHECK(report.importedEntities == 4);
-        CHECK(report.skippedEntities == 2);
-        CHECK(report.skippedByType.at("TEXT") == 1);
+        CHECK(report.importedEntities == 5);
+        CHECK(report.skippedEntities == 1);
         CHECK(report.skippedByType.at("INSERT") == 1);
     }
 }

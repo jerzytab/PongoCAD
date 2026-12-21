@@ -231,6 +231,23 @@ QWidget* PropertiesPanel::makeEditor(
             });
             return edit;
         }
+        case tools::PropertyKind::Content: {
+            auto* edit = new QLineEdit{parent};
+            edit->setObjectName(name);
+            edit->setToolTip(QStringLiteral("Nowy wiersz: \\P"));
+            if (row.value) {
+                edit->setText(QString::fromStdString(std::get<std::string>(*row.value)));
+            } else {
+                edit->setPlaceholderText(kVaries);
+            }
+            connect(edit, &QLineEdit::editingFinished, edit, [edit, emitEdit] {
+                if (edit->isModified()) {
+                    edit->setModified(false);
+                    emitEdit(edit->text().toStdString());
+                }
+            });
+            return edit;
+        }
         case tools::PropertyKind::Text:
             break;
     }

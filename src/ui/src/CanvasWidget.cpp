@@ -50,11 +50,15 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"BLOK", CadIconId::DrawMakeBlock},
         {"WSTAW", CadIconId::DrawInsertBlock},
         {"PUNKT", CadIconId::DrawPoint},
+        {"PUNKTYWIELE", CadIconId::DrawPoint},
+        {"ELIPSAŚRODEK", CadIconId::DrawEllipse},
+        {"ŁUKELIPT", CadIconId::DrawEllipseArc},
         {"KRESKOWANIE", CadIconId::DrawHatch},
         {"GRADIENT", CadIconId::DrawGradient},
         {"REGION", CadIconId::DrawRegion},
         {"TABELA", CadIconId::DrawTable},
         {"WTEKST", CadIconId::DrawMText},
+        {"TEKST", CadIconId::DrawMText},
         {"WYMAŻ", CadIconId::ModErase},
         {"KOPIUJ", CadIconId::ModCopy},
         {"LUSTRO", CadIconId::ModMirror},
@@ -509,6 +513,7 @@ void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
     selectionBoxActive_ = false;
     dynamicInputActive_ = false;
     dynamicInputText_.clear();
+    typedText_.clear();
     dynamicSuggestions_.clear();
 
     if (document_ && undoStack_) {
@@ -650,6 +655,54 @@ bool CanvasWidget::handleToolTypedInput(const QString& input) {
         handled = tools::applyTypedInput(t, host, text, cursor);
     });
     return handled;
+}
+
+bool CanvasWidget::submitToolInput(const QString& input) {
+    if (!tool_ || awaitingToolSelection_ || input.isEmpty()) {
+        return false;
+    }
+    if (!tool_->wantsText()) {
+        return handleToolTypedInput(input);
+    }
+    typedText_.clear();
+    withActiveTool([line = input.toStdString()](tools::Tool& t, tools::ToolHost& host) { t.onText(host, line); });
+    return true;
+}
+
+void CanvasWidget::setTypedText(const QString& text) {
+    typedText_ = text;
+    tool_->onTextChanged(typedText_.toStdString());
+    update();
+}
+
+bool CanvasWidget::handleTextKeyPress(const QKeyEvent& event) {
+    switch (event.key()) {
+        case Qt::Key_Escape:
+            typedText_.clear();
+            cancelActiveTool();
+            return true;
+        case Qt::Key_Return:
+        case Qt::Key_Enter: {
+            const std::string line = typedText_.toStdString();
+            typedText_.clear();
+            withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { t.onText(host, line); });
+            return true;
+        }
+        case Qt::Key_Backspace:
+            setTypedText(typedText_.chopped(std::min<qsizetype>(1, typedText_.size())));
+            return true;
+        case Qt::Key_Delete:
+            return true; // not "erase the selection" while typing
+        default:
+            break;
+    }
+    // Polish letters arrive with AltGr, i.e. Ctrl+Alt: go by the character.
+    const QString text = event.text();
+    if (text.isEmpty() || !text.at(0).isPrint()) {
+        return false;
+    }
+    setTypedText(typedText_ + text);
+    return true;
 }
 
 void CanvasWidget::panByScreenDelta(double dx, double dy) {
@@ -1056,6 +1109,10 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
 bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
     if (!event) {
         return false;
+    }
+
+    if (tool_ && !awaitingToolSelection_ && tool_->wantsText()) {
+        return handleTextKeyPress(*event);
     }
 
     const int key = event->key();

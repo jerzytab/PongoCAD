@@ -1,5 +1,7 @@
 add_executable(opencad2d_tests
     core/test_geometry_smoke.cpp
+    core/geometry/test_ellipse_text.cpp
+    core/model/test_annotation_geometry.cpp
     core/model/test_document.cpp
     core/model/test_edit_geometry.cpp
     core/model/test_selection_set.cpp
@@ -9,6 +11,7 @@ add_executable(opencad2d_tests
     core/index/test_spatial_index.cpp
     tools/test_command_catalog.cpp
     tools/test_tools.cpp
+    tools/test_annotation_tools.cpp
     tools/test_entity_properties.cpp
 )
 
@@ -103,6 +106,7 @@ if(TARGET OpenCAD2D::io_native)
         io/native/test_native_serializer.cpp
         io/dxf/test_aci_colors.cpp
         io/dxf/test_dxf.cpp
+        io/dxf/test_dxf_text.cpp
     )
     target_link_libraries(opencad2d_io_tests
         PRIVATE

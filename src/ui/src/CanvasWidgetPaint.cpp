@@ -10,7 +10,10 @@
 #include <QFontMetricsF>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QFont>
+#include <QFontMetricsF>
 #include <QPainter>
+#include <QTransform>
 #include <QPainterPath>
 #include <QPen>
 #include <QPolygonF>
@@ -209,6 +212,89 @@ void CanvasWidget::drawArcWorld(QPainter& painter, const core::geometry::Arc& ar
     painter.drawPolyline(polyline);
 }
 
+void CanvasWidget::drawEllipseWorld(QPainter& painter, const core::geometry::Ellipse& ellipse) const {
+    // As in drawArcWorld: chords within a quarter pixel of the curve.
+    constexpr double kMaxChordErrorPx = 0.25;
+    const double radiusPx = std::max(ellipse.majorRadius() * viewport_.pixelsPerUnit(), 1.0);
+    const double step = 2.0 * std::acos(1.0 - kMaxChordErrorPx / radiusPx);
+    const int count = std::clamp(static_cast<int>(std::ceil(ellipse.sweepRadians() / step)), 8, 512);
+    QPolygonF polyline;
+    polyline.reserve(count + 1);
+    for (const auto& p : ellipse.flattened(count)) {
+        polyline.append(worldToScreen(p));
+    }
+    painter.drawPolyline(polyline);
+}
+
+namespace {
+
+constexpr int kGlyphSize = 100;
+
+/// Arial, which the model's width table describes; any substitute is squeezed
+/// or stretched to the same width by drawTextWorld().
+const QFont& drawingFont() {
+    static const QFont font = [] {
+        QFont f{QStringLiteral("Arial")};
+        f.setPixelSize(kGlyphSize);
+        f.setHintingPreference(QFont::PreferNoHinting);
+        return f;
+    }();
+    return font;
+}
+
+} // namespace
+
+const QPainterPath& CanvasWidget::glyphPath(const QString& line) const {
+    constexpr qsizetype kMaxCachedLines = 4096;
+    if (const auto it = glyphPaths_.constFind(line); it != glyphPaths_.constEnd()) {
+        return *it;
+    }
+    if (glyphPaths_.size() >= kMaxCachedLines) {
+        glyphPaths_.clear();
+    }
+    QPainterPath path;
+    path.addText(QPointF{0.0, 0.0}, drawingFont(), line);
+    return *glyphPaths_.insert(line, path);
+}
+
+void CanvasWidget::drawTextWorld(QPainter& painter, const core::geometry::Text& text) const {
+    constexpr double kReadablePx = 2.0;
+    const bool readable = text.height * viewport_.pixelsPerUnit() >= kReadablePx;
+    const auto right = core::geometry::Vec2::fromPolar(1.0, text.rotation);
+    const auto up = right.perpCcw();
+    const QFontMetricsF metrics{drawingFont()};
+    const double scaleY = text.height / metrics.capHeight();
+    const QPen pen = painter.pen();
+
+    const auto lines = text.lines();
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const double width = text.lineWidth(lines[i]);
+        if (width <= 0.0) {
+            continue;
+        }
+        const auto origin = text.lineOrigin(i);
+        const QPointF o = worldToScreen(origin);
+        if (!readable) {
+            // Too small to read: a line in its place, much cheaper.
+            painter.drawLine(o, worldToScreen(origin + right * width));
+            continue;
+        }
+        const QString line = QString::fromUtf8(lines[i].data(), static_cast<qsizetype>(lines[i].size()));
+        const double advance = metrics.horizontalAdvance(line);
+        const double scaleX = advance > 0.0 ? width / advance : scaleY;
+        // Glyph x runs along the baseline, glyph y down from it.
+        const QPointF ex = worldToScreen(origin + right * scaleX) - o;
+        const QPointF ey = worldToScreen(origin - up * scaleY) - o;
+        const QPainterPath shape =
+            QTransform{ex.x(), ex.y(), ey.x(), ey.y(), o.x(), o.y()}.map(glyphPath(line));
+        if (pen.widthF() > 2.0) {
+            painter.strokePath(shape, pen); // selection and hover glow
+        } else {
+            painter.fillPath(shape, pen.color());
+        }
+    }
+}
+
 void CanvasWidget::drawEntityGeometry(
     QPainter& painter,
     const core::model::EntityGeometry& geom,
@@ -228,6 +314,16 @@ void CanvasWidget::drawEntityGeometry(
                 painter.drawEllipse(centerScreen, rPx, rPx);
             } else if constexpr (std::is_same_v<T, core::geometry::Arc>) {
                 drawArcWorld(painter, item);
+            } else if constexpr (std::is_same_v<T, core::geometry::Ellipse>) {
+                drawEllipseWorld(painter, item);
+            } else if constexpr (std::is_same_v<T, core::geometry::Text>) {
+                drawTextWorld(painter, item);
+            } else if constexpr (std::is_same_v<T, core::geometry::Point>) {
+                // A fixed size on screen, like PDMODE 3.
+                constexpr double kArm = 4.0;
+                const QPointF p = worldToScreen(item.position);
+                painter.drawLine(p - QPointF{kArm, kArm}, p + QPointF{kArm, kArm});
+                painter.drawLine(p - QPointF{kArm, -kArm}, p + QPointF{kArm, -kArm});
             } else if constexpr (std::is_same_v<T, core::geometry::Polyline>) {
                 const std::size_t segCount = item.segmentCount();
                 for (std::size_t i = 0; i < segCount; ++i) {
@@ -612,6 +708,19 @@ void CanvasWidget::drawOsnapMarker(QPainter& painter) const {
             painter.drawEllipse(QPointF{x, y}, r, r);
             painter.drawLine(QPointF{x - 3.0, y}, QPointF{x + 3.0, y});
             painter.drawLine(QPointF{x, y - 3.0}, QPointF{x, y + 3.0});
+            break;
+        }
+
+        case core::snap::SnapType::Node: {
+            painter.drawEllipse(QPointF{x, y}, r, r);
+            painter.drawLine(QPointF{x - r, y - r}, QPointF{x + r, y + r});
+            painter.drawLine(QPointF{x - r, y + r}, QPointF{x + r, y - r});
+            break;
+        }
+
+        case core::snap::SnapType::Insertion: {
+            painter.drawRect(QRectF{x - r, y - r, r * 1.3, r * 1.3});
+            painter.drawRect(QRectF{x - 0.3 * r, y - 0.3 * r, r * 1.3, r * 1.3});
             break;
         }
 

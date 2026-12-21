@@ -1,4 +1,5 @@
-// Tools that create new geometry: LINIA, PLINIA, PROSTOKĄT, WIELOBOK, OKRĄG, ŁUK.
+// Tools that create new geometry: LINIA, PLINIA, PROSTOKĄT, WIELOBOK, OKRĄG,
+// ŁUK, PUNKT, ELIPSA, ŁUKELIPT.
 
 #include "BuiltinTools.hpp"
 
@@ -346,6 +347,188 @@ public:
     }
 };
 
+class PointTool final : public SingleShotTool {
+public:
+    explicit PointTool(bool multiple) : multiple_{multiple} {}
+
+    [[nodiscard]] ToolKind kind() const noexcept override {
+        return multiple_ ? ToolKind::PointMultiple : ToolKind::Point;
+    }
+
+    void start(ToolHost& host) override { host.prompt(prompt()); }
+
+    void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        addEntity(host, geo::Point{point}, "PUNKT");
+        points_.push_back(point);
+        if (multiple_) {
+            host.prompt(prompt());
+        } else {
+            done(host);
+        }
+    }
+
+private:
+    [[nodiscard]] const char* prompt() const noexcept {
+        return multiple_ ? "PUNKT Określ punkt [Enter/Esc aby zakończyć]:" : "PUNKT Określ punkt:";
+    }
+
+    bool multiple_;
+};
+
+/// ELIPSA: the two ends of one axis (or the centre and one end), then the
+/// other half-axis. ŁUKELIPT goes on to ask for the start and end angle.
+class EllipseTool final : public SingleShotTool {
+public:
+    explicit EllipseTool(ToolKind kind) : kind_{kind}, byCenter_{kind == ToolKind::EllipseCenter} {}
+
+    [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
+
+    void start(ToolHost& host) override {
+        host.prompt(byCenter_ ? "ELIPSA Określ środek elipsy:"
+                              : "ELIPSA Określ punkt końcowy osi elipsy lub [Środek (S)]:");
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (byCenter_ || !points_.empty() || (keyword != "S" && keyword != "ŚRODEK" && keyword != "C")) {
+            return false;
+        }
+        byCenter_ = true;
+        start(host);
+        return true;
+    }
+
+    void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (stage_ == Stage::Axis) {
+            if (points_.empty()) {
+                points_.push_back(point);
+                host.prompt(byCenter_ ? "ELIPSA Określ koniec osi:" : "ELIPSA Określ drugi punkt końcowy osi:");
+                return;
+            }
+            if (geo::areClose(points_[0], point)) {
+                host.prompt("ELIPSA Oś musi mieć długość. Określ koniec osi:");
+                return;
+            }
+            points_.push_back(point);
+            ellipse_ = axisTo(point);
+            stage_ = Stage::Other;
+            host.prompt("ELIPSA Określ odległość do drugiej osi:");
+            return;
+        }
+        if (stage_ == Stage::Other) {
+            setOther(host, ellipse_.center.distanceTo(point));
+            return;
+        }
+        setAngle(host, ellipse_.paramTowards(point));
+    }
+
+    bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
+        switch (stage_) {
+            case Stage::Axis:
+                if (points_.empty() || value <= geo::kDefaultEps) {
+                    return false;
+                }
+                onPoint(host, pointTowards(points_[0], cursor, value));
+                return true;
+            case Stage::Other:
+                if (value <= geo::kDefaultEps) {
+                    return false;
+                }
+                setOther(host, value);
+                return true;
+            case Stage::StartAngle:
+            case Stage::EndAngle:
+                // Degrees from the major axis, seen from the centre.
+                setAngle(host, ellipse_.paramTowards(
+                    ellipse_.center + ellipse_.majorAxis.rotated(geo::Angle::fromDegrees(value))
+                ));
+                return true;
+        }
+        return false;
+    }
+
+    [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override {
+        return stage_ == Stage::Axis ? lastPoint() : std::optional{ellipse_.center};
+    }
+
+    [[nodiscard]] ToolPreview preview(
+        const core::model::Document& /*document*/,
+        std::span<const core::model::EntityId> /*selection*/,
+        const geo::Vec2& target
+    ) const override {
+        ToolPreview out;
+        if (points_.empty()) {
+            return out;
+        }
+        if (stage_ == Stage::Axis) {
+            addGuide(out, points_[0], target);
+            out.labels.push_back(PreviewLabel{
+                geo::midpoint(points_[0], target), 10.0, -24.0, fixed(points_[0].distanceTo(target), 4), true
+            });
+            return out;
+        }
+        addGuide(out, ellipse_.center, target);
+        auto shape = ellipse_;
+        if (stage_ == Stage::Other) {
+            const double other = ellipse_.center.distanceTo(target);
+            if (other <= geo::kDefaultEps) {
+                return out;
+            }
+            shape.ratio = other / ellipse_.majorRadius();
+            shape = shape.normalized();
+            out.labels.push_back(
+                PreviewLabel{geo::midpoint(ellipse_.center, target), 10.0, -24.0, fixed(other, 4), true}
+            );
+        } else if (stage_ == Stage::EndAngle) {
+            shape.endParam = ellipse_.paramTowards(target);
+        }
+        out.shapes.push_back(PreviewShape{shape, PreviewStyle::Rubber});
+        return out;
+    }
+
+private:
+    enum class Stage { Axis, Other, StartAngle, EndAngle };
+
+    [[nodiscard]] geo::Ellipse axisTo(const geo::Vec2& end) const {
+        geo::Ellipse out;
+        out.center = byCenter_ ? points_[0] : geo::midpoint(points_[0], end);
+        out.majorAxis = end - out.center;
+        return out;
+    }
+
+    void setOther(ToolHost& host, double radius) {
+        if (radius <= geo::kDefaultEps) {
+            host.prompt("ELIPSA Druga oś musi mieć długość. Określ odległość do drugiej osi:");
+            return;
+        }
+        ellipse_.ratio = radius / ellipse_.majorRadius();
+        ellipse_ = ellipse_.normalized();
+        if (kind_ != ToolKind::EllipseArc) {
+            addEntity(host, ellipse_, "ELIPSA");
+            done(host);
+            return;
+        }
+        stage_ = Stage::StartAngle;
+        host.prompt("ŁUKELIPT Określ kąt początkowy:");
+    }
+
+    void setAngle(ToolHost& host, geo::Angle param) {
+        if (stage_ == Stage::StartAngle) {
+            ellipse_.startParam = ellipse_.endParam = param;
+            stage_ = Stage::EndAngle;
+            host.prompt("ŁUKELIPT Określ kąt końcowy:");
+            return;
+        }
+        ellipse_.endParam = param;
+        addEntity(host, ellipse_, "ŁUKELIPT");
+        done(host);
+    }
+
+    ToolKind kind_;
+    bool byCenter_;
+    Stage stage_{Stage::Axis};
+    geo::Ellipse ellipse_{};
+};
+
 } // namespace
 
 std::unique_ptr<Tool> makeDrawTool(ToolKind kind) {
@@ -362,6 +545,14 @@ std::unique_ptr<Tool> makeDrawTool(ToolKind kind) {
             return std::make_unique<CircleTool>();
         case ToolKind::Arc:
             return std::make_unique<ArcTool>();
+        case ToolKind::Point:
+            return std::make_unique<PointTool>(false);
+        case ToolKind::PointMultiple:
+            return std::make_unique<PointTool>(true);
+        case ToolKind::Ellipse:
+        case ToolKind::EllipseCenter:
+        case ToolKind::EllipseArc:
+            return std::make_unique<EllipseTool>(kind);
         default:
             return nullptr;
     }

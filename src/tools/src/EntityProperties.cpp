@@ -151,6 +151,77 @@ std::vector<GeometryProperty<geo::Polyline>> polylineProperties(bool closed) {
     return out;
 }
 
+std::vector<GeometryProperty<geo::Point>> pointProperties() {
+    using P = geo::Point;
+    return {
+        {"position.x", "Położenie X", PropertyKind::Number, [](const P& p) { return p.position.x; },
+         [](P& p, double v) { p.position.x = v; return true; }},
+        {"position.y", "Położenie Y", PropertyKind::Number, [](const P& p) { return p.position.y; },
+         [](P& p, double v) { p.position.y = v; return true; }},
+    };
+}
+
+std::vector<GeometryProperty<geo::Ellipse>> ellipseProperties() {
+    using E = geo::Ellipse;
+    return {
+        {"center.x", "Środek X", PropertyKind::Number, [](const E& e) { return e.center.x; },
+         [](E& e, double v) { e.center.x = v; return true; }},
+        {"center.y", "Środek Y", PropertyKind::Number, [](const E& e) { return e.center.y; },
+         [](E& e, double v) { e.center.y = v; return true; }},
+        {"majorRadius", "Promień wielki", PropertyKind::Number, [](const E& e) { return e.majorRadius(); },
+         [](E& e, double v) {
+             if (!positive(v)) {
+                 return false;
+             }
+             const double minor = e.minorRadius();
+             e.majorAxis = e.majorAxis.normalized() * v;
+             e.ratio = minor / v;
+             e = e.normalized();
+             return true;
+         }},
+        {"minorRadius", "Promień mały", PropertyKind::Number, [](const E& e) { return e.minorRadius(); },
+         [](E& e, double v) {
+             if (!positive(v)) {
+                 return false;
+             }
+             e.ratio = v / e.majorRadius();
+             e = e.normalized();
+             return true;
+         }},
+        {"ratio", "Stosunek osi", PropertyKind::Number, [](const E& e) { return e.ratio; },
+         [](E& e, double v) { e.ratio = v; return positive(v) && v <= 1.0; }},
+        {"rotation", "Obrót osi", PropertyKind::Angle,
+         [](const E& e) { return e.majorAxis.angle().normalizedTwoPi().degrees(); },
+         [](E& e, double v) {
+             e.majorAxis = geo::Vec2::fromPolar(e.majorRadius(), geo::Angle::fromDegrees(v));
+             return true;
+         }},
+        {"area", "Pole całej elipsy", PropertyKind::Number, [](const E& e) { return e.area(); }, {}},
+    };
+}
+
+std::vector<GeometryProperty<geo::Text>> textProperties() {
+    using T = geo::Text;
+    return {
+        {"height", "Wysokość", PropertyKind::Number, [](const T& t) { return t.height; },
+         [](T& t, double v) { t.height = v; return positive(v); }},
+        {"rotation", "Obrót", PropertyKind::Angle,
+         [](const T& t) { return t.rotation.normalizedTwoPi().degrees(); },
+         [](T& t, double v) { t.rotation = geo::Angle::fromDegrees(v); return true; }},
+        {"position.x", "Położenie X", PropertyKind::Number, [](const T& t) { return t.position.x; },
+         [](T& t, double v) { t.position.x = v; return true; }},
+        {"position.y", "Położenie Y", PropertyKind::Number, [](const T& t) { return t.position.y; },
+         [](T& t, double v) { t.position.y = v; return true; }},
+    };
+}
+
+std::string replaceAll(std::string text, std::string_view from, std::string_view to) {
+    for (std::size_t at = 0; (at = text.find(from, at)) != std::string::npos; at += to.size()) {
+        text.replace(at, from.size(), to);
+    }
+    return text;
+}
+
 // --- Gathering --------------------------------------------------------------
 
 std::vector<const model::Entity*> entitiesOf(const model::Document& doc, std::span<const model::EntityId> ids) {
@@ -232,6 +303,9 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Circle&) { return std::string_view{"Okrąg"}; },
             [](const geo::Arc&) { return std::string_view{"Łuk"}; },
             [](const geo::Polyline&) { return std::string_view{"Polilinia"}; },
+            [](const geo::Point&) { return std::string_view{"Punkt"}; },
+            [](const geo::Ellipse& e) { return std::string_view{e.isFull() ? "Elipsa" : "Łuk eliptyczny"}; },
+            [](const geo::Text&) { return std::string_view{"Tekst"}; },
         },
         geometry
     );
@@ -279,6 +353,21 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
             [&](const geo::LineSegment&) { appendGeometryRows(sheet, entities, lineProperties()); },
             [&](const geo::Circle&) { appendGeometryRows(sheet, entities, circleProperties()); },
             [&](const geo::Arc&) { appendGeometryRows(sheet, entities, arcProperties()); },
+            [&](const geo::Point&) { appendGeometryRows(sheet, entities, pointProperties()); },
+            [&](const geo::Ellipse&) { appendGeometryRows(sheet, entities, ellipseProperties()); },
+            [&](const geo::Text&) {
+                const auto content = common<std::string>(
+                    entities,
+                    [](const model::Entity& e) { return replaceAll(std::get<geo::Text>(e.geometry).content, "\n", "\\P"); },
+                    std::equal_to<>{}
+                );
+                PropertyRow contentRow{"content", "Tekst", "Zawartość", PropertyKind::Content, std::nullopt, false};
+                if (content) {
+                    contentRow.value = *content;
+                }
+                sheet.rows.push_back(std::move(contentRow));
+                appendGeometryRows(sheet, entities, textProperties());
+            },
             [&](const geo::Polyline&) {
                 const auto closed = common<bool>(
                     entities, [](const model::Entity& e) { return std::get<geo::Polyline>(e.geometry).closed; },
@@ -351,6 +440,18 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                 poly.closed = *flag;
                 after->push_back(std::move(updated));
             }
+        } else if (key == "content") {
+            const auto* typed = std::get_if<std::string>(&value);
+            if (typed == nullptr || typed->find_first_not_of(' ') == std::string::npos
+                || !std::holds_alternative<geo::Text>(entities.front()->geometry)) {
+                return nullptr;
+            }
+            after.emplace();
+            for (const auto* e : entities) {
+                auto updated = *e;
+                std::get<geo::Text>(updated.geometry).content = replaceAll(*typed, "\\P", "\n");
+                after->push_back(std::move(updated));
+            }
         } else {
             const auto* number = std::get_if<double>(&value);
             if (number == nullptr || !std::isfinite(*number)) {
@@ -361,6 +462,9 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     [&](const geo::LineSegment&) { return editGeometry(entities, lineProperties(), key, *number); },
                     [&](const geo::Circle&) { return editGeometry(entities, circleProperties(), key, *number); },
                     [&](const geo::Arc&) { return editGeometry(entities, arcProperties(), key, *number); },
+                    [&](const geo::Point&) { return editGeometry(entities, pointProperties(), key, *number); },
+                    [&](const geo::Ellipse&) { return editGeometry(entities, ellipseProperties(), key, *number); },
+                    [&](const geo::Text&) { return editGeometry(entities, textProperties(), key, *number); },
                     [&](const geo::Polyline&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
                 },
                 entities.front()->geometry
@@ -391,6 +495,16 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                         return geo::areClose(g.center, h.center, 1e-12) && geo::isClose(g.radius, h.radius, 1e-12)
                             && geo::isClose(g.startAngle.radians(), h.startAngle.radians(), 1e-12)
                             && geo::isClose(g.endAngle.radians(), h.endAngle.radians(), 1e-12);
+                    } else if constexpr (std::is_same_v<G, geo::Point>) {
+                        return geo::areClose(g.position, h.position, 1e-12);
+                    } else if constexpr (std::is_same_v<G, geo::Ellipse>) {
+                        return geo::areClose(g.center, h.center, 1e-12) && geo::areClose(g.majorAxis, h.majorAxis, 1e-12)
+                            && geo::isClose(g.ratio, h.ratio, 1e-12)
+                            && geo::isClose(g.startParam.radians(), h.startParam.radians(), 1e-12)
+                            && geo::isClose(g.endParam.radians(), h.endParam.radians(), 1e-12);
+                    } else if constexpr (std::is_same_v<G, geo::Text>) {
+                        return geo::areClose(g.position, h.position, 1e-12) && geo::isClose(g.height, h.height, 1e-12)
+                            && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12) && g.content == h.content;
                     } else {
                         return g.closed == h.closed;
                     }
@@ -429,6 +543,12 @@ std::vector<model::EntityId> quickSelect(
                 return std::holds_alternative<geo::Arc>(g);
             case QuickSelectType::Polyline:
                 return std::holds_alternative<geo::Polyline>(g);
+            case QuickSelectType::Point:
+                return std::holds_alternative<geo::Point>(g);
+            case QuickSelectType::Ellipse:
+                return std::holds_alternative<geo::Ellipse>(g);
+            case QuickSelectType::Text:
+                return std::holds_alternative<geo::Text>(g);
         }
         return false;
     };

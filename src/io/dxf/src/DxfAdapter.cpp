@@ -3,18 +3,27 @@
 
 #include <opencad2d/io/dxf/AciColors.hpp>
 #include <opencad2d/io/dxf/DxfFactory.hpp>
+#include <opencad2d/io/dxf/DxfText.hpp>
 
+#include <opencad2d/core/geometry/Ellipse.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
+#include <opencad2d/core/geometry/Text.hpp>
 
 #include <drw_interface.h>
 #include <libdxfrw.h>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <unordered_map>
 #include <utility>
@@ -170,18 +179,88 @@ public:
         addPolylineEntity(data, std::move(polyline), "POLYLINE");
     }
 
+    void addPoint(const DRW_Point& data) override { add(data, geo::Point{point(data.basePoint)}); }
+
+    void addEllipse(const DRW_Ellipse& data) override {
+        geo::Ellipse ellipse;
+        ellipse.center = point(data.basePoint);
+        ellipse.majorAxis = point(data.secPoint);
+        ellipse.ratio = data.ratio;
+        if (data.extPoint.z < 0.0) {
+            // The axis of an ELLIPSE is in world coordinates, yet libdxfrw
+            // mirrors it together with the (correctly) reversed parameters.
+            ellipse.majorAxis.x = -ellipse.majorAxis.x;
+        }
+        if (ellipse.majorAxis.length() <= 0.0 || ellipse.ratio <= 0.0) {
+            skip("ELLIPSE");
+            return;
+        }
+        ellipse.startParam = geo::Angle::fromRadians(data.staparam);
+        ellipse.endParam = geo::Angle::fromRadians(data.endparam);
+        if (ellipse.isFull()) {
+            ellipse.startParam = ellipse.endParam = geo::Angle{};
+        }
+        add(data, ellipse.normalized());
+    }
+
+    void addText(const DRW_Text& data) override {
+        geo::Text text;
+        text.content = plainFromText(data.text);
+        text.height = data.height;
+        text.rotation = geo::Angle::fromDegrees(data.angle);
+        switch (data.alignV) {
+            case DRW_Text::VBaseLine: text.alignV = geo::TextAlignV::Baseline; break;
+            case DRW_Text::VBottom: text.alignV = geo::TextAlignV::Bottom; break;
+            case DRW_Text::VMiddle: text.alignV = geo::TextAlignV::Middle; break;
+            case DRW_Text::VTop: text.alignV = geo::TextAlignV::Top; break;
+        }
+        // Everything but plain left-baseline text is placed by its second point.
+        bool bySecondPoint = data.alignV != DRW_Text::VBaseLine;
+        switch (data.alignH) {
+            case DRW_Text::HCenter: text.alignH = geo::TextAlignH::Center; bySecondPoint = true; break;
+            case DRW_Text::HRight: text.alignH = geo::TextAlignH::Right; bySecondPoint = true; break;
+            case DRW_Text::HMiddle:
+                text.alignH = geo::TextAlignH::Center;
+                text.alignV = geo::TextAlignV::Middle;
+                bySecondPoint = true;
+                break;
+            case DRW_Text::HLeft:
+            case DRW_Text::HAligned: // stretched between two points: keep the first
+            case DRW_Text::HFit:
+                break;
+        }
+        text.position = point(bySecondPoint ? data.secPoint : data.basePoint);
+        model::EntityGeometry geometry = text;
+        if (data.extPoint.z < 0.0) {
+            geometry = model::mirrorGeometry(geometry, geo::Vec2{0.0, 0.0}, geo::Vec2{0.0, 1.0});
+        }
+        addTextEntity(data, std::move(geometry), "TEXT");
+    }
+
+    void addMText(const DRW_MText& data) override {
+        geo::Text text;
+        text.position = point(data.basePoint);
+        text.height = data.height;
+        text.rotation = geo::Angle::fromDegrees(data.angle);
+        // Group 71: 1..9, left/centre/right in rows top, middle, bottom.
+        const int attachment = data.textgen >= 1 && data.textgen <= 9 ? data.textgen - 1 : 0;
+        text.alignH = static_cast<geo::TextAlignH>(attachment % 3);
+        constexpr std::array kRows{geo::TextAlignV::Top, geo::TextAlignV::Middle, geo::TextAlignV::Bottom};
+        text.alignV = kRows[static_cast<std::size_t>(attachment / 3)];
+        // Group 41 is the column width; libdxfrw reports 1 when it is missing.
+        const double width = data.widthscale > data.height ? data.widthscale : 0.0;
+        text.content = geo::wrapText(plainFromMText(data.text), data.height, width);
+        addTextEntity(data, std::move(text), "MTEXT");
+    }
+
     // Not supported yet: counted so the import report can name them.
-    void addPoint(const DRW_Point&) override { skip("POINT"); }
     void addRay(const DRW_Ray&) override { skip("RAY"); }
     void addXline(const DRW_Xline&) override { skip("XLINE"); }
-    void addEllipse(const DRW_Ellipse&) override { skip("ELLIPSE"); }
     void addSpline(const DRW_Spline*) override { skip("SPLINE"); }
     void addInsert(const DRW_Insert&) override { skip("INSERT"); }
     void addTrace(const DRW_Trace&) override { skip("TRACE"); }
     void add3dFace(const DRW_3Dface&) override { skip("3DFACE"); }
     void addSolid(const DRW_Solid&) override { skip("SOLID"); }
-    void addMText(const DRW_MText&) override { skip("MTEXT"); }
-    void addText(const DRW_Text&) override { skip("TEXT"); }
     void addDimAlign(const DRW_DimAligned*) override { skip("DIMENSION"); }
     void addDimLinear(const DRW_DimLinear*) override { skip("DIMENSION"); }
     void addDimRadial(const DRW_DimRadial*) override { skip("DIMENSION"); }
@@ -299,6 +378,15 @@ private:
         add(e, std::move(polyline));
     }
 
+    void addTextEntity(const DRW_Entity& e, model::EntityGeometry geometry, const char* typeName) {
+        const auto& text = std::get<geo::Text>(geometry);
+        if (text.height <= 0.0 || text.content.find_first_not_of(" \n") == std::string::npos) {
+            skip(typeName);
+            return;
+        }
+        add(e, std::move(geometry));
+    }
+
     void skip(const std::string& typeName) {
         if (inBlock_) {
             return;
@@ -328,6 +416,56 @@ std::string readErrorText(DRW::error error) {
     }
 }
 
+/// AutoCAD 2018+ appends an "Embedded Object" (group 101) to MTEXT whose
+/// groups 10, 11, 40... libdxfrw would take for the text's own. Drops each
+/// one, from its 101 to the next group 0. ASCII DXF only.
+std::string withoutEmbeddedObjects(const std::string& dxf) {
+    std::string out;
+    out.reserve(dxf.size());
+    bool dropping = false;
+    std::size_t at = 0;
+    const auto trimmed = [](std::string_view s) {
+        const auto first = s.find_first_not_of(" \t\r\n");
+        return first == std::string_view::npos ? std::string_view{}
+                                               : s.substr(first, s.find_last_not_of(" \t\r\n") - first + 1);
+    };
+    const auto nextLine = [&] {
+        const auto end = std::min(dxf.find('\n', at), dxf.size() - 1);
+        const auto line = std::string_view{dxf}.substr(at, end - at + 1);
+        at = end + 1;
+        return line;
+    };
+    while (at < dxf.size()) {
+        const auto code = nextLine();
+        const auto value = at < dxf.size() ? nextLine() : std::string_view{};
+        if (trimmed(code) == "101" && trimmed(value) == "Embedded Object") {
+            dropping = true;
+        } else if (trimmed(code) == "0") {
+            dropping = false;
+        }
+        if (!dropping) {
+            out += code;
+            out += value;
+        }
+    }
+    return out;
+}
+
+/// Rewrites the scratch copy only when it has embedded objects.
+void dropEmbeddedObjects(const std::filesystem::path& path) {
+    std::string content;
+    {
+        std::ifstream in{path, std::ios::binary};
+        content.assign(std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{});
+    }
+    if (content.starts_with("AutoCAD Binary DXF") || content.find("Embedded Object") == std::string::npos) {
+        return;
+    }
+    const std::string cleaned = withoutEmbeddedObjects(content);
+    std::ofstream out{path, std::ios::binary | std::ios::trunc};
+    out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
+}
+
 class LibDxfrwReader final : public IDxfReader {
 public:
     std::expected<ImportResult, DxfError> readFile(const std::filesystem::path& filePath) override {
@@ -340,6 +478,8 @@ public:
         if (ec) {
             return fail("Nie można odczytać pliku: " + ec.message());
         }
+
+        dropEmbeddedObjects(scratch.path());
 
         Collector collector;
         dxfRW reader{scratch.narrow().c_str()};
@@ -492,6 +632,65 @@ private:
         }
         out.vertexnum = static_cast<int>(out.vertlist.size());
         writer_.writeLWPolyline(&out);
+    }
+
+    void write(const model::Entity& entity, const geo::Point& g) {
+        DRW_Point out;
+        setCommon(out, entity);
+        out.basePoint = coord(g.position);
+        writer_.writePoint(&out);
+    }
+
+    void write(const model::Entity& entity, const geo::Ellipse& g) {
+        DRW_Ellipse out;
+        setCommon(out, entity);
+        out.basePoint = coord(g.center);
+        out.secPoint = coord(g.majorAxis);
+        out.ratio = g.ratio;
+        out.staparam = g.isFull() ? 0.0 : g.startParam.normalizedTwoPi().radians();
+        out.endparam = out.staparam + g.sweepRadians();
+        writer_.writeEllipse(&out);
+    }
+
+    void write(const model::Entity& entity, const geo::Text& g) {
+        if (g.content.find('\n') != std::string::npos) {
+            writeMultiline(entity, g);
+            return;
+        }
+        DRW_Text out;
+        setCommon(out, entity);
+        out.basePoint = coord(g.lineOrigin(0));
+        out.secPoint = coord(g.position);
+        out.height = g.height;
+        out.text = textFromPlain(g.content);
+        out.angle = g.rotation.degrees();
+        out.alignH = static_cast<DRW_Text::HAlign>(g.alignH);
+        out.alignV = static_cast<DRW_Text::VAlign>(g.alignV);
+        writer_.writeText(&out);
+    }
+
+    void writeMultiline(const model::Entity& entity, const geo::Text& g) {
+        DRW_MText out;
+        setCommon(out, entity);
+        // MTEXT has no baseline alignment: hang it from the top of line one.
+        auto position = g.position;
+        int row = 0;
+        switch (g.alignV) {
+            case geo::TextAlignV::Baseline:
+                position += geo::Vec2{0.0, g.height}.rotated(g.rotation);
+                break;
+            case geo::TextAlignV::Top: break;
+            case geo::TextAlignV::Middle: row = 1; break;
+            case geo::TextAlignV::Bottom: row = 2; break;
+        }
+        out.basePoint = coord(position);
+        out.height = g.height;
+        out.widthscale = 0.0; // group 41, column width: no wrapping
+        out.text = mtextFromPlain(g.content);
+        out.angle = g.rotation.degrees();
+        out.textgen = row * 3 + static_cast<int>(g.alignH) + 1; // group 71, attachment
+        out.alignH = DRW_Text::HCenter; // group 72 = 1: left to right
+        writer_.writeMText(&out);
     }
 
     const model::Document& document_;

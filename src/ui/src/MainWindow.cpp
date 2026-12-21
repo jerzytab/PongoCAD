@@ -662,7 +662,12 @@ void MainWindow::setupCommandDock() {
         commandDock_,
         &CommandLineDock::commandSubmitted,
         this,
-        &MainWindow::onCommandSubmitted
+        [this](const QString& text) {
+            // Coordinates, options and text belong to the running command.
+            if (canvasWidget_ == nullptr || !canvasWidget_->submitToolInput(text)) {
+                onCommandSubmitted(text);
+            }
+        }
     );
 }
 
@@ -827,6 +832,13 @@ void MainWindow::registerCommandHandlers() {
     on("WIELOBOK", tool(ActiveDrawTool::Polygon, QStringLiteral("WIELOBOK Określ środek wieloboku:")));
     on("PROSTOKĄT", tool(ActiveDrawTool::Rectangle, QStringLiteral("PROSTOKĄT Określ pierwszy narożnik:")));
     on("ŁUK", tool(ActiveDrawTool::Arc, QStringLiteral("ŁUK Określ punkt początkowy łuku:")));
+    on("PUNKT", tool(ActiveDrawTool::Point));
+    on("PUNKTYWIELE", tool(ActiveDrawTool::PointMultiple));
+    on("ELIPSA", tool(ActiveDrawTool::Ellipse));
+    on("ELIPSAŚRODEK", tool(ActiveDrawTool::EllipseCenter));
+    on("ŁUKELIPT", tool(ActiveDrawTool::EllipseArc));
+    on("TEKST", tool(ActiveDrawTool::TextSingle));
+    on("WTEKST", tool(ActiveDrawTool::TextMultiline));
     on("PRZESUŃ", tool(ActiveDrawTool::Move));
     on("KOPIUJ", tool(ActiveDrawTool::Copy));
     on("OBRÓĆ", tool(ActiveDrawTool::Rotate));

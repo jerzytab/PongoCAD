@@ -7,9 +7,12 @@
 
 #include <QCoreApplication>
 #include <QImage>
+#include <QKeyEvent>
 #include <QResizeEvent>
 
 #include <memory>
+#include <variant>
+#include <vector>
 
 namespace {
 
@@ -158,4 +161,56 @@ TEST_CASE("Acquired tracking points carry line extensions and clear per command"
     t.canvas.startDrawTool(opencad2d::tools::ToolKind::Line);
     CHECK(t.canvas.trackingPoints().empty());
     t.canvas.cancelActiveTool();
+}
+
+TEST_CASE("Text typed on the canvas keeps case, spaces and Polish letters", "[ui][text]") {
+    model::Document doc;
+    opencad2d::core::commands::UndoStack undo;
+    TestCanvas test{doc, undo};
+    auto& canvas = test.canvas;
+    const auto press = [&](int key, const QString& text, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+        QKeyEvent event{QEvent::KeyPress, key, mods, text};
+        return canvas.handleDynamicKeyPress(&event);
+    };
+
+    canvas.startDrawTool(opencad2d::tools::ToolKind::TextSingle);
+    REQUIRE(canvas.submitToolInput(QStringLiteral("0,0")));
+    REQUIRE(canvas.submitToolInput(QStringLiteral("10")));
+    REQUIRE(canvas.submitToolInput(QStringLiteral("0")));
+    const QImage empty = test.render();
+    press(Qt::Key_L, QStringLiteral("L"));
+    press(Qt::Key_X, QStringLiteral("ó"), Qt::ControlModifier | Qt::AltModifier); // AltGr
+    press(Qt::Key_X, QStringLiteral("x"));
+    press(Qt::Key_Backspace, QString{});
+    press(Qt::Key_Space, QStringLiteral(" "));
+    press(Qt::Key_1, QStringLiteral("1"));
+    CHECK(test.render() != empty); // shown while typing
+    CHECK_FALSE(press(Qt::Key_Z, QStringLiteral("\x1a"), Qt::ControlModifier));
+    CHECK(press(Qt::Key_Return, QStringLiteral("\r")));
+    REQUIRE(canvas.submitToolInput(QStringLiteral("z Linii Poleceń")));
+    press(Qt::Key_Return, QStringLiteral("\r"));
+
+    CHECK(canvas.activeDrawTool() == opencad2d::tools::ToolKind::None);
+    REQUIRE(doc.entityCount() == 2);
+    CHECK(std::get<geo::Text>(doc.entities()[0].geometry).content == "Ló 1");
+    CHECK(std::get<geo::Text>(doc.entities()[1].geometry).content == "z Linii Poleceń");
+}
+
+TEST_CASE("Point, ellipse and text are painted", "[ui][render]") {
+    for (const model::EntityGeometry& geometry : {
+             model::EntityGeometry{geo::Point{{0.0, 0.0}}},
+             model::EntityGeometry{geo::Ellipse{{0.0, 0.0}, {40.0, 0.0}, 0.5, {}, {}}},
+             model::EntityGeometry{geo::Text{{-20.0, 0.0}, 10.0, geo::Angle{}, "Test"}},
+         }) {
+        INFO("type " << geometry.index());
+        model::Document doc;
+        opencad2d::core::commands::UndoStack undo;
+        TestCanvas test{doc, undo};
+        const QImage blank = test.render();
+        const auto id = doc.addEntity(geometry);
+        const QImage drawn = test.render();
+        CHECK(drawn != blank);
+        test.canvas.setSelection(std::vector{id});
+        CHECK(test.render() != drawn);
+    }
 }

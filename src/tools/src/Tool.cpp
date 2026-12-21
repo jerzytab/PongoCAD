@@ -36,6 +36,14 @@ bool Tool::treatsPairAsRelative() const noexcept {
     return false;
 }
 
+bool Tool::wantsText() const noexcept {
+    return false;
+}
+
+void Tool::onTextChanged(std::string_view /*typed*/) {}
+
+void Tool::onText(ToolHost& /*host*/, std::string_view /*line*/) {}
+
 std::optional<core::geometry::Vec2> Tool::trackingBase() const noexcept {
     return std::nullopt;
 }
@@ -73,6 +81,11 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::Polygon:
         case ToolKind::Circle:
         case ToolKind::Arc:
+        case ToolKind::Point:
+        case ToolKind::PointMultiple:
+        case ToolKind::Ellipse:
+        case ToolKind::EllipseCenter:
+        case ToolKind::EllipseArc:
             return detail::makeDrawTool(kind);
         case ToolKind::Move:
         case ToolKind::Copy:
@@ -90,6 +103,9 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::BreakAtPoint:
         case ToolKind::Join:
             return detail::makeEditTool(kind);
+        case ToolKind::TextSingle:
+        case ToolKind::TextMultiline:
+            return detail::makeTextTool(kind);
     }
     return nullptr;
 }

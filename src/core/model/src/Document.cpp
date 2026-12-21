@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <span>
 #include <utility>
 
 namespace opencad2d::core::model {
@@ -85,6 +86,73 @@ namespace {
     return false;
 }
 
+[[nodiscard]] bool chainCrossesBox(
+    std::span<const geometry::Vec2> points,
+    const geometry::BoundingBox& box
+) noexcept {
+    for (std::size_t i = 1; i < points.size(); ++i) {
+        if (segmentCrossesOrInsideBox(geometry::LineSegment{points[i - 1], points[i]}, box)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Mirrored text takes the mirrored place but stays readable (MIRRTEXT = 0).
+[[nodiscard]] geometry::Text mirrorText(
+    const geometry::Text& text,
+    const geometry::Vec2& p1,
+    const geometry::Vec2& p2
+) {
+    const auto origin = reflectPointAcrossLine(geometry::Vec2{}, p1, p2);
+    const auto along = geometry::Vec2::fromPolar(1.0, text.rotation);
+    const auto direction = reflectPointAcrossLine(along, p1, p2) - origin;
+    auto angle = direction.angle().normalizedSymmetric();
+    // Of the two directions along the mirrored line take the one read from
+    // the left or from below: (-90°, 90°].
+    constexpr double kQuarter = geometry::kPi / 2.0;
+    if (angle.radians() > kQuarter + geometry::kDefaultEps) {
+        angle = angle - geometry::Angle::fromRadians(geometry::kPi);
+    } else if (angle.radians() <= -kQuarter + geometry::kDefaultEps) {
+        angle = angle + geometry::Angle::fromRadians(geometry::kPi);
+    }
+    geometry::Text result = text;
+    result.rotation = angle.normalizedTwoPi();
+    const auto target = reflectPointAcrossLine(text.frameCenter(), p1, p2);
+    result.position += target - result.frameCenter();
+    return result;
+}
+
+/// Grips of computeGripPoints(): the centre, then the axis ends of a whole
+/// ellipse or the start and end of an elliptical arc.
+[[nodiscard]] geometry::Ellipse moveEllipseGrip(
+    const geometry::Ellipse& ellipse,
+    std::size_t grip,
+    const geometry::Vec2& to
+) noexcept {
+    auto result = ellipse;
+    const double reach = ellipse.center.distanceTo(to);
+    if (grip == 0) {
+        result.center = to;
+        return result;
+    }
+    if (reach <= geometry::kDefaultEps) {
+        return ellipse;
+    }
+    if (!ellipse.isFull()) {
+        (grip == 1 ? result.startParam : result.endParam) = ellipse.paramTowards(to);
+        return result.isFull() ? ellipse : result;
+    }
+    if (grip == 1 || grip == 3) {
+        const double minor = ellipse.minorRadius();
+        result.majorAxis = grip == 1 ? to - ellipse.center : ellipse.center - to;
+        result.ratio = minor / reach;
+    } else {
+        result.ratio = reach / ellipse.majorRadius();
+    }
+    return result.normalized();
+}
+
 } // namespace
 
 EntityGeometry translateGeometry(
@@ -100,6 +168,16 @@ EntityGeometry translateGeometry(
                 return geometry::Circle{item.center + delta, item.radius};
             } else if constexpr (std::is_same_v<T, geometry::Arc>) {
                 return geometry::Arc{item.center + delta, item.radius, item.startAngle, item.endAngle};
+            } else if constexpr (std::is_same_v<T, geometry::Point>) {
+                return geometry::Point{item.position + delta};
+            } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
+                auto result = item;
+                result.center += delta;
+                return result;
+            } else if constexpr (std::is_same_v<T, geometry::Text>) {
+                auto result = item;
+                result.position += delta;
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
                 for (auto& v : result.vertices) {
@@ -137,6 +215,18 @@ EntityGeometry rotateGeometry(
                     (item.startAngle + deltaAngle).normalizedTwoPi(),
                     (item.endAngle + deltaAngle).normalizedTwoPi()
                 };
+            } else if constexpr (std::is_same_v<T, geometry::Point>) {
+                return geometry::Point{item.position.rotatedAround(basePoint, deltaAngle)};
+            } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
+                auto result = item;
+                result.center = item.center.rotatedAround(basePoint, deltaAngle);
+                result.majorAxis = item.majorAxis.rotated(deltaAngle);
+                return result;
+            } else if constexpr (std::is_same_v<T, geometry::Text>) {
+                auto result = item;
+                result.position = item.position.rotatedAround(basePoint, deltaAngle);
+                result.rotation = (item.rotation + deltaAngle).normalizedTwoPi();
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
                 for (auto& v : result.vertices) {
@@ -173,6 +263,18 @@ EntityGeometry scaleGeometry(
                     item.startAngle,
                     item.endAngle
                 };
+            } else if constexpr (std::is_same_v<T, geometry::Point>) {
+                return geometry::Point{scalePt(item.position)};
+            } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
+                auto result = item;
+                result.center = scalePt(item.center);
+                result.majorAxis = item.majorAxis * safeFactor;
+                return result;
+            } else if constexpr (std::is_same_v<T, geometry::Text>) {
+                auto result = item;
+                result.position = scalePt(item.position);
+                result.height = item.height * safeFactor;
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
                 for (auto& v : result.vertices) {
@@ -215,6 +317,21 @@ EntityGeometry mirrorGeometry(
                     return *mirroredArc;
                 }
                 return item;
+            } else if constexpr (std::is_same_v<T, geometry::Point>) {
+                return geometry::Point{reflectPointAcrossLine(item.position, axisP1, axisP2)};
+            } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
+                auto result = item;
+                result.center = reflectPointAcrossLine(item.center, axisP1, axisP2);
+                result.majorAxis =
+                    reflectPointAcrossLine(item.center + item.majorAxis, axisP1, axisP2) - result.center;
+                if (!item.isFull()) {
+                    // The mirror reverses the direction: t becomes -t.
+                    result.startParam = geometry::Angle::fromRadians(-item.endParam.radians()).normalizedTwoPi();
+                    result.endParam = geometry::Angle::fromRadians(-item.startParam.radians()).normalizedTwoPi();
+                }
+                return result;
+            } else if constexpr (std::is_same_v<T, geometry::Text>) {
+                return mirrorText(item, axisP1, axisP2);
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
                 for (auto& v : result.vertices) {
@@ -268,6 +385,10 @@ std::optional<EntityGeometry> offsetGeometry(
                     return std::nullopt;
                 }
                 return EntityGeometry{geometry::Arc{item.center, newRadius, item.startAngle, item.endAngle}};
+            } else if constexpr (std::is_same_v<T, geometry::Point> || std::is_same_v<T, geometry::Text> ||
+                                 std::is_same_v<T, geometry::Ellipse>) {
+                // A curve parallel to an ellipse is not an ellipse.
+                return std::nullopt;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 const std::size_t n = item.vertices.size();
                 const std::size_t segCount = item.segmentCount();
@@ -365,6 +486,16 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 return {item.center, quads[0], quads[1], quads[2], quads[3]};
             } else if constexpr (std::is_same_v<T, geometry::Arc>) {
                 return {item.center, item.startPoint(), item.midPoint(), item.endPoint()};
+            } else if constexpr (std::is_same_v<T, geometry::Point>) {
+                return {item.position};
+            } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
+                if (!item.isFull()) {
+                    return {item.center, item.startPoint(), item.endPoint()};
+                }
+                const auto ends = item.axisEnds();
+                return {item.center, ends[0], ends[1], ends[2], ends[3]};
+            } else if constexpr (std::is_same_v<T, geometry::Text>) {
+                return {item.position};
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 std::vector<geometry::Vec2> grips;
                 const std::size_t n = item.vertices.size();
@@ -437,6 +568,14 @@ EntityGeometry applyGripMove(
                     return *updated;
                 }
                 return item;
+            } else if constexpr (std::is_same_v<T, geometry::Point>) {
+                return geometry::Point{newPos};
+            } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
+                return moveEllipseGrip(item, gripIndex, newPos);
+            } else if constexpr (std::is_same_v<T, geometry::Text>) {
+                auto result = item;
+                result.position = newPos;
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
                 const std::size_t n = result.vertices.size();
@@ -520,6 +659,14 @@ bool doesGeometryCrossOrInsideBox(
                 return false;
             } else if constexpr (std::is_same_v<T, geometry::Arc>) {
                 return arcCrossesOrInsideBox(item, box);
+            } else if constexpr (std::is_same_v<T, geometry::Point>) {
+                return false; // a point is either inside the window or not
+            } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
+                return box.intersects(item.boundingBox()) && chainCrossesBox(item.flattened(96), box);
+            } else if constexpr (std::is_same_v<T, geometry::Text>) {
+                const auto c = item.corners();
+                return chainCrossesBox(std::array{c[0], c[1], c[2], c[3], c[0]}, box)
+                    || geometry::isZero(item.distanceToPoint(box.center()));
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 if (!box.intersects(item.boundingBox())) {
                     return false;
@@ -549,7 +696,8 @@ geometry::BoundingBox searchBounds(const EntityGeometry& geom) noexcept {
     return std::visit(
         [](const auto& item) {
             auto box = item.boundingBox();
-            if constexpr (std::is_same_v<std::decay_t<decltype(item)>, geometry::Arc>) {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, geometry::Arc> || std::is_same_v<T, geometry::Ellipse>) {
                 box.expandToInclude(item.center);
             }
             return box;

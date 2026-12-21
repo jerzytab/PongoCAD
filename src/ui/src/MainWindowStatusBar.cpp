@@ -235,8 +235,8 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
     menu.setStyleSheet(darkPopupMenuStyleSheet());
 
     // The canvas' SnapSettings are the only copy of the OSNAP modes.
-    // Only modes MicroCAD implements (Extension: core/snap/Tracking); node, insertion, apparent
-    // intersection and parallel come back with points and blocks.
+    // Only modes MicroCAD implements (Extension: core/snap/Tracking); apparent
+    // intersection and parallel are still missing.
     using Flag = bool core::snap::SnapSettings::*;
     struct OsnapEntry {
         CadIconId icon;
@@ -254,6 +254,8 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
         {CadIconId::OsnapPerpendicular, "Prostopadle", &core::snap::SnapSettings::perpendicular},
         {CadIconId::OsnapTangent, "Styczna", &core::snap::SnapSettings::tangent},
         {CadIconId::OsnapNearest, "Najbliższy punkt", &core::snap::SnapSettings::nearest},
+        {CadIconId::OsnapNode, "Punkt", &core::snap::SnapSettings::node},
+        {CadIconId::OsnapInsertion, "Punkt wstawienia", &core::snap::SnapSettings::insertion},
     };
 
     for (const auto& entry : entries) {

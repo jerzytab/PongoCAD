@@ -13,6 +13,8 @@
 #include <QString>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <type_traits>
@@ -52,6 +54,10 @@ QJsonValue color(const model::ColorRgb& c) {
     return QJsonObject{{"r", c.r}, {"g", c.g}, {"b", c.b}};
 }
 
+// Indexed by the enum values.
+constexpr std::array kAlignH{"left", "center", "right"};
+constexpr std::array kAlignV{"baseline", "bottom", "middle", "top"};
+
 QJsonObject geometryObject(const model::EntityGeometry& geometry) {
     return std::visit(
         [](const auto& g) -> QJsonObject {
@@ -68,12 +74,34 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"start_angle_rad", g.startAngle.radians()},
                     {"end_angle_rad", g.endAngle.radians()},
                 };
-            } else {
+            } else if constexpr (std::is_same_v<T, geo::Polyline>) {
                 QJsonArray vertices;
                 for (const auto& v : g.vertices) {
                     vertices.append(QJsonObject{{"position", point(v.position)}, {"bulge", v.bulge}});
                 }
                 return {{"type", "polyline"}, {"closed", g.closed}, {"vertices", vertices}};
+            } else if constexpr (std::is_same_v<T, geo::Point>) {
+                return {{"type", "point"}, {"position", point(g.position)}};
+            } else if constexpr (std::is_same_v<T, geo::Ellipse>) {
+                return {
+                    {"type", "ellipse"},
+                    {"center", point(g.center)},
+                    {"major_axis", point(g.majorAxis)},
+                    {"ratio", g.ratio},
+                    {"start_param_rad", g.startParam.radians()},
+                    {"end_param_rad", g.endParam.radians()},
+                };
+            } else {
+                static_assert(std::is_same_v<T, geo::Text>);
+                return {
+                    {"type", "text"},
+                    {"position", point(g.position)},
+                    {"height", g.height},
+                    {"rotation_rad", g.rotation.radians()},
+                    {"content", qstr(g.content)},
+                    {"align_h", QLatin1String{kAlignH[static_cast<std::size_t>(g.alignH)]}},
+                    {"align_v", QLatin1String{kAlignV[static_cast<std::size_t>(g.alignV)]}},
+                };
             }
         },
         geometry
@@ -250,6 +278,64 @@ Result<geo::Polyline> readPolyline(const QJsonObject& object, const QString& whe
     return polyline;
 }
 
+Result<geo::Ellipse> readEllipse(const QJsonObject& object, const QString& where) {
+    auto center = readPoint(object, "center", where);
+    auto major = readPoint(object, "major_axis", where);
+    auto ratio = number(object, "ratio", where);
+    auto start = number(object, "start_param_rad", where);
+    auto end = number(object, "end_param_rad", where);
+    if (!center) return std::unexpected{center.error()};
+    if (!major) return std::unexpected{major.error()};
+    if (!ratio) return std::unexpected{ratio.error()};
+    if (!start) return std::unexpected{start.error()};
+    if (!end) return std::unexpected{end.error()};
+    if (major->length() <= 0.0 || *ratio <= 0.0 || *ratio > 1.0) {
+        return fail(QStringLiteral("%1: niepoprawne osie elipsy").arg(where));
+    }
+    return geo::Ellipse{*center, *major, *ratio, geo::Angle::fromRadians(*start), geo::Angle::fromRadians(*end)};
+}
+
+/// Position of a name in kAlignH / kAlignV.
+template <std::size_t N>
+Result<std::size_t> alignment(
+    const QJsonObject& object, const char* key, const std::array<const char*, N>& names, const QString& where
+) {
+    auto value = field(object, key, where);
+    if (!value) return std::unexpected{value.error()};
+    const QString name = value->toString();
+    for (std::size_t i = 0; i < N; ++i) {
+        if (name == QLatin1String{names[i]}) {
+            return i;
+        }
+    }
+    return fail(QStringLiteral("%1: nieznane wyrównanie \"%2\"").arg(where, name));
+}
+
+Result<geo::Text> readText(const QJsonObject& object, const QString& where) {
+    auto position = readPoint(object, "position", where);
+    auto height = number(object, "height", where);
+    auto rotation = number(object, "rotation_rad", where);
+    auto content = field(object, "content", where);
+    auto alignH = alignment(object, "align_h", kAlignH, where);
+    auto alignV = alignment(object, "align_v", kAlignV, where);
+    if (!position) return std::unexpected{position.error()};
+    if (!height) return std::unexpected{height.error()};
+    if (!rotation) return std::unexpected{rotation.error()};
+    if (!content) return std::unexpected{content.error()};
+    if (!alignH) return std::unexpected{alignH.error()};
+    if (!alignV) return std::unexpected{alignV.error()};
+    if (*height <= 0.0) {
+        return fail(QStringLiteral("%1: wysokość tekstu musi być dodatnia").arg(where));
+    }
+    if (!content->isString()) {
+        return fail(QStringLiteral("%1: \"content\" nie jest tekstem").arg(where));
+    }
+    return geo::Text{
+        *position, *height, geo::Angle::fromRadians(*rotation), content->toString().toStdString(),
+        static_cast<geo::TextAlignH>(*alignH), static_cast<geo::TextAlignV>(*alignV)
+    };
+}
+
 Result<model::EntityGeometry> readGeometry(const QJsonObject& object, const QString& where) {
     const QString type = object.value(QStringLiteral("type")).toString();
     if (type == QStringLiteral("line")) {
@@ -281,6 +367,21 @@ Result<model::EntityGeometry> readGeometry(const QJsonObject& object, const QStr
         auto polyline = readPolyline(object, where);
         if (!polyline) return std::unexpected{polyline.error()};
         return std::move(*polyline);
+    }
+    if (type == QStringLiteral("point")) {
+        auto position = readPoint(object, "position", where);
+        if (!position) return std::unexpected{position.error()};
+        return geo::Point{*position};
+    }
+    if (type == QStringLiteral("ellipse")) {
+        auto ellipse = readEllipse(object, where);
+        if (!ellipse) return std::unexpected{ellipse.error()};
+        return *ellipse;
+    }
+    if (type == QStringLiteral("text")) {
+        auto text = readText(object, where);
+        if (!text) return std::unexpected{text.error()};
+        return std::move(*text);
     }
     return fail(QStringLiteral("%1: nieznany typ obiektu \"%2\"").arg(where, type));
 }

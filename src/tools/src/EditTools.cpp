@@ -287,7 +287,8 @@ private:
         return "działa na linie, łuki i okręgi (polilinie: opcja Polilinia).";
     }
     [[nodiscard]] bool accepts(const EntityGeometry& g) const noexcept override {
-        return !std::holds_alternative<geo::Polyline>(g);
+        return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::Arc>(g)
+            || std::holds_alternative<geo::Circle>(g);
     }
 
     void askFirst(ToolHost& host) override {

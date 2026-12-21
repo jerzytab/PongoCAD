@@ -20,6 +20,7 @@ namespace opencad2d::tools {
 
 enum class PropertyKind {
     Text,   ///< read-only text (object type, count)
+    Content, ///< editable text; "\P" stands for a line break
     Number, ///< a length or coordinate
     Angle,  ///< degrees
     Layer,

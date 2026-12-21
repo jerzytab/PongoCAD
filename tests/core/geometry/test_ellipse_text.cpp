@@ -1,0 +1,127 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <opencad2d/core/geometry/Ellipse.hpp>
+#include <opencad2d/core/geometry/Text.hpp>
+#include <opencad2d/core/geometry/Tolerance.hpp>
+
+#include <cmath>
+
+using namespace opencad2d::core::geometry;
+
+namespace {
+
+Angle deg(double d) { return Angle::fromDegrees(d); }
+
+/// x²/25 + y²/9 = 1
+const Ellipse kEllipse{Vec2{0.0, 0.0}, Vec2{5.0, 0.0}, 0.6, Angle{}, Angle{}};
+
+} // namespace
+
+TEST_CASE("Ellipse points, extents and area", "[core][geometry]") {
+    CHECK(kEllipse.isFull());
+    CHECK(areClose(kEllipse.pointAt(deg(90.0)), Vec2{0.0, 3.0}));
+    CHECK(isClose(kEllipse.area(), kPi * 15.0));
+    CHECK(areClose(kEllipse.boundingBox().max, Vec2{5.0, 3.0}));
+
+    // Turned by 45 degrees: half extent sqrt((25 + 9) / 2).
+    const Ellipse turned{Vec2{1.0, 1.0}, Vec2{5.0, 0.0}.rotated(deg(45.0)), 0.6, Angle{}, Angle{}};
+    CHECK(isClose(turned.boundingBox().max.x, 1.0 + std::sqrt(17.0)));
+
+    const Ellipse arc{Vec2{}, Vec2{5.0, 0.0}, 0.6, deg(0.0), deg(90.0)};
+    CHECK_FALSE(arc.isFull());
+    CHECK(areClose(arc.boundingBox().min, Vec2{0.0, 0.0}));
+    CHECK(arc.containsParam(deg(45.0)));
+    CHECK_FALSE(arc.containsParam(deg(135.0)));
+}
+
+TEST_CASE("Ellipse with a ratio above one swaps its axes and keeps the curve", "[core][geometry]") {
+    const Ellipse tall{Vec2{2.0, 1.0}, Vec2{3.0, 0.0}, 2.0, deg(10.0), deg(200.0)};
+    const auto n = tall.normalized();
+    CHECK(isClose(n.ratio, 0.5));
+    CHECK(isClose(n.majorRadius(), 6.0));
+    CHECK(areClose(n.startPoint(), tall.startPoint()));
+    CHECK(areClose(n.endPoint(), tall.endPoint()));
+    CHECK(isClose(n.sweepRadians(), tall.sweepRadians()));
+}
+
+TEST_CASE("Closest point on an ellipse", "[core][geometry]") {
+    CHECK(areClose(kEllipse.closestPoint(Vec2{0.0, 10.0}), Vec2{0.0, 3.0}));
+    CHECK(areClose(kEllipse.closestPoint(Vec2{9.0, 0.0}), Vec2{5.0, 0.0}));
+    const Vec2 on = kEllipse.pointAt(deg(33.0));
+    CHECK(isClose(kEllipse.distanceToPoint(on), 0.0));
+    const Ellipse arc{Vec2{}, Vec2{5.0, 0.0}, 0.6, deg(0.0), deg(90.0)};
+    CHECK(areClose(arc.closestPoint(Vec2{-9.0, 0.5}), Vec2{0.0, 3.0}));
+}
+
+TEST_CASE("Ellipse intersections", "[core][geometry]") {
+    const auto line = intersectSegmentEllipse(LineSegment{{-10.0, 0.0}, {10.0, 0.0}}, kEllipse);
+    REQUIRE(line.size() == 2);
+    CHECK(areClose(line[0], Vec2{-5.0, 0.0}));
+    CHECK(intersectSegmentEllipse(LineSegment{{-1.0, 0.0}, {1.0, 0.0}}, kEllipse).empty());
+    CHECK(intersectSegmentEllipse(LineSegment{{-9.0, 3.0}, {9.0, 3.0}}, kEllipse).size() == 1); // tangent
+    CHECK(intersectLineEllipse({-1.0, 0.0}, {1.0, 0.0}, kEllipse).size() == 2);
+
+    const auto circle = intersectCircleEllipse(Circle{{0.0, 0.0}, 4.0}, kEllipse);
+    REQUIRE(circle.size() == 4);
+    for (const auto& p : circle) {
+        CHECK(isClose(p.length(), 4.0));
+        CHECK(isClose(p.x * p.x / 25.0 + p.y * p.y / 9.0, 1.0));
+    }
+    CHECK(intersectArcEllipse(Arc{{0.0, 0.0}, 4.0, deg(0.0), deg(90.0)}, kEllipse).size() == 1);
+
+    const Ellipse upright{Vec2{}, Vec2{0.0, 5.0}, 0.6, Angle{}, Angle{}};
+    CHECK(intersectEllipseEllipse(kEllipse, upright).size() == 4);
+}
+
+TEST_CASE("Perpendicular and tangent points of an ellipse", "[core][geometry]") {
+    CHECK(kEllipse.perpendicularPointsFrom(Vec2{0.0, 0.0}).size() == 4);
+    const Vec2 from{10.0, 0.0};
+    const auto tangents = kEllipse.tangentPointsFrom(from);
+    REQUIRE(tangents.size() == 2);
+    // Polar line of (10, 0): x = 25 / 10.
+    CHECK(isClose(tangents[0].x, 2.5));
+    CHECK(isClose(tangents[1].x, 2.5));
+}
+
+TEST_CASE("Text frame follows height, alignment and lines", "[core][geometry]") {
+    // "HH" in Arial: 2 x 722 / 716 of the height.
+    const double width = 10.0 * 2.0 * 722.0 / 716.0;
+    Text text{Vec2{100.0, 50.0}, 10.0, Angle{}, "HH"};
+    CHECK(isClose(text.boundingBox().width(), width));
+    CHECK(isClose(text.boundingBox().max.y, 60.0));
+    CHECK(text.boundingBox().min.y < 50.0);
+
+    text.alignH = TextAlignH::Right;
+    text.alignV = TextAlignV::Top;
+    CHECK(isClose(text.boundingBox().max.x, 100.0));
+    CHECK(isClose(text.boundingBox().max.y, 50.0));
+
+    text.alignV = TextAlignV::Middle;
+    text.content = "HH\nH";
+    REQUIRE(text.lines().size() == 2);
+    CHECK(isClose(text.lineOrigin(0).y - text.lineOrigin(1).y, 10.0 * 5.0 / 3.0));
+    // Middle: as far from the first capital's top as from the last baseline.
+    CHECK(isClose(text.lineOrigin(0).y + 10.0 - 50.0, 50.0 - text.lineOrigin(1).y));
+
+    text.alignV = TextAlignV::Bottom;
+    CHECK(isClose(text.boundingBox().min.y, 50.0));
+}
+
+TEST_CASE("Polish letters count as one character", "[core][geometry]") {
+    CHECK(isClose(textAdvance("ąęóń"), textAdvance("aeon")));
+    CHECK(isClose(textAdvance("Łódź"), (556.0 + 556.0 + 556.0 + 500.0) / 716.0));
+}
+
+TEST_CASE("Text is picked anywhere inside its frame", "[core][geometry]") {
+    const Text text{Vec2{0.0, 0.0}, 10.0, Angle::fromDegrees(90.0), "HHHH"};
+    CHECK(isClose(text.distanceToPoint(Vec2{-5.0, 20.0}), 0.0));
+    CHECK(isClose(text.distanceToPoint(Vec2{-15.0, 20.0}), 5.0));
+}
+
+TEST_CASE("wrapText breaks between words only", "[core][geometry]") {
+    const double width = textAdvance("aaa bbb") * 2.0;
+    CHECK(wrapText("aaa bbb ccc", 2.0, width) == "aaa bbb\nccc");
+    CHECK(wrapText("aaaaaaaaaaaaaaaa b", 2.0, width) == "aaaaaaaaaaaaaaaa\nb");
+    CHECK(wrapText("a\n\nb", 2.0, width) == "a\n\nb");
+    CHECK(wrapText("aaa bbb ccc", 2.0, 0.0) == "aaa bbb ccc");
+}

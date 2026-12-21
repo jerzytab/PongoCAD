@@ -1066,7 +1066,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuRysuj, QStringLiteral("Spla&jn"), QStringLiteral("SPLAJN"), CadIconId::DrawSpline);
 
     auto* elipsaSub = menuRysuj->addMenu(QStringLiteral("&Elipsa"));
-    addMenuItem(elipsaSub, QStringLiteral("&Środek"), QStringLiteral("ELIPSA"), CadIconId::DrawEllipse);
+    addMenuItem(elipsaSub, QStringLiteral("&Środek"), QStringLiteral("ELIPSAŚRODEK"), CadIconId::DrawEllipse);
     addMenuItem(elipsaSub, QStringLiteral("&Oś, koniec"), QStringLiteral("ELIPSA"));
     addMenuItem(elipsaSub, QStringLiteral("Ł&uk"), QStringLiteral("ŁUKELIPT"), CadIconId::DrawEllipseArc);
 
@@ -1080,7 +1080,7 @@ void MainWindow::setupMenuBar() {
 
     auto* punktSub = menuRysuj->addMenu(QStringLiteral("Pu&nkt"));
     addMenuItem(punktSub, QStringLiteral("&Pojedynczy punkt"), QStringLiteral("PUNKT"), CadIconId::DrawPoint);
-    addMenuItem(punktSub, QStringLiteral("&Wiele punktów"), QStringLiteral("PUNKT"), CadIconId::DrawPoint);
+    addMenuItem(punktSub, QStringLiteral("&Wiele punktów"), QStringLiteral("PUNKTYWIELE"), CadIconId::DrawPoint);
     addMenuItem(punktSub, QStringLiteral("Po&dziel"), QStringLiteral("PODZIEL"));
     addMenuItem(punktSub, QStringLiteral("&Zmierz"), QStringLiteral("ZMIERZ"));
 

@@ -97,7 +97,8 @@ struct Segment {
     }
 };
 
-using Primitive = std::variant<geo::LineSegment, geo::Arc, geo::Circle>;
+// Ellipses only ever cut or bound other objects; they have no Path.
+using Primitive = std::variant<geo::LineSegment, geo::Arc, geo::Circle, geo::Ellipse>;
 
 Primitive primitiveOf(const Segment& seg) {
     if (!seg.isArc()) {
@@ -226,6 +227,10 @@ Shape shapeOf(const EntityGeometry& geometry) {
                 }
                 return shape;
             },
+            // Not edited piece by piece (yet): no path.
+            [](const geo::Point&) { return Shape{}; },
+            [](const geo::Ellipse&) { return Shape{}; },
+            [](const geo::Text&) { return Shape{}; },
         },
         geometry
     );
@@ -266,6 +271,9 @@ std::vector<Primitive> primitivesOf(const EntityGeometry& geometry) {
     if (const auto* arc = std::get_if<geo::Arc>(&geometry)) {
         return {*arc};
     }
+    if (const auto* ellipse = std::get_if<geo::Ellipse>(&geometry)) {
+        return {*ellipse};
+    }
     std::vector<Primitive> out;
     for (const auto& seg : shapeOf(geometry).path.segments) {
         if (seg.a.distanceTo(seg.b) > kLengthEps) {
@@ -287,6 +295,13 @@ std::vector<Vec2> intersect(const Primitive& first, const Primitive& second) {
             [](const geo::Circle& a, const geo::LineSegment& b) { return geo::intersectSegmentCircle(b, a); },
             [](const geo::Circle& a, const geo::Arc& b) { return geo::intersectCircleArc(a, b); },
             [](const geo::Circle& a, const geo::Circle& b) { return geo::intersectCircleCircle(a, b); },
+            [](const geo::LineSegment& a, const geo::Ellipse& b) { return geo::intersectSegmentEllipse(a, b); },
+            [](const geo::Ellipse& a, const geo::LineSegment& b) { return geo::intersectSegmentEllipse(b, a); },
+            [](const geo::Arc& a, const geo::Ellipse& b) { return geo::intersectArcEllipse(a, b); },
+            [](const geo::Ellipse& a, const geo::Arc& b) { return geo::intersectArcEllipse(b, a); },
+            [](const geo::Circle& a, const geo::Ellipse& b) { return geo::intersectCircleEllipse(a, b); },
+            [](const geo::Ellipse& a, const geo::Circle& b) { return geo::intersectCircleEllipse(b, a); },
+            [](const geo::Ellipse& a, const geo::Ellipse& b) { return geo::intersectEllipseEllipse(a, b); },
         },
         first,
         second
@@ -319,6 +334,7 @@ std::vector<Vec2> intersectCarrier(const Segment& seg, const Primitive& other) {
                 return out;
             },
             [&](const geo::Circle& circle) { return geo::intersectLineCircle(seg.a, seg.b, circle); },
+            [&](const geo::Ellipse& ellipse) { return geo::intersectLineEllipse(seg.a, seg.b, ellipse); },
         },
         other
     );
@@ -447,7 +463,10 @@ std::expected<EntityGeometry, EditError> extendGeometry(
     const Vec2& pick
 ) {
     const Shape shape = shapeOf(target);
-    if (shape.path.closed || shape.path.segments.empty()) {
+    if (shape.path.segments.empty()) {
+        return fail("Tego obiektu nie można wydłużyć.");
+    }
+    if (shape.path.closed) {
         return fail("Obiektu zamkniętego nie można wydłużyć.");
     }
     // Work on the end nearer the pick: the start is extended on the reversed path.

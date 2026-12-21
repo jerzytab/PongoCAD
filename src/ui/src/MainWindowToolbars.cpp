@@ -562,7 +562,7 @@ void MainWindow::setupLeftDrawToolbar() {
         QStringLiteral("Punkt"),
         QStringLiteral("Tworzy obiekt punktowy"),
         QStringLiteral("Obiekty punktowe mogą służyć jako węzły konstrukcyjne i punkty odniesienia, do których można przyciągać kursor w trybie OSNAP."),
-        QStringLiteral("PUNKT")
+        QStringLiteral("PUNKTYWIELE")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawHatch),

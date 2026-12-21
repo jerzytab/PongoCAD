@@ -2,6 +2,8 @@ add_library(opencad2d_core_geometry STATIC
     src/Vec2.cpp
     src/Primitives.cpp
     src/Intersections.cpp
+    src/Ellipse.cpp
+    src/Text.cpp
 )
 add_library(OpenCAD2D::core_geometry ALIAS opencad2d_core_geometry)
 
