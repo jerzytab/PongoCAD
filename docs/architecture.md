@@ -45,3 +45,6 @@ Wszystkie moduły `core_*` oraz `tools` nie posiadają zależności od Qt, co gw
    - Interfejs wybiera format po rozszerzeniu przez `ui::loadDrawing` / `ui::saveDrawing` (`DocumentFile.hpp`). Okno główne nie zna libdxfrw ani JSON.
    - Wczytany dokument zastępuje bieżący w `MainWindow::replaceDocument`: czyści historię cofania, a płótno zapomina zaznaczenie i aktywne narzędzie.
    - „Zmieniony” znaczy: rewizja dokumentu różni się od tej z ostatniego zapisu.
+9. **Uczciwy interfejs** (ADR 0007):
+   - Kontrolki uruchamiające polecenie podpina `MainWindow::bindCommand`. Polecenie bez obsługi jest wyszarzone z podpowiedzią „wkrótce”.
+   - Obsługi poleceń są rejestrowane przed budową interfejsu i tylko pod nazwami z `tools::standardCommands()`.

@@ -3,6 +3,7 @@ add_library(opencad2d_ui STATIC
     include/opencad2d/ui/CanvasWidget.hpp
     include/opencad2d/ui/CommandLineDock.hpp
     include/opencad2d/ui/DocumentFile.hpp
+    include/opencad2d/ui/LayerManagerDialog.hpp
     include/opencad2d/ui/MainWindow.hpp
     include/opencad2d/ui/Theme.hpp
     include/opencad2d/ui/Viewport.hpp
@@ -12,6 +13,7 @@ add_library(opencad2d_ui STATIC
     src/CanvasWidgetPaint.cpp
     src/CommandLineDock.cpp
     src/DocumentFile.cpp
+    src/LayerManagerDialog.cpp
     src/MainWindow.cpp
     src/MainWindowFile.cpp
     src/MainWindowMenus.cpp

@@ -1,0 +1,104 @@
+// Stage 5: nothing visible in the main window pretends to work.
+
+#include <opencad2d/ui/MainWindow.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <QAbstractButton>
+#include <QAction>
+#include <QComboBox>
+#include <QPlainTextEdit>
+#include <QSettings>
+#include <QString>
+
+namespace {
+
+using opencad2d::ui::MainWindow;
+
+QString commandOf(const QObject* object) {
+    return object->property("mcadCommand").toString();
+}
+
+/// A fresh window with no recent files left over from other runs.
+struct Window {
+    Window() {
+        QSettings{}.remove(QStringLiteral("files/recent"));
+    }
+    MainWindow window;
+};
+
+} // namespace
+
+TEST_CASE("Command availability follows the catalog and the handlers", "[ui][honest]") {
+    Window w;
+    CHECK(w.window.isCommandAvailable(QStringLiteral("LINIA")));
+    CHECK(w.window.isCommandAvailable(QStringLiteral("l")));
+    CHECK(w.window.isCommandAvailable(QStringLiteral("LINE")));
+    CHECK(w.window.isCommandAvailable(QStringLiteral("ODSUŃ")));      // toolbar alias of ODSUNIĘCIE
+    CHECK(w.window.isCommandAvailable(QStringLiteral("ZOOMZAKRES")));
+    CHECK(w.window.isCommandAvailable(QStringLiteral("WARSTWA")));
+    CHECK(w.window.isCommandAvailable(QStringLiteral("QSAVE")));
+
+    CHECK_FALSE(w.window.isCommandAvailable(QStringLiteral("SPLAJN")));
+    CHECK_FALSE(w.window.isCommandAvailable(QStringLiteral("PROSTA")));
+    CHECK_FALSE(w.window.isCommandAvailable(QStringLiteral("RENDERUJ"))); // not in the catalog
+    CHECK_FALSE(w.window.isCommandAvailable(QString{}));
+}
+
+TEST_CASE("Every command control without a working command is greyed out", "[ui][honest]") {
+    Window w;
+    int checkedActions = 0;
+    int greyedOut = 0;
+    for (const auto* action : w.window.findChildren<QAction*>()) {
+        const QString command = commandOf(action);
+        if (command.isEmpty()) {
+            continue;
+        }
+        INFO(command.toStdString());
+        ++checkedActions;
+        // A working command may still be greyed out for now (nothing to redo),
+        // but only missing ones say "wkrótce".
+        const bool available = w.window.isCommandAvailable(command);
+        CHECK(action->toolTip().contains(QStringLiteral("Wkrótce")) == !available);
+        if (!available) {
+            ++greyedOut;
+            CHECK_FALSE(action->isEnabled());
+        }
+    }
+    for (const auto* button : w.window.findChildren<QAbstractButton*>()) {
+        const QString command = commandOf(button);
+        if (!command.isEmpty()) {
+            INFO(command.toStdString());
+            CHECK(button->isEnabled() == w.window.isCommandAvailable(command));
+        }
+    }
+    // Menus and toolbars are actually tagged, and most of AutoCAD's list is still to come.
+    CHECK(checkedActions > 200);
+    CHECK(greyedOut > 0);
+    CHECK(greyedOut < checkedActions);
+}
+
+TEST_CASE("Style and linetype lists are greyed out until they exist", "[ui][honest]") {
+    Window w;
+    int disabledCombos = 0;
+    for (const auto* combo : w.window.findChildren<QComboBox*>()) {
+        if (!combo->isEnabled()) {
+            ++disabledCombos;
+            CHECK(combo->toolTip().contains(QStringLiteral("Wkrótce")));
+        }
+    }
+    CHECK(disabledCombos >= 6);
+}
+
+TEST_CASE("Typed commands that do not exist yet say so", "[ui][honest]") {
+    Window w;
+    auto* history = w.window.findChild<QPlainTextEdit*>();
+    REQUIRE(history != nullptr);
+
+    QMetaObject::invokeMethod(&w.window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("spl")));
+    CHECK(history->toPlainText().contains(QStringLiteral("SPLAJN: tego polecenia nie ma jeszcze w MicroCAD")));
+
+    QMetaObject::invokeMethod(&w.window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("XYZZY")));
+    CHECK(history->toPlainText().contains(QStringLiteral("Nieznane polecenie „XYZZY”")));
+    CHECK_FALSE(history->toPlainText().contains(QStringLiteral("zostało wywołane")));
+}

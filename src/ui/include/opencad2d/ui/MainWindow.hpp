@@ -16,6 +16,8 @@
 #include <unordered_map>
 #include <vector>
 
+class QAbstractButton;
+class QAction;
 class QCloseEvent;
 class QComboBox;
 class QDialog;
@@ -47,6 +49,13 @@ public:
     /// close normally. Called by main() once the window is shown.
     void offerAutosaveRecovery();
 
+    /// True when the command (any name or alias from tools::standardCommands)
+    /// does something in MicroCAD. Everything else is shown greyed out.
+    [[nodiscard]] bool isCommandAvailable(const QString& commandName) const;
+
+    /// Tooltip for features that are not there yet.
+    [[nodiscard]] static QString comingSoonToolTip(const QString& title);
+
 protected:
     void closeEvent(QCloseEvent* event) override;
 
@@ -61,7 +70,6 @@ private slots:
     void showLayoutTabsMenu(const QPoint& globalPos);
     void showCanvasContextMenu(const QPoint& globalPos);
     void showToolbarIconContextMenu(QToolBar* toolbar, const QPoint& localPos);
-    void showSnapModeMenu(QWidget* anchor);
     void showPolarTrackingMenu(QWidget* anchor);
     void showIsoDraftMenu(QWidget* anchor);
     void showOsnapMenu(QWidget* anchor);
@@ -83,9 +91,9 @@ private:
     void switchToStartTab();
     void switchToDrawingTab(int docIndex);
     void switchToLayoutTab(int layoutIndex);
-    void showRecentFileContextMenu(QWidget* cardOrRow, int fileIndex, const QPoint& globalPos);
-    void showStartFilterPopup(QWidget* funnelAnchor);
-    void showDocTabHoverPreview(QWidget* tabAnchor, int docIndex);
+    void showRecentFileContextMenu(const QString& path, const QPoint& globalPos);
+    /// Rebuilds the recent drawings list on the start page.
+    void refreshStartPage();
 
     void configureToolbarContextMenu(QToolBar* toolbar);
     void populateAutoCadToolbarsSubmenu(QMenu* autoCadMenu);
@@ -104,6 +112,13 @@ private:
     void registerCommandHandlers();
     void appendHistory(const QString& line);
 
+    /// Connects a menu item or button to a command and greys it out (with a
+    /// "wkrótce" tooltip) when the command is not implemented. Every control
+    /// that runs a command goes through here.
+    void bindCommand(QAction* action, const QString& commandName);
+    void bindCommand(QAbstractButton* button, const QString& commandName);
+    void openLayerManager();
+
     // Files (MainWindowFile.cpp)
     void registerFileCommands();
     void newDrawing();
@@ -119,6 +134,7 @@ private:
     [[nodiscard]] QString documentDisplayName() const;
     void updateDocumentTitle();
     void rememberRecentFile(const QString& path);
+    void forgetRecentFile(const QString& path);
     void populateRecentFilesMenu(QMenu* menu);
     void autosave();
     [[nodiscard]] static std::filesystem::path autosavePath();
@@ -150,9 +166,9 @@ private:
     int activeLayoutTabIndex_{0};
     std::vector<QToolButton*> layoutTabButtons_{};
     QToolButton* statusModelOrPaperBtn_{nullptr};
-    int startFilterDateIndex_{0};
-    bool startFilterDwgChecked_{false};
-    QDialog* docTabHoverPopup_{nullptr};
+    QWidget* startRecentList_{nullptr};
+    QLineEdit* startSearchEdit_{nullptr};
+    QLabel* startEmptyLabel_{nullptr};
     std::vector<QAction*> drawingOnlyMenuActions_{};
 
     core::model::Document document_{};
@@ -218,7 +234,6 @@ private:
     // Status bar interactive buttons & popup states
     QToolButton* statusIsoDraftBtn_{nullptr};
     QToolButton* statusAnnoScaleBtn_{nullptr};
-    bool polarSnapActive_{false};
     int polarAnglePresetIndex_{0};
     int isoplaneIndex_{0};
     QString currentAnnoScale_{QStringLiteral("1:1")};
@@ -249,8 +264,8 @@ private:
     bool sbShowDynamicInput_{false};
     bool sbShowOrtho_{true};
     bool sbShowPolar_{true};
-    bool sbShowIsoDraft_{true};
-    bool sbShowOTrack_{true};
+    bool sbShowIsoDraft_{false}; // not implemented yet
+    bool sbShowOTrack_{false}; // not implemented yet
     bool sbShowOSnap2D_{true};
     bool sbShowLineweight_{false};
     bool sbShowTransparency_{false};
@@ -259,17 +274,17 @@ private:
     bool sbShowDynamicUcs_{false};
     bool sbShowSelectionFiltering_{false};
     bool sbShowGizmo_{false};
-    bool sbShowAnnoVis_{true};
-    bool sbShowAutoScale_{true};
-    bool sbShowAnnoScale_{true};
-    bool sbShowWorkspaceSwitching_{true};
-    bool sbShowAnnoMonitor_{true};
+    bool sbShowAnnoVis_{false}; // not implemented yet
+    bool sbShowAutoScale_{false}; // not implemented yet
+    bool sbShowAnnoScale_{false}; // not implemented yet
+    bool sbShowWorkspaceSwitching_{false}; // not implemented yet
+    bool sbShowAnnoMonitor_{false}; // not implemented yet
     bool sbShowUnits_{false};
     bool sbShowQuickProps_{false};
     bool sbShowLockUi_{false};
-    bool sbShowIsolateObjects_{true};
+    bool sbShowIsolateObjects_{false}; // not implemented yet
     bool sbShowGraphicsPerf_{false};
-    bool sbShowCleanScreen_{true};
+    bool sbShowCleanScreen_{false}; // not implemented yet
 };
 
 } // namespace opencad2d::ui

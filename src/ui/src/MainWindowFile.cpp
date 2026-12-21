@@ -109,7 +109,7 @@ void MainWindow::updateDocumentTitle() {
         docTabNames_[0] = tabName;
     }
     if (!docTabButtons_.empty()) {
-        docTabButtons_.front()->setText(QStringLiteral("  %1   × ").arg(tabName));
+        docTabButtons_.front()->setText(QStringLiteral("  %1  ").arg(tabName));
         docTabButtons_.front()->setToolTip(filePath_ ? toQString(*filePath_) : QStringLiteral("Rysunek niezapisany"));
     }
 }
@@ -163,8 +163,7 @@ bool MainWindow::openDrawingFile(const QString& path) {
             QStringLiteral("Nie można otworzyć rysunku"),
             QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), loaded.error())
         );
-        recentFiles_.remove(path);
-        QSettings{}.setValue(kRecentFilesKey, recentFiles_.paths());
+        forgetRecentFile(path);
         return false;
     }
 
@@ -278,7 +277,14 @@ void MainWindow::closeEvent(QCloseEvent* event) {
 
 void MainWindow::rememberRecentFile(const QString& path) {
     recentFiles_.add(QDir::cleanPath(path));
+    refreshStartPage();
     QSettings{}.setValue(kRecentFilesKey, recentFiles_.paths());
+}
+
+void MainWindow::forgetRecentFile(const QString& path) {
+    recentFiles_.remove(path);
+    QSettings{}.setValue(kRecentFilesKey, recentFiles_.paths());
+    refreshStartPage();
 }
 
 void MainWindow::populateRecentFilesMenu(QMenu* menu) {
@@ -299,6 +305,7 @@ void MainWindow::populateRecentFilesMenu(QMenu* menu) {
     connect(menu->addAction(QStringLiteral("Wyczyść listę")), &QAction::triggered, this, [this] {
         recentFiles_ = RecentFiles{};
         QSettings{}.setValue(kRecentFilesKey, QStringList{});
+        refreshStartPage();
     });
 }
 

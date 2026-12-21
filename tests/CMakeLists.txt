@@ -30,6 +30,7 @@ if(TARGET OpenCAD2D::ui)
         ui/main.cpp
         ui/test_canvas_render.cpp
         ui/test_document_file.cpp
+        ui/test_honest_ui.cpp
         ui/test_viewport.cpp
     )
     target_link_libraries(opencad2d_ui_tests

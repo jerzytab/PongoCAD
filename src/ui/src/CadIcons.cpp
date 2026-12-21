@@ -156,6 +156,23 @@ const char* svgIconName(CadIconId id) {
     }
 }
 
+// Disabled look: the same drawing at a third of its opacity. Qt's automatic
+// grey version is barely different from our light-on-dark icons.
+QPixmap dimmed(const QPixmap& source) {
+    QPixmap out{source.size()};
+    out.setDevicePixelRatio(source.devicePixelRatio());
+    out.fill(Qt::transparent);
+    QPainter painter{&out};
+    painter.setOpacity(0.32);
+    painter.drawPixmap(0, 0, source);
+    return out;
+}
+
+QIcon withDisabledMode(QIcon icon, const QPixmap& pix) {
+    icon.addPixmap(dimmed(pix), QIcon::Disabled);
+    return icon;
+}
+
 // Renders the SVG at 1x and 2x so the icon stays sharp on HiDPI screens.
 // Returns a null icon when the resource is missing or invalid.
 QIcon svgIcon(const char* name, int size) {
@@ -172,6 +189,7 @@ QIcon svgIcon(const char* name, int size) {
         painter.end();
         pix.setDevicePixelRatio(scale);
         result.addPixmap(pix);
+        result.addPixmap(dimmed(pix), QIcon::Disabled);
     }
     return result;
 }
@@ -1654,7 +1672,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
     }
 
-    return QIcon{pix};
+    return withDisabledMode(QIcon{pix}, pix);
 }
 
 QIcon CadIcons::layerRowIcon(

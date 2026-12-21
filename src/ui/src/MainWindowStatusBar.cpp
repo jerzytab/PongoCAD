@@ -137,57 +137,6 @@ void execPopupAboveButton(QMenu& menu, QWidget* anchor, bool alignRightEdge = fa
 
 } // namespace
 
-void MainWindow::showSnapModeMenu(QWidget* anchor) {
-    // Screenshot 2: Tryb skoku dropdown (Skok biegunowy / ✓ Skok siatki / Ustawienia lokalizacji...)
-    QMenu menu{this};
-    menu.setStyleSheet(darkPopupMenuStyleSheet());
-
-    addDarkStatusMenuRow(
-        &menu,
-        QStringLiteral("Skok biegunowy"),
-        polarSnapActive_,
-        std::nullopt,
-        false,
-        26,
-        195,
-        [this, &menu](QLabel*) {
-            polarSnapActive_ = true;
-            menu.close();
-            recordCommand(QStringLiteral("SNAPTYPE_POLAR"));
-        }
-    );
-    addDarkStatusMenuRow(
-        &menu,
-        QStringLiteral("Skok siatki"),
-        !polarSnapActive_,
-        std::nullopt,
-        false,
-        26,
-        195,
-        [this, &menu](QLabel*) {
-            polarSnapActive_ = false;
-            menu.close();
-            recordCommand(QStringLiteral("SNAPTYPE_GRID"));
-        }
-    );
-    menu.addSeparator();
-    addDarkStatusMenuRow(
-        &menu,
-        QStringLiteral("Ustawienia lokalizacji..."),
-        false,
-        std::nullopt,
-        false,
-        26,
-        195,
-        [this, &menu](QLabel*) {
-            menu.close();
-            recordCommand(QStringLiteral("USTRYS"));
-        }
-    );
-
-    execPopupAboveButton(menu, anchor, false);
-}
-
 void MainWindow::showPolarTrackingMenu(QWidget* anchor) {
     // Screenshot 3: Śledzenie biegunowe dropdown (90, 180, 270, 360... through 5, 10, 15, 20... + Ustawienia śledzenia...)
     QMenu menu{this};
@@ -228,25 +177,11 @@ void MainWindow::showPolarTrackingMenu(QWidget* anchor) {
                     canvasWidget_->setPolarStepDegrees(lead.toDouble());
                 }
                 menu.close();
-                recordCommand(QStringLiteral("POLARANG_%1").arg(lead));
+                appendHistory(QStringLiteral("Śledzenie biegunowe: co %1°").arg(lead));
             }
         );
     }
 
-    menu.addSeparator();
-    addDarkStatusMenuRow(
-        &menu,
-        QStringLiteral("Ustawienia śledzenia..."),
-        false,
-        std::nullopt,
-        false,
-        26,
-        195,
-        [this, &menu](QLabel*) {
-            menu.close();
-            recordCommand(QStringLiteral("USTRYS"));
-        }
-    );
 
     execPopupAboveButton(menu, anchor, false);
 }
@@ -339,25 +274,10 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
                 settings.*flag = !(settings.*flag);
                 canvasWidget_->setSnapSettings(settings);
                 checkLbl->setText(settings.*flag ? QStringLiteral("✓") : QString{});
-                recordCommand(QStringLiteral("OSNAP_%1").arg(labelStr.toUpper()));
             }
         );
     }
 
-    menu.addSeparator();
-    addDarkStatusMenuRow(
-        &menu,
-        QStringLiteral("Ustawienia lokalizacji względem obiektów..."),
-        false,
-        std::nullopt,
-        false,
-        26,
-        285,
-        [this, &menu](QLabel*) {
-            menu.close();
-            recordCommand(QStringLiteral("USTRYS"));
-        }
-    );
 
     execPopupAboveButton(menu, anchor, false);
 }
@@ -424,13 +344,13 @@ void MainWindow::showStatusWorkspaceMenu(QWidget* anchor) {
         QStringLiteral("Rysowanie i opis"),
         QStringLiteral("Elementy 3D"),
         QStringLiteral("Modelowanie 3D"),
-        QStringLiteral("Klasyczny AutoCAD (acad.cuix)")
+        QStringLiteral("MicroCAD 2D")
     };
     for (const QString& ws : workspaces) {
         addDarkStatusMenuRow(
             &menu,
             ws,
-            ws.contains(QStringLiteral("acad.cuix")),
+            ws == QStringLiteral("MicroCAD 2D"),
             std::nullopt,
             false,
             24,
@@ -516,48 +436,9 @@ void MainWindow::showStatusCustomizeMenu(QWidget* anchor) {
     addToggle(QStringLiteral("Siatka"), &sbShowGrid_, statusGridGroup_);
     addToggle(QStringLiteral("Tryb skoku"), &sbShowSnap_, statusSnapGroup_);
     menu.addSeparator();
-    addToggle(QStringLiteral("Tryb tworzenia wiązań"), &sbShowInferConstraints_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Wprowadzanie dynamiczne"), &sbShowDynamicInput_);
-    menu.addSeparator();
     addToggle(QStringLiteral("Tryb orto"), &sbShowOrtho_, statusOrthoGroup_);
     addToggle(QStringLiteral("Śledzenie biegunowe"), &sbShowPolar_, statusPolarGroup_);
-    addToggle(QStringLiteral("Kreślenie izometryczne"), &sbShowIsoDraft_, statusIsoGroup_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Śledzenie lokalizacji względem obiektu"), &sbShowOTrack_, statusOTrackGroup_);
     addToggle(QStringLiteral("Lokalizacja obiektu 2D"), &sbShowOSnap2D_, statusOSnapGroup_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Szerokość linii"), &sbShowLineweight_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Przezroczystość"), &sbShowTransparency_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Wybór cykliczny"), &sbShowSelectionCycling_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Lokalizacja obiektu 3D"), &sbShowOSnap3D_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Dynamiczny LUW"), &sbShowDynamicUcs_);
-    addToggle(QStringLiteral("Filtrowanie wyboru"), &sbShowSelectionFiltering_);
-    addToggle(QStringLiteral("Metauchwyt"), &sbShowGizmo_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Widoczność opisu"), &sbShowAnnoVis_, statusAnnoVisGroup_);
-    addToggle(QStringLiteral("Skaluj automatycznie"), &sbShowAutoScale_, statusAutoScaleGroup_);
-    addToggle(QStringLiteral("Skala opisu"), &sbShowAnnoScale_, statusAnnoScaleGroup_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Przełączanie pomiędzy obszarami roboczymi"), &sbShowWorkspaceSwitching_, statusWorkspaceGroup_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Monitor opisu"), &sbShowAnnoMonitor_, statusAnnoMonitorGroup_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Jednostki"), &sbShowUnits_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Szybkie właściwości"), &sbShowQuickProps_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Blokuj interfejs użytkownika"), &sbShowLockUi_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Izoluj obiekty"), &sbShowIsolateObjects_, statusIsolateGroup_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Wydajność grafiki"), &sbShowGraphicsPerf_);
-    menu.addSeparator();
-    addToggle(QStringLiteral("Wyczyść ekran"), &sbShowCleanScreen_, statusCleanScreenGroup_);
 
     execPopupAboveButton(menu, anchor, true);
 }
@@ -619,10 +500,12 @@ void MainWindow::setupStatusBar() {
                 switchToLayoutTab(layoutIndex);
             }
         });
+        btn->setVisible(layoutIndex == 0);
         ltLayout->addWidget(btn);
     };
 
     makeLayoutTab(QStringLiteral("Model"), 0);
+    // Paper layouts come with stage 8; until then only the model tab is real.
     makeLayoutTab(QStringLiteral("Układ1"), 1);
     makeLayoutTab(QStringLiteral("Układ2"), 2);
     makeLayoutTab(QStringLiteral("+"), -1);
@@ -791,9 +674,9 @@ void MainWindow::setupStatusBar() {
         CadIconId::StatusSnapMode,
         QStringLiteral("Tryb skoku (F9)"),
         QStringLiteral("Ogranicza ruch kursora do określonych odstępów siatki lub kątów biegunowych"),
-        QStringLiteral("Kliknij strzałkę obok ikony, aby wybrać Skok biegunowy, Skok siatki lub Ustawienia lokalizacji."),
+        QStringLiteral("Kursor przeskakuje po węzłach siatki."),
         false,
-        [this](QWidget* anchor) { showSnapModeMenu(anchor); },
+        nullptr,
         &snapBtn
     );
     if (snapBtn) {
@@ -937,7 +820,7 @@ void MainWindow::setupStatusBar() {
     wsBtn->setToolTip(formatRichToolTip(
         QStringLiteral("Przełączanie pomiędzy obszarami roboczymi"),
         QStringLiteral("Zmienia aktywny obszar roboczy oraz dostęp do ustawień CUI"),
-        QStringLiteral("Przełącza pomiędzy klasycznym obszarem roboczym (acad.cuix) a pozostałymi profilami.")
+        QStringLiteral("Obszar roboczy MicroCAD 2D.")
     ));
     connect(wsBtn, &QToolButton::clicked, this, [this]() {
         showStatusWorkspaceMenu(statusWorkspaceGroup_);
@@ -987,6 +870,16 @@ void MainWindow::setupStatusBar() {
         showStatusCustomizeMenu(customizeBtn);
     });
     rsLayout->addWidget(customizeBtn);
+
+    // Not implemented yet (annotation scales, isometric drafting, tracking,
+    // workspaces, isolate): hidden rather than shown as dead switches.
+    for (QWidget* notYet : {statusIsoGroup_, statusOTrackGroup_, statusAnnoVisGroup_, statusAutoScaleGroup_,
+                            statusAnnoScaleGroup_, statusWorkspaceGroup_, statusAnnoMonitorGroup_,
+                            statusIsolateGroup_, statusCleanScreenGroup_}) {
+        if (notYet != nullptr) {
+            notYet->setVisible(false);
+        }
+    }
 
     sb->addPermanentWidget(rightStatus);
     switchToLayoutTab(0);

@@ -287,14 +287,12 @@ void MainWindow::setupTopToolbarsRow2() {
     workspaceCombo_ = new QComboBox{workspacesToolbar_};
     workspaceCombo_->setFixedWidth(155);
     workspaceCombo_->addItems({
-        QStringLiteral("AutoCAD - we...standardowa"),
-        QStringLiteral("Klasyczny AutoCAD (acad.cuix)"),
-        QStringLiteral("Rysowanie i opis")
+        QStringLiteral("MicroCAD 2D")
     });
     workspaceCombo_->setToolTip(formatRichToolTip(
         QStringLiteral("Przełączanie obszarów roboczych"),
         QStringLiteral("Zmienia układ pasków narzędzi, menu i palet dokowalnych"),
-        QStringLiteral("Wybierz obszar roboczy dostosowany do rysunku klasycznego 2D (acad.cuix).")
+        QStringLiteral("Zapisywanie własnych obszarów roboczych pojawi się w kolejnych wersjach.")
     ));
     workspacesToolbar_->addWidget(workspaceCombo_);
     registerToolAction(

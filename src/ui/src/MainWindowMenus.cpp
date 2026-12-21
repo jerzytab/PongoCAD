@@ -76,9 +76,7 @@ void MainWindow::showToolbarIconContextMenu(QToolBar* toolbar, const QPoint& loc
         auto* lockSub = menu.addMenu(QStringLiteral("Zablokuj położenie"));
         populateLockPositionSubmenu(lockSub, true);
         auto* customizeAct = menu.addAction(QStringLiteral("Dostosuj..."));
-        connect(customizeAct, &QAction::triggered, this, [this]() {
-            recordCommand(QStringLiteral("DOSTOSUJ"));
-        });
+        bindCommand(customizeAct, QStringLiteral("DOSTOSUJ"));
         menu.exec(toolbar->mapToGlobal(localPos));
     } else {
         if (QMenu* popup = createPopupMenu()) {
@@ -144,9 +142,7 @@ void MainWindow::populateAutoCadToolbarsSubmenu(QMenu* autoCadMenu) {
             auto* dummyAct = autoCadMenu->addAction(entry.name);
             dummyAct->setCheckable(true);
             dummyAct->setChecked(false);
-            connect(dummyAct, &QAction::triggered, this, [this, name = entry.name]() {
-                recordCommand(QStringLiteral("PASEK_") + name.toUpper());
-            });
+            bindCommand(dummyAct, QStringLiteral("PASEK_") + entry.name.toUpper());
         }
     }
 }
@@ -256,7 +252,7 @@ void MainWindow::applyLockState() {
 QMenu* MainWindow::createPopupMenu() {
     auto* menu = new QMenu{this};
 
-    auto* autoCadSub = menu->addMenu(QStringLiteral("AutoCAD"));
+    auto* autoCadSub = menu->addMenu(QStringLiteral("Paski narzędzi"));
     populateAutoCadToolbarsSubmenu(autoCadSub);
 
     menu->addSeparator();
@@ -265,9 +261,7 @@ QMenu* MainWindow::createPopupMenu() {
     populateLockPositionSubmenu(lockSub, true);
 
     auto* customizeAct = menu->addAction(QStringLiteral("Dostosuj..."));
-    connect(customizeAct, &QAction::triggered, this, [this]() {
-        recordCommand(QStringLiteral("DOSTOSUJ"));
-    });
+    bindCommand(customizeAct, QStringLiteral("DOSTOSUJ"));
 
     return menu;
 }
@@ -279,9 +273,7 @@ void MainWindow::showHelpDropdownMenu() {
 
     auto addItem = [&](const QString& text, const QString& cmd) {
         auto* act = menu.addAction(text);
-        connect(act, &QAction::triggered, this, [this, cmd]() {
-            recordCommand(cmd);
-        });
+        bindCommand(act, cmd);
     };
 
     addItem(QStringLiteral("Pomoc"), QStringLiteral("HELP"));
@@ -323,9 +315,7 @@ void MainWindow::showLayoutTabsMenu(const QPoint& globalPos) {
             f.setBold(true);
             act->setFont(f);
         }
-        connect(act, &QAction::triggered, this, [this, cmd]() {
-            recordCommand(cmd);
-        });
+        bindCommand(act, cmd);
         return act;
     };
 
@@ -382,9 +372,7 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
             act->setShortcut(shortcut);
         }
         act->setEnabled(enabled);
-        connect(act, &QAction::triggered, this, [this, cmd]() {
-            recordCommand(cmd);
-        });
+        bindCommand(act, cmd);
         return act;
     };
 
@@ -393,9 +381,7 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     auto* recentSub = menu.addMenu(QStringLiteral("&Ostatnie wprowadzenia"));
     for (const QString& recentCmd : recentCommands_) {
         auto* rAct = recentSub->addAction(recentCmd);
-        connect(rAct, &QAction::triggered, this, [this, recentCmd]() {
-            recordCommand(recentCmd);
-        });
+        bindCommand(rAct, recentCmd);
     }
 
     menu.addSeparator();
@@ -416,9 +402,7 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     menu.addSeparator();
     auto* rejSub = menu.addMenu(QStringLiteral("&Rejestrator operacji"));
     auto* recAct = rejSub->addAction(QStringLiteral("&Nagraj"));
-    connect(recAct, &QAction::triggered, this, [this]() {
-        recordCommand(QStringLiteral("REJOPER"));
-    });
+    bindCommand(recAct, QStringLiteral("REJOPER"));
 
     menu.addSeparator();
     addItem(QStringLiteral("Szy&bki wybór..."), QStringLiteral("SZYBKIWYBÓR"), CadIconId::QuickSelect);
@@ -488,10 +472,8 @@ void MainWindow::showApplicationMenu() {
             "}"
             "QToolButton:hover { background-color: #43454a; color: #ffffff; }"
         ));
-        connect(btn, &QToolButton::clicked, popup, [this, popup, cmd]() {
-            popup->close();
-            recordCommand(cmd);
-        });
+        connect(btn, &QToolButton::clicked, popup, &QWidget::close);
+        bindCommand(btn, cmd);
         leftLayout->addWidget(btn);
     };
 
@@ -573,10 +555,8 @@ void MainWindow::showApplicationMenu() {
 
     auto* optionsBtn = new QPushButton{QStringLiteral("Opcje"), popup};
     optionsBtn->setStyleSheet(bottomBtnStyle);
-    connect(optionsBtn, &QPushButton::clicked, popup, [this, popup]() {
-        popup->close();
-        recordCommand(QStringLiteral("OPCJE"));
-    });
+    connect(optionsBtn, &QPushButton::clicked, popup, &QWidget::close);
+    bindCommand(optionsBtn, QStringLiteral("OPCJE"));
 
     auto* exitBtn = new QPushButton{QStringLiteral("Zakończ MicroCAD"), popup};
     exitBtn->setStyleSheet(bottomBtnStyle);
@@ -628,9 +608,7 @@ void MainWindow::setupMenuBar() {
         btn->setIcon(CadIcons::icon(iconId, 16));
         btn->setIconSize(QSize{16, 16});
         btn->setToolTip(formatRichToolTip(title, summary, details, cmd));
-        connect(btn, &QToolButton::clicked, this, [this, cmd]() {
-            recordCommand(cmd);
-        });
+        bindCommand(btn, cmd);
         qatLayout->addWidget(btn);
     };
 
@@ -703,9 +681,7 @@ void MainWindow::setupMenuBar() {
             act->setShortcut(shortcut);
         }
         act->setEnabled(enabled);
-        connect(act, &QAction::triggered, this, [this, cmd]() {
-            recordCommand(cmd);
-        });
+        bindCommand(act, cmd);
         menu->addAction(act);
         return act;
     };
@@ -743,7 +719,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(narzedziaRysMenu, QStringLiteral("&Odzyskaj..."), QStringLiteral("ODZYSKAJ"));
     addMenuItem(narzedziaRysMenu, QStringLiteral("Odzyskaj z rysunkami &Xref..."), QStringLiteral("ODZYSKAJWSZYSTKO"));
     addMenuItem(narzedziaRysMenu, QStringLiteral("&Menedżer odzyskiwania rysunku..."), QStringLiteral("ODZYSKIWANIERYS"));
-    addMenuItem(narzedziaRysMenu, QStringLiteral("&Usuń..."), QStringLiteral("USUŃ"));
+    addMenuItem(narzedziaRysMenu, QStringLiteral("&Usuń..."), QStringLiteral("OCZYŚĆ"));
 
     addMenuItem(menuPlik, QStringLiteral("&Wyślij..."), QStringLiteral("WYŚLIJ"));
     addMenuItem(menuPlik, QStringLiteral("Właściwoś&ci rysunku..."), QStringLiteral("WŁAŚCIWOŚCIRYS"), CadIconId::DrawingProps);
@@ -784,7 +760,7 @@ void MainWindow::setupMenuBar() {
     menuWidok->addSeparator();
 
     auto* zoomSub = menuWidok->addMenu(QStringLiteral("&Zoom"));
-    addMenuItem(zoomSub, QStringLiteral("&Czas rzeczywisty"), QStringLiteral("ZOOM"), CadIconId::ZoomRealtime);
+    addMenuItem(zoomSub, QStringLiteral("&Czas rzeczywisty"), QStringLiteral("ZOOMCZAS"), CadIconId::ZoomRealtime);
     addMenuItem(zoomSub, QStringLiteral("&Poprzedni"), QStringLiteral("ZOOMPOPRZ"), CadIconId::ZoomPrevious);
     addMenuItem(zoomSub, QStringLiteral("&Okno"), QStringLiteral("ZOOMOKNO"), CadIconId::ZoomWindow);
     zoomSub->addSeparator();
@@ -941,9 +917,7 @@ void MainWindow::setupMenuBar() {
     auto* menuNarzedzia = mb->addMenu(QStringLiteral("&Narzędzia"));
 
     auto* obszaryRobSub = menuNarzedzia->addMenu(QStringLiteral("&Obszary robocze"));
-    addMenuItem(obszaryRobSub, QStringLiteral("AutoCAD - wersja standardowa"), QStringLiteral("OBSZARROBOCZY"));
-    addMenuItem(obszaryRobSub, QStringLiteral("Klasyczny AutoCAD (acad.cuix)"), QStringLiteral("OBSZARROBOCZY"));
-    addMenuItem(obszaryRobSub, QStringLiteral("Rysowanie i opis"), QStringLiteral("OBSZARROBOCZY"));
+    addMenuItem(obszaryRobSub, QStringLiteral("MicroCAD 2D"), QStringLiteral("OBSZARROBOCZY"));
     obszaryRobSub->addSeparator();
     addMenuItem(obszaryRobSub, QStringLiteral("&Ustawienia obszaru roboczego..."), QStringLiteral("USTOBSZARU"), CadIconId::WorkspaceGear);
 
@@ -954,7 +928,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(paletySub, QStringLiteral("&DesignCenter"), QStringLiteral("ADCENTER"), CadIconId::DesignCenter, QKeySequence{QStringLiteral("Ctrl+2")});
 
     auto* paskiNarzSub = menuNarzedzia->addMenu(QStringLiteral("&Paski narzędzi"));
-    auto* autocadToolbarsMenu = paskiNarzSub->addMenu(QStringLiteral("&AutoCAD"));
+    auto* autocadToolbarsMenu = paskiNarzSub->addMenu(QStringLiteral("&MicroCAD"));
     populateAutoCadToolbarsSubmenu(autocadToolbarsMenu);
 
     auto* cmdLineToggleAct = addMenuItem(
@@ -1310,6 +1284,9 @@ void MainWindow::setupMenuBar() {
         "  font-size: 11px;"
         "}"
     ));
+    // No help system yet.
+    searchEdit_->setEnabled(false);
+    searchEdit_->setToolTip(comingSoonToolTip(QStringLiteral("Szukaj w pomocy")));
     rightLayout->addWidget(searchEdit_);
 
     connect(searchCollapseBtn_, &QToolButton::clicked, this, [this]() {
@@ -1325,46 +1302,8 @@ void MainWindow::setupMenuBar() {
     searchMagBtn->setIcon(CadIcons::icon(CadIconId::SearchMagnifier, 16));
     searchMagBtn->setIconSize(QSize{16, 16});
     searchMagBtn->setToolTip(QStringLiteral("Szukaj w pomocy"));
-    connect(searchMagBtn, &QToolButton::clicked, this, [this]() {
-        if (searchEdit_ && !searchEdit_->isVisible()) {
-            searchEdit_->setVisible(true);
-            searchCollapseBtn_->setText(QStringLiteral("▸"));
-        }
-        recordCommand(QStringLiteral("HELP"));
-    });
+    bindCommand(searchMagBtn, QStringLiteral("HELP"));
     rightLayout->addWidget(searchMagBtn);
-
-    auto* signInBtn = new QToolButton{rightCorner};
-    signInBtn->setText(QStringLiteral("👤 Zarejestruj się ▾"));
-    signInBtn->setFixedHeight(20);
-    signInBtn->setToolTip(QStringLiteral("Zaloguj się do konta Autodesk"));
-    signInBtn->setStyleSheet(QStringLiteral(
-        "QToolButton { background: transparent; color: #dfe1e5; border: none; padding: 0 6px; font-size: 11px; }"
-        "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
-    ));
-    connect(signInBtn, &QToolButton::clicked, this, [this]() {
-        recordCommand(QStringLiteral("ZALOGUJ"));
-    });
-    rightLayout->addWidget(signInBtn);
-
-    auto* sepLine1 = new QFrame{rightCorner};
-    sepLine1->setFrameShape(QFrame::VLine);
-    sepLine1->setFixedHeight(14);
-    sepLine1->setStyleSheet(QStringLiteral("color: #4e5157; margin: 0 2px;"));
-    rightLayout->addWidget(sepLine1);
-
-    auto* appStoreBtn = new QToolButton{rightCorner};
-    appStoreBtn->setText(QStringLiteral("🛒"));
-    appStoreBtn->setFixedHeight(20);
-    appStoreBtn->setToolTip(QStringLiteral("Sklep Autodesk App Store"));
-    appStoreBtn->setStyleSheet(QStringLiteral(
-        "QToolButton { background: transparent; color: #ced0d6; border: none; padding: 0 4px; font-size: 11px; }"
-        "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
-    ));
-    connect(appStoreBtn, &QToolButton::clicked, this, [this]() {
-        recordCommand(QStringLiteral("APPSTORE"));
-    });
-    rightLayout->addWidget(appStoreBtn);
 
     auto* sepLine = new QFrame{rightCorner};
     sepLine->setFrameShape(QFrame::VLine);
@@ -1379,7 +1318,7 @@ void MainWindow::setupMenuBar() {
     helpDropdownButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     helpDropdownButton_->setToolTip(formatRichToolTip(
         QStringLiteral("Pomoc"),
-        QStringLiteral("Wyświetla menu pomocy oraz opcji diagnostycznych AutoCAD 2027"),
+        QStringLiteral("Menu pomocy MicroCAD"),
         QStringLiteral("Kliknij, aby otworzyć podręcznik, pobrać pomoc offline, pakiety językowe lub analizator wydajności."),
         QStringLiteral("HELP")
     ));

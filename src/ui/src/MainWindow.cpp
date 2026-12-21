@@ -3,9 +3,11 @@
 #include <opencad2d/ui/CadIcons.hpp>
 #include <opencad2d/ui/CanvasWidget.hpp>
 #include <opencad2d/ui/CommandLineDock.hpp>
+#include <opencad2d/ui/LayerManagerDialog.hpp>
 #include <opencad2d/ui/Theme.hpp>
 #include <opencad2d/tools/CommandCatalog.hpp>
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
@@ -128,6 +130,10 @@ MainWindow::MainWindow(QWidget* parent)
         QMainWindow::AllowTabbedDocks
     );
 
+    // Handlers first: bindCommand() greys out controls without one.
+    registerCommandHandlers();
+    registerFileCommands();
+
     setupTopToolbarsRow1();
     addToolBarBreak(Qt::TopToolBarArea);
     setupTopToolbarsRow2();
@@ -137,8 +143,15 @@ MainWindow::MainWindow(QWidget* parent)
     setupCommandDock();
     setupMenuBar();
     setupStatusBar();
-    registerCommandHandlers();
-    registerFileCommands();
+
+    // Styles, linetypes, lineweights and plot styles come with stage 7.
+    for (QComboBox* notYet : {textStyleCombo_, dimStyleCombo_, tableStyleCombo_, mleaderStyleCombo_,
+                              workspaceCombo_, linetypeCombo_, lineweightCombo_, plotStyleCombo_}) {
+        if (notYet != nullptr) {
+            notYet->setEnabled(false);
+            notYet->setToolTip(comingSoonToolTip(notYet->currentText()));
+        }
+    }
     switchToDrawingTab(0);
 
     undoStack_.setChangeListener([this] { onDocumentChanged(); });
@@ -284,6 +297,7 @@ void MainWindow::switchToStartTab() {
     if (!centralStack_ || !startPageWidget_) {
         return;
     }
+    refreshStartPage();
     centralStack_->setCurrentWidget(startPageWidget_);
 
     const QString activeTabStyle = QStringLiteral(
@@ -524,31 +538,11 @@ void MainWindow::setupCentralWorkspace() {
 
     docTabButtons_.clear();
     for (int i = 0; i < docTabNames_.size(); ++i) {
-        auto* tabBtn = new HoverDetectToolButton{docTabsBar};
-        tabBtn->setText(
-            i == 0
-                ? QStringLiteral("  %1   × ").arg(docTabNames_[i])
-                : QStringLiteral("  %1  ").arg(docTabNames_[i])
-        );
+        auto* tabBtn = new QToolButton{docTabsBar};
+        tabBtn->setText(QStringLiteral("  %1  ").arg(docTabNames_[i]));
         tabBtn->setFixedHeight(24);
         tabBtn->setCursor(Qt::PointingHandCursor);
-
-        auto* hoverTimer = new QTimer{tabBtn};
-        hoverTimer->setSingleShot(true);
-        hoverTimer->setInterval(420);
-        connect(hoverTimer, &QTimer::timeout, this, [this, tabBtn, i]() {
-            showDocTabHoverPreview(tabBtn, i);
-        });
-        tabBtn->onHoverEnter = [hoverTimer]() { hoverTimer->start(); };
-        tabBtn->onHoverLeave = [hoverTimer]() { hoverTimer->stop(); };
-
-        connect(tabBtn, &QToolButton::clicked, this, [this, hoverTimer, i]() {
-            hoverTimer->stop();
-            if (docTabHoverPopup_) {
-                docTabHoverPopup_->close();
-            }
-            switchToDrawingTab(i);
-        });
+        connect(tabBtn, &QToolButton::clicked, this, [this, i]() { switchToDrawingTab(i); });
         docTabButtons_.push_back(tabBtn);
         tabsLayout->addWidget(tabBtn);
     }
@@ -679,9 +673,7 @@ void MainWindow::registerToolAction(
         title
     );
     action->setToolTip(formatRichToolTip(title, summary, details, commandName));
-    connect(action, &QAction::triggered, this, [this, commandName]() {
-        recordCommand(commandName);
-    });
+    bindCommand(action, commandName);
 }
 
 void MainWindow::onCursorWorldPositionChanged(double worldX, double worldY) {
@@ -722,7 +714,81 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
             return;
         }
     }
-    appendHistory(QStringLiteral("Polecenie \"%1\" zostało wywołane.").arg(upper));
+    if (info == nullptr) {
+        appendHistory(QStringLiteral("Nieznane polecenie „%1”. Wpisz nazwę polecenia, np. LINIA lub L.").arg(upper));
+    } else {
+        appendHistory(QStringLiteral("%1: tego polecenia nie ma jeszcze w MicroCAD (wkrótce).")
+                          .arg(QString::fromUtf8(info->name.data(), static_cast<qsizetype>(info->name.size()))));
+    }
+}
+
+bool MainWindow::isCommandAvailable(const QString& commandName) const {
+    const auto* info = tools::findCommand(tools::standardCommands(), commandName.trimmed().toUpper().toStdString());
+    return info != nullptr && commandHandlers_.contains(std::string{info->name});
+}
+
+QString MainWindow::comingSoonToolTip(const QString& title) {
+    return formatRichToolTip(
+        title.isEmpty() ? QStringLiteral("Wkrótce") : title,
+        QStringLiteral("Wkrótce w MicroCAD"),
+        QStringLiteral("Ta funkcja nie jest jeszcze dostępna.")
+    );
+}
+
+namespace {
+
+/// Menu text without the "&" mnemonic marker and the "..." suffix.
+QString plainTitle(QString text) {
+    text.remove(QLatin1Char('&'));
+    if (text.endsWith(QStringLiteral("..."))) {
+        text.chop(3);
+    }
+    return text.trimmed();
+}
+
+} // namespace
+
+void MainWindow::bindCommand(QAction* action, const QString& commandName) {
+    action->setProperty("mcadCommand", commandName);
+    if (!isCommandAvailable(commandName)) {
+        action->setEnabled(false);
+        action->setToolTip(comingSoonToolTip(plainTitle(action->text())));
+        action->setStatusTip(QStringLiteral("Wkrótce w MicroCAD"));
+        if (auto* menu = qobject_cast<QMenu*>(action->parent())) {
+            menu->setToolTipsVisible(true);
+        }
+        return;
+    }
+    connect(action, &QAction::triggered, this, [this, commandName] { recordCommand(commandName); });
+}
+
+void MainWindow::bindCommand(QAbstractButton* button, const QString& commandName) {
+    button->setProperty("mcadCommand", commandName);
+    if (!isCommandAvailable(commandName)) {
+        button->setEnabled(false);
+        button->setToolTip(comingSoonToolTip(plainTitle(button->text())));
+        return;
+    }
+    connect(button, &QAbstractButton::clicked, this, [this, commandName] { recordCommand(commandName); });
+}
+
+void MainWindow::openLayerManager() {
+    LayerManagerDialog dialog{
+        document_,
+        [this](const std::vector<core::model::Layer>& layers, core::model::LayerId active) {
+            undoStack_.executeAndPush(
+                std::make_unique<core::commands::SetLayersCommand>(
+                    document_.layers(),
+                    document_.activeLayerId(),
+                    layers,
+                    active
+                ),
+                document_
+            );
+        },
+        this,
+    };
+    dialog.exec();
 }
 
 void MainWindow::appendHistory(const QString& line) {
@@ -743,19 +809,15 @@ void MainWindow::registerCommandHandlers() {
             }
         };
     };
-    // Commands that are recognised but not implemented yet only print a prompt.
-    const auto message = [this](QString text) {
-        return [this, text] { appendHistory(text); };
-    };
     const auto on = [this](std::string_view name, std::function<void()> handler) {
+        // Only names from tools::standardCommands(): the catalog is the one list.
+        Q_ASSERT_X(tools::findCommand(tools::standardCommands(), name) != nullptr, "registerCommandHandlers", "command missing from CommandCatalog");
         commandHandlers_.emplace(std::string{name}, std::move(handler));
     };
 
     on("LINIA", tool(ActiveDrawTool::Line, QStringLiteral("LINIA Określ pierwszy punkt:")));
-    on("OKRĄG", tool(ActiveDrawTool::Circle, QStringLiteral("OKRĄG Określ środek okręgu lub [3P/2P/Styczny]:")));
+    on("OKRĄG", tool(ActiveDrawTool::Circle, QStringLiteral("OKRĄG Określ środek okręgu:")));
     on("PLINIA", tool(ActiveDrawTool::Polyline, QStringLiteral("PLINIA Określ punkt początkowy:")));
-    on("PROSTA", tool(ActiveDrawTool::Line, QStringLiteral("PROSTA Określ punkt lub [Pozioma/Pionowa/Kąt/Dwusieczna/Odsunięcie]:")));
-    on("PROMIEŃ", tool(ActiveDrawTool::Line, QStringLiteral("PROMIEŃ Określ punkt początkowy:")));
     on("WIELOBOK", tool(ActiveDrawTool::Polygon, QStringLiteral("WIELOBOK Określ środek wieloboku:")));
     on("PROSTOKĄT", tool(ActiveDrawTool::Rectangle, QStringLiteral("PROSTOKĄT Określ pierwszy narożnik:")));
     on("ŁUK", tool(ActiveDrawTool::Arc, QStringLiteral("ŁUK Określ punkt początkowy łuku:")));
@@ -766,17 +828,8 @@ void MainWindow::registerCommandHandlers() {
     on("ODSUNIĘCIE", tool(ActiveDrawTool::Offset));
     on("LUSTRO", tool(ActiveDrawTool::Mirror));
 
-    on("SPLAJN", message(QStringLiteral("SPLAJN Określ pierwszy punkt lub [Metoda/Węzły/Obiekt]:")));
-    on("ELIPSA", message(QStringLiteral("ELIPSA Określ koniec osi elipsy lub [Łuk/Środek]:")));
-    on("KRESKOWANIE", message(QStringLiteral("KRESKOWANIE Wskaż punkt wewnętrzny lub [Wybierz obiekty/Ustawienia]:")));
-    on("PRZETNIJ", message(QStringLiteral("PRZETNIJ Wybierz obiekt do przycięcia lub kliknij z klawiszem Shift, aby wydłużyć:")));
-    on("WYDŁUŻ", message(QStringLiteral("WYDŁUŻ Wybierz obiekt do wydłużenia lub kliknij z klawiszem Shift, aby przyciąć:")));
-    on("ZAOKRĄGL", message(QStringLiteral("ZAOKRĄGL Wybierz pierwszy obiekt lub [Cofnij/Polilinia/Promień/Przetnij/Wiele]:")));
-    on("FAZUJ", message(QStringLiteral("FAZUJ Wybierz pierwszą linię lub [Cofnij/Polilinia/Odległość/Kąt/Przetnij/Metoda/Wiele]:")));
-    const auto dimension = message(QStringLiteral("WYMIAR Wybierz obiekty lub określ początek pierwszej linii pomocniczej:"));
-    on("WYMIAR", dimension);
-    on("WYMZESP", dimension);
-    on("PAN", message(QStringLiteral("PAN Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok.")));
+    on("PAN", [this] { appendHistory(QStringLiteral("PAN Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok.")); });
+    on("WARSTWA", [this] { openLayerManager(); });
 
     on("COFNIJ", [this] {
         if (!undoStack_.canUndo()) {

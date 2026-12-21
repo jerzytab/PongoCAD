@@ -7,6 +7,7 @@
 #include <opencad2d/ui/MainWindow.hpp>
 #include <opencad2d/ui/Theme.hpp>
 
+#include <QToolButton>
 #include <QApplication>
 #include <QDir>
 #include <QFont>
@@ -100,9 +101,20 @@ int main(int argc, char* argv[]) {
     window.show();
     settle();
     const bool okWindow = window.grab().save(out.filePath(QStringLiteral("main_window.png")));
+    // The start page, through its tab like a user would.
+    bool okStart = false;
+    for (auto* button : window.findChildren<QToolButton*>()) {
+        if (button->text().trimmed() == QStringLiteral("Początek")) {
+            button->click();
+            settle();
+            okStart = window.grab().save(out.filePath(QStringLiteral("start_page.png")));
+            break;
+        }
+    }
     const bool okIcons = iconSheet().save(out.filePath(QStringLiteral("icons.png")))
         && iconSheetZoomed().save(out.filePath(QStringLiteral("icons_x4.png")));
 
-    std::printf("main_window.png: %s\nicons.png: %s\n", okWindow ? "ok" : "FAILED", okIcons ? "ok" : "FAILED");
-    return okWindow && okIcons ? 0 : 1;
+    std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\n", okWindow ? "ok" : "FAILED",
+                okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED");
+    return okWindow && okStart && okIcons ? 0 : 1;
 }
