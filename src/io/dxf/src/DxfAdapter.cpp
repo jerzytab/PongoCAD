@@ -1,5 +1,539 @@
-#include <opencad2d/io/dxf/IDxfReader.hpp>
+// libdxfrw adapter. This is the only file that includes libdxfrw; the rest of
+// MicroCAD sees IDxfReader / IDxfWriter (see DxfFactory.hpp).
+
+#include <opencad2d/io/dxf/AciColors.hpp>
+#include <opencad2d/io/dxf/DxfFactory.hpp>
+
+#include <opencad2d/core/geometry/Primitives.hpp>
+
+#include <drw_interface.h>
+#include <libdxfrw.h>
+
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <system_error>
+#include <unordered_map>
+#include <utility>
+#include <variant>
+#include <vector>
 
 namespace opencad2d::io::dxf {
-// libdxfrw adapter implementation (Stage 5)
+
+namespace {
+
+namespace geo = core::geometry;
+namespace model = core::model;
+
+// ---------------------------------------------------------------------------
+// Files. libdxfrw opens paths through `const char*`, which on Windows cannot
+// name folders with characters outside the ANSI code page, so it only ever
+// sees an ASCII-named file in the temp folder.
+// ---------------------------------------------------------------------------
+
+std::filesystem::path scratchPath() {
+    static std::atomic<unsigned> counter{0};
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    return std::filesystem::temp_directory_path()
+        / ("microcad-dxf-" + std::to_string(stamp) + "-" + std::to_string(counter++) + ".dxf");
+}
+
+/// Deletes the scratch file however the function using it returns.
+class ScratchFile {
+public:
+    ScratchFile() : path_{scratchPath()} {}
+    ScratchFile(const ScratchFile&) = delete;
+    ScratchFile& operator=(const ScratchFile&) = delete;
+    ScratchFile(ScratchFile&&) = delete;
+    ScratchFile& operator=(ScratchFile&&) = delete;
+    ~ScratchFile() {
+        std::error_code ignored;
+        std::filesystem::remove(path_, ignored);
+    }
+
+    [[nodiscard]] const std::filesystem::path& path() const noexcept { return path_; }
+    [[nodiscard]] std::string narrow() const { return path_.string(); }
+
+private:
+    std::filesystem::path path_;
+};
+
+std::unexpected<DxfError> fail(std::string message) {
+    return std::unexpected{DxfError{std::move(message)}};
+}
+
+std::string utf8(const std::filesystem::path& path) {
+    const auto text = path.u8string();
+    return std::string{text.begin(), text.end()};
+}
+
+// ---------------------------------------------------------------------------
+// Colours
+// ---------------------------------------------------------------------------
+
+model::ColorRgb fromTrueColor(int color24) {
+    return model::ColorRgb{
+        static_cast<std::uint8_t>((color24 >> 16) & 0xff),
+        static_cast<std::uint8_t>((color24 >> 8) & 0xff),
+        static_cast<std::uint8_t>(color24 & 0xff),
+    };
+}
+
+int toTrueColor(const model::ColorRgb& c) {
+    return (int{c.r} << 16) | (int{c.g} << 8) | int{c.b};
+}
+
+/// True colour wins over ACI. ByLayer (256) and ByBlock (0; blocks are not
+/// supported) both follow the layer.
+model::ColorRgb entityColor(const DRW_Entity& e) {
+    if (e.color24 >= 0) {
+        return fromTrueColor(e.color24);
+    }
+    if (e.color <= 0 || e.color >= 256) {
+        return model::ColorRgb::fromByLayer();
+    }
+    return aciToRgb(e.color);
+}
+
+// ---------------------------------------------------------------------------
+// Reading
+// ---------------------------------------------------------------------------
+
+class Collector final : public DRW_Interface {
+public:
+    void addHeader(const DRW_Header* data) override {
+        const auto it = data->vars.find("$CLAYER");
+        if (it != data->vars.end() && it->second->type() == DRW_Variant::STRING) {
+            activeLayerName_ = *it->second->content.s;
+        }
+    }
+
+    void addLayer(const DRW_Layer& data) override {
+        model::Layer layer;
+        layer.name = data.name;
+        layer.color = data.color24 >= 0 ? fromTrueColor(data.color24) : aciToRgb(std::abs(data.color));
+        layer.visible = data.color >= 0;
+        layer.frozen = (data.flags & 0x01) != 0;
+        layer.locked = (data.flags & 0x04) != 0;
+        upsertLayer(std::move(layer));
+    }
+
+    // Block definitions: their contents only appear through INSERT.
+    void addBlock(const DRW_Block&) override { inBlock_ = true; }
+    void setBlock(const int) override {}
+    void endBlock() override { inBlock_ = false; }
+
+    void addLine(const DRW_Line& data) override {
+        add(data, geo::LineSegment{point(data.basePoint), point(data.secPoint)});
+    }
+
+    void addCircle(const DRW_Circle& data) override {
+        add(data, geo::Circle{point(data.basePoint), data.radious});
+    }
+
+    void addArc(const DRW_Arc& data) override {
+        add(data, geo::Arc{
+            point(data.basePoint),
+            data.radious,
+            geo::Angle::fromRadians(data.staangle),
+            geo::Angle::fromRadians(data.endangle),
+        });
+    }
+
+    void addLWPolyline(const DRW_LWPolyline& data) override {
+        // libdxfrw mirrors the vertices of a polyline drawn with its Z axis
+        // into the screen, but not the direction of its arcs.
+        const double bulgeSign = data.extPoint.z < 0.0 ? -1.0 : 1.0;
+        geo::Polyline polyline;
+        polyline.closed = (data.flags & 0x01) != 0;
+        for (const auto& v : data.vertlist) {
+            polyline.vertices.emplace_back(geo::Vec2{v->x, v->y}, v->bulge * bulgeSign);
+        }
+        addPolylineEntity(data, std::move(polyline), "LWPOLYLINE");
+    }
+
+    void addPolyline(const DRW_Polyline& data) override {
+        // Old-style POLYLINE: only the plain 2D kind. 3D polylines and meshes
+        // (flags 8, 16, 64) are skipped.
+        if ((data.flags & (0x08 | 0x10 | 0x40)) != 0) {
+            skip("POLYLINE 3D");
+            return;
+        }
+        geo::Polyline polyline;
+        polyline.closed = (data.flags & 0x01) != 0;
+        for (const auto& v : data.vertlist) {
+            polyline.vertices.emplace_back(point(v->basePoint), v->bulge);
+        }
+        addPolylineEntity(data, std::move(polyline), "POLYLINE");
+    }
+
+    // Not supported yet: counted so the import report can name them.
+    void addPoint(const DRW_Point&) override { skip("POINT"); }
+    void addRay(const DRW_Ray&) override { skip("RAY"); }
+    void addXline(const DRW_Xline&) override { skip("XLINE"); }
+    void addEllipse(const DRW_Ellipse&) override { skip("ELLIPSE"); }
+    void addSpline(const DRW_Spline*) override { skip("SPLINE"); }
+    void addInsert(const DRW_Insert&) override { skip("INSERT"); }
+    void addTrace(const DRW_Trace&) override { skip("TRACE"); }
+    void add3dFace(const DRW_3Dface&) override { skip("3DFACE"); }
+    void addSolid(const DRW_Solid&) override { skip("SOLID"); }
+    void addMText(const DRW_MText&) override { skip("MTEXT"); }
+    void addText(const DRW_Text&) override { skip("TEXT"); }
+    void addDimAlign(const DRW_DimAligned*) override { skip("DIMENSION"); }
+    void addDimLinear(const DRW_DimLinear*) override { skip("DIMENSION"); }
+    void addDimRadial(const DRW_DimRadial*) override { skip("DIMENSION"); }
+    void addDimDiametric(const DRW_DimDiametric*) override { skip("DIMENSION"); }
+    void addDimAngular(const DRW_DimAngular*) override { skip("DIMENSION"); }
+    void addDimAngular3P(const DRW_DimAngular3p*) override { skip("DIMENSION"); }
+    void addDimOrdinate(const DRW_DimOrdinate*) override { skip("DIMENSION"); }
+    void addLeader(const DRW_Leader*) override { skip("LEADER"); }
+    void addHatch(const DRW_Hatch*) override { skip("HATCH"); }
+    void addImage(const DRW_Image*) override { skip("IMAGE"); }
+
+    // Tables and objects MicroCAD has no use for yet.
+    void addViewport(const DRW_Viewport&) override {}
+    void addLType(const DRW_LType&) override {}
+    void addDimStyle(const DRW_Dimstyle&) override {}
+    void addVport(const DRW_Vport&) override {}
+    void addTextStyle(const DRW_Textstyle&) override {}
+    void addAppId(const DRW_AppId&) override {}
+    void addKnot(const DRW_Entity&) override {}
+    void linkImage(const DRW_ImageDef*) override {}
+    void addComment(const char*) override {}
+    void addPlotSettings(const DRW_PlotSettings*) override {}
+
+    // Reading only.
+    void writeHeader(DRW_Header&) override {}
+    void writeBlocks() override {}
+    void writeBlockRecords() override {}
+    void writeEntities() override {}
+    void writeLTypes() override {}
+    void writeLayers() override {}
+    void writeTextstyles() override {}
+    void writeVports() override {}
+    void writeDimstyles() override {}
+    void writeObjects() override {}
+    void writeAppId() override {}
+
+    [[nodiscard]] ImportResult finish(std::string documentName) {
+        ImportResult result;
+        auto& doc = result.document;
+        doc.setName(std::move(documentName));
+
+        // Layer "0" always exists in AutoCAD; keep it first.
+        layerFor("0");
+        std::vector<model::Layer> layers;
+        layers.push_back(layers_[layerIndex_.at("0")]);
+        for (const auto& layer : layers_) {
+            if (layer.name != "0") {
+                layers.push_back(layer);
+            }
+        }
+        model::LayerId active = layers.front().id;
+        if (const auto it = layerIndex_.find(activeLayerName_); it != layerIndex_.end()) {
+            active = layers_[it->second].id;
+        }
+        doc.setLayers(std::move(layers), active);
+
+        for (auto& pending : entities_) {
+            doc.addEntity(std::move(pending.geometry), pending.layer, pending.color);
+        }
+        report_.importedEntities = entities_.size();
+        result.report = std::move(report_);
+        return result;
+    }
+
+private:
+    struct PendingEntity {
+        model::EntityGeometry geometry;
+        model::LayerId layer;
+        model::ColorRgb color;
+    };
+
+    static geo::Vec2 point(const DRW_Coord& c) { return geo::Vec2{c.x, c.y}; }
+
+    model::LayerId upsertLayer(model::Layer layer) {
+        if (const auto it = layerIndex_.find(layer.name); it != layerIndex_.end()) {
+            layer.id = layers_[it->second].id;
+            layers_[it->second] = std::move(layer);
+            return layers_[it->second].id;
+        }
+        // "0" always gets id 1, like in a new MicroCAD drawing.
+        layer.id = model::LayerId{layer.name == "0" ? 1 : nextLayerId_++};
+        layerIndex_.emplace(layer.name, layers_.size());
+        layers_.push_back(std::move(layer));
+        return layers_.back().id;
+    }
+
+    /// DXF lets an entity name a layer that is missing from the layer table.
+    model::LayerId layerFor(const std::string& name) {
+        const std::string key = name.empty() ? "0" : name;
+        if (const auto it = layerIndex_.find(key); it != layerIndex_.end()) {
+            return layers_[it->second].id;
+        }
+        model::Layer created;
+        created.name = key;
+        created.color = aciToRgb(7);
+        return upsertLayer(std::move(created));
+    }
+
+    void add(const DRW_Entity& e, model::EntityGeometry geometry) {
+        if (inBlock_) {
+            return;
+        }
+        if (e.space != DRW::ModelSpace) {
+            skip("obiekt w arkuszu (paper space)");
+            return;
+        }
+        entities_.push_back(PendingEntity{std::move(geometry), layerFor(e.layer), entityColor(e)});
+    }
+
+    void addPolylineEntity(const DRW_Entity& e, geo::Polyline polyline, const char* typeName) {
+        if (polyline.vertices.size() < 2) {
+            skip(typeName);
+            return;
+        }
+        add(e, std::move(polyline));
+    }
+
+    void skip(const std::string& typeName) {
+        if (inBlock_) {
+            return;
+        }
+        ++report_.skippedEntities;
+        ++report_.skippedByType[typeName];
+    }
+
+    std::vector<model::Layer> layers_;
+    std::unordered_map<std::string, std::size_t> layerIndex_;
+    std::uint64_t nextLayerId_{2};
+    std::string activeLayerName_;
+    std::vector<PendingEntity> entities_;
+    ImportReport report_;
+    bool inBlock_{false};
+};
+
+std::string readErrorText(DRW::error error) {
+    switch (error) {
+        case DRW::BAD_OPEN: return "Nie można otworzyć pliku DXF";
+        case DRW::BAD_VERSION: return "Nieobsługiwana wersja pliku DXF";
+        case DRW::BAD_READ_HEADER: return "Uszkodzony nagłówek pliku DXF";
+        case DRW::BAD_READ_TABLES: return "Uszkodzone tabele w pliku DXF";
+        case DRW::BAD_READ_BLOCKS: return "Uszkodzone bloki w pliku DXF";
+        case DRW::BAD_READ_ENTITIES: return "Uszkodzone obiekty w pliku DXF";
+        default: return "To nie jest poprawny plik DXF";
+    }
+}
+
+class LibDxfrwReader final : public IDxfReader {
+public:
+    std::expected<ImportResult, DxfError> readFile(const std::filesystem::path& filePath) override {
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(filePath, ec)) {
+            return fail("Plik nie istnieje: " + utf8(filePath));
+        }
+        const ScratchFile scratch;
+        std::filesystem::copy_file(filePath, scratch.path(), std::filesystem::copy_options::overwrite_existing, ec);
+        if (ec) {
+            return fail("Nie można odczytać pliku: " + ec.message());
+        }
+
+        Collector collector;
+        dxfRW reader{scratch.narrow().c_str()};
+        if (!reader.read(&collector, true)) {
+            return fail(readErrorText(reader.getError()));
+        }
+        return collector.finish(utf8(filePath.stem()));
+    }
+};
+
+// ---------------------------------------------------------------------------
+// Writing
+// ---------------------------------------------------------------------------
+
+class Emitter final : public DRW_Interface {
+public:
+    Emitter(const model::Document& document, dxfRW& writer) : document_{document}, writer_{writer} {}
+
+    void writeHeader(DRW_Header& data) override {
+        if (const auto* active = document_.findLayer(document_.activeLayerId())) {
+            data.addStr("$CLAYER", active->name, 8);
+        }
+    }
+
+    void writeLayers() override {
+        for (const auto& layer : document_.layers()) {
+            DRW_Layer out;
+            out.name = layer.name;
+            setColor(out.color, out.color24, layer.color);
+            if (!layer.visible) {
+                out.color = -out.color;
+            }
+            out.flags = (layer.frozen ? 0x01 : 0) | (layer.locked ? 0x04 : 0);
+            writer_.writeLayer(&out);
+        }
+    }
+
+    void writeEntities() override {
+        for (const auto& entity : document_.entities()) {
+            std::visit([&](const auto& g) { write(entity, g); }, entity.geometry);
+        }
+    }
+
+    // Nothing else to write: libdxfrw adds the required default tables.
+    void writeBlocks() override {}
+    void writeBlockRecords() override {}
+    void writeLTypes() override {}
+    void writeTextstyles() override {}
+    void writeVports() override {}
+    void writeDimstyles() override {}
+    void writeObjects() override {}
+    void writeAppId() override {}
+
+    // Writing only.
+    void addHeader(const DRW_Header*) override {}
+    void addLType(const DRW_LType&) override {}
+    void addLayer(const DRW_Layer&) override {}
+    void addDimStyle(const DRW_Dimstyle&) override {}
+    void addVport(const DRW_Vport&) override {}
+    void addTextStyle(const DRW_Textstyle&) override {}
+    void addAppId(const DRW_AppId&) override {}
+    void addBlock(const DRW_Block&) override {}
+    void setBlock(const int) override {}
+    void endBlock() override {}
+    void addPoint(const DRW_Point&) override {}
+    void addLine(const DRW_Line&) override {}
+    void addRay(const DRW_Ray&) override {}
+    void addXline(const DRW_Xline&) override {}
+    void addArc(const DRW_Arc&) override {}
+    void addCircle(const DRW_Circle&) override {}
+    void addEllipse(const DRW_Ellipse&) override {}
+    void addLWPolyline(const DRW_LWPolyline&) override {}
+    void addPolyline(const DRW_Polyline&) override {}
+    void addSpline(const DRW_Spline*) override {}
+    void addKnot(const DRW_Entity&) override {}
+    void addInsert(const DRW_Insert&) override {}
+    void addTrace(const DRW_Trace&) override {}
+    void add3dFace(const DRW_3Dface&) override {}
+    void addSolid(const DRW_Solid&) override {}
+    void addMText(const DRW_MText&) override {}
+    void addText(const DRW_Text&) override {}
+    void addDimAlign(const DRW_DimAligned*) override {}
+    void addDimLinear(const DRW_DimLinear*) override {}
+    void addDimRadial(const DRW_DimRadial*) override {}
+    void addDimDiametric(const DRW_DimDiametric*) override {}
+    void addDimAngular(const DRW_DimAngular*) override {}
+    void addDimAngular3P(const DRW_DimAngular3p*) override {}
+    void addDimOrdinate(const DRW_DimOrdinate*) override {}
+    void addLeader(const DRW_Leader*) override {}
+    void addHatch(const DRW_Hatch*) override {}
+    void addViewport(const DRW_Viewport&) override {}
+    void addImage(const DRW_Image*) override {}
+    void linkImage(const DRW_ImageDef*) override {}
+    void addComment(const char*) override {}
+    void addPlotSettings(const DRW_PlotSettings*) override {}
+
+private:
+    /// ACI when the colour is in the palette; otherwise true colour plus the
+    /// nearest ACI for programs that ignore true colour.
+    static void setColor(int& aci, int& color24, const model::ColorRgb& color) {
+        aci = nearestAci(color);
+        color24 = isAciColor(color) ? -1 : toTrueColor(color);
+    }
+
+    void setCommon(DRW_Entity& out, const model::Entity& entity) const {
+        const auto* layer = document_.findLayer(entity.layerId);
+        out.layer = layer != nullptr ? layer->name : "0";
+        if (entity.color.byLayer) {
+            out.color = DRW::ColorByLayer;
+            out.color24 = -1;
+        } else {
+            setColor(out.color, out.color24, entity.color);
+        }
+    }
+
+    static DRW_Coord coord(const geo::Vec2& p) { return DRW_Coord{p.x, p.y, 0.0}; }
+
+    void write(const model::Entity& entity, const geo::LineSegment& g) {
+        DRW_Line out;
+        setCommon(out, entity);
+        out.basePoint = coord(g.start);
+        out.secPoint = coord(g.end);
+        writer_.writeLine(&out);
+    }
+
+    void write(const model::Entity& entity, const geo::Circle& g) {
+        DRW_Circle out;
+        setCommon(out, entity);
+        out.basePoint = coord(g.center);
+        out.radious = g.radius;
+        writer_.writeCircle(&out);
+    }
+
+    void write(const model::Entity& entity, const geo::Arc& g) {
+        DRW_Arc out;
+        setCommon(out, entity);
+        out.basePoint = coord(g.center);
+        out.radious = g.radius;
+        out.staangle = g.startAngle.radians();
+        out.endangle = g.endAngle.radians();
+        writer_.writeArc(&out);
+    }
+
+    void write(const model::Entity& entity, const geo::Polyline& g) {
+        DRW_LWPolyline out;
+        setCommon(out, entity);
+        out.flags = g.closed ? 0x01 : 0;
+        for (const auto& v : g.vertices) {
+            out.addVertex(DRW_Vertex2D{v.position.x, v.position.y, v.bulge});
+        }
+        out.vertexnum = static_cast<int>(out.vertlist.size());
+        writer_.writeLWPolyline(&out);
+    }
+
+    const model::Document& document_;
+    dxfRW& writer_;
+};
+
+class LibDxfrwWriter final : public IDxfWriter {
+public:
+    std::expected<void, DxfError> writeFile(
+        const model::Document& document,
+        const std::filesystem::path& filePath
+    ) override {
+        const ScratchFile scratch;
+        {
+            dxfRW writer{scratch.narrow().c_str()};
+            Emitter emitter{document, writer};
+            // AutoCAD 2007 ASCII: text is UTF-8, so Polish layer names survive.
+            if (!writer.write(&emitter, DRW::AC1021, false)) {
+                return fail("Nie można zapisać pliku DXF");
+            }
+        }
+        // dxfRW::write reports success even when it could not open the file.
+        std::error_code ec;
+        if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
+            return fail("Nie można utworzyć pliku tymczasowego DXF");
+        }
+        std::filesystem::copy_file(scratch.path(), filePath, std::filesystem::copy_options::overwrite_existing, ec);
+        if (ec) {
+            return fail("Nie można zapisać pliku: " + ec.message());
+        }
+        return {};
+    }
+};
+
+} // namespace
+
+std::unique_ptr<IDxfReader> makeDxfReader() {
+    return std::make_unique<LibDxfrwReader>();
+}
+
+std::unique_ptr<IDxfWriter> makeDxfWriter() {
+    return std::make_unique<LibDxfrwWriter>();
+}
+
 } // namespace opencad2d::io::dxf

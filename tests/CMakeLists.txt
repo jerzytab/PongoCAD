@@ -29,6 +29,7 @@ if(TARGET OpenCAD2D::ui)
     add_executable(opencad2d_ui_tests
         ui/main.cpp
         ui/test_canvas_render.cpp
+        ui/test_document_file.cpp
         ui/test_viewport.cpp
     )
     target_link_libraries(opencad2d_ui_tests
@@ -88,4 +89,29 @@ if(TARGET OpenCAD2D::ui)
     if(TARGET opencad2d_app)
         add_dependencies(opencad2d_ui_snapshot opencad2d_app)
     endif()
+endif()
+
+# File format tests (native JSON and DXF). Built with the GUI because the io
+# modules use Qt Core.
+if(TARGET OpenCAD2D::io_native)
+    add_executable(opencad2d_io_tests
+        io/native/test_native_serializer.cpp
+        io/dxf/test_aci_colors.cpp
+        io/dxf/test_dxf.cpp
+    )
+    target_link_libraries(opencad2d_io_tests
+        PRIVATE
+            OpenCAD2D::io_native
+            OpenCAD2D::io_dxf
+            Catch2::Catch2WithMain
+            opencad2d_warnings
+            opencad2d_sanitizers
+    )
+    set_target_properties(opencad2d_io_tests PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+    )
+    if(TARGET opencad2d_app)
+        add_dependencies(opencad2d_io_tests opencad2d_app)
+    endif()
+    catch_discover_tests(opencad2d_io_tests DISCOVERY_MODE PRE_TEST)
 endif()

@@ -6,8 +6,8 @@
 app
  └─► ui (Qt 6 Widgets)
       ├─► tools (C++23)
-      ├─► io_native (Qt 6 Core JSON)
-      └─► io_dxf (libdxfrw adapter)
+      ├─► io_native (Qt 6 Core JSON, format .mcad)
+      └─► io_dxf (adapter libdxfrw, ADR 0006)
            └─► core_snap / core_commands
                 └─► core_model
                      └─► core_index
@@ -40,3 +40,8 @@ Wszystkie moduły `core_*` oraz `tools` nie posiadają zależności od Qt, co gw
    - Tło, siatka, obiekty i zwykłe uchwyty pochodzą z pixmapy w cache. Jest rysowana od nowa tylko wtedy, gdy zmieni się rewizja dokumentu, zaznaczenia lub widoku albo rozmiar. Wszystko, co zależy od kursora, rysujemy co klatkę jako nakładkę.
    - Rysowane są tylko obiekty z `Viewport::visibleWorldBounds()`. Obiekty używają kosmetycznego pióra 1 px (szybka ścieżka QPainter).
    - `opencad2d_ui_benchmarks "[!benchmark]"` (build Release z GUI) mierzy czas klatki na 50 tys. obiektów.
+8. **Pliki** (ADR 0006):
+   - `.mcad` (JSON) zapisuje rysunek bez strat. DXF służy do wymiany z AutoCAD-em.
+   - Interfejs wybiera format po rozszerzeniu przez `ui::loadDrawing` / `ui::saveDrawing` (`DocumentFile.hpp`). Okno główne nie zna libdxfrw ani JSON.
+   - Wczytany dokument zastępuje bieżący w `MainWindow::replaceDocument`: czyści historię cofania, a płótno zapomina zaznaczenie i aktywne narzędzie.
+   - „Zmieniony” znaczy: rewizja dokumentu różni się od tej z ostatniego zapisu.

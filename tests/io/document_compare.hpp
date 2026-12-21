@@ -1,0 +1,138 @@
+#pragma once
+
+// Shared helpers for io round-trip tests: build a document that uses every
+// entity type and compare two documents field by field.
+
+#include <opencad2d/core/geometry/Primitives.hpp>
+#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <opencad2d/core/model/Document.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <type_traits>
+#include <variant>
+
+namespace opencad2d::test {
+
+using core::geometry::Angle;
+using core::geometry::Arc;
+using core::geometry::Circle;
+using core::geometry::isClose;
+using core::geometry::LineSegment;
+using core::geometry::Polyline;
+using core::geometry::PolylineVertex;
+using core::geometry::Vec2;
+using core::model::ColorRgb;
+using core::model::Document;
+using core::model::Entity;
+using core::model::Layer;
+
+inline bool samePoint(const Vec2& a, const Vec2& b, double eps) {
+    return isClose(a.x, b.x, eps) && isClose(a.y, b.y, eps);
+}
+
+inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model::EntityGeometry& b, double eps) {
+    if (a.index() != b.index()) {
+        return false;
+    }
+    return std::visit(
+        [&](const auto& lhs) {
+            using T = std::decay_t<decltype(lhs)>;
+            const auto& rhs = std::get<T>(b);
+            if constexpr (std::is_same_v<T, LineSegment>) {
+                return samePoint(lhs.start, rhs.start, eps) && samePoint(lhs.end, rhs.end, eps);
+            } else if constexpr (std::is_same_v<T, Circle>) {
+                return samePoint(lhs.center, rhs.center, eps) && isClose(lhs.radius, rhs.radius, eps);
+            } else if constexpr (std::is_same_v<T, Arc>) {
+                return samePoint(lhs.center, rhs.center, eps) && isClose(lhs.radius, rhs.radius, eps)
+                    && isClose(lhs.startPoint().x, rhs.startPoint().x, eps)
+                    && isClose(lhs.startPoint().y, rhs.startPoint().y, eps)
+                    && isClose(lhs.endPoint().x, rhs.endPoint().x, eps)
+                    && isClose(lhs.endPoint().y, rhs.endPoint().y, eps);
+            } else {
+                if (lhs.closed != rhs.closed || lhs.vertices.size() != rhs.vertices.size()) {
+                    return false;
+                }
+                for (std::size_t i = 0; i < lhs.vertices.size(); ++i) {
+                    if (!samePoint(lhs.vertices[i].position, rhs.vertices[i].position, eps)
+                        || !isClose(lhs.vertices[i].bulge, rhs.vertices[i].bulge, eps)) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        },
+        a
+    );
+}
+
+/// Layers by name, entities in order; ids are compared only when asked
+/// (DXF does not keep them).
+inline void requireSameDrawing(const Document& expected, const Document& actual, bool compareIds, double eps) {
+    REQUIRE(actual.layers().size() == expected.layers().size());
+    for (const Layer& layer : expected.layers()) {
+        const Layer* other = actual.findLayerByName(layer.name);
+        REQUIRE(other != nullptr);
+        CHECK(other->color.r == layer.color.r);
+        CHECK(other->color.g == layer.color.g);
+        CHECK(other->color.b == layer.color.b);
+        CHECK(other->visible == layer.visible);
+        CHECK(other->frozen == layer.frozen);
+        CHECK(other->locked == layer.locked);
+        if (compareIds) {
+            CHECK(other->id == layer.id);
+        }
+    }
+
+    REQUIRE(actual.entityCount() == expected.entityCount());
+    for (std::size_t i = 0; i < expected.entityCount(); ++i) {
+        const Entity& e = expected.entities()[i];
+        const Entity& a = actual.entities()[i];
+        INFO("entity #" << i);
+        CHECK(sameGeometry(e.geometry, a.geometry, eps));
+        CHECK(a.color == e.color);
+        CHECK(actual.findLayer(a.layerId)->name == expected.findLayer(e.layerId)->name);
+        if (compareIds) {
+            CHECK(a.id == e.id);
+        }
+    }
+}
+
+/// Every entity type, an explicit colour, layer flags, Polish characters,
+/// and a hole in the entity ids.
+inline Document makeSampleDrawing() {
+    Document doc;
+    const auto axes = doc.addLayer("Osie żółte", ColorRgb{255, 200, 0});
+    auto frozen = *doc.findLayer(doc.addLayer("Ukryta", ColorRgb{10, 20, 30}));
+    frozen.visible = false;
+    frozen.frozen = true;
+    frozen.locked = true;
+    REQUIRE(doc.updateLayer(frozen));
+
+    doc.addEntity(LineSegment{Vec2{0.0, 0.0}, Vec2{100.25, -3.125}});
+    const auto gap = doc.addEntity(LineSegment{Vec2{1.0, 1.0}, Vec2{2.0, 2.0}});
+    doc.addEntity(Circle{Vec2{50.0, 25.0}, 12.5}, axes);
+    doc.addEntity(
+        Arc{Vec2{-10.0, 5.0}, 7.0, Angle::fromDegrees(30.0), Angle::fromDegrees(300.0)},
+        frozen.id,
+        ColorRgb{0, 128, 255}
+    );
+    Polyline poly;
+    poly.vertices = {
+        PolylineVertex{Vec2{0.0, 0.0}, 0.0},
+        PolylineVertex{Vec2{10.0, 0.0}, 0.5},
+        PolylineVertex{Vec2{10.0, 10.0}, -0.25},
+        PolylineVertex{Vec2{0.0, 10.0}, 0.0},
+    };
+    poly.closed = true;
+    doc.addEntity(poly);
+    doc.addEntity(LineSegment{Vec2{0.1, 0.2}, Vec2{0.30000000000000004, 1e-12}});
+    REQUIRE(doc.removeEntity(gap).has_value());
+
+    doc.setActiveLayerId(axes);
+    doc.setActiveColor(ColorRgb{12, 34, 56});
+    return doc;
+}
+
+} // namespace opencad2d::test

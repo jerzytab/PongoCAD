@@ -39,6 +39,9 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <QDir>
+#include <QFileInfo>
+
 #include <optional>
 #include <utility>
 
@@ -530,20 +533,15 @@ void MainWindow::showApplicationMenu() {
     subHeaderLabel->setStyleSheet(QStringLiteral("font-size: 11px; color: #b4b8bf; margin-bottom: 6px;"));
     rightLayout->addWidget(subHeaderLabel);
 
-    const QStringList recentFiles{
-        QStringLiteral("2D Practice Drawings.dwg"),
-        QStringLiteral("AutoCAD_CWP.dwg"),
-        QStringLiteral("Floor Plan Sample.dwg"),
-        QStringLiteral("Data Extraction and Multileaders Sample.dwg"),
-        QStringLiteral("Assembly Sample.dwg")
-    };
+    const QStringList recentFiles = recentFiles_.paths();
 
     for (const QString& fileName : recentFiles) {
         auto* rowBtn = new QToolButton{rightCol};
         rowBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         rowBtn->setIcon(CadIcons::icon(CadIconId::DwgRef, 20));
         rowBtn->setIconSize(QSize{20, 20});
-        rowBtn->setText(QStringLiteral("  %1").arg(fileName));
+        rowBtn->setText(QStringLiteral("  %1").arg(QFileInfo{fileName}.fileName()));
+        rowBtn->setToolTip(QDir::toNativeSeparators(fileName));
         rowBtn->setFixedHeight(28);
         rowBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         rowBtn->setStyleSheet(QStringLiteral(
@@ -552,9 +550,7 @@ void MainWindow::showApplicationMenu() {
         ));
         connect(rowBtn, &QToolButton::clicked, popup, [this, popup, fileName]() {
             popup->close();
-            if (commandDock_) {
-                commandDock_->appendHistory(QStringLiteral("Polecenie: _OPEN %1").arg(fileName));
-            }
+            openDrawingFile(fileName);
         });
         rightLayout->addWidget(rowBtn);
     }
@@ -752,11 +748,8 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuPlik, QStringLiteral("&Wyślij..."), QStringLiteral("WYŚLIJ"));
     addMenuItem(menuPlik, QStringLiteral("Właściwoś&ci rysunku..."), QStringLiteral("WŁAŚCIWOŚCIRYS"), CadIconId::DrawingProps);
     menuPlik->addSeparator();
-    addMenuItem(menuPlik, QStringLiteral("&1 2D Practice Drawings.dwg"), QStringLiteral("OTWÓRZ"));
-    addMenuItem(menuPlik, QStringLiteral("&2 C:\\Users\\...\\AutoCAD_CWP.dwg"), QStringLiteral("OTWÓRZ"));
-    addMenuItem(menuPlik, QStringLiteral("&3 Floor Plan Sample.dwg"), QStringLiteral("OTWÓRZ"));
-    addMenuItem(menuPlik, QStringLiteral("&4 Data Extraction and Multileaders Sample.dwg"), QStringLiteral("OTWÓRZ"));
-    addMenuItem(menuPlik, QStringLiteral("&5 Assembly Sample.dwg"), QStringLiteral("OTWÓRZ"));
+    auto* recentMenu = menuPlik->addMenu(QStringLiteral("Ostatnie &rysunki"));
+    connect(recentMenu, &QMenu::aboutToShow, this, [this, recentMenu] { populateRecentFilesMenu(recentMenu); });
     menuPlik->addSeparator();
     auto* exitAction = addMenuItem(menuPlik, QStringLiteral("Zakoń&cz"), QStringLiteral("ZAKOŃCZ"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+Q")});
     connect(exitAction, &QAction::triggered, this, &QWidget::close);
@@ -1242,7 +1235,7 @@ void MainWindow::setupMenuBar() {
     menuOkno->addSeparator();
 
     auto* winGroup = new QActionGroup{menuOkno};
-    auto* winDoc1 = menuOkno->addAction(QStringLiteral("&1 2D Practice Drawings.dwg"));
+    auto* winDoc1 = menuOkno->addAction(QStringLiteral("&1 Rysunek"));
     winDoc1->setCheckable(true);
     winDoc1->setChecked(true);
     winGroup->addAction(winDoc1);

@@ -118,7 +118,7 @@ QString darkPopupMenuStyleSheet() {
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow{parent} {
-    setWindowTitle(QStringLiteral("MicroCAD  2D Practice Drawings.dwg"));
+
     resize(1440, 860);
     // The style sheet is application-wide: Theme::apply() in main().
 
@@ -138,6 +138,7 @@ MainWindow::MainWindow(QWidget* parent)
     setupMenuBar();
     setupStatusBar();
     registerCommandHandlers();
+    registerFileCommands();
     switchToDrawingTab(0);
 
     undoStack_.setChangeListener([this] { onDocumentChanged(); });
@@ -150,6 +151,7 @@ MainWindow::MainWindow(QWidget* parent)
 }
 
 void MainWindow::onDocumentChanged() {
+    updateDocumentTitle();
     refreshLayerControls();
     refreshColorControl();
     if (canvasWidget_) {
@@ -387,11 +389,7 @@ void MainWindow::switchToDrawingTab(int docIndex) {
         statusBar()->setVisible(true);
     }
 
-    if (activeDocTabIndex_ >= 0 && activeDocTabIndex_ < docTabNames_.size()) {
-        QString cleanName = docTabNames_[activeDocTabIndex_];
-        cleanName.remove(QLatin1Char('*'));
-        setWindowTitle(QStringLiteral("MicroCAD  %1.dwg").arg(cleanName));
-    }
+    updateDocumentTitle();
 }
 
 void MainWindow::switchToLayoutTab(int layoutIndex) {
@@ -565,10 +563,7 @@ void MainWindow::setupCentralWorkspace() {
     ));
     newDocPlus->setFixedSize(22, 22);
     newDocPlus->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 14px; border: none;"));
-    connect(newDocPlus, &QToolButton::clicked, this, [this]() {
-        switchToDrawingTab(0);
-        recordCommand(QStringLiteral("NOWY"));
-    });
+    connect(newDocPlus, &QToolButton::clicked, this, [this]() { recordCommand(QStringLiteral("NOWY")); });
     tabsLayout->addWidget(newDocPlus);
     tabsLayout->addStretch();
 

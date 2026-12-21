@@ -132,6 +132,14 @@ void CanvasWidget::setDocumentAndUndoStack(
     document_ = document;
     undoStack_ = undoStack;
     sceneCacheKey_.reset(); // another document may reuse the address and revision
+    // Selection, grips and tools refer to entity ids of the previous document.
+    tool_.reset();
+    awaitingToolSelection_ = false;
+    selection_.clear();
+    hoveredEntityId_.reset();
+    hoveredGrip_.reset();
+    activeGrip_.reset();
+    selectionBoxActive_ = false;
     update();
 }
 

@@ -2,22 +2,28 @@
 
 #include <opencad2d/core/commands/Command.hpp>
 #include <opencad2d/core/model/Document.hpp>
+#include <opencad2d/ui/DocumentFile.hpp>
 
 #include <QMainWindow>
 #include <QPoint>
 #include <QString>
 #include <QStringList>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
 #include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+class QCloseEvent;
 class QComboBox;
 class QDialog;
 class QLabel;
 class QLineEdit;
 class QMenu;
 class QStackedWidget;
+class QTimer;
 class QToolBar;
 class QToolButton;
 
@@ -34,6 +40,17 @@ public:
     ~MainWindow() override = default;
 
     [[nodiscard]] QMenu* createPopupMenu() override;
+
+    /// Opens a .mcad or .dxf drawing (after asking about unsaved changes).
+    bool openDrawingFile(const QString& path);
+    /// Offers to restore the autosave copy left by a session that did not
+    /// close normally. Called by main() once the window is shown.
+    void offerAutosaveRecovery();
+
+protected:
+    void closeEvent(QCloseEvent* event) override;
+
+public:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private slots:
@@ -87,6 +104,26 @@ private:
     void registerCommandHandlers();
     void appendHistory(const QString& line);
 
+    // Files (MainWindowFile.cpp)
+    void registerFileCommands();
+    void newDrawing();
+    void openDrawing();
+    bool saveDrawing();
+    bool saveDrawingAs();
+    bool saveDrawingTo(const std::filesystem::path& path);
+    /// false when the user cancels; true after saving or discarding.
+    [[nodiscard]] bool confirmDiscardChanges();
+    /// Puts a new document in place: clears undo, selection and view.
+    void replaceDocument(core::model::Document document, std::optional<std::filesystem::path> path);
+    [[nodiscard]] bool isDocumentModified() const noexcept;
+    [[nodiscard]] QString documentDisplayName() const;
+    void updateDocumentTitle();
+    void rememberRecentFile(const QString& path);
+    void populateRecentFilesMenu(QMenu* menu);
+    void autosave();
+    [[nodiscard]] static std::filesystem::path autosavePath();
+    void discardAutosave();
+
     void registerToolAction(
         QToolBar* toolbar,
         int iconId,
@@ -108,11 +145,7 @@ private:
     QWidget* drawingPageWidget_{nullptr};
     QToolButton* startTabBtn_{nullptr};
     std::vector<QToolButton*> docTabButtons_{};
-    QStringList docTabNames_{
-        QStringLiteral("2D Practice Drawings*"),
-        QStringLiteral("Rysunek2*"),
-        QStringLiteral("Rysunek3")
-    };
+    QStringList docTabNames_{QStringLiteral("Rysunek1")};
     int activeDocTabIndex_{0};
     int activeLayoutTabIndex_{0};
     std::vector<QToolButton*> layoutTabButtons_{};
@@ -124,6 +157,13 @@ private:
 
     core::model::Document document_{};
     core::commands::UndoStack undoStack_{};
+    /// Where the drawing is saved; empty for a new, never saved drawing.
+    std::optional<std::filesystem::path> filePath_{};
+    std::uint64_t savedRevision_{0};
+    std::uint64_t autosavedRevision_{0};
+    int untitledNumber_{1};
+    RecentFiles recentFiles_{};
+    QTimer* autosaveTimer_{nullptr};
     std::unordered_map<std::string, std::function<void()>> commandHandlers_{};
     CanvasWidget* canvasWidget_{nullptr};
     CommandLineDock* commandDock_{nullptr};

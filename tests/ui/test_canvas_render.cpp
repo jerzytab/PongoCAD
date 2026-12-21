@@ -127,3 +127,17 @@ TEST_CASE("Canvas scene cache is dropped when the document is replaced", "[ui][r
     CHECK(cached.render() != firstImage);
     CHECK(cached.render() == second->freshRender(false));
 }
+
+TEST_CASE("Replacing the document forgets the old selection and tool", "[ui][render]") {
+    Fixture first;
+    TestCanvas canvas{first.doc, first.undo};
+    canvas.canvas.selectAll();
+    canvas.canvas.startDrawTool(opencad2d::ui::ActiveDrawTool::Line);
+    REQUIRE_FALSE(canvas.canvas.selectedEntityIds().empty());
+
+    Fixture second;
+    canvas.canvas.setDocumentAndUndoStack(&second.doc, &second.undo);
+
+    CHECK(canvas.canvas.selectedEntityIds().empty());
+    CHECK(canvas.canvas.activeDrawTool() == opencad2d::ui::ActiveDrawTool::None);
+}

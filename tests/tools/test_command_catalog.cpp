@@ -66,3 +66,21 @@ TEST_CASE("Command suggestions prefer prefixes and respect the limit", "[tools][
         CHECK(info->name != "COFNIJ");
     }
 }
+
+TEST_CASE("File commands answer to Polish and AutoCAD names", "[tools][commands]") {
+    const auto commands = standardCommands();
+    const auto canonical = [&](std::string_view typed) {
+        const auto* info = findCommand(commands, typed);
+        return info != nullptr ? info->name : std::string_view{};
+    };
+
+    CHECK(canonical("NOWY") == "NOWY");
+    CHECK(canonical("NEW") == "NOWY");
+    CHECK(canonical("OTWÓRZ") == "OTWÓRZ");
+    CHECK(canonical("OPEN") == "OTWÓRZ");
+    CHECK(canonical("ZAPISZ") == "ZAPISZ");
+    CHECK(canonical("QSAVE") == "ZAPISZ");
+    CHECK(canonical("SAVE") == "ZAPISZ");
+    CHECK(canonical("ZAPISZJAKO") == "ZAPISZJAKO");
+    CHECK(canonical("SAVEAS") == "ZAPISZJAKO");
+}
