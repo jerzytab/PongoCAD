@@ -219,128 +219,47 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
     painter.restore();
 }
 
-void CanvasWidget::drawPaperSpace(QPainter& painter) const {
-    painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, false);
-
-    const double w = static_cast<double>(width());
-    const double h = static_cast<double>(height());
-
-    // 1. Medium-grey Paper Space pasteboard background (Screenshot: #868a91)
+void CanvasWidget::drawSheet(QPainter& painter) const {
     painter.fillRect(rect(), QColor{0x86, 0x8a, 0x91});
-
-    if (w <= 0.0 || h <= 0.0) {
-        painter.restore();
+    const auto* layout = document_ != nullptr ? document_->findLayout(space_) : nullptr;
+    if (layout == nullptr) {
         return;
     }
-
-    // 2. White Paper Sheet (centered slightly left as in AutoCAD Layout1 screenshot, zoomable/pannable)
-    const double basePaperH = std::max(180.0, h * 0.905);
-    const double basePaperW = basePaperH * 1.345;
-    const double paperW = std::round(basePaperW * paperZoomFactor_);
-    const double paperH = std::round(basePaperH * paperZoomFactor_);
-
-    const double centerScreenX = w * 0.408 + paperPanOffset_.x;
-    const double centerScreenY = h * 0.495 + paperPanOffset_.y;
-    const double paperLeft = std::round(centerScreenX - paperW * 0.5);
-    const double paperTop = std::round(centerScreenY - paperH * 0.5);
-    const QRectF paperRect{paperLeft, paperTop, paperW, paperH};
-
-    // Subtle drop shadow behind the white paper sheet
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor{0x4e, 0x51, 0x57, 140});
-    painter.drawRect(paperRect.translated(4.0, 4.0));
-    painter.setBrush(QColor{0x5a, 0x5d, 0x63, 100});
-    painter.drawRect(paperRect.translated(2.0, 2.0));
-
-    // White sheet fill
-    painter.setPen(QPen{QColor{0x5a, 0x5d, 0x63}, 1.0});
-    painter.setBrush(QColor{0xff, 0xff, 0xff});
-    painter.drawRect(paperRect);
-
-    // 3. Dashed Printable Area Margin inside the paper sheet
-    const double marginX = std::round(paperW * 0.066);
-    const double marginY = std::round(paperH * 0.056);
-    const QRectF printableRect{
-        paperLeft + marginX,
-        paperTop + marginY,
-        paperW - 2.0 * marginX,
-        paperH - 2.0 * marginY
+    const auto onScreen = [this](const core::geometry::BoundingBox& box) {
+        return QRectF{worldToScreen(box.min), worldToScreen(box.max)}.normalized();
     };
-    QPen dashPen{QColor{0x86, 0x8a, 0x91}, 1.0, Qt::DashLine};
-    dashPen.setDashPattern({4.0, 4.0});
-    painter.setPen(dashPen);
-    painter.setBrush(Qt::NoBrush);
-    painter.drawRect(printableRect);
-
-    // 4. Inner Viewport (Rzutnia) with 35x25 (7x5 major) CAD grid + Red Y and Green X axes
-    const double vpInsetX = std::round(paperW * 0.155);
-    const double vpInsetY = std::round(paperH * 0.132);
-    const double vpLeft = paperLeft + vpInsetX;
-    const double vpTop = paperTop + vpInsetY;
-    const double vpW = std::round(paperW - 2.0 * vpInsetX);
-    const double vpH = std::round(paperH - 2.0 * vpInsetY);
-    const QRectF viewportRect{vpLeft, vpTop, vpW, vpH};
-
-    if (gridVisible_ && vpW > 20.0 && vpH > 20.0) {
-        constexpr int kMinorCols = 35; // 7 major columns * 5 minor subdivisions
-        constexpr int kMinorRows = 25; // 5 major rows * 5 minor subdivisions
-        const double stepX = vpW / static_cast<double>(kMinorCols);
-        const double stepY = vpH / static_cast<double>(kMinorRows);
-
-        // Minor grid lines
-        painter.setPen(QPen{QColor{0xdf, 0xe1, 0xe5}, 1.0});
-        for (int col = 1; col < kMinorCols; ++col) {
-            if (col % 5 == 0) {
-                continue;
-            }
-            const double gx = std::round(vpLeft + static_cast<double>(col) * stepX);
-            painter.drawLine(QPointF{gx, vpTop}, QPointF{gx, vpTop + vpH});
-        }
-        for (int row = 1; row < kMinorRows; ++row) {
-            if (row % 5 == 0) {
-                continue;
-            }
-            const double gy = std::round(vpTop + static_cast<double>(row) * stepY);
-            painter.drawLine(QPointF{vpLeft, gy}, QPointF{vpLeft + vpW, gy});
-        }
-
-        // Major grid lines (every 5th line)
-        painter.setPen(QPen{QColor{0xb4, 0xb8, 0xbf}, 1.0});
-        for (int col = 5; col < kMinorCols; col += 5) {
-            if (col == 5) {
-                continue; // Drawn as Red vertical axis below
-            }
-            const double gx = std::round(vpLeft + static_cast<double>(col) * stepX);
-            painter.drawLine(QPointF{gx, vpTop}, QPointF{gx, vpTop + vpH});
-        }
-        for (int row = 5; row < kMinorRows; row += 5) {
-            const double gy = std::round(vpTop + static_cast<double>(row) * stepY);
-            painter.drawLine(QPointF{vpLeft, gy}, QPointF{vpLeft + vpW, gy});
-        }
-
-        // Red vertical axis at 1st major column (col = 5) inside viewport (1:1 as in Screenshot!)
-        const double redAxisX = std::round(vpLeft + 5.0 * stepX);
-        painter.setPen(QPen{QColor{0xb8, 0x4a, 0x4a}, 1.0});
-        painter.drawLine(QPointF{redAxisX, vpTop}, QPointF{redAxisX, vpTop + vpH});
-
-        // Viewport dark border (top, left, right, and bottom-left segment before redAxisX)
-        painter.setPen(QPen{QColor{0x2b, 0x2d, 0x30}, 1.0});
-        painter.drawLine(QPointF{vpLeft, vpTop}, QPointF{vpLeft + vpW, vpTop});
-        painter.drawLine(QPointF{vpLeft, vpTop}, QPointF{vpLeft, vpTop + vpH});
-        painter.drawLine(QPointF{vpLeft + vpW, vpTop}, QPointF{vpLeft + vpW, vpTop + vpH});
-        painter.drawLine(QPointF{vpLeft, vpTop + vpH}, QPointF{redAxisX, vpTop + vpH});
-
-        // Green horizontal axis along bottom of viewport from redAxisX to right edge
-        painter.setPen(QPen{QColor{0x3d, 0x99, 0x4b}, 1.2});
-        painter.drawLine(QPointF{redAxisX, vpTop + vpH}, QPointF{vpLeft + vpW, vpTop + vpH});
-    } else {
-        painter.setPen(QPen{QColor{0x2b, 0x2d, 0x30}, 1.0});
-        painter.setBrush(Qt::NoBrush);
-        painter.drawRect(viewportRect);
+    const QRectF sheet = onScreen(layout->sheet());
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, false);
+    painter.fillRect(sheet.translated(4.0, 4.0), QColor{0x4e, 0x51, 0x57, 140});
+    painter.fillRect(sheet, Qt::white);
+    painter.setPen(QPen{QColor{0x5a, 0x5d, 0x63}, 1.0});
+    painter.drawRect(sheet);
+    if (layout->margin > 0.0) {
+        QPen dashed{QColor{0xb4, 0xb8, 0xbf}, 1.0, Qt::DashLine};
+        dashed.setDashPattern({4.0, 4.0});
+        painter.setPen(dashed);
+        painter.drawRect(onScreen(layout->printable()));
     }
-
     painter.restore();
+}
+
+void CanvasWidget::drawActiveView(QPainter& painter) const {
+    if (!activeView_) {
+        return;
+    }
+    const auto& view = std::get<core::model::SheetView>(activeView_->geometry);
+    const auto frame = view.boundingBox();
+    const QRectF onScreen = QRectF{worldToScreen(frame.min), worldToScreen(frame.max)}.normalized();
+    painter.save();
+    painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 3.0});
+    painter.setBrush(Qt::NoBrush);
+    painter.drawRect(onScreen);
+    painter.restore();
+    drawDimensionBadge(
+        painter, onScreen.topLeft() + QPointF{8.0, 8.0},
+        QStringLiteral("Skala %1").arg(QString::fromStdString(core::model::scaleText(view.scale))), true
+    );
 }
 
 void CanvasWidget::drawPaperSpaceUcsIcon(QPainter& painter) const {
@@ -391,7 +310,7 @@ void CanvasWidget::drawCrosshair(QPainter& painter) const {
     const double armLen = 48.0;
     const double pickboxHalf = 4.0;
 
-    const QColor crosshairColor = paperSpaceMode_
+    const QColor crosshairColor = isPaperSpace()
         ? QColor{0x1e, 0x1f, 0x22}
         : QColor{0xe6, 0xeb, 0xf2};
     painter.setPen(QPen{crosshairColor, 1.0});

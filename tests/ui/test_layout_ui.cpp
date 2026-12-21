@@ -1,0 +1,279 @@
+#include <opencad2d/core/commands/Command.hpp>
+#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <opencad2d/ui/CanvasWidget.hpp>
+#include <opencad2d/ui/MainWindow.hpp>
+#include <opencad2d/ui/PageSetupDialog.hpp>
+#include <opencad2d/ui/Plot.hpp>
+#include <opencad2d/ui/PlotDialog.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
+#include <QFile>
+#include <QImage>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPushButton>
+#include <QResizeEvent>
+#include <QTemporaryDir>
+#include <QToolButton>
+#include <QWheelEvent>
+
+#include <variant>
+
+namespace geo = opencad2d::core::geometry;
+namespace model = opencad2d::core::model;
+namespace commands = opencad2d::core::commands;
+using namespace opencad2d::ui;
+
+namespace {
+
+/// A 1000 x 500 rectangle with a red cross line, seen on an A4 sheet at 1:5.
+struct Sheet {
+    model::Document doc;
+    commands::UndoStack undo;
+    CanvasWidget canvas;
+    model::SpaceId space;
+
+    Sheet() {
+        doc.addEntity(geo::Polyline::makeRectangle({0.0, 0.0}, {1000.0, 500.0}));
+        doc.addEntity(geo::LineSegment{{0.0, 250.0}, {1000.0, 250.0}}, std::nullopt, model::ColorRgb{255, 0, 0});
+        const auto layout = doc.makeLayout();
+        space = layout.id;
+        undo.executeAndPush(commands::addLayout(doc, layout), doc);
+        canvas.setDocumentAndUndoStack(&doc, &undo);
+        canvas.resize(800, 600);
+        QResizeEvent resize{QSize{800, 600}, QSize{}};
+        QCoreApplication::sendEvent(&canvas, &resize);
+        canvas.showSpace(space);
+    }
+    [[nodiscard]] const model::SheetView& view() const {
+        return std::get<model::SheetView>(doc.entities().back().geometry);
+    }
+    QColor pixelAt(const geo::Vec2& onSheet) {
+        QImage image{800, 600, QImage::Format_ARGB32_Premultiplied};
+        canvas.render(&image);
+        return image.pixelColor(canvas.worldToScreen(onSheet).toPoint());
+    }
+    void press(const geo::Vec2& onSheet, QEvent::Type type = QEvent::MouseButtonPress) {
+        const QPointF at = canvas.worldToScreen(onSheet);
+        QMouseEvent event{type, at, at, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+        QCoreApplication::sendEvent(&canvas, &event);
+    }
+    void wheel(const geo::Vec2& onSheet, int delta) {
+        const QPointF at = canvas.worldToScreen(onSheet);
+        QWheelEvent event{at, at, {}, {0, delta}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false};
+        QCoreApplication::sendEvent(&canvas, &event);
+    }
+    void escape() {
+        QKeyEvent key{QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier};
+        QCoreApplication::sendEvent(&canvas, &key);
+    }
+};
+
+/// Also a thin line blended with the paper.
+bool isRed(const QColor& c) { return c.red() > 200 && c.red() > c.green() + 60 && c.red() > c.blue() + 60; }
+
+QImage printed(const model::Document& doc, const PlotPage& page, double pixelsPerMm) {
+    QImage image{
+        qRound(page.layout.width * pixelsPerMm), qRound(page.layout.height * pixelsPerMm), QImage::Format_ARGB32_Premultiplied
+    };
+    image.fill(Qt::white);
+    QPainter painter{&image};
+    paintPage(painter, doc, page, pixelsPerMm);
+    return image;
+}
+
+} // namespace
+
+TEST_CASE("A layout shows the sheet with the model in its view", "[ui][layout]") {
+    Sheet s;
+    CHECK(s.canvas.isPaperSpace());
+    CHECK(s.pixelAt({3.0, 3.0}) == QColor{Qt::white}); // paper
+    CHECK(s.pixelAt({-10.0, 100.0}) != QColor{Qt::white}); // the table under it
+    CHECK(isRed(s.pixelAt(s.view().toSheet({300.0, 250.0}))));
+    CHECK(s.canvas.selectedEntityIds().empty());
+    s.canvas.selectAll();
+    CHECK(s.canvas.selectedEntityIds().size() == 1); // only what lies on the sheet
+
+    s.canvas.showSpace(model::SpaceId::model());
+    CHECK_FALSE(s.canvas.isPaperSpace());
+    CHECK(s.canvas.selectedEntityIds().empty());
+    CHECK(s.doc.currentSpace().isModel());
+}
+
+TEST_CASE("Each space keeps its own zoom", "[ui][layout]") {
+    Sheet s;
+    s.wheel({50.0, 50.0}, 120);
+    const auto corner = s.canvas.screenToWorld({0.0, 0.0});
+    s.canvas.showSpace(model::SpaceId::model());
+    CHECK_FALSE(geo::areClose(s.canvas.screenToWorld({0.0, 0.0}), corner));
+    s.canvas.showSpace(s.space);
+    CHECK(geo::areClose(s.canvas.screenToWorld({0.0, 0.0}), corner));
+}
+
+TEST_CASE("Double click in a view lets the wheel change its scale in one undo step", "[ui][layout]") {
+    Sheet s;
+    const auto before = s.view();
+    const geo::Vec2 cursor{100.0, 90.0};
+    const auto corner = s.canvas.screenToWorld({0.0, 0.0});
+    s.press(cursor);
+    s.press(cursor, QEvent::MouseButtonDblClick);
+    REQUIRE(s.canvas.isInSheetView());
+    s.wheel(cursor, 120);
+    s.wheel(cursor, 120);
+    s.canvas.panByScreenDelta(0.0, 0.0);
+    CHECK(geo::isClose(s.view().scale, before.scale)); // not yet in the drawing
+    s.escape();
+    CHECK_FALSE(s.canvas.isInSheetView());
+    CHECK(geo::isClose(s.view().scale, before.scale * 1.18 * 1.18));
+    CHECK(geo::areClose(s.view().toModel(cursor), before.toModel(cursor), 1e-6)); // zoomed at the cursor
+    CHECK(geo::areClose(s.canvas.screenToWorld({0.0, 0.0}), corner));             // the sheet did not move
+
+    s.undo.undo(s.doc);
+    CHECK(geo::isClose(s.view().scale, before.scale));
+
+    s.press(cursor, QEvent::MouseButtonDblClick);
+    s.press({-20.0, -5.0}); // outside: leaves, changes nothing
+    CHECK_FALSE(s.canvas.isInSheetView());
+    CHECK(geo::isClose(s.view().scale, before.scale));
+    CHECK_FALSE(s.undo.undoDescription() == std::string_view{"Widok w rzutni"});
+}
+
+TEST_CASE("Undoing the layout returns to the model", "[ui][layout]") {
+    Sheet s;
+    s.press({100.0, 90.0}, QEvent::MouseButtonDblClick);
+    REQUIRE(s.canvas.isInSheetView());
+    s.undo.undo(s.doc);
+    s.canvas.syncWithDocument();
+    CHECK_FALSE(s.canvas.isPaperSpace());
+    CHECK_FALSE(s.canvas.isInSheetView());
+}
+
+TEST_CASE("Printing keeps the scale, turns white black and leaves out the frame", "[ui][layout][plot]") {
+    Sheet s;
+    const auto& layout = s.doc.layouts().front();
+    constexpr double kPixelsPerMm = 10.0;
+    const auto image = printed(s.doc, {layout, std::nullopt}, kPixelsPerMm);
+    const auto pixel = [&](const geo::Vec2& onSheet) {
+        return image.pixelColor(
+            static_cast<int>(onSheet.x * kPixelsPerMm), static_cast<int>((layout.height - onSheet.y) * kPixelsPerMm)
+        );
+    };
+    CHECK(pixel(s.view().toSheet({0.0, 100.0})).lightness() < 60); // the white rectangle
+    CHECK(isRed(pixel(s.view().toSheet({300.0, 250.0}))));
+    const auto frame = s.view().boundingBox();
+    CHECK(pixel({frame.min.x, frame.center().y + 3.0}) == QColor{Qt::white});
+
+    auto black = layout;
+    black.monochrome = true;
+    const auto mono = printed(s.doc, {black, std::nullopt}, kPixelsPerMm);
+    const auto at = s.view().toSheet({300.0, 250.0});
+    CHECK(mono.pixelColor(static_cast<int>(at.x * 10.0), static_cast<int>((layout.height - at.y) * 10.0)).lightness() < 60);
+}
+
+TEST_CASE("The model prints without a layout, fitted or at a scale", "[ui][layout][plot]") {
+    Sheet s;
+    const auto fitted = modelPage(s.doc, model::Layout{}, std::nullopt);
+    REQUIRE(fitted.model.has_value());
+    CHECK(geo::isClose(fitted.model->scale, 277.0 / 1000.0));
+    const auto scaled = modelPage(s.doc, model::Layout{}, 0.1);
+    CHECK(geo::isClose(scaled.model->scale, 0.1));
+    CHECK(isRed(printed(s.doc, fitted, 10.0).pixelColor(1000, 1050)));
+}
+
+TEST_CASE("PDF files have the size of the sheet", "[ui][layout][plot]") {
+    Sheet s;
+    QTemporaryDir folder;
+    const QString path = folder.filePath(QStringLiteral("układ.pdf"));
+    REQUIRE(writePdf(path, s.doc, {s.doc.layouts().front(), std::nullopt}).has_value());
+    QFile file{path};
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    const auto bytes = file.readAll();
+    CHECK(bytes.startsWith("%PDF"));
+    // A4 landscape in points.
+    const auto box = bytes.mid(bytes.indexOf("/MediaBox"), 60);
+    INFO(box.toStdString());
+    CHECK((box.contains("842") || box.contains("841.")));
+    CHECK((box.contains("595")));
+
+    CHECK_FALSE(writePdf(folder.filePath(QStringLiteral("nie/ma.pdf")), s.doc, {s.doc.layouts().front(), std::nullopt}).has_value());
+}
+
+TEST_CASE("Page setup refuses taken names and margins without a sheet", "[ui][layout]") {
+    model::Layout layout;
+    layout.name = "Układ1";
+    PageSetupDialog dialog{layout, {QStringLiteral("Rzut")}};
+    auto* ok = dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
+    auto* name = dialog.findChild<QLineEdit*>(QStringLiteral("layoutName"));
+    CHECK(ok->isEnabled());
+    CHECK(dialog.layout() == layout);
+    for (const char* wrong : {"rzut", "", "Model", "a/b"}) {
+        name->setText(QString::fromUtf8(wrong));
+        CHECK_FALSE(ok->isEnabled());
+    }
+    name->setText(QStringLiteral("Przekrój"));
+    CHECK(ok->isEnabled());
+
+    dialog.findChild<QComboBox*>(QStringLiteral("sheetPaper"))->setCurrentIndex(1); // A3
+    dialog.findChild<QComboBox*>(QStringLiteral("sheetOrientation"))->setCurrentIndex(1);
+    CHECK(geo::isClose(dialog.layout().width, 297.0));
+    CHECK(geo::isClose(dialog.layout().height, 420.0));
+    dialog.findChild<QDoubleSpinBox*>(QStringLiteral("sheetMargin"))->setValue(150.0);
+    CHECK_FALSE(ok->isEnabled());
+}
+
+TEST_CASE("The print dialog previews the page", "[ui][layout][plot]") {
+    Sheet s;
+    PlotDialog dialog{s.doc, model::Layout{}, true, true};
+    CHECK(dialog.printerName().isEmpty());
+    CHECK_FALSE(dialog.findChild<QLabel*>(QStringLiteral("plotPreview"))->pixmap().isNull());
+    auto* summary = dialog.findChild<QLabel*>(QStringLiteral("plotSummary"));
+    CHECK_FALSE(summary->text().contains(QStringLiteral("nie mieści")));
+    auto* scale = dialog.findChild<QComboBox*>(QStringLiteral("plotScale"));
+    scale->setCurrentIndex(scale->findText(QStringLiteral("1:1")));
+    CHECK(geo::isClose(dialog.page().model->scale, 1.0));
+    CHECK(summary->text().contains(QStringLiteral("nie mieści")));
+
+    const PlotDialog ofLayout{s.doc, s.doc.layouts().front(), false, true};
+    CHECK_FALSE(ofLayout.page().model.has_value());
+    CHECK(ofLayout.findChild<QComboBox*>(QStringLiteral("plotScale")) == nullptr);
+}
+
+TEST_CASE("Tabs follow the layouts of the drawing", "[ui][layout]") {
+    MainWindow window;
+    auto* canvas = window.findChild<CanvasWidget*>();
+    auto* add = window.findChild<QToolButton*>(QStringLiteral("addLayoutTab"));
+    REQUIRE(canvas != nullptr);
+    REQUIRE(add != nullptr);
+    const auto tab = [&](int i) { return window.findChild<QToolButton*>(QStringLiteral("layoutTab%1").arg(i)); };
+    REQUIRE(tab(0) != nullptr);
+    CHECK(tab(1) == nullptr);
+
+    add->click();
+    REQUIRE(tab(1) != nullptr);
+    CHECK(tab(1)->text() == QStringLiteral("Układ1"));
+    CHECK(canvas->isPaperSpace());
+    add->click();
+    REQUIRE(tab(2) != nullptr);
+    tab(0)->click();
+    CHECK_FALSE(canvas->isPaperSpace());
+    tab(2)->click();
+    CHECK(canvas->isPaperSpace());
+}
+
+TEST_CASE("Fitting to the sheet does not cut the lines at the edge", "[ui][layout][plot]") {
+    model::Document doc;
+    doc.addEntity(geo::Polyline::makeRectangle({0.0, 0.0}, {2770.0, 1000.0}));
+    const auto image = printed(doc, modelPage(doc, model::Layout{}, std::nullopt), 20.0);
+    // The 0.25 mm line lies around x = 10 mm: 5 pixels, half of them outside the margin.
+    CHECK(image.pixelColor(198, 2100).lightness() < 60);
+    CHECK(image.pixelColor(201, 2100).lightness() < 60);
+    CHECK(image.pixelColor(190, 2100) == QColor{Qt::white});
+}

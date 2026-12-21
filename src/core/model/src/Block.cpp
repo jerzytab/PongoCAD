@@ -110,6 +110,8 @@ std::optional<EntityGeometry> stretchGeometry(const EntityGeometry& geom, double
                 out.height *= up;
                 out.setWidthFactor(item.shownWidthFactor() * along.length() / up);
                 return out;
+            } else if constexpr (std::is_same_v<T, SheetView>) {
+                return item; // never inside a block
             } else {
                 static_assert(std::is_same_v<T, Insert>);
                 const auto along = geo::Vec2::fromPolar(1.0, item.rotation);
@@ -209,6 +211,7 @@ BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Ent
     std::uint64_t id = 1;
     for (auto& entity : block->entities) {
         entity.id = EntityId{id++};
+        entity.space = {};
         std::size_t parts = 1;
         if (const auto* insert = std::get_if<Insert>(&entity.geometry); insert != nullptr && insert->block) {
             parts = insert->block->partCount;
@@ -237,7 +240,7 @@ std::vector<Entity> partsOf(const Entity& entity) {
     const bool scaled = !geo::isClose(std::abs(insert->scaleX), 1.0) || !geo::isClose(std::abs(insert->scaleY), 1.0);
     const auto add = [&](const Entity& part, const EntityGeometry& geometry) {
         Entity copy{part.id, part.layerId, part.color, *placed(geometry, *insert),
-                    part.linetype, part.lineweight, part.linetypeScale};
+                    part.linetype, part.lineweight, part.linetypeScale, {}};
         takeLook(copy, entity);
         out.push_back(std::move(copy));
     };

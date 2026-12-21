@@ -4,10 +4,15 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
+#include <sstream>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace {
 
@@ -405,4 +410,113 @@ TEST_CASE("DXF inserts without a usable block are reported", "[io][dxf][block]")
     CHECK(result.document.entityCount() == 1);
     CHECK(result.document.findBlock("PETLA")->entities.size() == 1);
     CHECK(result.report.skippedByType.at("INSERT (brak bloku)") == 2);
+}
+
+namespace {
+
+std::string dxfText(std::initializer_list<const char*> lines) {
+    std::string text;
+    for (const char* line : lines) {
+        text += line;
+        text += '\n';
+    }
+    return text;
+}
+
+std::size_t count(const std::string& text, std::string_view what) {
+    std::size_t n = 0;
+    for (auto at = text.find(what); at != std::string::npos; at = text.find(what, at + 1)) {
+        ++n;
+    }
+    return n;
+}
+
+} // namespace
+
+TEST_CASE("DXF files describe layouts the way AutoCAD expects", "[io][dxf][layout]") {
+    const auto path = tempPath(u8"uklady.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(makeSampleDrawing(), path).has_value());
+    std::ifstream in{path, std::ios::binary};
+    std::string text{std::istreambuf_iterator<char>{in}, {}};
+    in.close();
+    std::filesystem::remove(path);
+    std::erase(text, '\r');
+
+    CHECK(count(text, "\nACAD_LAYOUT\n") == 1);
+    CHECK(count(text, "\nAcDbLayout\n") == 3); // the model and two sheets
+    CHECK(count(text, "\nVIEWPORT\n") >= 5);   // each sheet has one for itself
+    CHECK(text.contains("\n*Paper_Space0\n"));
+    // Every handle belongs to one object, below the next free one.
+    std::vector<unsigned long long> handles;
+    std::istringstream lines{text};
+    std::string code;
+    std::string value;
+    std::string record;
+    unsigned long long next = 0;
+    while (std::getline(lines, code) && std::getline(lines, value)) {
+        const auto group = std::stoi(code);
+        if (group == 0) {
+            record = value;
+        } else if (group == 5 && record == "SECTION") {
+            next = std::stoull(value, nullptr, 16);
+        } else if (group == 5 || (group == 105 && record == "DIMSTYLE")) {
+            handles.push_back(std::stoull(value, nullptr, 16));
+        }
+    }
+    std::ranges::sort(handles);
+    CHECK(std::ranges::adjacent_find(handles) == handles.end());
+    REQUIRE_FALSE(handles.empty());
+    CHECK(next > handles.back());
+}
+
+TEST_CASE("DXF layouts written by other programs", "[io][dxf][layout]") {
+    // A4 landscape fed in portrait, inches, margins; one plain and one 3D view.
+    const auto path = tempPath(u8"obcy_uklad.dxf");
+    writeText(path, dxfText({
+        "0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1021", "0", "ENDSEC",
+        "0", "SECTION", "2", "TABLES",
+        "0", "TABLE", "2", "BLOCK_RECORD", "70", "1",
+        "0", "BLOCK_RECORD", "5", "1B", "100", "AcDbSymbolTableRecord", "100", "AcDbBlockTableRecord", "2", "*Paper_Space",
+        "0", "ENDTAB", "0", "ENDSEC",
+        "0", "SECTION", "2", "ENTITIES",
+        "0", "LINE", "5", "50", "100", "AcDbEntity", "67", "1", "8", "0", "100", "AcDbLine",
+        "10", "0.0", "20", "0.0", "30", "0.0", "11", "1.0", "21", "0.0", "31", "0.0",
+        "0", "VIEWPORT", "5", "51", "100", "AcDbEntity", "67", "1", "8", "0", "100", "AcDbViewport",
+        "10", "5", "20", "4", "30", "0", "40", "10", "41", "8", "68", "1", "69", "1", "12", "5", "22", "4",
+        "16", "0", "26", "0", "36", "1", "17", "0", "27", "0", "37", "0", "45", "8", "51", "0",
+        "0", "VIEWPORT", "5", "52", "100", "AcDbEntity", "67", "1", "8", "0", "100", "AcDbViewport",
+        "10", "5", "20", "4", "30", "0", "40", "6", "41", "4", "68", "2", "69", "2", "12", "100", "22", "50",
+        "16", "0", "26", "0", "36", "1", "17", "10", "27", "0", "37", "0", "45", "200", "51", "0",
+        "0", "VIEWPORT", "5", "53", "100", "AcDbEntity", "67", "1", "8", "0", "100", "AcDbViewport",
+        "10", "5", "20", "4", "30", "0", "40", "1", "41", "1", "68", "3", "69", "3", "12", "0", "22", "0",
+        "16", "1", "26", "-1", "36", "1", "17", "0", "27", "0", "37", "0", "45", "10", "51", "0",
+        "0", "ENDSEC",
+        "0", "SECTION", "2", "OBJECTS",
+        "0", "LAYOUT", "5", "60", "330", "1A", "100", "AcDbPlotSettings",
+        "40", "5", "41", "7", "42", "6", "43", "8", "44", "210", "45", "297", "72", "0", "73", "1", "7", "monochrome.ctb",
+        "100", "AcDbLayout", "1", "Arkusz", "71", "1", "330", "1B",
+        "0", "ENDSEC", "0", "EOF",
+    }));
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    const auto& doc = imported->document;
+
+    REQUIRE(doc.layouts().size() == 1);
+    const auto& layout = doc.layouts().front();
+    CHECK(layout.name == "Arkusz");
+    CHECK(isClose(layout.width, 297.0));
+    CHECK(isClose(layout.height, 210.0));
+    CHECK(layout.monochrome);
+    REQUIRE(doc.entityCount() == 2);
+    CHECK(doc.computeExtents(opencad2d::core::model::SpaceId::model()).isValid() == false);
+    const auto& line = std::get<LineSegment>(doc.entities()[0].geometry);
+    // Turned a quarter counter-clockwise: its left edge is at the bottom of the paper.
+    CHECK(samePoint(line.start, {7.0, 6.0}, 1e-9));
+    CHECK(isClose(line.length(), 25.4));
+    const auto& view = std::get<opencad2d::core::model::SheetView>(doc.entities()[1].geometry);
+    CHECK(isClose(view.width, 6 * 25.4));
+    CHECK(samePoint(view.viewCenter, {110.0, 50.0}, 1e-9));
+    CHECK(isClose(view.scale, 4 * 25.4 / 200.0));
+    CHECK_FALSE(imported->report.skippedByType.empty()); // the 3D view
 }

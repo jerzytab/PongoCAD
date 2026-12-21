@@ -51,6 +51,9 @@ std::vector<EntityGeometry> edgesFor(
     } else {
         // EXTEND looks as far as the drawing goes.
         for (const auto& entity : document.entities()) {
+            if (entity.space != document.currentSpace()) {
+                continue;
+            }
             take(entity);
         }
     }

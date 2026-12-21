@@ -238,6 +238,7 @@ Shape shapeOf(const EntityGeometry& geometry) {
             [](const geo::Hatch&) { return Shape{}; },
             [](const geo::Spline&) { return Shape{}; },
             [](const Insert&) { return Shape{}; },
+            [](const SheetView&) { return Shape{}; },
         },
         geometry
     );
@@ -272,6 +273,9 @@ std::optional<EntityGeometry> geometryOf(const Shape& shape, const Path& piece) 
 }
 
 std::vector<Primitive> primitivesOf(const EntityGeometry& geometry) {
+    if (const auto* view = std::get_if<SheetView>(&geometry)) {
+        return primitivesOf(view->outline());
+    }
     if (std::holds_alternative<Insert>(geometry)) {
         Entity whole;
         whole.geometry = geometry;

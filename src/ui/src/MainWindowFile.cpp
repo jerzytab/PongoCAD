@@ -8,6 +8,8 @@
 #include <opencad2d/ui/CanvasWidget.hpp>
 #include <opencad2d/ui/DocumentFile.hpp>
 
+#include "MainWindowShared.hpp"
+
 #include <QCloseEvent>
 #include <QDir>
 #include <QFileDialog>
@@ -44,6 +46,12 @@ QString dxfFilter() {
     return QStringLiteral("DXF AutoCAD 2007 (*.dxf)");
 }
 
+void rememberFolder(const QString& filePath) {
+    QSettings{}.setValue(kLastFolderKey, QFileInfo{filePath}.absolutePath());
+}
+
+} // namespace
+
 QString startFolder() {
     const QString last = QSettings{}.value(kLastFolderKey).toString();
     if (!last.isEmpty() && QDir{last}.exists()) {
@@ -52,11 +60,6 @@ QString startFolder() {
     return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
 }
 
-void rememberFolder(const QString& filePath) {
-    QSettings{}.setValue(kLastFolderKey, QFileInfo{filePath}.absolutePath());
-}
-
-} // namespace
 
 void MainWindow::registerFileCommands() {
     const auto on = [this](std::string_view name, std::function<void()> handler) {
@@ -223,6 +226,9 @@ bool MainWindow::saveDrawingAs() {
 }
 
 bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
+    if (canvasWidget_) {
+        canvasWidget_->leaveSheetView();
+    }
     if (auto saved = ui::saveDrawing(document_, path); !saved) {
         QMessageBox::warning(
             this,
@@ -244,6 +250,9 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
 }
 
 bool MainWindow::confirmDiscardChanges() {
+    if (canvasWidget_) {
+        canvasWidget_->leaveSheetView(); // may be a change
+    }
     if (!isDocumentModified()) {
         return true;
     }

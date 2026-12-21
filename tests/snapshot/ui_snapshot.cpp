@@ -11,6 +11,9 @@
 #include <opencad2d/ui/DimensionStyleDialog.hpp>
 #include <opencad2d/ui/HatchDialog.hpp>
 #include <opencad2d/ui/InsertBlockDialog.hpp>
+#include <opencad2d/ui/PageSetupDialog.hpp>
+#include <opencad2d/ui/Plot.hpp>
+#include <opencad2d/ui/PlotDialog.hpp>
 #include <opencad2d/ui/LinetypeDialog.hpp>
 #include <opencad2d/ui/TextStyleDialog.hpp>
 #include <opencad2d/core/commands/Command.hpp>
@@ -524,8 +527,65 @@ int main(int argc, char* argv[]) {
         && panel.grab().save(out.filePath(QStringLiteral("properties_block.png")));
     std::printf("blocks: %s\n", okBlocks ? "ok" : "FAILED");
 
+    // Stage 8b: the same plan on an A3 sheet with a detail, a title and a dimension.
+    auto planLayout = blockDoc.makeLayout();
+    planLayout.name = "Rzut parteru";
+    planLayout.width = 420.0;
+    planLayout.height = 297.0;
+    blockUndo.executeAndPush(opencad2d::core::commands::addLayout(blockDoc, planLayout), blockDoc);
+    plan.showSpace(planLayout.id);
+    {
+        const auto whole = blockDoc.entities().back();
+        auto frame = whole;
+        auto& view = std::get<model::SheetView>(frame.geometry);
+        view.center = {150.0, 170.0};
+        view.width = 260.0;
+        view.height = 220.0;
+        view = view.showing(blockDoc.computeExtents(model::SpaceId::model()));
+        blockUndo.executeAndPush(
+            std::make_unique<opencad2d::core::commands::ModifyEntitiesCommand>(
+                std::vector{whole}, std::vector{frame}, "Rzutnia"
+            ),
+            blockDoc
+        );
+        blockDoc.addEntity(model::SheetView{{350.0, 200.0}, 110.0, 110.0, {850.0, 330.0}, 0.5});
+        blockDoc.addEntity(geo::Polyline::makeRectangle({10.0, 10.0}, {410.0, 287.0}));
+        blockDoc.addEntity(geo::Text{{20.0, 25.0}, 8.0, {}, "Rzut parteru  1:10   ·   MicroCAD"});
+        blockDoc.addEntity(geo::Text{{298.0, 135.0}, 5.0, {}, "Kołnierz DN50  1:2"});
+    }
+    plan.clearSelection();
+    settle();
+    bool okLayouts = plan.grab().save(out.filePath(QStringLiteral("layout.png")));
+    plan.enterSheetView(blockDoc.entities()[blockDoc.entityCount() - 4].id);
+    settle();
+    okLayouts = plan.grab().save(out.filePath(QStringLiteral("layout_view.png"))) && okLayouts;
+    plan.leaveSheetView();
+    opencad2d::ui::PlotDialog plotDialog{blockDoc, planLayout, false, true};
+    plotDialog.show();
+    opencad2d::ui::PlotDialog modelPlot{blockDoc, model::Layout{}, true, true};
+    modelPlot.show();
+    opencad2d::ui::PageSetupDialog pageSetup{planLayout, {}};
+    pageSetup.show();
+    settle();
+    okLayouts = plotDialog.grab().save(out.filePath(QStringLiteral("plot_layout.png"))) && okLayouts;
+    okLayouts = modelPlot.grab().save(out.filePath(QStringLiteral("plot_model.png"))) && okLayouts;
+    okLayouts = pageSetup.grab().save(out.filePath(QStringLiteral("page_setup.png"))) && okLayouts;
+    okLayouts = opencad2d::ui::writePdf(
+        out.filePath(QStringLiteral("layout.pdf")), blockDoc, {planLayout, std::nullopt}
+    ).has_value() && okLayouts;
+    opencad2d::ui::MainWindow layoutWindow;
+    layoutWindow.resize(1500, 850);
+    layoutWindow.show();
+    settle();
+    for (int i = 0; i < 2; ++i) {
+        layoutWindow.findChild<QToolButton*>(QStringLiteral("addLayoutTab"))->click();
+    }
+    settle();
+    okLayouts = layoutWindow.grab().save(out.filePath(QStringLiteral("layout_window.png"))) && okLayouts;
+    std::printf("layouts: %s\n", okLayouts ? "ok" : "FAILED");
+
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks && okLayouts ? 0 : 1;
 }

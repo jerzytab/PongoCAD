@@ -7,6 +7,7 @@ add_library(opencad2d_tools STATIC
     src/TextTools.cpp
     src/DimensionTools.cpp
     src/BlockTools.cpp
+    src/SheetViewTool.cpp
     src/HatchTool.cpp
     src/ModifyTools.cpp
     src/Tool.cpp

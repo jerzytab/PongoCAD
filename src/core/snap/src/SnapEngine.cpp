@@ -232,6 +232,12 @@ SnapResult SnapEngine::findBestSnap(
         // joins it, kept alive by `blockParts`.
         std::deque<model::Entity> blockParts;
         for (std::size_t i = 0, count = visibleEntities.size(); i < count; ++i) {
+            if (const auto* view = std::get_if<model::SheetView>(&visibleEntities[i]->geometry)) {
+                auto frame = *visibleEntities[i];
+                frame.geometry = view->outline();
+                visibleEntities.push_back(&blockParts.emplace_back(std::move(frame)));
+                continue;
+            }
             for (auto& part : model::partsOf(*visibleEntities[i])) {
                 const auto* layer = document.findLayer(part.layerId);
                 const bool shown = layer == nullptr || (layer->visible && !layer->frozen);
@@ -448,6 +454,7 @@ SnapResult SnapEngine::findBestSnap(
             // Text, dimensions, hatches and whole blocks are there to be picked, not to land on.
             if (settings_.nearest && !std::holds_alternative<geometry::Text>(entity->geometry)
                 && !std::holds_alternative<model::Insert>(entity->geometry)
+                && !std::holds_alternative<model::SheetView>(entity->geometry)
                 && !std::holds_alternative<geometry::Dimension>(entity->geometry)
                 && !std::holds_alternative<geometry::Hatch>(entity->geometry)) {
                 const auto cp = entity->closestPoint(cursorWorld);

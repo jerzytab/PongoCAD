@@ -3,6 +3,7 @@ add_library(opencad2d_core_model STATIC
     src/Document.cpp
     src/EditGeometry.cpp
     src/HatchBoundary.cpp
+    src/Layout.cpp
     src/Names.hpp
     src/SelectionSet.cpp
 )

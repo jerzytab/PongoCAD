@@ -123,6 +123,14 @@ void Viewport::fitBox(const core::geometry::BoundingBox& box, double margin) noe
     keepWorldPointAt(box.center(), QPointF{screenSize_.width() * 0.5, screenSize_.height() * 0.5});
 }
 
+void Viewport::showAt(const core::geometry::Vec2& world, const QPointF& screen, double pixelsPerUnit) noexcept {
+    ++revision_;
+    quarterTurns_ = 0;
+    pixelsPerUnit_ = std::clamp(pixelsPerUnit, kMinPixelsPerUnit, kMaxPixelsPerUnit);
+    panOffsetWorld_ = {0.0, 0.0};
+    keepWorldPointAt(world, screen);
+}
+
 void Viewport::rotateQuarterTurns(int delta) noexcept {
     ++revision_;
     const QPointF centerScreen{screenSize_.width() * 0.5, screenSize_.height() * 0.5};

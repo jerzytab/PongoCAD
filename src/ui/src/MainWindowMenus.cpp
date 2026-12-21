@@ -330,15 +330,19 @@ void MainWindow::showLayoutTabsMenu(const QPoint& globalPos) {
     addItem(QStringLiteral("•  Zakotwicz w linii z paskiem stanu"), QStringLiteral("UKŁADWPASKU"), CadIconId::SetByLayer, true, true);
     menu.addSeparator();
 
-    const QStringList tabTitles{
-        QStringLiteral("Model"),
-        QStringLiteral("Układ1"),
-        QStringLiteral("Układ2")
-    };
+    if (currentLayout() != nullptr) {
+        auto* remove = menu.addAction(QStringLiteral("&Usuń układ"));
+        connect(remove, &QAction::triggered, this, &MainWindow::removeCurrentLayout);
+        menu.addSeparator();
+    }
+    QStringList tabTitles{QStringLiteral("Model")};
+    for (const auto& layout : document_.layouts()) {
+        tabTitles << QString::fromStdString(layout.name);
+    }
     for (int i = 0; i < tabTitles.size(); ++i) {
         const bool isCurrent = (activeLayoutTabIndex_ == i);
         const QString prefix = isCurrent ? QStringLiteral("•  ") : QStringLiteral("    ");
-        auto* act = menu.addAction(prefix + tabTitles[i]);
+        auto* act = menu.addAction(prefix + QString{tabTitles[i]}.replace(QLatin1Char{'&'}, QStringLiteral("&&")));
         if (isCurrent) {
             QFont f = act->font();
             f.setBold(true);

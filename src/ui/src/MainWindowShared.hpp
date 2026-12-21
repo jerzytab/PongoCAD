@@ -16,4 +16,7 @@ namespace opencad2d::ui {
 [[nodiscard]] core::model::ColorRgb colorForComboIndex(int idx);
 [[nodiscard]] int colorComboIndexFor(const core::model::ColorRgb& color);
 
+/// Where file dialogs open: the last folder used.
+[[nodiscard]] QString startFolder();
+
 } // namespace opencad2d::ui

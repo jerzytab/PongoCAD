@@ -34,6 +34,7 @@ enum class ToolKind {
     Hatch,
     MakeBlock,      ///< BLOK: the selection becomes a block
     InsertBlock,    ///< WSTAW
+    SheetView,      ///< RZUTNIA: a window in a layout that shows the model
     Dimension,      ///< kind chosen by the picked object
     DimLinear,
     DimAligned,

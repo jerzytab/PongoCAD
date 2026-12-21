@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <type_traits>
 #include <variant>
 #include <vector>
@@ -105,6 +106,10 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     }
                 }
                 return true;
+            } else if constexpr (std::is_same_v<T, core::model::SheetView>) {
+                return samePoint(lhs.center, rhs.center, eps) && samePoint(lhs.viewCenter, rhs.viewCenter, eps)
+                    && isClose(lhs.width, rhs.width, eps) && isClose(lhs.height, rhs.height, eps)
+                    && isClose(lhs.scale, rhs.scale, eps);
             } else if constexpr (std::is_same_v<T, core::model::Insert>) {
                 return lhs.blockName() == rhs.blockName()
                     && samePoint(lhs.position, rhs.position, eps) && isClose(lhs.scaleX, rhs.scaleX, eps)
@@ -211,7 +216,26 @@ inline void requireSameDrawing(const Document& expected, const Document& actual,
         CHECK(samePoint(other->base, block->base, eps));
         requireSameEntities(expected, block->entities, actual, other->entities, compareIds, eps);
     }
-    requireSameEntities(expected, expected.entities(), actual, actual.entities(), compareIds, eps);
+    REQUIRE(actual.layouts().size() == expected.layouts().size());
+    REQUIRE(actual.entityCount() == expected.entityCount());
+    // DXF keeps the order only within a sheet.
+    const auto inSpace = [](const Document& doc, core::model::SpaceId space) {
+        std::vector<Entity> found;
+        std::ranges::copy_if(doc.entities(), std::back_inserter(found), [&](const Entity& e) { return e.space == space; });
+        return found;
+    };
+    const auto model = core::model::SpaceId::model();
+    requireSameEntities(expected, inSpace(expected, model), actual, inSpace(actual, model), compareIds, eps);
+    for (std::size_t i = 0; i < expected.layouts().size(); ++i) {
+        const auto& layout = expected.layouts()[i];
+        const auto& other = actual.layouts()[i];
+        INFO(layout.name);
+        CHECK(other.name == layout.name);
+        CHECK(isClose(other.width, layout.width, eps));
+        CHECK(isClose(other.height, layout.height, eps));
+        CHECK(other.monochrome == layout.monochrome);
+        requireSameEntities(expected, inSpace(expected, layout.id), actual, inSpace(actual, other.id), compareIds, eps);
+    }
 }
 
 /// Every entity type, an explicit colour, layer flags, Polish characters,
@@ -380,6 +404,26 @@ inline Document makeSampleDrawing() {
 
     doc.setActiveLayerId(axes);
     doc.setActiveColor(ColorRgb{12, 34, 56});
+    auto plan = doc.makeLayout();
+    plan.name = "Rzut żółty";
+    plan.width = 420.0;
+    plan.height = 297.0;
+    plan.monochrome = true;
+    auto details = plan;
+    details.id.value += 1;
+    details.name = "Szczegóły";
+    details.width = 210.0;
+    details.monochrome = false;
+    doc.setLayouts({plan, details});
+    doc.setCurrentSpace(details.id);
+    doc.addEntity(core::model::SheetView{Vec2{100.0, 150.0}, 180.0, 200.0, Vec2{50.0, 25.0}, 0.02}, axes);
+    doc.addEntity(Text{Vec2{20.0, 20.0}, 5.0, Angle{}, "Szczegół A"});
+    doc.setCurrentSpace(plan.id);
+    doc.addEntity(LineSegment{Vec2{10.0, 10.0}, Vec2{410.0, 10.0}});
+    doc.addEntity(core::model::SheetView{Vec2{120.0, 150.0}, 200.0, 250.0, Vec2{-7.5, 3.0}, 2.0});
+    doc.addEntity(core::model::SheetView{Vec2{320.0, 150.0}, 100.0, 90.0, Vec2{0.0, 40.0}, 1.0 / 3.0});
+    doc.setCurrentSpace(core::model::SpaceId::model());
+    doc.addEntity(Circle{Vec2{1.0, 2.0}, 3.0});
     return doc;
 }
 

@@ -33,7 +33,15 @@ public:
 
     void start(ToolHost& host) override {
         for (const auto id : host.selection()) {
-            ids_.push_back(id);
+            const auto* entity = host.document().findEntity(id);
+            if (entity != nullptr && !std::holds_alternative<model::SheetView>(entity->geometry)) {
+                ids_.push_back(id); // sheet views stay on their sheet
+            }
+        }
+        if (ids_.empty()) {
+            host.prompt("BLOK Rzutnia nie może być częścią bloku.");
+            markFinished();
+            return;
         }
         std::ranges::sort(ids_); // draw order
         askName(host);

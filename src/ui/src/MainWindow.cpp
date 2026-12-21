@@ -151,6 +151,7 @@ MainWindow::MainWindow(QWidget* parent)
     // Handlers first: bindCommand() greys out controls without one.
     registerCommandHandlers();
     registerFileCommands();
+    registerLayoutCommands();
 
     setupTopToolbarsRow1();
     addToolBarBreak(Qt::TopToolBarArea);
@@ -194,8 +195,9 @@ void MainWindow::onDocumentChanged() {
     refreshTextStyles();
     refreshDimensionStyles();
     if (canvasWidget_) {
-        canvasWidget_->update();
+        canvasWidget_->syncWithDocument();
     }
+    refreshLayoutTabs();
 }
 
 void MainWindow::refreshLayerControls() {
@@ -627,95 +629,6 @@ void MainWindow::switchToDrawingTab(int docIndex) {
     updateDocumentTitle();
 }
 
-void MainWindow::switchToLayoutTab(int layoutIndex) {
-    layoutIndex = std::clamp(layoutIndex, 0, 2);
-    const bool changed = (activeLayoutTabIndex_ != layoutIndex);
-    activeLayoutTabIndex_ = layoutIndex;
-
-    const QString activeLayoutStyle = QStringLiteral(
-        "QToolButton {"
-        "  background-color: #2b2d30;"
-        "  color: #dfe1e5;"
-        "  font-weight: normal;"
-        "  border-top: 2px solid #3574f0;"
-        "  border-bottom: none;"
-        "  padding: 0 10px;"
-        "  font-size: 11px;"
-        "}"
-    );
-    const QString inactiveLayoutStyle = QStringLiteral(
-        "QToolButton {"
-        "  background-color: transparent;"
-        "  color: #ced0d6;"
-        "  border: none;"
-        "  padding: 0 8px;"
-        "  font-size: 11px;"
-        "}"
-        "QToolButton:hover {"
-        "  color: #ffffff;"
-        "  background-color: #393b40;"
-        "}"
-    );
-
-    for (std::size_t i = 0; i < layoutTabButtons_.size(); ++i) {
-        if (layoutTabButtons_[i]) {
-            layoutTabButtons_[i]->setStyleSheet(
-                static_cast<int>(i) == activeLayoutTabIndex_
-                    ? activeLayoutStyle
-                    : inactiveLayoutStyle
-            );
-        }
-    }
-
-    const bool isPaper = (activeLayoutTabIndex_ > 0);
-    if (canvasWidget_) {
-        canvasWidget_->setPaperSpace(isPaper);
-    }
-
-    if (statusModelOrPaperBtn_) {
-        statusModelOrPaperBtn_->setText(
-            isPaper ? QStringLiteral("PAPIER") : QStringLiteral("MODEL")
-        );
-    }
-    if (statusModelGroup_) {
-        statusModelGroup_->setVisible(isPaper ? true : sbShowModelSpace_);
-    }
-    if (statusGridGroup_) {
-        statusGridGroup_->setVisible(isPaper ? false : sbShowGrid_);
-    }
-    if (statusSnapGroup_) {
-        statusSnapGroup_->setVisible(isPaper ? false : sbShowSnap_);
-    }
-    if (statusIsoGroup_) {
-        statusIsoGroup_->setVisible(isPaper ? false : sbShowIsoDraft_);
-    }
-    if (statusAnnoVisGroup_) {
-        statusAnnoVisGroup_->setVisible(isPaper ? false : sbShowAnnoVis_);
-    }
-    if (statusAutoScaleGroup_) {
-        statusAutoScaleGroup_->setVisible(isPaper ? false : sbShowAutoScale_);
-    }
-    if (statusAnnoScaleGroup_) {
-        statusAnnoScaleGroup_->setVisible(isPaper ? false : sbShowAnnoScale_);
-    }
-
-    if (changed && commandDock_) {
-        if (activeLayoutTabIndex_ == 0) {
-            commandDock_->appendHistory(QStringLiteral("Polecenie:  <Przełączanie na: Model>"));
-            commandDock_->appendHistory(QStringLiteral("Przywracanie zbuforowanych rzutni."));
-        } else {
-            const QString layoutName =
-                (activeLayoutTabIndex_ == 1) ? QStringLiteral("Układ1") : QStringLiteral("Układ2");
-            commandDock_->appendHistory(
-                QStringLiteral("Polecenie:  <Przełączanie na: %1>").arg(layoutName)
-            );
-            commandDock_->appendHistory(
-                QStringLiteral("Przywracanie zbuforowanych rzutni - Ponowne generowanie układu.")
-            );
-        }
-    }
-}
-
 void MainWindow::setupCentralWorkspace() {
     auto* wrapper = new QWidget{this};
     auto* vLayout = new QVBoxLayout{wrapper};
@@ -1058,6 +971,7 @@ void MainWindow::registerCommandHandlers() {
     on("KRESKOWANIE", [this] { startHatching(); });
     on("BLOK", tool(ActiveDrawTool::MakeBlock));
     on("WSTAW", [this] { startInsertingBlock(); });
+    on("RZUTNIA", tool(ActiveDrawTool::SheetView));
     on("WYMIAR", tool(ActiveDrawTool::Dimension));
     on("WYMLINIOWY", tool(ActiveDrawTool::DimLinear));
     on("WYMNORMALNY", tool(ActiveDrawTool::DimAligned));
@@ -1097,6 +1011,7 @@ void MainWindow::registerCommandHandlers() {
     on("SZYBKIWYBÓR", [this] { openQuickSelect(); });
 
     on("COFNIJ", [this] {
+        canvasWidget_->leaveSheetView();
         if (!undoStack_.canUndo()) {
             appendHistory(QStringLiteral("Brak operacji do cofnięcia."));
             return;

@@ -6,7 +6,11 @@ add_library(opencad2d_ui STATIC
     include/opencad2d/ui/LayerManagerDialog.hpp
     include/opencad2d/ui/DimensionStyleDialog.hpp
     include/opencad2d/ui/TextStyleDialog.hpp
+    include/opencad2d/ui/EntityPainter.hpp
     include/opencad2d/ui/GlyphPainter.hpp
+    include/opencad2d/ui/PageSetupDialog.hpp
+    include/opencad2d/ui/Plot.hpp
+    include/opencad2d/ui/PlotDialog.hpp
     include/opencad2d/ui/HatchDialog.hpp
     include/opencad2d/ui/InsertBlockDialog.hpp
     include/opencad2d/ui/LinetypeDialog.hpp
@@ -24,7 +28,11 @@ add_library(opencad2d_ui STATIC
     src/LayerManagerDialog.cpp
     src/DimensionStyleDialog.cpp
     src/TextStyleDialog.cpp
+    src/EntityPainter.cpp
     src/GlyphPainter.cpp
+    src/PageSetupDialog.cpp
+    src/Plot.cpp
+    src/PlotDialog.cpp
     src/HatchDialog.cpp
     src/InsertBlockDialog.cpp
     src/LinetypeDialog.cpp
@@ -34,6 +42,7 @@ add_library(opencad2d_ui STATIC
     src/QuickSelectDialog.cpp
     src/MainWindow.cpp
     src/MainWindowFile.cpp
+    src/MainWindowLayouts.cpp
     src/MainWindowMenus.cpp
     src/MainWindowShared.hpp
     src/MainWindowStartPage.cpp
@@ -66,6 +75,7 @@ target_link_libraries(opencad2d_ui
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets
+        Qt6::PrintSupport
         Qt6::Svg
     PRIVATE
         opencad2d_warnings

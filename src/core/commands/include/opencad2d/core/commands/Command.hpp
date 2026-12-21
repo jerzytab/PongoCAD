@@ -26,7 +26,8 @@ class AddEntityCommand final : public Command {
 public:
     explicit AddEntityCommand(
         model::EntityGeometry geometry,
-        std::string cmdDescription = "Dodaj obiekt"
+        std::string cmdDescription = "Dodaj obiekt",
+        std::optional<model::SpaceId> space = std::nullopt ///< the current one
     );
 
     [[nodiscard]] std::string_view description() const noexcept override;
@@ -40,6 +41,7 @@ public:
 private:
     model::EntityGeometry initialGeometry_;
     std::string description_;
+    std::optional<model::SpaceId> space_;
     std::optional<model::Entity> savedEntity_{};
 };
 
@@ -252,6 +254,22 @@ private:
     std::string description_;
 };
 
+/// Adds, changes, renames or removes layouts. The objects on a removed one
+/// need a command of their own (removeLayout).
+class SetLayoutsCommand final : public Command {
+public:
+    explicit SetLayoutsCommand(std::vector<model::Layout> layouts, std::string cmdDescription = "UKŁAD");
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::Layout> newLayouts_;
+    std::vector<model::Layout> previousLayouts_{};
+    std::string description_;
+};
+
 /// Runs several commands as one undo step; undo goes in reverse order.
 class CompositeCommand final : public Command {
 public:
@@ -268,6 +286,12 @@ private:
     std::vector<std::unique_ptr<Command>> commands_;
     std::string description_;
 };
+
+/// Adds a layout with one sheet view that shows the whole model.
+[[nodiscard]] std::unique_ptr<Command> addLayout(const model::Document& document, model::Layout layout);
+
+/// Removes a layout with everything on its sheet, in one step.
+[[nodiscard]] std::unique_ptr<Command> removeLayout(const model::Document& document, model::SpaceId layout);
 
 class UndoStack {
 public:

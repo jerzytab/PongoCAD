@@ -40,6 +40,8 @@ public:
     void zoomToBox(const core::geometry::BoundingBox& box) noexcept;
     /// Fits any box, however small, into the screen less a margin in pixels.
     void fitBox(const core::geometry::BoundingBox& box, double margin) noexcept;
+    /// Puts a world point at a screen point, at a zoom, unrotated.
+    void showAt(const core::geometry::Vec2& world, const QPointF& screen, double pixelsPerUnit) noexcept;
     /// Rotates by quarter turns around the screen centre.
     void rotateQuarterTurns(int delta) noexcept;
     void resetView() noexcept;

@@ -208,15 +208,41 @@ struct RawHatch {
     std::vector<geo::Spline> splines;
 };
 
+/// The block of the layout used last; its objects are among the entities.
+constexpr std::string_view kPaperSpace = "*Paper_Space";
+
+/// What libdxfrw leaves out of a VIEWPORT.
+struct RawViewport {
+    double viewHeight{0.0};
+    geo::Vec2 target{};
+    geo::Vec2 direction{}; ///< x and y; zero when seen from above
+    double twist{0.0};
+};
+
+struct RawLayout {
+    std::string name;
+    std::string block; ///< handle of the block record with its objects
+    int order{0};
+    double width{0.0}; ///< as the printer feeds it; millimetres
+    double height{0.0};
+    std::array<double, 4> margins{}; ///< left, bottom, right, top of that
+    int quarterTurns{0};
+    bool inches{false};
+    bool monochrome{false};
+};
+
 struct RawFile {
     std::vector<RawHatch> hatches; ///< in file order
     std::size_t attributes{0};     ///< values shown next to inserts
+    std::vector<RawViewport> viewports; ///< in file order
+    std::vector<RawLayout> layouts;
+    std::vector<std::pair<std::string, std::string>> blockRecords; ///< handle, name
 };
 
 class Collector final : public DRW_Interface {
 public:
     /// `raw`: what libdxfrw does not tell about the file.
-    explicit Collector(RawFile raw) : attributes_{raw.attributes}, rawHatches_{std::move(raw.hatches)} {}
+    explicit Collector(RawFile raw) : attributes_{raw.attributes}, rawHatches_{raw.hatches}, raw_{std::move(raw)} {}
 
     void addHeader(const DRW_Header* data) override {
         const auto it = data->vars.find("$CLAYER");
@@ -266,13 +292,15 @@ public:
         upsertLayer(std::move(layer));
     }
 
-    // The pictures of dimensions ("*D1") and the layouts are left out: we
-    // draw dimensions ourselves and have no layouts yet.
+    // The pictures of dimensions ("*D1") are left out: we
+    // draw dimensions ourselves.
     void addBlock(const DRW_Block& data) override {
         inBlock_ = true;
         const auto startsWith = [&](std::string_view prefix) {
             return data.name.size() >= prefix.size() && sameName(std::string_view{data.name}.substr(0, prefix.size()), prefix);
         };
+        // Every layout but the last used one has its objects in a block.
+        sheet_ = startsWith("*PAPER_SPACE") && data.name.size() > kPaperSpace.size() ? data.name : std::string{};
         collecting_ = !data.name.empty() && !startsWith("*D") && !startsWith("*MODEL_SPACE") && !startsWith("*PAPER_SPACE")
             && !startsWith("$MODEL_SPACE") && !startsWith("$PAPER_SPACE");
         if (collecting_) {
@@ -280,7 +308,10 @@ public:
         }
     }
     void setBlock(const int) override {}
-    void endBlock() override { inBlock_ = collecting_ = false; }
+    void endBlock() override {
+        inBlock_ = collecting_ = false;
+        sheet_.clear();
+    }
 
     /// The block is only named here; finish() finds its definition.
     void addInsert(const DRW_Insert& data) override {
@@ -629,7 +660,23 @@ public:
     void addImage(const DRW_Image*) override { skip("IMAGE"); }
 
     // Tables and objects MicroCAD has no use for yet.
-    void addViewport(const DRW_Viewport&) override {}
+    void addViewport(const DRW_Viewport& data) override {
+        const auto raw = viewportsSeen_ < raw_.viewports.size() ? raw_.viewports[viewportsSeen_] : RawViewport{};
+        ++viewportsSeen_;
+        const bool onSheet = inBlock_ ? !sheet_.empty() : data.space != DRW::ModelSpace;
+        if (!onSheet || data.vpID == 1) {
+            return; // number 1 is the sheet itself
+        }
+        if (raw.viewHeight <= 0.0 || data.pswidth <= 0.0 || data.psheight <= 0.0 || !geo::isZero(raw.twist)
+            || !geo::areClose(raw.direction, {})) {
+            skip("VIEWPORT (widok obrócony lub 3D)");
+            return;
+        }
+        const auto middle = geo::Vec2{data.centerPX, data.centerPY} + raw.target;
+        add(data, model::SheetView{
+            point(data.basePoint), data.pswidth, data.psheight, middle, data.psheight / raw.viewHeight
+        });
+    }
     void addVport(const DRW_Vport&) override {}
     void addTextStyle(const DRW_Textstyle& data) override {
         if ((data.flags & 1) != 0 || data.name.empty()) {
@@ -729,17 +776,21 @@ public:
             report_.skippedEntities += attributes_;
             report_.skippedByType["ATTRIB (atrybuty bloków)"] = attributes_;
         }
+        const auto spaces = defineLayouts(doc);
         for (auto& pending : entities_) {
             if (const auto* insert = std::get_if<model::Insert>(&pending.geometry);
                 insert != nullptr && !doc.findBlock(insert->blockName())) {
                 skip("INSERT (brak bloku)");
                 continue;
             }
+            const auto space = std::ranges::find_if(spaces, [&](const auto& s) { return sameName(s.first, pending.sheet); });
+            doc.setCurrentSpace(space != spaces.end() ? space->second : model::SpaceId::model());
             doc.addEntity(
                 std::move(pending.geometry), pending.layer, pending.color,
                 linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale
             );
         }
+        doc.setCurrentSpace(model::SpaceId::model());
         report_.importedEntities = doc.entityCount();
         result.report = std::move(report_);
         return result;
@@ -753,6 +804,7 @@ private:
         std::string linetype;
         model::Lineweight lineweight;
         double linetypeScale{1.0};
+        std::string sheet; ///< the block of its layout; empty in the model
     };
 
     struct PendingBlock {
@@ -807,28 +859,85 @@ private:
     }
 
     void add(const DRW_Entity& e, model::EntityGeometry geometry) {
-        if (inBlock_ && !collecting_) {
-            return;
-        }
-        if (!inBlock_ && e.space != DRW::ModelSpace) {
-            skip("obiekt w arkuszu (paper space)");
+        if (inBlock_ && !collecting_ && sheet_.empty()) {
             return;
         }
         PendingEntity pending{
             std::move(geometry), layerFor(e.layer), entityColor(e),
-            e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0
+            e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0, {}
         };
-        if (inBlock_) {
-            // Linetypes and weights have no "ByBlock" of their own here. The
-            // layer is the closest: on layer "0" it is that of the insert.
-            if (sameName(pending.linetype, "BYBLOCK")) {
-                pending.linetype = "BYLAYER";
+        if (!collecting_) {
+            if (!sheet_.empty()) {
+                pending.sheet = sheet_;
+            } else if (e.space != DRW::ModelSpace) {
+                pending.sheet = kPaperSpace;
             }
-            if (e.lWeight == DRW_LW_Conv::widthByBlock) {
-                pending.lineweight = model::Lineweight::byLayer();
+            entities_.push_back(std::move(pending));
+            return;
+        }
+        // Linetypes and weights have no "ByBlock" of their own here. The
+        // layer is the closest: on layer "0" it is that of the insert.
+        if (sameName(pending.linetype, "BYBLOCK")) {
+            pending.linetype = "BYLAYER";
+        }
+        if (e.lWeight == DRW_LW_Conv::widthByBlock) {
+            pending.lineweight = model::Lineweight::byLayer();
+        }
+        blocks_.back().entities.push_back(std::move(pending));
+    }
+
+    /// The layouts that have objects, by the names of their blocks. Moves
+    /// those objects from the printable area to the corner of the sheet.
+    std::vector<std::pair<std::string, model::SpaceId>> defineLayouts(model::Document& doc) {
+        std::vector<std::pair<std::string, model::SpaceId>> spaces;
+        std::vector<model::Layout> layouts;
+        const auto define = [&](const std::string& block, const RawLayout* raw) {
+            const auto onIt = [&](const PendingEntity& e) { return sameName(e.sheet, block); };
+            const bool known = std::ranges::any_of(spaces, [&](const auto& s) { return sameName(s.first, block); });
+            if (block.empty() || known || std::ranges::none_of(entities_, onIt)) {
+                return;
+            }
+            auto layout = doc.makeLayout();
+            if (raw != nullptr) {
+                const bool taken = std::ranges::any_of(layouts, [&](const auto& l) { return sameName(l.name, raw->name); });
+                if (!raw->name.empty() && !taken) {
+                    layout.name = raw->name;
+                }
+                if (raw->width > 0.0 && raw->height > 0.0) {
+                    layout.width = raw->quarterTurns % 2 == 0 ? raw->width : raw->height;
+                    layout.height = raw->quarterTurns % 2 == 0 ? raw->height : raw->width;
+                }
+                const auto turns = static_cast<std::size_t>(raw->quarterTurns);
+                const geo::Vec2 corner{raw->margins[turns], raw->margins[(turns + 1) % 4]};
+                if (const double widest = std::ranges::max(raw->margins); widest > 0.0) {
+                    layout.margin = widest;
+                }
+                layout.monochrome = raw->monochrome;
+                constexpr double kInch = 25.4;
+                for (auto& pending : entities_) {
+                    if (onIt(pending)) {
+                        if (raw->inches) {
+                            pending.geometry = model::scaleGeometry(pending.geometry, {}, kInch);
+                        }
+                        pending.geometry = model::translateGeometry(pending.geometry, corner);
+                    }
+                }
+            }
+            spaces.emplace_back(block, layout.id);
+            layouts.push_back(std::move(layout));
+            doc.setLayouts(layouts);
+        };
+        std::ranges::stable_sort(raw_.layouts, {}, &RawLayout::order);
+        for (const auto& raw : raw_.layouts) {
+            const auto record = std::ranges::find(raw_.blockRecords, raw.block, &std::pair<std::string, std::string>::first);
+            if (record != raw_.blockRecords.end()) {
+                define(record->second, &raw);
             }
         }
-        (inBlock_ ? blocks_.back().entities : entities_).push_back(std::move(pending));
+        for (std::size_t i = 0; i < entities_.size(); ++i) { // files without LAYOUT objects
+            define(std::string{entities_[i].sheet}, nullptr);
+        }
+        return spaces;
     }
 
     /// Adds the named block to the document, those inside it first. False if
@@ -852,7 +961,7 @@ private:
             }
             entities.push_back(model::Entity{
                 {}, pending.layer, pending.color, std::move(pending.geometry),
-                linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale
+                linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale, {}
             });
         }
         return doc.defineBlock(model::makeBlock(it->name, it->base, std::move(entities)));
@@ -1064,7 +1173,7 @@ private:
     }
 
     void skip(const std::string& typeName) {
-        if (inBlock_ && !collecting_) {
+        if (inBlock_ && !collecting_ && sheet_.empty()) {
             return;
         }
         ++report_.skippedEntities;
@@ -1096,6 +1205,9 @@ private:
     std::size_t attributes_{0};
     std::vector<RawHatch> rawHatches_;
     std::size_t hatchesSeen_{0};
+    RawFile raw_;
+    std::size_t viewportsSeen_{0};
+    std::string sheet_; ///< the paper space block being read
 };
 
 std::string readErrorText(DRW::error error) {
@@ -1145,6 +1257,53 @@ std::string withoutEmbeddedObjects(const std::string& dxf) {
     return out;
 }
 
+double numberOf(std::string_view value) {
+    return std::strtod(std::string{value}.c_str(), nullptr);
+}
+
+void readRaw(RawViewport& viewport, std::string_view code, std::string_view value) {
+    if (code == "45") {
+        viewport.viewHeight = numberOf(value);
+    } else if (code == "17") {
+        viewport.target.x = numberOf(value);
+    } else if (code == "27") {
+        viewport.target.y = numberOf(value);
+    } else if (code == "16") {
+        viewport.direction.x = numberOf(value);
+    } else if (code == "26") {
+        viewport.direction.y = numberOf(value);
+    } else if (code == "51") {
+        viewport.twist = numberOf(value);
+    }
+}
+
+void readRaw(RawLayout& layout, std::string_view subclass, std::string_view code, std::string_view value) {
+    if (subclass == "AcDbLayout") {
+        if (code == "1") {
+            layout.name = plainFromText(value);
+        } else if (code == "71") {
+            layout.order = static_cast<int>(numberOf(value));
+        } else if (code == "330") {
+            layout.block = value;
+        }
+    } else if (subclass == "AcDbPlotSettings") {
+        constexpr std::array<std::string_view, 4> kMargins{"40", "41", "42", "43"};
+        if (const auto margin = std::ranges::find(kMargins, code); margin != kMargins.end()) {
+            layout.margins[static_cast<std::size_t>(margin - kMargins.begin())] = std::max(numberOf(value), 0.0);
+        } else if (code == "44") {
+            layout.width = numberOf(value);
+        } else if (code == "45") {
+            layout.height = numberOf(value);
+        } else if (code == "72") {
+            layout.inches = numberOf(value) == 0.0;
+        } else if (code == "73") {
+            layout.quarterTurns = std::clamp(static_cast<int>(numberOf(value)), 0, 3);
+        } else if (code == "7") {
+            layout.monochrome = value.contains("monochrome");
+        }
+    }
+}
+
 /// Pattern lines (as written: turned and scaled) and spline edges of every
 /// HATCH, in file order, and the number of ATTRIBs. libdxfrw skips them.
 /// ASCII DXF only.
@@ -1160,6 +1319,8 @@ RawFile rawFileOf(const std::string& dxf) {
         line.remove_suffix(line.size() - (line.find_last_not_of(" \t\r") + 1));
         return line;
     };
+    std::string_view record;
+    std::string_view subclass;
     bool inHatch = false;
     bool inPattern = false; // from group 78, the number of lines
     bool polyline = false;  // the current outline has no edges
@@ -1167,6 +1328,29 @@ RawFile rawFileOf(const std::string& dxf) {
     while (at < dxf.size()) {
         const auto code = nextLine();
         const auto value = at < dxf.size() ? nextLine() : std::string_view{};
+        if (code == "0") {
+            record = value;
+            subclass = {};
+            if (value == "VIEWPORT") {
+                file.viewports.emplace_back();
+            } else if (value == "LAYOUT") {
+                file.layouts.emplace_back();
+            } else if (value == "BLOCK_RECORD") {
+                file.blockRecords.emplace_back();
+            }
+        } else if (code == "100") {
+            subclass = value;
+        } else if (record == "BLOCK_RECORD") {
+            if (code == "5") {
+                file.blockRecords.back().first = value;
+            } else if (code == "2") {
+                file.blockRecords.back().second = value;
+            }
+        } else if (record == "VIEWPORT") {
+            readRaw(file.viewports.back(), code, value);
+        } else if (record == "LAYOUT") {
+            readRaw(file.layouts.back(), subclass, code, value);
+        }
         if (code == "0") {
             file.attributes += value == "ATTRIB" ? 1U : 0U;
             inHatch = value == "HATCH";
@@ -1275,6 +1459,11 @@ public:
 // ---------------------------------------------------------------------------
 // Writing
 // ---------------------------------------------------------------------------
+/// The block with the objects of a layout.
+std::string sheetBlock(std::size_t index) {
+    return std::string{kPaperSpace} + (index == 0 ? std::string{} : std::to_string(index - 1));
+}
+
 
 class Emitter final : public DRW_Interface {
 public:
@@ -1285,6 +1474,8 @@ public:
     /// Every hatch written, in file order.
     [[nodiscard]] const std::vector<const geo::Hatch*>& hatches() const noexcept { return hatches_; }
     [[nodiscard]] const std::vector<const geo::Spline*>& splines() const noexcept { return splines_; }
+    /// Height of the model shown by every viewport written, in file order.
+    [[nodiscard]] const std::vector<double>& viewHeights() const noexcept { return viewHeights_; }
 
     void writeHeader(DRW_Header& data) override {
         if (const auto* active = document_.findLayer(document_.activeLayerId())) {
@@ -1317,10 +1508,40 @@ public:
         }
     }
 
+    /// The first layout shares this section with the model; the others are
+    /// in blocks.
     void writeEntities() override {
-        for (const auto& entity : document_.entities()) {
-            std::visit([&](const auto& g) { write(entity, g); }, entity.geometry);
+        const auto& layouts = document_.layouts();
+        if (!layouts.empty()) {
+            writeSheet(layouts.front());
         }
+        for (const auto& entity : document_.entities()) {
+            if (entity.space.isModel() || (!layouts.empty() && entity.space == layouts.front().id)) {
+                std::visit([&](const auto& g) { write(entity, g); }, entity.geometry);
+            }
+        }
+    }
+
+    /// Viewport number 1: the sheet itself, which every layout must have.
+    void writeSheet(const model::Layout& layout) {
+        viewportNumber_ = 0;
+        model::Entity sheet;
+        sheet.layerId = document_.layers().front().id;
+        sheet.space = layout.id;
+        write(sheet, model::SheetView{layout.sheet().center(), layout.width, layout.height, layout.sheet().center(), 1.0});
+    }
+
+    void write(const model::Entity& entity, const model::SheetView& g) {
+        DRW_Viewport out;
+        setCommon(out, entity);
+        out.basePoint = coord(g.center);
+        out.pswidth = g.width;
+        out.psheight = g.height;
+        out.centerPX = g.viewCenter.x;
+        out.centerPY = g.viewCenter.y;
+        out.vpstatus = out.vpID = ++viewportNumber_;
+        writer_.writeViewport(&out);
+        viewHeights_.push_back(g.height / g.scale); // completeFile() adds it
     }
 
     void writeLTypes() override {
@@ -1337,17 +1558,23 @@ public:
     /// *D1, *D2... in the order in which the dimensions are written.
     template <typename Visit>
     void eachDimension(Visit visit) const {
-        const auto among = [&](const std::vector<model::Entity>& entities) {
+        const auto among = [&](const std::vector<model::Entity>& entities, auto wanted) {
             for (const auto& entity : entities) {
-                if (const auto* d = std::get_if<geo::Dimension>(&entity.geometry)) {
+                if (const auto* d = std::get_if<geo::Dimension>(&entity.geometry); d != nullptr && wanted(entity.space)) {
                     visit(*d);
                 }
             }
         };
         for (const auto& block : document_.blocks()) {
-            among(block->entities);
+            among(block->entities, [](model::SpaceId) { return true; });
         }
-        among(document_.entities());
+        const auto& layouts = document_.layouts();
+        for (std::size_t i = 1; i < layouts.size(); ++i) {
+            among(document_.entities(), [&](model::SpaceId space) { return space == layouts[i].id; });
+        }
+        among(document_.entities(), [&](model::SpaceId space) {
+            return space.isModel() || (!layouts.empty() && space == layouts.front().id);
+        });
     }
 
     void writeBlockRecords() override {
@@ -1355,6 +1582,9 @@ public:
         eachDimension([&](const geo::Dimension&) { writer_.writeBlockRecord(dimensionBlock(++index)); });
         for (const auto& block : document_.blocks()) {
             writer_.writeBlockRecord(block->name);
+        }
+        for (std::size_t i = 1; i < document_.layouts().size(); ++i) {
+            writer_.writeBlockRecord(sheetBlock(i));
         }
     }
 
@@ -1369,6 +1599,18 @@ public:
             writer_.writeBlock(&out);
             for (const auto& entity : block->entities) {
                 std::visit([&](const auto& g) { write(entity, g); }, entity.geometry);
+            }
+        }
+        const auto& layouts = document_.layouts();
+        for (std::size_t i = 1; i < layouts.size(); ++i) {
+            DRW_Block out;
+            out.name = sheetBlock(i);
+            writer_.writeBlock(&out);
+            writeSheet(layouts[i]);
+            for (const auto& entity : document_.entities()) {
+                if (entity.space == layouts[i].id) {
+                    std::visit([&](const auto& g) { write(entity, g); }, entity.geometry);
+                }
             }
         }
     }
@@ -1473,6 +1715,7 @@ private:
     void setCommon(DRW_Entity& out, const model::Entity& entity) {
         const auto* layer = document_.findLayer(entity.layerId);
         out.layer = layer != nullptr ? layer->name : "0";
+        out.space = entity.space.isModel() ? DRW::ModelSpace : DRW::PaperSpace;
         if (entity.color.byLayer) {
             out.color = DRW::ColorByLayer;
             out.color24 = -1;
@@ -1767,6 +2010,8 @@ private:
     std::vector<const geo::Hatch*> hatches_;
     std::vector<const geo::Spline*> splines_;
     int dimensionsWritten_{0};
+    std::vector<double> viewHeights_;
+    int viewportNumber_{0};
 };
 
 std::string group(int code, double value) {
@@ -1812,11 +2057,104 @@ std::string hatchPatternGroups(const geo::Hatch& hatch) {
     return out;
 }
 
+std::string handleText(std::uint64_t handle) {
+    return std::format("{:X}", handle);
+}
+
+/// The largest handle in the file.
+std::uint64_t lastHandle(const std::string& dxf) {
+    std::uint64_t last = 0;
+    std::size_t at = 0;
+    const auto nextLine = [&] {
+        const auto end = std::min(dxf.find('\n', at), dxf.size());
+        auto line = std::string_view{dxf}.substr(at, end - at);
+        at = end + 1;
+        line.remove_prefix(std::min(line.find_first_not_of(' '), line.size()));
+        line.remove_suffix(line.ends_with('\r') ? 1 : 0);
+        return line;
+    };
+    bool seed = false;
+    while (at < dxf.size()) {
+        const auto code = nextLine();
+        const auto value = at < dxf.size() ? nextLine() : std::string_view{};
+        if ((code == "5" || code == "105") && !seed) {
+            std::uint64_t handle = 0;
+            const auto read = std::from_chars(value.data(), value.data() + value.size(), handle, 16);
+            if (read.ec == std::errc{} && read.ptr == value.data() + value.size()) {
+                last = std::max(last, handle);
+            }
+        }
+        seed = code == "9" && value == "$HANDSEED";
+    }
+    return last;
+}
+
+/// The LAYOUT objects and their dictionary, for the end of the OBJECTS
+/// section. `first` is the handle of the dictionary; the layouts follow it,
+/// the model before the others. `records`: their block records.
+std::string layoutObjects(
+    const std::vector<model::Layout>& layouts, std::uint64_t first, const std::vector<std::string>& records
+) {
+    const auto text = [](int code, std::string_view value) { return std::format("{:3}\n{}\n", code, value); };
+    const auto point = [](int code, double x, double y, double z) {
+        return group(code, x) + group(code + 10, y) + group(code + 20, z);
+    };
+    std::vector<model::Layout> all(1);
+    all.front().name = "Model";
+    all.insert(all.end(), layouts.begin(), layouts.end());
+
+    std::string out = text(0, "DICTIONARY") + text(5, handleText(first)) + text(330, "C") + text(100, "AcDbDictionary")
+        + text(281, "1");
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        out += text(3, all[i].name) + text(350, handleText(first + 1 + i));
+    }
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        const auto& layout = all[i];
+        out += text(0, "LAYOUT") + text(5, handleText(first + 1 + i)) + text(330, handleText(first));
+        out += text(100, "AcDbPlotSettings") + text(1, "") + text(2, "none_device") + text(4, "") + text(6, "");
+        // No margins: our objects are measured from the corner of the sheet.
+        for (const int code : {40, 41, 42, 43}) {
+            out += group(code, 0.0);
+        }
+        out += group(44, layout.width) + group(45, layout.height);
+        for (const int code : {46, 47, 48, 49, 140, 141}) {
+            out += group(code, 0.0);
+        }
+        out += group(142, 1.0) + group(143, 1.0);
+        out += text(70, i == 0 ? "1712" : "688") + text(72, "1") + text(73, "0") + text(74, "5");
+        out += text(7, layout.monochrome ? "monochrome.ctb" : "") + text(75, "16") + group(147, 1.0);
+        out += group(148, 0.0) + group(149, 0.0);
+        out += text(100, "AcDbLayout") + text(1, layout.name) + text(70, "1") + group(71, i);
+        out += group(10, 0.0) + group(20, 0.0) + group(11, layout.width) + group(21, layout.height);
+        out += point(12, 0.0, 0.0, 0.0) + point(14, 0.0, 0.0, 0.0) + point(15, layout.width, layout.height, 0.0);
+        out += group(146, 0.0) + point(13, 0.0, 0.0, 0.0) + point(16, 1.0, 0.0, 0.0) + point(17, 0.0, 1.0, 0.0);
+        out += text(76, "0") + text(330, records[i]);
+    }
+    return out;
+}
+
+/// The groups of a VIEWPORT after its centres: seen from above, on.
+std::string viewportGroups(double viewHeight) {
+    std::string out;
+    for (const int code : {13, 23}) {
+        out += group(code, 0.0);
+    }
+    for (const int code : {14, 24, 15, 25}) {
+        out += group(code, 10.0);
+    }
+    out += group(16, 0.0) + group(26, 0.0) + group(36, 1.0) + group(17, 0.0) + group(27, 0.0) + group(37, 0.0);
+    out += group(42, 50.0) + group(43, 0.0) + group(44, 0.0) + group(45, viewHeight) + group(50, 0.0) + group(51, 0.0);
+    out += group(72, std::size_t{100}) + group(90, std::size_t{32768}); // 32768: on, seen from above
+    return out + "  1\n\n281\n0\n 71\n1\n";
+}
+
 /// Finishes the file libdxfrw wrote:
 /// - adds the linetype scale of each entity (group 48), which it reads but
 ///   never writes; `scales` are in file order;
 /// - fills in the outlines and pattern lines of hatches;
 /// - adds the fit points of splines;
+/// - adds what a VIEWPORT shows and the objects describing layouts;
+/// - corrects the next free handle ($HANDSEED), which it writes as a constant;
 /// - names the subclass of three-point angular dimensions, which it forgets;
 /// - names the font of TrueType text styles the way AutoCAD does;
 /// - puts the handle of the text style in group 340 of dimension styles and
@@ -1827,7 +2165,8 @@ void completeFile(
     const model::Document& document,
     const std::vector<double>& scales,
     const std::vector<const geo::Hatch*>& hatches,
-    const std::vector<const geo::Spline*>& splines
+    const std::vector<const geo::Spline*>& splines,
+    const std::vector<double>& viewHeights
 ) {
     std::string content;
     {
@@ -1858,11 +2197,22 @@ void completeFile(
     std::size_t next = 0;
     std::size_t hatch = 0; // how many have begun
     std::size_t spline = 0;
+    std::size_t viewport = 0;
+    std::string_view section;
+    std::string_view variable;
+    const auto& layouts = document.layouts();
+    // The dictionary of layouts, then the layouts, the model first.
+    const std::uint64_t firstLayoutHandle = lastHandle(content) + 1;
+    std::vector<std::string> layoutRecords(layouts.size() + 1);
+    std::string_view recordHandle;
     while (at < content.size()) {
         const auto codeLine = nextLine();
         const auto valueLine = at < content.size() ? nextLine() : std::string_view{};
         const auto code = trimmed(codeLine);
         const auto value = trimmed(valueLine);
+        if (record == "SECTION" && code == "2") {
+            section = value;
+        }
         if (code == "0") {
             if (record == "STYLE") {
                 const auto* style = document.findTextStyle(styleName);
@@ -1876,11 +2226,44 @@ void completeFile(
                     out += group(11, p.x) + group(21, p.y) + group(31, 0.0);
                 }
             }
+            if (section == "OBJECTS" && value == "ENDSEC" && !layouts.empty()) {
+                out += layoutObjects(layouts, firstLayoutHandle, layoutRecords);
+            }
+            viewport += value == "VIEWPORT" ? 1U : 0U;
             record = value;
             threePoint = false;
             inEntities = inEntities && value != "ENDSEC";
             hatch += value == "HATCH" ? 1U : 0U;
             spline += value == "SPLINE" ? 1U : 0U;
+        } else if (record == "SECTION" && code == "9") {
+            variable = value;
+        } else if (record == "SECTION" && code == "5" && variable == "$HANDSEED") {
+            out += codeLine;
+            out += handleText(firstLayoutHandle + layouts.size() + 2) + '\n';
+            variable = {};
+            continue;
+        } else if (record == "BLOCK_RECORD" && code == "5") {
+            recordHandle = value;
+        } else if (record == "BLOCK_RECORD" && code == "2" && !layouts.empty()) {
+            const auto isSheet = [&](std::size_t i) { return value == (i == 0 ? "*Model_Space" : sheetBlock(i - 1)); };
+            for (std::size_t i = 0; i < layoutRecords.size(); ++i) {
+                if (isSheet(i)) {
+                    layoutRecords[i] = recordHandle;
+                    out += codeLine;
+                    out += valueLine;
+                    out += "340\n" + handleText(firstLayoutHandle + 1 + i) + '\n';
+                }
+            }
+            if (std::ranges::contains(layoutRecords, recordHandle)) {
+                continue;
+            }
+        } else if (record == "DICTIONARY" && code == "3" && value == "ACAD_GROUP" && !layouts.empty()) {
+            out += "  3\nACAD_LAYOUT\n350\n" + handleText(firstLayoutHandle) + '\n';
+        } else if (record == "VIEWPORT" && code == "22" && viewport <= viewHeights.size()) {
+            out += codeLine;
+            out += valueLine;
+            out += viewportGroups(viewHeights[viewport - 1]);
+            continue;
         } else if (record == "SECTION" && code == "2" && (value == "BLOCKS" || value == "ENTITIES")) {
             inEntities = true;
         } else if (record == "STYLE" && (code == "5" || code == "2")) {
@@ -1931,6 +2314,7 @@ public:
         std::vector<double> linetypeScales;
         std::vector<const geo::Hatch*> hatches;
         std::vector<const geo::Spline*> splines;
+        std::vector<double> viewHeights;
         {
             dxfRW writer{scratch.narrow().c_str()};
             Emitter emitter{document, writer};
@@ -1941,13 +2325,14 @@ public:
             linetypeScales = emitter.linetypeScales();
             hatches = emitter.hatches();
             splines = emitter.splines();
+            viewHeights = emitter.viewHeights();
         }
         // dxfRW::write reports success even when it could not open the file.
         std::error_code ec;
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), document, linetypeScales, hatches, splines);
+        completeFile(scratch.path(), document, linetypeScales, hatches, splines, viewHeights);
         std::filesystem::copy_file(scratch.path(), filePath, std::filesystem::copy_options::overwrite_existing, ec);
         if (ec) {
             return fail("Nie można zapisać pliku: " + ec.message());

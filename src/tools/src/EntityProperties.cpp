@@ -262,6 +262,24 @@ std::vector<GeometryProperty<model::Insert>> insertProperties() {
     };
 }
 
+std::vector<GeometryProperty<model::SheetView>> sheetViewProperties() {
+    using V = model::SheetView;
+    return {
+        {"center.x", "Środek X", PropertyKind::Number, [](const V& v) { return v.center.x; },
+         [](V& v, double x) { v.center.x = x; return true; }},
+        {"center.y", "Środek Y", PropertyKind::Number, [](const V& v) { return v.center.y; },
+         [](V& v, double y) { v.center.y = y; return true; }},
+        {"width", "Szerokość", PropertyKind::Number, [](const V& v) { return v.width; },
+         [](V& v, double w) { v.width = w; return positive(w); }},
+        {"height", "Wysokość", PropertyKind::Number, [](const V& v) { return v.height; },
+         [](V& v, double h) { v.height = h; return positive(h); }},
+        {"view.x", "Środek widoku X", PropertyKind::Number, [](const V& v) { return v.viewCenter.x; },
+         [](V& v, double x) { v.viewCenter.x = x; return true; }},
+        {"view.y", "Środek widoku Y", PropertyKind::Number, [](const V& v) { return v.viewCenter.y; },
+         [](V& v, double y) { v.viewCenter.y = y; return true; }},
+    };
+}
+
 std::string replaceAll(std::string text, std::string_view from, std::string_view to) {
     for (std::size_t at = 0; (at = text.find(from, at)) != std::string::npos; at += to.size()) {
         text.replace(at, from.size(), to);
@@ -390,6 +408,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Hatch&) { return std::string_view{"Kreskowanie"}; },
             [](const geo::Spline&) { return std::string_view{"Splajn"}; },
             [](const model::Insert&) { return std::string_view{"Odniesienie do bloku"}; },
+            [](const model::SheetView&) { return std::string_view{"Rzutnia"}; },
         },
         geometry
     );
@@ -476,6 +495,17 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
             [&](const geo::Point&) { appendGeometryRows(sheet, entities, pointProperties()); },
             [&](const geo::Ellipse&) { appendGeometryRows(sheet, entities, ellipseProperties()); },
             [&](const geo::Spline&) { appendGeometryRows(sheet, entities, splineProperties()); },
+            [&](const model::SheetView&) {
+                PropertyRow row{"view_scale", "Rzutnia", "Skala", PropertyKind::Content, std::nullopt, false};
+                if (const auto scale = common<double>(
+                        entities, [](const model::Entity& e) { return std::get<model::SheetView>(e.geometry).scale; },
+                        [](double a, double b) { return geo::isClose(a, b, 1e-9 * a); }
+                    )) {
+                    row.value = model::scaleText(*scale);
+                }
+                sheet.rows.push_back(std::move(row));
+                appendGeometryRows(sheet, entities, sheetViewProperties());
+            },
             [&](const model::Insert&) {
                 PropertyRow row{"block", "Blok", "Nazwa", PropertyKind::Text, std::nullopt, true};
                 if (const auto name = common<std::string>(
@@ -646,6 +676,13 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     std::get<geo::Text>(e.geometry).content = content;
                 }
             });
+        } else if (key == "view_scale") {
+            const auto* typed = std::get_if<std::string>(&value);
+            const auto scale = typed != nullptr ? model::parseScale(*typed) : std::nullopt;
+            if (!scale || !std::holds_alternative<model::SheetView>(entities.front()->geometry)) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) { std::get<model::SheetView>(e.geometry).scale = *scale; });
         } else if (key == "pattern") {
             const auto* name = std::get_if<std::string>(&value);
             const auto* pattern = name != nullptr ? geo::findHatchPattern(*name) : nullptr;
@@ -695,6 +732,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     [&](const geo::Dimension&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
                     [&](const geo::Hatch&) { return editGeometry(entities, hatchProperties(), key, *number); },
                     [&](const model::Insert&) { return editGeometry(entities, insertProperties(), key, *number); },
+                    [&](const model::SheetView&) { return editGeometry(entities, sheetViewProperties(), key, *number); },
                 },
                 entities.front()->geometry
             );
@@ -744,6 +782,11 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Spline>) {
                         return true; // nothing of a spline is edited here
+                    } else if constexpr (std::is_same_v<G, model::SheetView>) {
+                        return geo::areClose(g.center, h.center, 1e-12) && geo::isClose(g.width, h.width, 1e-12)
+                            && geo::isClose(g.height, h.height, 1e-12)
+                            && geo::areClose(g.viewCenter, h.viewCenter, 1e-12)
+                            && geo::isClose(g.scale, h.scale, 1e-9 * g.scale);
                     } else if constexpr (std::is_same_v<G, model::Insert>) {
                         return geo::areClose(g.position, h.position, 1e-12) && geo::isClose(g.scaleX, h.scaleX, 1e-12)
                             && geo::isClose(g.scaleY, h.scaleY, 1e-12)
@@ -808,6 +851,9 @@ std::vector<model::EntityId> quickSelect(
     };
     std::vector<model::EntityId> out;
     for (const auto& entity : document.entities()) {
+        if (entity.space != document.currentSpace()) {
+            continue;
+        }
         if (query.withinSelection && std::ranges::find(currentSelection, entity.id) == currentSelection.end()) {
             continue;
         }

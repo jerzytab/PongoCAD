@@ -1,0 +1,162 @@
+#include <opencad2d/core/model/Layout.hpp>
+
+#include <opencad2d/core/geometry/Tolerance.hpp>
+
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <format>
+
+namespace opencad2d::core::model {
+
+namespace geo = geometry;
+
+geo::BoundingBox Layout::sheet() const noexcept {
+    return {{0.0, 0.0}, {width, height}};
+}
+
+geo::BoundingBox Layout::printable() const noexcept {
+    const double inset = std::min({margin, 0.4 * width, 0.4 * height});
+    return {{inset, inset}, {width - inset, height - inset}};
+}
+
+geo::Vec2 SheetView::toModel(const geo::Vec2& sheet) const noexcept {
+    return viewCenter + (sheet - center) / scale;
+}
+
+geo::Vec2 SheetView::toSheet(const geo::Vec2& model) const noexcept {
+    return center + (model - viewCenter) * scale;
+}
+
+geo::BoundingBox SheetView::boundingBox() const noexcept {
+    const geo::Vec2 half{width / 2.0, height / 2.0};
+    return {center - half, center + half};
+}
+
+geo::BoundingBox SheetView::modelBox() const noexcept {
+    const auto frame = boundingBox();
+    return {toModel(frame.min), toModel(frame.max)};
+}
+
+geo::Polyline SheetView::outline() const {
+    const auto frame = boundingBox();
+    return geo::Polyline::makeRectangle(frame.min, frame.max);
+}
+
+std::array<geo::Vec2, 5> SheetView::gripPoints() const noexcept {
+    const auto frame = boundingBox();
+    return {center, frame.min, {frame.max.x, frame.min.y}, frame.max, {frame.min.x, frame.max.y}};
+}
+
+SheetView SheetView::withGripMoved(std::size_t index, const geo::Vec2& position) const noexcept {
+    auto moved = *this;
+    if (index == 0) {
+        moved.center = position;
+        return moved;
+    }
+    if (index > 4) {
+        return moved;
+    }
+    const auto opposite = gripPoints()[(index + 1) % 4 + 1];
+    const double newWidth = std::abs(position.x - opposite.x);
+    const double newHeight = std::abs(position.y - opposite.y);
+    if (geo::isZero(newWidth) || geo::isZero(newHeight)) {
+        return moved;
+    }
+    moved.width = newWidth;
+    moved.height = newHeight;
+    moved.center = (position + opposite) / 2.0;
+    moved.viewCenter = toModel(moved.center);
+    return moved;
+}
+
+SheetView SheetView::showing(const geo::BoundingBox& box) const noexcept {
+    auto view = *this;
+    if (!box.isValid()) {
+        return view;
+    }
+    view.viewCenter = box.center();
+    const double across = box.width() > geo::kDefaultEps ? width / box.width() : 0.0;
+    const double up = box.height() > geo::kDefaultEps ? height / box.height() : 0.0;
+    if (across <= 0.0 && up <= 0.0) {
+        return view; // a single point has no size to fit
+    }
+    const double fits = across <= 0.0 ? up : (up <= 0.0 ? across : std::min(across, up));
+    view.scale = fits;
+    for (const double standard : standardScales()) {
+        if (standard <= fits * (1.0 + 1e-9)) {
+            view.scale = standard;
+            break;
+        }
+    }
+    return view;
+}
+
+geo::Vec2 SheetView::closestPoint(const geo::Vec2& point) const noexcept {
+    const auto corners = gripPoints();
+    geo::Vec2 best = corners[1];
+    for (std::size_t i = 1; i <= 4; ++i) {
+        const auto candidate = geo::LineSegment{corners[i], corners[i % 4 + 1]}.closestPoint(point);
+        if (candidate.distanceTo(point) < best.distanceTo(point)) {
+            best = candidate;
+        }
+    }
+    return best;
+}
+
+double SheetView::distanceToPoint(const geo::Vec2& point) const noexcept {
+    return closestPoint(point).distanceTo(point);
+}
+
+std::span<const PaperSize> paperSizes() noexcept {
+    static constexpr std::array kSizes{
+        PaperSize{"A4", 210.0, 297.0}, PaperSize{"A3", 297.0, 420.0}, PaperSize{"A2", 420.0, 594.0},
+        PaperSize{"A1", 594.0, 841.0}, PaperSize{"A0", 841.0, 1189.0},
+    };
+    return kSizes;
+}
+
+std::span<const double> standardScales() noexcept {
+    static constexpr std::array kScales{
+        10.0, 5.0, 2.0, 1.0, 1.0 / 2.0, 1.0 / 5.0, 1.0 / 10.0, 1.0 / 20.0, 1.0 / 25.0, 1.0 / 50.0, 1.0 / 100.0,
+        1.0 / 200.0, 1.0 / 250.0, 1.0 / 500.0, 1.0 / 1000.0, 1.0 / 2000.0, 1.0 / 5000.0,
+    };
+    return kScales;
+}
+
+std::string scaleText(double scale) {
+    const auto number = [](double value) {
+        const double whole = std::round(value);
+        auto text = geo::isClose(value, whole, 1e-6 * whole) ? std::format("{:.0f}", whole) : std::format("{:.4g}", value);
+        std::ranges::replace(text, '.', ',');
+        return text;
+    };
+    return scale >= 1.0 ? number(scale) + ":1" : "1:" + number(1.0 / scale);
+}
+
+std::optional<double> parseScale(std::string_view text) {
+    const auto number = [](std::string_view part) -> std::optional<double> {
+        std::string digits;
+        for (const char c : part) {
+            if (c != ' ') {
+                digits += c == ',' ? '.' : c;
+            }
+        }
+        double value = 0.0;
+        const auto read = std::from_chars(digits.data(), digits.data() + digits.size(), value);
+        if (read.ec != std::errc{} || read.ptr != digits.data() + digits.size() || !std::isfinite(value) || value <= 0.0) {
+            return std::nullopt;
+        }
+        return value;
+    };
+    const auto colon = text.find(':');
+    const auto paper = number(text.substr(0, colon));
+    const auto model = colon == std::string_view::npos ? std::optional{1.0} : number(text.substr(colon + 1));
+    if (!paper || !model) {
+        return std::nullopt;
+    }
+    const double scale = *paper / *model;
+    return scale >= 1e-9 && scale <= 1e9 ? std::optional{scale} : std::nullopt;
+}
+
+} // namespace opencad2d::core::model

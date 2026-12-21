@@ -10,6 +10,7 @@
 #include <opencad2d/core/geometry/Vec2.hpp>
 #include <opencad2d/core/model/Ids.hpp>
 #include <opencad2d/core/model/Insert.hpp>
+#include <opencad2d/core/model/Layout.hpp>
 #include <opencad2d/core/model/LineStyle.hpp>
 
 #include <cstddef>
@@ -67,7 +68,8 @@ using EntityGeometry = std::variant<
     geometry::Dimension,
     geometry::Hatch,
     geometry::Spline,
-    Insert
+    Insert,
+    SheetView
 >;
 
 [[nodiscard]] EntityGeometry translateGeometry(
@@ -133,6 +135,7 @@ struct Entity {
     LinetypeId linetype{};
     Lineweight lineweight{};
     double linetypeScale{1.0};
+    SpaceId space{}; ///< says nothing inside a block
 
     [[nodiscard]] geometry::BoundingBox boundingBox() const noexcept {
         return std::visit(

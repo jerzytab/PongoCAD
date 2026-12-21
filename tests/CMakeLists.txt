@@ -11,6 +11,7 @@ add_executable(opencad2d_tests
     core/model/test_spline_model.cpp
     core/model/test_text_style.cpp
     core/model/test_blocks.cpp
+    core/model/test_layouts.cpp
     core/model/test_document.cpp
     core/model/test_edit_geometry.cpp
     core/model/test_line_style.cpp
@@ -24,6 +25,7 @@ add_executable(opencad2d_tests
     tools/test_annotation_tools.cpp
     tools/test_dimension_tools.cpp
     tools/test_block_tools.cpp
+    tools/test_layout_tools.cpp
     tools/test_hatch_tool.cpp
     tools/test_spline_tool.cpp
     tools/test_entity_properties.cpp
@@ -52,6 +54,7 @@ if(TARGET OpenCAD2D::ui)
         ui/test_dimension_style.cpp
         ui/test_text_style.cpp
         ui/test_block_ui.cpp
+        ui/test_layout_ui.cpp
         ui/test_hatch_ui.cpp
         ui/test_document_file.cpp
         ui/test_honest_ui.cpp

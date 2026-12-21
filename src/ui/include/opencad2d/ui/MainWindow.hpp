@@ -21,6 +21,7 @@ class QAction;
 class QCloseEvent;
 class QComboBox;
 class QDialog;
+class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QMenu;
@@ -92,7 +93,20 @@ private:
     [[nodiscard]] QWidget* createStartPageWidget(QWidget* parent);
     void switchToStartTab();
     void switchToDrawingTab(int docIndex);
+    // Layouts and printing (MainWindowLayouts.cpp)
+    void registerLayoutCommands();
+    /// 0 is the model, then the layouts in order.
     void switchToLayoutTab(int layoutIndex);
+    /// Makes the tabs match the layouts of the document.
+    void refreshLayoutTabs();
+    /// nullptr in the model.
+    [[nodiscard]] const core::model::Layout* currentLayout() const;
+    void addLayout();
+    void openPageSetup();
+    void applyPageSetup(const core::model::Layout& changed);
+    void removeCurrentLayout();
+    /// The print dialog, with a PDF file or the default printer chosen first.
+    void plot(bool toPdf);
     void showRecentFileContextMenu(const QString& path, const QPoint& globalPos);
     /// Rebuilds the recent drawings list on the start page.
     void refreshStartPage();
@@ -186,6 +200,8 @@ private:
     int activeDocTabIndex_{0};
     int activeLayoutTabIndex_{0};
     std::vector<QToolButton*> layoutTabButtons_{};
+    QHBoxLayout* layoutTabsRow_{nullptr};
+    core::model::Layout modelSheet_{}; ///< the paper last used to print the model
     QToolButton* statusModelOrPaperBtn_{nullptr};
     QWidget* startRecentList_{nullptr};
     QLineEdit* startSearchEdit_{nullptr};

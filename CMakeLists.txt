@@ -67,7 +67,7 @@ add_subdirectory(src/tools)
 
 # IO & UI & App (Qt 6 dependent)
 if(OPENCAD2D_BUILD_APP)
-    find_package(Qt6 COMPONENTS Core Gui Widgets Svg REQUIRED)
+    find_package(Qt6 COMPONENTS Core Gui Widgets PrintSupport Svg REQUIRED)
     qt_standard_project_setup()
 
     add_subdirectory(src/io/native)

@@ -5,6 +5,7 @@
 #include <opencad2d/core/model/Block.hpp>
 #include <opencad2d/core/model/Entity.hpp>
 #include <opencad2d/core/model/Ids.hpp>
+#include <opencad2d/core/model/Layout.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -113,6 +114,19 @@ public:
     /// Replaces the whole table (undo).
     void setBlocks(std::vector<BlockPtr> blocks);
 
+    // Layouts, in the order of their tabs. All spaces share the layers,
+    // styles and blocks; entities() lists the objects of every space.
+    [[nodiscard]] const std::vector<Layout>& layouts() const noexcept;
+    [[nodiscard]] const Layout* findLayout(SpaceId id) const noexcept;
+    /// Replaces the table. When the current layout is gone, the model is current.
+    void setLayouts(std::vector<Layout> layouts);
+    /// A new layout with a free id and name; not added yet.
+    [[nodiscard]] Layout makeLayout() const;
+    /// The space where objects are added, picked and searched. Not a change of the drawing.
+    [[nodiscard]] SpaceId currentSpace() const noexcept;
+    /// Ignores a layout that does not exist.
+    void setCurrentSpace(SpaceId space) noexcept;
+
     /// The entity's own linetype or its layer's; never null.
     [[nodiscard]] const Linetype& resolveEntityLinetype(const Entity& entity) const noexcept;
     /// In hundredths of a millimetre, with "JakWarstwa" and "Domyślna" resolved.
@@ -128,11 +142,14 @@ public:
     /// O(log n). The pointer is invalidated by any entity mutation.
     [[nodiscard]] const Entity* findEntity(EntityId id) const noexcept;
 
-    /// Entities whose search bounds (see searchBounds) intersect `area`, in
+    /// Entities of the current space, or of `space`, whose search bounds (see searchBounds) intersect `area`, in
     /// draw order. Layer visibility is not filtered. Pointers are invalidated
     /// by any entity mutation.
-    [[nodiscard]] std::vector<const Entity*> queryEntities(const geometry::BoundingBox& area) const;
+    [[nodiscard]] std::vector<const Entity*> queryEntities(
+        const geometry::BoundingBox& area, std::optional<SpaceId> space = std::nullopt
+    ) const;
 
+    /// Into the current space.
     EntityId addEntity(
         EntityGeometry geometry,
         std::optional<LayerId> layerId = std::nullopt,
@@ -154,7 +171,8 @@ public:
     std::vector<Entity> removeEntities(std::span<const EntityId> ids);
     void clearEntities() noexcept;
 
-    [[nodiscard]] geometry::BoundingBox computeExtents() const noexcept;
+    /// Of what is shown in the current space, or in `space`.
+    [[nodiscard]] geometry::BoundingBox computeExtents(std::optional<SpaceId> space = std::nullopt) const noexcept;
 
     /// Changes whenever entities or layers change (cache key for rendering).
     [[nodiscard]] std::uint64_t revision() const noexcept {
@@ -182,6 +200,8 @@ private:
     TextStyles textStyles_{};
     DimensionStyles dimensionStyles_{};
     std::vector<BlockPtr> blocks_{};
+    std::vector<Layout> layouts_{};
+    SpaceId currentSpace_{};
     std::vector<Entity> entities_{};
     index::SpatialIndex spatialIndex_{};
     std::uint64_t nextEntityId_{1};

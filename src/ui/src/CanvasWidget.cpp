@@ -21,9 +21,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace opencad2d::ui {
 
@@ -162,6 +164,9 @@ void CanvasWidget::setDocumentAndUndoStack(
     document_ = document;
     undoStack_ = undoStack;
     sceneCacheKey_.reset(); // another document may reuse the address and revision
+    space_ = document != nullptr ? document->currentSpace() : core::model::SpaceId::model();
+    otherViews_.clear();
+    activeView_.reset();
     // Selection, grips and tools refer to entity ids of the previous document.
     tool_.reset();
     awaitingToolSelection_ = false;
@@ -183,20 +188,104 @@ void CanvasWidget::setOrthoEnabled(bool enabled) {
 }
 
 bool CanvasWidget::isPaperSpace() const noexcept {
-    return paperSpaceMode_;
+    return !space_.isModel();
 }
 
-void CanvasWidget::setPaperSpace(bool paperSpace) {
-    if (paperSpaceMode_ == paperSpace) {
+void CanvasWidget::showSpace(core::model::SpaceId space) {
+    if (!document_ || (!space.isModel() && document_->findLayout(space) == nullptr)) {
         return;
     }
-    paperSpaceMode_ = paperSpace;
-    if (paperSpaceMode_) {
+    if (space != space_) {
+        leaveSheetView();
+        cancelActiveTool();
+        clearSelection();
+        hoveredEntityId_.reset();
+        trackingPoints_.clear();
+        trackingHit_.reset();
+        currentSnap_ = {};
+        otherViews_.insert_or_assign(space_.value, viewport_);
+        space_ = space;
+        document_->setCurrentSpace(space);
+        if (const auto known = otherViews_.find(space.value); known != otherViews_.end()) {
+            viewport_ = known->second;
+            viewport_.setScreenSize(QSizeF{size()});
+        } else {
+            zoomExtents();
+        }
         hoveringViewCube_ = false;
-        if (!isPanning_) {
-            setCursor(Qt::BlankCursor);
+        sceneCacheKey_.reset(); // the other view may have the same revision
+    }
+    document_->setCurrentSpace(space);
+    update();
+}
+
+void CanvasWidget::syncWithDocument() {
+    pruneInvalidSelections();
+    if (activeView_) {
+        const auto* stored = document_ != nullptr ? document_->findEntity(activeView_->id) : nullptr;
+        if (stored == nullptr) {
+            activeView_.reset();
+        } else { // the frame may have changed, the view is still ours
+            auto& view = std::get<core::model::SheetView>(activeView_->geometry);
+            const auto& frame = std::get<core::model::SheetView>(stored->geometry);
+            view.center = frame.center;
+            view.width = frame.width;
+            view.height = frame.height;
+            ++activeViewRevision_;
         }
     }
+    if (document_ && !space_.isModel() && document_->findLayout(space_) == nullptr) {
+        showSpace(core::model::SpaceId::model());
+    }
+    update();
+}
+
+bool CanvasWidget::enterSheetView(core::model::EntityId id) {
+    const auto* entity = document_ != nullptr ? document_->findEntity(id) : nullptr;
+    if (entity == nullptr || entity->space != space_ || !std::holds_alternative<core::model::SheetView>(entity->geometry)) {
+        return false;
+    }
+    const auto* layer = document_->findLayer(entity->layerId);
+    if (layer != nullptr && layer->locked) {
+        emit consoleMessageRequested(QStringLiteral("Rzutnia leży na zablokowanej warstwie."));
+        return false;
+    }
+    leaveSheetView();
+    activeView_ = *entity;
+    ++activeViewRevision_;
+    setSelection(std::span{&id, 1});
+    emit consoleMessageRequested(QStringLiteral(
+        "Rzutnia: kółko zmienia skalę, środkowy przycisk przesuwa widok. Esc lub kliknięcie poza rzutnią kończy."
+    ));
+    update();
+    return true;
+}
+
+void CanvasWidget::leaveSheetView() {
+    if (!activeView_) {
+        return;
+    }
+    const auto changed = *std::exchange(activeView_, std::nullopt);
+    ++activeViewRevision_;
+    const auto* stored = document_ != nullptr ? document_->findEntity(changed.id) : nullptr;
+    if (stored != nullptr && undoStack_ != nullptr) {
+        // Only the view comes from here: the frame may have been edited meanwhile.
+        auto updated = *stored;
+        auto& view = std::get<core::model::SheetView>(updated.geometry);
+        const auto& now = std::get<core::model::SheetView>(changed.geometry);
+        if (!core::geometry::areClose(view.viewCenter, now.viewCenter, 1e-12)
+            || !core::geometry::isClose(view.scale, now.scale, 1e-12)) {
+            view.viewCenter = now.viewCenter;
+            view.scale = now.scale;
+            undoStack_->executeAndPush(
+                std::make_unique<core::commands::ModifyEntitiesCommand>(
+                    std::vector{*stored}, std::vector{std::move(updated)}, "Widok w rzutni"
+                ),
+                *document_
+            );
+        }
+    }
+    emit consoleMessageRequested(QStringLiteral("Polecenie:"));
     update();
 }
 
@@ -218,7 +307,8 @@ void CanvasWidget::pruneInvalidSelections() {
         return;
     }
     selection_.removeIf([this](core::model::EntityId id) {
-        return document_->findEntity(id) == nullptr;
+        const auto* entity = document_->findEntity(id);
+        return entity == nullptr || entity->space != space_;
     });
     if (hoveredEntityId_.has_value() && document_->findEntity(*hoveredEntityId_) == nullptr) {
         hoveredEntityId_.reset();
@@ -242,6 +332,9 @@ void CanvasWidget::selectAll() {
         return;
     }
     for (const auto& entity : document_->entities()) {
+        if (entity.space != space_) {
+            continue;
+        }
         if (const auto* layer = document_->findLayer(entity.layerId)) {
             if (!layer->visible || layer->frozen || layer->locked) {
                 continue;
@@ -441,7 +534,7 @@ void CanvasWidget::setPolarStepDegrees(double degrees) {
 }
 
 bool CanvasWidget::isPointAcquisitionActive() const noexcept {
-    if (paperSpaceMode_ || selectionBoxActive_ || awaitingToolSelection_) {
+    if (selectionBoxActive_ || awaitingToolSelection_) {
         return false;
     }
     if (tool_) {
@@ -535,6 +628,7 @@ void CanvasWidget::withActiveTool(const std::function<void(tools::Tool&, tools::
 }
 
 void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
+    leaveSheetView();
     pruneInvalidSelections();
     trackingPoints_.clear();
     trackingHit_.reset();
@@ -737,9 +831,10 @@ bool CanvasWidget::handleTextKeyPress(const QKeyEvent& event) {
 }
 
 void CanvasWidget::panByScreenDelta(double dx, double dy) {
-    if (paperSpaceMode_) {
-        paperPanOffset_.x += dx;
-        paperPanOffset_.y += dy;
+    if (activeView_) {
+        auto& view = std::get<core::model::SheetView>(activeView_->geometry);
+        view.viewCenter += core::geometry::Vec2{-dx, dy} * (viewport_.pixelsToWorld(1.0) / view.scale);
+        ++activeViewRevision_;
     } else {
         viewport_.panByScreenDelta(dx, dy);
     }
@@ -747,15 +842,21 @@ void CanvasWidget::panByScreenDelta(double dx, double dy) {
 }
 
 void CanvasWidget::zoomExtents() {
-    if (paperSpaceMode_) {
-        paperPanOffset_ = {0.0, 0.0};
-        paperZoomFactor_ = 1.0;
+    if (activeView_) {
+        auto& view = std::get<core::model::SheetView>(activeView_->geometry);
+        view = view.showing(document_->computeExtents(core::model::SpaceId::model()));
+        ++activeViewRevision_;
         update();
         return;
     }
-
-    if (document_ && document_->entityCount() > 0) {
-        viewport_.zoomToBox(document_->computeExtents());
+    if (const auto* layout = document_ != nullptr ? document_->findLayout(space_) : nullptr) {
+        viewport_.fitBox(layout->sheet(), 30.0);
+        update();
+        return;
+    }
+    if (const auto extents = document_ != nullptr ? document_->computeExtents() : core::geometry::BoundingBox{};
+        extents.isValid()) {
+        viewport_.zoomToBox(extents);
     } else {
         viewport_.resetView();
     }
@@ -763,6 +864,9 @@ void CanvasWidget::zoomExtents() {
 }
 
 void CanvasWidget::rotateView90(int deltaQuarterTurns) {
+    if (isPaperSpace()) {
+        return; // sheets stay upright
+    }
     viewport_.rotateQuarterTurns(deltaQuarterTurns);
     update();
 }
@@ -917,15 +1021,10 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 
     if (isPanning_) {
         const QPointF delta = currentMousePos_ - lastMousePos_;
-        if (paperSpaceMode_) {
-            paperPanOffset_.x += delta.x();
-            paperPanOffset_.y += delta.y();
-        } else {
-            viewport_.panByScreenDelta(delta.x(), delta.y());
-        }
+        panByScreenDelta(delta.x(), delta.y());
         lastMousePos_ = currentMousePos_;
-    } else if (!paperSpaceMode_) {
-        hoveringViewCube_ = viewCubeHoverZone().contains(currentMousePos_);
+    } else {
+        hoveringViewCube_ = !isPaperSpace() && viewCubeHoverZone().contains(currentMousePos_);
         if (hoveringViewCube_) {
             const bool overArrow =
                 rollLeftButtonRect().contains(currentMousePos_) ||
@@ -953,10 +1052,6 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             hoveredEntityId_.reset();
         }
         updateActiveSnap();
-    } else {
-        hoveringViewCube_ = false;
-        setCursor(Qt::BlankCursor);
-        currentSnap_ = {};
     }
 
     const auto worldPos = isPointAcquisitionActive()
@@ -973,7 +1068,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         updateActiveSnap();
 
         // Check ViewCube 90-degree rotation buttons when hovering ViewCube in Model Space
-        if (!paperSpaceMode_ && hoveringViewCube_) {
+        if (!isPaperSpace() && hoveringViewCube_) {
             if (rollLeftButtonRect().contains(clickPos)) {
                 rotateView90(-1);
                 event->accept();
@@ -1002,7 +1097,16 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             update();
         }
 
-        if (!paperSpaceMode_ && !hoveringViewCube_) {
+        if (activeView_) {
+            const auto& view = std::get<core::model::SheetView>(activeView_->geometry);
+            if (!view.boundingBox().contains(screenToWorld(clickPos))) {
+                leaveSheetView();
+            }
+            event->accept();
+            return;
+        }
+
+        if (!hoveringViewCube_) {
             // 1. If currently dragging a grip, commit the grip modification!
             if (activeGrip_.has_value() && document_ && undoStack_) {
                 if (const auto* entity = document_->findEntity(activeGrip_->entityId)) {
@@ -1106,26 +1210,44 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     }
     if (event->button() == Qt::MiddleButton) {
         isPanning_ = false;
-        hoveringViewCube_ = !paperSpaceMode_ && viewCubeHoverZone().contains(currentMousePos_);
+        hoveringViewCube_ = !isPaperSpace() && viewCubeHoverZone().contains(currentMousePos_);
         setCursor(hoveringViewCube_ ? Qt::ArrowCursor : Qt::BlankCursor);
         update();
     }
     QWidget::mouseReleaseEvent(event);
 }
 
+void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton && isPaperSpace() && document_ && !tool_ && !activeGrip_) {
+        // The first click may have started a selection window.
+        selectionBoxActive_ = false;
+        const auto point = screenToWorld(event->position());
+        const auto objects = document_->queryEntities(core::geometry::BoundingBox::fromTwoPoints(point, point), space_);
+        for (const auto* entity : objects | std::views::reverse) {
+            if (const auto* view = std::get_if<core::model::SheetView>(&entity->geometry);
+                view != nullptr && view->boundingBox().contains(point) && enterSheetView(entity->id)) {
+                break;
+            }
+        }
+        event->accept();
+        return;
+    }
+    QWidget::mouseDoubleClickEvent(event); // a second press
+}
+
 void CanvasWidget::wheelEvent(QWheelEvent* event) {
     const QPointF cursorPos = event->position();
     const double zoomFactor = event->angleDelta().y() > 0 ? 1.18 : (1.0 / 1.18);
 
-    if (paperSpaceMode_) {
-        const double prevZoom = paperZoomFactor_;
-        paperZoomFactor_ = std::clamp(paperZoomFactor_ * zoomFactor, 0.15, 50.0);
-        const double ratio = paperZoomFactor_ / prevZoom;
-        const QPointF center{static_cast<double>(width()) * 0.41, static_cast<double>(height()) * 0.49};
-        const QPointF rel = cursorPos - (center + QPointF{paperPanOffset_.x, paperPanOffset_.y});
-        paperPanOffset_.x -= rel.x() * (ratio - 1.0);
-        paperPanOffset_.y -= rel.y() * (ratio - 1.0);
+    if (activeView_) {
+        auto& view = std::get<core::model::SheetView>(activeView_->geometry);
+        const auto onSheet = screenToWorld(cursorPos);
+        const auto held = view.toModel(onSheet); // stays under the cursor
+        view.scale = std::clamp(view.scale * zoomFactor, 1e-9, 1e9);
+        view.viewCenter = held - (onSheet - view.center) / view.scale;
+        ++activeViewRevision_;
         update();
+        event->accept();
         return;
     }
 
@@ -1212,6 +1334,10 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
             return true;
         }
     } else {
+        if (key == Qt::Key_Escape && activeView_) {
+            leaveSheetView();
+            return true;
+        }
         if (key == Qt::Key_Escape) {
             cancelActiveTool();
             return true;

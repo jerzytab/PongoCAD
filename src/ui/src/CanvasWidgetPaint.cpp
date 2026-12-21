@@ -48,19 +48,9 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     }
     QPainter painter{this};
 
-    if (paperSpaceMode_) {
-        drawPaperSpace(painter);
-        drawPaperSpaceUcsIcon(painter);
-        if ((cursorInside_ || dynamicInputActive_) && !isPanning_) {
-            drawCrosshair(painter);
-        }
-        if (dynamicInputActive_ && !isPanning_) {
-            drawDynamicInput(painter);
-        }
-        return;
-    }
 
     drawSceneLayer(painter);
+    drawActiveView(painter);
     drawHoverHighlight(painter);
     drawSelectionGrips(painter);
     drawSelectionWindow(painter);
@@ -69,9 +59,13 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     drawObjectTracking(painter);
     drawOsnapMarker(painter);
 
-    drawViewportHeader(painter);
-    drawUcsIcon(painter);
-    drawViewCube(painter);
+    if (isPaperSpace()) {
+        drawPaperSpaceUcsIcon(painter);
+    } else {
+        drawViewportHeader(painter);
+        drawUcsIcon(painter);
+        drawViewCube(painter);
+    }
 
     if ((cursorInside_ || dynamicInputActive_) && !isPanning_ && !hoveringViewCube_) {
         drawCrosshair(painter);
@@ -200,391 +194,16 @@ void CanvasWidget::drawGrid(QPainter& painter) const {
     painter.restore();
 }
 
-namespace {
-
-// Chords stay within this distance of the true curve at the current zoom:
-// tiny curves get a few of them, huge ones up to the limit.
-constexpr double kMaxChordErrorPx = 0.25;
-
-std::vector<core::geometry::Vec2> flattened(const core::geometry::Arc& arc, double pixelsPerUnit, bool full = false) {
-    const double sweepRad = full ? 2.0 * std::numbers::pi : arc.sweepAngle().radians();
-    const double startRad = arc.startAngle.normalizedTwoPi().radians();
-    const double radiusPx = arc.radius * pixelsPerUnit;
-    double stepRad = sweepRad;
-    if (radiusPx > kMaxChordErrorPx) {
-        stepRad = 2.0 * std::acos(1.0 - kMaxChordErrorPx / radiusPx);
+EntityPainter CanvasWidget::entityPainter() const {
+    DrawStyle style;
+    style.lineweights = lineweightsShown_;
+    if (isPaperSpace()) {
+        style.onPaper = true;
+        style.pixelsPerMm = viewport_.pixelsPerUnit();
+        const auto* layout = document_->findLayout(space_);
+        style.monochrome = layout != nullptr && layout->monochrome;
     }
-    const int steps = std::clamp(static_cast<int>(std::ceil(sweepRad / std::max(stepRad, 1e-6))), 2, 256);
-
-    std::vector<core::geometry::Vec2> points;
-    points.reserve(static_cast<std::size_t>(steps) + 1);
-    for (int i = 0; i <= steps; ++i) {
-        const double t = static_cast<double>(i) / static_cast<double>(steps);
-        const auto a = core::geometry::Angle::fromRadians(startRad + t * sweepRad);
-        points.push_back(arc.center + core::geometry::Vec2::fromPolar(arc.radius, a));
-    }
-    return points;
-}
-
-std::vector<core::geometry::Vec2> flattened(const core::geometry::Ellipse& ellipse, double pixelsPerUnit) {
-    const double radiusPx = std::max(ellipse.majorRadius() * pixelsPerUnit, 1.0);
-    const double step = 2.0 * std::acos(1.0 - kMaxChordErrorPx / radiusPx);
-    const int count = std::clamp(static_cast<int>(std::ceil(ellipse.sweepRadians() / step)), 8, 512);
-    return ellipse.flattened(count);
-}
-
-std::vector<core::geometry::Vec2> flattened(const core::geometry::Spline& spline, double pixelsPerUnit) {
-    return spline.flattened(kMaxChordErrorPx / pixelsPerUnit);
-}
-
-/// The stretch of a-b inside the box, as parameters 0..1 (Liang-Barsky).
-std::optional<std::pair<double, double>> clipSegment(
-    const core::geometry::Vec2& a,
-    const core::geometry::Vec2& b,
-    const core::geometry::BoundingBox& box
-) {
-    double t0 = 0.0;
-    double t1 = 1.0;
-    const auto clip = [&](double origin, double delta, double low, double high) {
-        if (delta == 0.0) {
-            return origin >= low && origin <= high;
-        }
-        const double u = (low - origin) / delta;
-        const double v = (high - origin) / delta;
-        t0 = std::max(t0, std::min(u, v));
-        t1 = std::min(t1, std::max(u, v));
-        return t0 <= t1;
-    };
-    if (!clip(a.x, b.x - a.x, box.min.x, box.max.x) || !clip(a.y, b.y - a.y, box.min.y, box.max.y)) {
-        return std::nullopt;
-    }
-    return std::pair{t0, t1};
-}
-
-} // namespace
-
-void CanvasWidget::drawArcWorld(QPainter& painter, const core::geometry::Arc& arc) const {
-    QPolygonF polyline;
-    for (const auto& p : flattened(arc, viewport_.pixelsPerUnit())) {
-        polyline.append(worldToScreen(p));
-    }
-    painter.drawPolyline(polyline);
-}
-
-void CanvasWidget::drawEllipseWorld(QPainter& painter, const core::geometry::Ellipse& ellipse) const {
-    QPolygonF polyline;
-    for (const auto& p : flattened(ellipse, viewport_.pixelsPerUnit())) {
-        polyline.append(worldToScreen(p));
-    }
-    painter.drawPolyline(polyline);
-}
-
-void CanvasWidget::drawDashedPath(
-    QPainter& painter,
-    std::span<const core::geometry::Vec2> points,
-    std::span<const double> pattern,
-    double scale
-) const {
-    if (points.size() < 2) {
-        return;
-    }
-    double length = 0.0;
-    for (std::size_t i = 1; i < points.size(); ++i) {
-        length += (points[i] - points[i - 1]).length();
-    }
-    const bool closed = points.size() > 2 && core::geometry::areClose(points.front(), points.back(), 1e-9 * length);
-    const auto visible = viewport_.visibleWorldBounds().inflated(viewport_.pixelsToWorld(8.0));
-
-    std::vector<double> scaled{pattern.begin(), pattern.end()};
-    for (double& element : scaled) {
-        element *= scale;
-    }
-
-    QList<QLineF> dashes;
-    double start = 0.0; // distance from the beginning of the path to the chord
-    for (std::size_t i = 1; i < points.size(); ++i) {
-        const auto& a = points[i - 1];
-        const auto& b = points[i];
-        const double chord = (b - a).length();
-        const auto shown = chord > 0.0 ? clipSegment(a, b, visible) : std::nullopt;
-        if (shown) {
-            const auto direction = (b - a) / chord;
-            const auto spans = core::geometry::dashSpans(
-                length, scaled, closed, start + shown->first * chord, start + shown->second * chord
-            );
-            for (const auto& span : spans) {
-                QPointF p = worldToScreen(a + direction * (span.from - start));
-                QPointF q = worldToScreen(a + direction * (span.to - start));
-                if (core::geometry::isClose(span.from, span.to, 1e-12 * length)) {
-                    // A dot: as long as the line is wide, but at least two
-                    // pixels, or antialiasing makes it vanish.
-                    const QPointF middle = (p + q) / 2.0;
-                    const auto unit = worldToScreen(a + direction * viewport_.pixelsToWorld(0.5)) - worldToScreen(a);
-                    p = middle - unit * std::max(painter.pen().widthF(), 2.0);
-                    q = middle + unit * std::max(painter.pen().widthF(), 2.0);
-                }
-                dashes.append(QLineF{p, q});
-            }
-        }
-        start += chord;
-    }
-    painter.drawLines(dashes);
-}
-
-void CanvasWidget::drawTextWorld(QPainter& painter, const core::geometry::Text& text) const {
-    glyphs_.draw(painter, text, viewport_.pixelsPerUnit(), [this](const auto& p) { return worldToScreen(p); });
-}
-
-void CanvasWidget::drawHatchWorld(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const {
-    const auto area = [&] {
-        QPainterPath path; // odd-even filling, like Hatch::contains()
-        for (const auto& loop : hatch.loops) {
-            QPolygonF outline;
-            for (std::size_t i = 0; i < loop.vertices.size(); ++i) {
-                const auto& v = loop.vertices[i];
-                const auto& next = loop.vertices[(i + 1) % loop.vertices.size()];
-                outline.append(worldToScreen(v.position));
-                if (const auto arc = core::geometry::bulgeToArc(v.position, next.position, v.bulge)) {
-                    auto points = flattened(*arc, viewport_.pixelsPerUnit());
-                    if (v.bulge < 0.0) {
-                        std::ranges::reverse(points);
-                    }
-                    for (const auto& p : points) {
-                        outline.append(worldToScreen(p));
-                    }
-                }
-            }
-            path.addPolygon(outline);
-            path.closeSubpath();
-        }
-        return path;
-    };
-    const bool glow = pen.color().alpha() < 255;
-    const auto tint = [&](int alpha) {
-        QColor color = pen.color();
-        color.setAlpha(alpha);
-        return color;
-    };
-    if (hatch.pattern.isSolid()) {
-        if (glow) {
-            painter.strokePath(area(), pen);
-        } else {
-            // Selected: see-through, so the outline and grips stay visible.
-            painter.fillPath(area(), pen.style() == Qt::DashLine ? tint(120) : pen.color());
-        }
-        return;
-    }
-
-    // Lines closer than this merge into an even tint anyway.
-    constexpr double kMinSpacingPx = 2.0;
-    constexpr std::size_t kMostLines = 60'000;
-    const auto visible = viewport_.visibleWorldBounds().inflated(viewport_.pixelsToWorld(4.0));
-    const auto lines = hatch.lineSpacing() * viewport_.pixelsPerUnit() >= kMinSpacingPx
-        ? hatch.patternLines(kMostLines, visible)
-        : std::nullopt;
-    if (!lines) {
-        painter.fillPath(area(), tint(glow ? 40 : 110));
-        return;
-    }
-    QPen linePen = pen;
-    linePen.setStyle(Qt::SolidLine);
-    linePen.setCapStyle(Qt::FlatCap);
-    painter.setPen(linePen);
-    QList<QLineF> strokes;
-    strokes.reserve(static_cast<qsizetype>(lines->size()));
-    const double dot = std::max(pen.widthF(), 2.0) / 2.0;
-    for (const auto& line : *lines) {
-        const QPointF a = worldToScreen(line.start);
-        const QPointF b = worldToScreen(line.end);
-        if (core::geometry::areClose(line.start, line.end)) {
-            strokes.append(QLineF{a - QPointF{dot, 0.0}, a + QPointF{dot, 0.0}});
-        } else {
-            strokes.append(QLineF{a, b});
-        }
-    }
-    painter.drawLines(strokes);
-}
-
-namespace {
-
-/// The parts of a block, hatches first so that they cover nothing.
-std::vector<core::model::Entity> partsInDrawOrder(const core::model::Entity& insert) {
-    auto parts = core::model::partsOf(insert);
-    std::ranges::stable_partition(parts, [](const auto& part) {
-        return std::holds_alternative<core::geometry::Hatch>(part.geometry);
-    });
-    return parts;
-}
-
-} // namespace
-
-void CanvasWidget::drawEntityGeometry(
-    QPainter& painter,
-    const core::model::EntityGeometry& geom,
-    const QPen& pen
-) const {
-    painter.setPen(pen);
-    painter.setBrush(Qt::NoBrush);
-
-    std::visit(
-        [&](const auto& item) {
-            using T = std::decay_t<decltype(item)>;
-            if constexpr (std::is_same_v<T, core::geometry::LineSegment>) {
-                painter.drawLine(worldToScreen(item.start), worldToScreen(item.end));
-            } else if constexpr (std::is_same_v<T, core::geometry::Circle>) {
-                const QPointF centerScreen = worldToScreen(item.center);
-                const double rPx = item.radius * viewport_.pixelsPerUnit();
-                painter.drawEllipse(centerScreen, rPx, rPx);
-            } else if constexpr (std::is_same_v<T, core::geometry::Arc>) {
-                drawArcWorld(painter, item);
-            } else if constexpr (std::is_same_v<T, core::geometry::Ellipse>) {
-                drawEllipseWorld(painter, item);
-            } else if constexpr (std::is_same_v<T, core::geometry::Spline>) {
-                QPolygonF line;
-                for (const auto& p : flattened(item, viewport_.pixelsPerUnit())) {
-                    line.append(worldToScreen(p));
-                }
-                painter.drawPolyline(line);
-            } else if constexpr (std::is_same_v<T, core::geometry::Hatch>) {
-                drawHatchWorld(painter, item, pen);
-            } else if constexpr (std::is_same_v<T, core::geometry::Dimension>) {
-                const auto parts = item.parts();
-                for (const auto& line : parts.lines) {
-                    painter.drawLine(worldToScreen(line.start), worldToScreen(line.end));
-                }
-                for (const auto& arc : parts.arcs) {
-                    drawArcWorld(painter, arc);
-                }
-                painter.setBrush(pen.color());
-                painter.setPen(Qt::NoPen);
-                for (const auto& [tip, left, right] : parts.arrows) {
-                    const std::array corners{worldToScreen(tip), worldToScreen(left), worldToScreen(right)};
-                    painter.drawPolygon(corners.data(), static_cast<int>(corners.size()));
-                }
-                painter.setBrush(Qt::NoBrush);
-                painter.setPen(pen);
-                drawTextWorld(painter, parts.text);
-            } else if constexpr (std::is_same_v<T, core::geometry::Text>) {
-                drawTextWorld(painter, item);
-            } else if constexpr (std::is_same_v<T, core::geometry::Point>) {
-                // A fixed size on screen, like PDMODE 3.
-                constexpr double kArm = 4.0;
-                const QPointF p = worldToScreen(item.position);
-                painter.drawLine(p - QPointF{kArm, kArm}, p + QPointF{kArm, kArm});
-                painter.drawLine(p - QPointF{kArm, -kArm}, p + QPointF{kArm, -kArm});
-            } else if constexpr (std::is_same_v<T, core::model::Insert>) {
-                core::model::Entity whole;
-                whole.geometry = item;
-                for (const auto& part : partsInDrawOrder(whole)) {
-                    if (isEntityLayerShown(part)) {
-                        drawEntityGeometry(painter, part.geometry, pen);
-                    }
-                }
-            } else if constexpr (std::is_same_v<T, core::geometry::Polyline>) {
-                const std::size_t segCount = item.segmentCount();
-                for (std::size_t i = 0; i < segCount; ++i) {
-                    const auto& v1 = item.vertices[i];
-                    const auto& v2 = item.vertices[(i + 1) % item.vertices.size()];
-                    if (auto arcOpt = core::geometry::bulgeToArc(v1.position, v2.position, v1.bulge)) {
-                        drawArcWorld(painter, *arcOpt);
-                    } else {
-                        painter.drawLine(
-                            worldToScreen(v1.position),
-                            worldToScreen(v2.position)
-                        );
-                    }
-                }
-            }
-        },
-        geom
-    );
-}
-
-QPen CanvasWidget::entityPen(const core::model::Entity& entity) const {
-    const auto rgb = document_->resolveEntityColor(entity);
-    // Cosmetic 1 px: QPainter's fast stroker; wider pens take the slow path.
-    QPen pen{QColor{rgb.r, rgb.g, rgb.b}, 1.0};
-    pen.setCosmetic(true);
-    const bool hasWeight = !std::holds_alternative<core::geometry::Text>(entity.geometry)
-        && !std::holds_alternative<core::geometry::Point>(entity.geometry);
-    if (lineweightsShown_ && hasWeight) {
-        // As in AutoCAD's model space: a width in pixels, whatever the zoom.
-        // The default 0.25 mm and thinner stay at one pixel.
-        constexpr double kPixelsPerHundredth = 0.04;
-        const double width = document_->resolveEntityLineweight(entity) * kPixelsPerHundredth;
-        if (width > 1.0) {
-            pen.setWidthF(width);
-            pen.setCapStyle(Qt::RoundCap);
-            pen.setJoinStyle(Qt::RoundJoin);
-        }
-    }
-    return pen;
-}
-
-void CanvasWidget::drawEntity(QPainter& painter, const core::model::Entity& entity, const QPen& pen) const {
-    namespace geo = core::geometry;
-    const auto& linetype = document_->resolveEntityLinetype(entity);
-    const double scale = entity.linetypeScale * document_->lineSettings().linetypeScale;
-    const double ppu = viewport_.pixelsPerUnit();
-    // Denser than this, dashes only blur into a line that is slow to draw.
-    constexpr double kMinPatternPx = 4.0;
-    if (linetype.pattern.empty() || geo::patternLength(linetype.pattern) * scale * ppu < kMinPatternPx) {
-        drawEntityGeometry(painter, entity.geometry, pen);
-        return;
-    }
-
-    QPen dashPen = pen;
-    dashPen.setCapStyle(Qt::FlatCap); // round caps would eat the gaps
-    painter.setPen(dashPen);
-    painter.setBrush(Qt::NoBrush);
-    const auto dash = [&](std::span<const geo::Vec2> points) {
-        drawDashedPath(painter, points, linetype.pattern, scale);
-    };
-    std::visit(
-        [&](const auto& item) {
-            using T = std::decay_t<decltype(item)>;
-            if constexpr (std::is_same_v<T, geo::LineSegment>) {
-                dash(std::array{item.start, item.end});
-            } else if constexpr (std::is_same_v<T, geo::Circle>) {
-                dash(flattened(geo::Arc{item.center, item.radius, {}, {}}, ppu, true));
-            } else if constexpr (std::is_same_v<T, geo::Arc> || std::is_same_v<T, geo::Ellipse>
-                                 || std::is_same_v<T, geo::Spline>) {
-                dash(flattened(item, ppu));
-            } else if constexpr (std::is_same_v<T, geo::Polyline>) {
-                // The pattern starts again at every vertex (PLINEGEN 0), so
-                // corners are always drawn.
-                for (std::size_t i = 0; i < item.segmentCount(); ++i) {
-                    const auto& v1 = item.vertices[i];
-                    const auto& v2 = item.vertices[(i + 1) % item.vertices.size()];
-                    if (const auto arc = geo::bulgeToArc(v1.position, v2.position, v1.bulge)) {
-                        dash(flattened(*arc, ppu));
-                    } else {
-                        dash(std::array{v1.position, v2.position});
-                    }
-                }
-            } else {
-                drawEntityGeometry(painter, entity.geometry, pen); // point, text, dimension, hatch, block
-            }
-        },
-        entity.geometry
-    );
-}
-
-bool CanvasWidget::isEntityLayerShown(const core::model::Entity& entity) const noexcept {
-    const auto* layer = document_->findLayer(entity.layerId);
-    return layer == nullptr || (layer->visible && !layer->frozen);
-}
-
-void CanvasWidget::drawInOwnLook(QPainter& painter, const core::model::Entity& entity) const {
-    if (!std::holds_alternative<core::model::Insert>(entity.geometry)) {
-        drawEntity(painter, entity, entityPen(entity));
-        return;
-    }
-    for (const auto& part : partsInDrawOrder(entity)) {
-        if (isEntityLayerShown(part)) {
-            drawEntity(painter, part, entityPen(part));
-        }
-    }
+    return EntityPainter{*document_, viewport_, glyphs_, style};
 }
 
 QPixmap CanvasWidget::blockPreview(const core::model::BlockPtr& block, const QSize& size, qreal devicePixelRatio) {
@@ -601,7 +220,7 @@ QPixmap CanvasWidget::blockPreview(const core::model::BlockPtr& block, const QSi
     viewport_.fitBox(whole.boundingBox(), 6.0);
     QPainter painter{&pixmap};
     painter.setRenderHint(QPainter::Antialiasing, true);
-    drawInOwnLook(painter, whole);
+    EntityPainter{*document_, viewport_, glyphs_}.draw(painter, whole);
     viewport_ = shown;
     return pixmap;
 }
@@ -619,24 +238,28 @@ void CanvasWidget::drawEntities(QPainter& painter) const {
     QPen selPen{QColor{0x54, 0x8a, 0xf7}, 1.5, Qt::DashLine};
     selPen.setDashPattern({5.0, 3.0});
 
-    // Only what the screen shows, widened by the selection glow width.
-    const auto visible = viewport_.visibleWorldBounds().inflated(viewport_.pixelsToWorld(4.0));
-    auto shown = document_->queryEntities(visible);
-    // Hatches lie under everything else, or a solid one would cover its outline.
-    std::ranges::stable_partition(shown, [](const auto* entity) {
-        return std::holds_alternative<core::geometry::Hatch>(entity->geometry);
-    });
-    for (const auto* entity : shown) {
-        if (!isEntityLayerShown(*entity)) {
+    const auto objects = entityPainter();
+    for (const auto* stored : objects.inDrawOrder(space_)) {
+        // The sheet view being moved is drawn as it is now, not as stored.
+        const auto* entity = activeView_ && activeView_->id == stored->id ? &*activeView_ : stored;
+        const auto* view = std::get_if<core::model::SheetView>(&entity->geometry);
+        if (view != nullptr) {
+            objects.drawModelIn(painter, *view);
+        }
+        if (!objects.isLayerShown(*entity)) {
             continue;
         }
         if (selection_.contains(entity->id)) {
-            drawEntityGeometry(painter, entity->geometry, glowPen);
+            objects.drawShape(painter, entity->geometry, glowPen);
             // A dashed object keeps its own pattern, only in the selection colour.
             const bool dashed = !document_->resolveEntityLinetype(*entity).pattern.empty();
-            drawEntity(painter, *entity, dashed ? QPen{selPen.color(), selPen.widthF()} : selPen);
+            objects.draw(painter, *entity, dashed ? QPen{selPen.color(), selPen.widthF()} : selPen);
+        } else if (view != nullptr) {
+            const auto rgb = document_->resolveEntityColor(*entity);
+            const bool light = std::min({rgb.r, rgb.g, rgb.b}) >= 200;
+            objects.drawShape(painter, entity->geometry, QPen{light ? QColor{Qt::black} : QColor{rgb.r, rgb.g, rgb.b}, 1.0});
         } else {
-            drawInOwnLook(painter, *entity);
+            objects.draw(painter, *entity);
         }
     }
 
@@ -648,14 +271,14 @@ void CanvasWidget::drawHoverHighlight(QPainter& painter) const {
         return;
     }
     const auto* entity = document_->findEntity(*hoveredEntityId_);
-    if (!entity || !isEntityLayerShown(*entity)) {
+    if (!entity || !entityPainter().isLayerShown(*entity)) {
         return;
     }
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     const QPen hoverGlow{QColor{0x54, 0x8a, 0xf7, 80}, 3.2};
-    drawEntityGeometry(painter, entity->geometry, hoverGlow);
-    drawInOwnLook(painter, *entity);
+    entityPainter().drawShape(painter, entity->geometry, hoverGlow);
+    entityPainter().draw(painter, *entity);
     painter.restore();
 }
 
@@ -670,7 +293,9 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         qRound(dpr * 100.0),
         gridVisible_,
         gripsShown(),
-        lineweightsShown_
+        lineweightsShown_,
+        space_.value,
+        activeViewRevision_
     };
     if (!sceneCacheKey_ || *sceneCacheKey_ != key) {
         const QSize pixelSize = (QSizeF{size()} * dpr).toSize();
@@ -680,7 +305,9 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         sceneCache_.setDevicePixelRatio(dpr);
         QPainter cachePainter{&sceneCache_};
         cachePainter.fillRect(rect(), CadPalette::kCanvasBg);
-        if (gridVisible_) {
+        if (isPaperSpace()) {
+            drawSheet(cachePainter);
+        } else if (gridVisible_) {
             drawGrid(cachePainter);
         }
         drawEntities(cachePainter);
@@ -749,7 +376,7 @@ void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
                 entity->geometry, activeGrip_->gripIndex, targetWorld
             );
             const QPen previewPen{QColor{0xff, 0xb4, 0x54}, 1.5};
-            drawEntityGeometry(painter, previewGeom, previewPen);
+            entityPainter().drawShape(painter, previewGeom, previewPen);
 
             QPen dashPen{QColor{0xf0, 0x9a, 0x3e, 210}, 1.0, Qt::DashLine};
             dashPen.setDashPattern({5.0, 4.0});
@@ -858,7 +485,8 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
 
-    const QPen rubberPen{QColor{0xe6, 0xeb, 0xf2}, 1.35};
+    const auto shapes = entityPainter();
+    const QPen rubberPen{isPaperSpace() ? QColor{0x1e, 0x1f, 0x22} : QColor{0xe6, 0xeb, 0xf2}, 1.35};
     const QPen ghostPen{QColor{0x54, 0x8a, 0xf7, 215}, 1.4};
     QPen guidePen{QColor{0xf0, 0x9a, 0x3e, 210}, 1.0, Qt::DashLine};
     guidePen.setDashPattern({5.0, 4.0});
@@ -870,7 +498,7 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
         } else if (shape.style == tools::PreviewStyle::Guide) {
             pen = &guidePen;
         }
-        drawEntityGeometry(painter, shape.geometry, *pen);
+        shapes.drawShape(painter, shape.geometry, *pen);
     }
     for (const auto& label : preview.labels) {
         drawDimensionBadge(

@@ -8,6 +8,7 @@
 #include <opencad2d/core/snap/Tracking.hpp>
 #include <opencad2d/core/snap/SnapEngine.hpp>
 #include <opencad2d/tools/Tool.hpp>
+#include <opencad2d/ui/EntityPainter.hpp>
 #include <opencad2d/ui/GlyphPainter.hpp>
 #include <opencad2d/ui/Viewport.hpp>
 
@@ -24,6 +25,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <unordered_map>
 #include <vector>
 
 class QKeyEvent;
@@ -72,7 +74,15 @@ public:
     void setOrthoEnabled(bool enabled);
 
     [[nodiscard]] bool isPaperSpace() const noexcept;
-    void setPaperSpace(bool paperSpace);
+    /// Shows a layout or the model; each keeps its own zoom.
+    void showSpace(core::model::SpaceId space);
+    /// After the document changed from outside (undo, removed layout).
+    void syncWithDocument();
+    /// Lets the wheel and middle button move the model in a sheet view
+    /// (double click). leaveSheetView() keeps the result as one undo step.
+    bool enterSheetView(core::model::EntityId id);
+    void leaveSheetView();
+    [[nodiscard]] bool isInSheetView() const noexcept { return activeView_.has_value(); }
 
     [[nodiscard]] ActiveDrawTool activeDrawTool() const noexcept;
     void startDrawTool(ActiveDrawTool tool);
@@ -142,6 +152,7 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void leaveEvent(QEvent* event) override;
@@ -154,8 +165,6 @@ private:
     /// the document, selection, view or size changed.
     void drawSceneLayer(QPainter& painter);
     void drawHoverHighlight(QPainter& painter) const;
-    [[nodiscard]] QPen entityPen(const core::model::Entity& entity) const;
-    [[nodiscard]] bool isEntityLayerShown(const core::model::Entity& entity) const noexcept;
     /// Grip-edit preview and the hovered/active grip (per frame).
     void drawSelectionGrips(QPainter& painter) const;
     /// Plain grips of the visible selected entities (scene cache).
@@ -166,26 +175,6 @@ private:
     void drawActiveToolPreview(QPainter& painter) const;
     void drawPolarTrackingGuide(QPainter& painter) const;
     void drawOsnapMarker(QPainter& painter) const;
-    void drawEntityGeometry(
-        QPainter& painter,
-        const core::model::EntityGeometry& geom,
-        const QPen& pen
-    ) const;
-    /// Colour, linetype and lineweight as set; blocks part by part.
-    void drawInOwnLook(QPainter& painter, const core::model::Entity& entity) const;
-    /// An entity in its own linetype and lineweight, or in `pen` when highlighted.
-    void drawEntity(QPainter& painter, const core::model::Entity& entity, const QPen& pen) const;
-    /// Dashes of a path given in world points, only where it is visible.
-    void drawDashedPath(
-        QPainter& painter,
-        std::span<const core::geometry::Vec2> points,
-        std::span<const double> pattern,
-        double scale
-    ) const;
-    void drawArcWorld(QPainter& painter, const core::geometry::Arc& arc) const;
-    void drawHatchWorld(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const;
-    void drawEllipseWorld(QPainter& painter, const core::geometry::Ellipse& ellipse) const;
-    void drawTextWorld(QPainter& painter, const core::geometry::Text& text) const;
     void drawDimensionBadge(
         QPainter& painter,
         const QPointF& screenPos,
@@ -193,7 +182,12 @@ private:
         bool highlightBlue = true
     ) const;
 
-    void drawPaperSpace(QPainter& painter) const;
+    /// Draws objects as the current space shows them.
+    [[nodiscard]] EntityPainter entityPainter() const;
+    /// The sheet of the current layout, its margins and shadow.
+    void drawSheet(QPainter& painter) const;
+    /// The frame and scale of the sheet view whose model is being moved.
+    void drawActiveView(QPainter& painter) const;
     void drawPaperSpaceUcsIcon(QPainter& painter) const;
     void drawViewportHeader(QPainter& painter) const;
     void drawUcsIcon(QPainter& painter) const;
@@ -237,9 +231,10 @@ private:
     bool gridVisible_{true};
     bool lineweightsShown_{true};
     bool orthoEnabled_{false};
-    bool paperSpaceMode_{false};
-    core::geometry::Vec2 paperPanOffset_{0.0, 0.0};
-    double paperZoomFactor_{1.0};
+    core::model::SpaceId space_{};
+    std::unordered_map<std::uint64_t, Viewport> otherViews_{}; ///< of the spaces not shown now
+    std::optional<core::model::Entity> activeView_{}; ///< the sheet view with the changes so far
+    std::uint64_t activeViewRevision_{0};
     bool isPanning_{false};
     bool cursorInside_{false};
     bool hoveringViewCube_{false};
@@ -264,6 +259,8 @@ private:
         bool gridVisible{true};
         bool gripsShown{false};
         bool lineweightsShown{true};
+        std::uint64_t space{0};
+        std::uint64_t activeViewRevision{0};
 
         bool operator==(const SceneCacheKey&) const = default;
     };

@@ -188,6 +188,15 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     object.insert("text_shift", *g.textShift);
                 }
                 return object;
+            } else if constexpr (std::is_same_v<T, model::SheetView>) {
+                return QJsonObject{
+                    {"type", "sheet_view"},
+                    {"center", point(g.center)},
+                    {"width", g.width},
+                    {"height", g.height},
+                    {"view_center", point(g.viewCenter)},
+                    {"scale", g.scale},
+                };
             } else if constexpr (std::is_same_v<T, model::Insert>) {
                 return QJsonObject{
                     {"type", "insert"},
@@ -248,6 +257,9 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
     insertLineStyle(object, document, entity.linetype, entity.lineweight);
     if (!geo::isClose(entity.linetypeScale, 1.0)) {
         object.insert("linetype_scale", entity.linetypeScale);
+    }
+    if (!entity.space.isModel()) {
+        object.insert("space", idValue(entity.space.value));
     }
     return object;
 }
@@ -981,6 +993,22 @@ Result<model::EntityGeometry> readGeometry(
         }
         return model::Insert{std::move(block), *position, *scaleX, *scaleY, geo::Angle::fromRadians(*rotation)};
     }
+    if (type == QStringLiteral("sheet_view")) {
+        auto center = readPoint(object, "center", where);
+        auto viewCenter = readPoint(object, "view_center", where);
+        auto width = number(object, "width", where);
+        auto height = number(object, "height", where);
+        auto scale = number(object, "scale", where);
+        if (!center) return std::unexpected{center.error()};
+        if (!viewCenter) return std::unexpected{viewCenter.error()};
+        if (!width) return std::unexpected{width.error()};
+        if (!height) return std::unexpected{height.error()};
+        if (!scale) return std::unexpected{scale.error()};
+        if (*width <= 0.0 || *height <= 0.0 || *scale <= 0.0) {
+            return fail(QStringLiteral("%1: wymiary i skala rzutni muszą być dodatnie").arg(where));
+        }
+        return model::SheetView{*center, *width, *height, *viewCenter, *scale};
+    }
     return fail(QStringLiteral("%1: nieznany typ obiektu \"%2\"").arg(where, type));
 }
 
@@ -1006,6 +1034,11 @@ Result<model::Entity> readEntity(const QJsonObject& object, const model::Documen
     entity.linetype = style->linetype;
     entity.lineweight = style->lineweight;
     entity.linetypeScale = *scale;
+    if (object.contains(QLatin1String{"space"})) {
+        auto space = id(object, "space", where);
+        if (!space) return std::unexpected{space.error()};
+        entity.space = model::SpaceId{*space};
+    }
     return entity;
 }
 
@@ -1018,6 +1051,40 @@ Result<QJsonArray> array(const QJsonObject& object, const char* key) {
         return fail(QStringLiteral("plik: \"%1\" nie jest listą").arg(QLatin1String{key}));
     }
     return value->toArray();
+}
+
+/// Older files have no layouts.
+Result<void> readLayouts(const QJsonObject& root, model::Document& document) {
+    std::vector<model::Layout> layouts;
+    const auto list = root.value(QLatin1String{"layouts"}).toArray();
+    for (qsizetype i = 0; i < list.size(); ++i) {
+        const auto object = list[i].toObject();
+        const auto where = QStringLiteral("layouts[%1]").arg(i);
+        auto layoutId = id(object, "id", where);
+        auto width = number(object, "width", where);
+        auto height = number(object, "height", where);
+        auto margin = number(object, "margin", where);
+        if (!layoutId) return std::unexpected{layoutId.error()};
+        if (!width) return std::unexpected{width.error()};
+        if (!height) return std::unexpected{height.error()};
+        if (!margin) return std::unexpected{margin.error()};
+        model::Layout layout;
+        layout.id = model::SpaceId{*layoutId};
+        layout.name = object.value(QLatin1String{"name"}).toString().toStdString();
+        layout.width = *width;
+        layout.height = *height;
+        layout.margin = *margin;
+        layout.monochrome = object.value(QLatin1String{"monochrome"}).toBool();
+        const bool repeated = std::ranges::any_of(layouts, [&](const auto& l) {
+            return l.id == layout.id || l.name == layout.name;
+        });
+        if (layout.id.isModel() || layout.name.empty() || repeated || *width <= 0.0 || *height <= 0.0 || *margin < 0.0) {
+            return fail(QStringLiteral("%1: niepoprawny układ").arg(where));
+        }
+        layouts.push_back(std::move(layout));
+    }
+    document.setLayouts(std::move(layouts));
+    return {};
 }
 
 Result<model::Document> readDocument(const QJsonObject& root) {
@@ -1118,6 +1185,18 @@ Result<model::Document> readDocument(const QJsonObject& root) {
 
     document.setName(root.value(QStringLiteral("name")).toString().toStdString());
     document.setLayers(std::move(layers), model::LayerId{*activeLayer});
+    if (auto layouts = readLayouts(root, document); !layouts) {
+        return std::unexpected{layouts.error()};
+    }
+    for (const auto& entity : *entities) {
+        const bool onSheet = !entity.space.isModel();
+        if (onSheet && document.findLayout(entity.space) == nullptr) {
+            return fail(QStringLiteral("obiekt %1: układ nie istnieje").arg(entity.id.value));
+        }
+        if (!onSheet && std::holds_alternative<model::SheetView>(entity.geometry)) {
+            return fail(QStringLiteral("obiekt %1: rzutnia leży poza układem").arg(entity.id.value));
+        }
+    }
     document.restoreEntities(*entities);
     document.setActiveColor(*activeColor);
     document.setLineSettings({activeStyle->linetype, activeStyle->lineweight, *scale});
@@ -1136,6 +1215,17 @@ std::string serialize(const model::Document& document) {
         entities.append(entityObject(document, entity));
     }
 
+    QJsonArray layouts;
+    for (const auto& layout : document.layouts()) {
+        layouts.append(QJsonObject{
+            {"id", idValue(layout.id.value)},
+            {"name", qstr(layout.name)},
+            {"width", layout.width},
+            {"height", layout.height},
+            {"margin", layout.margin},
+            {"monochrome", layout.monochrome},
+        });
+    }
     QJsonArray blocks;
     for (const auto& block : document.blocks()) {
         blocks.append(blockObject(document, *block));
@@ -1170,6 +1260,7 @@ std::string serialize(const model::Document& document) {
         {"active_dimension_style", qstr(document.currentDimensionStyle().name)},
         {"layers", layers},
         {"blocks", blocks},
+        {"layouts", layouts},
         {"entities", entities},
     };
     return QJsonDocument{root}.toJson(QJsonDocument::Indented).toStdString();

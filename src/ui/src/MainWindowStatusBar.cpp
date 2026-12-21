@@ -479,38 +479,24 @@ void MainWindow::setupStatusBar() {
     });
     ltLayout->addWidget(hamburgerBtn);
 
-    layoutTabButtons_.clear();
-    auto makeLayoutTab = [&](const QString& text, int layoutIndex) {
-        auto* btn = new QToolButton{layoutTabsWidget};
-        btn->setText(text);
-        btn->setFixedHeight(22);
-        btn->setCursor(Qt::PointingHandCursor);
-        if (layoutIndex >= 0) {
-            layoutTabButtons_.push_back(btn);
-        } else {
-            btn->setStyleSheet(QStringLiteral(
-                "QToolButton { background-color: transparent; color: #ced0d6;"
-                " border: none; padding: 0 8px; font-size: 11px; }"
-                "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
-            ));
-        }
-        connect(btn, &QToolButton::clicked, this, [this, layoutIndex]() {
-            if (layoutIndex < 0) {
-                switchToLayoutTab(1);
-                recordCommand(QStringLiteral("NOWYUKŁAD"));
-            } else {
-                switchToLayoutTab(layoutIndex);
-            }
-        });
-        btn->setVisible(layoutIndex == 0);
-        ltLayout->addWidget(btn);
-    };
+    auto* tabs = new QWidget{layoutTabsWidget};
+    layoutTabsRow_ = new QHBoxLayout{tabs};
+    layoutTabsRow_->setContentsMargins(0, 0, 0, 0);
+    layoutTabsRow_->setSpacing(2);
+    ltLayout->addWidget(tabs);
 
-    makeLayoutTab(QStringLiteral("Model"), 0);
-    // Paper layouts come with stage 8; until then only the model tab is real.
-    makeLayoutTab(QStringLiteral("Układ1"), 1);
-    makeLayoutTab(QStringLiteral("Układ2"), 2);
-    makeLayoutTab(QStringLiteral("+"), -1);
+    auto* addTab = new QToolButton{layoutTabsWidget};
+    addTab->setObjectName(QStringLiteral("addLayoutTab"));
+    addTab->setText(QStringLiteral("+"));
+    addTab->setFixedHeight(22);
+    addTab->setCursor(Qt::PointingHandCursor);
+    addTab->setToolTip(QStringLiteral("Nowy układ wydruku"));
+    addTab->setStyleSheet(QStringLiteral(
+        "QToolButton { background-color: transparent; color: #ced0d6; border: none; padding: 0 8px; font-size: 11px; }"
+        "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
+    ));
+    connect(addTab, &QToolButton::clicked, this, [this] { recordCommand(QStringLiteral("NOWYUKŁAD")); });
+    ltLayout->addWidget(addTab);
 
     sb->addWidget(layoutTabsWidget);
 
@@ -646,7 +632,11 @@ void MainWindow::setupStatusBar() {
         "}"
     ));
     connect(modelBtn, &QToolButton::clicked, this, [this]() {
-        switchToLayoutTab(activeLayoutTabIndex_ == 0 ? 1 : 0);
+        if (activeLayoutTabIndex_ == 0 && document_.layouts().empty()) {
+            recordCommand(QStringLiteral("NOWYUKŁAD"));
+        } else {
+            switchToLayoutTab(activeLayoutTabIndex_ == 0 ? 1 : 0);
+        }
     });
     modelLayout->addWidget(modelBtn);
     rsLayout->addWidget(statusModelGroup_);
@@ -912,7 +902,7 @@ void MainWindow::setupStatusBar() {
     }
 
     sb->addPermanentWidget(rightStatus);
-    switchToLayoutTab(0);
+    refreshLayoutTabs();
 }
 
 

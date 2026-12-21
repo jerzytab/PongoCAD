@@ -207,6 +207,10 @@ EntityGeometry translateGeometry(
                 auto result = item;
                 result.position += delta;
                 return result;
+            } else if constexpr (std::is_same_v<T, SheetView>) {
+                auto result = item;
+                result.center += delta;
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
                 for (auto& v : result.vertices) {
@@ -275,6 +279,10 @@ EntityGeometry rotateGeometry(
                 result.position = item.position.rotatedAround(basePoint, deltaAngle);
                 result.rotation = (item.rotation + deltaAngle).normalizedTwoPi();
                 return result;
+            } else if constexpr (std::is_same_v<T, SheetView>) {
+                auto result = item;
+                result.center = item.center.rotatedAround(basePoint, deltaAngle);
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
                 for (auto& v : result.vertices) {
@@ -341,6 +349,13 @@ EntityGeometry scaleGeometry(
                 result.position = scalePt(item.position);
                 result.scaleX *= safeFactor;
                 result.scaleY *= safeFactor;
+                return result;
+            } else if constexpr (std::is_same_v<T, SheetView>) {
+                auto result = item;
+                result.center = scalePt(item.center);
+                result.width *= safeFactor;
+                result.height *= safeFactor;
+                result.scale *= safeFactor;
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
@@ -430,6 +445,10 @@ EntityGeometry mirrorGeometry(
                 result.rotation = (axis + axis - item.rotation).normalizedTwoPi();
                 result.scaleY = -item.scaleY;
                 return result;
+            } else if constexpr (std::is_same_v<T, SheetView>) {
+                auto result = item; // the view itself stays readable
+                result.center = reflectPointAcrossLine(item.center, axisP1, axisP2);
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
                 for (auto& v : result.vertices) {
@@ -488,7 +507,7 @@ std::optional<EntityGeometry> offsetGeometry(
                                  std::is_same_v<T, geometry::Hatch> ||
                                  std::is_same_v<T, geometry::Spline> ||
                                  std::is_same_v<T, geometry::Ellipse> ||
-                                 std::is_same_v<T, Insert>) {
+                                 std::is_same_v<T, Insert> || std::is_same_v<T, SheetView>) {
                 // A curve parallel to an ellipse or a spline is not one.
                 return std::nullopt;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
@@ -631,6 +650,9 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 return item.gripPoints();
             } else if constexpr (std::is_same_v<T, geometry::Text> || std::is_same_v<T, Insert>) {
                 return {item.position};
+            } else if constexpr (std::is_same_v<T, SheetView>) {
+                const auto grips = item.gripPoints();
+                return {grips.begin(), grips.end()};
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 std::vector<geometry::Vec2> grips;
                 const std::size_t n = item.vertices.size();
@@ -717,6 +739,8 @@ EntityGeometry applyGripMove(
                 auto result = item;
                 result.position = newPos;
                 return result;
+            } else if constexpr (std::is_same_v<T, SheetView>) {
+                return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
                 const std::size_t n = result.vertices.size();
@@ -826,6 +850,8 @@ bool doesGeometryCrossOrInsideBox(
                     && std::ranges::any_of(partsOf(whole), [&](const Entity& part) {
                            return doesGeometryCrossOrInsideBox(part.geometry, box);
                        });
+            } else if constexpr (std::is_same_v<T, SheetView>) {
+                return doesGeometryCrossOrInsideBox(item.outline(), box);
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 if (!box.intersects(item.boundingBox())) {
                     return false;
@@ -1163,6 +1189,9 @@ bool Document::canDefineBlock(const BlockPtr& block) const noexcept {
     }
     // The contents may name blocks this table knows in another shape.
     for (const auto& entity : block->entities) {
+        if (std::holds_alternative<SheetView>(entity.geometry)) {
+            return false; // belongs on a sheet
+        }
         const auto* insert = std::get_if<Insert>(&entity.geometry);
         if (insert == nullptr || !insert->block) {
             continue;
@@ -1273,6 +1302,46 @@ void Document::matchDimensionStyle(geometry::DimensionStyle& style) {
     }
 }
 
+const std::vector<Layout>& Document::layouts() const noexcept {
+    return layouts_;
+}
+
+const Layout* Document::findLayout(SpaceId id) const noexcept {
+    const auto it = std::ranges::find(layouts_, id, &Layout::id);
+    return it != layouts_.end() ? &*it : nullptr;
+}
+
+void Document::setLayouts(std::vector<Layout> layouts) {
+    ++revision_;
+    layouts_ = std::move(layouts);
+    if (findLayout(currentSpace_) == nullptr) {
+        currentSpace_ = SpaceId::model();
+    }
+}
+
+Layout Document::makeLayout() const {
+    Layout layout;
+    for (const auto& other : layouts_) {
+        layout.id.value = std::max(layout.id.value, other.id.value);
+    }
+    ++layout.id.value;
+    int number = 1;
+    do {
+        layout.name = "Układ" + std::to_string(number++);
+    } while (std::ranges::any_of(layouts_, [&](const Layout& l) { return sameName(l.name, layout.name); }));
+    return layout;
+}
+
+SpaceId Document::currentSpace() const noexcept {
+    return currentSpace_;
+}
+
+void Document::setCurrentSpace(SpaceId space) noexcept {
+    if (space.isModel() || findLayout(space) != nullptr) {
+        currentSpace_ = space;
+    }
+}
+
 const Linetype& Document::resolveEntityLinetype(const Entity& entity) const noexcept {
     auto id = entity.linetype;
     if (id.isByLayer()) {
@@ -1327,13 +1396,16 @@ const Entity* Document::findEntity(EntityId id) const noexcept {
     return (it != entities_.end() && it->id == id) ? &(*it) : nullptr;
 }
 
-std::vector<const Entity*> Document::queryEntities(const geometry::BoundingBox& area) const {
+std::vector<const Entity*> Document::queryEntities(
+    const geometry::BoundingBox& area, std::optional<SpaceId> space
+) const {
+    const auto wanted = space.value_or(currentSpace_);
     const auto keys = spatialIndex_.query(area);
     std::vector<const Entity*> result;
     result.reserve(keys.size());
     // Keys come back ascending, i.e. in draw order.
     for (const auto key : keys) {
-        if (const Entity* entity = findEntity(EntityId{key})) {
+        if (const Entity* entity = findEntity(EntityId{key}); entity != nullptr && entity->space == wanted) {
             result.push_back(entity);
         }
     }
@@ -1359,7 +1431,8 @@ EntityId Document::addEntity(
         std::move(geometry),
         linetype.value_or(lineSettings_.linetype),
         lineweight.value_or(lineSettings_.lineweight),
-        linetypeScale
+        linetypeScale,
+        currentSpace_
     });
     indexEntity(entities_.back());
     return id;
@@ -1463,9 +1536,13 @@ void Document::clearEntities() noexcept {
     spatialIndex_.clear();
 }
 
-geometry::BoundingBox Document::computeExtents() const noexcept {
+geometry::BoundingBox Document::computeExtents(std::optional<SpaceId> space) const noexcept {
+    const auto wanted = space.value_or(currentSpace_);
     geometry::BoundingBox box;
     for (const auto& entity : entities_) {
+        if (entity.space != wanted) {
+            continue;
+        }
         if (const Layer* layer = findLayer(entity.layerId)) {
             if (!layer->visible || layer->frozen) {
                 continue;

@@ -402,7 +402,7 @@ public:
 
     void start(ToolHost& host) override {
         for (const auto& entity : host.document().entities() | std::views::reverse) {
-            if (use(entity.geometry)) {
+            if (entity.space == host.document().currentSpace() && use(entity.geometry)) {
                 break;
             }
         }

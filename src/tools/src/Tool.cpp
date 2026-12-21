@@ -109,6 +109,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeTextTool(kind);
         case ToolKind::Hatch:
             return detail::makeHatchTool();
+        case ToolKind::SheetView:
+            return detail::makeSheetViewTool();
         case ToolKind::MakeBlock:
         case ToolKind::InsertBlock:
             return detail::makeBlockTool(kind);

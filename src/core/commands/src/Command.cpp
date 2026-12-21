@@ -19,10 +19,12 @@ std::vector<model::EntityId> idsOf(const std::vector<model::Entity>& entities) {
 
 AddEntityCommand::AddEntityCommand(
     model::EntityGeometry geometry,
-    std::string cmdDescription
+    std::string cmdDescription,
+    std::optional<model::SpaceId> space
 )
     : initialGeometry_{std::move(geometry)}
-    , description_{std::move(cmdDescription)} {}
+    , description_{std::move(cmdDescription)}
+    , space_{space} {}
 
 std::string_view AddEntityCommand::description() const noexcept {
     return description_;
@@ -32,7 +34,10 @@ void AddEntityCommand::execute(model::Document& document) {
     if (savedEntity_.has_value()) {
         document.restoreEntity(*savedEntity_);
     } else {
+        const auto current = document.currentSpace();
+        document.setCurrentSpace(space_.value_or(current));
         const auto id = document.addEntity(initialGeometry_);
+        document.setCurrentSpace(current);
         if (const auto* entity = document.findEntity(id)) {
             savedEntity_ = *entity;
         }
@@ -280,6 +285,55 @@ void DefineBlockCommand::execute(model::Document& document) {
 
 void DefineBlockCommand::undo(model::Document& document) {
     document.setBlocks(previousBlocks_);
+}
+
+SetLayoutsCommand::SetLayoutsCommand(std::vector<model::Layout> layouts, std::string cmdDescription)
+    : newLayouts_{std::move(layouts)}
+    , description_{std::move(cmdDescription)} {}
+
+std::string_view SetLayoutsCommand::description() const noexcept {
+    return description_;
+}
+
+void SetLayoutsCommand::execute(model::Document& document) {
+    previousLayouts_ = document.layouts();
+    document.setLayouts(newLayouts_);
+}
+
+void SetLayoutsCommand::undo(model::Document& document) {
+    document.setLayouts(previousLayouts_);
+}
+
+std::unique_ptr<Command> addLayout(const model::Document& document, model::Layout layout) {
+    const auto id = layout.id;
+    const auto frame = layout.printable();
+    model::SheetView view;
+    view.center = frame.center();
+    view.width = frame.width();
+    view.height = frame.height();
+    view = view.showing(document.computeExtents(model::SpaceId::model()));
+
+    auto layouts = document.layouts();
+    layouts.push_back(std::move(layout));
+    auto command = std::make_unique<CompositeCommand>("NOWYUKŁAD");
+    command->add(std::make_unique<SetLayoutsCommand>(std::move(layouts)));
+    command->add(std::make_unique<AddEntityCommand>(view, "RZUTNIA", id));
+    return command;
+}
+
+std::unique_ptr<Command> removeLayout(const model::Document& document, model::SpaceId layout) {
+    std::vector<model::EntityId> onSheet;
+    for (const auto& entity : document.entities()) {
+        if (entity.space == layout) {
+            onSheet.push_back(entity.id);
+        }
+    }
+    auto layouts = document.layouts();
+    std::erase_if(layouts, [&](const model::Layout& l) { return l.id == layout; });
+    auto change = std::make_unique<CompositeCommand>("Usunięcie układu");
+    change->add(std::make_unique<RemoveEntitiesCommand>(std::move(onSheet)));
+    change->add(std::make_unique<SetLayoutsCommand>(std::move(layouts)));
+    return change;
 }
 
 CompositeCommand::CompositeCommand(std::string cmdDescription)
