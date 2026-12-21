@@ -14,6 +14,7 @@ namespace opencad2d::tools::detail {
 [[nodiscard]] std::unique_ptr<Tool> makeEditTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeTextTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeDimensionTool(ToolKind kind);
+[[nodiscard]] std::unique_ptr<Tool> makeHatchTool();
 
 /// "12.3456"-style badge text, as shown next to the rubber band.
 [[nodiscard]] inline std::string fixed(double value, int decimals) {

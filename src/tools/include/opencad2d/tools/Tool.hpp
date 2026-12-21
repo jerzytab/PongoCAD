@@ -30,6 +30,7 @@ enum class ToolKind {
     EllipseArc,
     TextSingle,
     TextMultiline,
+    Hatch,
     Dimension,      ///< kind chosen by the picked object
     DimLinear,
     DimAligned,
@@ -61,6 +62,9 @@ struct ToolSettings {
     double chamferFirstDistance{0.0};
     double chamferSecondDistance{0.0};
     double textHeight{2.5};
+    std::string hatchPattern{"ANSI31"};
+    double hatchScale{1.0};
+    double hatchRotation{0.0}; ///< degrees
 };
 
 /// What a tool may do to the outside world. Implemented by the canvas; tests

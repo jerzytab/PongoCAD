@@ -232,6 +232,7 @@ Shape shapeOf(const EntityGeometry& geometry) {
             [](const geo::Ellipse&) { return Shape{}; },
             [](const geo::Text&) { return Shape{}; },
             [](const geo::Dimension&) { return Shape{}; },
+            [](const geo::Hatch&) { return Shape{}; },
         },
         geometry
     );

@@ -3,6 +3,7 @@
 #include <opencad2d/core/geometry/BoundingBox.hpp>
 #include <opencad2d/core/geometry/Dimension.hpp>
 #include <opencad2d/core/geometry/Ellipse.hpp>
+#include <opencad2d/core/geometry/Hatch.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
 #include <opencad2d/core/geometry/Text.hpp>
 #include <opencad2d/core/geometry/Vec2.hpp>
@@ -54,7 +55,8 @@ using EntityGeometry = std::variant<
     geometry::Point,
     geometry::Ellipse,
     geometry::Text,
-    geometry::Dimension
+    geometry::Dimension,
+    geometry::Hatch
 >;
 
 [[nodiscard]] EntityGeometry translateGeometry(

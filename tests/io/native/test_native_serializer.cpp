@@ -64,7 +64,7 @@ TEST_CASE("Native format names its format and schema version", "[io][native]") {
     const auto json = native::serialize(makeSampleDrawing());
 
     CHECK(json.find(R"("format": "microcad-drawing")") != std::string::npos);
-    CHECK(json.find(R"("schema_version": 4)") != std::string::npos);
+    CHECK(json.find(R"("schema_version": 5)") != std::string::npos);
 }
 
 TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
@@ -78,7 +78,7 @@ TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
     }
     SECTION("newer schema version") {
         const auto result = native::deserialize(
-            replaceFirst(valid, R"("schema_version": 4)", R"("schema_version": 99)")
+            replaceFirst(valid, R"("schema_version": 5)", R"("schema_version": 99)")
         );
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().message.find("99") != std::string::npos);

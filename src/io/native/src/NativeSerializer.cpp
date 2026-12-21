@@ -61,6 +61,44 @@ constexpr std::array kAlignV{"baseline", "bottom", "middle", "top"};
 constexpr std::array kDimensionKinds{"linear", "aligned", "radius", "diameter", "angular"};
 constexpr std::array kDimensionArrows{"closed_filled", "oblique"};
 
+QJsonArray verticesArray(const geo::Polyline& polyline) {
+    QJsonArray vertices;
+    for (const auto& v : polyline.vertices) {
+        vertices.append(QJsonObject{{"position", point(v.position)}, {"bulge", v.bulge}});
+    }
+    return vertices;
+}
+
+QJsonObject hatchObject(const geo::Hatch& g) {
+    QJsonArray loops;
+    for (const auto& loop : g.loops) {
+        loops.append(QJsonObject{{"closed", true}, {"vertices", verticesArray(loop)}});
+    }
+    // The lines are kept, not only the name: the pattern may come from a DXF.
+    QJsonArray lines;
+    for (const auto& line : g.pattern.lines) {
+        QJsonArray dashes;
+        for (const double dash : line.dashes) {
+            dashes.append(dash);
+        }
+        lines.append(QJsonObject{
+            {"angle_rad", line.angle.radians()},
+            {"base", point(line.base)},
+            {"offset", point(line.offset)},
+            {"dashes", dashes},
+        });
+    }
+    return {
+        {"type", "hatch"},
+        {"loops", loops},
+        {"pattern", qstr(g.pattern.name)},
+        {"pattern_lines", lines},
+        {"scale", g.scale},
+        {"rotation_rad", g.rotation.radians()},
+        {"origin", point(g.origin)},
+    };
+}
+
 QJsonObject geometryObject(const model::EntityGeometry& geometry) {
     return std::visit(
         [](const auto& g) -> QJsonObject {
@@ -78,11 +116,7 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"end_angle_rad", g.endAngle.radians()},
                 };
             } else if constexpr (std::is_same_v<T, geo::Polyline>) {
-                QJsonArray vertices;
-                for (const auto& v : g.vertices) {
-                    vertices.append(QJsonObject{{"position", point(v.position)}, {"bulge", v.bulge}});
-                }
-                return {{"type", "polyline"}, {"closed", g.closed}, {"vertices", vertices}};
+                return {{"type", "polyline"}, {"closed", g.closed}, {"vertices", verticesArray(g)}};
             } else if constexpr (std::is_same_v<T, geo::Point>) {
                 return {{"type", "point"}, {"position", point(g.position)}};
             } else if constexpr (std::is_same_v<T, geo::Ellipse>) {
@@ -94,6 +128,8 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"start_param_rad", g.startParam.radians()},
                     {"end_param_rad", g.endParam.radians()},
                 };
+            } else if constexpr (std::is_same_v<T, geo::Hatch>) {
+                return hatchObject(g);
             } else if constexpr (std::is_same_v<T, geo::Dimension>) {
                 QJsonObject object{
                     {"type", "dimension"},
@@ -486,6 +522,58 @@ Result<geo::Text> readText(const QJsonObject& object, const QString& where) {
     };
 }
 
+Result<geo::Hatch> readHatch(const QJsonObject& object, const QString& where) {
+    auto scale = number(object, "scale", where);
+    auto rotation = number(object, "rotation_rad", where);
+    auto origin = readPoint(object, "origin", where);
+    if (!scale) return std::unexpected{scale.error()};
+    if (!rotation) return std::unexpected{rotation.error()};
+    if (!origin) return std::unexpected{origin.error()};
+    if (*scale <= 0.0) {
+        return fail(QStringLiteral("%1: skala kreskowania musi być dodatnia").arg(where));
+    }
+    geo::Hatch hatch;
+    hatch.scale = *scale;
+    hatch.rotation = geo::Angle::fromRadians(*rotation);
+    hatch.origin = *origin;
+    hatch.pattern.name = object.value(QLatin1String{"pattern"}).toString().toStdString();
+    if (const auto* known = geo::findHatchPattern(hatch.pattern.name)) {
+        hatch.pattern.description = known->description;
+    }
+
+    const QJsonArray loops = object.value(QLatin1String{"loops"}).toArray();
+    for (qsizetype i = 0; i < loops.size(); ++i) {
+        auto loop = readPolyline(loops[i].toObject(), QStringLiteral("%1.loops[%2]").arg(where).arg(i));
+        if (!loop) return std::unexpected{loop.error()};
+        loop->closed = true;
+        hatch.loops.push_back(std::move(*loop));
+    }
+    if (hatch.loops.empty()) {
+        return fail(QStringLiteral("%1: kreskowanie nie ma konturu").arg(where));
+    }
+
+    const QJsonArray lines = object.value(QLatin1String{"pattern_lines"}).toArray();
+    for (qsizetype i = 0; i < lines.size(); ++i) {
+        const QString lineWhere = QStringLiteral("%1.pattern_lines[%2]").arg(where).arg(i);
+        const QJsonObject source = lines[i].toObject();
+        auto angle = number(source, "angle_rad", lineWhere);
+        auto base = readPoint(source, "base", lineWhere);
+        auto offset = readPoint(source, "offset", lineWhere);
+        if (!angle) return std::unexpected{angle.error()};
+        if (!base) return std::unexpected{base.error()};
+        if (!offset) return std::unexpected{offset.error()};
+        geo::HatchLine line{geo::Angle::fromRadians(*angle), *base, *offset, {}};
+        for (const auto& dash : source.value(QLatin1String{"dashes"}).toArray()) {
+            if (!dash.isDouble()) {
+                return fail(QStringLiteral("%1: \"dashes\" zawiera coś innego niż liczby").arg(lineWhere));
+            }
+            line.dashes.push_back(dash.toDouble());
+        }
+        hatch.pattern.lines.push_back(std::move(line));
+    }
+    return hatch;
+}
+
 Result<geo::Dimension> readDimension(const QJsonObject& object, const model::Document& document, const QString& where) {
     auto kind = oneOf(object, "kind", kDimensionKinds, where);
     auto first = readPoint(object, "first", where);
@@ -642,6 +730,11 @@ Result<model::EntityGeometry> readGeometry(
         auto text = readText(object, where);
         if (!text) return std::unexpected{text.error()};
         return std::move(*text);
+    }
+    if (type == QStringLiteral("hatch")) {
+        auto hatch = readHatch(object, where);
+        if (!hatch) return std::unexpected{hatch.error()};
+        return std::move(*hatch);
     }
     if (type == QStringLiteral("dimension")) {
         auto dimension = readDimension(object, document, where);

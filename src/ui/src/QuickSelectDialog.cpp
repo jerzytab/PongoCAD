@@ -55,6 +55,7 @@ QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool
     type_->addItem(QStringLiteral("Elipsa"), static_cast<int>(tools::QuickSelectType::Ellipse));
     type_->addItem(QStringLiteral("Tekst"), static_cast<int>(tools::QuickSelectType::Text));
     type_->addItem(QStringLiteral("Wymiar"), static_cast<int>(tools::QuickSelectType::Dimension));
+    type_->addItem(QStringLiteral("Kreskowanie"), static_cast<int>(tools::QuickSelectType::Hatch));
     form->addRow(QStringLiteral("Typ obiektu:"), type_);
 
     layerOp_ = makeOperatorCombo(this);

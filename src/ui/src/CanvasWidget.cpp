@@ -797,6 +797,7 @@ std::optional<core::model::EntityId> CanvasWidget::hitTestEntityAtScreen(
     const double pickTolWorld = viewport_.pixelsToWorld(7.0);
     double bestDist = pickTolWorld;
     std::optional<core::model::EntityId> bestId{};
+    bool bestIsHatch = false;
 
     const core::geometry::Vec2 margin{pickTolWorld, pickTolWorld};
     const auto candidates = document_->queryEntities(
@@ -809,7 +810,13 @@ std::optional<core::model::EntityId> CanvasWidget::hitTestEntityAtScreen(
             }
         }
         const double d = entity->distanceToPoint(worldPt);
-        if (d <= bestDist) {
+        const bool isHatch = std::holds_alternative<core::geometry::Hatch>(entity->geometry);
+        // A hatch gives way to anything else within reach.
+        if (d > pickTolWorld || (isHatch && bestId && !bestIsHatch)) {
+            continue;
+        }
+        if (d <= bestDist || (bestIsHatch && !isHatch)) {
+            bestIsHatch = isHatch;
             bestDist = d;
             bestId = entity->id;
         }

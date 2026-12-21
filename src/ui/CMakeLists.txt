@@ -5,6 +5,7 @@ add_library(opencad2d_ui STATIC
     include/opencad2d/ui/DocumentFile.hpp
     include/opencad2d/ui/LayerManagerDialog.hpp
     include/opencad2d/ui/DimensionStyleDialog.hpp
+    include/opencad2d/ui/HatchDialog.hpp
     include/opencad2d/ui/LinetypeDialog.hpp
     include/opencad2d/ui/PropertiesPanel.hpp
     include/opencad2d/ui/QuickSelectDialog.hpp
@@ -19,6 +20,7 @@ add_library(opencad2d_ui STATIC
     src/DocumentFile.cpp
     src/LayerManagerDialog.cpp
     src/DimensionStyleDialog.cpp
+    src/HatchDialog.cpp
     src/LinetypeDialog.cpp
     src/LineStyleWidgets.cpp
     src/LineStyleWidgets.hpp

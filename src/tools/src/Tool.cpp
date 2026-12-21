@@ -106,6 +106,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::TextSingle:
         case ToolKind::TextMultiline:
             return detail::makeTextTool(kind);
+        case ToolKind::Hatch:
+            return detail::makeHatchTool();
         case ToolKind::Dimension:
         case ToolKind::DimLinear:
         case ToolKind::DimAligned:

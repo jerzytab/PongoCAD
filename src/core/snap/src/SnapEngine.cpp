@@ -391,9 +391,10 @@ SnapResult SnapEngine::findBestSnap(
                 entity->geometry
             );
 
-            // Text and dimensions are there to be picked, not to land on.
+            // Text, dimensions and hatches are there to be picked, not to land on.
             if (settings_.nearest && !std::holds_alternative<geometry::Text>(entity->geometry)
-                && !std::holds_alternative<geometry::Dimension>(entity->geometry)) {
+                && !std::holds_alternative<geometry::Dimension>(entity->geometry)
+                && !std::holds_alternative<geometry::Hatch>(entity->geometry)) {
                 const auto cp = entity->closestPoint(cursorWorld);
                 const double d = cursorWorld.distanceTo(cp);
                 if (d <= bestNearest.distance) {

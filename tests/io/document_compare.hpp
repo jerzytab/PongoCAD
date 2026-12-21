@@ -68,6 +68,30 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     && lhs.textShift.has_value() == rhs.textShift.has_value()
                     && samePoint(lhs.parts().text.position, rhs.parts().text.position, 1e-6)
                     && lhs.style == rhs.style;
+            } else if constexpr (std::is_same_v<T, core::geometry::Hatch>) {
+                if (lhs.loops.size() != rhs.loops.size() || lhs.pattern.name != rhs.pattern.name
+                    || lhs.pattern.lines.size() != rhs.pattern.lines.size() || !isClose(lhs.scale, rhs.scale, eps)
+                    || !isClose(lhs.rotation.radians(), rhs.rotation.radians(), eps)) {
+                    return false;
+                }
+                for (std::size_t i = 0; i < lhs.loops.size(); ++i) {
+                    if (!sameGeometry(lhs.loops[i], rhs.loops[i], eps)) {
+                        return false;
+                    }
+                }
+                // DXF merges the origin into the pattern, so compare what is drawn.
+                const auto lines = lhs.patternLines(10'000);
+                const auto others = rhs.patternLines(10'000);
+                if (!lines || !others || lines->size() != others->size()) {
+                    return false;
+                }
+                for (std::size_t i = 0; i < lines->size(); ++i) {
+                    if (!samePoint((*lines)[i].start, (*others)[i].start, 1e-6)
+                        || !samePoint((*lines)[i].end, (*others)[i].end, 1e-6)) {
+                        return false;
+                    }
+                }
+                return true;
             } else if constexpr (std::is_same_v<T, core::geometry::Text>) {
                 return samePoint(lhs.position, rhs.position, eps) && isClose(lhs.height, rhs.height, eps)
                     && isClose(lhs.rotation.radians(), rhs.rotation.radians(), eps) && lhs.content == rhs.content
@@ -250,6 +274,23 @@ inline Document makeSampleDrawing() {
     d.linePoint = {-12.0, -14.0}; // the reflex side
     d.textShift = 6.0;
     doc.addEntity(d);
+
+    Hatch hatch;
+    hatch.loops = {Polyline::makeRectangle({0.0, 0.0}, {60.0, 40.0}), poly};
+    for (auto& v : hatch.loops[1].vertices) {
+        v.position += Vec2{20.0, 15.0};
+    }
+    hatch.pattern = *findHatchPattern("ANSI33");
+    hatch.scale = 1.5;
+    hatch.rotation = Angle::fromDegrees(20.0);
+    hatch.origin = {1.0, 2.0};
+    doc.addEntity(hatch, axes);
+    hatch.pattern = {"WŁASNY", "", {HatchLine{Angle::fromDegrees(10.0), {1.0, 0.5}, {0.25, 4.0}, {3.0, -1.0, 0.0, -1.0}}}};
+    doc.addEntity(hatch);
+    hatch.pattern = *findHatchPattern("SOLID");
+    hatch.scale = 1.0;
+    hatch.rotation = {};
+    doc.addEntity(hatch, axes, ColorRgb{200, 100, 50});
 
     doc.setActiveLayerId(axes);
     doc.setActiveColor(ColorRgb{12, 34, 56});

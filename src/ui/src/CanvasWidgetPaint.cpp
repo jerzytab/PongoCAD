@@ -396,6 +396,76 @@ void CanvasWidget::drawTextWorld(QPainter& painter, const core::geometry::Text& 
     }
 }
 
+void CanvasWidget::drawHatchWorld(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const {
+    const auto area = [&] {
+        QPainterPath path; // odd-even filling, like Hatch::contains()
+        for (const auto& loop : hatch.loops) {
+            QPolygonF outline;
+            for (std::size_t i = 0; i < loop.vertices.size(); ++i) {
+                const auto& v = loop.vertices[i];
+                const auto& next = loop.vertices[(i + 1) % loop.vertices.size()];
+                outline.append(worldToScreen(v.position));
+                if (const auto arc = core::geometry::bulgeToArc(v.position, next.position, v.bulge)) {
+                    auto points = flattened(*arc, viewport_.pixelsPerUnit());
+                    if (v.bulge < 0.0) {
+                        std::ranges::reverse(points);
+                    }
+                    for (const auto& p : points) {
+                        outline.append(worldToScreen(p));
+                    }
+                }
+            }
+            path.addPolygon(outline);
+            path.closeSubpath();
+        }
+        return path;
+    };
+    const bool glow = pen.color().alpha() < 255;
+    const auto tint = [&](int alpha) {
+        QColor color = pen.color();
+        color.setAlpha(alpha);
+        return color;
+    };
+    if (hatch.pattern.isSolid()) {
+        if (glow) {
+            painter.strokePath(area(), pen);
+        } else {
+            // Selected: see-through, so the outline and grips stay visible.
+            painter.fillPath(area(), pen.style() == Qt::DashLine ? tint(120) : pen.color());
+        }
+        return;
+    }
+
+    // Lines closer than this merge into an even tint anyway.
+    constexpr double kMinSpacingPx = 2.0;
+    constexpr std::size_t kMostLines = 60'000;
+    const auto visible = viewport_.visibleWorldBounds().inflated(viewport_.pixelsToWorld(4.0));
+    const auto lines = hatch.lineSpacing() * viewport_.pixelsPerUnit() >= kMinSpacingPx
+        ? hatch.patternLines(kMostLines, visible)
+        : std::nullopt;
+    if (!lines) {
+        painter.fillPath(area(), tint(glow ? 40 : 110));
+        return;
+    }
+    QPen linePen = pen;
+    linePen.setStyle(Qt::SolidLine);
+    linePen.setCapStyle(Qt::FlatCap);
+    painter.setPen(linePen);
+    QList<QLineF> strokes;
+    strokes.reserve(static_cast<qsizetype>(lines->size()));
+    const double dot = std::max(pen.widthF(), 2.0) / 2.0;
+    for (const auto& line : *lines) {
+        const QPointF a = worldToScreen(line.start);
+        const QPointF b = worldToScreen(line.end);
+        if (core::geometry::areClose(line.start, line.end)) {
+            strokes.append(QLineF{a - QPointF{dot, 0.0}, a + QPointF{dot, 0.0}});
+        } else {
+            strokes.append(QLineF{a, b});
+        }
+    }
+    painter.drawLines(strokes);
+}
+
 void CanvasWidget::drawEntityGeometry(
     QPainter& painter,
     const core::model::EntityGeometry& geom,
@@ -417,6 +487,8 @@ void CanvasWidget::drawEntityGeometry(
                 drawArcWorld(painter, item);
             } else if constexpr (std::is_same_v<T, core::geometry::Ellipse>) {
                 drawEllipseWorld(painter, item);
+            } else if constexpr (std::is_same_v<T, core::geometry::Hatch>) {
+                drawHatchWorld(painter, item, pen);
             } else if constexpr (std::is_same_v<T, core::geometry::Dimension>) {
                 const auto parts = item.parts();
                 for (const auto& line : parts.lines) {
@@ -524,7 +596,7 @@ void CanvasWidget::drawEntity(QPainter& painter, const core::model::Entity& enti
                     }
                 }
             } else {
-                drawEntityGeometry(painter, entity.geometry, pen); // point, text, dimension
+                drawEntityGeometry(painter, entity.geometry, pen); // point, text, dimension, hatch
             }
         },
         entity.geometry
@@ -551,7 +623,12 @@ void CanvasWidget::drawEntities(QPainter& painter) const {
 
     // Only what the screen shows, widened by the selection glow width.
     const auto visible = viewport_.visibleWorldBounds().inflated(viewport_.pixelsToWorld(4.0));
-    for (const auto* entity : document_->queryEntities(visible)) {
+    auto shown = document_->queryEntities(visible);
+    // Hatches lie under everything else, or a solid one would cover its outline.
+    std::ranges::stable_partition(shown, [](const auto* entity) {
+        return std::holds_alternative<core::geometry::Hatch>(entity->geometry);
+    });
+    for (const auto* entity : shown) {
         if (!isEntityLayerShown(*entity)) {
             continue;
         }

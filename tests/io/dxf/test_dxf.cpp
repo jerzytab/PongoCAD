@@ -220,3 +220,48 @@ TEST_CASE("DXF import of dimensions written by other programs", "[io][dxf][dimen
     CHECK(isClose(linear.parts().text.height, 150.0));
     CHECK(linear.style.arrow == DimensionArrow::Oblique);
 }
+
+TEST_CASE("DXF import of hatches written by other programs", "[io][dxf][hatch]") {
+    using opencad2d::core::geometry::Hatch;
+    using opencad2d::core::geometry::kPi;
+    const auto path = tempPath(u8"obce_kreski.dxf");
+    const std::string head = "0\nHATCH\n8\n0\n100\nAcDbHatch\n10\n0.0\n20\n0.0\n30\n0.0\n210\n0.0\n220\n0.0\n230\n1.0\n";
+    writeText(path, "0\nSECTION\n2\nENTITIES\n"
+        // Edges: a square with one side stored backwards and a clockwise half
+        // circle (180 to 0 over the top) in place of the upper side; the
+        // hole is a whole circle. ANSI31 at scale 2, turned by 30 degrees.
+        + head + "2\nANSI31\n70\n0\n71\n0\n91\n2\n92\n1\n93\n4\n"
+        "72\n1\n10\n0.0\n20\n0.0\n11\n20.0\n21\n0.0\n"
+        "72\n1\n10\n20.0\n20\n20.0\n11\n20.0\n21\n0.0\n"
+        "72\n2\n10\n10.0\n20\n20.0\n40\n10.0\n50\n180.0\n51\n360.0\n73\n0\n"
+        "72\n1\n10\n0.0\n20\n0.0\n11\n0.0\n21\n20.0\n97\n0\n"
+        "92\n16\n93\n1\n72\n2\n10\n10.0\n20\n10.0\n40\n3.0\n50\n0.0\n51\n360.0\n73\n1\n97\n0\n"
+        "75\n0\n76\n1\n52\n30.0\n41\n2.0\n77\n0\n78\n1\n"
+        "53\n75.0\n43\n1.0\n44\n0.0\n45\n-6.133629\n46\n1.643501\n79\n0\n98\n1\n10\n1.0\n20\n1.0\n"
+        // A pattern of its own, two lines with dashes.
+        + head + "2\nMOJ_WZOR\n70\n0\n71\n0\n91\n1\n92\n3\n72\n0\n73\n1\n93\n3\n10\n0.0\n20\n0.0\n10\n9.0\n20\n0.0\n"
+        "10\n0.0\n20\n9.0\n97\n0\n75\n0\n76\n2\n52\n0.0\n41\n1.0\n77\n0\n78\n2\n"
+        "53\n0.0\n43\n0.0\n44\n0.0\n45\n0.0\n46\n2.0\n79\n2\n49\n1.0\n49\n-0.5\n"
+        "53\n90.0\n43\n0.0\n44\n0.0\n45\n-2.0\n46\n0.0\n79\n0\n98\n0\n"
+        + head + "2\nSOLID\n70\n1\n71\n0\n91\n1\n92\n1\n93\n1\n72\n4\n94\n3\n73\n0\n74\n0\n95\n0\n96\n0\n97\n0\n75\n0\n76\n1\n98\n0\n"
+        "0\nLINE\n8\n0\n10\n0.0\n20\n0.0\n11\n5.0\n21\n5.0\n0\nENDSEC\n0\nEOF\n");
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    const auto& doc = imported->document;
+    REQUIRE(doc.entityCount() == 3);
+    CHECK(imported->report.skippedEntities == 1);
+
+    const auto& square = std::get<Hatch>(doc.entities()[0].geometry);
+    REQUIRE(square.loops.size() == 2);
+    CHECK(isClose(square.area(), 400.0 + 50.0 * kPi - 9.0 * kPi, 1e-6));
+    CHECK(isClose(square.lineSpacing(), 6.35, 1e-4));
+    CHECK(isClose(square.pattern.lines[0].angle.degrees(), 45.0));
+    CHECK(isClose(square.pattern.lines[0].offset.y, 3.175, 1e-4));
+
+    const auto& own = std::get<Hatch>(doc.entities()[1].geometry);
+    CHECK(own.pattern.name == "MOJ_WZOR");
+    REQUIRE(own.pattern.lines.size() == 2);
+    CHECK(own.pattern.lines[0].dashes == std::vector{1.0, -0.5});
+    CHECK(isClose(own.lineSpacing(), 2.0));
+}

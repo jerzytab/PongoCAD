@@ -3,8 +3,10 @@ add_executable(opencad2d_tests
     core/geometry/test_ellipse_text.cpp
     core/geometry/test_dashes.cpp
     core/geometry/test_dimension.cpp
+    core/geometry/test_hatch.cpp
     core/model/test_annotation_geometry.cpp
     core/model/test_dimension_model.cpp
+    core/model/test_hatch_model.cpp
     core/model/test_document.cpp
     core/model/test_edit_geometry.cpp
     core/model/test_line_style.cpp
@@ -17,6 +19,7 @@ add_executable(opencad2d_tests
     tools/test_tools.cpp
     tools/test_annotation_tools.cpp
     tools/test_dimension_tools.cpp
+    tools/test_hatch_tool.cpp
     tools/test_entity_properties.cpp
 )
 
@@ -41,6 +44,7 @@ if(TARGET OpenCAD2D::ui)
         ui/main.cpp
         ui/test_canvas_render.cpp
         ui/test_dimension_style.cpp
+        ui/test_hatch_ui.cpp
         ui/test_document_file.cpp
         ui/test_honest_ui.cpp
         ui/test_properties_panel.cpp

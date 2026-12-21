@@ -233,6 +233,28 @@ QWidget* PropertiesPanel::makeEditor(
             });
             return combo;
         }
+        case tools::PropertyKind::HatchPattern: {
+            auto* combo = new QComboBox{parent};
+            combo->setObjectName(name);
+            for (const auto& pattern : core::geometry::hatchPatterns()) {
+                combo->addItem(QString::fromStdString(pattern.name));
+                combo->setItemData(combo->count() - 1, QString::fromStdString(pattern.description), Qt::ToolTipRole);
+            }
+            if (row.value) {
+                const QString current = QString::fromStdString(std::get<std::string>(*row.value));
+                if (combo->findText(current) < 0) {
+                    combo->insertItem(0, current); // a pattern that came with a DXF file
+                }
+                combo->setCurrentText(current);
+            } else {
+                combo->setPlaceholderText(kVaries);
+                combo->setCurrentIndex(-1);
+            }
+            connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) {
+                emitEdit(chosen.toStdString());
+            });
+            return combo;
+        }
         case tools::PropertyKind::Flag: {
             auto* box = new QCheckBox{parent};
             box->setObjectName(name);

@@ -6,6 +6,7 @@
 #include <opencad2d/ui/CommandLineDock.hpp>
 #include <opencad2d/ui/LayerManagerDialog.hpp>
 #include <opencad2d/ui/DimensionStyleDialog.hpp>
+#include <opencad2d/ui/HatchDialog.hpp>
 #include <opencad2d/ui/LinetypeDialog.hpp>
 #include <opencad2d/ui/PropertiesPanel.hpp>
 #include <opencad2d/ui/QuickSelectDialog.hpp>
@@ -356,6 +357,17 @@ void MainWindow::openDimensionStyleDialog() {
         undoStack_.executeAndPush(
             std::make_unique<core::commands::SetDimensionStylesCommand>(dialog.styles()), document_
         );
+    }
+}
+
+void MainWindow::startHatching() {
+    if (!canvasWidget_) {
+        return;
+    }
+    HatchDialog dialog{canvasWidget_->toolSettings(), this};
+    if (dialog.exec() == QDialog::Accepted) {
+        canvasWidget_->toolSettings() = dialog.settings();
+        canvasWidget_->startDrawTool(ActiveDrawTool::Hatch);
     }
 }
 
@@ -961,6 +973,7 @@ void MainWindow::registerCommandHandlers() {
     on("ŁUKELIPT", tool(ActiveDrawTool::EllipseArc));
     on("TEKST", tool(ActiveDrawTool::TextSingle));
     on("WTEKST", tool(ActiveDrawTool::TextMultiline));
+    on("KRESKOWANIE", [this] { startHatching(); });
     on("WYMIAR", tool(ActiveDrawTool::Dimension));
     on("WYMLINIOWY", tool(ActiveDrawTool::DimLinear));
     on("WYMNORMALNY", tool(ActiveDrawTool::DimAligned));

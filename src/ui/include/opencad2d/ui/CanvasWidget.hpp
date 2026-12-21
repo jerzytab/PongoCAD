@@ -82,6 +82,8 @@ public:
 
     // Selection & Modify operations (Stage 4)
     [[nodiscard]] std::span<const core::model::EntityId> selectedEntityIds() const noexcept;
+    /// Values the tools offer next time: hatch pattern, text height, radius...
+    [[nodiscard]] tools::ToolSettings& toolSettings() noexcept { return toolSettings_; }
     [[nodiscard]] bool isEntitySelected(core::model::EntityId id) const noexcept;
     void clearSelection();
     void selectAll();
@@ -177,6 +179,7 @@ private:
         double scale
     ) const;
     void drawArcWorld(QPainter& painter, const core::geometry::Arc& arc) const;
+    void drawHatchWorld(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const;
     void drawEllipseWorld(QPainter& painter, const core::geometry::Ellipse& ellipse) const;
     void drawTextWorld(QPainter& painter, const core::geometry::Text& text) const;
     [[nodiscard]] const QPainterPath& glyphPath(const QString& line) const;

@@ -118,6 +118,7 @@ private:
     /// Makes a style current and gives it to the selected dimensions.
     void applyDimensionStyle(const QString& name);
     void openDimensionStyleDialog();
+    void startHatching();
 
     /// Maps canonical command names (tools::standardCommands) to actions.
     void registerCommandHandlers();

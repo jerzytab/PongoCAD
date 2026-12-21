@@ -7,7 +7,9 @@
 
 #include <opencad2d/core/geometry/Dimension.hpp>
 #include <opencad2d/core/geometry/Ellipse.hpp>
+#include <opencad2d/core/geometry/Hatch.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
+#include <opencad2d/core/model/HatchBoundary.hpp>
 #include <opencad2d/core/geometry/Text.hpp>
 #include <opencad2d/core/geometry/Tolerance.hpp>
 
@@ -25,6 +27,8 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -132,6 +136,9 @@ model::Lineweight fromDxfWeight(DRW_LW_Conv::lineWidth weight) {
 
 class Collector final : public DRW_Interface {
 public:
+    /// `hatchLines`: pattern lines of every HATCH in the file, in order.
+    explicit Collector(std::vector<std::vector<geo::HatchLine>> hatchLines) : hatchLines_{std::move(hatchLines)} {}
+
     void addHeader(const DRW_Header* data) override {
         const auto it = data->vars.find("$CLAYER");
         if (it != data->vars.end() && it->second->type() == DRW_Variant::STRING) {
@@ -377,6 +384,52 @@ public:
         dimensionStyles_.push_back(std::move(style));
     }
 
+    void addHatch(const DRW_Hatch* data) override {
+        const std::size_t index = hatchesSeen_++;
+        geo::Hatch hatch;
+        for (const auto& loop : data->looplist) {
+            auto outline = hatchLoop(*loop);
+            if (!outline) {
+                skip("HATCH (kontur ze splajnu)");
+                return;
+            }
+            if (outline->vertices.size() >= 2) {
+                hatch.loops.push_back(std::move(*outline));
+            }
+        }
+        if (hatch.loops.empty()) {
+            skip("HATCH");
+            return;
+        }
+        if (data->solid == 0) {
+            hatch.scale = data->scale > 0.0 ? data->scale : 1.0;
+            hatch.rotation = geo::Angle::fromDegrees(data->angle);
+            const auto* known = geo::findHatchPattern(data->name);
+            if (index < hatchLines_.size() && !hatchLines_[index].empty()) {
+                hatch.pattern = {data->name, known != nullptr ? known->description : "", hatchLines_[index]};
+                // The file has the lines turned and scaled already.
+                for (auto& line : hatch.pattern.lines) {
+                    const auto world = line.angle;
+                    line.angle = geo::Angle::fromRadians(world.radians() - hatch.rotation.radians()).normalizedTwoPi();
+                    line.offset = line.offset.rotated(geo::Angle::fromRadians(-world.radians())) / hatch.scale;
+                    line.base = line.base.rotated(geo::Angle::fromRadians(-hatch.rotation.radians())) / hatch.scale;
+                    for (double& dash : line.dashes) {
+                        dash /= hatch.scale;
+                    }
+                }
+            } else if (known != nullptr) {
+                hatch.pattern = *known;
+            } else {
+                skip("HATCH (nieznany wzór)");
+                return;
+            }
+        }
+        model::EntityGeometry geometry = std::move(hatch);
+        if (data->extPoint.z < 0.0) {
+            geometry = model::mirrorGeometry(geometry, geo::Vec2{0.0, 0.0}, geo::Vec2{0.0, 1.0});
+        }
+        add(*data, std::move(geometry));
+    }
     // Not supported yet: counted so the import report can name them.
     void addRay(const DRW_Ray&) override { skip("RAY"); }
     void addXline(const DRW_Xline&) override { skip("XLINE"); }
@@ -387,7 +440,6 @@ public:
     void addSolid(const DRW_Solid&) override { skip("SOLID"); }
     void addDimOrdinate(const DRW_DimOrdinate*) override { skip("DIMENSION (współrzędne)"); }
     void addLeader(const DRW_Leader*) override { skip("LEADER"); }
-    void addHatch(const DRW_Hatch*) override { skip("HATCH"); }
     void addImage(const DRW_Image*) override { skip("IMAGE"); }
 
     // Tables and objects MicroCAD has no use for yet.
@@ -573,6 +625,114 @@ private:
         doc.setDimensionStyles(std::move(table));
     }
 
+    /// The boundary path as one closed polyline; nullopt when it has splines,
+    /// which libdxfrw does not read.
+    static std::optional<geo::Polyline> hatchLoop(const DRW_HatchLoop& loop) {
+        geo::Polyline outline;
+        outline.closed = true;
+        std::vector<geo::Polyline> sides;
+        for (const auto& object : loop.objlist) {
+            switch (object->eType) {
+                case DRW::LWPOLYLINE:
+                    for (const auto& v : static_cast<const DRW_LWPolyline&>(*object).vertlist) {
+                        outline.vertices.emplace_back(geo::Vec2{v->x, v->y}, v->bulge);
+                    }
+                    if (outline.vertices.size() > 2 && distance(outline.vertices.front(), outline.vertices.back()) <= 1e-9) {
+                        outline.vertices.pop_back();
+                    }
+                    return outline;
+                case DRW::LINE: {
+                    const auto& line = static_cast<const DRW_Line&>(*object);
+                    sides.push_back(*model::boundaryCurve(geo::LineSegment{point(line.basePoint), point(line.secPoint)}));
+                    break;
+                }
+                case DRW::ARC: {
+                    const auto& arc = static_cast<const DRW_Arc&>(*object);
+                    // The angles of a clockwise arc are measured clockwise.
+                    const bool clockwise = arc.isccw == 0;
+                    const geo::Circle whole{point(arc.basePoint), arc.radious};
+                    if (geo::isClose(std::abs(arc.endangle - arc.staangle), geo::kTwoPi, 1e-6)) {
+                        sides.push_back(*model::boundaryCurve(whole));
+                        break;
+                    }
+                    sides.push_back(*model::boundaryCurve(geo::Arc{
+                        whole.center, whole.radius,
+                        geo::Angle::fromRadians(clockwise ? -arc.endangle : arc.staangle).normalizedTwoPi(),
+                        geo::Angle::fromRadians(clockwise ? -arc.staangle : arc.endangle).normalizedTwoPi()
+                    }));
+                    break;
+                }
+                case DRW::ELLIPSE: {
+                    const auto& e = static_cast<const DRW_Ellipse&>(*object);
+                    geo::Ellipse ellipse{point(e.basePoint), point(e.secPoint), e.ratio, {}, {}};
+                    if (ellipse.majorAxis.length() <= 0.0 || ellipse.ratio <= 0.0) {
+                        return std::nullopt;
+                    }
+                    if (!geo::isClose(std::abs(e.endparam - e.staparam), geo::kTwoPi, 1e-6)) {
+                        ellipse.startParam = geo::Angle::fromRadians(e.staparam);
+                        ellipse.endParam = geo::Angle::fromRadians(e.endparam);
+                    }
+                    // libdxfrw drops the direction flag. A clockwise arc has
+                    // its parameters measured clockwise: take whichever
+                    // reading joins the side before.
+                    auto turned = ellipse;
+                    turned.startParam = geo::Angle::fromRadians(-e.endparam);
+                    turned.endParam = geo::Angle::fromRadians(-e.staparam);
+                    auto side = *model::boundaryCurve(ellipse);
+                    auto other = *model::boundaryCurve(turned);
+                    if (!ellipse.isFull() && !sides.empty() && gapTo(sides.back(), other) < gapTo(sides.back(), side)) {
+                        side = std::move(other);
+                    }
+                    sides.push_back(std::move(side));
+                    break;
+                }
+                default:
+                    return std::nullopt;
+            }
+        }
+        if (sides.size() == 1 && sides.front().closed) {
+            return std::move(sides.front());
+        }
+        // Chain the sides, turning round those stored the other way.
+        for (std::size_t i = 0; i < sides.size(); ++i) {
+            auto& side = sides[i];
+            const bool turn = i > 0
+                ? distance(outline.vertices.back(), side.vertices.back()) < distance(outline.vertices.back(), side.vertices.front())
+                : sides.size() > 1 && endGap(side.vertices.front(), sides[1]) < endGap(side.vertices.back(), sides[1]);
+            if (turn) {
+                side = reversed(side);
+            }
+            if (i > 0) {
+                outline.vertices.pop_back(); // the end of the side before
+            }
+            outline.vertices.insert(outline.vertices.end(), side.vertices.begin(), side.vertices.end());
+        }
+        if (outline.vertices.size() > 2
+            && distance(outline.vertices.front(), outline.vertices.back()) <= 1e-6) {
+            outline.vertices.pop_back();
+        }
+        return outline;
+    }
+
+    static double distance(const geo::PolylineVertex& a, const geo::PolylineVertex& b) {
+        return a.position.distanceTo(b.position);
+    }
+    /// From a point to the nearer end of an open curve.
+    static double endGap(const geo::PolylineVertex& v, const geo::Polyline& curve) {
+        return std::min(distance(v, curve.vertices.front()), distance(v, curve.vertices.back()));
+    }
+    static double gapTo(const geo::Polyline& a, const geo::Polyline& b) {
+        return std::min(endGap(a.vertices.front(), b), endGap(a.vertices.back(), b));
+    }
+    static geo::Polyline reversed(const geo::Polyline& open) {
+        geo::Polyline out;
+        const std::size_t n = open.vertices.size();
+        for (std::size_t i = n; i-- > 0;) {
+            out.vertices.emplace_back(open.vertices[i].position, i > 0 ? -open.vertices[i - 1].bulge : 0.0);
+        }
+        return out;
+    }
+
     void addPolylineEntity(const DRW_Entity& e, geo::Polyline polyline, const char* typeName) {
         if (polyline.vertices.size() < 2) {
             skip(typeName);
@@ -612,6 +772,8 @@ private:
     std::vector<PendingEntity> entities_;
     ImportReport report_;
     bool inBlock_{false};
+    std::vector<std::vector<geo::HatchLine>> hatchLines_;
+    std::size_t hatchesSeen_{0};
 };
 
 std::string readErrorText(DRW::error error) {
@@ -661,19 +823,78 @@ std::string withoutEmbeddedObjects(const std::string& dxf) {
     return out;
 }
 
-/// Rewrites the scratch copy only when it has embedded objects.
-void dropEmbeddedObjects(const std::filesystem::path& path) {
+/// Pattern lines of every HATCH, in file order, as written there: turned and
+/// scaled. libdxfrw skips them. ASCII DXF only.
+std::vector<std::vector<geo::HatchLine>> hatchLinesOf(const std::string& dxf) {
+    std::vector<std::vector<geo::HatchLine>> all;
+    std::size_t at = 0;
+    const auto nextLine = [&] {
+        const auto end = std::min(dxf.find('\n', at), dxf.size());
+        auto line = std::string_view{dxf}.substr(at, end - at);
+        at = end + 1;
+        line.remove_prefix(std::min(line.find_first_not_of(" \t"), line.size()));
+        line.remove_suffix(line.size() - (line.find_last_not_of(" \t\r") + 1));
+        return line;
+    };
+    bool inHatch = false;
+    bool inPattern = false; // from group 78, the number of lines
+    while (at < dxf.size()) {
+        const auto code = nextLine();
+        const auto value = at < dxf.size() ? nextLine() : std::string_view{};
+        if (code == "0") {
+            inHatch = value == "HATCH";
+            inPattern = false;
+            if (inHatch) {
+                all.emplace_back();
+            }
+            continue;
+        }
+        if (!inHatch) {
+            continue;
+        }
+        const double number = std::strtod(std::string{value}.c_str(), nullptr);
+        auto& lines = all.back();
+        if (code == "78") {
+            inPattern = true;
+        } else if (code == "98") {
+            inPattern = false;
+        } else if (inPattern && code == "53") {
+            lines.push_back(geo::HatchLine{geo::Angle::fromDegrees(number), {}, {}, {}});
+        } else if (inPattern && !lines.empty()) {
+            auto& line = lines.back();
+            if (code == "43") {
+                line.base.x = number;
+            } else if (code == "44") {
+                line.base.y = number;
+            } else if (code == "45") {
+                line.offset.x = number;
+            } else if (code == "46") {
+                line.offset.y = number;
+            } else if (code == "49") {
+                line.dashes.push_back(number);
+            }
+        }
+    }
+    return all;
+}
+
+/// Cleans the scratch copy of what libdxfrw would misread and collects what
+/// it would miss.
+std::vector<std::vector<geo::HatchLine>> prepareFile(const std::filesystem::path& path) {
     std::string content;
     {
         std::ifstream in{path, std::ios::binary};
         content.assign(std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{});
     }
-    if (content.starts_with("AutoCAD Binary DXF") || content.find("Embedded Object") == std::string::npos) {
-        return;
+    if (content.starts_with("AutoCAD Binary DXF")) {
+        return {};
     }
-    const std::string cleaned = withoutEmbeddedObjects(content);
-    std::ofstream out{path, std::ios::binary | std::ios::trunc};
-    out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
+    if (content.find("Embedded Object") != std::string::npos) {
+        const std::string cleaned = withoutEmbeddedObjects(content);
+        std::ofstream out{path, std::ios::binary | std::ios::trunc};
+        out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
+    }
+    return hatchLinesOf(content);
 }
 
 class LibDxfrwReader final : public IDxfReader {
@@ -689,9 +910,7 @@ public:
             return fail("Nie można odczytać pliku: " + ec.message());
         }
 
-        dropEmbeddedObjects(scratch.path());
-
-        Collector collector;
+        Collector collector{prepareFile(scratch.path())};
         dxfRW reader{scratch.narrow().c_str()};
         if (!reader.read(&collector, true)) {
             return fail(readErrorText(reader.getError()));
@@ -710,6 +929,8 @@ public:
 
     /// Scale of every entity written, in file order.
     [[nodiscard]] const std::vector<double>& linetypeScales() const noexcept { return linetypeScales_; }
+    /// Every hatch written, in file order.
+    [[nodiscard]] const std::vector<const geo::Hatch*>& hatches() const noexcept { return hatches_; }
 
     void writeHeader(DRW_Header& data) override {
         if (const auto* active = document_.findLayer(document_.activeLayerId())) {
@@ -1032,6 +1253,22 @@ private:
         }
     }
 
+    /// libdxfrw writes neither polyline outlines nor pattern lines, so the
+    /// entity goes out without them and completeFile() fills them in.
+    void write(const model::Entity& entity, const geo::Hatch& g) {
+        DRW_Hatch out;
+        setCommon(out, entity);
+        out.name = g.pattern.name;
+        out.solid = g.pattern.isSolid() ? 1 : 0;
+        out.associative = 0;
+        out.hstyle = 0; // even-odd
+        out.hpattern = g.pattern.isSolid() || geo::findHatchPattern(g.pattern.name) != nullptr ? 1 : 2;
+        out.angle = g.rotation.degrees();
+        out.scale = g.scale;
+        writer_.writeHatch(&out);
+        hatches_.push_back(&g);
+    }
+
     void write(const model::Entity& entity, const geo::Dimension& g) {
         const auto finish = [&](DRW_Dimension& out, int type) {
             setCommon(out, entity);
@@ -1091,17 +1328,66 @@ private:
     const model::Document& document_;
     dxfRW& writer_;
     std::vector<double> linetypeScales_;
+    std::vector<const geo::Hatch*> hatches_;
     int dimensionBlocks_{0};
     int dimensionsWritten_{0};
 };
 
+std::string group(int code, double value) {
+    return std::format("{:3}\n{}\n", code, value);
+}
+
+std::string group(int code, std::size_t value) {
+    return std::format("{:3}\n{}\n", code, value);
+}
+
+/// Groups 91 to 97 of a HATCH: the outlines as polylines.
+std::string hatchLoopGroups(const geo::Hatch& hatch) {
+    std::string out = group(91, hatch.loops.size());
+    const auto hole = hatch.holes();
+    for (std::size_t i = 0; i < hatch.loops.size(); ++i) {
+        const auto& vertices = hatch.loops[i].vertices;
+        out += group(92, std::size_t{hole[i] ? 2U : 3U}); // 2: polyline, 1: external
+        out += group(72, std::size_t{1});               // has bulges
+        out += group(73, std::size_t{1});               // closed
+        out += group(93, vertices.size());
+        for (const auto& v : vertices) {
+            out += group(10, v.position.x) + group(20, v.position.y) + group(42, v.bulge);
+        }
+        out += group(97, std::size_t{0}); // no source objects
+    }
+    return out;
+}
+
+/// Group 78 and the lines of the pattern, turned and scaled.
+std::string hatchPatternGroups(const geo::Hatch& hatch) {
+    std::string out = group(78, hatch.pattern.lines.size());
+    for (const auto& line : hatch.pattern.lines) {
+        const auto angle = hatch.rotation + line.angle;
+        const auto base = hatch.origin + (line.base * hatch.scale).rotated(hatch.rotation);
+        const auto offset = (line.offset * hatch.scale).rotated(angle);
+        out += group(53, angle.degrees());
+        out += group(43, base.x) + group(44, base.y) + group(45, offset.x) + group(46, offset.y);
+        out += group(79, line.dashes.size());
+        for (const double dash : line.dashes) {
+            out += group(49, dash * hatch.scale);
+        }
+    }
+    return out;
+}
+
 /// Finishes the file libdxfrw wrote:
 /// - adds the linetype scale of each entity (group 48), which it reads but
 ///   never writes; `scales` are in file order;
+/// - fills in the outlines and pattern lines of hatches;
 /// - names the subclass of three-point angular dimensions, which it forgets;
 /// - drops groups 340 and 341 of dimension styles: it writes names there,
 ///   while the format wants handles. Without them the defaults apply.
-void completeFile(const std::filesystem::path& path, const std::vector<double>& scales) {
+void completeFile(
+    const std::filesystem::path& path,
+    const std::vector<double>& scales,
+    const std::vector<const geo::Hatch*>& hatches
+) {
     std::string content;
     {
         std::ifstream in{path, std::ios::binary};
@@ -1125,6 +1411,7 @@ void completeFile(const std::filesystem::path& path, const std::vector<double>& 
     bool inEntities = false;
     bool threePoint = false;
     std::size_t next = 0;
+    std::size_t hatch = 0; // how many have begun
     while (at < content.size()) {
         const auto codeLine = nextLine();
         const auto valueLine = at < content.size() ? nextLine() : std::string_view{};
@@ -1134,9 +1421,13 @@ void completeFile(const std::filesystem::path& path, const std::vector<double>& 
             record = value;
             threePoint = false;
             inEntities = inEntities && value != "ENDSEC";
+            hatch += value == "HATCH" ? 1U : 0U;
         } else if (code == "2" && value == "ENTITIES") {
             inEntities = true;
         } else if (record == "DIMSTYLE" && (code == "340" || code == "341")) {
+            continue;
+        } else if (record == "HATCH" && hatch <= hatches.size() && (code == "91" || code == "78")) {
+            out += code == "91" ? hatchLoopGroups(*hatches[hatch - 1]) : hatchPatternGroups(*hatches[hatch - 1]);
             continue;
         } else if (record == "DIMENSION" && code == "70") {
             threePoint = (std::atoi(std::string{value}.c_str()) & 0x0f) == 5;
@@ -1165,6 +1456,7 @@ public:
     ) override {
         const ScratchFile scratch;
         std::vector<double> linetypeScales;
+        std::vector<const geo::Hatch*> hatches;
         {
             dxfRW writer{scratch.narrow().c_str()};
             Emitter emitter{document, writer};
@@ -1173,13 +1465,14 @@ public:
                 return fail("Nie można zapisać pliku DXF");
             }
             linetypeScales = emitter.linetypeScales();
+            hatches = emitter.hatches();
         }
         // dxfRW::write reports success even when it could not open the file.
         std::error_code ec;
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), linetypeScales);
+        completeFile(scratch.path(), linetypeScales, hatches);
         std::filesystem::copy_file(scratch.path(), filePath, std::filesystem::copy_options::overwrite_existing, ec);
         if (ec) {
             return fail("Nie można zapisać pliku: " + ec.message());

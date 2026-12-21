@@ -9,9 +9,11 @@
 #include <opencad2d/ui/PropertiesPanel.hpp>
 #include <opencad2d/ui/LayerManagerDialog.hpp>
 #include <opencad2d/ui/DimensionStyleDialog.hpp>
+#include <opencad2d/ui/HatchDialog.hpp>
 #include <opencad2d/ui/LinetypeDialog.hpp>
 #include <opencad2d/core/commands/Command.hpp>
 #include <opencad2d/core/model/Document.hpp>
+#include <opencad2d/core/model/HatchBoundary.hpp>
 #include <opencad2d/tools/EntityProperties.hpp>
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -298,8 +300,61 @@ int main(int argc, char* argv[]) {
         && panel.grab().save(out.filePath(QStringLiteral("properties_dimension.png")));
     std::printf("dimensions: %s\n", okDims ? "ok" : "FAILED");
 
+    // Stage 7d: a section with materials, islands, a text and a dimension.
+    opencad2d::core::model::Document hatchDoc;
+    opencad2d::core::commands::UndoStack hatchUndo;
+    hatchDoc.addEntity(geo::Polyline{{{{0, 0}, 0}, {{140, 0}, 0}, {{140, 60}, 0.4}, {{100, 80}, 0}, {{0, 80}, 0}}, true});
+    hatchDoc.addEntity(geo::Circle{{35, 40}, 18});
+    hatchDoc.addEntity(geo::Circle{{35, 40}, 9});
+    hatchDoc.addEntity(geo::Ellipse{{95, 30}, {25, 8}, 0.5, {}, {}});
+    hatchDoc.addEntity(geo::LineSegment{{70, -10}, {70, 90}});
+    hatchDoc.addEntity(Text{{76, 62}, 6, geo::Angle{}, "Stal S235"});
+    const auto hatchLayer = hatchDoc.findLayerByName("Kreskowanie")->id;
+    const auto hatchAt = [&](geo::Vec2 at, const char* pattern, double scale, double degrees = 0.0) {
+        geo::Hatch h;
+        h.loops = opencad2d::core::model::HatchBoundary{hatchDoc}.around(at).value();
+        h.pattern = *geo::findHatchPattern(pattern);
+        h.scale = scale;
+        h.rotation = geo::Angle::fromDegrees(degrees);
+        return hatchDoc.addEntity(h, hatchLayer);
+    };
+    hatchAt({5, 5}, "ANSI31", 1.0);
+    hatchAt({75, 5}, "ANSI31", 1.0, 90.0);
+    hatchAt({50, 40}, "ANSI37", 0.7);
+    const auto chosenHatch = hatchAt({95, 30}, "HONEY", 0.6);
+    double left = 150.0;
+    double bottom = 0.0;
+    for (const auto& pattern : geo::hatchPatterns()) {
+        geo::Hatch h;
+        h.loops = {geo::Polyline::makeRectangle({left, bottom}, {left + 36, bottom + 20})};
+        h.pattern = pattern;
+        hatchDoc.addEntity(h, hatchLayer);
+        hatchDoc.addEntity(h.loops[0]);
+        left += 40.0;
+        if (left > 300.0) {
+            left = 150.0;
+            bottom += 24.0;
+        }
+    }
+    opencad2d::ui::CanvasWidget section;
+    section.setDocumentAndUndoStack(&hatchDoc, &hatchUndo);
+    section.resize(1500, 560);
+    section.show();
+    settle();
+    section.zoomExtents();
+    section.setSelection(std::array{chosenHatch});
+    settle();
+    opencad2d::ui::HatchDialog hatchDialog{opencad2d::tools::ToolSettings{}};
+    hatchDialog.show();
+    panel.showSheet(hatchDoc, opencad2d::tools::describeSelection(hatchDoc, std::array{chosenHatch}));
+    settle();
+    const bool okHatches = section.grab().save(out.filePath(QStringLiteral("hatches.png")))
+        && hatchDialog.grab().save(out.filePath(QStringLiteral("hatch_dialog.png")))
+        && panel.grab().save(out.filePath(QStringLiteral("properties_hatch.png")));
+    std::printf("hatches: %s\n", okHatches ? "ok" : "FAILED");
+
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches ? 0 : 1;
 }
