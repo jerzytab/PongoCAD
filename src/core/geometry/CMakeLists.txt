@@ -5,6 +5,7 @@ add_library(opencad2d_core_geometry STATIC
     src/Ellipse.cpp
     src/Text.cpp
     src/Dashes.cpp
+    src/Dimension.cpp
 )
 add_library(OpenCAD2D::core_geometry ALIAS opencad2d_core_geometry)
 

@@ -58,6 +58,8 @@ QJsonValue color(const model::ColorRgb& c) {
 // Indexed by the enum values.
 constexpr std::array kAlignH{"left", "center", "right"};
 constexpr std::array kAlignV{"baseline", "bottom", "middle", "top"};
+constexpr std::array kDimensionKinds{"linear", "aligned", "radius", "diameter", "angular"};
+constexpr std::array kDimensionArrows{"closed_filled", "oblique"};
 
 QJsonObject geometryObject(const model::EntityGeometry& geometry) {
     return std::visit(
@@ -92,6 +94,27 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"start_param_rad", g.startParam.radians()},
                     {"end_param_rad", g.endParam.radians()},
                 };
+            } else if constexpr (std::is_same_v<T, geo::Dimension>) {
+                QJsonObject object{
+                    {"type", "dimension"},
+                    {"kind", QLatin1String{kDimensionKinds[static_cast<std::size_t>(g.kind)]}},
+                    {"first", point(g.first)},
+                    {"second", point(g.second)},
+                    {"line_point", point(g.linePoint)},
+                    {"style", qstr(g.style.name)},
+                };
+                if (g.kind == geo::DimensionKind::Linear) {
+                    object.insert("rotation_rad", g.rotation.radians());
+                } else if (g.kind == geo::DimensionKind::Angular) {
+                    object.insert("vertex", point(g.vertex));
+                }
+                if (!g.text.empty()) {
+                    object.insert("text", qstr(g.text));
+                }
+                if (g.textShift) {
+                    object.insert("text_shift", *g.textShift);
+                }
+                return object;
             } else {
                 static_assert(std::is_same_v<T, geo::Text>);
                 return {
@@ -158,6 +181,25 @@ QJsonObject linetypeObject(const model::Linetype& linetype) {
         pattern.append(element);
     }
     return {{"name", qstr(linetype.name)}, {"description", qstr(linetype.description)}, {"pattern", pattern}};
+}
+
+QJsonObject dimensionStyleObject(const geo::DimensionStyle& s) {
+    return {
+        {"name", qstr(s.name)},
+        {"text_height", s.textHeight},
+        {"arrow_size", s.arrowSize},
+        {"extension_offset", s.extensionOffset},
+        {"extension_beyond", s.extensionBeyond},
+        {"text_gap", s.textGap},
+        {"baseline_spacing", s.baselineSpacing},
+        {"scale", s.scale},
+        {"length_factor", s.lengthFactor},
+        {"decimals", s.decimals},
+        {"angle_decimals", s.angleDecimals},
+        {"decimal_separator", QString{QLatin1Char{s.decimalSeparator}}},
+        {"trim_zeros", s.trimZeros},
+        {"arrow", QLatin1String{kDimensionArrows[static_cast<std::size_t>(s.arrow)]}},
+    };
 }
 
 // ---------------------------------------------------------------------------
@@ -403,9 +445,9 @@ Result<geo::Ellipse> readEllipse(const QJsonObject& object, const QString& where
     return geo::Ellipse{*center, *major, *ratio, geo::Angle::fromRadians(*start), geo::Angle::fromRadians(*end)};
 }
 
-/// Position of a name in kAlignH / kAlignV.
+/// Position of a name in one of the tables above.
 template <std::size_t N>
-Result<std::size_t> alignment(
+Result<std::size_t> oneOf(
     const QJsonObject& object, const char* key, const std::array<const char*, N>& names, const QString& where
 ) {
     auto value = field(object, key, where);
@@ -416,7 +458,7 @@ Result<std::size_t> alignment(
             return i;
         }
     }
-    return fail(QStringLiteral("%1: nieznane wyrównanie \"%2\"").arg(where, name));
+    return fail(QStringLiteral("%1: nieznana wartość \"%2\" pola \"%3\"").arg(where, name, QLatin1String{key}));
 }
 
 Result<geo::Text> readText(const QJsonObject& object, const QString& where) {
@@ -424,8 +466,8 @@ Result<geo::Text> readText(const QJsonObject& object, const QString& where) {
     auto height = number(object, "height", where);
     auto rotation = number(object, "rotation_rad", where);
     auto content = field(object, "content", where);
-    auto alignH = alignment(object, "align_h", kAlignH, where);
-    auto alignV = alignment(object, "align_v", kAlignV, where);
+    auto alignH = oneOf(object, "align_h", kAlignH, where);
+    auto alignV = oneOf(object, "align_v", kAlignV, where);
     if (!position) return std::unexpected{position.error()};
     if (!height) return std::unexpected{height.error()};
     if (!rotation) return std::unexpected{rotation.error()};
@@ -444,7 +486,117 @@ Result<geo::Text> readText(const QJsonObject& object, const QString& where) {
     };
 }
 
-Result<model::EntityGeometry> readGeometry(const QJsonObject& object, const QString& where) {
+Result<geo::Dimension> readDimension(const QJsonObject& object, const model::Document& document, const QString& where) {
+    auto kind = oneOf(object, "kind", kDimensionKinds, where);
+    auto first = readPoint(object, "first", where);
+    auto second = readPoint(object, "second", where);
+    auto linePoint = readPoint(object, "line_point", where);
+    if (!kind) return std::unexpected{kind.error()};
+    if (!first) return std::unexpected{first.error()};
+    if (!second) return std::unexpected{second.error()};
+    if (!linePoint) return std::unexpected{linePoint.error()};
+
+    geo::Dimension d;
+    d.kind = static_cast<geo::DimensionKind>(*kind);
+    d.first = *first;
+    d.second = *second;
+    d.linePoint = *linePoint;
+    if (d.kind == geo::DimensionKind::Linear) {
+        auto rotation = number(object, "rotation_rad", where);
+        if (!rotation) return std::unexpected{rotation.error()};
+        d.rotation = geo::Angle::fromRadians(*rotation);
+    } else if (d.kind == geo::DimensionKind::Angular) {
+        auto vertex = readPoint(object, "vertex", where);
+        if (!vertex) return std::unexpected{vertex.error()};
+        d.vertex = *vertex;
+    }
+    d.text = object.value(QLatin1String{"text"}).toString().toStdString();
+    if (object.contains(QLatin1String{"text_shift"})) {
+        auto shift = number(object, "text_shift", where);
+        if (!shift) return std::unexpected{shift.error()};
+        d.textShift = *shift;
+    }
+    const QString styleName = object.value(QLatin1String{"style"}).toString();
+    const auto* style = document.findDimensionStyle(styleName.toStdString());
+    if (style == nullptr) {
+        return fail(QStringLiteral("%1: nieznany styl wymiarowania \"%2\"").arg(where, styleName));
+    }
+    d.style = *style;
+    return d;
+}
+
+Result<geo::DimensionStyle> readDimensionStyle(const QJsonObject& object, const QString& where) {
+    geo::DimensionStyle style;
+    style.name = object.value(QLatin1String{"name"}).toString().toStdString();
+    if (style.name.empty()) {
+        return fail(QStringLiteral("%1: styl wymiarowania musi mieć nazwę").arg(where));
+    }
+    struct Size {
+        const char* key;
+        double& target;
+        bool positive;
+    };
+    for (const auto& size : {
+             Size{"text_height", style.textHeight, true},
+             Size{"arrow_size", style.arrowSize, false},
+             Size{"extension_offset", style.extensionOffset, false},
+             Size{"extension_beyond", style.extensionBeyond, false},
+             Size{"text_gap", style.textGap, false},
+             Size{"baseline_spacing", style.baselineSpacing, false},
+             Size{"scale", style.scale, true},
+             Size{"length_factor", style.lengthFactor, true},
+         }) {
+        auto value = number(object, size.key, where);
+        if (!value) return std::unexpected{value.error()};
+        if (*value < 0.0 || (size.positive && *value <= 0.0)) {
+            return fail(QStringLiteral("%1: niedozwolona wartość pola \"%2\"").arg(where, QLatin1String{size.key}));
+        }
+        size.target = *value;
+    }
+    auto decimals = number(object, "decimals", where);
+    auto angleDecimals = number(object, "angle_decimals", where);
+    auto trimZeros = boolean(object, "trim_zeros", where);
+    auto arrow = oneOf(object, "arrow", kDimensionArrows, where);
+    const QString separator = object.value(QLatin1String{"decimal_separator"}).toString();
+    if (!decimals) return std::unexpected{decimals.error()};
+    if (!angleDecimals) return std::unexpected{angleDecimals.error()};
+    if (!trimZeros) return std::unexpected{trimZeros.error()};
+    if (!arrow) return std::unexpected{arrow.error()};
+    if (separator != QStringLiteral(",") && separator != QStringLiteral(".")) {
+        return fail(QStringLiteral("%1: separator dziesiętny musi być przecinkiem lub kropką").arg(where));
+    }
+    style.decimals = static_cast<int>(std::clamp(*decimals, 0.0, 8.0));
+    style.angleDecimals = static_cast<int>(std::clamp(*angleDecimals, 0.0, 8.0));
+    style.trimZeros = *trimZeros;
+    style.arrow = static_cast<geo::DimensionArrow>(*arrow);
+    style.decimalSeparator = separator.front().toLatin1();
+    return style;
+}
+
+/// Files older than schema 4 have no styles: the document keeps ISO-25.
+Result<void> readDimensionStyles(const QJsonObject& root, model::Document& document) {
+    const auto list = root.value(QLatin1String{"dimension_styles"}).toArray();
+    if (list.isEmpty()) {
+        return {};
+    }
+    model::DimensionStyles table;
+    table.styles.clear();
+    const auto active = root.value(QLatin1String{"active_dimension_style"}).toString().toStdString();
+    for (qsizetype i = 0; i < list.size(); ++i) {
+        auto style = readDimensionStyle(list[i].toObject(), QStringLiteral("dimension_styles[%1]").arg(i));
+        if (!style) return std::unexpected{style.error()};
+        if (style->name == active) {
+            table.current = table.styles.size();
+        }
+        table.styles.push_back(std::move(*style));
+    }
+    document.setDimensionStyles(std::move(table));
+    return {};
+}
+
+Result<model::EntityGeometry> readGeometry(
+    const QJsonObject& object, const model::Document& document, const QString& where
+) {
     const QString type = object.value(QStringLiteral("type")).toString();
     if (type == QStringLiteral("line")) {
         auto start = readPoint(object, "start", where);
@@ -491,6 +643,11 @@ Result<model::EntityGeometry> readGeometry(const QJsonObject& object, const QStr
         if (!text) return std::unexpected{text.error()};
         return std::move(*text);
     }
+    if (type == QStringLiteral("dimension")) {
+        auto dimension = readDimension(object, document, where);
+        if (!dimension) return std::unexpected{dimension.error()};
+        return std::move(*dimension);
+    }
     return fail(QStringLiteral("%1: nieznany typ obiektu \"%2\"").arg(where, type));
 }
 
@@ -502,7 +659,7 @@ Result<model::Entity> readEntity(const QJsonObject& object, const model::Documen
     auto entityId = id(object, "id", where);
     auto layerId = id(object, "layer", where);
     auto entityColor = readColor(object, where);
-    auto geometry = readGeometry(object, where);
+    auto geometry = readGeometry(object, document, where);
     if (!entityId) return std::unexpected{entityId.error()};
     if (!layerId) return std::unexpected{layerId.error()};
     if (!entityColor) return std::unexpected{entityColor.error()};
@@ -549,10 +706,13 @@ Result<model::Document> readDocument(const QJsonObject& root) {
     if (!layersJson) return std::unexpected{layersJson.error()};
     if (!entitiesJson) return std::unexpected{entitiesJson.error()};
 
-    // Layers and entities name their linetypes, so those come first.
+    // Layers and entities name their linetypes and styles, so those come first.
     model::Document document;
     if (auto linetypes = readLinetypes(root, document); !linetypes) {
         return std::unexpected{linetypes.error()};
+    }
+    if (auto styles = readDimensionStyles(root, document); !styles) {
+        return std::unexpected{styles.error()};
     }
 
     std::vector<model::Layer> layers;
@@ -624,6 +784,10 @@ std::string serialize(const model::Document& document) {
     for (const auto& linetype : document.linetypes()) {
         linetypes.append(linetypeObject(linetype));
     }
+    QJsonArray dimensionStyles;
+    for (const auto& style : document.dimensionStyles().styles) {
+        dimensionStyles.append(dimensionStyleObject(style));
+    }
     const auto& settings = document.lineSettings();
     QJsonObject active{{"color", color(document.activeColor())}};
     insertLineStyle(active, document, settings.linetype, settings.lineweight);
@@ -636,6 +800,8 @@ std::string serialize(const model::Document& document) {
         {"active", active},
         {"linetype_scale", settings.linetypeScale},
         {"linetypes", linetypes},
+        {"dimension_styles", dimensionStyles},
+        {"active_dimension_style", qstr(document.currentDimensionStyle().name)},
         {"layers", layers},
         {"entities", entities},
     };

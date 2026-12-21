@@ -1,6 +1,7 @@
 #pragma once
 
 #include <opencad2d/core/geometry/BoundingBox.hpp>
+#include <opencad2d/core/geometry/Dimension.hpp>
 #include <opencad2d/core/geometry/Ellipse.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
 #include <opencad2d/core/geometry/Text.hpp>
@@ -52,7 +53,8 @@ using EntityGeometry = std::variant<
     geometry::Polyline,
     geometry::Point,
     geometry::Ellipse,
-    geometry::Text
+    geometry::Text,
+    geometry::Dimension
 >;
 
 [[nodiscard]] EntityGeometry translateGeometry(

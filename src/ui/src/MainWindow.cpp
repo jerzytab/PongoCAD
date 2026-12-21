@@ -5,6 +5,7 @@
 #include <opencad2d/ui/CanvasWidget.hpp>
 #include <opencad2d/ui/CommandLineDock.hpp>
 #include <opencad2d/ui/LayerManagerDialog.hpp>
+#include <opencad2d/ui/DimensionStyleDialog.hpp>
 #include <opencad2d/ui/LinetypeDialog.hpp>
 #include <opencad2d/ui/PropertiesPanel.hpp>
 #include <opencad2d/ui/QuickSelectDialog.hpp>
@@ -153,7 +154,7 @@ MainWindow::MainWindow(QWidget* parent)
     setupStatusBar();
 
     // Text, dimension and plot styles come later.
-    for (QComboBox* notYet : {textStyleCombo_, dimStyleCombo_, tableStyleCombo_, mleaderStyleCombo_,
+    for (QComboBox* notYet : {textStyleCombo_, tableStyleCombo_, mleaderStyleCombo_,
                               workspaceCombo_, plotStyleCombo_}) {
         if (notYet != nullptr) {
             notYet->setEnabled(false);
@@ -166,6 +167,7 @@ MainWindow::MainWindow(QWidget* parent)
     refreshLayerControls();
     refreshColorControl();
     refreshLineControls();
+    refreshDimensionStyles();
 
     if (qApp) {
         qApp->installEventFilter(this);
@@ -178,6 +180,7 @@ void MainWindow::onDocumentChanged() {
     refreshLayerControls();
     refreshColorControl();
     refreshLineControls();
+    refreshDimensionStyles();
     if (canvasWidget_) {
         canvasWidget_->update();
     }
@@ -304,6 +307,55 @@ void MainWindow::openLinetypeDialog(bool editScale) {
     if (chosen.linetype != current.linetype
         || !core::geometry::isClose(chosen.linetypeScale, current.linetypeScale, 1e-12)) {
         undoStack_.executeAndPush(std::make_unique<core::commands::SetLineSettingsCommand>(chosen), document_);
+    }
+}
+
+void MainWindow::refreshDimensionStyles() {
+    if (!dimStyleCombo_) {
+        return;
+    }
+    const QSignalBlocker block{dimStyleCombo_};
+    dimStyleCombo_->clear();
+    for (const auto& style : document_.dimensionStyles().styles) {
+        dimStyleCombo_->addItem(QString::fromStdString(style.name));
+    }
+    dimStyleCombo_->setCurrentIndex(static_cast<int>(document_.dimensionStyles().current));
+}
+
+void MainWindow::applyDimensionStyle(const QString& name) {
+    const auto styleName = name.toStdString();
+    auto change = std::make_unique<core::commands::CompositeCommand>("Styl wymiaru");
+    auto table = document_.dimensionStyles();
+    const auto chosen = std::ranges::find(table.styles, styleName, &core::geometry::DimensionStyle::name);
+    if (chosen == table.styles.end()) {
+        return;
+    }
+    const auto index = static_cast<std::size_t>(chosen - table.styles.begin());
+    if (index != table.current) {
+        table.current = index;
+        change->add(std::make_unique<core::commands::SetDimensionStylesCommand>(std::move(table)));
+    }
+    if (canvasWidget_) {
+        std::vector<core::model::EntityId> dimensions;
+        for (const auto id : canvasWidget_->selectedEntityIds()) {
+            const auto* entity = document_.findEntity(id);
+            if (entity != nullptr && std::holds_alternative<core::geometry::Dimension>(entity->geometry)) {
+                dimensions.push_back(id);
+            }
+        }
+        change->add(tools::makePropertyChange(document_, dimensions, "dim_style", styleName));
+    }
+    if (!change->empty()) {
+        undoStack_.executeAndPush(std::move(change), document_);
+    }
+}
+
+void MainWindow::openDimensionStyleDialog() {
+    DimensionStyleDialog dialog{document_, this};
+    if (dialog.exec() == QDialog::Accepted && dialog.styles() != document_.dimensionStyles()) {
+        undoStack_.executeAndPush(
+            std::make_unique<core::commands::SetDimensionStylesCommand>(dialog.styles()), document_
+        );
     }
 }
 
@@ -909,6 +961,15 @@ void MainWindow::registerCommandHandlers() {
     on("ŁUKELIPT", tool(ActiveDrawTool::EllipseArc));
     on("TEKST", tool(ActiveDrawTool::TextSingle));
     on("WTEKST", tool(ActiveDrawTool::TextMultiline));
+    on("WYMIAR", tool(ActiveDrawTool::Dimension));
+    on("WYMLINIOWY", tool(ActiveDrawTool::DimLinear));
+    on("WYMNORMALNY", tool(ActiveDrawTool::DimAligned));
+    on("WYMPROMIEŃ", tool(ActiveDrawTool::DimRadius));
+    on("WYMŚREDNICA", tool(ActiveDrawTool::DimDiameter));
+    on("WYMKĄT", tool(ActiveDrawTool::DimAngular));
+    on("WYMBAZA", tool(ActiveDrawTool::DimBaseline));
+    on("WYMSZEREG", tool(ActiveDrawTool::DimContinue));
+    on("STYLWYM", [this] { openDimensionStyleDialog(); });
     on("PRZESUŃ", tool(ActiveDrawTool::Move));
     on("KOPIUJ", tool(ActiveDrawTool::Copy));
     on("OBRÓĆ", tool(ActiveDrawTool::Rotate));

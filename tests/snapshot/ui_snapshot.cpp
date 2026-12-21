@@ -8,6 +8,7 @@
 #include <opencad2d/ui/CanvasWidget.hpp>
 #include <opencad2d/ui/PropertiesPanel.hpp>
 #include <opencad2d/ui/LayerManagerDialog.hpp>
+#include <opencad2d/ui/DimensionStyleDialog.hpp>
 #include <opencad2d/ui/LinetypeDialog.hpp>
 #include <opencad2d/core/commands/Command.hpp>
 #include <opencad2d/core/model/Document.hpp>
@@ -236,8 +237,69 @@ int main(int argc, char* argv[]) {
         && panel.grab().save(out.filePath(QStringLiteral("properties_line.png")));
     std::printf("linestyles.png: %s\ndialogs: %s\n", okStyles ? "ok" : "FAILED", okDialogs ? "ok" : "FAILED");
 
+    // Stage 7c: a plate with every kind of dimension, tight ones included.
+    opencad2d::core::model::Document dimDoc;
+    opencad2d::core::commands::UndoStack dimUndo;
+    using geo::Dimension;
+    using geo::DimensionKind;
+    dimDoc.addEntity(geo::Polyline{{{{0, 0}, 0}, {{120, 0}, 0}, {{120, 40}, 0}, {{90, 70}, 0}, {{0, 70}, 0}}, true});
+    dimDoc.addEntity(geo::Circle{{30, 40}, 12.5});
+    dimDoc.addEntity(geo::Circle{{75, 25}, 5.0});
+    dimDoc.addEntity(geo::Arc{{75, 45}, 14.0, geo::Angle{}, geo::Angle::fromDegrees(180.0)});
+    const auto dims = dimDoc.addLayer("Wymiary opisowe", opencad2d::core::model::ColorRgb{0, 210, 255});
+    const auto addDim = [&](DimensionKind kind, geo::Vec2 a, geo::Vec2 b, geo::Vec2 at, double degrees = 0.0) {
+        Dimension d;
+        d.kind = kind;
+        d.first = a;
+        d.second = b;
+        d.rotation = geo::Angle::fromDegrees(degrees);
+        d.placeLine(at);
+        return dimDoc.addEntity(d, dims);
+    };
+    addDim(DimensionKind::Linear, {0, 0}, {30, 0}, {0, -12});
+    addDim(DimensionKind::Linear, {30, 0}, {36, 0}, {0, -12});
+    addDim(DimensionKind::Linear, {36, 0}, {120, 0}, {0, -12});
+    addDim(DimensionKind::Linear, {0, 0}, {120, 0}, {0, -22});
+    addDim(DimensionKind::Linear, {0, 0}, {0, 70}, {-12, 0}, 90.0);
+    addDim(DimensionKind::Linear, {120, 0}, {120, 2}, {132, 0}, 90.0);
+    const auto slanted = addDim(DimensionKind::Aligned, {120, 40}, {90, 70}, {113, 65});
+    addDim(DimensionKind::Diameter, {17.5, 40}, {42.5, 40}, {33, 43});
+    addDim(DimensionKind::Diameter, {70, 25}, {80, 25}, {90, 33});
+    addDim(DimensionKind::Radius, {75, 45}, {89, 45}, {70, 50});
+    addDim(DimensionKind::Radius, {75, 45}, {89, 45}, {60, 62});
+    auto corner = *Dimension::betweenLines({{120, 0}, {120, 40}}, {{120, 40}, {90, 70}}, {105, 40});
+    dimDoc.addEntity(corner, dims);
+    corner = *Dimension::betweenLines({{0, 0}, {30, 0}}, {{0, 0}, {30, 40}}, {15, 5});
+    dimDoc.addEntity(corner, dims);
+    auto ticks = dimDoc.dimensionStyles().styles[0];
+    ticks.name = "Budowlany";
+    ticks.arrow = geo::DimensionArrow::Oblique;
+    Dimension tick;
+    tick.first = {0, 70};
+    tick.second = {90, 70};
+    tick.linePoint = {0, 82};
+    tick.text = "<> H7";
+    tick.style = ticks;
+    dimDoc.addEntity(tick, dims);
+    opencad2d::ui::CanvasWidget plate;
+    plate.setDocumentAndUndoStack(&dimDoc, &dimUndo);
+    plate.resize(1300, 900);
+    plate.show();
+    settle();
+    plate.zoomExtents();
+    plate.setSelection(std::array{slanted});
+    settle();
+    opencad2d::ui::DimensionStyleDialog dimDialog{dimDoc};
+    dimDialog.show();
+    panel.showSheet(dimDoc, opencad2d::tools::describeSelection(dimDoc, std::array{slanted}));
+    settle();
+    const bool okDims = plate.grab().save(out.filePath(QStringLiteral("dimensions.png")))
+        && dimDialog.grab().save(out.filePath(QStringLiteral("dimension_style.png")))
+        && panel.grab().save(out.filePath(QStringLiteral("properties_dimension.png")));
+    std::printf("dimensions: %s\n", okDims ? "ok" : "FAILED");
+
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims ? 0 : 1;
 }

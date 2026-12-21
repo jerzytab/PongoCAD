@@ -116,6 +116,14 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::DrawInsertBlock: return "draw-insert-block";
         case CadIconId::DrawMakeBlock: return "draw-make-block";
         case CadIconId::DrawPoint: return "draw-point";
+        case CadIconId::DimLinear: return "dim-linear";
+        case CadIconId::DimAligned: return "dim-aligned";
+        case CadIconId::DimRadius: return "dim-radius";
+        case CadIconId::DimDiameter: return "dim-diameter";
+        case CadIconId::DimAngular: return "dim-angular";
+        case CadIconId::DimBaseline: return "dim-baseline";
+        case CadIconId::DimContinue: return "dim-continue";
+        case CadIconId::DimStyle: return "dim-style";
         case CadIconId::DrawHatch: return "draw-hatch";
         case CadIconId::DrawGradient: return "draw-gradient";
         case CadIconId::DrawRegion: return "draw-region";

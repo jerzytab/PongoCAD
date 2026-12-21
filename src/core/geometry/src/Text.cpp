@@ -119,6 +119,17 @@ double textAdvance(std::string_view line) noexcept {
     return total / kCapHeight;
 }
 
+Angle readableAngle(Angle angle) noexcept {
+    const auto symmetric = angle.normalizedSymmetric();
+    if (symmetric.radians() > kHalfPi + kDefaultEps) {
+        return symmetric - Angle::fromRadians(kPi);
+    }
+    if (symmetric.radians() <= -kHalfPi + kDefaultEps) {
+        return symmetric + Angle::fromRadians(kPi);
+    }
+    return symmetric;
+}
+
 std::string wrapText(std::string_view content, double height, double width) {
     if (width <= 0.0 || height <= 0.0) {
         return std::string{content};

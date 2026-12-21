@@ -205,6 +205,22 @@ private:
     std::string description_;
 };
 
+/// Changes the dimension style table or the current style; the dimensions of
+/// a changed style follow it.
+class SetDimensionStylesCommand final : public Command {
+public:
+    explicit SetDimensionStylesCommand(model::DimensionStyles styles, std::string cmdDescription = "STYLWYM");
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::DimensionStyles newStyles_;
+    model::DimensionStyles previousStyles_{};
+    std::string description_;
+};
+
 /// Runs several commands as one undo step; undo goes in reverse order.
 class CompositeCommand final : public Command {
 public:

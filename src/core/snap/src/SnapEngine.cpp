@@ -291,6 +291,17 @@ SnapResult SnapEngine::findBestSnap(
                         if (settings_.node) {
                             considerExact(SnapType::Node, item.position, cursorWorld.distanceTo(item.position));
                         }
+                    } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
+                        if (settings_.node) {
+                            for (const auto& p : item.definitionPoints()) {
+                                considerExact(SnapType::Node, p, cursorWorld.distanceTo(p));
+                            }
+                        }
+                        if (settings_.endpoint) {
+                            for (const auto& p : item.lineEnds()) {
+                                considerExact(SnapType::Endpoint, p, cursorWorld.distanceTo(p));
+                            }
+                        }
                     } else if constexpr (std::is_same_v<T, geometry::Text>) {
                         if (settings_.insertion) {
                             considerExact(SnapType::Insertion, item.position, cursorWorld.distanceTo(item.position));
@@ -380,8 +391,9 @@ SnapResult SnapEngine::findBestSnap(
                 entity->geometry
             );
 
-            // Text is an area to pick, not a curve to land on.
-            if (settings_.nearest && !std::holds_alternative<geometry::Text>(entity->geometry)) {
+            // Text and dimensions are there to be picked, not to land on.
+            if (settings_.nearest && !std::holds_alternative<geometry::Text>(entity->geometry)
+                && !std::holds_alternative<geometry::Dimension>(entity->geometry)) {
                 const auto cp = entity->closestPoint(cursorWorld);
                 const double d = cursorWorld.distanceTo(cp);
                 if (d <= bestNearest.distance) {

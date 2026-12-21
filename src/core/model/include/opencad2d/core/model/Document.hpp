@@ -15,6 +15,13 @@
 
 namespace opencad2d::core::model {
 
+struct DimensionStyles {
+    std::vector<geometry::DimensionStyle> styles{geometry::DimensionStyle{}};
+    std::size_t current{0};
+
+    [[nodiscard]] bool operator==(const DimensionStyles&) const noexcept = default;
+};
+
 class Document {
 public:
     Document();
@@ -61,6 +68,17 @@ public:
 
     [[nodiscard]] const LineSettings& lineSettings() const noexcept;
     void setLineSettings(const LineSettings& settings) noexcept;
+
+    // Dimension styles. Each dimension carries a copy of its style; the
+    // document keeps those copies equal to the table, and adds a style that
+    // arrives with a dimension.
+    [[nodiscard]] const DimensionStyles& dimensionStyles() const noexcept;
+    [[nodiscard]] const geometry::DimensionStyle& currentDimensionStyle() const noexcept;
+    /// Ignores ASCII case, as DXF does.
+    [[nodiscard]] const geometry::DimensionStyle* findDimensionStyle(std::string_view name) const noexcept;
+    /// Replaces the table and restyles the dimensions. An empty table or a
+    /// current index outside it is ignored.
+    void setDimensionStyles(DimensionStyles styles);
 
     /// The entity's own linetype or its layer's; never null.
     [[nodiscard]] const Linetype& resolveEntityLinetype(const Entity& entity) const noexcept;
@@ -114,6 +132,8 @@ private:
     [[nodiscard]] std::vector<Entity>::iterator lowerBound(EntityId id) noexcept;
     [[nodiscard]] std::vector<Entity>::const_iterator lowerBound(EntityId id) const noexcept;
     void indexEntity(const Entity& entity);
+    /// Gives a dimension the values its style has in the table.
+    void matchDimensionStyle(EntityGeometry& geometry);
 
     std::string name_{"Rysunek1"};
     std::vector<Layer> layers_{};
@@ -121,6 +141,7 @@ private:
     ColorRgb activeColor_{ColorRgb::fromByLayer()};
     std::vector<Linetype> linetypes_{};
     LineSettings lineSettings_{};
+    DimensionStyles dimensionStyles_{};
     std::vector<Entity> entities_{};
     index::SpatialIndex spatialIndex_{};
     std::uint64_t nextEntityId_{1};

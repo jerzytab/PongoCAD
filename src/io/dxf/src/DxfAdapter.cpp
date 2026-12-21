@@ -5,6 +5,7 @@
 #include <opencad2d/io/dxf/DxfFactory.hpp>
 #include <opencad2d/io/dxf/DxfText.hpp>
 
+#include <opencad2d/core/geometry/Dimension.hpp>
 #include <opencad2d/core/geometry/Ellipse.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
 #include <opencad2d/core/geometry/Text.hpp>
@@ -144,6 +145,10 @@ public:
         if (const auto name = data->vars.find("$CELTYPE");
             name != data->vars.end() && name->second->type() == DRW_Variant::STRING) {
             activeLinetype_ = *name->second->content.s;
+        }
+        if (const auto name = data->vars.find("$DIMSTYLE");
+            name != data->vars.end() && name->second->type() == DRW_Variant::STRING) {
+            activeDimensionStyle_ = *name->second->content.s;
         }
         if (const auto weight = data->vars.find("$CELWEIGHT");
             weight != data->vars.end() && weight->second->type() == DRW_Variant::INTEGER) {
@@ -294,6 +299,84 @@ public:
         addTextEntity(data, std::move(text), "MTEXT");
     }
 
+    void addDimLinear(const DRW_DimLinear* data) override {
+        auto d = dimension(*data, geo::DimensionKind::Linear);
+        d.first = point(data->getDef1Point());
+        d.second = point(data->getDef2Point());
+        d.linePoint = point(data->getDimPoint());
+        d.rotation = geo::Angle::fromDegrees(data->getAngle()).normalizedTwoPi();
+        addDimension(*data, std::move(d));
+    }
+
+    void addDimAlign(const DRW_DimAligned* data) override {
+        auto d = dimension(*data, geo::DimensionKind::Aligned);
+        d.first = point(data->getDef1Point());
+        d.second = point(data->getDef2Point());
+        d.linePoint = point(data->getDimPoint());
+        addDimension(*data, std::move(d));
+    }
+
+    void addDimRadial(const DRW_DimRadial* data) override {
+        auto d = dimension(*data, geo::DimensionKind::Radius);
+        d.first = point(data->getCenterPoint());
+        d.second = point(data->getDiameterPoint());
+        addDimension(*data, std::move(d));
+    }
+
+    void addDimDiametric(const DRW_DimDiametric* data) override {
+        auto d = dimension(*data, geo::DimensionKind::Diameter);
+        d.first = point(data->getDiameter1Point());
+        d.second = point(data->getDiameter2Point());
+        addDimension(*data, std::move(d));
+    }
+
+    void addDimAngular(const DRW_DimAngular* data) override {
+        const auto arms = geo::Dimension::betweenLines(
+            {point(data->getFirstLine1()), point(data->getFirstLine2())},
+            {point(data->getSecondLine1()), point(data->getSecondLine2())},
+            point(data->getDimPoint())
+        );
+        if (!arms) {
+            skip("DIMENSION");
+            return;
+        }
+        auto d = dimension(*data, geo::DimensionKind::Angular);
+        d.first = arms->first;
+        d.second = arms->second;
+        d.vertex = arms->vertex;
+        d.linePoint = arms->linePoint;
+        addDimension(*data, std::move(d));
+    }
+
+    void addDimAngular3P(const DRW_DimAngular3p* data) override {
+        auto d = dimension(*data, geo::DimensionKind::Angular);
+        d.first = point(data->getFirstLine());
+        d.second = point(data->getSecondLine());
+        d.vertex = point(data->getVertexPoint());
+        d.linePoint = point(data->getDimPoint());
+        addDimension(*data, std::move(d));
+    }
+
+    void addDimStyle(const DRW_Dimstyle& data) override {
+        geo::DimensionStyle style;
+        style.name = data.name;
+        const auto size = [](double value, double fallback) { return value > 0.0 ? value : fallback; };
+        style.textHeight = size(data.dimtxt, style.textHeight);
+        style.arrow = data.dimtsz > 0.0 ? geo::DimensionArrow::Oblique : geo::DimensionArrow::ClosedFilled;
+        style.arrowSize = std::max(data.dimtsz > 0.0 ? data.dimtsz : data.dimasz, 0.0);
+        style.extensionOffset = std::max(data.dimexo, 0.0);
+        style.extensionBeyond = std::max(data.dimexe, 0.0);
+        style.textGap = std::abs(data.dimgap); // negative: a box around the text
+        style.baselineSpacing = std::max(data.dimdli, 0.0);
+        style.scale = size(data.dimscale, 1.0); // 0: fitted to the layout
+        style.lengthFactor = size(std::abs(data.dimlfac), 1.0);
+        style.decimals = std::clamp(data.dimdec, 0, 8);
+        style.angleDecimals = std::clamp(data.dimadec, 0, 8);
+        style.decimalSeparator = data.dimdsep == ',' ? ',' : '.';
+        style.trimZeros = (data.dimzin & 8) != 0;
+        dimensionStyles_.push_back(std::move(style));
+    }
+
     // Not supported yet: counted so the import report can name them.
     void addRay(const DRW_Ray&) override { skip("RAY"); }
     void addXline(const DRW_Xline&) override { skip("XLINE"); }
@@ -302,20 +385,13 @@ public:
     void addTrace(const DRW_Trace&) override { skip("TRACE"); }
     void add3dFace(const DRW_3Dface&) override { skip("3DFACE"); }
     void addSolid(const DRW_Solid&) override { skip("SOLID"); }
-    void addDimAlign(const DRW_DimAligned*) override { skip("DIMENSION"); }
-    void addDimLinear(const DRW_DimLinear*) override { skip("DIMENSION"); }
-    void addDimRadial(const DRW_DimRadial*) override { skip("DIMENSION"); }
-    void addDimDiametric(const DRW_DimDiametric*) override { skip("DIMENSION"); }
-    void addDimAngular(const DRW_DimAngular*) override { skip("DIMENSION"); }
-    void addDimAngular3P(const DRW_DimAngular3p*) override { skip("DIMENSION"); }
-    void addDimOrdinate(const DRW_DimOrdinate*) override { skip("DIMENSION"); }
+    void addDimOrdinate(const DRW_DimOrdinate*) override { skip("DIMENSION (współrzędne)"); }
     void addLeader(const DRW_Leader*) override { skip("LEADER"); }
     void addHatch(const DRW_Hatch*) override { skip("HATCH"); }
     void addImage(const DRW_Image*) override { skip("IMAGE"); }
 
     // Tables and objects MicroCAD has no use for yet.
     void addViewport(const DRW_Viewport&) override {}
-    void addDimStyle(const DRW_Dimstyle&) override {}
     void addVport(const DRW_Vport&) override {}
     void addTextStyle(const DRW_Textstyle&) override {}
     void addAppId(const DRW_AppId&) override {}
@@ -377,6 +453,7 @@ public:
         }
         doc.setLayers(std::move(layers), active);
 
+        setDimensionStyles(doc);
         for (auto& pending : entities_) {
             doc.addEntity(
                 std::move(pending.geometry), pending.layer, pending.color,
@@ -439,6 +516,63 @@ private:
         });
     }
 
+    /// The parts every DIMENSION has. The style is only named here: the
+    /// document fills in its values from the table.
+    static geo::Dimension dimension(const DRW_Dimension& data, geo::DimensionKind kind) {
+        geo::Dimension d;
+        d.kind = kind;
+        d.style.name = data.getStyle();
+        d.text = plainFromMText(data.getText());
+        if (d.text == "<>") {
+            d.text.clear();
+        }
+        return d;
+    }
+
+    void addDimension(const DRW_Dimension& data, geo::Dimension d) {
+        // Radii are always placed by their text, others when moved by hand.
+        constexpr int kTextMoved = 128;
+        const bool radial = d.kind == geo::DimensionKind::Radius || d.kind == geo::DimensionKind::Diameter;
+        if (radial || (data.type & kTextMoved) != 0) {
+            d.placeText(point(data.getTextPoint()));
+        }
+        add(data, std::move(d));
+    }
+
+    /// The styles of the file replace the default one. "Standard", which every
+    /// file has, is kept only when something uses it.
+    void setDimensionStyles(model::Document& doc) {
+        const auto used = [this](const std::string& name) {
+            return sameName(name, activeDimensionStyle_) || std::ranges::any_of(entities_, [&](const PendingEntity& e) {
+                const auto* d = std::get_if<geo::Dimension>(&e.geometry);
+                return d != nullptr && sameName(d->style.name, name);
+            });
+        };
+        model::DimensionStyles table;
+        table.styles.clear();
+        for (auto& style : dimensionStyles_) {
+            if (sameName(style.name, "Standard") && !used(style.name)) {
+                continue;
+            }
+            const auto known = std::ranges::find_if(table.styles, [&](const auto& s) { return sameName(s.name, style.name); });
+            if (known != table.styles.end()) {
+                *known = std::move(style);
+            } else {
+                table.styles.push_back(std::move(style));
+            }
+        }
+        if (table.styles.empty()) {
+            return; // the document keeps ISO-25
+        }
+        const auto active = std::ranges::find_if(
+            table.styles, [this](const auto& s) { return sameName(s.name, activeDimensionStyle_); }
+        );
+        if (active != table.styles.end()) {
+            table.current = static_cast<std::size_t>(active - table.styles.begin());
+        }
+        doc.setDimensionStyles(std::move(table));
+    }
+
     void addPolylineEntity(const DRW_Entity& e, geo::Polyline polyline, const char* typeName) {
         if (polyline.vertices.size() < 2) {
             skip(typeName);
@@ -473,6 +607,8 @@ private:
     double linetypeScale_{1.0};
     std::string activeLinetype_{"BYLAYER"};
     model::Lineweight activeLineweight_{};
+    std::vector<geo::DimensionStyle> dimensionStyles_;
+    std::string activeDimensionStyle_;
     std::vector<PendingEntity> entities_;
     ImportReport report_;
     bool inBlock_{false};
@@ -582,6 +718,7 @@ public:
         const auto& settings = document_.lineSettings();
         data.addDouble("$LTSCALE", settings.linetypeScale, 40);
         data.addInt("$CELWEIGHT", settings.lineweight.hundredths, 370);
+        data.addStr("$DIMSTYLE", document_.currentDimensionStyle().name, 2);
         if (const auto* linetype = document_.findLinetype(settings.linetype)) {
             data.addStr("$CELTYPE", linetype->name, 6);
         }
@@ -619,12 +756,55 @@ public:
         }
     }
 
+    /// Programs draw a DIMENSION from an anonymous block with its picture:
+    /// *D1, *D2... in the order of the entities.
+    void writeBlockRecords() override {
+        for (const auto& entity : document_.entities()) {
+            if (std::holds_alternative<geo::Dimension>(entity.geometry)) {
+                writer_.writeBlockRecord(dimensionBlock(++dimensionBlocks_));
+            }
+        }
+    }
+
+    void writeBlocks() override {
+        int index = 0;
+        for (const auto& entity : document_.entities()) {
+            if (const auto* d = std::get_if<geo::Dimension>(&entity.geometry)) {
+                writeDimensionBlock(dimensionBlock(++index), *d);
+            }
+        }
+    }
+
+    void writeDimstyles() override {
+        for (const auto& style : document_.dimensionStyles().styles) {
+            const bool ticks = style.arrow == geo::DimensionArrow::Oblique;
+            DRW_Dimstyle out;
+            out.name = style.name;
+            out.dimtxt = style.textHeight;
+            out.dimasz = style.arrowSize;
+            out.dimtsz = ticks ? style.arrowSize : 0.0;
+            out.dimexo = style.extensionOffset;
+            out.dimexe = style.extensionBeyond;
+            out.dimgap = style.textGap;
+            out.dimdli = style.baselineSpacing;
+            out.dimcen = 2.5;
+            out.dimscale = style.scale;
+            out.dimlfac = style.lengthFactor;
+            out.dimdec = out.dimtdec = style.decimals;
+            out.dimadec = style.angleDecimals;
+            out.dimdsep = style.decimalSeparator;
+            out.dimzin = style.trimZeros ? 8 : 0;
+            out.dimazin = style.trimZeros ? 2 : 0;
+            out.dimtad = 1;             // text above the line...
+            out.dimtih = out.dimtoh = 0; // ...and along it
+            out.dimtofl = 1;            // line between the arrows even when they are outside
+            writer_.writeDimstyle(&out);
+        }
+    }
+
     // Nothing else to write: libdxfrw adds the required default tables.
-    void writeBlocks() override {}
-    void writeBlockRecords() override {}
     void writeTextstyles() override {}
     void writeVports() override {}
-    void writeDimstyles() override {}
     void writeObjects() override {}
     void writeAppId() override {}
 
@@ -713,13 +893,17 @@ private:
         writer_.writeCircle(&out);
     }
 
-    void write(const model::Entity& entity, const geo::Arc& g) {
-        DRW_Arc out;
-        setCommon(out, entity);
+    static void fill(DRW_Arc& out, const geo::Arc& g) {
         out.basePoint = coord(g.center);
         out.radious = g.radius;
         out.staangle = g.startAngle.radians();
         out.endangle = g.endAngle.radians();
+    }
+
+    void write(const model::Entity& entity, const geo::Arc& g) {
+        DRW_Arc out;
+        setCommon(out, entity);
+        fill(out, g);
         writer_.writeArc(&out);
     }
 
@@ -752,13 +936,7 @@ private:
         writer_.writeEllipse(&out);
     }
 
-    void write(const model::Entity& entity, const geo::Text& g) {
-        if (g.content.find('\n') != std::string::npos) {
-            writeMultiline(entity, g);
-            return;
-        }
-        DRW_Text out;
-        setCommon(out, entity);
+    static void fill(DRW_Text& out, const geo::Text& g) {
         out.basePoint = coord(g.lineOrigin(0));
         out.secPoint = coord(g.position);
         out.height = g.height;
@@ -766,12 +944,10 @@ private:
         out.angle = g.rotation.degrees();
         out.alignH = static_cast<DRW_Text::HAlign>(g.alignH);
         out.alignV = static_cast<DRW_Text::VAlign>(g.alignV);
-        writer_.writeText(&out);
     }
 
-    void writeMultiline(const model::Entity& entity, const geo::Text& g) {
-        DRW_MText out;
-        setCommon(out, entity);
+    /// For text of many lines.
+    static void fill(DRW_MText& out, const geo::Text& g) {
         // MTEXT has no baseline alignment: hang it from the top of line one.
         auto position = g.position;
         int row = 0;
@@ -790,50 +966,195 @@ private:
         out.angle = g.rotation.degrees();
         out.textgen = row * 3 + static_cast<int>(g.alignH) + 1; // group 71, attachment
         out.alignH = DRW_Text::HCenter; // group 72 = 1: left to right
-        writer_.writeMText(&out);
+    }
+
+    void write(const model::Entity& entity, const geo::Text& g) {
+        if (g.content.find('\n') != std::string::npos) {
+            DRW_MText out;
+            setCommon(out, entity);
+            fill(out, g);
+            writer_.writeMText(&out);
+        } else {
+            DRW_Text out;
+            setCommon(out, entity);
+            fill(out, g);
+            writer_.writeText(&out);
+        }
+    }
+
+    static std::string dimensionBlock(int index) { return "*D" + std::to_string(index); }
+
+    void writeDimensionBlock(const std::string& name, const geo::Dimension& d) {
+        DRW_Block block;
+        block.name = name;
+        block.flags = 1; // anonymous
+        writer_.writeBlock(&block);
+
+        // Everything takes the look of the DIMENSION ("ByBlock").
+        const auto byBlock = [](DRW_Entity& out) {
+            out.layer = "0";
+            out.color = DRW::ColorByBlock;
+            out.lineType = "BYBLOCK";
+            out.lWeight = DRW_LW_Conv::widthByBlock;
+        };
+        const auto parts = d.parts();
+        for (const auto& line : parts.lines) {
+            DRW_Line out;
+            byBlock(out);
+            out.basePoint = coord(line.start);
+            out.secPoint = coord(line.end);
+            writer_.writeLine(&out);
+        }
+        for (const auto& arc : parts.arcs) {
+            DRW_Arc out;
+            byBlock(out);
+            fill(out, arc);
+            writer_.writeArc(&out);
+        }
+        for (const auto& [tip, left, right] : parts.arrows) {
+            DRW_Solid out;
+            byBlock(out);
+            out.basePoint = coord(left);
+            out.secPoint = coord(right);
+            out.thirdPoint = out.fourPoint = coord(tip);
+            writer_.writeSolid(&out);
+        }
+        if (parts.text.content.find('\n') != std::string::npos) {
+            DRW_MText out;
+            byBlock(out);
+            fill(out, parts.text);
+            writer_.writeMText(&out);
+        } else {
+            DRW_Text out;
+            byBlock(out);
+            fill(out, parts.text);
+            writer_.writeText(&out);
+        }
+    }
+
+    void write(const model::Entity& entity, const geo::Dimension& g) {
+        const auto finish = [&](DRW_Dimension& out, int type) {
+            setCommon(out, entity);
+            out.type = type | (g.textShift ? 128 : 0);
+            out.setName(dimensionBlock(++dimensionsWritten_));
+            out.setTextPoint(coord(g.parts().text.position));
+            out.setStyle(g.style.name);
+            out.setText(mtextFromPlain(g.text));
+            writer_.writeDimension(&out);
+        };
+        switch (g.kind) {
+            case geo::DimensionKind::Linear: {
+                DRW_DimLinear out;
+                out.setDef1Point(coord(g.first));
+                out.setDef2Point(coord(g.second));
+                out.setDimPoint(coord(g.lineEnds()[1]));
+                out.setAngle(g.rotation.degrees());
+                finish(out, 0);
+                break;
+            }
+            case geo::DimensionKind::Aligned: {
+                DRW_DimAligned out;
+                out.setDef1Point(coord(g.first));
+                out.setDef2Point(coord(g.second));
+                out.setDimPoint(coord(g.lineEnds()[1]));
+                finish(out, 1);
+                break;
+            }
+            case geo::DimensionKind::Radius: {
+                DRW_DimRadial out;
+                out.setCenterPoint(coord(g.first));
+                out.setDiameterPoint(coord(g.second));
+                out.setLeaderLength(0.0);
+                finish(out, 4);
+                break;
+            }
+            case geo::DimensionKind::Diameter: {
+                DRW_DimDiametric out;
+                out.setDiameter1Point(coord(g.first));
+                out.setDiameter2Point(coord(g.second));
+                out.setLeaderLength(0.0);
+                finish(out, 3);
+                break;
+            }
+            case geo::DimensionKind::Angular: {
+                DRW_DimAngular3p out;
+                out.setFirstLine(coord(g.first));
+                out.setSecondLine(coord(g.second));
+                out.SetVertexPoint(coord(g.vertex));
+                out.setDimPoint(coord(g.linePoint));
+                finish(out, 5);
+                break;
+            }
+        }
     }
 
     const model::Document& document_;
     dxfRW& writer_;
     std::vector<double> linetypeScales_;
+    int dimensionBlocks_{0};
+    int dimensionsWritten_{0};
 };
 
-/// libdxfrw reads the linetype scale of an entity (group 48) but never writes
-/// it, so this adds it to our own finished file. `scales` are in file order.
-void insertLinetypeScales(const std::filesystem::path& path, const std::vector<double>& scales) {
-    if (std::ranges::all_of(scales, [](double s) { return geo::isClose(s, 1.0); })) {
-        return;
-    }
-    std::vector<std::string> lines;
+/// Finishes the file libdxfrw wrote:
+/// - adds the linetype scale of each entity (group 48), which it reads but
+///   never writes; `scales` are in file order;
+/// - names the subclass of three-point angular dimensions, which it forgets;
+/// - drops groups 340 and 341 of dimension styles: it writes names there,
+///   while the format wants handles. Without them the defaults apply.
+void completeFile(const std::filesystem::path& path, const std::vector<double>& scales) {
+    std::string content;
     {
         std::ifstream in{path, std::ios::binary};
-        for (std::string line; std::getline(in, line);) {
-            lines.push_back(std::move(line));
-        }
+        content.assign(std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{});
     }
     const auto trimmed = [](std::string_view s) {
-        const auto first = s.find_first_not_of(" \r");
-        return first == std::string_view::npos ? std::string_view{} : s.substr(first, s.find_last_not_of(" \r") - first + 1);
+        const auto first = s.find_first_not_of(" \r\n");
+        return first == std::string_view::npos ? std::string_view{}
+                                               : s.substr(first, s.find_last_not_of(" \r\n") - first + 1);
     };
-    std::ofstream out{path, std::ios::binary | std::ios::trunc};
+    std::size_t at = 0;
+    const auto nextLine = [&] {
+        const auto end = std::min(content.find('\n', at), content.size() - 1);
+        const auto line = std::string_view{content}.substr(at, end - at + 1);
+        at = end + 1;
+        return line;
+    };
+    std::string out;
+    out.reserve(content.size() + content.size() / 16);
+    std::string_view record;
     bool inEntities = false;
+    bool threePoint = false;
     std::size_t next = 0;
-    for (std::size_t i = 0; i + 1 < lines.size(); i += 2) {
-        const auto code = trimmed(lines[i]);
-        const auto value = trimmed(lines[i + 1]);
-        out << lines[i] << '\n' << lines[i + 1] << '\n';
-        if (code == "2" && value == "ENTITIES") {
+    while (at < content.size()) {
+        const auto codeLine = nextLine();
+        const auto valueLine = at < content.size() ? nextLine() : std::string_view{};
+        const auto code = trimmed(codeLine);
+        const auto value = trimmed(valueLine);
+        if (code == "0") {
+            record = value;
+            threePoint = false;
+            inEntities = inEntities && value != "ENDSEC";
+        } else if (code == "2" && value == "ENTITIES") {
             inEntities = true;
-        } else if (code == "0" && value == "ENDSEC") {
-            inEntities = false;
-        } else if (inEntities && code == "6" && next < scales.size()) {
-            // Group 6, the linetype, appears once in every entity.
+        } else if (record == "DIMSTYLE" && (code == "340" || code == "341")) {
+            continue;
+        } else if (record == "DIMENSION" && code == "70") {
+            threePoint = (std::atoi(std::string{value}.c_str()) & 0x0f) == 5;
+        } else if (threePoint && code == "13") {
+            out += "100\nAcDb3PointAngularDimension\n";
+        }
+        out += codeLine;
+        out += valueLine;
+        // Group 6, the linetype, appears once in every entity.
+        if (inEntities && code == "6" && next < scales.size()) {
             const double scale = scales[next++];
             if (!geo::isClose(scale, 1.0)) {
-                out << " 48\n" << std::format("{}", scale) << '\n';
+                out += " 48\n" + std::format("{}", scale) + '\n';
             }
         }
     }
+    std::ofstream file{path, std::ios::binary | std::ios::trunc};
+    file.write(out.data(), static_cast<std::streamsize>(out.size()));
 }
 
 class LibDxfrwWriter final : public IDxfWriter {
@@ -858,7 +1179,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        insertLinetypeScales(scratch.path(), linetypeScales);
+        completeFile(scratch.path(), linetypeScales);
         std::filesystem::copy_file(scratch.path(), filePath, std::filesystem::copy_options::overwrite_existing, ec);
         if (ec) {
             return fail("Nie można zapisać pliku: " + ec.message());

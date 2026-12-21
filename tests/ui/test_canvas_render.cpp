@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <opencad2d/core/commands/Command.hpp>
+#include <opencad2d/core/geometry/Dimension.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
 #include <opencad2d/core/model/Document.hpp>
 #include <opencad2d/ui/CanvasWidget.hpp>
@@ -254,4 +255,52 @@ TEST_CASE("Canvas draws linetypes and lineweights", "[ui][render][linestyle]") {
     CHECK(litPixels() >= solid * 3);
     view.canvas.setLineweightsShown(false);
     CHECK(litPixels() == solid);
+}
+
+TEST_CASE("Dimension commands work through the real canvas", "[ui][dimension]") {
+    using opencad2d::tools::ToolKind;
+    Fixture f;
+    TestCanvas view{f.doc, f.undo};
+    auto& canvas = view.canvas;
+    canvas.zoomExtents();
+    const auto type = [&](const char* input) {
+        INFO(input);
+        CHECK(canvas.submitToolInput(QString::fromUtf8(input)));
+    };
+    const auto press = [&](int key, const QString& text = {}) {
+        QKeyEvent event{QEvent::KeyPress, key, Qt::NoModifier, text};
+        canvas.handleDynamicKeyPress(&event);
+    };
+
+    // Picks the circle, then places the text.
+    canvas.startDrawTool(ToolKind::DimRadius);
+    type("55,20");
+    const QImage preview = view.render();
+    type("40,60");
+    CHECK(canvas.activeDrawTool() == ToolKind::None);
+    REQUIRE(f.doc.entityCount() == 3);
+    CHECK(std::get<geo::Dimension>(f.doc.entities()[2].geometry).measuredText() == "R15");
+    CHECK(preview != view.render());
+
+    // Two points, own text typed key by key, then the place.
+    canvas.startDrawTool(ToolKind::DimLinear);
+    type("0,0");
+    type("100,50");
+    type("T");
+    press(Qt::Key_A, QStringLiteral("około <>"));
+    press(Qt::Key_Return);
+    type("50,-20");
+    REQUIRE(f.doc.entityCount() == 4);
+    CHECK(std::get<geo::Dimension>(f.doc.entities()[3].geometry).displayedText() == "około 100");
+
+    // The chain ends with Enter and is undone one dimension at a time.
+    canvas.startDrawTool(ToolKind::DimContinue);
+    type("130,50");
+    type("150,50");
+    press(Qt::Key_Return);
+    CHECK(canvas.activeDrawTool() == ToolKind::None);
+    CHECK(f.doc.entityCount() == 6);
+    f.undo.undo(f.doc);
+    CHECK(f.doc.entityCount() == 5);
+
 }

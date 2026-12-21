@@ -1,0 +1,506 @@
+// Dimension commands. One tool covers every kind: what is measured comes from
+// points or from a picked object, then the dimension is placed.
+
+#include "BuiltinTools.hpp"
+
+#include <opencad2d/core/commands/Command.hpp>
+#include <opencad2d/core/geometry/Dimension.hpp>
+#include <opencad2d/core/geometry/Intersections.hpp>
+#include <opencad2d/core/geometry/Tolerance.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <utility>
+#include <variant>
+
+namespace opencad2d::tools::detail {
+
+namespace {
+
+namespace geo = core::geometry;
+namespace model = core::model;
+
+/// What a dimension can be taken from: a straight piece or a round one.
+using Measurable = std::variant<std::monostate, geo::LineSegment, geo::Circle, geo::Arc>;
+
+/// The object, or the piece of a polyline, nearest to `point`.
+Measurable measurableAt(const model::EntityGeometry& geometry, const geo::Vec2& point) {
+    if (const auto* line = std::get_if<geo::LineSegment>(&geometry)) {
+        return *line;
+    }
+    if (const auto* circle = std::get_if<geo::Circle>(&geometry)) {
+        return *circle;
+    }
+    if (const auto* arc = std::get_if<geo::Arc>(&geometry)) {
+        return *arc;
+    }
+    Measurable best;
+    if (std::holds_alternative<geo::Polyline>(geometry)) {
+        double nearest = 0.0;
+        for (const auto& piece : model::explodeGeometry(geometry)) {
+            const double distance = std::visit([&](const auto& g) { return g.distanceToPoint(point); }, piece);
+            if (std::holds_alternative<std::monostate>(best) || distance < nearest) {
+                nearest = distance;
+                best = measurableAt(piece, point);
+            }
+        }
+    }
+    return best;
+}
+
+/// Horizontal or vertical, whichever way the cursor left the box of the points.
+geo::Angle directionTowards(const geo::Vec2& a, const geo::Vec2& b, const geo::Vec2& cursor) {
+    const auto outside = [](double v, double p, double q) {
+        return std::max({std::min(p, q) - v, v - std::max(p, q), 0.0});
+    };
+    const double sideways = outside(cursor.x, a.x, b.x);
+    const double upwards = outside(cursor.y, a.y, b.y);
+    bool vertical = sideways > upwards;
+    if (geo::isZero(sideways) && geo::isZero(upwards)) {
+        vertical = std::abs(b.y - a.y) > std::abs(b.x - a.x);
+    }
+    return geo::Angle::fromDegrees(vertical ? 90.0 : 0.0);
+}
+
+class DimensionTool final : public Tool {
+public:
+    explicit DimensionTool(ToolKind kind) : kind_{kind} {}
+
+    [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
+    [[nodiscard]] bool wantsText() const noexcept override { return stage_ == Stage::Typing; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override {
+        return stage_ != Stage::Object && stage_ != Stage::OtherLine && stage_ != Stage::Typing;
+    }
+    [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override {
+        return stage_ == Stage::Second || stage_ == Stage::ArmEnd ? lastPoint() : std::nullopt;
+    }
+
+    void start(ToolHost& host) override {
+        if (kind_ == ToolKind::DimLinear || kind_ == ToolKind::DimAligned) {
+            ask(host, Stage::First);
+        } else {
+            ask(host, Stage::Object);
+        }
+    }
+
+    /// Enter: the other way of saying what to measure.
+    void finish(ToolHost& host) override {
+        if (stage_ == Stage::First && points_.empty()) {
+            ask(host, Stage::Object);
+        } else if (stage_ == Stage::Object && kind_ == ToolKind::DimAngular) {
+            ask(host, Stage::Vertex);
+        } else if (stage_ == Stage::Object && kind_ == ToolKind::Dimension) {
+            ask(host, Stage::First);
+        } else if (stage_ == Stage::Typing) {
+            ask(host, Stage::Place);
+        } else {
+            Tool::finish(host);
+        }
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (stage_ != Stage::Place) {
+            return false;
+        }
+        if (keyword == "T" || keyword == "TEKST") {
+            ask(host, Stage::Typing);
+            return true;
+        }
+        if (shape_.kind != geo::DimensionKind::Linear) {
+            return false;
+        }
+        if (keyword == "PO" || keyword == "POZIOMO") {
+            direction_ = geo::Angle{};
+        } else if (keyword == "PI" || keyword == "PIONOWO") {
+            direction_ = geo::Angle::fromDegrees(90.0);
+        } else if (keyword == "O" || keyword == "OBRÓCONY") {
+            ask(host, Stage::Direction);
+            return true;
+        } else {
+            return false;
+        }
+        ask(host, Stage::Place);
+        return true;
+    }
+
+    bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
+        if (stage_ == Stage::Direction) {
+            direction_ = geo::Angle::fromDegrees(value);
+            ask(host, Stage::Place);
+            return true;
+        }
+        const bool straight = shape_.kind == geo::DimensionKind::Linear || shape_.kind == geo::DimensionKind::Aligned;
+        if (stage_ != Stage::Place || !straight || value <= geo::kDefaultEps) {
+            return false;
+        }
+        // Distance of the dimension line from the second point, on the cursor's side.
+        const auto d = placedAt(cursor);
+        const auto ends = d.lineEnds();
+        const auto axis = d.kind == geo::DimensionKind::Linear ? geo::Vec2::fromPolar(1.0, d.rotation)
+                                                               : (ends[1] - ends[0]).normalized();
+        const auto side = axis.perpCcw();
+        const double sign = (cursor - d.second).dot(side) >= 0.0 ? 1.0 : -1.0;
+        add(host, placedAt(d.second + side * (sign * value), d.rotation));
+        return true;
+    }
+
+    void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        switch (stage_) {
+            case Stage::First:
+                shape_.kind = kind_ == ToolKind::DimAligned ? geo::DimensionKind::Aligned : geo::DimensionKind::Linear;
+                shape_.first = point;
+                points_.push_back(point);
+                ask(host, Stage::Second);
+                break;
+            case Stage::Second:
+                if (geo::areClose(shape_.first, point)) {
+                    host.prompt(std::format("{} Punkty muszą być różne. Określ drugi punkt:", name()));
+                    return;
+                }
+                shape_.second = point;
+                ask(host, Stage::Place);
+                break;
+            case Stage::Object:
+                pickObject(host, point);
+                break;
+            case Stage::OtherLine:
+                pickOtherLine(host, point);
+                break;
+            case Stage::Vertex:
+                shape_.kind = geo::DimensionKind::Angular;
+                shape_.vertex = point;
+                points_.push_back(point);
+                ask(host, Stage::ArmEnd);
+                break;
+            case Stage::ArmEnd:
+                if (geo::areClose(shape_.vertex, point)) {
+                    host.prompt("WYMKĄT Punkt musi leżeć poza wierzchołkiem. Określ punkt na ramieniu:");
+                    return;
+                }
+                (haveFirstArm_ ? shape_.second : shape_.first) = point;
+                ask(host, haveFirstArm_ ? Stage::Place : Stage::ArmEnd);
+                haveFirstArm_ = true;
+                break;
+            case Stage::Place:
+                add(host, placedAt(point));
+                break;
+            case Stage::Direction:
+            case Stage::Typing:
+                break;
+        }
+    }
+
+    void onTextChanged(std::string_view typed) override { typed_ = typed; }
+
+    void onText(ToolHost& host, std::string_view line) override {
+        typed_.clear();
+        shape_.text = line == "<>" ? std::string_view{} : line;
+        ask(host, Stage::Place);
+    }
+
+    [[nodiscard]] ToolPreview preview(
+        const model::Document& document,
+        std::span<const model::EntityId> /*selection*/,
+        const geo::Vec2& target
+    ) const override {
+        ToolPreview out;
+        if (stage_ == Stage::Second || stage_ == Stage::ArmEnd) {
+            addGuide(out, points_.back(), target);
+            if (haveFirstArm_) {
+                addGuide(out, shape_.vertex, shape_.first);
+            }
+        } else if (stage_ == Stage::Place || stage_ == Stage::Typing || stage_ == Stage::Direction) {
+            auto shown = placedAt(target);
+            shown.style = document.currentDimensionStyle();
+            if (stage_ == Stage::Typing) {
+                shown.text = typed_ + "|";
+            }
+            out.shapes.push_back(PreviewShape{std::move(shown), PreviewStyle::Rubber});
+        }
+        return out;
+    }
+
+private:
+    enum class Stage { First, Second, Object, OtherLine, Vertex, ArmEnd, Place, Direction, Typing };
+
+    [[nodiscard]] const char* name() const noexcept {
+        switch (kind_) {
+            case ToolKind::DimLinear: return "WYMLINIOWY";
+            case ToolKind::DimAligned: return "WYMNORMALNY";
+            case ToolKind::DimRadius: return "WYMPROMIEŃ";
+            case ToolKind::DimDiameter: return "WYMŚREDNICA";
+            case ToolKind::DimAngular: return "WYMKĄT";
+            default: return "WYMIAR";
+        }
+    }
+
+    void ask(ToolHost& host, Stage stage) {
+        stage_ = stage;
+        host.prompt(std::format("{} {}", name(), question()));
+    }
+
+    [[nodiscard]] std::string question() const {
+        switch (stage_) {
+            case Stage::First:
+                return kind_ == ToolKind::Dimension ? "Określ pierwszy punkt:"
+                                                    : "Określ pierwszy punkt [Enter = wskaż obiekt]:";
+            case Stage::Second: return "Określ drugi punkt:";
+            case Stage::Object:
+                switch (kind_) {
+                    case ToolKind::DimRadius:
+                    case ToolKind::DimDiameter: return "Wskaż okrąg lub łuk:";
+                    case ToolKind::DimAngular: return "Wskaż łuk lub pierwszą linię [Enter = wierzchołek i dwa punkty]:";
+                    case ToolKind::Dimension: return "Wskaż linię, okrąg lub łuk [Enter = dwa punkty]:";
+                    default: return "Wskaż linię lub łuk do zwymiarowania:";
+                }
+            case Stage::OtherLine: return "Wskaż drugą linię:";
+            case Stage::Vertex: return "Określ wierzchołek kąta:";
+            case Stage::ArmEnd: return haveFirstArm_ ? "Określ punkt na drugim ramieniu:"
+                                                     : "Określ punkt na pierwszym ramieniu:";
+            case Stage::Place:
+                return shape_.kind == geo::DimensionKind::Linear
+                    ? "Określ położenie linii wymiarowej [Tekst (T)/POziomo (PO)/PIonowo (PI)/Obrócony (O)]:"
+                    : "Określ położenie linii wymiarowej [Tekst (T)]:";
+            case Stage::Direction: return "Podaj kąt linii wymiarowej:";
+            case Stage::Typing: return "Wpisz tekst wymiaru (<> oznacza zmierzoną wartość):";
+        }
+        return {};
+    }
+
+    void pickObject(ToolHost& host, const geo::Vec2& point) {
+        Measurable picked;
+        if (const auto id = host.pickEntity(point)) {
+            if (const auto* entity = host.document().findEntity(*id)) {
+                picked = measurableAt(entity->geometry, point);
+            }
+        }
+        if (const auto* line = std::get_if<geo::LineSegment>(&picked)) {
+            if (kind_ == ToolKind::DimAngular) {
+                firstLine_ = *line;
+                ask(host, Stage::OtherLine);
+                return;
+            }
+            if (kind_ != ToolKind::DimRadius && kind_ != ToolKind::DimDiameter) {
+                measureChord(host, line->start, line->end);
+                return;
+            }
+        } else if (const auto* circle = std::get_if<geo::Circle>(&picked)) {
+            if (kind_ != ToolKind::DimAngular) {
+                measureRound(host, circle->center, circle->radius, true);
+                return;
+            }
+        } else if (const auto* arc = std::get_if<geo::Arc>(&picked)) {
+            if (kind_ == ToolKind::DimAngular) {
+                shape_.kind = geo::DimensionKind::Angular;
+                shape_.vertex = arc->center;
+                shape_.first = arc->startPoint();
+                shape_.second = arc->endPoint();
+                ask(host, Stage::Place);
+            } else if (kind_ == ToolKind::DimLinear || kind_ == ToolKind::DimAligned) {
+                measureChord(host, arc->startPoint(), arc->endPoint());
+            } else {
+                measureRound(host, arc->center, arc->radius, false);
+            }
+            return;
+        }
+        host.prompt(std::format("{} Tego nie da się tak zwymiarować. {}", name(), question()));
+    }
+
+    /// WYMIAR takes the diameter of a circle, the radius of an arc and the
+    /// true length of a slanted line.
+    void measureRound(ToolHost& host, const geo::Vec2& center, double radius, bool whole) {
+        if (kind_ == ToolKind::DimLinear || kind_ == ToolKind::DimAligned) {
+            measureChord(host, center - geo::Vec2{radius, 0.0}, center + geo::Vec2{radius, 0.0});
+            return;
+        }
+        const bool diameter = kind_ == ToolKind::DimDiameter || (kind_ == ToolKind::Dimension && whole);
+        shape_.kind = diameter ? geo::DimensionKind::Diameter : geo::DimensionKind::Radius;
+        shape_.first = diameter ? center - geo::Vec2{radius, 0.0} : center;
+        shape_.second = center + geo::Vec2{radius, 0.0};
+        ask(host, Stage::Place);
+    }
+
+    void measureChord(ToolHost& host, const geo::Vec2& a, const geo::Vec2& b) {
+        const bool slanted = !geo::isClose(a.x, b.x) && !geo::isClose(a.y, b.y);
+        const bool aligned = kind_ == ToolKind::DimAligned || (kind_ == ToolKind::Dimension && slanted);
+        shape_.kind = aligned ? geo::DimensionKind::Aligned : geo::DimensionKind::Linear;
+        shape_.first = a;
+        shape_.second = b;
+        ask(host, Stage::Place);
+    }
+
+    void pickOtherLine(ToolHost& host, const geo::Vec2& point) {
+        if (const auto id = host.pickEntity(point)) {
+            if (const auto* entity = host.document().findEntity(*id)) {
+                const auto picked = measurableAt(entity->geometry, point);
+                if (const auto* line = std::get_if<geo::LineSegment>(&picked)) {
+                    if (geo::Dimension::betweenLines(firstLine_, *line, point)) {
+                        shape_.kind = geo::DimensionKind::Angular;
+                        otherLine_ = *line;
+                        ask(host, Stage::Place);
+                        return;
+                    }
+                    host.prompt("WYMKĄT Linie są równoległe. Wskaż drugą linię:");
+                    return;
+                }
+            }
+        }
+        host.prompt("WYMKĄT Nie wskazano linii. Wskaż drugą linię:");
+    }
+
+    [[nodiscard]] geo::Dimension placedAt(
+        const geo::Vec2& point,
+        std::optional<geo::Angle> rotation = std::nullopt
+    ) const {
+        auto d = shape_;
+        if (otherLine_) {
+            // Whichever of the four angles the cursor is in.
+            if (auto angle = geo::Dimension::betweenLines(firstLine_, *otherLine_, point)) {
+                d = *angle;
+                d.text = shape_.text;
+            }
+            return d;
+        }
+        if (d.kind == geo::DimensionKind::Linear) {
+            d.rotation = rotation ? *rotation
+                : direction_      ? *direction_
+                                  : directionTowards(d.first, d.second, point);
+        }
+        d.placeLine(point);
+        return d;
+    }
+
+    void add(ToolHost& host, geo::Dimension d) {
+        d.style = host.document().currentDimensionStyle();
+        host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(d), name()));
+        Tool::finish(host);
+    }
+
+    ToolKind kind_;
+    Stage stage_{Stage::First};
+    geo::Dimension shape_{};
+    std::optional<geo::Angle> direction_;
+    geo::LineSegment firstLine_{};
+    std::optional<geo::LineSegment> otherLine_;
+    bool haveFirstArm_{false};
+    std::string typed_;
+};
+
+/// WYMSZEREG: each dimension starts where the last one ended, on one line.
+/// WYMBAZA: all start at the same point, each line further out.
+class DimensionChainTool final : public Tool {
+public:
+    explicit DimensionChainTool(bool baseline) : baseline_{baseline} {}
+
+    [[nodiscard]] ToolKind kind() const noexcept override {
+        return baseline_ ? ToolKind::DimBaseline : ToolKind::DimContinue;
+    }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return previous_.has_value(); }
+
+    void start(ToolHost& host) override {
+        for (const auto& entity : host.document().entities() | std::views::reverse) {
+            if (use(entity.geometry)) {
+                break;
+            }
+        }
+        ask(host);
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (keyword != "W" && keyword != "WYBIERZ") {
+            return false;
+        }
+        previous_.reset();
+        ask(host);
+        return true;
+    }
+
+    void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (!previous_) {
+            if (const auto id = host.pickEntity(point)) {
+                if (const auto* entity = host.document().findEntity(*id)) {
+                    use(entity->geometry);
+                }
+            }
+            ask(host);
+            return;
+        }
+        previous_ = next(point);
+        host.execute(std::make_unique<core::commands::AddEntityCommand>(*previous_, name()));
+        ask(host);
+    }
+
+    [[nodiscard]] ToolPreview preview(
+        const model::Document& /*document*/,
+        std::span<const model::EntityId> /*selection*/,
+        const geo::Vec2& target
+    ) const override {
+        ToolPreview out;
+        if (previous_) {
+            out.shapes.push_back(PreviewShape{next(target), PreviewStyle::Rubber});
+        }
+        return out;
+    }
+
+private:
+    [[nodiscard]] const char* name() const noexcept { return baseline_ ? "WYMBAZA" : "WYMSZEREG"; }
+
+    void ask(ToolHost& host) {
+        host.prompt(std::format(
+            "{} {}", name(),
+            previous_ ? "Określ następny punkt lub [Wybierz (W)] inny wymiar [Enter = koniec]:"
+                      : "Wskaż wymiar liniowy lub normalny, od którego zacząć:"
+        ));
+    }
+
+    bool use(const model::EntityGeometry& geometry) {
+        const auto* d = std::get_if<geo::Dimension>(&geometry);
+        if (d == nullptr || (d->kind != geo::DimensionKind::Linear && d->kind != geo::DimensionKind::Aligned)) {
+            return false;
+        }
+        previous_ = *d;
+        if (d->kind == geo::DimensionKind::Aligned) {
+            // The rest of the chain keeps its direction.
+            previous_->rotation = (d->second - d->first).angle().normalizedTwoPi();
+            previous_->kind = geo::DimensionKind::Linear;
+        }
+        return true;
+    }
+
+    [[nodiscard]] geo::Dimension next(const geo::Vec2& point) const {
+        auto d = *previous_;
+        d.text.clear();
+        d.textShift.reset();
+        if (baseline_) {
+            const auto outward = previous_->lineEnds()[0] - previous_->first;
+            const auto side = geo::Vec2::fromPolar(1.0, d.rotation).perpCcw();
+            const double sign = outward.dot(side) >= 0.0 ? 1.0 : -1.0;
+            // Never so close that the text would touch the next line.
+            const double spacing = std::max(
+                d.style.baselineSpacing, d.style.textHeight + 2.0 * d.style.textGap
+            ) * d.style.scale;
+            d.linePoint += side * (sign * spacing);
+        } else {
+            d.first = previous_->second;
+        }
+        d.second = point;
+        return d;
+    }
+
+    bool baseline_;
+    std::optional<geo::Dimension> previous_;
+};
+
+} // namespace
+
+std::unique_ptr<Tool> makeDimensionTool(ToolKind kind) {
+    if (kind == ToolKind::DimBaseline || kind == ToolKind::DimContinue) {
+        return std::make_unique<DimensionChainTool>(kind == ToolKind::DimBaseline);
+    }
+    return std::make_unique<DimensionTool>(kind);
+}
+
+} // namespace opencad2d::tools::detail

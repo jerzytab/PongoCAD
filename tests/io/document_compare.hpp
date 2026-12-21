@@ -3,6 +3,7 @@
 // Shared helpers for io round-trip tests: build a document that uses every
 // entity type and compare two documents field by field.
 
+#include <opencad2d/core/geometry/Dimension.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
 #include <opencad2d/core/geometry/Tolerance.hpp>
 #include <opencad2d/core/model/Document.hpp>
@@ -57,6 +58,16 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     && isClose(lhs.ratio, rhs.ratio, eps) && lhs.isFull() == rhs.isFull()
                     && samePoint(lhs.startPoint(), rhs.startPoint(), eps)
                     && samePoint(lhs.endPoint(), rhs.endPoint(), eps);
+            } else if constexpr (std::is_same_v<T, core::geometry::Dimension>) {
+                const auto ends = lhs.lineEnds();
+                const auto otherEnds = rhs.lineEnds();
+                return lhs.kind == rhs.kind && samePoint(lhs.first, rhs.first, eps)
+                    && samePoint(lhs.second, rhs.second, eps) && samePoint(lhs.vertex, rhs.vertex, eps)
+                    && samePoint(ends[0], otherEnds[0], eps) && samePoint(ends[1], otherEnds[1], eps)
+                    && isClose(lhs.value(), rhs.value(), 1e-6) && lhs.text == rhs.text
+                    && lhs.textShift.has_value() == rhs.textShift.has_value()
+                    && samePoint(lhs.parts().text.position, rhs.parts().text.position, 1e-6)
+                    && lhs.style == rhs.style;
             } else if constexpr (std::is_same_v<T, core::geometry::Text>) {
                 return samePoint(lhs.position, rhs.position, eps) && isClose(lhs.height, rhs.height, eps)
                     && isClose(lhs.rotation.radians(), rhs.rotation.radians(), eps) && lhs.content == rhs.content
@@ -111,6 +122,13 @@ inline void requireSameDrawing(const Document& expected, const Document& actual,
     CHECK(actual.lineSettings().lineweight == settings.lineweight);
     CHECK(actual.lineSettings().linetype.isByLayer() == settings.linetype.isByLayer());
     CHECK(isClose(actual.lineSettings().linetypeScale, settings.linetypeScale));
+    CHECK(actual.currentDimensionStyle() == expected.currentDimensionStyle());
+    for (const auto& style : expected.dimensionStyles().styles) {
+        INFO(style.name);
+        const auto* other = actual.findDimensionStyle(style.name);
+        REQUIRE(other != nullptr);
+        CHECK(*other == style);
+    }
 
     REQUIRE(actual.entityCount() == expected.entityCount());
     for (std::size_t i = 0; i < expected.entityCount(); ++i) {
@@ -183,6 +201,55 @@ inline Document makeSampleDrawing() {
         core::model::Lineweight{211}
     );
     doc.setLineSettings({center, core::model::Lineweight{35}, 2.5});
+
+    auto styles = doc.dimensionStyles();
+    styles.styles[0].scale = 2.0;
+    DimensionStyle building;
+    building.name = "Budowlany łączny";
+    building.textHeight = 3.5;
+    building.arrow = DimensionArrow::Oblique;
+    building.arrowSize = 1.5;
+    building.decimals = 0;
+    building.angleDecimals = 1;
+    building.decimalSeparator = '.';
+    building.trimZeros = false;
+    building.lengthFactor = 0.1;
+    styles.styles.push_back(building);
+    styles.current = 1;
+    doc.setDimensionStyles(styles);
+
+    Dimension d;
+    d.first = {0.0, 0.0};
+    d.second = {40.0, 30.0};
+    d.linePoint = {10.0, 50.0};
+    d.style = doc.dimensionStyles().styles[0];
+    doc.addEntity(d, axes);
+    d.kind = DimensionKind::Linear;
+    d.rotation = Angle::fromDegrees(90.0);
+    d.linePoint = {60.0, 10.0};
+    d.text = "Ø<> H7 {x}";
+    d.textShift = 7.5;
+    d.style = building;
+    doc.addEntity(d);
+    d.kind = DimensionKind::Aligned;
+    d.textShift = -4.0;
+    d.rotation = {};
+    doc.addEntity(d);
+    d.text.clear();
+    d.textShift.reset();
+    d.kind = DimensionKind::Radius;
+    d.placeLine({70.0, -20.0});
+    doc.addEntity(d);
+    d.kind = DimensionKind::Diameter;
+    d.placeLine({20.0, 25.0});
+    doc.addEntity(d);
+    d.kind = DimensionKind::Angular;
+    d.first = {30.0, 0.0};
+    d.second = {0.0, 25.0};
+    d.vertex = {-1.0, 2.0};
+    d.linePoint = {-12.0, -14.0}; // the reflex side
+    d.textShift = 6.0;
+    doc.addEntity(d);
 
     doc.setActiveLayerId(axes);
     doc.setActiveColor(ColorRgb{12, 34, 56});

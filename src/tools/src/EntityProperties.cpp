@@ -224,6 +224,25 @@ std::string replaceAll(std::string text, std::string_view from, std::string_view
     return text;
 }
 
+std::string_view dimensionName(geo::DimensionKind kind) noexcept {
+    switch (kind) {
+        case geo::DimensionKind::Linear: return "Wymiar liniowy";
+        case geo::DimensionKind::Aligned: return "Wymiar normalny";
+        case geo::DimensionKind::Radius: return "Wymiar promienia";
+        case geo::DimensionKind::Diameter: return "Wymiar średnicy";
+        case geo::DimensionKind::Angular: return "Wymiar kątowy";
+    }
+    return "Wymiar";
+}
+
+/// The text a property edits: "\P" for line breaks, "<>" for a measured value.
+std::string contentOf(const model::Entity& entity) {
+    if (const auto* d = std::get_if<geo::Dimension>(&entity.geometry)) {
+        return d->text.empty() ? "<>" : replaceAll(d->text, "\n", "\\P");
+    }
+    return replaceAll(std::get<geo::Text>(entity.geometry).content, "\n", "\\P");
+}
+
 // --- Gathering --------------------------------------------------------------
 
 std::vector<const model::Entity*> entitiesOf(const model::Document& doc, std::span<const model::EntityId> ids) {
@@ -322,6 +341,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Point&) { return std::string_view{"Punkt"}; },
             [](const geo::Ellipse& e) { return std::string_view{e.isFull() ? "Elipsa" : "Łuk eliptyczny"}; },
             [](const geo::Text&) { return std::string_view{"Tekst"}; },
+            [](const geo::Dimension& d) { return dimensionName(d.kind); },
         },
         geometry
     );
@@ -393,6 +413,13 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     if (!sameType) {
         return sheet;
     }
+    const auto contentRow = [&](const char* group, const char* label) {
+        PropertyRow row{"content", group, label, PropertyKind::Content, std::nullopt, false};
+        if (const auto content = common<std::string>(entities, contentOf, std::equal_to<>{})) {
+            row.value = *content;
+        }
+        return row;
+    };
     std::visit(
         Overloaded{
             [&](const geo::LineSegment&) { appendGeometryRows(sheet, entities, lineProperties()); },
@@ -401,17 +428,35 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
             [&](const geo::Point&) { appendGeometryRows(sheet, entities, pointProperties()); },
             [&](const geo::Ellipse&) { appendGeometryRows(sheet, entities, ellipseProperties()); },
             [&](const geo::Text&) {
-                const auto content = common<std::string>(
-                    entities,
-                    [](const model::Entity& e) { return replaceAll(std::get<geo::Text>(e.geometry).content, "\n", "\\P"); },
+                sheet.rows.push_back(contentRow("Tekst", "Zawartość"));
+                appendGeometryRows(sheet, entities, textProperties());
+            },
+            [&](const geo::Dimension& d) {
+                const auto name = common<std::string>(
+                    entities, [](const model::Entity& e) { return std::get<geo::Dimension>(e.geometry).style.name; },
                     std::equal_to<>{}
                 );
-                PropertyRow contentRow{"content", "Tekst", "Zawartość", PropertyKind::Content, std::nullopt, false};
-                if (content) {
-                    contentRow.value = *content;
+                PropertyRow styleRow{
+                    "dim_style", "Wymiar", "Styl wymiaru", PropertyKind::DimensionStyle, std::nullopt, false
+                };
+                if (name) {
+                    styleRow.value = *name;
                 }
-                sheet.rows.push_back(std::move(contentRow));
-                appendGeometryRows(sheet, entities, textProperties());
+                sheet.rows.push_back(std::move(styleRow));
+                sheet.rows.push_back(contentRow("Wymiar", "Tekst"));
+                const auto measured = common<double>(
+                    entities, [](const model::Entity& e) { return std::get<geo::Dimension>(e.geometry).value(); },
+                    sameNumber
+                );
+                PropertyRow valueRow{
+                    "measurement", "Wymiar", "Pomiar",
+                    d.kind == geo::DimensionKind::Angular ? PropertyKind::Angle : PropertyKind::Number,
+                    std::nullopt, true
+                };
+                if (measured) {
+                    valueRow.value = *measured;
+                }
+                sheet.rows.push_back(std::move(valueRow));
             },
             [&](const geo::Polyline&) {
                 const auto closed = common<bool>(
@@ -505,16 +550,30 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
             }
         } else if (key == "content") {
             const auto* typed = std::get_if<std::string>(&value);
-            if (typed == nullptr || typed->find_first_not_of(' ') == std::string::npos
-                || !std::holds_alternative<geo::Text>(entities.front()->geometry)) {
+            const auto& front = entities.front()->geometry;
+            const bool dimension = std::holds_alternative<geo::Dimension>(front);
+            if (typed == nullptr || (!dimension && !std::holds_alternative<geo::Text>(front))) {
                 return nullptr;
             }
-            after.emplace();
-            for (const auto* e : entities) {
-                auto updated = *e;
-                std::get<geo::Text>(updated.geometry).content = replaceAll(*typed, "\\P", "\n");
-                after->push_back(std::move(updated));
+            const bool blank = typed->find_first_not_of(' ') == std::string::npos;
+            if (blank && !dimension) {
+                return nullptr;
             }
+            const auto content = replaceAll(*typed, "\\P", "\n");
+            after = withEach(entities, [&](model::Entity& e) {
+                if (auto* d = std::get_if<geo::Dimension>(&e.geometry)) {
+                    d->text = blank || content == "<>" ? std::string{} : content; // the measured value again
+                } else {
+                    std::get<geo::Text>(e.geometry).content = content;
+                }
+            });
+        } else if (key == "dim_style") {
+            const auto* name = std::get_if<std::string>(&value);
+            const auto* style = name != nullptr ? document.findDimensionStyle(*name) : nullptr;
+            if (style == nullptr || !std::holds_alternative<geo::Dimension>(entities.front()->geometry)) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) { std::get<geo::Dimension>(e.geometry).style = *style; });
         } else {
             const auto* number = std::get_if<double>(&value);
             if (number == nullptr || !std::isfinite(*number)) {
@@ -529,6 +588,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     [&](const geo::Ellipse&) { return editGeometry(entities, ellipseProperties(), key, *number); },
                     [&](const geo::Text&) { return editGeometry(entities, textProperties(), key, *number); },
                     [&](const geo::Polyline&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
+                    [&](const geo::Dimension&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
                 },
                 entities.front()->geometry
             );
@@ -570,7 +630,10 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     } else if constexpr (std::is_same_v<G, geo::Text>) {
                         return geo::areClose(g.position, h.position, 1e-12) && geo::isClose(g.height, h.height, 1e-12)
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12) && g.content == h.content;
+                    } else if constexpr (std::is_same_v<G, geo::Dimension>) {
+                        return g.text == h.text && g.style == h.style;
                     } else {
+                        static_assert(std::is_same_v<G, geo::Polyline>);
                         return g.closed == h.closed;
                     }
                 },
@@ -614,6 +677,8 @@ std::vector<model::EntityId> quickSelect(
                 return std::holds_alternative<geo::Ellipse>(g);
             case QuickSelectType::Text:
                 return std::holds_alternative<geo::Text>(g);
+            case QuickSelectType::Dimension:
+                return std::holds_alternative<geo::Dimension>(g);
         }
         return false;
     };

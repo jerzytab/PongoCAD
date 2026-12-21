@@ -240,13 +240,14 @@ void MainWindow::setupTopToolbarsRow1() {
     );
     dimStyleCombo_ = new QComboBox{stylesToolbar_};
     dimStyleCombo_->setFixedWidth(105);
-    dimStyleCombo_->addItems({QStringLiteral("ISO-25"), QStringLiteral("Standard"), QStringLiteral("Opisowy")});
     dimStyleCombo_->setToolTip(formatRichToolTip(
         QStringLiteral("Sterowanie stylem wymiarowania"),
         QStringLiteral("Określa bieżący styl dla nowych wymiarów technicznych"),
         QStringLiteral("Domyślny styl ISO-25 odpowiada normom rysunku technicznego metrycznego.")
     ));
     stylesToolbar_->addWidget(dimStyleCombo_);
+    // Items come from the document: refreshDimensionStyles().
+    connect(dimStyleCombo_, &QComboBox::textActivated, this, &MainWindow::applyDimensionStyle);
 
     stylesToolbar_->addSeparator();
     registerToolAction(

@@ -387,7 +387,8 @@ void CanvasWidget::drawTextWorld(QPainter& painter, const core::geometry::Text& 
         const QPointF ey = worldToScreen(origin - up * scaleY) - o;
         const QPainterPath shape =
             QTransform{ex.x(), ex.y(), ey.x(), ey.y(), o.x(), o.y()}.map(glyphPath(line));
-        if (pen.widthF() > 2.0) {
+        // A wide solid pen is a dimension with a lineweight, not a glow.
+        if (pen.widthF() > 2.0 && pen.color().alpha() < 255) {
             painter.strokePath(shape, pen); // selection and hover glow
         } else {
             painter.fillPath(shape, pen.color());
@@ -416,6 +417,23 @@ void CanvasWidget::drawEntityGeometry(
                 drawArcWorld(painter, item);
             } else if constexpr (std::is_same_v<T, core::geometry::Ellipse>) {
                 drawEllipseWorld(painter, item);
+            } else if constexpr (std::is_same_v<T, core::geometry::Dimension>) {
+                const auto parts = item.parts();
+                for (const auto& line : parts.lines) {
+                    painter.drawLine(worldToScreen(line.start), worldToScreen(line.end));
+                }
+                for (const auto& arc : parts.arcs) {
+                    drawArcWorld(painter, arc);
+                }
+                painter.setBrush(pen.color());
+                painter.setPen(Qt::NoPen);
+                for (const auto& [tip, left, right] : parts.arrows) {
+                    const std::array corners{worldToScreen(tip), worldToScreen(left), worldToScreen(right)};
+                    painter.drawPolygon(corners.data(), static_cast<int>(corners.size()));
+                }
+                painter.setBrush(Qt::NoBrush);
+                painter.setPen(pen);
+                drawTextWorld(painter, parts.text);
             } else if constexpr (std::is_same_v<T, core::geometry::Text>) {
                 drawTextWorld(painter, item);
             } else if constexpr (std::is_same_v<T, core::geometry::Point>) {
@@ -506,7 +524,7 @@ void CanvasWidget::drawEntity(QPainter& painter, const core::model::Entity& enti
                     }
                 }
             } else {
-                drawEntityGeometry(painter, entity.geometry, pen); // point, text
+                drawEntityGeometry(painter, entity.geometry, pen); // point, text, dimension
             }
         },
         entity.geometry

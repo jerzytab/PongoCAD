@@ -1,0 +1,114 @@
+#pragma once
+
+#include <opencad2d/core/geometry/Angle.hpp>
+#include <opencad2d/core/geometry/BoundingBox.hpp>
+#include <opencad2d/core/geometry/Primitives.hpp>
+#include <opencad2d/core/geometry/Text.hpp>
+#include <opencad2d/core/geometry/Vec2.hpp>
+
+#include <array>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace opencad2d::core::geometry {
+
+enum class DimensionArrow { ClosedFilled, Oblique };
+
+/// How dimensions look. The defaults are AutoCAD's ISO-25, in millimetres on
+/// paper; `scale` multiplies every size (100 for a drawing plotted 1:100).
+struct DimensionStyle {
+    std::string name{"ISO-25"};
+    double textHeight{2.5};
+    double arrowSize{2.5};
+    double extensionOffset{0.625}; ///< gap between the object and its extension line
+    double extensionBeyond{1.25};  ///< extension line past the dimension line
+    double textGap{0.625};         ///< between the dimension line and the text
+    double baselineSpacing{3.75};  ///< between the lines of baseline dimensions
+    double scale{1.0};
+    double lengthFactor{1.0}; ///< multiplies measured lengths, not angles
+    int decimals{2};
+    int angleDecimals{0};
+    char decimalSeparator{','};
+    bool trimZeros{true}; ///< "12,5" rather than "12,50"
+    DimensionArrow arrow{DimensionArrow::ClosedFilled};
+
+    /// Sizes are compared with the geometric tolerance.
+    [[nodiscard]] bool operator==(const DimensionStyle& other) const noexcept;
+};
+
+enum class DimensionKind { Linear, Aligned, Radius, Diameter, Angular };
+
+/// Everything there is to draw of a dimension.
+struct DimensionParts {
+    std::vector<LineSegment> lines;
+    std::vector<Arc> arcs;
+    std::vector<std::array<Vec2, 3>> arrows; ///< filled triangles, tip first
+    Text text;
+    /// The place on the dimension line the text sits above.
+    Vec2 textAnchor;
+};
+
+/// A dimension keeps the points it measures; its lines, arrows and text are
+/// worked out from them and the style on every use.
+struct Dimension {
+    DimensionKind kind{DimensionKind::Linear};
+    /// Linear, Aligned: the measured points. Radius: the centre and a point on
+    /// the circle. Diameter: opposite points of the circle. Angular: a point
+    /// on each arm.
+    Vec2 first{};
+    Vec2 second{};
+    /// Angular: where the arms meet.
+    Vec2 vertex{};
+    /// A point of the dimension line or arc. Radius, Diameter: where the text
+    /// is. Angular: also tells which side of the arms is measured.
+    Vec2 linePoint{};
+    /// Linear: direction of the dimension line.
+    Angle rotation{};
+    /// Empty: the measured value. "<>" stands for it inside other text.
+    std::string text{};
+    /// Linear, Aligned, Angular: text moved along the dimension line, from its
+    /// middle towards `second`. nullopt: placed automatically.
+    std::optional<double> textShift{};
+    /// A copy of the entry in the document's style table, which keeps it
+    /// up to date.
+    DimensionStyle style{};
+
+    /// The angle between two lines, in the sector where `at` lies.
+    /// nullopt when they are parallel.
+    [[nodiscard]] static std::optional<Dimension> betweenLines(
+        const LineSegment& a,
+        const LineSegment& b,
+        const Vec2& at
+    );
+
+    /// Length (times the style's factor) or angle in degrees.
+    [[nodiscard]] double value() const noexcept;
+    /// The value written out: "Ø12,5", "R4", "45°".
+    [[nodiscard]] std::string measuredText() const;
+    /// What is shown: measuredText() or the text typed instead of it.
+    [[nodiscard]] std::string displayedText() const;
+
+    [[nodiscard]] DimensionParts parts() const;
+
+    /// The points measured, without the line position.
+    [[nodiscard]] std::vector<Vec2> definitionPoints() const;
+    /// Ends of the dimension line, where the arrows point.
+    [[nodiscard]] std::array<Vec2, 2> lineEnds() const;
+
+    /// Puts the dimension line through `point`; a radius or diameter turns.
+    void placeLine(const Vec2& point) noexcept;
+    /// Moves the text along the line to the place nearest `point`.
+    void placeText(const Vec2& point);
+
+    /// The definition points, then (Linear, Aligned) the line ends, then the text.
+    [[nodiscard]] std::vector<Vec2> gripPoints() const;
+    [[nodiscard]] Dimension withGripMoved(std::size_t grip, const Vec2& to) const;
+
+    [[nodiscard]] BoundingBox boundingBox() const;
+    [[nodiscard]] Vec2 closestPoint(const Vec2& point) const;
+    [[nodiscard]] double distanceToPoint(const Vec2& point) const;
+};
+
+} // namespace opencad2d::core::geometry

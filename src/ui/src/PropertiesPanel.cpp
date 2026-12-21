@@ -216,6 +216,23 @@ QWidget* PropertiesPanel::makeEditor(
             });
             return combo;
         }
+        case tools::PropertyKind::DimensionStyle: {
+            auto* combo = new QComboBox{parent};
+            combo->setObjectName(name);
+            for (const auto& style : document.dimensionStyles().styles) {
+                combo->addItem(QString::fromStdString(style.name));
+            }
+            if (row.value) {
+                combo->setCurrentText(QString::fromStdString(std::get<std::string>(*row.value)));
+            } else {
+                combo->setPlaceholderText(kVaries);
+                combo->setCurrentIndex(-1);
+            }
+            connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) {
+                emitEdit(chosen.toStdString());
+            });
+            return combo;
+        }
         case tools::PropertyKind::Flag: {
             auto* box = new QCheckBox{parent};
             box->setObjectName(name);

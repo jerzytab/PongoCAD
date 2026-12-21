@@ -231,6 +231,23 @@ void SetLineSettingsCommand::undo(model::Document& document) {
     document.setLineSettings(previousSettings_);
 }
 
+SetDimensionStylesCommand::SetDimensionStylesCommand(model::DimensionStyles styles, std::string cmdDescription)
+    : newStyles_{std::move(styles)}
+    , description_{std::move(cmdDescription)} {}
+
+std::string_view SetDimensionStylesCommand::description() const noexcept {
+    return description_;
+}
+
+void SetDimensionStylesCommand::execute(model::Document& document) {
+    previousStyles_ = document.dimensionStyles();
+    document.setDimensionStyles(newStyles_);
+}
+
+void SetDimensionStylesCommand::undo(model::Document& document) {
+    document.setDimensionStyles(previousStyles_);
+}
+
 CompositeCommand::CompositeCommand(std::string cmdDescription)
     : description_{std::move(cmdDescription)} {}
 

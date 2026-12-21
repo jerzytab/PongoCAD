@@ -47,6 +47,10 @@ struct Text {
 /// Width of a UTF-8 line set in Arial with capital letters 1.0 high.
 [[nodiscard]] double textAdvance(std::string_view line) noexcept;
 
+/// The direction of a line of text along `angle` that is read from below or
+/// from the left: `angle` or its opposite, in (-90°, 90°].
+[[nodiscard]] Angle readableAngle(Angle angle) noexcept;
+
 /// Breaks lines between words so none is wider than `width` (a single longer
 /// word stays whole). `width` <= 0 changes nothing.
 [[nodiscard]] std::string wrapText(std::string_view content, double height, double width);

@@ -87,7 +87,7 @@ TEST_CASE("Style lists are greyed out until they exist", "[ui][honest]") {
             CHECK(combo->toolTip().contains(QStringLiteral("Wkrótce")));
         }
     }
-    CHECK(disabledCombos >= 6);
+    CHECK(disabledCombos >= 5);
 }
 
 TEST_CASE("Typed commands that do not exist yet say so", "[ui][honest]") {

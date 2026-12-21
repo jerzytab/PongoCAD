@@ -106,6 +106,15 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::TextSingle:
         case ToolKind::TextMultiline:
             return detail::makeTextTool(kind);
+        case ToolKind::Dimension:
+        case ToolKind::DimLinear:
+        case ToolKind::DimAligned:
+        case ToolKind::DimRadius:
+        case ToolKind::DimDiameter:
+        case ToolKind::DimAngular:
+        case ToolKind::DimBaseline:
+        case ToolKind::DimContinue:
+            return detail::makeDimensionTool(kind);
     }
     return nullptr;
 }

@@ -98,6 +98,27 @@ namespace {
     return false;
 }
 
+/// Names in DXF tables do not depend on ASCII case.
+[[nodiscard]] bool sameName(std::string_view a, std::string_view b) noexcept {
+    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+    return std::ranges::equal(a, b, {}, lower, lower);
+}
+
+/// `move` applied to every point of a dimension.
+template <typename Move>
+[[nodiscard]] geometry::Dimension withPointsMoved(geometry::Dimension d, Move move) {
+    for (auto* point : {&d.first, &d.second, &d.vertex, &d.linePoint}) {
+        *point = move(*point);
+    }
+    return d;
+}
+
+[[nodiscard]] bool textCrossesBox(const geometry::Text& text, const geometry::BoundingBox& box) {
+    const auto c = text.corners();
+    return chainCrossesBox(std::array{c[0], c[1], c[2], c[3], c[0]}, box)
+        || geometry::isZero(text.distanceToPoint(box.center()));
+}
+
 /// Mirrored text takes the mirrored place but stays readable (MIRRTEXT = 0).
 [[nodiscard]] geometry::Text mirrorText(
     const geometry::Text& text,
@@ -107,17 +128,8 @@ namespace {
     const auto origin = reflectPointAcrossLine(geometry::Vec2{}, p1, p2);
     const auto along = geometry::Vec2::fromPolar(1.0, text.rotation);
     const auto direction = reflectPointAcrossLine(along, p1, p2) - origin;
-    auto angle = direction.angle().normalizedSymmetric();
-    // Of the two directions along the mirrored line take the one read from
-    // the left or from below: (-90°, 90°].
-    constexpr double kQuarter = geometry::kPi / 2.0;
-    if (angle.radians() > kQuarter + geometry::kDefaultEps) {
-        angle = angle - geometry::Angle::fromRadians(geometry::kPi);
-    } else if (angle.radians() <= -kQuarter + geometry::kDefaultEps) {
-        angle = angle + geometry::Angle::fromRadians(geometry::kPi);
-    }
     geometry::Text result = text;
-    result.rotation = angle.normalizedTwoPi();
+    result.rotation = geometry::readableAngle(direction.angle()).normalizedTwoPi();
     const auto target = reflectPointAcrossLine(text.frameCenter(), p1, p2);
     result.position += target - result.frameCenter();
     return result;
@@ -174,6 +186,8 @@ EntityGeometry translateGeometry(
                 auto result = item;
                 result.center += delta;
                 return result;
+            } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
+                return withPointsMoved(item, [&](const geometry::Vec2& p) { return p + delta; });
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 auto result = item;
                 result.position += delta;
@@ -222,6 +236,12 @@ EntityGeometry rotateGeometry(
                 result.center = item.center.rotatedAround(basePoint, deltaAngle);
                 result.majorAxis = item.majorAxis.rotated(deltaAngle);
                 return result;
+            } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
+                auto result = withPointsMoved(item, [&](const geometry::Vec2& p) {
+                    return p.rotatedAround(basePoint, deltaAngle);
+                });
+                result.rotation = (item.rotation + deltaAngle).normalizedTwoPi();
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 auto result = item;
                 result.position = item.position.rotatedAround(basePoint, deltaAngle);
@@ -269,6 +289,13 @@ EntityGeometry scaleGeometry(
                 auto result = item;
                 result.center = scalePt(item.center);
                 result.majorAxis = item.majorAxis * safeFactor;
+                return result;
+            } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
+                // The measure grows; arrows and text keep the size of the style.
+                auto result = withPointsMoved(item, scalePt);
+                if (result.textShift) {
+                    *result.textShift *= safeFactor;
+                }
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 auto result = item;
@@ -330,6 +357,14 @@ EntityGeometry mirrorGeometry(
                     result.endParam = geometry::Angle::fromRadians(-item.startParam.radians()).normalizedTwoPi();
                 }
                 return result;
+            } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
+                const auto reflect = [&](const geometry::Vec2& p) {
+                    return reflectPointAcrossLine(p, axisP1, axisP2);
+                };
+                auto result = withPointsMoved(item, reflect);
+                result.rotation = (reflect(geometry::Vec2::fromPolar(1.0, item.rotation)) - reflect({}))
+                                      .angle().normalizedTwoPi();
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 return mirrorText(item, axisP1, axisP2);
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
@@ -386,6 +421,7 @@ std::optional<EntityGeometry> offsetGeometry(
                 }
                 return EntityGeometry{geometry::Arc{item.center, newRadius, item.startAngle, item.endAngle}};
             } else if constexpr (std::is_same_v<T, geometry::Point> || std::is_same_v<T, geometry::Text> ||
+                                 std::is_same_v<T, geometry::Dimension> ||
                                  std::is_same_v<T, geometry::Ellipse>) {
                 // A curve parallel to an ellipse is not an ellipse.
                 return std::nullopt;
@@ -458,6 +494,19 @@ std::optional<EntityGeometry> offsetGeometry(
 
 std::vector<EntityGeometry> explodeGeometry(const EntityGeometry& geom) {
     std::vector<EntityGeometry> parts;
+    if (const auto* dimension = std::get_if<geometry::Dimension>(&geom)) {
+        auto drawn = dimension->parts();
+        parts.insert(parts.end(), drawn.lines.begin(), drawn.lines.end());
+        parts.insert(parts.end(), drawn.arcs.begin(), drawn.arcs.end());
+        for (const auto& [tip, left, right] : drawn.arrows) {
+            geometry::Polyline outline;
+            outline.vertices = {tip, left, right};
+            outline.closed = true;
+            parts.emplace_back(std::move(outline));
+        }
+        parts.emplace_back(std::move(drawn.text));
+        return parts;
+    }
     if (const auto* poly = std::get_if<geometry::Polyline>(&geom)) {
         const std::size_t n = poly->vertices.size();
         const std::size_t segCount = poly->segmentCount();
@@ -494,6 +543,8 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 }
                 const auto ends = item.axisEnds();
                 return {item.center, ends[0], ends[1], ends[2], ends[3]};
+            } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
+                return item.gripPoints();
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 return {item.position};
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
@@ -572,6 +623,8 @@ EntityGeometry applyGripMove(
                 return geometry::Point{newPos};
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 return moveEllipseGrip(item, gripIndex, newPos);
+            } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
+                return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 auto result = item;
                 result.position = newPos;
@@ -663,10 +716,13 @@ bool doesGeometryCrossOrInsideBox(
                 return false; // a point is either inside the window or not
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 return box.intersects(item.boundingBox()) && chainCrossesBox(item.flattened(96), box);
+            } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
+                const auto parts = item.parts();
+                return textCrossesBox(parts.text, box)
+                    || std::ranges::any_of(parts.lines, [&](const auto& l) { return segmentCrossesOrInsideBox(l, box); })
+                    || std::ranges::any_of(parts.arcs, [&](const auto& a) { return arcCrossesOrInsideBox(a, box); });
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
-                const auto c = item.corners();
-                return chainCrossesBox(std::array{c[0], c[1], c[2], c[3], c[0]}, box)
-                    || geometry::isZero(item.distanceToPoint(box.center()));
+                return textCrossesBox(item, box);
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 if (!box.intersects(item.boundingBox())) {
                     return false;
@@ -699,6 +755,11 @@ geometry::BoundingBox searchBounds(const EntityGeometry& geom) noexcept {
             using T = std::decay_t<decltype(item)>;
             if constexpr (std::is_same_v<T, geometry::Arc> || std::is_same_v<T, geometry::Ellipse>) {
                 box.expandToInclude(item.center);
+            }
+            if constexpr (std::is_same_v<T, geometry::Dimension>) {
+                for (const auto& p : item.definitionPoints()) {
+                    box.expandToInclude(p);
+                }
             }
             return box;
         },
@@ -886,10 +947,7 @@ const Linetype* Document::findLinetype(LinetypeId id) const noexcept {
 }
 
 const Linetype* Document::findLinetypeByName(std::string_view name) const noexcept {
-    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
-    const auto it = std::ranges::find_if(linetypes_, [&](const Linetype& l) {
-        return std::ranges::equal(l.name, name, {}, lower, lower);
-    });
+    const auto it = std::ranges::find_if(linetypes_, [&](const Linetype& l) { return sameName(l.name, name); });
     return it != linetypes_.end() ? &*it : nullptr;
 }
 
@@ -916,6 +974,43 @@ const LineSettings& Document::lineSettings() const noexcept {
 void Document::setLineSettings(const LineSettings& settings) noexcept {
     ++revision_;
     lineSettings_ = settings;
+}
+
+const DimensionStyles& Document::dimensionStyles() const noexcept {
+    return dimensionStyles_;
+}
+
+const geometry::DimensionStyle& Document::currentDimensionStyle() const noexcept {
+    return dimensionStyles_.styles[dimensionStyles_.current];
+}
+
+const geometry::DimensionStyle* Document::findDimensionStyle(std::string_view name) const noexcept {
+    const auto it = std::ranges::find_if(dimensionStyles_.styles, [&](const auto& s) { return sameName(s.name, name); });
+    return it != dimensionStyles_.styles.end() ? &*it : nullptr;
+}
+
+void Document::setDimensionStyles(DimensionStyles styles) {
+    if (styles.current >= styles.styles.size()) {
+        return;
+    }
+    ++revision_;
+    dimensionStyles_ = std::move(styles);
+    for (auto& entity : entities_) {
+        if (std::holds_alternative<geometry::Dimension>(entity.geometry)) {
+            matchDimensionStyle(entity.geometry);
+            indexEntity(entity);
+        }
+    }
+}
+
+void Document::matchDimensionStyle(EntityGeometry& geometry) {
+    if (auto* dimension = std::get_if<geometry::Dimension>(&geometry)) {
+        if (const auto* style = findDimensionStyle(dimension->style.name)) {
+            dimension->style = *style;
+        } else {
+            dimensionStyles_.styles.push_back(dimension->style);
+        }
+    }
 }
 
 const Linetype& Document::resolveEntityLinetype(const Entity& entity) const noexcept {
@@ -994,6 +1089,7 @@ EntityId Document::addEntity(
     double linetypeScale
 ) {
     ++revision_;
+    matchDimensionStyle(geometry);
     const EntityId id{nextEntityId_++};
     // nextEntityId_ exceeds every stored id, so appending keeps the order.
     entities_.push_back(Entity{
@@ -1020,6 +1116,7 @@ void Document::restoreEntities(std::span<const Entity> restored) {
     for (const auto& entity : restored) {
         if (findEntity(entity.id) == nullptr) {
             incoming.push_back(entity);
+            matchDimensionStyle(incoming.back().geometry);
         }
     }
     if (incoming.empty()) {
@@ -1061,6 +1158,7 @@ bool Document::updateEntity(const Entity& updated) {
         return false;
     }
     *it = updated;
+    matchDimensionStyle(it->geometry);
     indexEntity(*it);
     return true;
 }
