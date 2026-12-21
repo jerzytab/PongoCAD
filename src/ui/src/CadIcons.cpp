@@ -7,6 +7,8 @@
 #include <QPen>
 #include <QPixmap>
 #include <QPolygonF>
+#include <QString>
+#include <QSvgRenderer>
 
 namespace opencad2d::ui {
 
@@ -96,9 +98,93 @@ void drawFileBadge(QPainter& p, const QString& badgeText, const QColor& badgeCol
     p.restore();
 }
 
+// Ids drawn as SVG files in icons/cad/ (16 px grid). Others are painted below.
+const char* svgIconName(CadIconId id) {
+    switch (id) {
+        case CadIconId::DrawLine: return "draw-line";
+        case CadIconId::DrawXLine: return "draw-xline";
+        case CadIconId::DrawPolyline: return "draw-polyline";
+        case CadIconId::DrawPolygon: return "draw-polygon";
+        case CadIconId::DrawRectangle: return "draw-rectangle";
+        case CadIconId::DrawArc: return "draw-arc";
+        case CadIconId::DrawCircle: return "draw-circle";
+        case CadIconId::DrawRevCloud: return "draw-revcloud";
+        case CadIconId::DrawSpline: return "draw-spline";
+        case CadIconId::DrawEllipse: return "draw-ellipse";
+        case CadIconId::DrawEllipseArc: return "draw-ellipse-arc";
+        case CadIconId::DrawInsertBlock: return "draw-insert-block";
+        case CadIconId::DrawMakeBlock: return "draw-make-block";
+        case CadIconId::DrawPoint: return "draw-point";
+        case CadIconId::DrawHatch: return "draw-hatch";
+        case CadIconId::DrawGradient: return "draw-gradient";
+        case CadIconId::DrawRegion: return "draw-region";
+        case CadIconId::DrawTable: return "draw-table";
+        case CadIconId::DrawMText: return "draw-mtext";
+        case CadIconId::ModErase: return "mod-erase";
+        case CadIconId::ModCopy: return "mod-copy";
+        case CadIconId::ModMirror: return "mod-mirror";
+        case CadIconId::ModOffset: return "mod-offset";
+        case CadIconId::ModArray: return "mod-array";
+        case CadIconId::ModMove: return "mod-move";
+        case CadIconId::ModRotate: return "mod-rotate";
+        case CadIconId::ModScale: return "mod-scale";
+        case CadIconId::ModStretch: return "mod-stretch";
+        case CadIconId::ModTrim: return "mod-trim";
+        case CadIconId::ModExtend: return "mod-extend";
+        case CadIconId::ModBreakAtPoint: return "mod-break-at-point";
+        case CadIconId::ModBreak: return "mod-break";
+        case CadIconId::ModJoin: return "mod-join";
+        case CadIconId::ModChamfer: return "mod-chamfer";
+        case CadIconId::ModFillet: return "mod-fillet";
+        case CadIconId::ModBlend: return "mod-blend";
+        case CadIconId::ModExplode: return "mod-explode";
+        case CadIconId::OsnapEndpoint: return "osnap-endpoint";
+        case CadIconId::OsnapMidpoint: return "osnap-midpoint";
+        case CadIconId::OsnapCenter: return "osnap-center";
+        case CadIconId::OsnapGeometricCenter: return "osnap-geometric-center";
+        case CadIconId::OsnapNode: return "osnap-node";
+        case CadIconId::OsnapQuadrant: return "osnap-quadrant";
+        case CadIconId::OsnapIntersection: return "osnap-intersection";
+        case CadIconId::OsnapExtension: return "osnap-extension";
+        case CadIconId::OsnapInsertion: return "osnap-insertion";
+        case CadIconId::OsnapPerpendicular: return "osnap-perpendicular";
+        case CadIconId::OsnapTangent: return "osnap-tangent";
+        case CadIconId::OsnapNearest: return "osnap-nearest";
+        case CadIconId::OsnapApparentIntersection: return "osnap-apparent-intersection";
+        case CadIconId::OsnapParallel: return "osnap-parallel";
+        default: return nullptr;
+    }
+}
+
+// Renders the SVG at 1x and 2x so the icon stays sharp on HiDPI screens.
+// Returns a null icon when the resource is missing or invalid.
+QIcon svgIcon(const char* name, int size) {
+    QSvgRenderer renderer{QStringLiteral(":/icons/cad/%1.svg").arg(QLatin1String{name})};
+    if (!renderer.isValid()) {
+        return {};
+    }
+    QIcon result;
+    for (const int scale : {1, 2}) {
+        QPixmap pix{size * scale, size * scale};
+        pix.fill(Qt::transparent);
+        QPainter painter{&pix};
+        renderer.render(&painter);
+        painter.end();
+        pix.setDevicePixelRatio(scale);
+        result.addPixmap(pix);
+    }
+    return result;
+}
+
 } // namespace
 
 QIcon CadIcons::icon(CadIconId id, int size) {
+    if (const char* name = svgIconName(id)) {
+        if (QIcon svg = svgIcon(name, size); !svg.isNull()) {
+            return svg;
+        }
+    }
+
     QPixmap pix{size, size};
     pix.fill(Qt::transparent);
 

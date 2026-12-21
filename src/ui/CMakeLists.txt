@@ -43,7 +43,20 @@ target_link_libraries(opencad2d_ui
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets
+        Qt6::Svg
     PRIVATE
         opencad2d_warnings
         opencad2d_sanitizers
+)
+
+# Hand-drawn CAD icons (16 px grid, JetBrains New UI style), compiled in as
+# Qt resources under :/icons/cad/. CadIcons falls back to painted icons for
+# ids that have no SVG yet.
+file(GLOB OPENCAD2D_CAD_ICON_FILES CONFIGURE_DEPENDS
+    RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/icons/cad/*.svg"
+)
+qt_add_resources(opencad2d_ui "cad_icons"
+    PREFIX "/"
+    FILES ${OPENCAD2D_CAD_ICON_FILES}
 )

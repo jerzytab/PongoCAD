@@ -1,6 +1,7 @@
 // Developer tool: saves screenshots of the UI for visual review.
 //   opencad2d_ui_snapshot <output-dir>
-// Writes main_window.png and icons.png (every CadIconId at 16, 20 and 32 px).
+// Writes main_window.png, icons.png (every CadIconId at 16, 20 and 32 px) and
+// icons_x4.png (every icon at 16 px, magnified 4x).
 
 #include <opencad2d/ui/CadIcons.hpp>
 #include <opencad2d/ui/MainWindow.hpp>
@@ -60,6 +61,32 @@ QPixmap iconSheet() {
     return sheet;
 }
 
+
+// Every icon at its real 16 px size, magnified 4x with nearest-neighbour
+// scaling, to judge pixel crispness.
+QPixmap iconSheetZoomed() {
+    constexpr int kCount = static_cast<int>(CadIconId::ModExplode) + 1;
+    constexpr int kColumns = 16;
+    constexpr int kCell = 76;
+    const int rows = (kCount + kColumns - 1) / kColumns;
+
+    QPixmap sheet{kColumns * kCell, rows * kCell};
+    sheet.fill(QColor{0x2b, 0x2d, 0x30});
+    QPainter p{&sheet};
+    QFont font = p.font();
+    font.setPixelSize(10);
+    p.setFont(font);
+    p.setPen(QColor{0x86, 0x8a, 0x91});
+    for (int i = 0; i < kCount; ++i) {
+        const QImage icon = CadIcons::icon(static_cast<CadIconId>(i), 16).pixmap(16, 16).toImage();
+        const QImage big = icon.scaled(64, 64, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+        const int cx = (i % kColumns) * kCell;
+        const int cy = (i / kColumns) * kCell;
+        p.drawImage(cx + 6, cy + 2, big);
+        p.drawText(QRect{cx, cy + 64, kCell, 12}, Qt::AlignCenter, QString::number(i));
+    }
+    return sheet;
+}
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -73,7 +100,8 @@ int main(int argc, char* argv[]) {
     window.show();
     settle();
     const bool okWindow = window.grab().save(out.filePath(QStringLiteral("main_window.png")));
-    const bool okIcons = iconSheet().save(out.filePath(QStringLiteral("icons.png")));
+    const bool okIcons = iconSheet().save(out.filePath(QStringLiteral("icons.png")))
+        && iconSheetZoomed().save(out.filePath(QStringLiteral("icons_x4.png")));
 
     std::printf("main_window.png: %s\nicons.png: %s\n", okWindow ? "ok" : "FAILED", okIcons ? "ok" : "FAILED");
     return okWindow && okIcons ? 0 : 1;
