@@ -5,9 +5,11 @@ add_executable(opencad2d_tests
     core/model/test_selection_set.cpp
     core/commands/test_commands.cpp
     core/snap/test_snap_engine.cpp
+    core/snap/test_tracking.cpp
     core/index/test_spatial_index.cpp
     tools/test_command_catalog.cpp
     tools/test_tools.cpp
+    tools/test_entity_properties.cpp
 )
 
 target_link_libraries(opencad2d_tests
@@ -32,6 +34,7 @@ if(TARGET OpenCAD2D::ui)
         ui/test_canvas_render.cpp
         ui/test_document_file.cpp
         ui/test_honest_ui.cpp
+        ui/test_properties_panel.cpp
         ui/test_viewport.cpp
     )
     target_link_libraries(opencad2d_ui_tests

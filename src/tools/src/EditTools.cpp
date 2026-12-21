@@ -144,7 +144,8 @@ public:
 
 // --- ZAOKRĄGL / FAZUJ -------------------------------------------------------
 
-/// Picks two lines and joins their corner. The subclass sets the corner.
+/// Picks two objects and joins their corner, or with [Polilinia] every corner
+/// of one polyline. The subclass makes the corner.
 class CornerTool : public Tool {
 public:
     [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
@@ -156,17 +157,21 @@ public:
         if (entity == nullptr) {
             return;
         }
-        if (!std::holds_alternative<geo::LineSegment>(entity->geometry)) {
-            host.prompt(std::format("{} działa na razie tylko na linie. Wskaż linię:", name()));
+        if (polylineMode_) {
+            onPolyline(host, *entity);
+            return;
+        }
+        if (!accepts(entity->geometry)) {
+            host.prompt(std::format("{} {} Wskaż inny obiekt:", name(), whatItTakes()));
             return;
         }
         if (!first_) {
             first_ = Pick{entity->id, point};
-            host.prompt(std::format("{} Wskaż drugą linię:", name()));
+            host.prompt(std::format("{} Wskaż drugi obiekt:", name()));
             return;
         }
         if (entity->id == first_->id) {
-            host.prompt(std::format("{} Wskaż inną linię:", name()));
+            host.prompt(std::format("{} Wskaż inny obiekt:", name()));
             return;
         }
         const auto* firstEntity = host.document().findEntity(first_->id);
@@ -175,19 +180,13 @@ public:
             askFirst(host);
             return;
         }
-        const auto edit = corner(
-            host,
-            std::get<geo::LineSegment>(firstEntity->geometry),
-            first_->point,
-            std::get<geo::LineSegment>(entity->geometry),
-            point
-        );
+        const auto edit = corner(host, firstEntity->geometry, first_->point, entity->geometry, point);
         if (!edit) {
-            host.prompt(std::format("{} {} Wskaż pierwszą linię:", name(), edit.error().message));
+            host.prompt(std::format("{} {} Wskaż pierwszy obiekt:", name(), edit.error().message));
             first_.reset();
             return;
         }
-        // Each line keeps its own layer and colour; the bridge takes the first's.
+        // Each object keeps its own layer and colour; the bridge takes the first's.
         std::vector<AddEntitiesCommand::NewEntitySpec> specs{
             {edit->first, firstEntity->layerId, firstEntity->color},
             {edit->second, entity->layerId, entity->color},
@@ -205,20 +204,59 @@ public:
 protected:
     [[nodiscard]] virtual std::string_view name() const noexcept = 0;
     virtual void askFirst(ToolHost& host) = 0;
-    [[nodiscard]] virtual std::expected<model::CornerEdit, model::EditError> corner(
+    [[nodiscard]] virtual bool accepts(const EntityGeometry& geometry) const noexcept = 0;
+    [[nodiscard]] virtual std::string_view whatItTakes() const noexcept = 0;
+    [[nodiscard]] virtual std::expected<model::CurveCornerEdit, model::EditError> corner(
         ToolHost& host,
-        const geo::LineSegment& first,
+        const EntityGeometry& first,
         const geo::Vec2& firstPick,
-        const geo::LineSegment& second,
+        const EntityGeometry& second,
         const geo::Vec2& secondPick
     ) const = 0;
+    [[nodiscard]] virtual std::expected<model::PolylineCornerResult, model::EditError> polylineCorners(
+        ToolHost& host,
+        const geo::Polyline& polyline
+    ) const = 0;
+
+    /// The [Polilinia] keyword: the next pick is a polyline.
+    bool startPolylineMode(ToolHost& host, std::string_view keyword) {
+        if (!isKeyword(keyword, "L", "POLILINIA")) {
+            return false;
+        }
+        polylineMode_ = true;
+        first_.reset();
+        host.prompt(std::format("{} Wskaż polilinię 2D:", name()));
+        return true;
+    }
 
 private:
+    void onPolyline(ToolHost& host, const model::Entity& entity) {
+        const auto* poly = std::get_if<geo::Polyline>(&entity.geometry);
+        if (poly == nullptr) {
+            host.prompt(std::format("{} To nie jest polilinia. Wskaż polilinię 2D:", name()));
+            return;
+        }
+        const auto result = polylineCorners(host, *poly);
+        if (!result) {
+            host.prompt(std::format("{} {}", name(), result.error().message));
+        } else if (result->corners == 0) {
+            host.prompt(std::format("{} Żaden narożnik nie zmieścił zmiany (za krótkie: {}).", name(), result->skipped));
+        } else {
+            replace(host, {entity.id}, {result->polyline}, entity, name() == "FAZUJ" ? "FAZUJ" : "ZAOKRĄGL");
+            host.prompt(result->skipped == 0
+                    ? std::format("{} Zmieniono narożników: {}.", name(), result->corners)
+                    : std::format("{} Zmieniono narożników: {}, za krótkich: {}.", name(), result->corners, result->skipped));
+        }
+        host.prompt("Polecenie:");
+        markFinished();
+    }
+
     struct Pick {
         model::EntityId id;
         geo::Vec2 point;
     };
     std::optional<Pick> first_;
+    bool polylineMode_{false};
 };
 
 class FilletTool final : public CornerTool {
@@ -230,7 +268,7 @@ public:
             host.prompt(std::format("ZAOKRĄGL Podaj promień zaokrąglenia <{}>:", fixed(host.settings().filletRadius, 2)));
             return true;
         }
-        return false;
+        return startPolylineMode(host, keyword);
     }
 
     /// A number sets the radius (after P, or straight away).
@@ -245,21 +283,35 @@ public:
 
 private:
     [[nodiscard]] std::string_view name() const noexcept override { return "ZAOKRĄGL"; }
+    [[nodiscard]] std::string_view whatItTakes() const noexcept override {
+        return "działa na linie, łuki i okręgi (polilinie: opcja Polilinia).";
+    }
+    [[nodiscard]] bool accepts(const EntityGeometry& g) const noexcept override {
+        return !std::holds_alternative<geo::Polyline>(g);
+    }
 
     void askFirst(ToolHost& host) override {
         host.prompt(std::format(
-            "ZAOKRĄGL (promień = {}) Wskaż pierwszą linię lub [Promień]:", fixed(host.settings().filletRadius, 2)
+            "ZAOKRĄGL (promień = {}) Wskaż pierwszy obiekt lub [Promień/poLilinia]:",
+            fixed(host.settings().filletRadius, 2)
         ));
     }
 
-    [[nodiscard]] std::expected<model::CornerEdit, model::EditError> corner(
+    [[nodiscard]] std::expected<model::CurveCornerEdit, model::EditError> corner(
         ToolHost& host,
-        const geo::LineSegment& first,
+        const EntityGeometry& first,
         const geo::Vec2& firstPick,
-        const geo::LineSegment& second,
+        const EntityGeometry& second,
         const geo::Vec2& secondPick
     ) const override {
-        return model::filletLines(first, firstPick, second, secondPick, host.settings().filletRadius);
+        return model::filletCurves(first, firstPick, second, secondPick, host.settings().filletRadius);
+    }
+
+    [[nodiscard]] std::expected<model::PolylineCornerResult, model::EditError> polylineCorners(
+        ToolHost& host,
+        const geo::Polyline& polyline
+    ) const override {
+        return model::filletPolyline(polyline, host.settings().filletRadius);
     }
 };
 
@@ -275,7 +327,7 @@ public:
             ));
             return true;
         }
-        return false;
+        return startPolylineMode(host, keyword);
     }
 
     bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
@@ -311,26 +363,45 @@ private:
     enum class Awaiting { Nothing, FirstDistance, SecondDistance };
 
     [[nodiscard]] std::string_view name() const noexcept override { return "FAZUJ"; }
+    [[nodiscard]] std::string_view whatItTakes() const noexcept override {
+        return "działa na linie (polilinie: opcja Polilinia).";
+    }
+    [[nodiscard]] bool accepts(const EntityGeometry& g) const noexcept override {
+        return std::holds_alternative<geo::LineSegment>(g);
+    }
 
     void askFirst(ToolHost& host) override {
         host.prompt(std::format(
-            "FAZUJ (odl. 1 = {}, odl. 2 = {}) Wskaż pierwszą linię lub [Odległość]:",
+            "FAZUJ (odl. 1 = {}, odl. 2 = {}) Wskaż pierwszą linię lub [Odległość/poLilinia]:",
             fixed(host.settings().chamferFirstDistance, 2),
             fixed(host.settings().chamferSecondDistance, 2)
         ));
     }
 
-    [[nodiscard]] std::expected<model::CornerEdit, model::EditError> corner(
+    [[nodiscard]] std::expected<model::CurveCornerEdit, model::EditError> corner(
         ToolHost& host,
-        const geo::LineSegment& first,
+        const EntityGeometry& first,
         const geo::Vec2& firstPick,
-        const geo::LineSegment& second,
+        const EntityGeometry& second,
         const geo::Vec2& secondPick
     ) const override {
         const auto& settings = host.settings();
-        return model::chamferLines(
-            first, firstPick, second, secondPick, settings.chamferFirstDistance, settings.chamferSecondDistance
+        auto edit = model::chamferLines(
+            std::get<geo::LineSegment>(first), firstPick, std::get<geo::LineSegment>(second), secondPick,
+            settings.chamferFirstDistance, settings.chamferSecondDistance
         );
+        if (!edit) {
+            return std::unexpected{edit.error()};
+        }
+        return model::CurveCornerEdit{edit->first, edit->second, edit->bridge};
+    }
+
+    [[nodiscard]] std::expected<model::PolylineCornerResult, model::EditError> polylineCorners(
+        ToolHost& host,
+        const geo::Polyline& polyline
+    ) const override {
+        const auto& settings = host.settings();
+        return model::chamferPolyline(polyline, settings.chamferFirstDistance, settings.chamferSecondDistance);
     }
 
     Awaiting awaiting_{Awaiting::Nothing};

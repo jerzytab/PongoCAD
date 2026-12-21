@@ -5,6 +5,7 @@
 #include <opencad2d/core/geometry/Vec2.hpp>
 #include <opencad2d/core/model/Document.hpp>
 #include <opencad2d/core/model/SelectionSet.hpp>
+#include <opencad2d/core/snap/Tracking.hpp>
 #include <opencad2d/core/snap/SnapEngine.hpp>
 #include <opencad2d/tools/Tool.hpp>
 #include <opencad2d/ui/Viewport.hpp>
@@ -25,6 +26,7 @@
 #include <vector>
 
 class QKeyEvent;
+class QTimer;
 
 namespace opencad2d::ui {
 
@@ -78,6 +80,8 @@ public:
     [[nodiscard]] bool isEntitySelected(core::model::EntityId id) const noexcept;
     void clearSelection();
     void selectAll();
+    /// Replaces the selection (SZYBWYB); objects that no longer exist are skipped.
+    void setSelection(std::span<const core::model::EntityId> ids);
     void eraseSelection();
     void explodeSelection();
     /// Undoable change of the selected entities' layer/colour, or nullptr when
@@ -97,6 +101,12 @@ public:
     void setPolarTrackingEnabled(bool enabled);
     [[nodiscard]] double polarStepDegrees() const noexcept;
     void setPolarStepDegrees(double degrees);
+    /// OTRACK (F11): alignment rays from acquired OSNAP points.
+    [[nodiscard]] bool isObjectTrackingEnabled() const noexcept;
+    void setObjectTrackingEnabled(bool enabled);
+    /// For tests: acquire a point as if the cursor had rested on it.
+    void acquireTrackingPoint(const core::geometry::Vec2& point);
+    [[nodiscard]] std::span<const core::snap::TrackedPoint> trackingPoints() const noexcept;
 
     void panByScreenDelta(double dx, double dy);
     void zoomExtents();
@@ -109,6 +119,8 @@ signals:
     void canvasContextMenuRequested(const QPoint& globalPos);
     void dynamicCommandSubmitted(const QString& commandText);
     void consoleMessageRequested(const QString& message);
+    /// The set of selected objects changed (emitted before the next repaint).
+    void selectionChanged();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -206,6 +218,7 @@ private:
     std::unique_ptr<tools::Tool> tool_{};
     tools::ToolSettings toolSettings_{};
     bool awaitingToolSelection_{false};
+    std::uint64_t reportedSelectionRevision_{0};
 
     core::model::SelectionSet selection_{};
 
@@ -235,6 +248,13 @@ private:
     core::snap::SnapResult currentSnap_{};
     bool polarTrackingEnabled_{true};
     double polarStepDegrees_{90.0};
+    core::snap::TrackingPoints trackingPoints_{};
+    std::optional<core::snap::TrackingHit> trackingHit_{};
+    bool objectTrackingEnabled_{true};
+    QTimer* acquireTimer_{nullptr};
+    std::optional<core::geometry::Vec2> pendingAcquire_{};
+    void drawObjectTracking(QPainter& painter) const;
+    void updateTracking(const core::geometry::Vec2& rawWorld, double apertureWorld);
     mutable bool polarGuideActive_{false};
     mutable double polarGuideAngleDeg_{0.0};
     mutable core::geometry::Vec2 polarGuideBaseWorld_{};

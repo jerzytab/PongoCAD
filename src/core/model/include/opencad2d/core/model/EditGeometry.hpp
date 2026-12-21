@@ -96,4 +96,40 @@ struct JoinedChain {
     double tolerance = 1e-6
 );
 
+/// FILLET of any two of line, arc and circle. Lines and arcs are trimmed or
+/// extended to the tangent points, keeping the picked side; a circle is left
+/// whole (as in AutoCAD). Radius 0 meets the two at their crossing.
+struct CurveCornerEdit {
+    EntityGeometry first;
+    EntityGeometry second;
+    std::optional<EntityGeometry> bridge;
+};
+
+[[nodiscard]] std::expected<CurveCornerEdit, EditError> filletCurves(
+    const EntityGeometry& first,
+    const geometry::Vec2& firstPick,
+    const EntityGeometry& second,
+    const geometry::Vec2& secondPick,
+    double radius
+);
+
+/// FILLET / CHAMFER option "Polilinia": every corner between two straight
+/// segments that has room for it. `corners` = how many were changed.
+struct PolylineCornerResult {
+    geometry::Polyline polyline;
+    std::size_t corners{0};
+    std::size_t skipped{0}; ///< corners too short for the radius / distances
+};
+
+[[nodiscard]] std::expected<PolylineCornerResult, EditError> filletPolyline(
+    const geometry::Polyline& polyline,
+    double radius
+);
+
+[[nodiscard]] std::expected<PolylineCornerResult, EditError> chamferPolyline(
+    const geometry::Polyline& polyline,
+    double firstDistance,
+    double secondDistance
+);
+
 } // namespace opencad2d::core::model

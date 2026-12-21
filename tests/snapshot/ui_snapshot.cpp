@@ -5,6 +5,12 @@
 
 #include <opencad2d/ui/CadIcons.hpp>
 #include <opencad2d/ui/MainWindow.hpp>
+#include <opencad2d/ui/CanvasWidget.hpp>
+#include <opencad2d/ui/PropertiesPanel.hpp>
+#include <opencad2d/core/commands/Command.hpp>
+#include <opencad2d/core/model/Document.hpp>
+#include <opencad2d/tools/EntityProperties.hpp>
+#include <QMouseEvent>
 #include <opencad2d/ui/Theme.hpp>
 
 #include <QToolButton>
@@ -114,7 +120,37 @@ int main(int argc, char* argv[]) {
     const bool okIcons = iconSheet().save(out.filePath(QStringLiteral("icons.png")))
         && iconSheetZoomed().save(out.filePath(QStringLiteral("icons_x4.png")));
 
-    std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\n", okWindow ? "ok" : "FAILED",
-                okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons ? 0 : 1;
+    // Stage 6: the WŁAŚCIWOŚCI palette for a circle, and OTRACK on a canvas.
+    namespace geo = opencad2d::core::geometry;
+    opencad2d::core::model::Document doc;
+    opencad2d::core::commands::UndoStack undo;
+    const auto circle = doc.addEntity(geo::Circle{{60.0, 40.0}, 15.0});
+    doc.addEntity(geo::LineSegment{{0.0, 0.0}, {40.0, 20.0}});
+    opencad2d::ui::PropertiesPanel panel;
+    panel.resize(300, 420);
+    panel.show();
+    const std::vector ids{circle};
+    panel.showSheet(doc, opencad2d::tools::describeSelection(doc, ids));
+    settle();
+    const bool okPanel = panel.grab().save(out.filePath(QStringLiteral("properties.png")));
+
+    opencad2d::ui::CanvasWidget canvas;
+    canvas.setDocumentAndUndoStack(&doc, &undo);
+    canvas.resize(800, 500);
+    canvas.show();
+    settle();
+    canvas.zoomExtents();
+    canvas.startDrawTool(opencad2d::tools::ToolKind::Line);
+    canvas.acquireTrackingPoint({40.0, 20.0});
+    canvas.acquireTrackingPoint({60.0, 40.0});
+    const QPointF target = canvas.worldToScreen({80.0, 40.0}) + QPointF{2.0, 3.0};
+    QMouseEvent move{QEvent::MouseMove, target, canvas.mapToGlobal(target), Qt::NoButton, Qt::NoButton, Qt::NoModifier};
+    QApplication::sendEvent(&canvas, &move);
+    settle();
+    const bool okTracking = canvas.grab().save(out.filePath(QStringLiteral("tracking.png")));
+
+    std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
+                okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
+                okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
+    return okWindow && okStart && okIcons && okPanel && okTracking ? 0 : 1;
 }

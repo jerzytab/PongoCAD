@@ -122,6 +122,7 @@ void MainWindow::replaceDocument(core::model::Document document, std::optional<s
     autosavedRevision_ = savedRevision_;
     if (canvasWidget_) {
         canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
+        refreshPropertiesPanel();
         canvasWidget_->zoomExtents();
     }
     switchToDrawingTab(0);

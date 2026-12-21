@@ -2,6 +2,7 @@ add_library(opencad2d_tools STATIC
     src/CommandCatalog.cpp
     src/BuiltinTools.hpp
     src/DrawTools.cpp
+    src/EntityProperties.cpp
     src/EditTools.cpp
     src/ModifyTools.cpp
     src/Tool.cpp

@@ -388,13 +388,41 @@ TEST_CASE("FILLET (ZAOKRAGL) uses the radius typed after the P option", "[tools]
     CHECK(hasLine(host.doc, {0, 3}, {0, 10}));
 }
 
-TEST_CASE("FILLET (ZAOKRAGL) works on lines only for now", "[tools][edit]") {
+TEST_CASE("FILLET (ZAOKRAGL) sends polylines to the Polilinia option", "[tools][edit]") {
     FakeHost host;
-    host.doc.addEntity(geo::Circle{geo::Vec2{0.0, 0.0}, 5.0});
+    host.doc.addEntity(geo::Polyline::makeRectangle(geo::Vec2{0.0, 0.0}, geo::Vec2{10.0, 5.0}));
     auto tool = started(ToolKind::Fillet, host);
     tool->onPoint(host, {5.0, 0.0});
-    CHECK(host.prompts.back().find("linie") != std::string::npos);
+    CHECK(host.prompts.back().find("Polilinia") != std::string::npos);
     CHECK_FALSE(tool->isFinished());
+}
+
+TEST_CASE("FILLET (ZAOKRAGL) rounds a line into an arc", "[tools][edit]") {
+    FakeHost host;
+    addLine(host, -10, 0, 10, 0);
+    host.doc.addEntity(geo::Arc{geo::Vec2{0.0, 0.0}, 5.0, geo::Angle::fromDegrees(0), geo::Angle::fromDegrees(180)});
+    host.toolSettings.filletRadius = 1.0;
+    auto tool = started(ToolKind::Fillet, host);
+    tool->onPoint(host, {8.0, 0.0});
+    tool->onPoint(host, {0.0, 5.0});
+    CHECK(tool->isFinished());
+    CHECK(countOf(host.doc, 2) == 2); // the kept arc and the fillet
+    CHECK(countOf(host.doc, 0) == 1);
+}
+
+TEST_CASE("FILLET (ZAOKRAGL) option L rounds all corners of a polyline", "[tools][edit]") {
+    FakeHost host;
+    host.doc.addEntity(geo::Polyline::makeRectangle(geo::Vec2{0.0, 0.0}, geo::Vec2{10.0, 5.0}));
+    host.toolSettings.filletRadius = 1.0;
+    auto tool = started(ToolKind::Fillet, host);
+    CHECK(tool->onKeyword(host, "L"));
+    tool->onPoint(host, {5.0, 0.0});
+    CHECK(tool->isFinished());
+    REQUIRE(host.doc.entityCount() == 1);
+    const auto& poly = std::get<geo::Polyline>(host.doc.entities().front().geometry);
+    CHECK(poly.vertices.size() == 8);
+    host.undo.undo(host.doc);
+    CHECK(std::get<geo::Polyline>(host.doc.entities().front().geometry).vertices.size() == 4);
 }
 
 TEST_CASE("FAZUJ takes two distances after the O option", "[tools][edit]") {

@@ -16,6 +16,7 @@
 #include <QPolygonF>
 #include <QResizeEvent>
 #include <QStringList>
+#include <QTimer>
 #include <QWheelEvent>
 #include <algorithm>
 #include <cmath>
@@ -102,6 +103,17 @@ CanvasWidget::CanvasWidget(QWidget* parent)
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setCursor(Qt::BlankCursor);
+
+    // Resting on an OSNAP point for half a second acquires it for tracking.
+    acquireTimer_ = new QTimer{this};
+    acquireTimer_->setSingleShot(true);
+    acquireTimer_->setInterval(500);
+    connect(acquireTimer_, &QTimer::timeout, this, [this] {
+        if (pendingAcquire_) {
+            acquireTrackingPoint(*pendingAcquire_);
+            update();
+        }
+    });
 }
 
 core::geometry::Vec2 CanvasWidget::screenToWorld(const QPointF& screenPos) const noexcept {
@@ -428,6 +440,7 @@ void CanvasWidget::updateActiveSnap() {
         refPt,
         minorStepWorld
     );
+    updateTracking(rawWorld, apertureWorld);
 }
 
 /// Gives the active tool access to the document, undo stack, selection and
@@ -488,6 +501,8 @@ void CanvasWidget::withActiveTool(const std::function<void(tools::Tool&, tools::
 
 void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
     pruneInvalidSelections();
+    trackingPoints_.clear();
+    trackingHit_.reset();
     tool_.reset();
     awaitingToolSelection_ = false;
     activeGrip_.reset();
@@ -562,6 +577,9 @@ core::geometry::Vec2 CanvasWidget::effectiveTargetWorldPoint() const noexcept {
         currentSnap_.isValid() &&
         currentSnap_.type != core::snap::SnapType::Grid) {
         return currentSnap_.point;
+    }
+    if (isPointAcquisitionActive() && trackingHit_) {
+        return trackingHit_->point;
     }
 
     core::geometry::Vec2 rawWorld = screenToWorld(currentMousePos_);
@@ -1211,6 +1229,90 @@ void CanvasWidget::leaveEvent(QEvent* event) {
     hoveringViewCube_ = false;
     update();
     QWidget::leaveEvent(event);
+}
+
+} // namespace opencad2d::ui
+
+namespace opencad2d::ui {
+
+void CanvasWidget::setSelection(std::span<const core::model::EntityId> ids) {
+    selection_.clear();
+    if (document_) {
+        for (const auto id : ids) {
+            if (document_->findEntity(id) != nullptr) {
+                selection_.add(id);
+            }
+        }
+    }
+    hoveredGrip_.reset();
+    activeGrip_.reset();
+    update();
+}
+
+} // namespace opencad2d::ui
+
+// --- Object snap tracking and Extension (stage 6) ---------------------------
+
+namespace opencad2d::ui {
+
+bool CanvasWidget::isObjectTrackingEnabled() const noexcept {
+    return objectTrackingEnabled_;
+}
+
+void CanvasWidget::setObjectTrackingEnabled(bool enabled) {
+    objectTrackingEnabled_ = enabled;
+    if (!enabled && !snapEngine_.settings().extension) {
+        trackingPoints_.clear();
+    }
+    updateActiveSnap();
+    update();
+}
+
+std::span<const core::snap::TrackedPoint> CanvasWidget::trackingPoints() const noexcept {
+    return trackingPoints_.points();
+}
+
+void CanvasWidget::acquireTrackingPoint(const core::geometry::Vec2& point) {
+    const double tolerance = viewport_.pixelsPerUnit() > 0.0 ? viewport_.pixelsToWorld(1.0) : 1e-6;
+    core::snap::TrackedPoint tracked{point, {}};
+    if (document_) {
+        tracked.extensions = core::snap::extensionDirectionsAt(*document_, point, tolerance);
+    }
+    trackingPoints_.toggle(tracked, tolerance);
+    pendingAcquire_.reset();
+}
+
+void CanvasWidget::updateTracking(const core::geometry::Vec2& rawWorld, double apertureWorld) {
+    trackingHit_.reset();
+    const auto& settings = snapEngine_.settings();
+    const bool acquiring = snapEngine_.isEnabled() && (objectTrackingEnabled_ || settings.extension);
+    if (!acquiring) {
+        acquireTimer_->stop();
+        pendingAcquire_.reset();
+        return;
+    }
+
+    // Resting on an exact OSNAP point starts (or keeps) the acquire timer.
+    const bool exact = currentSnap_.isValid() && currentSnap_.type != core::snap::SnapType::Grid
+        && currentSnap_.type != core::snap::SnapType::Nearest;
+    if (exact) {
+        if (!pendingAcquire_ || pendingAcquire_->distanceTo(currentSnap_.point) > 1e-9) {
+            pendingAcquire_ = currentSnap_.point;
+            acquireTimer_->start();
+        }
+        return; // the OSNAP point itself wins over tracking
+    }
+    acquireTimer_->stop();
+    pendingAcquire_.reset();
+
+    if (trackingPoints_.empty()) {
+        return;
+    }
+    core::snap::TrackingOptions options;
+    options.alignment = objectTrackingEnabled_;
+    options.extension = settings.extension;
+    options.polarStepDegrees = polarTrackingEnabled_ ? polarStepDegrees_ : 0.0;
+    trackingHit_ = core::snap::findTracking(trackingPoints_.points(), rawWorld, apertureWorld, options);
 }
 
 } // namespace opencad2d::ui

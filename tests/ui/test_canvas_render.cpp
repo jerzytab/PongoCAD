@@ -141,3 +141,21 @@ TEST_CASE("Replacing the document forgets the old selection and tool", "[ui][ren
     CHECK(canvas.canvas.selectedEntityIds().empty());
     CHECK(canvas.canvas.activeDrawTool() == opencad2d::ui::ActiveDrawTool::None);
 }
+
+TEST_CASE("Acquired tracking points carry line extensions and clear per command", "[ui][tracking]") {
+    Fixture f;
+    TestCanvas t{f.doc, f.undo};
+    t.canvas.acquireTrackingPoint({100.0, 50.0}); // end of the line
+    REQUIRE(t.canvas.trackingPoints().size() == 1);
+    REQUIRE(t.canvas.trackingPoints().front().extensions.size() == 1);
+    const auto dir = t.canvas.trackingPoints().front().extensions.front();
+    CHECK(geo::areClose(dir, geo::Vec2{100.0, 50.0}.normalized(), 1e-9));
+
+    t.canvas.acquireTrackingPoint({100.0, 50.0}); // resting again releases it
+    CHECK(t.canvas.trackingPoints().empty());
+
+    t.canvas.acquireTrackingPoint({40.0, 20.0});
+    t.canvas.startDrawTool(opencad2d::tools::ToolKind::Line);
+    CHECK(t.canvas.trackingPoints().empty());
+    t.canvas.cancelActiveTool();
+}

@@ -308,3 +308,90 @@ TEST_CASE("JOIN merges arcs of one circle into one arc", "[model][edit][join]") 
     CHECK(samePoint(arc.startPoint(), {5, 0}));
     CHECK(geo::isClose(arc.sweepAngle().radians(), geo::Angle::fromDegrees(200).radians(), 1e-9));
 }
+
+// --- FILLET of arcs and circles, polyline corners ---------------------------
+
+TEST_CASE("FILLET joins a line and an arc with a tangent arc", "[model][edit][fillet]") {
+    // Upper half circle r = 5 crossing the X axis at (±5, 0).
+    const geo::Arc arc{{0, 0}, 5, geo::Angle::fromDegrees(0), geo::Angle::fromDegrees(180)};
+    const auto result = filletCurves(line(-10, 0, 10, 0), {8, 0}, arc, {2.5, 4.33}, 1.0);
+    REQUIRE(result.has_value());
+
+    const double cx = std::sqrt(35.0); // centre (cx, 1): 1 above the line, 6 from the origin
+    CHECK(lineIs(result->first, {cx, 0}, {10, 0}));
+    const auto& kept = as<geo::Arc>(result->second);
+    CHECK(samePoint(kept.startPoint(), Vec2{cx, 1.0} * (5.0 / 6.0)));
+    CHECK(samePoint(kept.endPoint(), {-5, 0}));
+
+    REQUIRE(result->bridge.has_value());
+    const auto& fillet = as<geo::Arc>(*result->bridge);
+    CHECK(samePoint(fillet.center, {cx, 1}));
+    CHECK(geo::isClose(fillet.radius, 1.0));
+    CHECK(fillet.sweepAngle().radians() < geo::kPi);
+}
+
+TEST_CASE("FILLET of two lines through filletCurves matches filletLines", "[model][edit][fillet]") {
+    const auto result = filletCurves(line(2, 0, 10, 0), {8, 0}, line(0, 3, 0, 10), {0, 8}, 2.0);
+    REQUIRE(result.has_value());
+    CHECK(lineIs(result->first, {2, 0}, {10, 0}));
+    CHECK(lineIs(result->second, {0, 2}, {0, 10}));
+    CHECK(samePoint(as<geo::Arc>(*result->bridge).center, {2, 2}));
+}
+
+TEST_CASE("FILLET keeps a circle whole", "[model][edit][fillet]") {
+    const auto result = filletCurves(geo::Circle{{0, 0}, 5}, {4, 3}, line(-10, -6, 10, -6), {3, -6}, 1.0);
+    REQUIRE(result.has_value());
+    CHECK(std::holds_alternative<geo::Circle>(result->first));
+    REQUIRE(result->bridge.has_value());
+    const auto& fillet = as<geo::Arc>(*result->bridge);
+    // Tangent to the line (1 above it) and outside the circle (6 from its centre).
+    CHECK(geo::isClose(fillet.center.y, -5.0, 1e-9));
+    CHECK(geo::isClose(fillet.center.length(), 6.0, 1e-9));
+}
+
+TEST_CASE("FILLET with radius 0 meets a line and an arc at their crossing", "[model][edit][fillet]") {
+    const geo::Arc arc{{0, 0}, 5, geo::Angle::fromDegrees(30), geo::Angle::fromDegrees(150)};
+    // The line stops short of the arc; the arc must be extended down to it.
+    const auto result = filletCurves(line(8, 0, 20, 0), {15, 0}, arc, {0, 5}, 0.0);
+    REQUIRE(result.has_value());
+    CHECK(lineIs(result->first, {5, 0}, {20, 0}));
+    const auto& kept = as<geo::Arc>(result->second);
+    CHECK(samePoint(kept.startPoint(), {5, 0}));
+    CHECK_FALSE(result->bridge.has_value());
+}
+
+TEST_CASE("FILLET of a polyline rounds every corner", "[model][edit][fillet]") {
+    const auto square = geo::Polyline::makeRectangle({0, 0}, {10, 5});
+    const auto result = filletPolyline(square, 1.0);
+    REQUIRE(result.has_value());
+    CHECK(result->corners == 4);
+    const auto& rounded = result->polyline;
+    CHECK(rounded.closed);
+    REQUIRE(rounded.vertices.size() == 8);
+    int arcs = 0;
+    for (const auto& v : rounded.vertices) {
+        if (!geo::isZero(v.bulge)) {
+            ++arcs;
+            CHECK(geo::isClose(std::abs(v.bulge), std::tan(geo::kPi / 8.0), 1e-9));
+        }
+    }
+    CHECK(arcs == 4);
+
+    // A radius that does not fit leaves the corners alone.
+    const auto tooBig = filletPolyline(square, 6.0);
+    REQUIRE(tooBig.has_value());
+    CHECK(tooBig->corners == 0);
+    CHECK(tooBig->skipped == 4);
+}
+
+TEST_CASE("CHAMFER of an open polyline bevels its inner corner", "[model][edit][chamfer]") {
+    geo::Polyline poly;
+    poly.vertices = {{{0, 10}}, {{0, 0}}, {{10, 0}}};
+    const auto result = chamferPolyline(poly, 2.0, 3.0);
+    REQUIRE(result.has_value());
+    CHECK(result->corners == 1);
+    const auto& cut = result->polyline;
+    REQUIRE(cut.vertices.size() == 4);
+    CHECK(samePoint(cut.vertices[1].position, {0, 2}));
+    CHECK(samePoint(cut.vertices[2].position, {3, 0}));
+}

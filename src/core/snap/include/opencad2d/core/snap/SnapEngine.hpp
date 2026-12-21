@@ -36,10 +36,11 @@ struct SnapSettings {
     bool tangent{false};
     bool nearest{false};
 
-    // Kept so the OSNAP menu has one source of truth; SnapEngine does not
-    // find these yet.
-    bool node{false};
+    // Extension is found by core/snap/Tracking (from acquired points).
     bool extension{true};
+    // Not found yet (not in the OSNAP menu): node, insertion, apparent
+    // intersection, parallel.
+    bool node{false};
     bool insertion{false};
     bool apparentIntersection{false};
     bool parallel{false};

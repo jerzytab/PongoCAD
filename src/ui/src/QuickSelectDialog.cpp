@@ -1,0 +1,114 @@
+#include <opencad2d/ui/QuickSelectDialog.hpp>
+
+#include <opencad2d/ui/CadIcons.hpp>
+
+#include "MainWindowShared.hpp"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QPushButton>
+#include <QVBoxLayout>
+
+namespace opencad2d::ui {
+
+namespace {
+
+QComboBox* makeOperatorCombo(QWidget* parent) {
+    auto* combo = new QComboBox{parent};
+    combo->addItem(QStringLiteral("="));
+    combo->addItem(QStringLiteral("≠"));
+    combo->setFixedWidth(52);
+    return combo;
+}
+
+QWidget* pair(QWidget* parent, QWidget* op, QWidget* value) {
+    auto* row = new QWidget{parent};
+    auto* layout = new QHBoxLayout{row};
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(op);
+    layout->addWidget(value, 1);
+    return row;
+}
+
+} // namespace
+
+QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool hasSelection, QWidget* parent)
+    : QDialog{parent} {
+    setWindowTitle(QStringLiteral("Szybki wybór"));
+    setMinimumWidth(380);
+
+    auto* layout = new QVBoxLayout{this};
+    auto* form = new QFormLayout;
+    layout->addLayout(form);
+
+    type_ = new QComboBox{this};
+    type_->setObjectName(QStringLiteral("qselectType"));
+    type_->addItem(QStringLiteral("Wszystkie obiekty"), static_cast<int>(tools::QuickSelectType::Any));
+    type_->addItem(QStringLiteral("Linia"), static_cast<int>(tools::QuickSelectType::Line));
+    type_->addItem(QStringLiteral("Okrąg"), static_cast<int>(tools::QuickSelectType::Circle));
+    type_->addItem(QStringLiteral("Łuk"), static_cast<int>(tools::QuickSelectType::Arc));
+    type_->addItem(QStringLiteral("Polilinia"), static_cast<int>(tools::QuickSelectType::Polyline));
+    form->addRow(QStringLiteral("Typ obiektu:"), type_);
+
+    layerOp_ = makeOperatorCombo(this);
+    layer_ = new QComboBox{this};
+    layer_->setObjectName(QStringLiteral("qselectLayer"));
+    layer_->addItem(QStringLiteral("Dowolna"));
+    for (const auto& layer : document.layers()) {
+        layer_->addItem(
+            CadIcons::colorSwatchIcon(QColor{layer.color.r, layer.color.g, layer.color.b}),
+            QString::fromStdString(layer.name),
+            QVariant::fromValue(layer.id.value)
+        );
+    }
+    form->addRow(QStringLiteral("Warstwa:"), pair(this, layerOp_, layer_));
+
+    colorOp_ = makeOperatorCombo(this);
+    color_ = new QComboBox{this};
+    color_->setObjectName(QStringLiteral("qselectColor"));
+    color_->addItem(QStringLiteral("Dowolny"));
+    const QStringList colorNames{
+        QStringLiteral("JakWarstwa"), QStringLiteral("JakBlok"),    QStringLiteral("1 Czerwony"),
+        QStringLiteral("2 Żółty"),    QStringLiteral("3 Zielony"),  QStringLiteral("4 Cyjan"),
+        QStringLiteral("5 Niebieski"), QStringLiteral("6 Magenta"), QStringLiteral("7 Biały"),
+    };
+    for (int i = 0; i < colorNames.size(); ++i) {
+        if (i == 1) {
+            continue; // JakBlok: no blocks yet
+        }
+        const auto rgb = colorForComboIndex(i);
+        color_->addItem(CadIcons::colorSwatchIcon(QColor{rgb.r, rgb.g, rgb.b}), colorNames[i], i);
+    }
+    form->addRow(QStringLiteral("Kolor:"), pair(this, colorOp_, color_));
+
+    withinSelection_ = new QCheckBox{QStringLiteral("Szukaj tylko w bieżącym wyborze"), this};
+    withinSelection_->setEnabled(hasSelection);
+    layout->addWidget(withinSelection_);
+
+    auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
+    buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("Wybierz"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("Anuluj"));
+    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    layout->addWidget(buttons);
+}
+
+tools::QuickSelectQuery QuickSelectDialog::query() const {
+    tools::QuickSelectQuery q;
+    q.type = static_cast<tools::QuickSelectType>(type_->currentData().toInt());
+    if (const QVariant data = layer_->currentData(); data.isValid()) {
+        q.layer = core::model::LayerId{data.value<std::uint64_t>()};
+        q.layerNot = layerOp_->currentIndex() == 1;
+    }
+    if (const QVariant data = color_->currentData(); data.isValid()) {
+        q.color = colorForComboIndex(data.toInt());
+        q.colorNot = colorOp_->currentIndex() == 1;
+    }
+    q.withinSelection = withinSelection_->isEnabled() && withinSelection_->isChecked();
+    return q;
+}
+
+} // namespace opencad2d::ui

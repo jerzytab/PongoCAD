@@ -33,6 +33,7 @@ namespace opencad2d::ui {
 
 class CanvasWidget;
 class CommandLineDock;
+class PropertiesPanel;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -85,6 +86,7 @@ private:
     void setupRightModifyToolbar();
     void setupCentralWorkspace();
     void setupCommandDock();
+    void setupPropertiesPanel();
     void setupStatusBar();
 
     [[nodiscard]] QWidget* createStartPageWidget(QWidget* parent);
@@ -118,6 +120,11 @@ private:
     void bindCommand(QAction* action, const QString& commandName);
     void bindCommand(QAbstractButton* button, const QString& commandName);
     void openLayerManager();
+    void openQuickSelect();
+    void togglePropertiesPanel();
+    /// Shows the current selection in WŁAŚCIWOŚCI on the next event-loop turn
+    /// (one rebuild for a burst of changes; never inside an editor callback).
+    void refreshPropertiesPanel();
 
     // Files (MainWindowFile.cpp)
     void registerFileCommands();
@@ -183,6 +190,8 @@ private:
     std::unordered_map<std::string, std::function<void()>> commandHandlers_{};
     CanvasWidget* canvasWidget_{nullptr};
     CommandLineDock* commandDock_{nullptr};
+    PropertiesPanel* propertiesPanel_{nullptr};
+    bool propertiesRefreshQueued_{false};
     QLabel* coordsLabel_{nullptr};
     QToolButton* appLogoButton_{nullptr};
     QToolButton* helpDropdownButton_{nullptr};
@@ -265,7 +274,7 @@ private:
     bool sbShowOrtho_{true};
     bool sbShowPolar_{true};
     bool sbShowIsoDraft_{false}; // not implemented yet
-    bool sbShowOTrack_{false}; // not implemented yet
+    bool sbShowOTrack_{true};
     bool sbShowOSnap2D_{true};
     bool sbShowLineweight_{false};
     bool sbShowTransparency_{false};

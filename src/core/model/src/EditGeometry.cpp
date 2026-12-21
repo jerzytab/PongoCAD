@@ -747,4 +747,285 @@ std::vector<JoinedChain> joinGeometries(std::span<const EntityGeometry> pieces, 
     return out;
 }
 
+// --- FILLET of arcs and circles ---------------------------------------------
+
+namespace {
+
+/// A curve FILLET can work on: its carrier (infinite line or full circle).
+struct Carrier {
+    bool isLine{true};
+    Vec2 a;          // line: two points on it
+    Vec2 b;
+    Vec2 center;     // circle
+    double radius{}; // circle
+};
+
+std::optional<Carrier> carrierOf(const EntityGeometry& g) {
+    if (const auto* l = std::get_if<geo::LineSegment>(&g)) {
+        if (l->length() <= kLengthEps) {
+            return std::nullopt;
+        }
+        return Carrier{true, l->start, l->end, {}, 0.0};
+    }
+    if (const auto* a = std::get_if<geo::Arc>(&g)) {
+        return Carrier{false, {}, {}, a->center, a->radius};
+    }
+    if (const auto* c = std::get_if<geo::Circle>(&g)) {
+        return Carrier{false, {}, {}, c->center, c->radius};
+    }
+    return std::nullopt;
+}
+
+/// Carriers at distance `d` from `c` (both sides of a line; r ± d for a circle).
+std::vector<Carrier> offsetsOf(const Carrier& c, double d) {
+    if (c.isLine) {
+        const Vec2 n = (c.b - c.a).perpCcw().normalized() * d;
+        return {Carrier{true, c.a + n, c.b + n, {}, 0.0}, Carrier{true, c.a - n, c.b - n, {}, 0.0}};
+    }
+    std::vector<Carrier> out{Carrier{false, {}, {}, c.center, c.radius + d}};
+    if (c.radius - d > kLengthEps) {
+        out.push_back(Carrier{false, {}, {}, c.center, c.radius - d});
+    }
+    return out;
+}
+
+std::vector<Vec2> meet(const Carrier& p, const Carrier& q) {
+    if (p.isLine && q.isLine) {
+        const auto hit = geo::intersectInfiniteLines(p.a, p.b, q.a, q.b);
+        return hit ? std::vector<Vec2>{*hit} : std::vector<Vec2>{};
+    }
+    if (p.isLine) {
+        return geo::intersectLineCircle(p.a, p.b, geo::Circle{q.center, q.radius});
+    }
+    if (q.isLine) {
+        return geo::intersectLineCircle(q.a, q.b, geo::Circle{p.center, p.radius});
+    }
+    return geo::intersectCircleCircle(geo::Circle{p.center, p.radius}, geo::Circle{q.center, q.radius});
+}
+
+/// The point of the carrier nearest to p.
+Vec2 footOn(const Carrier& c, const Vec2& p) {
+    if (c.isLine) {
+        return geo::lerp(c.a, c.b, geo::LineSegment{c.a, c.b}.projectParameter(p));
+    }
+    const Vec2 dir = p - c.center;
+    return c.center + (dir.length() <= kLengthEps ? Vec2{c.radius, 0.0} : dir.normalized() * c.radius);
+}
+
+/// The curve cut (or extended) at `t`, keeping the part on the pick's side.
+/// Circles are kept whole.
+EntityGeometry keepSide(const EntityGeometry& g, const Vec2& t, const Vec2& pick) {
+    if (const auto* l = std::get_if<geo::LineSegment>(&g)) {
+        const double tt = l->projectParameter(t);
+        const double tp = l->projectParameter(pick);
+        return tp >= tt ? geo::LineSegment{t, l->end} : geo::LineSegment{l->start, t};
+    }
+    if (const auto* a = std::get_if<geo::Arc>(&g)) {
+        const double total = a->sweepAngle().radians();
+        const Angle at = (t - a->center).angle();
+        double st = geo::ccwSweepRadians(a->startAngle, at);
+        if (st > total + 1e-9) {
+            // Off the arc: past its end or before its start, whichever is nearer.
+            st = (st - total) <= (geo::kTwoPi - st) ? st : st - geo::kTwoPi;
+        }
+        double sp = geo::ccwSweepRadians(a->startAngle, (pick - a->center).angle());
+        if (sp > total + 1e-9) {
+            sp = (sp - total) <= (geo::kTwoPi - sp) ? total : 0.0;
+        }
+        return sp >= st ? geo::Arc{a->center, a->radius, at, a->endAngle}
+                        : geo::Arc{a->center, a->radius, a->startAngle, at};
+    }
+    return g;
+}
+
+/// The shorter arc of the circle (c, r) between p and q.
+geo::Arc shortArc(const Vec2& c, double r, const Vec2& p, const Vec2& q) {
+    const Angle ap = (p - c).angle();
+    const Angle aq = (q - c).angle();
+    return geo::ccwSweepRadians(ap, aq) <= geo::kPi ? geo::Arc{c, r, ap, aq} : geo::Arc{c, r, aq, ap};
+}
+
+} // namespace
+
+std::expected<CurveCornerEdit, EditError> filletCurves(
+    const EntityGeometry& first,
+    const Vec2& firstPick,
+    const EntityGeometry& second,
+    const Vec2& secondPick,
+    double radius
+) {
+    if (radius < 0.0) {
+        return fail("Promień nie może być ujemny.");
+    }
+    const auto* l1 = std::get_if<geo::LineSegment>(&first);
+    const auto* l2 = std::get_if<geo::LineSegment>(&second);
+    if (l1 != nullptr && l2 != nullptr) {
+        auto lines = filletLines(*l1, firstPick, *l2, secondPick, radius);
+        if (!lines) {
+            return std::unexpected{lines.error()};
+        }
+        return CurveCornerEdit{lines->first, lines->second, lines->bridge};
+    }
+    const auto c1 = carrierOf(first);
+    const auto c2 = carrierOf(second);
+    if (!c1 || !c2) {
+        return fail("ZAOKRĄGL działa na linie, łuki i okręgi.");
+    }
+
+    struct Candidate {
+        Vec2 center;
+        Vec2 t1;
+        Vec2 t2;
+        double score;
+    };
+    std::optional<Candidate> best;
+    const auto consider = [&](const Vec2& center, const Vec2& t1, const Vec2& t2) {
+        const double score = t1.distanceTo(firstPick) + t2.distanceTo(secondPick);
+        if (!best || score < best->score) {
+            best = Candidate{center, t1, t2, score};
+        }
+    };
+    if (geo::isZero(radius)) {
+        for (const auto& p : meet(*c1, *c2)) {
+            consider(p, p, p);
+        }
+    } else {
+        for (const auto& o1 : offsetsOf(*c1, radius)) {
+            for (const auto& o2 : offsetsOf(*c2, radius)) {
+                for (const auto& center : meet(o1, o2)) {
+                    consider(center, footOn(*c1, center), footOn(*c2, center));
+                }
+            }
+        }
+    }
+    if (!best) {
+        return fail(geo::isZero(radius) ? "Te obiekty nigdzie się nie spotykają." : "Promień jest za duży dla tych obiektów.");
+    }
+    CurveCornerEdit edit{keepSide(first, best->t1, firstPick), keepSide(second, best->t2, secondPick), std::nullopt};
+    if (!geo::isZero(radius)) {
+        edit.bridge = shortArc(best->center, radius, best->t1, best->t2);
+    }
+    return edit;
+}
+
+// --- Polyline corners -------------------------------------------------------
+
+namespace {
+
+/// Shared walk over the corners of a polyline. `corner` gets the corner point,
+/// unit directions back along the incoming and forward along the outgoing
+/// segment, and returns how far it cuts back on each (nullopt: leave it).
+struct CornerCut {
+    double back;     // along the incoming segment
+    double forward;  // along the outgoing segment
+    double bulge;    // of the new piece between the two cut points
+};
+
+template <typename CornerFn>
+PolylineCornerResult cutCorners(const geo::Polyline& poly, CornerFn corner) {
+    const std::size_t n = poly.vertices.size();
+    PolylineCornerResult result{poly, 0, 0};
+    if (n < 3) {
+        return result;
+    }
+    const std::size_t segments = poly.segmentCount();
+    std::vector<double> consumed(segments, 0.0);
+    std::vector<std::optional<CornerCut>> cuts(n);
+
+    for (std::size_t i = 0; i < n; ++i) {
+        if (!poly.closed && (i == 0 || i == n - 1)) {
+            continue;
+        }
+        const std::size_t prev = (i + n - 1) % n;
+        const std::size_t next = (i + 1) % n;
+        const std::size_t segIn = prev;  // segment prev -> i
+        const std::size_t segOut = i;    // segment i -> next
+        if (!geo::isZero(poly.vertices[prev].bulge) || !geo::isZero(poly.vertices[i].bulge)) {
+            continue; // only between straight segments
+        }
+        const Vec2 p = poly.vertices[i].position;
+        const Vec2 back = poly.vertices[prev].position - p;
+        const Vec2 forward = poly.vertices[next].position - p;
+        const double lengthIn = back.length();
+        const double lengthOut = forward.length();
+        if (lengthIn <= kLengthEps || lengthOut <= kLengthEps) {
+            continue;
+        }
+        const auto cut = corner(back / lengthIn, forward / lengthOut);
+        if (!cut) {
+            continue; // collinear: no corner
+        }
+        if (consumed[segIn] + cut->back > lengthIn + kLengthEps
+            || consumed[segOut] + cut->forward > lengthOut + kLengthEps) {
+            ++result.skipped;
+            continue;
+        }
+        consumed[segIn] += cut->back;
+        consumed[segOut] += cut->forward;
+        cuts[i] = cut;
+        ++result.corners;
+    }
+
+    geo::Polyline out;
+    out.closed = poly.closed;
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto& v = poly.vertices[i];
+        if (!cuts[i]) {
+            out.vertices.push_back(v);
+            continue;
+        }
+        const Vec2 p = v.position;
+        const Vec2 prevPos = poly.vertices[(i + n - 1) % n].position;
+        const Vec2 nextPos = poly.vertices[(i + 1) % n].position;
+        const Vec2 in = p + (prevPos - p).normalized() * cuts[i]->back;
+        const Vec2 outPoint = p + (nextPos - p).normalized() * cuts[i]->forward;
+        if (in.distanceTo(outPoint) <= kLengthEps) {
+            out.vertices.push_back(v);
+            continue;
+        }
+        out.vertices.emplace_back(in, cuts[i]->bulge);
+        out.vertices.emplace_back(outPoint, v.bulge);
+    }
+    result.polyline = std::move(out);
+    return result;
+}
+
+} // namespace
+
+std::expected<PolylineCornerResult, EditError> filletPolyline(const geo::Polyline& polyline, double radius) {
+    if (radius < 0.0) {
+        return fail("Promień nie może być ujemny.");
+    }
+    if (geo::isZero(radius)) {
+        return PolylineCornerResult{polyline, 0, 0};
+    }
+    return cutCorners(polyline, [radius](const Vec2& back, const Vec2& forward) -> std::optional<CornerCut> {
+        const double phi = std::acos(std::clamp(back.dot(forward), -1.0, 1.0)); // interior angle
+        if (phi <= 1e-9 || phi >= geo::kPi - 1e-9) {
+            return std::nullopt;
+        }
+        const double t = radius / std::tan(phi / 2.0);
+        // Turning left (incoming direction = -back) gives a counter-clockwise arc.
+        const double turn = (-back).cross(forward);
+        const double bulge = std::tan((geo::kPi - phi) / 4.0);
+        return CornerCut{t, t, turn > 0.0 ? bulge : -bulge};
+    });
+}
+
+std::expected<PolylineCornerResult, EditError> chamferPolyline(
+    const geo::Polyline& polyline,
+    double firstDistance,
+    double secondDistance
+) {
+    if (firstDistance < 0.0 || secondDistance < 0.0) {
+        return fail("Odległość fazy nie może być ujemna.");
+    }
+    return cutCorners(polyline, [&](const Vec2& back, const Vec2& forward) -> std::optional<CornerCut> {
+        if (std::abs(back.cross(forward)) <= 1e-12) {
+            return std::nullopt;
+        }
+        return CornerCut{firstDistance, secondDistance, 0.0};
+    });
+}
+
 } // namespace opencad2d::core::model

@@ -27,6 +27,11 @@
 namespace opencad2d::ui {
 
 void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
+    // Every selection change ends in update(), so this one check reports them all.
+    if (selection_.revision() != reportedSelectionRevision_) {
+        reportedSelectionRevision_ = selection_.revision();
+        emit selectionChanged();
+    }
     QPainter painter{this};
 
     if (paperSpaceMode_) {
@@ -47,6 +52,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     drawSelectionWindow(painter);
     drawActiveToolPreview(painter);
     drawPolarTrackingGuide(painter);
+    drawObjectTracking(painter);
     drawOsnapMarker(painter);
 
     drawViewportHeader(painter);
@@ -466,7 +472,17 @@ void CanvasWidget::drawDimensionBadge(
     const QFontMetricsF fm{font};
     const double textW = fm.horizontalAdvance(text) + 12.0;
     const double boxH = 20.0;
-    const QRectF boxRect{screenPos.x(), screenPos.y(), textW, boxH};
+    // Kept inside the canvas: near the right or bottom edge it flips to the
+    // other side of the cursor.
+    double left = screenPos.x();
+    double top = screenPos.y();
+    if (left + textW > width() - 4.0) {
+        left = std::max(4.0, screenPos.x() - textW - 32.0);
+    }
+    if (top + boxH > height() - 4.0) {
+        top = std::max(4.0, screenPos.y() - boxH - 36.0);
+    }
+    const QRectF boxRect{left, top, textW, boxH};
 
     painter.setPen(QPen{highlightBlue ? QColor{0x35, 0x74, 0xf0} : QColor{0x6f, 0x73, 0x7a}, 1.2});
     painter.setBrush(highlightBlue ? QColor{0x2e, 0x43, 0x6e, 230} : QColor{0x2b, 0x2d, 0x30, 230});
@@ -659,6 +675,60 @@ void CanvasWidget::drawOsnapMarker(QPainter& painter) const {
         painter.drawText(badgeRect, Qt::AlignCenter, label);
     }
 
+    painter.restore();
+}
+
+} // namespace opencad2d::ui
+
+namespace opencad2d::ui {
+
+void CanvasWidget::drawObjectTracking(QPainter& painter) const {
+    if (!isPointAcquisitionActive() || trackingPoints_.empty()) {
+        return;
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    // Acquired points: small green crosses, as in AutoCAD.
+    const QColor green{0x44, 0xd8, 0x5c, 230};
+    painter.setPen(QPen{green, 1.4});
+    for (const auto& tracked : trackingPoints_.points()) {
+        const QPointF p = worldToScreen(tracked.point);
+        painter.drawLine(p + QPointF{-4.0, 0.0}, p + QPointF{4.0, 0.0});
+        painter.drawLine(p + QPointF{0.0, -4.0}, p + QPointF{0.0, 4.0});
+    }
+
+    if (trackingHit_) {
+        QPen rayPen{green, 1.15, Qt::DotLine};
+        painter.setPen(rayPen);
+        const double overshoot = viewport_.pixelsToWorld(40.0);
+        for (const auto& ray : trackingHit_->rays) {
+            const double reach = (trackingHit_->point - ray.origin).dot(ray.direction) + overshoot;
+            painter.drawLine(worldToScreen(ray.origin), worldToScreen(ray.origin + ray.direction * reach));
+        }
+        const QPointF hit = worldToScreen(trackingHit_->point);
+        painter.setPen(QPen{green, 1.6});
+        painter.drawLine(hit + QPointF{-5.0, -5.0}, hit + QPointF{5.0, 5.0});
+        painter.drawLine(hit + QPointF{-5.0, 5.0}, hit + QPointF{5.0, -5.0});
+
+        QString label;
+        switch (trackingHit_->kind) {
+            case core::snap::TrackingKind::Crossing:
+                label = QStringLiteral("Przecięcie śledzenia");
+                break;
+            case core::snap::TrackingKind::Extension:
+                label = QStringLiteral("Przedłużenie: %1 < %2°")
+                            .arg(trackingHit_->distance, 0, 'f', 4)
+                            .arg(trackingHit_->angleDegrees, 0, 'f', 0);
+                break;
+            case core::snap::TrackingKind::Alignment:
+                label = QStringLiteral("Śledzenie: %1 < %2°")
+                            .arg(trackingHit_->distance, 0, 'f', 4)
+                            .arg(trackingHit_->angleDegrees, 0, 'f', 0);
+                break;
+        }
+        drawDimensionBadge(painter, currentMousePos_ + QPointF{16.0, 18.0}, label, false);
+    }
     painter.restore();
 }
 

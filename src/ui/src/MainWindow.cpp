@@ -4,6 +4,10 @@
 #include <opencad2d/ui/CanvasWidget.hpp>
 #include <opencad2d/ui/CommandLineDock.hpp>
 #include <opencad2d/ui/LayerManagerDialog.hpp>
+#include <opencad2d/ui/PropertiesPanel.hpp>
+#include <opencad2d/ui/QuickSelectDialog.hpp>
+#include <opencad2d/tools/EntityProperties.hpp>
+#include <opencad2d/tools/QuickSelect.hpp>
 #include <opencad2d/ui/Theme.hpp>
 #include <opencad2d/tools/CommandCatalog.hpp>
 
@@ -141,6 +145,7 @@ MainWindow::MainWindow(QWidget* parent)
     setupRightModifyToolbar();
     setupCentralWorkspace();
     setupCommandDock();
+    setupPropertiesPanel();
     setupMenuBar();
     setupStatusBar();
 
@@ -165,6 +170,7 @@ MainWindow::MainWindow(QWidget* parent)
 
 void MainWindow::onDocumentChanged() {
     updateDocumentTitle();
+    refreshPropertiesPanel();
     refreshLayerControls();
     refreshColorControl();
     if (canvasWidget_) {
@@ -837,6 +843,8 @@ void MainWindow::registerCommandHandlers() {
 
     on("PAN", [this] { appendHistory(QStringLiteral("PAN Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok.")); });
     on("WARSTWA", [this] { openLayerManager(); });
+    on("WŁAŚCIWOŚCI", [this] { togglePropertiesPanel(); });
+    on("SZYBKIWYBÓR", [this] { openQuickSelect(); });
 
     on("COFNIJ", [this] {
         if (!undoStack_.canUndo()) {
@@ -884,6 +892,79 @@ void MainWindow::registerCommandHandlers() {
             appendHistory(QStringLiteral("Zoom Zakres wykonany."));
         }
     });
+}
+
+} // namespace opencad2d::ui
+
+// --- WŁAŚCIWOŚCI / SZYBKIWYBÓR (stage 6) -------------------------------------
+
+namespace opencad2d::ui {
+
+void MainWindow::setupPropertiesPanel() {
+    propertiesPanel_ = new PropertiesPanel{this};
+    addDockWidget(Qt::RightDockWidgetArea, propertiesPanel_);
+    propertiesPanel_->hide();
+    propertiesPanel_->setEditCallback([this](const std::string& key, const tools::PropertyValue& value) {
+        if (!canvasWidget_) {
+            return;
+        }
+        auto command = tools::makePropertyChange(document_, canvasWidget_->selectedEntityIds(), key, value);
+        if (!command) {
+            // Invalid value (e.g. negative radius): show the real values again.
+            appendHistory(QStringLiteral("WŁAŚCIWOŚCI Nieprawidłowa wartość — nic nie zmieniono."));
+            refreshPropertiesPanel();
+            return;
+        }
+        undoStack_.executeAndPush(std::move(command), document_);
+    });
+    connect(propertiesPanel_, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+        if (visible) {
+            refreshPropertiesPanel();
+        }
+    });
+    if (canvasWidget_) {
+        connect(canvasWidget_, &CanvasWidget::selectionChanged, this, [this] { refreshPropertiesPanel(); });
+    }
+}
+
+void MainWindow::togglePropertiesPanel() {
+    if (!propertiesPanel_) {
+        return;
+    }
+    propertiesPanel_->setVisible(!propertiesPanel_->isVisible());
+    if (propertiesPanel_->isVisible()) {
+        propertiesPanel_->raise();
+    }
+}
+
+void MainWindow::refreshPropertiesPanel() {
+    if (!propertiesPanel_ || propertiesRefreshQueued_) {
+        return;
+    }
+    propertiesRefreshQueued_ = true;
+    QMetaObject::invokeMethod(this, [this] {
+        propertiesRefreshQueued_ = false;
+        if (!propertiesPanel_ || !propertiesPanel_->isVisible() || !canvasWidget_) {
+            return;
+        }
+        const auto selection = canvasWidget_->selectedEntityIds();
+        propertiesPanel_->showSheet(document_, tools::describeSelection(document_, selection));
+    }, Qt::QueuedConnection);
+}
+
+void MainWindow::openQuickSelect() {
+    if (!canvasWidget_) {
+        return;
+    }
+    const auto current = canvasWidget_->selectedEntityIds();
+    const std::vector<core::model::EntityId> before(current.begin(), current.end());
+    QuickSelectDialog dialog{document_, !before.empty(), this};
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    const auto found = tools::quickSelect(document_, dialog.query(), before);
+    canvasWidget_->setSelection(found);
+    appendHistory(QStringLiteral("SZYBKIWYBÓR Wybrano obiektów: %1").arg(found.size()));
 }
 
 } // namespace opencad2d::ui

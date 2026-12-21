@@ -1,5 +1,6 @@
 add_library(opencad2d_core_snap STATIC
     src/SnapEngine.cpp
+    src/Tracking.cpp
 )
 add_library(OpenCAD2D::core_snap ALIAS opencad2d_core_snap)
 

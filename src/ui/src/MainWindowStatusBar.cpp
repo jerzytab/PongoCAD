@@ -235,8 +235,8 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
     menu.setStyleSheet(darkPopupMenuStyleSheet());
 
     // The canvas' SnapSettings are the only copy of the OSNAP modes.
-    // Only modes SnapEngine implements; node, extension, insertion, apparent
-    // intersection and parallel come back with points, blocks and tracking.
+    // Only modes MicroCAD implements (Extension: core/snap/Tracking); node, insertion, apparent
+    // intersection and parallel come back with points and blocks.
     using Flag = bool core::snap::SnapSettings::*;
     struct OsnapEntry {
         CadIconId icon;
@@ -250,6 +250,7 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
         {CadIconId::OsnapGeometricCenter, "Środek geometryczny", &core::snap::SnapSettings::geomCenter},
         {CadIconId::OsnapQuadrant, "Kwadrant", &core::snap::SnapSettings::quadrant},
         {CadIconId::OsnapIntersection, "Punkt przecięcia", &core::snap::SnapSettings::intersection},
+        {CadIconId::OsnapExtension, "Przedłużenie", &core::snap::SnapSettings::extension},
         {CadIconId::OsnapPerpendicular, "Prostopadle", &core::snap::SnapSettings::perpendicular},
         {CadIconId::OsnapTangent, "Styczna", &core::snap::SnapSettings::tangent},
         {CadIconId::OsnapNearest, "Najbliższy punkt", &core::snap::SnapSettings::nearest},
@@ -435,6 +436,7 @@ void MainWindow::showStatusCustomizeMenu(QWidget* anchor) {
     menu.addSeparator();
     addToggle(QStringLiteral("Tryb orto"), &sbShowOrtho_, statusOrthoGroup_);
     addToggle(QStringLiteral("Śledzenie biegunowe"), &sbShowPolar_, statusPolarGroup_);
+    addToggle(QStringLiteral("Śledzenie względem obiektu"), &sbShowOTrack_, statusOTrackGroup_);
     addToggle(QStringLiteral("Lokalizacja obiektu 2D"), &sbShowOSnap2D_, statusOSnapGroup_);
 
     execPopupAboveButton(menu, anchor, true);
@@ -734,13 +736,23 @@ void MainWindow::setupStatusBar() {
     );
 
     // 8. Śledzenie lokalizacji względem obiektu (Object Snap Tracking - F11)
+    QToolButton* otrackBtn = nullptr;
     statusOTrackGroup_ = makeIconToggleGroup(
         CadIconId::StatusOTrack,
         QStringLiteral("Śledzenie lokalizacji względem obiektu (F11)"),
         QStringLiteral("Śledzi kursor wzdłuż linii wyrównania wychodzących z punktów OSNAP"),
-        QStringLiteral("Pozwala wskazywać punkty leżące na przedłużeniu lub przecięciu kierunków z istniejących wierzchołków."),
-        true
+        QStringLiteral("Zatrzymaj kursor na punkcie OSNAP przez pół sekundy, aby go złapać (zielony krzyżyk); potem kursor prowadzą linie poziome, pionowe lub pod kątami biegunowymi z tego punktu. Ponowne zatrzymanie zwalnia punkt."),
+        true,
+        nullptr,
+        &otrackBtn
     );
+    if (otrackBtn) {
+        connect(otrackBtn, &QToolButton::toggled, this, [this](bool checked) {
+            if (canvasWidget_) {
+                canvasWidget_->setObjectTrackingEnabled(checked);
+            }
+        });
+    }
 
     // 9. Lokalizacja obiektu 2D (OSNAP - F3) + ▾ (Screenshot 5)
     QToolButton* osnapBtn = nullptr;
@@ -868,9 +880,9 @@ void MainWindow::setupStatusBar() {
     });
     rsLayout->addWidget(customizeBtn);
 
-    // Not implemented yet (annotation scales, isometric drafting, tracking,
+    // Not implemented yet (annotation scales, isometric drafting,
     // workspaces, isolate): hidden rather than shown as dead switches.
-    for (QWidget* notYet : {statusIsoGroup_, statusOTrackGroup_, statusAnnoVisGroup_, statusAutoScaleGroup_,
+    for (QWidget* notYet : {statusIsoGroup_, statusAnnoVisGroup_, statusAutoScaleGroup_,
                             statusAnnoScaleGroup_, statusWorkspaceGroup_, statusAnnoMonitorGroup_,
                             statusIsolateGroup_, statusCleanScreenGroup_}) {
         if (notYet != nullptr) {
