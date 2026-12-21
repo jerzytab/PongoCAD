@@ -86,6 +86,7 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::Ellipse:
         case ToolKind::EllipseCenter:
         case ToolKind::EllipseArc:
+        case ToolKind::Spline:
             return detail::makeDrawTool(kind);
         case ToolKind::Move:
         case ToolKind::Copy:

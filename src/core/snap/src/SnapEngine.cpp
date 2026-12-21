@@ -16,7 +16,8 @@ using SimplePrimitive = std::variant<
     geometry::LineSegment,
     geometry::Circle,
     geometry::Arc,
-    geometry::Ellipse
+    geometry::Ellipse,
+    geometry::Spline
 >;
 
 void decomposeToPrimitives(
@@ -29,7 +30,8 @@ void decomposeToPrimitives(
             if constexpr (std::is_same_v<T, geometry::LineSegment> ||
                           std::is_same_v<T, geometry::Circle> ||
                           std::is_same_v<T, geometry::Arc> ||
-                          std::is_same_v<T, geometry::Ellipse>) {
+                          std::is_same_v<T, geometry::Ellipse> ||
+                          std::is_same_v<T, geometry::Spline>) {
                 out.emplace_back(item);
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 const std::size_t n = item.vertices.size();
@@ -59,6 +61,21 @@ std::vector<geometry::Vec2> intersectWithEllipse(const T& other, const geometry:
         return geometry::intersectArcEllipse(other, ellipse);
     } else {
         return geometry::intersectEllipseEllipse(other, ellipse);
+    }
+}
+
+template <typename T>
+std::vector<geometry::Vec2> intersectWithSpline(const T& other, const geometry::Spline& spline) {
+    if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+        return geometry::intersectSegmentSpline(other, spline);
+    } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+        return geometry::intersectCircleSpline(other, spline);
+    } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+        return geometry::intersectArcSpline(other, spline);
+    } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
+        return geometry::intersectEllipseSpline(other, spline);
+    } else {
+        return geometry::intersectSplineSpline(other, spline);
     }
 }
 
@@ -98,6 +115,10 @@ std::vector<geometry::Vec2> intersectPrimitives(
             } else if constexpr (std::is_same_v<TA, geometry::Arc> &&
                                  std::is_same_v<TB, geometry::Arc>) {
                 return geometry::intersectArcArc(pa, pb);
+            } else if constexpr (std::is_same_v<TA, geometry::Spline>) {
+                return intersectWithSpline(pb, pa);
+            } else if constexpr (std::is_same_v<TB, geometry::Spline>) {
+                return intersectWithSpline(pa, pb);
             } else if constexpr (std::is_same_v<TA, geometry::Ellipse>) {
                 return intersectWithEllipse(pb, pa);
             } else {
@@ -326,6 +347,24 @@ SnapResult SnapEngine::findBestSnap(
                                     consider(SnapType::Quadrant, q);
                                 }
                             }
+                        }
+                        if (settings_.perpendicular && referencePoint.has_value()) {
+                            for (const auto& p : item.perpendicularPointsFrom(*referencePoint)) {
+                                consider(SnapType::Perpendicular, p);
+                            }
+                        }
+                        if (settings_.tangent && referencePoint.has_value()) {
+                            for (const auto& p : item.tangentPointsFrom(*referencePoint)) {
+                                consider(SnapType::Tangent, p);
+                            }
+                        }
+                    } else if constexpr (std::is_same_v<T, geometry::Spline>) {
+                        const auto consider = [&](SnapType type, const geometry::Vec2& p) {
+                            considerExact(type, p, cursorWorld.distanceTo(p));
+                        };
+                        if (settings_.endpoint && !item.closed) {
+                            consider(SnapType::Endpoint, item.startPoint());
+                            consider(SnapType::Endpoint, item.endPoint());
                         }
                         if (settings_.perpendicular && referencePoint.has_value()) {
                             for (const auto& p : item.perpendicularPointsFrom(*referencePoint)) {

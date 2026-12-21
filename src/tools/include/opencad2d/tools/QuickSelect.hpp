@@ -12,7 +12,7 @@
 
 namespace opencad2d::tools {
 
-enum class QuickSelectType { Any, Line, Circle, Arc, Polyline, Point, Ellipse, Text, Dimension, Hatch };
+enum class QuickSelectType { Any, Line, Circle, Arc, Polyline, Point, Ellipse, Spline, Text, Dimension, Hatch };
 
 struct QuickSelectQuery {
     QuickSelectType type{QuickSelectType::Any};

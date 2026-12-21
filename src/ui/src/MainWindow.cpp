@@ -971,6 +971,7 @@ void MainWindow::registerCommandHandlers() {
     on("ELIPSA", tool(ActiveDrawTool::Ellipse));
     on("ELIPSAŚRODEK", tool(ActiveDrawTool::EllipseCenter));
     on("ŁUKELIPT", tool(ActiveDrawTool::EllipseArc));
+    on("SPLAJN", tool(ActiveDrawTool::Spline));
     on("TEKST", tool(ActiveDrawTool::TextSingle));
     on("WTEKST", tool(ActiveDrawTool::TextMultiline));
     on("KRESKOWANIE", [this] { startHatching(); });

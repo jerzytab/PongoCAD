@@ -217,6 +217,14 @@ std::vector<GeometryProperty<geo::Text>> textProperties() {
     };
 }
 
+std::vector<GeometryProperty<geo::Spline>> splineProperties() {
+    using S = geo::Spline;
+    return {
+        {"length", "Długość", PropertyKind::Number, [](const S& s) { return s.length(); }, {}},
+        {"area", "Pole", PropertyKind::Number, [](const S& s) { return s.area(); }, {}},
+    };
+}
+
 std::vector<GeometryProperty<geo::Hatch>> hatchProperties() {
     using H = geo::Hatch;
     return {
@@ -355,6 +363,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Text&) { return std::string_view{"Tekst"}; },
             [](const geo::Dimension& d) { return dimensionName(d.kind); },
             [](const geo::Hatch&) { return std::string_view{"Kreskowanie"}; },
+            [](const geo::Spline&) { return std::string_view{"Splajn"}; },
         },
         geometry
     );
@@ -440,6 +449,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
             [&](const geo::Arc&) { appendGeometryRows(sheet, entities, arcProperties()); },
             [&](const geo::Point&) { appendGeometryRows(sheet, entities, pointProperties()); },
             [&](const geo::Ellipse&) { appendGeometryRows(sheet, entities, ellipseProperties()); },
+            [&](const geo::Spline&) { appendGeometryRows(sheet, entities, splineProperties()); },
             [&](const geo::Text&) {
                 sheet.rows.push_back(contentRow("Tekst", "Zawartość"));
                 appendGeometryRows(sheet, entities, textProperties());
@@ -621,6 +631,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     [&](const geo::Arc&) { return editGeometry(entities, arcProperties(), key, *number); },
                     [&](const geo::Point&) { return editGeometry(entities, pointProperties(), key, *number); },
                     [&](const geo::Ellipse&) { return editGeometry(entities, ellipseProperties(), key, *number); },
+                    [&](const geo::Spline&) { return editGeometry(entities, splineProperties(), key, *number); },
                     [&](const geo::Text&) { return editGeometry(entities, textProperties(), key, *number); },
                     [&](const geo::Polyline&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
                     [&](const geo::Dimension&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
@@ -669,6 +680,8 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     } else if constexpr (std::is_same_v<G, geo::Hatch>) {
                         return g.pattern.name == h.pattern.name && geo::isClose(g.scale, h.scale, 1e-12)
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
+                    } else if constexpr (std::is_same_v<G, geo::Spline>) {
+                        return true; // nothing of a spline is edited here
                     } else if constexpr (std::is_same_v<G, geo::Dimension>) {
                         return g.text == h.text && g.style == h.style;
                     } else {
@@ -714,6 +727,8 @@ std::vector<model::EntityId> quickSelect(
                 return std::holds_alternative<geo::Point>(g);
             case QuickSelectType::Ellipse:
                 return std::holds_alternative<geo::Ellipse>(g);
+            case QuickSelectType::Spline:
+                return std::holds_alternative<geo::Spline>(g);
             case QuickSelectType::Text:
                 return std::holds_alternative<geo::Text>(g);
             case QuickSelectType::Dimension:

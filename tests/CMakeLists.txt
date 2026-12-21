@@ -4,9 +4,11 @@ add_executable(opencad2d_tests
     core/geometry/test_dashes.cpp
     core/geometry/test_dimension.cpp
     core/geometry/test_hatch.cpp
+    core/geometry/test_spline.cpp
     core/model/test_annotation_geometry.cpp
     core/model/test_dimension_model.cpp
     core/model/test_hatch_model.cpp
+    core/model/test_spline_model.cpp
     core/model/test_document.cpp
     core/model/test_edit_geometry.cpp
     core/model/test_line_style.cpp
@@ -20,6 +22,7 @@ add_executable(opencad2d_tests
     tools/test_annotation_tools.cpp
     tools/test_dimension_tools.cpp
     tools/test_hatch_tool.cpp
+    tools/test_spline_tool.cpp
     tools/test_entity_properties.cpp
 )
 

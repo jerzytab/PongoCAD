@@ -5,14 +5,17 @@
 
 #include <opencad2d/core/geometry/Dimension.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
+#include <opencad2d/core/geometry/Spline.hpp>
 #include <opencad2d/core/geometry/Tolerance.hpp>
 #include <opencad2d/core/model/Document.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <type_traits>
 #include <variant>
+#include <vector>
 
 namespace opencad2d::test {
 
@@ -68,6 +71,16 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     && lhs.textShift.has_value() == rhs.textShift.has_value()
                     && samePoint(lhs.parts().text.position, rhs.parts().text.position, 1e-6)
                     && lhs.style == rhs.style;
+            } else if constexpr (std::is_same_v<T, core::geometry::Spline>) {
+                const auto samePoints = [eps](const std::vector<Vec2>& p, const std::vector<Vec2>& q) {
+                    return std::ranges::equal(p, q, [eps](const Vec2& x, const Vec2& y) { return samePoint(x, y, eps); });
+                };
+                const auto sameNumbers = [eps](const std::vector<double>& p, const std::vector<double>& q) {
+                    return std::ranges::equal(p, q, [eps](double x, double y) { return isClose(x, y, eps); });
+                };
+                return lhs.degree == rhs.degree && lhs.closed == rhs.closed && samePoints(lhs.controls, rhs.controls)
+                    && samePoints(lhs.fitPoints, rhs.fitPoints) && sameNumbers(lhs.knots, rhs.knots)
+                    && sameNumbers(lhs.weights, rhs.weights);
             } else if constexpr (std::is_same_v<T, core::geometry::Hatch>) {
                 if (lhs.loops.size() != rhs.loops.size() || lhs.pattern.name != rhs.pattern.name
                     || lhs.pattern.lines.size() != rhs.pattern.lines.size() || !isClose(lhs.scale, rhs.scale, eps)
@@ -291,6 +304,18 @@ inline Document makeSampleDrawing() {
     hatch.scale = 1.0;
     hatch.rotation = {};
     doc.addEntity(hatch, axes, ColorRgb{200, 100, 50});
+
+    // Splines: through points, closed by control points, and a weighted one.
+    const std::vector<Vec2> through{{0.0, 0.0}, {10.5, 8.0}, {22.0, 3.25}, {30.0, 12.0}};
+    doc.addEntity(*core::geometry::Spline::throughPoints(through, false), axes);
+    doc.addEntity(*core::geometry::Spline::throughPoints(through, true));
+    doc.addEntity(*core::geometry::Spline::fromControls(through, true));
+    core::geometry::Spline quarter;
+    quarter.degree = 2;
+    quarter.controls = {{10.0, 0.0}, {10.0, 10.0}, {0.0, 10.0}};
+    quarter.knots = {0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
+    quarter.weights = {1.0, 0.7071067811865476, 1.0};
+    doc.addEntity(quarter);
 
     doc.setActiveLayerId(axes);
     doc.setActiveColor(ColorRgb{12, 34, 56});

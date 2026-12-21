@@ -8,6 +8,7 @@ add_library(opencad2d_core_geometry STATIC
     src/Dimension.cpp
     src/Hatch.cpp
     src/RegionFinder.cpp
+    src/Spline.cpp
 )
 add_library(OpenCAD2D::core_geometry ALIAS opencad2d_core_geometry)
 

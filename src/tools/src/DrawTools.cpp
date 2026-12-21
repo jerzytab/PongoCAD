@@ -1,13 +1,15 @@
 // Tools that create new geometry: LINIA, PLINIA, PROSTOKĄT, WIELOBOK, OKRĄG,
-// ŁUK, PUNKT, ELIPSA, ŁUKELIPT.
+// ŁUK, PUNKT, ELIPSA, ŁUKELIPT, SPLAJN.
 
 #include "BuiltinTools.hpp"
 
 #include <opencad2d/core/commands/Command.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
+#include <opencad2d/core/geometry/Spline.hpp>
 #include <opencad2d/core/geometry/Tolerance.hpp>
 
 #include <cmath>
+#include <string>
 #include <utility>
 
 namespace opencad2d::tools::detail {
@@ -156,6 +158,118 @@ public:
         out.labels.push_back(PreviewLabel{geo::midpoint(*last, target), 10.0, -24.0, fixed(last->distanceTo(target), 4), true});
         return out;
     }
+};
+
+class SplineTool final : public Tool {
+public:
+    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Spline; }
+
+    void start(ToolHost& host) override {
+        byFit_ = host.settings().splineByFit;
+        ask(host);
+    }
+
+    void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (const auto last = lastPoint(); !last || !geo::areClose(*last, point)) {
+            points_.push_back(point);
+        }
+        ask(host);
+    }
+
+    bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
+        const auto last = lastPoint();
+        if (!last || value <= geo::kDefaultEps) {
+            return false;
+        }
+        onPoint(host, pointTowards(*last, cursor, value));
+        return true;
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (keyword == "D" || keyword == "W") {
+            byFit_ = keyword == "D";
+            host.settings().splineByFit = byFit_;
+            ask(host);
+            return true;
+        }
+        if (keyword == "C" && !points_.empty()) {
+            points_.pop_back();
+            ask(host);
+            return true;
+        }
+        if (keyword == "Z") {
+            if (auto spline = through(points_, true)) {
+                add(host, std::move(*spline));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void finish(ToolHost& host) override {
+        if (auto spline = through(points_, false)) {
+            add(host, std::move(*spline));
+        } else {
+            Tool::finish(host);
+        }
+    }
+
+    /// Esc keeps what was drawn so far, like Enter.
+    void cancel(ToolHost& host) override {
+        if (points_.size() >= 2) {
+            finish(host);
+        } else {
+            Tool::cancel(host);
+        }
+    }
+
+    [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override { return lastPoint(); }
+
+    [[nodiscard]] ToolPreview preview(
+        const core::model::Document& /*document*/,
+        std::span<const core::model::EntityId> /*selection*/,
+        const geo::Vec2& target
+    ) const override {
+        ToolPreview out;
+        if (points_.empty()) {
+            return out;
+        }
+        auto points = points_;
+        points.push_back(target);
+        if (auto spline = through(points, false)) {
+            out.shapes.push_back(PreviewShape{std::move(*spline), PreviewStyle::Rubber});
+        }
+        if (!byFit_) {
+            out.shapes.push_back(PreviewShape{polylineThrough(points, false), PreviewStyle::Guide});
+        }
+        return out;
+    }
+
+private:
+    [[nodiscard]] std::optional<geo::Spline> through(std::span<const geo::Vec2> points, bool closed) const {
+        return byFit_ ? geo::Spline::throughPoints(points, closed) : geo::Spline::fromControls(points, closed);
+    }
+
+    void add(ToolHost& host, geo::Spline spline) {
+        addEntity(host, std::move(spline), "SPLAJN");
+        host.prompt("Polecenie:");
+        markFinished();
+    }
+
+    void ask(ToolHost& host) const {
+        const std::string which = byFit_ ? "punkt dopasowania" : "wierzchołek sterujący";
+        const std::string method = byFit_ ? "Wierzchołki sterujące (W)" : "Dopasowanie (D)";
+        if (points_.empty()) {
+            host.prompt("SPLAJN Określ pierwszy " + which + " lub [" + method + "]:");
+        } else {
+            host.prompt(
+                "SPLAJN Określ następny " + which + " lub [" + (points_.size() >= 3 ? "Zamknij (Z)/" : "") + "Cofnij (C)/"
+                + method + "] [Enter = koniec]:"
+            );
+        }
+    }
+
+    bool byFit_{true};
 };
 
 class RectangleTool final : public SingleShotTool {
@@ -553,6 +667,8 @@ std::unique_ptr<Tool> makeDrawTool(ToolKind kind) {
         case ToolKind::EllipseCenter:
         case ToolKind::EllipseArc:
             return std::make_unique<EllipseTool>(kind);
+        case ToolKind::Spline:
+            return std::make_unique<SplineTool>();
         default:
             return nullptr;
     }

@@ -39,7 +39,7 @@ TEST_CASE("Command availability follows the catalog and the handlers", "[ui][hon
     CHECK(w.window.isCommandAvailable(QStringLiteral("WARSTWA")));
     CHECK(w.window.isCommandAvailable(QStringLiteral("QSAVE")));
 
-    CHECK_FALSE(w.window.isCommandAvailable(QStringLiteral("SPLAJN")));
+    CHECK(w.window.isCommandAvailable(QStringLiteral("SPLAJN")));
     CHECK_FALSE(w.window.isCommandAvailable(QStringLiteral("PROSTA")));
     CHECK_FALSE(w.window.isCommandAvailable(QStringLiteral("RENDERUJ"))); // not in the catalog
     CHECK_FALSE(w.window.isCommandAvailable(QString{}));
@@ -95,8 +95,8 @@ TEST_CASE("Typed commands that do not exist yet say so", "[ui][honest]") {
     auto* history = w.window.findChild<QPlainTextEdit*>();
     REQUIRE(history != nullptr);
 
-    QMetaObject::invokeMethod(&w.window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("spl")));
-    CHECK(history->toPlainText().contains(QStringLiteral("SPLAJN: tego polecenia nie ma jeszcze w MicroCAD")));
+    QMetaObject::invokeMethod(&w.window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("chmurka")));
+    CHECK(history->toPlainText().contains(QStringLiteral("CHMURKA: tego polecenia nie ma jeszcze w MicroCAD")));
 
     QMetaObject::invokeMethod(&w.window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("XYZZY")));
     CHECK(history->toPlainText().contains(QStringLiteral("Nieznane polecenie „XYZZY”")));

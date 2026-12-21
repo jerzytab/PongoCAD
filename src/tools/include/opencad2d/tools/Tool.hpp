@@ -28,6 +28,7 @@ enum class ToolKind {
     Ellipse,        ///< by the ends of an axis
     EllipseCenter,  ///< by the centre
     EllipseArc,
+    Spline,
     TextSingle,
     TextMultiline,
     Hatch,
@@ -65,6 +66,7 @@ struct ToolSettings {
     std::string hatchPattern{"ANSI31"};
     double hatchScale{1.0};
     double hatchRotation{0.0}; ///< degrees
+    bool splineByFit{true};    ///< through the points, not pulled by them
 };
 
 /// What a tool may do to the outside world. Implemented by the canvas; tests

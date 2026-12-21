@@ -5,6 +5,7 @@
 #include <opencad2d/core/geometry/Ellipse.hpp>
 #include <opencad2d/core/geometry/Hatch.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
+#include <opencad2d/core/geometry/Spline.hpp>
 #include <opencad2d/core/geometry/Text.hpp>
 #include <opencad2d/core/geometry/Vec2.hpp>
 #include <opencad2d/core/model/Ids.hpp>
@@ -56,7 +57,8 @@ using EntityGeometry = std::variant<
     geometry::Ellipse,
     geometry::Text,
     geometry::Dimension,
-    geometry::Hatch
+    geometry::Hatch,
+    geometry::Spline
 >;
 
 [[nodiscard]] EntityGeometry translateGeometry(

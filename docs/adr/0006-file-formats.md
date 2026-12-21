@@ -10,7 +10,7 @@ MicroCAD musi zapisywać rysunki bez strat i wymieniać je z AutoCAD-em. AutoCAD
 ## Decyzja
 
 1. **Format natywny `.mcad`** to JSON (`io_native`, Qt Core):
-   - Pola: `format: "microcad-drawing"` i `schema_version` (obecnie 5, zob. ADR 0010–0013). Plik z nowszą wersją jest odrzucany z komunikatem, a nie czytany częściowo.
+   - Pola: `format: "microcad-drawing"` i `schema_version` (obecnie 6, zob. ADR 0010–0014). Plik z nowszą wersją jest odrzucany z komunikatem, a nie czytany częściowo.
    - Zapisujemy warstwy z identyfikatorami, obiekty, aktywną warstwę i kolor. Liczby `double` przechodzą bez strat.
    - Zapis jest atomowy (`QSaveFile`): przerwany zapis nie niszczy poprzedniej wersji pliku.
    - Błędy wczytywania są po polsku i podają ścieżkę w JSON (np. `entities[3].radius`).

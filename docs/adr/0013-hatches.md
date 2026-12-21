@@ -35,7 +35,6 @@ własne wzory, których nie wolno zgubić.
 - Kreskowanie nie jest skojarzone z konturem: po jego zmianie trzeba przesunąć
   uchwyty albo zakreskować od nowa.
 - Kontur musi się domykać z dokładnością do 0,000001; nie ma tolerancji przerw.
-- Z importu DXF są pomijane i liczone w raporcie kontury ze splajnami. Gradient
-  staje się wypełnieniem jednolitym.
+- Przy imporcie DXF gradient staje się wypełnieniem jednolitym.
 - Nie ma wczytywania plików `.pat`, polecenia GRADIENT ani EDKRESK (wzór, skalę
   i kąt zmienia panel Właściwości).

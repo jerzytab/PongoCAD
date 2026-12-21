@@ -232,6 +232,10 @@ std::vector<core::geometry::Vec2> flattened(const core::geometry::Ellipse& ellip
     return ellipse.flattened(count);
 }
 
+std::vector<core::geometry::Vec2> flattened(const core::geometry::Spline& spline, double pixelsPerUnit) {
+    return spline.flattened(kMaxChordErrorPx / pixelsPerUnit);
+}
+
 /// The stretch of a-b inside the box, as parameters 0..1 (Liang-Barsky).
 std::optional<std::pair<double, double>> clipSegment(
     const core::geometry::Vec2& a,
@@ -487,6 +491,12 @@ void CanvasWidget::drawEntityGeometry(
                 drawArcWorld(painter, item);
             } else if constexpr (std::is_same_v<T, core::geometry::Ellipse>) {
                 drawEllipseWorld(painter, item);
+            } else if constexpr (std::is_same_v<T, core::geometry::Spline>) {
+                QPolygonF line;
+                for (const auto& p : flattened(item, viewport_.pixelsPerUnit())) {
+                    line.append(worldToScreen(p));
+                }
+                painter.drawPolyline(line);
             } else if constexpr (std::is_same_v<T, core::geometry::Hatch>) {
                 drawHatchWorld(painter, item, pen);
             } else if constexpr (std::is_same_v<T, core::geometry::Dimension>) {
@@ -581,7 +591,8 @@ void CanvasWidget::drawEntity(QPainter& painter, const core::model::Entity& enti
                 dash(std::array{item.start, item.end});
             } else if constexpr (std::is_same_v<T, geo::Circle>) {
                 dash(flattened(geo::Arc{item.center, item.radius, {}, {}}, ppu, true));
-            } else if constexpr (std::is_same_v<T, geo::Arc> || std::is_same_v<T, geo::Ellipse>) {
+            } else if constexpr (std::is_same_v<T, geo::Arc> || std::is_same_v<T, geo::Ellipse>
+                                 || std::is_same_v<T, geo::Spline>) {
                 dash(flattened(item, ppu));
             } else if constexpr (std::is_same_v<T, geo::Polyline>) {
                 // The pattern starts again at every vertex (PLINEGEN 0), so

@@ -1,6 +1,7 @@
 #include <opencad2d/core/model/HatchBoundary.hpp>
 
 #include <opencad2d/core/geometry/Hatch.hpp>
+#include <opencad2d/core/geometry/Spline.hpp>
 #include <opencad2d/core/geometry/Text.hpp>
 #include <opencad2d/core/geometry/Tolerance.hpp>
 #include <opencad2d/core/model/EditGeometry.hpp>
@@ -42,7 +43,7 @@ bool cross(const geo::Polyline& a, const geo::Polyline& b) {
 
 } // namespace
 
-std::optional<geo::Polyline> boundaryCurve(const EntityGeometry& geometry) {
+std::optional<geo::Polyline> boundaryCurve(const EntityGeometry& geometry, std::span<const geo::Vec2> touching) {
     geo::Polyline curve;
     if (const auto* line = std::get_if<geo::LineSegment>(&geometry)) {
         curve.vertices = {line->start, line->end};
@@ -56,22 +57,77 @@ std::optional<geo::Polyline> boundaryCurve(const EntityGeometry& geometry) {
         const double bulge = std::tan(arc->sweepAngle().radians() / 8.0);
         curve.vertices = {{arc->startPoint(), bulge}, {arc->midPoint(), bulge}, {arc->endPoint(), 0.0}};
     } else if (const auto* ellipse = std::get_if<geo::Ellipse>(&geometry)) {
-        // An arc through every other of the points taken from the ellipse.
         const int arcs = std::max(4, static_cast<int>(std::ceil(32.0 * ellipse->sweepRadians() / geo::kTwoPi)));
-        const auto points = ellipse->flattened(2 * arcs);
-        for (std::size_t i = 0; i + 2 < points.size(); i += 2) {
-            const auto chord = points[i + 2] - points[i];
-            curve.vertices.emplace_back(points[i], -2.0 * chord.cross(points[i + 1] - points[i]) / chord.lengthSquared());
+        const double start = ellipse->startParam.radians();
+        std::vector<double> params;
+        for (int i = 0; i <= arcs; ++i) {
+            params.push_back(start + ellipse->sweepRadians() * i / arcs);
         }
-        curve.closed = ellipse->isFull();
-        if (!curve.closed) {
-            curve.vertices.emplace_back(points.back());
+        std::vector<double> alsoAt;
+        for (const auto& p : touching) {
+            alsoAt.push_back(start + (ellipse->paramTowards(p) - ellipse->startParam).normalizedTwoPi().radians());
         }
+        curve = geo::arcChain(std::move(params), alsoAt, ellipse->isFull(), [&](double t) {
+            return ellipse->pointAt(geo::Angle::fromRadians(t));
+        });
+    } else if (const auto* spline = std::get_if<geo::Spline>(&geometry)) {
+        std::vector<double> alsoAt;
+        for (const auto& p : touching) {
+            alsoAt.push_back(spline->closestParam(p));
+        }
+        curve = spline->toArcs(alsoAt);
     } else {
         return std::nullopt;
     }
     return curve;
 }
+
+namespace {
+
+/// The curves of the objects. Ellipses and splines turn into arcs that only
+/// come close to them, so the ends of other curves lying on them are made
+/// vertices: otherwise a line trimmed to a spline would stop short of it.
+std::vector<geo::Polyline> boundaryCurves(std::span<const Entity* const> entities) {
+    constexpr double kTouch = 1e-6;
+    std::vector<geo::Polyline> curves;
+    std::vector<const EntityGeometry*> curved;
+    std::vector<geo::Vec2> ends;
+    for (const auto* entity : entities) {
+        const auto& geometry = entity->geometry;
+        if (const auto* spline = std::get_if<geo::Spline>(&geometry)) {
+            curved.push_back(&geometry);
+            ends.push_back(spline->startPoint());
+            ends.push_back(spline->endPoint());
+        } else if (const auto* ellipse = std::get_if<geo::Ellipse>(&geometry)) {
+            curved.push_back(&geometry);
+            ends.push_back(ellipse->startPoint());
+            ends.push_back(ellipse->endPoint());
+        } else if (auto curve = boundaryCurve(geometry)) {
+            for (const auto& v : curve->vertices) {
+                ends.push_back(v.position);
+            }
+            curves.push_back(std::move(*curve));
+        }
+    }
+    for (const auto* geometry : curved) {
+        std::visit(
+            [&](const auto& g) {
+                const auto box = g.boundingBox().inflated(kTouch);
+                std::vector<geo::Vec2> touching;
+                for (const auto& p : ends) {
+                    if (box.contains(p) && g.distanceToPoint(p) <= kTouch) {
+                        touching.push_back(p);
+                    }
+                }
+                curves.push_back(*boundaryCurve(*geometry, touching));
+            },
+            *geometry
+        );
+    }
+    return curves;
+}
+
+} // namespace
 
 std::optional<std::vector<geo::Polyline>> HatchBoundary::around(const geo::Vec2& point, std::size_t mostObjects) {
     const auto extents = document_->computeExtents();
@@ -90,21 +146,20 @@ std::optional<std::vector<geo::Polyline>> HatchBoundary::around(const geo::Vec2&
             if (nearby.size() > mostObjects) {
                 return std::nullopt;
             }
-            std::vector<geo::Polyline> curves;
+            std::vector<const Entity*> shown;
             std::vector<geo::Polyline> frames;
             for (const auto* entity : nearby) {
                 if (!isShown(*document_, *entity)) {
                     continue;
                 }
-                if (auto curve = boundaryCurve(entity->geometry)) {
-                    curves.push_back(std::move(*curve));
-                } else if (const auto* text = std::get_if<geo::Text>(&entity->geometry)) {
+                shown.push_back(entity);
+                if (const auto* text = std::get_if<geo::Text>(&entity->geometry)) {
                     frames.push_back(frameOf(*text));
                 } else if (const auto* dimension = std::get_if<geo::Dimension>(&entity->geometry)) {
                     frames.push_back(frameOf(dimension->parts().text));
                 }
             }
-            part.emplace(Part{box, geo::RegionFinder{curves}, std::move(frames)});
+            part.emplace(Part{box, geo::RegionFinder{boundaryCurves(shown)}, std::move(frames)});
         }
 
         auto loops = part->finder.regionAt(point);
@@ -131,15 +186,13 @@ std::optional<std::vector<geo::Polyline>> HatchBoundary::around(const geo::Vec2&
 }
 
 std::vector<geo::Polyline> outlinesOf(const Document& document, std::span<const EntityId> ids) {
-    std::vector<geo::Polyline> curves;
+    std::vector<const Entity*> entities;
     for (const auto id : ids) {
         if (const auto* entity = document.findEntity(id)) {
-            if (auto curve = boundaryCurve(entity->geometry)) {
-                curves.push_back(std::move(*curve));
-            }
+            entities.push_back(entity);
         }
     }
-    return geo::RegionFinder{curves}.outlines();
+    return geo::RegionFinder{boundaryCurves(entities)}.outlines();
 }
 
 } // namespace opencad2d::core::model

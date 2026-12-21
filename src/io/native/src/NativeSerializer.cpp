@@ -99,6 +99,37 @@ QJsonObject hatchObject(const geo::Hatch& g) {
     };
 }
 
+QJsonObject splineObject(const geo::Spline& g) {
+    const auto points = [](const std::vector<geo::Vec2>& list) {
+        QJsonArray out;
+        for (const auto& p : list) {
+            out.append(point(p));
+        }
+        return out;
+    };
+    const auto numbers = [](const std::vector<double>& list) {
+        QJsonArray out;
+        for (const double v : list) {
+            out.append(v);
+        }
+        return out;
+    };
+    QJsonObject object{
+        {"type", "spline"},
+        {"closed", g.closed},
+        {"degree", g.degree},
+        {"controls", points(g.controls)},
+        {"knots", numbers(g.knots)},
+    };
+    if (!g.weights.empty()) {
+        object.insert("weights", numbers(g.weights));
+    }
+    if (!g.fitPoints.empty()) {
+        object.insert("fit_points", points(g.fitPoints));
+    }
+    return object;
+}
+
 QJsonObject geometryObject(const model::EntityGeometry& geometry) {
     return std::visit(
         [](const auto& g) -> QJsonObject {
@@ -128,6 +159,8 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"start_param_rad", g.startParam.radians()},
                     {"end_param_rad", g.endParam.radians()},
                 };
+            } else if constexpr (std::is_same_v<T, geo::Spline>) {
+                return splineObject(g);
             } else if constexpr (std::is_same_v<T, geo::Hatch>) {
                 return hatchObject(g);
             } else if constexpr (std::is_same_v<T, geo::Dimension>) {
@@ -464,6 +497,55 @@ Result<geo::Polyline> readPolyline(const QJsonObject& object, const QString& whe
     return polyline;
 }
 
+Result<std::vector<geo::Vec2>> readPoints(const QJsonObject& object, const char* key, const QString& where) {
+    std::vector<geo::Vec2> out;
+    for (const auto& value : object.value(QLatin1String{key}).toArray()) {
+        const QJsonArray array = value.toArray();
+        if (array.size() != 2 || !array[0].isDouble() || !array[1].isDouble()) {
+            return fail(QStringLiteral("%1: lista \"%2\" ma błędny punkt").arg(where, QLatin1String{key}));
+        }
+        out.emplace_back(array[0].toDouble(), array[1].toDouble());
+    }
+    return out;
+}
+
+Result<std::vector<double>> readNumbers(const QJsonObject& object, const char* key, const QString& where) {
+    std::vector<double> out;
+    for (const auto& value : object.value(QLatin1String{key}).toArray()) {
+        if (!value.isDouble()) {
+            return fail(QStringLiteral("%1: lista \"%2\" ma błędną liczbę").arg(where, QLatin1String{key}));
+        }
+        out.push_back(value.toDouble());
+    }
+    return out;
+}
+
+Result<geo::Spline> readSpline(const QJsonObject& object, const QString& where) {
+    auto closed = boolean(object, "closed", where);
+    auto degree = number(object, "degree", where);
+    auto controls = readPoints(object, "controls", where);
+    auto knots = readNumbers(object, "knots", where);
+    auto weights = readNumbers(object, "weights", where);
+    auto fitPoints = readPoints(object, "fit_points", where);
+    if (!closed) return std::unexpected{closed.error()};
+    if (!degree) return std::unexpected{degree.error()};
+    if (!controls) return std::unexpected{controls.error()};
+    if (!knots) return std::unexpected{knots.error()};
+    if (!weights) return std::unexpected{weights.error()};
+    if (!fitPoints) return std::unexpected{fitPoints.error()};
+    geo::Spline spline;
+    spline.closed = *closed;
+    spline.degree = static_cast<int>(std::clamp(*degree, 0.0, 100.0)); // isValid() has the real limits
+    spline.controls = std::move(*controls);
+    spline.knots = std::move(*knots);
+    spline.weights = std::move(*weights);
+    spline.fitPoints = std::move(*fitPoints);
+    if (!spline.isValid()) {
+        return fail(QStringLiteral("%1: niepoprawny splajn").arg(where));
+    }
+    return spline;
+}
+
 Result<geo::Ellipse> readEllipse(const QJsonObject& object, const QString& where) {
     auto center = readPoint(object, "center", where);
     auto major = readPoint(object, "major_axis", where);
@@ -730,6 +812,11 @@ Result<model::EntityGeometry> readGeometry(
         auto text = readText(object, where);
         if (!text) return std::unexpected{text.error()};
         return std::move(*text);
+    }
+    if (type == QStringLiteral("spline")) {
+        auto spline = readSpline(object, where);
+        if (!spline) return std::unexpected{spline.error()};
+        return std::move(*spline);
     }
     if (type == QStringLiteral("hatch")) {
         auto hatch = readHatch(object, where);

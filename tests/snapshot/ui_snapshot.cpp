@@ -353,8 +353,40 @@ int main(int argc, char* argv[]) {
         && panel.grab().save(out.filePath(QStringLiteral("properties_hatch.png")));
     std::printf("hatches: %s\n", okHatches ? "ok" : "FAILED");
 
+    // Stage 7e: splines through points, by control points, closed, cut and hatched.
+    opencad2d::core::model::Document splineDoc;
+    opencad2d::core::commands::UndoStack splineUndo;
+    const auto fit = [](std::vector<geo::Vec2> points, bool closed) {
+        return geo::Spline::throughPoints(points, closed).value();
+    };
+    // A shaft end with a wavy break line, hatched up to it.
+    const auto wave = fit({{90, -6}, {84, 8}, {94, 22}, {86, 36}, {92, 50}}, false);
+    splineDoc.addEntity(wave);
+    splineDoc.addEntity(geo::LineSegment{{0, 0}, geo::intersectLineSpline({0, 0}, {1, 0}, wave).at(0)});
+    splineDoc.addEntity(geo::LineSegment{{0, 44}, geo::intersectLineSpline({0, 44}, {1, 44}, wave).at(0)});
+    splineDoc.addEntity(geo::LineSegment{{0, 0}, {0, 44}});
+    const auto ringPoints = std::vector<geo::Vec2>{{20, 22}, {34, 34}, {52, 28}, {60, 16}, {40, 12}};
+    splineDoc.addEntity(fit(ringPoints, true));
+    geo::Hatch material;
+    material.loops = opencad2d::core::model::HatchBoundary{splineDoc}.around({5, 5}).value();
+    material.pattern = *geo::findHatchPattern("ANSI31");
+    splineDoc.addEntity(material, splineDoc.findLayerByName("Kreskowanie")->id);
+    const std::vector<geo::Vec2> shape{{110, 5}, {125, 45}, {145, -5}, {160, 40}, {185, 20}};
+    const auto throughId = splineDoc.addEntity(fit(shape, false));
+    splineDoc.addEntity(geo::Spline::fromControls(shape, false).value(), splineDoc.findLayerByName("Osie")->id);
+    opencad2d::ui::CanvasWidget curves;
+    curves.setDocumentAndUndoStack(&splineDoc, &splineUndo);
+    curves.resize(1500, 560);
+    curves.show();
+    settle();
+    curves.zoomExtents();
+    curves.setSelection(std::array{throughId});
+    settle();
+    const bool okSplines = curves.grab().save(out.filePath(QStringLiteral("splines.png")));
+    std::printf("splines: %s\n", okSplines ? "ok" : "FAILED");
+
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines ? 0 : 1;
 }

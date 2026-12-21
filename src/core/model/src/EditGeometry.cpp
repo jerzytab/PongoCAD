@@ -2,14 +2,15 @@
 
 #include <opencad2d/core/geometry/Angle.hpp>
 #include <opencad2d/core/geometry/Intersections.hpp>
+#include <opencad2d/core/geometry/Spline.hpp>
 #include <opencad2d/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <initializer_list>
 #include <limits>
 #include <utility>
+#include <type_traits>
 #include <variant>
 
 namespace opencad2d::core::model {
@@ -97,8 +98,9 @@ struct Segment {
     }
 };
 
-// Ellipses only ever cut or bound other objects; they have no Path.
-using Primitive = std::variant<geo::LineSegment, geo::Arc, geo::Circle, geo::Ellipse>;
+// Ellipses only ever cut or bound other objects; they have no Path. Neither
+// have splines, which are cut by parameter instead.
+using Primitive = std::variant<geo::LineSegment, geo::Arc, geo::Circle, geo::Ellipse, geo::Spline>;
 
 Primitive primitiveOf(const Segment& seg) {
     if (!seg.isArc()) {
@@ -233,6 +235,7 @@ Shape shapeOf(const EntityGeometry& geometry) {
             [](const geo::Text&) { return Shape{}; },
             [](const geo::Dimension&) { return Shape{}; },
             [](const geo::Hatch&) { return Shape{}; },
+            [](const geo::Spline&) { return Shape{}; },
         },
         geometry
     );
@@ -276,6 +279,9 @@ std::vector<Primitive> primitivesOf(const EntityGeometry& geometry) {
     if (const auto* ellipse = std::get_if<geo::Ellipse>(&geometry)) {
         return {*ellipse};
     }
+    if (const auto* spline = std::get_if<geo::Spline>(&geometry)) {
+        return {*spline};
+    }
     std::vector<Primitive> out;
     for (const auto& seg : shapeOf(geometry).path.segments) {
         if (seg.a.distanceTo(seg.b) > kLengthEps) {
@@ -283,6 +289,19 @@ std::vector<Primitive> primitivesOf(const EntityGeometry& geometry) {
         }
     }
     return out;
+}
+
+template <typename T>
+std::vector<Vec2> intersectSpline(const T& other, const geo::Spline& spline) {
+    if constexpr (std::is_same_v<T, geo::LineSegment>) {
+        return geo::intersectSegmentSpline(other, spline);
+    } else if constexpr (std::is_same_v<T, geo::Arc>) {
+        return geo::intersectArcSpline(other, spline);
+    } else if constexpr (std::is_same_v<T, geo::Circle>) {
+        return geo::intersectCircleSpline(other, spline);
+    } else {
+        return geo::intersectEllipseSpline(other, spline);
+    }
 }
 
 std::vector<Vec2> intersect(const Primitive& first, const Primitive& second) {
@@ -304,6 +323,9 @@ std::vector<Vec2> intersect(const Primitive& first, const Primitive& second) {
             [](const geo::Circle& a, const geo::Ellipse& b) { return geo::intersectCircleEllipse(a, b); },
             [](const geo::Ellipse& a, const geo::Circle& b) { return geo::intersectCircleEllipse(b, a); },
             [](const geo::Ellipse& a, const geo::Ellipse& b) { return geo::intersectEllipseEllipse(a, b); },
+            [](const auto& a, const geo::Spline& b) { return intersectSpline(a, b); },
+            [](const geo::Spline& a, const auto& b) { return intersectSpline(b, a); },
+            [](const geo::Spline& a, const geo::Spline& b) { return geo::intersectSplineSpline(a, b); },
         },
         first,
         second
@@ -337,18 +359,32 @@ std::vector<Vec2> intersectCarrier(const Segment& seg, const Primitive& other) {
             },
             [&](const geo::Circle& circle) { return geo::intersectLineCircle(seg.a, seg.b, circle); },
             [&](const geo::Ellipse& ellipse) { return geo::intersectLineEllipse(seg.a, seg.b, ellipse); },
+            [&](const geo::Spline& spline) { return geo::intersectLineSpline(seg.a, seg.b, spline); },
         },
         other
     );
 }
 
-/// Parameters where the path is crossed by the cutters, sorted, without repeats.
-std::vector<double> cutParams(const Path& path, std::span<const EntityGeometry> cutters) {
-    std::vector<Primitive> cutterPrimitives;
-    for (const auto& cutter : cutters) {
-        const auto prims = primitivesOf(cutter);
-        cutterPrimitives.insert(cutterPrimitives.end(), prims.begin(), prims.end());
+std::vector<Primitive> primitivesOf(std::span<const EntityGeometry> geometries) {
+    std::vector<Primitive> out;
+    for (const auto& geometry : geometries) {
+        const auto prims = primitivesOf(geometry);
+        out.insert(out.end(), prims.begin(), prims.end());
     }
+    return out;
+}
+
+/// Sorted, without repeats.
+std::vector<double> tidied(std::vector<double> params) {
+    std::ranges::sort(params);
+    const auto [first, last] = std::ranges::unique(params, [](double a, double b) { return b - a <= 1e-7; });
+    params.erase(first, last);
+    return params;
+}
+
+/// Parameters where the path is crossed by the cutters.
+std::vector<double> cutParams(const Path& path, std::span<const EntityGeometry> cutters) {
+    const auto cutterPrimitives = primitivesOf(cutters);
     std::vector<double> params;
     for (std::size_t i = 0; i < path.segments.size(); ++i) {
         const auto& seg = path.segments[i];
@@ -369,15 +405,118 @@ std::vector<double> cutParams(const Path& path, std::span<const EntityGeometry> 
             }
         }
     }
-    std::ranges::sort(params);
-    const auto [first, last] = std::ranges::unique(params, [](double a, double b) { return b - a <= 1e-7; });
-    params.erase(first, last);
-    return params;
+    return tidied(std::move(params));
 }
 
-std::vector<EntityGeometry> piecesOf(const Shape& shape, std::initializer_list<Path> pieces) {
+/// A stretch of a path or spline; on a closed one `from` may be past `to`.
+struct Stretch {
+    double from;
+    double to;
+};
+
+/// What TRIM leaves of a curve running over 0..size: `cuts` are where it is
+/// crossed, `picked` is where it was pointed at.
+std::expected<std::vector<Stretch>, EditError> stretchesAfterTrim(
+    double size,
+    bool closed,
+    const std::vector<double>& cuts,
+    double picked
+) {
+    if (!closed) {
+        std::optional<double> lower;
+        std::optional<double> upper;
+        for (const double s : cuts) {
+            if (s <= kParamEps || s >= size - kParamEps) {
+                continue; // a cutter touching an end cuts nothing
+            }
+            if (s < picked) {
+                lower = s;
+            } else if (s > picked && !upper) {
+                upper = s;
+            }
+        }
+        if (!lower && !upper) {
+            return fail("Ten fragment nie leży między krawędziami tnącymi.");
+        }
+        std::vector<Stretch> left;
+        if (lower) {
+            left.push_back({0.0, *lower});
+        }
+        if (upper) {
+            left.push_back({*upper, size});
+        }
+        return left;
+    }
+
+    if (cuts.size() < 2) {
+        return fail("Obiekt zamknięty trzeba przeciąć w co najmniej dwóch miejscach.");
+    }
+    // The cuts just before and after the pick, around the seam if needed.
+    double lower = cuts.back();
+    double upper = cuts.front();
+    for (const double s : cuts) {
+        if (s < picked) {
+            lower = s;
+        }
+    }
+    for (auto it = cuts.rbegin(); it != cuts.rend(); ++it) {
+        if (*it > picked) {
+            upper = *it;
+        }
+    }
+    return std::vector{Stretch{upper, lower}};
+}
+
+/// What BREAK leaves between two picks (one and the same: a split there).
+std::expected<std::vector<Stretch>, EditError> stretchesAfterBreak(double size, bool closed, double first, double second) {
+    const bool samePoint = std::abs(first - second) <= kParamEps;
+    if (closed) {
+        if (samePoint) {
+            return fail("Obiektu zamkniętego nie można przerwać w jednym punkcie.");
+        }
+        return std::vector{Stretch{second, first}};
+    }
+    if (samePoint && (first <= kParamEps || first >= size - kParamEps)) {
+        return fail("Punkt przerwania leży na końcu obiektu.");
+    }
+    return std::vector{Stretch{0.0, std::min(first, second)}, Stretch{std::max(first, second), size}};
+}
+
+// Splines are cut over 0..1, whatever their knots.
+
+double fractionAt(const geo::Spline& spline, const Vec2& p) {
+    const double start = spline.startParam();
+    return (spline.closestParam(p) - start) / (spline.endParam() - start);
+}
+
+std::vector<double> cutParams(const geo::Spline& spline, std::span<const EntityGeometry> cutters) {
+    std::vector<double> params;
+    for (const auto& cutter : primitivesOf(cutters)) {
+        for (const auto& hit : intersect(spline, cutter)) {
+            const double s = fractionAt(spline, hit);
+            params.push_back(spline.closed && s >= 1.0 - kParamEps ? 0.0 : s);
+        }
+    }
+    return tidied(std::move(params));
+}
+
+std::vector<EntityGeometry> piecesOf(const geo::Spline& spline, const std::vector<Stretch>& stretches) {
+    const double start = spline.startParam();
+    const double size = spline.endParam() - start;
     std::vector<EntityGeometry> out;
-    for (const auto& piece : pieces) {
+    for (const auto& [from, to] : stretches) {
+        auto piece = spline.part(start + from * size, start + to * size);
+        if (piece && piece->length() > kLengthEps) {
+            out.emplace_back(std::move(*piece));
+        }
+    }
+    return out;
+}
+
+std::vector<EntityGeometry> piecesOf(const Shape& shape, const std::vector<Stretch>& stretches) {
+    std::vector<EntityGeometry> out;
+    for (const auto& [from, to] : stretches) {
+        const Path piece = shape.path.closed ? shape.path.extractWrapping(from, to) : shape.path.extract(from, to);
         if (auto geometry = geometryOf(shape, piece)) {
             out.push_back(std::move(*geometry));
         }
@@ -410,51 +549,17 @@ std::expected<std::vector<EntityGeometry>, EditError> trimGeometry(
     std::span<const EntityGeometry> cutters,
     const Vec2& pick
 ) {
+    if (const auto* spline = std::get_if<geo::Spline>(&target)) {
+        return stretchesAfterTrim(1.0, spline->closed, cutParams(*spline, cutters), fractionAt(*spline, pick))
+            .transform([&](const auto& left) { return piecesOf(*spline, left); });
+    }
     const Shape shape = shapeOf(target);
     const Path& path = shape.path;
     if (path.segments.empty()) {
         return fail("Tego obiektu nie można uciąć.");
     }
-    const double n = path.size();
-    const double sp = path.closestParam(pick);
-    const auto cuts = cutParams(path, cutters);
-
-    if (!path.closed) {
-        std::optional<double> lower;
-        std::optional<double> upper;
-        for (const double s : cuts) {
-            if (s <= kParamEps || s >= n - kParamEps) {
-                continue; // a cutter touching an end cuts nothing
-            }
-            if (s < sp) {
-                lower = s;
-            } else if (s > sp && !upper) {
-                upper = s;
-            }
-        }
-        if (!lower && !upper) {
-            return fail("Ten fragment nie leży między krawędziami tnącymi.");
-        }
-        return piecesOf(shape, {lower ? path.extract(0.0, *lower) : Path{}, upper ? path.extract(*upper, n) : Path{}});
-    }
-
-    if (cuts.size() < 2) {
-        return fail("Obiekt zamknięty trzeba przeciąć w co najmniej dwóch miejscach.");
-    }
-    // The cuts just before and after the pick, around the seam if needed.
-    double lower = cuts.back();
-    double upper = cuts.front();
-    for (const double s : cuts) {
-        if (s < sp) {
-            lower = s;
-        }
-    }
-    for (auto it = cuts.rbegin(); it != cuts.rend(); ++it) {
-        if (*it > sp) {
-            upper = *it;
-        }
-    }
-    return piecesOf(shape, {path.extractWrapping(upper, lower)});
+    return stretchesAfterTrim(path.size(), path.closed, cutParams(path, cutters), path.closestParam(pick))
+        .transform([&](const auto& left) { return piecesOf(shape, left); });
 }
 
 // --- EXTEND -----------------------------------------------------------------
@@ -510,32 +615,20 @@ std::expected<std::vector<EntityGeometry>, EditError> breakGeometry(
     const Vec2& first,
     const Vec2& second
 ) {
-    const Shape shape = shapeOf(target);
-    const Path& path = shape.path;
-    if (path.segments.empty()) {
-        return fail("Tego obiektu nie można przerwać.");
-    }
-    const double n = path.size();
-    const double sa = path.closestParam(first);
-    const double sb = path.closestParam(second);
-    const bool samePoint = std::abs(sa - sb) <= kParamEps;
-
-    if (path.closed) {
-        if (samePoint) {
-            return fail("Obiektu zamkniętego nie można przerwać w jednym punkcie.");
+    std::expected<std::vector<EntityGeometry>, EditError> pieces;
+    if (const auto* spline = std::get_if<geo::Spline>(&target)) {
+        pieces = stretchesAfterBreak(1.0, spline->closed, fractionAt(*spline, first), fractionAt(*spline, second))
+                     .transform([&](const auto& left) { return piecesOf(*spline, left); });
+    } else {
+        const Shape shape = shapeOf(target);
+        const Path& path = shape.path;
+        if (path.segments.empty()) {
+            return fail("Tego obiektu nie można przerwać.");
         }
-        return piecesOf(shape, {path.extractWrapping(sb, sa)});
+        pieces = stretchesAfterBreak(path.size(), path.closed, path.closestParam(first), path.closestParam(second))
+                     .transform([&](const auto& left) { return piecesOf(shape, left); });
     }
-    if (samePoint) {
-        if (sa <= kParamEps || sa >= n - kParamEps) {
-            return fail("Punkt przerwania leży na końcu obiektu.");
-        }
-        return piecesOf(shape, {path.extract(0.0, sa), path.extract(sa, n)});
-    }
-    const double lo = std::min(sa, sb);
-    const double hi = std::max(sa, sb);
-    auto pieces = piecesOf(shape, {path.extract(0.0, lo), path.extract(hi, n)});
-    if (pieces.empty()) {
+    if (pieces && pieces->empty()) {
         return fail("Przerwanie usunęłoby cały obiekt.");
     }
     return pieces;

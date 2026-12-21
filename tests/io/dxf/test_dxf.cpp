@@ -221,6 +221,49 @@ TEST_CASE("DXF import of dimensions written by other programs", "[io][dxf][dimen
     CHECK(linear.style.arrow == DimensionArrow::Oblique);
 }
 
+TEST_CASE("DXF import of splines written by other programs", "[io][dxf][spline]") {
+    using opencad2d::core::geometry::Hatch;
+    using opencad2d::core::geometry::kPi;
+    using opencad2d::core::geometry::Spline;
+    const auto path = tempPath(u8"obce_splajny.dxf");
+    // Half a circle of radius 10 as a weighted curve.
+    const std::string half = "40\n0.0\n40\n0.0\n40\n0.0\n40\n1.0\n40\n1.0\n40\n2.0\n40\n2.0\n40\n2.0\n";
+    writeText(path, "0\nSECTION\n2\nENTITIES\n"
+        "0\nSPLINE\n8\n0\n100\nAcDbSpline\n70\n12\n71\n2\n72\n8\n73\n5\n74\n0\n" + half +
+        "41\n1.0\n41\n0.7071067811865476\n41\n1.0\n41\n0.7071067811865476\n41\n1.0\n"
+        "10\n10.0\n20\n0.0\n30\n0.0\n10\n10.0\n20\n10.0\n30\n0.0\n10\n0.0\n20\n10.0\n30\n0.0\n"
+        "10\n-10.0\n20\n10.0\n30\n0.0\n10\n-10.0\n20\n0.0\n30\n0.0\n"
+        // Fit points that do not give this curve: it stays, they go.
+        "0\nSPLINE\n8\n0\n70\n8\n71\n3\n72\n8\n73\n4\n74\n3\n"
+        "40\n0.0\n40\n0.0\n40\n0.0\n40\n0.0\n40\n1.0\n40\n1.0\n40\n1.0\n40\n1.0\n"
+        "10\n0.0\n20\n0.0\n10\n0.0\n20\n9.0\n10\n9.0\n20\n9.0\n10\n9.0\n20\n0.0\n"
+        "11\n0.0\n21\n0.0\n11\n4.0\n21\n7.0\n11\n9.0\n21\n0.0\n"
+        // Fit points alone.
+        "0\nSPLINE\n8\n0\n70\n8\n71\n3\n72\n0\n73\n0\n74\n3\n11\n0.0\n21\n0.0\n11\n5.0\n21\n5.0\n11\n10.0\n21\n0.0\n"
+        // Fewer knots than needed.
+        "0\nSPLINE\n8\n0\n70\n8\n71\n3\n72\n2\n73\n2\n74\n0\n40\n0.0\n40\n1.0\n10\n0.0\n20\n0.0\n10\n5.0\n20\n5.0\n"
+        // A half disc: a spline edge (with fit points after it) and a line.
+        "0\nHATCH\n8\n0\n10\n0.0\n20\n0.0\n30\n0.0\n2\nSOLID\n70\n1\n71\n0\n91\n1\n92\n1\n93\n2\n"
+        "72\n4\n94\n2\n73\n1\n74\n0\n95\n8\n96\n5\n" + half +
+        "10\n10.0\n20\n0.0\n42\n1.0\n10\n10.0\n20\n10.0\n42\n0.7071067811865476\n10\n0.0\n20\n10.0\n42\n1.0\n"
+        "10\n-10.0\n20\n10.0\n42\n0.7071067811865476\n10\n-10.0\n20\n0.0\n42\n1.0\n97\n1\n11\n0.0\n21\n10.0\n"
+        "72\n1\n10\n-10.0\n20\n0.0\n11\n10.0\n21\n0.0\n97\n0\n75\n0\n76\n1\n98\n0\n"
+        "0\nENDSEC\n0\nEOF\n");
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    const auto& doc = imported->document;
+    REQUIRE(doc.entityCount() == 4);
+    CHECK(imported->report.skippedByType.at("SPLINE") == 1);
+    const auto splineAt = [&](std::size_t i) { return std::get<Spline>(doc.entities()[i].geometry); };
+    CHECK(isClose(splineAt(0).length(), 10.0 * kPi, 1e-6));
+    CHECK(splineAt(1).fitPoints.empty());
+    CHECK(splineAt(1).controls.size() == 4);
+    CHECK(splineAt(2).fitPoints.size() == 3);
+    CHECK(splineAt(2).distanceToPoint({5.0, 5.0}) < 1e-9);
+    CHECK(isClose(std::get<Hatch>(doc.entities()[3].geometry).area(), 50.0 * kPi, 1e-3));
+}
+
 TEST_CASE("DXF import of hatches written by other programs", "[io][dxf][hatch]") {
     using opencad2d::core::geometry::Hatch;
     using opencad2d::core::geometry::kPi;

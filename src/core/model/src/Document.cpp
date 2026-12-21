@@ -193,6 +193,8 @@ EntityGeometry translateGeometry(
                 return geometry::Arc{item.center + delta, item.radius, item.startAngle, item.endAngle};
             } else if constexpr (std::is_same_v<T, geometry::Point>) {
                 return geometry::Point{item.position + delta};
+            } else if constexpr (std::is_same_v<T, geometry::Spline>) {
+                return item.transformed([&](const geometry::Vec2& p) { return p + delta; });
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 auto result = item;
                 result.center += delta;
@@ -244,6 +246,8 @@ EntityGeometry rotateGeometry(
                 };
             } else if constexpr (std::is_same_v<T, geometry::Point>) {
                 return geometry::Point{item.position.rotatedAround(basePoint, deltaAngle)};
+            } else if constexpr (std::is_same_v<T, geometry::Spline>) {
+                return item.transformed([&](const geometry::Vec2& p) { return p.rotatedAround(basePoint, deltaAngle); });
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 auto result = item;
                 result.center = item.center.rotatedAround(basePoint, deltaAngle);
@@ -304,6 +308,8 @@ EntityGeometry scaleGeometry(
                 };
             } else if constexpr (std::is_same_v<T, geometry::Point>) {
                 return geometry::Point{scalePt(item.position)};
+            } else if constexpr (std::is_same_v<T, geometry::Spline>) {
+                return item.transformed(scalePt);
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 auto result = item;
                 result.center = scalePt(item.center);
@@ -369,6 +375,10 @@ EntityGeometry mirrorGeometry(
                 return item;
             } else if constexpr (std::is_same_v<T, geometry::Point>) {
                 return geometry::Point{reflectPointAcrossLine(item.position, axisP1, axisP2)};
+            } else if constexpr (std::is_same_v<T, geometry::Spline>) {
+                return item.transformed([&](const geometry::Vec2& p) {
+                    return reflectPointAcrossLine(p, axisP1, axisP2);
+                });
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 auto result = item;
                 result.center = reflectPointAcrossLine(item.center, axisP1, axisP2);
@@ -457,8 +467,9 @@ std::optional<EntityGeometry> offsetGeometry(
             } else if constexpr (std::is_same_v<T, geometry::Point> || std::is_same_v<T, geometry::Text> ||
                                  std::is_same_v<T, geometry::Dimension> ||
                                  std::is_same_v<T, geometry::Hatch> ||
+                                 std::is_same_v<T, geometry::Spline> ||
                                  std::is_same_v<T, geometry::Ellipse>) {
-                // A curve parallel to an ellipse is not an ellipse.
+                // A curve parallel to an ellipse or a spline is not one.
                 return std::nullopt;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 const std::size_t n = item.vertices.size();
@@ -586,6 +597,8 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 return {item.center, item.startPoint(), item.midPoint(), item.endPoint()};
             } else if constexpr (std::is_same_v<T, geometry::Point>) {
                 return {item.position};
+            } else if constexpr (std::is_same_v<T, geometry::Spline>) {
+                return item.gripPoints();
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 if (!item.isFull()) {
                     return {item.center, item.startPoint(), item.endPoint()};
@@ -672,6 +685,8 @@ EntityGeometry applyGripMove(
                 return item;
             } else if constexpr (std::is_same_v<T, geometry::Point>) {
                 return geometry::Point{newPos};
+            } else if constexpr (std::is_same_v<T, geometry::Spline>) {
+                return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 return moveEllipseGrip(item, gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Hatch>) {
@@ -767,6 +782,10 @@ bool doesGeometryCrossOrInsideBox(
                 return arcCrossesOrInsideBox(item, box);
             } else if constexpr (std::is_same_v<T, geometry::Point>) {
                 return false; // a point is either inside the window or not
+            } else if constexpr (std::is_same_v<T, geometry::Spline>) {
+                const auto extents = item.boundingBox();
+                const double tolerance = 1e-4 * std::max(extents.width(), extents.height());
+                return box.intersects(extents) && chainCrossesBox(item.flattened(tolerance), box);
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 return box.intersects(item.boundingBox()) && chainCrossesBox(item.flattened(96), box);
             } else if constexpr (std::is_same_v<T, geometry::Hatch>) {

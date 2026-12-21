@@ -9,6 +9,7 @@
 #include <opencad2d/core/geometry/Ellipse.hpp>
 #include <opencad2d/core/geometry/Hatch.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
+#include <opencad2d/core/geometry/Spline.hpp>
 #include <opencad2d/core/model/HatchBoundary.hpp>
 #include <opencad2d/core/geometry/Text.hpp>
 #include <opencad2d/core/geometry/Tolerance.hpp>
@@ -27,6 +28,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -134,10 +136,16 @@ model::Lineweight fromDxfWeight(DRW_LW_Conv::lineWidth weight) {
 // Reading
 // ---------------------------------------------------------------------------
 
+/// The parts of a HATCH that libdxfrw does not read.
+struct RawHatch {
+    std::vector<geo::HatchLine> lines;
+    std::vector<geo::Spline> splines;
+};
+
 class Collector final : public DRW_Interface {
 public:
     /// `hatchLines`: pattern lines of every HATCH in the file, in order.
-    explicit Collector(std::vector<std::vector<geo::HatchLine>> hatchLines) : hatchLines_{std::move(hatchLines)} {}
+    explicit Collector(std::vector<RawHatch> rawHatches) : rawHatches_{std::move(rawHatches)} {}
 
     void addHeader(const DRW_Header* data) override {
         const auto it = data->vars.find("$CLAYER");
@@ -385,12 +393,14 @@ public:
     }
 
     void addHatch(const DRW_Hatch* data) override {
-        const std::size_t index = hatchesSeen_++;
+        const RawHatch raw = hatchesSeen_ < rawHatches_.size() ? rawHatches_[hatchesSeen_] : RawHatch{};
+        ++hatchesSeen_;
+        std::size_t splinesSeen = 0;
         geo::Hatch hatch;
         for (const auto& loop : data->looplist) {
-            auto outline = hatchLoop(*loop);
+            auto outline = hatchLoop(*loop, raw.splines, splinesSeen);
             if (!outline) {
-                skip("HATCH (kontur ze splajnu)");
+                skip("HATCH (błędny kontur)");
                 return;
             }
             if (outline->vertices.size() >= 2) {
@@ -405,8 +415,8 @@ public:
             hatch.scale = data->scale > 0.0 ? data->scale : 1.0;
             hatch.rotation = geo::Angle::fromDegrees(data->angle);
             const auto* known = geo::findHatchPattern(data->name);
-            if (index < hatchLines_.size() && !hatchLines_[index].empty()) {
-                hatch.pattern = {data->name, known != nullptr ? known->description : "", hatchLines_[index]};
+            if (!raw.lines.empty()) {
+                hatch.pattern = {data->name, known != nullptr ? known->description : "", raw.lines};
                 // The file has the lines turned and scaled already.
                 for (auto& line : hatch.pattern.lines) {
                     const auto world = line.angle;
@@ -430,10 +440,55 @@ public:
         }
         add(*data, std::move(geometry));
     }
+
+    void addSpline(const DRW_Spline* data) override {
+        geo::Spline spline;
+        spline.degree = data->degree;
+        spline.knots = data->knotslist;
+        spline.weights = data->weightlist;
+        for (const auto& p : data->controllist) {
+            spline.controls.push_back(point(*p));
+        }
+        std::vector<geo::Vec2> through;
+        for (const auto& p : data->fitlist) {
+            through.push_back(point(*p));
+        }
+        const bool closed = (data->flags & 0x01) != 0;
+        if (spline.controls.empty()) {
+            // Only the points: the curve is up to the program.
+            if (auto fitted = geo::Spline::throughPoints(through, closed)) {
+                add(*data, std::move(*fitted));
+            } else {
+                skip("SPLINE");
+            }
+            return;
+        }
+        if (!spline.weights.empty() && std::ranges::all_of(spline.weights, [&](double w) {
+                return geo::isClose(w, spline.weights.front(), 1e-12);
+            })) {
+            spline.weights.clear();
+        }
+        if (!spline.isValid()) {
+            skip("SPLINE");
+            return;
+        }
+        spline.closed = closed && spline.startPoint().distanceTo(spline.endPoint()) <= 1e-6;
+        // Fit points may come with end tangents or knots of another kind.
+        // They are kept only when they give the very same curve, so that
+        // dragging one does not reshape the rest.
+        const auto fitted = geo::Spline::throughPoints(through, spline.closed);
+        if (fitted && fitted->controls.size() == spline.controls.size()
+            && std::ranges::equal(fitted->controls, spline.controls, [](const geo::Vec2& a, const geo::Vec2& b) {
+                   return a.distanceTo(b) <= 1e-6;
+               })) {
+            spline.fitPoints = fitted->fitPoints;
+        }
+        add(*data, std::move(spline));
+    }
+
     // Not supported yet: counted so the import report can name them.
     void addRay(const DRW_Ray&) override { skip("RAY"); }
     void addXline(const DRW_Xline&) override { skip("XLINE"); }
-    void addSpline(const DRW_Spline*) override { skip("SPLINE"); }
     void addInsert(const DRW_Insert&) override { skip("INSERT"); }
     void addTrace(const DRW_Trace&) override { skip("TRACE"); }
     void add3dFace(const DRW_3Dface&) override { skip("3DFACE"); }
@@ -625,9 +680,13 @@ private:
         doc.setDimensionStyles(std::move(table));
     }
 
-    /// The boundary path as one closed polyline; nullopt when it has splines,
-    /// which libdxfrw does not read.
-    static std::optional<geo::Polyline> hatchLoop(const DRW_HatchLoop& loop) {
+    /// The boundary path as one closed polyline; nullopt when it makes no sense.
+    /// `splines` are those of the whole hatch: libdxfrw only tells where one is.
+    static std::optional<geo::Polyline> hatchLoop(
+        const DRW_HatchLoop& loop,
+        const std::vector<geo::Spline>& splines,
+        std::size_t& splinesSeen
+    ) {
         geo::Polyline outline;
         outline.closed = true;
         std::vector<geo::Polyline> sides;
@@ -684,6 +743,13 @@ private:
                         side = std::move(other);
                     }
                     sides.push_back(std::move(side));
+                    break;
+                }
+                case DRW::SPLINE: {
+                    if (splinesSeen >= splines.size() || !splines[splinesSeen].isValid()) {
+                        return std::nullopt;
+                    }
+                    sides.push_back(splines[splinesSeen++].toArcs());
                     break;
                 }
                 default:
@@ -772,7 +838,7 @@ private:
     std::vector<PendingEntity> entities_;
     ImportReport report_;
     bool inBlock_{false};
-    std::vector<std::vector<geo::HatchLine>> hatchLines_;
+    std::vector<RawHatch> rawHatches_;
     std::size_t hatchesSeen_{0};
 };
 
@@ -823,10 +889,10 @@ std::string withoutEmbeddedObjects(const std::string& dxf) {
     return out;
 }
 
-/// Pattern lines of every HATCH, in file order, as written there: turned and
-/// scaled. libdxfrw skips them. ASCII DXF only.
-std::vector<std::vector<geo::HatchLine>> hatchLinesOf(const std::string& dxf) {
-    std::vector<std::vector<geo::HatchLine>> all;
+/// Pattern lines (as written: turned and scaled) and spline edges of every
+/// HATCH, in file order. libdxfrw skips them. ASCII DXF only.
+std::vector<RawHatch> rawHatchesOf(const std::string& dxf) {
+    std::vector<RawHatch> all;
     std::size_t at = 0;
     const auto nextLine = [&] {
         const auto end = std::min(dxf.find('\n', at), dxf.size());
@@ -838,6 +904,8 @@ std::vector<std::vector<geo::HatchLine>> hatchLinesOf(const std::string& dxf) {
     };
     bool inHatch = false;
     bool inPattern = false; // from group 78, the number of lines
+    bool polyline = false;  // the current outline has no edges
+    bool inSpline = false;
     while (at < dxf.size()) {
         const auto code = nextLine();
         const auto value = at < dxf.size() ? nextLine() : std::string_view{};
@@ -853,7 +921,33 @@ std::vector<std::vector<geo::HatchLine>> hatchLinesOf(const std::string& dxf) {
             continue;
         }
         const double number = std::strtod(std::string{value}.c_str(), nullptr);
-        auto& lines = all.back();
+        auto& lines = all.back().lines;
+        auto& splines = all.back().splines;
+        if (code == "92") {
+            polyline = (static_cast<int>(number) & 2) != 0;
+            inSpline = false;
+        } else if (code == "72" && !polyline && !inPattern) {
+            inSpline = number == 4.0;
+            if (inSpline) {
+                splines.emplace_back();
+            }
+        } else if (code == "97" || code == "75") {
+            inSpline = false; // what follows are fit points or the end of the outline
+        } else if (inSpline) {
+            auto& spline = splines.back();
+            if (code == "94") {
+                spline.degree = static_cast<int>(number);
+            } else if (code == "40") {
+                spline.knots.push_back(number);
+            } else if (code == "10") {
+                spline.controls.push_back({number, 0.0});
+            } else if (code == "20" && !spline.controls.empty()) {
+                spline.controls.back().y = number;
+            } else if (code == "42") {
+                spline.weights.push_back(number);
+            }
+            continue;
+        }
         if (code == "78") {
             inPattern = true;
         } else if (code == "98") {
@@ -880,7 +974,7 @@ std::vector<std::vector<geo::HatchLine>> hatchLinesOf(const std::string& dxf) {
 
 /// Cleans the scratch copy of what libdxfrw would misread and collects what
 /// it would miss.
-std::vector<std::vector<geo::HatchLine>> prepareFile(const std::filesystem::path& path) {
+std::vector<RawHatch> prepareFile(const std::filesystem::path& path) {
     std::string content;
     {
         std::ifstream in{path, std::ios::binary};
@@ -894,7 +988,7 @@ std::vector<std::vector<geo::HatchLine>> prepareFile(const std::filesystem::path
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
     }
-    return hatchLinesOf(content);
+    return rawHatchesOf(content);
 }
 
 class LibDxfrwReader final : public IDxfReader {
@@ -931,6 +1025,7 @@ public:
     [[nodiscard]] const std::vector<double>& linetypeScales() const noexcept { return linetypeScales_; }
     /// Every hatch written, in file order.
     [[nodiscard]] const std::vector<const geo::Hatch*>& hatches() const noexcept { return hatches_; }
+    [[nodiscard]] const std::vector<const geo::Spline*>& splines() const noexcept { return splines_; }
 
     void writeHeader(DRW_Header& data) override {
         if (const auto* active = document_.findLayer(document_.activeLayerId())) {
@@ -1157,6 +1252,27 @@ private:
         writer_.writeEllipse(&out);
     }
 
+    /// libdxfrw does not write the fit points; completeFile() adds them.
+    void write(const model::Entity& entity, const geo::Spline& g) {
+        DRW_Spline out;
+        setCommon(out, entity);
+        const auto p = static_cast<std::size_t>(g.degree);
+        const bool clamped = g.knots.front() == g.knots[p];
+        // Closed, periodic, rational, planar.
+        out.flags = (g.closed ? 1 : 0) | (g.closed && !clamped ? 2 : 0) | (g.weights.empty() ? 0 : 4) | 8;
+        out.normalVec = DRW_Coord{0.0, 0.0, 1.0};
+        out.degree = g.degree;
+        out.knotslist = g.knots;
+        out.weightlist = g.weights;
+        for (const auto& c : g.controls) {
+            out.controllist.push_back(std::make_shared<DRW_Coord>(c.x, c.y, 0.0));
+        }
+        out.nknots = static_cast<int>(out.knotslist.size());
+        out.ncontrol = static_cast<int>(out.controllist.size());
+        writer_.writeSpline(&out);
+        splines_.push_back(&g);
+    }
+
     static void fill(DRW_Text& out, const geo::Text& g) {
         out.basePoint = coord(g.lineOrigin(0));
         out.secPoint = coord(g.position);
@@ -1329,6 +1445,7 @@ private:
     dxfRW& writer_;
     std::vector<double> linetypeScales_;
     std::vector<const geo::Hatch*> hatches_;
+    std::vector<const geo::Spline*> splines_;
     int dimensionBlocks_{0};
     int dimensionsWritten_{0};
 };
@@ -1380,13 +1497,15 @@ std::string hatchPatternGroups(const geo::Hatch& hatch) {
 /// - adds the linetype scale of each entity (group 48), which it reads but
 ///   never writes; `scales` are in file order;
 /// - fills in the outlines and pattern lines of hatches;
+/// - adds the fit points of splines;
 /// - names the subclass of three-point angular dimensions, which it forgets;
 /// - drops groups 340 and 341 of dimension styles: it writes names there,
 ///   while the format wants handles. Without them the defaults apply.
 void completeFile(
     const std::filesystem::path& path,
     const std::vector<double>& scales,
-    const std::vector<const geo::Hatch*>& hatches
+    const std::vector<const geo::Hatch*>& hatches,
+    const std::vector<const geo::Spline*>& splines
 ) {
     std::string content;
     {
@@ -1412,22 +1531,32 @@ void completeFile(
     bool threePoint = false;
     std::size_t next = 0;
     std::size_t hatch = 0; // how many have begun
+    std::size_t spline = 0;
     while (at < content.size()) {
         const auto codeLine = nextLine();
         const auto valueLine = at < content.size() ? nextLine() : std::string_view{};
         const auto code = trimmed(codeLine);
         const auto value = trimmed(valueLine);
         if (code == "0") {
+            if (record == "SPLINE" && spline <= splines.size()) {
+                for (const auto& p : splines[spline - 1]->fitPoints) {
+                    out += group(11, p.x) + group(21, p.y) + group(31, 0.0);
+                }
+            }
             record = value;
             threePoint = false;
             inEntities = inEntities && value != "ENDSEC";
             hatch += value == "HATCH" ? 1U : 0U;
+            spline += value == "SPLINE" ? 1U : 0U;
         } else if (code == "2" && value == "ENTITIES") {
             inEntities = true;
         } else if (record == "DIMSTYLE" && (code == "340" || code == "341")) {
             continue;
         } else if (record == "HATCH" && hatch <= hatches.size() && (code == "91" || code == "78")) {
             out += code == "91" ? hatchLoopGroups(*hatches[hatch - 1]) : hatchPatternGroups(*hatches[hatch - 1]);
+            continue;
+        } else if (record == "SPLINE" && code == "74" && spline <= splines.size()) {
+            out += group(74, splines[spline - 1]->fitPoints.size());
             continue;
         } else if (record == "DIMENSION" && code == "70") {
             threePoint = (std::atoi(std::string{value}.c_str()) & 0x0f) == 5;
@@ -1457,6 +1586,7 @@ public:
         const ScratchFile scratch;
         std::vector<double> linetypeScales;
         std::vector<const geo::Hatch*> hatches;
+        std::vector<const geo::Spline*> splines;
         {
             dxfRW writer{scratch.narrow().c_str()};
             Emitter emitter{document, writer};
@@ -1466,13 +1596,14 @@ public:
             }
             linetypeScales = emitter.linetypeScales();
             hatches = emitter.hatches();
+            splines = emitter.splines();
         }
         // dxfRW::write reports success even when it could not open the file.
         std::error_code ec;
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), linetypeScales, hatches);
+        completeFile(scratch.path(), linetypeScales, hatches, splines);
         std::filesystem::copy_file(scratch.path(), filePath, std::filesystem::copy_options::overwrite_existing, ec);
         if (ec) {
             return fail("Nie można zapisać pliku: " + ec.message());
