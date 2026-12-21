@@ -25,12 +25,16 @@ enum class PropertyKind {
     Angle,  ///< degrees
     Layer,
     Color,
+    Linetype,
+    Lineweight,
     Flag,
 };
 
 /// One value in a row; std::nullopt in a row's value means the selected
 /// objects differ (*RÓŻNE*).
-using PropertyValue = std::variant<std::string, double, core::model::LayerId, core::model::ColorRgb, bool>;
+using PropertyValue = std::variant<
+    std::string, double, core::model::LayerId, core::model::ColorRgb, bool, core::model::LinetypeId, core::model::Lineweight
+>;
 
 struct PropertyRow {
     std::string key;   ///< stable id, e.g. "layer", "start.x", "radius"

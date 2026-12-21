@@ -12,7 +12,7 @@ namespace opencad2d::io::native {
 
 /// Bumped on every incompatible change of the JSON layout. Files with a newer
 /// version are rejected instead of being half-read.
-inline constexpr std::uint32_t kCurrentSchemaVersion = 2;
+inline constexpr std::uint32_t kCurrentSchemaVersion = 3;
 inline constexpr std::string_view kFormatName = "microcad-drawing";
 inline constexpr std::string_view kFileExtension = ".mcad";
 

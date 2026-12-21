@@ -57,7 +57,7 @@ std::vector<EntityGeometry> edgesFor(
     return out;
 }
 
-/// Replaces `removed` with `added` (same layer and colour as `style`) in one step.
+/// Replaces `removed` with `added` (looking like `style`) in one step.
 void replace(
     ToolHost& host,
     std::vector<model::EntityId> removed,
@@ -67,7 +67,7 @@ void replace(
 ) {
     std::vector<AddEntitiesCommand::NewEntitySpec> specs;
     for (auto& geometry : added) {
-        specs.push_back(AddEntitiesCommand::NewEntitySpec{std::move(geometry), style.layerId, style.color});
+        specs.push_back(AddEntitiesCommand::NewEntitySpec::like(style, std::move(geometry)));
     }
     host.execute(std::make_unique<ReplaceEntitiesCommand>(std::move(removed), std::move(specs), description));
 }
@@ -188,11 +188,11 @@ public:
         }
         // Each object keeps its own layer and colour; the bridge takes the first's.
         std::vector<AddEntitiesCommand::NewEntitySpec> specs{
-            {edit->first, firstEntity->layerId, firstEntity->color},
-            {edit->second, entity->layerId, entity->color},
+            AddEntitiesCommand::NewEntitySpec::like(*firstEntity, edit->first),
+            AddEntitiesCommand::NewEntitySpec::like(*entity, edit->second),
         };
         if (edit->bridge) {
-            specs.push_back({*edit->bridge, firstEntity->layerId, firstEntity->color});
+            specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*firstEntity, *edit->bridge));
         }
         host.execute(std::make_unique<ReplaceEntitiesCommand>(
             std::vector<model::EntityId>{first_->id, entity->id}, std::move(specs), std::string{name()}
@@ -513,7 +513,7 @@ public:
                 removed.push_back(entities[index]->id);
             }
             joined += chain.sources.size();
-            added.push_back(AddEntitiesCommand::NewEntitySpec{chain.geometry, style.layerId, style.color});
+            added.push_back(AddEntitiesCommand::NewEntitySpec::like(style, chain.geometry));
         }
         host.execute(std::make_unique<ReplaceEntitiesCommand>(std::move(removed), std::move(added), "POŁĄCZ"));
         host.clearSelection();

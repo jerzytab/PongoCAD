@@ -8,6 +8,7 @@
 #include <opencad2d/core/geometry/Ellipse.hpp>
 #include <opencad2d/core/geometry/Primitives.hpp>
 #include <opencad2d/core/geometry/Text.hpp>
+#include <opencad2d/core/geometry/Tolerance.hpp>
 
 #include <drw_interface.h>
 #include <libdxfrw.h>
@@ -20,6 +21,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -108,6 +110,22 @@ model::ColorRgb entityColor(const DRW_Entity& e) {
 }
 
 // ---------------------------------------------------------------------------
+// Line style
+// ---------------------------------------------------------------------------
+
+/// "BYLAYER", "ByLayer"...: DXF names do not depend on case.
+bool sameName(std::string_view a, std::string_view b) {
+    const auto upper = [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; };
+    return std::ranges::equal(a, b, {}, upper, upper);
+}
+
+model::Lineweight fromDxfWeight(DRW_LW_Conv::lineWidth weight) {
+    const int value = DRW_LW_Conv::lineWidth2dxfInt(weight);
+    // ByBlock (-2): blocks are not supported, so nothing overrides the default.
+    return value == -2 ? model::Lineweight::standard() : model::Lineweight{value};
+}
+
+// ---------------------------------------------------------------------------
 // Reading
 // ---------------------------------------------------------------------------
 
@@ -118,6 +136,26 @@ public:
         if (it != data->vars.end() && it->second->type() == DRW_Variant::STRING) {
             activeLayerName_ = *it->second->content.s;
         }
+        if (const auto scale = data->vars.find("$LTSCALE");
+            scale != data->vars.end() && scale->second->type() == DRW_Variant::DOUBLE
+            && scale->second->content.d > 0.0) {
+            linetypeScale_ = scale->second->content.d;
+        }
+        if (const auto name = data->vars.find("$CELTYPE");
+            name != data->vars.end() && name->second->type() == DRW_Variant::STRING) {
+            activeLinetype_ = *name->second->content.s;
+        }
+        if (const auto weight = data->vars.find("$CELWEIGHT");
+            weight != data->vars.end() && weight->second->type() == DRW_Variant::INTEGER) {
+            activeLineweight_ = fromDxfWeight(DRW_LW_Conv::dxfInt2lineWidth(weight->second->content.i));
+        }
+    }
+
+    void addLType(const DRW_LType& data) override {
+        // Text and shapes inside complex linetypes are lost; the dashes stay.
+        if (!sameName(data.name, "BYLAYER") && !sameName(data.name, "BYBLOCK")) {
+            linetypes_.push_back(model::Linetype{{}, data.name, data.desc, data.path});
+        }
     }
 
     void addLayer(const DRW_Layer& data) override {
@@ -127,6 +165,9 @@ public:
         layer.visible = data.color >= 0;
         layer.frozen = (data.flags & 0x01) != 0;
         layer.locked = (data.flags & 0x04) != 0;
+        layer.lineweight = data.lWeight == DRW_LW_Conv::widthByLayer ? model::Lineweight::standard()
+                                                                     : fromDxfWeight(data.lWeight);
+        layerLinetypes_[data.name] = data.lineType;
         upsertLayer(std::move(layer));
     }
 
@@ -274,7 +315,6 @@ public:
 
     // Tables and objects MicroCAD has no use for yet.
     void addViewport(const DRW_Viewport&) override {}
-    void addLType(const DRW_LType&) override {}
     void addDimStyle(const DRW_Dimstyle&) override {}
     void addVport(const DRW_Vport&) override {}
     void addTextStyle(const DRW_Textstyle&) override {}
@@ -304,6 +344,26 @@ public:
 
         // Layer "0" always exists in AutoCAD; keep it first.
         layerFor("0");
+        for (auto& linetype : linetypes_) {
+            doc.defineLinetype(
+                std::move(linetype.name), std::move(linetype.description), std::move(linetype.pattern)
+            );
+        }
+        // Layers were collected before their linetypes had ids.
+        for (auto& layer : layers_) {
+            const auto it = layerLinetypes_.find(layer.name);
+            const auto* linetype = it != layerLinetypes_.end() ? doc.findLinetypeByName(it->second) : nullptr;
+            layer.linetype = linetype != nullptr ? linetype->id : model::LinetypeId::continuous();
+        }
+        const auto linetypeId = [&doc](const std::string& name) {
+            if (sameName(name, "BYLAYER") || name.empty()) {
+                return model::LinetypeId::byLayer();
+            }
+            const auto* linetype = doc.findLinetypeByName(name);
+            return linetype != nullptr ? linetype->id : model::LinetypeId::continuous();
+        };
+        doc.setLineSettings({linetypeId(activeLinetype_), activeLineweight_, linetypeScale_});
+
         std::vector<model::Layer> layers;
         layers.push_back(layers_[layerIndex_.at("0")]);
         for (const auto& layer : layers_) {
@@ -318,7 +378,10 @@ public:
         doc.setLayers(std::move(layers), active);
 
         for (auto& pending : entities_) {
-            doc.addEntity(std::move(pending.geometry), pending.layer, pending.color);
+            doc.addEntity(
+                std::move(pending.geometry), pending.layer, pending.color,
+                linetypeId(pending.linetype), pending.lineweight, pending.linetypeScale
+            );
         }
         report_.importedEntities = entities_.size();
         result.report = std::move(report_);
@@ -330,6 +393,9 @@ private:
         model::EntityGeometry geometry;
         model::LayerId layer;
         model::ColorRgb color;
+        std::string linetype;
+        model::Lineweight lineweight;
+        double linetypeScale{1.0};
     };
 
     static geo::Vec2 point(const DRW_Coord& c) { return geo::Vec2{c.x, c.y}; }
@@ -367,7 +433,10 @@ private:
             skip("obiekt w arkuszu (paper space)");
             return;
         }
-        entities_.push_back(PendingEntity{std::move(geometry), layerFor(e.layer), entityColor(e)});
+        entities_.push_back(PendingEntity{
+            std::move(geometry), layerFor(e.layer), entityColor(e),
+            e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0
+        });
     }
 
     void addPolylineEntity(const DRW_Entity& e, geo::Polyline polyline, const char* typeName) {
@@ -399,6 +468,11 @@ private:
     std::unordered_map<std::string, std::size_t> layerIndex_;
     std::uint64_t nextLayerId_{2};
     std::string activeLayerName_;
+    std::vector<model::Linetype> linetypes_;
+    std::unordered_map<std::string, std::string> layerLinetypes_;
+    double linetypeScale_{1.0};
+    std::string activeLinetype_{"BYLAYER"};
+    model::Lineweight activeLineweight_{};
     std::vector<PendingEntity> entities_;
     ImportReport report_;
     bool inBlock_{false};
@@ -498,9 +572,18 @@ class Emitter final : public DRW_Interface {
 public:
     Emitter(const model::Document& document, dxfRW& writer) : document_{document}, writer_{writer} {}
 
+    /// Scale of every entity written, in file order.
+    [[nodiscard]] const std::vector<double>& linetypeScales() const noexcept { return linetypeScales_; }
+
     void writeHeader(DRW_Header& data) override {
         if (const auto* active = document_.findLayer(document_.activeLayerId())) {
             data.addStr("$CLAYER", active->name, 8);
+        }
+        const auto& settings = document_.lineSettings();
+        data.addDouble("$LTSCALE", settings.linetypeScale, 40);
+        data.addInt("$CELWEIGHT", settings.lineweight.hundredths, 370);
+        if (const auto* linetype = document_.findLinetype(settings.linetype)) {
+            data.addStr("$CELTYPE", linetype->name, 6);
         }
     }
 
@@ -513,6 +596,9 @@ public:
                 out.color = -out.color;
             }
             out.flags = (layer.frozen ? 0x01 : 0) | (layer.locked ? 0x04 : 0);
+            const auto* linetype = document_.findLinetype(layer.linetype);
+            out.lineType = linetype != nullptr ? linetype->name : "Continuous";
+            out.lWeight = DRW_LW_Conv::dxfInt2lineWidth(layer.lineweight.hundredths);
             writer_.writeLayer(&out);
         }
     }
@@ -523,10 +609,19 @@ public:
         }
     }
 
+    void writeLTypes() override {
+        for (const auto& linetype : document_.linetypes()) {
+            DRW_LType out;
+            out.name = linetype.name;
+            out.desc = linetype.description;
+            out.path = linetype.pattern;
+            writer_.writeLineType(&out); // skips "Continuous", which it adds itself
+        }
+    }
+
     // Nothing else to write: libdxfrw adds the required default tables.
     void writeBlocks() override {}
     void writeBlockRecords() override {}
-    void writeLTypes() override {}
     void writeTextstyles() override {}
     void writeVports() override {}
     void writeDimstyles() override {}
@@ -584,7 +679,7 @@ private:
         color24 = isAciColor(color) ? -1 : toTrueColor(color);
     }
 
-    void setCommon(DRW_Entity& out, const model::Entity& entity) const {
+    void setCommon(DRW_Entity& out, const model::Entity& entity) {
         const auto* layer = document_.findLayer(entity.layerId);
         out.layer = layer != nullptr ? layer->name : "0";
         if (entity.color.byLayer) {
@@ -593,6 +688,11 @@ private:
         } else {
             setColor(out.color, out.color24, entity.color);
         }
+        if (const auto* linetype = document_.findLinetype(entity.linetype)) {
+            out.lineType = linetype->name; // "BYLAYER" otherwise
+        }
+        out.lWeight = DRW_LW_Conv::dxfInt2lineWidth(entity.lineweight.hundredths);
+        linetypeScales_.push_back(entity.linetypeScale);
     }
 
     static DRW_Coord coord(const geo::Vec2& p) { return DRW_Coord{p.x, p.y, 0.0}; }
@@ -695,7 +795,46 @@ private:
 
     const model::Document& document_;
     dxfRW& writer_;
+    std::vector<double> linetypeScales_;
 };
+
+/// libdxfrw reads the linetype scale of an entity (group 48) but never writes
+/// it, so this adds it to our own finished file. `scales` are in file order.
+void insertLinetypeScales(const std::filesystem::path& path, const std::vector<double>& scales) {
+    if (std::ranges::all_of(scales, [](double s) { return geo::isClose(s, 1.0); })) {
+        return;
+    }
+    std::vector<std::string> lines;
+    {
+        std::ifstream in{path, std::ios::binary};
+        for (std::string line; std::getline(in, line);) {
+            lines.push_back(std::move(line));
+        }
+    }
+    const auto trimmed = [](std::string_view s) {
+        const auto first = s.find_first_not_of(" \r");
+        return first == std::string_view::npos ? std::string_view{} : s.substr(first, s.find_last_not_of(" \r") - first + 1);
+    };
+    std::ofstream out{path, std::ios::binary | std::ios::trunc};
+    bool inEntities = false;
+    std::size_t next = 0;
+    for (std::size_t i = 0; i + 1 < lines.size(); i += 2) {
+        const auto code = trimmed(lines[i]);
+        const auto value = trimmed(lines[i + 1]);
+        out << lines[i] << '\n' << lines[i + 1] << '\n';
+        if (code == "2" && value == "ENTITIES") {
+            inEntities = true;
+        } else if (code == "0" && value == "ENDSEC") {
+            inEntities = false;
+        } else if (inEntities && code == "6" && next < scales.size()) {
+            // Group 6, the linetype, appears once in every entity.
+            const double scale = scales[next++];
+            if (!geo::isClose(scale, 1.0)) {
+                out << " 48\n" << std::format("{}", scale) << '\n';
+            }
+        }
+    }
+}
 
 class LibDxfrwWriter final : public IDxfWriter {
 public:
@@ -704,6 +843,7 @@ public:
         const std::filesystem::path& filePath
     ) override {
         const ScratchFile scratch;
+        std::vector<double> linetypeScales;
         {
             dxfRW writer{scratch.narrow().c_str()};
             Emitter emitter{document, writer};
@@ -711,12 +851,14 @@ public:
             if (!writer.write(&emitter, DRW::AC1021, false)) {
                 return fail("Nie można zapisać pliku DXF");
             }
+            linetypeScales = emitter.linetypeScales();
         }
         // dxfRW::write reports success even when it could not open the file.
         std::error_code ec;
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
+        insertLinetypeScales(scratch.path(), linetypeScales);
         std::filesystem::copy_file(scratch.path(), filePath, std::filesystem::copy_options::overwrite_existing, ec);
         if (ec) {
             return fail("Nie można zapisać pliku: " + ec.message());

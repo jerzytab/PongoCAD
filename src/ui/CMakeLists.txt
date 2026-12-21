@@ -4,6 +4,7 @@ add_library(opencad2d_ui STATIC
     include/opencad2d/ui/CommandLineDock.hpp
     include/opencad2d/ui/DocumentFile.hpp
     include/opencad2d/ui/LayerManagerDialog.hpp
+    include/opencad2d/ui/LinetypeDialog.hpp
     include/opencad2d/ui/PropertiesPanel.hpp
     include/opencad2d/ui/QuickSelectDialog.hpp
     include/opencad2d/ui/MainWindow.hpp
@@ -16,6 +17,9 @@ add_library(opencad2d_ui STATIC
     src/CommandLineDock.cpp
     src/DocumentFile.cpp
     src/LayerManagerDialog.cpp
+    src/LinetypeDialog.cpp
+    src/LineStyleWidgets.cpp
+    src/LineStyleWidgets.hpp
     src/PropertiesPanel.cpp
     src/QuickSelectDialog.cpp
     src/MainWindow.cpp

@@ -109,6 +109,11 @@ private:
     void refreshColorControl();
     void applyCurrentLayer(core::model::LayerId layerId);
     void applyCurrentColor(core::model::ColorRgb color);
+    void refreshLineControls();
+    void applyCurrentLinetype(core::model::LinetypeId linetype);
+    void applyCurrentLineweight(core::model::Lineweight weight);
+    /// RODZAJLINII, or SKALARL with the scale ready to type.
+    void openLinetypeDialog(bool editScale);
 
     /// Maps canonical command names (tools::standardCommands) to actions.
     void registerCommandHandlers();
@@ -256,6 +261,8 @@ private:
     QWidget* statusPolarGroup_{nullptr};
     QWidget* statusIsoGroup_{nullptr};
     QWidget* statusOTrackGroup_{nullptr};
+    QWidget* statusLineweightGroup_{nullptr};
+    QToolButton* lineweightButton_{nullptr};
     QWidget* statusOSnapGroup_{nullptr};
     QWidget* statusAnnoVisGroup_{nullptr};
     QWidget* statusAutoScaleGroup_{nullptr};
@@ -276,7 +283,7 @@ private:
     bool sbShowIsoDraft_{false}; // not implemented yet
     bool sbShowOTrack_{true};
     bool sbShowOSnap2D_{true};
-    bool sbShowLineweight_{false};
+    bool sbShowLineweight_{true};
     bool sbShowTransparency_{false};
     bool sbShowSelectionCycling_{false};
     bool sbShowOSnap3D_{false};

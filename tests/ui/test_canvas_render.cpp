@@ -214,3 +214,44 @@ TEST_CASE("Point, ellipse and text are painted", "[ui][render]") {
         CHECK(test.render() != drawn);
     }
 }
+
+TEST_CASE("Canvas draws linetypes and lineweights", "[ui][render][linestyle]") {
+    model::Document doc;
+    opencad2d::core::commands::UndoStack undo;
+    const auto id = doc.addEntity(geo::LineSegment{{0.0, 0.0}, {200.0, 0.0}});
+    doc.addEntity(geo::Point{{0.0, 60.0}});
+    TestCanvas view{doc, undo};
+    view.canvas.setGridVisible(false);
+    view.canvas.zoomExtents();
+
+    // Pixels of the line: brighter than the background, near its row.
+    const auto litPixels = [&] {
+        const QImage image = view.render();
+        const int row = qRound(view.canvas.worldToScreen({0.0, 0.0}).y());
+        const int left = qRound(view.canvas.worldToScreen({100.0, 0.0}).x());
+        const int right = qRound(view.canvas.worldToScreen({195.0, 0.0}).x());
+        int lit = 0;
+        for (int y = row - 4; y <= row + 4; ++y) {
+            for (int x = left; x < right; ++x) {
+                lit += qGray(image.pixel(x, y)) > 120 ? 1 : 0;
+            }
+        }
+        return lit;
+    };
+    const int solid = litPixels();
+    REQUIRE(solid > 0);
+
+    auto entity = *doc.findEntity(id);
+    entity.linetype = doc.findLinetypeByName("HIDDEN")->id;
+    doc.updateEntity(entity);
+    const int dashed = litPixels();
+    CHECK(dashed < solid * 85 / 100);
+    CHECK(dashed > solid * 45 / 100);
+
+    entity.linetype = {};
+    entity.lineweight = model::Lineweight{100};
+    doc.updateEntity(entity);
+    CHECK(litPixels() >= solid * 3);
+    view.canvas.setLineweightsShown(false);
+    CHECK(litPixels() == solid);
+}

@@ -81,7 +81,9 @@ void AddEntitiesCommand::execute(model::Document& document) {
     } else {
         savedEntities_.reserve(specs_.size());
         for (const auto& spec : specs_) {
-            const auto id = document.addEntity(spec.geometry, spec.layerId, spec.color);
+            const auto id = document.addEntity(
+                spec.geometry, spec.layerId, spec.color, spec.linetype, spec.lineweight, spec.linetypeScale
+            );
             if (const auto* entity = document.findEntity(id)) {
                 savedEntities_.push_back(*entity);
             }
@@ -138,7 +140,9 @@ void ReplaceEntitiesCommand::execute(model::Document& document) {
     } else {
         addedEntities_.reserve(toAddSpecs_.size());
         for (const auto& spec : toAddSpecs_) {
-            const auto id = document.addEntity(spec.geometry, spec.layerId, spec.color);
+            const auto id = document.addEntity(
+                spec.geometry, spec.layerId, spec.color, spec.linetype, spec.lineweight, spec.linetypeScale
+            );
             if (const auto* entity = document.findEntity(id)) {
                 addedEntities_.push_back(*entity);
             }
@@ -208,6 +212,23 @@ void SetActiveColorCommand::execute(model::Document& document) {
 
 void SetActiveColorCommand::undo(model::Document& document) {
     document.setActiveColor(previousColor_);
+}
+
+SetLineSettingsCommand::SetLineSettingsCommand(model::LineSettings settings, std::string cmdDescription)
+    : newSettings_{settings}
+    , description_{std::move(cmdDescription)} {}
+
+std::string_view SetLineSettingsCommand::description() const noexcept {
+    return description_;
+}
+
+void SetLineSettingsCommand::execute(model::Document& document) {
+    previousSettings_ = document.lineSettings();
+    document.setLineSettings(newSettings_);
+}
+
+void SetLineSettingsCommand::undo(model::Document& document) {
+    document.setLineSettings(previousSettings_);
 }
 
 CompositeCommand::CompositeCommand(std::string cmdDescription)

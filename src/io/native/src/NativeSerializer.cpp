@@ -1,6 +1,7 @@
 #include <opencad2d/io/native/NativeSerializer.hpp>
 
 #include <opencad2d/core/geometry/Primitives.hpp>
+#include <opencad2d/core/geometry/Tolerance.hpp>
 
 #include <QByteArray>
 #include <QFile>
@@ -108,16 +109,38 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
     );
 }
 
-QJsonObject entityObject(const model::Entity& entity) {
+// Line style fields are left out when they are "bylayer" / 1, which keeps
+// ordinary drawings short; files older than schema 3 never have them.
+void insertLineStyle(
+    QJsonObject& object,
+    const model::Document& document,
+    model::LinetypeId linetype,
+    model::Lineweight lineweight
+) {
+    if (const auto* definition = document.findLinetype(linetype)) {
+        object.insert("linetype", qstr(definition->name));
+    }
+    if (lineweight == model::Lineweight::standard()) {
+        object.insert("lineweight", QStringLiteral("default"));
+    } else if (!lineweight.isByLayer()) {
+        object.insert("lineweight", lineweight.hundredths);
+    }
+}
+
+QJsonObject entityObject(const model::Document& document, const model::Entity& entity) {
     QJsonObject object = geometryObject(entity.geometry);
     object.insert("id", idValue(entity.id.value));
     object.insert("layer", idValue(entity.layerId.value));
     object.insert("color", color(entity.color));
+    insertLineStyle(object, document, entity.linetype, entity.lineweight);
+    if (!geo::isClose(entity.linetypeScale, 1.0)) {
+        object.insert("linetype_scale", entity.linetypeScale);
+    }
     return object;
 }
 
-QJsonObject layerObject(const model::Layer& layer) {
-    return {
+QJsonObject layerObject(const model::Document& document, const model::Layer& layer) {
+    QJsonObject object{
         {"id", idValue(layer.id.value)},
         {"name", qstr(layer.name)},
         {"color", color(layer.color)},
@@ -125,6 +148,16 @@ QJsonObject layerObject(const model::Layer& layer) {
         {"frozen", layer.frozen},
         {"locked", layer.locked},
     };
+    insertLineStyle(object, document, layer.linetype, layer.lineweight);
+    return object;
+}
+
+QJsonObject linetypeObject(const model::Linetype& linetype) {
+    QJsonArray pattern;
+    for (const double element : linetype.pattern) {
+        pattern.append(element);
+    }
+    return {{"name", qstr(linetype.name)}, {"description", qstr(linetype.description)}, {"pattern", pattern}};
 }
 
 // ---------------------------------------------------------------------------
@@ -224,7 +257,80 @@ Result<model::ColorRgb> readColor(const QJsonObject& object, const QString& wher
     return model::ColorRgb{*r, *g, *b, false};
 }
 
-Result<model::Layer> readLayer(const QJsonObject& object, const QString& where) {
+struct LineStyle {
+    model::LinetypeId linetype;
+    model::Lineweight lineweight;
+};
+
+/// `fallback` fills in the fields that are missing.
+Result<LineStyle> readLineStyle(
+    const QJsonObject& object,
+    const model::Document& document,
+    LineStyle fallback,
+    const QString& where
+) {
+    LineStyle style = fallback;
+    if (const auto name = object.value(QLatin1String{"linetype"}); !name.isUndefined()) {
+        const auto* linetype = document.findLinetypeByName(name.toString().toStdString());
+        if (linetype == nullptr) {
+            return fail(QStringLiteral("%1: nieznany rodzaj linii \"%2\"").arg(where, name.toString()));
+        }
+        style.linetype = linetype->id;
+    }
+    if (const auto weight = object.value(QLatin1String{"lineweight"}); !weight.isUndefined()) {
+        if (weight.toString() == QStringLiteral("default")) {
+            style.lineweight = model::Lineweight::standard();
+        } else if (weight.isDouble() && std::ranges::contains(model::kLineweights, weight.toInt(-1))) {
+            style.lineweight = model::Lineweight{weight.toInt()};
+        } else {
+            return fail(QStringLiteral("%1: niepoprawna szerokość linii").arg(where));
+        }
+    }
+    return style;
+}
+
+/// A positive "linetype_scale", 1 when it is missing.
+Result<double> readLinetypeScale(const QJsonObject& object, const QString& where) {
+    const auto value = object.value(QLatin1String{"linetype_scale"});
+    if (value.isUndefined()) {
+        return 1.0;
+    }
+    if (!value.isDouble() || value.toDouble() <= 0.0) {
+        return fail(QStringLiteral("%1: skala rodzaju linii musi być dodatnia").arg(where));
+    }
+    return value.toDouble();
+}
+
+Result<void> readLinetypes(const QJsonObject& root, model::Document& document) {
+    const auto list = root.value(QLatin1String{"linetypes"}).toArray();
+    for (qsizetype i = 0; i < list.size(); ++i) {
+        const QString where = QStringLiteral("linetypes[%1]").arg(i);
+        const QJsonObject object = list[i].toObject();
+        const QString name = object.value(QLatin1String{"name"}).toString();
+        if (name.isEmpty()) {
+            return fail(QStringLiteral("%1: rodzaj linii musi mieć nazwę").arg(where));
+        }
+        std::vector<double> pattern;
+        for (const auto& element : object.value(QLatin1String{"pattern"}).toArray()) {
+            if (!element.isDouble()) {
+                return fail(QStringLiteral("%1: niepoprawny wzór").arg(where));
+            }
+            pattern.push_back(element.toDouble());
+        }
+        document.defineLinetype(
+            name.toStdString(),
+            object.value(QLatin1String{"description"}).toString().toStdString(),
+            std::move(pattern)
+        );
+    }
+    return {};
+}
+
+Result<model::Layer> readLayer(const QJsonObject& object, const model::Document& document, const QString& where) {
+    auto style = readLineStyle(
+        object, document, {model::LinetypeId::continuous(), model::Lineweight::standard()}, where
+    );
+    if (!style) return std::unexpected{style.error()};
     auto layerId = id(object, "id", where);
     auto name = field(object, "name", where);
     auto layerColor = readColor(object, where);
@@ -249,6 +355,8 @@ Result<model::Layer> readLayer(const QJsonObject& object, const QString& where) 
     layer.visible = *visible;
     layer.frozen = *frozen;
     layer.locked = *locked;
+    layer.linetype = style->linetype;
+    layer.lineweight = style->lineweight;
     return layer;
 }
 
@@ -386,7 +494,11 @@ Result<model::EntityGeometry> readGeometry(const QJsonObject& object, const QStr
     return fail(QStringLiteral("%1: nieznany typ obiektu \"%2\"").arg(where, type));
 }
 
-Result<model::Entity> readEntity(const QJsonObject& object, const QString& where) {
+Result<model::Entity> readEntity(const QJsonObject& object, const model::Document& document, const QString& where) {
+    auto style = readLineStyle(object, document, {}, where);
+    auto scale = readLinetypeScale(object, where);
+    if (!style) return std::unexpected{style.error()};
+    if (!scale) return std::unexpected{scale.error()};
     auto entityId = id(object, "id", where);
     auto layerId = id(object, "layer", where);
     auto entityColor = readColor(object, where);
@@ -401,6 +513,9 @@ Result<model::Entity> readEntity(const QJsonObject& object, const QString& where
     entity.layerId = model::LayerId{*layerId};
     entity.color = *entityColor;
     entity.geometry = std::move(*geometry);
+    entity.linetype = style->linetype;
+    entity.lineweight = style->lineweight;
+    entity.linetypeScale = *scale;
     return entity;
 }
 
@@ -434,9 +549,15 @@ Result<model::Document> readDocument(const QJsonObject& root) {
     if (!layersJson) return std::unexpected{layersJson.error()};
     if (!entitiesJson) return std::unexpected{entitiesJson.error()};
 
+    // Layers and entities name their linetypes, so those come first.
+    model::Document document;
+    if (auto linetypes = readLinetypes(root, document); !linetypes) {
+        return std::unexpected{linetypes.error()};
+    }
+
     std::vector<model::Layer> layers;
     for (qsizetype i = 0; i < layersJson->size(); ++i) {
-        auto layer = readLayer((*layersJson)[i].toObject(), QStringLiteral("layers[%1]").arg(i));
+        auto layer = readLayer((*layersJson)[i].toObject(), document, QStringLiteral("layers[%1]").arg(i));
         if (!layer) {
             return std::unexpected{layer.error()};
         }
@@ -453,7 +574,7 @@ Result<model::Document> readDocument(const QJsonObject& root) {
     entities.reserve(static_cast<std::size_t>(entitiesJson->size()));
     for (qsizetype i = 0; i < entitiesJson->size(); ++i) {
         const QString where = QStringLiteral("entities[%1]").arg(i);
-        auto entity = readEntity((*entitiesJson)[i].toObject(), where);
+        auto entity = readEntity((*entitiesJson)[i].toObject(), document, where);
         if (!entity) {
             return std::unexpected{entity.error()};
         }
@@ -473,12 +594,17 @@ Result<model::Document> readDocument(const QJsonObject& root) {
         return fail(QStringLiteral("plik: aktywna warstwa %1 nie istnieje").arg(*activeLayer));
     }
     if (!activeColor) return std::unexpected{activeColor.error()};
+    const QJsonObject active = root.value(QStringLiteral("active")).toObject();
+    auto activeStyle = readLineStyle(active, document, {}, QStringLiteral("active"));
+    auto scale = readLinetypeScale(root, QStringLiteral("plik"));
+    if (!activeStyle) return std::unexpected{activeStyle.error()};
+    if (!scale) return std::unexpected{scale.error()};
 
-    model::Document document;
     document.setName(root.value(QStringLiteral("name")).toString().toStdString());
     document.setLayers(std::move(layers), model::LayerId{*activeLayer});
     document.restoreEntities(entities);
     document.setActiveColor(*activeColor);
+    document.setLineSettings({activeStyle->linetype, activeStyle->lineweight, *scale});
     return document;
 }
 
@@ -487,19 +613,29 @@ Result<model::Document> readDocument(const QJsonObject& root) {
 std::string serialize(const model::Document& document) {
     QJsonArray layers;
     for (const auto& layer : document.layers()) {
-        layers.append(layerObject(layer));
+        layers.append(layerObject(document, layer));
     }
     QJsonArray entities;
     for (const auto& entity : document.entities()) {
-        entities.append(entityObject(entity));
+        entities.append(entityObject(document, entity));
     }
+
+    QJsonArray linetypes;
+    for (const auto& linetype : document.linetypes()) {
+        linetypes.append(linetypeObject(linetype));
+    }
+    const auto& settings = document.lineSettings();
+    QJsonObject active{{"color", color(document.activeColor())}};
+    insertLineStyle(active, document, settings.linetype, settings.lineweight);
 
     const QJsonObject root{
         {"format", qstr(kFormatName)},
         {"schema_version", static_cast<int>(kCurrentSchemaVersion)},
         {"name", qstr(document.name())},
         {"active_layer", idValue(document.activeLayerId().value)},
-        {"active", QJsonObject{{"color", color(document.activeColor())}}},
+        {"active", active},
+        {"linetype_scale", settings.linetypeScale},
+        {"linetypes", linetypes},
         {"layers", layers},
         {"entities", entities},
     };

@@ -142,6 +142,15 @@ void CanvasWidget::setGridVisible(bool visible) {
     update();
 }
 
+bool CanvasWidget::areLineweightsShown() const noexcept {
+    return lineweightsShown_;
+}
+
+void CanvasWidget::setLineweightsShown(bool shown) {
+    lineweightsShown_ = shown;
+    update();
+}
+
 void CanvasWidget::setDocumentAndUndoStack(
     core::model::Document* document,
     core::commands::UndoStack* undoStack
@@ -270,11 +279,7 @@ void CanvasWidget::explodeSelection() {
         if (!parts.empty()) {
             toRemove.push_back(id);
             for (auto& part : parts) {
-                toAdd.push_back(core::commands::AddEntitiesCommand::NewEntitySpec{
-                    std::move(part),
-                    entity->layerId,
-                    entity->color
-                });
+                toAdd.push_back(core::commands::AddEntitiesCommand::NewEntitySpec::like(*entity, std::move(part)));
             }
         }
     }
@@ -356,6 +361,28 @@ std::unique_ptr<core::commands::Command> CanvasWidget::makeSelectionColorChange(
             return true;
         },
         "Zmiana koloru"
+    );
+}
+
+std::unique_ptr<core::commands::Command> CanvasWidget::makeSelectionLinetypeChange(
+    core::model::LinetypeId linetype
+) {
+    return makeSelectionChange(
+        [linetype](core::model::Entity& e) {
+            return std::exchange(e.linetype, linetype) != linetype;
+        },
+        "Zmiana rodzaju linii"
+    );
+}
+
+std::unique_ptr<core::commands::Command> CanvasWidget::makeSelectionLineweightChange(
+    core::model::Lineweight weight
+) {
+    return makeSelectionChange(
+        [weight](core::model::Entity& e) {
+            return std::exchange(e.lineweight, weight) != weight;
+        },
+        "Zmiana szerokości linii"
     );
 }
 

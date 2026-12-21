@@ -78,7 +78,7 @@ TEST_CASE("Every command control without a working command is greyed out", "[ui]
     CHECK(greyedOut < checkedActions);
 }
 
-TEST_CASE("Style and linetype lists are greyed out until they exist", "[ui][honest]") {
+TEST_CASE("Style lists are greyed out until they exist", "[ui][honest]") {
     Window w;
     int disabledCombos = 0;
     for (const auto* combo : w.window.findChildren<QComboBox*>()) {

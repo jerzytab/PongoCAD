@@ -7,8 +7,10 @@
 #include <cmath>
 #include <format>
 #include <functional>
+#include <span>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace opencad2d::tools {
 
@@ -294,6 +296,20 @@ std::optional<std::vector<model::Entity>> editGeometry(
     return after;
 }
 
+/// Copies of the entities with `change` applied to each.
+std::vector<model::Entity> withEach(
+    std::span<const model::Entity* const> entities,
+    const std::function<void(model::Entity&)>& change
+) {
+    std::vector<model::Entity> after;
+    after.reserve(entities.size());
+    for (const auto* e : entities) {
+        after.push_back(*e);
+        change(after.back());
+    }
+    return after;
+}
+
 } // namespace
 
 std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept {
@@ -344,6 +360,35 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     }
     sheet.rows.push_back(std::move(colorRow));
     sheet.rows.push_back(std::move(layerRow));
+    const auto linetype = common<model::LinetypeId>(
+        entities, [](const model::Entity& e) { return e.linetype; }, std::equal_to<>{}
+    );
+    PropertyRow linetypeRow{"linetype", "Ogólne", "Rodzaj linii", PropertyKind::Linetype, std::nullopt, false};
+    if (linetype) {
+        linetypeRow.value = *linetype;
+    }
+    const auto scale = common<double>(
+        entities, [](const model::Entity& e) { return e.linetypeScale; },
+        [](double a, double b) { return geo::isClose(a, b); }
+    );
+    PropertyRow scaleRow{
+        "linetype_scale", "Ogólne", "Skala rodz. linii", PropertyKind::Number, std::nullopt, false
+    };
+    if (scale) {
+        scaleRow.value = *scale;
+    }
+    const auto lineweight = common<model::Lineweight>(
+        entities, [](const model::Entity& e) { return e.lineweight; }, std::equal_to<>{}
+    );
+    PropertyRow lineweightRow{
+        "lineweight", "Ogólne", "Szerokość linii", PropertyKind::Lineweight, std::nullopt, false
+    };
+    if (lineweight) {
+        lineweightRow.value = *lineweight;
+    }
+    sheet.rows.push_back(std::move(linetypeRow));
+    sheet.rows.push_back(std::move(scaleRow));
+    sheet.rows.push_back(std::move(lineweightRow));
 
     if (!sameType) {
         return sheet;
@@ -420,6 +465,24 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
             updated.color = *color;
             after->push_back(std::move(updated));
         }
+    } else if (key == "linetype") {
+        const auto* linetype = std::get_if<model::LinetypeId>(&value);
+        if (linetype == nullptr || (!linetype->isByLayer() && document.findLinetype(*linetype) == nullptr)) {
+            return nullptr;
+        }
+        after = withEach(entities, [&](model::Entity& e) { e.linetype = *linetype; });
+    } else if (key == "lineweight") {
+        const auto* weight = std::get_if<model::Lineweight>(&value);
+        if (weight == nullptr) {
+            return nullptr;
+        }
+        after = withEach(entities, [&](model::Entity& e) { e.lineweight = *weight; });
+    } else if (key == "linetype_scale") {
+        const auto* scale = std::get_if<double>(&value);
+        if (scale == nullptr || !std::isfinite(*scale) || *scale <= 0.0) {
+            return nullptr;
+        }
+        after = withEach(entities, [&](model::Entity& e) { e.linetypeScale = *scale; });
     } else {
         const auto typeIndex = entities.front()->geometry.index();
         if (!std::ranges::all_of(entities, [&](const auto* e) { return e->geometry.index() == typeIndex; })) {
@@ -482,6 +545,8 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
         const auto& old = *entities[i];
         const auto& updated = (*after)[i];
         const bool same = old.layerId == updated.layerId && old.color == updated.color
+            && old.linetype == updated.linetype && old.lineweight == updated.lineweight
+            && geo::isClose(old.linetypeScale, updated.linetypeScale, 1e-12)
             && old.geometry.index() == updated.geometry.index()
             && std::visit(
                 [&](const auto& g) {

@@ -2,6 +2,8 @@
 
 #include <opencad2d/ui/CadIcons.hpp>
 
+#include "LineStyleWidgets.hpp"
+
 #include <QAbstractItemView>
 #include <QColorDialog>
 #include <QHBoxLayout>
@@ -31,8 +33,10 @@ constexpr int kColOn = 2;
 constexpr int kColFreeze = 3;
 constexpr int kColLock = 4;
 constexpr int kColColor = 5;
-constexpr int kColCount = 6;
-constexpr int kColumnTotal = 7;
+constexpr int kColLinetype = 6;
+constexpr int kColLineweight = 7;
+constexpr int kColCount = 8;
+constexpr int kColumnTotal = 9;
 
 struct AciColor {
     const char* name;
@@ -245,7 +249,7 @@ LayerManagerDialog::LayerManagerDialog(
 
     setWindowTitle(QStringLiteral("Menedżer właściwości warstw"));
     setStyleSheet(dialogStyleSheet());
-    resize(860, 480);
+    resize(1080, 480);
     buildUi();
     rebuildTable();
 }
@@ -320,6 +324,8 @@ void LayerManagerDialog::buildUi() {
         QStringLiteral("Zamroź"),
         QStringLiteral("Zablokuj"),
         QStringLiteral("Kolor"),
+        QStringLiteral("Rodzaj linii"),
+        QStringLiteral("Szerokość"),
         QStringLiteral("Obiekty")
     });
     table_->verticalHeader()->setVisible(false);
@@ -328,7 +334,7 @@ void LayerManagerDialog::buildUi() {
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     table_->setEditTriggers(QAbstractItemView::EditKeyPressed | QAbstractItemView::SelectedClicked);
-    table_->setIconSize(QSize{16, 16});
+    table_->setIconSize(QSize{44, 16}); // wide enough for the line samples
     table_->setShowGrid(true);
 
     auto* header = table_->horizontalHeader();
@@ -338,12 +344,16 @@ void LayerManagerDialog::buildUi() {
     header->setSectionResizeMode(kColFreeze, QHeaderView::Fixed);
     header->setSectionResizeMode(kColLock, QHeaderView::Fixed);
     header->setSectionResizeMode(kColColor, QHeaderView::Fixed);
+    header->setSectionResizeMode(kColLinetype, QHeaderView::Fixed);
+    header->setSectionResizeMode(kColLineweight, QHeaderView::Fixed);
     header->setSectionResizeMode(kColCount, QHeaderView::Fixed);
     table_->setColumnWidth(kColStatus, 48);
     table_->setColumnWidth(kColOn, 46);
     table_->setColumnWidth(kColFreeze, 62);
     table_->setColumnWidth(kColLock, 70);
     table_->setColumnWidth(kColColor, 120);
+    table_->setColumnWidth(kColLinetype, 160);
+    table_->setColumnWidth(kColLineweight, 130);
     table_->setColumnWidth(kColCount, 70);
 
     connect(table_, &QTableWidget::cellClicked, this, &LayerManagerDialog::onCellClicked);
@@ -427,6 +437,17 @@ void LayerManagerDialog::rebuildTable() {
         };
         colorItem->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
         table_->setItem(row, kColColor, colorItem);
+
+        const auto* linetype = document_.findLinetype(layer.linetype);
+        auto* linetypeItem = new QTableWidgetItem{
+            linetypeIcon(linetype != nullptr ? *linetype : core::model::Linetype{}),
+            linetypeName(document_, layer.linetype)
+        };
+        linetypeItem->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+        table_->setItem(row, kColLinetype, linetypeItem);
+        auto* weightItem = new QTableWidgetItem{lineweightIcon(layer.lineweight), lineweightName(layer.lineweight)};
+        weightItem->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+        table_->setItem(row, kColLineweight, weightItem);
 
         const auto count = document_.entityCountOnLayer(layer.id);
         table_->setItem(row, kColCount, makeItem(QIcon{}, QString::number(count)));
@@ -533,13 +554,18 @@ void LayerManagerDialog::onNewLayer() {
     }
 
     // AutoCAD copies the properties of the currently selected layer to the new one
-    core::model::ColorRgb color{255, 255, 255, false};
+    core::model::Layer created;
+    created.color = {255, 255, 255, false};
     if (const auto* sel = layerAtRow(table_->currentRow())) {
-        color = sel->color;
+        created.color = sel->color;
+        created.linetype = sel->linetype;
+        created.lineweight = sel->lineweight;
     }
 
     const auto id = allocateLayerId();
-    layers_.push_back(core::model::Layer{id, name, color, true, false, false});
+    created.id = id;
+    created.name = name;
+    layers_.push_back(std::move(created));
     dirty_ = true;
     rebuildTable();
 
@@ -641,6 +667,10 @@ void LayerManagerDialog::onCellClicked(int row, int column) {
             break;
         case kColColor:
             showColorMenu(row);
+            return;
+        case kColLinetype:
+        case kColLineweight:
+            showLineStyleMenu(row, column);
             return;
         default:
             return;
@@ -759,6 +789,34 @@ void LayerManagerDialog::showColorMenu(int row) {
 
     const QRect cellRect = table_->visualItemRect(table_->item(row, kColColor));
     menu.exec(table_->viewport()->mapToGlobal(cellRect.bottomLeft()));
+}
+
+void LayerManagerDialog::showLineStyleMenu(int row, int column) {
+    const auto* clicked = layerAtRow(row);
+    if (!clicked) {
+        return;
+    }
+    const auto change = [this, id = clicked->id, column](const auto& assign) {
+        const auto it = std::ranges::find(layers_, id, &core::model::Layer::id);
+        if (it != layers_.end()) {
+            assign(*it);
+            dirty_ = true;
+            rebuildTable();
+            table_->setCurrentCell(rowOfLayer(id), column);
+        }
+    };
+    QMenu menu{this};
+    if (column == kColLinetype) {
+        addLinetypeActions(menu, document_, [change](core::model::LinetypeId linetype) {
+            change([linetype](core::model::Layer& layer) { layer.linetype = linetype; });
+        });
+    } else {
+        addLineweightActions(menu, [change](core::model::Lineweight weight) {
+            change([weight](core::model::Layer& layer) { layer.lineweight = weight; });
+        });
+    }
+    const QRect cell = table_->visualItemRect(table_->item(row, column));
+    menu.exec(table_->viewport()->mapToGlobal(cell.bottomLeft()));
 }
 
 void LayerManagerDialog::applyChanges() {

@@ -91,10 +91,26 @@ inline void requireSameDrawing(const Document& expected, const Document& actual,
         CHECK(other->visible == layer.visible);
         CHECK(other->frozen == layer.frozen);
         CHECK(other->locked == layer.locked);
+        CHECK(actual.findLinetype(other->linetype)->name == expected.findLinetype(layer.linetype)->name);
+        CHECK(other->lineweight == layer.lineweight);
         if (compareIds) {
             CHECK(other->id == layer.id);
         }
     }
+
+    for (const auto& linetype : expected.linetypes()) {
+        INFO(linetype.name);
+        const auto* other = actual.findLinetypeByName(linetype.name);
+        REQUIRE(other != nullptr);
+        REQUIRE(other->pattern.size() == linetype.pattern.size());
+        for (std::size_t i = 0; i < linetype.pattern.size(); ++i) {
+            CHECK(isClose(other->pattern[i], linetype.pattern[i], eps));
+        }
+    }
+    const auto& settings = expected.lineSettings();
+    CHECK(actual.lineSettings().lineweight == settings.lineweight);
+    CHECK(actual.lineSettings().linetype.isByLayer() == settings.linetype.isByLayer());
+    CHECK(isClose(actual.lineSettings().linetypeScale, settings.linetypeScale));
 
     REQUIRE(actual.entityCount() == expected.entityCount());
     for (std::size_t i = 0; i < expected.entityCount(); ++i) {
@@ -103,6 +119,10 @@ inline void requireSameDrawing(const Document& expected, const Document& actual,
         INFO("entity #" << i);
         CHECK(sameGeometry(e.geometry, a.geometry, eps));
         CHECK(a.color == e.color);
+        CHECK(a.linetype.isByLayer() == e.linetype.isByLayer());
+        CHECK(actual.resolveEntityLinetype(a).name == expected.resolveEntityLinetype(e).name);
+        CHECK(a.lineweight == e.lineweight);
+        CHECK(isClose(a.linetypeScale, e.linetypeScale));
         CHECK(actual.findLayer(a.layerId)->name == expected.findLayer(e.layerId)->name);
         if (compareIds) {
             CHECK(a.id == e.id);
@@ -119,6 +139,8 @@ inline Document makeSampleDrawing() {
     frozen.visible = false;
     frozen.frozen = true;
     frozen.locked = true;
+    frozen.linetype = doc.defineLinetype("GRANICA_ż", "Granica działki", {10.0, -2.0, 0.0, -2.0});
+    frozen.lineweight = core::model::Lineweight{70};
     REQUIRE(doc.updateLayer(frozen));
 
     doc.addEntity(LineSegment{Vec2{0.0, 0.0}, Vec2{100.25, -3.125}});
@@ -150,6 +172,17 @@ inline Document makeSampleDrawing() {
         TextAlignH::Center, TextAlignV::Top
     });
     REQUIRE(doc.removeEntity(gap).has_value());
+
+    const auto center = doc.findLinetypeByName("CENTER")->id;
+    doc.addEntity(
+        LineSegment{Vec2{0.0, 0.0}, Vec2{9.0, 9.0}}, axes, std::nullopt, center,
+        core::model::Lineweight::standard(), 0.125
+    );
+    doc.addEntity(
+        Circle{Vec2{1.0, 1.0}, 3.0}, axes, std::nullopt, core::model::LinetypeId::continuous(),
+        core::model::Lineweight{211}
+    );
+    doc.setLineSettings({center, core::model::Lineweight{35}, 2.5});
 
     doc.setActiveLayerId(axes);
     doc.setActiveColor(ColorRgb{12, 34, 56});

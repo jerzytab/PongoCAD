@@ -46,7 +46,7 @@ void copySelection(ToolHost& host, const char* description, const GeometryMap& m
     std::vector<AddEntitiesCommand::NewEntitySpec> specs;
     for (const auto id : host.selection()) {
         if (const auto* entity = host.document().findEntity(id)) {
-            specs.push_back(AddEntitiesCommand::NewEntitySpec{map(entity->geometry), entity->layerId, entity->color});
+            specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*entity, map(entity->geometry)));
         }
     }
     if (!specs.empty()) {
@@ -365,7 +365,7 @@ public:
         if (const auto* entity = host.document().findEntity(*target_)) {
             if (auto offset = core::model::offsetGeometry(entity->geometry, distance_, point)) {
                 std::vector<AddEntitiesCommand::NewEntitySpec> specs;
-                specs.push_back(AddEntitiesCommand::NewEntitySpec{std::move(*offset), entity->layerId, entity->color});
+                specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*entity, std::move(*offset)));
                 host.execute(std::make_unique<AddEntitiesCommand>(std::move(specs), "ODSUNIĘCIE"));
             }
         }

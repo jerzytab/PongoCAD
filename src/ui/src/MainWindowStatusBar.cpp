@@ -440,6 +440,7 @@ void MainWindow::showStatusCustomizeMenu(QWidget* anchor) {
     addToggle(QStringLiteral("Śledzenie biegunowe"), &sbShowPolar_, statusPolarGroup_);
     addToggle(QStringLiteral("Śledzenie względem obiektu"), &sbShowOTrack_, statusOTrackGroup_);
     addToggle(QStringLiteral("Lokalizacja obiektu 2D"), &sbShowOSnap2D_, statusOSnapGroup_);
+    addToggle(QStringLiteral("Szerokość linii"), &sbShowLineweight_, statusLineweightGroup_);
 
     execPopupAboveButton(menu, anchor, true);
 }
@@ -775,7 +776,25 @@ void MainWindow::setupStatusBar() {
         });
     }
 
-    // 10. Widoczność opisu (Annotation Visibility)
+    // 10. Szerokość linii (LWDISPLAY)
+    statusLineweightGroup_ = makeIconToggleGroup(
+        CadIconId::PropLineweightDefault,
+        QStringLiteral("Szerokość linii"),
+        QStringLiteral("Pokazuje lub ukrywa szerokości linii na ekranie"),
+        QStringLiteral("Szerokość na ekranie nie zależy od powiększenia. Linie do 0,25 mm mają zawsze jeden piksel."),
+        true,
+        nullptr,
+        &lineweightButton_
+    );
+    if (lineweightButton_) {
+        connect(lineweightButton_, &QToolButton::toggled, this, [this](bool checked) {
+            if (canvasWidget_) {
+                canvasWidget_->setLineweightsShown(checked);
+            }
+        });
+    }
+
+    // 11. Widoczność opisu (Annotation Visibility)
     statusAnnoVisGroup_ = makeIconToggleGroup(
         CadIconId::StatusAnnoVis,
         QStringLiteral("Widoczność opisu"),
@@ -784,7 +803,7 @@ void MainWindow::setupStatusBar() {
         true
     );
 
-    // 11. Skaluj automatycznie (AutoScale)
+    // 12. Skaluj automatycznie (AutoScale)
     statusAutoScaleGroup_ = makeIconToggleGroup(
         CadIconId::StatusAutoScale,
         QStringLiteral("Skaluj automatycznie"),
@@ -793,7 +812,7 @@ void MainWindow::setupStatusBar() {
         false
     );
 
-    // 12. Skala opisu (Annotation Scale: [Icon] 1:1 ▾)
+    // 13. Skala opisu (Annotation Scale: [Icon] 1:1 ▾)
     statusAnnoScaleGroup_ = new QWidget{rightStatus};
     auto* asLayout = new QHBoxLayout{statusAnnoScaleGroup_};
     asLayout->setContentsMargins(0, 0, 0, 0);
@@ -816,7 +835,7 @@ void MainWindow::setupStatusBar() {
     asLayout->addWidget(statusAnnoScaleBtn_);
     rsLayout->addWidget(statusAnnoScaleGroup_);
 
-    // 13. Przełączanie pomiędzy obszarami roboczymi ([Gear] ▾)
+    // 14. Przełączanie pomiędzy obszarami roboczymi ([Gear] ▾)
     statusWorkspaceGroup_ = new QWidget{rightStatus};
     auto* wsLayout = new QHBoxLayout{statusWorkspaceGroup_};
     wsLayout->setContentsMargins(0, 0, 0, 0);
@@ -839,7 +858,7 @@ void MainWindow::setupStatusBar() {
     wsLayout->addWidget(wsBtn);
     rsLayout->addWidget(statusWorkspaceGroup_);
 
-    // 14. Monitor opisu (+)
+    // 15. Monitor opisu (+)
     statusAnnoMonitorGroup_ = makeIconToggleGroup(
         CadIconId::StatusAnnoMonitor,
         QStringLiteral("Monitor opisu"),
@@ -848,7 +867,7 @@ void MainWindow::setupStatusBar() {
         false
     );
 
-    // 15. Izoluj obiekty
+    // 16. Izoluj obiekty
     statusIsolateGroup_ = makeIconToggleGroup(
         CadIconId::StatusIsolateObjects,
         QStringLiteral("Izoluj obiekty"),
@@ -857,7 +876,7 @@ void MainWindow::setupStatusBar() {
         false
     );
 
-    // 16. Wyczyść ekran (Ctrl+0)
+    // 17. Wyczyść ekran (Ctrl+0)
     statusCleanScreenGroup_ = makeIconToggleGroup(
         CadIconId::StatusCleanScreen,
         QStringLiteral("Wyczyść ekran (Ctrl+0)"),
@@ -866,7 +885,7 @@ void MainWindow::setupStatusBar() {
         false
     );
 
-    // 17. Dostosowywanie (☰ at the far right - Screenshot 1!)
+    // 18. Dostosowywanie (☰ at the far right - Screenshot 1!)
     auto* customizeBtn = new QToolButton{rightStatus};
     customizeBtn->setIcon(CadIcons::icon(CadIconId::StatusCustomize, 16));
     customizeBtn->setIconSize(QSize{16, 16});

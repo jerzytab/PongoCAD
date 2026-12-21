@@ -64,7 +64,7 @@ TEST_CASE("Native format names its format and schema version", "[io][native]") {
     const auto json = native::serialize(makeSampleDrawing());
 
     CHECK(json.find(R"("format": "microcad-drawing")") != std::string::npos);
-    CHECK(json.find(R"("schema_version": 2)") != std::string::npos);
+    CHECK(json.find(R"("schema_version": 3)") != std::string::npos);
 }
 
 TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
@@ -78,7 +78,7 @@ TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
     }
     SECTION("newer schema version") {
         const auto result = native::deserialize(
-            replaceFirst(valid, R"("schema_version": 2)", R"("schema_version": 99)")
+            replaceFirst(valid, R"("schema_version": 3)", R"("schema_version": 99)")
         );
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().message.find("99") != std::string::npos);
@@ -124,4 +124,21 @@ TEST_CASE("Loading a missing file reports an error", "[io][native]") {
 
     REQUIRE_FALSE(result.has_value());
     CHECK_FALSE(result.error().message.empty());
+}
+
+TEST_CASE("Files without line styles read as continuous lines", "[io][native][linestyle]") {
+    const std::string v2 = R"({"format": "microcad-drawing", "schema_version": 2, "name": "stary",
+        "active_layer": 1, "active": {"color": "bylayer"},
+        "layers": [{"id": 1, "name": "0", "color": {"r": 1, "g": 2, "b": 3},
+                    "visible": true, "frozen": false, "locked": false}],
+        "entities": [{"id": 1, "type": "point", "layer": 1, "color": "bylayer", "position": [0, 0]}]})";
+    const auto doc = opencad2d::io::native::deserialize(v2);
+    REQUIRE(doc.has_value());
+    CHECK(doc->layers().front().linetype == opencad2d::core::model::LinetypeId::continuous());
+    CHECK(doc->entities().front().linetype.isByLayer());
+    CHECK(doc->entities().front().lineweight.isByLayer());
+
+    std::string bad = v2;
+    bad.replace(bad.find(R"("position")"), 0, R"("linetype": "NIEMA", )");
+    CHECK_FALSE(opencad2d::io::native::deserialize(bad).has_value());
 }

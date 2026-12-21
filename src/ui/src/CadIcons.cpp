@@ -101,6 +101,7 @@ void drawFileBadge(QPainter& p, const QString& badgeText, const QColor& badgeCol
 // Ids drawn as SVG files in icons/cad/ (16 px grid). Others are painted below.
 const char* svgIconName(CadIconId id) {
     switch (id) {
+        case CadIconId::PropLineweightDefault: return "prop-lineweight";
         case CadIconId::DrawLine: return "draw-line";
         case CadIconId::DrawXLine: return "draw-xline";
         case CadIconId::DrawPolyline: return "draw-polyline";

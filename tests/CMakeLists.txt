@@ -1,9 +1,11 @@
 add_executable(opencad2d_tests
     core/test_geometry_smoke.cpp
     core/geometry/test_ellipse_text.cpp
+    core/geometry/test_dashes.cpp
     core/model/test_annotation_geometry.cpp
     core/model/test_document.cpp
     core/model/test_edit_geometry.cpp
+    core/model/test_line_style.cpp
     core/model/test_selection_set.cpp
     core/commands/test_commands.cpp
     core/snap/test_snap_engine.cpp

@@ -3,6 +3,7 @@
 #include <opencad2d/ui/CadIcons.hpp>
 #include <opencad2d/ui/Theme.hpp>
 
+#include "LineStyleWidgets.hpp"
 #include "MainWindowShared.hpp"
 
 #include <QCheckBox>
@@ -181,6 +182,36 @@ QWidget* PropertiesPanel::makeEditor(
                 const int colorIndex = varies ? index - 1 : index;
                 if (colorIndex >= 0) {
                     emitEdit(colorForComboIndex(colorIndex));
+                }
+            });
+            return combo;
+        }
+        case tools::PropertyKind::Linetype:
+        case tools::PropertyKind::Lineweight: {
+            const bool isType = row.kind == tools::PropertyKind::Linetype;
+            auto* combo = new QComboBox{parent};
+            combo->setObjectName(name);
+            if (isType) {
+                fillLinetypeCombo(combo, document);
+            } else {
+                fillLineweightCombo(combo);
+            }
+            if (!row.value) {
+                combo->insertItem(0, kVaries); // no data: choosing it does nothing
+                combo->setCurrentIndex(0);
+            } else if (isType) {
+                selectLinetype(combo, std::get<core::model::LinetypeId>(*row.value));
+            } else {
+                selectLineweight(combo, std::get<core::model::Lineweight>(*row.value));
+            }
+            connect(combo, &QComboBox::activated, combo, [combo, isType, emitEdit](int index) {
+                if (!combo->itemData(index).isValid()) {
+                    return;
+                }
+                if (isType) {
+                    emitEdit(linetypeOfItem(combo, index));
+                } else {
+                    emitEdit(lineweightOfItem(combo, index));
                 }
             });
             return combo;

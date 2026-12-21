@@ -48,6 +48,25 @@ public:
 
     [[nodiscard]] ColorRgb resolveEntityColor(const Entity& entity) const noexcept;
 
+    // Linetypes. The table only grows, so it needs no undo: an unused entry
+    // changes nothing in the drawing.
+    [[nodiscard]] const std::vector<Linetype>& linetypes() const noexcept;
+    /// nullptr for "JakWarstwa" and unknown ids.
+    [[nodiscard]] const Linetype* findLinetype(LinetypeId id) const noexcept;
+    /// Ignores ASCII case, as DXF does ("Hidden" is "HIDDEN").
+    [[nodiscard]] const Linetype* findLinetypeByName(std::string_view name) const noexcept;
+    /// Adds a linetype, or replaces the pattern of the one with that name.
+    /// "Continuous" cannot be changed.
+    LinetypeId defineLinetype(std::string name, std::string description, std::vector<double> pattern);
+
+    [[nodiscard]] const LineSettings& lineSettings() const noexcept;
+    void setLineSettings(const LineSettings& settings) noexcept;
+
+    /// The entity's own linetype or its layer's; never null.
+    [[nodiscard]] const Linetype& resolveEntityLinetype(const Entity& entity) const noexcept;
+    /// In hundredths of a millimetre, with "JakWarstwa" and "Domyślna" resolved.
+    [[nodiscard]] int resolveEntityLineweight(const Entity& entity) const noexcept;
+
     // Entity management
     //
     // Entities are kept sorted by id. Ids only grow, so this is also creation
@@ -66,7 +85,10 @@ public:
     EntityId addEntity(
         EntityGeometry geometry,
         std::optional<LayerId> layerId = std::nullopt,
-        std::optional<ColorRgb> color = std::nullopt
+        std::optional<ColorRgb> color = std::nullopt,
+        std::optional<LinetypeId> linetype = std::nullopt,
+        std::optional<Lineweight> lineweight = std::nullopt,
+        double linetypeScale = 1.0
     );
 
     /// Re-inserts an entity (undo/redo) at its id position. Ignored when the
@@ -97,6 +119,8 @@ private:
     std::vector<Layer> layers_{};
     LayerId activeLayerId_{1};
     ColorRgb activeColor_{ColorRgb::fromByLayer()};
+    std::vector<Linetype> linetypes_{};
+    LineSettings lineSettings_{};
     std::vector<Entity> entities_{};
     index::SpatialIndex spatialIndex_{};
     std::uint64_t nextEntityId_{1};

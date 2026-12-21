@@ -7,6 +7,8 @@
 #include <opencad2d/ui/MainWindow.hpp>
 #include <opencad2d/ui/CanvasWidget.hpp>
 #include <opencad2d/ui/PropertiesPanel.hpp>
+#include <opencad2d/ui/LayerManagerDialog.hpp>
+#include <opencad2d/ui/LinetypeDialog.hpp>
 #include <opencad2d/core/commands/Command.hpp>
 #include <opencad2d/core/model/Document.hpp>
 #include <opencad2d/tools/EntityProperties.hpp>
@@ -189,8 +191,53 @@ int main(int argc, char* argv[]) {
     const bool okTyping = sheet.grab().save(out.filePath(QStringLiteral("typing.png")));
     std::printf("annotation.png: %s\ntyping.png: %s\n", okSheet ? "ok" : "FAILED", okTyping ? "ok" : "FAILED");
 
+    // Stage 7b: linetypes and lineweights on lines, a circle, an arc, an
+    // ellipse and a polyline; plus the layer manager and linetype dialogs.
+    opencad2d::core::model::Document styleDoc;
+    opencad2d::core::commands::UndoStack styleUndo;
+    using opencad2d::core::model::Lineweight;
+    double y = 0.0;
+    for (const auto& linetype : styleDoc.linetypes()) {
+        styleDoc.addEntity(geo::LineSegment{{0.0, y}, {150.0, y}}, {}, {}, linetype.id);
+        styleDoc.addEntity(Text{{155.0, y - 2.0}, 4.0, geo::Angle{}, linetype.name});
+        y += 10.0;
+    }
+    y = 0.0;
+    for (const int weight : {25, 35, 50, 70, 100, 211}) {
+        styleDoc.addEntity(geo::LineSegment{{210.0, y}, {290.0, y}}, {}, {}, {}, Lineweight{weight});
+        y += 10.0;
+    }
+    const auto hiddenType = styleDoc.findLinetypeByName("HIDDEN")->id;
+    const auto centerType = styleDoc.findLinetypeByName("CENTER2")->id;
+    styleDoc.addEntity(geo::Circle{{40.0, -45.0}, 30.0}, {}, {}, hiddenType);
+    styleDoc.addEntity(geo::LineSegment{{5.0, -45.0}, {75.0, -45.0}}, {}, opencad2d::core::model::ColorRgb{255, 75, 75}, centerType);
+    styleDoc.addEntity(geo::LineSegment{{40.0, -80.0}, {40.0, -10.0}}, {}, opencad2d::core::model::ColorRgb{255, 75, 75}, centerType);
+    styleDoc.addEntity(geo::Ellipse{{130.0, -45.0}, {40.0, 0.0}, 0.5, {}, {}}, {}, {}, hiddenType, Lineweight{50});
+    const auto box = styleDoc.addEntity(
+        geo::Polyline::makeRectangle({190.0, -70.0}, {280.0, -20.0}), {}, {}, hiddenType, Lineweight{35}
+    );
+    opencad2d::ui::CanvasWidget styles;
+    styles.setDocumentAndUndoStack(&styleDoc, &styleUndo);
+    styles.resize(1200, 640);
+    styles.show();
+    settle();
+    styles.zoomExtents();
+    styles.setSelection(std::array{box});
+    settle();
+    const bool okStyles = styles.grab().save(out.filePath(QStringLiteral("linestyles.png")));
+    opencad2d::ui::LayerManagerDialog layerDialog{styleDoc, {}};
+    layerDialog.show();
+    opencad2d::ui::LinetypeDialog linetypeDialog{styleDoc};
+    linetypeDialog.show();
+    panel.showSheet(styleDoc, opencad2d::tools::describeSelection(styleDoc, std::array{box}));
+    settle();
+    const bool okDialogs = layerDialog.grab().save(out.filePath(QStringLiteral("layers.png")))
+        && linetypeDialog.grab().save(out.filePath(QStringLiteral("linetypes.png")))
+        && panel.grab().save(out.filePath(QStringLiteral("properties_line.png")));
+    std::printf("linestyles.png: %s\ndialogs: %s\n", okStyles ? "ok" : "FAILED", okDialogs ? "ok" : "FAILED");
+
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs ? 0 : 1;
 }

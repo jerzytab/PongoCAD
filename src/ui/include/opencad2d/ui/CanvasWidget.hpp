@@ -65,6 +65,9 @@ public:
 
     [[nodiscard]] bool isGridVisible() const noexcept;
     void setGridVisible(bool visible);
+    /// LWDISPLAY: draw objects with their lineweights.
+    [[nodiscard]] bool areLineweightsShown() const noexcept;
+    void setLineweightsShown(bool shown);
 
     [[nodiscard]] bool isOrthoEnabled() const noexcept;
     void setOrthoEnabled(bool enabled);
@@ -91,6 +94,8 @@ public:
     /// with a change of the current layer into one undo step).
     [[nodiscard]] std::unique_ptr<core::commands::Command> makeSelectionLayerChange(core::model::LayerId layerId);
     [[nodiscard]] std::unique_ptr<core::commands::Command> makeSelectionColorChange(core::model::ColorRgb color);
+    [[nodiscard]] std::unique_ptr<core::commands::Command> makeSelectionLinetypeChange(core::model::LinetypeId linetype);
+    [[nodiscard]] std::unique_ptr<core::commands::Command> makeSelectionLineweightChange(core::model::Lineweight weight);
 
     // OSNAP, Grid Snap & Polar Tracking (Stage 6)
     [[nodiscard]] const core::snap::SnapSettings& snapSettings() const noexcept;
@@ -162,6 +167,15 @@ private:
         const core::model::EntityGeometry& geom,
         const QPen& pen
     ) const;
+    /// An entity in its own linetype and lineweight, or in `pen` when highlighted.
+    void drawEntity(QPainter& painter, const core::model::Entity& entity, const QPen& pen) const;
+    /// Dashes of a path given in world points, only where it is visible.
+    void drawDashedPath(
+        QPainter& painter,
+        std::span<const core::geometry::Vec2> points,
+        std::span<const double> pattern,
+        double scale
+    ) const;
     void drawArcWorld(QPainter& painter, const core::geometry::Arc& arc) const;
     void drawEllipseWorld(QPainter& painter, const core::geometry::Ellipse& ellipse) const;
     void drawTextWorld(QPainter& painter, const core::geometry::Text& text) const;
@@ -215,6 +229,7 @@ private:
 
     Viewport viewport_{};
     bool gridVisible_{true};
+    bool lineweightsShown_{true};
     bool orthoEnabled_{false};
     bool paperSpaceMode_{false};
     core::geometry::Vec2 paperPanOffset_{0.0, 0.0};
@@ -242,6 +257,7 @@ private:
         int dprPercent{100};
         bool gridVisible{true};
         bool gripsShown{false};
+        bool lineweightsShown{true};
 
         bool operator==(const SceneCacheKey&) const = default;
     };

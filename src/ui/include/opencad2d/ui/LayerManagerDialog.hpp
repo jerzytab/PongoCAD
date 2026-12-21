@@ -49,6 +49,7 @@ private:
     void onCellDoubleClicked(int row, int column);
     void onNameEdited(int row, int column);
     void showColorMenu(int row);
+    void showLineStyleMenu(int row, int column);
     void applyChanges();
 
     [[nodiscard]] core::model::Layer* layerAtRow(int row) noexcept;

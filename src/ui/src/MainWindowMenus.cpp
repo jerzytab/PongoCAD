@@ -896,7 +896,8 @@ void MainWindow::setupMenuBar() {
 
     addMenuItem(menuFormat, QStringLiteral("&Kolor..."), QStringLiteral("KOLOR"), CadIconId::ColorWheel);
     addMenuItem(menuFormat, QStringLiteral("Ro&dzaj linii..."), QStringLiteral("RODZAJLINII"));
-    addMenuItem(menuFormat, QStringLiteral("Szero&kość linii..."), QStringLiteral("SZERLINII"));
+    addMenuItem(menuFormat, QStringLiteral("Ska&la rodzajów linii..."), QStringLiteral("SKALARL"));
+    addMenuItem(menuFormat, QStringLiteral("Pokaż szero&kości linii"), QStringLiteral("SZERLINII"), CadIconId::PropLineweightDefault);
     addMenuItem(menuFormat, QStringLiteral("&Lista skal..."), QStringLiteral("EDYTUJLISTĘSKAL"), CadIconId::ScaleList);
     menuFormat->addSeparator();
     addMenuItem(menuFormat, QStringLiteral("Styl &tekstu..."), QStringLiteral("STYL"), CadIconId::TextStyle);

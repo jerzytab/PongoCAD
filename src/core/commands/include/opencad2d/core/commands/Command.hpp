@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace opencad2d::core::commands {
@@ -65,6 +66,17 @@ public:
         model::EntityGeometry geometry;
         std::optional<model::LayerId> layerId{std::nullopt};
         std::optional<model::ColorRgb> color{std::nullopt};
+        std::optional<model::LinetypeId> linetype{std::nullopt};
+        std::optional<model::Lineweight> lineweight{std::nullopt};
+        double linetypeScale{1.0};
+
+        /// New geometry that looks like an existing object: same layer,
+        /// colour and line style.
+        [[nodiscard]] static NewEntitySpec like(const model::Entity& style, model::EntityGeometry geometry) {
+            return NewEntitySpec{
+                std::move(geometry), style.layerId, style.color, style.linetype, style.lineweight, style.linetypeScale
+            };
+        }
     };
 
     explicit AddEntitiesCommand(
@@ -175,6 +187,21 @@ public:
 private:
     model::ColorRgb newColor_;
     model::ColorRgb previousColor_{};
+    std::string description_;
+};
+
+/// Sets the linetype, lineweight (CELTYPE, CELWEIGHT) and pattern scale (LTSCALE).
+class SetLineSettingsCommand final : public Command {
+public:
+    explicit SetLineSettingsCommand(model::LineSettings settings, std::string cmdDescription = "Rodzaj linii");
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::LineSettings newSettings_;
+    model::LineSettings previousSettings_{};
     std::string description_;
 };
 

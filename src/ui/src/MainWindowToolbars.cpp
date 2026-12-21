@@ -42,6 +42,7 @@
 #include <optional>
 #include <utility>
 
+#include "LineStyleWidgets.hpp"
 #include "MainWindowShared.hpp"
 
 namespace opencad2d::ui {
@@ -415,37 +416,30 @@ void MainWindow::setupTopToolbarsRow2() {
 
     propertiesToolbar_->addSeparator();
     linetypeCombo_ = new QComboBox{propertiesToolbar_};
-    linetypeCombo_->setFixedWidth(145);
-    linetypeCombo_->addItems({
-        QStringLiteral("──────  JakWarstwa"),
-        QStringLiteral("──────  JakBlok"),
-        QStringLiteral("──────  Continuous"),
-        QStringLiteral("- - - -  DASHED"),
-        QStringLiteral("─ · ─ ·  CENTER")
-    });
+    linetypeCombo_->setFixedWidth(170);
     linetypeCombo_->setToolTip(formatRichToolTip(
         QStringLiteral("Sterowanie rodzajem linii"),
         QStringLiteral("Określa wzór linii (ciągła, kreskowa, osiowa) dla obiektów"),
         QStringLiteral("Domyślne ustawienie JakWarstwa pobiera rodzaj linii z definicji bieżącej warstwy.")
     ));
+    // Items are filled from the document by refreshLineControls().
+    connect(linetypeCombo_, &QComboBox::activated, this, [this](int index) {
+        applyCurrentLinetype(linetypeOfItem(linetypeCombo_, index));
+    });
     propertiesToolbar_->addWidget(linetypeCombo_);
 
     propertiesToolbar_->addSeparator();
     lineweightCombo_ = new QComboBox{propertiesToolbar_};
-    lineweightCombo_->setFixedWidth(135);
-    lineweightCombo_->addItems({
-        QStringLiteral("───  JakWarstwa"),
-        QStringLiteral("───  JakBlok"),
-        QStringLiteral("───  Domyślna"),
-        QStringLiteral("───  0.18 mm"),
-        QStringLiteral("━━━  0.35 mm"),
-        QStringLiteral("███  0.50 mm")
-    });
+    lineweightCombo_->setFixedWidth(160);
     lineweightCombo_->setToolTip(formatRichToolTip(
         QStringLiteral("Sterowanie szerokością linii"),
         QStringLiteral("Ustawia grubość linii na wydruku oraz na ekranie"),
         QStringLiteral("Wybierz grubość zgodną z normą ISO (np. 0.18 mm dla linii cienkich, 0.50 mm dla linii konturowych grubych).")
     ));
+    fillLineweightCombo(lineweightCombo_);
+    connect(lineweightCombo_, &QComboBox::activated, this, [this](int index) {
+        applyCurrentLineweight(lineweightOfItem(lineweightCombo_, index));
+    });
     propertiesToolbar_->addWidget(lineweightCombo_);
 
     propertiesToolbar_->addSeparator();

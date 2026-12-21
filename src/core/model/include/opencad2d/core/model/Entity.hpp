@@ -6,6 +6,7 @@
 #include <opencad2d/core/geometry/Text.hpp>
 #include <opencad2d/core/geometry/Vec2.hpp>
 #include <opencad2d/core/model/Ids.hpp>
+#include <opencad2d/core/model/LineStyle.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -40,6 +41,8 @@ struct Layer {
     bool visible{true};
     bool frozen{false};
     bool locked{false};
+    LinetypeId linetype{LinetypeId::continuous()};
+    Lineweight lineweight{Lineweight::standard()};
 };
 
 using EntityGeometry = std::variant<
@@ -111,6 +114,9 @@ struct Entity {
     LayerId layerId{1};
     ColorRgb color{ColorRgb::fromByLayer()};
     EntityGeometry geometry{};
+    LinetypeId linetype{};
+    Lineweight lineweight{};
+    double linetypeScale{1.0};
 
     [[nodiscard]] geometry::BoundingBox boundingBox() const noexcept {
         return std::visit(

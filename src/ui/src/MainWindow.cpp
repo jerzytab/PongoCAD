@@ -1,9 +1,11 @@
+#include <opencad2d/core/geometry/Tolerance.hpp>
 #include <opencad2d/ui/MainWindow.hpp>
 
 #include <opencad2d/ui/CadIcons.hpp>
 #include <opencad2d/ui/CanvasWidget.hpp>
 #include <opencad2d/ui/CommandLineDock.hpp>
 #include <opencad2d/ui/LayerManagerDialog.hpp>
+#include <opencad2d/ui/LinetypeDialog.hpp>
 #include <opencad2d/ui/PropertiesPanel.hpp>
 #include <opencad2d/ui/QuickSelectDialog.hpp>
 #include <opencad2d/tools/EntityProperties.hpp>
@@ -46,6 +48,7 @@
 #include <optional>
 #include <utility>
 
+#include "LineStyleWidgets.hpp"
 #include "MainWindowShared.hpp"
 
 namespace opencad2d::ui {
@@ -149,9 +152,9 @@ MainWindow::MainWindow(QWidget* parent)
     setupMenuBar();
     setupStatusBar();
 
-    // Styles, linetypes, lineweights and plot styles come with stage 7.
+    // Text, dimension and plot styles come later.
     for (QComboBox* notYet : {textStyleCombo_, dimStyleCombo_, tableStyleCombo_, mleaderStyleCombo_,
-                              workspaceCombo_, linetypeCombo_, lineweightCombo_, plotStyleCombo_}) {
+                              workspaceCombo_, plotStyleCombo_}) {
         if (notYet != nullptr) {
             notYet->setEnabled(false);
             notYet->setToolTip(comingSoonToolTip(notYet->currentText()));
@@ -162,6 +165,7 @@ MainWindow::MainWindow(QWidget* parent)
     undoStack_.setChangeListener([this] { onDocumentChanged(); });
     refreshLayerControls();
     refreshColorControl();
+    refreshLineControls();
 
     if (qApp) {
         qApp->installEventFilter(this);
@@ -173,6 +177,7 @@ void MainWindow::onDocumentChanged() {
     refreshPropertiesPanel();
     refreshLayerControls();
     refreshColorControl();
+    refreshLineControls();
     if (canvasWidget_) {
         canvasWidget_->update();
     }
@@ -234,6 +239,71 @@ void MainWindow::applyCurrentColor(core::model::ColorRgb color) {
     }
     if (!change->empty()) {
         undoStack_.executeAndPush(std::move(change), document_);
+    }
+}
+
+void MainWindow::refreshLineControls() {
+    if (!linetypeCombo_ || !lineweightCombo_) {
+        return;
+    }
+    const QSignalBlocker blockType{linetypeCombo_};
+    const QSignalBlocker blockWeight{lineweightCombo_};
+    const auto& settings = document_.lineSettings();
+    // Linetypes are only ever added; "JakWarstwa" is the one extra item. A
+    // different document may also have the same number of other ones.
+    const auto& linetypes = document_.linetypes();
+    bool current = linetypeCombo_->count() == static_cast<int>(linetypes.size()) + 1;
+    for (std::size_t i = 0; current && i < linetypes.size(); ++i) {
+        current = linetypeCombo_->itemText(static_cast<int>(i) + 1) == QString::fromStdString(linetypes[i].name);
+    }
+    if (!current) {
+        fillLinetypeCombo(linetypeCombo_, document_);
+    }
+    selectLinetype(linetypeCombo_, settings.linetype);
+    selectLineweight(lineweightCombo_, settings.lineweight);
+}
+
+void MainWindow::applyCurrentLinetype(core::model::LinetypeId linetype) {
+    auto change = std::make_unique<core::commands::CompositeCommand>("Rodzaj linii");
+    if (auto settings = document_.lineSettings(); settings.linetype != linetype) {
+        settings.linetype = linetype;
+        change->add(std::make_unique<core::commands::SetLineSettingsCommand>(settings));
+    }
+    if (canvasWidget_) {
+        change->add(canvasWidget_->makeSelectionLinetypeChange(linetype));
+    }
+    if (!change->empty()) {
+        undoStack_.executeAndPush(std::move(change), document_);
+    }
+}
+
+void MainWindow::applyCurrentLineweight(core::model::Lineweight weight) {
+    auto change = std::make_unique<core::commands::CompositeCommand>("Szerokość linii");
+    if (auto settings = document_.lineSettings(); settings.lineweight != weight) {
+        settings.lineweight = weight;
+        change->add(std::make_unique<core::commands::SetLineSettingsCommand>(settings));
+    }
+    if (canvasWidget_) {
+        change->add(canvasWidget_->makeSelectionLineweightChange(weight));
+    }
+    if (!change->empty()) {
+        undoStack_.executeAndPush(std::move(change), document_);
+    }
+}
+
+void MainWindow::openLinetypeDialog(bool editScale) {
+    LinetypeDialog dialog{document_, this};
+    if (editScale) {
+        dialog.focusScale();
+    }
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    const auto chosen = dialog.settings();
+    const auto& current = document_.lineSettings();
+    if (chosen.linetype != current.linetype
+        || !core::geometry::isClose(chosen.linetypeScale, current.linetypeScale, 1e-12)) {
+        undoStack_.executeAndPush(std::make_unique<core::commands::SetLineSettingsCommand>(chosen), document_);
     }
 }
 
@@ -856,6 +926,15 @@ void MainWindow::registerCommandHandlers() {
     on("PAN", [this] { appendHistory(QStringLiteral("PAN Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok.")); });
     on("WARSTWA", [this] { openLayerManager(); });
     on("WŁAŚCIWOŚCI", [this] { togglePropertiesPanel(); });
+    on("RODZAJLINII", [this] { openLinetypeDialog(false); });
+    on("SKALARL", [this] { openLinetypeDialog(true); });
+    on("SZERLINII", [this] {
+        if (lineweightButton_) {
+            lineweightButton_->toggle();
+            appendHistory(lineweightButton_->isChecked() ? QStringLiteral("SZERLINII Szerokości linii: WIDOCZNE")
+                                                         : QStringLiteral("SZERLINII Szerokości linii: UKRYTE"));
+        }
+    });
     on("SZYBKIWYBÓR", [this] { openQuickSelect(); });
 
     on("COFNIJ", [this] {

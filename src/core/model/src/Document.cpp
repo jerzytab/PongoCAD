@@ -707,12 +707,25 @@ geometry::BoundingBox searchBounds(const EntityGeometry& geom) noexcept {
 }
 
 Document::Document() {
+    linetypes_.push_back(Linetype{LinetypeId::continuous(), "Continuous", "Ciągła", {}});
+    // The metric patterns of AutoCAD (acadiso.lin), in millimetres.
+    const auto hidden = defineLinetype("HIDDEN", "Kreskowa __ __ __ __", {6.35, -3.175});
+    defineLinetype("HIDDEN2", "Kreskowa (.5x) _ _ _ _ _", {3.175, -1.5875});
+    defineLinetype("DASHED", "Długa kreska ____ ____", {12.7, -6.35});
+    const auto center = defineLinetype("CENTER", "Osiowa ____ _ ____ _", {31.75, -6.35, 6.35, -6.35});
+    defineLinetype("CENTER2", "Osiowa (.5x) ___ _ ___ _", {19.05, -3.175, 3.175, -3.175});
+    defineLinetype("PHANTOM", "Dwupunktowa ____ _ _ ____", {31.75, -6.35, 6.35, -6.35, 6.35, -6.35});
+    defineLinetype("DASHDOT", "Kreska-kropka __ . __ .", {12.7, -6.35, 0.0, -6.35});
+    defineLinetype("DOT", "Kropkowa . . . . . .", {0.0, -6.35});
+
+    constexpr auto solid = LinetypeId::continuous();
+    constexpr auto thin = Lineweight::standard();
     layers_ = {
-        Layer{LayerId{1}, "0", ColorRgb{230, 235, 242, false}, true, false, false},
-        Layer{LayerId{2}, "Wymiary", ColorRgb{0, 210, 255, false}, true, false, false},
-        Layer{LayerId{3}, "Osie", ColorRgb{255, 75, 75, false}, true, false, false},
-        Layer{LayerId{4}, "Ukryte", ColorRgb{255, 210, 50, false}, true, false, false},
-        Layer{LayerId{5}, "Kreskowanie", ColorRgb{70, 220, 100, false}, true, false, false},
+        Layer{LayerId{1}, "0", ColorRgb{230, 235, 242, false}, true, false, false, solid, thin},
+        Layer{LayerId{2}, "Wymiary", ColorRgb{0, 210, 255, false}, true, false, false, solid, thin},
+        Layer{LayerId{3}, "Osie", ColorRgb{255, 75, 75, false}, true, false, false, center, thin},
+        Layer{LayerId{4}, "Ukryte", ColorRgb{255, 210, 50, false}, true, false, false, hidden, thin},
+        Layer{LayerId{5}, "Kreskowanie", ColorRgb{70, 220, 100, false}, true, false, false, solid, thin},
     };
 }
 
@@ -774,7 +787,7 @@ LayerId Document::addLayer(std::string name, ColorRgb color) {
     ++revision_;
     const LayerId id{nextLayerId_++};
     color.byLayer = false;
-    layers_.push_back(Layer{id, makeUniqueLayerName(name), color, true, false, false});
+    layers_.push_back(Layer{id, makeUniqueLayerName(name), color});
     return id;
 }
 
@@ -863,6 +876,67 @@ ColorRgb Document::resolveEntityColor(const Entity& entity) const noexcept {
     return ColorRgb{230, 235, 242, false};
 }
 
+const std::vector<Linetype>& Document::linetypes() const noexcept {
+    return linetypes_;
+}
+
+const Linetype* Document::findLinetype(LinetypeId id) const noexcept {
+    // Ids are positions in the table, starting at 1.
+    return id.value >= 1 && id.value <= linetypes_.size() ? &linetypes_[id.value - 1] : nullptr;
+}
+
+const Linetype* Document::findLinetypeByName(std::string_view name) const noexcept {
+    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+    const auto it = std::ranges::find_if(linetypes_, [&](const Linetype& l) {
+        return std::ranges::equal(l.name, name, {}, lower, lower);
+    });
+    return it != linetypes_.end() ? &*it : nullptr;
+}
+
+LinetypeId Document::defineLinetype(std::string name, std::string description, std::vector<double> pattern) {
+    ++revision_;
+    if (const auto* existing = findLinetypeByName(name)) {
+        if (existing->id != LinetypeId::continuous()) {
+            auto& entry = linetypes_[existing->id.value - 1];
+            entry.description = std::move(description);
+            entry.pattern = std::move(pattern);
+            return entry.id;
+        }
+        return existing->id;
+    }
+    const LinetypeId id{static_cast<std::uint32_t>(linetypes_.size() + 1)};
+    linetypes_.push_back(Linetype{id, std::move(name), std::move(description), std::move(pattern)});
+    return id;
+}
+
+const LineSettings& Document::lineSettings() const noexcept {
+    return lineSettings_;
+}
+
+void Document::setLineSettings(const LineSettings& settings) noexcept {
+    ++revision_;
+    lineSettings_ = settings;
+}
+
+const Linetype& Document::resolveEntityLinetype(const Entity& entity) const noexcept {
+    auto id = entity.linetype;
+    if (id.isByLayer()) {
+        const Layer* layer = findLayer(entity.layerId);
+        id = layer != nullptr ? layer->linetype : LinetypeId::continuous();
+    }
+    const auto* linetype = findLinetype(id);
+    return linetype != nullptr ? *linetype : linetypes_.front();
+}
+
+int Document::resolveEntityLineweight(const Entity& entity) const noexcept {
+    auto weight = entity.lineweight;
+    if (weight.isByLayer()) {
+        const Layer* layer = findLayer(entity.layerId);
+        weight = layer != nullptr ? layer->lineweight : Lineweight::standard();
+    }
+    return weight.hundredths >= 0 ? weight.hundredths : Lineweight::kDefaultHundredths;
+}
+
 std::size_t Document::entityCount() const noexcept {
     return entities_.size();
 }
@@ -914,7 +988,10 @@ std::vector<const Entity*> Document::queryEntities(const geometry::BoundingBox& 
 EntityId Document::addEntity(
     EntityGeometry geometry,
     std::optional<LayerId> layerId,
-    std::optional<ColorRgb> color
+    std::optional<ColorRgb> color,
+    std::optional<LinetypeId> linetype,
+    std::optional<Lineweight> lineweight,
+    double linetypeScale
 ) {
     ++revision_;
     const EntityId id{nextEntityId_++};
@@ -923,7 +1000,10 @@ EntityId Document::addEntity(
         id,
         layerId.value_or(activeLayerId_),
         color.value_or(activeColor_),
-        std::move(geometry)
+        std::move(geometry),
+        linetype.value_or(lineSettings_.linetype),
+        lineweight.value_or(lineSettings_.lineweight),
+        linetypeScale
     });
     indexEntity(entities_.back());
     return id;
