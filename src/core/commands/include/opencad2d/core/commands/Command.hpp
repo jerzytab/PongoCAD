@@ -221,6 +221,22 @@ private:
     std::string description_;
 };
 
+/// Changes the text style table or the current style; the texts and
+/// dimensions of a changed style follow it.
+class SetTextStylesCommand final : public Command {
+public:
+    explicit SetTextStylesCommand(model::TextStyles styles, std::string cmdDescription = "STYL");
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::TextStyles newStyles_;
+    model::TextStyles previousStyles_{};
+    std::string description_;
+};
+
 /// Runs several commands as one undo step; undo goes in reverse order.
 class CompositeCommand final : public Command {
 public:

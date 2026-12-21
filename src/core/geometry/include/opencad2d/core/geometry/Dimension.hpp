@@ -33,6 +33,7 @@ struct DimensionStyle {
     char decimalSeparator{','};
     bool trimZeros{true}; ///< "12,5" rather than "12,50"
     DimensionArrow arrow{DimensionArrow::ClosedFilled};
+    TextStyle textStyle{}; ///< its fixed height, if any, replaces textHeight
 
     /// Sizes are compared with the geometric tolerance.
     [[nodiscard]] bool operator==(const DimensionStyle& other) const noexcept;

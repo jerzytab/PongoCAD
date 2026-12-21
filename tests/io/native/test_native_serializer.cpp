@@ -64,7 +64,7 @@ TEST_CASE("Native format names its format and schema version", "[io][native]") {
     const auto json = native::serialize(makeSampleDrawing());
 
     CHECK(json.find(R"("format": "microcad-drawing")") != std::string::npos);
-    CHECK(json.find(R"("schema_version": 6)") != std::string::npos);
+    CHECK(json.find(R"("schema_version": 7)") != std::string::npos);
 }
 
 TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
@@ -78,7 +78,7 @@ TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
     }
     SECTION("newer schema version") {
         const auto result = native::deserialize(
-            replaceFirst(valid, R"("schema_version": 6)", R"("schema_version": 99)")
+            replaceFirst(valid, R"("schema_version": 7)", R"("schema_version": 99)")
         );
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().message.find("99") != std::string::npos);
@@ -141,4 +141,24 @@ TEST_CASE("Files without line styles read as continuous lines", "[io][native][li
     std::string bad = v2;
     bad.replace(bad.find(R"("position")"), 0, R"("linetype": "NIEMA", )");
     CHECK_FALSE(opencad2d::io::native::deserialize(bad).has_value());
+}
+
+TEST_CASE("Texts of older files get the Standard style, unknown styles are refused", "[io][native][text]") {
+    const std::string v6 = R"({"format": "microcad-drawing", "schema_version": 6, "name": "stary",
+        "active_layer": 1, "active": {"color": "bylayer"},
+        "layers": [{"id": 1, "name": "0", "color": {"r": 1, "g": 2, "b": 3},
+                    "visible": true, "frozen": false, "locked": false}],
+        "entities": [{"id": 1, "type": "text", "layer": 1, "color": "bylayer", "position": [0, 0], "height": 2.5,
+                      "rotation_rad": 0, "content": "a", "align_h": "left", "align_v": "baseline"}]})";
+    const auto doc = opencad2d::io::native::deserialize(v6);
+    REQUIRE(doc.has_value());
+    using opencad2d::core::geometry::Text;
+    CHECK(std::get<Text>(doc->entities().front().geometry).style == opencad2d::core::geometry::TextStyle{});
+
+    for (const char* wrong : {R"("style": "NIEMA", )", R"("width_factor": 0, )", R"("oblique_rad": 1.6, )"}) {
+        INFO(wrong);
+        std::string bad = v6;
+        bad.replace(bad.find(R"("content")"), 0, wrong);
+        CHECK_FALSE(opencad2d::io::native::deserialize(bad).has_value());
+    }
 }

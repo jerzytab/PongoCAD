@@ -112,3 +112,48 @@ TEST_CASE("Text without visible characters is reported as skipped", "[io][dxf][t
     CHECK(result.document.entityCount() == 0);
     CHECK(result.report.skippedByType.at("MTEXT") == 1);
 }
+
+TEST_CASE("MTEXT starts with its width factor and slant", "[io][dxf][text]") {
+    const auto shape = dxf::shapeFromMText("{\\fArial|b0;\\W0.8;\\Q-15;Uwagi}");
+    CHECK(isClose(shape.widthFactor.value(), 0.8));
+    CHECK(isClose(shape.obliqueDegrees.value(), -15.0));
+    CHECK_FALSE(dxf::shapeFromMText("a \\W0.8;b").widthFactor.has_value());
+    CHECK_FALSE(dxf::shapeFromMText("{\\W0.8;a} b").widthFactor.has_value());
+    CHECK(dxf::mtextFromShape(shape) == "\\W0.8;\\Q-15;");
+    CHECK(dxf::mtextFromShape({}).empty());
+}
+
+TEST_CASE("DXF text styles of other programs", "[io][dxf][text]") {
+    const auto result = importEntities("AC1021", {
+        // The helper opened ENTITIES: close it, put the tables in, open it again.
+        "0", "ENDSEC", "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "STYLE", "70", "4",
+        "0", "STYLE", "5", "11", "2", "Standard", "70", "0", "40", "0.0", "41", "1.0", "50", "0.0", "3", "txt",
+        "0", "STYLE", "5", "2A", "2", "OPIS", "70", "0", "40", "0.0", "41", "0.7", "50", "350.0",
+        "3", "C:\\Fonts\\ISOCPEUR.TTF",
+        "0", "STYLE", "5", "2B", "2", "TYTUL", "70", "0", "40", "7.0", "41", "1.0", "50", "0.0", "3", "dziwna.ttf",
+        "1001", "ACAD", "1000", "Comic Sans MS", "1071", "34",
+        "0", "STYLE", "5", "2C", "2", "KSZTALT", "70", "0", "41", "1.0", "3", "biuro.shx",
+        "0", "STYLE", "5", "2D", "2", "", "70", "1", "41", "1.0", "3", "ltypeshp.shx",
+        "0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES",
+        "0", "TEXT", "8", "0", "10", "1.0", "20", "2.0", "40", "3.5", "1", "Zwykly", "7", "opis", "41", "0.7", "51", "350.0",
+        "0", "TEXT", "8", "0", "10", "1.0", "20", "2.0", "40", "3.5", "1", "Wlasny", "7", "OPIS", "41", "1.2",
+        "0", "TEXT", "8", "0", "10", "1.0", "20", "2.0", "40", "3.5", "1", "Zgubiony", "7", "NIE MA",
+    });
+    const auto& doc = result.document;
+    REQUIRE(doc.textStyles().styles.size() == 4);
+    CHECK(doc.findTextStyle("STANDARD")->font == "Txt");
+    CHECK(doc.findTextStyle("OPIS")->font == "ISOCPEUR");
+    CHECK(isClose(doc.findTextStyle("OPIS")->oblique.degrees(), -10.0));
+    CHECK(doc.findTextStyle("TYTUL")->font == "Comic Sans MS");
+    CHECK(isClose(doc.findTextStyle("TYTUL")->fixedHeight, 7.0));
+    CHECK(doc.findTextStyle("KSZTALT")->font == "Simplex");
+    REQUIRE(doc.entityCount() == 3);
+    const auto& plain = std::get<Text>(doc.entities()[0].geometry);
+    CHECK(plain.style.name == "OPIS");
+    CHECK_FALSE(plain.widthFactor.has_value());
+    CHECK_FALSE(plain.oblique.has_value());
+    const auto& own = std::get<Text>(doc.entities()[1].geometry);
+    CHECK(isClose(own.shownWidthFactor(), 1.2));
+    CHECK(isClose(own.shownOblique().degrees(), 0.0));
+    CHECK(std::get<Text>(doc.entities()[2].geometry).style.name == "Standard");
+}

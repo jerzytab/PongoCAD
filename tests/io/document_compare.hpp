@@ -108,7 +108,9 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
             } else if constexpr (std::is_same_v<T, core::geometry::Text>) {
                 return samePoint(lhs.position, rhs.position, eps) && isClose(lhs.height, rhs.height, eps)
                     && isClose(lhs.rotation.radians(), rhs.rotation.radians(), eps) && lhs.content == rhs.content
-                    && lhs.alignH == rhs.alignH && lhs.alignV == rhs.alignV;
+                    && lhs.alignH == rhs.alignH && lhs.alignV == rhs.alignV && lhs.style == rhs.style
+                    && isClose(lhs.shownWidthFactor(), rhs.shownWidthFactor(), eps)
+                    && isClose(lhs.shownOblique().radians(), rhs.shownOblique().radians(), eps);
             } else {
                 if (lhs.closed != rhs.closed || lhs.vertices.size() != rhs.vertices.size()) {
                     return false;
@@ -159,6 +161,13 @@ inline void requireSameDrawing(const Document& expected, const Document& actual,
     CHECK(actual.lineSettings().lineweight == settings.lineweight);
     CHECK(actual.lineSettings().linetype.isByLayer() == settings.linetype.isByLayer());
     CHECK(isClose(actual.lineSettings().linetypeScale, settings.linetypeScale));
+    CHECK(actual.currentTextStyle() == expected.currentTextStyle());
+    for (const auto& style : expected.textStyles().styles) {
+        INFO(style.name);
+        const auto* other = actual.findTextStyle(style.name);
+        REQUIRE(other != nullptr);
+        CHECK(*other == style);
+    }
     CHECK(actual.currentDimensionStyle() == expected.currentDimensionStyle());
     for (const auto& style : expected.dimensionStyles().styles) {
         INFO(style.name);
@@ -239,6 +248,21 @@ inline Document makeSampleDrawing() {
     );
     doc.setLineSettings({center, core::model::Lineweight{35}, 2.5});
 
+    core::model::TextStyles textStyles;
+    textStyles.styles[0].font = "Bahnschrift"; // not in any table of ours
+    textStyles.styles.push_back(TextStyle{"Opis łączny", "ISOCPEUR", 3.5, 0.9, Angle::fromDegrees(15.0)});
+    textStyles.styles.push_back(TextStyle{"Kreślarski", "RomanS", 0.0, 1.0, Angle::fromDegrees(-10.0)});
+    textStyles.current = 1;
+    doc.setTextStyles(textStyles);
+    for (const char* content : {"jeden wiersz", "dwa\nwiersze"}) {
+        Text styled{Vec2{-20.0, 60.0}, 2.5, Angle{}, content, TextAlignH::Left, TextAlignV::Top};
+        styled.style = textStyles.styles[1];
+        doc.addEntity(styled);
+        styled.widthFactor = 0.75;
+        styled.oblique = Angle::fromDegrees(-5.0);
+        doc.addEntity(styled);
+    }
+
     auto styles = doc.dimensionStyles();
     styles.styles[0].scale = 2.0;
     DimensionStyle building;
@@ -251,6 +275,7 @@ inline Document makeSampleDrawing() {
     building.decimalSeparator = '.';
     building.trimZeros = false;
     building.lengthFactor = 0.1;
+    building.textStyle = textStyles.styles[2];
     styles.styles.push_back(building);
     styles.current = 1;
     doc.setDimensionStyles(styles);

@@ -15,6 +15,13 @@
 
 namespace opencad2d::core::model {
 
+struct TextStyles {
+    std::vector<geometry::TextStyle> styles{geometry::TextStyle{}};
+    std::size_t current{0};
+
+    [[nodiscard]] bool operator==(const TextStyles&) const noexcept = default;
+};
+
 struct DimensionStyles {
     std::vector<geometry::DimensionStyle> styles{geometry::DimensionStyle{}};
     std::size_t current{0};
@@ -68,6 +75,16 @@ public:
 
     [[nodiscard]] const LineSettings& lineSettings() const noexcept;
     void setLineSettings(const LineSettings& settings) noexcept;
+
+    // Text styles, kept like the dimension styles below. A dimension style
+    // has a copy of the text style it uses.
+    [[nodiscard]] const TextStyles& textStyles() const noexcept;
+    [[nodiscard]] const geometry::TextStyle& currentTextStyle() const noexcept;
+    /// Ignores ASCII case, as DXF does.
+    [[nodiscard]] const geometry::TextStyle* findTextStyle(std::string_view name) const noexcept;
+    /// Replaces the table and restyles texts, dimension styles and dimensions.
+    /// An empty table or a current index outside it is ignored.
+    void setTextStyles(TextStyles styles);
 
     // Dimension styles. Each dimension carries a copy of its style; the
     // document keeps those copies equal to the table, and adds a style that
@@ -132,8 +149,11 @@ private:
     [[nodiscard]] std::vector<Entity>::iterator lowerBound(EntityId id) noexcept;
     [[nodiscard]] std::vector<Entity>::const_iterator lowerBound(EntityId id) const noexcept;
     void indexEntity(const Entity& entity);
-    /// Gives a dimension the values its style has in the table.
-    void matchDimensionStyle(EntityGeometry& geometry);
+    /// Give texts and dimensions the values their styles have in the tables;
+    /// a style missing there is added.
+    void matchStyles(EntityGeometry& geometry);
+    void matchTextStyle(geometry::TextStyle& style);
+    void matchDimensionStyle(geometry::DimensionStyle& style);
 
     std::string name_{"Rysunek1"};
     std::vector<Layer> layers_{};
@@ -141,6 +161,7 @@ private:
     ColorRgb activeColor_{ColorRgb::fromByLayer()};
     std::vector<Linetype> linetypes_{};
     LineSettings lineSettings_{};
+    TextStyles textStyles_{};
     DimensionStyles dimensionStyles_{};
     std::vector<Entity> entities_{};
     index::SpatialIndex spatialIndex_{};

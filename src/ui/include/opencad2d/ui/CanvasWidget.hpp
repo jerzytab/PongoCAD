@@ -8,10 +8,9 @@
 #include <opencad2d/core/snap/Tracking.hpp>
 #include <opencad2d/core/snap/SnapEngine.hpp>
 #include <opencad2d/tools/Tool.hpp>
+#include <opencad2d/ui/GlyphPainter.hpp>
 #include <opencad2d/ui/Viewport.hpp>
 
-#include <QHash>
-#include <QPainterPath>
 #include <QColor>
 #include <QPen>
 #include <QPixmap>
@@ -182,7 +181,6 @@ private:
     void drawHatchWorld(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const;
     void drawEllipseWorld(QPainter& painter, const core::geometry::Ellipse& ellipse) const;
     void drawTextWorld(QPainter& painter, const core::geometry::Text& text) const;
-    [[nodiscard]] const QPainterPath& glyphPath(const QString& line) const;
     void drawDimensionBadge(
         QPainter& painter,
         const QPointF& screenPos,
@@ -292,8 +290,7 @@ private:
     bool dynamicInputActive_{false};
     QString dynamicInputText_{};
     QString typedText_{}; ///< the line being typed into a text tool
-    /// Outline of each drawn text line at kGlyphSize px, before fitting.
-    mutable QHash<QString, QPainterPath> glyphPaths_{};
+    mutable GlyphPainter glyphs_{};
     int dynamicSelectedIndex_{0};
     std::vector<DynamicSuggestion> dynamicSuggestions_{};
 };

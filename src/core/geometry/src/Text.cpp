@@ -1,48 +1,44 @@
 #include <opencad2d/core/geometry/Text.hpp>
 
+#include "FontWidths.hpp"
+
+#include <opencad2d/core/geometry/Tolerance.hpp>
+
 #include <algorithm>
 #include <array>
-#include <cstdint>
+#include <cmath>
 
 namespace opencad2d::core::geometry {
 
 namespace {
 
-constexpr double kCapHeight = 716.0;    // Arial, per 1000 units of font size
 constexpr double kDescent = 0.3;        // below the baseline, per text height
 constexpr double kLineSpacing = 5.0 / 3.0; // AutoCAD's MTEXT spacing
 
-// Arial advance widths of U+0020..U+007E.
-constexpr std::array<std::uint16_t, 95> kAscii{
-    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, // space .. /
-    556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, // 0 .. ?
-    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, // @ .. O
-    667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, // P .. _
-    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, // ` .. o
-    556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,      // p .. ~
-};
+const FontWidths& widthsOf(std::string_view font) noexcept {
+    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; };
+    const auto it = std::ranges::find_if(kFontWidths, [&](const FontWidths& f) {
+        return std::ranges::equal(f.family, font, {}, lower, lower);
+    });
+    return it != kFontWidths.end() ? *it : kFontWidths.front();
+}
 
-double advanceOf(char32_t c) noexcept {
-    if (c >= 0x20 && c <= 0x7e) {
-        return kAscii[static_cast<std::size_t>(c - 0x20)];
+double advanceOf(const FontWidths& font, char32_t c) noexcept {
+    if (c < 0x20) {
+        return 0.0;
     }
-    switch (c) {
-        case U'ą': case U'ę': case U'ń': case U'ó': return 556.0;
-        case U'ć': case U'ś': case U'ź': case U'ż': return 500.0;
-        case U'ł': return 222.0;
-        case U'Ą': case U'Ę': case U'Ś': return 667.0;
-        case U'Ć': case U'Ń': return 722.0;
-        case U'Ł': return 556.0;
-        case U'Ó': case U'Ø': case U'⌀': return 778.0;
-        case U'Ź': case U'Ż': return 611.0;
-        case U'°': return 400.0;
-        case U'±': return 549.0;
-        case U'×': return 584.0;
-        case U'²': case U'³': return 333.0;
-        case U'\u00a0': return 278.0;
-        case U'—': case U'…': return 1000.0;
-        default: return c < 0x20 ? 0.0 : 556.0;
+    if (c == U'\u00a0') {
+        c = U' ';
+    } else if (c == U'⌀') {
+        c = U'Ø';
     }
+    std::size_t index = U'0' - 0x20; // a character not in the table is as wide as a digit
+    if (c <= 0x7e) {
+        index = static_cast<std::size_t>(c) - 0x20;
+    } else if (const auto extra = kExtraCharacters.find(c); extra != std::u32string_view::npos) {
+        index = kAsciiCount + extra;
+    }
+    return font.advances[index];
 }
 
 /// Decodes one character and moves `i` past it; bad bytes count as one character.
@@ -103,20 +99,37 @@ Frame frameOf(const Text& text) {
         case TextAlignV::Middle: baseline = 0.5 * (below - text.height); break;
         case TextAlignV::Top: baseline = -text.height; break;
     }
+    // Slanted letters reach past the ends of their lines.
+    const double lean = text.height * std::tan(text.shownOblique().radians());
     return Frame{
-        alignedLeft(text.alignH, width), width,
+        alignedLeft(text.alignH, width) + std::min(lean, 0.0), width + std::abs(lean),
         baseline + text.height, baseline - below - kDescent * text.height, baseline
     };
 }
 
 } // namespace
 
-double textAdvance(std::string_view line) noexcept {
+bool TextStyle::operator==(const TextStyle& other) const noexcept {
+    return name == other.name && font == other.font && isClose(fixedHeight, other.fixedHeight)
+        && isClose(widthFactor, other.widthFactor) && isClose(oblique.radians(), other.oblique.radians());
+}
+
+std::span<const std::string_view> measuredFonts() noexcept {
+    static constexpr auto names = [] {
+        std::array<std::string_view, kFontWidths.size()> out{};
+        std::ranges::transform(kFontWidths, out.begin(), &FontWidths::family);
+        return out;
+    }();
+    return names;
+}
+
+double textAdvance(std::string_view line, std::string_view font) noexcept {
+    const auto& widths = widthsOf(font);
     double total = 0.0;
     for (std::size_t i = 0; i < line.size();) {
-        total += advanceOf(nextChar(line, i));
+        total += advanceOf(widths, nextChar(line, i));
     }
-    return total / kCapHeight;
+    return total / widths.capHeight;
 }
 
 Angle readableAngle(Angle angle) noexcept {
@@ -130,7 +143,7 @@ Angle readableAngle(Angle angle) noexcept {
     return symmetric;
 }
 
-std::string wrapText(std::string_view content, double height, double width) {
+std::string wrapText(std::string_view content, double height, double width, std::string_view font) {
     if (width <= 0.0 || height <= 0.0) {
         return std::string{content};
     }
@@ -139,7 +152,7 @@ std::string wrapText(std::string_view content, double height, double width) {
     std::string line;
     const auto addWord = [&](std::string_view word) {
         std::string candidate = line.empty() ? std::string{word} : line + ' ' + std::string{word};
-        if (!line.empty() && textAdvance(candidate) > limit) {
+        if (!line.empty() && textAdvance(candidate, font) > limit) {
             out += line + '\n';
             line = word;
         } else {
@@ -150,7 +163,7 @@ std::string wrapText(std::string_view content, double height, double width) {
     while (from <= content.size()) {
         const auto paragraphEnd = std::min(content.find('\n', from), content.size());
         const auto paragraph = content.substr(from, paragraphEnd - from);
-        if (textAdvance(paragraph) <= limit) {
+        if (textAdvance(paragraph, font) <= limit) {
             line = paragraph; // fits: keep its spacing as it is
         } else {
             std::size_t start = 0;
@@ -173,6 +186,22 @@ std::string wrapText(std::string_view content, double height, double width) {
     return out;
 }
 
+double Text::shownWidthFactor() const noexcept {
+    return widthFactor.value_or(style.widthFactor);
+}
+
+Angle Text::shownOblique() const noexcept {
+    return oblique.value_or(style.oblique);
+}
+
+void Text::setWidthFactor(double factor) noexcept {
+    widthFactor = isClose(factor, style.widthFactor) ? std::nullopt : std::optional{factor};
+}
+
+void Text::setOblique(Angle angle) noexcept {
+    oblique = isClose(angle.radians(), style.oblique.radians()) ? std::nullopt : std::optional{angle};
+}
+
 std::vector<std::string_view> Text::lines() const {
     std::vector<std::string_view> out;
     const std::string_view all{content};
@@ -193,7 +222,7 @@ double Text::lineSpacing() const noexcept {
 }
 
 double Text::lineWidth(std::string_view line) const noexcept {
-    return textAdvance(line) * height;
+    return textAdvance(line, style.font) * height * shownWidthFactor();
 }
 
 Vec2 Text::lineOrigin(std::size_t index) const {

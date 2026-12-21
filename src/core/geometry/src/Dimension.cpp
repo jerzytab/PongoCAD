@@ -12,10 +12,15 @@ namespace opencad2d::core::geometry {
 
 namespace {
 
+/// A fixed height is meant for the drawing, so `scale` leaves it alone.
+double textHeightOf(const DimensionStyle& s) noexcept {
+    return s.textStyle.fixedHeight > 0.0 ? s.textStyle.fixedHeight : s.textHeight * s.scale;
+}
+
 /// The style's sizes in drawing units.
 struct Sizes {
     explicit Sizes(const DimensionStyle& s) noexcept
-        : text{s.textHeight * s.scale},
+        : text{textHeightOf(s)},
           arrow{s.arrowSize * s.scale},
           offset{s.extensionOffset * s.scale},
           beyond{s.extensionBeyond * s.scale},
@@ -271,7 +276,7 @@ bool DimensionStyle::operator==(const DimensionStyle& other) const noexcept {
         && isClose(textGap, other.textGap) && isClose(baselineSpacing, other.baselineSpacing)
         && isClose(scale, other.scale) && isClose(lengthFactor, other.lengthFactor) && decimals == other.decimals
         && angleDecimals == other.angleDecimals && decimalSeparator == other.decimalSeparator
-        && trimZeros == other.trimZeros && arrow == other.arrow;
+        && trimZeros == other.trimZeros && arrow == other.arrow && textStyle == other.textStyle;
 }
 
 std::optional<Dimension> Dimension::betweenLines(const LineSegment& a, const LineSegment& b, const Vec2& at) {
@@ -337,6 +342,7 @@ std::string Dimension::displayedText() const {
 DimensionParts Dimension::parts() const {
     const Sizes sizes{style};
     DimensionParts out;
+    out.text.style = style.textStyle;
     out.text.height = sizes.text;
     out.text.content = displayedText();
     out.text.alignH = TextAlignH::Center;
@@ -402,7 +408,7 @@ void Dimension::placeLine(const Vec2& point) noexcept {
 
 void Dimension::placeText(const Vec2& point) {
     // Close to the middle it goes back to being placed automatically.
-    const double snap = 0.5 * style.textHeight * style.scale;
+    const double snap = 0.5 * textHeightOf(style);
     const auto shifted = [&](double shift) {
         return std::abs(shift) < snap ? std::optional<double>{} : std::optional{shift};
     };

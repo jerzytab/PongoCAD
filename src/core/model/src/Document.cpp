@@ -1071,21 +1071,70 @@ void Document::setDimensionStyles(DimensionStyles styles) {
     }
     ++revision_;
     dimensionStyles_ = std::move(styles);
+    for (auto& style : dimensionStyles_.styles) {
+        matchTextStyle(style.textStyle);
+    }
     for (auto& entity : entities_) {
         if (std::holds_alternative<geometry::Dimension>(entity.geometry)) {
-            matchDimensionStyle(entity.geometry);
+            matchStyles(entity.geometry);
             indexEntity(entity);
         }
     }
 }
 
-void Document::matchDimensionStyle(EntityGeometry& geometry) {
-    if (auto* dimension = std::get_if<geometry::Dimension>(&geometry)) {
-        if (const auto* style = findDimensionStyle(dimension->style.name)) {
-            dimension->style = *style;
-        } else {
-            dimensionStyles_.styles.push_back(dimension->style);
+const TextStyles& Document::textStyles() const noexcept {
+    return textStyles_;
+}
+
+const geometry::TextStyle& Document::currentTextStyle() const noexcept {
+    return textStyles_.styles[textStyles_.current];
+}
+
+const geometry::TextStyle* Document::findTextStyle(std::string_view name) const noexcept {
+    const auto it = std::ranges::find_if(textStyles_.styles, [&](const auto& s) { return sameName(s.name, name); });
+    return it != textStyles_.styles.end() ? &*it : nullptr;
+}
+
+void Document::setTextStyles(TextStyles styles) {
+    if (styles.current >= styles.styles.size()) {
+        return;
+    }
+    ++revision_;
+    textStyles_ = std::move(styles);
+    for (auto& style : dimensionStyles_.styles) {
+        matchTextStyle(style.textStyle);
+    }
+    for (auto& entity : entities_) {
+        if (std::holds_alternative<geometry::Text>(entity.geometry)
+            || std::holds_alternative<geometry::Dimension>(entity.geometry)) {
+            matchStyles(entity.geometry);
+            indexEntity(entity);
         }
+    }
+}
+
+void Document::matchStyles(EntityGeometry& geometry) {
+    if (auto* text = std::get_if<geometry::Text>(&geometry)) {
+        matchTextStyle(text->style);
+    } else if (auto* dimension = std::get_if<geometry::Dimension>(&geometry)) {
+        matchDimensionStyle(dimension->style);
+    }
+}
+
+void Document::matchTextStyle(geometry::TextStyle& style) {
+    if (const auto* known = findTextStyle(style.name)) {
+        style = *known;
+    } else {
+        textStyles_.styles.push_back(style);
+    }
+}
+
+void Document::matchDimensionStyle(geometry::DimensionStyle& style) {
+    if (const auto* known = findDimensionStyle(style.name)) {
+        style = *known;
+    } else {
+        matchTextStyle(style.textStyle);
+        dimensionStyles_.styles.push_back(style);
     }
 }
 
@@ -1165,7 +1214,7 @@ EntityId Document::addEntity(
     double linetypeScale
 ) {
     ++revision_;
-    matchDimensionStyle(geometry);
+    matchStyles(geometry);
     const EntityId id{nextEntityId_++};
     // nextEntityId_ exceeds every stored id, so appending keeps the order.
     entities_.push_back(Entity{
@@ -1192,7 +1241,7 @@ void Document::restoreEntities(std::span<const Entity> restored) {
     for (const auto& entity : restored) {
         if (findEntity(entity.id) == nullptr) {
             incoming.push_back(entity);
-            matchDimensionStyle(incoming.back().geometry);
+            matchStyles(incoming.back().geometry);
         }
     }
     if (incoming.empty()) {
@@ -1234,7 +1283,7 @@ bool Document::updateEntity(const Entity& updated) {
         return false;
     }
     *it = updated;
-    matchDimensionStyle(it->geometry);
+    matchStyles(it->geometry);
     indexEntity(*it);
     return true;
 }

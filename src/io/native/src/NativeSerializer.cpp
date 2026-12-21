@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -186,7 +187,7 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 return object;
             } else {
                 static_assert(std::is_same_v<T, geo::Text>);
-                return {
+                QJsonObject object{
                     {"type", "text"},
                     {"position", point(g.position)},
                     {"height", g.height},
@@ -194,7 +195,15 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"content", qstr(g.content)},
                     {"align_h", QLatin1String{kAlignH[static_cast<std::size_t>(g.alignH)]}},
                     {"align_v", QLatin1String{kAlignV[static_cast<std::size_t>(g.alignV)]}},
+                    {"style", qstr(g.style.name)},
                 };
+                if (g.widthFactor) {
+                    object.insert(QStringLiteral("width_factor"), *g.widthFactor);
+                }
+                if (g.oblique) {
+                    object.insert(QStringLiteral("oblique_rad"), g.oblique->radians());
+                }
+                return object;
             }
         },
         geometry
@@ -252,6 +261,16 @@ QJsonObject linetypeObject(const model::Linetype& linetype) {
     return {{"name", qstr(linetype.name)}, {"description", qstr(linetype.description)}, {"pattern", pattern}};
 }
 
+QJsonObject textStyleObject(const geo::TextStyle& s) {
+    return {
+        {"name", qstr(s.name)},
+        {"font", qstr(s.font)},
+        {"fixed_height", s.fixedHeight},
+        {"width_factor", s.widthFactor},
+        {"oblique_rad", s.oblique.radians()},
+    };
+}
+
 QJsonObject dimensionStyleObject(const geo::DimensionStyle& s) {
     return {
         {"name", qstr(s.name)},
@@ -268,6 +287,7 @@ QJsonObject dimensionStyleObject(const geo::DimensionStyle& s) {
         {"decimal_separator", QString{QLatin1Char{s.decimalSeparator}}},
         {"trim_zeros", s.trimZeros},
         {"arrow", QLatin1String{kDimensionArrows[static_cast<std::size_t>(s.arrow)]}},
+        {"text_style", qstr(s.textStyle.name)},
     };
 }
 
@@ -579,7 +599,40 @@ Result<std::size_t> oneOf(
     return fail(QStringLiteral("%1: nieznana wartość \"%2\" pola \"%3\"").arg(where, name, QLatin1String{key}));
 }
 
-Result<geo::Text> readText(const QJsonObject& object, const QString& where) {
+/// The style named under `key`. Files older than schema 7 name none: Standard.
+Result<geo::TextStyle> readTextStyleName(
+    const QJsonObject& object, const char* key, const model::Document& document, const QString& where
+) {
+    if (!object.contains(QLatin1String{key})) {
+        return geo::TextStyle{};
+    }
+    const QString name = object.value(QLatin1String{key}).toString();
+    const auto* style = document.findTextStyle(name.toStdString());
+    if (style == nullptr) {
+        return fail(QStringLiteral("%1: nieznany styl tekstu \"%2\"").arg(where, name));
+    }
+    return *style;
+}
+
+Result<double> readWidthFactor(const QJsonObject& object, const QString& where) {
+    auto factor = number(object, "width_factor", where);
+    if (factor && *factor <= 0.0) {
+        return fail(QStringLiteral("%1: współczynnik szerokości tekstu musi być dodatni").arg(where));
+    }
+    return factor;
+}
+
+Result<geo::Angle> readOblique(const QJsonObject& object, const QString& where) {
+    auto radians = number(object, "oblique_rad", where);
+    if (!radians) return std::unexpected{radians.error()};
+    const auto angle = geo::Angle::fromRadians(*radians);
+    if (std::abs(angle.degrees()) > geo::kMaxObliqueDegrees + geo::kDefaultEps) {
+        return fail(QStringLiteral("%1: za duże pochylenie tekstu").arg(where));
+    }
+    return angle;
+}
+
+Result<geo::Text> readText(const QJsonObject& object, const model::Document& document, const QString& where) {
     auto position = readPoint(object, "position", where);
     auto height = number(object, "height", where);
     auto rotation = number(object, "rotation_rad", where);
@@ -598,10 +651,24 @@ Result<geo::Text> readText(const QJsonObject& object, const QString& where) {
     if (!content->isString()) {
         return fail(QStringLiteral("%1: \"content\" nie jest tekstem").arg(where));
     }
-    return geo::Text{
+    geo::Text text{
         *position, *height, geo::Angle::fromRadians(*rotation), content->toString().toStdString(),
         static_cast<geo::TextAlignH>(*alignH), static_cast<geo::TextAlignV>(*alignV)
     };
+    auto style = readTextStyleName(object, "style", document, where);
+    if (!style) return std::unexpected{style.error()};
+    text.style = std::move(*style);
+    if (object.contains(QLatin1String{"width_factor"})) {
+        auto factor = readWidthFactor(object, where);
+        if (!factor) return std::unexpected{factor.error()};
+        text.widthFactor = *factor;
+    }
+    if (object.contains(QLatin1String{"oblique_rad"})) {
+        auto oblique = readOblique(object, where);
+        if (!oblique) return std::unexpected{oblique.error()};
+        text.oblique = *oblique;
+    }
+    return text;
 }
 
 Result<geo::Hatch> readHatch(const QJsonObject& object, const QString& where) {
@@ -695,7 +762,9 @@ Result<geo::Dimension> readDimension(const QJsonObject& object, const model::Doc
     return d;
 }
 
-Result<geo::DimensionStyle> readDimensionStyle(const QJsonObject& object, const QString& where) {
+Result<geo::DimensionStyle> readDimensionStyle(
+    const QJsonObject& object, const model::Document& document, const QString& where
+) {
     geo::DimensionStyle style;
     style.name = object.value(QLatin1String{"name"}).toString().toStdString();
     if (style.name.empty()) {
@@ -740,7 +809,49 @@ Result<geo::DimensionStyle> readDimensionStyle(const QJsonObject& object, const 
     style.trimZeros = *trimZeros;
     style.arrow = static_cast<geo::DimensionArrow>(*arrow);
     style.decimalSeparator = separator.front().toLatin1();
+    auto textStyle = readTextStyleName(object, "text_style", document, where);
+    if (!textStyle) return std::unexpected{textStyle.error()};
+    style.textStyle = std::move(*textStyle);
     return style;
+}
+
+/// Files older than schema 7 have no text styles: the document keeps Standard.
+Result<void> readTextStyles(const QJsonObject& root, model::Document& document) {
+    const auto list = root.value(QLatin1String{"text_styles"}).toArray();
+    if (list.isEmpty()) {
+        return {};
+    }
+    model::TextStyles table;
+    table.styles.clear();
+    const auto active = root.value(QLatin1String{"active_text_style"}).toString().toStdString();
+    for (qsizetype i = 0; i < list.size(); ++i) {
+        const auto object = list[i].toObject();
+        const auto where = QStringLiteral("text_styles[%1]").arg(i);
+        geo::TextStyle style;
+        style.name = object.value(QLatin1String{"name"}).toString().toStdString();
+        style.font = object.value(QLatin1String{"font"}).toString().toStdString();
+        if (style.name.empty() || style.font.empty()) {
+            return fail(QStringLiteral("%1: styl tekstu musi mieć nazwę i czcionkę").arg(where));
+        }
+        auto height = number(object, "fixed_height", where);
+        auto factor = readWidthFactor(object, where);
+        auto oblique = readOblique(object, where);
+        if (!height) return std::unexpected{height.error()};
+        if (!factor) return std::unexpected{factor.error()};
+        if (!oblique) return std::unexpected{oblique.error()};
+        if (*height < 0.0) {
+            return fail(QStringLiteral("%1: wysokość tekstu nie może być ujemna").arg(where));
+        }
+        style.fixedHeight = *height;
+        style.widthFactor = *factor;
+        style.oblique = *oblique;
+        if (style.name == active) {
+            table.current = table.styles.size();
+        }
+        table.styles.push_back(std::move(style));
+    }
+    document.setTextStyles(std::move(table));
+    return {};
 }
 
 /// Files older than schema 4 have no styles: the document keeps ISO-25.
@@ -753,7 +864,7 @@ Result<void> readDimensionStyles(const QJsonObject& root, model::Document& docum
     table.styles.clear();
     const auto active = root.value(QLatin1String{"active_dimension_style"}).toString().toStdString();
     for (qsizetype i = 0; i < list.size(); ++i) {
-        auto style = readDimensionStyle(list[i].toObject(), QStringLiteral("dimension_styles[%1]").arg(i));
+        auto style = readDimensionStyle(list[i].toObject(), document, QStringLiteral("dimension_styles[%1]").arg(i));
         if (!style) return std::unexpected{style.error()};
         if (style->name == active) {
             table.current = table.styles.size();
@@ -809,7 +920,7 @@ Result<model::EntityGeometry> readGeometry(
         return *ellipse;
     }
     if (type == QStringLiteral("text")) {
-        auto text = readText(object, where);
+        auto text = readText(object, document, where);
         if (!text) return std::unexpected{text.error()};
         return std::move(*text);
     }
@@ -891,6 +1002,9 @@ Result<model::Document> readDocument(const QJsonObject& root) {
     if (auto linetypes = readLinetypes(root, document); !linetypes) {
         return std::unexpected{linetypes.error()};
     }
+    if (auto styles = readTextStyles(root, document); !styles) { // dimension styles name them
+        return std::unexpected{styles.error()};
+    }
     if (auto styles = readDimensionStyles(root, document); !styles) {
         return std::unexpected{styles.error()};
     }
@@ -964,6 +1078,10 @@ std::string serialize(const model::Document& document) {
     for (const auto& linetype : document.linetypes()) {
         linetypes.append(linetypeObject(linetype));
     }
+    QJsonArray textStyles;
+    for (const auto& style : document.textStyles().styles) {
+        textStyles.append(textStyleObject(style));
+    }
     QJsonArray dimensionStyles;
     for (const auto& style : document.dimensionStyles().styles) {
         dimensionStyles.append(dimensionStyleObject(style));
@@ -980,6 +1098,8 @@ std::string serialize(const model::Document& document) {
         {"active", active},
         {"linetype_scale", settings.linetypeScale},
         {"linetypes", linetypes},
+        {"text_styles", textStyles},
+        {"active_text_style", qstr(document.currentTextStyle().name)},
         {"dimension_styles", dimensionStyles},
         {"active_dimension_style", qstr(document.currentDimensionStyle().name)},
         {"layers", layers},

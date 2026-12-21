@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -126,6 +127,69 @@ bool sameName(std::string_view a, std::string_view b) {
     return std::ranges::equal(a, b, {}, upper, upper);
 }
 
+// ---------------------------------------------------------------------------
+// Fonts: DXF names a file, MicroCAD a font family
+// ---------------------------------------------------------------------------
+
+struct FontFile {
+    std::string_view family;
+    std::string_view file;
+};
+
+/// The first file of a family is the one written.
+constexpr std::array kFontFiles = std::to_array<FontFile>({
+    {"Arial", "arial.ttf"},
+    {"Arial", "arialbd.ttf"},
+    {"Arial", "ariali.ttf"},
+    {"Arial Narrow", "arialn.ttf"},
+    {"Calibri", "calibri.ttf"},
+    {"Consolas", "consola.ttf"},
+    {"Courier New", "cour.ttf"},
+    {"ISOCPEUR", "isocpeur.ttf"},
+    // The same letters, with the Polish ones the .shx has not got.
+    {"ISOCPEUR", "isocp.shx"},
+    {"ISOCPEUR", "isocp2.shx"},
+    {"ISOCPEUR", "isocp3.shx"},
+    {"ISOCTEUR", "isocteur.ttf"},
+    {"ISOCTEUR", "isoct.shx"},
+    {"RomanS", "romans.shx"},
+    {"Segoe UI", "segoeui.ttf"},
+    {"Simplex", "simplex.shx"},
+    {"Tahoma", "tahoma.ttf"},
+    {"Times New Roman", "times.ttf"},
+    {"Txt", "txt.shx"},
+    {"Txt", "txt"},
+    {"Verdana", "verdana.ttf"},
+});
+
+std::string fontFileOf(std::string_view family) {
+    const auto it = std::ranges::find_if(kFontFiles, [&](const FontFile& f) { return sameName(f.family, family); });
+    return it != kFontFiles.end() ? std::string{it->file} : std::string{family} + ".ttf";
+}
+
+/// An unknown .shx, which only AutoCAD can draw, becomes Simplex, AutoCAD's
+/// own stand-in for missing fonts.
+std::string familyOfFontFile(std::string_view path) {
+    const auto slash = path.find_last_of("\\/");
+    const auto file = slash == std::string_view::npos ? path : path.substr(slash + 1);
+    const auto it = std::ranges::find_if(kFontFiles, [&](const FontFile& f) { return sameName(f.file, file); });
+    if (it != kFontFiles.end()) {
+        return std::string{it->family};
+    }
+    const auto dot = file.rfind('.');
+    if (dot != std::string_view::npos && sameName(file.substr(dot), ".shx")) {
+        return "Simplex";
+    }
+    const auto stem = file.substr(0, dot);
+    return stem.empty() ? geo::TextStyle{}.font : std::string{stem};
+}
+
+/// DXF writes a slant to the left as 345 degrees.
+geo::Angle obliqueFrom(double degrees) {
+    const double symmetric = geo::Angle::fromDegrees(degrees).normalizedSymmetric().degrees();
+    return geo::Angle::fromDegrees(std::clamp(symmetric, -geo::kMaxObliqueDegrees, geo::kMaxObliqueDegrees));
+}
+
 model::Lineweight fromDxfWeight(DRW_LW_Conv::lineWidth weight) {
     const int value = DRW_LW_Conv::lineWidth2dxfInt(weight);
     // ByBlock (-2): blocks are not supported, so nothing overrides the default.
@@ -160,6 +224,10 @@ public:
         if (const auto name = data->vars.find("$CELTYPE");
             name != data->vars.end() && name->second->type() == DRW_Variant::STRING) {
             activeLinetype_ = *name->second->content.s;
+        }
+        if (const auto name = data->vars.find("$TEXTSTYLE");
+            name != data->vars.end() && name->second->type() == DRW_Variant::STRING) {
+            activeTextStyle_ = *name->second->content.s;
         }
         if (const auto name = data->vars.find("$DIMSTYLE");
             name != data->vars.end() && name->second->type() == DRW_Variant::STRING) {
@@ -267,8 +335,13 @@ public:
     void addText(const DRW_Text& data) override {
         geo::Text text;
         text.content = plainFromText(data.text);
+        text.style = textStyle(data.style);
         text.height = data.height;
         text.rotation = geo::Angle::fromDegrees(data.angle);
+        if (data.widthscale > 0.0) {
+            text.setWidthFactor(data.widthscale);
+        }
+        text.setOblique(obliqueFrom(data.oblique));
         switch (data.alignV) {
             case DRW_Text::VBaseLine: text.alignV = geo::TextAlignV::Baseline; break;
             case DRW_Text::VBottom: text.alignV = geo::TextAlignV::Bottom; break;
@@ -310,7 +383,17 @@ public:
         text.alignV = kRows[static_cast<std::size_t>(attachment / 3)];
         // Group 41 is the column width; libdxfrw reports 1 when it is missing.
         const double width = data.widthscale > data.height ? data.widthscale : 0.0;
-        text.content = geo::wrapText(plainFromMText(data.text), data.height, width);
+        text.style = textStyle(data.style);
+        const auto shape = shapeFromMText(data.text);
+        if (shape.widthFactor && *shape.widthFactor > 0.0) {
+            text.setWidthFactor(*shape.widthFactor);
+        }
+        if (shape.obliqueDegrees) {
+            text.setOblique(obliqueFrom(*shape.obliqueDegrees));
+        }
+        text.content = geo::wrapText(
+            plainFromMText(data.text), data.height * text.shownWidthFactor(), width, text.style.font
+        );
         addTextEntity(data, std::move(text), "MTEXT");
     }
 
@@ -389,6 +472,7 @@ public:
         style.angleDecimals = std::clamp(data.dimadec, 0, 8);
         style.decimalSeparator = data.dimdsep == ',' ? ',' : '.';
         style.trimZeros = (data.dimzin & 8) != 0;
+        style.textStyle = dimensionTextStyle(data.dimtxsty);
         dimensionStyles_.push_back(std::move(style));
     }
 
@@ -500,7 +584,38 @@ public:
     // Tables and objects MicroCAD has no use for yet.
     void addViewport(const DRW_Viewport&) override {}
     void addVport(const DRW_Vport&) override {}
-    void addTextStyle(const DRW_Textstyle&) override {}
+    void addTextStyle(const DRW_Textstyle& data) override {
+        if ((data.flags & 1) != 0 || data.name.empty()) {
+            return; // a file of shapes for linetypes
+        }
+        geo::TextStyle style;
+        style.name = data.name;
+        style.font = familyOfFontFile(data.font);
+        // A TrueType font has its real name in the data AutoCAD adds.
+        bool ours = false;
+        for (auto* item : data.extData) {
+            if (item->type() != DRW_Variant::STRING) {
+                continue;
+            }
+            if (item->code() == 1001) {
+                ours = sameName(*item->content.s, "ACAD");
+            } else if (ours && item->code() == 1000 && !item->content.s->empty()) {
+                style.font = *item->content.s;
+            }
+        }
+        style.fixedHeight = std::max(data.height, 0.0);
+        style.widthFactor = data.width > 0.0 ? data.width : 1.0;
+        style.oblique = obliqueFrom(data.oblique);
+        textStyleHandles_.emplace(data.handle, style.name);
+        const auto known = std::ranges::find_if(
+            textStyles_.styles, [&](const auto& s) { return sameName(s.name, style.name); }
+        );
+        if (known != textStyles_.styles.end()) {
+            *known = std::move(style);
+        } else {
+            textStyles_.styles.push_back(std::move(style));
+        }
+    }
     void addAppId(const DRW_AppId&) override {}
     void addKnot(const DRW_Entity&) override {}
     void linkImage(const DRW_ImageDef*) override {}
@@ -560,6 +675,12 @@ public:
         }
         doc.setLayers(std::move(layers), active);
 
+        for (std::size_t i = 0; i < textStyles_.styles.size(); ++i) {
+            if (sameName(textStyles_.styles[i].name, activeTextStyle_)) {
+                textStyles_.current = i;
+            }
+        }
+        doc.setTextStyles(std::move(textStyles_));
         setDimensionStyles(doc);
         for (auto& pending : entities_) {
             doc.addEntity(
@@ -581,6 +702,23 @@ private:
         model::Lineweight lineweight;
         double linetypeScale{1.0};
     };
+
+    /// A name missing from the table falls back to the first style, usually
+    /// "Standard".
+    [[nodiscard]] const geo::TextStyle& textStyle(const std::string& name) const {
+        const auto it = std::ranges::find_if(textStyles_.styles, [&](const auto& s) { return sameName(s.name, name); });
+        return it != textStyles_.styles.end() ? *it : textStyles_.styles.front();
+    }
+
+    /// Dimension styles refer to the handle of the text style.
+    [[nodiscard]] const geo::TextStyle& dimensionTextStyle(const std::string& handle) const {
+        std::uint32_t value = 0;
+        const auto read = std::from_chars(handle.data(), handle.data() + handle.size(), value, 16);
+        const auto known = read.ec == std::errc{} && read.ptr == handle.data() + handle.size()
+            ? textStyleHandles_.find(value)
+            : textStyleHandles_.end();
+        return textStyle(known != textStyleHandles_.end() ? known->second : handle);
+    }
 
     static geo::Vec2 point(const DRW_Coord& c) { return geo::Vec2{c.x, c.y}; }
 
@@ -833,6 +971,11 @@ private:
     double linetypeScale_{1.0};
     std::string activeLinetype_{"BYLAYER"};
     model::Lineweight activeLineweight_{};
+    /// Tables come before entities, so texts find their styles here. Starts
+    /// with "Standard" for files without styles.
+    model::TextStyles textStyles_;
+    std::string activeTextStyle_;
+    std::unordered_map<std::uint32_t, std::string> textStyleHandles_;
     std::vector<geo::DimensionStyle> dimensionStyles_;
     std::string activeDimensionStyle_;
     std::vector<PendingEntity> entities_;
@@ -1035,6 +1178,8 @@ public:
         data.addDouble("$LTSCALE", settings.linetypeScale, 40);
         data.addInt("$CELWEIGHT", settings.lineweight.hundredths, 370);
         data.addStr("$DIMSTYLE", document_.currentDimensionStyle().name, 2);
+        data.addStr("$TEXTSTYLE", document_.currentTextStyle().name, 7);
+        data.addStr("$DIMTXSTY", document_.currentDimensionStyle().textStyle.name, 7);
         if (const auto* linetype = document_.findLinetype(settings.linetype)) {
             data.addStr("$CELTYPE", linetype->name, 6);
         }
@@ -1097,6 +1242,7 @@ public:
             DRW_Dimstyle out;
             out.name = style.name;
             out.dimtxt = style.textHeight;
+            out.dimtxsty = style.textStyle.name; // completeFile() turns it into a handle
             out.dimasz = style.arrowSize;
             out.dimtsz = ticks ? style.arrowSize : 0.0;
             out.dimexo = style.extensionOffset;
@@ -1118,8 +1264,20 @@ public:
         }
     }
 
+    void writeTextstyles() override {
+        for (const auto& style : document_.textStyles().styles) {
+            DRW_Textstyle out;
+            out.name = style.name;
+            out.font = fontFileOf(style.font);
+            out.height = style.fixedHeight;
+            out.lastHeight = style.fixedHeight > 0.0 ? style.fixedHeight : 2.5;
+            out.width = style.widthFactor;
+            out.oblique = style.oblique.degrees();
+            writer_.writeTextstyle(&out);
+        }
+    }
+
     // Nothing else to write: libdxfrw adds the required default tables.
-    void writeTextstyles() override {}
     void writeVports() override {}
     void writeObjects() override {}
     void writeAppId() override {}
@@ -1278,6 +1436,9 @@ private:
         out.secPoint = coord(g.position);
         out.height = g.height;
         out.text = textFromPlain(g.content);
+        out.style = g.style.name;
+        out.widthscale = g.shownWidthFactor();
+        out.oblique = g.shownOblique().degrees();
         out.angle = g.rotation.degrees();
         out.alignH = static_cast<DRW_Text::HAlign>(g.alignH);
         out.alignV = static_cast<DRW_Text::VAlign>(g.alignV);
@@ -1299,7 +1460,12 @@ private:
         out.basePoint = coord(position);
         out.height = g.height;
         out.widthscale = 0.0; // group 41, column width: no wrapping
-        out.text = mtextFromPlain(g.content);
+        MTextShape shape{g.widthFactor, {}};
+        if (g.oblique) {
+            shape.obliqueDegrees = g.oblique->degrees();
+        }
+        out.text = mtextFromShape(shape) + mtextFromPlain(g.content);
+        out.style = g.style.name;
         out.angle = g.rotation.degrees();
         out.textgen = row * 3 + static_cast<int>(g.alignH) + 1; // group 71, attachment
         out.alignH = DRW_Text::HCenter; // group 72 = 1: left to right
@@ -1499,10 +1665,13 @@ std::string hatchPatternGroups(const geo::Hatch& hatch) {
 /// - fills in the outlines and pattern lines of hatches;
 /// - adds the fit points of splines;
 /// - names the subclass of three-point angular dimensions, which it forgets;
-/// - drops groups 340 and 341 of dimension styles: it writes names there,
-///   while the format wants handles. Without them the defaults apply.
+/// - names the font of TrueType text styles the way AutoCAD does;
+/// - puts the handle of the text style in group 340 of dimension styles and
+///   drops their group 341: it writes names there,
+///   while the format wants handles.
 void completeFile(
     const std::filesystem::path& path,
+    const model::Document& document,
     const std::vector<double>& scales,
     const std::vector<const geo::Hatch*>& hatches,
     const std::vector<const geo::Spline*>& splines
@@ -1529,6 +1698,10 @@ void completeFile(
     std::string_view record;
     bool inEntities = false;
     bool threePoint = false;
+    using NameAndHandle = std::pair<std::string_view, std::string_view>;
+    std::vector<NameAndHandle> styleHandles; // of text styles
+    std::string_view styleName;
+    std::string_view styleHandle;
     std::size_t next = 0;
     std::size_t hatch = 0; // how many have begun
     std::size_t spline = 0;
@@ -1538,6 +1711,13 @@ void completeFile(
         const auto code = trimmed(codeLine);
         const auto value = trimmed(valueLine);
         if (code == "0") {
+            if (record == "STYLE") {
+                const auto* style = document.findTextStyle(styleName);
+                if (style != nullptr && !fontFileOf(style->font).ends_with(".shx")) {
+                    // 34: a proportional sans serif, as AutoCAD writes for Arial.
+                    out += std::format("1001\nACAD\n1000\n{}\n1071\n34\n", style->font);
+                }
+            }
             if (record == "SPLINE" && spline <= splines.size()) {
                 for (const auto& p : splines[spline - 1]->fitPoints) {
                     out += group(11, p.x) + group(21, p.y) + group(31, 0.0);
@@ -1550,7 +1730,18 @@ void completeFile(
             spline += value == "SPLINE" ? 1U : 0U;
         } else if (code == "2" && value == "ENTITIES") {
             inEntities = true;
-        } else if (record == "DIMSTYLE" && (code == "340" || code == "341")) {
+        } else if (record == "STYLE" && (code == "5" || code == "2")) {
+            (code == "5" ? styleHandle : styleName) = value;
+            if (code == "2") {
+                styleHandles.emplace_back(styleName, styleHandle);
+            }
+        } else if (record == "DIMSTYLE" && code == "340") {
+            const auto known = std::ranges::find(styleHandles, value, &NameAndHandle::first);
+            if (known != styleHandles.end()) {
+                out += std::format("340\n{}\n", known->second);
+            }
+            continue;
+        } else if (record == "DIMSTYLE" && code == "341") {
             continue;
         } else if (record == "HATCH" && hatch <= hatches.size() && (code == "91" || code == "78")) {
             out += code == "91" ? hatchLoopGroups(*hatches[hatch - 1]) : hatchPatternGroups(*hatches[hatch - 1]);
@@ -1603,7 +1794,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), linetypeScales, hatches, splines);
+        completeFile(scratch.path(), document, linetypeScales, hatches, splines);
         std::filesystem::copy_file(scratch.path(), filePath, std::filesystem::copy_options::overwrite_existing, ec);
         if (ec) {
             return fail("Nie można zapisać pliku: " + ec.message());

@@ -9,6 +9,7 @@ add_executable(opencad2d_tests
     core/model/test_dimension_model.cpp
     core/model/test_hatch_model.cpp
     core/model/test_spline_model.cpp
+    core/model/test_text_style.cpp
     core/model/test_document.cpp
     core/model/test_edit_geometry.cpp
     core/model/test_line_style.cpp
@@ -47,6 +48,7 @@ if(TARGET OpenCAD2D::ui)
         ui/main.cpp
         ui/test_canvas_render.cpp
         ui/test_dimension_style.cpp
+        ui/test_text_style.cpp
         ui/test_hatch_ui.cpp
         ui/test_document_file.cpp
         ui/test_honest_ui.cpp

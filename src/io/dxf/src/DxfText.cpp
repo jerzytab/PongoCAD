@@ -4,6 +4,7 @@
 #include <cctype>
 #include <charconv>
 #include <cstdint>
+#include <format>
 #include <optional>
 
 namespace opencad2d::io::dxf {
@@ -182,6 +183,51 @@ std::string mtextFromPlain(std::string_view plain) {
         } else {
             out += c;
         }
+    }
+    return out;
+}
+
+MTextShape shapeFromMText(std::string_view raw) {
+    MTextShape shape;
+    std::size_t i = 0;
+    while (i < raw.size()) {
+        if (raw[i] == '{' && raw.ends_with('}')) {
+            ++i;
+            continue;
+        }
+        if (raw[i] != '\\' || i + 1 >= raw.size()) {
+            break;
+        }
+        const char code = raw[i + 1];
+        if (std::string_view{"LlOoKk"}.contains(code)) {
+            i += 2;
+            continue;
+        }
+        const auto end = raw.find(';', i);
+        if (!std::string_view{"ACcFfHpQTW"}.contains(code) || end == std::string_view::npos) {
+            break;
+        }
+        double value = 0.0;
+        const auto read = std::from_chars(raw.data() + i + 2, raw.data() + end, value);
+        if (read.ec == std::errc{}) {
+            if (code == 'W') {
+                shape.widthFactor = value;
+            } else if (code == 'Q') {
+                shape.obliqueDegrees = value;
+            }
+        }
+        i = end + 1;
+    }
+    return shape;
+}
+
+std::string mtextFromShape(const MTextShape& shape) {
+    std::string out;
+    if (shape.widthFactor) {
+        out += std::format("\\W{};", *shape.widthFactor);
+    }
+    if (shape.obliqueDegrees) {
+        out += std::format("\\Q{};", *shape.obliqueDegrees);
     }
     return out;
 }

@@ -182,10 +182,17 @@ TEST_CASE("DXF dimensions carry a picture block and valid subclasses", "[io][dxf
     CHECK(text.find("*D6\n") != std::string::npos);
     CHECK(text.find("*D7\n") == std::string::npos);
     CHECK(text.find("AcDb3PointAngularDimension\n") != std::string::npos);
-    // Names where the format wants handles would make the file invalid.
+    // Dimension styles name the handle of their text style.
+    const auto textStyle = text.find("AcDbTextStyleTableRecord\n  2\nKreślarski\n"); // not the header
+    REQUIRE(textStyle != std::string::npos);
+    const auto at = text.rfind("\n  5\n", textStyle) + 5;
+    const auto handle = text.substr(at, text.find('\n', at) - at);
     const auto styles = text.find("AcDbDimStyleTableRecord");
     REQUIRE(styles != std::string::npos);
-    CHECK(text.substr(styles, text.find("ENDTAB", styles) - styles).find("\n340\n") == std::string::npos);
+    const auto table = text.substr(styles, text.find("ENDTAB", styles) - styles);
+    CHECK(table.find("\n340\n" + handle + "\n") != std::string::npos);
+    CHECK(table.find("Kreślarski") == std::string::npos);
+    CHECK(text.find("1001\nACAD\n1000\nISOCPEUR\n") != std::string::npos);
 }
 
 TEST_CASE("DXF import of dimensions written by other programs", "[io][dxf][dimension]") {

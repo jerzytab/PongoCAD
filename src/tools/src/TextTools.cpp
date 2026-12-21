@@ -29,7 +29,9 @@ public:
     [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override { return lastPoint(); }
 
     void start(ToolHost& host) override {
-        text_.height = host.settings().textHeight;
+        const auto& style = host.document().currentTextStyle();
+        text_.style = style;
+        text_.height = style.fixedHeight > 0.0 ? style.fixedHeight : host.settings().textHeight;
         askPosition(host);
     }
 
@@ -55,6 +57,10 @@ public:
             case Stage::Position:
                 text_.position = point;
                 points_.push_back(point);
+                if (text_.style.fixedHeight > 0.0) {
+                    afterHeight(host);
+                    break;
+                }
                 stage_ = Stage::Height;
                 host.prompt(std::format("{} Określ wysokość <{}>:", name(), fixed(text_.height, 2)));
                 break;
@@ -165,13 +171,17 @@ private:
         }
         text_.height = height;
         host.settings().textHeight = height;
+        afterHeight(host);
+        return true;
+    }
+
+    void afterHeight(ToolHost& host) {
         if (multiline_) {
             startTyping(host);
         } else {
             stage_ = Stage::Rotation;
             host.prompt("TEKST Określ kąt obrotu <0>:");
         }
-        return true;
     }
 
     void setRotation(ToolHost& host, geo::Angle rotation) {

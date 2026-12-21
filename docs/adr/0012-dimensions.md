@@ -36,4 +36,4 @@ i gotowy obrazek w bloku `*D`.
   pochylone, tolerancje i zmiany stylu zrobione dla jednego wymiaru.
   Wymiary współrzędnych są pomijane i liczone w raporcie.
 - Groty to strzałka albo kreska ukośna; inne bloki grotów stają się strzałką.
-- Tekst wymiaru, jak każdy, ma krój Arial do czasu stylów tekstu.
+- Tekst wymiaru, jak każdy, ma styl tekstu (ADR 0015).

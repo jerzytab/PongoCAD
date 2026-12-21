@@ -248,6 +248,23 @@ void SetDimensionStylesCommand::undo(model::Document& document) {
     document.setDimensionStyles(previousStyles_);
 }
 
+SetTextStylesCommand::SetTextStylesCommand(model::TextStyles styles, std::string cmdDescription)
+    : newStyles_{std::move(styles)}
+    , description_{std::move(cmdDescription)} {}
+
+std::string_view SetTextStylesCommand::description() const noexcept {
+    return description_;
+}
+
+void SetTextStylesCommand::execute(model::Document& document) {
+    previousStyles_ = document.textStyles();
+    document.setTextStyles(newStyles_);
+}
+
+void SetTextStylesCommand::undo(model::Document& document) {
+    document.setTextStyles(previousStyles_);
+}
+
 CompositeCommand::CompositeCommand(std::string cmdDescription)
     : description_{std::move(cmdDescription)} {}
 

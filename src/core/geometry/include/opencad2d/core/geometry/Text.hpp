@@ -6,6 +6,8 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,9 +17,25 @@ namespace opencad2d::core::geometry {
 enum class TextAlignH { Left, Center, Right };
 enum class TextAlignV { Baseline, Bottom, Middle, Top };
 
+/// How texts look. Texts of a style share its font; the width factor and the
+/// slant are the style's unless a text has its own.
+struct TextStyle {
+    std::string name{"Standard"};
+    std::string font{"Arial"};
+    /// Given to new texts without asking, and to dimensions; 0: none.
+    double fixedHeight{0.0};
+    double widthFactor{1.0};
+    Angle oblique{}; ///< positive leans right
+
+    [[nodiscard]] bool operator==(const TextStyle& other) const noexcept;
+};
+
+/// A slant is kept within this many degrees of upright, as in AutoCAD.
+inline constexpr double kMaxObliqueDegrees = 85.0;
+
 /// Single- or multi-line text (lines separated by '\n', UTF-8). `height` is
 /// the height of a capital letter, as in CAD. The width of a line comes from a
-/// built-in Arial width table, so picking, extents and export do not depend on
+/// width table of its font (see measuredFonts), so picking, extents and export do not depend on
 /// the fonts installed; whoever draws the text fits the glyphs to that width.
 struct Text {
     Vec2 position{};
@@ -26,6 +44,15 @@ struct Text {
     std::string content{};
     TextAlignH alignH{TextAlignH::Left};
     TextAlignV alignV{TextAlignV::Baseline};
+    TextStyle style{};
+    std::optional<double> widthFactor{}; ///< instead of the style's
+    std::optional<Angle> oblique{};      ///< instead of the style's
+
+    [[nodiscard]] double shownWidthFactor() const noexcept;
+    [[nodiscard]] Angle shownOblique() const noexcept;
+    /// Set the text's own value, or none when the style already has it.
+    void setWidthFactor(double factor) noexcept;
+    void setOblique(Angle angle) noexcept;
 
     [[nodiscard]] std::vector<std::string_view> lines() const;
     /// Distance between baselines.
@@ -44,8 +71,12 @@ struct Text {
     [[nodiscard]] double distanceToPoint(const Vec2& point) const;
 };
 
-/// Width of a UTF-8 line set in Arial with capital letters 1.0 high.
-[[nodiscard]] double textAdvance(std::string_view line) noexcept;
+/// The fonts whose widths are built in, "Arial" first. Any other font is set in
+/// the widths of Arial.
+[[nodiscard]] std::span<const std::string_view> measuredFonts() noexcept;
+
+/// Width of a UTF-8 line set in `font` with capital letters 1.0 high.
+[[nodiscard]] double textAdvance(std::string_view line, std::string_view font = "Arial") noexcept;
 
 /// The direction of a line of text along `angle` that is read from below or
 /// from the left: `angle` or its opposite, in (-90°, 90°].
@@ -53,6 +84,8 @@ struct Text {
 
 /// Breaks lines between words so none is wider than `width` (a single longer
 /// word stays whole). `width` <= 0 changes nothing.
-[[nodiscard]] std::string wrapText(std::string_view content, double height, double width);
+[[nodiscard]] std::string wrapText(
+    std::string_view content, double height, double width, std::string_view font = "Arial"
+);
 
 } // namespace opencad2d::core::geometry

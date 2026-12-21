@@ -11,6 +11,7 @@
 #include <opencad2d/ui/DimensionStyleDialog.hpp>
 #include <opencad2d/ui/HatchDialog.hpp>
 #include <opencad2d/ui/LinetypeDialog.hpp>
+#include <opencad2d/ui/TextStyleDialog.hpp>
 #include <opencad2d/core/commands/Command.hpp>
 #include <opencad2d/core/model/Document.hpp>
 #include <opencad2d/core/model/HatchBoundary.hpp>
@@ -385,8 +386,58 @@ int main(int argc, char* argv[]) {
     const bool okSplines = curves.grab().save(out.filePath(QStringLiteral("splines.png")));
     std::printf("splines: %s\n", okSplines ? "ok" : "FAILED");
 
+    // Stage 7f: text styles, one row per measured font, in the frames of the model.
+    opencad2d::core::model::Document styleTextDoc;
+    opencad2d::core::commands::UndoStack styleTextUndo;
+    double rowY = 0.0;
+    const auto addStyled = [&](geo::Vec2 at, const geo::TextStyle& style, const std::string& content) {
+        Text text{at, 5.0, geo::Angle{}, content};
+        text.style = style;
+        styleTextDoc.addEntity(geo::Polyline{
+            {{text.corners()[0], 0}, {text.corners()[1], 0}, {text.corners()[2], 0}, {text.corners()[3], 0}}, true
+        }, styleTextDoc.findLayerByName("Osie")->id);
+        return styleTextDoc.addEntity(text);
+    };
+    for (const auto font : geo::measuredFonts()) {
+        addStyled({0, rowY}, {std::string{font}, std::string{font}, 0.0, 1.0, {}},
+                  std::string{font} + ": Zażółć gęślą jaźń Ø20 ±0,1");
+        rowY -= 10.0;
+    }
+    addStyled({180, 0}, {"Wąski", "Arial", 0.0, 0.7, {}}, "Szerokość 0,7");
+    addStyled({180, -12}, {"Pochylony", "ISOCPEUR", 0.0, 1.0, geo::Angle::fromDegrees(15.0)}, "ISO pochylone 15°");
+    addStyled({180, -24}, {"W lewo", "Arial", 0.0, 1.3, geo::Angle::fromDegrees(-20.0)}, "Szerokie w lewo");
+    const auto twoLines = addStyled({180, -36}, {"Pochylony", {}, 0.0, 1.0, {}}, "Dwa wiersze\nw stylu Pochylony");
+    addStyled({180, -60}, {"Brak", "Czcionka, której nie ma", 0.0, 1.0, {}}, "Brak czcionki: litery Arial");
+    Dimension isoDim;
+    isoDim.first = {180, -90};
+    isoDim.second = {240, -90};
+    isoDim.linePoint = {180, -80};
+    isoDim.style.name = "ISO pochylony";
+    isoDim.style.textStyle.name = "Pochylony";
+    isoDim.style.textHeight = 5.0;
+    isoDim.style.arrowSize = 4.0;
+    styleTextDoc.addEntity(isoDim);
+    opencad2d::ui::CanvasWidget letters;
+    letters.setDocumentAndUndoStack(&styleTextDoc, &styleTextUndo);
+    letters.resize(1500, 900);
+    letters.show();
+    settle();
+    letters.zoomExtents();
+    letters.setSelection(std::array{twoLines});
+    auto shownStyles = styleTextDoc.textStyles();
+    shownStyles.current = static_cast<std::size_t>(styleTextDoc.findTextStyle("Pochylony") - styleTextDoc.textStyles().styles.data());
+    styleTextDoc.setTextStyles(shownStyles);
+    opencad2d::ui::TextStyleDialog textDialog{styleTextDoc};
+    textDialog.show();
+    panel.showSheet(styleTextDoc, opencad2d::tools::describeSelection(styleTextDoc, std::array{twoLines}));
+    settle();
+    const bool okTextStyles = letters.grab().save(out.filePath(QStringLiteral("text_styles.png")))
+        && textDialog.grab().save(out.filePath(QStringLiteral("text_style_dialog.png")))
+        && panel.grab().save(out.filePath(QStringLiteral("properties_text.png")));
+    std::printf("text styles: %s\n", okTextStyles ? "ok" : "FAILED");
+
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles ? 0 : 1;
 }

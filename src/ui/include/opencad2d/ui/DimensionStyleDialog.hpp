@@ -41,6 +41,7 @@ private:
     std::vector<SizeBox> sizes_;
     QSpinBox* decimals_{nullptr};
     QSpinBox* angleDecimals_{nullptr};
+    QComboBox* textStyle_{nullptr};
     QComboBox* arrow_{nullptr};
     QComboBox* separator_{nullptr};
     QCheckBox* trimZeros_{nullptr};

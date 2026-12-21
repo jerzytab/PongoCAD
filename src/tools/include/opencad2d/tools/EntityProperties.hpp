@@ -27,6 +27,7 @@ enum class PropertyKind {
     Color,
     Linetype,
     Lineweight,
+    TextStyle,      ///< name of a text style
     DimensionStyle, ///< name of a dimension style
     HatchPattern,   ///< name of a hatch pattern
     Flag,

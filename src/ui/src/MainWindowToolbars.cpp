@@ -222,13 +222,14 @@ void MainWindow::setupTopToolbarsRow1() {
     );
     textStyleCombo_ = new QComboBox{stylesToolbar_};
     textStyleCombo_->setFixedWidth(105);
-    textStyleCombo_->addItems({QStringLiteral("Standard"), QStringLiteral("Opisowy")});
     textStyleCombo_->setToolTip(formatRichToolTip(
         QStringLiteral("Sterowanie stylem tekstu"),
         QStringLiteral("Ustawia bieżący styl dla nowo tworzonego tekstu"),
         QStringLiteral("Wybierz styl z listy, aby zmienić domyślny wygląd opisów tekstowych.")
     ));
     stylesToolbar_->addWidget(textStyleCombo_);
+    // Items come from the document: refreshTextStyles().
+    connect(textStyleCombo_, &QComboBox::textActivated, this, &MainWindow::applyTextStyle);
 
     stylesToolbar_->addSeparator();
     registerToolAction(

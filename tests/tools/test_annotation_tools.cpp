@@ -151,3 +151,53 @@ TEST_CASE("ZAOKRAGL refuses text and ellipses", "[tools][edit]") {
     CHECK(host.doc.entityCount() == 1);
     CHECK_FALSE(host.undo.canUndo());
 }
+
+TEST_CASE("New texts take the current style; its fixed height is not asked for", "[tools][text]") {
+    FakeHost host;
+    auto table = host.doc.textStyles();
+    table.styles.push_back({"Opis", "ISOCPEUR", 7.0, 0.8, {}});
+    table.current = 1;
+    host.doc.setTextStyles(table);
+
+    auto tool = started(ToolKind::TextMultiline, host);
+    tool->onPoint(host, {0.0, 0.0});
+    REQUIRE(tool->wantsText());
+    tool->onText(host, "Uwagi");
+    tool->finish(host);
+    auto single = started(ToolKind::TextSingle, host);
+    single->onPoint(host, {0.0, 0.0});
+    CHECK_FALSE(single->wantsText()); // the angle is still asked for
+    single->finish(host);
+    single->onText(host, "Opis");
+    single->finish(host);
+    REQUIRE(host.doc.entityCount() == 2);
+    for (const auto& entity : host.doc.entities()) {
+        const auto& text = geometryOf<geo::Text>(entity);
+        CHECK(text.style.name == "Opis");
+        CHECK(geo::isClose(text.height, 7.0));
+    }
+    CHECK(geo::isClose(host.toolSettings.textHeight, 2.5)); // the remembered height is left alone
+}
+
+TEST_CASE("Text style, width factor and slant are editable properties", "[tools][properties][text]") {
+    FakeHost host;
+    auto table = host.doc.textStyles();
+    table.styles.push_back({"Opis", "ISOCPEUR", 0.0, 0.8, geo::Angle::fromDegrees(10.0)});
+    host.doc.setTextStyles(table);
+    const std::vector id{host.doc.addEntity(geo::Text{{0.0, 0.0}, 2.5, geo::Angle{}, "a"})};
+    const auto text = [&]() -> const geo::Text& { return geometryOf<geo::Text>(host.doc.entities()[0]); };
+
+    host.execute(makePropertyChange(host.doc, id, "width_factor", 1.5));
+    CHECK(geo::isClose(text().shownWidthFactor(), 1.5));
+    CHECK(makePropertyChange(host.doc, id, "width_factor", 0.0) == nullptr);
+    CHECK(makePropertyChange(host.doc, id, "oblique", 86.0) == nullptr);
+    CHECK(makePropertyChange(host.doc, id, "text_style", std::string{"nie ma"}) == nullptr);
+
+    host.execute(makePropertyChange(host.doc, id, "text_style", std::string{"Opis"}));
+    CHECK(text().style.font == "ISOCPEUR");
+    CHECK(geo::isClose(text().shownWidthFactor(), 0.8));
+    const auto sheet = describeSelection(host.doc, id);
+    const auto row = std::ranges::find_if(sheet.rows, [](const auto& r) { return r.key == "text_style"; });
+    REQUIRE(row != sheet.rows.end());
+    CHECK(std::get<std::string>(*row->value) == "Opis");
+}

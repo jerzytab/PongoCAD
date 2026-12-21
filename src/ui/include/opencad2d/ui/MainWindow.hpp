@@ -114,6 +114,9 @@ private:
     void applyCurrentLineweight(core::model::Lineweight weight);
     /// RODZAJLINII, or SKALARL with the scale ready to type.
     void openLinetypeDialog(bool editScale);
+    void refreshTextStyles();
+    void applyTextStyle(const QString& name);
+    void openTextStyleDialog();
     void refreshDimensionStyles();
     /// Makes a style current and gives it to the selected dimensions.
     void applyDimensionStyle(const QString& name);

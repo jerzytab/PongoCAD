@@ -216,11 +216,19 @@ QWidget* PropertiesPanel::makeEditor(
             });
             return combo;
         }
+        case tools::PropertyKind::TextStyle:
         case tools::PropertyKind::DimensionStyle: {
             auto* combo = new QComboBox{parent};
             combo->setObjectName(name);
-            for (const auto& style : document.dimensionStyles().styles) {
-                combo->addItem(QString::fromStdString(style.name));
+            const auto addNames = [combo](const auto& styles) {
+                for (const auto& style : styles) {
+                    combo->addItem(QString::fromStdString(style.name));
+                }
+            };
+            if (row.kind == tools::PropertyKind::TextStyle) {
+                addNames(document.textStyles().styles);
+            } else {
+                addNames(document.dimensionStyles().styles);
             }
             if (row.value) {
                 combo->setCurrentText(QString::fromStdString(std::get<std::string>(*row.value)));

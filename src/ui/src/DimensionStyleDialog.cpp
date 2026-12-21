@@ -56,7 +56,19 @@ DimensionStyleDialog::DimensionStyleDialog(const core::model::Document& document
 
     auto* look = new QGroupBox{QStringLiteral("Wygląd (mm na wydruku)"), this};
     auto* lookForm = new QFormLayout{look};
-    addSize(lookForm, "textHeight", QStringLiteral("Wysokość tekstu:"), kSmallest, &DimensionStyle::textHeight);
+    textStyle_ = new QComboBox{this};
+    textStyle_->setObjectName(QStringLiteral("textStyle"));
+    for (const auto& style : document.textStyles().styles) {
+        textStyle_->addItem(QString::fromStdString(style.name));
+    }
+    connect(textStyle_, &QComboBox::currentIndexChanged, this, [this, all = document.textStyles().styles](int index) {
+        if (!filling_ && index >= 0) {
+            shown().textStyle = all[static_cast<std::size_t>(index)];
+        }
+    });
+    lookForm->addRow(QStringLiteral("Styl tekstu:"), textStyle_);
+    addSize(lookForm, "textHeight", QStringLiteral("Wysokość tekstu:"), kSmallest, &DimensionStyle::textHeight)
+        ->setToolTip(QStringLiteral("Nie działa, gdy styl tekstu ma stałą wysokość"));
     addSize(lookForm, "textGap", QStringLiteral("Odstęp tekstu od linii:"), 0.0, &DimensionStyle::textGap);
     arrow_ = new QComboBox{this};
     arrow_->setObjectName(QStringLiteral("arrow"));
@@ -155,6 +167,7 @@ void DimensionStyleDialog::showStyle(int index) {
     decimals_->setValue(style.decimals);
     angleDecimals_->setValue(style.angleDecimals);
     arrow_->setCurrentIndex(static_cast<int>(style.arrow));
+    textStyle_->setCurrentText(QString::fromStdString(style.textStyle.name));
     separator_->setCurrentIndex(style.decimalSeparator == ',' ? 0 : 1);
     trimZeros_->setChecked(style.trimZeros);
     filling_ = false;

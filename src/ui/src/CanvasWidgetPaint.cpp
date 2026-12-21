@@ -330,74 +330,8 @@ void CanvasWidget::drawDashedPath(
     painter.drawLines(dashes);
 }
 
-namespace {
-
-constexpr int kGlyphSize = 100;
-
-/// Arial, which the model's width table describes; any substitute is squeezed
-/// or stretched to the same width by drawTextWorld().
-const QFont& drawingFont() {
-    static const QFont font = [] {
-        QFont f{QStringLiteral("Arial")};
-        f.setPixelSize(kGlyphSize);
-        f.setHintingPreference(QFont::PreferNoHinting);
-        return f;
-    }();
-    return font;
-}
-
-} // namespace
-
-const QPainterPath& CanvasWidget::glyphPath(const QString& line) const {
-    constexpr qsizetype kMaxCachedLines = 4096;
-    if (const auto it = glyphPaths_.constFind(line); it != glyphPaths_.constEnd()) {
-        return *it;
-    }
-    if (glyphPaths_.size() >= kMaxCachedLines) {
-        glyphPaths_.clear();
-    }
-    QPainterPath path;
-    path.addText(QPointF{0.0, 0.0}, drawingFont(), line);
-    return *glyphPaths_.insert(line, path);
-}
-
 void CanvasWidget::drawTextWorld(QPainter& painter, const core::geometry::Text& text) const {
-    constexpr double kReadablePx = 2.0;
-    const bool readable = text.height * viewport_.pixelsPerUnit() >= kReadablePx;
-    const auto right = core::geometry::Vec2::fromPolar(1.0, text.rotation);
-    const auto up = right.perpCcw();
-    const QFontMetricsF metrics{drawingFont()};
-    const double scaleY = text.height / metrics.capHeight();
-    const QPen pen = painter.pen();
-
-    const auto lines = text.lines();
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        const double width = text.lineWidth(lines[i]);
-        if (width <= 0.0) {
-            continue;
-        }
-        const auto origin = text.lineOrigin(i);
-        const QPointF o = worldToScreen(origin);
-        if (!readable) {
-            // Too small to read: a line in its place, much cheaper.
-            painter.drawLine(o, worldToScreen(origin + right * width));
-            continue;
-        }
-        const QString line = QString::fromUtf8(lines[i].data(), static_cast<qsizetype>(lines[i].size()));
-        const double advance = metrics.horizontalAdvance(line);
-        const double scaleX = advance > 0.0 ? width / advance : scaleY;
-        // Glyph x runs along the baseline, glyph y down from it.
-        const QPointF ex = worldToScreen(origin + right * scaleX) - o;
-        const QPointF ey = worldToScreen(origin - up * scaleY) - o;
-        const QPainterPath shape =
-            QTransform{ex.x(), ex.y(), ey.x(), ey.y(), o.x(), o.y()}.map(glyphPath(line));
-        // A wide solid pen is a dimension with a lineweight, not a glow.
-        if (pen.widthF() > 2.0 && pen.color().alpha() < 255) {
-            painter.strokePath(shape, pen); // selection and hover glow
-        } else {
-            painter.fillPath(shape, pen.color());
-        }
-    }
+    glyphs_.draw(painter, text, viewport_.pixelsPerUnit(), [this](const auto& p) { return worldToScreen(p); });
 }
 
 void CanvasWidget::drawHatchWorld(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const {

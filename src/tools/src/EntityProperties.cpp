@@ -210,6 +210,13 @@ std::vector<GeometryProperty<geo::Text>> textProperties() {
         {"rotation", "Obrót", PropertyKind::Angle,
          [](const T& t) { return t.rotation.normalizedTwoPi().degrees(); },
          [](T& t, double v) { t.rotation = geo::Angle::fromDegrees(v); return true; }},
+        {"width_factor", "Współcz. szerokości", PropertyKind::Number, [](const T& t) { return t.shownWidthFactor(); },
+         [](T& t, double v) { t.setWidthFactor(v); return positive(v); }},
+        {"oblique", "Pochylenie", PropertyKind::Angle, [](const T& t) { return t.shownOblique().degrees(); },
+         [](T& t, double v) {
+             t.setOblique(geo::Angle::fromDegrees(v));
+             return std::abs(v) <= geo::kMaxObliqueDegrees;
+         }},
         {"position.x", "Położenie X", PropertyKind::Number, [](const T& t) { return t.position.x; },
          [](T& t, double v) { t.position.x = v; return true; }},
         {"position.y", "Położenie Y", PropertyKind::Number, [](const T& t) { return t.position.y; },
@@ -452,6 +459,14 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
             [&](const geo::Spline&) { appendGeometryRows(sheet, entities, splineProperties()); },
             [&](const geo::Text&) {
                 sheet.rows.push_back(contentRow("Tekst", "Zawartość"));
+                PropertyRow styleRow{"text_style", "Tekst", "Styl", PropertyKind::TextStyle, std::nullopt, false};
+                if (const auto name = common<std::string>(
+                        entities, [](const model::Entity& e) { return std::get<geo::Text>(e.geometry).style.name; },
+                        std::equal_to<>{}
+                    )) {
+                    styleRow.value = *name;
+                }
+                sheet.rows.push_back(std::move(styleRow));
                 appendGeometryRows(sheet, entities, textProperties());
             },
             [&](const geo::Hatch&) {
@@ -612,6 +627,19 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     hatch.pattern = *pattern;
                 }
             });
+        } else if (key == "text_style") {
+            const auto* name = std::get_if<std::string>(&value);
+            const auto* style = name != nullptr ? document.findTextStyle(*name) : nullptr;
+            if (style == nullptr || !std::holds_alternative<geo::Text>(entities.front()->geometry)) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) {
+                if (auto& text = std::get<geo::Text>(e.geometry); text.style.name != style->name) {
+                    text.style = *style;
+                    text.widthFactor.reset(); // a newly chosen style shows as it is
+                    text.oblique.reset();
+                }
+            });
         } else if (key == "dim_style") {
             const auto* name = std::get_if<std::string>(&value);
             const auto* style = name != nullptr ? document.findDimensionStyle(*name) : nullptr;
@@ -676,7 +704,10 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && geo::isClose(g.endParam.radians(), h.endParam.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Text>) {
                         return geo::areClose(g.position, h.position, 1e-12) && geo::isClose(g.height, h.height, 1e-12)
-                            && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12) && g.content == h.content;
+                            && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12) && g.content == h.content
+                            && g.style.name == h.style.name
+                            && geo::isClose(g.shownWidthFactor(), h.shownWidthFactor(), 1e-12)
+                            && geo::isClose(g.shownOblique().radians(), h.shownOblique().radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Hatch>) {
                         return g.pattern.name == h.pattern.name && geo::isClose(g.scale, h.scale, 1e-12)
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
