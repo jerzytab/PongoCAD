@@ -131,6 +131,8 @@ private:
     /// RODZAJLINII, or SKALARL with the scale ready to type.
     void openLinetypeDialog(bool editScale);
     /// JEDN; `draft` has the choices made before a direction was picked.
+    /// The findings of LISTA in a window of their own: the command line is short.
+    void showListing(const QString& text);
     void openUnitsDialog(const std::optional<core::model::DrawingUnits>& draft = std::nullopt);
     void refreshTextStyles();
     void applyTextStyle(const QString& name);
@@ -263,6 +265,7 @@ private:
     PropertiesPanel* propertiesPanel_{nullptr};
     bool propertiesRefreshQueued_{false};
     QLabel* coordsLabel_{nullptr};
+    QDialog* listingWindow_{nullptr};
     core::geometry::Vec2 cursorWorld_{};
     std::optional<core::model::DrawingUnits> unitsDraft_{}; ///< while a direction is picked for it
     QToolButton* appLogoButton_{nullptr};

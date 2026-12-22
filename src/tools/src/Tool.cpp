@@ -138,6 +138,16 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::BreakAtPoint:
         case ToolKind::Join:
             return detail::makeEditTool(kind);
+        case ToolKind::Distance:
+        case ToolKind::Area:
+        case ToolKind::MeasureRadius:
+        case ToolKind::MeasureAngle:
+        case ToolKind::PointCoordinates:
+        case ToolKind::List:
+            return detail::makeInquiryTool(kind);
+        case ToolKind::Divide:
+        case ToolKind::Measure:
+            return detail::makeDivideTool(kind);
         case ToolKind::PickDirection:
             return detail::makePickDirectionTool();
         case ToolKind::Boundary:

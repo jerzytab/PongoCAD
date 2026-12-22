@@ -131,7 +131,7 @@ std::vector<GeometryProperty<geo::Arc>> arcProperties() {
 std::vector<GeometryProperty<geo::Polyline>> polylineProperties(bool closed) {
     using P = geo::Polyline;
     std::vector<GeometryProperty<P>> out{
-        {"vertices", "Wierzchołki", PropertyKind::Number,
+        {"vertices", "Wierzchołki", PropertyKind::Count,
          [](const P& p) { return static_cast<double>(p.vertices.size()); }, {}},
         {"length", "Długość", PropertyKind::Number, [](const P& p) { return geo::lengthOf(p); }, {}},
     };
@@ -250,8 +250,8 @@ std::vector<GeometryProperty<geo::Table>> tableProperties() {
          [](T& t, double v) { t.position.x = v; return true; }},
         {"position.y", "Położenie Y", PropertyKind::Number, [](const T& t) { return t.position.y; },
          [](T& t, double v) { t.position.y = v; return true; }},
-        {"columns", "Kolumny", PropertyKind::Number, [](const T& t) { return static_cast<double>(t.columns.size()); }, {}},
-        {"rows", "Wiersze", PropertyKind::Number, [](const T& t) { return static_cast<double>(t.rows.size()); }, {}},
+        {"columns", "Kolumny", PropertyKind::Count, [](const T& t) { return static_cast<double>(t.columns.size()); }, {}},
+        {"rows", "Wiersze", PropertyKind::Count, [](const T& t) { return static_cast<double>(t.rows.size()); }, {}},
         {"width", "Szerokość", PropertyKind::Number, [](const T& t) { return t.width(); }, {}},
     };
 }
@@ -274,7 +274,7 @@ std::vector<GeometryProperty<geo::Region>> regionProperties() {
     return {
         {"area", "Pole", PropertyKind::Factor, [](const R& r) { return r.area(); }, {}},
         {"perimeter", "Obwód", PropertyKind::Number, [](const R& r) { return r.perimeter(); }, {}},
-        {"loops", "Kontury", PropertyKind::Number, [](const R& r) { return static_cast<double>(r.loops.size()); }, {}},
+        {"loops", "Kontury", PropertyKind::Count, [](const R& r) { return static_cast<double>(r.loops.size()); }, {}},
         {"centroid.x", "Środek ciężkości X", PropertyKind::Number, [](const R& r) { return isShownAsZero(r.centroid().x) ? 0.0 : r.centroid().x; }, {}},
         {"centroid.y", "Środek ciężkości Y", PropertyKind::Number, [](const R& r) { return isShownAsZero(r.centroid().y) ? 0.0 : r.centroid().y; }, {}},
     };
@@ -845,6 +845,50 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
         entities.front()->geometry
     );
     return sheet;
+}
+
+std::string valueText(const model::Document& document, const PropertyRow& row) {
+    if (!row.value) {
+        return "*RÓŻNE*";
+    }
+    const auto& units = document.units();
+    return std::visit(
+        Overloaded{
+            [](const std::string& text) { return text; },
+            [&](double value) {
+                const double radians = geo::Angle::fromDegrees(value).radians();
+                switch (row.kind) {
+                    case PropertyKind::Number: return model::formatLength(units, value);
+                    case PropertyKind::Angle: return model::formatDirection(units, radians);
+                    case PropertyKind::Turn: return model::formatTurn(units, radians);
+                    case PropertyKind::Span: return model::formatSpan(units, radians);
+                    case PropertyKind::Count: return std::format("{:.0f}", value);
+                    default: break;
+                }
+                return row.key == "area" ? model::formatArea(units, value) : std::format("{:.4f}", value);
+            },
+            [&](model::LayerId id) {
+                const auto* layer = document.findLayer(id);
+                return layer != nullptr ? layer->name : std::string{};
+            },
+            [](const model::ColorRgb& color) {
+                return color.byLayer   ? std::string{"JakWarstwa"}
+                       : color.byBlock ? std::string{"JakBlok"}
+                                       : std::format("{},{},{}", color.r, color.g, color.b);
+            },
+            [](bool flag) { return std::string{flag ? "Tak" : "Nie"}; },
+            [&](model::LinetypeId id) {
+                const auto* linetype = document.findLinetype(id);
+                return id.isByLayer() || linetype == nullptr ? std::string{"JakWarstwa"} : linetype->name;
+            },
+            [](model::Lineweight weight) {
+                return weight.isByLayer()                          ? std::string{"JakWarstwa"}
+                       : weight == model::Lineweight::standard()   ? std::string{"Domyślna"}
+                                                                   : std::format("{:.2f} mm", weight.hundredths / 100.0);
+            },
+        },
+        *row.value
+    );
 }
 
 std::unique_ptr<core::commands::Command> makePropertyChange(

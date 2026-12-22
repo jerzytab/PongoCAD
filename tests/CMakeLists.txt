@@ -18,6 +18,7 @@ add_executable(microcad_tests
     core/model/test_spline_model.cpp
     core/model/test_stretch.cpp
     core/model/test_text_style.cpp
+    core/model/test_measure.cpp
     core/model/test_units.cpp
     core/model/test_blocks.cpp
     core/model/test_layouts.cpp
@@ -50,6 +51,7 @@ add_executable(microcad_tests
     tools/test_spline_tool.cpp
     tools/test_entity_properties.cpp
     tools/test_units_input.cpp
+    tools/test_inquiry_tools.cpp
 )
 
 target_link_libraries(microcad_tests

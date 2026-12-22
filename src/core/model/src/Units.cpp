@@ -313,6 +313,13 @@ std::string formatLength(const DrawingUnits& units, double value, Zeros zeros) {
     return sign + inFeet(feet, inches, n % (12 * of) == 0);
 }
 
+std::string formatArea(const DrawingUnits& units, double value) {
+    if (units.length == LengthFormat::Engineering || units.length == LengthFormat::Architectural) {
+        return std::format("{} cal² ({} stóp²)", decimal(value, 4, Zeros::Keep), decimal(value / 144.0, 4, Zeros::Keep));
+    }
+    return formatLength(units, value);
+}
+
 std::string formatDirection(const DrawingUnits& units, double radians, Zeros zeros) {
     return formatAngle(
         units, normalized(turnSign(units) * (radians - units.zeroDirection / kDegrees)), true, zeros

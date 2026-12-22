@@ -45,6 +45,14 @@ enum class ToolKind {
     MakeBlock,      ///< BLOK: the selection becomes a block
     InsertBlock,    ///< WSTAW
     PickDirection,  ///< two points for the zero direction of JEDN
+    Distance,         ///< ODLEG
+    Area,             ///< POLE
+    MeasureRadius,    ///< ZMIERZPROMIEŃ
+    MeasureAngle,     ///< ZMIERZKĄT
+    PointCoordinates, ///< ID
+    List,             ///< LISTA
+    Divide,           ///< PODZIEL: points at even distances, by their number
+    Measure,          ///< ZMIERZ: the same, by the distance
     SheetView,      ///< RZUTNIA: a window in a layout that shows the model
     Dimension,      ///< kind chosen by the picked object
     DimLinear,
@@ -102,6 +110,7 @@ struct ToolSettings {
     double insertScaleY{1.0};
     double insertRotation{0.0}; ///< degrees
     std::optional<double> pickedDirection; ///< by PickDirection; radians
+    std::string listing;       ///< what LISTA found last
     int arrayColumns{4};
     int arrayRows{3};
     int arrayCount{6};        ///< with the original

@@ -11,6 +11,7 @@
 #include <span>
 #include <string>
 #include <utility>
+#include <variant>
 
 namespace microcad::tools::detail {
 
@@ -28,11 +29,19 @@ namespace microcad::tools::detail {
 [[nodiscard]] std::unique_ptr<Tool> makeRevisionCloudTool();
 [[nodiscard]] std::unique_ptr<Tool> makeBoundaryTool();
 [[nodiscard]] std::unique_ptr<Tool> makePickDirectionTool();
+[[nodiscard]] std::unique_ptr<Tool> makeInquiryTool(ToolKind kind);
+[[nodiscard]] std::unique_ptr<Tool> makeDivideTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeConstructionLineTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeStretchTool();
 [[nodiscard]] std::unique_ptr<Tool> makeMatchTool();
 [[nodiscard]] std::unique_ptr<Tool> makeArrayTool();
 [[nodiscard]] std::unique_ptr<Tool> makeClipboardTool(ToolKind kind);
+
+/// What a dimension or a measurement can be taken from: a straight piece or a round one.
+using Measurable =
+    std::variant<std::monostate, core::geometry::LineSegment, core::geometry::Circle, core::geometry::Arc>;
+/// The object, or the piece of a polyline or region, nearest to `point`.
+[[nodiscard]] Measurable measurableAt(const core::model::EntityGeometry& geometry, const core::geometry::Vec2& point);
 
 /// Previews of large selections show only so many shapes, to follow the mouse.
 inline constexpr std::size_t kMaxGhosts = 2000;

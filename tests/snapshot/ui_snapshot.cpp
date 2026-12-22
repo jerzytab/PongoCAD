@@ -29,6 +29,7 @@
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
 #include <microcad/tools/EntityProperties.hpp>
+#include <QDialog>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <microcad/ui/Theme.hpp>
@@ -912,6 +913,60 @@ int main(int argc, char* argv[]) {
     }
     std::printf("construction lines: %s\n", okEndless ? "ok" : "FAILED");
 
+    // Measuring: points along a curve, LISTA on the command line and the area of a shape being pointed out.
+    bool okMeasure = true;
+    {
+        namespace geo = microcad::core::geometry;
+        using microcad::tools::ToolKind;
+        model::Document drawing;
+        drawing.addEntity(geo::Ellipse{.center = {30, 30}, .majorAxis = {30, 0}, .ratio = 0.6});
+        const auto wave = geo::Spline::throughPoints(
+            std::vector<geo::Vec2>{{70, 10}, {90, 45}, {115, 15}, {140, 50}}, false
+        );
+        drawing.addEntity(*wave);
+        const QString file = out.filePath(QStringLiteral("measure.mcad"));
+        okMeasure = microcad::ui::saveDrawing(drawing, microcad::ui::toPath(file)).has_value();
+        microcad::ui::MainWindow window;
+        window.resize(1280, 800);
+        window.show();
+        okMeasure = window.openDrawingFile(file) && okMeasure;
+        auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
+        settle();
+        canvas->zoomExtents();
+        const auto move = [&](geo::Vec2 world, bool press) {
+            const QPointF at = canvas->worldToScreen(world);
+            QMouseEvent hover{QEvent::MouseMove, at, at, Qt::NoButton, Qt::NoButton, Qt::NoModifier};
+            QApplication::sendEvent(canvas, &hover);
+            for (const auto kind : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                if (press) {
+                    QMouseEvent event{kind, at, at, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+                    QApplication::sendEvent(canvas, &event);
+                }
+            }
+        };
+        for (const auto& [kind, at, value] : {
+                 std::tuple{ToolKind::Divide, geo::Vec2{60, 30}, "12"}, std::tuple{ToolKind::Measure, geo::Vec2{70, 10}, "10"}
+             }) {
+            canvas->startDrawTool(kind);
+            move(at, true);
+            okMeasure = canvas->submitToolInput(QString::fromLatin1(value)) && okMeasure;
+        }
+        move({60, 30}, true);
+        canvas->startDrawTool(ToolKind::List);
+        canvas->clearSelection();
+        canvas->startDrawTool(ToolKind::Area);
+        for (const char* corner : {"95,42", "125,42", "125,62"}) {
+            okMeasure = canvas->submitToolInput(QString::fromLatin1(corner)) && okMeasure;
+        }
+        move({100, 62}, false);
+        settle();
+        okMeasure = window.grab().save(out.filePath(QStringLiteral("measure.png"))) && okMeasure;
+        auto* listing = window.findChild<QDialog*>(QStringLiteral("listing"));
+        okMeasure = listing != nullptr && listing->grab().save(out.filePath(QStringLiteral("listing.png"))) && okMeasure;
+        QFile::remove(file);
+    }
+    std::printf("measure: %s\n", okMeasure ? "ok" : "FAILED");
+
     // OBWIEDNIA: the area under the cursor, one taken as polylines before.
     bool okBoundary = true;
     {
@@ -1122,5 +1177,5 @@ int main(int argc, char* argv[]) {
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okUnits && okDims && okHatches && okGradient && okOffset && okEndless && okBoundary && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okUnits && okDims && okHatches && okGradient && okOffset && okEndless && okBoundary && okMeasure && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
 }

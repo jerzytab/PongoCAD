@@ -23,34 +23,6 @@ namespace {
 namespace geo = core::geometry;
 namespace model = core::model;
 
-/// What a dimension can be taken from: a straight piece or a round one.
-using Measurable = std::variant<std::monostate, geo::LineSegment, geo::Circle, geo::Arc>;
-
-/// The object, or the piece of a polyline, nearest to `point`.
-Measurable measurableAt(const model::EntityGeometry& geometry, const geo::Vec2& point) {
-    if (const auto* line = std::get_if<geo::LineSegment>(&geometry)) {
-        return *line;
-    }
-    if (const auto* circle = std::get_if<geo::Circle>(&geometry)) {
-        return *circle;
-    }
-    if (const auto* arc = std::get_if<geo::Arc>(&geometry)) {
-        return *arc;
-    }
-    Measurable best;
-    if (std::holds_alternative<geo::Polyline>(geometry) || std::holds_alternative<geo::Region>(geometry)) {
-        double nearest = 0.0;
-        for (const auto& piece : model::explodeGeometry(geometry)) {
-            const double distance = std::visit([&](const auto& g) { return g.distanceToPoint(point); }, piece);
-            if (std::holds_alternative<std::monostate>(best) || distance < nearest) {
-                nearest = distance;
-                best = measurableAt(piece, point);
-            }
-        }
-    }
-    return best;
-}
-
 /// Horizontal or vertical, whichever way the cursor left the box of the points.
 geo::Angle directionTowards(const geo::Vec2& a, const geo::Vec2& b, const geo::Vec2& cursor) {
     const auto outside = [](double v, double p, double q) {
@@ -499,6 +471,30 @@ private:
 };
 
 } // namespace
+
+Measurable measurableAt(const model::EntityGeometry& geometry, const geo::Vec2& point) {
+    if (const auto* line = std::get_if<geo::LineSegment>(&geometry)) {
+        return *line;
+    }
+    if (const auto* circle = std::get_if<geo::Circle>(&geometry)) {
+        return *circle;
+    }
+    if (const auto* arc = std::get_if<geo::Arc>(&geometry)) {
+        return *arc;
+    }
+    Measurable best;
+    if (std::holds_alternative<geo::Polyline>(geometry) || std::holds_alternative<geo::Region>(geometry)) {
+        double nearest = 0.0;
+        for (const auto& piece : model::explodeGeometry(geometry)) {
+            const double distance = std::visit([&](const auto& g) { return g.distanceToPoint(point); }, piece);
+            if (std::holds_alternative<std::monostate>(best) || distance < nearest) {
+                nearest = distance;
+                best = measurableAt(piece, point);
+            }
+        }
+    }
+    return best;
+}
 
 std::unique_ptr<Tool> makeDimensionTool(ToolKind kind) {
     if (kind == ToolKind::DimBaseline || kind == ToolKind::DimContinue) {

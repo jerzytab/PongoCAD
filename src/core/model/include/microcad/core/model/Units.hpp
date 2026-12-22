@@ -43,6 +43,8 @@ struct InsertUnit {
 enum class Zeros { Keep, Trim };
 
 [[nodiscard]] std::string formatLength(const DrawingUnits& units, double value, Zeros zeros = Zeros::Keep);
+/// In the square of the units; feet and inches as "144.0000 cal² (1.0000 stóp²)".
+[[nodiscard]] std::string formatArea(const DrawingUnits& units, double value);
 /// Where something points: counted from the zero direction, the chosen way round.
 [[nodiscard]] std::string formatDirection(const DrawingUnits& units, double radians, Zeros zeros = Zeros::Keep);
 /// By how much something is turned, 0 to a full turn: only the way round matters.

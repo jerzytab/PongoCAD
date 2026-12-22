@@ -22,6 +22,10 @@
 #include <microcad/ui/Theme.hpp>
 #include <microcad/tools/CommandCatalog.hpp>
 
+#include <QPlainTextEdit>
+#include <QGuiApplication>
+#include <QDialogButtonBox>
+#include <QClipboard>
 #include <QAbstractButton>
 #include <QAction>
 #include <QActionGroup>
@@ -331,6 +335,29 @@ void MainWindow::openLinetypeDialog(bool editScale) {
         || !core::geometry::isClose(chosen.linetypeScale, current.linetypeScale, 1e-12)) {
         undoStack_.executeAndPush(std::make_unique<core::commands::SetLineSettingsCommand>(chosen), document_);
     }
+}
+
+void MainWindow::showListing(const QString& text) {
+    if (listingWindow_ == nullptr) {
+        listingWindow_ = new QDialog{this};
+        listingWindow_->setObjectName(QStringLiteral("listing"));
+        listingWindow_->setWindowTitle(QStringLiteral("Lista"));
+        listingWindow_->resize(460, 520);
+        auto* layout = new QVBoxLayout{listingWindow_};
+        auto* edit = new QPlainTextEdit{listingWindow_};
+        edit->setReadOnly(true);
+        layout->addWidget(edit);
+        auto* buttons = new QDialogButtonBox{listingWindow_};
+        auto* copy = buttons->addButton(QStringLiteral("Kopiuj"), QDialogButtonBox::ActionRole);
+        auto* close = buttons->addButton(QStringLiteral("Zamknij"), QDialogButtonBox::RejectRole);
+        close->setDefault(true);
+        layout->addWidget(buttons);
+        connect(copy, &QPushButton::clicked, edit, [edit] { QGuiApplication::clipboard()->setText(edit->toPlainText()); });
+        connect(buttons, &QDialogButtonBox::rejected, listingWindow_, &QDialog::hide);
+    }
+    listingWindow_->findChild<QPlainTextEdit*>()->setPlainText(text);
+    listingWindow_->show();
+    listingWindow_->raise();
 }
 
 void MainWindow::openUnitsDialog(const std::optional<core::model::DrawingUnits>& draft) {
@@ -1126,6 +1153,14 @@ void MainWindow::registerCommandHandlers() {
     on("KRESKOWANIE", [this] { startHatching(); });
     on("GRADIENT", [this] { startGradient(); });
     on("OBWIEDNIA", tool(ActiveDrawTool::Boundary));
+    on("PODZIEL", tool(ActiveDrawTool::Divide));
+    on("ZMIERZ", tool(ActiveDrawTool::Measure));
+    on("ODLEG", tool(ActiveDrawTool::Distance));
+    on("POLE", tool(ActiveDrawTool::Area));
+    on("ZMIERZPROMIEŃ", tool(ActiveDrawTool::MeasureRadius));
+    on("ZMIERZKĄT", tool(ActiveDrawTool::MeasureAngle));
+    on("ID", tool(ActiveDrawTool::PointCoordinates));
+    on("LISTA", tool(ActiveDrawTool::List));
     on("REGION", tool(ActiveDrawTool::MakeRegion));
     on("SUMA", tool(ActiveDrawTool::UniteRegions));
     on("RÓŻNICA", tool(ActiveDrawTool::SubtractRegions));
@@ -1281,6 +1316,10 @@ void MainWindow::setupPropertiesPanel() {
     if (canvasWidget_) {
         connect(canvasWidget_, &CanvasWidget::selectionChanged, this, [this] { refreshPropertiesPanel(); });
         connect(canvasWidget_, &CanvasWidget::toolEnded, this, [this](tools::ToolKind kind) {
+            if (kind == tools::ToolKind::List) {
+                showListing(QString::fromStdString(canvasWidget_->toolSettings().listing));
+                return;
+            }
             if (kind != tools::ToolKind::PickDirection || !unitsDraft_) {
                 return;
             }

@@ -23,6 +23,7 @@ enum class PropertyKind {
     Content, ///< editable text; "\P" stands for a line break
     Number, ///< a length or coordinate
     Factor, ///< a ratio or an area
+    Count,  ///< a whole number
     Angle,  ///< a direction; degrees counterclockwise from the X axis
     Turn,   ///< a rotation; degrees counterclockwise
     Span,   ///< any other angle; degrees
@@ -73,6 +74,9 @@ struct PropertySheet {
     const core::model::Document& document,
     std::span<const core::model::EntityId> selection
 );
+
+/// The value of a row as text in the units of the drawing, for LISTA.
+[[nodiscard]] std::string valueText(const core::model::Document& document, const PropertyRow& row);
 
 /// The command that sets `key` to `value` on every selected object, or
 /// nullptr if the key is unknown, read-only, the value invalid (e.g. a

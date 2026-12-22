@@ -17,6 +17,7 @@
 #include <QDoubleSpinBox>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
 
@@ -167,4 +168,56 @@ TEST_CASE("The canvas tells when a direction was picked or given up", "[ui][unit
     canvas.cancelActiveTool();
     CHECK(ended == 2);
     CHECK_FALSE(canvas.toolSettings().pickedDirection.has_value());
+}
+
+TEST_CASE("Measuring commands and their menu items", "[ui][inquiry]") {
+    const microcad::ui::MainWindow window;
+    for (const char* name : {"ODLEG", "ODLEGŁOŚĆ", "DI", "POLE", "AREA", "ZMIERZPROMIEŃ", "ZMIERZKĄT", "ID", "LISTA", "LI",
+                             "PODZIEL", "DIV", "ZMIERZ", "ME"}) {
+        INFO(name);
+        CHECK(window.isCommandAvailable(QString::fromUtf8(name)));
+    }
+    CHECK_FALSE(window.isCommandAvailable(QStringLiteral("WSTAWPOLE"))); // a text field, not an area
+}
+
+TEST_CASE("Measuring with typed answers on the canvas", "[ui][inquiry]") {
+    model::Document doc;
+    microcad::core::commands::UndoStack undo;
+    microcad::ui::CanvasWidget canvas;
+    canvas.setDocumentAndUndoStack(&doc, &undo);
+    canvas.resize(400, 300);
+    QStringList lines;
+    QObject::connect(&canvas, &microcad::ui::CanvasWidget::consoleMessageRequested, &canvas, [&](const QString& line) {
+        lines << line;
+    });
+    canvas.startDrawTool(microcad::tools::ToolKind::Distance);
+    REQUIRE(canvas.submitToolInput(QStringLiteral("0,0")));
+    REQUIRE(canvas.submitToolInput(QStringLiteral("w")));
+    REQUIRE(canvas.submitToolInput(QStringLiteral("@10,0")));
+    REQUIRE(canvas.submitToolInput(QStringLiteral("@0,5")));
+    canvas.finishActiveTool();
+    CHECK(lines.contains(QStringLiteral("Odległość = 15.0000")));
+    canvas.startDrawTool(microcad::tools::ToolKind::Area);
+    for (const char* corner : {"0,0", "4,0", "4,4"}) {
+        REQUIRE(canvas.submitToolInput(QString::fromLatin1(corner)));
+    }
+    canvas.finishActiveTool();
+    CHECK(lines.contains(QStringLiteral("Pole = 8.0000, obwód = 13.6569")));
+    CHECK(doc.entityCount() == 0);
+}
+
+TEST_CASE("LISTA opens a window with what it found", "[ui][inquiry]") {
+    microcad::ui::MainWindow window;
+    auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
+    REQUIRE(canvas != nullptr);
+    canvas->startDrawTool(microcad::tools::ToolKind::Circle);
+    REQUIRE(canvas->submitToolInput(QStringLiteral("0,0")));
+    REQUIRE(canvas->submitToolInput(QStringLiteral("10")));
+    canvas->selectAll();
+    canvas->startDrawTool(microcad::tools::ToolKind::List);
+    const auto* listing = window.findChild<QDialog*>(QStringLiteral("listing"));
+    REQUIRE(listing != nullptr);
+    const auto text = listing->findChild<QPlainTextEdit*>()->toPlainText();
+    CHECK(text.startsWith(QStringLiteral("Okrąg")));
+    CHECK(text.contains(QStringLiteral("Pole: 314.1593")));
 }

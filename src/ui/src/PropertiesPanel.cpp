@@ -39,6 +39,7 @@ QString shown(const core::model::DrawingUnits& units, tools::PropertyKind kind, 
         case tools::PropertyKind::Turn: return QString::fromStdString(core::model::formatTurn(units, radians));
         case tools::PropertyKind::Span: return QString::fromStdString(core::model::formatSpan(units, radians));
         case tools::PropertyKind::Number: return QString::fromStdString(core::model::formatLength(units, value));
+        case tools::PropertyKind::Count: return QString::number(value, 'f', 0);
         default: return formatNumber(value);
     }
 }
@@ -338,6 +339,7 @@ QWidget* PropertiesPanel::makeEditor(
         }
         case tools::PropertyKind::Number:
         case tools::PropertyKind::Factor:
+        case tools::PropertyKind::Count:
         case tools::PropertyKind::Turn:
         case tools::PropertyKind::Span:
         case tools::PropertyKind::Angle: {

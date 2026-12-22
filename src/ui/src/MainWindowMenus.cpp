@@ -859,7 +859,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuWstaw, QStringLiteral("Podkładanie DW&F..."), QStringLiteral("DOŁĄCZDWF"), CadIconId::DwfUnderlay);
     addMenuItem(menuWstaw, QStringLiteral("Podkładanie D&GN..."), QStringLiteral("DOŁĄCZDGN"), CadIconId::DgnUnderlay);
     addMenuItem(menuWstaw, QStringLiteral("&Odniesienie do obrazu rastrowego..."), QStringLiteral("DOŁĄCZOBRAZ"), CadIconId::RasterImage);
-    addMenuItem(menuWstaw, QStringLiteral("&Pole..."), QStringLiteral("POLE"), CadIconId::FieldText);
+    addMenuItem(menuWstaw, QStringLiteral("&Pole..."), QStringLiteral("WSTAWPOLE"), CadIconId::FieldText);
     menuWstaw->addSeparator();
 
     auto* ukladSub = menuWstaw->addMenu(QStringLiteral("&Układ"));
@@ -971,12 +971,12 @@ void MainWindow::setupMenuBar() {
     addMenuItem(porzadekSub, QStringLiteral("Przesuń &pod obiekt"), QStringLiteral("PORZĄDEKRYS"));
 
     auto* zapytaniaSub = menuNarzedzia->addMenu(QStringLiteral("&Zapytania"));
-    addMenuItem(zapytaniaSub, QStringLiteral("&Odległość"), QStringLiteral("ODLEGŁOŚĆ"));
-    addMenuItem(zapytaniaSub, QStringLiteral("P&romień"), QStringLiteral("ZAPYTANIEPROMIEŃ"));
-    addMenuItem(zapytaniaSub, QStringLiteral("&Kąt"), QStringLiteral("ZAPYTANIEKĄT"));
-    addMenuItem(zapytaniaSub, QStringLiteral("&Pole"), QStringLiteral("POLEPOW"));
-    addMenuItem(zapytaniaSub, QStringLiteral("&Współrzędne punktu"), QStringLiteral("ID"));
-    addMenuItem(zapytaniaSub, QStringLiteral("&Lista"), QStringLiteral("LISTA"));
+    addMenuItem(zapytaniaSub, QStringLiteral("&Odległość"), QStringLiteral("ODLEG"), CadIconId::DimAligned);
+    addMenuItem(zapytaniaSub, QStringLiteral("P&romień"), QStringLiteral("ZMIERZPROMIEŃ"), CadIconId::DimRadius);
+    addMenuItem(zapytaniaSub, QStringLiteral("&Kąt"), QStringLiteral("ZMIERZKĄT"), CadIconId::DimAngular);
+    addMenuItem(zapytaniaSub, QStringLiteral("&Pole"), QStringLiteral("POLE"), CadIconId::DrawBoundary);
+    addMenuItem(zapytaniaSub, QStringLiteral("&Współrzędne punktu"), QStringLiteral("ID"), CadIconId::DrawPoint);
+    addMenuItem(zapytaniaSub, QStringLiteral("&Lista"), QStringLiteral("LISTA"), CadIconId::QuickSelect);
 
     addMenuItem(menuNarzedzia, QStringLiteral("Ak&tualizuj pola"), QStringLiteral("AKTUALIZUJPOLA"), CadIconId::UpdateFields);
     menuNarzedzia->addSeparator();
@@ -1098,8 +1098,8 @@ void MainWindow::setupMenuBar() {
     auto* punktSub = menuRysuj->addMenu(QStringLiteral("Pu&nkt"));
     addMenuItem(punktSub, QStringLiteral("&Pojedynczy punkt"), QStringLiteral("PUNKT"), CadIconId::DrawPoint);
     addMenuItem(punktSub, QStringLiteral("&Wiele punktów"), QStringLiteral("PUNKTYWIELE"), CadIconId::DrawPoint);
-    addMenuItem(punktSub, QStringLiteral("Po&dziel"), QStringLiteral("PODZIEL"));
-    addMenuItem(punktSub, QStringLiteral("&Zmierz"), QStringLiteral("ZMIERZ"));
+    addMenuItem(punktSub, QStringLiteral("Po&dziel"), QStringLiteral("PODZIEL"), CadIconId::DrawPoint);
+    addMenuItem(punktSub, QStringLiteral("&Zmierz"), QStringLiteral("ZMIERZ"), CadIconId::DrawPoint);
 
     addMenuItem(menuRysuj, QStringLiteral("&Kreskuj..."), QStringLiteral("KRESKUJ"), CadIconId::DrawHatch);
     menuRysuj->addSeparator();
