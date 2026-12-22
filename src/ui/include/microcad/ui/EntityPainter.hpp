@@ -3,9 +3,11 @@
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/model/Document.hpp>
+#include <microcad/ui/Theme.hpp>
 #include <microcad/ui/GlyphPainter.hpp>
 #include <microcad/ui/Viewport.hpp>
 
+#include <QColor>
 #include <QPen>
 
 #include <optional>
@@ -27,6 +29,7 @@ struct DrawStyle {
     bool monochrome{false};  ///< everything is black
     bool viewFrames{true};   ///< frames of sheet views
     bool printing{false};    ///< without the layers that are not printed
+    QColor background{CadPalette::kCanvasBg}; ///< of the model; white lines are black on a light one
     double lockedFade{0.0};  ///< how far objects on locked layers go to the background, 0-1
 };
 

@@ -278,6 +278,9 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
         })) {
         appendHistory(QStringLiteral("W pliku DXF podkłady .mcad i .dxf są zapisane na stałe jako bloki, bez powiązania z plikami."));
     }
+    if (formatForPath(path) == FileFormat::Dxf && drawing().project() != core::model::ProjectSettings{}) {
+        appendHistory(QStringLiteral("Plik DXF nie zachowuje właściwości projektu, np. koloru tła. Zachowuje je plik .mcad."));
+    }
     return true;
 }
 

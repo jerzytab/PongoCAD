@@ -228,6 +228,20 @@ void CanvasWidget::setLineweightsShown(bool shown) {
     update();
 }
 
+void CanvasWidget::setDefaultColors(const DefaultCanvasColors& colors) {
+    defaultColors_ = colors;
+    sceneCacheKey_.reset();
+    update();
+}
+
+CanvasColors CanvasWidget::colors() const {
+    return CanvasColors::of(document_ != nullptr ? document_->project() : core::model::ProjectSettings{}, defaultColors_);
+}
+
+bool CanvasWidget::isOnLight() const {
+    return isPaperSpace() || isLight(colors().background);
+}
+
 void CanvasWidget::setLockedFaded(bool faded) {
     lockedFaded_ = faded;
     update();
@@ -858,7 +872,7 @@ void CanvasWidget::openTextEditor(const core::geometry::Text& text, std::optiona
     const auto rgb = document_->resolveEntityColor(like);
     TextEditor::Look look;
     look.letters = entityPainter().shownColor({rgb.r, rgb.g, rgb.b}, false);
-    look.background = isPaperSpace() ? QColor{0xe4, 0xe6, 0xea} : CadPalette::kGray4;
+    look.background = isOnLight() ? QColor{0xe4, 0xe6, 0xea} : CadPalette::kGray4;
     look.toColor = [this](const auto& c) { return entityPainter().shownColor(c, false); };
     look.toCanvas = [this](const auto& p) { return worldToScreen(p); };
 

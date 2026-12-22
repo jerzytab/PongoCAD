@@ -8,6 +8,7 @@
 #include <microcad/core/snap/Tracking.hpp>
 #include <microcad/core/snap/SnapEngine.hpp>
 #include <microcad/tools/Tool.hpp>
+#include <microcad/ui/CanvasColors.hpp>
 #include <microcad/ui/CommandPrompt.hpp>
 #include <microcad/ui/EntityPainter.hpp>
 #include <microcad/ui/GlyphPainter.hpp>
@@ -89,6 +90,10 @@ public:
     /// Objects on locked layers are drawn paler.
     [[nodiscard]] bool isLockedFaded() const noexcept { return lockedFaded_; }
     void setLockedFaded(bool faded);
+    [[nodiscard]] const DefaultCanvasColors& defaultColors() const noexcept { return defaultColors_; }
+    void setDefaultColors(const DefaultCanvasColors& colors);
+    /// Of the model, as seen now.
+    [[nodiscard]] CanvasColors colors() const;
 
     [[nodiscard]] bool isOrthoEnabled() const noexcept;
     void setOrthoEnabled(bool enabled);
@@ -314,6 +319,9 @@ private:
     bool gridVisible_{true};
     bool lineweightsShown_{true};
     bool lockedFaded_{true};
+    DefaultCanvasColors defaultColors_{};
+    /// White lines, the cursor and labels are dark: on a sheet or a light background.
+    [[nodiscard]] bool isOnLight() const;
     bool orthoEnabled_{false};
     core::model::SpaceId space_{};
     std::unordered_map<std::uint64_t, Viewport> otherViews_{}; ///< of the spaces not shown now

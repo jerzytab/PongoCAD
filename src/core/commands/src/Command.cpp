@@ -369,6 +369,21 @@ void SetUnitsCommand::undo(model::Document& document) {
     document.setUnits(previousUnits_);
 }
 
+SetProjectCommand::SetProjectCommand(model::ProjectSettings project) noexcept : newProject_{std::move(project)} {}
+
+std::string_view SetProjectCommand::description() const noexcept {
+    return "WŁAŚCIWOŚCIRYS";
+}
+
+void SetProjectCommand::execute(model::Document& document) {
+    previousProject_ = document.project();
+    document.setProject(newProject_);
+}
+
+void SetProjectCommand::undo(model::Document& document) {
+    document.setProject(previousProject_);
+}
+
 SetDrawOrderCommand::SetDrawOrderCommand(std::vector<model::DrawPlace> places) noexcept : newPlaces_{std::move(places)} {}
 
 std::string_view SetDrawOrderCommand::description() const noexcept {

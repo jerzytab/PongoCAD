@@ -1232,6 +1232,15 @@ void Document::setUnits(const DrawingUnits& units) noexcept {
     }
 }
 
+const ProjectSettings& Document::project() const noexcept {
+    return project_;
+}
+
+void Document::setProject(ProjectSettings project) noexcept {
+    ++revision_;
+    project_ = std::move(project);
+}
+
 namespace {
 
 /// The new name, or the same one.

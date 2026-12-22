@@ -1,5 +1,7 @@
 #include <microcad/ui/EntityPainter.hpp>
 
+#include <microcad/ui/CanvasColors.hpp>
+
 #include "GradientBrush.hpp"
 
 #include <microcad/core/geometry/Dashes.hpp>
@@ -342,13 +344,13 @@ bool EntityPainter::isFaded(const core::model::Entity& entity) const noexcept {
 }
 
 QColor EntityPainter::shownColor(const core::geometry::Rgb& rgb, bool faded) const {
+    const QColor back = style_.onPaper ? QColor{Qt::white} : style_.background;
     QColor color{rgb.r, rgb.g, rgb.b};
     constexpr int kNearlyWhite = 200;
-    if (style_.monochrome || (style_.onPaper && std::min({rgb.r, rgb.g, rgb.b}) >= kNearlyWhite)) {
+    if (style_.monochrome || (isLight(back) && std::min({rgb.r, rgb.g, rgb.b}) >= kNearlyWhite)) {
         color = Qt::black;
     }
     if (faded) {
-        const QColor back = style_.onPaper ? QColor{Qt::white} : CadPalette::kCanvasBg;
         const auto mixed = [&](int own, int other) { return qRound(own + (other - own) * style_.lockedFade); };
         color = {mixed(color.red(), back.red()), mixed(color.green(), back.green()), mixed(color.blue(), back.blue())};
     }

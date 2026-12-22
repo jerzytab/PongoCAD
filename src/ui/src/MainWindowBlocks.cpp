@@ -249,6 +249,7 @@ void MainWindow::editBlock(std::string name) {
     canvasWidget_->leaveSheetView();
     canvasWidget_->cancelActiveTool();
     auto contents = core::commands::blockContents(document_, *block);
+    contents.setProject(document_.project()); // the same colours
     blockEdit_.emplace(BlockEdit{
         block->name, std::exchange(document_, std::move(contents)), std::exchange(undoStack_, {}), 0,
         canvasWidget_->viewport(), std::exchange(canvasWidget_->toolSettings().layerIsolation, {})

@@ -2041,6 +2041,23 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         }
         document.setUnits(units);
     }
+    if (const auto value = root.value(QStringLiteral("project")); !value.isUndefined()) {
+        const auto object = value.toObject();
+        const auto text = [&](const char* key) { return object.value(QString::fromLatin1(key)).toString().toStdString(); };
+        model::ProjectSettings project{text("title"), text("author"), text("notes"), {}, {}};
+        for (const auto& [key, target] : {std::pair{"background", &project.background}, std::pair{"grid", &project.grid}}) {
+            const auto name = QString::fromLatin1(key);
+            if (!object.contains(name)) {
+                continue;
+            }
+            const auto rgb = readColor(QJsonObject{{QStringLiteral("color"), object.value(name)}}, QStringLiteral("właściwości projektu"));
+            if (!rgb) {
+                return std::unexpected{rgb.error()};
+            }
+            *target = geo::Rgb{rgb->r, rgb->g, rgb->b};
+        }
+        document.setProject(std::move(project));
+    }
     return document;
 }
 
@@ -2109,6 +2126,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     }
     if (document.units() != model::DrawingUnits{}) {
         needed = std::max(needed, 18U);
+    }
+    if (document.project() != model::ProjectSettings{}) {
+        needed = std::max(needed, 32U);
     }
     return needed;
 }
@@ -2205,6 +2225,19 @@ std::string serialize(const model::Document& document, const std::filesystem::pa
             {"zero_direction", units.zeroDirection},
             {"insert", units.insertUnit},
         });
+    }
+    if (const auto& project = document.project(); project != model::ProjectSettings{}) {
+        QJsonObject object{
+            {"title", QString::fromStdString(project.title)},
+            {"author", QString::fromStdString(project.author)},
+            {"notes", QString::fromStdString(project.notes)},
+        };
+        for (const auto& [key, rgb] : {std::pair{"background", project.background}, std::pair{"grid", project.grid}}) {
+            if (rgb) {
+                object.insert(QString::fromLatin1(key), color(model::ColorRgb{rgb->r, rgb->g, rgb->b}));
+            }
+        }
+        root.insert("project", object);
     }
     return QJsonDocument{root}.toJson(QJsonDocument::Indented).toStdString();
 }

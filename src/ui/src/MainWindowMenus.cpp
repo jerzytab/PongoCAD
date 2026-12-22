@@ -768,7 +768,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(narzedziaRysMenu, QStringLiteral("&Usuń..."), QStringLiteral("OCZYŚĆ"));
 
     addMenuItem(menuPlik, QStringLiteral("&Wyślij..."), QStringLiteral("WYŚLIJ"));
-    addMenuItem(menuPlik, QStringLiteral("Właściwoś&ci rysunku..."), QStringLiteral("WŁAŚCIWOŚCIRYS"), CadIconId::DrawingProps);
+    addMenuItem(menuPlik, QStringLiteral("Właściwoś&ci projektu..."), QStringLiteral("WŁAŚCIWOŚCIRYS"), CadIconId::DrawingProps);
     menuPlik->addSeparator();
     auto* recentMenu = menuPlik->addMenu(QStringLiteral("Ostatnie &rysunki"));
     connect(recentMenu, &QMenu::aboutToShow, this, [this, recentMenu] { populateRecentFilesMenu(recentMenu); });

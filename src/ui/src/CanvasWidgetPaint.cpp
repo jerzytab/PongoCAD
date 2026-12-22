@@ -113,8 +113,9 @@ void CanvasWidget::drawGrid(QPainter& painter) const {
     const int q = viewport_.quarterTurns();
     const bool xLinesVertical = (q % 2 == 0);
 
-    const QPen minorPen{CadPalette::kGridMinor, 1.0};
-    const QPen majorPen{CadPalette::kGridMajor, 1.0};
+    const auto look = colors();
+    const QPen minorPen{look.gridMinor, 1.0};
+    const QPen majorPen{look.gridMajor, 1.0};
 
     auto drawConstantXLine = [&](double wx) {
         const QPointF pt = worldToScreen({wx, 0.0});
@@ -201,6 +202,7 @@ EntityPainter CanvasWidget::entityPainter() const {
     DrawStyle style;
     style.lineweights = lineweightsShown_;
     style.lockedFade = lockedFaded_ ? 0.5 : 0.0; // as in AutoCAD
+    style.background = colors().background;
     if (isPaperSpace()) {
         style.onPaper = true;
         style.pixelsPerMm = viewport_.pixelsPerUnit();
@@ -328,7 +330,7 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         }
         sceneCache_.setDevicePixelRatio(dpr);
         QPainter cachePainter{&sceneCache_};
-        cachePainter.fillRect(rect(), CadPalette::kCanvasBg);
+        cachePainter.fillRect(rect(), colors().background);
         if (isPaperSpace()) {
             drawSheet(cachePainter);
         } else if (gridVisible_) {
@@ -553,7 +555,7 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
     painter.setRenderHint(QPainter::Antialiasing, true);
 
     const auto shapes = entityPainter();
-    const QPen rubberPen{isPaperSpace() ? QColor{0x1e, 0x1f, 0x22} : QColor{0xe6, 0xeb, 0xf2}, 1.35};
+    const QPen rubberPen{isOnLight() ? QColor{0x1e, 0x1f, 0x22} : QColor{0xe6, 0xeb, 0xf2}, 1.35};
     const QPen ghostPen{QColor{0x54, 0x8a, 0xf7, 215}, 1.4};
     QPen guidePen{QColor{0xf0, 0x9a, 0x3e, 210}, 1.0, Qt::DashLine};
     guidePen.setDashPattern({5.0, 4.0});
@@ -569,7 +571,8 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
     }
     drawMeasures(
         painter, preview.measures, [this](const core::geometry::Vec2& p) { return worldToScreen(p); },
-        QRectF{rect()}.adjusted(4.0, 4.0, -4.0, -4.0), isPaperSpace()
+        QRectF{rect()}.adjusted(4.0, 4.0, -4.0, -4.0),
+        isPaperSpace() ? QColor{Qt::white} : colors().background
     );
     for (const auto& label : preview.labels) {
         const QPointF at = worldToScreen(label.anchor) + QPointF{label.offsetX, label.offsetY};

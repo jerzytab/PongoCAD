@@ -32,7 +32,7 @@ void CanvasWidget::drawViewportHeader(QPainter& painter) const {
     QFont font = painter.font();
     font.setPixelSize(11);
     painter.setFont(font);
-    painter.setPen(QColor{0x9d, 0xa0, 0xa8});
+    painter.setPen(isOnLight() ? QColor{0x5a, 0x5d, 0x63} : QColor{0x9d, 0xa0, 0xa8});
     painter.drawText(
         QPointF{10.0, 18.0},
         QStringLiteral("[-][Góra][Model szkieletowy 2D]")
@@ -70,7 +70,7 @@ void CanvasWidget::drawUcsIcon(QPainter& painter) const {
     const QPointF xEnd{baseX + c * axisLen, baseY + s * axisLen};
     const QPointF yEnd{baseX + s * axisLen, baseY - c * axisLen};
 
-    painter.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.0});
+    painter.setPen(QPen{isOnLight() ? CadPalette::kGray4 : CadPalette::kGray11, 1.0});
 
     // Origin square
     painter.drawRect(QRectF{baseX - 4.0, baseY - 4.0, 8.0, 8.0});
@@ -114,7 +114,7 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
     painter.setBrush(QColor{0x4e, 0x51, 0x57, hoveringViewCube_ ? 195 : 140});
     painter.drawEllipse(QPointF{0.0, 0.0}, outerRadius, outerRadius);
 
-    painter.setBrush(CadPalette::kCanvasBg);
+    painter.setBrush(colors().background);
     painter.drawEllipse(QPointF{0.0, 0.0}, innerRadius, innerRadius);
 
     // Compass labels: PN, W, Pd, Z
@@ -122,7 +122,7 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
     compassFont.setPixelSize(9);
     compassFont.setBold(true);
     painter.setFont(compassFont);
-    painter.setPen(QColor{0xdf, 0xe1, 0xe5});
+    painter.setPen(isOnLight() ? CadPalette::kGray1 : CadPalette::kGray12);
 
     painter.drawText(QRectF{-12.0, -outerRadius, 24.0, 12.0}, Qt::AlignCenter, QStringLiteral("PN"));
     painter.drawText(QRectF{-12.0, innerRadius - 1.0, 24.0, 12.0}, Qt::AlignCenter, QStringLiteral("Pd"));
@@ -310,7 +310,7 @@ void CanvasWidget::drawCrosshair(QPainter& painter) const {
     const double armLen = 48.0;
     const double pickboxHalf = 4.0;
 
-    const QColor crosshairColor = isPaperSpace()
+    const QColor crosshairColor = isOnLight()
         ? QColor{0x1e, 0x1f, 0x22}
         : QColor{0xe6, 0xeb, 0xf2};
     painter.setPen(QPen{crosshairColor, 1.0});

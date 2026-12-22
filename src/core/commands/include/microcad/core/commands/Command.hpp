@@ -265,6 +265,20 @@ private:
     model::DrawingUnits previousUnits_{};
 };
 
+/// WŁAŚCIWOŚCIRYS: replaces the description and the colours of the drawing.
+class SetProjectCommand final : public Command {
+public:
+    explicit SetProjectCommand(model::ProjectSettings project) noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::ProjectSettings newProject_;
+    model::ProjectSettings previousProject_{};
+};
+
 /// STANWARSTW: replaces the saved states of layers.
 class SetLayerStatesCommand final : public Command {
 public:

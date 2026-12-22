@@ -8,6 +8,7 @@
 #include <microcad/core/model/Ids.hpp>
 #include <microcad/core/model/LayerState.hpp>
 #include <microcad/core/model/Layout.hpp>
+#include <microcad/core/model/ProjectSettings.hpp>
 #include <microcad/core/model/Units.hpp>
 
 #include <cstddef>
@@ -113,6 +114,9 @@ public:
     [[nodiscard]] const DrawingUnits& units() const noexcept;
     /// Ignores units that are not valid.
     void setUnits(const DrawingUnits& units) noexcept;
+
+    [[nodiscard]] const ProjectSettings& project() const noexcept;
+    void setProject(ProjectSettings project) noexcept;
 
     // Text styles, kept like the dimension styles below. A dimension style
     // has a copy of the text style it uses.
@@ -265,6 +269,7 @@ private:
     std::vector<Linetype> linetypes_{};
     LineSettings lineSettings_{};
     DrawingUnits units_{};
+    ProjectSettings project_{};
     TextStyles textStyles_{};
     TableStyles tableStyles_{};
     DimensionStyles dimensionStyles_{};

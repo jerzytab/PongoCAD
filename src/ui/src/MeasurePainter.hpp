@@ -8,6 +8,7 @@
 #include <functional>
 #include <span>
 
+class QColor;
 class QPainter;
 
 namespace microcad::ui {
@@ -20,7 +21,7 @@ void drawMeasures(
     std::span<const tools::PreviewMeasure> measures,
     const std::function<QPointF(const core::geometry::Vec2&)>& toScreen,
     const QRectF& view,
-    bool onPaper
+    const QColor& background
 );
 
 } // namespace microcad::ui

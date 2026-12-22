@@ -1,5 +1,6 @@
 #include "MeasurePainter.hpp"
 
+#include <microcad/ui/CanvasColors.hpp>
 #include <microcad/ui/Theme.hpp>
 
 #include <QFont>
@@ -55,11 +56,12 @@ std::optional<QLineF> clipped(const QLineF& line, const QRectF& view) {
 
 class MeasurePainter {
 public:
-    MeasurePainter(QPainter& painter, const QRectF& view, bool onPaper) : painter_{painter}, view_{view} {
+    MeasurePainter(QPainter& painter, const QRectF& view, const QColor& background) : painter_{painter}, view_{view} {
         QFont font{QStringLiteral("Segoe UI")};
         font.setPixelSize(14);
         painter_.setFont(font);
-        background_ = onPaper ? QColor{Qt::white} : CadPalette::kCanvasBg;
+        background_ = background;
+        const bool onPaper = isLight(background);
         grey_ = onPaper ? QColor{0x55, 0x58, 0x5e} : QColor{0xc4, 0xc7, 0xcc};
         orange_ = onPaper ? QColor{0xb8, 0x6a, 0x00} : QColor{0xf0, 0xa0, 0x30};
     }
@@ -186,10 +188,10 @@ void drawMeasures(
     std::span<const PreviewMeasure> measures,
     const std::function<QPointF(const core::geometry::Vec2&)>& toScreen,
     const QRectF& view,
-    bool onPaper
+    const QColor& background
 ) {
     painter.save();
-    MeasurePainter out{painter, view, onPaper};
+    MeasurePainter out{painter, view, background};
     // On the screen Y runs down.
     const auto way = [](const core::geometry::Vec2& v) { return QPointF{v.x, -v.y}; };
     for (const auto& m : measures) {

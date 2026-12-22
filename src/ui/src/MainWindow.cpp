@@ -891,6 +891,7 @@ void MainWindow::setupCentralWorkspace() {
 
     canvasWidget_ = new CanvasWidget{drawingPageWidget_};
     canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
+    canvasWidget_->setDefaultColors(DefaultCanvasColors::load());
     connect(
         canvasWidget_,
         &CanvasWidget::cursorWorldPositionChanged,
@@ -1334,6 +1335,7 @@ void MainWindow::registerCommandHandlers() {
     on("PACZKA", [this] { makePackage(); });
     on("MARKETPLACE", [this] { openMarketplace(); });
     on("JEDN", [this] { openUnitsDialog(); });
+    on("WŁAŚCIWOŚCIRYS", [this] { openProjectDialog(); });
     on("RODZAJLINII", [this] { openLinetypeDialog(false); });
     on("SKALARL", [this] { openLinetypeDialog(true); });
     on("SZERLINII", [this] {
