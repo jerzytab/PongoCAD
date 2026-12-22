@@ -1,10 +1,15 @@
 #pragma once
 
+#include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/model/Document.hpp>
 
 #include <utility>
+#include <vector>
 
 namespace microcad::core::commands::detail {
+
+/// The polyline beside `path`: to the left when `distance` is positive.
+[[nodiscard]] std::vector<geometry::Polyline> beside(const geometry::Polyline& path, double distance);
 
 /// The objects a sign turns into, in a drawing of their own for PasteCommand.
 /// What the block has on layer "0" goes to the layer of the insert, or the

@@ -7,6 +7,7 @@
 #include <microcad/core/commands/LineText.hpp>
 #include <microcad/core/commands/Paste.hpp>
 #include <microcad/core/commands/Signs.hpp>
+#include <microcad/core/commands/WidePipes.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
@@ -221,8 +222,8 @@ protected:
 class SignTool final : public PolylineTool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::DrawSign; }
-    [[nodiscard]] bool wantsText() const noexcept override { return typing_; }
-    [[nodiscard]] bool acquiresPoints() const noexcept override { return !typing_; }
+    [[nodiscard]] bool wantsText() const noexcept override { return typing_ != Typing::Nothing; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return typing_ == Typing::Nothing; }
 
     void start(ToolHost& host) override {
         source_ = host.settings().insertSource;
@@ -236,7 +237,7 @@ public:
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        if (!typing_) {
+        if (typing_ == Typing::Nothing) {
             PolylineTool::onPoint(host, point);
         }
     }
@@ -244,8 +245,13 @@ public:
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         const auto text = core::commands::signTextOf(*source_->drawing);
         if (points_.empty() && text && (keyword == "O" || keyword == "OPIS")) {
-            typing_ = true;
+            typing_ = Typing::Text;
             host.prompt(std::format("ZNAK Wpisz opis <{}>:", *text));
+            return true;
+        }
+        if (points_.empty() && takesSize() && (keyword == "S" || keyword == "SREDNICA" || keyword == "ŚREDNICA")) {
+            typing_ = Typing::Size;
+            host.prompt("ZNAK Wpisz średnicę w milimetrach lub wysokość/szerokość kanału, 0 usuwa <bez zmian>:");
             return true;
         }
         return PolylineTool::onKeyword(host, keyword);
@@ -254,20 +260,24 @@ public:
     /// The signs that follow get this text as well.
     void onText(ToolHost& host, std::string_view line) override {
         const std::string text{line.substr(std::min(line.find_first_not_of(' '), line.size()))};
+        if (typing_ == Typing::Size) {
+            onSize(host, text);
+            return;
+        }
         if (!text.empty() && !core::commands::isValidLineText(text)) {
             host.prompt("ZNAK Opis może mieć najwyżej 100 znaków. Wpisz opis:");
             return;
         }
         if (!text.empty()) {
-            source_->drawing = std::make_shared<const core::model::Document>(core::commands::signWithText(*source_->drawing, text));
+            setText(text);
         }
-        typing_ = false;
+        typing_ = Typing::Nothing;
         ask(host, *core::commands::signBlock(*source_->drawing));
     }
 
     void finish(ToolHost& host) override {
-        if (typing_) {
-            onText(host, {}); // keep the text
+        if (typing_ != Typing::Nothing) {
+            onText(host, {}); // no change
         } else if (outline_ && points_.size() == 2) {
             host.prompt("ZNAK Obrys potrzebuje co najmniej trzech punktów. Określ następny punkt:");
         } else if (outline_ && points_.size() > 2) {
@@ -278,7 +288,7 @@ public:
     }
 
     void cancel(ToolHost& host) override {
-        typing_ = false;
+        typing_ = Typing::Nothing;
         if (outline_ && points_.size() == 2) {
             points_.clear();
         }
@@ -295,12 +305,21 @@ public:
         if (outline_ && points_.size() > 1) {
             out.shapes.push_back(PreviewShape{geo::LineSegment{target, points_.front()}, PreviewStyle::Guide});
         }
+        if (isWide() && !points_.empty()) {
+            auto path = points_;
+            path.push_back(target);
+            for (auto& edge : core::commands::pipeEdges(polylineThrough(path, false), width_)) {
+                out.shapes.push_back(PreviewShape{std::move(edge), PreviewStyle::Rubber});
+            }
+        }
         return out;
     }
 
 private:
     void place(ToolHost& host, geo::Polyline line) override {
-        auto objects = core::commands::signAlong(*source_->drawing, line, source_->scale, host.document());
+        auto objects = isWide()
+            ? core::commands::widePipeAlong(*source_->drawing, line, width_, source_->scale, host.document())
+            : core::commands::signAlong(*source_->drawing, line, source_->scale, host.document());
         if (!objects) {
             host.prompt(std::format("ZNAK {}", objects.error()));
         } else {
@@ -312,16 +331,50 @@ private:
         ask(host, *core::commands::signBlock(*source_->drawing));
     }
 
+    void setText(const std::string& text) {
+        source_->drawing = std::make_shared<const core::model::Document>(core::commands::signWithText(*source_->drawing, text));
+    }
+
+    [[nodiscard]] bool takesSize() const {
+        return source_->unitMillimetres > 0.0 && core::commands::widePipeFrom(*source_->drawing);
+    }
+
+    /// Drawn by its edges and not by its axis?
+    [[nodiscard]] bool isWide() const {
+        return width_ > 0.0 && width_ >= *core::commands::widePipeFrom(*source_->drawing) * source_->scale - geo::kDefaultEps;
+    }
+
+    /// The pipes that follow are this wide.
+    void onSize(ToolHost& host, const std::string& line) {
+        if (!line.empty()) {
+            const auto size = core::commands::parsePipeSize(line);
+            const auto text = size ? core::commands::withPipeSize(*core::commands::signTextOf(*source_->drawing), *size) : std::string{};
+            if (!core::commands::isValidLineText(text)) {
+                host.prompt("ZNAK Podaj liczbę całkowitą, na przykład 1000, albo dwie, na przykład 800/1200:");
+                return;
+            }
+            setText(text);
+            width_ = size->width / source_->unitMillimetres;
+            if (width_ > 0.0) {
+                host.prompt(isWide() ? "ZNAK Narysują się obie krawędzie przewodu." : "ZNAK Przy tej skali mapy narysuje się oś przewodu.");
+            }
+        }
+        typing_ = Typing::Nothing;
+        ask(host, *core::commands::signBlock(*source_->drawing));
+    }
+
     void ask(ToolHost& host, const core::model::BlockDefinition& block) const {
         host.prompt(std::format(
             "ZNAK \"{}\": określ punkt początkowy {}{} <koniec>:", block.name, outline_ ? "obrysu (Enter go zamknie)" : "linii",
-            core::commands::signTextOf(*source_->drawing) ? " lub [Opis (O)]" : ""
+            takesSize() ? " lub [Opis (O)/Średnica (S)]" : core::commands::signTextOf(*source_->drawing) ? " lub [Opis (O)]" : ""
         ));
     }
 
     std::optional<InsertSource> source_;
     bool outline_{false};
-    bool typing_{false}; ///< the text of the sign
+    enum class Typing { Nothing, Text, Size };
+    Typing typing_{Typing::Nothing};
+    double width_{0.0}; ///< of a pipe, in drawing units; 0: not given
 };
 
 class SplineTool final : public Tool {

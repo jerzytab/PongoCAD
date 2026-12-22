@@ -126,6 +126,7 @@ struct InsertSource {
     /// One insert, on the layer it belongs to; "0" stands for the current one.
     std::shared_ptr<const core::model::Document> drawing;
     double scale{1.0}; ///< on top of ToolSettings::insertScaleX and Y
+    double unitMillimetres{0.0}; ///< length of a drawing unit in the terrain, for map signs; 0 otherwise
 };
 
 struct ToolSettings {

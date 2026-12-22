@@ -205,13 +205,15 @@ void MainWindow::insertSymbol(const package::Package& from, core::model::EntityI
     }
     canvasWidget_->cancelActiveTool();
     auto& settings = canvasWidget_->toolSettings();
+    const bool onSheet = document_.currentSpace() != core::model::SpaceId::model();
     settings.insertSource = tools::InsertSource{
         std::make_shared<const core::model::Document>(core::commands::copyOfObjects(from.drawing, std::array{symbol})),
         package::symbolScale(from, document_.units(), {
             .mapScale = libraryPanel_->mapScale(),
             .unitMillimetres = libraryPanel_->unitMillimetres(),
-            .onSheet = document_.currentSpace() != core::model::SpaceId::model(),
+            .onSheet = onSheet,
         }),
+        !from.mapSigns ? 0.0 : onSheet ? libraryPanel_->mapScale() : libraryPanel_->unitMillimetres(),
     };
     settings.insertScaleX = settings.insertScaleY = 1.0;
     settings.insertRotation = 0.0;

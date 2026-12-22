@@ -6,6 +6,7 @@ add_library(microcad_core_commands STATIC
     src/LineText.cpp
     src/Openings.cpp
     src/SignObjects.hpp
+    src/WidePipes.cpp
     src/Signs.cpp
     src/Slopes.cpp
 )

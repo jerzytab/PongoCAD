@@ -63,21 +63,6 @@ geo::Vec2 middleOf(const geo::Polyline& outline) {
     return best;
 }
 
-/// The polyline beside `path`: to the left when `distance` is positive.
-std::vector<geo::Polyline> beside(const geo::Polyline& path, double distance) {
-    for (std::size_t i = 0; i < path.segmentCount(); ++i) {
-        const auto a = path.vertices[i].position;
-        const auto b = path.vertices[(i + 1) % path.vertices.size()].position;
-        if (geo::areClose(a, b)) {
-            continue;
-        }
-        const auto along = b - a;
-        const auto left = geo::Vec2{-along.y, along.x} * (distance > 0.0 ? 1e-3 : -1e-3);
-        return geo::offsetPolyline(path, std::abs(distance), (a + b) / 2.0 + left);
-    }
-    return {};
-}
-
 /// A small part at the first corner of the sample as it stands in the corner of
 /// `path` between two sides; it leans with them when they are not square.
 geo::Polyline inCorner(const geo::Polyline& part, const geo::Vec2& from, const geo::Vec2& corner, const geo::Vec2& u, const geo::Vec2& v) {
@@ -132,6 +117,20 @@ void addCorners(
 
 } // namespace
 
+std::vector<geo::Polyline> detail::beside(const geo::Polyline& path, double distance) {
+    for (std::size_t i = 0; i < path.segmentCount(); ++i) {
+        const auto a = path.vertices[i].position;
+        const auto b = path.vertices[(i + 1) % path.vertices.size()].position;
+        if (geo::areClose(a, b)) {
+            continue;
+        }
+        const auto along = b - a;
+        const auto left = geo::Vec2{-along.y, along.x} * (distance > 0.0 ? 1e-3 : -1e-3);
+        return geo::offsetPolyline(path, std::abs(distance), (a + b) / 2.0 + left);
+    }
+    return {};
+}
+
 model::BlockPtr signBlock(const model::Document& sign) {
     if (sign.entities().empty()) {
         return nullptr;
@@ -185,7 +184,7 @@ std::expected<model::Document, std::string> signAlong(
             } else {
                 distance = other->vertices.front().position.y - block->base.y;
             }
-            for (auto& parallel : geo::isZero(distance) ? std::vector{line} : beside(line, distance * scale)) {
+            for (auto& parallel : geo::isZero(distance) ? std::vector{line} : detail::beside(line, distance * scale)) {
                 add(part, std::move(parallel));
             }
         } else if (!outline) {

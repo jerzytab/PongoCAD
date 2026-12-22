@@ -361,3 +361,29 @@ TEST_CASE("Gate sign from the library is placed in a fence", "[ui][library][open
     REQUIRE(drawing.blocks().size() == 1);
     CHECK(drawing.blocks()[0]->name == "OTOB brama 1");
 }
+
+TEST_CASE("Wide pipe from the library measures its diameter in the terrain", "[ui][library][pipes]") {
+    Desk desk;
+    model::Document made;
+    const auto water = made.defineLinetype("w", "", geo::LinePattern{.dashes = {46.0, -4.0}, .marks = {{.at = 48.0, .text = "w", .height = 1.5}}});
+    model::Entity line;
+    line.geometry = geo::Polyline{{{{0, 0}, 0.0}, {{60, 0}, 0.0}}, false};
+    line.layerId = model::LayerId{1};
+    line.linetype = water;
+    model::BlockTraits traits;
+    traits.sign = model::SignKind::Line;
+    made.addEntity(model::Insert{model::makeBlock("SUWP w", {}, {line}, traits), {}, 1.0, 1.0, {}}, model::LayerId{1});
+    auto packed = sample();
+    packed.drawing = package::drawingOfBlocks(made, std::array<std::string, 1>{"SUWP w"});
+    desk.add(packed);
+    desk.click(0);
+    REQUIRE(desk.canvas->activeDrawTool() == ToolKind::DrawSign);
+    for (const char* input : {"S", "1200", "0,0", "20,0"}) {
+        CHECK(desk.canvas->submitToolInput(QString::fromLatin1(input)));
+    }
+    desk.canvas->finishActiveTool();
+    const auto drawing = desk.saved();
+    REQUIRE(drawing.entityCount() == 3);
+    const auto& edge = std::get<geo::Polyline>(drawing.entities()[0].geometry).vertices;
+    CHECK(geo::isClose(std::abs(edge.front().position.y), 0.6)); // metres
+}
