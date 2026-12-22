@@ -17,7 +17,7 @@ namespace microcad::core::commands {
 [[nodiscard]] model::Document copyOfObjects(const model::Document& source, std::span<const model::EntityId> ids);
 
 /// The box of all objects of the drawing's model, hidden ones too.
-[[nodiscard]] geometry::BoundingBox objectBounds(const model::Document& objects) noexcept;
+[[nodiscard]] geometry::BoundingBox objectBounds(const model::Document& objects);
 
 /// The same objects made into one insert of a new block, based at `base`.
 [[nodiscard]] model::Document asOneBlock(const model::Document& objects, const geometry::Vec2& base, std::string name);

@@ -8,7 +8,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"LINIA", "L", "LINE", "LINIA (L)"},
     {"PLINIA", "PL", "PLINE", "PLINIA (PL)", {"POLYLINE"}},
     {"PROSTA", "XL", "XLINE", "PROSTA (XL)"},
-    {"PROMIEŃ", "RAY", "RAY", "PROMIEŃ (RAY)"},
+    {"PÓŁPROSTA", "RAY", "RAY", "PÓŁPROSTA (RAY)", {"PROMIEŃ"}},
     {"WIELOBOK", "POL", "POLYGON", "WIELOBOK (POL)"},
     {"PROSTOKĄT", "REC", "RECTANG", "PROSTOKĄT (REC)"},
     {"ŁUK", "A", "ARC", "ŁUK (A)"},

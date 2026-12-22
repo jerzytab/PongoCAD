@@ -18,6 +18,8 @@ namespace microcad::tools {
 enum class ToolKind {
     None,
     Line,
+    ConstructionLine, ///< PROSTA
+    Ray,              ///< PÓŁPROSTA
     Polyline,
     Rectangle,
     Polygon,

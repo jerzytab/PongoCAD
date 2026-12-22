@@ -269,6 +269,10 @@ void EntityPainter::drawShape(
             using T = std::decay_t<decltype(item)>;
             if constexpr (std::is_same_v<T, core::geometry::LineSegment>) {
                 painter.drawLine(worldToScreen(item.start), worldToScreen(item.end));
+            } else if constexpr (std::is_same_v<T, core::geometry::ConstructionLine>) {
+                if (const auto part = item.within(visible_.inflated(view_.pixelsToWorld(8.0)))) {
+                    painter.drawLine(worldToScreen(part->start), worldToScreen(part->end));
+                }
             } else if constexpr (std::is_same_v<T, core::geometry::Circle>) {
                 const QPointF centerScreen = worldToScreen(item.center);
                 const double rPx = item.radius * view_.pixelsPerUnit();
@@ -404,6 +408,14 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity, c
         using T = std::decay_t<decltype(item)>;
         if constexpr (std::is_same_v<T, geo::LineSegment>) {
             dash(std::array{item.start, item.end});
+        } else if constexpr (std::is_same_v<T, geo::ConstructionLine>) {
+            if (const auto part = item.within(visible_.inflated(view_.pixelsToWorld(8.0)))) {
+                // From a whole number of patterns off the base, so that the
+                // dashes stay put when the view moves.
+                const double length = geo::patternLength(linetype.pattern) * scale;
+                const double from = std::floor(item.along(part->start) / length) * length;
+                dash(std::array{item.pointAt(from), part->end});
+            }
         } else if constexpr (std::is_same_v<T, geo::Circle>) {
             dash(flattened(geo::Arc{item.center, item.radius, {}, {}}, ppu, true));
         } else if constexpr (std::is_same_v<T, geo::Arc> || std::is_same_v<T, geo::Ellipse>

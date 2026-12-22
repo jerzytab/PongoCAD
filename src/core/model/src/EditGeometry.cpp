@@ -104,7 +104,8 @@ struct Segment {
 };
 
 // Ellipses and splines have no Path: they are cut by parameter instead.
-using Primitive = std::variant<geo::LineSegment, geo::Arc, geo::Circle, geo::Ellipse, geo::Spline>;
+using Primitive = std::variant<geo::LineSegment, geo::Arc, geo::Circle, geo::Ellipse, geo::Spline,
+                               geo::ConstructionLine>;
 
 Primitive primitiveOf(const Segment& seg) {
     if (!seg.isArc()) {
@@ -242,6 +243,7 @@ Shape shapeOf(const EntityGeometry& geometry) {
             [](const geo::Table&) { return Shape{}; },
             [](const geo::Hatch&) { return Shape{}; },
             [](const geo::Region&) { return Shape{}; },
+            [](const geo::ConstructionLine&) { return Shape{}; },
             [](const geo::Spline&) { return Shape{}; },
             [](const Insert&) { return Shape{}; },
             [](const SheetView&) { return Shape{}; },
@@ -309,6 +311,9 @@ std::vector<Primitive> primitivesOf(const EntityGeometry& geometry) {
     if (const auto* ellipse = std::get_if<geo::Ellipse>(&geometry)) {
         return {*ellipse};
     }
+    if (const auto* line = std::get_if<geo::ConstructionLine>(&geometry)) {
+        return {*line};
+    }
     if (const auto* spline = std::get_if<geo::Spline>(&geometry)) {
         return {*spline};
     }
@@ -335,6 +340,18 @@ std::vector<Vec2> intersectSpline(const T& other, const geo::Spline& spline) {
 }
 
 std::vector<Vec2> intersect(const Primitive& first, const Primitive& second) {
+    const auto* endless = std::get_if<geo::ConstructionLine>(&first);
+    const auto* other = std::get_if<geo::ConstructionLine>(&second);
+    if (endless != nullptr && other != nullptr) {
+        const auto p = geo::intersect(*endless, *other);
+        return p ? std::vector{*p} : std::vector<Vec2>{};
+    }
+    if (endless != nullptr || other != nullptr) {
+        const auto& curve = endless != nullptr ? second : first;
+        const auto box = std::visit([](const auto& g) { return g.boundingBox(); }, curve);
+        const auto part = (endless != nullptr ? endless : other)->near(box);
+        return part ? intersect(*part, curve) : std::vector<Vec2>{};
+    }
     return std::visit(
         Overloaded{
             [](const geo::LineSegment& a, const geo::LineSegment& b) { return geo::intersectSegments(a, b); },
@@ -353,6 +370,12 @@ std::vector<Vec2> intersect(const Primitive& first, const Primitive& second) {
             [](const geo::Circle& a, const geo::Ellipse& b) { return geo::intersectCircleEllipse(a, b); },
             [](const geo::Ellipse& a, const geo::Circle& b) { return geo::intersectCircleEllipse(b, a); },
             [](const geo::Ellipse& a, const geo::Ellipse& b) { return geo::intersectEllipseEllipse(a, b); },
+            // Seen to above.
+            [](const geo::ConstructionLine&, const auto&) { return std::vector<Vec2>{}; },
+            [](const auto&, const geo::ConstructionLine&) { return std::vector<Vec2>{}; },
+            [](const geo::ConstructionLine&, const geo::ConstructionLine&) { return std::vector<Vec2>{}; },
+            [](const geo::ConstructionLine&, const geo::Spline&) { return std::vector<Vec2>{}; },
+            [](const geo::Spline&, const geo::ConstructionLine&) { return std::vector<Vec2>{}; },
             [](const auto& a, const geo::Spline& b) { return intersectSpline(a, b); },
             [](const geo::Spline& a, const auto& b) { return intersectSpline(b, a); },
             [](const geo::Spline& a, const geo::Spline& b) { return geo::intersectSplineSpline(a, b); },
@@ -390,6 +413,11 @@ std::vector<Vec2> intersectCarrier(const Segment& seg, const Primitive& other) {
             [&](const geo::Circle& circle) { return geo::intersectLineCircle(seg.a, seg.b, circle); },
             [&](const geo::Ellipse& ellipse) { return geo::intersectLineEllipse(seg.a, seg.b, ellipse); },
             [&](const geo::Spline& spline) { return geo::intersectLineSpline(seg.a, seg.b, spline); },
+            [&](const geo::ConstructionLine& line) {
+                const auto hit = geo::intersectInfiniteLines(seg.a, seg.b, line.base, line.pointAt(1.0));
+                return hit && line.distanceToPoint(*hit) <= kLengthEps * (1.0 + line.base.distanceTo(*hit))
+                    ? std::vector<Vec2>{*hit} : std::vector<Vec2>{};
+            },
         },
         other
     );
@@ -450,13 +478,14 @@ std::expected<std::vector<Stretch>, EditError> stretchesAfterTrim(
     double size,
     bool closed,
     const std::vector<double>& cuts,
-    double picked
+    double picked,
+    double start = 0.0
 ) {
     if (!closed) {
         std::optional<double> lower;
         std::optional<double> upper;
         for (const double s : cuts) {
-            if (s <= kParamEps || s >= size - kParamEps) {
+            if (s <= start + kParamEps || s >= size - kParamEps) {
                 continue; // a cutter touching an end cuts nothing
             }
             if (s < picked) {
@@ -470,7 +499,7 @@ std::expected<std::vector<Stretch>, EditError> stretchesAfterTrim(
         }
         std::vector<Stretch> left;
         if (lower) {
-            left.push_back({0.0, *lower});
+            left.push_back({start, *lower});
         }
         if (upper) {
             left.push_back({*upper, size});
@@ -498,7 +527,9 @@ std::expected<std::vector<Stretch>, EditError> stretchesAfterTrim(
 }
 
 /// What BREAK leaves between two picks (one and the same: a split there).
-std::expected<std::vector<Stretch>, EditError> stretchesAfterBreak(double size, bool closed, double first, double second) {
+std::expected<std::vector<Stretch>, EditError> stretchesAfterBreak(
+    double size, bool closed, double first, double second, double start = 0.0
+) {
     const bool samePoint = std::abs(first - second) <= kParamEps;
     if (closed) {
         if (samePoint) {
@@ -506,10 +537,54 @@ std::expected<std::vector<Stretch>, EditError> stretchesAfterBreak(double size, 
         }
         return std::vector{Stretch{second, first}};
     }
-    if (samePoint && (first <= kParamEps || first >= size - kParamEps)) {
+    if (samePoint && (first <= start + kParamEps || first >= size - kParamEps)) {
         return fail("Punkt przerwania leży na końcu obiektu.");
     }
-    return std::vector{Stretch{0.0, std::min(first, second)}, Stretch{std::max(first, second), size}};
+    return std::vector{Stretch{start, std::min(first, second)}, Stretch{std::max(first, second), size}};
+}
+
+// Construction lines are cut by the distance from their base.
+
+std::vector<double> cutParams(const geo::ConstructionLine& line, std::span<const EntityGeometry> cutters) {
+    std::vector<double> params;
+    for (const auto& cutter : primitivesOf(cutters)) {
+        for (const auto& hit : intersect(line, cutter)) {
+            params.push_back(line.along(hit));
+        }
+    }
+    return tidied(std::move(params));
+}
+
+constexpr double kEndless = std::numeric_limits<double>::infinity();
+
+double startOf(const geo::ConstructionLine& line) {
+    return line.ray ? 0.0 : -kEndless;
+}
+
+/// The part between two distances from the base, either of which may be endless.
+EntityGeometry partOf(const geo::ConstructionLine& line, double from, double to) {
+    const bool endlessBack = !std::isfinite(from);
+    const bool endlessAhead = !std::isfinite(to);
+    if (endlessBack && endlessAhead) {
+        return line;
+    }
+    if (endlessBack) {
+        return geo::ConstructionLine{line.pointAt(to), -line.direction, true};
+    }
+    if (endlessAhead) {
+        return geo::ConstructionLine{line.pointAt(from), line.direction, true};
+    }
+    return geo::LineSegment{line.pointAt(from), line.pointAt(to)};
+}
+
+std::vector<EntityGeometry> piecesOf(const geo::ConstructionLine& line, const std::vector<Stretch>& stretches) {
+    std::vector<EntityGeometry> out;
+    for (const auto& [from, to] : stretches) {
+        if (to - from > kLengthEps) {
+            out.push_back(partOf(line, from, to));
+        }
+    }
+    return out;
 }
 
 // Splines are cut over 0..1, whatever their knots.
@@ -617,6 +692,11 @@ std::expected<std::vector<EntityGeometry>, EditError> trimGeometry(
     std::span<const EntityGeometry> cutters,
     const Vec2& pick
 ) {
+    if (const auto* line = std::get_if<geo::ConstructionLine>(&target)) {
+        const double at = std::max(line->along(pick), startOf(*line));
+        return stretchesAfterTrim(kEndless, false, cutParams(*line, cutters), at, startOf(*line))
+            .transform([&](const auto& left) { return piecesOf(*line, left); });
+    }
     if (const auto* spline = std::get_if<geo::Spline>(&target)) {
         return stretchesAfterTrim(1.0, spline->closed, cutParams(*spline, cutters), fractionAt(*spline, pick))
             .transform([&](const auto& left) { return piecesOf(*spline, left); });
@@ -698,6 +778,22 @@ std::expected<EntityGeometry, EditError> extendSpline(
     return std::move(*longer);
 }
 
+/// A ray goes on backwards; the other way it has no end.
+std::expected<EntityGeometry, EditError> extendRay(
+    const geo::ConstructionLine& line, std::span<const EntityGeometry> boundaries
+) {
+    if (!line.ray) {
+        return fail("Prosta nie ma końca, który można wydłużyć.");
+    }
+    const geo::ConstructionLine behind{line.base, -line.direction, true};
+    for (const double s : cutParams(behind, boundaries)) {
+        if (s > kLengthEps) {
+            return geo::ConstructionLine{behind.pointAt(s), line.direction, true};
+        }
+    }
+    return fail("W tym kierunku nie ma krawędzi, do której można wydłużyć.");
+}
+
 std::expected<EntityGeometry, EditError> extendEllipse(
     const geo::Ellipse& ellipse, std::span<const EntityGeometry> boundaries, bool atStart
 ) {
@@ -730,6 +826,9 @@ std::expected<EntityGeometry, EditError> extendGeometry(
     std::span<const EntityGeometry> boundaries,
     const Vec2& pick
 ) {
+    if (const auto* line = std::get_if<geo::ConstructionLine>(&target)) {
+        return extendRay(*line, boundaries);
+    }
     if (const auto* spline = std::get_if<geo::Spline>(&target); spline != nullptr && !spline->closed) {
         return extendSpline(*spline, boundaries, fractionAt(*spline, pick) < 0.5);
     }
@@ -786,7 +885,11 @@ std::expected<std::vector<EntityGeometry>, EditError> breakGeometry(
     const Vec2& second
 ) {
     std::expected<std::vector<EntityGeometry>, EditError> pieces;
-    if (const auto* spline = std::get_if<geo::Spline>(&target)) {
+    if (const auto* line = std::get_if<geo::ConstructionLine>(&target)) {
+        const double from = startOf(*line);
+        pieces = stretchesAfterBreak(kEndless, false, std::max(line->along(first), from), std::max(line->along(second), from), from)
+                     .transform([&](const auto& left) { return piecesOf(*line, left); });
+    } else if (const auto* spline = std::get_if<geo::Spline>(&target)) {
         pieces = stretchesAfterBreak(1.0, spline->closed, fractionAt(*spline, first), fractionAt(*spline, second))
                      .transform([&](const auto& left) { return piecesOf(*spline, left); });
     } else if (const auto* ellipse = std::get_if<geo::Ellipse>(&target)) {
@@ -1445,6 +1548,90 @@ std::expected<CurveCornerEdit, EditError> filletTracks(
 
 } // namespace
 
+namespace {
+
+/// Works out a corner with lines in place of the construction lines, long
+/// enough for it, and gives back what is left of these.
+template <typename MakeCorner>
+std::expected<CurveCornerEdit, EditError> cornerWithEndless(
+    const EntityGeometry& first,
+    const Vec2& firstPick,
+    const EntityGeometry& second,
+    const Vec2& secondPick,
+    double size,
+    MakeCorner makeCorner
+) {
+    const auto lineOf = [](const EntityGeometry& g) -> std::optional<geo::ConstructionLine> {
+        if (const auto* line = std::get_if<geo::ConstructionLine>(&g)) {
+            return *line;
+        }
+        const auto* segment = std::get_if<geo::LineSegment>(&g);
+        return segment != nullptr ? geo::ConstructionLine::through(segment->start, segment->end) : std::nullopt;
+    };
+    double reach = firstPick.distanceTo(secondPick) + size + 1.0;
+    const auto a = lineOf(first);
+    const auto b = lineOf(second);
+    if (a && b) {
+        const auto p = geo::intersectInfiniteLines(a->base, a->pointAt(1.0), b->base, b->pointAt(1.0));
+        if (!p) {
+            return fail("Linie są równoległe.");
+        }
+        // In a sharp corner an arc lies far from it.
+        reach += p->distanceTo(firstPick) + p->distanceTo(secondPick)
+            + 4.0 * size / std::abs(a->direction.cross(b->direction));
+    } else {
+        const auto box = searchBounds(a ? second : first);
+        reach += box.min.distanceTo(box.max) + box.center().distanceTo(a ? firstPick : secondPick);
+    }
+    reach *= 4.0;
+
+    struct StandIn {
+        const geo::ConstructionLine* line{nullptr};
+        double from{};
+        double to{};
+        EntityGeometry geometry{};
+    };
+    const auto standIn = [&](const EntityGeometry& g, const Vec2& pick) {
+        StandIn out{std::get_if<geo::ConstructionLine>(&g), 0.0, 0.0, g};
+        if (out.line != nullptr) {
+            const double at = std::max(out.line->along(pick), startOf(*out.line));
+            out.from = std::max(at - reach, startOf(*out.line));
+            out.to = at + reach;
+            out.geometry = geo::LineSegment{out.line->pointAt(out.from), out.line->pointAt(out.to)};
+        }
+        return out;
+    };
+    const auto one = standIn(first, firstPick);
+    const auto two = standIn(second, secondPick);
+    auto corner = makeCorner(one.geometry, two.geometry);
+    if (!corner) {
+        return corner;
+    }
+    const auto giveBack = [&](const StandIn& in, EntityGeometry& g) {
+        const auto* left = std::get_if<geo::LineSegment>(&g);
+        if (in.line == nullptr || left == nullptr) {
+            return;
+        }
+        double from = in.line->along(left->start);
+        double to = in.line->along(left->end);
+        if (from > to) {
+            std::swap(from, to);
+        }
+        const double near = 1e-9 * reach;
+        const bool cutBehind = from > in.from + near || in.line->ray;
+        g = partOf(*in.line, cutBehind ? from : -kEndless, to < in.to - near ? to : kEndless);
+    };
+    giveBack(one, corner->first);
+    giveBack(two, corner->second);
+    return corner;
+}
+
+bool isEndless(const EntityGeometry& g) {
+    return std::holds_alternative<geo::ConstructionLine>(g);
+}
+
+} // namespace
+
 std::expected<CurveCornerEdit, EditError> filletCurves(
     const EntityGeometry& first,
     const Vec2& firstPick,
@@ -1454,6 +1641,11 @@ std::expected<CurveCornerEdit, EditError> filletCurves(
 ) {
     if (radius < 0.0) {
         return fail("Promień nie może być ujemny.");
+    }
+    if (isEndless(first) || isEndless(second)) {
+        return cornerWithEndless(first, firstPick, second, secondPick, radius, [&](const auto& a, const auto& b) {
+            return filletCurves(a, firstPick, b, secondPick, radius);
+        });
     }
     const auto* l1 = std::get_if<geo::LineSegment>(&first);
     const auto* l2 = std::get_if<geo::LineSegment>(&second);
@@ -1549,6 +1741,12 @@ std::expected<CurveCornerEdit, EditError> chamferCurves(
     double firstDistance,
     double secondDistance
 ) {
+    if (isEndless(first) || isEndless(second)) {
+        const double size = std::max({firstDistance, secondDistance, 0.0});
+        return cornerWithEndless(first, firstPick, second, secondPick, size, [&](const auto& a, const auto& b) {
+            return chamferCurves(a, firstPick, b, secondPick, firstDistance, secondDistance);
+        });
+    }
     const auto* l1 = std::get_if<geo::LineSegment>(&first);
     const auto* l2 = std::get_if<geo::LineSegment>(&second);
     if (l1 != nullptr && l2 != nullptr) {

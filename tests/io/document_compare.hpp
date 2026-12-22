@@ -57,6 +57,8 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     && isClose(lhs.endPoint().y, rhs.endPoint().y, eps);
             } else if constexpr (std::is_same_v<T, core::geometry::Point>) {
                 return samePoint(lhs.position, rhs.position, eps);
+            } else if constexpr (std::is_same_v<T, core::geometry::ConstructionLine>) {
+                return samePoint(lhs.base, rhs.base, eps) && samePoint(lhs.direction, rhs.direction, eps) && lhs.ray == rhs.ray;
             } else if constexpr (std::is_same_v<T, core::geometry::Ellipse>) {
                 return samePoint(lhs.center, rhs.center, eps) && samePoint(lhs.majorAxis, rhs.majorAxis, eps)
                     && isClose(lhs.ratio, rhs.ratio, eps) && lhs.isFull() == rhs.isFull()
@@ -426,6 +428,8 @@ inline Document makeSampleDrawing() {
 
     doc.addEntity(combined(std::vector{Polyline::makeRectangle({200.0, 0.0}, {260.0, 40.0})}, std::vector{Polyline::makeRectangle({210.0, 10.0}, {220.0, 20.0})}, RegionOperation::Subtract), axes);
     doc.addEntity(regionWithin(Polyline::makeRectangle({300.0, 0.0}, {310.0, 10.0})));
+    doc.addEntity(core::geometry::ConstructionLine{{5.0, 5.0}, {0.6, 0.8}, false}, axes);
+    doc.addEntity(core::geometry::ConstructionLine{{1.0, 2.0}, {0.0, -1.0}, true});
     Hatch hatch;
     hatch.loops = {Polyline::makeRectangle({0.0, 0.0}, {60.0, 40.0}), poly};
     for (auto& v : hatch.loops[1].vertices) {

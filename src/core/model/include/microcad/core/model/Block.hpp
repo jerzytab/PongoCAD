@@ -21,6 +21,7 @@ struct BlockDefinition {
     std::vector<Entity> entities; ///< ids 1, 2... in draw order
     std::size_t partCount{0};     ///< objects drawn, with those of nested blocks
     std::size_t depth{1};         ///< 1 without nested blocks
+    bool endless{false};          ///< has construction lines, nested ones too
 
     /// Files may nest blocks so that a few lines draw billions of objects.
     [[nodiscard]] bool isTooLarge() const noexcept { return partCount > 1'000'000 || depth > 64; }

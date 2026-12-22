@@ -120,11 +120,19 @@ model::Document copyOfObjects(const model::Document& source, std::span<const mod
     return result;
 }
 
-geometry::BoundingBox objectBounds(const model::Document& objects) noexcept {
+geometry::BoundingBox objectBounds(const model::Document& objects) {
     geometry::BoundingBox box;
     for (const auto& entity : objects.entities()) {
         if (entity.space == model::SpaceId::model()) {
             box.expandToInclude(entity.boundingBox());
+        }
+    }
+    if (!box.isValid()) {
+        // Nothing but construction lines.
+        for (const auto& entity : objects.entities()) {
+            if (entity.space == model::SpaceId::model()) {
+                box.expandToInclude(model::computeGripPoints(entity.geometry).front());
+            }
         }
     }
     return box;

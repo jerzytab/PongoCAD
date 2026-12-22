@@ -19,7 +19,8 @@ using SimplePrimitive = std::variant<
     geometry::Circle,
     geometry::Arc,
     geometry::Ellipse,
-    geometry::Spline
+    geometry::Spline,
+    geometry::ConstructionLine
 >;
 
 void decomposeToPrimitives(
@@ -33,7 +34,8 @@ void decomposeToPrimitives(
                           std::is_same_v<T, geometry::Circle> ||
                           std::is_same_v<T, geometry::Arc> ||
                           std::is_same_v<T, geometry::Ellipse> ||
-                          std::is_same_v<T, geometry::Spline>) {
+                          std::is_same_v<T, geometry::Spline> ||
+                          std::is_same_v<T, geometry::ConstructionLine>) {
                 out.emplace_back(item);
             } else if constexpr (std::is_same_v<T, geometry::Region>) {
                 for (const auto& loop : item.loops) {
@@ -121,12 +123,27 @@ std::vector<geometry::Vec2> intersectPrimitives(
     const SimplePrimitive& a,
     const SimplePrimitive& b
 ) noexcept {
+    const auto* endless = std::get_if<geometry::ConstructionLine>(&a);
+    const auto* other = std::get_if<geometry::ConstructionLine>(&b);
+    if (endless != nullptr && other != nullptr) {
+        const auto p = geometry::intersect(*endless, *other);
+        return p ? std::vector{*p} : std::vector<geometry::Vec2>{};
+    }
+    if (endless != nullptr || other != nullptr) {
+        const auto& curve = endless != nullptr ? b : a;
+        const auto box = std::visit([](const auto& g) { return g.boundingBox(); }, curve);
+        const auto part = (endless != nullptr ? endless : other)->near(box);
+        return part ? intersectPrimitives(*part, curve) : std::vector<geometry::Vec2>{};
+    }
     return std::visit(
         [](const auto& pa, const auto& pb) -> std::vector<geometry::Vec2> {
             using TA = std::decay_t<decltype(pa)>;
             using TB = std::decay_t<decltype(pb)>;
 
-            if constexpr (std::is_same_v<TA, geometry::LineSegment> &&
+            if constexpr (std::is_same_v<TA, geometry::ConstructionLine> ||
+                          std::is_same_v<TB, geometry::ConstructionLine>) {
+                return {}; // seen to above
+            } else if constexpr (std::is_same_v<TA, geometry::LineSegment> &&
                           std::is_same_v<TB, geometry::LineSegment>) {
                 return geometry::intersectSegments(pa, pb);
             } else if constexpr (std::is_same_v<TA, geometry::LineSegment> &&
@@ -301,6 +318,19 @@ SnapResult SnapEngine::findBestSnap(
                         const double t = item.projectParameter(*referencePoint);
                         if (t >= -geometry::kDefaultEps && t <= 1.0 + geometry::kDefaultEps) {
                             const auto foot = item.pointAt(std::clamp(t, 0.0, 1.0));
+                            considerExact(SnapType::Perpendicular, foot, cursorWorld.distanceTo(foot));
+                        }
+                    }
+                } else if constexpr (std::is_same_v<T, geometry::ConstructionLine>) {
+                    // As in AutoCAD, the base is the middle of a line with no ends.
+                    const double toBase = cursorWorld.distanceTo(item.base);
+                    if (item.ray ? settings_.endpoint : settings_.midpoint) {
+                        considerExact(item.ray ? SnapType::Endpoint : SnapType::Midpoint, item.base, toBase);
+                    }
+                    if (settings_.perpendicular && referencePoint.has_value()) {
+                        const double at = item.along(*referencePoint);
+                        if (!item.ray || at >= -geometry::kDefaultEps) {
+                            const auto foot = item.pointAt(at);
                             considerExact(SnapType::Perpendicular, foot, cursorWorld.distanceTo(foot));
                         }
                     }
@@ -532,7 +562,7 @@ SnapResult SnapEngine::findBestSnap(
         if (settings_.intersection) {
             std::vector<SimplePrimitive> nearbyPrimitives;
             for (const auto* entity : visibleEntities) {
-                if (entity->boundingBox().inflated(apertureRadiusWorld).contains(cursorWorld)) {
+                if (model::searchBounds(entity->geometry).inflated(apertureRadiusWorld).contains(cursorWorld)) {
                     decomposeToPrimitives(entity->geometry, nearbyPrimitives);
                 }
             }

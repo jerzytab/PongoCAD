@@ -172,6 +172,8 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 return {{"type", "polyline"}, {"closed", g.closed}, {"vertices", verticesArray(g)}};
             } else if constexpr (std::is_same_v<T, geo::Point>) {
                 return {{"type", "point"}, {"position", point(g.position)}};
+            } else if constexpr (std::is_same_v<T, geo::ConstructionLine>) {
+                return {{"type", g.ray ? "ray" : "xline"}, {"base", point(g.base)}, {"direction", point(g.direction)}};
             } else if constexpr (std::is_same_v<T, geo::Ellipse>) {
                 return {
                     {"type", "ellipse"},
@@ -1263,6 +1265,16 @@ Result<model::EntityGeometry> readGeometry(
         if (!position) return std::unexpected{position.error()};
         return geo::Point{*position};
     }
+    if (type == QStringLiteral("xline") || type == QStringLiteral("ray")) {
+        auto base = readPoint(object, "base", where);
+        auto direction = readPoint(object, "direction", where);
+        if (!base) return std::unexpected{base.error()};
+        if (!direction) return std::unexpected{direction.error()};
+        if (direction->length() <= geo::kDefaultEps) {
+            return fail(QStringLiteral("%1: linia bez kierunku").arg(where));
+        }
+        return geo::ConstructionLine{*base, direction->normalized(), type == QStringLiteral("ray")};
+    }
     if (type == QStringLiteral("ellipse")) {
         auto ellipse = readEllipse(object, where);
         if (!ellipse) return std::unexpected{ellipse.error()};
@@ -1597,7 +1609,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     std::uint32_t needed = 14;
     const auto look = [&](const auto& entities) {
         for (const auto& entity : entities) {
-            if (std::holds_alternative<geo::Region>(entity.geometry)) {
+            if (std::holds_alternative<geo::ConstructionLine>(entity.geometry)) {
+                needed = std::max(needed, 17U);
+            } else if (std::holds_alternative<geo::Region>(entity.geometry)) {
                 needed = std::max(needed, 16U);
             } else if (const auto* hatch = std::get_if<geo::Hatch>(&entity.geometry); hatch != nullptr && hatch->gradient) {
                 needed = std::max(needed, 15U);

@@ -218,7 +218,11 @@ QPixmap CanvasWidget::blockPreview(const core::model::BlockPtr& block, const QSi
     whole.geometry = core::model::Insert{block, {}, 1.0, 1.0, {}};
     const auto shown = viewport_;
     viewport_.setScreenSize(QSizeF{size});
-    viewport_.fitBox(whole.boundingBox(), 6.0);
+    auto box = whole.boundingBox();
+    if (box.width() + box.height() <= core::geometry::kDefaultEps) {
+        box = box.inflated(50.0); // a point or a construction line
+    }
+    viewport_.fitBox(box, 6.0);
     QPainter painter{&pixmap};
     painter.setRenderHint(QPainter::Antialiasing, true);
     EntityPainter{*document_, viewport_, glyphs_}.draw(painter, whole);

@@ -100,7 +100,8 @@ void cutOut(std::vector<geo::Polyline>& loops, std::span<const geo::Polyline> fr
 } // namespace
 
 bool isBoundary(const EntityGeometry& geometry) {
-    return std::holds_alternative<geo::Region>(geometry) || boundaryCurve(geometry).has_value();
+    return std::holds_alternative<geo::Region>(geometry) || std::holds_alternative<geo::ConstructionLine>(geometry)
+        || boundaryCurve(geometry).has_value();
 }
 
 std::optional<geo::Polyline> boundaryCurve(
@@ -150,11 +151,33 @@ std::optional<geo::Polyline> boundaryCurve(
 
 namespace {
 
+/// Where an area between the objects can be: around them, and around the places
+/// where construction lines cross.
+geo::BoundingBox areaBounds(std::span<const Entity* const> entities) {
+    geo::BoundingBox box;
+    std::vector<const geo::ConstructionLine*> endless;
+    for (const auto* entity : entities) {
+        box.expandToInclude(entity->boundingBox());
+        if (const auto* line = std::get_if<geo::ConstructionLine>(&entity->geometry)) {
+            endless.push_back(line);
+            box.expandToInclude(line->base); // a ray may end inside an area
+        }
+    }
+    for (std::size_t i = 0; i < endless.size(); ++i) {
+        for (std::size_t j = i + 1; j < endless.size(); ++j) {
+            if (const auto p = geo::intersect(*endless[i], *endless[j])) {
+                box.expandToInclude(*p);
+            }
+        }
+    }
+    return box;
+}
+
 /// The curves of the objects. Ellipses and splines turn into arcs that only
 /// come close to them, so the ends of other curves lying on them are made
 /// vertices: otherwise a line trimmed to a spline would stop short of it.
 std::vector<geo::Polyline> boundaryCurves(
-    std::span<const Entity* const> entities, CurveDetail detail = CurveDetail::Drawing
+    std::span<const Entity* const> entities, const geo::BoundingBox& bounds, CurveDetail detail = CurveDetail::Drawing
 ) {
     constexpr double kTouch = 1e-6;
     std::vector<geo::Polyline> curves;
@@ -176,6 +199,12 @@ std::vector<geo::Polyline> boundaryCurves(
                     ends.push_back(v.position);
                 }
                 curves.push_back(loop);
+            }
+        } else if (const auto* line = std::get_if<geo::ConstructionLine>(&geometry)) {
+            // Beyond the bounds it encloses nothing.
+            if (const auto part = line->near(bounds)) {
+                ends.push_back(line->base);
+                curves.push_back(*boundaryCurve(*part));
             }
         } else if (auto curve = boundaryCurve(geometry)) {
             for (const auto& v : curve->vertices) {
@@ -205,7 +234,18 @@ std::vector<geo::Polyline> boundaryCurves(
 } // namespace
 
 std::optional<std::vector<geo::Polyline>> HatchBoundary::around(const geo::Vec2& point, std::size_t mostObjects) {
-    const auto extents = document_->computeExtents();
+    if (!extents_) {
+        extents_ = document_->computeExtents();
+        std::vector<const Entity*> endless;
+        for (const auto& entity : document_->entities()) {
+            if (std::holds_alternative<geo::ConstructionLine>(entity.geometry) && entity.space == document_->currentSpace()
+                && isShown(*document_, entity)) {
+                endless.push_back(&entity);
+            }
+        }
+        extents_->expandToInclude(areaBounds(endless));
+    }
+    const auto& extents = *extents_;
     if (!extents.contains(point)) {
         return std::nullopt;
     }
@@ -233,7 +273,7 @@ std::optional<std::vector<geo::Polyline>> HatchBoundary::around(const geo::Vec2&
                     frames.push_back(std::move(*frame));
                 }
             }
-            part.emplace(Part{box, geo::RegionFinder{boundaryCurves(shown)}, std::move(frames)});
+            part.emplace(Part{box, geo::RegionFinder{boundaryCurves(shown, box)}, std::move(frames)});
         }
 
         auto loops = part->finder.regionAt(point);
@@ -263,9 +303,8 @@ std::vector<const Entity*> listed(const Document& document, std::span<const Enti
 
 std::vector<geo::Polyline> outlinesOf(const Document& document, std::span<const EntityId> ids, bool hiddenToo) {
     std::deque<Entity> blockParts;
-    return geo::RegionFinder{
-        boundaryCurves(withBlocksOpened(listed(document, ids), document, blockParts, hiddenToo))
-    }.outlines();
+    const auto entities = withBlocksOpened(listed(document, ids), document, blockParts, hiddenToo);
+    return geo::RegionFinder{boundaryCurves(entities, areaBounds(entities))}.outlines();
 }
 
 std::vector<std::vector<geo::Polyline>> areasOf(
@@ -279,7 +318,7 @@ std::vector<std::vector<geo::Polyline>> areasOf(
             frames.push_back(std::move(*frame));
         }
     }
-    auto areas = geo::RegionFinder{boundaryCurves(entities, detail)}.areas();
+    auto areas = geo::RegionFinder{boundaryCurves(entities, areaBounds(entities), detail)}.areas();
     for (auto& loops : areas) {
         cutOut(loops, frames);
     }

@@ -82,6 +82,8 @@ std::optional<EntityGeometry> stretchGeometry(const EntityGeometry& geom, double
                 );
             } else if constexpr (std::is_same_v<T, geo::Ellipse> || std::is_same_v<T, geo::Polyline>) {
                 return stretched(item, stretch);
+            } else if constexpr (std::is_same_v<T, geo::ConstructionLine>) {
+                return geo::ConstructionLine{stretch(item.base), stretch(item.direction).normalized(), item.ray};
             } else if constexpr (std::is_same_v<T, geo::Point>) {
                 return geo::Point{stretch(item.position)};
             } else if constexpr (std::is_same_v<T, geo::Spline>) {
@@ -271,10 +273,12 @@ BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Ent
         entity.id = EntityId{id++};
         entity.space = {};
         entity.links.reset(); // the ids have changed
+        block->endless = block->endless || std::holds_alternative<geo::ConstructionLine>(entity.geometry);
         std::size_t parts = 1;
         if (const auto* insert = std::get_if<Insert>(&entity.geometry); insert != nullptr && insert->block) {
             parts = insert->block->partCount;
             block->depth = std::max(block->depth, insert->block->depth + 1);
+            block->endless = block->endless || insert->block->endless;
         }
         constexpr auto kMost = std::numeric_limits<std::size_t>::max();
         block->partCount = parts > kMost - block->partCount ? kMost : block->partCount + parts;

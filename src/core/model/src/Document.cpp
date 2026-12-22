@@ -208,6 +208,8 @@ EntityGeometry translateGeometry(
                 return geometry::Point{item.position + delta};
             } else if constexpr (std::is_same_v<T, geometry::Spline>) {
                 return item.transformed([&](const geometry::Vec2& p) { return p + delta; });
+            } else if constexpr (std::is_same_v<T, geometry::ConstructionLine>) {
+                return geometry::ConstructionLine{item.base + delta, item.direction, item.ray};
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 auto result = item;
                 result.center += delta;
@@ -277,6 +279,10 @@ EntityGeometry rotateGeometry(
                 return geometry::Point{item.position.rotatedAround(basePoint, deltaAngle)};
             } else if constexpr (std::is_same_v<T, geometry::Spline>) {
                 return item.transformed([&](const geometry::Vec2& p) { return p.rotatedAround(basePoint, deltaAngle); });
+            } else if constexpr (std::is_same_v<T, geometry::ConstructionLine>) {
+                return geometry::ConstructionLine{
+                    item.base.rotatedAround(basePoint, deltaAngle), item.direction.rotated(deltaAngle), item.ray
+                };
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 auto result = item;
                 result.center = item.center.rotatedAround(basePoint, deltaAngle);
@@ -359,6 +365,8 @@ EntityGeometry scaleGeometry(
                 return geometry::Point{scalePt(item.position)};
             } else if constexpr (std::is_same_v<T, geometry::Spline>) {
                 return item.transformed(scalePt);
+            } else if constexpr (std::is_same_v<T, geometry::ConstructionLine>) {
+                return geometry::ConstructionLine{scalePt(item.base), item.direction, item.ray};
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 auto result = item;
                 result.center = scalePt(item.center);
@@ -453,6 +461,10 @@ EntityGeometry mirrorGeometry(
                 return item.transformed([&](const geometry::Vec2& p) {
                     return reflectPointAcrossLine(p, axisP1, axisP2);
                 });
+            } else if constexpr (std::is_same_v<T, geometry::ConstructionLine>) {
+                const auto base = reflectPointAcrossLine(item.base, axisP1, axisP2);
+                const auto ahead = reflectPointAcrossLine(item.pointAt(1.0), axisP1, axisP2);
+                return geometry::ConstructionLine{base, (ahead - base).normalized(), item.ray};
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 auto result = item;
                 result.center = reflectPointAcrossLine(item.center, axisP1, axisP2);
@@ -564,6 +576,11 @@ std::optional<EntityGeometry> offsetGeometry(
                 const double sign = ((sidePoint - item.start).dot(normal) >= 0.0) ? 1.0 : -1.0;
                 const auto shift = normal * (sign * d);
                 return EntityGeometry{geometry::LineSegment{item.start + shift, item.end + shift}};
+            } else if constexpr (std::is_same_v<T, geometry::ConstructionLine>) {
+                auto result = item;
+                const auto normal = item.direction.perpCcw();
+                result.base += normal * ((sidePoint - item.base).dot(normal) >= 0.0 ? d : -d);
+                return EntityGeometry{result};
             } else if constexpr (std::is_same_v<T, geometry::Circle>) {
                 const double distToCenter = item.center.distanceTo(sidePoint);
                 const double newRadius = (distToCenter >= item.radius)
@@ -650,6 +667,9 @@ std::vector<EntityGeometry> explodeGeometry(const EntityGeometry& geom) {
     return parts;
 }
 
+/// How far from the base of a construction line the grips that turn it are.
+constexpr double kDirectionGrip = 50.0;
+
 std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
     return std::visit(
         [](const auto& item) -> std::vector<geometry::Vec2> {
@@ -665,6 +685,12 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 return {item.position};
             } else if constexpr (std::is_same_v<T, geometry::Spline>) {
                 return item.gripPoints();
+            } else if constexpr (std::is_same_v<T, geometry::ConstructionLine>) {
+                std::vector<geometry::Vec2> grips{item.base, item.pointAt(kDirectionGrip)};
+                if (!item.ray) {
+                    grips.push_back(item.pointAt(-kDirectionGrip));
+                }
+                return grips;
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 if (!item.isFull()) {
                     return {item.center, item.startPoint(), item.endPoint()};
@@ -760,6 +786,14 @@ EntityGeometry applyGripMove(
                 return geometry::Point{newPos};
             } else if constexpr (std::is_same_v<T, geometry::Spline>) {
                 return item.withGripMoved(gripIndex, newPos);
+            } else if constexpr (std::is_same_v<T, geometry::ConstructionLine>) {
+                auto result = item;
+                if (gripIndex == 0) {
+                    result.base = newPos;
+                } else if (const auto turned = geometry::ConstructionLine::through(item.base, newPos)) {
+                    result.direction = gripIndex == 1 ? turned->direction : -turned->direction;
+                }
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 return moveEllipseGrip(item, gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Hatch> || std::is_same_v<T, geometry::Region>) {
@@ -807,6 +841,9 @@ bool isGeometryInsideWindow(
     const geometry::BoundingBox& box
 ) noexcept {
     if (!box.isValid()) {
+        return false;
+    }
+    if (const auto* insert = std::get_if<Insert>(&geom); insert != nullptr && insert->block && insert->block->endless) {
         return false;
     }
     const auto entityBox = std::visit(
@@ -865,6 +902,8 @@ bool doesGeometryCrossOrInsideBox(
                 const auto extents = item.boundingBox();
                 const double tolerance = 1e-4 * std::max(extents.width(), extents.height());
                 return box.intersects(extents) && chainCrossesBox(item.flattened(tolerance), box);
+            } else if constexpr (std::is_same_v<T, geometry::ConstructionLine>) {
+                return item.within(box).has_value();
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 return box.intersects(item.boundingBox()) && chainCrossesBox(item.flattened(96), box);
             } else if constexpr (std::is_same_v<T, geometry::Region>) {
@@ -887,7 +926,7 @@ bool doesGeometryCrossOrInsideBox(
             } else if constexpr (std::is_same_v<T, Insert>) {
                 Entity whole;
                 whole.geometry = item;
-                return box.intersects(item.boundingBox())
+                return box.intersects(searchBounds(geom))
                     && std::ranges::any_of(partsOf(whole), [&](const Entity& part) {
                            return doesGeometryCrossOrInsideBox(part.geometry, box);
                        });
@@ -923,10 +962,17 @@ geometry::BoundingBox searchBounds(const EntityGeometry& geom) noexcept {
         [](const auto& item) {
             auto box = item.boundingBox();
             using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, geometry::ConstructionLine>) {
+                return item.reach();
+            }
             if constexpr (std::is_same_v<T, geometry::Arc> || std::is_same_v<T, geometry::Ellipse>) {
                 box.expandToInclude(item.center);
             }
             if constexpr (std::is_same_v<T, Insert>) {
+                if (item.block && item.block->endless) {
+                    constexpr double kFar = std::numeric_limits<double>::infinity();
+                    return geometry::BoundingBox{{-kFar, -kFar}, {kFar, kFar}};
+                }
                 box.expandToInclude(item.position);
             }
             if constexpr (std::is_same_v<T, geometry::Dimension>) {

@@ -38,7 +38,10 @@ public:
     }
     void prompt(std::string_view message) override { prompts.emplace_back(message); }
     [[nodiscard]] std::optional<model::EntityId> pickEntity(const geo::Vec2& world) const override {
-        const auto hits = doc.queryEntities(geo::BoundingBox{world - geo::Vec2{1.0, 1.0}, world + geo::Vec2{1.0, 1.0}});
+        auto hits = doc.queryEntities(geo::BoundingBox{world - geo::Vec2{1.0, 1.0}, world + geo::Vec2{1.0, 1.0}});
+        std::erase_if(hits, [&](const auto* e) {
+            return std::holds_alternative<geo::ConstructionLine>(e->geometry) && e->distanceToPoint(world) > 1.0;
+        });
         if (hits.empty()) {
             return std::nullopt;
         }

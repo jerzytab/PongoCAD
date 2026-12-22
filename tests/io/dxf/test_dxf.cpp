@@ -888,3 +888,34 @@ TEST_CASE("DXF keeps a dimension style that replaced the default one", "[io][dxf
     REQUIRE(imported->document.dimensionStyles().styles.size() == 1);
     CHECK(imported->document.dimensionStyles().styles[0].name == "Plan");
 }
+
+TEST_CASE("DXF construction lines", "[io][dxf]") {
+    using microcad::core::geometry::ConstructionLine;
+    microcad::core::model::Document doc;
+    doc.addEntity(ConstructionLine{{5, 5}, {0.6, 0.8}, false});
+    doc.addEntity(ConstructionLine{{1, 2}, {0, -1}, true});
+    const auto path = tempPath(u8"prosta.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto back = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(back.has_value());
+    CHECK(back->report.skippedEntities == 0);
+    requireSameDrawing(doc, back->document, false, kDxfEps);
+
+    // As AutoCAD 2027 writes them, and one seen end-on.
+    const auto entity = [](const char* name, const char* sub, const char* direction) {
+        return std::string{"0\n"} + name + "\n5\n2D9\n100\nAcDbEntity\n8\n0\n100\n" + sub
+            + "\n10\n5.0\n20\n5.0\n30\n0.0\n" + direction;
+    };
+    writeText(path, "0\nSECTION\n2\nENTITIES\n"
+        + entity("XLINE", "AcDbXline", "11\n0.894427190999916\n21\n0.4472135954999581\n31\n0.0\n")
+        + entity("RAY", "AcDbRay", "11\n0.6000000000000001\n21\n0.8\n31\n0.0\n")
+        + entity("XLINE", "AcDbXline", "11\n0.0\n21\n0.0\n31\n1.0\n") + "0\nENDSEC\n0\nEOF\n");
+    const auto made = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(made.has_value());
+    REQUIRE(made->document.entityCount() == 2);
+    CHECK(made->report.skippedEntities == 1);
+    CHECK_FALSE(std::get<ConstructionLine>(made->document.entities()[0].geometry).ray);
+    CHECK(std::get<ConstructionLine>(made->document.entities()[1].geometry).ray);
+}

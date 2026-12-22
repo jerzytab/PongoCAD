@@ -25,6 +25,7 @@ enum class CurveDetail {
 /// The object as a polyline with bulges; ellipses and splines become chains of
 /// arcs, which have vertices at the points `touching` them.
 /// nullopt for objects that bound nothing (points, text, dimensions, hatches),
+/// for construction lines, which have no end,
 /// and for regions, which may have more outlines.
 [[nodiscard]] std::optional<geometry::Polyline> boundaryCurve(
     const EntityGeometry& geometry,
@@ -32,7 +33,8 @@ enum class CurveDetail {
     CurveDetail detail = CurveDetail::Drawing
 );
 
-/// Does the object divide the plane? Any that boundaryCurve() takes, and regions.
+/// Does the object divide the plane? Any that boundaryCurve() takes, regions and
+/// construction lines.
 [[nodiscard]] bool isBoundary(const EntityGeometry& geometry);
 
 /// Finds what to hatch among the visible objects of a drawing. Looks near the
@@ -61,6 +63,7 @@ private:
 
     const Document* document_;
     std::vector<std::optional<Part>> parts_; ///< each wider than the one before
+    std::optional<geometry::BoundingBox> extents_;
 };
 
 /// Outlines of the listed objects; one within another makes a hole. Empty

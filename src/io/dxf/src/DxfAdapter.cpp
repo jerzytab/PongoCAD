@@ -928,9 +928,18 @@ public:
         }
     }
 
+    void addRay(const DRW_Ray& data) override { addEndless(data, true); }
+    void addXline(const DRW_Xline& data) override { addEndless(data, false); }
+    void addEndless(const DRW_Line& data, bool ray) {
+        // One seen end-on is not a line in the drawing.
+        if (const auto line = geo::ConstructionLine::through({}, point(data.secPoint), ray)) {
+            add(data, geo::ConstructionLine{point(data.basePoint), line->direction, ray});
+        } else {
+            skip(ray ? "RAY" : "XLINE");
+        }
+    }
+
     // Not supported yet: counted so the import report can name them.
-    void addRay(const DRW_Ray&) override { skip("RAY"); }
-    void addXline(const DRW_Xline&) override { skip("XLINE"); }
     void addTrace(const DRW_Trace&) override { skip("TRACE"); }
     void add3dFace(const DRW_3Dface&) override { skip("3DFACE"); }
     void addSolid(const DRW_Solid&) override { skip("SOLID"); }
@@ -2311,6 +2320,23 @@ private:
         out.basePoint = coord(g.start);
         out.secPoint = coord(g.end);
         writer_.writeLine(&out);
+    }
+
+    void write(const model::Entity& entity, const geo::ConstructionLine& g) {
+        const auto fill = [&](auto& out) {
+            setCommon(out, entity);
+            out.basePoint = coord(g.base);
+            out.secPoint = coord(g.direction);
+        };
+        if (g.ray) {
+            DRW_Ray out;
+            fill(out);
+            writer_.writeRay(&out);
+        } else {
+            DRW_Xline out;
+            fill(out);
+            writer_.writeXline(&out);
+        }
     }
 
     void write(const model::Entity& entity, const geo::Circle& g) {

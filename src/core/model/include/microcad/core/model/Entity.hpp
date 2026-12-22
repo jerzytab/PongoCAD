@@ -1,6 +1,7 @@
 #pragma once
 
 #include <microcad/core/geometry/BoundingBox.hpp>
+#include <microcad/core/geometry/ConstructionLine.hpp>
 #include <microcad/core/geometry/Dimension.hpp>
 #include <microcad/core/geometry/Ellipse.hpp>
 #include <microcad/core/geometry/Hatch.hpp>
@@ -76,6 +77,7 @@ using EntityGeometry = std::variant<
     geometry::Hatch,
     geometry::Spline,
     geometry::Region,
+    geometry::ConstructionLine,
     Insert,
     SheetView
 >;

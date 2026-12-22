@@ -296,7 +296,8 @@ private:
         return "działa na linie, łuki, okręgi, elipsy i splajny (polilinie: opcja Polilinia).";
     }
     [[nodiscard]] bool accepts(const EntityGeometry& g) const noexcept override {
-        return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::Arc>(g)
+        return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::ConstructionLine>(g)
+            || std::holds_alternative<geo::Arc>(g)
             || std::holds_alternative<geo::Circle>(g)
             || std::holds_alternative<geo::Ellipse>(g) || std::holds_alternative<geo::Spline>(g);
     }
@@ -378,7 +379,8 @@ private:
         return "działa na linie i łuki (polilinie: opcja Polilinia).";
     }
     [[nodiscard]] bool accepts(const EntityGeometry& g) const noexcept override {
-        return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::Arc>(g);
+        return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::ConstructionLine>(g)
+            || std::holds_alternative<geo::Arc>(g);
     }
 
     void askFirst(ToolHost& host) override {

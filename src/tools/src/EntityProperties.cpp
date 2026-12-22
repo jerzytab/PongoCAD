@@ -151,6 +151,19 @@ std::vector<GeometryProperty<geo::Point>> pointProperties() {
     };
 }
 
+std::vector<GeometryProperty<geo::ConstructionLine>> constructionLineProperties() {
+    using C = geo::ConstructionLine;
+    return {
+        {"base.x", "Punkt bazowy X", PropertyKind::Number, [](const C& c) { return c.base.x; },
+         [](C& c, double v) { c.base.x = v; return true; }},
+        {"base.y", "Punkt bazowy Y", PropertyKind::Number, [](const C& c) { return c.base.y; },
+         [](C& c, double v) { c.base.y = v; return true; }},
+        {"angle", "Kąt", PropertyKind::Angle,
+         [](const C& c) { return c.direction.angle().normalizedTwoPi().degrees(); },
+         [](C& c, double v) { c.direction = geo::Vec2::fromPolar(1.0, geo::Angle::fromDegrees(v)); return true; }},
+    };
+}
+
 std::vector<GeometryProperty<geo::Ellipse>> ellipseProperties() {
     using E = geo::Ellipse;
     return {
@@ -550,6 +563,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Leader&) { return std::string_view{"Linia odniesienia"}; },
             [](const geo::Hatch& h) { return std::string_view{h.gradient ? "Gradient" : "Kreskowanie"}; },
             [](const geo::Region&) { return std::string_view{"Region"}; },
+            [](const geo::ConstructionLine& c) { return std::string_view{c.ray ? "Półprosta" : "Prosta"}; },
             [](const geo::Spline&) { return std::string_view{"Splajn"}; },
             [](const model::Insert&) { return std::string_view{"Odniesienie do bloku"}; },
             [](const model::SheetView&) { return std::string_view{"Rzutnia"}; },
@@ -676,6 +690,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
             [&](const geo::Arc&) { appendGeometryRows(sheet, entities, arcProperties()); },
             [&](const geo::Point&) { appendGeometryRows(sheet, entities, pointProperties()); },
             [&](const geo::Ellipse&) { appendGeometryRows(sheet, entities, ellipseProperties()); },
+            [&](const geo::ConstructionLine&) { appendGeometryRows(sheet, entities, constructionLineProperties()); },
             [&](const geo::Spline&) { appendGeometryRows(sheet, entities, splineProperties()); },
             [&](const model::SheetView&) {
                 PropertyRow row{"view_scale", "Rzutnia", "Skala", PropertyKind::Content, std::nullopt, false};
@@ -1059,6 +1074,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     [&](const geo::Arc&) { return editGeometry(entities, arcProperties(), key, *number); },
                     [&](const geo::Point&) { return editGeometry(entities, pointProperties(), key, *number); },
                     [&](const geo::Ellipse&) { return editGeometry(entities, ellipseProperties(), key, *number); },
+                    [&](const geo::ConstructionLine&) { return editGeometry(entities, constructionLineProperties(), key, *number); },
                     [&](const geo::Spline&) { return editGeometry(entities, splineProperties(), key, *number); },
                     [&](const geo::Text&) { return editGeometry(entities, textProperties(), key, *number); },
                     [&](const geo::Polyline&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
@@ -1103,6 +1119,8 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && geo::isClose(g.endAngle.radians(), h.endAngle.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Point>) {
                         return geo::areClose(g.position, h.position, 1e-12);
+                    } else if constexpr (std::is_same_v<G, geo::ConstructionLine>) {
+                        return geo::areClose(g.base, h.base, 1e-12) && geo::areClose(g.direction, h.direction, 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Ellipse>) {
                         return geo::areClose(g.center, h.center, 1e-12) && geo::areClose(g.majorAxis, h.majorAxis, 1e-12)
                             && geo::isClose(g.ratio, h.ratio, 1e-12)
@@ -1174,6 +1192,11 @@ std::vector<model::EntityId> quickSelect(
                 return true;
             case QuickSelectType::Line:
                 return std::holds_alternative<geo::LineSegment>(g);
+            case QuickSelectType::ConstructionLine:
+            case QuickSelectType::Ray: {
+                const auto* line = std::get_if<geo::ConstructionLine>(&g);
+                return line != nullptr && line->ray == (query.type == QuickSelectType::Ray);
+            }
             case QuickSelectType::Circle:
                 return std::holds_alternative<geo::Circle>(g);
             case QuickSelectType::Arc:

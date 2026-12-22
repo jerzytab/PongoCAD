@@ -1091,6 +1091,8 @@ void MainWindow::registerCommandHandlers() {
     on("LINIA", tool(ActiveDrawTool::Line, QStringLiteral("LINIA Określ pierwszy punkt:")));
     on("OKRĄG", tool(ActiveDrawTool::Circle, QStringLiteral("OKRĄG Określ środek okręgu:")));
     on("PLINIA", tool(ActiveDrawTool::Polyline, QStringLiteral("PLINIA Określ punkt początkowy:")));
+    on("PROSTA", tool(ActiveDrawTool::ConstructionLine));
+    on("PÓŁPROSTA", tool(ActiveDrawTool::Ray));
     on("WIELOBOK", tool(ActiveDrawTool::Polygon, QStringLiteral("WIELOBOK Określ środek wieloboku:")));
     on("PROSTOKĄT", tool(ActiveDrawTool::Rectangle, QStringLiteral("PROSTOKĄT Określ pierwszy narożnik:")));
     on("ŁUK", tool(ActiveDrawTool::Arc, QStringLiteral("ŁUK Określ punkt początkowy łuku:")));

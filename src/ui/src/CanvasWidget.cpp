@@ -46,7 +46,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"LINIA", CadIconId::DrawLine},
         {"PLINIA", CadIconId::DrawPolyline},
         {"PROSTA", CadIconId::DrawXLine},
-        {"PROMIEŃ", CadIconId::DrawRay},
+        {"PÓŁPROSTA", CadIconId::DrawRay},
         {"WIELOBOK", CadIconId::DrawPolygon},
         {"PROSTOKĄT", CadIconId::DrawRectangle},
         {"ŁUK", CadIconId::DrawArc},

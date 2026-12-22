@@ -54,6 +54,9 @@ public:
                 bounds_.expandToInclude(entity->boundingBox());
             }
         }
+        if (const auto* only = bounds_.isValid() || host.selection().empty() ? nullptr : host.document().findEntity(host.selection().front())) {
+            bounds_.expandToInclude(core::model::computeGripPoints(only->geometry).front()); // construction lines
+        }
         ask(host, Stage::Kind);
     }
 

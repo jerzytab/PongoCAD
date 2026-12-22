@@ -851,6 +851,53 @@ int main(int argc, char* argv[]) {
     }
     std::printf("offset: %s\n", okOffset ? "ok" : "FAILED");
 
+    // Construction lines: solid, dashed, a ray and one trimmed, with the tool at work.
+    bool okEndless = true;
+    {
+        namespace geo = microcad::core::geometry;
+        using microcad::tools::ToolKind;
+        model::Document doc;
+        microcad::core::commands::UndoStack undo;
+        microcad::ui::CanvasWidget view;
+        view.setDocumentAndUndoStack(&doc, &undo);
+        view.resize(1000, 640);
+        view.show();
+        doc.addEntity(geo::Polyline::makeRectangle({0, 0}, {120, 70}));
+        doc.addEntity(geo::Circle{{60, 35}, 20});
+        view.syncWithDocument();
+        view.zoomExtents();
+        settle();
+        const auto axes = model::LayerId{3};
+        doc.addEntity(geo::ConstructionLine{{60, 35}, {1, 0}, false}, axes);
+        doc.addEntity(geo::ConstructionLine{{60, 35}, {0, 1}, false}, axes);
+        doc.addEntity(geo::ConstructionLine{{120, 70}, {0.8, 0.6}, true});
+        const auto cut = doc.addEntity(geo::ConstructionLine{{0, 0}, {0.6, 0.8}, false});
+        view.syncWithDocument();
+        view.zoomExtents(); // as before
+        settle();
+        const auto move = [&](geo::Vec2 world, bool press) {
+            const QPointF at = view.worldToScreen(world);
+            QMouseEvent hover{QEvent::MouseMove, at, at, Qt::NoButton, Qt::NoButton, Qt::NoModifier};
+            QApplication::sendEvent(&view, &hover);
+            for (const auto kind : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                if (press) {
+                    QMouseEvent event{kind, at, at, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+                    QApplication::sendEvent(&view, &event);
+                }
+            }
+        };
+        view.startDrawTool(ToolKind::Trim);
+        move({-9.0, -12.0}, true);
+        view.cancelActiveTool();
+        okEndless = std::get<geo::ConstructionLine>(doc.findEntity(cut)->geometry).ray;
+        view.startDrawTool(ToolKind::ConstructionLine);
+        view.submitToolInput(QStringLiteral("0,70"));
+        move({37.0, 20.0}, false);
+        settle();
+        okEndless = view.grab().save(out.filePath(QStringLiteral("construction_lines.png"))) && okEndless;
+    }
+    std::printf("construction lines: %s\n", okEndless ? "ok" : "FAILED");
+
     // Regions: a flange made with the tools from circles and rectangles, its
     // hatch and the palette.
     bool okRegions = true;
@@ -1023,5 +1070,5 @@ int main(int argc, char* argv[]) {
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okGradient && okOffset && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okGradient && okOffset && okEndless && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
 }

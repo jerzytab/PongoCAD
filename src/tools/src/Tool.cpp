@@ -102,6 +102,9 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
     switch (kind) {
         case ToolKind::None:
             return nullptr;
+        case ToolKind::ConstructionLine:
+        case ToolKind::Ray:
+            return detail::makeConstructionLineTool(kind);
         case ToolKind::Line:
         case ToolKind::Polyline:
         case ToolKind::Rectangle:

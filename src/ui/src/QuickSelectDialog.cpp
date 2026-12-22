@@ -48,6 +48,8 @@ QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool
     type_->setObjectName(QStringLiteral("qselectType"));
     type_->addItem(QStringLiteral("Wszystkie obiekty"), static_cast<int>(tools::QuickSelectType::Any));
     type_->addItem(QStringLiteral("Linia"), static_cast<int>(tools::QuickSelectType::Line));
+    type_->addItem(QStringLiteral("Prosta"), static_cast<int>(tools::QuickSelectType::ConstructionLine));
+    type_->addItem(QStringLiteral("Półprosta"), static_cast<int>(tools::QuickSelectType::Ray));
     type_->addItem(QStringLiteral("Okrąg"), static_cast<int>(tools::QuickSelectType::Circle));
     type_->addItem(QStringLiteral("Łuk"), static_cast<int>(tools::QuickSelectType::Arc));
     type_->addItem(QStringLiteral("Polilinia"), static_cast<int>(tools::QuickSelectType::Polyline));

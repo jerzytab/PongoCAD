@@ -2,6 +2,7 @@ add_library(microcad_core_geometry STATIC
     src/Vec2.cpp
     src/Primitives.cpp
     src/Intersections.cpp
+    src/ConstructionLine.cpp
     src/Ellipse.cpp
     src/Text.cpp
     src/Dashes.cpp
