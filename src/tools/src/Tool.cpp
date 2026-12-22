@@ -145,6 +145,18 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::PointCoordinates:
         case ToolKind::List:
             return detail::makeInquiryTool(kind);
+        case ToolKind::LayerMakeCurrent:
+        case ToolKind::LayerOff:
+        case ToolKind::LayerFreeze:
+        case ToolKind::LayerLock:
+        case ToolKind::LayerUnlock:
+        case ToolKind::LayersOn:
+        case ToolKind::LayersThaw:
+        case ToolKind::LayerIsolate:
+        case ToolKind::LayerUnisolate:
+        case ToolKind::ToCurrentLayer:
+        case ToolKind::MatchLayer:
+            return detail::makeLayerTool(kind);
         case ToolKind::DrawOrder:
         case ToolKind::BringToFront:
         case ToolKind::SendToBack:

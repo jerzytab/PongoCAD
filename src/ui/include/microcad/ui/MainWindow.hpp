@@ -2,6 +2,8 @@
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/model/Document.hpp>
+#include <microcad/core/model/LayerHistory.hpp>
+#include <microcad/tools/Tool.hpp>
 #include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/Viewport.hpp>
 
@@ -123,6 +125,7 @@ private:
     // Keep toolbar controls in step with the document (also after undo/redo).
     void onDocumentChanged();
     void refreshLayerControls();
+    void restorePreviousLayers();
     void refreshColorControl();
     void applyCurrentLayer(core::model::LayerId layerId);
     void applyCurrentColor(core::model::ColorRgb color);
@@ -242,6 +245,7 @@ private:
 
     core::model::Document document_{};
     core::commands::UndoStack undoStack_{};
+    core::model::LayerHistory layerHistory_{};
     /// While set, document_ and undoStack_ belong to the block editor.
     struct BlockEdit {
         std::string name;
@@ -249,6 +253,7 @@ private:
         core::commands::UndoStack undo;
         std::uint64_t savedRevision{0};
         Viewport viewport;
+        tools::LayerIsolation layerIsolation{}; ///< of the drawing
     };
     std::optional<BlockEdit> blockEdit_{};
     QFrame* blockEditBar_{nullptr};

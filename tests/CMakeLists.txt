@@ -49,6 +49,7 @@ add_executable(microcad_tests
     tools/test_region_tools.cpp
     tools/test_construction_lines.cpp
     tools/test_draw_order_tool.cpp
+    tools/test_layer_tools.cpp
     tools/test_boundary_tool.cpp
     tools/test_spline_tool.cpp
     tools/test_entity_properties.cpp
@@ -78,6 +79,7 @@ if(TARGET MicroCAD::ui)
         ui/test_canvas_render.cpp
         ui/test_dimension_style.cpp
         ui/test_text_style.cpp
+        ui/test_layer_commands_ui.cpp
         ui/test_units_ui.cpp
         ui/test_style_names.cpp
         ui/test_about.cpp

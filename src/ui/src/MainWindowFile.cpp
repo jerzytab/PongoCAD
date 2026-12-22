@@ -133,10 +133,12 @@ void MainWindow::replaceDocument(core::model::Document document, std::optional<s
     autosavedRevision_ = savedRevision_;
     if (canvasWidget_) {
         canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
+        canvasWidget_->toolSettings().layerIsolation = {};
         refreshPropertiesPanel();
         canvasWidget_->zoomExtents();
     }
     switchToDrawingTab(0);
+    layerHistory_.clear();
     onDocumentChanged();
 }
 

@@ -421,6 +421,18 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     if (!canvasWidget_->selectedEntityIds().empty()) {
         menu.addSeparator();
         addDrawOrderActions(menu.addMenu(QStringLiteral("Porządek &wyświetlania")));
+        auto* layers = menu.addMenu(QStringLiteral("Warst&wa obiektu"));
+        const auto add = [&](const QString& text, const QString& command, CadIconId icon) {
+            auto* action = layers->addAction(CadIcons::icon(icon, 16), text);
+            action->setIconVisibleInMenu(true);
+            bindCommand(action, command);
+        };
+        add(QStringLiteral("&Ustaw jako bieżącą"), QStringLiteral("WARSTWABIEŻ"), CadIconId::LayerMakeCurrent);
+        add(QStringLiteral("&Przenieś obiekty na bieżącą"), QStringLiteral("ZMIEŃNAWARSTWĘBIEŻ"), CadIconId::LayerChangeToCurrent);
+        add(QStringLiteral("&Izoluj"), QStringLiteral("IZOLUJWARSTWĘ"), CadIconId::LayerIsolate);
+        add(QStringLiteral("&Wyłącz"), QStringLiteral("WYŁĄCZWARSTWĘ"), CadIconId::LayerOff);
+        add(QStringLiteral("&Zamroź"), QStringLiteral("ZAMROŹWARSTWĘ"), CadIconId::LayerFreeze);
+        add(QStringLiteral("Za&blokuj"), QStringLiteral("ZABLOKUJWARSTWĘ"), CadIconId::LayerLock);
     }
 
     menu.addSeparator();
@@ -916,11 +928,11 @@ void MainWindow::setupMenuBar() {
     addMenuItem(obrobkaWarstwySub, QStringLiteral("&Wyłączenie warstwy"), QStringLiteral("WYŁĄCZWARSTWĘ"), CadIconId::LayerOff);
     addMenuItem(obrobkaWarstwySub, QStringLiteral("Włą&cz wszystkie warstwy"), QStringLiteral("WŁĄCZWSZYSTKIE"), CadIconId::LayerOnAll);
     obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, QStringLiteral("Za&blokowanie warstwy"), QStringLiteral("ZAMROŹWARSTWĘ"), CadIconId::LayerFreeze);
-    addMenuItem(obrobkaWarstwySub, QStringLiteral("&Odblokuj wszystkie warstwy"), QStringLiteral("ROZMROŹWSZYSTKIE"), CadIconId::LayerThawAll);
+    addMenuItem(obrobkaWarstwySub, QStringLiteral("Za&mrożenie warstwy"), QStringLiteral("ZAMROŹWARSTWĘ"), CadIconId::LayerFreeze);
+    addMenuItem(obrobkaWarstwySub, QStringLiteral("Rozmroź wszystkie wars&twy"), QStringLiteral("ROZMROŹWSZYSTKIE"), CadIconId::LayerThawAll);
     obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, QStringLiteral("Za&mknięcie warstwy"), QStringLiteral("ZAMKNIJWARSTWĘ"), CadIconId::LayerLock);
-    addMenuItem(obrobkaWarstwySub, QStringLiteral("Otwarci&e warstwy"), QStringLiteral("OTWÓRZWARSTWĘ"), CadIconId::LayerUnlock);
+    addMenuItem(obrobkaWarstwySub, QStringLiteral("Za&blokowanie warstwy"), QStringLiteral("ZABLOKUJWARSTWĘ"), CadIconId::LayerLock);
+    addMenuItem(obrobkaWarstwySub, QStringLiteral("&Odblokowanie warstwy"), QStringLiteral("ODBLOKUJWARSTWĘ"), CadIconId::LayerUnlock);
     obrobkaWarstwySub->addSeparator();
     addMenuItem(obrobkaWarstwySub, QStringLiteral("Scale&nie warstw"), QStringLiteral("SCALWARSTWY"), CadIconId::LayerMerge);
     addMenuItem(obrobkaWarstwySub, QStringLiteral("&Usunięcie warstwy"), QStringLiteral("USUŃWARSTWĘ"), CadIconId::LayerDelete);

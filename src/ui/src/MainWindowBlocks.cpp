@@ -129,7 +129,7 @@ void MainWindow::editBlock(std::string name) {
     auto contents = core::commands::blockContents(document_, *block);
     blockEdit_.emplace(BlockEdit{
         block->name, std::exchange(document_, std::move(contents)), std::exchange(undoStack_, {}), 0,
-        canvasWidget_->viewport()
+        canvasWidget_->viewport(), std::exchange(canvasWidget_->toolSettings().layerIsolation, {})
     });
     blockEdit_->savedRevision = document_.revision();
     undoStack_.setChangeListener([this] { onDocumentChanged(); });
@@ -139,6 +139,7 @@ void MainWindow::editBlock(std::string name) {
     blockEditBar_->show();
     canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
     canvasWidget_->zoomExtents();
+    layerHistory_.clear(); // that of the drawing
     switchToDrawingTab(activeDocTabIndex_);
     onDocumentChanged();
     appendHistory(QStringLiteral("EDYTORBLOKU Zmień zawartość, potem ZAPISZBLOK (BS) i ZAMKNIJBLOK (BC)."));
@@ -171,12 +172,14 @@ void MainWindow::leaveBlockEditor() {
     canvasWidget_->cancelActiveTool();
     document_ = std::move(blockEdit_->drawing);
     undoStack_ = std::move(blockEdit_->undo);
+    canvasWidget_->toolSettings().layerIsolation = std::move(blockEdit_->layerIsolation);
     const auto viewport = blockEdit_->viewport;
     const QString name = QString::fromStdString(blockEdit_->name);
     blockEdit_.reset();
     blockEditBar_->hide();
     canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
     canvasWidget_->setViewport(viewport);
+    layerHistory_.clear();
     onDocumentChanged();
     appendHistory(QStringLiteral("Zamknięto edytor bloku „%1”.").arg(name));
 }

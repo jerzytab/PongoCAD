@@ -213,7 +213,23 @@ void MainWindow::onDocumentChanged() {
     onCursorWorldPositionChanged(cursorWorld_.x, cursorWorld_.y); // perhaps in other units
 }
 
+void MainWindow::restorePreviousLayers() {
+    auto before = layerHistory_.takePrevious(document_);
+    if (!before) {
+        appendHistory(QStringLiteral("WARSTWAPOPRZ Nie ma wcześniejszego stanu warstw."));
+        return;
+    }
+    undoStack_.executeAndPush(
+        std::make_unique<core::commands::SetLayersCommand>(
+            document_.layers(), document_.activeLayerId(), std::move(before->layers), before->active, "WARSTWAPOPRZ"
+        ),
+        document_
+    );
+    appendHistory(QStringLiteral("WARSTWAPOPRZ Przywrócono poprzedni stan warstw."));
+}
+
 void MainWindow::refreshLayerControls() {
+    layerHistory_.note(document_);
     if (!layerCombo_) {
         return;
     }
@@ -1229,6 +1245,18 @@ void MainWindow::registerCommandHandlers() {
 
     on("PAN", [this] { appendHistory(QStringLiteral("PAN Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok.")); });
     on("WARSTWA", [this] { openLayerManager(); });
+    on("WARSTWAPOPRZ", [this] { restorePreviousLayers(); });
+    on("WARSTWABIEŻ", tool(ActiveDrawTool::LayerMakeCurrent));
+    on("WYŁĄCZWARSTWĘ", tool(ActiveDrawTool::LayerOff));
+    on("WŁĄCZWSZYSTKIE", tool(ActiveDrawTool::LayersOn));
+    on("ZAMROŹWARSTWĘ", tool(ActiveDrawTool::LayerFreeze));
+    on("ROZMROŹWSZYSTKIE", tool(ActiveDrawTool::LayersThaw));
+    on("ZABLOKUJWARSTWĘ", tool(ActiveDrawTool::LayerLock));
+    on("ODBLOKUJWARSTWĘ", tool(ActiveDrawTool::LayerUnlock));
+    on("IZOLUJWARSTWĘ", tool(ActiveDrawTool::LayerIsolate));
+    on("ODIZOLUJWARSTWĘ", tool(ActiveDrawTool::LayerUnisolate));
+    on("ZMIEŃNAWARSTWĘBIEŻ", tool(ActiveDrawTool::ToCurrentLayer));
+    on("DOPASUJWARSTWĘ", tool(ActiveDrawTool::MatchLayer));
     on("WŁAŚCIWOŚCI", [this] { togglePropertiesPanel(); });
     on("JEDN", [this] { openUnitsDialog(); });
     on("RODZAJLINII", [this] { openLinetypeDialog(false); });

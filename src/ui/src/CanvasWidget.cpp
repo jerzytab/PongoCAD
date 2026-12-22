@@ -115,6 +115,18 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"WLODN", CadIconId::MLeaderStyle},
         {"STYLWYM", CadIconId::DimStyle},
         {"WARSTWA", CadIconId::LayerManager},
+        {"WARSTWABIEŻ", CadIconId::LayerMakeCurrent},
+        {"WARSTWAPOPRZ", CadIconId::LayerPrevious},
+        {"WYŁĄCZWARSTWĘ", CadIconId::LayerOff},
+        {"WŁĄCZWSZYSTKIE", CadIconId::LayerOnAll},
+        {"ZAMROŹWARSTWĘ", CadIconId::LayerFreeze},
+        {"ROZMROŹWSZYSTKIE", CadIconId::LayerThawAll},
+        {"ZABLOKUJWARSTWĘ", CadIconId::LayerLock},
+        {"ODBLOKUJWARSTWĘ", CadIconId::LayerUnlock},
+        {"IZOLUJWARSTWĘ", CadIconId::LayerIsolate},
+        {"ODIZOLUJWARSTWĘ", CadIconId::LayerUnisolate},
+        {"ZMIEŃNAWARSTWĘBIEŻ", CadIconId::LayerChangeToCurrent},
+        {"DOPASUJWARSTWĘ", CadIconId::LayerMatch},
         {"WŁAŚCIWOŚCI", CadIconId::PropertiesPalette},
         {"DOPASUJ", CadIconId::MatchProperties},
         {"WYTNIJ", CadIconId::Cut},
@@ -641,6 +653,12 @@ public:
         return canvas_.hitTestEntityAtScreen(canvas_.worldToScreen(world));
     }
 
+    [[nodiscard]] std::optional<core::model::EntityId> pickEntityOnAnyLayer(
+        const core::geometry::Vec2& world
+    ) const override {
+        return canvas_.hitTestEntityAtScreen(canvas_.worldToScreen(world), true);
+    }
+
     void clearSelection() override {
         canvas_.clearSelection();
     }
@@ -979,7 +997,7 @@ QRectF CanvasWidget::rollRightButtonRect() const noexcept {
 }
 
 std::optional<core::model::EntityId> CanvasWidget::hitTestEntityAtScreen(
-    const QPointF& screenPos
+    const QPointF& screenPos, bool lockedToo
 ) const {
     if (!document_ || viewport_.pixelsPerUnit() <= 0.0) {
         return std::nullopt;
@@ -998,7 +1016,7 @@ std::optional<core::model::EntityId> CanvasWidget::hitTestEntityAtScreen(
     core::model::sortForDrawing(candidates); // the one on top wins
     for (const auto* entity : candidates) {
         if (const auto* layer = document_->findLayer(entity->layerId)) {
-            if (!layer->visible || layer->frozen || layer->locked) {
+            if (!layer->visible || layer->frozen || (layer->locked && !lockedToo)) {
                 continue;
             }
         }

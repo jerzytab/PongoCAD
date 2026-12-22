@@ -224,7 +224,7 @@ private:
     );
 
     [[nodiscard]] std::optional<core::model::EntityId> hitTestEntityAtScreen(
-        const QPointF& screenPos
+        const QPointF& screenPos, bool lockedToo = false
     ) const;
     [[nodiscard]] std::optional<GripHandle> hitTestGripAtScreen(
         const QPointF& screenPos

@@ -57,6 +57,17 @@ enum class ToolKind {
     SendToBack,       ///< NASPÓD
     BringAbove,       ///< NADOBIEKT
     SendBelow,        ///< PODOBIEKT
+    LayerMakeCurrent, ///< WARSTWABIEŻ
+    LayerOff,         ///< WYŁĄCZWARSTWĘ
+    LayerFreeze,      ///< ZAMROŹWARSTWĘ
+    LayerLock,        ///< ZABLOKUJWARSTWĘ
+    LayerUnlock,      ///< ODBLOKUJWARSTWĘ
+    LayersOn,         ///< WŁĄCZWSZYSTKIE
+    LayersThaw,       ///< ROZMROŹWSZYSTKIE
+    LayerIsolate,     ///< IZOLUJWARSTWĘ
+    LayerUnisolate,   ///< ODIZOLUJWARSTWĘ
+    ToCurrentLayer,   ///< ZMIEŃNAWARSTWĘBIEŻ
+    MatchLayer,       ///< DOPASUJWARSTWĘ
     Divide,           ///< PODZIEL: points at even distances, by their number
     Measure,          ///< ZMIERZ: the same, by the distance
     SheetView,      ///< RZUTNIA: a window in a layout that shows the model
@@ -94,6 +105,13 @@ enum class ToolKind {
 };
 
 /// Values remembered between tool runs (like AutoCAD's OFFSETDIST).
+/// What IZOLUJWARSTWĘ did, for ODIZOLUJWARSTWĘ.
+struct LayerIsolation {
+    std::vector<core::model::LayerId> hidden{};
+    core::model::LayerId active{};       ///< while isolated
+    core::model::LayerId activeBefore{};
+};
+
 struct ToolSettings {
     double offsetDistance{15.0};
     double filletRadius{0.0};
@@ -117,6 +135,7 @@ struct ToolSettings {
     double insertRotation{0.0}; ///< degrees
     std::optional<double> pickedDirection; ///< by PickDirection; radians
     std::string listing;       ///< what LISTA found last
+    LayerIsolation layerIsolation{};
     int arrayColumns{4};
     int arrayRows{3};
     int arrayCount{6};        ///< with the original
@@ -142,6 +161,10 @@ public:
     virtual void prompt(std::string_view message) = 0;
     /// The visible, unlocked entity under a world point, if any.
     [[nodiscard]] virtual std::optional<core::model::EntityId> pickEntity(const core::geometry::Vec2& world) const = 0;
+    /// The same, also on locked layers.
+    [[nodiscard]] virtual std::optional<core::model::EntityId> pickEntityOnAnyLayer(const core::geometry::Vec2& world) const {
+        return pickEntity(world);
+    }
     virtual void clearSelection() = 0;
     [[nodiscard]] virtual ToolSettings& settings() = 0;
     /// `base` is the point of the objects that WKLEJ puts under the cursor.

@@ -29,6 +29,8 @@
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
 #include <microcad/tools/EntityProperties.hpp>
+#include <QImage>
+#include <QMenu>
 #include <QDialog>
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -1059,6 +1061,57 @@ int main(int argc, char* argv[]) {
     }
     std::printf("draw order: %s\n", okOrder ? "ok" : "FAILED");
 
+    // The layer menu, and a plan with the layers of the walls and the door
+    // isolated.
+    bool okLayers = true;
+    {
+        namespace geo = microcad::core::geometry;
+        using microcad::tools::ToolKind;
+        microcad::core::model::Document doc;
+        microcad::core::commands::UndoStack undo;
+        microcad::ui::CanvasWidget view;
+        view.resize(900, 480);
+        view.setDocumentAndUndoStack(&doc, &undo);
+        view.show();
+        const auto walls = doc.addLayer("Ściany", {0x35, 0x74, 0xf0});
+        const auto doors = doc.addLayer("Drzwi", {0xf0, 0xa0, 0x30});
+        const auto axes = doc.addLayer("Osie", {0xe0, 0x50, 0x50});
+        std::vector<microcad::core::model::EntityId> picked;
+        picked.push_back(doc.addEntity(geo::Polyline::makeRectangle({0, 0}, {80, 40}), walls));
+        doc.addEntity(geo::Polyline::makeRectangle({3, 3}, {77, 37}), walls);
+        picked.push_back(doc.addEntity(geo::LineSegment{{30, 3}, {30, 13}}, doors));
+        doc.addEntity(geo::LineSegment{{-10, 20}, {90, 20}}, axes);
+        doc.addEntity(geo::LineSegment{{40, -10}, {40, 50}}, axes);
+        view.syncWithDocument();
+        view.zoomExtents();
+        settle();
+        const auto before = view.grab();
+        view.setSelection(picked);
+        view.startDrawTool(ToolKind::LayerIsolate);
+        okLayers = undo.canUndo() && !doc.findLayer(axes)->visible && doc.findLayer(doors)->visible;
+        settle();
+        const auto after = view.grab();
+        QImage both{before.width(), before.height() * 2 + 10, QImage::Format_RGB32};
+        both.fill(Qt::white);
+        both.setDevicePixelRatio(before.devicePixelRatio()); // else thin lines get lost
+        {
+            QPainter painter{&both};
+            painter.drawPixmap(0, 0, before);
+            painter.drawPixmap(QPointF{0.0, (before.height() + 10) / before.devicePixelRatio()}, after);
+        }
+        okLayers = both.save(out.filePath(QStringLiteral("layer_isolate.png"))) && okLayers;
+
+        microcad::ui::MainWindow window;
+        QMenu* menu = nullptr;
+        for (auto* candidate : window.findChildren<QMenu*>()) {
+            if (candidate->title().contains(QStringLiteral("obróbki warstwy"))) {
+                menu = candidate;
+            }
+        }
+        okLayers = menu != nullptr && menu->grab().save(out.filePath(QStringLiteral("layer_menu.png"))) && okLayers;
+    }
+    std::printf("layers: %s\n", okLayers ? "ok" : "FAILED");
+
     // Regions: a flange made with the tools from circles and rectangles, its
     // hatch and the palette.
     bool okRegions = true;
@@ -1231,5 +1284,5 @@ int main(int argc, char* argv[]) {
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okUnits && okDims && okHatches && okGradient && okOffset && okEndless && okBoundary && okOrder && okMeasure && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okUnits && okDims && okHatches && okGradient && okOffset && okEndless && okBoundary && okOrder && okLayers && okMeasure && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
 }
