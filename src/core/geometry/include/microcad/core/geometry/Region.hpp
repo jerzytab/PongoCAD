@@ -26,6 +26,11 @@ struct Region {
     [[nodiscard]] std::vector<Vec2> gripPoints() const;
     [[nodiscard]] Region withGripMoved(std::size_t grip, const Vec2& to) const;
 
+    /// Every edge moved outwards by `distance`, inwards when negative. Corners
+    /// of lines stay sharp, others are rounded; parts that meet join and those
+    /// too narrow vanish.
+    [[nodiscard]] Region offset(double distance) const;
+
     /// `move` must keep circles round.
     template <typename Move>
     [[nodiscard]] Region withPointsMoved(Move move) const {

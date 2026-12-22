@@ -180,3 +180,76 @@ TEST_CASE("Regions agree with the rule for single points", "[geometry][region]")
         }
     }
 }
+
+TEST_CASE("Offsetting a region", "[geometry][region]") {
+    const Loops square{rectangle(0, 0, 10, 10)};
+    const auto one = united(square, {});
+    CHECK(isClose(one.offset(2).area(), 14.0 * 14.0)); // corners stay sharp
+    CHECK(one.offset(2).loops[0].vertices.size() == 4);
+    CHECK(isClose(one.offset(-2).area(), 36.0));
+    CHECK(one.offset(-5).loops.empty());
+    CHECK(isClose(one.offset(0).area(), 100.0));
+
+    const auto disc = regionWithin(circle({3, 4}, 5));
+    CHECK(isClose(disc.offset(2).area(), 49.0 * kPi));
+    CHECK(isClose(disc.offset(-2).area(), 9.0 * kPi));
+    CHECK(disc.offset(-6).loops.empty());
+
+    SECTION("a slot keeps its shape") {
+        Polyline slot;
+        slot.closed = true;
+        slot.vertices = {{{0, 0}, 0.0}, {{40, 0}, 1.0}, {{40, 20}, 0.0}, {{0, 20}, 1.0}};
+        const auto grown = regionWithin(slot).offset(5);
+        CHECK(isClose(grown.area(), 40.0 * 30.0 + 225.0 * kPi));
+        CHECK(grown.loops.size() == 1);
+        CHECK(isClose(regionWithin(slot).offset(-5).area(), 400.0 + 25.0 * kPi));
+    }
+    SECTION("the hole fills, a neck breaks, neighbours join") {
+        const auto ring = without({rectangle(0, 0, 20, 20)}, {rectangle(8, 8, 12, 12)});
+        CHECK(ring.offset(1).loops.size() == 2);
+        CHECK(ring.offset(2).loops.size() == 1);
+        const auto dumbbell = united(united({rectangle(0, 0, 10, 10)}, {rectangle(20, 0, 30, 10)}).loops, {rectangle(5, 4, 25, 6)});
+        CHECK(dumbbell.loops.size() == 1);
+        CHECK(dumbbell.offset(-1.5).loops.size() == 2);
+        CHECK(united(square, {rectangle(13, 0, 20, 10)}).offset(2).loops.size() == 1);
+    }
+    SECTION("turned over") {
+        auto mirrored = without(square, {rectangle(4, 4, 6, 6)}).withPointsMoved([](const Vec2& p) { return Vec2{-p.x, p.y}; });
+        CHECK(isClose(mirrored.offset(1).area(), 144.0)); // the hole fills up
+        CHECK(isClose(mirrored.offset(-1).area(), 64.0 - 16.0));
+    }
+}
+
+TEST_CASE("Offset regions agree with distances", "[geometry][region]") {
+    std::mt19937 random{11};
+    std::uniform_real_distribution<double> place{0.0, 100.0};
+    for (int round = 0; round < 40; ++round) {
+        const bool onlyDiscs = round % 2 == 0;
+        Region shape;
+        for (int i = 0; i < 6; ++i) {
+            const Vec2 at{20.0 + 0.6 * place(random), 20.0 + 0.6 * place(random)};
+            const auto loop = onlyDiscs || i % 2 == 0 ? circle(at, 5.0 + 0.1 * place(random))
+                                                      : Polyline::makeRectangle(at, at + Vec2{15.0, 9.0});
+            shape = combined(shape.loops, std::span{&loop, 1}, i % 3 == 2 ? RegionOperation::Subtract : RegionOperation::Union);
+        }
+        const double distance = 0.5 + 0.06 * place(random);
+        const auto grown = shape.offset(distance);
+        const auto shrunk = shape.offset(-distance);
+        INFO("round " << round);
+        for (int i = 0; i < 100; ++i) {
+            const Vec2 p{place(random), place(random)};
+            const double away = shape.distanceToPoint(p);
+            if (std::abs(away - distance) < 1e-3) {
+                continue;
+            }
+            const bool in = shape.contains(p);
+            const bool near = away < distance;
+            // Sharp corners reach further, though not more than ten times.
+            const bool certain = near || onlyDiscs || away > 10.1 * distance;
+            if (certain) {
+                CHECK(grown.contains(p) == (in || near));
+                CHECK(shrunk.contains(p) == (in && !near));
+            }
+        }
+    }
+}

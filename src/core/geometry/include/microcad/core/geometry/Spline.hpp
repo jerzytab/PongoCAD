@@ -63,6 +63,8 @@ struct Spline {
     [[nodiscard]] std::vector<Vec2> flattened(double tolerance) const;
     /// A close chain of arcs, with vertices at the listed parameters too.
     [[nodiscard]] Polyline toArcs(std::span<const double> alsoAt = {}) const;
+    /// The same, but within `tolerance` of the curve.
+    [[nodiscard]] Polyline toArcsWithin(double tolerance, std::span<const double> alsoAt = {}) const;
 
     [[nodiscard]] BoundingBox boundingBox() const noexcept;
     [[nodiscard]] double closestParam(const Vec2& point) const noexcept;
@@ -94,6 +96,12 @@ struct Spline {
         return result;
     }
 };
+
+/// Adds parameters until arcs through the points at them (and half way between
+/// them) stay within `tolerance` of the curve.
+[[nodiscard]] std::vector<double> refinedForArcs(
+    std::span<const double> params, double tolerance, const std::function<Vec2(double)>& pointAt
+);
 
 /// Arcs through the points of a curve at the parameters (and half way between
 /// them), with vertices at the parameters `alsoAt` too. A closed curve that

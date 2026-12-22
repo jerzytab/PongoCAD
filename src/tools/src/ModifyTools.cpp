@@ -364,7 +364,7 @@ public:
                     fixed(distance_, 2)
                 ));
             } else {
-                host.prompt("ODSUNIĘCIE Kliknij bezpośrednio w obiekt (linię, łuk, okrąg, polilinię, elipsę, splajn):");
+                host.prompt("ODSUNIĘCIE Kliknij bezpośrednio w obiekt (linię, łuk, okrąg, polilinię, elipsę, splajn, region):");
             }
             return;
         }
@@ -412,7 +412,7 @@ public:
             return out;
         }
         if (const auto* entity = document.findEntity(*target_)) {
-            for (auto& offset : core::model::offsetObject(entity->geometry, distance_, target)) {
+            for (auto& offset : offsetFor(*entity, target)) {
                 out.shapes.push_back(PreviewShape{std::move(offset), PreviewStyle::Ghost});
             }
             out.labels.push_back(PreviewLabel{target, 16.0, -24.0, "d = " + fixed(distance_, 2), true});
@@ -421,6 +421,30 @@ public:
     }
 
 private:
+    /// A region takes a while, yet only the side of the cursor matters to it.
+    [[nodiscard]] std::vector<core::model::EntityGeometry> offsetFor(
+        const core::model::Entity& entity, const geo::Vec2& target
+    ) const {
+        const auto* region = std::get_if<geo::Region>(&entity.geometry);
+        if (region == nullptr) {
+            return core::model::offsetObject(entity.geometry, distance_, target);
+        }
+        const Shown wanted{entity.id, region->contains(target), distance_};
+        if (shown_ != wanted) {
+            shownOffset_ = core::model::offsetObject(entity.geometry, distance_, target);
+            shown_ = wanted;
+        }
+        return shownOffset_;
+    }
+
+    struct Shown {
+        core::model::EntityId id;
+        bool inside;
+        double distance;
+        bool operator==(const Shown&) const = default;
+    };
+    mutable std::optional<Shown> shown_{};
+    mutable std::vector<core::model::EntityGeometry> shownOffset_{};
     double distance_{0.0};
     std::optional<core::model::EntityId> target_{};
 };

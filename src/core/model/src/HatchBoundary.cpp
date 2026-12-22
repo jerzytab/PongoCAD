@@ -103,7 +103,10 @@ bool isBoundary(const EntityGeometry& geometry) {
     return std::holds_alternative<geo::Region>(geometry) || boundaryCurve(geometry).has_value();
 }
 
-std::optional<geo::Polyline> boundaryCurve(const EntityGeometry& geometry, std::span<const geo::Vec2> touching) {
+std::optional<geo::Polyline> boundaryCurve(
+    const EntityGeometry& geometry, std::span<const geo::Vec2> touching, CurveDetail detail
+) {
+    const auto tolerance = [](const geo::BoundingBox& box) { return 1e-7 * std::hypot(box.width(), box.height()); };
     geo::Polyline curve;
     if (const auto* line = std::get_if<geo::LineSegment>(&geometry)) {
         curve.vertices = {line->start, line->end};
@@ -127,15 +130,18 @@ std::optional<geo::Polyline> boundaryCurve(const EntityGeometry& geometry, std::
         for (const auto& p : touching) {
             alsoAt.push_back(start + (ellipse->paramTowards(p) - ellipse->startParam).normalizedTwoPi().radians());
         }
-        curve = geo::arcChain(std::move(params), alsoAt, ellipse->isFull(), [&](double t) {
-            return ellipse->pointAt(geo::Angle::fromRadians(t));
-        });
+        const auto at = [&](double t) { return ellipse->pointAt(geo::Angle::fromRadians(t)); };
+        if (detail == CurveDetail::Fine) {
+            params = geo::refinedForArcs(params, tolerance(ellipse->boundingBox()), at);
+        }
+        curve = geo::arcChain(std::move(params), alsoAt, ellipse->isFull(), at);
     } else if (const auto* spline = std::get_if<geo::Spline>(&geometry)) {
         std::vector<double> alsoAt;
         for (const auto& p : touching) {
             alsoAt.push_back(spline->closestParam(p));
         }
-        curve = spline->toArcs(alsoAt);
+        curve = detail == CurveDetail::Fine ? spline->toArcsWithin(tolerance(spline->boundingBox()), alsoAt)
+                                            : spline->toArcs(alsoAt);
     } else {
         return std::nullopt;
     }
@@ -147,7 +153,9 @@ namespace {
 /// The curves of the objects. Ellipses and splines turn into arcs that only
 /// come close to them, so the ends of other curves lying on them are made
 /// vertices: otherwise a line trimmed to a spline would stop short of it.
-std::vector<geo::Polyline> boundaryCurves(std::span<const Entity* const> entities) {
+std::vector<geo::Polyline> boundaryCurves(
+    std::span<const Entity* const> entities, CurveDetail detail = CurveDetail::Drawing
+) {
     constexpr double kTouch = 1e-6;
     std::vector<geo::Polyline> curves;
     std::vector<const EntityGeometry*> curved;
@@ -186,7 +194,7 @@ std::vector<geo::Polyline> boundaryCurves(std::span<const Entity* const> entitie
                         touching.push_back(p);
                     }
                 }
-                curves.push_back(*boundaryCurve(*geometry, touching));
+                curves.push_back(*boundaryCurve(*geometry, touching, detail));
             },
             *geometry
         );
@@ -260,7 +268,9 @@ std::vector<geo::Polyline> outlinesOf(const Document& document, std::span<const 
     }.outlines();
 }
 
-std::vector<std::vector<geo::Polyline>> areasOf(const Document& document, std::span<const EntityId> ids) {
+std::vector<std::vector<geo::Polyline>> areasOf(
+    const Document& document, std::span<const EntityId> ids, CurveDetail detail
+) {
     std::deque<Entity> blockParts;
     const auto entities = withBlocksOpened(listed(document, ids), document, blockParts, true);
     std::vector<geo::Polyline> frames;
@@ -269,7 +279,7 @@ std::vector<std::vector<geo::Polyline>> areasOf(const Document& document, std::s
             frames.push_back(std::move(*frame));
         }
     }
-    auto areas = geo::RegionFinder{boundaryCurves(entities)}.areas();
+    auto areas = geo::RegionFinder{boundaryCurves(entities, detail)}.areas();
     for (auto& loops : areas) {
         cutOut(loops, frames);
     }

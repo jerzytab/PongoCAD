@@ -27,6 +27,10 @@ void detail::addChanged(
     }
 }
 
+bool Tool::wantsMoreObjects() const noexcept {
+    return false;
+}
+
 bool Tool::requiresSelection() const noexcept {
     return false;
 }

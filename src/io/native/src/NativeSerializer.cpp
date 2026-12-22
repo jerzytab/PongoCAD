@@ -1589,6 +1589,30 @@ Result<model::Document> readDocument(const QJsonObject& root) {
 
 } // namespace
 
+namespace {
+
+/// The oldest version that can hold the drawing, so that older programs open
+/// whatever they would understand.
+std::uint32_t neededVersion(const model::Document& document) {
+    std::uint32_t needed = 14;
+    const auto look = [&](const auto& entities) {
+        for (const auto& entity : entities) {
+            if (std::holds_alternative<geo::Region>(entity.geometry)) {
+                needed = std::max(needed, 16U);
+            } else if (const auto* hatch = std::get_if<geo::Hatch>(&entity.geometry); hatch != nullptr && hatch->gradient) {
+                needed = std::max(needed, 15U);
+            }
+        }
+    };
+    look(document.entities());
+    for (const auto& block : document.blocks()) {
+        look(block->entities);
+    }
+    return needed;
+}
+
+} // namespace
+
 std::string serialize(const model::Document& document) {
     QJsonArray layers;
     for (const auto& layer : document.layers()) {
@@ -1636,7 +1660,7 @@ std::string serialize(const model::Document& document) {
 
     const QJsonObject root{
         {"format", qstr(kFormatName)},
-        {"schema_version", static_cast<int>(kCurrentSchemaVersion)},
+        {"schema_version", static_cast<int>(neededVersion(document))},
         {"name", qstr(document.name())},
         {"active_layer", idValue(document.activeLayerId().value)},
         {"active", active},

@@ -650,6 +650,8 @@ void CanvasWidget::withActiveTool(const std::function<void(tools::Tool&, tools::
     action(*tool_, host);
     if (tool_ && tool_->isFinished()) {
         tool_.reset();
+    } else if (tool_ && tool_->wantsMoreObjects()) {
+        awaitingToolSelection_ = true;
     }
     update();
 }

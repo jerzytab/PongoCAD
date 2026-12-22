@@ -2,7 +2,6 @@
 
 #include "DxfRecords.hpp"
 
-#include <charconv>
 #include <cmath>
 #include <cstdlib>
 #include <map>
@@ -257,12 +256,7 @@ std::string multileadersAsTexts(const std::string& dxf, std::vector<Multileader>
 }
 
 std::optional<std::size_t> multileaderIndex(std::string_view text) {
-    std::size_t index = 0;
-    if (text.size() < 3 || text[0] != kMark || text[1] != kKind) {
-        return std::nullopt;
-    }
-    const auto read = std::from_chars(text.data() + 2, text.data() + text.size(), index);
-    return read.ec == std::errc{} ? std::optional{index} : std::nullopt;
+    return markedIndex(text, kKind);
 }
 
 } // namespace microcad::io::dxf

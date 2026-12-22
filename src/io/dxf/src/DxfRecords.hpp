@@ -3,8 +3,10 @@
 // Going through an ASCII DXF record by record, for what libdxfrw leaves out.
 
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,6 +17,16 @@ namespace microcad::io::dxf {
 // something else through libdxfrw.
 inline constexpr char kMark = '\x1e';
 inline constexpr char kSeparator = '\x1f';
+
+/// The number in a text made of kMark, `kind` and a number.
+inline std::optional<std::size_t> markedIndex(std::string_view text, char kind) {
+    std::size_t index = 0;
+    if (text.size() < 3 || text[0] != kMark || text[1] != kind) {
+        return std::nullopt;
+    }
+    const auto read = std::from_chars(text.data() + 2, text.data() + text.size(), index);
+    return read.ec == std::errc{} ? std::optional{index} : std::nullopt;
+}
 
 /// Views into the file.
 struct Group {

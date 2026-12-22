@@ -165,6 +165,9 @@ public:
     /// Tools that act on the selection wait until objects are selected;
     /// start() is called once a selection exists.
     [[nodiscard]] virtual bool requiresSelection() const noexcept;
+    /// True when, after start(), the tool wants another set of objects: the user
+    /// selects it like the first one and start() is called again.
+    [[nodiscard]] virtual bool wantsMoreObjects() const noexcept;
     virtual void start(ToolHost& host);
 
     virtual void onPoint(ToolHost& host, const core::geometry::Vec2& point) = 0;

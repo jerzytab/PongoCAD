@@ -3,6 +3,7 @@
 
 #include "DxfAttributes.hpp"
 #include "DxfMultileaders.hpp"
+#include "DxfRegions.hpp"
 #include "DxfTables.hpp"
 
 #include <microcad/io/dxf/AciColors.hpp>
@@ -287,11 +288,6 @@ struct RawHatch {
 /// In the data we add to a dimension or hatch that follows what it is on.
 constexpr std::string_view kLinkedMark = "LINKED";
 
-/// On the outlines of a region, which goes out as closed polylines: AutoCAD
-/// keeps its regions in a closed format. The first one, then the others.
-constexpr std::string_view kRegionMark = "REGION";
-constexpr std::string_view kMoreRegionMark = "REGION+";
-
 bool isMarked(const DRW_Entity& e, std::string_view mark) {
     bool ours = false;
     for (const auto& item : e.extData) {
@@ -331,6 +327,7 @@ struct RawLayout {
 struct RawFile {
     std::vector<RawHatch> hatches; ///< in file order
     std::vector<Multileader> multileaders;
+    std::vector<geo::Region> regions;
     std::vector<RawViewport> viewports; ///< in file order
     std::vector<RawLayout> layouts;
     std::vector<std::pair<std::string, std::string>> blockRecords; ///< handle, name
@@ -473,16 +470,6 @@ public:
         for (const auto& v : data.vertlist) {
             polyline.vertices.emplace_back(geo::Vec2{v->x, v->y}, v->bulge * bulgeSign);
         }
-        if (polyline.closed && polyline.vertices.size() >= 2) {
-            if (isMarked(data, kRegionMark)) {
-                add(data, geo::Region{{std::move(polyline)}});
-                return;
-            }
-            if (auto* region = isMarked(data, kMoreRegionMark) ? lastRegion() : nullptr) {
-                region->loops.push_back(std::move(polyline));
-                return;
-            }
-        }
         addPolylineEntity(data, std::move(polyline), "LWPOLYLINE");
     }
 
@@ -530,6 +517,12 @@ public:
             auto& target = collecting_ ? blocks_.back().entities : entities_;
             if (insertCopies_ == 1 && !target.empty()) {
                 target.back().table = std::move(table);
+            }
+            return;
+        }
+        if (const auto index = regionIndex(data.text)) {
+            if (*index < raw_.regions.size()) {
+                add(data, raw_.regions[*index]);
             }
             return;
         }
@@ -1470,11 +1463,6 @@ private:
     }
 
     /// The object read just before, if it is a region.
-    geo::Region* lastRegion() {
-        auto& list = collecting_ ? blocks_.back().entities : entities_;
-        return list.empty() ? nullptr : std::get_if<geo::Region>(&list.back().geometry);
-    }
-
     void addPolylineEntity(const DRW_Entity& e, geo::Polyline polyline, const char* typeName) {
         if (polyline.vertices.size() < 2) {
             skip(typeName);
@@ -1986,13 +1974,15 @@ RawFile prepareFile(const std::filesystem::path& path) {
     }
     auto cleaned = content.find("Embedded Object") != std::string::npos ? withoutEmbeddedObjects(content) : content;
     std::vector<Multileader> multileaders;
-    cleaned = tablesAsTexts(attributesAsTexts(multileadersAsTexts(cleaned, multileaders)));
+    std::vector<geo::Region> regions;
+    cleaned = regionsAsTexts(tablesAsTexts(attributesAsTexts(multileadersAsTexts(cleaned, multileaders))), regions);
     if (cleaned != content) {
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
     }
     auto file = rawFileOf(content);
     file.multileaders = std::move(multileaders);
+    file.regions = std::move(regions);
     return file;
 }
 
@@ -2036,8 +2026,8 @@ public:
     [[nodiscard]] const std::vector<const geo::Hatch*>& hatches() const noexcept { return hatches_; }
     /// For every hatch and dimension written, in file order: does it follow anything?
     [[nodiscard]] const std::vector<bool>& linked() const noexcept { return linked_; }
-    /// For every LWPOLYLINE written, in file order: its mark, or nothing.
-    [[nodiscard]] const std::vector<std::string_view>& polylineMarks() const noexcept { return polylineMarks_; }
+    /// For every LWPOLYLINE written, in file order: the region it stands for, or null.
+    [[nodiscard]] const std::vector<const geo::Region*>& regions() const noexcept { return regions_; }
     [[nodiscard]] const std::vector<const geo::Spline*>& splines() const noexcept { return splines_; }
     [[nodiscard]] const std::vector<const geo::Leader*>& leaders() const noexcept { return leaders_; }
     /// Height of the model shown by every viewport written, in file order.
@@ -2345,16 +2335,15 @@ private:
         writer_.writeArc(&out);
     }
 
-    void write(const model::Entity& entity, const geo::Polyline& g) { writeOutline(entity, g, {}); }
+    void write(const model::Entity& entity, const geo::Polyline& g) { writeOutline(entity, g, nullptr); }
 
+    /// completeFile() makes a REGION of it.
     void write(const model::Entity& entity, const geo::Region& g) {
-        for (std::size_t i = 0; i < g.loops.size(); ++i) {
-            writeOutline(entity, g.loops[i], i == 0 ? kRegionMark : kMoreRegionMark);
-        }
+        writeOutline(entity, g.loops.front(), &g);
     }
 
-    void writeOutline(const model::Entity& entity, const geo::Polyline& g, std::string_view mark) {
-        polylineMarks_.push_back(mark);
+    void writeOutline(const model::Entity& entity, const geo::Polyline& g, const geo::Region* region) {
+        regions_.push_back(region);
         DRW_LWPolyline out;
         setCommon(out, entity);
         out.flags = g.closed ? 0x01 : 0;
@@ -2724,7 +2713,7 @@ private:
     std::vector<double> linetypeScales_;
     std::vector<const geo::Hatch*> hatches_;
     std::vector<bool> linked_;
-    std::vector<std::string_view> polylineMarks_;
+    std::vector<const geo::Region*> regions_;
     std::vector<const geo::Spline*> splines_;
     std::vector<const geo::Leader*> leaders_;
     std::vector<const geo::Table*> tables_;
@@ -2905,7 +2894,7 @@ void completeFile(
     const std::vector<double>& scales,
     const std::vector<const geo::Hatch*>& hatches,
     const std::vector<bool>& linked,
-    const std::vector<std::string_view>& polylineMarks,
+    const std::vector<const geo::Region*>& regions,
     const std::vector<const geo::Spline*>& splines,
     const std::vector<const geo::Leader*>& leaders,
     const std::vector<double>& viewHeights
@@ -2941,6 +2930,8 @@ void completeFile(
     std::size_t hatch = 0; // how many have begun
     std::size_t link = 0;
     std::size_t outline = 0;
+    const geo::Region* region = nullptr; // being written in place of a polyline
+    bool ownGroups = false; // those of the polyline have begun
     std::size_t spline = 0;
     std::size_t leader = 0;
     std::uint64_t leaderHandle = 0;
@@ -2974,10 +2965,9 @@ void completeFile(
             if ((record == "HATCH" || record == "DIMENSION") && link < linked.size() && linked[link++]) {
                 out += std::format("1001\n{}\n1000\n{}\n", kTableApplication, kLinkedMark);
             }
-            if (record == "LWPOLYLINE" && outline < polylineMarks.size()) {
-                if (const auto mark = polylineMarks[outline++]; !mark.empty()) {
-                    out += std::format("1001\n{}\n1000\n{}\n", kTableApplication, mark);
-                }
+            if (region != nullptr) {
+                out += regionGroups(*region);
+                region = nullptr;
             }
             if (record == "SPLINE" && spline <= splines.size()) {
                 for (const auto& p : splines[spline - 1]->fitPoints) {
@@ -2995,6 +2985,9 @@ void completeFile(
             if (section == "OBJECTS" && value == "ENDSEC" && !layouts.empty()) {
                 out += layoutObjects(layouts, firstLayoutHandle, layoutRecords);
             }
+            if (value == "LWPOLYLINE" && outline < regions.size()) {
+                region = regions[outline++];
+            }
             viewport += value == "VIEWPORT" ? 1U : 0U;
             record = value;
             threePoint = false;
@@ -3003,6 +2996,13 @@ void completeFile(
             spline += value == "SPLINE" ? 1U : 0U;
             leader += value == "LEADER" ? 1U : 0U;
             pointsCounted = false;
+            if (region != nullptr) {
+                out += "  0\nREGION\n";
+                ownGroups = false;
+                continue;
+            }
+        } else if (region != nullptr && (ownGroups = ownGroups || (code == "100" && value == "AcDbPolyline"))) {
+            continue; // of the polyline
         } else if (record == "SECTION" && code == "9") {
             variable = value;
         } else if (record == "SECTION" && code == "5" && variable == "$HANDSEED") {
@@ -3091,7 +3091,7 @@ public:
         std::vector<double> linetypeScales;
         std::vector<const geo::Hatch*> hatches;
         std::vector<bool> linked;
-        std::vector<std::string_view> polylineMarks;
+        std::vector<const geo::Region*> regions;
         std::vector<const geo::Spline*> splines;
         std::vector<const geo::Leader*> leaders;
         std::vector<double> viewHeights;
@@ -3105,7 +3105,7 @@ public:
             linetypeScales = emitter.linetypeScales();
             hatches = emitter.hatches();
             linked = emitter.linked();
-            polylineMarks = emitter.polylineMarks();
+            regions = emitter.regions();
             splines = emitter.splines();
             leaders = emitter.leaders();
             viewHeights = emitter.viewHeights();
@@ -3115,9 +3115,19 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), document, linetypeScales, hatches, linked, polylineMarks, splines, leaders, viewHeights);
-        std::filesystem::copy_file(scratch.path(), filePath, std::filesystem::copy_options::overwrite_existing, ec);
+        completeFile(scratch.path(), document, linetypeScales, hatches, linked, regions, splines, leaders, viewHeights);
+        // Next to the old file, then in its place: it stays whole if this fails.
+        // (copy_file() of the runtime that comes with Qt cannot overwrite.)
+        auto fresh = filePath;
+        fresh += ".tmp";
+        std::filesystem::remove(fresh, ec);
+        std::filesystem::copy_file(scratch.path(), fresh, ec);
+        if (!ec) {
+            std::filesystem::rename(fresh, filePath, ec);
+        }
         if (ec) {
+            std::error_code ignored;
+            std::filesystem::remove(fresh, ignored);
             return fail("Nie można zapisać pliku: " + ec.message());
         }
         return {};

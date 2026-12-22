@@ -5,6 +5,8 @@
 
 #include <cmath>
 #include <limits>
+#include <optional>
+#include <utility>
 
 namespace microcad::core::geometry {
 
@@ -119,6 +121,108 @@ double Region::distanceToPoint(const Vec2& point) const noexcept {
 
 Region regionWithin(const Polyline& loop) {
     return combined(std::span{&loop, 1}, {}, RegionOperation::Union);
+}
+
+namespace {
+
+/// Closed, with the bulges given; empty when there is nothing in it.
+void addPiece(std::vector<Region>& out, std::vector<PolylineVertex> vertices) {
+    Polyline loop;
+    loop.closed = true;
+    loop.vertices = std::move(vertices);
+    if (auto region = regionWithin(loop); !region.loops.empty()) {
+        out.push_back(std::move(region));
+    }
+}
+
+void addDisc(std::vector<Region>& out, const Vec2& center, double radius) {
+    const Vec2 east{radius, 0.0};
+    addPiece(out, {{center + east, 1.0}, {center - east, 1.0}});
+}
+
+/// Halves joined first, so that most steps are small.
+Region unionOf(std::span<const Region> pieces) {
+    if (pieces.empty()) {
+        return {};
+    }
+    if (pieces.size() == 1) {
+        return pieces.front();
+    }
+    const auto half = pieces.size() / 2;
+    return combined(unionOf(pieces.first(half)).loops, unionOf(pieces.subspan(half)).loops, RegionOperation::Union);
+}
+
+/// What an edge sweeps when it moves to its right (or left) by `distance`,
+/// and the corners between the edges.
+void addSwept(std::vector<Region>& out, const Polyline& loop, bool toRight, double distance) {
+    struct Edge {
+        PolylineVertex from;
+        Vec2 to;
+        std::optional<Arc> arc;
+        Vec2 leaving;  ///< unit tangents
+        Vec2 arriving;
+    };
+    std::vector<Edge> edges;
+    const std::size_t n = loop.vertices.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto& from = loop.vertices[i];
+        const Vec2 to = loop.vertices[(i + 1) % n].position;
+        const double length = from.position.distanceTo(to);
+        if (length <= kDefaultEps) {
+            continue;
+        }
+        const Vec2 chord = (to - from.position) / length;
+        const Angle half = Angle::fromRadians(2.0 * std::atan(from.bulge));
+        edges.push_back({from, to, bulgeToArc(from.position, to, from.bulge),
+                         chord.rotated(Angle{} - half), chord.rotated(half)});
+    }
+    const auto sideOf = [&](const Vec2& tangent) { return toRight ? tangent.perpCcw() * -distance : tangent.perpCcw() * distance; };
+    for (std::size_t i = 0; i < edges.size(); ++i) {
+        const auto& [from, to, arc, leaving, arriving] = edges[i];
+        // On its inner side an arc shrinks, down to its centre at most.
+        const bool inwards = arc && (from.bulge > 0.0) != toRight;
+        if (inwards && distance >= arc->radius - kDefaultEps) {
+            addPiece(out, {from, {to, 0.0}, {arc->center, 0.0}});
+            addDisc(out, from.position, distance);
+            addDisc(out, to, distance);
+        } else {
+            addPiece(out, {from, {to, 0.0}, {to + sideOf(arriving), -from.bulge}, {from.position + sideOf(leaving), 0.0}});
+        }
+        const auto& next = edges[(i + 1) % edges.size()];
+        const double turn = std::atan2(arriving.cross(next.leaving), arriving.dot(next.leaving));
+        const bool opens = std::abs(turn) > kPi - 1e-9 || (toRight ? turn > 1e-9 : turn < -1e-9);
+        if (!opens) {
+            continue;
+        }
+        const Vec2 a = sideOf(arriving);
+        const Vec2 b = sideOf(next.leaving);
+        const double along = 1.0 + a.dot(b) / (distance * distance);
+        constexpr double kSharpest = 0.02; // the tip at ten distances from the corner
+        if (!arc && !next.arc && along > kSharpest) {
+            addPiece(out, {{to, 0.0}, {to + a, 0.0}, {to + (a + b) / along, 0.0}, {to + b, 0.0}});
+        } else {
+            const double sweep = toRight ? std::abs(turn) : -std::abs(turn);
+            addPiece(out, {{to, 0.0}, {to + a, std::tan(sweep / 4.0)}, {to + b, 0.0}});
+        }
+    }
+}
+
+} // namespace
+
+Region Region::offset(double distance) const {
+    if (isZero(distance)) {
+        return *this;
+    }
+    double turned = 0.0; // the area lies to the left of the edges, or of all to the right
+    for (const auto& loop : loops) {
+        turned += signedArea(loop);
+    }
+    const bool outwards = distance > 0.0;
+    std::vector<Region> swept;
+    for (const auto& loop : loops) {
+        addSwept(swept, loop, (turned > 0.0) == outwards, std::abs(distance));
+    }
+    return combined(loops, unionOf(swept).loops, outwards ? RegionOperation::Union : RegionOperation::Subtract);
 }
 
 } // namespace microcad::core::geometry

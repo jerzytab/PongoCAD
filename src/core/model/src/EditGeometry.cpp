@@ -291,6 +291,14 @@ std::vector<Primitive> primitivesOf(const EntityGeometry& geometry) {
         }
         return all;
     }
+    if (const auto* region = std::get_if<geo::Region>(&geometry)) {
+        std::vector<Primitive> all;
+        for (const auto& loop : region->loops) {
+            const auto some = primitivesOf(loop);
+            all.insert(all.end(), some.begin(), some.end());
+        }
+        return all;
+    }
     if (const auto* circle = std::get_if<geo::Circle>(&geometry)) {
         return {*circle};
     }
@@ -628,6 +636,10 @@ std::expected<std::vector<EntityGeometry>, EditError> trimGeometry(
 // --- OFFSET -----------------------------------------------------------------
 
 std::vector<EntityGeometry> offsetObject(const EntityGeometry& target, double distance, const Vec2& sidePoint) {
+    if (const auto* region = std::get_if<geo::Region>(&target)) {
+        auto moved = region->offset(region->contains(sidePoint) ? -std::abs(distance) : std::abs(distance));
+        return moved.loops.empty() ? std::vector<EntityGeometry>{} : std::vector<EntityGeometry>{std::move(moved)};
+    }
     std::optional<geo::Spline> curve;
     if (const auto* spline = std::get_if<geo::Spline>(&target)) {
         curve = *spline;

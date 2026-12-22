@@ -1,4 +1,5 @@
 #include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Region.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
@@ -174,4 +175,26 @@ TEST_CASE("Attributes from the definition to a changed value", "[ui][block][attr
     const auto parts = model::partsOf(view.doc.entities()[1]);
     REQUIRE(parts.size() == 1);
     CHECK(std::get<geo::Text>(parts[0].geometry).content == "12 ł");
+}
+
+TEST_CASE("What to take away from a region is chosen with a window", "[ui][region]") {
+    View view;
+    const auto plate = view.doc.addEntity(geo::Polyline::makeRectangle({-40, -20}, {40, 20}));
+    view.doc.addEntity(geo::Circle{{-15, 0}, 5});
+    view.doc.addEntity(geo::Circle{{15, 0}, 5});
+    view.canvas.startDrawTool(ToolKind::SubtractRegions);
+    REQUIRE(view.clicked({-40, 5}).size() == 1);
+    view.canvas.finishActiveTool();
+    CHECK(view.canvas.selectedEntityIds().empty());
+    (void)view.clicked({-30, -10}); // from corner to corner of a window
+    const QPointF at = view.canvas.worldToScreen({30, 10});
+    QMouseEvent press{QEvent::MouseButtonPress, at, at, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+    QCoreApplication::sendEvent(&view.canvas, &press);
+    CHECK(view.canvas.selectedEntityIds().size() == 2);
+    view.canvas.finishActiveTool();
+    REQUIRE(view.doc.entityCount() == 1);
+    const auto* region = std::get_if<geo::Region>(&view.doc.findEntity(plate)->geometry);
+    REQUIRE(region != nullptr);
+    CHECK(region->loops.size() == 3);
+
 }

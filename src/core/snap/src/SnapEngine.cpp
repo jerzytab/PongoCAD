@@ -57,6 +57,38 @@ void decomposeToPrimitives(
     );
 }
 
+/// Offers the lines and arcs of a loop one by one. Arcs that together stand for
+/// an ellipse or a spline are left out: their ends mean nothing to the user.
+template <typename Offer>
+void offerSides(const geometry::Polyline& loop, Offer offer) {
+    const std::size_t n = loop.vertices.size();
+    const auto arcFrom = [&](std::size_t i) {
+        return geometry::bulgeToArc(loop.vertices[i].position, loop.vertices[(i + 1) % n].position, loop.vertices[i].bulge);
+    };
+    const auto isChained = [&](std::size_t i, std::size_t next) {
+        constexpr double kShort = 0.6;      // radians
+        constexpr double kSameWay = 0.9995; // cosine of the angle between them
+        const auto a = arcFrom(i);
+        const auto b = arcFrom(next);
+        if (!a || !b || loop.vertices[i].bulge * loop.vertices[next].bulge < 0.0
+            || a->sweepAngle().radians() > kShort || b->sweepAngle().radians() > kShort) {
+            return false;
+        }
+        const auto joint = loop.vertices[next].position;
+        const bool tangent = (joint - a->center).normalized().dot((joint - b->center).normalized()) > kSameWay;
+        return tangent && !geometry::areClose(a->center, b->center, 1e-7 * (1.0 + a->radius))
+            && a->radius < 2.0 * b->radius && b->radius < 2.0 * a->radius;
+    };
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto arc = arcFrom(i);
+        if (!arc) {
+            offer(geometry::LineSegment{loop.vertices[i].position, loop.vertices[(i + 1) % n].position});
+        } else if (!isChained((i + n - 1) % n, i) && !isChained(i, (i + 1) % n)) {
+            offer(*arc);
+        }
+    }
+}
+
 template <typename T>
 std::vector<geometry::Vec2> intersectWithEllipse(const T& other, const geometry::Ellipse& ellipse) {
     if constexpr (std::is_same_v<T, geometry::LineSegment>) {
@@ -467,7 +499,7 @@ SnapResult SnapEngine::findBestSnap(
             };
             if (const auto* region = std::get_if<geometry::Region>(&entity->geometry)) {
                 for (const auto& loop : region->loops) {
-                    offer(loop);
+                    offerSides(loop, offer);
                 }
                 if (settings_.geomCenter) {
                     const auto centroid = region->centroid();

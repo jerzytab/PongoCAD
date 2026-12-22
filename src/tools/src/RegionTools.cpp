@@ -60,9 +60,12 @@ public:
     [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
 
     void start(ToolHost& host) override {
+        // Undo may have taken some away since.
+        std::erase_if(first_, [&](auto id) { return host.document().findEntity(id) == nullptr; });
+        auto& chosen = first_.empty() ? first_ : second_;
         for (const auto id : host.selection()) {
-            if (model::asRegion(host.document().findEntity(id)->geometry)) {
-                first_.push_back(id);
+            if (!std::ranges::contains(first_, id) && model::asRegion(host.document().findEntity(id)->geometry)) {
+                chosen.push_back(id);
             }
         }
         if (kind_ != ToolKind::SubtractRegions) {
@@ -71,48 +74,23 @@ public:
             } else {
                 apply(host);
             }
-            return;
-        }
-        if (first_.empty()) {
+        } else if (first_.empty()) {
             refuse(host, "Wybierz regiony lub zamknięte krzywe, od których chcesz odjąć inne.");
-            return;
+        } else if (second_.empty()) {
+            host.prompt(std::format(
+                "RÓŻNICA {} [Enter odejmuje]:",
+                std::exchange(asked_, true) ? "Wśród wybranych nic nie da się odjąć. Wybierz inne regiony lub zamknięte krzywe"
+                                            : "Wybierz regiony lub zamknięte krzywe do odjęcia (kliknij lub zaznacz oknem)"
+            ));
+            host.clearSelection();
+        } else {
+            apply(host);
         }
-        host.clearSelection();
-        ask(host);
     }
 
-    /// Picks what to take away; a second pick leaves it.
-    void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        const auto id = host.pickEntity(point);
-        if (!id || std::ranges::contains(first_, *id) || !model::asRegion(host.document().findEntity(*id)->geometry)) {
-            host.prompt("RÓŻNICA Wskaż inny region lub zamkniętą krzywą [Enter odejmuje wybrane]:");
-            return;
-        }
-        if (std::erase(second_, *id) == 0) {
-            second_.push_back(*id);
-        }
-        ask(host);
-    }
+    [[nodiscard]] bool wantsMoreObjects() const noexcept override { return asked_ && !isFinished(); }
 
-    void finish(ToolHost& host) override {
-        if (second_.empty()) {
-            Tool::finish(host);
-            return;
-        }
-        apply(host);
-    }
-
-    [[nodiscard]] ToolPreview preview(
-        const model::Document& document, std::span<const model::EntityId> /*selection*/, const geo::Vec2& /*target*/
-    ) const override {
-        ToolPreview out;
-        for (const auto id : second_) {
-            if (const auto* entity = document.findEntity(id)) {
-                out.shapes.push_back(PreviewShape{entity->geometry, PreviewStyle::Guide});
-            }
-        }
-        return out;
-    }
+    void onPoint(ToolHost& /*host*/, const geo::Vec2& /*point*/) override {}
 
 private:
     [[nodiscard]] const char* name() const noexcept {
@@ -122,10 +100,6 @@ private:
     void refuse(ToolHost& host, std::string_view why) {
         host.prompt(std::format("{} {}", name(), why));
         markFinished();
-    }
-
-    void ask(ToolHost& host) const {
-        host.prompt(std::format("RÓŻNICA Wskaż regiony do odjęcia (wybrano {}) [Enter odejmuje]:", second_.size()));
     }
 
     [[nodiscard]] static geo::Region joined(
@@ -165,6 +139,7 @@ private:
     ToolKind kind_;
     std::vector<model::EntityId> first_{};
     std::vector<model::EntityId> second_{}; ///< taken away
+    bool asked_{false}; ///< for what to take away
 };
 
 } // namespace

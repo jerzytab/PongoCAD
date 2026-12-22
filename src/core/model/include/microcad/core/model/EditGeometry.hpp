@@ -36,7 +36,8 @@ struct EditError {
 );
 
 /// ODSUNIĘCIE: the objects at a distance on the side of `sidePoint`. Splines
-/// and ellipses give splines, more than one when the curve falls apart.
+/// and ellipses give splines, more than one when the curve falls apart. A region
+/// grows or shrinks, holes too, and may join up or fall into parts.
 [[nodiscard]] std::vector<EntityGeometry> offsetObject(
     const EntityGeometry& target,
     double distance,

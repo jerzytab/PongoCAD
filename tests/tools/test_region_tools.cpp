@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/Region.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
 #include <microcad/core/model/Regions.hpp>
 #include <microcad/tools/EntityProperties.hpp>
@@ -82,18 +83,22 @@ TEST_CASE("Union, difference and intersection commands", "[tools][region]") {
         CHECK(regionCount(host) == 0);
     }
     SECTION("difference") {
+        const auto line = host.doc.addEntity(geo::LineSegment{{-5, 5}, {50, 5}});
         host.selected = {a};
         auto tool = started(ToolKind::SubtractRegions, host);
         CHECK_FALSE(tool->isFinished());
-        tool->onPoint(host, {0, 5}); // the first one itself
-        tool->onPoint(host, {15, 10});
-        CHECK(tool->preview(host.doc, {}, {}).shapes.size() == 1);
-        tool->onPoint(host, {102, 0});
-        tool->onPoint(host, {102, 0}); // changed one's mind
-        CHECK(tool->preview(host.doc, {}, {}).shapes.size() == 1);
-        tool->finish(host);
+        CHECK(tool->wantsMoreObjects());
+        CHECK(host.selected.empty());
+        host.selected = {a, line}; // the first one itself, and no area
+        tool->start(host);
+        CHECK(tool->wantsMoreObjects());
+        CHECK(host.doc.entityCount() == 4);
+        host.selected = {b, a, line, far}; // as from a window
+        tool->start(host);
         CHECK(tool->isFinished());
+        CHECK_FALSE(tool->wantsMoreObjects());
         REQUIRE(host.doc.entityCount() == 2);
+        CHECK(host.doc.findEntity(line) != nullptr);
         CHECK(geo::isClose(std::get<geo::Region>(host.doc.findEntity(a)->geometry).area(), 75.0));
     }
     SECTION("too few") {
@@ -150,4 +155,68 @@ TEST_CASE("A hatch and a dimension follow a region", "[tools][model][region][lin
     move->onPoint(host, {100, 0});
     CHECK(geo::isClose(geometryOf<geo::Hatch>(host.doc.entities()[1]).boundingBox().min.x, 100.0));
     CHECK(geo::isClose(geometryOf<geo::Dimension>(host.doc.entities()[2]).first.x, 100.0));
+}
+
+TEST_CASE("Regions of ellipses and splines are measured closely", "[tools][model][region]") {
+    // What AutoCAD 2027 says of the same objects.
+    const auto ellipse = model::asRegion(geo::Ellipse{{220, 0}, {20, 0}, 0.5});
+    REQUIRE(ellipse);
+    CHECK(geo::isClose(ellipse->area(), 628.31853072, 1e-6));
+    CHECK(geo::isClose(ellipse->perimeter(), 96.88448221, 1e-6));
+    geo::Spline spline;
+    spline.controls = {{300, 0}, {311.4960586299359306, -7.531900481682180626}, {345.7874034443130995, 2.513671635006645033},
+                       {362.5, 62.5}, {304.2125965556867868, 47.48632836499336207},
+                       {288.5039413700640694, 7.531900481682179738}, {300, 0}};
+    const double span = 41.23105625617660763;
+    spline.knots = {0, 0, 0, 0, span, 2 * span, 3 * span, 4 * span, 4 * span, 4 * span, 4 * span};
+    spline.closed = true;
+    const auto blob = model::asRegion(spline);
+    REQUIRE(blob);
+    CHECK(geo::isClose(blob->area(), spline.area(), 1e-4));
+    CHECK(geo::isClose(blob->area(), 2326.34222799, 2e-3)); // it rounds a little itself
+    CHECK(geo::isClose(blob->perimeter(), 179.83921754, 1e-5));
+
+    // Half an ellipse closed by a line.
+    FakeHost host;
+    geo::Ellipse half{{0, 0}, {20, 0}, 0.5};
+    half.endParam = geo::Angle::fromRadians(geo::kPi);
+    host.selected = {host.doc.addEntity(half), host.doc.addEntity(geo::LineSegment{{-20, 0}, {20, 0}})};
+    (void)started(ToolKind::MakeRegion, host);
+    REQUIRE(host.doc.entityCount() == 1);
+    CHECK(geo::isClose(lastRegion(host).area(), 100.0 * geo::kPi, 1e-6));
+}
+
+TEST_CASE("A region cuts, bounds and is offset", "[tools][model][region]") {
+    const geo::Region plate = geo::combined(
+        std::vector{geo::Polyline::makeRectangle({0, 0}, {100, 60})}, std::vector{geo::Polyline::makeRectangle({40, 20}, {60, 40})},
+        geo::RegionOperation::Subtract
+    );
+    const std::vector<model::EntityGeometry> edges{plate};
+    // Between the outline and the hole.
+    const auto left = model::trimGeometry(geo::LineSegment{{-50, 30}, {150, 30}}, edges, {20, 30});
+    REQUIRE(left);
+    REQUIRE(left->size() == 2);
+    CHECK(geo::areClose(std::get<geo::LineSegment>((*left)[0]).end, geo::Vec2{0, 30}));
+    CHECK(geo::areClose(std::get<geo::LineSegment>((*left)[1]).start, geo::Vec2{40, 30}));
+    const auto longer = model::extendGeometry(geo::LineSegment{{-50, 30}, {-20, 30}}, edges, {-21, 30});
+    REQUIRE(longer);
+    CHECK(geo::areClose(std::get<geo::LineSegment>(*longer).end, geo::Vec2{0, 30}));
+
+    FakeHost host;
+    host.toolSettings.offsetDistance = 5.0;
+    host.selected = {host.doc.addEntity(plate)};
+    started(ToolKind::Offset, host)->onPoint(host, {-10, 30});
+    CHECK(geo::isClose(lastRegion(host).area(), 110.0 * 70.0 - 100.0));
+    started(ToolKind::Offset, host)->onPoint(host, {10, 30});
+    CHECK(geo::isClose(lastRegion(host).area(), 90.0 * 50.0 - 900.0));
+    CHECK(model::offsetObject(plate, 20.0, {10, 30}).empty());
+    // The preview follows the cursor from side to side.
+    host.selected = {host.doc.entities().front().id};
+    const auto tool = started(ToolKind::Offset, host);
+    const auto shown = [&](const geo::Vec2& at) {
+        return std::get<geo::Region>(tool->preview(host.doc, {}, at).shapes.at(0).geometry).area();
+    };
+    CHECK(geo::isClose(shown({-10, 30}), 7600.0));
+    CHECK(geo::isClose(shown({10, 30}), 3600.0));
+    CHECK(geo::isClose(shown({-10, 40}), 7600.0));
 }

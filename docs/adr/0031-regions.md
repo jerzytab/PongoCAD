@@ -1,7 +1,7 @@
 # ADR 0031: Regiony
 
 ## Status
-Przyjęta.
+Przyjęta. Częściowo zmieniona przez [ADR 0032](0032-regions-in-editing-and-autocad.md).
 
 ## Kontekst
 REGION, SUMA, RÓŻNICA i ILOCZYN były w menu, ale nie działały. Pole części

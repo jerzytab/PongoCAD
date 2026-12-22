@@ -151,6 +151,10 @@ if(TARGET MicroCAD::io_native)
         io/dxf/test_aci_colors.cpp
         io/dxf/test_dxf.cpp
         io/dxf/test_dxf_text.cpp
+        io/dxf/test_dxf_regions.cpp
+    )
+    target_compile_definitions(microcad_io_tests PRIVATE
+        MICROCAD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/io/dxf/data"
     )
     target_link_libraries(microcad_io_tests
         PRIVATE

@@ -50,6 +50,7 @@ add_library(microcad_io_dxf STATIC
     src/DxfAdapter.cpp
     src/DxfAttributes.cpp
     src/DxfMultileaders.cpp
+    src/DxfRegions.cpp
     src/DxfTables.cpp
     src/DxfText.cpp
 )

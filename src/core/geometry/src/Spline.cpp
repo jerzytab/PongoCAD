@@ -553,6 +553,36 @@ Polyline arcChain(
     return out;
 }
 
+std::vector<double> refinedForArcs(
+    std::span<const double> params, double tolerance, const std::function<Vec2(double)>& pointAt
+) {
+    constexpr int kMostHalvings = 12;
+    std::vector<double> out;
+    const auto add = [&](auto& self, double from, double to, int depth) -> void {
+        const Polyline arc = arcChain({from, to}, {}, false, pointAt);
+        const auto isOff = [&](double at) {
+            return arc.distanceToPoint(pointAt(from + (to - from) * at)) > tolerance;
+        };
+        if (depth < kMostHalvings && arc.vertices.size() == 2 && (isOff(0.25) || isOff(0.75))) {
+            const double middle = 0.5 * (from + to);
+            self(self, from, middle, depth + 1);
+            self(self, middle, to, depth + 1);
+        } else {
+            out.push_back(to);
+        }
+    };
+    out.push_back(params.front());
+    for (std::size_t i = 0; i + 1 < params.size(); ++i) {
+        add(add, params[i], params[i + 1], 0);
+    }
+    return out;
+}
+
+Polyline Spline::toArcsWithin(double tolerance, std::span<const double> alsoAt) const {
+    const auto at = [this](double u) { return pointAt(u); };
+    return arcChain(refinedForArcs(sampleParams(*this, degree == 1 ? 1 : 2), tolerance, at), alsoAt, closed, at);
+}
+
 Polyline Spline::toArcs(std::span<const double> alsoAt) const {
     // Fewer per span when there are many: those bend little.
     const int perSpan = degree == 1 ? 1 : controls.size() > 200 ? 4 : 12;

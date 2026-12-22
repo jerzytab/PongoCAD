@@ -33,7 +33,7 @@ std::optional<geo::Region> asRegion(const EntityGeometry& geometry) {
     if (const auto* region = std::get_if<geo::Region>(&geometry)) {
         return *region;
     }
-    auto curve = boundaryCurve(geometry);
+    auto curve = boundaryCurve(geometry, {}, CurveDetail::Fine);
     if (!curve || curve->vertices.size() < 2) {
         return std::nullopt;
     }
@@ -68,7 +68,7 @@ NewRegions makeRegions(const Document& document, std::span<const EntityId> ids) 
     }
     std::ranges::sort(open);
     std::vector<geo::Polyline> outlines;
-    for (auto& loops : areasOf(document, open)) {
+    for (auto& loops : areasOf(document, open, CurveDetail::Fine)) {
         const auto& outline = outlines.emplace_back(std::move(loops.front()));
         const auto* first = document.findEntity(open.front());
         const auto along = objectsAlong(document, std::span{&outline, 1}, first->space, open);

@@ -233,3 +233,19 @@ TEST_CASE("Snapping to the corners, sides and centroid of a region", "[core][sna
     // (6000 * 50 - 400 * 70) / 5600
     CHECK(areClose(at(&SnapSettings::geomCenter, {48.0, 30.0}).point, Vec2{272000.0 / 5600.0, 30.0}, 1e-6));
 }
+
+TEST_CASE("Arcs that stand for an ellipse in a region are no places to snap to", "[core][snap][region]") {
+    using namespace microcad::core::geometry;
+    const Ellipse ellipse{Vec2{0.0, 0.0}, Vec2{80.0, 0.0}, 0.5};
+    std::vector<double> params{0.0, kPi, kTwoPi};
+    const auto at = [&](double t) { return ellipse.pointAt(Angle::fromRadians(t)); };
+    const auto oval = arcChain(refinedForArcs(params, 1e-4, at), {}, true, at);
+    Document doc;
+    // Its left half and a straight edge.
+    doc.addEntity(combined(std::vector{oval}, std::vector{Polyline::makeRectangle({10.0, -90.0}, {90.0, 90.0})}, RegionOperation::Subtract));
+    SnapEngine snap;
+    snap.setSettings(onlyMode(&SnapSettings::endpoint));
+    const Vec2 corner{10.0, 40.0 * std::sqrt(1.0 - 1.0 / 64.0)};
+    CHECK(areClose(snap.findBestSnap(doc, corner + Vec2{1.0, 1.0}, kAperture).point, corner, 1e-3));
+    CHECK_FALSE(snap.findBestSnap(doc, at(2.0), kAperture).isValid());
+}

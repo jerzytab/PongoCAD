@@ -16,13 +16,20 @@
 
 namespace microcad::core::model {
 
+/// How close arcs come to an ellipse or a spline.
+enum class CurveDetail {
+    Drawing, ///< closer than anyone can see
+    Fine     ///< a ten-millionth of its size, for areas that are measured
+};
+
 /// The object as a polyline with bulges; ellipses and splines become chains of
 /// arcs, which have vertices at the points `touching` them.
 /// nullopt for objects that bound nothing (points, text, dimensions, hatches),
 /// and for regions, which may have more outlines.
 [[nodiscard]] std::optional<geometry::Polyline> boundaryCurve(
     const EntityGeometry& geometry,
-    std::span<const geometry::Vec2> touching = {}
+    std::span<const geometry::Vec2> touching = {},
+    CurveDetail detail = CurveDetail::Drawing
 );
 
 /// Does the object divide the plane? Any that boundaryCurve() takes, and regions.
@@ -65,7 +72,7 @@ private:
 /// Every area the listed objects divide the plane into, hidden objects too; like
 /// HatchBoundary::around() without the rest of the drawing.
 [[nodiscard]] std::vector<std::vector<geometry::Polyline>> areasOf(
-    const Document& document, std::span<const EntityId> ids
+    const Document& document, std::span<const EntityId> ids, CurveDetail detail = CurveDetail::Drawing
 );
 
 /// The visible objects the loops run along, texts cut out of an area among

@@ -203,7 +203,7 @@ TEST_CASE("Native format: drawings of schema 9 have no attributes", "[io][native
     doc.addEntity(microcad::core::model::Insert{doc.findBlock("B"), {}, 1.0, 1.0, {}, {}});
     const auto bytes = native::serialize(doc);
     CHECK(bytes.find("attribute") == std::string::npos);
-    const auto old = replaceFirst(bytes, "\"schema_version\": 16", "\"schema_version\": 9");
+    const auto old = replaceFirst(bytes, "\"schema_version\": 14", "\"schema_version\": 9");
     const auto loaded = native::deserialize(old);
     REQUIRE(loaded.has_value());
     CHECK(std::get<microcad::core::model::Insert>(loaded->entities()[0].geometry).attributes.empty());
@@ -215,7 +215,7 @@ TEST_CASE("Native format: tables of schema 12 had a text style and one height", 
     auto table = geo::Table::make(1, 2, 10.0, 5.0);
     table.style = doc.currentTableStyle();
     doc.addEntity(table);
-    auto old = replaceFirst(native::serialize(doc), "\"schema_version\": 16", "\"schema_version\": 12");
+    auto old = replaceFirst(native::serialize(doc), "\"schema_version\": 14", "\"schema_version\": 12");
     old = replaceFirst(old, "\"scale\": 1,\n            \"style\"", "\"text_height\": 5, \"align_h\": \"right\", \"style\"");
     const auto loaded = native::deserialize(old);
     REQUIRE(loaded.has_value());
@@ -269,4 +269,23 @@ TEST_CASE("Native file: a removed default dimension style stays removed", "[io][
     const auto loaded = native::deserialize(native::serialize(doc));
     REQUIRE(loaded.has_value());
     CHECK(loaded->dimensionStyles() == styles);
+}
+
+TEST_CASE("Native format: a drawing asks for no newer program than it needs", "[io][native]") {
+    namespace geo = microcad::core::geometry;
+    microcad::core::model::Document doc;
+    const auto has = [&](const char* version) {
+        return native::serialize(doc).find(std::string{"\"schema_version\": "} + version) != std::string::npos;
+    };
+    doc.addEntity(geo::LineSegment{{0.0, 0.0}, {1.0, 0.0}});
+    CHECK(has("14"));
+    geo::Hatch hatch;
+    hatch.loops = {geo::Polyline::makeRectangle({0.0, 0.0}, {10.0, 10.0})};
+    hatch.gradient.emplace();
+    doc.addEntity(hatch);
+    CHECK(has("15"));
+    microcad::core::model::Entity part;
+    part.geometry = geo::Region{hatch.loops};
+    REQUIRE(doc.defineBlock(microcad::core::model::makeBlock("B", {}, {part})));
+    CHECK(has("16"));
 }
