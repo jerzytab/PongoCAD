@@ -1,5 +1,7 @@
 #include <microcad/core/commands/BlockCommands.hpp>
 
+#include <microcad/core/model/References.hpp>
+
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -84,7 +86,7 @@ BlockUse blockUse(const model::Document& document, std::string_view name) {
     };
     use.inserts = static_cast<std::size_t>(std::ranges::count_if(document.entities(), isIt));
     use.inBlocks = static_cast<std::size_t>(std::ranges::count_if(document.blocks(), [&](const model::BlockPtr& other) {
-        return std::ranges::any_of(other->entities, isIt);
+        return !model::isReference(*other) && std::ranges::any_of(other->entities, isIt);
     }));
     return use;
 }
@@ -100,14 +102,16 @@ std::vector<std::string> unusedBlocks(const model::Document& document) {
             const auto block = inTable(document, *insert);
             if (block && std::ranges::find(used, block) == used.end()) {
                 used.push_back(block);
-                visit(block->entities);
+                if (!model::isReference(*block)) {
+                    visit(block->entities);
+                }
             }
         }
     };
     visit(document.entities());
     std::vector<std::string> names;
     for (const auto& block : document.blocks()) {
-        if (std::ranges::find(used, block) == used.end()) {
+        if (std::ranges::find(used, block) == used.end() && !model::isReference(*block)) { // ODNOŚNIKI removes those
             names.push_back(block->name);
         }
     }
@@ -147,6 +151,9 @@ std::vector<model::EntityId> blockableObjects(const model::Document& document, s
 std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const model::Document& document, const BlockRequest& request) {
     if (!model::isValidBlockName(request.name)) {
         return std::unexpected{"Nazwa nie może być pusta ani zawierać znaków < > / \\ \" : ; ? * | , = `"};
+    }
+    if (const auto known = document.findBlock(request.name); known && model::isReference(*known)) {
+        return std::unexpected{"\"" + request.name + "\" to podkład z pliku. Wybierz inną nazwę bloku."};
     }
     const auto ids = blockableObjects(document, request.objects);
     if (ids.empty()) {

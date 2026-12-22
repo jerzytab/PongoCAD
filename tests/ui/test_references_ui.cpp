@@ -1,0 +1,226 @@
+// References in files and in the window: DOŁĄCZODNOŚNIK, ODNOŚNIKI.
+
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/References.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/DocumentFile.hpp>
+#include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/ReferencesDialog.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <QApplication>
+#include <QCheckBox>
+#include <QDir>
+#include <QDoubleSpinBox>
+#include <QFile>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QRadioButton>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <QTreeWidget>
+
+#include <algorithm>
+
+using namespace microcad;
+namespace geo = core::geometry;
+namespace model = core::model;
+
+namespace {
+
+struct Folder {
+    QTemporaryDir folder;
+
+    [[nodiscard]] QString file(const char* name) const { return folder.filePath(QString::fromUtf8(name)); }
+    void save(const char* name, const model::Document& document) const {
+        QDir{folder.path()}.mkpath(QFileInfo{file(name)}.path());
+        REQUIRE(ui::saveDrawing(document, ui::toPath(file(name))));
+    }
+    [[nodiscard]] ui::LoadedDrawing load(const char* name) const {
+        auto out = ui::loadDrawing(ui::toPath(file(name)));
+        REQUIRE(out);
+        return std::move(*out);
+    }
+};
+
+model::Document lines(int count) {
+    model::Document out;
+    const auto roads = out.addLayer("DROGI", {255, 0, 0, false});
+    for (int i = 0; i < count; ++i) {
+        out.addEntity(geo::LineSegment{{0.0, 1.0 * i}, {10.0, 1.0 * i}}, roads);
+    }
+    return out;
+}
+
+/// A drawing that has `file` attached.
+model::Document over(const QString& file, const model::Document& source) {
+    model::Document out;
+    core::commands::AttachReferenceCommand{
+        "mapa", file.toStdString(), std::make_shared<const model::Document>(source), {}
+    }.execute(out);
+    return out;
+}
+
+std::size_t shownObjects(const model::Document& document) {
+    const auto block = document.findBlock("mapa");
+    REQUIRE(block);
+    CHECK(model::isReference(*block));
+    return block->entities.size();
+}
+
+} // namespace
+
+TEST_CASE("Drawing file keeps only the path and shows what the other file has now", "[ui][reference][file]") {
+    const Folder folder;
+    for (const char* name : {"mapa.mcad", "mapa.dxf"}) {
+        folder.save(name, lines(3));
+        folder.save("projekt.mcad", over(folder.file(name), lines(3)));
+        QFile written{folder.file("projekt.mcad")};
+        REQUIRE(written.open(QIODevice::ReadOnly));
+        CHECK_FALSE(written.readAll().contains("\"line\""));
+        written.close();
+        folder.save(name, lines(7));
+        const auto loaded = folder.load("projekt.mcad");
+        CHECK(loaded.missingReferences.isEmpty());
+        CHECK(shownObjects(loaded.document) == 7);
+        CHECK(loaded.document.findLayerByName("mapa|DROGI") != nullptr);
+    }
+}
+
+TEST_CASE("Moved folder finds its references, a lost file is reported", "[ui][reference][file]") {
+    const Folder folder;
+    folder.save("a/mapy/mapa.mcad", lines(3));
+    folder.save("a/projekt.mcad", over(folder.file("a/mapy/mapa.mcad"), lines(3)));
+    REQUIRE(QDir{folder.folder.path()}.rename(QStringLiteral("a"), QStringLiteral("b")));
+    CHECK(shownObjects(folder.load("b/projekt.mcad").document) == 3);
+
+    REQUIRE(QFile::remove(folder.file("b/mapy/mapa.mcad")));
+    auto lost = folder.load("b/projekt.mcad");
+    REQUIRE(lost.missingReferences.size() == 1);
+    CHECK(lost.missingReferences.front().contains(QStringLiteral("mapa.mcad")));
+    CHECK(lost.document.findBlock("mapa")->traits.fileMissing);
+    CHECK(lost.document.findLayerByName("mapa|DROGI") != nullptr);
+    // Saving without the file does not lose the link.
+    folder.save("b/projekt.mcad", lost.document);
+    folder.save("b/mapy/mapa.mcad", lines(4));
+    CHECK(shownObjects(folder.load("b/projekt.mcad").document) == 4);
+}
+
+TEST_CASE("References may hold references but not themselves", "[ui][reference][file]") {
+    const Folder folder;
+    folder.save("mapa.mcad", lines(3));
+    folder.save("srodek.mcad", over(folder.file("mapa.mcad"), lines(3)));
+    folder.save("projekt.mcad", over(folder.file("srodek.mcad"), folder.load("srodek.mcad").document));
+    const auto nested = folder.load("projekt.mcad");
+    CHECK(nested.missingReferences.isEmpty());
+    CHECK(nested.document.findBlock("mapa")->partCount == 3);
+    CHECK(nested.document.findLayerByName("mapa|mapa|DROGI") != nullptr);
+
+    folder.save("mapa.mcad", over(folder.file("projekt.mcad"), lines(1))); // a circle of files
+    CHECK(folder.load("projekt.mcad").missingReferences.size() == 1);
+    CHECK_FALSE(ui::loadUnderlay(ui::toPath(folder.file("projekt.mcad")), ui::toPath(folder.file("projekt.mcad"))));
+}
+
+TEST_CASE("DXF holds the underlay as blocks", "[ui][reference][file]") {
+    const Folder folder;
+    folder.save("projekt.dxf", over(QStringLiteral("C:/mapa.mcad"), lines(3)));
+    const auto loaded = folder.load("projekt.dxf");
+    const auto block = loaded.document.findBlock("mapa");
+    REQUIRE(block);
+    CHECK_FALSE(model::isReference(*block));
+    CHECK(block->entities.size() == 3);
+    CHECK(loaded.document.findLayerByName("mapa$0$DROGI") != nullptr);
+}
+
+TEST_CASE("Window attaches, saves and opens a drawing with an underlay", "[ui][reference]") {
+    const Folder folder;
+    folder.save("mapa.mcad", lines(3));
+    folder.save("projekt.mcad", {});
+    ui::MainWindow window;
+    REQUIRE(window.openDrawingFile(folder.file("projekt.mcad")));
+    const auto run = [&](const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+    };
+    CHECK_FALSE(window.attachReference(folder.file("projekt.mcad"), {}));
+    CHECK_FALSE(window.attachReference(folder.file("nie_ma.mcad"), {}));
+    REQUIRE(window.attachReference(folder.file("mapa.mcad"), {}));
+    REQUIRE(window.attachReference(folder.file("mapa.mcad"), {{100.0, 0.0}, 1.0, {}, false}));
+    run("ZAPISZ");
+    auto saved = folder.load("projekt.mcad").document;
+    CHECK(saved.blocks().size() == 1);
+    CHECK(saved.entityCount() == 2);
+    auto* canvas = window.findChild<ui::CanvasWidget*>();
+    canvas->selectAll();
+    CHECK(canvas->selectedEntityIds().size() == 1); // not the locked one
+    run("ROZBIJ");
+    run("ZAPISZ");
+    CHECK(folder.load("projekt.mcad").document.entityCount() == 2);
+
+    // The next window says that the file is gone.
+    REQUIRE(QFile::remove(folder.file("mapa.mcad")));
+    QString said;
+    QTimer::singleShot(0, &window, [&] {
+        auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        REQUIRE(box != nullptr);
+        said = box->text();
+        box->accept();
+    });
+    ui::MainWindow other;
+    REQUIRE(other.openDrawingFile(folder.file("projekt.mcad")));
+    CHECK(said.contains(QStringLiteral("mapa.mcad")));
+}
+
+TEST_CASE("ODNOSNIKI reloads, changes and detaches files", "[ui][reference]") {
+    const Folder folder;
+    folder.save("mapa.mcad", lines(3));
+    folder.save("nowa.mcad", lines(9));
+    auto document = over(folder.file("mapa.mcad"), lines(3));
+    core::commands::UndoStack undo;
+    ui::ReferencesDialog dialog{
+        document,
+        [](const QString& file) -> std::expected<ui::ReferencesDialog::Source, QString> {
+            auto loaded = ui::loadUnderlay(ui::toPath(file), {});
+            if (!loaded) {
+                return std::unexpected{loaded.error()};
+            }
+            return std::make_shared<const model::Document>(std::move(loaded->document));
+        },
+        [&](std::unique_ptr<core::commands::Command> change) { undo.executeAndPush(std::move(change), document); }
+    };
+    auto* list = dialog.findChild<QTreeWidget*>(QStringLiteral("references"));
+    const auto click = [&](const char* name) { dialog.findChild<QPushButton*>(QString::fromLatin1(name))->click(); };
+    REQUIRE(list->topLevelItemCount() == 1);
+    CHECK(list->topLevelItem(0)->text(1) == QStringLiteral("Wczytany"));
+    CHECK(list->topLevelItem(0)->text(2) == QStringLiteral("1"));
+
+    folder.save("mapa.mcad", lines(5));
+    click("reloadReference");
+    CHECK(shownObjects(document) == 5);
+    REQUIRE(QFile::remove(folder.file("mapa.mcad")));
+    click("reloadReferences");
+    CHECK(shownObjects(document) == 5); // what was read stays
+    CHECK(list->topLevelItem(0)->text(1).contains(QStringLiteral("zniknął")));
+    dialog.changeFile(folder.file("nowa.mcad"));
+    CHECK(shownObjects(document) == 9);
+    CHECK(dialog.chosenFile() == folder.file("nowa.mcad"));
+    click("detachReference");
+    CHECK(document.blocks().empty());
+    CHECK(document.entityCount() == 0);
+    CHECK(list->topLevelItemCount() == 0);
+    undo.undo(document);
+    CHECK(shownObjects(document) == 9);
+}
+
+TEST_CASE("Attaching suggests the scale between the units", "[ui][reference]") {
+    model::Document source;
+    source.setUnits({.insertUnit = 6}); // metres
+    ui::AttachReferenceDialog dialog{QStringLiteral("mapa.mcad"), source, model::DrawingUnits{.insertUnit = 4}};
+    CHECK(geo::isClose(dialog.place().scale, 1000.0));
+    CHECK(dialog.place().locked);
+    CHECK_FALSE(dialog.pickPosition());
+    dialog.findChild<QCheckBox*>(QStringLiteral("referenceLocked"))->setChecked(false);
+    dialog.findChild<QRadioButton*>(QStringLiteral("referencePick"))->setChecked(true);
+    CHECK_FALSE(dialog.place().locked);
+    CHECK(dialog.pickPosition());
+}

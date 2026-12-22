@@ -51,7 +51,7 @@ void forEachCurve(const model::Document& document, const geo::BoundingBox& box, 
         }
         if (const auto* insert = std::get_if<model::Insert>(&entity->geometry)) {
             if (insert->block->partCount <= kMostParts) {
-                for (const auto& part : model::partsOf(*entity)) {
+                for (const auto& part : model::partsNear(*entity, box)) {
                     if (isShown(part) && isCurve(part.geometry) && model::searchBounds(part.geometry).intersects(box)) {
                         f(part.geometry);
                     }

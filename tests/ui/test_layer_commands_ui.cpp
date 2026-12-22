@@ -113,7 +113,9 @@ TEST_CASE("Layer commands work with clicks and go back one by one", "[ui][layers
 }
 
 TEST_CASE("The layer menu has its commands", "[ui][layers]") {
-    const microcad::ui::MainWindow window;
+    microcad::ui::MainWindow window;
+    // Without a drawing they are greyed out.
+    QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("NOWY")));
     for (const char* name : {"WARSTWABIEŻ", "WARSTWAPOPRZ", "WYŁĄCZWARSTWĘ", "WŁĄCZWSZYSTKIE", "ZAMROŹWARSTWĘ",
                              "ROZMROŹWSZYSTKIE", "ZABLOKUJWARSTWĘ", "ODBLOKUJWARSTWĘ", "IZOLUJWARSTWĘ",
                              "ODIZOLUJWARSTWĘ", "ZMIEŃNAWARSTWĘBIEŻ", "DOPASUJWARSTWĘ", "SCALWARSTWY", "USUŃWARSTWĘ",

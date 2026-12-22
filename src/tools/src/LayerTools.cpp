@@ -4,6 +4,7 @@
 #include "BuiltinTools.hpp"
 
 #include <microcad/core/commands/Command.hpp>
+#include <microcad/core/model/References.hpp>
 
 #include <algorithm>
 #include <format>
@@ -184,7 +185,9 @@ private:
         const bool current = id == document.activeLayerId();
         const auto layer = nameOf(document, id);
         if (kind_ == ToolKind::LayerMakeCurrent) {
-            if (current) {
+            if (model::isReferenceLayer(document, id)) {
+                host.prompt(std::format("WARSTWABIEŻ Warstwa „{}” należy do podkładu, więc nie może być bieżąca.", layer));
+            } else if (current) {
                 host.prompt(std::format("WARSTWABIEŻ Warstwa „{}” już jest bieżąca.", layer));
             } else {
                 host.execute(std::make_unique<core::commands::SetActiveLayerCommand>(id));

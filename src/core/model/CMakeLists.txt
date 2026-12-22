@@ -10,6 +10,7 @@ add_library(microcad_core_model STATIC
     src/Layout.cpp
     src/Measure.cpp
     src/Names.hpp
+    src/References.cpp
     src/Regions.cpp
     src/SeenThrough.cpp
     src/SelectionSet.cpp

@@ -13,6 +13,7 @@ add_executable(microcad_tests
     core/model/test_leader.cpp
     core/model/test_table.cpp
     core/model/test_associations.cpp
+    core/model/test_references.cpp
     core/model/test_slope_links.cpp
     core/model/test_seen_through.cpp
     core/model/test_curve_editing.cpp
@@ -104,6 +105,7 @@ if(TARGET MicroCAD::ui)
         ui/test_layout_ui.cpp
         ui/test_library_ui.cpp
         ui/test_marketplace_ui.cpp
+        ui/test_references_ui.cpp
         ui/test_hatch_ui.cpp
         ui/test_document_file.cpp
         ui/test_honest_ui.cpp

@@ -2,6 +2,7 @@
 
 #include <microcad/automation/ScriptLibrary.hpp>
 #include <microcad/core/commands/Command.hpp>
+#include <microcad/core/commands/References.hpp>
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/LayerHistory.hpp>
 #include <microcad/io/package/PackageLibrary.hpp>
@@ -76,6 +77,8 @@ public:
     void loadScripts(const QStringList& paths, const QString& reason = {});
     /// Puts packages into the library. Their scripts need consent like any other.
     void addPackages(const QStringList& paths);
+    /// Shows the drawing from the file under the open one. False with a message when it cannot be read.
+    bool attachReference(const QString& file, const core::commands::ReferencePlace& place);
     enum class ScriptConsent { Cancel, Once, Install };
     using AskScriptConsent = std::function<ScriptConsent(const automation::ScriptFile&, const QString& reason)>;
     /// In place of the question on the screen.
@@ -212,6 +215,13 @@ private:
     void editTable(core::model::EntityId id);
     void editSelectedTable();
     void editSelectedText();
+
+    // External references (MainWindowReferences.cpp)
+    void registerReferenceCommands();
+    void openReferences();
+    void askForReference();
+    void referencePickEnded(tools::ToolKind kind);
+    void showMissingReferences(const QStringList& missing);
 
     // Blocks (MainWindowBlocks.cpp)
     void registerBlockCommands();
@@ -401,6 +411,11 @@ private:
         bool accepted{false}; ///< OK was pressed: no dialog after the picking
     };
     std::optional<BlockDraft> blockDraft_{};
+    struct ReferenceDraft {
+        QString file;
+        core::commands::ReferencePlace place;
+    };
+    std::optional<ReferenceDraft> referenceDraft_{}; ///< while its place is picked
     QToolButton* appLogoButton_{nullptr};
     QToolButton* helpDropdownButton_{nullptr};
     QLineEdit* searchEdit_{nullptr};

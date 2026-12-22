@@ -22,6 +22,8 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"WSTAW", "I", "INSERT", "WSTAW (I)"},
     {"DEFATR", "ATT", "ATTDEF", "DEFATR (ATT)"},
     {"BLOKI", "BL", "BLOCKS", "BLOKI (BL)"},
+    {"ODNOŚNIKI", "XR", "EXTERNALREFERENCES", "ODNOŚNIKI (XR)", {"XREF", "ODNOŚNIK"}},
+    {"DOŁĄCZODNOŚNIK", "XA", "XATTACH", "DOŁĄCZODNOŚNIK (XA)"},
     {"BIBLIOTEKA", "BIB", "LIBRARY", "BIBLIOTEKA (BIB)"},
     {"PACZKA", "PCK", "PACKAGE", "PACZKA (PCK)"},
     {"MARKETPLACE", "MKT", "MARKETPLACE", "MARKETPLACE (MKT)"},

@@ -1,0 +1,232 @@
+#include <microcad/core/model/References.hpp>
+
+#include <microcad/core/model/DrawOrder.hpp>
+
+#include "Names.hpp"
+
+#include <algorithm>
+#include <map>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace microcad::core::model {
+
+namespace {
+
+constexpr LayerId kLayerZero{1};
+constexpr std::string_view kOwn = "$0$"; ///< in names that no longer depend on a file
+
+/// Gives objects of one drawing the layers and line types of another.
+class Importer {
+public:
+    Importer(const Document& from, Document& to, std::string name) : from_{from}, to_{to}, name_{std::move(name)} {}
+
+    void match(Entity& entity) {
+        entity.layerId = layer(entity.layerId);
+        entity.linetype = linetype(entity.linetype);
+        if (auto* insert = std::get_if<Insert>(&entity.geometry); insert != nullptr && insert->block) {
+            insert->block = block(insert->block);
+        }
+    }
+
+private:
+    LayerId layer(LayerId id) {
+        const auto* own = from_.findLayer(id);
+        if (own == nullptr || id == kLayerZero) {
+            return kLayerZero;
+        }
+        if (const auto known = layers_.find(id.value); known != layers_.end()) {
+            return known->second;
+        }
+        const auto name = name_ + '|' + own->name;
+        LayerId result;
+        if (const auto* same = to_.findLayerByName(name)) {
+            result = same->id; // as the user left it
+        } else {
+            result = to_.addLayer(name, own->color);
+            auto added = *own;
+            added.id = result;
+            added.name = to_.findLayer(result)->name;
+            added.linetype = linetype(own->linetype);
+            to_.updateLayer(added);
+        }
+        layers_.emplace(id.value, result);
+        return result;
+    }
+
+    LinetypeId linetype(LinetypeId id) {
+        const auto* own = from_.findLinetype(id);
+        if (own == nullptr) {
+            return id; // "JakWarstwa" and "JakBlok"
+        }
+        if (const auto known = linetypes_.find(id.value); known != linetypes_.end()) {
+            return known->second;
+        }
+        const auto* same = to_.findLinetypeByName(own->name);
+        const bool plain = same != nullptr && same->pattern.dashes == own->pattern.dashes
+            && same->pattern.marks.empty() && own->pattern.marks.empty();
+        const auto result = plain
+            ? same->id
+            : to_.defineLinetype(name_ + std::string{kOwn} + own->name, own->description, own->pattern);
+        linetypes_.emplace(id.value, result);
+        return result;
+    }
+
+    BlockPtr block(const BlockPtr& own) {
+        if (const auto known = blocks_.find(own.get()); known != blocks_.end()) {
+            return known->second;
+        }
+        auto entities = own->entities;
+        std::ranges::for_each(entities, [&](Entity& entity) { match(entity); });
+        auto result = makeBlock(own->name, own->base, std::move(entities), own->traits);
+        blocks_.emplace(own.get(), result);
+        return result;
+    }
+
+    const Document& from_;
+    Document& to_;
+    std::string name_;
+    std::map<std::uint64_t, LayerId> layers_{};
+    std::map<decltype(LinetypeId::value), LinetypeId> linetypes_{};
+    std::map<const BlockDefinition*, BlockPtr> blocks_{};
+};
+
+BlockTraits traitsOf(const Document& host, const std::string& name, const std::string& file) {
+    const auto before = host.findBlock(name);
+    auto traits = before ? before->traits : BlockTraits{};
+    traits.file = file;
+    traits.fileMissing = false;
+    traits.explodable = false;
+    return traits;
+}
+
+/// Makes one reference, with what it has inside, a block like any other.
+class Binder {
+public:
+    Binder(const Document& document, std::string prefix) : document_{document}, prefix_{std::move(prefix)} {}
+
+    BlockPtr bound(const BlockDefinition& block, std::string name) {
+        auto entities = block.entities;
+        for (auto& entity : entities) {
+            if (auto* insert = std::get_if<Insert>(&entity.geometry); insert != nullptr && insert->block) {
+                auto& known = blocks_[insert->block.get()];
+                if (!known) {
+                    known = bound(*insert->block, prefix_ + insert->block->name);
+                }
+                insert->block = known;
+            } else if (auto* text = std::get_if<geometry::Text>(&entity.geometry)) {
+                textStyle(text->style);
+            } else if (auto* dimension = std::get_if<geometry::Dimension>(&entity.geometry)) {
+                dimensionStyle(dimension->style);
+            } else if (auto* leader = std::get_if<geometry::Leader>(&entity.geometry)) {
+                dimensionStyle(leader->style);
+            } else if (auto* table = std::get_if<geometry::Table>(&entity.geometry)) {
+                textStyle(table->style.textStyle);
+                rename(table->style, document_.findTableStyle(table->style.name));
+            }
+        }
+        auto traits = block.traits;
+        if (isReference(block)) {
+            traits = {};
+        }
+        return makeBlock(std::move(name), block.base, std::move(entities), std::move(traits));
+    }
+
+private:
+    /// A style of the drawing with that name would win otherwise.
+    template <typename Style>
+    void rename(Style& style, const Style* known) const {
+        if (known != nullptr && *known != style) {
+            style.name = prefix_ + style.name;
+        }
+    }
+    void textStyle(geometry::TextStyle& style) const { rename(style, document_.findTextStyle(style.name)); }
+    void dimensionStyle(geometry::DimensionStyle& style) const {
+        textStyle(style.textStyle);
+        rename(style, document_.findDimensionStyle(style.name));
+    }
+
+    const Document& document_;
+    std::string prefix_;
+    std::map<const BlockDefinition*, BlockPtr> blocks_{};
+};
+
+} // namespace
+
+bool isReferenceLayer(const Document& document, std::string_view layerName) noexcept {
+    const auto bar = layerName.find('|');
+    if (bar == std::string_view::npos) {
+        return false;
+    }
+    const auto block = document.findBlock(layerName.substr(0, bar));
+    return block && isReference(*block);
+}
+
+bool isReferenceLayer(const Document& document, LayerId id) noexcept {
+    const auto* layer = document.findLayer(id);
+    return layer != nullptr && isReferenceLayer(document, layer->name);
+}
+
+bool putReference(Document& host, const Document& source, const std::string& name, const std::string& file) {
+    std::vector<Entity> contents;
+    std::size_t parts = 0;
+    for (const auto* entity : entitiesInDrawOrder(source)) {
+        const auto* text = std::get_if<geometry::Text>(&entity->geometry);
+        if (entity->space.isModel() && !std::holds_alternative<SheetView>(entity->geometry)
+            && (text == nullptr || !text->attribute)) {
+            const auto* insert = std::get_if<Insert>(&entity->geometry);
+            parts += insert != nullptr && insert->block ? insert->block->partCount : 1;
+            contents.push_back(*entity);
+        }
+    }
+    BlockDefinition size;
+    size.partCount = parts;
+    if (size.isTooLarge()) {
+        return false; // before the layers are there
+    }
+    Importer importer{source, host, name};
+    std::ranges::for_each(contents, [&](Entity& entity) { importer.match(entity); });
+    auto traits = traitsOf(host, name, file);
+    traits.insertUnit = source.units().insertUnit;
+    return host.defineBlock(makeBlock(name, {}, std::move(contents), std::move(traits)));
+}
+
+void putMissingReference(Document& host, const std::string& name, const std::string& file) {
+    Entity entity;
+    geometry::Text text;
+    text.height = 2.5;
+    text.setContent("Brak pliku podkładu: " + file);
+    entity.geometry = std::move(text);
+    entity.layerId = kLayerZero;
+    auto traits = traitsOf(host, name, file);
+    traits.fileMissing = true;
+    host.defineBlock(makeBlock(name, {}, {entity}, std::move(traits)));
+}
+
+std::optional<Document> withOwnReferences(const Document& document) {
+    auto blocks = document.blocks();
+    if (std::ranges::none_of(blocks, [](const BlockPtr& block) { return isReference(*block); })) {
+        return std::nullopt;
+    }
+    auto out = document;
+    auto layers = document.layers();
+    for (auto& layer : layers) {
+        if (isReferenceLayer(document, layer.name)) {
+            for (auto at = layer.name.find('|'); at != std::string::npos; at = layer.name.find('|')) {
+                layer.name.replace(at, 1, kOwn);
+            }
+        }
+    }
+    out.setLayers(std::move(layers), document.activeLayerId());
+    for (auto& block : blocks) {
+        if (isReference(*block)) {
+            const auto name = block->name;
+            block = Binder{document, name + std::string{kOwn}}.bound(*block, name);
+        }
+    }
+    out.setBlocks(std::move(blocks));
+    return out;
+}
+
+} // namespace microcad::core::model

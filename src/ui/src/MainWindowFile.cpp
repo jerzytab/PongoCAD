@@ -3,6 +3,8 @@
 
 #include <microcad/ui/MainWindow.hpp>
 
+#include <microcad/core/model/References.hpp>
+
 #include <microcad/io/native/NativeSerializer.hpp>
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
@@ -179,6 +181,7 @@ bool MainWindow::openDrawingFile(const QString& path) {
 
     rememberFolder(path);
     rememberRecentFile(path);
+    const QStringList missing = loaded->missingReferences;
     const QString skipped = loaded->importReport ? describeSkipped(*loaded->importReport) : QString{};
     // Saving over a DXF would drop what MicroCAD could not read, so such a
     // drawing is not tied to its file: the next save asks for a new name.
@@ -200,6 +203,7 @@ bool MainWindow::openDrawingFile(const QString& path) {
                 .arg(skipped)
         );
     }
+    showMissingReferences(missing);
     return true;
 }
 
@@ -268,6 +272,10 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     discardAutosave();
     updateDocumentTitle();
     appendHistory(QStringLiteral("Zapisano: %1").arg(QDir::toNativeSeparators(pathText)));
+    if (formatForPath(path) == FileFormat::Dxf
+        && std::ranges::any_of(drawing().blocks(), [](const auto& block) { return core::model::isReference(*block); })) {
+        appendHistory(QStringLiteral("W pliku DXF podkłady są zapisane na stałe jako bloki, bez powiązania z plikami."));
+    }
     return true;
 }
 
@@ -435,12 +443,14 @@ void MainWindow::offerAutosaveRecovery() {
             );
             continue;
         }
+        const auto missing = loadReferences(*recovered);
         addDrawing(std::move(*recovered), std::nullopt, QStringLiteral("Odzyskany%1").arg(++lastRecovered_));
         autosaveFile_ = copy; // until it is saved or closed
         // Keep it marked as modified: it has never been saved by the user.
         savedRevision_ = document_.revision() + 1;
         updateDocumentTitle();
         appendHistory(QStringLiteral("Przywrócono rysunek z automatycznej kopii. Zapisz go, aby go zachować."));
+        showMissingReferences(missing);
     }
 }
 

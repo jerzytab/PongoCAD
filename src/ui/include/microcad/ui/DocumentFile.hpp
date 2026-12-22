@@ -8,6 +8,7 @@
 
 #include <expected>
 #include <filesystem>
+#include <memory>
 #include <optional>
 
 namespace microcad::ui {
@@ -24,10 +25,22 @@ struct LoadedDrawing {
     core::model::Document document;
     /// Set for DXF imports: what was kept and what had to be skipped.
     std::optional<io::dxf::ImportReport> importReport{};
+    /// References that could not be read, each with the reason, for the user.
+    QStringList missingReferences{};
 };
 
-/// Opens a MicroCAD or DXF drawing. Errors are messages for the user.
+/// Opens a MicroCAD or DXF drawing with its references. Errors are messages for the user.
 [[nodiscard]] std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path);
+
+/// Reads the contents of the references of a drawing that has only their
+/// paths. Gives those that could not be read, like LoadedDrawing.
+QStringList loadReferences(core::model::Document& document);
+
+/// Opens a file to be a reference of `drawing` (empty: not saved yet). A file
+/// that is, or holds, that very drawing is refused or shown without it.
+[[nodiscard]] std::expected<LoadedDrawing, QString> loadUnderlay(
+    const std::filesystem::path& file, const std::filesystem::path& drawing
+);
 
 /// Saves in the format given by the extension.
 [[nodiscard]] std::expected<void, QString> saveDrawing(

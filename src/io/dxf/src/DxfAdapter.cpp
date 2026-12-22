@@ -22,6 +22,7 @@
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/SlopeStrokes.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
+#include <microcad/core/model/References.hpp>
 #include <microcad/core/geometry/Text.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
@@ -3468,8 +3469,9 @@ public:
         const model::Document& drawing,
         const std::filesystem::path& filePath
     ) override {
-        const auto marked = withSymbolsOfLines(drawing);
-        const auto& document = marked ? *marked : drawing;
+        const auto bound = model::withOwnReferences(drawing);
+        const auto marked = withSymbolsOfLines(bound ? *bound : drawing);
+        const auto& document = marked ? *marked : bound ? *bound : drawing;
         const ScratchFile scratch;
         const auto entities = model::copiesInDrawOrder(document);
         std::vector<double> linetypeScales;

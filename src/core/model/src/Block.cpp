@@ -273,6 +273,43 @@ double insertScale(const BlockDefinition& block, const DrawingUnits& drawing) no
     return insertScale(DrawingUnits{.insertUnit = block.traits.insertUnit}, drawing);
 }
 
+namespace {
+
+/// Smaller blocks are looked through as quickly without it.
+constexpr std::size_t kIndexed = 500;
+
+void addIndex(BlockDefinition& block) {
+    if (block.entities.size() < kIndexed) {
+        return;
+    }
+    constexpr double kFar = std::numeric_limits<double>::infinity();
+    std::vector<geo::BoundingBox> bounds;
+    bounds.reserve(block.entities.size());
+    bool plain = !block.endless;
+    geo::BoundingBox all;
+    for (const auto& entity : block.entities) {
+        const auto* text = std::get_if<geo::Text>(&entity.geometry);
+        if (text != nullptr && text->attribute) { // each insert shows another one
+            bounds.push_back({{-kFar, -kFar}, {kFar, kFar}});
+            plain = false;
+            continue;
+        }
+        bounds.push_back(searchBounds(entity.geometry));
+        all.expandToInclude(entity.boundingBox());
+    }
+    const double side = std::max(all.width(), all.height()) / std::sqrt(static_cast<double>(bounds.size()));
+    auto index = std::make_shared<index::SpatialIndex>(std::isfinite(side) && side > 0.0 ? side : index::SpatialIndex::kDefaultCellSize);
+    for (std::size_t i = 0; i < bounds.size(); ++i) {
+        index->insert(i, bounds[i]);
+    }
+    block.index = std::move(index);
+    if (plain) {
+        block.box = all;
+    }
+}
+
+} // namespace
+
 BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Entity> entities, BlockTraits traits) {
     auto block = std::make_shared<BlockDefinition>();
     block->name = std::move(name);
@@ -295,6 +332,7 @@ BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Ent
         constexpr auto kMost = std::numeric_limits<std::size_t>::max();
         block->partCount = parts > kMost - block->partCount ? kMost : block->partCount + parts;
     }
+    addIndex(*block);
     return block;
 }
 
@@ -302,11 +340,24 @@ bool usesBlock(const BlockDefinition& block, std::string_view name) noexcept {
     return std::ranges::any_of(block.entities, [&](const Entity& e) {
         const auto* insert = std::get_if<Insert>(&e.geometry);
         return insert != nullptr && insert->block
-            && (sameName(insert->block->name, name) || usesBlock(*insert->block, name));
+            && (sameName(insert->block->name, name) || (insert->block->traits.file.empty() && usesBlock(*insert->block, name)));
     });
 }
 
-std::vector<Entity> partsOf(const Entity& entity) {
+namespace {
+
+/// `area` as seen from inside the block.
+geo::BoundingBox areaInBlock(const Insert& insert, const geo::BoundingBox& area) {
+    geo::BoundingBox out;
+    const auto back = geo::Angle::fromRadians(-insert.rotation.radians());
+    for (const auto& corner : {area.min, geo::Vec2{area.max.x, area.min.y}, area.max, geo::Vec2{area.min.x, area.max.y}}) {
+        const auto p = (corner - insert.position).rotated(back);
+        out.expandToInclude(geo::Vec2{p.x / insert.scaleX, p.y / insert.scaleY} + insert.block->base);
+    }
+    return out;
+}
+
+std::vector<Entity> collectParts(const Entity& entity, const geo::BoundingBox* area) {
     std::vector<Entity> out;
     const auto* insert = std::get_if<Insert>(&entity.geometry);
     if (insert == nullptr || !insert->block) {
@@ -345,17 +396,58 @@ std::vector<Entity> partsOf(const Entity& entity) {
             add(part, part.geometry);
         }
     };
-    out.reserve(insert->block->entities.size());
-    for (const auto& part : insert->block->entities) {
+    const auto& contents = insert->block->entities;
+    const auto inside = area != nullptr ? areaInBlock(*insert, *area) : geo::BoundingBox{};
+    const auto addAny = [&](const Entity& part) {
         if (std::holds_alternative<Insert>(part.geometry)) {
-            for (const auto& nested : partsOf(part)) {
+            for (const auto& nested : collectParts(part, area != nullptr ? &inside : nullptr)) {
                 addPart(nested);
             }
         } else {
             addPart(part);
         }
+    };
+    if (area != nullptr && insert->block->index) {
+        for (const auto at : insert->block->index->query(inside)) {
+            addAny(contents[at]);
+        }
+    } else {
+        out.reserve(contents.size());
+        std::ranges::for_each(contents, addAny);
     }
     return out;
+}
+
+/// The nearest part of a block with an index, looked for in growing squares.
+template <typename Visit>
+bool visitNearest(const Insert& insert, const geo::Vec2& point, Visit distanceOf) {
+    if (!insert.block || !insert.block->index || insert.block->endless || !insert.block->box.isValid()) {
+        return false;
+    }
+    Entity whole;
+    whole.geometry = insert;
+    const auto box = insert.boundingBox();
+    const double far = point.distanceTo(box.center()) + box.width() + box.height();
+    for (double reach = far / 1024.0; reach < far; reach *= 4.0) {
+        double nearest = std::numeric_limits<double>::infinity();
+        for (const auto& part : partsNear(whole, {point - geo::Vec2{reach, reach}, point + geo::Vec2{reach, reach}})) {
+            nearest = std::min(nearest, distanceOf(part));
+        }
+        if (nearest <= reach) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+std::vector<Entity> partsOf(const Entity& entity) {
+    return collectParts(entity, nullptr);
+}
+
+std::vector<Entity> partsNear(const Entity& entity, const geometry::BoundingBox& area) {
+    return collectParts(entity, &area);
 }
 
 std::vector<Entity> attributeTextsOf(const Entity& entity) {
@@ -427,6 +519,17 @@ const std::string& Insert::blockName() const noexcept {
 
 geometry::BoundingBox Insert::boundingBox() const noexcept {
     geo::BoundingBox box;
+    // A turned box would be larger than its contents; that is good enough for
+    // a reference, whose contents may be a whole map.
+    const auto along = geo::Vec2::fromPolar(1.0, rotation);
+    if (block && block->box.isValid() && (geo::isZero(along.x) || geo::isZero(along.y) || !block->traits.file.empty())) {
+        const auto& own = block->box;
+        for (const auto& corner : {own.min, geo::Vec2{own.max.x, own.min.y}, own.max, geo::Vec2{own.min.x, own.max.y}}) {
+            const auto p = corner - block->base;
+            box.expandToInclude(position + geo::Vec2{p.x * scaleX, p.y * scaleY}.rotated(rotation));
+        }
+        return box;
+    }
     eachPart(*this, [&](const Entity& part) { box.expandToInclude(part.boundingBox()); });
     if (!box.isValid()) {
         box.expandToInclude(position);
@@ -437,20 +540,31 @@ geometry::BoundingBox Insert::boundingBox() const noexcept {
 geometry::Vec2 Insert::closestPoint(const geometry::Vec2& point) const noexcept {
     geo::Vec2 best = position;
     double distance = std::numeric_limits<double>::infinity();
-    eachPart(*this, [&](const Entity& part) {
+    const auto look = [&](const Entity& part) {
         const auto candidate = part.closestPoint(point);
         const double d = candidate.distanceTo(point);
         if (d < distance) {
             best = candidate;
             distance = d;
         }
-    });
+        return d;
+    };
+    if (!visitNearest(*this, point, look)) {
+        eachPart(*this, look);
+    }
     return best;
 }
 
 double Insert::distanceToPoint(const geometry::Vec2& point) const noexcept {
     double distance = std::numeric_limits<double>::infinity();
-    eachPart(*this, [&](const Entity& part) { distance = std::min(distance, part.distanceToPoint(point)); });
+    const auto look = [&](const Entity& part) {
+        const double d = part.distanceToPoint(point);
+        distance = std::min(distance, d);
+        return d;
+    };
+    if (!visitNearest(*this, point, look)) {
+        eachPart(*this, look);
+    }
     return std::isfinite(distance) ? distance : position.distanceTo(point);
 }
 

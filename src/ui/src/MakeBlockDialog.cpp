@@ -1,5 +1,7 @@
 #include <microcad/ui/MakeBlockDialog.hpp>
 
+#include <microcad/core/model/References.hpp>
+
 #include <microcad/tools/QuickSelect.hpp>
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/QuickSelectDialog.hpp>
@@ -67,7 +69,7 @@ MakeBlockDialog::MakeBlockDialog(
     name_->setInsertPolicy(QComboBox::NoInsert);
     name_->setMinimumWidth(320);
     for (const auto& block : document_.blocks()) {
-        if (!block->name.starts_with('*')) {
+        if (!block->name.starts_with('*') && !core::model::isReference(*block)) {
             name_->addItem(QString::fromStdString(block->name));
         }
     }

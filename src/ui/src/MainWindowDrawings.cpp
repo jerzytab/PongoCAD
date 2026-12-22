@@ -290,6 +290,7 @@ void MainWindow::parkDrawing() {
     // Whatever is under way belongs to this drawing.
     unitsDraft_.reset();
     blockDraft_.reset();
+    referenceDraft_.reset();
     canvasWidget_->finishTextEditing();
     canvasWidget_->leaveSheetView();
     canvasWidget_->cancelActiveTool();

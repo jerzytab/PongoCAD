@@ -1199,6 +1199,9 @@ ScriptDocument::Answer ScriptDocument::defineBlock(const QJsonObject& params) {
     if (work_.findBlock(name.toStdString()) && !params.value(QStringLiteral("replace")).toBool()) {
         return std::unexpected{QStringLiteral("Blok „%1” już istnieje").arg(name)};
     }
+    if (const auto known = work_.findBlock(name.toStdString()); known && !known->traits.file.empty()) {
+        return std::unexpected{QStringLiteral("„%1” to podkład z pliku, a nie blok").arg(name)};
+    }
     const auto objects = changeable(params);
     if (!objects) {
         return std::unexpected{objects.error()};

@@ -1,6 +1,7 @@
 #include <microcad/core/commands/LayerCommands.hpp>
 
 #include <microcad/core/commands/BlockCommands.hpp>
+#include <microcad/core/model/References.hpp>
 
 #include <algorithm>
 #include <functional>
@@ -21,6 +22,9 @@ std::unique_ptr<Command> editBlocks(
     auto blocks = document.blocks();
     bool changed = false;
     for (auto& block : blocks) {
+        if (model::isReference(*block)) {
+            continue;
+        }
         auto contents = block->entities;
         if (edit(contents)) {
             block = model::makeBlock(block->name, block->base, std::move(contents), block->traits);
@@ -63,8 +67,10 @@ model::LayerId freeLayerId(const model::Document& document) {
 std::unique_ptr<Command> mergeLayers(
     const model::Document& document, std::vector<model::LayerId> from, model::LayerId into
 ) {
-    std::erase_if(from, [&](auto id) { return id == kLayerZero || id == into || document.findLayer(id) == nullptr; });
-    if (from.empty() || document.findLayer(into) == nullptr) {
+    std::erase_if(from, [&](auto id) {
+        return id == kLayerZero || id == into || document.findLayer(id) == nullptr || model::isReferenceLayer(document, id);
+    });
+    if (from.empty() || document.findLayer(into) == nullptr || model::isReferenceLayer(document, into)) {
         return nullptr;
     }
     constexpr const char* kName = "SCALWARSTWY";
@@ -102,7 +108,8 @@ std::unique_ptr<Command> mergeLayers(
 
 std::unique_ptr<Command> deleteLayers(const model::Document& document, std::vector<model::LayerId> layers) {
     std::erase_if(layers, [&](auto id) {
-        return id == kLayerZero || id == document.activeLayerId() || document.findLayer(id) == nullptr;
+        return id == kLayerZero || id == document.activeLayerId() || document.findLayer(id) == nullptr
+            || model::isReferenceLayer(document, id);
     });
     if (layers.empty()) {
         return nullptr;

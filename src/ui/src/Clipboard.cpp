@@ -1,6 +1,7 @@
 #include "Clipboard.hpp"
 
 #include <microcad/io/native/NativeSerializer.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 
 #include <QByteArray>
 #include <QClipboard>
@@ -45,6 +46,7 @@ std::optional<ClipboardObjects> readClipboard() {
     if (!objects) {
         return std::nullopt;
     }
+    loadReferences(*objects);
     ClipboardObjects result{std::make_shared<const core::model::Document>(std::move(*objects)), {}};
     const auto numbers = data->data(kBaseType).split(' ');
     if (numbers.size() == 2) {

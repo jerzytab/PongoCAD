@@ -28,6 +28,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/TableStyleDialog.hpp
     include/microcad/ui/StyleTableEdit.hpp
     include/microcad/ui/BlockManagerDialog.hpp
+    include/microcad/ui/ReferencesDialog.hpp
     include/microcad/ui/MakeBlockDialog.hpp
     include/microcad/ui/LinetypeDialog.hpp
     include/microcad/ui/UnitsDialog.hpp
@@ -76,6 +77,8 @@ add_library(microcad_ui STATIC
     src/BlockManagerDialog.cpp
     src/MakeBlockDialog.cpp
     src/MainWindowBlocks.cpp
+    src/MainWindowReferences.cpp
+    src/ReferencesDialog.cpp
     src/LinetypeDialog.cpp
     src/MeasurePainter.hpp
     src/MeasurePainter.cpp

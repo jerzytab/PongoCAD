@@ -1,0 +1,269 @@
+#include <microcad/ui/ReferencesDialog.hpp>
+
+#include "AngleSpinBox.hpp"
+
+#include <microcad/core/commands/BlockCommands.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+
+#include <QCheckBox>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QDoubleSpinBox>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QRadioButton>
+#include <QTreeWidget>
+#include <QVBoxLayout>
+
+#include <utility>
+#include <vector>
+
+namespace microcad::ui {
+
+namespace model = core::model;
+
+namespace {
+
+enum Column { kName, kState, kInserts, kFile };
+
+QString text(const std::string& value) {
+    return QString::fromStdString(value);
+}
+
+QString stateOf(const model::BlockDefinition& block) {
+    const bool there = QFileInfo::exists(text(block.traits.file));
+    if (block.traits.fileMissing) {
+        return there ? QStringLiteral("Niewczytany") : QStringLiteral("Brak pliku");
+    }
+    return there ? QStringLiteral("Wczytany") : QStringLiteral("Wczytany, plik zniknął");
+}
+
+} // namespace
+
+ReferencesDialog::ReferencesDialog(const model::Document& document, Load load, Execute execute, QWidget* parent)
+    : QDialog{parent}, document_{document}, load_{std::move(load)}, execute_{std::move(execute)} {
+    setWindowTitle(QStringLiteral("Odnośniki"));
+    resize(860, 420);
+    auto* layout = new QVBoxLayout{this};
+    auto* row = new QHBoxLayout;
+    layout->addLayout(row, 1);
+
+    list_ = new QTreeWidget{this};
+    list_->setObjectName(QStringLiteral("references"));
+    list_->setRootIsDecorated(false);
+    list_->setHeaderLabels({QStringLiteral("Nazwa"), QStringLiteral("Stan"), QStringLiteral("Wstawienia"), QStringLiteral("Plik")});
+    list_->setTextElideMode(Qt::ElideMiddle);
+    row->addWidget(list_, 1);
+
+    auto* column = new QVBoxLayout;
+    row->addLayout(column);
+    const auto add = [&](const QString& label, const char* name, auto action) {
+        auto* button = new QPushButton{label, this};
+        button->setObjectName(QString::fromLatin1(name));
+        button->setAutoDefault(false);
+        connect(button, &QPushButton::clicked, this, action);
+        column->addWidget(button);
+        return button;
+    };
+    add(QStringLiteral("Dołącz..."), "attachReference", [this] { leaveFor(Next::Attach); });
+    reload_ = add(QStringLiteral("Odśwież"), "reloadReference", [this] { reload(false); });
+    reloadAll_ = add(QStringLiteral("Odśwież wszystkie"), "reloadReferences", [this] { reload(true); });
+    change_ = add(QStringLiteral("Zmień plik..."), "changeReference", [this] { askForFile(); });
+    open_ = add(QStringLiteral("Otwórz plik"), "openReference", [this] { leaveFor(Next::Open); });
+    column->addStretch(1);
+    detach_ = add(QStringLiteral("Odłącz"), "detachReference", [this] { detach(); });
+
+    status_ = new QLabel{this};
+    status_->setObjectName(QStringLiteral("referenceStatus"));
+    status_->setTextFormat(Qt::PlainText);
+    status_->setWordWrap(true);
+    layout->addWidget(status_);
+
+    auto* buttons = new QDialogButtonBox{QDialogButtonBox::Close, this};
+    buttons->button(QDialogButtonBox::Close)->setText(QStringLiteral("Zamknij"));
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    connect(list_, &QTreeWidget::currentItemChanged, this, [this] { refresh(); });
+    fill({});
+}
+
+std::string ReferencesDialog::chosen() const {
+    const auto* item = list_->currentItem();
+    return item != nullptr ? item->text(kName).toStdString() : std::string{};
+}
+
+QString ReferencesDialog::chosenFile() const {
+    const auto block = document_.findBlock(chosen());
+    return block ? text(block->traits.file) : QString{};
+}
+
+void ReferencesDialog::fill(const std::string& chosen) {
+    list_->clear();
+    for (const auto& block : document_.blocks()) {
+        if (!model::isReference(*block)) {
+            continue;
+        }
+        const auto use = core::commands::blockUse(document_, block->name);
+        const auto file = QDir::toNativeSeparators(text(block->traits.file));
+        auto* item = new QTreeWidgetItem{
+            list_, {text(block->name), stateOf(*block), QString::number(use.inserts + use.inBlocks), file}
+        };
+        item->setToolTip(kFile, file);
+        if (block->name == chosen) {
+            list_->setCurrentItem(item);
+        }
+    }
+    for (const int column : {kName, kState, kInserts}) {
+        list_->resizeColumnToContents(column);
+    }
+    if (list_->currentItem() == nullptr) {
+        list_->setCurrentItem(list_->topLevelItem(0));
+    }
+    status_->setText(
+        list_->topLevelItemCount() == 0
+            ? QStringLiteral("Do tego rysunku nie dołączono jeszcze żadnego pliku. Dołączony rysunek .mcad albo .dxf widać jako podkład, "
+                             "a jego zmiany wczytuje Odśwież.")
+            : QString{}
+    );
+    refresh();
+}
+
+void ReferencesDialog::refresh() {
+    const auto name = chosen();
+    const auto block = document_.findBlock(name);
+    const bool nested = block && core::commands::blockUse(document_, name).inBlocks > 0;
+    for (auto* button : {reload_, change_}) {
+        button->setEnabled(block != nullptr);
+    }
+    open_->setEnabled(block && QFileInfo::exists(chosenFile()));
+    reloadAll_->setEnabled(list_->topLevelItemCount() > 0);
+    detach_->setEnabled(block && !nested);
+    detach_->setToolTip(nested ? QStringLiteral("Ten podkład jest częścią bloku.") : QString{});
+}
+
+void ReferencesDialog::reload(bool all) {
+    const auto name = chosen();
+    auto change = std::make_unique<core::commands::CompositeCommand>("Odświeżenie odnośników");
+    QStringList trouble;
+    int count = 0;
+    for (const auto& block : document_.blocks()) {
+        if (!model::isReference(*block) || (!all && block->name != name)) {
+            continue;
+        }
+        if (auto source = load_(text(block->traits.file))) {
+            change->add(std::make_unique<core::commands::SetReferenceCommand>(block->name, block->traits.file, std::move(*source)));
+            ++count;
+        } else { // what was read before stays
+            trouble.append(QStringLiteral("„%1”: %2").arg(text(block->name), source.error()));
+        }
+    }
+    if (count > 0) {
+        execute_(std::move(change));
+    }
+    fill(name);
+    if (count > 0) {
+        trouble.prepend(QStringLiteral("Odświeżone podkłady: %1.").arg(count));
+    }
+    status_->setText(trouble.join(u'\n'));
+}
+
+void ReferencesDialog::changeFile(const QString& file) {
+    const auto name = chosen();
+    auto source = load_(file);
+    if (!source) {
+        status_->setText(source.error());
+        return;
+    }
+    execute_(std::make_unique<core::commands::SetReferenceCommand>(name, file.toStdString(), std::move(*source)));
+    fill(name);
+    status_->setText(QStringLiteral("„%1” pokazuje teraz plik %2.").arg(text(name), QDir::toNativeSeparators(file)));
+}
+
+void ReferencesDialog::askForFile() {
+    const QString file = QFileDialog::getOpenFileName(
+        this, QStringLiteral("Zmień plik podkładu"), chosenFile(), QStringLiteral("Rysunki (*.mcad *.dxf)")
+    );
+    if (!file.isEmpty()) {
+        changeFile(file);
+    }
+}
+
+void ReferencesDialog::detach() {
+    if (auto change = core::commands::detachReference(document_, chosen())) {
+        const auto name = text(chosen());
+        execute_(std::move(change));
+        fill({});
+        status_->setText(QStringLiteral("Odłączono „%1”. Sam plik został bez zmian.").arg(name));
+    }
+}
+
+void ReferencesDialog::leaveFor(Next next) {
+    next_ = next;
+    accept();
+}
+
+AttachReferenceDialog::AttachReferenceDialog(
+    const QString& file, const model::Document& source, const model::DrawingUnits& units, QWidget* parent
+)
+    : QDialog{parent} {
+    setWindowTitle(QStringLiteral("Dołącz odnośnik"));
+    auto* layout = new QVBoxLayout{this};
+    auto* path = new QLabel{QDir::toNativeSeparators(file), this};
+    path->setTextFormat(Qt::PlainText);
+    path->setWordWrap(true);
+    path->setMinimumWidth(420);
+    layout->addWidget(path);
+
+    auto* form = new QFormLayout;
+    layout->addLayout(form);
+    auto* own = new QRadioButton{QStringLiteral("Według współrzędnych z pliku"), this};
+    own->setObjectName(QStringLiteral("referenceOwnPlace"));
+    own->setChecked(true);
+    pick_ = new QRadioButton{QStringLiteral("Wskażę punkt na rysunku"), this};
+    pick_->setObjectName(QStringLiteral("referencePick"));
+    pick_->setToolTip(QStringLiteral("Trafi tam punkt 0,0 dołączonego pliku"));
+    form->addRow(QStringLiteral("Położenie:"), own);
+    form->addRow(QString{}, pick_);
+    scale_ = new QDoubleSpinBox{this};
+    scale_->setObjectName(QStringLiteral("referenceScale"));
+    scale_->setDecimals(6);
+    scale_->setRange(0.000001, 1'000'000.0);
+    const double factor = model::insertScale(source.units(), units);
+    scale_->setValue(factor);
+    form->addRow(QStringLiteral("Skala:"), scale_);
+    if (!core::geometry::isClose(factor, 1.0)) {
+        form->addRow(QString{}, new QLabel{QStringLiteral("Skala przelicza jednostki pliku na jednostki rysunku."), this});
+    }
+    rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Turn, this};
+    rotation_->setObjectName(QStringLiteral("referenceRotation"));
+    form->addRow(QStringLiteral("Obrót:"), rotation_);
+    locked_ = new QCheckBox{QStringLiteral("Zablokuj podkład, żeby go przypadkiem nie przesunąć"), this};
+    locked_->setObjectName(QStringLiteral("referenceLocked"));
+    locked_->setChecked(true);
+    locked_->setToolTip(QStringLiteral("Trafi na zablokowaną warstwę „Podkład”. Przyciąganie do punktów nadal działa."));
+    layout->addWidget(locked_);
+
+    auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
+    buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("Dołącz"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("Anuluj"));
+    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    layout->addWidget(buttons);
+}
+
+core::commands::ReferencePlace AttachReferenceDialog::place() const {
+    return {{}, scale_->value(), core::geometry::Angle::fromDegrees(rotation_->value()), locked_->isChecked()};
+}
+
+bool AttachReferenceDialog::pickPosition() const {
+    return pick_->isChecked();
+}
+
+} // namespace microcad::ui

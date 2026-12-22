@@ -6,6 +6,7 @@
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/commands/LayerCommands.hpp>
 #include <microcad/core/model/DrawOrder.hpp>
+#include <microcad/core/model/References.hpp>
 
 #include <algorithm>
 #include <format>
@@ -181,6 +182,8 @@ private:
             add(host, id);
         } else if (std::ranges::contains(layers_, id)) {
             host.prompt(std::format("SCALWARSTWY Warstwa „{}” ma zostać scalona. Wskaż inną.", nameOf(host.document(), id)));
+        } else if (model::isReferenceLayer(host.document(), id)) {
+            host.prompt(std::format("SCALWARSTWY Warstwa „{}” należy do podkładu. Wskaż inną.", nameOf(host.document(), id)));
         } else {
             target_ = id;
             stage_ = Stage::Confirm;
@@ -192,6 +195,8 @@ private:
         const auto layer = nameOf(host.document(), id);
         if (id == model::LayerId{1}) {
             host.prompt(std::format("{} Warstwy „{}” nie można usunąć.", name(), layer));
+        } else if (model::isReferenceLayer(host.document(), id)) {
+            host.prompt(std::format("{} Warstwa „{}” należy do podkładu. Można ją tylko wyłączyć lub zamrozić.", name(), layer));
         } else if (!isMerge() && id == host.document().activeLayerId()) {
             host.prompt(std::format("USUŃWARSTWĘ Warstwa „{}” jest bieżąca. Najpierw ustaw inną.", layer));
         } else if (std::ranges::contains(layers_, id)) {

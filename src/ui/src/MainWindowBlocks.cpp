@@ -6,6 +6,8 @@
 
 #include <microcad/ui/MainWindow.hpp>
 
+#include <microcad/core/model/References.hpp>
+
 #include <microcad/core/commands/BlockCommands.hpp>
 #include <microcad/ui/BlockManagerDialog.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
@@ -238,6 +240,10 @@ void MainWindow::editBlock(std::string name) {
     }
     const auto block = document_.findBlock(name);
     if (!block || !canvasWidget_) {
+        return;
+    }
+    if (core::model::isReference(*block)) {
+        appendHistory(QStringLiteral("EDYTORBLOKU „%1” to podkład z pliku. Otwórz ten plik w oknie ODNOŚNIKI (XR).").arg(QString::fromStdString(name)));
         return;
     }
     canvasWidget_->leaveSheetView();

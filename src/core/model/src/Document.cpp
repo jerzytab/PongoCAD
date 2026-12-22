@@ -1,5 +1,7 @@
 #include <microcad/core/model/Document.hpp>
 
+#include <microcad/core/model/References.hpp>
+
 #include <microcad/core/geometry/Intersections.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
@@ -928,7 +930,7 @@ bool doesGeometryCrossOrInsideBox(
                 Entity whole;
                 whole.geometry = item;
                 return box.intersects(searchBounds(geom))
-                    && std::ranges::any_of(partsOf(whole), [&](const Entity& part) {
+                    && std::ranges::any_of(partsNear(whole, box), [&](const Entity& part) {
                            return doesGeometryCrossOrInsideBox(part.geometry, box);
                        });
             } else if constexpr (std::is_same_v<T, SheetView>) {
@@ -1248,6 +1250,9 @@ void Document::changeEveryGeometry(Visit visit) {
     }
     // Inserts name their blocks, so restyleInserts() finds the new ones.
     for (auto& block : blocks_) {
+        if (isReference(*block)) {
+            continue; // its contents keep their own styles
+        }
         auto entities = block->entities;
         for (auto& entity : entities) {
             visit(entity.geometry);
@@ -1260,7 +1265,9 @@ template <typename Test>
 bool Document::anyGeometry(Test test) const {
     const auto uses = [&](const Entity& entity) { return test(entity.geometry); };
     return std::ranges::any_of(entities_, uses)
-        || std::ranges::any_of(blocks_, [&](const BlockPtr& block) { return std::ranges::any_of(block->entities, uses); });
+        || std::ranges::any_of(blocks_, [&](const BlockPtr& block) {
+               return !isReference(*block) && std::ranges::any_of(block->entities, uses);
+           });
 }
 
 const DimensionStyles& Document::dimensionStyles() const noexcept {
@@ -1436,6 +1443,9 @@ bool Document::canDefineBlock(const BlockPtr& block) const noexcept {
         if (std::holds_alternative<SheetView>(entity.geometry)) {
             return false; // belongs on a sheet
         }
+        if (isReference(*block)) {
+            continue; // has its own blocks
+        }
         const auto* insert = std::get_if<Insert>(&entity.geometry);
         if (insert == nullptr || !insert->block) {
             continue;
@@ -1455,7 +1465,7 @@ bool Document::defineBlock(const BlockPtr& block) {
     }
     if (!findBlock(block->name)) {
         ++revision_;
-        auto added = matched(*block); // may add nested blocks first
+        auto added = isReference(*block) ? block : matched(*block); // may add nested blocks first
         blocks_.push_back(std::move(added));
         return true;
     }
@@ -1489,6 +1499,9 @@ bool Document::renameBlock(std::string_view name, std::string newName) {
             entry = renamed;
             continue;
         }
+        if (isReference(*entry)) {
+            continue;
+        }
         auto entities = entry->entities;
         if (std::ranges::count_if(entities, rename) > 0) {
             entry = makeBlock(entry->name, entry->base, std::move(entities), entry->traits);
@@ -1511,6 +1524,10 @@ void Document::setBlocks(std::vector<BlockPtr> blocks) {
             return;
         }
         visited[index] = true;
+        if (isReference(*blocks[index])) {
+            blocks_.push_back(blocks[index]);
+            return;
+        }
         for (const auto& entity : blocks[index]->entities) {
             const auto* insert = std::get_if<Insert>(&entity.geometry);
             if (insert == nullptr || !insert->block) {
@@ -1562,7 +1579,7 @@ void Document::matchStyles(EntityGeometry& geometry) {
         matchDimensionStyle(leader->style);
     } else if (auto* insert = std::get_if<Insert>(&geometry); insert != nullptr && insert->block) {
         if (!findBlock(insert->block->name)) {
-            auto added = matched(*insert->block);
+            auto added = isReference(*insert->block) ? insert->block : matched(*insert->block);
             blocks_.push_back(std::move(added));
         }
         insert->block = findBlock(insert->block->name);

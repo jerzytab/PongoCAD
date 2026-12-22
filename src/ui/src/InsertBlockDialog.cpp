@@ -1,5 +1,7 @@
 #include <microcad/ui/InsertBlockDialog.hpp>
 
+#include <microcad/core/model/References.hpp>
+
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <QCheckBox>
@@ -43,7 +45,7 @@ InsertBlockDialog::InsertBlockDialog(
     blocks_->setGridSize(kPicture + QSize{20, 34});
     blocks_->setMinimumSize(480, 290);
     for (const auto& block : blocks) {
-        if (block->name.starts_with('*')) {
+        if (block->name.starts_with('*') || core::model::isReference(*block)) {
             continue;
         }
         const auto name = QString::fromStdString(block->name);

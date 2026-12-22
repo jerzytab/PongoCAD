@@ -298,7 +298,7 @@ SnapResult SnapEngine::findBestSnap(
                 visibleEntities.push_back(&blockParts.emplace_back(std::move(frame)));
                 continue;
             }
-            for (auto& part : model::partsOf(*visibleEntities[i])) {
+            for (auto& part : model::partsNear(*visibleEntities[i], aperture)) {
                 const auto* layer = document.findLayer(part.layerId);
                 const bool shown = layer == nullptr || (layer->visible && !layer->frozen);
                 if (shown && model::searchBounds(part.geometry).intersects(aperture)) {
@@ -315,7 +315,7 @@ SnapResult SnapEngine::findBestSnap(
             seenFrame = seen.view->boundingBox().inflated(geometry::kDefaultEps);
             for (const auto& entity : seen.objects) {
                 visibleEntities.push_back(&entity);
-                for (auto& part : model::partsOf(entity)) {
+                for (auto& part : model::partsNear(entity, aperture)) {
                     if (model::isLayerSeen(document, *seen.view, part.layerId)
                         && model::searchBounds(part.geometry).intersects(aperture)) {
                         visibleEntities.push_back(&blockParts.emplace_back(std::move(part)));

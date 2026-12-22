@@ -1,4 +1,6 @@
 #include <microcad/core/geometry/Tolerance.hpp>
+
+#include <microcad/core/model/References.hpp>
 #include <microcad/ui/AboutDialog.hpp>
 #include <microcad/ui/MainWindow.hpp>
 
@@ -168,6 +170,7 @@ MainWindow::MainWindow(QWidget* parent)
     registerFileCommands();
     registerLayoutCommands();
     registerBlockCommands();
+    registerReferenceCommands();
 
     setupTopToolbarsRow1();
     addToolBarBreak(Qt::TopToolBarArea);
@@ -335,15 +338,20 @@ void MainWindow::applyCurrentLayer(core::model::LayerId layerId) {
         appendHistory(QStringLiteral("Warstwa „%1” jest zamrożona, więc nie może być bieżąca.")
                           .arg(QString::fromStdString(layer != nullptr ? layer->name : std::string{})));
     }
+    const bool foreign = core::model::isReferenceLayer(document_, layerId);
+    if (foreign) {
+        appendHistory(QStringLiteral("Ta warstwa należy do podkładu, więc nie może być bieżąca."));
+    }
+    const bool usable = !frozen && !foreign;
     addLayerListChanges(*change);
     if (!change->empty() && canvasWidget_ && canvasWidget_->currentSheetView()) {
         // The view may change here and its layer below: one after the other.
         undoStack_.executeAndPush(std::exchange(change, std::make_unique<core::commands::CompositeCommand>("Warstwa bieżąca")), document_);
     }
-    if (!frozen && layerId != document_.activeLayerId()) {
+    if (usable && layerId != document_.activeLayerId()) {
         change->add(std::make_unique<core::commands::SetActiveLayerCommand>(layerId));
     }
-    if (!frozen && canvasWidget_ && !canvasWidget_->isInSheetView()) { // else only the view itself is selected
+    if (usable && canvasWidget_ && !canvasWidget_->isInSheetView()) { // else only the view itself is selected
         change->add(canvasWidget_->makeSelectionLayerChange(layerId));
     }
     if (!change->empty()) {
@@ -643,7 +651,9 @@ void MainWindow::startInsertingBlock() {
         return;
     }
     canvasWidget_->toolSettings().insertSource.reset();
-    const bool any = std::ranges::any_of(document_.blocks(), [](const auto& b) { return !b->name.starts_with('*'); });
+    const bool any = std::ranges::any_of(document_.blocks(), [](const auto& b) {
+        return !b->name.starts_with('*') && !core::model::isReference(*b);
+    });
     if (any) {
         InsertBlockDialog dialog{
             document_.blocks(), canvasWidget_->toolSettings(),
@@ -1423,6 +1433,7 @@ void MainWindow::setupPropertiesPanel() {
                 return;
             }
             blockPickEnded(kind);
+            referencePickEnded(kind);
             if (kind != tools::ToolKind::PickDirection || !unitsDraft_) {
                 return;
             }

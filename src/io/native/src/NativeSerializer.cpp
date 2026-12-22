@@ -3,6 +3,7 @@
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Associations.hpp>
+#include <microcad/core/model/References.hpp>
 
 #include <QByteArray>
 #include <QFile>
@@ -494,7 +495,24 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
     return object;
 }
 
-QJsonObject blockObject(const model::Document& document, const model::BlockDefinition& block) {
+QString qpath(const std::filesystem::path& path) {
+    return QString::fromStdU16String(path.generic_u16string());
+}
+
+QJsonObject blockObject(const model::Document& document, const model::BlockDefinition& block, const std::filesystem::path& folder) {
+    if (model::isReference(block)) {
+        const auto file = qstr(block.traits.file);
+        QJsonObject object{{"name", qstr(block.name)}, {"base", point(block.base)}, {"entities", QJsonArray{}}, {"file", file}};
+        const auto beside = folder.empty() ? std::filesystem::path{}
+                                           : std::filesystem::path{file.toStdU16String()}.lexically_relative(folder);
+        if (!beside.empty()) { // on the same disk
+            object.insert("file_beside", qpath(beside));
+        }
+        if (block.traits.insertUnit != 0) {
+            object.insert("unit", block.traits.insertUnit);
+        }
+        return object;
+    }
     QJsonArray entities;
     for (const auto& entity : block.entities) {
         entities.append(entityObject(document, entity));
@@ -1843,7 +1861,7 @@ Result<void> readLayerStates(const QJsonObject& root, model::Document& document)
     return {};
 }
 
-Result<model::Document> readDocument(const QJsonObject& root) {
+Result<model::Document> readDocument(const QJsonObject& root, const std::filesystem::path& folder) {
     if (root.value(QStringLiteral("format")).toString() != qstr(kFormatName)) {
         return fail(QStringLiteral("To nie jest rysunek MicroCAD"));
     }
@@ -1930,6 +1948,18 @@ Result<model::Document> readDocument(const QJsonObject& root) {
         const auto isIts = [sign = object.value(QLatin1String{"sign"}).toString()](const char* name) { return sign == QLatin1String{name}; };
         if (const auto known = std::ranges::find_if(kSignNames, isIts); known != kSignNames.end()) {
             traits.sign = static_cast<model::SignKind>(known - kSignNames.begin());
+        }
+        if (const auto file = object.value(QLatin1String{"file"}).toString(); !file.isEmpty()) {
+            traits.file = file.toStdString();
+            traits.explodable = false;
+            const auto beside = object.value(QLatin1String{"file_beside"}).toString();
+            if (!folder.empty() && !beside.isEmpty()) {
+                const auto moved = (folder / beside.toStdU16String()).lexically_normal();
+                std::error_code ec; // when both are gone, the folder of the drawing is still the likelier one
+                if (std::filesystem::exists(moved, ec) || !std::filesystem::exists(file.toStdU16String(), ec)) {
+                    traits.file = qpath(moved).toStdString();
+                }
+            }
         }
         if (!model::DrawingUnits{.insertUnit = traits.insertUnit}.isValid()) {
             return fail(QStringLiteral("%1: nieznana jednostka bloku").arg(where));
@@ -2038,7 +2068,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     look(document.entities());
     for (const auto& block : document.blocks()) {
         look(block->entities);
-        if (block->traits != model::BlockTraits{}) {
+        if (model::isReference(*block)) {
+            needed = std::max(needed, 30U);
+        } else if (block->traits != model::BlockTraits{}) {
             const auto sign = block->traits.sign;
             needed = std::max(needed, sign > model::SignKind::Slope ? 29U : sign == model::SignKind::Slope ? 28U : sign != model::SignKind::Symbol ? 27U : 26U);
         }
@@ -2062,7 +2094,7 @@ std::uint32_t neededVersion(const model::Document& document) {
 
 } // namespace
 
-std::string serialize(const model::Document& document) {
+std::string serialize(const model::Document& document, const std::filesystem::path& folder) {
     QJsonArray layers;
     for (const auto& layer : document.layers()) {
         layers.append(layerObject(document, layer));
@@ -2085,7 +2117,7 @@ std::string serialize(const model::Document& document) {
     }
     QJsonArray blocks;
     for (const auto& block : document.blocks()) {
-        blocks.append(blockObject(document, *block));
+        blocks.append(blockObject(document, *block, folder));
     }
     QJsonArray linetypes;
     for (const auto& linetype : document.linetypes()) {
@@ -2156,7 +2188,7 @@ std::string serialize(const model::Document& document) {
     return QJsonDocument{root}.toJson(QJsonDocument::Indented).toStdString();
 }
 
-std::expected<model::Document, NativeError> deserialize(std::string_view json) {
+std::expected<model::Document, NativeError> deserialize(std::string_view json, const std::filesystem::path& folder) {
     QJsonParseError parseError{};
     const auto parsed = QJsonDocument::fromJson(
         QByteArray{json.data(), static_cast<qsizetype>(json.size())},
@@ -2170,7 +2202,7 @@ std::expected<model::Document, NativeError> deserialize(std::string_view json) {
     if (!parsed.isObject()) {
         return fail(QStringLiteral("To nie jest rysunek MicroCAD"));
     }
-    return readDocument(parsed.object());
+    return readDocument(parsed.object(), folder);
 }
 
 std::expected<void, NativeError> saveFile(const model::Document& document, const std::filesystem::path& filePath) {
@@ -2178,7 +2210,7 @@ std::expected<void, NativeError> saveFile(const model::Document& document, const
     if (!file.open(QIODevice::WriteOnly)) {
         return fail(QStringLiteral("Nie można zapisać pliku: %1").arg(file.errorString()));
     }
-    const std::string json = serialize(document);
+    const std::string json = serialize(document, std::filesystem::absolute(filePath).parent_path());
     if (file.write(json.data(), static_cast<qint64>(json.size())) != static_cast<qint64>(json.size())) {
         file.cancelWriting();
         return fail(QStringLiteral("Błąd zapisu pliku: %1").arg(file.errorString()));
@@ -2195,7 +2227,10 @@ std::expected<model::Document, NativeError> loadFile(const std::filesystem::path
         return fail(QStringLiteral("Nie można otworzyć pliku: %1").arg(file.errorString()));
     }
     const QByteArray content = file.readAll();
-    return deserialize(std::string_view{content.constData(), static_cast<std::size_t>(content.size())});
+    return deserialize(
+        std::string_view{content.constData(), static_cast<std::size_t>(content.size())},
+        std::filesystem::absolute(filePath).parent_path()
+    );
 }
 
 } // namespace microcad::io::native

@@ -1,5 +1,6 @@
 #include <microcad/ui/DocumentFile.hpp>
 
+#include <microcad/core/model/References.hpp>
 #include <microcad/io/dxf/DxfFactory.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
 
@@ -9,6 +10,7 @@
 #include <cctype>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace microcad::ui {
 
@@ -46,7 +48,10 @@ std::optional<FileFormat> formatForPath(const std::filesystem::path& path) {
     return std::nullopt;
 }
 
-std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path) {
+namespace {
+
+/// The drawing alone, its references still empty.
+std::expected<LoadedDrawing, QString> readDrawing(const std::filesystem::path& path) {
     const auto format = formatForPath(path);
     if (!format) {
         return std::unexpected{unsupportedFormat(path)};
@@ -65,6 +70,71 @@ std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& p
         return std::unexpected{QString::fromStdString(imported.error().message)};
     }
     return LoadedDrawing{std::move(imported->document), std::move(imported->report)};
+}
+
+/// `opened` are the files being read now, each the reference of the one before.
+void fillReferences(core::model::Document& document, std::vector<QString>& opened, QStringList& missing) {
+    const auto blocks = document.blocks(); // a copy: the table changes
+    for (const auto& block : blocks) {
+        if (!core::model::isReference(*block)) {
+            continue;
+        }
+        const auto& file = block->traits.file;
+        const QString path = QString::fromStdString(file);
+        QString trouble;
+        if (std::ranges::any_of(opened, [&](const QString& one) { return samePath(one, path); })) {
+            trouble = QStringLiteral("ten rysunek podpina sam siebie");
+        } else if (auto loaded = readDrawing(toPath(path)); !loaded) {
+            trouble = loaded.error();
+        } else {
+            opened.push_back(path);
+            fillReferences(loaded->document, opened, missing);
+            opened.pop_back();
+            if (!core::model::putReference(document, loaded->document, block->name, file)) {
+                trouble = QStringLiteral("rysunek ma za dużo obiektów");
+            }
+        }
+        if (!trouble.isEmpty()) {
+            core::model::putMissingReference(document, block->name, file);
+            missing.append(
+                QStringLiteral("„%1” (%2): %3").arg(QString::fromStdString(block->name), QDir::toNativeSeparators(path), trouble)
+            );
+        }
+    }
+}
+
+} // namespace
+
+std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path) {
+    auto loaded = readDrawing(path);
+    if (loaded) {
+        std::vector opened{toQString(std::filesystem::absolute(path))};
+        fillReferences(loaded->document, opened, loaded->missingReferences);
+    }
+    return loaded;
+}
+
+QStringList loadReferences(core::model::Document& document) {
+    std::vector<QString> opened;
+    QStringList missing;
+    fillReferences(document, opened, missing);
+    return missing;
+}
+
+std::expected<LoadedDrawing, QString> loadUnderlay(const std::filesystem::path& file, const std::filesystem::path& drawing) {
+    std::vector<QString> opened;
+    if (!drawing.empty()) {
+        opened.push_back(toQString(std::filesystem::absolute(drawing)));
+        if (samePath(opened.front(), toQString(file))) {
+            return std::unexpected{QStringLiteral("Nie można podpiąć rysunku do niego samego.")};
+        }
+    }
+    auto loaded = readDrawing(file);
+    if (loaded) {
+        opened.push_back(toQString(std::filesystem::absolute(file)));
+        fillReferences(loaded->document, opened, loaded->missingReferences);
+    }
+    return loaded;
 }
 
 std::expected<void, QString> saveDrawing(const core::model::Document& document, const std::filesystem::path& path) {

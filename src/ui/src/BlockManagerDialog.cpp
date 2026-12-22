@@ -1,5 +1,7 @@
 #include <microcad/ui/BlockManagerDialog.hpp>
 
+#include <microcad/core/model/References.hpp>
+
 #include <microcad/core/commands/BlockCommands.hpp>
 
 #include <QDialogButtonBox>
@@ -75,6 +77,9 @@ std::string BlockManagerDialog::chosenBlock() const {
 void BlockManagerDialog::fill(const std::string& chosen) {
     blocks_->clear();
     for (const auto& block : document_.blocks()) {
+        if (core::model::isReference(*block)) {
+            continue; // those are in ODNOŚNIKI
+        }
         const auto name = QString::fromStdString(block->name);
         auto* item = new QListWidgetItem{QIcon{preview_(block, blocks_->iconSize())}, name, blocks_};
         item->setData(Qt::UserRole, name);

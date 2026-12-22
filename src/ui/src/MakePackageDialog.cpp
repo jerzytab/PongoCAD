@@ -1,5 +1,7 @@
 #include <microcad/ui/MakePackageDialog.hpp>
 
+#include <microcad/core/model/References.hpp>
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -37,7 +39,7 @@ MakePackageDialog::MakePackageDialog(const core::model::Document& document, cons
     blocks_->setIconSize(QSize{48, 38});
     blocks_->setMinimumSize(300, 320);
     for (const auto& block : document.blocks()) {
-        if (block->name.starts_with('*')) {
+        if (block->name.starts_with('*') || core::model::isReference(*block)) {
             continue;
         }
         auto* item = new QListWidgetItem{

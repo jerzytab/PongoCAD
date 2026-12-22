@@ -267,7 +267,7 @@ std::optional<HeldCurve> curveAt(const model::Document& document, const Vec2& cu
     NearestCurve nearest{cursor, aperture};
     const auto look = [&](const model::Entity& entity, const auto& isShown) {
         if (std::holds_alternative<model::Insert>(entity.geometry)) {
-            for (const auto& part : model::partsOf(entity)) {
+            for (const auto& part : model::partsNear(entity, box)) {
                 if (isShown(part.layerId) && model::searchBounds(part.geometry).intersects(box)) {
                     nearest.look(part.geometry);
                 }

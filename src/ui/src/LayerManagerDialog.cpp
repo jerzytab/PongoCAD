@@ -1,5 +1,7 @@
 #include <microcad/ui/LayerManagerDialog.hpp>
 
+#include <microcad/core/model/References.hpp>
+
 #include <microcad/core/commands/LayerCommands.hpp>
 
 #include <microcad/ui/CadIcons.hpp>
@@ -350,7 +352,7 @@ void LayerManagerDialog::rebuildTable() {
 
         auto* nameItem = new QTableWidgetItem{QString::fromStdString(layer.name)};
         Qt::ItemFlags nameFlags = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
-        if (layer.id != core::model::LayerId{1}) {
+        if (layer.id != core::model::LayerId{1} && !core::model::isReferenceLayer(document_, layer.name)) {
             nameFlags |= Qt::ItemIsEditable;
         }
         nameItem->setFlags(nameFlags);
@@ -568,6 +570,10 @@ void LayerManagerDialog::onSetCurrent() {
     }
     if (layer->frozen) {
         showInfo(QStringLiteral("Nie można ustawić zamrożonej warstwy jako bieżącej."), true);
+        return;
+    }
+    if (core::model::isReferenceLayer(document_, layer->name)) {
+        showInfo(QStringLiteral("Warstwa podkładu nie może być bieżąca."), true);
         return;
     }
     activeLayer_ = layer->id;

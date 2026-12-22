@@ -1,6 +1,8 @@
 #pragma once
 
+#include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/index/SpatialIndex.hpp>
 #include <microcad/core/model/Entity.hpp>
 #include <microcad/core/model/Insert.hpp>
 #include <microcad/core/model/Units.hpp>
@@ -31,6 +33,8 @@ struct BlockTraits {
     bool uniformScale{false}; ///< inserts keep X and Y scales of one size
     bool explodable{true};    ///< ROZBIJ may take inserts apart
     SignKind sign{SignKind::Symbol};
+    std::string file{};       ///< of a reference: the drawing its contents come from; see References.hpp
+    bool fileMissing{false};  ///< the contents say so instead
 
     [[nodiscard]] bool operator==(const BlockTraits&) const noexcept = default;
 };
@@ -46,6 +50,10 @@ struct BlockDefinition {
     std::size_t depth{1};         ///< 1 without nested blocks
     bool endless{false};          ///< has construction lines, nested ones too
     BlockTraits traits{};
+    /// Of many contents only: their search bounds by place in `entities`, and
+    /// the box of what they draw.
+    std::shared_ptr<const index::SpatialIndex> index{};
+    geometry::BoundingBox box{};
 
     /// Files may nest blocks so that a few lines draw billions of objects.
     [[nodiscard]] bool isTooLarge() const noexcept { return partCount > 1'000'000 || depth > 64; }
@@ -80,6 +88,10 @@ void setAttributeValue(Insert& insert, std::string_view tag, std::string value);
 /// colour taken from the insert where the contents ask for it. No inserts are
 /// left; each part has the id of the insert. Empty for other objects.
 [[nodiscard]] std::vector<Entity> partsOf(const Entity& insert);
+
+/// Those of partsOf() that may touch `area`. Fast for large blocks; for small
+/// ones it is partsOf().
+[[nodiscard]] std::vector<Entity> partsNear(const Entity& insert, const geometry::BoundingBox& area);
 
 /// The texts of attributesOf() where `insert` puts them, with their values as
 /// contents; hidden and empty ones too. For files.
