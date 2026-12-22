@@ -15,6 +15,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
+#include <QLayout>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
@@ -22,6 +23,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QToolButton>
+#include <QUuid>
 
 #include <chrono>
 #include <system_error>
@@ -70,6 +72,8 @@ void MainWindow::registerFileCommands() {
     on("OTWÓRZ", [this] { openDrawing(); });
     on("ZAPISZ", [this] { (void)saveDrawing(); });
     on("ZAPISZJAKO", [this] { (void)saveDrawingAs(); });
+    on("ZAMKNIJ", [this] { closeDrawing(activeDocTabIndex_); });
+    on("ZAMKNIJWSZYSTKO", [this] { closeDrawingsExcept(-1); });
 
     recentFiles_ = RecentFiles{QSettings{}.value(kRecentFilesKey).toStringList()};
     savedRevision_ = drawing().revision();
@@ -88,56 +92,53 @@ void MainWindow::registerFileCommands() {
 // ---------------------------------------------------------------------------
 
 bool MainWindow::isDocumentModified() const noexcept {
-    return drawing().revision() != savedRevision_ || isBlockEditModified();
+    return isDrawingModified(activeDocTabIndex_);
 }
 
 QString MainWindow::documentDisplayName() const {
-    if (filePath_) {
-        return toQString(filePath_->filename());
-    }
-    if (!drawing().name().empty()) {
-        return QString::fromStdString(drawing().name());
-    }
-    return QStringLiteral("Rysunek%1").arg(untitledNumber_);
+    return drawingName(activeDocTabIndex_);
 }
 
 void MainWindow::updateDocumentTitle() {
+    if (activeDocTabIndex_ < 0) {
+        setWindowTitle(QStringLiteral("MicroCAD"));
+        setWindowModified(false);
+        refreshDrawingTabs();
+        return;
+    }
     QString name = documentDisplayName();
     if (blockEdit_) {
         name += QStringLiteral(" · blok %1").arg(QString::fromStdString(blockEdit_->name));
     }
-    const bool modified = isDocumentModified();
     // "[*]" is where Qt shows the modified marker.
     setWindowTitle(QStringLiteral("MicroCAD - %1[*]").arg(name));
-    setWindowModified(modified);
-
-    const QString tabName = modified ? name + QLatin1Char('*') : name;
-    if (!docTabNames_.isEmpty()) {
-        docTabNames_[0] = tabName;
-    }
-    if (!docTabButtons_.empty()) {
-        docTabButtons_.front()->setText(QStringLiteral("  %1  ").arg(tabName));
-        docTabButtons_.front()->setToolTip(filePath_ ? toQString(*filePath_) : QStringLiteral("Rysunek niezapisany"));
-    }
+    setWindowModified(isDocumentModified());
+    refreshDrawingTabs();
 }
 
-void MainWindow::replaceDocument(core::model::Document document, std::optional<std::filesystem::path> path) {
+void MainWindow::replaceDocument(
+    core::model::Document document, std::optional<std::filesystem::path> path, const QString& name
+) {
     blockEdit_.reset();
-    if (blockEditBar_) {
-        blockEditBar_->hide();
-    }
+    showBlockEditBar();
     document_ = std::move(document);
     undoStack_.clear();
+    undoStack_.setChangeListener([this] { onDocumentChanged(); });
     filePath_ = std::move(path);
+    untitledName_ = name;
     savedRevision_ = drawing().revision();
     autosavedRevision_ = savedRevision_;
+    switchToDrawingTab(activeDocTabIndex_);
+    if (auto* arranged = layout()) {
+        arranged->activate(); // the view is fitted to the size the canvas has with the toolbars shown
+    }
     if (canvasWidget_) {
         canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
         canvasWidget_->toolSettings().layerIsolation = {};
+        canvasWidget_->toolSettings().insertBlock.clear();
         refreshPropertiesPanel();
         canvasWidget_->zoomExtents();
     }
-    switchToDrawingTab(0);
     layerHistory_.clear();
     onDocumentChanged();
 }
@@ -147,28 +148,23 @@ void MainWindow::replaceDocument(core::model::Document document, std::optional<s
 // ---------------------------------------------------------------------------
 
 void MainWindow::newDrawing() {
-    if (!confirmDiscardChanges()) {
-        return;
-    }
-    ++untitledNumber_;
-    replaceDocument(core::model::Document{}, std::nullopt);
-    discardAutosave();
+    addDrawing(core::model::Document{}, std::nullopt, QStringLiteral("Rysunek%1").arg(++lastUntitled_));
     appendHistory(QStringLiteral("Utworzono nowy rysunek: %1").arg(documentDisplayName()));
 }
 
 void MainWindow::openDrawing() {
-    if (!confirmDiscardChanges()) {
-        return;
-    }
-    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Otwórz rysunek"), startFolder(), openFilter());
-    if (!path.isEmpty()) {
+    const QStringList paths =
+        QFileDialog::getOpenFileNames(this, QStringLiteral("Otwórz rysunek"), startFolder(), openFilter());
+    for (const QString& path : paths) {
         openDrawingFile(path);
     }
 }
 
 bool MainWindow::openDrawingFile(const QString& path) {
-    if (!confirmDiscardChanges()) {
-        return false;
+    if (const int open = findOpenDrawing(toPath(path)); open >= 0) {
+        switchToDrawingTab(open);
+        appendHistory(QStringLiteral("Ten rysunek jest już otwarty: %1").arg(QDir::toNativeSeparators(path)));
+        return true;
     }
     auto loaded = loadDrawing(toPath(path));
     if (!loaded) {
@@ -187,8 +183,9 @@ bool MainWindow::openDrawingFile(const QString& path) {
     // Saving over a DXF would drop what MicroCAD could not read, so such a
     // drawing is not tied to its file: the next save asks for a new name.
     const bool keepPath = skipped.isEmpty();
-    replaceDocument(std::move(loaded->document), keepPath ? std::optional{toPath(path)} : std::nullopt);
-    discardAutosave();
+    addDrawing(
+        std::move(loaded->document), keepPath ? std::optional{toPath(path)} : std::nullopt, QFileInfo{path}.completeBaseName()
+    );
 
     appendHistory(QStringLiteral("Otwarto: %1 (%2 obiektów)")
                       .arg(QDir::toNativeSeparators(path))
@@ -244,6 +241,13 @@ bool MainWindow::saveDrawingAs() {
 }
 
 bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
+    if (const int open = findOpenDrawing(path); open >= 0 && open != activeDocTabIndex_) {
+        QMessageBox::warning(
+            this, QStringLiteral("Nie można zapisać rysunku"),
+            QStringLiteral("%1\n\nTen plik jest otwarty w innej zakładce.").arg(QDir::toNativeSeparators(toQString(path)))
+        );
+        return false;
+    }
     if (canvasWidget_) {
         canvasWidget_->leaveSheetView();
     }
@@ -295,11 +299,22 @@ bool MainWindow::confirmDiscardChanges() {
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
-    if (!confirmDiscardChanges()) {
-        event->ignore();
-        return;
+    canvasWidget_->finishTextEditing(); // may be a change
+    for (int i = 0; i < static_cast<int>(drawings_.size()); ++i) {
+        if (!isDrawingModified(i)) {
+            continue;
+        }
+        switchToDrawingTab(i); // to see what the question is about
+        if (!confirmDiscardChanges()) {
+            event->ignore();
+            return;
+        }
     }
     discardAutosave();
+    for (const auto& parked : drawings_) {
+        std::error_code ignored;
+        std::filesystem::remove(parked.autosaveFile, ignored);
+    }
     event->accept();
 }
 
@@ -346,57 +361,87 @@ void MainWindow::populateRecentFilesMenu(QMenu* menu) {
 // close, offered for recovery when it is still there at the next start.
 // ---------------------------------------------------------------------------
 
-std::filesystem::path MainWindow::autosavePath() {
+std::filesystem::path MainWindow::autosaveFolder() {
     const QString folder = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-    return toPath(QDir{folder}.filePath(QStringLiteral("autosave/autosave.mcad")));
+    return toPath(QDir{folder}.filePath(QStringLiteral("autosave")));
 }
 
 void MainWindow::autosave() {
-    if (drawing().revision() == savedRevision_ || drawing().revision() == autosavedRevision_) {
-        return;
-    }
-    const auto path = autosavePath();
     std::error_code ec;
-    std::filesystem::create_directories(path.parent_path(), ec);
-    if (io::native::saveFile(drawing(), path)) {
-        autosavedRevision_ = drawing().revision();
+    std::filesystem::create_directories(autosaveFolder(), ec);
+    const auto save = [](const core::model::Document& document, std::uint64_t saved, std::uint64_t& copied,
+                         std::filesystem::path& file) {
+        if (document.revision() == saved || document.revision() == copied) {
+            return false;
+        }
+        if (file.empty()) { // also apart from those of another MicroCAD
+            file = autosaveFolder() / toPath(QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral(".mcad"));
+        }
+        if (!io::native::saveFile(document, file)) {
+            return false;
+        }
+        copied = document.revision();
+        return true;
+    };
+    bool any = activeDocTabIndex_ >= 0 && save(drawing(), savedRevision_, autosavedRevision_, autosaveFile_);
+    for (int i = 0; i < static_cast<int>(drawings_.size()); ++i) {
+        if (i != activeDocTabIndex_) {
+            auto& parked = drawings_[static_cast<std::size_t>(i)];
+            const auto& document = parked.blockEdit ? parked.blockEdit->drawing : parked.document;
+            any = save(document, parked.savedRevision, parked.autosavedRevision, parked.autosaveFile) || any;
+        }
+    }
+    if (any) {
         appendHistory(QStringLiteral("Automatyczna kopia zapisana."));
     }
 }
 
 void MainWindow::discardAutosave() {
-    std::error_code ignored;
-    std::filesystem::remove(autosavePath(), ignored);
+    if (!autosaveFile_.empty()) {
+        std::error_code ignored;
+        std::filesystem::remove(autosaveFile_, ignored);
+        autosaveFile_.clear();
+    }
 }
 
 void MainWindow::offerAutosaveRecovery() {
-    const auto path = autosavePath();
+    std::vector<std::filesystem::path> copies;
     std::error_code ec;
-    if (!std::filesystem::exists(path, ec)) {
+    for (const auto& entry : std::filesystem::directory_iterator{autosaveFolder(), ec}) {
+        if (entry.path().extension() == ".mcad") {
+            copies.push_back(entry.path());
+        }
+    }
+    if (copies.empty()) {
         return;
     }
     const auto answer = QMessageBox::question(
         this,
-        QStringLiteral("Odzyskiwanie rysunku"),
+        QStringLiteral("Odzyskiwanie rysunków"),
         QStringLiteral("Poprzednia sesja MicroCAD nie została zamknięta normalnie.\n"
-                       "Przywrócić rysunek z automatycznej kopii?"),
+                       "Przywrócić rysunki z automatycznych kopii (%1)?").arg(copies.size()),
         QMessageBox::Yes | QMessageBox::No,
         QMessageBox::Yes
     );
-    if (answer != QMessageBox::Yes) {
-        discardAutosave();
-        return;
+    for (const auto& copy : copies) {
+        if (answer != QMessageBox::Yes) {
+            std::filesystem::remove(copy, ec);
+            continue;
+        }
+        auto recovered = io::native::loadFile(copy);
+        if (!recovered) {
+            QMessageBox::warning(
+                this, QStringLiteral("Odzyskiwanie rysunków"), QString::fromStdString(recovered.error().message)
+            );
+            continue;
+        }
+        addDrawing(std::move(*recovered), std::nullopt, QStringLiteral("Odzyskany%1").arg(++lastRecovered_));
+        autosaveFile_ = copy; // until it is saved or closed
+        // Keep it marked as modified: it has never been saved by the user.
+        savedRevision_ = document_.revision() + 1;
+        updateDocumentTitle();
+        appendHistory(QStringLiteral("Przywrócono rysunek z automatycznej kopii. Zapisz go, aby go zachować."));
     }
-    auto recovered = io::native::loadFile(path);
-    if (!recovered) {
-        QMessageBox::warning(this, QStringLiteral("Odzyskiwanie rysunku"), QString::fromStdString(recovered.error().message));
-        return;
-    }
-    replaceDocument(std::move(*recovered), std::nullopt);
-    // Keep it marked as modified: it has never been saved by the user.
-    savedRevision_ = document_.revision() + 1;
-    updateDocumentTitle();
-    appendHistory(QStringLiteral("Przywrócono rysunek z automatycznej kopii. Zapisz go, aby go zachować."));
 }
 
 } // namespace microcad::ui

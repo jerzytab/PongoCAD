@@ -23,6 +23,10 @@ struct Window {
     CanvasWidget* canvas{window.findChild<CanvasWidget*>()};
     CommandLineDock* dock{window.findChild<CommandLineDock*>()};
 
+    Window() {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
+    }
+
     void type(QWidget* to, const QString& letters) {
         for (const QChar c : letters) {
             const bool enter = c == QLatin1Char{'\n'};

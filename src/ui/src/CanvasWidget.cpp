@@ -233,6 +233,11 @@ void CanvasWidget::setDocumentAndUndoStack(
     undoStack_ = undoStack;
     closeTextEditor(); // the text belongs to the previous drawing
     sceneCacheKey_.reset(); // another document may reuse the address and revision
+    trackingPoints_.clear();
+    heldCurves_.clear();
+    trackingHit_.reset();
+    currentSnap_ = {};
+    walkedLayers_.reset();
     space_ = document != nullptr ? document->currentSpace() : core::model::SpaceId::model();
     otherViews_.clear();
     activeView_.reset();
@@ -265,6 +270,11 @@ void CanvasWidget::setViewport(const Viewport& viewport) {
     viewport_.setScreenSize(QSizeF{size()});
     sceneCacheKey_.reset();
     update();
+}
+
+void CanvasWidget::setViews(Views views) {
+    otherViews_ = std::move(views.others);
+    setViewport(views.current);
 }
 
 void CanvasWidget::showSpace(core::model::SpaceId space) {

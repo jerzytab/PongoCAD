@@ -69,7 +69,7 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
         }
     });
     connect(discard, &QPushButton::clicked, this, [this] { leaveBlockEditor(); });
-    blockEditBar_->hide();
+    showBlockEditBar();
     return blockEditBar_;
 }
 
@@ -115,6 +115,18 @@ void MainWindow::editSelectedBlock() {
     }
 }
 
+void MainWindow::showBlockEditBar() {
+    if (blockEditBar_ == nullptr) {
+        return;
+    }
+    blockEditBar_->setVisible(blockEdit_.has_value());
+    if (blockEdit_) {
+        blockEditLabel_->setText(
+            QStringLiteral("Edytujesz blok „%1”. Punkt bazowy leży w 0,0.").arg(QString::fromStdString(blockEdit_->name))
+        );
+    }
+}
+
 void MainWindow::editBlock(std::string name) {
     if (blockEdit_) {
         appendHistory(QStringLiteral("EDYTORBLOKU Najpierw zamknij edycję bloku „%1”.").arg(QString::fromStdString(blockEdit_->name)));
@@ -133,10 +145,7 @@ void MainWindow::editBlock(std::string name) {
     });
     blockEdit_->savedRevision = document_.revision();
     undoStack_.setChangeListener([this] { onDocumentChanged(); });
-    blockEditLabel_->setText(
-        QStringLiteral("Edytujesz blok „%1”. Punkt bazowy leży w 0,0.").arg(QString::fromStdString(block->name))
-    );
-    blockEditBar_->show();
+    showBlockEditBar();
     canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
     canvasWidget_->zoomExtents();
     layerHistory_.clear(); // that of the drawing
@@ -176,7 +185,7 @@ void MainWindow::leaveBlockEditor() {
     const auto viewport = blockEdit_->viewport;
     const QString name = QString::fromStdString(blockEdit_->name);
     blockEdit_.reset();
-    blockEditBar_->hide();
+    showBlockEditBar();
     canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
     canvasWidget_->setViewport(viewport);
     layerHistory_.clear();

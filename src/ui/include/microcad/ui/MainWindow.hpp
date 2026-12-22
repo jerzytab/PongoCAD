@@ -4,14 +4,17 @@
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/LayerHistory.hpp>
 #include <microcad/tools/Tool.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/Viewport.hpp>
 
+#include <QList>
 #include <QMainWindow>
 #include <QPoint>
 #include <QString>
 #include <QStringList>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <optional>
 #include <functional>
@@ -30,13 +33,13 @@ class QLabel;
 class QLineEdit;
 class QMenu;
 class QStackedWidget;
+class QTabBar;
 class QTimer;
 class QToolBar;
 class QToolButton;
 
 namespace microcad::ui {
 
-class CanvasWidget;
 class LayerCombo;
 class CommandLineDock;
 class PropertiesPanel;
@@ -50,7 +53,7 @@ public:
 
     [[nodiscard]] QMenu* createPopupMenu() override;
 
-    /// Opens a .mcad or .dxf drawing (after asking about unsaved changes).
+    /// Opens a .mcad or .dxf drawing in a tab, or shows the tab where it is.
     bool openDrawingFile(const QString& path);
     /// Offers to restore the autosave copy left by a session that did not
     /// close normally. Called by main() once the window is shown.
@@ -99,6 +102,30 @@ private:
     [[nodiscard]] QWidget* createStartPageWidget(QWidget* parent);
     void switchToStartTab();
     void switchToDrawingTab(int docIndex);
+    void showDrawingControls(bool shown);
+    // Drawings open at once (MainWindowDrawings.cpp)
+    QWidget* createDrawingTabs(QWidget* parent);
+    void refreshDrawingTabs();
+    void showDrawingTabMenu(int docIndex, const QPoint& globalPos);
+    void fillDrawingList(QMenu* menu);
+    void switchToNextTab(int step);
+    /// Puts the shown drawing aside. Another one, or none, has to follow.
+    void parkDrawing();
+    void unparkDrawing(int docIndex);
+    /// Shows a document in a tab of its own.
+    void addDrawing(core::model::Document document, std::optional<std::filesystem::path> path, const QString& name = {});
+    /// Asks about changes; false when the user cancels.
+    bool closeDrawing(int docIndex);
+    /// All but one, or all with -1. Stops when the user cancels.
+    bool closeDrawingsExcept(int docIndex);
+    [[nodiscard]] bool isDrawingModified(int docIndex) const noexcept;
+    [[nodiscard]] QString drawingName(int docIndex) const;
+    [[nodiscard]] const std::optional<std::filesystem::path>& drawingPath(int docIndex) const;
+    /// The tab with this file; -1 when it is not open.
+    [[nodiscard]] int findOpenDrawing(const std::filesystem::path& path) const;
+    /// Most commands are greyed out while no drawing is open.
+    void refreshCommandsNeedingDrawing();
+    [[nodiscard]] bool isCommandUsable(const QString& commandName) const;
     // Layouts and printing (MainWindowLayouts.cpp)
     void registerLayoutCommands();
     /// 0 is the model, then the layouts in order.
@@ -166,6 +193,8 @@ private:
     // Blocks (MainWindowBlocks.cpp)
     void registerBlockCommands();
     QWidget* createBlockEditBar(QWidget* parent);
+    /// Shown while a block is edited.
+    void showBlockEditBar();
     void openBlockManager();
     /// The selected insert, or a choice from the manager.
     void editSelectedBlock();
@@ -210,7 +239,7 @@ private:
     /// false when the user cancels; true after saving or discarding.
     [[nodiscard]] bool confirmDiscardChanges();
     /// Puts a new document in place: clears undo, selection and view.
-    void replaceDocument(core::model::Document document, std::optional<std::filesystem::path> path);
+    void replaceDocument(core::model::Document document, std::optional<std::filesystem::path> path, const QString& name);
     [[nodiscard]] bool isDocumentModified() const noexcept;
     [[nodiscard]] QString documentDisplayName() const;
     void updateDocumentTitle();
@@ -218,7 +247,7 @@ private:
     void forgetRecentFile(const QString& path);
     void populateRecentFilesMenu(QMenu* menu);
     void autosave();
-    [[nodiscard]] static std::filesystem::path autosavePath();
+    [[nodiscard]] static std::filesystem::path autosaveFolder();
     void discardAutosave();
 
     void registerToolAction(
@@ -240,10 +269,8 @@ private:
     QStackedWidget* centralStack_{nullptr};
     QWidget* startPageWidget_{nullptr};
     QWidget* drawingPageWidget_{nullptr};
-    QToolButton* startTabBtn_{nullptr};
-    std::vector<QToolButton*> docTabButtons_{};
-    QStringList docTabNames_{QStringLiteral("Rysunek1")};
-    int activeDocTabIndex_{0};
+    QTabBar* drawingTabs_{nullptr}; ///< the start page, then the drawings
+    int activeDocTabIndex_{-1}; ///< -1 with no drawing open
     int activeLayoutTabIndex_{0};
     std::vector<QToolButton*> layoutTabButtons_{};
     QHBoxLayout* layoutTabsRow_{nullptr};
@@ -253,6 +280,7 @@ private:
     QLineEdit* startSearchEdit_{nullptr};
     QLabel* startEmptyLabel_{nullptr};
     std::vector<QAction*> drawingOnlyMenuActions_{};
+    QList<QAction*> windowListActions_{}; ///< the drawings listed in Okno
 
     core::model::Document document_{};
     core::commands::UndoStack undoStack_{};
@@ -273,7 +301,27 @@ private:
     std::optional<std::filesystem::path> filePath_{};
     std::uint64_t savedRevision_{0};
     std::uint64_t autosavedRevision_{0};
-    int untitledNumber_{1};
+    std::filesystem::path autosaveFile_{}; ///< empty until the first copy
+    QString untitledName_{}; ///< shown without a file
+    int lastUntitled_{0};
+    int lastRecovered_{0};
+    /// A drawing behind another tab; the one shown is in the members above.
+    struct ParkedDrawing {
+        core::model::Document document{};
+        core::commands::UndoStack undo{};
+        core::model::LayerHistory layerHistory{};
+        std::optional<BlockEdit> blockEdit{};
+        std::optional<std::filesystem::path> filePath{};
+        std::uint64_t savedRevision{0};
+        std::uint64_t autosavedRevision{0};
+        std::filesystem::path autosaveFile{};
+        QString untitledName{};
+        core::model::Layout modelSheet{};
+        tools::LayerIsolation layerIsolation{};
+        std::string insertBlock{};
+        CanvasWidget::Views views{};
+    };
+    std::deque<ParkedDrawing> drawings_{}; ///< by tab; the entry of the shown one is empty
     RecentFiles recentFiles_{};
     QTimer* autosaveTimer_{nullptr};
     std::unordered_map<std::string, std::function<void()>> commandHandlers_{};

@@ -248,6 +248,7 @@ TEST_CASE("The print dialog previews the page", "[ui][layout][plot]") {
 
 TEST_CASE("Tabs follow the layouts of the drawing", "[ui][layout]") {
     MainWindow window;
+    QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
     auto* canvas = window.findChild<CanvasWidget*>();
     auto* add = window.findChild<QToolButton*>(QStringLiteral("addLayoutTab"));
     REQUIRE(canvas != nullptr);

@@ -41,6 +41,7 @@
 #include <QMouseEvent>
 #include <microcad/ui/Theme.hpp>
 
+#include <QTabBar>
 #include <QToolButton>
 #include <QApplication>
 #include <QDir>
@@ -137,17 +138,15 @@ int main(int argc, char* argv[]) {
     microcad::ui::MainWindow window;
     window.resize(1600, 960);
     window.show();
+    QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
     settle();
     const bool okWindow = window.grab().save(out.filePath(QStringLiteral("main_window.png")));
     // The start page, through its tab like a user would.
     bool okStart = false;
-    for (auto* button : window.findChildren<QToolButton*>()) {
-        if (button->text().trimmed() == QStringLiteral("Początek")) {
-            button->click();
-            settle();
-            okStart = window.grab().save(out.filePath(QStringLiteral("start_page.png")));
-            break;
-        }
+    if (auto* tabs = window.findChild<QTabBar*>(QStringLiteral("drawingTabs"))) {
+        tabs->setCurrentIndex(0);
+        settle();
+        okStart = window.grab().save(out.filePath(QStringLiteral("start_page.png")));
     }
     const bool okIcons = iconSheet().save(out.filePath(QStringLiteral("icons.png")))
         && iconSheetZoomed().save(out.filePath(QStringLiteral("icons_x4.png")));
@@ -736,6 +735,7 @@ int main(int argc, char* argv[]) {
     microcad::ui::MainWindow layoutWindow;
     layoutWindow.resize(1500, 850);
     layoutWindow.show();
+    QMetaObject::invokeMethod(&layoutWindow, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
     settle();
     for (int i = 0; i < 2; ++i) {
         layoutWindow.findChild<QToolButton*>(QStringLiteral("addLayoutTab"))->click();

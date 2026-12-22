@@ -248,6 +248,7 @@ TEST_CASE("Lines are broken only at spaces, as on the drawing", "[ui][text][text
 
 TEST_CASE("In the window the keys go to the text, a command ends it", "[ui][text][texteditor]") {
     microcad::ui::MainWindow window;
+    QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
     auto* canvas = window.findChild<CanvasWidget*>();
     REQUIRE(canvas != nullptr);
     emit canvas->dynamicCommandSubmitted(QStringLiteral("WTEKST"));

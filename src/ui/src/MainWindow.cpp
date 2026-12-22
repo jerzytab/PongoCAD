@@ -186,7 +186,7 @@ MainWindow::MainWindow(QWidget* parent)
             notYet->setToolTip(comingSoonToolTip(notYet->currentText()));
         }
     }
-    switchToDrawingTab(0);
+    switchToStartTab(); // nothing is open yet
 
     undoStack_.setChangeListener([this] { onDocumentChanged(); });
     refreshLayerControls();
@@ -802,94 +802,34 @@ void MainWindow::switchToStartTab() {
     if (!centralStack_ || !startPageWidget_) {
         return;
     }
+    if (canvasWidget_) {
+        canvasWidget_->finishTextEditing();
+    }
     refreshStartPage();
     centralStack_->setCurrentWidget(startPageWidget_);
-
-    const QString activeTabStyle = QStringLiteral(
-        "QToolButton {"
-        "  background-color: #2b2d30;"
-        "  color: #dfe1e5;"
-        "  font-weight: normal;"
-        "  border: none; border-bottom: 2px solid #3574f0;"
-        "  padding: 0 12px;"
-        "  font-size: 12px;"
-        "}"
-    );
-    const QString inactiveTabStyle = QStringLiteral(
-        "QToolButton { background-color: #2b2d30; color: #9da0a8; border: none; padding: 0 10px; font-size: 11px; }"
-        "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
-    );
-
-    if (startTabBtn_) {
-        startTabBtn_->setStyleSheet(activeTabStyle);
-    }
-    for (QToolButton* btn : docTabButtons_) {
-        if (btn) {
-            btn->setStyleSheet(inactiveTabStyle);
-        }
-    }
-
-    // On Start ("Początek") tab, only Plik, Okno, Pomoc menus are visible (1:1 as in Screenshot!)
-    for (QAction* act : drawingOnlyMenuActions_) {
-        if (act) {
-            act->setVisible(false);
-        }
-    }
-    for (QToolBar* tb : {
-        standardToolbar_, stylesToolbar_, workspacesToolbar_,
-        drawOrderToolbar_, layersToolbar_, propertiesToolbar_,
-        drawToolbar_, modifyToolbar_
-    }) {
-        if (tb) {
-            tb->setVisible(false);
-        }
-    }
-    if (commandDock_) {
-        commandDock_->setVisible(false);
-    }
-    if (statusBar()) {
-        statusBar()->setVisible(false);
-    }
+    showDrawingControls(false);
+    updateDocumentTitle();
 }
 
 void MainWindow::switchToDrawingTab(int docIndex) {
-    if (!centralStack_ || !drawingPageWidget_) {
+    if (!centralStack_ || !drawingPageWidget_ || docIndex < 0 || docIndex >= static_cast<int>(drawings_.size())) {
         return;
     }
-    if (docIndex >= 0 && docIndex < static_cast<int>(docTabButtons_.size())) {
-        activeDocTabIndex_ = docIndex;
+    if (docIndex != activeDocTabIndex_) {
+        parkDrawing();
+        unparkDrawing(docIndex);
     }
     centralStack_->setCurrentWidget(drawingPageWidget_);
+    showDrawingControls(true);
+    updateDocumentTitle();
+    giveKeyboardToDrawing();
+}
 
-    const QString activeTabStyle = QStringLiteral(
-        "QToolButton {"
-        "  background-color: #2b2d30;"
-        "  color: #dfe1e5;"
-        "  font-weight: normal;"
-        "  border: none; border-bottom: 2px solid #3574f0;"
-        "  padding: 0 10px;"
-        "  font-size: 12px;"
-        "}"
-    );
-    const QString inactiveTabStyle = QStringLiteral(
-        "QToolButton { background-color: #2b2d30; color: #9da0a8; border: none; padding: 0 10px; font-size: 11px; }"
-        "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
-    );
-
-    if (startTabBtn_) {
-        startTabBtn_->setStyleSheet(inactiveTabStyle);
-    }
-    for (std::size_t i = 0; i < docTabButtons_.size(); ++i) {
-        if (docTabButtons_[i]) {
-            docTabButtons_[i]->setStyleSheet(
-                static_cast<int>(i) == activeDocTabIndex_ ? activeTabStyle : inactiveTabStyle
-            );
-        }
-    }
-
+/// The start page has only the Plik, Okno and Pomoc menus.
+void MainWindow::showDrawingControls(bool shown) {
     for (QAction* act : drawingOnlyMenuActions_) {
         if (act) {
-            act->setVisible(true);
+            act->setVisible(shown);
         }
     }
     for (QToolBar* tb : {
@@ -898,17 +838,15 @@ void MainWindow::switchToDrawingTab(int docIndex) {
         drawToolbar_, modifyToolbar_
     }) {
         if (tb) {
-            tb->setVisible(true);
+            tb->setVisible(shown);
         }
     }
     if (commandDock_) {
-        commandDock_->setVisible(true);
+        commandDock_->setVisible(shown);
     }
     if (statusBar()) {
-        statusBar()->setVisible(true);
+        statusBar()->setVisible(shown);
     }
-
-    updateDocumentTitle();
 }
 
 void MainWindow::setupCentralWorkspace() {
@@ -917,65 +855,7 @@ void MainWindow::setupCentralWorkspace() {
     vLayout->setContentsMargins(0, 0, 0, 0);
     vLayout->setSpacing(0);
 
-    auto* docTabsBar = new QWidget{wrapper};
-    docTabsBar->setFixedHeight(26);
-    docTabsBar->setStyleSheet(QStringLiteral(
-        "background-color: #1e1f22; border-bottom: 1px solid #393b40;"
-    ));
-    auto* tabsLayout = new QHBoxLayout{docTabsBar};
-    tabsLayout->setContentsMargins(6, 0, 6, 0);
-    tabsLayout->setSpacing(2);
-
-    auto* menuBtn = new QToolButton{docTabsBar};
-    menuBtn->setText(QStringLiteral("☰"));
-    menuBtn->setStyleSheet(QStringLiteral("color: #b4b8bf; border: none; padding: 2px 6px;"));
-    connect(menuBtn, &QToolButton::clicked, this, [this, menuBtn]() {
-        QMenu m{this};
-        m.setStyleSheet(darkPopupMenuStyleSheet());
-        auto* aStart = m.addAction(QStringLiteral("Początek"));
-        connect(aStart, &QAction::triggered, this, &MainWindow::switchToStartTab);
-        m.addSeparator();
-        for (int i = 0; i < docTabNames_.size(); ++i) {
-            auto* aDoc = m.addAction(docTabNames_[i]);
-            connect(aDoc, &QAction::triggered, this, [this, i]() {
-                switchToDrawingTab(i);
-            });
-        }
-        m.exec(menuBtn->mapToGlobal(QPoint{0, menuBtn->height()}));
-    });
-    tabsLayout->addWidget(menuBtn);
-
-    startTabBtn_ = new QToolButton{docTabsBar};
-    startTabBtn_->setText(QStringLiteral("  Początek  "));
-    startTabBtn_->setFixedHeight(24);
-    startTabBtn_->setCursor(Qt::PointingHandCursor);
-    connect(startTabBtn_, &QToolButton::clicked, this, &MainWindow::switchToStartTab);
-    tabsLayout->addWidget(startTabBtn_);
-
-    docTabButtons_.clear();
-    for (int i = 0; i < docTabNames_.size(); ++i) {
-        auto* tabBtn = new QToolButton{docTabsBar};
-        tabBtn->setText(QStringLiteral("  %1  ").arg(docTabNames_[i]));
-        tabBtn->setFixedHeight(24);
-        tabBtn->setCursor(Qt::PointingHandCursor);
-        connect(tabBtn, &QToolButton::clicked, this, [this, i]() { switchToDrawingTab(i); });
-        docTabButtons_.push_back(tabBtn);
-        tabsLayout->addWidget(tabBtn);
-    }
-
-    auto* newDocPlus = new QToolButton{docTabsBar};
-    newDocPlus->setText(QStringLiteral("+"));
-    newDocPlus->setCursor(Qt::PointingHandCursor);
-    newDocPlus->setToolTip(formatRichToolTip(
-        QStringLiteral("Nowy rysunek"),
-        QStringLiteral("Otwiera nową kartę rysunku 2D"),
-        QStringLiteral("Tworzy nową zakładkę dokumentu na podstawie domyślnego szablonu.")
-    ));
-    newDocPlus->setFixedSize(22, 22);
-    newDocPlus->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 14px; border: none;"));
-    connect(newDocPlus, &QToolButton::clicked, this, [this]() { recordCommand(QStringLiteral("NOWY")); });
-    tabsLayout->addWidget(newDocPlus);
-    tabsLayout->addStretch();
+    auto* docTabsBar = createDrawingTabs(wrapper);
 
     centralStack_ = new QStackedWidget{wrapper};
     startPageWidget_ = createStartPageWidget(centralStack_);
@@ -1071,7 +951,7 @@ void MainWindow::setupCentralWorkspace() {
     vLayout->addWidget(centralStack_, 1);
 
     setCentralWidget(wrapper);
-    switchToDrawingTab(0);
+    centralStack_->setCurrentWidget(startPageWidget_);
 }
 
 void MainWindow::setupCommandDock() {
@@ -1176,6 +1056,9 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
     if (info != nullptr) {
         const auto handler = commandHandlers_.find(std::string{info->name});
         if (handler != commandHandlers_.end()) {
+            if (!isCommandUsable(upper)) {
+                return; // no drawing, and no console to say so
+            }
             if (commandDock_) {
                 commandDock_->setCommand(QString::fromUtf8(info->name.data(), static_cast<qsizetype>(info->name.size())));
             }
@@ -1228,6 +1111,7 @@ void MainWindow::bindCommand(QAction* action, const QString& commandName) {
         }
         return;
     }
+    action->setEnabled(isCommandUsable(commandName));
     connect(action, &QAction::triggered, this, [this, commandName] { recordCommand(commandName); });
 }
 
@@ -1238,6 +1122,7 @@ void MainWindow::bindCommand(QAbstractButton* button, const QString& commandName
         button->setToolTip(comingSoonToolTip(plainTitle(button->text())));
         return;
     }
+    button->setEnabled(isCommandUsable(commandName));
     connect(button, &QAbstractButton::clicked, this, [this, commandName] { recordCommand(commandName); });
 }
 

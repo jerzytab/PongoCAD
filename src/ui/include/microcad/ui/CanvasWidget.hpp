@@ -64,6 +64,13 @@ public:
     [[nodiscard]] const Viewport& viewport() const noexcept { return viewport_; }
     /// The same view as before, in the present size of the widget.
     void setViewport(const Viewport& viewport);
+    /// What is seen of the drawing, kept while another one is shown.
+    struct Views {
+        Viewport current;
+        std::unordered_map<std::uint64_t, Viewport> others; ///< by space
+    };
+    [[nodiscard]] Views views() const { return {viewport_, otherViews_}; }
+    void setViews(Views views);
 
     void setDocumentAndUndoStack(
         core::model::Document* document,

@@ -23,6 +23,8 @@ QString commandOf(const QObject* object) {
 struct Window {
     Window() {
         QSettings{}.remove(QStringLiteral("files/recent"));
+        // Without a drawing most commands are greyed out.
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
     }
     MainWindow window;
 };

@@ -77,6 +77,7 @@ TEST_CASE("PROPERTIES and QSELECT are working commands", "[ui][properties]") {
     auto* panel = window.findChild<PropertiesPanel*>();
     REQUIRE(panel != nullptr);
     window.show();
+    submit(window, QStringLiteral("NOWY"));
     CHECK_FALSE(panel->isVisible());
     submit(window, QStringLiteral("PR"));
     CHECK(panel->isVisible());

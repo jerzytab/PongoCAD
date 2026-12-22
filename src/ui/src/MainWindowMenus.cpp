@@ -1244,7 +1244,7 @@ void MainWindow::setupMenuBar() {
 
     // 10. Okno
     auto* menuOkno = mb->addMenu(QStringLiteral("&Okno"));
-    addMenuItem(menuOkno, QStringLiteral("Za&mknij"), QStringLiteral("ZAMKNIJ"));
+    addMenuItem(menuOkno, QStringLiteral("Za&mknij"), QStringLiteral("ZAMKNIJ"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+F4")});
     addMenuItem(menuOkno, QStringLiteral("Zamk&nij wszystko"), QStringLiteral("ZAMKNIJWSZYSTKO"));
     menuOkno->addSeparator();
 
@@ -1258,18 +1258,12 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuOkno, QStringLiteral("&Uporządkuj ikony"), QStringLiteral("UPORZĄDKUJIKONY"));
     menuOkno->addSeparator();
 
-    auto* winGroup = new QActionGroup{menuOkno};
-    auto* winDoc1 = menuOkno->addAction(QStringLiteral("&1 Rysunek"));
-    winDoc1->setCheckable(true);
-    winDoc1->setChecked(true);
-    winGroup->addAction(winDoc1);
-    connect(winDoc1, &QAction::triggered, this, [this]() { switchToDrawingTab(0); });
-
-    auto* winDoc2 = menuOkno->addAction(QStringLiteral("&2 Początek"));
-    winDoc2->setCheckable(true);
-    winGroup->addAction(winDoc2);
-    connect(winDoc2, &QAction::triggered, this, &MainWindow::switchToStartTab);
-
+    connect(menuOkno, &QMenu::aboutToShow, this, [this, menuOkno] {
+        qDeleteAll(std::exchange(windowListActions_, {}));
+        const auto before = menuOkno->actions();
+        fillDrawingList(menuOkno);
+        windowListActions_ = menuOkno->actions().mid(before.size());
+    });
     // 11. Pomoc
     auto* menuPomoc = mb->addMenu(QStringLiteral("Pomo&c"));
 

@@ -151,7 +151,8 @@ void MainWindow::refreshStartPage() {
     // Remove every row, keep the trailing stretch.
     while (listLayout->count() > 1) {
         auto* item = listLayout->takeAt(0);
-        delete item->widget();
+        item->widget()->hide();
+        item->widget()->deleteLater(); // may be the one clicked
         delete item;
     }
 

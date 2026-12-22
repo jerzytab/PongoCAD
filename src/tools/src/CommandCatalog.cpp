@@ -133,6 +133,8 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"OTWÓRZ", "OPEN", "OPEN", "OTWÓRZ (Ctrl+O)"},
     {"ZAPISZ", "QSAVE", "QSAVE", "ZAPISZ (Ctrl+S)", {"SAVE"}},
     {"ZAPISZJAKO", "SAVEAS", "SAVEAS", "ZAPISZJAKO (Ctrl+Shift+S)"},
+    {"ZAMKNIJ", "CLOSE", "CLOSE", "ZAMKNIJ (Ctrl+F4)"},
+    {"ZAMKNIJWSZYSTKO", "CLOSEALL", "CLOSEALL", "ZAMKNIJWSZYSTKO"},
     // Typed but not offered as suggestions.
     {"COFNIJ", "U", "UNDO", "COFNIJ (U)", {}, false},
     {"PONÓW", "REDO", "REDO", "PONÓW", {}, false},

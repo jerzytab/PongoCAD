@@ -75,6 +75,7 @@ add_library(microcad_ui STATIC
     src/PropertiesPanel.cpp
     src/QuickSelectDialog.cpp
     src/MainWindow.cpp
+    src/MainWindowDrawings.cpp
     src/MainWindowFile.cpp
     src/MainWindowLayouts.cpp
     src/MainWindowMenus.cpp

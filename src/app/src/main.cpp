@@ -24,7 +24,9 @@ int main(int argc, char* argv[]) {
     QTimer::singleShot(0, &window, [&window, arguments] {
         if (arguments.size() > 1) {
             // "MicroCAD.exe rysunek.dxf", also used by "Open with".
-            window.openDrawingFile(arguments.at(1));
+            for (const QString& path : arguments.mid(1)) {
+                window.openDrawingFile(path);
+            }
         } else {
             window.offerAutosaveRecovery();
         }

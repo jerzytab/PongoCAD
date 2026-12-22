@@ -208,6 +208,7 @@ TEST_CASE("Measuring with typed answers on the canvas", "[ui][inquiry]") {
 
 TEST_CASE("LISTA opens a window with what it found", "[ui][inquiry]") {
     microcad::ui::MainWindow window;
+    QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
     auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
     REQUIRE(canvas != nullptr);
     canvas->startDrawTool(microcad::tools::ToolKind::Circle);
