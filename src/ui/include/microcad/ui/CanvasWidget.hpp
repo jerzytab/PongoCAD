@@ -167,6 +167,10 @@ public:
     /// line of text. False when no command can use it.
     bool submitToolInput(const QString& input);
     /// What the running command asks to choose from; offered while typing.
+    /// Letters typed for a command. They are shown beside the cursor unless a
+    /// command line shows them; the names they may mean are listed either way.
+    void setTypedInput(const QString& text);
+    void setTypedInputAtCursor(bool atCursor) { typedAtCursor_ = atCursor; }
     void setPromptOptions(std::vector<PromptOption> options) { promptOptions_ = std::move(options); }
 
 signals:
@@ -176,6 +180,7 @@ signals:
     void consoleMessageRequested(const QString& message);
     /// Just before the running command gets it; empty when it had no use for it.
     void toolInputTyped(const QString& text);
+    void typedInputChanged(const QString& text);
     /// Double click on an insert.
     void blockEditRequested(const QString& blockName);
     void tableEditRequested(core::model::EntityId id);
@@ -215,7 +220,7 @@ private:
     void drawPolarTrackingGuide(QPainter& painter) const;
     void drawOsnapMarker(QPainter& painter) const;
     /// A badge being typed into, or with a value that holds.
-    void drawFieldBadge(QPainter& painter, const QPointF& screenPos, const QString& text, bool active) const;
+    void drawFieldBadge(QPainter& painter, const QPointF& screenPos, const QString& text, bool active, bool selected) const;
     void drawDimensionBadge(
         QPainter& painter,
         const QPointF& screenPos,
@@ -241,10 +246,11 @@ private:
     /// Where the next point goes: under the cursor, with snapping and typed values.
     [[nodiscard]] core::geometry::Vec2 effectiveTargetWorldPoint() const;
     [[nodiscard]] core::geometry::Vec2 freeTargetWorldPoint() const noexcept;
-    /// Length and angle (or width and height) typed over their badges.
+    /// Length and angle (or width and height) typed over their badges, after Tab.
     bool handleFieldKey(const QKeyEvent& event);
     [[nodiscard]] std::optional<double> fieldValue(std::size_t index) const;
     void clearFields();
+    bool openFields();
     bool handleToolTypedInput(const QString& input);
     /// Keys while the active tool takes free text (TEKST, WTEKST).
     bool handleTextKeyPress(const QKeyEvent& event);
@@ -360,13 +366,14 @@ private:
     mutable core::geometry::Vec2 polarGuideBaseWorld_{};
 
     struct PointFields {
-        std::array<tools::PreviewField, 2> kinds{}; ///< None: nothing typed so far
+        std::array<tools::PreviewField, 2> kinds{}; ///< None: closed
         std::array<QString, 2> texts{};
         core::geometry::Vec2 base{};
         std::size_t active{0};
         bool fresh{false}; ///< the next letter replaces the text
     } fields_{};
     bool dynamicInputActive_{false};
+    bool typedAtCursor_{true};
     QString dynamicInputText_{};
     QString typedText_{}; ///< the line being typed into a text tool
     mutable GlyphPainter glyphs_{};

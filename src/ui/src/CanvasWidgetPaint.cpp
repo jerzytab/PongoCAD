@@ -497,7 +497,7 @@ void CanvasWidget::drawDimensionBadge(
     painter.restore();
 }
 
-void CanvasWidget::drawFieldBadge(QPainter& painter, const QPointF& screenPos, const QString& text, bool active) const {
+void CanvasWidget::drawFieldBadge(QPainter& painter, const QPointF& screenPos, const QString& text, bool active, bool selected) const {
     painter.save();
     QFont font{QStringLiteral("Consolas")};
     font.setPixelSize(11);
@@ -517,7 +517,7 @@ void CanvasWidget::drawFieldBadge(QPainter& painter, const QPointF& screenPos, c
     const double left = box.left() + 6.0;
     painter.setPen(active ? QColor{0x1e, 0x1f, 0x22} : QColor{Qt::white});
     if (active) {
-        if (fields_.fresh) { // as selected: the next letter replaces it
+        if (selected) { // the next letter replaces it
             painter.fillRect(QRectF{left - 1.0, box.top() + 3.0, textW + 2.0, box.height() - 6.0}, QColor{0xb5, 0xcf, 0xff});
         }
         painter.drawText(QRectF{left, box.top(), textW + 2.0, box.height()}, Qt::AlignLeft | Qt::AlignVCenter, text);
@@ -570,12 +570,14 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
         const bool second = label.field == tools::PreviewField::Angle || label.field == tools::PreviewField::Height;
         const std::size_t index = second ? 1 : 0;
         const bool isField = label.field != tools::PreviewField::None && fields_.kinds[index] == label.field;
-        if (isField && !fields_.texts[index].isEmpty()) {
-            drawFieldBadge(painter, at, fields_.texts[index], fields_.active == index);
-        } else {
-            drawDimensionBadge(
-                painter, at, QString::fromStdString(label.text), isField ? fields_.active == index : label.highlight
+        const bool active = isField && fields_.active == index;
+        if (active || (isField && !fields_.texts[index].isEmpty())) {
+            const bool empty = fields_.texts[index].isEmpty();
+            drawFieldBadge(
+                painter, at, empty ? QString::fromStdString(label.text) : fields_.texts[index], active, empty || fields_.fresh
             );
+        } else {
+            drawDimensionBadge(painter, at, QString::fromStdString(label.text), !isField && label.highlight);
         }
     }
 

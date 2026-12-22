@@ -29,6 +29,8 @@ public:
     /// What was typed for the question; goes to the history with it.
     void setAnswer(const QString& answer) { answer_ = answer; }
     void clearPrompt();
+    /// Letters typed over the drawing.
+    void setTyped(const QString& text);
 
     void appendHistory(const QString& line);
     void triggerCommand(const QString& commandName);
@@ -41,6 +43,8 @@ signals:
     void commandSubmitted(const QString& commandText);
     /// A clicked choice; an empty key is Enter.
     void optionChosen(const QString& key);
+    /// The input row was clicked: it takes the letters itself now.
+    void inputEntered();
 
 private:
     bool eventFilter(QObject* watched, QEvent* event) override;

@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QApplication>
+#include <QFocusEvent>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -94,4 +95,18 @@ TEST_CASE("The keyboard comes back to the drawing", "[ui][commandline]") {
     CHECK(w.canvas->activeDrawTool() == ToolKind::Line);
     CHECK(w.window.focusWidget() == w.canvas);
     CHECK(w.dock->history().contains(QStringLiteral("Polecenie: LINIA")));
+}
+
+TEST_CASE("Letters typed over the drawing show in the console", "[ui][commandline]") {
+    Window w;
+    w.type(w.canvas, QStringLiteral("li"));
+    CHECK(w.dock->input()->text() == QStringLiteral("LI"));
+    // Clicked in the middle: typed on there.
+    QFocusEvent focus{QEvent::FocusIn, Qt::MouseFocusReason};
+    QApplication::sendEvent(w.dock->input(), &focus);
+    CHECK(w.dock->input()->text() == QStringLiteral("LI"));
+    w.dock->input()->clear();
+    w.type(w.canvas, QStringLiteral("linia\n12"));
+    CHECK(w.canvas->activeDrawTool() == ToolKind::Line);
+    CHECK(w.dock->input()->text() == QStringLiteral("12"));
 }

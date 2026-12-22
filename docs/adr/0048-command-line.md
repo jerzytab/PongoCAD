@@ -5,9 +5,9 @@
 
 ## Decyzja
 
-1. **Klawiatura należy do rysunku**: wpisywane litery idą do pola przy kursorze. Konsola
-   dostaje je tylko po kliknięciu w jej pole i oddaje po Enter, Esc albo gdy pole jest
-   puste, a mysz wróciła nad rysunek.
+1. **Klawiatura należy do rysunku**, a wpisywane litery widać w konsoli; podpowiedzi stoją tuż
+   nad nią. Pole konsoli ma klawiaturę samo tylko po kliknięciu i oddaje ją po Enter, Esc albo
+   gdy jest puste, a mysz wróciła nad rysunek. Gdy konsola jest zamknięta, litery są przy kursorze.
 2. **Pytanie jest w wierszu wpisywania**: nazwa polecenia i to, o co teraz pyta. Do historii
    przechodzi razem z odpowiedzią. Pytanie poznajemy po dwukropku na końcu, a „Polecenie:”
    znaczy, że nic już nie jest pytane; narzędzia nadal mają tylko `ToolHost::prompt()`.

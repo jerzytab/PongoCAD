@@ -774,11 +774,9 @@ void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
     awaitingToolSelection_ = false;
     activeGrip_.reset();
     selectionBoxActive_ = false;
-    dynamicInputActive_ = false;
+    setTypedInput({});
     clearFields();
-    dynamicInputText_.clear();
     typedText_.clear();
-    dynamicSuggestions_.clear();
 
     if (document_ && undoStack_) {
         tool_ = tools::makeTool(tool);
@@ -831,7 +829,7 @@ void CanvasWidget::openTextEditor(const core::geometry::Text& text, std::optiona
     hoveredEntityId_.reset();
     hoveredGrip_.reset();
     selectionBoxActive_ = false;
-    dynamicInputActive_ = false;
+    setTypedInput({});
     editedText_ = id;
     textEditor_ = new TextEditor{text, document_->textStyles().styles, std::move(look), this};
     connect(textEditor_, &TextEditor::accepted, this, &CanvasWidget::finishTextEditing);
@@ -1019,14 +1017,52 @@ void CanvasWidget::clearFields() {
     fields_ = {};
 }
 
+bool CanvasWidget::openFields() {
+    // Only when the command shows such values now.
+    const auto preview = tool_->preview(*document_, selection_.ids(), freeTargetWorldPoint());
+    std::array<tools::PreviewField, 2> kinds{};
+    for (const auto& label : preview.labels) {
+        using enum tools::PreviewField;
+        if (label.field != None) {
+            kinds[label.field == Length || label.field == Width ? 0 : 1] = label.field;
+        }
+    }
+    if (kinds[0] == tools::PreviewField::None || kinds[1] == tools::PreviewField::None) {
+        return false;
+    }
+    fields_.kinds = kinds;
+    fields_.base = preview.fieldBase;
+    return true;
+}
+
 bool CanvasWidget::handleFieldKey(const QKeyEvent& event) {
-    if (!tool_ || awaitingToolSelection_ || !document_ || dynamicInputActive_) {
+    if (!tool_ || awaitingToolSelection_ || !document_) {
         return false;
     }
     const int key = event.key();
-    const bool typed = !fields_.texts[0].isEmpty() || !fields_.texts[1].isEmpty();
     const bool tab = key == Qt::Key_Tab || key == Qt::Key_Backtab;
-    if (key == Qt::Key_Escape && (typed || fields_.active != 0)) {
+    if (fields_.kinds[0] == tools::PreviewField::None) {
+        if (!tab || !openFields()) {
+            return false;
+        }
+        if (dynamicInputActive_) {
+            // A number typed before Tab is the first value.
+            fields_.texts[0] = dynamicInputText_.trimmed();
+            if (!fieldValue(0)) {
+                clearFields();
+                return false;
+            }
+            setTypedInput({});
+            fields_.active = 1;
+        }
+        update();
+        return true;
+    }
+    if (dynamicInputActive_) { // an option being typed
+        return false;
+    }
+    const bool typed = !fields_.texts[0].isEmpty() || !fields_.texts[1].isEmpty();
+    if (key == Qt::Key_Escape) {
         clearFields();
         update();
         return true;
@@ -1048,8 +1084,8 @@ bool CanvasWidget::handleFieldKey(const QKeyEvent& event) {
         withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { t.onPoint(host, point); });
         return true;
     }
-    if (typed && key == Qt::Key_Backspace) {
-        auto& text = fields_.texts[fields_.active];
+    auto& text = fields_.texts[fields_.active];
+    if (key == Qt::Key_Backspace) {
         text.chop(fields_.fresh ? text.size() : 1);
         fields_.fresh = false;
         update();
@@ -1058,30 +1094,8 @@ bool CanvasWidget::handleFieldKey(const QKeyEvent& event) {
 
     const QString letters = event.text();
     const QChar c = letters.isEmpty() ? QChar{} : letters.at(0).toUpper();
-    if (!tab && !c.isPrint()) {
-        return false;
-    }
-    if (fields_.kinds[0] == tools::PreviewField::None) {
-        // Only when the command shows such values now.
-        const auto preview = tool_->preview(*document_, selection_.ids(), freeTargetWorldPoint());
-        std::array<tools::PreviewField, 2> kinds{};
-        for (const auto& label : preview.labels) {
-            using enum tools::PreviewField;
-            if (label.field != None) {
-                kinds[label.field == Length || label.field == Width ? 0 : 1] = label.field;
-            }
-        }
-        if (kinds[0] == tools::PreviewField::None || kinds[1] == tools::PreviewField::None) {
-            return false;
-        }
-        fields_.kinds = kinds;
-        fields_.base = preview.fieldBase;
-    }
-
-    auto& text = fields_.texts[fields_.active];
-    const bool box = fields_.kinds[0] == tools::PreviewField::Width;
     const bool angle = fields_.kinds[fields_.active] == tools::PreviewField::Angle;
-    if (tab || (fields_.active == 0 && !text.isEmpty() && c == QLatin1Char(box ? ',' : '<'))) {
+    if (tab || (fields_.kinds[0] == tools::PreviewField::Length && !angle && c == QLatin1Char('<'))) {
         if (!text.isEmpty() && !fieldValue(fields_.active)) {
             fields_.fresh = true; // not a number: to be typed again
         } else {
@@ -1091,20 +1105,14 @@ bool CanvasWidget::handleFieldKey(const QKeyEvent& event) {
         update();
         return true;
     }
-    if (c == QLatin1Char(',') && fields_.active == 0 && !text.isEmpty()) {
-        // "60,20" is a point: typed on beside the cursor.
-        dynamicInputActive_ = true;
-        dynamicInputText_ = text + c;
-        clearFields();
-        updateDynamicSuggestions();
-        update();
-        return true;
+    if (!c.isPrint()) {
+        return false;
     }
     const bool bearing = angle && document_->units().angle == core::model::AngleFormat::Surveyors;
-    const bool begins = c.isDigit() || c == QLatin1Char('.') || c == QLatin1Char('-') || c == QLatin1Char('+')
-        || (bearing && c.isLetter());
+    const bool begins = c.isDigit() || c == QLatin1Char('.') || c == QLatin1Char(',') || c == QLatin1Char('-')
+        || c == QLatin1Char('+') || (bearing && c.isLetter());
     const bool goesOn = !text.isEmpty() && !fields_.fresh
-        && (c.isLetter() || QStringLiteral("/'\"").contains(c) || c == QChar{0x00b0} || (angle && c == QLatin1Char(',')));
+        && (c.isLetter() || QStringLiteral("/'\"").contains(c) || c == QChar{0x00b0});
     if (!begins && !goesOn) {
         return typed; // a command or an option, unless a value is being typed
     }
@@ -1115,6 +1123,17 @@ bool CanvasWidget::handleFieldKey(const QKeyEvent& event) {
     text += c == QLatin1Char(',') ? QChar{QLatin1Char('.')} : c;
     update();
     return true;
+}
+
+void CanvasWidget::setTypedInput(const QString& text) {
+    if (text == dynamicInputText_) {
+        return;
+    }
+    dynamicInputText_ = text;
+    dynamicInputActive_ = !text.isEmpty();
+    updateDynamicSuggestions();
+    emit typedInputChanged(text);
+    update();
 }
 
 core::geometry::Vec2 CanvasWidget::freeTargetWorldPoint() const noexcept {
@@ -1559,10 +1578,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 }
             }
             // Clicking outside the suggestion list closes dynamic input
-            dynamicInputActive_ = false;
-            dynamicInputText_.clear();
-            dynamicSuggestions_.clear();
-            update();
+            setTypedInput({});
         }
 
         if (activeView_) {
@@ -1794,10 +1810,7 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
     }
     if (dynamicInputActive_) {
         if (key == Qt::Key_Escape) {
-            dynamicInputActive_ = false;
-            dynamicInputText_.clear();
-            dynamicSuggestions_.clear();
-            update();
+            setTypedInput({});
             return true;
         }
         if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Space) {
@@ -1805,14 +1818,7 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
             return true;
         }
         if (key == Qt::Key_Backspace) {
-            dynamicInputText_.chop(1);
-            if (dynamicInputText_.isEmpty()) {
-                dynamicInputActive_ = false;
-                dynamicSuggestions_.clear();
-            } else {
-                updateDynamicSuggestions();
-            }
-            update();
+            setTypedInput(dynamicInputText_.chopped(1));
             return true;
         }
         if (key == Qt::Key_Down) {
@@ -1835,10 +1841,9 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
             if (!dynamicSuggestions_.empty() &&
                 dynamicSelectedIndex_ >= 0 &&
                 dynamicSelectedIndex_ < static_cast<int>(dynamicSuggestions_.size())) {
-                dynamicInputText_ =
-                    dynamicSuggestions_[static_cast<std::size_t>(dynamicSelectedIndex_)].command;
-                updateDynamicSuggestions();
-                update();
+                setTypedInput(
+                    dynamicSuggestions_[static_cast<std::size_t>(dynamicSelectedIndex_)].command
+                );
             }
             return true;
         }
@@ -1892,11 +1897,8 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
                     currentMousePos_ = QPointF{width() * 0.5, height() * 0.5};
                 }
             }
-            dynamicInputActive_ = true;
-            dynamicInputText_.append(text.toUpper());
-            updateDynamicSuggestions();
+            setTypedInput(dynamicInputText_ + text.toUpper());
             setFocus();
-            update();
             return true;
         }
     }
@@ -1962,9 +1964,7 @@ void CanvasWidget::submitDynamicInput() {
             dynamicSuggestions_[static_cast<std::size_t>(dynamicSelectedIndex_)].command;
     }
 
-    dynamicInputActive_ = false;
-    dynamicInputText_.clear();
-    dynamicSuggestions_.clear();
+    setTypedInput({});
     update();
 
     // A choice picked by its name or from the list.

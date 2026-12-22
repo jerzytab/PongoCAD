@@ -1088,6 +1088,20 @@ void MainWindow::setupCommandDock() {
         }
         giveKeyboardToDrawing();
     });
+    connect(commandDock_, &CommandLineDock::inputEntered, this, [this] {
+        if (canvasWidget_) {
+            const QString text = commandDock_->input()->text(); // stays, to be typed on
+            canvasWidget_->setTypedInput({});
+            commandDock_->setTyped(text);
+        }
+    });
+    if (canvasWidget_) {
+        connect(canvasWidget_, &CanvasWidget::typedInputChanged, commandDock_, &CommandLineDock::setTyped);
+        canvasWidget_->setTypedInputAtCursor(false);
+        connect(commandDock_, &QDockWidget::visibilityChanged, canvasWidget_, [this](bool visible) {
+            canvasWidget_->setTypedInputAtCursor(!visible); // without a console there is nowhere else
+        });
+    }
     connect(commandDock_, &CommandLineDock::optionChosen, this, [this](const QString& key) {
         if (canvasWidget_ == nullptr) {
             return;

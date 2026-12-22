@@ -283,6 +283,10 @@ void CommandLineDock::clearPrompt() {
     showPrompt();
 }
 
+void CommandLineDock::setTyped(const QString& text) {
+    inputEdit_->setText(text);
+}
+
 void CommandLineDock::moveToHistory() {
     if (!prompt_.parts.empty() && !inHistory_) {
         appendHistory(answer_.isEmpty() ? prompt_.text() : prompt_.text() + QLatin1Char{' '} + answer_);
@@ -340,6 +344,9 @@ bool CommandLineDock::eventFilter(QObject* watched, QEvent* event) {
             submit();
             return true;
         }
+    }
+    if (watched == inputEdit_ && event->type() == QEvent::FocusIn) {
+        emit inputEntered();
     }
     return QDockWidget::eventFilter(watched, event);
 }

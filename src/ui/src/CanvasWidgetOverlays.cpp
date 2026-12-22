@@ -371,44 +371,52 @@ void CanvasWidget::drawDynamicInput(QPainter& painter) {
         baseY = std::max(8.0, currentMousePos_.y() - totalH - 14.0);
     }
 
-    // 1. Top Dynamic Command Input Box
-    const QRectF inputBoxRect{baseX, baseY, boxW, inputH};
-    const QRectF badgeRect{baseX, baseY, 24.0, inputH};
-    const QRectF textFieldRect{baseX + 24.0, baseY, boxW - 24.0, inputH};
+    if (!typedAtCursor_) { // just over the command line, which has the letters
+        baseX = 8.0;
+        baseY = static_cast<double>(height()) - totalH - 6.0;
+    }
 
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor{0x39, 0x3b, 0x40});
-    painter.drawRect(badgeRect);
+    if (typedAtCursor_) {
+        // 1. Top Dynamic Command Input Box
+        const QRectF inputBoxRect{baseX, baseY, boxW, inputH};
+        const QRectF badgeRect{baseX, baseY, 24.0, inputH};
+        const QRectF textFieldRect{baseX + 24.0, baseY, boxW - 24.0, inputH};
 
-    const QPixmap cmdPix = CadIcons::icon(CadIconId::CommandLineIcon, 14).pixmap(14, 14);
-    painter.drawPixmap(
-        static_cast<int>(badgeRect.x() + 5.0),
-        static_cast<int>(badgeRect.y() + 5.0),
-        cmdPix
-    );
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor{0x39, 0x3b, 0x40});
+        painter.drawRect(badgeRect);
 
-    painter.setBrush(QColor{0xff, 0xff, 0xff});
-    painter.drawRect(textFieldRect);
+        const QPixmap cmdPix = CadIcons::icon(CadIconId::CommandLineIcon, 14).pixmap(14, 14);
+        painter.drawPixmap(
+            static_cast<int>(badgeRect.x() + 5.0),
+            static_cast<int>(badgeRect.y() + 5.0),
+            cmdPix
+        );
 
-    painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.5});
-    painter.setBrush(Qt::NoBrush);
-    painter.drawRect(inputBoxRect);
+        painter.setBrush(QColor{0xff, 0xff, 0xff});
+        painter.drawRect(textFieldRect);
 
-    QFont inputFont{QStringLiteral("Segoe UI")};
-    inputFont.setPixelSize(12);
-    inputFont.setBold(true);
-    painter.setFont(inputFont);
-    painter.setPen(QColor{0x1e, 0x1f, 0x22});
+        painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.5});
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRect(inputBoxRect);
 
-    const QRectF textDrawRect = textFieldRect.adjusted(6.0, 0.0, -6.0, 0.0);
-    painter.drawText(textDrawRect, Qt::AlignLeft | Qt::AlignVCenter, dynamicInputText_);
+        QFont inputFont{QStringLiteral("Segoe UI")};
+        inputFont.setPixelSize(12);
+        inputFont.setBold(true);
+        painter.setFont(inputFont);
+        painter.setPen(QColor{0x1e, 0x1f, 0x22});
 
-    // Draw text caret '|' right after the typed text
-    const QFontMetricsF fm{inputFont};
-    const double textW = fm.horizontalAdvance(dynamicInputText_);
-    const double caretX = std::min(textDrawRect.x() + textW + 1.5, textDrawRect.right() - 2.0);
-    painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.5});
-    painter.drawLine(QPointF{caretX, baseY + 4.0}, QPointF{caretX, baseY + inputH - 4.0});
+        const QRectF textDrawRect = textFieldRect.adjusted(6.0, 0.0, -6.0, 0.0);
+        painter.drawText(textDrawRect, Qt::AlignLeft | Qt::AlignVCenter, dynamicInputText_);
+
+        // Draw text caret '|' right after the typed text
+        const QFontMetricsF fm{inputFont};
+        const double textW = fm.horizontalAdvance(dynamicInputText_);
+        const double caretX = std::min(textDrawRect.x() + textW + 1.5, textDrawRect.right() - 2.0);
+        painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.5});
+        painter.drawLine(QPointF{caretX, baseY + 4.0}, QPointF{caretX, baseY + inputH - 4.0});
+
+    }
 
     // 2. Autocomplete Suggestions Dropdown List below the input box
     if (!dynamicSuggestions_.empty()) {

@@ -56,17 +56,17 @@ TEST_CASE("Length and angle of a line are typed with Tab between them", "[ui][po
     desk.canvas.startDrawTool(ToolKind::Line);
     desk.type(QStringLiteral("0,0\n"));
     desk.move(900.0, 100.0);
-    desk.type(QStringLiteral("100\t30\n"));
+    desk.type(QStringLiteral("\t100\t30\n"));
     REQUIRE(desk.doc.entityCount() == 1);
     CHECK(geo::areClose(desk.lastEnd(), geo::Vec2::fromPolar(100.0, geo::Angle::fromDegrees(30.0)), 1e-9));
 
-    // The next line starts with nothing typed. First the angle, then the length over a wrong one.
-    desk.type(QStringLiteral("\t90\t7\b50\n"));
+    // The next line starts anew. First the angle, then the length over a wrong one.
+    desk.type(QStringLiteral("\t\t90\t7\b50\n"));
     CHECK(geo::areClose(desk.lastEnd() - geo::Vec2::fromPolar(100.0, geo::Angle::fromDegrees(30.0)), {0.0, 50.0}, 1e-9));
 
     // Back in a field, the next letter replaces its value.
     const auto from = desk.lastEnd();
-    desk.type(QStringLiteral("20\t0\t30\n"));
+    desk.type(QStringLiteral("\t20\t0\t30\n"));
     CHECK(geo::areClose(desk.lastEnd() - from, {30.0, 0.0}, 1e-9));
 }
 
@@ -75,9 +75,9 @@ TEST_CASE("One typed value leaves the other to the cursor", "[ui][pointfields]")
     desk.canvas.startDrawTool(ToolKind::Line);
     desk.type(QStringLiteral("0,0\n"));
     desk.move(900.0, 100.0);
-    desk.type(QStringLiteral("25\n"));
+    desk.type(QStringLiteral("\t25\n"));
     CHECK(geo::isClose(desk.lastEnd().length(), 25.0));
-    desk.type(QStringLiteral("\t22,5"));
+    desk.type(QStringLiteral("\t\t22,5"));
     const QPointF at{800.0, 300.0};
     desk.move(at.x(), at.y());
     QMouseEvent click{QEvent::MouseButtonPress, at, desk.canvas.mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
@@ -95,7 +95,7 @@ TEST_CASE("Points, choices and Esc work beside the fields", "[ui][pointfields]")
     CHECK(geo::areClose(desk.lastEnd(), {65.0, 30.0}, 1e-9));
     desk.type(QStringLiteral("c\n"));
     CHECK(desk.doc.entityCount() == 2);
-    desk.type(QStringLiteral("5x\n")); // no such length
+    desk.type(QStringLiteral("\t5x\n")); // no such length
     CHECK(desk.doc.entityCount() == 2);
     QKeyEvent escape{QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier};
     QApplication::sendEvent(&desk.canvas, &escape);
@@ -109,9 +109,29 @@ TEST_CASE("Sides of a rectangle are typed too", "[ui][pointfields]") {
     desk.canvas.startDrawTool(ToolKind::Rectangle);
     desk.type(QStringLiteral("0,0\n"));
     desk.move(900.0, 10.0);
-    desk.type(QStringLiteral("40\t20\n"));
+    desk.type(QStringLiteral("\t40\t20\n"));
     REQUIRE(desk.doc.entityCount() == 1);
     const auto box = std::get<geo::Polyline>(desk.doc.entities().back().geometry).boundingBox();
     CHECK(geo::isClose(box.width(), 40.0));
     CHECK(geo::isClose(box.height(), 20.0));
+}
+
+TEST_CASE("The fields open only with Tab", "[ui][pointfields]") {
+    Desk desk;
+    QString shown;
+    QObject::connect(&desk.canvas, &CanvasWidget::typedInputChanged, [&](const QString& text) { shown = text; });
+    desk.canvas.startDrawTool(ToolKind::Line);
+    desk.type(QStringLiteral("0,0\n"));
+    desk.move(900.0, 100.0);
+    desk.type(QStringLiteral("25"));
+    CHECK(shown == QStringLiteral("25")); // for the command line
+    desk.type(QStringLiteral("\n"));
+    CHECK(shown.isEmpty());
+    CHECK(geo::isClose(desk.lastEnd().length(), 25.0));
+    // A number typed before Tab is the length.
+    const auto from = desk.lastEnd();
+    desk.type(QStringLiteral("12\t"));
+    CHECK(shown.isEmpty());
+    desk.type(QStringLiteral("90\n"));
+    CHECK(geo::areClose(desk.lastEnd() - from, {0.0, 12.0}, 1e-9));
 }
