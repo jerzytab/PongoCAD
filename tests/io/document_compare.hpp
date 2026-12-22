@@ -72,6 +72,14 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     && lhs.textShift.has_value() == rhs.textShift.has_value()
                     && samePoint(lhs.parts().text.position, rhs.parts().text.position, 1e-6)
                     && lhs.style == rhs.style;
+            } else if constexpr (std::is_same_v<T, core::geometry::Table>) {
+                const auto sameSizes = [eps](const std::vector<double>& p, const std::vector<double>& q) {
+                    return std::ranges::equal(p, q, [eps](double x, double y) { return isClose(x, y, eps); });
+                };
+                return samePoint(lhs.position, rhs.position, eps) && lhs.cells == rhs.cells && lhs.title == rhs.title
+                    && isClose(lhs.rotation.radians(), rhs.rotation.radians(), 1e-9) && lhs.align == rhs.align
+                    && isClose(lhs.textHeight, rhs.textHeight, eps) && lhs.style == rhs.style
+                    && sameSizes(lhs.columns, rhs.columns) && sameSizes(lhs.rows, rhs.rows);
             } else if constexpr (std::is_same_v<T, core::geometry::Leader>) {
                 return std::ranges::equal(lhs.points, rhs.points, [eps](const Vec2& p, const Vec2& q) { return samePoint(p, q, eps); })
                     && lhs.text == rhs.text && isClose(lhs.rotation.radians(), rhs.rotation.radians(), 1e-9)
@@ -377,6 +385,23 @@ inline Document makeSampleDrawing() {
     leader.text.clear();
     leader.rotation = {};
     doc.addEntity(leader);
+
+    // Tables: a list with a title, and one without, turned.
+    auto table = core::geometry::Table::make(3, 3, 25.0, 6.0);
+    table.title = true;
+    table.columns = {12.5, 40.0, 20.0};
+    table.align = core::geometry::TextAlignH::Center;
+    table.position = {200.0, 80.0};
+    table.style = doc.currentTextStyle();
+    table.cell(0, 0) = "Wykaz części";
+    table.cell(1, 1) = "Śruba {M12} 50%%d z łbem sześciokątnym\ni nakrętką";
+    table.cell(2, 0) = " 1 ";
+    table.cell(2, 2) = std::string(300, 'x') + " ąę"; // longer than one piece of extended data
+    doc.addEntity(table, axes, ColorRgb{10, 200, 30});
+    table.title = false;
+    table.rotation = Angle::fromDegrees(30.0);
+    table.cell(2, 2).clear();
+    doc.addEntity(table);
 
     Hatch hatch;
     hatch.loops = {Polyline::makeRectangle({0.0, 0.0}, {60.0, 40.0}), poly};

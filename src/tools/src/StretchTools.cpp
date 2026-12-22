@@ -162,6 +162,12 @@ model::Entity matched(const model::Entity& source, model::Entity target) {
         if (auto* to = std::get_if<geo::Leader>(&target.geometry)) {
             to->style = leader->style;
         }
+    } else if (const auto* table = std::get_if<geo::Table>(&source.geometry)) {
+        if (auto* to = std::get_if<geo::Table>(&target.geometry)) {
+            to->style = table->style;
+            to->textHeight = table->textHeight;
+            to->align = table->align;
+        }
     } else if (const auto* hatch = std::get_if<geo::Hatch>(&source.geometry)) {
         if (auto* to = std::get_if<geo::Hatch>(&target.geometry)) {
             to->pattern = hatch->pattern;

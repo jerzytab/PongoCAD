@@ -200,6 +200,25 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"rotation_rad", g.rotation.radians()},
                     {"style", qstr(g.style.name)},
                 };
+            } else if constexpr (std::is_same_v<T, geo::Table>) {
+                QJsonArray columns;
+                std::ranges::for_each(g.columns, [&](double size) { columns.append(size); });
+                QJsonArray rows;
+                std::ranges::for_each(g.rows, [&](double size) { rows.append(size); });
+                QJsonArray cells;
+                std::ranges::for_each(g.cells, [&](const std::string& cell) { cells.append(qstr(cell)); });
+                return QJsonObject{
+                    {"type", "table"},
+                    {"position", point(g.position)},
+                    {"rotation_rad", g.rotation.radians()},
+                    {"columns", columns},
+                    {"rows", rows},
+                    {"cells", cells},
+                    {"title", g.title},
+                    {"align_h", QLatin1String{kAlignH[static_cast<std::size_t>(g.align)]}},
+                    {"text_height", g.textHeight},
+                    {"style", qstr(g.style.name)},
+                };
             } else if constexpr (std::is_same_v<T, model::SheetView>) {
                 return QJsonObject{
                     {"type", "sheet_view"},
@@ -836,6 +855,39 @@ Result<geo::Dimension> readDimension(const QJsonObject& object, const model::Doc
     return d;
 }
 
+Result<geo::Table> readTable(const QJsonObject& object, const model::Document& document, const QString& where) {
+    auto position = readPoint(object, "position", where);
+    auto rotation = number(object, "rotation_rad", where);
+    auto height = number(object, "text_height", where);
+    auto align = oneOf(object, "align_h", kAlignH, where);
+    auto style = readTextStyleName(object, "style", document, where);
+    if (!position) return std::unexpected{position.error()};
+    if (!rotation) return std::unexpected{rotation.error()};
+    if (!height) return std::unexpected{height.error()};
+    if (!align) return std::unexpected{align.error()};
+    if (!style) return std::unexpected{style.error()};
+    geo::Table table;
+    table.position = *position;
+    table.rotation = geo::Angle::fromRadians(*rotation);
+    table.textHeight = *height;
+    table.align = static_cast<geo::TextAlignH>(*align);
+    table.style = std::move(*style);
+    table.title = object.value(QLatin1String{"title"}).toBool();
+    for (const auto& size : object.value(QLatin1String{"columns"}).toArray()) {
+        table.columns.push_back(size.toDouble());
+    }
+    for (const auto& size : object.value(QLatin1String{"rows"}).toArray()) {
+        table.rows.push_back(size.toDouble());
+    }
+    for (const auto& cell : object.value(QLatin1String{"cells"}).toArray()) {
+        table.cells.push_back(cell.toString().toStdString());
+    }
+    if (!table.isValid()) {
+        return fail(QStringLiteral("%1: niepoprawne wymiary lub komórki tabeli").arg(where));
+    }
+    return table;
+}
+
 Result<geo::Leader> readLeader(const QJsonObject& object, const model::Document& document, const QString& where) {
     auto rotation = number(object, "rotation_rad", where);
     if (!rotation) return std::unexpected{rotation.error()};
@@ -1035,6 +1087,11 @@ Result<model::EntityGeometry> readGeometry(
         auto dimension = readDimension(object, document, where);
         if (!dimension) return std::unexpected{dimension.error()};
         return std::move(*dimension);
+    }
+    if (type == QStringLiteral("table")) {
+        auto table = readTable(object, document, where);
+        if (!table) return std::unexpected{table.error()};
+        return std::move(*table);
     }
     if (type == QStringLiteral("leader")) {
         auto leader = readLeader(object, document, where);

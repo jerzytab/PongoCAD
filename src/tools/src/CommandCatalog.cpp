@@ -37,6 +37,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"GRADIENT", "GD", "GRADIENT", "GRADIENT (GD)"},
     {"REGION", "REG", "REGION", "REGION (REG)"},
     {"TABELA", "TB", "TABLE", "TABELA (TB)"},
+    {"TABEDYCJA", "TABEDIT", "TABLEDIT", "TABEDYCJA"},
     {"WTEKST", "T", "MTEXT", "WTEKST (T)"},
     {"TEKST", "DT", "TEXT", "TEKST (DT)"},
     {"WYMAŻ", "E", "ERASE", "WYMAŻ (E)", {"USUŃ"}},

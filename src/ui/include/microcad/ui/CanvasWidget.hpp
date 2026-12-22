@@ -154,6 +154,7 @@ signals:
     void consoleMessageRequested(const QString& message);
     /// Double click on an insert.
     void blockEditRequested(const QString& blockName);
+    void tableEditRequested(core::model::EntityId id);
     /// The set of selected objects changed (emitted before the next repaint).
     void selectionChanged();
 

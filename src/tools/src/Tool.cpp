@@ -137,6 +137,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeDimensionTool(kind);
         case ToolKind::Leader:
             return detail::makeLeaderTool();
+        case ToolKind::Table:
+            return detail::makeTableTool();
     }
     return nullptr;
 }

@@ -385,6 +385,9 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
         if (entity != nullptr && std::holds_alternative<core::model::Insert>(entity->geometry)) {
             addItem(QStringLiteral("Edytuj &blok"), QStringLiteral("EDYTORBLOKU"), CadIconId::BlockEditor);
             menu.addSeparator();
+        } else if (entity != nullptr && std::holds_alternative<core::geometry::Table>(entity->geometry)) {
+            addItem(QStringLiteral("Edytuj &tabelę..."), QStringLiteral("TABEDYCJA"), CadIconId::DrawTable);
+            menu.addSeparator();
         }
     }
     addItem(QStringLiteral("&Powtórz %1").arg(lastCommand_), lastCommand_);

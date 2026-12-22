@@ -2,6 +2,7 @@
 // MicroCAD sees IDxfReader / IDxfWriter (see DxfFactory.hpp).
 
 #include "DxfAttributes.hpp"
+#include "DxfTables.hpp"
 
 #include <microcad/io/dxf/AciColors.hpp>
 #include <microcad/io/dxf/DxfFactory.hpp>
@@ -11,6 +12,7 @@
 #include <microcad/core/geometry/Ellipse.hpp>
 #include <microcad/core/geometry/Hatch.hpp>
 #include <microcad/core/geometry/Leader.hpp>
+#include <microcad/core/geometry/Table.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
@@ -34,6 +36,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -419,6 +422,13 @@ public:
     }
 
     void addText(const DRW_Text& data) override {
+        if (auto table = unpackTable(data.text)) {
+            auto& target = collecting_ ? blocks_.back().entities : entities_;
+            if (insertCopies_ == 1 && !target.empty()) {
+                target.back().table = std::move(table);
+            }
+            return;
+        }
         const auto attribute = unpackAttribute(data.text);
         if (attribute && attribute->kind != PackedAttribute::Kind::Definition) {
             addAttributeValue(*attribute);
@@ -819,6 +829,7 @@ public:
         }
         doc.setLayers(std::move(layers), active);
 
+        makeTables();
         for (std::size_t i = 0; i < textStyles_.styles.size(); ++i) {
             if (sameName(textStyles_.styles[i].name, activeTextStyle_)) {
                 textStyles_.current = i;
@@ -869,6 +880,7 @@ private:
         std::uint64_t handle{0};
         std::uint64_t note{0}; ///< handle of the text of a leader
         bool hooked{false};    ///< a leader drawn with a line by its text
+        std::optional<PackedTable> table{}; ///< what an insert is the picture of
     };
 
     struct PendingBlock {
@@ -1255,6 +1267,106 @@ private:
         return hooked && fits(leader) ? std::optional{std::move(leader)} : std::nullopt;
     }
 
+    /// The table that `insert` of a block with its picture stands for; nullopt
+    /// when it would look different, as after a change in another program.
+    [[nodiscard]] std::optional<geo::Table> tableOf(
+        const PackedTable& packed, const model::Insert& insert, const PendingBlock& block
+    ) const {
+        if (!geo::isClose(insert.scaleX, insert.scaleY, 1e-9 * std::abs(insert.scaleX)) || insert.scaleX <= 0.0) {
+            return std::nullopt;
+        }
+        geo::Table table;
+        table.columns = packed.columns;
+        table.rows = packed.rows;
+        table.title = packed.title;
+        table.align = static_cast<geo::TextAlignH>(std::clamp(packed.align, 0, 2));
+        table.textHeight = packed.textHeight;
+        table.style = textStyle(packed.style);
+        for (const auto& cell : packed.cells) {
+            table.cells.push_back(plainFromMText(cell));
+        }
+        const auto letters = [](const std::string& text) {
+            std::string out;
+            std::ranges::copy_if(text, std::back_inserter(out), [](char c) { return static_cast<unsigned char>(c) > 0x20; });
+            return out;
+        };
+        std::vector<std::string> shown;
+        geo::BoundingBox frame;
+        for (const auto& e : block.entities) {
+            if (const auto* text = std::get_if<geo::Text>(&e.geometry)) {
+                shown.push_back(letters(text->content));
+                if (packed.textHeight <= 0.0) {
+                    table.textHeight = text->height; // cells come after the title
+                }
+                if (packed.style.empty()) {
+                    table.style = text->style;
+                }
+            } else if (const auto* line = std::get_if<geo::LineSegment>(&e.geometry)) {
+                frame.expandToInclude(line->boundingBox());
+            } else if (const auto* outline = std::get_if<geo::Polyline>(&e.geometry)) {
+                frame.expandToInclude(outline->boundingBox());
+            }
+        }
+        if (!table.isValid()) {
+            return std::nullopt;
+        }
+        std::vector<std::string> expected;
+        for (const auto& text : table.parts().texts) {
+            expected.push_back(letters(text.content));
+        }
+        std::ranges::sort(shown);
+        std::ranges::sort(expected);
+        const double off = table.textHeight;
+        const auto box = geo::BoundingBox::fromTwoPoints({0.0, 0.0}, {table.width(), -table.height()});
+        if (shown != expected || distance(frame.min, box.min) > off || distance(frame.max, box.max) > off) {
+            return std::nullopt;
+        }
+        table.position = -block.base;
+        const auto scaled = model::rotateGeometry(
+            model::scaleGeometry(table, {0.0, 0.0}, insert.scaleX), {0.0, 0.0}, insert.rotation
+        );
+        return std::get<geo::Table>(model::translateGeometry(scaled, insert.position));
+    }
+
+    /// Turns inserts back into tables and drops the blocks only they used.
+    void makeTables() {
+        std::set<std::string> pictures;
+        const auto make = [&](std::vector<PendingEntity>& entities) {
+            for (auto& e : entities) {
+                const auto* insert = std::get_if<model::Insert>(&e.geometry);
+                if (insert == nullptr || !e.table) {
+                    continue;
+                }
+                const std::string name = insert->blockName();
+                const auto block = std::ranges::find_if(blocks_, [&](const auto& b) { return sameName(b.name, name); });
+                if (block == blocks_.end()) {
+                    continue;
+                }
+                if (auto table = tableOf(*e.table, *insert, *block)) {
+                    e.geometry = std::move(*table);
+                    pictures.insert(name);
+                }
+            }
+        };
+        make(entities_);
+        for (auto& block : blocks_) {
+            make(block.entities);
+        }
+        const auto shows = [](const std::vector<PendingEntity>& entities, const std::string& name) {
+            return std::ranges::any_of(entities, [&](const PendingEntity& e) {
+                const auto* insert = std::get_if<model::Insert>(&e.geometry);
+                return insert != nullptr && sameName(insert->blockName(), name);
+            });
+        };
+        for (const auto& name : pictures) {
+            const bool used = shows(entities_, name)
+                || std::ranges::any_of(blocks_, [&](const auto& b) { return shows(b.entities, name); });
+            if (!used && name.starts_with('*')) {
+                std::erase_if(blocks_, [&](const auto& b) { return sameName(b.name, name); });
+            }
+        }
+    }
+
     /// Joins leaders with the MTEXT they point at.
     static void joinNotes(std::vector<PendingEntity>& entities) {
         std::unordered_map<std::uint64_t, std::size_t> texts;
@@ -1580,7 +1692,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
         return {};
     }
     auto cleaned = content.find("Embedded Object") != std::string::npos ? withoutEmbeddedObjects(content) : content;
-    cleaned = attributesAsTexts(cleaned);
+    cleaned = tablesAsTexts(attributesAsTexts(cleaned));
     if (cleaned != content) {
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
@@ -1621,7 +1733,7 @@ std::string sheetBlock(std::size_t index) {
 
 class Emitter final : public DRW_Interface {
 public:
-    Emitter(const model::Document& document, dxfRW& writer) : document_{document}, writer_{writer} {}
+    Emitter(const model::Document& document, dxfRW& writer) : document_{document}, writer_{writer} { nameTableBlocks(); }
 
     /// Scale of every entity written, in file order.
     [[nodiscard]] const std::vector<double>& linetypeScales() const noexcept { return linetypeScales_; }
@@ -1735,6 +1847,9 @@ public:
     void writeBlockRecords() override {
         int index = 0;
         eachDimension([&](const geo::Dimension&) { writer_.writeBlockRecord(dimensionBlock(++index)); });
+        for (const auto* table : tables_) {
+            writer_.writeBlockRecord(tableBlocks_.at(table));
+        }
         for (const auto& block : document_.blocks()) {
             writer_.writeBlockRecord(block->name);
         }
@@ -1746,6 +1861,9 @@ public:
     void writeBlocks() override {
         int index = 0;
         eachDimension([&](const geo::Dimension& d) { writeDimensionBlock(dimensionBlock(++index), d); });
+        for (const auto* table : tables_) {
+            writeTableBlock(tableBlocks_.at(table), *table);
+        }
         for (const auto& block : document_.blocks()) {
             DRW_Block out;
             out.name = block->name;
@@ -1815,7 +1933,13 @@ public:
     // Nothing else to write: libdxfrw adds the required default tables.
     void writeVports() override {}
     void writeObjects() override {}
-    void writeAppId() override {}
+    void writeAppId() override {
+        if (!tableBlocks_.empty()) {
+            DRW_AppId application;
+            application.name = kTableApplication;
+            writer_.writeAppId(&application);
+        }
+    }
 
     // Writing only.
     void addHeader(const DRW_Header*) override {}
@@ -2096,7 +2220,82 @@ private:
         writeAttribute(entity, {}, {.kind = PackedAttribute::Kind::End});
     }
 
+    /// An insert of the picture; textsAsTables() adds the cells to it.
+    void write(const model::Entity& entity, const geo::Table& g) {
+        DRW_Insert out;
+        setCommon(out, entity);
+        out.name = tableBlocks_.at(&g);
+        out.basePoint = coord(g.position);
+        out.xscale = out.yscale = out.zscale = 1.0;
+        out.angle = g.rotation.radians();
+        writer_.writeInsert(&out);
+
+        PackedTable packed{
+            g.columns, g.rows, {}, g.title, static_cast<int>(g.align), g.textHeight, g.style.name
+        };
+        for (const auto& cell : g.cells) {
+            packed.cells.push_back(mtextFromPlain(cell));
+        }
+        DRW_Text data;
+        setCommon(data, entity);
+        data.text = packTable(packed);
+        writer_.writeText(&data);
+    }
+
+    /// Names the blocks with the pictures of tables: *T1, *T2...
+    void nameTableBlocks() {
+        int index = 0;
+        const auto name = [&](const std::vector<model::Entity>& entities) {
+            for (const auto& entity : entities) {
+                if (const auto* table = std::get_if<geo::Table>(&entity.geometry)) {
+                    std::string free;
+                    do {
+                        free = "*T" + std::to_string(++index);
+                    } while (document_.findBlock(free));
+                    tables_.push_back(table);
+                    tableBlocks_.emplace(table, std::move(free));
+                }
+            }
+        };
+        for (const auto& block : document_.blocks()) {
+            name(block->entities);
+        }
+        name(document_.entities());
+    }
+
+    void writeTableBlock(const std::string& name, geo::Table table) {
+        DRW_Block block;
+        block.name = name;
+        block.flags = 1; // anonymous
+        writer_.writeBlock(&block);
+        table.position = {};
+        table.rotation = {};
+        const auto parts = table.parts();
+        for (const auto& line : parts.lines) {
+            DRW_Line out;
+            setByBlock(out);
+            out.basePoint = coord(line.start);
+            out.secPoint = coord(line.end);
+            writer_.writeLine(&out);
+        }
+        for (const auto& text : parts.texts) {
+            DRW_MText out;
+            setByBlock(out);
+            fill(out, text);
+            writer_.writeMText(&out);
+        }
+    }
+
     static std::string dimensionBlock(int index) { return "*D" + std::to_string(index); }
+
+    /// Everything in a picture takes the look of the object ("ByBlock").
+    void setByBlock(DRW_Entity& out) {
+        out.layer = "0";
+        out.color = DRW::ColorByBlock;
+        out.lineType = "BYBLOCK";
+        out.lWeight = DRW_LW_Conv::widthByBlock;
+        linetypeScales_.push_back(1.0);
+    }
 
     void writeDimensionBlock(const std::string& name, const geo::Dimension& d) {
         DRW_Block block;
@@ -2104,31 +2303,23 @@ private:
         block.flags = 1; // anonymous
         writer_.writeBlock(&block);
 
-        // Everything takes the look of the DIMENSION ("ByBlock").
-        const auto byBlock = [this](DRW_Entity& out) {
-            out.layer = "0";
-            out.color = DRW::ColorByBlock;
-            out.lineType = "BYBLOCK";
-            out.lWeight = DRW_LW_Conv::widthByBlock;
-            linetypeScales_.push_back(1.0);
-        };
         const auto parts = d.parts();
         for (const auto& line : parts.lines) {
             DRW_Line out;
-            byBlock(out);
+            setByBlock(out);
             out.basePoint = coord(line.start);
             out.secPoint = coord(line.end);
             writer_.writeLine(&out);
         }
         for (const auto& arc : parts.arcs) {
             DRW_Arc out;
-            byBlock(out);
+            setByBlock(out);
             fill(out, arc);
             writer_.writeArc(&out);
         }
         for (const auto& [tip, left, right] : parts.arrows) {
             DRW_Solid out;
-            byBlock(out);
+            setByBlock(out);
             out.basePoint = coord(left);
             out.secPoint = coord(right);
             out.thirdPoint = out.fourPoint = coord(tip);
@@ -2136,12 +2327,12 @@ private:
         }
         if (parts.text.content.find('\n') != std::string::npos) {
             DRW_MText out;
-            byBlock(out);
+            setByBlock(out);
             fill(out, parts.text);
             writer_.writeMText(&out);
         } else {
             DRW_Text out;
-            byBlock(out);
+            setByBlock(out);
             fill(out, parts.text);
             writer_.writeText(&out);
         }
@@ -2225,6 +2416,8 @@ private:
     std::vector<const geo::Hatch*> hatches_;
     std::vector<const geo::Spline*> splines_;
     std::vector<const geo::Leader*> leaders_;
+    std::vector<const geo::Table*> tables_;
+    std::unordered_map<const geo::Table*, std::string> tableBlocks_;
     int dimensionsWritten_{0};
     std::vector<double> viewHeights_;
     int viewportNumber_{0};
@@ -2540,7 +2733,7 @@ void completeFile(
             }
         }
     }
-    out = textsAsAttributes(out);
+    out = textsAsTables(textsAsAttributes(out));
     std::ofstream file{path, std::ios::binary | std::ios::trunc};
     file.write(out.data(), static_cast<std::streamsize>(out.size()));
 }

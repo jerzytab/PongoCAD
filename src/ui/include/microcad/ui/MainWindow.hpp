@@ -139,6 +139,9 @@ private:
     void openDimensionStyleDialog();
     void startHatching();
     void startInsertingBlock();
+    void startInsertingTable();
+    void editTable(core::model::EntityId id);
+    void editSelectedTable();
 
     // Blocks (MainWindowBlocks.cpp)
     void registerBlockCommands();

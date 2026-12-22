@@ -8,6 +8,7 @@ add_executable(microcad_tests
     core/model/test_annotation_geometry.cpp
     core/model/test_dimension_model.cpp
     core/model/test_leader.cpp
+    core/model/test_table.cpp
     core/model/test_hatch_model.cpp
     core/model/test_spline_model.cpp
     core/model/test_stretch.cpp
@@ -29,6 +30,7 @@ add_executable(microcad_tests
     tools/test_annotation_tools.cpp
     tools/test_dimension_tools.cpp
     tools/test_leader_tool.cpp
+    tools/test_table_tool.cpp
     tools/test_block_tools.cpp
     tools/test_attributes.cpp
     tools/test_change_tools.cpp
@@ -62,6 +64,7 @@ if(TARGET MicroCAD::ui)
         ui/test_text_style.cpp
         ui/test_about.cpp
         ui/test_block_ui.cpp
+        ui/test_table_ui.cpp
         ui/test_block_editor.cpp
         ui/test_clipboard_ui.cpp
         ui/test_layout_ui.cpp

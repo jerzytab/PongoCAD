@@ -14,6 +14,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/PlotDialog.hpp
     include/microcad/ui/HatchDialog.hpp
     include/microcad/ui/InsertBlockDialog.hpp
+    include/microcad/ui/TableDialog.hpp
     include/microcad/ui/BlockManagerDialog.hpp
     include/microcad/ui/LinetypeDialog.hpp
     include/microcad/ui/PropertiesPanel.hpp
@@ -39,6 +40,7 @@ add_library(microcad_ui STATIC
     src/PlotDialog.cpp
     src/HatchDialog.cpp
     src/InsertBlockDialog.cpp
+    src/TableDialog.cpp
     src/BlockManagerDialog.cpp
     src/MainWindowBlocks.cpp
     src/LinetypeDialog.cpp

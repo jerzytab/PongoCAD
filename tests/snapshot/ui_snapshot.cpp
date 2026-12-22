@@ -10,6 +10,7 @@
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
+#include <microcad/ui/TableDialog.hpp>
 #include <microcad/ui/LayerManagerDialog.hpp>
 #include <microcad/ui/DimensionStyleDialog.hpp>
 #include <microcad/ui/HatchDialog.hpp>
@@ -340,6 +341,40 @@ int main(int argc, char* argv[]) {
     const bool okLeaders = leaderView.grab().save(out.filePath(QStringLiteral("leaders.png")))
         && panel.grab().save(out.filePath(QStringLiteral("properties_leader.png")));
     std::printf("leaders: %s\n", okLeaders ? "ok" : "FAILED");
+
+    // Tables: a list of parts, turned one, and the window with its cells.
+    microcad::core::model::Document tableDoc;
+    microcad::core::commands::UndoStack tableUndo;
+    auto list = geo::Table::make(4, 5, 20, 6);
+    list.columns = {14, 52, 16, 28};
+    list.title = true;
+    list.style = tableDoc.currentTextStyle();
+    const std::vector<std::string> words{"Wykaz części", "", "", "", "Poz.", "Nazwa", "Szt.", "Materiał",
+        "1", "Śruba z łbem sześciokątnym M12×50 ISO 4014", "8", "Stal 8.8", "2", "Podkładka", "16", "Stal", "3", "Blacha\nłącząca", "2", "S235JR"};
+    list.cells = words;
+    const auto pickedTable = tableDoc.addEntity(list);
+    auto side = geo::Table::make(2, 3, 18, 7);
+    side.position = {125, -45};
+    side.rotation = geo::Angle::fromDegrees(90.0);
+    side.align = geo::TextAlignH::Center;
+    side.style = list.style;
+    side.cells = {"Skala", "1:10", "Data", "2026", "Arkusz", "1"};
+    tableDoc.addEntity(side);
+    microcad::ui::CanvasWidget tableView;
+    tableView.setDocumentAndUndoStack(&tableDoc, &tableUndo);
+    tableView.resize(1100, 600);
+    tableView.show();
+    settle();
+    tableView.zoomExtents();
+    tableView.setSelection(std::array{pickedTable});
+    panel.showSheet(tableDoc, microcad::tools::describeSelection(tableDoc, std::array{pickedTable}));
+    microcad::ui::TableDialog tableDialog{tableDoc, list, microcad::ui::TableDialog::Purpose::Edit};
+    tableDialog.show();
+    settle();
+    const bool okTables = tableView.grab().save(out.filePath(QStringLiteral("tables.png")))
+        && tableDialog.grab().save(out.filePath(QStringLiteral("table_dialog.png")))
+        && panel.grab().save(out.filePath(QStringLiteral("properties_table.png")));
+    std::printf("tables: %s\n", okTables ? "ok" : "FAILED");
 
     // Stage 7d: a section with materials, islands, a text and a dimension.
     microcad::core::model::Document hatchDoc;

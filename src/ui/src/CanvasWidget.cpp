@@ -68,6 +68,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"GRADIENT", CadIconId::DrawGradient},
         {"REGION", CadIconId::DrawRegion},
         {"TABELA", CadIconId::DrawTable},
+        {"TABEDYCJA", CadIconId::DrawTable},
         {"WTEKST", CadIconId::DrawMText},
         {"TEKST", CadIconId::DrawMText},
         {"WYMAŻ", CadIconId::ModErase},
@@ -1283,6 +1284,13 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton && document_ && !tool_ && !activeView_) {
         const auto id = hitTestEntityAtScreen(event->position());
         const auto* entity = id ? document_->findEntity(*id) : nullptr;
+        if (entity != nullptr && std::holds_alternative<core::geometry::Table>(entity->geometry)) {
+            selectionBoxActive_ = false;
+            activeGrip_.reset();
+            event->accept();
+            emit tableEditRequested(*id);
+            return;
+        }
         const auto* insert = entity != nullptr ? std::get_if<core::model::Insert>(&entity->geometry) : nullptr;
         if (insert != nullptr && insert->block) {
             // The first click selected it, or took its grip.

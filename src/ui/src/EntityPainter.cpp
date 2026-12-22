@@ -293,6 +293,14 @@ void EntityPainter::drawShape(
                 painter.setBrush(Qt::NoBrush);
                 painter.setPen(pen);
                 drawText(painter, parts.text);
+            } else if constexpr (std::is_same_v<T, core::geometry::Table>) {
+                const auto parts = item.parts();
+                for (const auto& line : parts.lines) {
+                    painter.drawLine(worldToScreen(line.start), worldToScreen(line.end));
+                }
+                for (const auto& text : parts.texts) {
+                    drawText(painter, text);
+                }
             } else if constexpr (std::is_same_v<T, core::geometry::Text>) {
                 drawText(painter, item);
             } else if constexpr (std::is_same_v<T, core::geometry::Point>) {

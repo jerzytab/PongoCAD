@@ -54,6 +54,8 @@ struct PropertySheet {
     std::vector<PropertyRow> rows;
 };
 
+/// Texts and tables.
+[[nodiscard]] bool takesTextStyle(const core::model::EntityGeometry& geometry) noexcept;
 /// Dimensions and leaders.
 [[nodiscard]] bool takesDimensionStyle(const core::model::EntityGeometry& geometry) noexcept;
 

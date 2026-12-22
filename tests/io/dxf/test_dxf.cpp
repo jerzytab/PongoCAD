@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
@@ -670,4 +671,92 @@ TEST_CASE("DXF attributes are written the way AutoCAD wants them", "[io][dxf][bl
     CHECK(labelled == 4); // model, two sheets, inside a block
     std::ranges::sort(handles);
     CHECK(std::ranges::adjacent_find(handles) == handles.end());
+}
+
+TEST_CASE("Tables of AutoCAD are read, others keep their picture", "[io][dxf][table]") {
+    // Two columns under a title; the block holds what AutoCAD drew.
+    const auto fileWith = [](const std::string& shown, const std::string& merged) {
+        std::string text = "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1021\n0\nENDSEC\n0\nSECTION\n2\nBLOCKS\n"
+            "0\nBLOCK\n8\n0\n2\n*T7\n70\n1\n10\n0.0\n20\n0.0\n30\n0.0\n3\n*T7\n";
+        const auto line = [&](double x1, double y1, double x2, double y2) {
+            text += std::format("0\nLINE\n8\n0\n10\n{}\n20\n{}\n30\n0.0\n11\n{}\n21\n{}\n31\n0.0\n", x1, y1, x2, y2);
+        };
+        const auto note = [&](double x, double y, const std::string& content) {
+            text += std::format("0\nMTEXT\n8\n0\n10\n{}\n20\n{}\n30\n0.0\n40\n2.5\n71\n5\n1\n{}\n", x, y, content);
+        };
+        line(0, 0, 50, 0);
+        line(0, -20, 50, -20);
+        line(0, 0, 0, -20);
+        line(50, 0, 50, -20);
+        note(25, -5, "Tytu\\U+0142");
+        note(10, -15, "Poz.");
+        note(35, -15, shown);
+        text += "0\nENDBLK\n8\n0\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n"
+            "0\nACAD_TABLE\n5\nA1\n100\nAcDbEntity\n8\nTABELE\n100\nAcDbBlockReference\n2\n*T7\n"
+            "10\n100.0\n20\n50.0\n30\n0.0\n100\nAcDbTable\n280\n0\n342\n8A\n343\nB2\n11\n0.0\n21\n1.0\n31\n0.0\n"
+            "90\n22\n91\n2\n92\n2\n93\n0\n141\n10.0\n141\n10.0\n142\n20.0\n142\n30.0\n"
+            "171\n1\n172\n0\n173\n0\n174\n0\n175\n2\n176\n1\n91\n262145\n178\n0\n145\n0.0\n"
+            "301\nCELL_VALUE\n93\n6\n90\n4\n1\n{\\fArial|b1;Tytu\\U+0142}\n94\n0\n300\n\n302\n{\\fArial|b1;Tytu\\U+0142}\n304\nACVALUE_END\n"
+            "171\n1\n172\n0\n173\n1\n174\n0\n175\n0\n176\n0\n91\n0\n178\n0\n145\n0.0\n"
+            "171\n1\n172\n0\n173\n0\n174\n0\n175\n1\n176\n" + merged + "\n91\n0\n178\n0\n145\n0.0\n170\n5\n1\nPoz.\n"
+            "171\n1\n172\n0\n173\n0\n174\n0\n175\n1\n176\n1\n91\n0\n178\n0\n145\n0.0\n170\n5\n"
+            "301\nCELL_VALUE\n93\n0\n90\n2\n140\n12.5\n94\n0\n300\n%lu2\n302\n12.50\n304\nACVALUE_END\n"
+            "0\nENDSEC\n0\nEOF\n";
+        const auto stamp = std::random_device{}();
+        const auto path = std::filesystem::temp_directory_path() / std::format("microcad_test_table_{}.dxf", stamp);
+        writeText(path, text);
+        auto result = dxf::makeDxfReader()->readFile(path);
+        std::filesystem::remove(path);
+        REQUIRE(result.has_value());
+        REQUIRE(result->document.entityCount() == 1);
+        return std::move(*result);
+    };
+    namespace geo = microcad::core::geometry;
+    const auto read = fileWith("12.50", "1");
+    const auto& entity = read.document.entities()[0];
+    REQUIRE(std::holds_alternative<geo::Table>(entity.geometry));
+    const auto& table = std::get<geo::Table>(entity.geometry);
+    CHECK(read.document.findLayer(entity.layerId)->name == "TABELE");
+    CHECK(samePoint(table.position, {100.0, 50.0}, 1e-9));
+    CHECK(isClose(table.rotation.degrees(), 90.0));
+    CHECK(table.title);
+    CHECK(table.align == geo::TextAlignH::Center);
+    CHECK(isClose(table.textHeight, 2.5));
+    CHECK(table.columns == std::vector{20.0, 30.0});
+    CHECK(table.cells == std::vector<std::string>{"Tytuł", "", "Poz.", "12.50"});
+    CHECK(read.document.blocks().empty());
+
+    // The picture says something else, or cells are merged: it stays an insert.
+    for (const auto& other : {fileWith("inne", "1"), fileWith("12.50", "2")}) {
+        CHECK(std::holds_alternative<microcad::core::model::Insert>(other.document.entities()[0].geometry));
+        CHECK(other.document.blocks().size() == 1);
+    }
+}
+
+TEST_CASE("A table goes out as an insert of its picture", "[io][dxf][table]") {
+    namespace geo = microcad::core::geometry;
+    microcad::core::model::Document doc;
+    auto table = geo::Table::make(2, 2, 30.0, 6.0);
+    table.cell(0, 1) = "koniec ze spacją ";
+    doc.addEntity(table);
+    const auto path = std::filesystem::temp_directory_path() / std::format("microcad_test_table_{}.dxf", std::random_device{}());
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    std::ifstream in{path, std::ios::binary};
+    std::string text{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+    in.close();
+    CHECK(text.find('\x1e') == std::string::npos);
+    CHECK(text.find("AcDbRegAppTableRecord") != std::string::npos);
+    CHECK(text.find("MICROCAD") != text.rfind("MICROCAD")); // registered and used
+    const auto again = dxf::makeDxfReader()->readFile(path);
+    REQUIRE(again.has_value());
+    CHECK(std::get<geo::Table>(again->document.entities()[0].geometry).cells == table.cells);
+
+    // The picture changed elsewhere wins over the old cells.
+    const auto shown = text.find("koniec"); // in the block, before the entities
+    text.replace(shown, 6, "poczet");
+    writeText(path, text);
+    const auto changed = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(changed.has_value());
+    CHECK(std::holds_alternative<microcad::core::model::Insert>(changed->document.entities()[0].geometry));
 }

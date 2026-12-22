@@ -7,6 +7,7 @@
 #include <microcad/core/geometry/Leader.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
+#include <microcad/core/geometry/Table.hpp>
 #include <microcad/core/geometry/Text.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
 #include <microcad/core/model/Ids.hpp>
@@ -68,6 +69,7 @@ using EntityGeometry = std::variant<
     geometry::Text,
     geometry::Dimension,
     geometry::Leader,
+    geometry::Table,
     geometry::Hatch,
     geometry::Spline,
     Insert,

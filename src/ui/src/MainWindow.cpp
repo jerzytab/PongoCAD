@@ -12,6 +12,7 @@
 #include <microcad/ui/LinetypeDialog.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
 #include <microcad/ui/QuickSelectDialog.hpp>
+#include <microcad/ui/TableDialog.hpp>
 #include <microcad/tools/EntityProperties.hpp>
 #include <microcad/tools/QuickSelect.hpp>
 #include <microcad/ui/TextStyleDialog.hpp>
@@ -355,7 +356,7 @@ void MainWindow::applyTextStyle(const QString& name) {
         std::vector<core::model::EntityId> texts;
         for (const auto id : canvasWidget_->selectedEntityIds()) {
             const auto* entity = document_.findEntity(id);
-            if (entity != nullptr && std::holds_alternative<core::geometry::Text>(entity->geometry)) {
+            if (entity != nullptr && tools::takesTextStyle(entity->geometry)) {
                 texts.push_back(id);
             }
         }
@@ -454,6 +455,67 @@ void MainWindow::startInsertingBlock() {
         canvasWidget_->toolSettings() = dialog.settings();
     }
     canvasWidget_->startDrawTool(ActiveDrawTool::InsertBlock); // says so when there are no blocks
+}
+
+void MainWindow::startInsertingTable() {
+    if (!canvasWidget_) {
+        return;
+    }
+    auto& settings = canvasWidget_->toolSettings();
+    core::geometry::Table table;
+    if (settings.table) {
+        // The last one without its texts.
+        table = *settings.table;
+        table.rotation = {};
+        std::ranges::for_each(table.cells, [](std::string& cell) { cell.clear(); });
+        const auto* style = document_.findTextStyle(table.style.name);
+        table.style = style != nullptr ? *style : document_.currentTextStyle();
+    } else {
+        const auto& style = document_.currentTextStyle();
+        const double height = style.fixedHeight > 0.0 ? style.fixedHeight : settings.textHeight;
+        table = core::geometry::Table::make(3, 4, 16.0 * height, 2.0 * height);
+        table.textHeight = height;
+        table.style = style;
+        table.title = true;
+    }
+    TableDialog dialog{document_, std::move(table), TableDialog::Purpose::Place, this};
+    if (dialog.exec() == QDialog::Accepted) {
+        settings.table = std::make_shared<const core::geometry::Table>(dialog.table());
+        canvasWidget_->startDrawTool(ActiveDrawTool::Table);
+    }
+}
+
+void MainWindow::editTable(core::model::EntityId id) {
+    const auto* entity = document_.findEntity(id);
+    const auto* table = entity != nullptr ? std::get_if<core::geometry::Table>(&entity->geometry) : nullptr;
+    if (table == nullptr) {
+        return;
+    }
+    TableDialog dialog{document_, *table, TableDialog::Purpose::Edit, this};
+    if (dialog.exec() != QDialog::Accepted || dialog.table() == *table) {
+        return;
+    }
+    auto after = *entity;
+    after.geometry = dialog.table();
+    undoStack_.executeAndPush(
+        std::make_unique<core::commands::ModifyEntitiesCommand>(
+            std::vector{*entity}, std::vector{std::move(after)}, "TABEDYCJA"
+        ),
+        document_
+    );
+}
+
+void MainWindow::editSelectedTable() {
+    if (canvasWidget_) {
+        for (const auto id : canvasWidget_->selectedEntityIds()) {
+            const auto* entity = document_.findEntity(id);
+            if (entity != nullptr && std::holds_alternative<core::geometry::Table>(entity->geometry)) {
+                editTable(id);
+                return;
+            }
+        }
+    }
+    appendHistory(QStringLiteral("TABEDYCJA Zaznacz tabelę albo kliknij ją dwukrotnie."));
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
@@ -744,6 +806,7 @@ void MainWindow::setupCentralWorkspace() {
     connect(canvasWidget_, &CanvasWidget::blockEditRequested, this, [this](const QString& name) {
         editBlock(name.toStdString());
     });
+    connect(canvasWidget_, &CanvasWidget::tableEditRequested, this, &MainWindow::editTable);
 
     auto* vScroll = new QScrollBar{Qt::Vertical, drawingPageWidget_};
     vScroll->setRange(-2000, 2000);
@@ -979,6 +1042,8 @@ void MainWindow::registerCommandHandlers() {
     on("KRESKOWANIE", [this] { startHatching(); });
     on("BLOK", tool(ActiveDrawTool::MakeBlock));
     on("WSTAW", [this] { startInsertingBlock(); });
+    on("TABELA", [this] { startInsertingTable(); });
+    on("TABEDYCJA", [this] { editSelectedTable(); });
     on("RZUTNIA", tool(ActiveDrawTool::SheetView));
     on("WYMIAR", tool(ActiveDrawTool::Dimension));
     on("WYMLINIOWY", tool(ActiveDrawTool::DimLinear));

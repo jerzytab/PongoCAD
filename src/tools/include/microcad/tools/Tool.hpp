@@ -45,6 +45,7 @@ enum class ToolKind {
     DimBaseline,
     DimContinue,
     Leader,         ///< WLODN: an arrow with a note
+    Table,          ///< TABELA: places ToolSettings::table
     Move,
     Copy,
     Rotate,
@@ -90,6 +91,8 @@ struct ToolSettings {
     /// What WKLEJ places, taken from the clipboard just before.
     std::shared_ptr<const core::model::Document> pasted;
     core::geometry::Vec2 pastedBase{};
+    /// What TABELA places; its size and style are offered the next time.
+    std::shared_ptr<const core::geometry::Table> table;
 };
 
 /// What a tool may do to the outside world. Implemented by the canvas; tests

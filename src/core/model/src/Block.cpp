@@ -116,6 +116,8 @@ std::optional<EntityGeometry> stretchGeometry(const EntityGeometry& geom, double
                 return out;
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 return item; // never inside a block
+            } else if constexpr (std::is_same_v<T, geo::Table>) {
+                return std::nullopt; // partsOf() gives its picture instead
             } else {
                 static_assert(std::is_same_v<T, Insert>);
                 const auto along = geo::Vec2::fromPolar(1.0, item.rotation);
@@ -300,6 +302,13 @@ std::vector<Entity> partsOf(const Entity& entity) {
             if (const auto shown = shownAttribute(*insert, *text)) {
                 add(part, *shown);
             }
+            return;
+        }
+        const auto* table = std::get_if<geo::Table>(&part.geometry);
+        if (table != nullptr && !geo::isClose(std::abs(insert->scaleX), std::abs(insert->scaleY))) {
+            const auto drawn = table->parts();
+            std::ranges::for_each(drawn.lines, [&](const auto& line) { add(part, line); });
+            std::ranges::for_each(drawn.texts, [&](const auto& cell) { add(part, cell); });
             return;
         }
         const auto* dimension = std::get_if<geo::Dimension>(&part.geometry);
