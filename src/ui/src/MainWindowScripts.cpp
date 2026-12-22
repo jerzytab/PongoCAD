@@ -314,8 +314,12 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
     const QPointer<ScriptRun> guarded{run};
     constexpr std::size_t kMostShown = 500;
     canvasWidget_->startTool(std::make_unique<ScriptTool>(ScriptTool::Callbacks{
-        [guarded](const QJsonValue& value) {
+        [this, guarded](const QJsonValue& value) {
             if (guarded) {
+                if (commandDock_) {
+                    commandDock_->endQuestion();
+                    canvasWidget_->setPromptOptions({});
+                }
                 guarded->answer(value);
             }
         },

@@ -153,6 +153,8 @@ TEST_CASE("A dropped script brings a command that asks and draws", "[scripts]") 
     desk.press(Qt::Key_Return);
     REQUIRE(desk.waitForText("Wstawiono: 3"));
     REQUIRE(desk.wait([&] { return desk.canvas->activeDrawTool() == ToolKind::None; }));
+    CHECK(desk.dock->history().contains(QStringLiteral("Liczba <5>: 3\n")));
+    CHECK(desk.dock->history().count(QStringLiteral("Pierwszy otwór:")) == 1);
     CHECK(desk.objects() == 3);
     desk.run("COFNIJ");
     CHECK(desk.objects() == 0);
@@ -313,4 +315,24 @@ TEST_CASE("A sheet made by a script gets its tab and open files are safe", "[scr
     const auto copy = ui::loadDrawing(ui::toPath(desk.folder.filePath(QStringLiteral("kopia.mcad"))));
     REQUIRE(copy.has_value());
     CHECK(copy->document.layouts().size() == 1);
+}
+
+TEST_CASE("What a script prints comes below its answered questions", "[scripts]") {
+    Desk desk;
+    desk.window.loadScripts({desk.file("a.py",
+        "import microcad as mc\nmc.ask_point('Gdzie')\nmc.ask_yes_no('Dalej', default=True)\nprint('wynik')\n")});
+    REQUIRE(desk.wait([&] { return desk.prompt() == QStringLiteral("Gdzie:"); }));
+    desk.key("100,50");
+    desk.press(Qt::Key_Return);
+    REQUIRE(desk.wait([&] { return desk.prompt().startsWith(QStringLiteral("Dalej")); }));
+    desk.key("T");
+    desk.press(Qt::Key_Return);
+    REQUIRE(desk.wait([&] { return desk.canvas->activeDrawTool() == ToolKind::None; }));
+    const QStringList said = desk.dock->history().split(QLatin1Char{'\n'});
+    const auto last = said.size() - 1;
+    REQUIRE(last >= 2);
+    CHECK(said[last] == QStringLiteral("wynik"));
+    CHECK((said[last - 1].startsWith(QStringLiteral("Dalej")) && said[last - 1].endsWith(QStringLiteral(": T"))));
+    CHECK(said[last - 2] == QStringLiteral("Gdzie: 100,50"));
+    CHECK(desk.prompt().isEmpty());
 }

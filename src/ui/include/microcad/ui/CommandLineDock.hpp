@@ -28,6 +28,9 @@ public:
     void setCommand(const QString& name) { command_ = name; }
     /// What was typed for the question; goes to the history with it.
     void setAnswer(const QString& answer) { answer_ = answer; }
+    /// The question is answered, though the command goes on: it moves to the
+    /// history, so that what is said next comes below it.
+    void endQuestion();
     void clearPrompt();
     /// Letters typed over the drawing.
     void setTyped(const QString& text);

@@ -277,11 +277,15 @@ void CommandLineDock::showMessage(const QString& message) {
     showPrompt();
 }
 
-void CommandLineDock::clearPrompt() {
+void CommandLineDock::endQuestion() {
     moveToHistory();
     prompt_ = {};
-    command_.clear();
     showPrompt();
+}
+
+void CommandLineDock::clearPrompt() {
+    command_.clear();
+    endQuestion();
 }
 
 void CommandLineDock::setTyped(const QString& text) {
