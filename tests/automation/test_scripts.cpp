@@ -10,12 +10,14 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QTemporaryDir>
 #include <QTimer>
 
 #include <algorithm>
 #include <deque>
+#include <map>
 
 namespace automation = microcad::automation;
 namespace commands = microcad::core::commands;
@@ -43,10 +45,14 @@ struct Bench {
     QString failure;
     std::vector<model::EntityId> selection;
     bool finished{false};
+    automation::ScriptFiles files{};
+    automation::ScriptRun::Place place{};
+    QStringList written;
 
     void run(const char* text, const QString& command = {}) {
         const QString exe = python();
         automation::ScriptRun run{drawing, "SKRYPT"};
+        run.setFiles(files, place);
         QEventLoop loop;
         QObject::connect(&run, &automation::ScriptRun::printed, [&](const QString& line) { printed.append(line); });
         QObject::connect(&run, &automation::ScriptRun::asked, [&](const QJsonObject& question) {
@@ -69,6 +75,7 @@ struct Bench {
         QTimer::singleShot(kTimeoutMs, &loop, &QEventLoop::quit);
         run.start(exe, {QStringLiteral("skrypt.py"), QByteArray{text}}, command, selection);
         loop.exec();
+        written = run.written();
         INFO(failure.toStdString());
         REQUIRE((finished || !failure.isEmpty()));
     }
@@ -113,7 +120,7 @@ mc.add_ellipse((0, 0), (0, 2), 2)
 mc.add_text("Zażółć", (1, 1), height=5, rotation=30)
 print("gotowe", len(mc.entities()))
 )");
-    CHECK(b.failure.toStdString().empty());
+    CHECK(b.failure.toStdString() == "");
     REQUIRE(b.drawing.entities().size() == 8);
     CHECK(b.printed == QStringList{QStringLiteral("gotowe 8")});
     CHECK(geo::areClose(b.at<geo::LineSegment>(0).end, {10, 0}));
@@ -156,7 +163,7 @@ circle.move((5, 5)).scale((5, 5), 2)
 print(round(circle.area, 2), hasattr(circle, "end"))
 line.delete()
 )");
-    CHECK(b.failure.toStdString().empty());
+    CHECK(b.failure.toStdString() == "");
     CHECK(b.printed == QStringList{
         QStringLiteral("5.0 3.0 0 None (Point(x=0.0, y=0.0), Point(x=3.0, y=4.0))"),
         QStringLiteral("Point(x=0.0, y=100.0) 3"),
@@ -211,7 +218,7 @@ TEST_CASE("An error leaves the drawing alone and tells the line", "[automation]"
 TEST_CASE("Other output of a script does not break the protocol", "[automation]") {
     Bench b;
     b.run("import os, sys, subprocess\nos.write(1, b'{\"done\": 1}\\n')\nsubprocess.run([sys.executable, '-c', 'print(5)'])\nprint('a\\nb', end='')\n");
-    CHECK(b.failure.toStdString().empty());
+    CHECK(b.failure.toStdString() == "");
     CHECK(b.printed == QStringList{QStringLiteral("a"), QStringLiteral("b")});
 }
 
@@ -226,7 +233,7 @@ def f(count: int = 5, name: str = "x", mirrored: bool = False, size: Literal["M6
     end = mc.ask_point("Koniec:", base=at)
     print(count, name, mirrored, size, at, end)
 )", QStringLiteral("TEST"));
-    CHECK(b.failure.toStdString().empty());
+    CHECK(b.failure.toStdString() == "");
     REQUIRE(b.questions.size() == 7);
     const auto prompt = [&](std::size_t i) { return b.questions[i][QStringLiteral("prompt")].toString(); };
     CHECK(prompt(0) == QStringLiteral("Ile sztuk <5>:")); // and again: 2.5 is no count
@@ -310,7 +317,7 @@ TEST_CASE("Thousands of objects added one by one stay quick", "[automation]") {
     QElapsedTimer timer;
     timer.start();
     b.run("import microcad as mc\nfor i in range(20000):\n    mc.add_line((i, 0), (i, 1))\n");
-    CHECK(b.failure.toStdString().empty());
+    CHECK(b.failure.toStdString() == "");
     CHECK(b.drawing.entities().size() == 20000);
     const auto added = timer.restart();
     b.undo.undo(b.drawing);
@@ -339,7 +346,7 @@ circle.radius = 8
 print(r.value, d.value)
 circle.move((0, 50))
 )");
-    CHECK(b.failure.toStdString().empty());
+    CHECK(b.failure.toStdString() == "");
     CHECK(b.printed.value(0) == QStringLiteral("[30.0, 40.0, 50.0, 5.0, 10.0, 90.0] 90.0 L=<> radius"));
     REQUIRE(b.drawing.entities().size() == 8);
     CHECK(b.at<geo::Dimension>(4).displayedText() == "L=50");
@@ -377,7 +384,7 @@ try:
 except mc.Error as error:
     print(error)
 )");
-    CHECK(b.failure.toStdString().empty());
+    CHECK(b.failure.toStdString() == "");
     CHECK(b.printed == QStringList{
         QStringLiteral("[Block(name='Tabliczka', attributes=('NUMER',))] 0"),
         QStringLiteral("{'NUMER': '?'} 2.0 Tabliczka 90.0"),
@@ -407,7 +414,7 @@ cells[3][1] = 10
 t.cells = cells
 mc.add_table([[1, 2]], (0, 0), header=False, column_widths=[10, 20], scale=2)
 )py");
-    CHECK(b.failure.toStdString().empty());
+    CHECK(b.failure.toStdString() == "");
     CHECK(b.printed.value(0) == QStringLiteral("['Bardzo długa nazwa części', '2,5'] Point(x=5.0, y=50.0)"));
     const auto& table = b.at<geo::Table>(0);
     CHECK(table.isValid());
@@ -435,7 +442,7 @@ for bad in (lambda: mc.add_hatch((500, 0)), lambda: mc.add_hatch(outer, "NIC"), 
         print(error)
 outer.move((10, 0)); hole.move((10, 0))
 )");
-    CHECK(b.failure.toStdString().empty());
+    CHECK(b.failure.toStdString() == "");
     REQUIRE(b.printed.size() == 5);
     CHECK(b.printed[0] == QStringLiteral("ANSI31 2.0 4685.8"));
     CHECK(b.printed[1] == QStringLiteral("314.2"));
@@ -465,10 +472,160 @@ print(errors)
 mc.add_point((9, 9))
 raise SystemExit
 )");
-    CHECK(b.failure.toStdString().empty());
+    CHECK(b.failure.toStdString() == "");
     CHECK(b.printed == QStringList{QStringLiteral("2500 2499.0 2499"), QStringLiteral("8")});
     REQUIRE(b.drawing.entities().size() == 2500);
     CHECK(b.at<geo::Circle>(7).radius == Catch::Approx(5));
     CHECK(b.at<geo::Circle>(8).center.x == Catch::Approx(8));
     CHECK(std::holds_alternative<geo::Point>(b.drawing.entities().back().geometry));
+}
+
+TEST_CASE("A script makes sheets with views and draws on them", "[automation]") {
+    Bench b;
+    b.run(R"py(
+import microcad as mc
+mc.add_rectangle((0, 0), 1000, 500)
+first = mc.add_layout("Rzut", "A3", margin=5)
+with first:
+    print([(e.type, round(e.view_scale, 4)) for e in mc.entities()])
+    low, high = first.printable
+    mc.add_text("Rysunek 1", low + (5, 5), 5)
+    view = mc.add_view((10, 10), 100, 50, scale="1:20", view_center=(500, 250))
+    view.view_scale = 0.1
+print(len(mc.entities()), first.width, first.height, high)
+second = mc.add_layout(paper=(300, 200), view=False)
+second.update(name="Detal", monochrome=True)
+third = mc.add_layout()
+third.delete()
+print([(l.name, l.monochrome) for l in mc.layouts()])
+for bad in (lambda: mc.add_layout("rzut"), lambda: mc.add_layout("A/B"), lambda: mc.add_layout(paper="B9"),
+            lambda: mc.add_layout(margin=200), lambda: mc.add_view((0, 0), 10, 10), lambda: third.name):
+    try:
+        bad()
+    except mc.Error as error:
+        print(error)
+)py");
+    CHECK(b.failure.toStdString() == "");
+    REQUIRE(b.printed.size() == 9);
+    CHECK(b.printed[0] == QStringLiteral("[('sheet_view', 0.2)]"));
+    CHECK(b.printed[1] == QStringLiteral("1 420.0 297.0 Point(x=415.0, y=292.0)"));
+    CHECK(b.printed[2] == QStringLiteral("[('Rzut', False), ('Detal', True)]"));
+    CHECK(b.printed[3] == QStringLiteral("Układ „rzut” już istnieje"));
+    REQUIRE(b.drawing.layouts().size() == 2);
+    CHECK(b.drawing.currentSpace().isModel());
+    REQUIRE(b.drawing.entities().size() == 4);
+    CHECK(b.drawing.entities()[2].space == b.drawing.layouts()[0].id);
+    CHECK(b.at<model::SheetView>(3).scale == Catch::Approx(0.1));
+    CHECK(geo::areClose(b.at<model::SheetView>(3).center, {60, 35}));
+    b.undo.undo(b.drawing);
+    CHECK(b.drawing.layouts().empty());
+    CHECK(b.drawing.entities().empty());
+}
+
+TEST_CASE("A script works on many files", "[automation]") {
+    Bench b;
+    std::map<QString, model::Document> disk;
+    const auto withLine = [](double length) {
+        model::Document document;
+        document.addEntity(geo::LineSegment{{0, 0}, {length, 0}});
+        return document;
+    };
+    disk[QStringLiteral("a.mcad")] = withLine(10);
+    disk[QStringLiteral("b.dxf")] = withLine(20);
+    const auto nameOf = [](const QString& path) { return QFileInfo{path}.fileName(); };
+    std::vector<automation::ScriptFiles::Page> printed;
+    b.files.open = [&](const QString& path) -> std::expected<automation::ScriptFiles::Opened, QString> {
+        const auto at = disk.find(nameOf(path));
+        if (at == disk.end()) {
+            return std::unexpected{QStringLiteral("nie ma pliku")};
+        }
+        return automation::ScriptFiles::Opened{at->second, path.endsWith(QStringLiteral("dxf")) ? 3 : 0};
+    };
+    b.files.save = [&](const model::Document& document, const QString& path) -> std::expected<void, QString> {
+        disk[nameOf(path)] = document;
+        return {};
+    };
+    b.files.pdf = [&](const model::Document&, const QString&, auto pages) -> std::expected<void, QString> {
+        printed.assign(pages.begin(), pages.end());
+        return {};
+    };
+    b.place = {.name = QStringLiteral("glowny"), .path = QStringLiteral("C:/rysunki/glowny.mcad")};
+    b.drawing.addEntity(geo::Circle{{0, 0}, 1});
+    b.run(R"py(
+import microcad as mc
+main = mc.drawing()
+circle = mc.entities()[0]
+total = 0
+for name in ("a.mcad", "b.dxf", "c.mcad"):
+    try:
+        with mc.open_drawing(name) as drawing:
+            layer = mc.layers.ensure("Nowa")
+            line, = mc.entities("line")
+            total += line.length
+            mc.add_circle((5, 5), 2, layer="Nowa")
+            line.update(layer=layer)
+            try:
+                circle.radius = 9
+            except mc.Error as error:
+                print(error)
+            with mc.add_layout("Arkusz"):
+                mc.add_point((1, 1))
+            drawing.export_pdf("x.pdf", [mc.layouts()[0], mc.model], scale="1:2", paper="A3", monochrome=True)
+            drawing.save()
+    except mc.Error as error:
+        print(error)
+print(total, main.path, mc.drawing() is main, len(mc.entities()))
+with mc.new_drawing() as made:
+    mc.add_line((0, 0), (1, 1))
+    made.save("nowy.mcad")
+circle.radius = 4
+main.save("kopia.mcad")
+)py");
+    CHECK(b.failure.toStdString() == "");
+    REQUIRE(b.printed.size() == 5);
+    CHECK(b.printed[0].contains(QStringLiteral("z innego rysunku")));
+    CHECK(b.printed[2].startsWith(QStringLiteral("b.dxf: zapis usunąłby")));
+    CHECK(b.printed[3] == QStringLiteral("c.mcad: nie ma pliku"));
+    CHECK(b.printed[4].startsWith(QStringLiteral("30.0 ")));
+    CHECK(b.printed[4].endsWith(QStringLiteral(" True 1")));
+    CHECK(b.written.size() == 5);
+    CHECK(QFileInfo{b.written.back()} == QFileInfo{QStringLiteral("C:/rysunki/kopia.mcad")});
+
+    CHECK(disk[QStringLiteral("a.mcad")].entities().size() == 4); // with the view and the point
+    CHECK(disk[QStringLiteral("a.mcad")].layouts().size() == 1);
+    CHECK(disk[QStringLiteral("b.dxf")].entities().size() == 1);
+    CHECK(disk[QStringLiteral("nowy.mcad")].entities().size() == 1);
+    CHECK(std::get<geo::Circle>(disk[QStringLiteral("kopia.mcad")].entities()[0].geometry).radius == Catch::Approx(4));
+    REQUIRE(printed.size() == 2);
+    CHECK_FALSE(printed[0].model);
+    CHECK((printed[0].sheet.monochrome && printed[1].sheet.monochrome));
+    CHECK(printed[1].model);
+    CHECK(printed[1].scale == 0.5);
+    CHECK(printed[1].sheet.width == Catch::Approx(420));
+
+    // Only the drawing shown has changed, in one step.
+    REQUIRE(b.drawing.entities().size() == 1);
+    CHECK(b.at<geo::Circle>(0).radius == Catch::Approx(4));
+    b.undo.undo(b.drawing);
+    CHECK(b.at<geo::Circle>(0).radius == Catch::Approx(1));
+}
+
+TEST_CASE("A failed script leaves no drawing open and tells its files", "[automation]") {
+    Bench b;
+    b.files.save = [](const model::Document&, const QString&) -> std::expected<void, QString> { return {}; };
+    b.run(R"py(
+import microcad as mc
+try:
+    with mc.new_drawing() as made:
+        mc.new_drawing()
+        1 / 0
+except ZeroDivisionError:
+    print(mc.drawing() is made, len(mc.entities()))
+with mc.new_drawing() as made:
+    made.save("C:/x/y.mcad")
+mc.drawing().save("z.mcad")
+)py");
+    CHECK(b.printed.value(0) == QStringLiteral("False 0"));
+    CHECK(b.failure.contains(QStringLiteral("w wierszu 11: Podaj pełną ścieżkę")));
+    CHECK(b.written.size() == 1);
 }

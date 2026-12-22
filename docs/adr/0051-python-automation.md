@@ -62,8 +62,9 @@ def holes(count: int = 5, spacing: float = 20.0, diameter: float = 8.0):
     print(f"Wstawiono {count} otworów")
 ```
 
-Gotowe pliki do wypróbowania: [otwory.py](../skrypty/otwory.py) z wymiarami i tabelą
-oraz [tabliczki.py](../skrypty/tabliczki.py) z blokiem i atrybutami.
+Gotowe pliki do wypróbowania: [otwory.py](../skrypty/otwory.py) z wymiarami i tabelą,
+[tabliczki.py](../skrypty/tabliczki.py) z blokiem i atrybutami, [arkusz.py](../skrypty/arkusz.py)
+z arkuszem i PDF oraz [folder_pdf.py](../skrypty/folder_pdf.py) z folderem rysunków.
 
 ## Etapy
 
@@ -73,11 +74,25 @@ oraz [tabliczki.py](../skrypty/tabliczki.py) z blokiem i atrybutami.
    i błędy z numerem wiersza, Esc.
 2. **Okno parametrów** z sygnatury funkcji, zamiast pytań w konsoli.
 3. **Okno „Skrypty”**: lista z poleceniami, włączanie, usuwanie, otwieranie w edytorze.
-4. **Reszta rysunku.** Zrobione: wymiary, bloki z atrybutami, tabele, kreskowanie i wysyłanie
-   obiektów w paczkach. Zostały arkusze, PDF i przetwarzanie wielu plików.
+4. **Reszta rysunku** (zrobione). Wymiary, bloki z atrybutami, tabele, kreskowanie, wysyłanie
+   obiektów w paczkach, arkusze z rzutniami, PDF i przetwarzanie wielu plików.
 5. **Wygoda.** Uruchamianie z PyCharma na otwartym rysunku i nagrywanie czynności do Pythona.
 6. **AutoLISP, jeśli będzie potrzebny.** Mały interpreter najczęstszych funkcji na tym samym
    API. Decyzja po etapie 4, na podstawie konkretnych plików `.lsp`.
+
+## Arkusze i pliki
+
+- **Jedno miejsce pracy naraz.** Wszystkie funkcje działają na bieżącym rysunku i jego przestrzeni.
+  Zmienia się je blokiem `with`: `with mc.open_drawing(ścieżka):`, `with układ:`, `with mc.model:`.
+  Obiekt z jednego rysunku użyty w drugim to błąd, bo ten sam numer oznacza tam inny obiekt.
+- **Pliki otwiera, zapisuje i drukuje okno**, a moduł `automation` dostaje od niego gotowe funkcje
+  (`ScriptFiles`). Sam nadal nie zna okien ani formatów plików.
+- **Rysunki otwarte przez skrypt są niewidoczne** i nie trafiają do zakładek. Zmiany zostają w pliku
+  tylko po `save()`.
+- **Plików nie obejmuje COFNIJ.** Po błędzie lub Esc zapisane pliki zostają, a program podaje ich liczbę.
+- **Ochrona przed stratą.** Skrypt nie zapisze pliku otwartego w MicroCAD-zie ani nie nadpisze pliku DXF,
+  z którego część obiektów nie dała się odczytać.
+- Ścieżki względne liczą się od folderu otwartego rysunku.
 
 ## Skutki
 

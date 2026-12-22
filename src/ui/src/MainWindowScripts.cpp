@@ -6,11 +6,18 @@
 #include <microcad/tools/CommandCatalog.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/CommandLineDock.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/Plot.hpp>
 
+#include "MainWindowShared.hpp"
+
+#include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
+#include <QFileDialog>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPointer>
@@ -207,6 +214,51 @@ bool MainWindow::runScriptCommand(const QString& name) {
     return true;
 }
 
+automation::ScriptFiles MainWindow::scriptFiles() {
+    using automation::ScriptFiles;
+    return {
+        .open = [](const QString& path) -> std::expected<ScriptFiles::Opened, QString> {
+            auto loaded = loadDrawing(toPath(path));
+            if (!loaded) {
+                return std::unexpected{loaded.error()};
+            }
+            const auto skipped = loaded->importReport ? static_cast<int>(loaded->importReport->skippedEntities) : 0;
+            return ScriptFiles::Opened{std::move(loaded->document), skipped};
+        },
+        .save = [this](const core::model::Document& document, const QString& path) -> std::expected<void, QString> {
+            if (findOpenDrawing(toPath(path)) >= 0) {
+                return std::unexpected{QStringLiteral("ten plik jest otwarty w MicroCAD-zie. Zapisz go poleceniem ZAPISZ albo zamknij.")};
+            }
+            return ui::saveDrawing(document, toPath(path));
+        },
+        .pdf = [](const core::model::Document& document, const QString& path, std::span<const ScriptFiles::Page> pages) {
+            std::vector<PlotPage> plots;
+            std::ranges::transform(pages, std::back_inserter(plots), [&](const auto& page) {
+                return page.model ? modelPage(document, page.sheet, page.scale) : PlotPage{page.sheet, std::nullopt};
+            });
+            return writePdf(path, document, plots);
+        },
+    };
+}
+
+QStringList MainWindow::scriptPaths(const QJsonObject& question) {
+    const QString kind = question.value(QStringLiteral("kind")).toString();
+    if (askScriptPaths_) {
+        return askScriptPaths_(kind);
+    }
+    const QString title = question.value(QStringLiteral("prompt")).toString().chopped(1);
+    const QString filter = question.value(QStringLiteral("filter")).toString();
+    if (kind == QStringLiteral("files")) {
+        return QFileDialog::getOpenFileNames(this, title, startFolder(), filter);
+    }
+    const QString path = kind == QStringLiteral("folder")
+        ? QFileDialog::getExistingDirectory(this, title, startFolder())
+        : QFileDialog::getSaveFileName(
+              this, title, QDir{startFolder()}.filePath(question.value(QStringLiteral("name")).toString()), filter
+          );
+    return path.isEmpty() ? QStringList{} : QStringList{path};
+}
+
 void MainWindow::runScript(const automation::ScriptSource& source, const QString& command) {
     const auto python = automation::findPython();
     if (!python) {
@@ -217,6 +269,11 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
     const auto selected = canvasWidget_->selectedEntityIds();
     const std::vector<core::model::EntityId> selection{selected.begin(), selected.end()};
     auto* run = new ScriptRun{document_, name.toStdString(), this};
+    run->setFiles(scriptFiles(), {
+        .name = QFileInfo{documentDisplayName()}.completeBaseName(),
+        .path = filePath_ ? toQString(*filePath_) : QString{},
+        .blockEditor = blockEdit_.has_value(),
+    });
 
     connect(run, &ScriptRun::printed, this, [this](const QString& text) {
         // Not as a message: "Podaj:" printed by a script is no question.
@@ -224,14 +281,32 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
             commandDock_->appendHistory(text);
         }
     });
-    connect(run, &ScriptRun::asked, this, [this](const QJsonObject& question) {
+    connect(run, &ScriptRun::asked, this, [this, run](const QJsonObject& question) {
+        const QString kind = question.value(QStringLiteral("kind")).toString();
+        if (kind == QStringLiteral("folder") || kind == QStringLiteral("files") || kind == QStringLiteral("save")) {
+            const QPointer<ScriptRun> asking{run};
+            const auto paths = scriptPaths(question);
+            if (paths.isEmpty()) {
+                canvasWidget_->cancelActiveTool();
+            } else if (asking) {
+                asking->answer(QJsonArray::fromStringList(paths));
+            }
+            return;
+        }
         canvasWidget_->updateTool([&](tools::Tool& tool, tools::ToolHost& host) { static_cast<ScriptTool&>(tool).ask(host, question); });
     });
     connect(run, &ScriptRun::finished, this, [this, run, revision = document_.revision()] { finishScript(*run, revision); });
-    connect(run, &ScriptRun::failed, this, [this](const QString& why) {
+    const auto keptFiles = [](const ScriptRun& ending) {
+        return QStringLiteral("Pliki zapisane wcześniej przez skrypt zostały (%1).").arg(ending.written().size());
+    };
+    connect(run, &ScriptRun::failed, this, [this, run, keptFiles](const QString& why) {
+        const QString kept = run->written().isEmpty() ? QString{} : keptFiles(*run);
         canvasWidget_->updateTool([](tools::Tool& tool, tools::ToolHost&) { static_cast<ScriptTool&>(tool).done(); });
         appendHistory(why);
         appendHistory(QStringLiteral("Rysunek został bez zmian."));
+        if (!kept.isEmpty()) {
+            appendHistory(kept);
+        }
     });
 
     // The run lives as long as its tool: Esc, another command or another
@@ -244,8 +319,11 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
                 guarded->answer(value);
             }
         },
-        [guarded] {
+        [guarded, keptFiles, dock = QPointer<CommandLineDock>{commandDock_}] {
             if (guarded) {
+                if (dock && !guarded->hasEnded() && !guarded->written().isEmpty()) {
+                    dock->appendHistory(keptFiles(*guarded));
+                }
                 guarded->stop();
                 guarded->deleteLater();
             }

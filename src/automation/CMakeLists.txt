@@ -1,6 +1,7 @@
 add_library(microcad_automation STATIC
     include/microcad/automation/PythonFinder.hpp
     include/microcad/automation/ScriptDocument.hpp
+    include/microcad/automation/ScriptFiles.hpp
     include/microcad/automation/ScriptLibrary.hpp
     include/microcad/automation/ScriptRun.hpp
     include/microcad/automation/ScriptTool.hpp

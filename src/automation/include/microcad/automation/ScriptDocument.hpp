@@ -1,5 +1,6 @@
 #pragma once
 
+#include <microcad/automation/ScriptFiles.hpp>
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/model/Document.hpp>
 
@@ -23,14 +24,19 @@ class ScriptDocument {
 public:
     using Answer = std::expected<QJsonValue, QString>;
 
-    ScriptDocument(const core::model::Document& drawing, std::string description);
+    ScriptDocument(core::model::Document drawing, std::string description);
 
     /// One request of the script. An error is a message for its author.
     [[nodiscard]] Answer call(const QString& method, const QJsonObject& params);
 
     /// All changes so far; null when there are none.
     [[nodiscard]] std::unique_ptr<core::commands::Command> takeChanges();
-    /// Objects added so far, to be shown before they are in the drawing.
+    /// The drawing with all changes so far, to be saved or printed.
+    [[nodiscard]] const core::model::Document& upToDate();
+    /// The pages asked for by "export_pdf".
+    [[nodiscard]] std::expected<std::vector<ScriptFiles::Page>, QString> pages(const QJsonObject& params, const QString& name) const;
+    /// Objects added so far to the space shown, to be seen before they are in
+    /// the drawing.
     [[nodiscard]] std::vector<const core::model::Entity*> added(std::size_t most) const;
     [[nodiscard]] const core::model::Document& document() const noexcept { return work_; }
 
@@ -46,6 +52,13 @@ private:
     /// The objects go into the block, as with BLOK, but none is inserted.
     [[nodiscard]] Answer defineBlock(const QJsonObject& params);
     [[nodiscard]] Answer setLayer(const QJsonObject& params);
+    [[nodiscard]] Answer layouts() const;
+    [[nodiscard]] Answer addLayout(const QJsonObject& params);
+    [[nodiscard]] Answer setLayout(const QJsonObject& params);
+    [[nodiscard]] Answer removeLayout(const QJsonObject& params);
+    /// Where objects are added and looked for; the answer is the one before.
+    [[nodiscard]] Answer useSpace(const QJsonObject& params);
+    [[nodiscard]] core::model::Layout layoutNamedBy(const QJsonValue& id) const;
 
     /// Objects that may be changed, from "ids".
     [[nodiscard]] std::expected<std::vector<core::model::Entity>, QString> changeable(const QJsonObject& params) const;
@@ -61,6 +74,7 @@ private:
     void settle();
 
     core::model::Document work_;
+    core::model::SpaceId shown_{}; ///< the space the user looks at
     std::unique_ptr<core::commands::CompositeCommand> changes_;
     std::vector<core::model::Entity> added_; ///< not yet in changes_
     std::uint64_t firstNew_{0};

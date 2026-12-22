@@ -95,9 +95,18 @@ void paintPage(
 std::expected<void, QString> writePdf(
     const QString& path, const core::model::Document& document, const PlotPage& page
 ) {
+    return writePdf(path, document, std::span{&page, 1});
+}
+
+std::expected<void, QString> writePdf(
+    const QString& path, const core::model::Document& document, std::span<const PlotPage> pages
+) {
     const auto failed = [&](const QString& why) {
         return std::unexpected{QStringLiteral("Nie można zapisać pliku %1: %2").arg(QFileInfo{path}.fileName(), why)};
     };
+    if (pages.empty()) {
+        return failed(QStringLiteral("nie ma czego drukować"));
+    }
     // An existing file is replaced only by a complete new one.
     QSaveFile file{path};
     if (!file.open(QIODevice::WriteOnly)) {
@@ -106,17 +115,19 @@ std::expected<void, QString> writePdf(
     {
         QPdfWriter pdf{&file};
         pdf.setCreator(QStringLiteral("MicroCAD"));
-        pdf.setTitle(QString::fromStdString(page.layout.name));
+        pdf.setTitle(QString::fromStdString(pages.front().layout.name));
         constexpr int kDotsPerInch = 1200;
         pdf.setResolution(kDotsPerInch);
-        if (!setSheet(pdf, page.layout)) {
-            return failed(QStringLiteral("niepoprawny rozmiar arkusza"));
-        }
         QPainter painter;
-        if (!painter.begin(&pdf)) {
-            return failed(QStringLiteral("nie można rozpocząć strony"));
+        for (const auto& page : pages) {
+            if (!setSheet(pdf, page.layout)) { // for the page begun next
+                return failed(QStringLiteral("niepoprawny rozmiar arkusza"));
+            }
+            if (!(painter.isActive() ? pdf.newPage() : painter.begin(&pdf))) {
+                return failed(QStringLiteral("nie można rozpocząć strony"));
+            }
+            paintPage(painter, document, page, kDotsPerInch / kMillimetresPerInch);
         }
-        paintPage(painter, document, page, kDotsPerInch / kMillimetresPerInch);
     }
     if (!file.commit()) {
         return failed(file.errorString());

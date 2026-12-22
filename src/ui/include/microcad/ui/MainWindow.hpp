@@ -73,6 +73,9 @@ public:
     using AskScriptConsent = std::function<ScriptConsent(const automation::ScriptFile&, const QString& reason)>;
     /// In place of the question on the screen.
     void setScriptConsent(AskScriptConsent ask) { askScriptConsent_ = std::move(ask); }
+    /// Chooses paths in place of the file dialogs a script opens; none: given up.
+    using AskScriptPaths = std::function<QStringList(const QString& kind)>;
+    void setScriptPaths(AskScriptPaths ask) { askScriptPaths_ = std::move(ask); }
 
     /// Tooltip for features that are not there yet.
     [[nodiscard]] static QString comingSoonToolTip(const QString& title);
@@ -231,6 +234,9 @@ private:
     /// `command` is empty for a file run as a whole.
     void runScript(const automation::ScriptSource& source, const QString& command);
     void finishScript(automation::ScriptRun& run, std::uint64_t revision);
+    [[nodiscard]] automation::ScriptFiles scriptFiles();
+    /// The answer to "folder", "files" or "save"; none when given up.
+    [[nodiscard]] QStringList scriptPaths(const QJsonObject& question);
 
     /// Maps canonical command names (tools::standardCommands) to actions.
     void registerCommandHandlers();
@@ -352,6 +358,7 @@ private:
     PropertiesPanel* propertiesPanel_{nullptr};
     automation::ScriptLibrary* scripts_{nullptr};
     AskScriptConsent askScriptConsent_{};
+    AskScriptPaths askScriptPaths_{};
     bool propertiesRefreshQueued_{false};
     QLabel* coordsLabel_{nullptr};
     QDialog* listingWindow_{nullptr};

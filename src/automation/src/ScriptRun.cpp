@@ -104,6 +104,11 @@ ScriptRun::~ScriptRun() {
     stop();
 }
 
+void ScriptRun::setFiles(ScriptFiles files, Place place) {
+    files_ = std::move(files);
+    place_ = std::move(place);
+}
+
 void ScriptRun::start(
     const QString& python, const ScriptSource& source, const QString& command, std::span<const core::model::EntityId> selection
 ) {
@@ -117,6 +122,9 @@ void ScriptRun::start(
         {QStringLiteral("source"), QString::fromLatin1(source.text)}, // the bytes, one letter each
         {QStringLiteral("command"), command},
         {QStringLiteral("selection"), ids},
+        {QStringLiteral("drawing"), QJsonObject{
+            {QStringLiteral("name"), place_.name}, {QStringLiteral("path"), QDir::toNativeSeparators(place_.path)}
+        }},
     };
     if (!startEngine(process_, python, job) && !std::exchange(ended_, true)) {
         emit failed(QStringLiteral("Nie udało się przygotować biblioteki microcad dla Pythona."));
@@ -171,8 +179,81 @@ void ScriptRun::handle(const QJsonObject& message) {
         send({{QStringLiteral("result"), QJsonValue{}}});
         return;
     }
-    const auto result = document_.call(method, params);
+    const auto result = call(method, params);
     send(result ? QJsonObject{{QStringLiteral("result"), *result}} : QJsonObject{{QStringLiteral("error"), result.error()}});
+}
+
+ScriptDocument::Answer ScriptRun::call(const QString& method, const QJsonObject& params) {
+    if (method == QStringLiteral("open_drawing")) {
+        return openDrawing(params.value(QStringLiteral("path")).toString());
+    }
+    if (method == QStringLiteral("new_drawing")) {
+        others_.push_back({std::make_unique<ScriptDocument>(core::model::Document{}, std::string{})});
+        return QJsonValue{};
+    }
+    if (method == QStringLiteral("close_drawing")) {
+        if (!others_.empty()) {
+            others_.pop_back();
+        }
+        return QJsonValue{};
+    }
+    if (method == QStringLiteral("save_drawing")) {
+        return saveDrawing(params.value(QStringLiteral("path")).toString());
+    }
+    if (method == QStringLiteral("export_pdf")) {
+        return exportPdf(params);
+    }
+    if (place_.blockEditor && others_.empty() && method.endsWith(QStringLiteral("_layout"))) {
+        return std::unexpected{QStringLiteral("Blok nie ma układów: najpierw zamknij edytor bloku")};
+    }
+    return (others_.empty() ? document_ : *others_.back().document).call(method, params);
+}
+
+ScriptDocument::Answer ScriptRun::openDrawing(const QString& path) {
+    if (!files_.open) {
+        return std::unexpected{QStringLiteral("Tu nie można otwierać plików")};
+    }
+    auto opened = files_.open(path);
+    if (!opened) {
+        return std::unexpected{QStringLiteral("%1: %2").arg(QFileInfo{path}.fileName(), opened.error())};
+    }
+    const int skipped = opened->skipped;
+    others_.push_back({std::make_unique<ScriptDocument>(std::move(opened->document), std::string{}), path, skipped});
+    return skipped;
+}
+
+ScriptDocument::Answer ScriptRun::saveDrawing(const QString& path) {
+    if (!files_.save) {
+        return std::unexpected{QStringLiteral("Tu nie można zapisywać plików")};
+    }
+    if (!others_.empty() && others_.back().skipped > 0 && QFileInfo{path} == QFileInfo{others_.back().path}) {
+        return std::unexpected{QStringLiteral("%1: zapis usunąłby z pliku obiekty, których MicroCAD nie odczytał. Podaj inną nazwę.")
+                                   .arg(QFileInfo{path}.fileName())};
+    }
+    auto& target = others_.empty() ? document_ : *others_.back().document;
+    if (const auto saved = files_.save(target.upToDate(), path); !saved) {
+        return std::unexpected{QStringLiteral("%1: %2").arg(QFileInfo{path}.fileName(), saved.error())};
+    }
+    written_.append(path);
+    return QJsonValue{};
+}
+
+ScriptDocument::Answer ScriptRun::exportPdf(const QJsonObject& params) {
+    if (!files_.pdf) {
+        return std::unexpected{QStringLiteral("Tu nie można zapisywać plików")};
+    }
+    auto& target = others_.empty() ? document_ : *others_.back().document;
+    const QString path = params.value(QStringLiteral("path")).toString();
+    const QString drawing = others_.empty() ? place_.name : QFileInfo{others_.back().path}.completeBaseName();
+    const auto pages = target.pages(params, drawing);
+    if (!pages) {
+        return std::unexpected{pages.error()};
+    }
+    if (const auto saved = files_.pdf(target.upToDate(), path, *pages); !saved) {
+        return std::unexpected{saved.error()};
+    }
+    written_.append(path);
+    return QJsonValue{};
 }
 
 } // namespace microcad::automation

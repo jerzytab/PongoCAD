@@ -30,6 +30,7 @@ class Host:
         self._out: typing.BinaryIO | None = None
         self.selection: list[int] = []
         self._waiting: list[tuple[object, dict]] = []
+        self.drawing = 0 # the number of the drawing worked on; 0 is the one shown
         self.changes = 0 # how many times objects were changed
 
     def open(self) -> None:
@@ -219,6 +220,8 @@ def scan(files: list[dict]) -> list[dict]:
 def run(job: dict) -> dict:
     path = job["path"]
     host.selection = job["selection"]
+    import microcad
+    microcad._start(job["drawing"])
     console = Console()
     sys.stdout = console
     builtins.input = lambda prompt="": __import__("microcad").ask_text(str(prompt) or "Podaj tekst")

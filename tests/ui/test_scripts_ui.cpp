@@ -3,6 +3,7 @@
 #include <microcad/automation/PythonFinder.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/CommandLineDock.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -19,6 +20,7 @@
 #include <QMimeData>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QToolButton>
 #include <QUrl>
 
 using microcad::tools::ToolKind;
@@ -236,4 +238,79 @@ TEST_CASE("Refusing consent loads nothing", "[scripts]") {
     REQUIRE(desk.wait([&] { return desk.asked == 1; }));
     desk.run("OTWORY");
     CHECK(desk.dock->history().contains(QStringLiteral("Nieznane polecenie „OTWORY”")));
+}
+
+TEST_CASE("A script turns a folder of drawings into PDF files", "[scripts]") {
+    Desk desk;
+    using namespace microcad;
+    for (const char* name : {"a.mcad", "b.dxf"}) {
+        core::model::Document document;
+        document.addEntity(core::geometry::LineSegment{{0, 0}, {100, 50}});
+        REQUIRE(ui::saveDrawing(document, ui::toPath(desk.folder.filePath(QString::fromUtf8(name)))).has_value());
+    }
+    const QString broken = desk.file("c.mcad", "nic");
+    bool chosen = true;
+    desk.window.setScriptPaths([&](const QString& kind) {
+        CHECK(kind == QStringLiteral("folder"));
+        return chosen ? QStringList{desk.folder.path()} : QStringList{};
+    });
+    REQUIRE(desk.drop(desk.file("pdf.py",
+        "import microcad as mc\n"
+        "@mc.command('FOLDERPDF')\n"
+        "def go():\n"
+        "    folder = mc.ask_folder()\n"
+        "    for path in sorted(folder.glob('*.*')):\n"
+        "        if path.suffix not in ('.mcad', '.dxf'): continue\n"
+        "        try:\n"
+        "            with mc.open_drawing(path) as d:\n"
+        "                mc.add_layout('Arkusz', 'A3')\n"
+        "                d.export_pdf(path.with_suffix('.pdf'), [*mc.layouts(), mc.model])\n"
+        "        except mc.Error as error:\n"
+        "            print('Pominięto', error)\n"
+        "    print('Gotowe')\n"
+        "    raise mc.Error('koniec')\n")));
+    REQUIRE(desk.wait([&] { return desk.suggested("FOLDERP").contains(QStringLiteral("FOLDERPDF")); }));
+    desk.run("FOLDERPDF");
+    REQUIRE(desk.waitForText("Pliki zapisane wcześniej przez skrypt zostały (2)."));
+    CHECK(desk.dock->history().contains(QStringLiteral("Pominięto c.mcad")));
+    for (const char* name : {"a.pdf", "b.pdf"}) {
+        QFile pdf{desk.folder.filePath(QString::fromUtf8(name))};
+        REQUIRE(pdf.open(QIODevice::ReadOnly));
+        const auto content = pdf.readAll();
+        CHECK(content.startsWith("%PDF"));
+        CHECK(content.contains("/Count 2"));
+    }
+    CHECK(desk.objects() == 0);
+
+    // Giving up the window ends the command.
+    chosen = false;
+    desk.run("FOLDERPDF");
+    REQUIRE(desk.canvas->activeDrawTool() == ToolKind::Script);
+    CHECK(desk.wait([&] { return desk.canvas->activeDrawTool() != ToolKind::Script; }));
+}
+
+TEST_CASE("A sheet made by a script gets its tab and open files are safe", "[scripts]") {
+    Desk desk;
+    using namespace microcad;
+    const QString path = desk.folder.filePath(QStringLiteral("otwarty.mcad"));
+    REQUIRE(ui::saveDrawing(core::model::Document{}, ui::toPath(path)).has_value());
+    REQUIRE(desk.window.openDrawingFile(path));
+    REQUIRE(desk.drop(desk.file("arkusz.py",
+        "import microcad as mc\n"
+        "with mc.add_layout('Skryptowy'):\n"
+        "    mc.add_text('Na arkuszu', (20, 20))\n"
+        "mc.drawing().save('kopia.mcad')\n"
+        "try:\n"
+        "    mc.drawing().save()\n"
+        "except mc.Error as error:\n"
+        "    print(error)\n")));
+    REQUIRE(desk.waitForText("ten plik jest otwarty"));
+    const auto* tab = desk.window.findChild<QToolButton*>(QStringLiteral("layoutTab1"));
+    CHECK(desk.wait([&] {
+        tab = desk.window.findChild<QToolButton*>(QStringLiteral("layoutTab1"));
+        return tab != nullptr && tab->text() == QStringLiteral("Skryptowy");
+    }));
+    const auto copy = ui::loadDrawing(ui::toPath(desk.folder.filePath(QStringLiteral("kopia.mcad"))));
+    REQUIRE(copy.has_value());
+    CHECK(copy->document.layouts().size() == 1);
 }

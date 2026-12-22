@@ -191,8 +191,76 @@ QJsonObject fields(const model::EntityGeometry& geometry) {
         out = {{name("pattern"), text(hatch->pattern.name)},
                {name("pattern_scale"), hatch->scale},
                {name("rotation"), hatch->rotation.degrees()}};
+    } else if (const auto* view = std::get_if<model::SheetView>(&geometry)) {
+        out = {{name("center"), json(view->center)},
+               {name("width"), view->width},
+               {name("height"), view->height},
+               {name("view_center"), json(view->viewCenter)},
+               {name("view_scale"), view->scale}};
     }
     return out;
+}
+
+/// Paper millimetres per unit: a number or a text like "1:50".
+double viewScale(const QJsonValue& value) {
+    if (!value.isString()) {
+        return positive(value, QStringLiteral("scale"));
+    }
+    const auto scale = model::parseScale(value.toString().toStdString());
+    if (!scale) {
+        refuse(QStringLiteral("Nieznana skala: %1").arg(value.toString()));
+    }
+    return *scale;
+}
+
+/// The size, the margin and the colours of a sheet.
+void setSheet(model::Layout& layout, const QJsonObject& set) {
+    if (const auto paper = set.value(QStringLiteral("paper")); paper.isString()) {
+        const auto sizes = model::paperSizes();
+        const auto at = std::ranges::find_if(sizes, [&](const auto& size) {
+            return text(std::string{size.name}).compare(paper.toString(), Qt::CaseInsensitive) == 0;
+        });
+        if (at == sizes.end()) {
+            refuse(QStringLiteral("Nieznany papier „%1”: podaj A4, A3, A2, A1, A0 albo wymiary w milimetrach").arg(paper.toString()));
+        }
+        const bool landscape = set.value(QStringLiteral("landscape")).toBool(true);
+        layout.width = landscape ? at->height : at->width;
+        layout.height = landscape ? at->width : at->height;
+    }
+    const auto with = [&](const char* key, double& to) {
+        if (const auto value = set.value(QString::fromLatin1(key)); !value.isUndefined() && !value.isNull()) {
+            to = number(value, QString::fromLatin1(key));
+        }
+    };
+    with("width", layout.width);
+    with("height", layout.height);
+    with("margin", layout.margin);
+    if (const auto black = set.value(QStringLiteral("monochrome")); black.isBool()) {
+        layout.monochrome = black.toBool();
+    }
+    constexpr double kSmallest = 10.0; // as in USTAWIENIASTRONY
+    constexpr double kLargest = 5000.0;
+    if (std::min(layout.width, layout.height) < kSmallest || std::max(layout.width, layout.height) > kLargest) {
+        refuse(QStringLiteral("Bok arkusza ma mieć od 10 do 5000 mm"));
+    }
+    if (layout.margin < 0.0 || 2.0 * layout.margin >= std::min(layout.width, layout.height)) {
+        refuse(QStringLiteral("Margines nie pasuje do arkusza"));
+    }
+}
+
+void setLayoutName(model::Layout& layout, const QString& given, const model::Document& document) {
+    const QString name = given.trimmed();
+    static const QString kForbidden = QStringLiteral("<>/\\\":;?*|,=`");
+    if (name.isEmpty() || std::ranges::any_of(name, [](QChar c) { return kForbidden.contains(c); })) {
+        refuse(QStringLiteral("„%1” nie może być nazwą układu").arg(name));
+    }
+    const auto same = [&](const model::Layout& other) {
+        return other.id != layout.id && text(other.name).compare(name, Qt::CaseInsensitive) == 0;
+    };
+    if (name.compare(QStringLiteral("Model"), Qt::CaseInsensitive) == 0 || std::ranges::any_of(document.layouts(), same)) {
+        refuse(QStringLiteral("Układ „%1” już istnieje").arg(name));
+    }
+    layout.name = name.toStdString();
 }
 
 /// Texts as they are, numbers with the decimal separator of the table.
@@ -382,6 +450,14 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         if (lines->empty() && !hatch->pattern.isSolid()) {
             refuse(QStringLiteral("Wzór kreskowania jest za rzadki dla tego obszaru: zmniejsz skalę"));
         }
+    } else if (auto* view = std::get_if<model::SheetView>(&geometry)) {
+        with("center", point, view->center);
+        with("width", positive, view->width);
+        with("height", positive, view->height);
+        with("view_center", point, view->viewCenter);
+        if (set.contains(QStringLiteral("view_scale"))) {
+            view->scale = viewScale(set.value(QStringLiteral("view_scale")));
+        }
     }
     return geometry;
 }
@@ -466,6 +542,17 @@ geo::Hatch newHatch(QJsonObject& object, const model::Document& document) {
     return made;
 }
 
+/// Shows the whole model, unless told otherwise.
+model::SheetView newSheetView(QJsonObject& object, const model::Document& document) {
+    if (document.currentSpace().isModel()) {
+        refuse(QStringLiteral("Rzutnię wstawia się na arkuszu: użyj „with układ:”"));
+    }
+    model::SheetView made;
+    made.width = positive(object.value(QStringLiteral("width")), QStringLiteral("width"));
+    made.height = positive(object.value(QStringLiteral("height")), QStringLiteral("height"));
+    return made.showing(document.computeExtents(model::SpaceId::model()));
+}
+
 /// Takes from `object` what cannot be set later. Nothing is left to earlier
 /// choices of the user, so that a new object is what the script said.
 model::EntityGeometry newGeometry(QJsonObject& object, const model::Document& document) {
@@ -518,16 +605,20 @@ model::EntityGeometry newGeometry(QJsonObject& object, const model::Document& do
     if (type == QStringLiteral("hatch")) {
         return newHatch(object, document);
     }
+    if (type == QStringLiteral("sheet_view")) {
+        return newSheetView(object, document);
+    }
     refuse(QStringLiteral("Skrypt nie może jeszcze dodać obiektu „%1”").arg(type));
 }
 
 } // namespace
 
-ScriptDocument::ScriptDocument(const model::Document& drawing, std::string description)
-    : work_{drawing}
+ScriptDocument::ScriptDocument(model::Document drawing, std::string description)
+    : work_{std::move(drawing)}
+    , shown_{work_.currentSpace()}
     , changes_{std::make_unique<core::commands::CompositeCommand>(std::move(description))}
-    , firstNew_{drawing.entities().empty() ? 0 : drawing.entities().back().id.value + 1}
-    , linked_{std::ranges::any_of(drawing.entities(), [](const auto& entity) { return entity.links != nullptr; })} {}
+    , firstNew_{work_.entities().empty() ? 0 : work_.entities().back().id.value + 1}
+    , linked_{std::ranges::any_of(work_.entities(), [](const auto& entity) { return entity.links != nullptr; })} {}
 
 ScriptDocument::Answer ScriptDocument::call(const QString& method, const QJsonObject& params) {
     const bool changes = method == QStringLiteral("update") || method == QStringLiteral("remove") ||
@@ -560,6 +651,21 @@ ScriptDocument::Answer ScriptDocument::call(const QString& method, const QJsonOb
         if (method == QStringLiteral("set_layer")) {
             return setLayer(params);
         }
+        if (method == QStringLiteral("layouts")) {
+            return layouts();
+        }
+        if (method == QStringLiteral("add_layout")) {
+            return addLayout(params);
+        }
+        if (method == QStringLiteral("set_layout")) {
+            return setLayout(params);
+        }
+        if (method == QStringLiteral("remove_layout")) {
+            return removeLayout(params);
+        }
+        if (method == QStringLiteral("use_space")) {
+            return useSpace(params);
+        }
         if (method == QStringLiteral("blocks")) {
             return blocks();
         }
@@ -586,9 +692,49 @@ std::vector<const model::Entity*> ScriptDocument::added(std::size_t most) const 
     const auto& all = work_.entities();
     const auto first = std::ranges::lower_bound(all, model::EntityId{firstNew_}, {}, &model::Entity::id);
     for (auto it = first; it != all.end() && out.size() < most; ++it) {
-        out.push_back(&*it);
+        if (it->space == shown_) {
+            out.push_back(&*it);
+        }
     }
     return out;
+}
+
+const model::Document& ScriptDocument::upToDate() {
+    settle();
+    return work_;
+}
+
+std::expected<std::vector<ScriptFiles::Page>, QString> ScriptDocument::pages(const QJsonObject& params, const QString& name) const {
+    try {
+        ScriptFiles::Page ofModel{.model = true};
+        ofModel.sheet.name = name.toStdString();
+        setSheet(ofModel.sheet, params);
+        if (const auto scale = params.value(QStringLiteral("scale")); !scale.isNull() && !scale.isUndefined()) {
+            ofModel.scale = viewScale(scale);
+        }
+        const auto black = params.value(QStringLiteral("monochrome"));
+        const auto ofLayout = [&](model::Layout sheet) {
+            sheet.monochrome = black.toBool(sheet.monochrome);
+            return ScriptFiles::Page{.sheet = std::move(sheet)};
+        };
+        std::vector<ScriptFiles::Page> out;
+        if (const auto spaces = params.value(QStringLiteral("spaces")); spaces.isArray()) {
+            for (const auto& id : spaces.toArray()) {
+                out.push_back(id.toInteger() == 0 ? ofModel : ofLayout(layoutNamedBy(id)));
+            }
+        } else {
+            std::ranges::transform(work_.layouts(), std::back_inserter(out), ofLayout);
+            if (out.empty()) {
+                out.push_back(ofModel);
+            }
+        }
+        if (out.empty()) {
+            return std::unexpected{QStringLiteral("Nie wybrano żadnego arkusza do pliku PDF")};
+        }
+        return out;
+    } catch (const BadRequest& bad) {
+        return std::unexpected{bad.message};
+    }
 }
 
 void ScriptDocument::apply(std::unique_ptr<core::commands::Command> command) {
@@ -835,6 +981,73 @@ ScriptDocument::Answer ScriptDocument::measure(const QJsonObject& params) const 
         out.insert(QStringLiteral("area"), area->area);
     }
     return out;
+}
+
+model::Layout ScriptDocument::layoutNamedBy(const QJsonValue& id) const {
+    const auto* layout = work_.findLayout(model::SpaceId{static_cast<std::uint64_t>(id.toInteger())});
+    if (layout == nullptr) {
+        refuse(QStringLiteral("Tego układu nie ma już w rysunku"));
+    }
+    return *layout;
+}
+
+ScriptDocument::Answer ScriptDocument::layouts() const {
+    QJsonArray out;
+    for (const auto& layout : work_.layouts()) {
+        const auto room = layout.printable();
+        out.append(QJsonObject{
+            {QStringLiteral("id"), static_cast<qint64>(layout.id.value)},
+            {QStringLiteral("name"), text(layout.name)},
+            {QStringLiteral("width"), layout.width},
+            {QStringLiteral("height"), layout.height},
+            {QStringLiteral("margin"), layout.margin},
+            {QStringLiteral("monochrome"), layout.monochrome},
+            {QStringLiteral("printable"), QJsonArray{json(room.min), json(room.max)}},
+        });
+    }
+    return out;
+}
+
+ScriptDocument::Answer ScriptDocument::addLayout(const QJsonObject& params) {
+    auto layout = work_.makeLayout();
+    if (const auto name = params.value(QStringLiteral("name")).toString(); !name.isEmpty()) {
+        setLayoutName(layout, name, work_);
+    }
+    setSheet(layout, params);
+    const auto id = static_cast<qint64>(layout.id.value);
+    if (params.value(QStringLiteral("view")).toBool()) {
+        apply(core::commands::addLayout(work_, std::move(layout)));
+    } else {
+        auto all = work_.layouts();
+        all.push_back(std::move(layout));
+        apply(std::make_unique<core::commands::SetLayoutsCommand>(std::move(all)));
+    }
+    return id;
+}
+
+ScriptDocument::Answer ScriptDocument::setLayout(const QJsonObject& params) {
+    auto layout = layoutNamedBy(params.value(QStringLiteral("id")));
+    const auto set = params.value(QStringLiteral("set")).toObject();
+    if (const auto name = set.value(QStringLiteral("name")); !name.isUndefined()) {
+        setLayoutName(layout, name.toString(), work_);
+    }
+    setSheet(layout, set);
+    auto all = work_.layouts();
+    *std::ranges::find(all, layout.id, &model::Layout::id) = layout;
+    apply(std::make_unique<core::commands::SetLayoutsCommand>(std::move(all)));
+    return QJsonValue{};
+}
+
+ScriptDocument::Answer ScriptDocument::removeLayout(const QJsonObject& params) {
+    apply(core::commands::removeLayout(work_, layoutNamedBy(params.value(QStringLiteral("id"))).id));
+    return QJsonValue{};
+}
+
+ScriptDocument::Answer ScriptDocument::useSpace(const QJsonObject& params) {
+    const auto id = params.value(QStringLiteral("id"));
+    const auto before = static_cast<qint64>(work_.currentSpace().value);
+    work_.setCurrentSpace(id.toInteger() == 0 ? model::SpaceId::model() : layoutNamedBy(id).id);
+    return before;
 }
 
 ScriptDocument::Answer ScriptDocument::blocks() const {

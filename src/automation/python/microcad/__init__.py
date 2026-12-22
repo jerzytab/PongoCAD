@@ -16,6 +16,8 @@ an error or is stopped with Esc, the drawing stays as it was.
 from __future__ import annotations
 
 import math
+import os
+import pathlib
 import re
 import typing
 from collections.abc import Callable, Iterable, Iterator, Sequence
@@ -24,11 +26,13 @@ from ._engine import Command as _Command
 from ._engine import Error, commands as _commands, host as _host
 
 __all__ = [
-    "Block", "Entity", "Error", "Layer", "Point", "add_aligned_dimension", "add_angular_dimension", "add_arc",
-    "add_attribute", "add_circle", "add_diameter_dimension", "add_ellipse", "add_hatch", "add_line",
+    "Block", "Drawing", "Entity", "Error", "Layer", "Layout", "Point", "add_aligned_dimension", "add_angular_dimension", "add_arc",
+    "add_attribute", "add_circle", "add_diameter_dimension", "add_ellipse", "add_hatch", "add_layout", "add_line",
     "add_linear_dimension", "add_point", "add_polyline", "add_radius_dimension", "add_rectangle", "add_table",
-    "add_text", "ask_choice", "ask_integer", "ask_number", "ask_point", "ask_selection", "ask_text", "ask_yes_no",
-    "blocks", "command", "define_block", "delete", "entities", "insert_block", "layers", "selection", "update",
+    "add_text", "add_view", "ask_choice", "ask_files", "ask_folder", "ask_integer", "ask_number", "ask_point", "ask_save_file",
+    "ask_selection", "ask_text", "ask_yes_no",
+    "blocks", "command", "define_block", "delete", "drawing",
+    "entities", "insert_block", "layers", "layouts", "model", "new_drawing", "open_drawing", "selection", "update",
 ]
 
 _COLORS = {
@@ -113,7 +117,7 @@ def _color(value: Color) -> str | None:
 
 
 _HEX = re.compile("#[0-9a-fA-F]{6}")
-_POINTS = ("start", "end", "center", "position", "major_axis", "first", "second", "vertex", "line_point")
+_POINTS = ("start", "end", "center", "position", "major_axis", "first", "second", "vertex", "line_point", "view_center")
 _WRITE: dict[str, Callable[[typing.Any], object]] = {
     "points": lambda points: [_point(p) for p in points],
     **{name: _point for name in _POINTS},
@@ -138,21 +142,29 @@ class Entity:
     `text`, `position`, `height` and `rotation`, a dimension `kind`, `value`,
     `first`, `second`, `line_point` and `text`, an insert `block`, `position`,
     `scale_x`, `scale_y`, `rotation` and `attributes`, a table `cells`, a hatch
-    `pattern`, `pattern_scale` and `rotation`. Every one has `layer` and
+    `pattern`, `pattern_scale` and `rotation`, a sheet view `center`, `width`,
+    `height`, `view_center` and `view_scale`. Every one has `layer` and
     `color` (None: by the layer). Setting one changes the drawing.
     """
 
-    __slots__ = ("_id", "_values", "_seen")
+    __slots__ = ("_id", "_values", "_seen", "_home")
 
     def __init__(self, id: int | None, values: dict[str, typing.Any] | None = None) -> None:
         object.__setattr__(self, "_id", id)
+        object.__setattr__(self, "_home", _host.drawing)
         self._remember(values)
 
     @property
     def id(self) -> int:
+        # The same number is another object in another drawing.
+        if self._home != _host.drawing:
+            raise Error("Ten obiekt jest z innego rysunku niż ten, na którym skrypt teraz pracuje")
+        return self._key()[1]
+
+    def _key(self) -> tuple[int, int]:
         if self._id is None:
             _host.send_added() # gives every new object its id
-        return self._id
+        return self._home, self._id
 
     def _read(self) -> dict[str, typing.Any]:
         # A dimension or a hatch may have followed another object.
@@ -183,13 +195,13 @@ class Entity:
         self.update(**{name: value})
 
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, Entity) and other.id == self.id
+        return isinstance(other, Entity) and other._key() == self._key()
 
     def __hash__(self) -> int:
-        return hash(self.id)
+        return hash(self._key())
 
     def __repr__(self) -> str:
-        return f"<{self.type} {self.id}>"
+        return f"<{self.type} {self._key()[1]}>"
 
     def update(self, **values: object) -> None:
         """Sets several properties at once."""
@@ -244,13 +256,14 @@ class Entity:
 
 
 def entities(type: str | None = None, layer: str | Layer | None = None) -> list[Entity]:
-    """The objects of the model or of the sheet shown, all or some of them."""
+    """The objects of the model or of the sheet worked on, all or some of them."""
     found = _host.call("entities", type=type, layer=None if layer is None else _layer_name(layer))
     return [Entity(values["id"], values) for values in found]
 
 
 def selection() -> list[Entity]:
     """The objects selected when the script was started."""
+    _only_shown()
     return [Entity(values["id"], values) for values in _host.call("entities", ids=_host.selection)]
 
 
@@ -291,15 +304,15 @@ def _add_soon(made: dict[str, typing.Any], layer: str | Layer | None, color: Col
 
 
 _EPS = 1e-9
-_layers_seen: set[str] = set()
+_layers_seen: set[tuple[int, str]] = set()
 
 
 def _known_layer(layer: str | Layer) -> str:
     name = _layer_name(layer)
-    if name not in _layers_seen: # a script cannot delete layers
+    if (_host.drawing, name) not in _layers_seen: # a script cannot delete layers
         if name not in layers:
             raise Error(f"Nie ma warstwy „{name}”")
-        _layers_seen.add(name)
+        _layers_seen.add((_host.drawing, name))
     return name
 
 
@@ -635,6 +648,258 @@ def _layer_name(layer: str | Layer) -> str:
     return layer.name if isinstance(layer, Layer) else layer
 
 
+# --- Sheets -----------------------------------------------------------------
+
+class _Space:
+    """`with space:` makes everything inside work on it: new objects go there
+    and entities() are those of it."""
+
+    def __init__(self, id: int) -> None:
+        self._id = id
+        self._home = _host.drawing
+        self._before: list[tuple[int, int]] = []
+
+    def __enter__(self) -> typing.Self:
+        self._before.append((_host.drawing, _host.call("use_space", id=self._here())))
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        home, before = self._before.pop()
+        if home == _host.drawing: # an error may leave another one open
+            _host.call("use_space", id=before)
+
+    def _here(self) -> int:
+        return self._id
+
+
+class Model(_Space):
+    """The space where the drawing itself is."""
+
+
+model = Model(0)
+
+
+class Layout(_Space):
+    """A sheet ready to print, in millimetres from its lower left corner."""
+
+    def _here(self) -> int:
+        if self._home != _host.drawing:
+            raise Error("Ten układ jest z innego rysunku niż ten, na którym skrypt teraz pracuje")
+        return self._id
+
+    def _read(self) -> dict[str, typing.Any]:
+        id = self._here()
+        for values in _host.call("layouts"):
+            if values["id"] == id:
+                return values
+        raise Error("Tego układu nie ma już w rysunku")
+
+    @property
+    def name(self) -> str:
+        return self._read()["name"]
+
+    @property
+    def width(self) -> float:
+        return float(self._read()["width"])
+
+    @property
+    def height(self) -> float:
+        return float(self._read()["height"])
+
+    @property
+    def margin(self) -> float:
+        return float(self._read()["margin"])
+
+    @property
+    def monochrome(self) -> bool:
+        """Is everything printed in black?"""
+        return self._read()["monochrome"]
+
+    @property
+    def printable(self) -> tuple[Point, Point]:
+        """The corners of the sheet without its margins."""
+        low, high = self._read()["printable"]
+        return _read_point(low), _read_point(high)
+
+    def update(
+        self, *, name: str | None = None, paper: Paper | None = None, landscape: bool = True,
+        margin: float | None = None, monochrome: bool | None = None,
+    ) -> None:
+        values = {"name": name, **_sheet(paper, landscape), "margin": margin, "monochrome": monochrome}
+        _host.call("set_layout", id=self._here(), set={key: value for key, value in values.items() if value is not None})
+
+    def delete(self) -> None:
+        """With all that is on it."""
+        _host.call("remove_layout", id=self._here())
+
+    def __repr__(self) -> str:
+        return f"<Layout {self.name}>"
+
+
+#: "A4", "A3", "A2", "A1", "A0" or the width and height in millimetres
+Paper = typing.Union[str, "tuple[float, float]"]
+
+
+def _sheet(paper: Paper | None, landscape: bool) -> dict[str, object]:
+    if paper is None:
+        return {}
+    if isinstance(paper, str):
+        return {"paper": paper, "landscape": landscape}
+    width, height = _place("paper", paper)
+    return {"width": width, "height": height}
+
+
+def layouts() -> list[Layout]:
+    """In the order of their tabs."""
+    return [Layout(values["id"]) for values in _host.call("layouts")]
+
+
+def add_layout(
+    name: str = "", paper: Paper = "A4", *, landscape: bool = True, margin: float = 10.0, monochrome: bool = False,
+    view: bool = True,
+) -> Layout:
+    """A new sheet. With `view` it shows the whole model already."""
+    return Layout(_host.call(
+        "add_layout", name=name, **_sheet(paper, landscape), margin=margin, monochrome=monochrome, view=view
+    ))
+
+
+def add_view(
+    corner: Sequence[float], width: float, height: float, *, scale: float | str | None = None,
+    view_center: Sequence[float] | None = None, layer: str | Layer | None = None, color: Color = None,
+) -> Entity:
+    """A window onto the model, on the sheet worked on; `corner` is its lower
+    left one. The scale is a text like "1:50" or paper millimetres per unit;
+    without it and view_center the whole model is shown."""
+    x, y = _place("corner", corner)
+    width, height = _positive("width", width), _positive("height", height)
+    values: dict[str, object] = {"center": (x + width / 2, y + height / 2), "width": width, "height": height}
+    if scale is not None:
+        values["view_scale"] = scale
+    if view_center is not None:
+        values["view_center"] = view_center
+    return _add("sheet_view", layer, color, **values)
+
+
+# --- Drawings and files -----------------------------------------------------
+
+Path = typing.Union[str, "os.PathLike[str]"]
+
+
+class Drawing:
+    """A drawing worked on. `path` is None when it has no file yet; `skipped`
+    tells how many objects of a DXF file MicroCAD could not read."""
+
+    def __init__(self, name: str, path: pathlib.Path | None, skipped: int = 0) -> None:
+        self.name = name
+        self.path = path
+        self.skipped = skipped
+        self._number = 0
+
+    def __enter__(self) -> Drawing:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        while self in _drawings: # with those opened after it and left open
+            _drawings[-1].close()
+
+    def _check(self) -> None:
+        if _drawings[-1] is not self:
+            raise Error("Skrypt pracuje teraz na innym rysunku")
+
+    def close(self) -> None:
+        """Changes that were not saved are lost. The drawing opened before is
+        worked on again."""
+        self._check()
+        if len(_drawings) == 1:
+            raise Error("Rysunku otwartego w MicroCAD-zie skrypt nie może zamknąć")
+        _host.call("close_drawing")
+        _drawings.pop()
+        _host.drawing = _drawings[-1]._number
+
+    def save(self, path: Path | None = None) -> None:
+        """Without a path to the file it was opened from. The extension, .mcad
+        or .dxf, tells the format."""
+        self._check()
+        if path is None and self.path is None:
+            raise Error("Ten rysunek nie ma jeszcze pliku: podaj ścieżkę")
+        _host.call("save_drawing", path=str(self.path if path is None else _full(path)))
+
+    def export_pdf(
+        self, path: Path, spaces: Layout | Model | Iterable[Layout | Model] | None = None, *, paper: Paper = "A4",
+        landscape: bool = True, scale: float | str | None = None, monochrome: bool | None = None,
+    ) -> None:
+        """One file, a page for each sheet: all of them, or those given, `model`
+        too. A drawing without sheets gives a page with the model. `paper`,
+        `landscape` and `scale` are for the model; without a scale it is as
+        large as fits."""
+        self._check()
+        chosen = [spaces] if isinstance(spaces, _Space) else spaces
+        _host.call(
+            "export_pdf", path=str(_full(path)), spaces=None if chosen is None else [space._here() for space in chosen],
+            **_sheet(paper, landscape), scale=scale, monochrome=monochrome,
+        )
+
+    def __repr__(self) -> str:
+        return f"<Drawing {self.name}>"
+
+
+_drawings: list[Drawing] = [] # the last one is worked on
+_numbers = 0
+
+
+def _start(job: dict[str, str]) -> None:
+    _drawings[:] = [Drawing(job["name"], pathlib.Path(job["path"]) if job["path"] else None)]
+
+
+def _only_shown() -> None:
+    if len(_drawings) > 1:
+        raise Error("Obiekty można wybierać tylko w rysunku otwartym w MicroCAD-zie")
+
+
+def _full(path: Path) -> pathlib.Path:
+    """Relative paths start at the folder of the drawing shown."""
+    full = pathlib.Path(path).expanduser()
+    if full.is_absolute():
+        return full
+    shown = _drawings[0].path
+    if shown is None:
+        raise Error(f"Podaj pełną ścieżkę zamiast „{path}”: otwarty rysunek nie jest jeszcze zapisany")
+    return shown.parent / full
+
+
+def drawing() -> Drawing:
+    """The one worked on: that shown, or the last one the script opened."""
+    return _drawings[-1]
+
+
+def _opened(made: Drawing) -> Drawing:
+    global _numbers
+    _numbers += 1
+    made._number = _host.drawing = _numbers
+    _drawings.append(made)
+    return made
+
+
+def open_drawing(path: Path) -> Drawing:
+    """Opens a .mcad or .dxf file without showing it. Until it is closed all
+    functions work on it:
+
+        with mc.open_drawing(path) as drawing:
+            for text in mc.entities("text"):
+                text.height = 3.5
+            drawing.save()
+    """
+    full = _full(path)
+    return _opened(Drawing(full.stem, full, _host.call("open_drawing", path=str(full))))
+
+
+def new_drawing() -> Drawing:
+    """An empty one, used like that of open_drawing()."""
+    _host.call("new_drawing")
+    return _opened(Drawing("", None))
+
+
 # --- Questions --------------------------------------------------------------
 # Enter takes the default; without one it ends the command, as Esc does.
 
@@ -692,8 +957,23 @@ def ask_yes_no(prompt: str, *, default: bool | None = None) -> bool:
 
 def ask_selection(prompt: str = "Wybierz obiekty") -> list[Entity]:
     """Objects the user selects. The first question takes those selected before."""
+    _only_shown()
     ids = _ask("objects", prompt)
     return [Entity(values["id"], values) for values in _host.call("entities", ids=ids)]
+
+
+def ask_folder(prompt: str = "Wybierz folder") -> pathlib.Path:
+    """Giving up the window ends the command, as Esc does."""
+    return pathlib.Path(_ask("folder", prompt)[0])
+
+
+def ask_files(prompt: str = "Wybierz rysunki", *, filter: str = "Rysunki (*.mcad *.dxf)") -> list[pathlib.Path]:
+    return [pathlib.Path(path) for path in _ask("files", prompt, filter=filter)]
+
+
+def ask_save_file(prompt: str = "Zapisz jako", *, name: str = "", filter: str = "") -> pathlib.Path:
+    """The window asks before a file is replaced."""
+    return pathlib.Path(_ask("save", prompt, name=name, filter=filter)[0])
 
 
 # --- Commands ---------------------------------------------------------------

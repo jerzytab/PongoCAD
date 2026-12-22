@@ -6,6 +6,7 @@
 
 #include <expected>
 #include <optional>
+#include <span>
 
 class QPainter;
 class QPagedPaintDevice;
@@ -33,6 +34,10 @@ void paintPage(
     QPainter& painter, const core::model::Document& document, const PlotPage& page, double pixelsPerMm
 );
 
+/// One file with all the pages, each of its own size.
+[[nodiscard]] std::expected<void, QString> writePdf(
+    const QString& path, const core::model::Document& document, std::span<const PlotPage> pages
+);
 [[nodiscard]] std::expected<void, QString> writePdf(
     const QString& path, const core::model::Document& document, const PlotPage& page
 );
