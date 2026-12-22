@@ -42,8 +42,7 @@ struct SnapSettings {
 
     // Extension is found by core/snap/Tracking (from acquired points).
     bool extension{true};
-    // Not found yet (not in the OSNAP menu): apparent
-    // intersection, parallel.
+    // So are these two, from lines and arcs the cursor has rested on.
     bool apparentIntersection{false};
     bool parallel{false};
 };

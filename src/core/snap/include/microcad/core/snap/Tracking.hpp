@@ -8,12 +8,14 @@
 // extension ray. The cursor snaps onto a ray near it, or onto the crossing of
 // two rays. No Qt here.
 
+#include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
 #include <microcad/core/model/Document.hpp>
 
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <variant>
 #include <vector>
 
 namespace microcad::core::snap {
@@ -47,7 +49,26 @@ private:
     double tolerance
 );
 
-enum class TrackingKind { Alignment, Extension, Crossing };
+/// A line or a circle the cursor has rested on, for the Parallel and Apparent
+/// Intersection modes. A copy: a side of a polyline or an arc counts whole.
+struct HeldCurve {
+    std::variant<geometry::LineSegment, geometry::Circle> shape;
+    geometry::Vec2 at{}; ///< where the cursor was, on it
+
+    /// The same curve, wherever it was touched.
+    [[nodiscard]] bool sameAs(const HeldCurve& other) const;
+};
+
+/// The visible line or arc nearest the cursor, also inside blocks and behind
+/// the view of a sheet.
+[[nodiscard]] std::optional<HeldCurve> curveAt(
+    const model::Document& document, const geometry::Vec2& cursor, double aperture
+);
+
+/// Adds the curve as the newest; the oldest of too many is dropped.
+void holdCurve(std::vector<HeldCurve>& held, const HeldCurve& curve);
+
+enum class TrackingKind { Alignment, Extension, Parallel, Crossing, Apparent };
 
 struct TrackingRay {
     geometry::Vec2 origin{};
@@ -58,7 +79,7 @@ struct TrackingRay {
 struct TrackingHit {
     geometry::Vec2 point{};
     TrackingKind kind{TrackingKind::Alignment};
-    std::vector<TrackingRay> rays; ///< one, or two for a crossing (to draw)
+    std::vector<TrackingRay> rays; ///< to draw: one, two for a crossing, those needed to reach an apparent one
     double distance{};              ///< from the ray's origin (single ray)
     double angleDegrees{};          ///< direction of the single ray
 };
@@ -67,6 +88,9 @@ struct TrackingOptions {
     bool alignment{true};          ///< OTRACK rays from every acquired point
     bool extension{true};          ///< the Extension OSNAP mode
     double polarStepDegrees{0.0};  ///< 0: only 0/90/180/270
+    /// The Parallel mode: rays from `from` along each of the lines.
+    std::span<const HeldCurve> parallelTo{};
+    std::optional<geometry::Vec2> from{};
 };
 
 /// The tracked point under the cursor, if a ray passes within `aperture`.
@@ -75,6 +99,11 @@ struct TrackingOptions {
     const geometry::Vec2& cursor,
     double aperture,
     const TrackingOptions& options
+);
+
+/// Where two of the curves would cross if they were long enough, near the cursor.
+[[nodiscard]] std::optional<TrackingHit> findApparentIntersection(
+    std::span<const HeldCurve> curves, const geometry::Vec2& cursor, double aperture
 );
 
 } // namespace microcad::core::snap

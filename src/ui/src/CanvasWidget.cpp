@@ -169,6 +169,15 @@ CanvasWidget::CanvasWidget(QWidget* parent)
     acquireTimer_ = new QTimer{this};
     acquireTimer_->setSingleShot(true);
     acquireTimer_->setInterval(500);
+    holdTimer_ = new QTimer{this};
+    holdTimer_->setSingleShot(true);
+    holdTimer_->setInterval(acquireTimer_->interval());
+    connect(holdTimer_, &QTimer::timeout, this, [this] {
+        if (restingOn_) {
+            holdCurve(*restingOn_);
+            update();
+        }
+    });
     connect(acquireTimer_, &QTimer::timeout, this, [this] {
         if (pendingAcquire_) {
             acquireTrackingPoint(*pendingAcquire_);
@@ -264,6 +273,7 @@ void CanvasWidget::showSpace(core::model::SpaceId space) {
         clearSelection();
         hoveredEntityId_.reset();
         trackingPoints_.clear();
+        heldCurves_.clear();
         trackingHit_.reset();
         currentSnap_ = {};
         otherViews_.insert_or_assign(space_.value, viewport_);
@@ -578,6 +588,9 @@ const core::snap::SnapSettings& CanvasWidget::snapSettings() const noexcept {
 
 void CanvasWidget::setSnapSettings(const core::snap::SnapSettings& settings) {
     snapEngine_.setSettings(settings);
+    if (!settings.parallel && !settings.apparentIntersection) {
+        heldCurves_.clear();
+    }
     updateActiveSnap();
     update();
 }
@@ -632,21 +645,23 @@ bool CanvasWidget::isPointAcquisitionActive() const noexcept {
     return activeGrip_.has_value();
 }
 
+std::optional<core::geometry::Vec2> CanvasWidget::referencePoint() const {
+    if (tool_) {
+        return tool_->lastPoint();
+    }
+    return activeGrip_ ? std::optional{activeGrip_->worldPos} : std::nullopt;
+}
+
 void CanvasWidget::updateActiveSnap() {
     currentSnap_ = {};
     if (!document_ || viewport_.pixelsPerUnit() <= 0.0 || !isPointAcquisitionActive()) {
+        holdTimer_->stop();
+        restingOn_.reset();
         return;
     }
 
     const auto rawWorld = screenToWorld(currentMousePos_);
     const double apertureWorld = viewport_.pixelsToWorld(11.0);
-
-    std::optional<core::geometry::Vec2> refPt{};
-    if (tool_) {
-        refPt = tool_->lastPoint();
-    } else if (activeGrip_.has_value()) {
-        refPt = activeGrip_->worldPos;
-    }
 
     const double minorStepWorld = viewport_.gridMinorStep();
 
@@ -654,7 +669,7 @@ void CanvasWidget::updateActiveSnap() {
         *document_,
         rawWorld,
         apertureWorld,
-        refPt,
+        referencePoint(),
         minorStepWorld
     );
     updateTracking(rawWorld, apertureWorld);
@@ -738,6 +753,7 @@ void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
     leaveSheetView();
     pruneInvalidSelections();
     trackingPoints_.clear();
+    heldCurves_.clear();
     trackingHit_.reset();
     tool_.reset();
     awaitingToolSelection_ = false;
@@ -1708,21 +1724,42 @@ void CanvasWidget::acquireTrackingPoint(const core::geometry::Vec2& point) {
     pendingAcquire_.reset();
 }
 
+void CanvasWidget::holdCurve(const core::snap::HeldCurve& curve) {
+    core::snap::holdCurve(heldCurves_, curve);
+}
+
+/// Resting on a line or an arc keeps it for the Parallel and Apparent Intersection modes.
+void CanvasWidget::updateHeldCurves(const core::geometry::Vec2& rawWorld, double apertureWorld) {
+    const auto& settings = snapEngine_.settings();
+    // At an end or a crossing it would be a guess which of the lines is meant.
+    const bool atCorner = currentSnap_.type == core::snap::SnapType::Endpoint || currentSnap_.type == core::snap::SnapType::Intersection;
+    const bool wanted = snapEngine_.isEnabled() && (settings.parallel || settings.apparentIntersection) && !atCorner;
+    const auto under = wanted ? core::snap::curveAt(*document_, rawWorld, 0.5 * apertureWorld) : std::nullopt;
+    if (!under) {
+        holdTimer_->stop();
+        restingOn_.reset();
+    } else if (!restingOn_ || !restingOn_->sameAs(*under)) {
+        restingOn_ = under;
+        holdTimer_->start();
+    }
+}
+
 void CanvasWidget::updateTracking(const core::geometry::Vec2& rawWorld, double apertureWorld) {
     trackingHit_.reset();
     const auto& settings = snapEngine_.settings();
-    const bool acquiring = snapEngine_.isEnabled() && (objectTrackingEnabled_ || settings.extension);
-    if (!acquiring) {
+    updateHeldCurves(rawWorld, apertureWorld);
+    if (!snapEngine_.isEnabled()) {
         acquireTimer_->stop();
         pendingAcquire_.reset();
         return;
     }
+    const bool acquiring = objectTrackingEnabled_ || settings.extension;
 
     // Resting on an exact OSNAP point starts (or keeps) the acquire timer.
     const bool exact = currentSnap_.isValid() && currentSnap_.type != core::snap::SnapType::Grid
         && currentSnap_.type != core::snap::SnapType::Nearest;
     if (exact) {
-        if (!pendingAcquire_ || pendingAcquire_->distanceTo(currentSnap_.point) > 1e-9) {
+        if (acquiring && (!pendingAcquire_ || pendingAcquire_->distanceTo(currentSnap_.point) > 1e-9)) {
             pendingAcquire_ = currentSnap_.point;
             acquireTimer_->start();
         }
@@ -1731,13 +1768,20 @@ void CanvasWidget::updateTracking(const core::geometry::Vec2& rawWorld, double a
     acquireTimer_->stop();
     pendingAcquire_.reset();
 
-    if (trackingPoints_.empty()) {
-        return;
+    if (settings.apparentIntersection) {
+        trackingHit_ = core::snap::findApparentIntersection(heldCurves_, rawWorld, apertureWorld);
+        if (trackingHit_) {
+            return;
+        }
     }
     core::snap::TrackingOptions options;
     options.alignment = objectTrackingEnabled_;
     options.extension = settings.extension;
     options.polarStepDegrees = polarTrackingEnabled_ ? polarStepDegrees_ : 0.0;
+    if (settings.parallel) {
+        options.parallelTo = heldCurves_;
+        options.from = referencePoint();
+    }
     trackingHit_ = core::snap::findTracking(trackingPoints_.points(), rawWorld, apertureWorld, options);
 }
 

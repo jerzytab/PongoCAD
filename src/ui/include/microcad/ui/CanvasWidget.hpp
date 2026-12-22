@@ -144,6 +144,8 @@ public:
     /// For tests: acquire a point as if the cursor had rested on it.
     void acquireTrackingPoint(const core::geometry::Vec2& point);
     [[nodiscard]] std::span<const core::snap::TrackedPoint> trackingPoints() const noexcept;
+    /// For tests: hold a line or arc as if the cursor had rested on it.
+    void holdCurve(const core::snap::HeldCurve& curve);
 
     void panByScreenDelta(double dx, double dy);
     void zoomExtents();
@@ -317,6 +319,12 @@ private:
     std::optional<core::geometry::Vec2> pendingAcquire_{};
     void drawObjectTracking(QPainter& painter) const;
     void updateTracking(const core::geometry::Vec2& rawWorld, double apertureWorld);
+    void updateHeldCurves(const core::geometry::Vec2& rawWorld, double apertureWorld);
+    /// What the point being set is measured from: the last one, or where the grip was.
+    [[nodiscard]] std::optional<core::geometry::Vec2> referencePoint() const;
+    std::vector<core::snap::HeldCurve> heldCurves_{};
+    std::optional<core::snap::HeldCurve> restingOn_{};
+    QTimer* holdTimer_{nullptr};
     mutable bool polarGuideActive_{false};
     mutable double polarGuideAngleDeg_{0.0};
     mutable core::geometry::Vec2 polarGuideBaseWorld_{};

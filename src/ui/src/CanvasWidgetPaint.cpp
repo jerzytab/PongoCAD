@@ -710,7 +710,7 @@ void CanvasWidget::drawOsnapMarker(QPainter& painter) const {
 namespace microcad::ui {
 
 void CanvasWidget::drawObjectTracking(QPainter& painter) const {
-    if (!isPointAcquisitionActive() || trackingPoints_.empty()) {
+    if (!isPointAcquisitionActive() || (trackingPoints_.empty() && heldCurves_.empty())) {
         return;
     }
     painter.save();
@@ -723,6 +723,13 @@ void CanvasWidget::drawObjectTracking(QPainter& painter) const {
         const QPointF p = worldToScreen(tracked.point);
         painter.drawLine(p + QPointF{-4.0, 0.0}, p + QPointF{4.0, 0.0});
         painter.drawLine(p + QPointF{0.0, -4.0}, p + QPointF{0.0, 4.0});
+    }
+
+    // Lines and arcs held: two short strokes, the sign of a parallel.
+    for (const auto& curve : heldCurves_) {
+        const QPointF p = worldToScreen(curve.at);
+        painter.drawLine(p + QPointF{-5.0, 4.0}, p + QPointF{1.0, -4.0});
+        painter.drawLine(p + QPointF{-1.0, 4.0}, p + QPointF{5.0, -4.0});
     }
 
     if (trackingHit_) {
@@ -747,6 +754,14 @@ void CanvasWidget::drawObjectTracking(QPainter& painter) const {
                 label = QStringLiteral("Przedłużenie: %1 < %2")
                             .arg(QString::fromStdString(core::model::formatLength(document_->units(), trackingHit_->distance)))
                             .arg(shownDirection(*document_, trackingHit_->angleDegrees));
+                break;
+            case core::snap::TrackingKind::Parallel:
+                label = QStringLiteral("Równolegle: %1 < %2")
+                            .arg(QString::fromStdString(core::model::formatLength(document_->units(), trackingHit_->distance)))
+                            .arg(shownDirection(*document_, trackingHit_->angleDegrees));
+                break;
+            case core::snap::TrackingKind::Apparent:
+                label = QStringLiteral("Pozorne przecięcie");
                 break;
             case core::snap::TrackingKind::Alignment:
                 label = QStringLiteral("Śledzenie: %1 < %2")

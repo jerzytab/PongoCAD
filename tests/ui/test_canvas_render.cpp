@@ -7,9 +7,12 @@
 #include <microcad/ui/CanvasWidget.hpp>
 
 #include <QCoreApplication>
+#include <QEventLoop>
 #include <QImage>
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QResizeEvent>
+#include <QTimer>
 
 #include <memory>
 #include <variant>
@@ -303,4 +306,49 @@ TEST_CASE("Dimension commands work through the real canvas", "[ui][dimension]") 
     f.undo.undo(f.doc);
     CHECK(f.doc.entityCount() == 5);
 
+}
+
+TEST_CASE("Resting on lines feeds the Parallel and Apparent Intersection modes", "[ui][tracking][curves]") {
+    model::Document doc;
+    microcad::core::commands::UndoStack undo;
+    doc.addEntity(geo::LineSegment{{0, 60}, {60, 90}});
+    doc.addEntity(geo::LineSegment{{120, 100}, {120, 60}});
+    doc.addEntity(geo::Point{{220, 190}}); // keeps the rest away from the view cube
+    TestCanvas t{doc, undo};
+    auto settings = t.canvas.snapSettings();
+    // both off by default, as in AutoCAD
+    CHECK_FALSE((settings.parallel || settings.apparentIntersection));
+    settings.parallel = settings.apparentIntersection = true;
+    t.canvas.setSnapSettings(settings);
+    t.canvas.setObjectTrackingEnabled(false);
+    t.canvas.zoomExtents();
+    t.canvas.setPolarTrackingEnabled(false);
+    const auto mouse = [&](QEvent::Type type, const geo::Vec2& at) {
+        const QPointF p = t.canvas.worldToScreen(at);
+        const auto button = type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton;
+        QMouseEvent event{type, p, p, button, button, Qt::NoModifier};
+        QCoreApplication::sendEvent(&t.canvas, &event);
+    };
+    const auto rest = [&](const geo::Vec2& at) {
+        mouse(QEvent::MouseMove, at);
+        QEventLoop loop;
+        QTimer::singleShot(650, &loop, &QEventLoop::quit);
+        loop.exec();
+    };
+    const auto click = [&](const geo::Vec2& at) {
+        mouse(QEvent::MouseMove, at);
+        mouse(QEvent::MouseButtonPress, at);
+        mouse(QEvent::MouseButtonRelease, at);
+    };
+    t.canvas.startDrawTool(microcad::tools::ToolKind::Line);
+    click({0, 0});
+    rest({15, 67.5});
+    rest({120, 70});
+    click({80, 40.5}); // parallel to the first line
+    const auto line = std::get<geo::LineSegment>(doc.entities().back().geometry);
+    CHECK(geo::isClose(line.end.y / line.end.x, 0.5, 1e-9));
+
+    click({120.5, 119.5}); // where both would meet
+    CHECK(geo::areClose(std::get<geo::LineSegment>(doc.entities().back().geometry).end, {120, 120}, 1e-9));
+    t.canvas.cancelActiveTool();
 }

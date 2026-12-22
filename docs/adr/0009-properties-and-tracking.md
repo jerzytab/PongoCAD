@@ -33,6 +33,6 @@ punktów (OTRACK, przedłużenie).
    odcinkami prostymi.
 
 ## Konsekwencje
-- Przedłużenie łuków (po okręgu) i tryb OSNAP „Równolegle” to dalsza praca.
+- Przedłużenie łuków (po okręgu) to dalsza praca; tryb „Równolegle” opisuje ADR 0045.
 - Nowe właściwości (np. rodzaj linii w etapie 7) dodaje się jednym wierszem
   w `EntityProperties.cpp`; panel się nie zmienia.

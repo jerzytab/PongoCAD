@@ -95,3 +95,73 @@ TEST_CASE("Extension continues a line past its end", "[snap][tracking]") {
     options.extension = false;
     CHECK_FALSE(findTracking(points, {6.0, 6.3}, 0.5, options).has_value());
 }
+
+TEST_CASE("Lines and arcs under the cursor can be held", "[snap][tracking][curves]") {
+    model::Document doc;
+    const auto walls = doc.addLayer("Sciany", {});
+    doc.addEntity(geo::Polyline::makeRectangle({0, 0}, {10, 6}), walls);
+    doc.addEntity(geo::Arc{{30, 0}, 5, geo::Angle::fromDegrees(0), geo::Angle::fromDegrees(90)});
+
+    const auto side = curveAt(doc, {4.0, 6.3}, 0.5);
+    REQUIRE(side);
+    CHECK(near(side->at, {4.0, 6.0}));
+    CHECK(geo::isClose(std::abs(std::get<geo::LineSegment>(side->shape).direction().x), 1.0));
+    const auto arc = curveAt(doc, {35.2, 0.1}, 0.5);
+    REQUIRE(arc);
+    CHECK(geo::isClose(std::get<geo::Circle>(arc->shape).radius, 5.0));
+    CHECK_FALSE(curveAt(doc, {25.0, 0.0}, 0.5)); // on the circle, not on the arc
+
+    std::vector<HeldCurve> held;
+    holdCurve(held, *side);
+    holdCurve(held, *arc);
+    holdCurve(held, *side); // again: only the newest now
+    REQUIRE(held.size() == 2);
+    CHECK(held.back().sameAs(*side));
+
+    auto layer = *doc.findLayer(walls);
+    layer.frozen = true;
+    doc.updateLayer(layer);
+    CHECK_FALSE(curveAt(doc, {4.0, 6.3}, 0.5));
+}
+
+TEST_CASE("Parallel follows the direction of a held line", "[snap][tracking][curves]") {
+    const std::vector<HeldCurve> held{{geo::LineSegment{{0, 10}, {10, 20}}, {5, 15}}};
+    TrackingOptions options;
+    options.parallelTo = held;
+    CHECK_FALSE(findTracking({}, {6.0, 6.2}, 0.5, options)); // no point to start from
+    options.from = Vec2{0, 0};
+    auto hit = findTracking({}, {6.0, 6.2}, 0.5, options);
+    REQUIRE(hit);
+    CHECK(hit->kind == TrackingKind::Parallel);
+    CHECK(near(hit->point, {6.1, 6.1}));
+    CHECK(geo::isClose(hit->angleDegrees, 45.0));
+    hit = findTracking({}, {-6.0, -6.2}, 0.5, options); // the other way too
+    REQUIRE(hit);
+    CHECK(geo::isClose(hit->angleDegrees, 225.0));
+
+    // Up to the vertical of an acquired point.
+    const std::vector<TrackedPoint> points{{{8.0, 0.0}, {}}};
+    hit = findTracking(points, {8.2, 8.1}, 0.5, options);
+    REQUIRE(hit);
+    CHECK(hit->kind == TrackingKind::Crossing);
+    CHECK(near(hit->point, {8.0, 8.0}));
+}
+
+TEST_CASE("Held curves cross where they would if longer", "[snap][tracking][curves]") {
+    const HeldCurve level{geo::LineSegment{{0, 0}, {4, 0}}, {2, 0}};
+    const HeldCurve upright{geo::LineSegment{{10, 5}, {10, 9}}, {10, 7}};
+    const HeldCurve circle{geo::Circle{{0, 0}, 20}, {0, 20}};
+    auto hit = findApparentIntersection(std::vector{level, upright}, {10.2, 0.1}, 0.5);
+    REQUIRE(hit);
+    CHECK(hit->kind == TrackingKind::Apparent);
+    CHECK(near(hit->point, {10.0, 0.0}));
+    REQUIRE(hit->rays.size() == 2);
+    CHECK(near(hit->rays[0].origin, {4.0, 0.0}));
+    CHECK(near(hit->rays[1].direction, {0.0, -1.0}));
+    CHECK_FALSE(findApparentIntersection(std::vector{level, upright}, {10.2, 1.0}, 0.5));
+
+    hit = findApparentIntersection(std::vector{level, circle}, {20.1, 0.1}, 0.5);
+    REQUIRE(hit);
+    CHECK(near(hit->point, {20.0, 0.0}));
+    CHECK(hit->rays.size() == 1);
+}
