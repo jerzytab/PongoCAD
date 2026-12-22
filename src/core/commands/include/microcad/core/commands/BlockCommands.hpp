@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <expected>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -55,6 +56,23 @@ struct BlockUse {
 /// Removes those of the named blocks that nothing uses once all of them are
 /// gone; nullptr when there are none.
 [[nodiscard]] std::unique_ptr<Command> removeBlocks(const model::Document& document, std::vector<std::string> names);
+
+/// What BLOK was asked for.
+struct BlockRequest {
+    enum class Objects { Keep, Convert, Delete };
+
+    std::string name;
+    geometry::Vec2 base{};
+    std::vector<model::EntityId> objects; ///< views on sheets are left out
+    Objects afterwards{Objects::Convert}; ///< what becomes of them in the drawing
+    model::BlockTraits traits{};
+};
+/// Those of the objects that can be part of a block, in draw order.
+[[nodiscard]] std::vector<model::EntityId> blockableObjects(const model::Document& document, std::span<const model::EntityId> ids);
+/// Replaces a block of that name in every insert. The error is a message for the user.
+[[nodiscard]] std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(
+    const model::Document& document, const BlockRequest& request
+);
 
 /// The block editor's drawing: the contents of the block, with its base point
 /// at 0,0, and the tables of `drawing`. The block and those that contain it

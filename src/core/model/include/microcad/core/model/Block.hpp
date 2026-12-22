@@ -3,6 +3,7 @@
 #include <microcad/core/geometry/Vec2.hpp>
 #include <microcad/core/model/Entity.hpp>
 #include <microcad/core/model/Insert.hpp>
+#include <microcad/core/model/Units.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -11,6 +12,16 @@
 #include <vector>
 
 namespace microcad::core::model {
+
+/// What is said about a block besides its contents.
+struct BlockTraits {
+    std::string description;
+    int insertUnit{0};        ///< index into insertUnits(); 0: placed without converting
+    bool uniformScale{false}; ///< inserts keep X and Y scales of one size
+    bool explodable{true};    ///< ROZBIJ may take inserts apart
+
+    [[nodiscard]] bool operator==(const BlockTraits&) const noexcept = default;
+};
 
 /// A named group of objects, drawn wherever an Insert places it. Objects on
 /// layer "0" take the layer of the insert, objects coloured "JakBlok" its
@@ -22,6 +33,7 @@ struct BlockDefinition {
     std::size_t partCount{0};     ///< objects drawn, with those of nested blocks
     std::size_t depth{1};         ///< 1 without nested blocks
     bool endless{false};          ///< has construction lines, nested ones too
+    BlockTraits traits{};
 
     /// Files may nest blocks so that a few lines draw billions of objects.
     [[nodiscard]] bool isTooLarge() const noexcept { return partCount > 1'000'000 || depth > 64; }
@@ -32,7 +44,12 @@ using BlockPtr = std::shared_ptr<const BlockDefinition>;
 /// Names DXF can hold. "*" starts those programs make up.
 [[nodiscard]] bool isValidBlockName(std::string_view name) noexcept;
 
-[[nodiscard]] BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Entity> entities);
+[[nodiscard]] BlockPtr makeBlock(
+    std::string name, const geometry::Vec2& base, std::vector<Entity> entities, BlockTraits traits = {}
+);
+
+/// By what WSTAW multiplies the scale of a block with a unit of its own.
+[[nodiscard]] double insertScale(const BlockDefinition& block, const DrawingUnits& drawing) noexcept;
 
 /// Whether `block` has the named one inside, at any depth.
 [[nodiscard]] bool usesBlock(const BlockDefinition& block, std::string_view name) noexcept;

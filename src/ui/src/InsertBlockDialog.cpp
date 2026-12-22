@@ -16,6 +16,12 @@
 
 namespace microcad::ui {
 
+namespace {
+
+constexpr int kUniform = Qt::UserRole + 1; ///< the block keeps X and Y scales alike
+
+} // namespace
+
 InsertBlockDialog::InsertBlockDialog(
     std::span<const core::model::BlockPtr> blocks,
     const tools::ToolSettings& settings,
@@ -43,7 +49,12 @@ InsertBlockDialog::InsertBlockDialog(
         const auto name = QString::fromStdString(block->name);
         auto* item = new QListWidgetItem{QIcon{preview(block, kPicture)}, name, blocks_};
         item->setData(Qt::UserRole, name);
-        item->setToolTip(QStringLiteral("%1\nObiektów: %2").arg(name).arg(block->entities.size()));
+        item->setData(kUniform, block->traits.uniformScale);
+        auto about = QStringLiteral("%1\nObiektów: %2").arg(name).arg(block->entities.size());
+        if (!block->traits.description.empty()) {
+            about += u'\n' + QString::fromStdString(block->traits.description);
+        }
+        item->setToolTip(about);
         if (block->name == settings.insertBlock) {
             blocks_->setCurrentItem(item);
         }
@@ -85,10 +96,15 @@ InsertBlockDialog::InsertBlockDialog(
     insert->setText(QStringLiteral("Wstaw"));
     buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("Anuluj"));
     const auto refresh = [this, insert] {
-        if (uniform_->isChecked()) {
+        const auto* item = blocks_->currentItem();
+        const bool forced = item != nullptr && item->data(kUniform).toBool();
+        const bool uniform = forced || uniform_->isChecked();
+        uniform_->setEnabled(!forced);
+        uniform_->setToolTip(forced ? QStringLiteral("Ten blok skaluje się tylko proporcjonalnie") : QString{});
+        if (uniform) {
             scaleY_->setValue(scaleX_->value());
         }
-        scaleY_->setEnabled(!uniform_->isChecked());
+        scaleY_->setEnabled(!uniform);
         insert->setEnabled(
             blocks_->currentItem() != nullptr && !core::geometry::isZero(scaleX_->value())
             && !core::geometry::isZero(scaleY_->value())

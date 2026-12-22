@@ -476,3 +476,19 @@ TEST_CASE("Paragraphs and fractions of texts are kept", "[io][native][text]") {
     CHECK(back.runs == text.runs);
     CHECK(back.paragraphs == text.paragraphs);
 }
+
+TEST_CASE("What is said about a block is kept", "[io][native][block]") {
+    namespace model = microcad::core::model;
+    model::Document document;
+    const model::BlockTraits traits{.description = "Śruba\nz łbem", .insertUnit = 4, .uniformScale = true, .explodable = false};
+    REQUIRE(document.defineBlock(model::makeBlock("Zwykły", {}, {})));
+    CHECK_FALSE(microcad::io::native::serialize(document).contains("\"schema_version\": 26"));
+    REQUIRE(document.defineBlock(model::makeBlock("Śruba", {}, {}, traits)));
+    const auto bytes = microcad::io::native::serialize(document);
+    CHECK(bytes.contains("\"schema_version\": 26"));
+    const auto loaded = microcad::io::native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->findBlock("Śruba")->traits == traits);
+    CHECK(loaded->findBlock("Zwykły")->traits == model::BlockTraits{});
+    CHECK_FALSE(microcad::io::native::deserialize(replaceFirst(bytes, "\"unit\": 4", "\"unit\": 400")).has_value());
+}

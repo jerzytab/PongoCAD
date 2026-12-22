@@ -5,19 +5,29 @@
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/InsertBlockDialog.hpp>
 #include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/MakeBlockDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QAbstractButton>
+#include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDoubleSpinBox>
 #include <QImage>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QListWidget>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPixmap>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QRadioButton>
 #include <QResizeEvent>
 #include <QString>
+#include <QTimer>
 
 #include <array>
 #include <vector>
@@ -93,10 +103,13 @@ TEST_CASE("Making, inserting and exploding a block through the real canvas", "[u
     fill.pattern = *geo::findHatchPattern("SOLID");
     fill.loops = {geo::Polyline::makeRectangle({5, 5}, {35, 35})};
     const auto filled = v.doc.addEntity(fill);
-    v.canvas.setSelection(std::array{plate, filled});
-    v.canvas.startDrawTool(ToolKind::MakeBlock);
-    CHECK(v.submit("Płytka"));
-    CHECK(v.submit("0,0"));
+    microcad::core::commands::BlockRequest request;
+    request.name = "Płytka";
+    request.objects = {plate, filled};
+    auto change = microcad::core::commands::makeBlockCommand(v.doc, request);
+    REQUIRE(change);
+    v.undo.executeAndPush(std::move(*change), v.doc);
+    v.canvas.toolSettings().insertBlock = "Płytka";
     REQUIRE(v.doc.entityCount() == 1);
 
     v.doc.setActiveLayerId(red);
@@ -199,4 +212,118 @@ TEST_CASE("What to take away from a region is chosen with a window", "[ui][regio
     REQUIRE(region != nullptr);
     CHECK(region->loops.size() == 3);
 
+}
+
+namespace {
+
+QPixmap noPicture(const model::BlockPtr&, const QSize& size) {
+    return QPixmap{size};
+}
+
+} // namespace
+
+TEST_CASE("Definicja bloku takes everything that BLOK needs", "[ui][block]") {
+    using microcad::ui::MakeBlockDialog;
+    model::Document doc;
+    REQUIRE(doc.defineBlock(model::makeBlock("Drzwi", {}, {}, {.description = "Lewe", .insertUnit = 5, .explodable = false})));
+    microcad::ui::BlockForm start;
+    start.request.objects = {doc.addEntity(geo::Circle{{0, 0}, 1.0}), doc.addEntity(model::SheetView{})};
+    start.request.base = {1.0 / 3.0, 2.0};
+    start.request.traits.insertUnit = 4;
+    MakeBlockDialog dialog{doc, start, noPicture, false};
+    auto* name = dialog.findChild<QComboBox*>(QStringLiteral("blockName"));
+    auto* problem = dialog.findChild<QLabel*>(QStringLiteral("blockProblem"));
+    const auto check = [&](const char* which) { return dialog.findChild<QCheckBox*>(QString::fromLatin1(which)); };
+
+    CHECK(dialog.form().request.objects.size() == 1); // without the view
+    CHECK_FALSE(problem->text().isEmpty());
+    name->setEditText(QStringLiteral("a/b"));
+    CHECK_FALSE(problem->text().isEmpty());
+    name->setEditText(QStringLiteral("  Okno "));
+    CHECK(problem->text().isEmpty());
+
+    dialog.findChild<QRadioButton*>(QStringLiteral("blockKeep"))->setChecked(true);
+    check("blockUniform")->setChecked(true);
+    dialog.findChild<QPlainTextEdit*>(QStringLiteral("blockDescription"))->setPlainText(QStringLiteral("Dwa\nwiersze"));
+    dialog.findChild<QDoubleSpinBox*>(QStringLiteral("blockBaseY"))->setValue(7.0);
+    const auto request = dialog.form().request;
+    CHECK(request.name == "Okno");
+    CHECK(request.base.x == 1.0 / 3.0); // more digits than shown
+    CHECK(request.base.y == 7.0);
+    CHECK(request.afterwards == microcad::core::commands::BlockRequest::Objects::Keep);
+    CHECK(request.traits == model::BlockTraits{"Dwa\nwiersze", 4, true, true});
+
+    // What is left to the drawing is not asked for here.
+    check("blockPickBase")->setChecked(true);
+    CHECK_FALSE(dialog.findChild<QDoubleSpinBox*>(QStringLiteral("blockBaseX"))->isEnabled());
+    CHECK(dialog.form().pickBase);
+
+    // Changing a block starts from what it is and asks first.
+    name->setCurrentIndex(name->findText(QStringLiteral("Drzwi")));
+    emit name->textActivated(QStringLiteral("Drzwi"));
+    CHECK(dialog.form().request.traits == model::BlockTraits{"Lewe", 5, false, false});
+    const auto answer = [&](QMessageBox::StandardButton which) {
+        QTimer::singleShot(0, &dialog, [which] {
+            if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+                box->button(which)->click();
+            }
+        });
+        dialog.accept();
+    };
+    answer(QMessageBox::No);
+    CHECK(dialog.result() == QDialog::Rejected);
+    answer(QMessageBox::Yes);
+    CHECK(dialog.result() == QDialog::Accepted);
+}
+
+TEST_CASE("BLOK goes from its window to the drawing and back", "[ui][block]") {
+    using microcad::ui::MakeBlockDialog;
+    microcad::ui::MainWindow window;
+    QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
+    auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
+    REQUIRE(canvas != nullptr);
+    QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("LINIA")));
+    canvas->submitToolInput(QStringLiteral("0,0"));
+    canvas->submitToolInput(QStringLiteral("100,0"));
+    canvas->cancelActiveTool();
+    REQUIRE(canvas->activeDrawTool() == ToolKind::None);
+    canvas->selectAll();
+    REQUIRE(canvas->selectedEntityIds().size() == 1);
+
+    // Does `act` in the dialog that opens next.
+    int shown = 0;
+    const auto inDialog = [&](auto act) {
+        QTimer::singleShot(0, canvas, [&shown, act] {
+            auto* dialog = qobject_cast<MakeBlockDialog*>(QApplication::activeModalWidget());
+            REQUIRE(dialog != nullptr);
+            ++shown;
+            act(*dialog);
+        });
+    };
+    inDialog([](MakeBlockDialog& dialog) {
+        dialog.findChild<QComboBox*>(QStringLiteral("blockName"))->setEditText(QStringLiteral("Kreska"));
+        dialog.findChild<QPushButton*>(QStringLiteral("blockPickPoint"))->click();
+    });
+    QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("BLOK")));
+    REQUIRE(shown == 1);
+    CHECK(canvas->activeDrawTool() == ToolKind::PickPoint);
+    CHECK(canvas->submitToolInput(QStringLiteral("100,0")));
+
+    inDialog([](MakeBlockDialog& dialog) {
+        CHECK(dialog.form().request.name == "Kreska");
+        CHECK(geo::areClose(dialog.form().request.base, {100.0, 0.0}));
+        dialog.findChild<QCheckBox*>(QStringLiteral("blockPickBase"))->setChecked(true);
+        dialog.accept();
+    });
+    for (int i = 0; i < 20 && shown < 2; ++i) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    }
+    REQUIRE(shown == 2);
+    // The point is asked for after OK this time.
+    CHECK(canvas->activeDrawTool() == ToolKind::PickPoint);
+    CHECK(canvas->submitToolInput(QStringLiteral("50,0")));
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    canvas->selectAll();
+    REQUIRE(canvas->selectedEntityIds().size() == 1);
+    CHECK(canvas->toolSettings().insertBlock == "Kreska");
 }

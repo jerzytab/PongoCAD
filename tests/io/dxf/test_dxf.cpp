@@ -1180,3 +1180,28 @@ TEST_CASE("DXF dimensions measure the model from a sheet as in AutoCAD", "[io][d
     }
     CHECK(found);
 }
+
+TEST_CASE("DXF keeps what is said about blocks", "[io][dxf][block]") {
+    namespace model = microcad::core::model;
+    namespace geo = microcad::core::geometry;
+    model::Document doc;
+    const model::BlockTraits traits{.description = "Śruba ^ M8\nz łbem", .insertUnit = 4, .uniformScale = true, .explodable = false};
+    for (const auto& [name, its] : {std::pair{"Śruba", traits}, std::pair{"Zwykły", model::BlockTraits{}}}) {
+        model::Entity line;
+        line.geometry = geo::LineSegment{{0, 0}, {1, 0}};
+        auto block = model::makeBlock(name, {}, {line}, its);
+        REQUIRE(doc.defineBlock(block));
+        doc.addEntity(model::Insert{block, {}, 1.0, 1.0, {}});
+    }
+    const auto path = tempPath(u8"bloki_opisane.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto text = contentOf(path);
+    CHECK(text.contains("Śruba ^  M8^Jz łbem"));
+    const auto result = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(result.has_value());
+    REQUIRE(result->document.findBlock("Śruba"));
+    CHECK(result->document.findBlock("Śruba")->traits == traits);
+    REQUIRE(result->document.findBlock("Zwykły"));
+    CHECK(result->document.findBlock("Zwykły")->traits == model::BlockTraits{});
+}

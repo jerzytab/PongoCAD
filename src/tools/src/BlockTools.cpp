@@ -1,4 +1,4 @@
-// BLOK (the selection becomes a block) and WSTAW (places one).
+// WSTAW (places a block).
 
 #include "BuiltinTools.hpp"
 
@@ -7,7 +7,7 @@
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
 
-#include <algorithm>
+#include <cmath>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,127 +24,6 @@ std::string trimmed(std::string_view text) {
     return first == std::string_view::npos ? std::string{}
                                            : std::string{text.substr(first, text.find_last_not_of(' ') - first + 1)};
 }
-
-class MakeBlockTool final : public Tool {
-public:
-    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::MakeBlock; }
-    [[nodiscard]] bool requiresSelection() const noexcept override { return true; }
-    [[nodiscard]] bool wantsText() const noexcept override { return stage_ == Stage::Name; }
-    [[nodiscard]] bool acquiresPoints() const noexcept override { return stage_ == Stage::Base; }
-
-    void start(ToolHost& host) override {
-        for (const auto id : host.selection()) {
-            const auto* entity = host.document().findEntity(id);
-            if (entity != nullptr && !std::holds_alternative<model::SheetView>(entity->geometry)) {
-                ids_.push_back(id); // sheet views stay on their sheet
-            }
-        }
-        if (ids_.empty()) {
-            host.prompt("BLOK Rzutnia nie może być częścią bloku.");
-            markFinished();
-            return;
-        }
-        ids_ = model::inDrawOrder(host.document(), ids_);
-        askName(host);
-    }
-
-    void onText(ToolHost& host, std::string_view line) override {
-        name_ = trimmed(line);
-        if (name_.empty()) {
-            Tool::finish(host);
-            return;
-        }
-        if (!model::isValidBlockName(name_)) {
-            host.prompt("BLOK Nazwa nie może zawierać znaków < > / \\ \" : ; ? * | , = `");
-            askName(host);
-            return;
-        }
-        if (!host.document().canDefineBlock(definition(host.document(), {}))) {
-            host.prompt(std::format("BLOK Blok \"{}\" nie może zawierać samego siebie.", name_));
-            askName(host);
-            return;
-        }
-        if (host.document().findBlock(name_)) {
-            stage_ = Stage::Confirm;
-            host.prompt(std::format(
-                "BLOK Blok \"{}\" już istnieje. Zmienić go we wszystkich miejscach? [Tak (T)/Nie (N)] <N>:", name_
-            ));
-            return;
-        }
-        askBase(host);
-    }
-
-    bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (stage_ != Stage::Confirm) {
-            return false;
-        }
-        if (keyword == "T" || keyword == "TAK") {
-            askBase(host);
-        } else if (keyword == "N" || keyword == "NIE") {
-            askName(host);
-        } else {
-            return false;
-        }
-        return true;
-    }
-
-    void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        if (stage_ != Stage::Base) {
-            return;
-        }
-        auto block = definition(host.document(), point);
-        auto change = std::make_unique<core::commands::CompositeCommand>("BLOK");
-        change->add(std::make_unique<core::commands::DefineBlockCommand>(block));
-        std::vector<core::commands::AddEntitiesCommand::NewEntitySpec> insert(1);
-        insert.front().geometry = model::Insert{block, point, 1.0, 1.0, {}};
-        const auto count = block->entities.size();
-        change->add(std::make_unique<core::commands::ReplaceEntitiesCommand>(ids_, std::move(insert), "BLOK"));
-        host.execute(std::move(change));
-        host.settings().insertBlock = name_;
-        host.clearSelection();
-        const bool labelled = !model::attributesOf(*block).empty();
-        host.prompt(std::format(
-            "BLOK Utworzono blok \"{}\" (obiektów: {}). WSTAW wstawia go ponownie.{}", name_, count,
-            labelled ? " Wartości atrybutów zmienisz w panelu Właściwości." : ""
-        ));
-        markFinished();
-    }
-
-    void finish(ToolHost& host) override {
-        if (stage_ == Stage::Confirm) {
-            askName(host); // the offered "Nie"
-        } else {
-            Tool::finish(host);
-        }
-    }
-
-private:
-    enum class Stage { Name, Confirm, Base };
-
-    void askName(ToolHost& host) {
-        stage_ = Stage::Name;
-        host.prompt(std::format("BLOK Podaj nazwę bloku (obiektów: {}):", ids_.size()));
-    }
-
-    void askBase(ToolHost& host) {
-        stage_ = Stage::Base;
-        host.prompt("BLOK Określ punkt bazowy:");
-    }
-
-    [[nodiscard]] model::BlockPtr definition(const model::Document& document, const geo::Vec2& base) const {
-        std::vector<model::Entity> entities;
-        for (const auto id : ids_) {
-            if (const auto* entity = document.findEntity(id)) {
-                entities.push_back(*entity);
-            }
-        }
-        return model::makeBlock(name_, base, std::move(entities));
-    }
-
-    Stage stage_{Stage::Name};
-    std::vector<model::EntityId> ids_;
-    std::string name_;
-};
 
 class InsertBlockTool final : public Tool {
 public:
@@ -372,9 +251,11 @@ private:
         if (!block) {
             return std::nullopt;
         }
-        const double scale = source ? source->scale : 1.0;
+        const double scale = source ? source->scale : model::insertScale(*block, document.units());
+        const double scaleX = chosen_.insertScaleX * scale;
+        const double scaleY = chosen_.insertScaleY * scale;
         return model::Insert{
-            std::move(block), point, chosen_.insertScaleX * scale, chosen_.insertScaleY * scale,
+            block, point, scaleX, block->traits.uniformScale ? std::copysign(scaleX, scaleY) : scaleY,
             geo::Angle::fromDegrees(chosen_.insertRotation).normalizedTwoPi(), {}
         };
     }
@@ -388,10 +269,7 @@ private:
 
 } // namespace
 
-std::unique_ptr<Tool> makeBlockTool(ToolKind kind) {
-    if (kind == ToolKind::MakeBlock) {
-        return std::make_unique<MakeBlockTool>();
-    }
+std::unique_ptr<Tool> makeInsertBlockTool() {
     return std::make_unique<InsertBlockTool>();
 }
 

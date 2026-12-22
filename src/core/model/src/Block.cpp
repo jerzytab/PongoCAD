@@ -269,10 +269,15 @@ void setAttributeValue(Insert& insert, std::string_view tag, std::string value) 
     }
 }
 
-BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Entity> entities) {
+double insertScale(const BlockDefinition& block, const DrawingUnits& drawing) noexcept {
+    return insertScale(DrawingUnits{.insertUnit = block.traits.insertUnit}, drawing);
+}
+
+BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Entity> entities, BlockTraits traits) {
     auto block = std::make_shared<BlockDefinition>();
     block->name = std::move(name);
     block->base = base;
+    block->traits = std::move(traits);
     block->entities = std::move(entities);
     std::uint64_t id = 1;
     for (auto& entity : block->entities) {
@@ -386,7 +391,7 @@ std::vector<Entity> explodeEntity(const Entity& entity) {
         }
         return out;
     }
-    if (!insert->block) {
+    if (!insert->block || !insert->block->traits.explodable) {
         return out;
     }
     const auto add = [&](const Entity& part) {

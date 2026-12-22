@@ -23,12 +23,13 @@ namespace microcad::tools::detail {
 [[nodiscard]] std::unique_ptr<Tool> makeTableTool();
 [[nodiscard]] std::unique_ptr<Tool> makeDimensionTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeHatchTool(ToolKind kind);
-[[nodiscard]] std::unique_ptr<Tool> makeBlockTool(ToolKind kind);
+[[nodiscard]] std::unique_ptr<Tool> makeInsertBlockTool();
 [[nodiscard]] std::unique_ptr<Tool> makeSheetViewTool();
 [[nodiscard]] std::unique_ptr<Tool> makeRegionTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeRevisionCloudTool();
 [[nodiscard]] std::unique_ptr<Tool> makeBoundaryTool();
 [[nodiscard]] std::unique_ptr<Tool> makePickDirectionTool();
+[[nodiscard]] std::unique_ptr<Tool> makePickTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeInquiryTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeDivideTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeMeasureGeometryTool();

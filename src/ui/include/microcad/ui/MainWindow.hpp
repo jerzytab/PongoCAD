@@ -8,6 +8,7 @@
 #include <microcad/tools/Tool.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/DocumentFile.hpp>
+#include <microcad/ui/MakeBlockDialog.hpp>
 #include <microcad/ui/Viewport.hpp>
 
 #include <QList>
@@ -222,6 +223,12 @@ private:
     void editSelectedBlock();
     /// Opens the contents of a block in place of the drawing.
     void editBlock(std::string name);
+    /// BLOK. A draft brings the dialog back after picking in the drawing.
+    void openMakeBlockDialog(const std::optional<BlockForm>& draft = std::nullopt);
+    /// Asks in the drawing for what the form leaves to it, then makes the block.
+    void makeBlock(BlockForm form);
+    void pickForBlock(tools::ToolKind kind, BlockForm form, bool accepted);
+    void blockPickEnded(tools::ToolKind kind);
     [[nodiscard]] bool isBlockEditModified() const noexcept;
     /// Puts the contents into the drawing and stays in the editor.
     bool applyBlockEdit();
@@ -383,6 +390,11 @@ private:
     QDialog* listingWindow_{nullptr};
     core::geometry::Vec2 cursorWorld_{};
     std::optional<core::model::DrawingUnits> unitsDraft_{}; ///< while a direction is picked for it
+    struct BlockDraft {
+        BlockForm form;
+        bool accepted{false}; ///< OK was pressed: no dialog after the picking
+    };
+    std::optional<BlockDraft> blockDraft_{};
     QToolButton* appLogoButton_{nullptr};
     QToolButton* helpDropdownButton_{nullptr};
     QLineEdit* searchEdit_{nullptr};

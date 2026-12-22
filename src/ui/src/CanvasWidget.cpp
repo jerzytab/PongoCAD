@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstdint>
 #include <ranges>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -482,11 +483,16 @@ void CanvasWidget::explodeSelection() {
 
     std::vector<core::model::EntityId> toRemove;
     std::vector<core::commands::AddEntitiesCommand::NewEntitySpec> toAdd;
+    std::set<std::string> whole; // blocks that refuse
 
     for (const auto id : selection_.ids()) {
         const auto* entity = document_->findEntity(id);
         if (!entity) {
             continue;
+        }
+        if (const auto* insert = std::get_if<core::model::Insert>(&entity->geometry);
+            insert != nullptr && insert->block && !insert->block->traits.explodable) {
+            whole.insert(insert->block->name);
         }
         auto parts = core::model::explodeEntity(*entity);
         if (!parts.empty()) {
@@ -497,6 +503,9 @@ void CanvasWidget::explodeSelection() {
         }
     }
 
+    for (const auto& name : whole) {
+        emit consoleMessageRequested(QStringLiteral("ROZBIJ Blok „%1” nie pozwala na rozbicie.").arg(QString::fromStdString(name)));
+    }
     if (toRemove.empty()) {
         emit consoleMessageRequested(
             QStringLiteral("ROZBIJ Żaden z wybranych obiektów nie może zostać rozbity.")

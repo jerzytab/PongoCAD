@@ -54,14 +54,6 @@ TEST_CASE("RZUTNIA fills the sheet on request and needs a layout", "[tools][layo
     CHECK(host.doc.entityCount() == 2);
 }
 
-TEST_CASE("BLOK leaves sheet views out", "[tools][layout][block]") {
-    FakeHost host;
-    openSheet(host);
-    host.selected = {host.doc.addEntity(model::SheetView{})};
-    CHECK(started(ToolKind::MakeBlock, host)->isFinished());
-    CHECK(host.doc.blocks().empty());
-}
-
 TEST_CASE("The scale of a sheet view is edited as a ratio", "[tools][layout][properties]") {
     FakeHost host;
     openSheet(host);

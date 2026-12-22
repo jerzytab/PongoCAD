@@ -23,7 +23,7 @@ std::unique_ptr<Command> editBlocks(
     for (auto& block : blocks) {
         auto contents = block->entities;
         if (edit(contents)) {
-            block = model::makeBlock(block->name, block->base, std::move(contents));
+            block = model::makeBlock(block->name, block->base, std::move(contents), block->traits);
             changed = true;
         }
     }

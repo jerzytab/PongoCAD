@@ -70,7 +70,7 @@ private:
         for (auto& entity : entities) {
             match(entity);
         }
-        auto result = model::makeBlock(block->name, block->base, std::move(entities));
+        auto result = model::makeBlock(block->name, block->base, std::move(entities), block->traits);
         blocks_.emplace(block.get(), result);
         return result;
     }

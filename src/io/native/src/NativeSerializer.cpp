@@ -495,7 +495,14 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
     for (const auto& entity : block.entities) {
         entities.append(entityObject(document, entity));
     }
-    return {{"name", qstr(block.name)}, {"base", point(block.base)}, {"entities", entities}};
+    QJsonObject object{{"name", qstr(block.name)}, {"base", point(block.base)}, {"entities", entities}};
+    if (const auto& traits = block.traits; traits != model::BlockTraits{}) {
+        object.insert("description", qstr(traits.description));
+        object.insert("unit", traits.insertUnit);
+        object.insert("uniform_scale", traits.uniformScale);
+        object.insert("explodable", traits.explodable);
+    }
+    return object;
 }
 
 QJsonObject layerObject(const model::Document& document, const model::Layer& layer) {
@@ -1829,7 +1836,15 @@ Result<model::Document> readDocument(const QJsonObject& root) {
         auto contents = readEntities(object.value(QLatin1String{"entities"}).toArray(), where + ".entities");
         if (!base) return std::unexpected{base.error()};
         if (!contents) return std::unexpected{contents.error()};
-        if (document.findBlock(name) || !document.defineBlock(model::makeBlock(name, *base, std::move(*contents)))) {
+        model::BlockTraits traits;
+        traits.description = object.value(QLatin1String{"description"}).toString().toStdString();
+        traits.insertUnit = object.value(QLatin1String{"unit"}).toInt();
+        traits.uniformScale = object.value(QLatin1String{"uniform_scale"}).toBool();
+        traits.explodable = object.value(QLatin1String{"explodable"}).toBool(true);
+        if (!model::DrawingUnits{.insertUnit = traits.insertUnit}.isValid()) {
+            return fail(QStringLiteral("%1: nieznana jednostka bloku").arg(where));
+        }
+        if (document.findBlock(name) || !document.defineBlock(model::makeBlock(name, *base, std::move(*contents), std::move(traits)))) {
             return fail(QStringLiteral("%1: niepoprawna definicja bloku").arg(where));
         }
     }
@@ -1933,6 +1948,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     look(document.entities());
     for (const auto& block : document.blocks()) {
         look(block->entities);
+        if (block->traits != model::BlockTraits{}) {
+            needed = std::max(needed, 26U);
+        }
     }
     if (!document.layerStates().empty()) {
         needed = std::max(needed, 21U);

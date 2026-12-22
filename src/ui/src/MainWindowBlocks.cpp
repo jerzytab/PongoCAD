@@ -127,6 +127,110 @@ void MainWindow::showBlockEditBar() {
     }
 }
 
+void MainWindow::openMakeBlockDialog(const std::optional<BlockForm>& draft) {
+    if (!canvasWidget_) {
+        return;
+    }
+    BlockForm form;
+    if (draft) {
+        form = *draft;
+    } else {
+        if (canvasWidget_->activeDrawTool() != ActiveDrawTool::None) {
+            canvasWidget_->cancelActiveTool();
+        }
+        const auto selected = canvasWidget_->selectedEntityIds();
+        form.request.objects.assign(selected.begin(), selected.end());
+        form.request.traits.insertUnit = document_.units().insertUnit;
+    }
+    MakeBlockDialog dialog{
+        document_, std::move(form),
+        [this](const core::model::BlockPtr& block, const QSize& size) {
+            return canvasWidget_->blockPreview(block, size, devicePixelRatioF());
+        },
+        blockEdit_.has_value(), this
+    };
+    switch (dialog.exec()) {
+        case MakeBlockDialog::kPickPoint:
+            pickForBlock(tools::ToolKind::PickPoint, dialog.form(), false);
+            break;
+        case MakeBlockDialog::kPickObjects:
+            pickForBlock(tools::ToolKind::PickObjects, dialog.form(), false);
+            break;
+        case QDialog::Accepted:
+            makeBlock(dialog.form());
+            break;
+        default:
+            break;
+    }
+}
+
+void MainWindow::pickForBlock(tools::ToolKind kind, BlockForm form, bool accepted) {
+    auto& settings = canvasWidget_->toolSettings();
+    settings.pickedPoint.reset();
+    settings.objectsPicked = false;
+    settings.pickPrompt = "BLOK Określ punkt bazowy:";
+    blockDraft_ = BlockDraft{std::move(form), accepted};
+    if (kind == tools::ToolKind::PickObjects) {
+        canvasWidget_->clearSelection();
+    }
+    canvasWidget_->startDrawTool(kind);
+}
+
+void MainWindow::blockPickEnded(tools::ToolKind kind) {
+    const bool point = kind == tools::ToolKind::PickPoint;
+    if (!blockDraft_ || (!point && kind != tools::ToolKind::PickObjects)) {
+        return;
+    }
+    auto [form, accepted] = *std::exchange(blockDraft_, std::nullopt);
+    const auto& settings = canvasWidget_->toolSettings();
+    const bool picked = point ? settings.pickedPoint.has_value() : settings.objectsPicked;
+    if (picked && point) {
+        form.request.base = *settings.pickedPoint;
+        form.pickBase = form.pickBase && !accepted;
+    } else if (picked) {
+        const auto selected = canvasWidget_->selectedEntityIds();
+        form.request.objects.assign(selected.begin(), selected.end());
+        form.pickObjects = form.pickObjects && !accepted;
+    }
+    if (accepted && !picked) {
+        appendHistory(QStringLiteral("BLOK Przerwano, blok nie powstał."));
+        return;
+    }
+    // Not from within the click that ended the tool.
+    QMetaObject::invokeMethod(this, [this, form, accepted] {
+        if (accepted) {
+            makeBlock(form);
+        } else {
+            openMakeBlockDialog(form);
+        }
+    }, Qt::QueuedConnection);
+}
+
+void MainWindow::makeBlock(BlockForm form) {
+    if (form.pickBase || form.pickObjects) {
+        pickForBlock(form.pickBase ? tools::ToolKind::PickPoint : tools::ToolKind::PickObjects, std::move(form), true);
+        return;
+    }
+    auto change = core::commands::makeBlockCommand(document_, form.request);
+    if (!change) {
+        appendHistory(QStringLiteral("BLOK %1").arg(QString::fromStdString(change.error())));
+        return;
+    }
+    undoStack_.executeAndPush(std::move(*change), document_);
+    canvasWidget_->toolSettings().insertBlock = form.request.name;
+    canvasWidget_->clearSelection();
+    const auto block = document_.findBlock(form.request.name);
+    appendHistory(QStringLiteral("BLOK Utworzono blok „%1” (obiektów: %2). WSTAW wstawia go ponownie.%3")
+                      .arg(QString::fromStdString(form.request.name))
+                      .arg(block->entities.size())
+                      .arg(core::model::attributesOf(*block).empty()
+                               ? QString{}
+                               : QStringLiteral(" Wartości atrybutów zmienisz w panelu Właściwości.")));
+    if (form.openEditor) {
+        editBlock(form.request.name);
+    }
+}
+
 void MainWindow::editBlock(std::string name) {
     if (blockEdit_) {
         appendHistory(QStringLiteral("EDYTORBLOKU Najpierw zamknij edycję bloku „%1”.").arg(QString::fromStdString(blockEdit_->name)));

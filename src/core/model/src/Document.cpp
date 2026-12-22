@@ -1248,7 +1248,7 @@ void Document::changeEveryGeometry(Visit visit) {
         for (auto& entity : entities) {
             visit(entity.geometry);
         }
-        block = makeBlock(block->name, block->base, std::move(entities));
+        block = makeBlock(block->name, block->base, std::move(entities), block->traits);
     }
 }
 
@@ -1469,7 +1469,7 @@ bool Document::renameBlock(std::string_view name, std::string newName) {
     if (const auto other = findBlock(newName); other && other != block) {
         return false;
     }
-    const auto renamed = makeBlock(std::move(newName), block->base, block->entities);
+    const auto renamed = makeBlock(std::move(newName), block->base, block->entities, block->traits);
     // The table is matched by name, so first every insert gets the new one.
     const auto rename = [&](Entity& entity) {
         auto* insert = std::get_if<Insert>(&entity.geometry);
@@ -1487,7 +1487,7 @@ bool Document::renameBlock(std::string_view name, std::string newName) {
         }
         auto entities = entry->entities;
         if (std::ranges::count_if(entities, rename) > 0) {
-            entry = makeBlock(entry->name, entry->base, std::move(entities));
+            entry = makeBlock(entry->name, entry->base, std::move(entities), entry->traits);
         }
     }
     for (auto& entity : entities_) {
@@ -1538,7 +1538,7 @@ BlockPtr Document::matched(const BlockDefinition& block) {
     for (auto& entity : entities) {
         matchStyles(entity.geometry);
     }
-    return makeBlock(block.name, block.base, std::move(entities));
+    return makeBlock(block.name, block.base, std::move(entities), block.traits);
 }
 
 void Document::restyleInserts() {

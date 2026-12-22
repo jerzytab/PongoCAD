@@ -42,9 +42,10 @@ enum class ToolKind {
     UniteRegions,     ///< SUMA
     SubtractRegions,  ///< RÓŻNICA
     IntersectRegions, ///< ILOCZYN
-    MakeBlock,      ///< BLOK: the selection becomes a block
     InsertBlock,    ///< WSTAW
     PickDirection,  ///< two points for the zero direction of JEDN
+    PickPoint,      ///< a point for a dialog
+    PickObjects,    ///< a selection for a dialog
     Distance,         ///< ODLEG
     Area,             ///< POLE
     MeasureRadius,    ///< ZMIERZPROMIEŃ
@@ -147,6 +148,9 @@ struct ToolSettings {
     double insertRotation{0.0}; ///< degrees
     std::optional<InsertSource> insertSource; ///< in place of insertBlock
     std::optional<double> pickedDirection; ///< by PickDirection; radians
+    std::string pickPrompt;                ///< what PickPoint asks
+    std::optional<core::geometry::Vec2> pickedPoint; ///< by PickPoint
+    bool objectsPicked{false};             ///< PickObjects was not given up
     std::string listing;       ///< what LISTA found last
     LayerIsolation layerIsolation{};
     int arrayColumns{4};

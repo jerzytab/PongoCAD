@@ -180,6 +180,9 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeDivideTool(kind);
         case ToolKind::PickDirection:
             return detail::makePickDirectionTool();
+        case ToolKind::PickPoint:
+        case ToolKind::PickObjects:
+            return detail::makePickTool(kind);
         case ToolKind::Boundary:
             return detail::makeBoundaryTool();
         case ToolKind::MakeRegion:
@@ -209,9 +212,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeHatchTool(kind);
         case ToolKind::SheetView:
             return detail::makeSheetViewTool();
-        case ToolKind::MakeBlock:
         case ToolKind::InsertBlock:
-            return detail::makeBlockTool(kind);
+            return detail::makeInsertBlockTool();
         case ToolKind::Dimension:
         case ToolKind::DimLinear:
         case ToolKind::DimAligned:

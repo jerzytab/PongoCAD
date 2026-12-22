@@ -319,9 +319,21 @@ std::vector<GeometryProperty<model::Insert>> insertProperties() {
         {"position.y", "Położenie Y", PropertyKind::Number, [](const I& i) { return i.position.y; },
          [](I& i, double v) { i.position.y = v; return true; }},
         {"scale.x", "Skala X", PropertyKind::Factor, [](const I& i) { return i.scaleX; },
-         [allowed](I& i, double v) { i.scaleX = v; return allowed(v); }},
+         [allowed](I& i, double v) {
+             i.scaleX = v;
+             if (i.block && i.block->traits.uniformScale) {
+                 i.scaleY = std::copysign(v, i.scaleY);
+             }
+             return allowed(v);
+         }},
         {"scale.y", "Skala Y", PropertyKind::Factor, [](const I& i) { return i.scaleY; },
-         [allowed](I& i, double v) { i.scaleY = v; return allowed(v); }},
+         [allowed](I& i, double v) {
+             i.scaleY = v;
+             if (i.block && i.block->traits.uniformScale) {
+                 i.scaleX = std::copysign(v, i.scaleX);
+             }
+             return allowed(v);
+         }},
         {"rotation", "Obrót", PropertyKind::Turn,
          [](const I& i) { return i.rotation.normalizedTwoPi().degrees(); },
          [](I& i, double v) { i.rotation = geo::Angle::fromDegrees(v); return true; }},

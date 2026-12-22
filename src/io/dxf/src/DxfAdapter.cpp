@@ -291,13 +291,43 @@ struct RawLayout {
     bool monochrome{false};
 };
 
+struct RawBlockRecord {
+    std::string handle;
+    std::string name;
+    model::BlockTraits traits{}; ///< without the description
+};
+
+/// "^J" stands for a new line and "^ " for "^".
+std::string blockDescriptionOf(std::string_view raw) {
+    std::string out;
+    for (std::size_t i = 0; i < raw.size(); ++i) {
+        const char next = raw[i] == '^' && i + 1 < raw.size() ? raw[i + 1] : '\0';
+        if (next == 'J' || next == 'M' || next == ' ') {
+            out += next == ' ' ? "^" : next == 'J' ? "\n" : "";
+            ++i;
+        } else {
+            out += raw[i];
+        }
+    }
+    return out;
+}
+
+std::string rawBlockDescription(std::string_view text) {
+    std::string out;
+    for (const char c : text) {
+        out += c == '\n' ? "^J" : c == '^' ? "^ " : c == '\r' ? "" : std::string(1, c);
+    }
+    return out;
+}
+
 struct RawFile {
     std::vector<RawHatch> hatches; ///< in file order
     std::vector<Multileader> multileaders;
     std::vector<geo::Region> regions;
     std::vector<RawViewport> viewports; ///< in file order
     std::vector<RawLayout> layouts;
-    std::vector<std::pair<std::string, std::string>> blockRecords; ///< handle, name
+    std::vector<RawBlockRecord> blockRecords;
+    std::vector<std::pair<std::string, std::string>> blockDescriptions; ///< name, text
     std::vector<RawLayerState> layerStates;
     /// From SORTENTSTABLE objects: the handles that objects are sorted by,
     /// under their own, and the block records whose objects have them.
@@ -1296,9 +1326,9 @@ private:
         };
         std::ranges::stable_sort(raw_.layouts, {}, &RawLayout::order);
         for (const auto& raw : raw_.layouts) {
-            const auto record = std::ranges::find(raw_.blockRecords, raw.block, &std::pair<std::string, std::string>::first);
+            const auto record = std::ranges::find(raw_.blockRecords, raw.block, &RawBlockRecord::handle);
             if (record != raw_.blockRecords.end()) {
-                define(record->second, &raw);
+                define(record->name, &raw);
             }
         }
         for (std::size_t i = 0; i < entities_.size(); ++i) { // files without LAYOUT objects
@@ -1332,7 +1362,19 @@ private:
             });
             entities.back().ordered = pending.ordered;
         }
-        return doc.defineBlock(model::makeBlock(it->name, it->base, std::move(entities)));
+        return doc.defineBlock(model::makeBlock(it->name, it->base, std::move(entities), traitsOf(it->name)));
+    }
+
+    [[nodiscard]] model::BlockTraits traitsOf(const std::string& name) const {
+        model::BlockTraits out;
+        if (const auto record = std::ranges::find(raw_.blockRecords, name, &RawBlockRecord::name); record != raw_.blockRecords.end()) {
+            out = record->traits;
+        }
+        const auto told = std::ranges::find(raw_.blockDescriptions, name, &std::pair<std::string, std::string>::first);
+        if (told != raw_.blockDescriptions.end()) {
+            out.description = told->second;
+        }
+        return out;
     }
 
     static model::LinetypeId linetypeId(const model::Document& doc, const std::string& name) {
@@ -1736,7 +1778,7 @@ private:
                 entities[at[i]] = std::move(sorted[i]);
             }
         };
-        for (const auto& [handle, name] : raw_.blockRecords) {
+        for (const auto& [handle, name, traits] : raw_.blockRecords) {
             if (!std::ranges::contains(raw_.sortedRecords, handle)) {
                 continue;
             }
@@ -2008,10 +2050,21 @@ RawFile rawFileOf(const std::string& dxf) {
             subclass = value;
         } else if (record == "BLOCK_RECORD") {
             if (code == "5") {
-                file.blockRecords.back().first = value;
+                file.blockRecords.back().handle = value;
             } else if (code == "2") {
-                file.blockRecords.back().second = value;
+                file.blockRecords.back().name = value;
+            } else if (code == "70") {
+                const model::DrawingUnits units{.insertUnit = static_cast<int>(numberOf(value))};
+                file.blockRecords.back().traits.insertUnit = units.isValid() ? units.insertUnit : 0;
+            } else if (code == "280") {
+                file.blockRecords.back().traits.explodable = value != "0";
+            } else if (code == "281") {
+                file.blockRecords.back().traits.uniformScale = value == "1";
             }
+        } else if (record == "BLOCK" && code == "2") {
+            file.blockDescriptions.emplace_back(value, std::string{});
+        } else if (record == "BLOCK" && code == "4" && !file.blockDescriptions.empty()) {
+            file.blockDescriptions.back().second = blockDescriptionOf(value);
         } else if (record == "SORTENTSTABLE" && subclass == "AcDbSortentsTable") {
             if (code == "330") {
                 file.sortedRecords.emplace_back(value);
@@ -3159,6 +3212,7 @@ void completeFile(
     std::vector<NameAndHandle> linetypeHandles;
     std::string_view tableName;
     std::string_view layerTable; // its handle
+    model::BlockPtr block; // of a BLOCK or its record
     const std::uint64_t firstStateHandle = firstLayoutHandle + (layouts.empty() ? 0 : layouts.size() + 2);
     while (at < content.size()) {
         const auto codeLine = nextLine();
@@ -3168,6 +3222,9 @@ void completeFile(
         if (record == "SECTION" && code == "2") {
             section = value;
         }
+        if ((record == "BLOCK_RECORD" || record == "BLOCK") && code == "2") {
+            block = document.findBlock(value);
+        }
         if (code == "0") {
             if (record == "STYLE") {
                 const auto* style = document.findTextStyle(styleName);
@@ -3176,6 +3233,10 @@ void completeFile(
                     out += std::format("1001\nACAD\n1000\n{}\n1071\n34\n", style->font);
                 }
             }
+            if (record == "BLOCK" && block && !block->traits.description.empty()) {
+                out += "  4\n" + rawBlockDescription(block->traits.description) + '\n';
+            }
+            block = nullptr;
             if (record == "HATCH" && hatch <= hatches.size() && hatches[hatch - 1]->gradient) {
                 out += hatchGradientGroups(*hatches[hatch - 1]);
             }
@@ -3265,6 +3326,11 @@ void completeFile(
             }
         } else if (record == "BLOCK_RECORD" && code == "5") {
             recordHandle = value;
+        } else if (record == "BLOCK_RECORD" && block && (code == "70" || code == "280" || code == "281")) {
+            const auto& traits = block->traits;
+            out += codeLine;
+            out += std::format("{:6}\n", code == "70" ? traits.insertUnit : (code == "280" ? traits.explodable : traits.uniformScale) ? 1 : 0);
+            continue;
         } else if (record == "BLOCK_RECORD" && code == "2" && !layouts.empty()) {
             const auto isSheet = [&](std::size_t i) { return value == (i == 0 ? "*Model_Space" : sheetBlock(i - 1)); };
             for (std::size_t i = 0; i < layoutRecords.size(); ++i) {

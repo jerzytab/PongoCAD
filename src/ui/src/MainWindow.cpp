@@ -1231,7 +1231,7 @@ void MainWindow::registerCommandHandlers() {
     on("SUMA", tool(ActiveDrawTool::UniteRegions));
     on("RÓŻNICA", tool(ActiveDrawTool::SubtractRegions));
     on("ILOCZYN", tool(ActiveDrawTool::IntersectRegions));
-    on("BLOK", tool(ActiveDrawTool::MakeBlock));
+    on("BLOK", [this] { openMakeBlockDialog(); });
     on("WSTAW", [this] { startInsertingBlock(); });
     on("TABELA", [this] { startInsertingTable(); });
     on("TABEDYCJA", [this] { editSelectedTable(); });
@@ -1417,6 +1417,7 @@ void MainWindow::setupPropertiesPanel() {
                 showListing(QString::fromStdString(canvasWidget_->toolSettings().listing));
                 return;
             }
+            blockPickEnded(kind);
             if (kind != tools::ToolKind::PickDirection || !unitsDraft_) {
                 return;
             }

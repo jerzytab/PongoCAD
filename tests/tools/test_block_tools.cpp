@@ -1,5 +1,6 @@
 #include "fake_host.hpp"
 
+#include <microcad/core/commands/BlockCommands.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/tools/EntityProperties.hpp>
@@ -7,74 +8,61 @@
 
 #include <array>
 
+namespace core = microcad::core;
 using namespace microcad::test;
 using model::Insert;
 
 namespace {
 
-/// Two lines selected, in the reverse of the draw order.
-void selectCross(FakeHost& host) {
-    const auto a = host.doc.addEntity(geo::LineSegment{{0.0, 5.0}, {10.0, 5.0}});
-    const auto b = host.doc.addEntity(geo::LineSegment{{5.0, 0.0}, {5.0, 10.0}});
-    host.selected = {b, a};
-}
-
+/// Two lines made into a block in their place.
 void makeCross(FakeHost& host, const char* name) {
-    selectCross(host);
-    auto tool = started(ToolKind::MakeBlock, host);
-    tool->onText(host, name);
-    tool->onPoint(host, {5.0, 5.0});
-    REQUIRE(tool->isFinished());
+    core::commands::BlockRequest request;
+    request.name = name;
+    request.base = {5.0, 5.0};
+    request.objects = {
+        host.doc.addEntity(geo::LineSegment{{0.0, 5.0}, {10.0, 5.0}}), host.doc.addEntity(geo::LineSegment{{5.0, 0.0}, {5.0, 10.0}})
+    };
+    auto change = core::commands::makeBlockCommand(host.doc, request);
+    REQUIRE(change);
+    host.execute(std::move(*change));
 }
 
 } // namespace
 
-TEST_CASE("BLOK turns the selection into a block in its place", "[tools][block]") {
+TEST_CASE("Points and objects are picked for a dialog", "[tools][block]") {
     FakeHost host;
-    makeCross(host, "  Krzyżyk ");
-    REQUIRE(host.doc.entityCount() == 1);
-    const auto& insert = geometryOf<Insert>(host.doc.entities()[0]);
-    CHECK(insert.blockName() == "Krzyżyk");
-    CHECK(insert.position.distanceTo({5.0, 5.0}) < 1e-12);
-    CHECK(geo::isClose(insert.boundingBox().max.x, 10.0));
-    CHECK(insert.block->entities.size() == 2);
-    CHECK(std::get<geo::LineSegment>(insert.block->entities[0].geometry).start.y == 5.0);
-    CHECK(host.selected.empty());
+    host.toolSettings.pickedPoint = geo::Vec2{1.0, 1.0};
+    auto point = started(ToolKind::PickPoint, host);
+    CHECK_FALSE(host.toolSettings.pickedPoint);
+    point->onPoint(host, {3.0, 4.0});
+    CHECK(point->isFinished());
+    REQUIRE(host.toolSettings.pickedPoint);
+    CHECK(host.toolSettings.pickedPoint->distanceTo({3.0, 4.0}) < 1e-12);
 
-    host.undo.undo(host.doc);
-    CHECK(host.doc.entityCount() == 2);
-    CHECK(host.doc.blocks().empty());
-    host.undo.redo(host.doc);
-    CHECK(host.doc.entityCount() == 1);
-    CHECK(host.doc.blocks().size() == 1);
+    host.selected = {host.doc.addEntity(geo::Circle{{0.0, 0.0}, 1.0})};
+    CHECK(microcad::tools::makeTool(ToolKind::PickObjects)->requiresSelection());
+    CHECK(started(ToolKind::PickObjects, host)->isFinished());
+    CHECK(host.toolSettings.objectsPicked);
 }
 
-TEST_CASE("BLOK asks before changing a block and refuses bad names", "[tools][block]") {
+TEST_CASE("WSTAW keeps to the unit and the uniform scale of a block", "[tools][block]") {
     FakeHost host;
-    makeCross(host, "Znak");
-    host.selected = {host.doc.addEntity(geo::Circle{{100.0, 0.0}, 3.0})};
-    auto tool = started(ToolKind::MakeBlock, host);
-    tool->onText(host, "zły/znak");
-    CHECK(tool->wantsText());
-    tool->onText(host, "ZNAK");
-    CHECK_FALSE(tool->wantsText());
-    CHECK_FALSE(tool->acquiresPoints());
-    CHECK(tool->onKeyword(host, "N"));
-    CHECK(tool->wantsText());
-    tool->onText(host, "ZNAK");
-    CHECK(tool->onKeyword(host, "T"));
-    tool->onPoint(host, {100.0, 0.0});
-    CHECK(host.doc.blocks().size() == 1);
-    REQUIRE(host.doc.entityCount() == 2);
-    CHECK(geo::isClose(host.doc.entities()[0].boundingBox().max.x, 8.0)); // now a circle too
+    auto units = host.doc.units();
+    units.insertUnit = 6; // metres
+    host.doc.setUnits(units);
+    REQUIRE(host.doc.defineBlock(model::makeBlock("Sruba", {}, {}, {.description = {}, .insertUnit = 4, .uniformScale = true})));
+    host.toolSettings.insertBlock = "Sruba";
+    host.toolSettings.insertScaleX = 2.0;
+    host.toolSettings.insertScaleY = -3.0;
+    auto tool = started(ToolKind::InsertBlock, host);
+    tool->onPoint(host, {0.0, 0.0});
+    REQUIRE(host.doc.entityCount() == 1);
+    const auto id = host.doc.entities()[0].id;
+    CHECK(geo::isClose(geometryOf<Insert>(host.doc.entities()[0]).scaleX, 0.002));
+    CHECK(geo::isClose(geometryOf<Insert>(host.doc.entities()[0]).scaleY, -0.002));
 
-    // The insert itself cannot become part of its own block.
-    host.selected = {host.doc.entities()[0].id};
-    auto again = started(ToolKind::MakeBlock, host);
-    again->onText(host, "Znak");
-    CHECK(again->wantsText());
-    again->onText(host, "");
-    CHECK(again->isFinished());
+    host.execute(makePropertyChange(host.doc, std::array{id}, "scale.x", 5.0));
+    CHECK(geometryOf<Insert>(host.doc.entities()[0]).scaleY == -5.0);
 }
 
 TEST_CASE("WSTAW places a block with the scale and rotation asked for", "[tools][block]") {

@@ -126,3 +126,64 @@ TEST_CASE("Block names are checked", "[commands][block]") {
     CHECK_FALSE(model::isValidBlockName("a\\b"));
     CHECK_FALSE(model::isValidBlockName("a\"b"));
 }
+
+TEST_CASE("BLOK makes a block of the objects and does with them what was asked", "[commands][block]") {
+    using Objects = BlockRequest::Objects;
+    model::Document doc;
+    UndoStack undo;
+    BlockRequest request;
+    request.name = "Krzyzyk";
+    request.base = {5.0, 5.0};
+    const auto first = doc.addEntity(geo::LineSegment{{0.0, 5.0}, {10.0, 5.0}});
+    const auto second = doc.addEntity(geo::LineSegment{{5.0, 0.0}, {5.0, 10.0}});
+    request.objects = {second, first, model::EntityId{999}};
+    request.traits = {.description = "Dwie kreski", .insertUnit = 4, .uniformScale = true, .explodable = false};
+
+    const auto run = [&](Objects afterwards) {
+        request.afterwards = afterwards;
+        auto change = makeBlockCommand(doc, request);
+        REQUIRE(change);
+        undo.executeAndPush(std::move(*change), doc);
+        REQUIRE(doc.findBlock("Krzyzyk"));
+        CHECK(doc.findBlock("Krzyzyk")->traits == request.traits);
+        CHECK(doc.findBlock("Krzyzyk")->entities.size() == 2);
+    };
+    run(Objects::Keep);
+    CHECK(doc.entityCount() == 2);
+    undo.undo(doc);
+    CHECK(doc.blocks().empty());
+    run(Objects::Delete);
+    CHECK(doc.entityCount() == 0);
+    undo.undo(doc);
+    CHECK(doc.entityCount() == 2);
+    run(Objects::Convert);
+    REQUIRE(doc.entityCount() == 1);
+    const auto& insert = std::get<model::Insert>(doc.entities()[0].geometry);
+    CHECK(geo::areClose(insert.position, {5.0, 5.0}));
+    CHECK(geo::isClose(insert.boundingBox().max.x, 10.0));
+    // In the draw order, not in that of selecting.
+    CHECK(std::get<geo::LineSegment>(insert.block->entities[0].geometry).start.y == 5.0);
+    CHECK(model::explodeEntity(doc.entities()[0]).empty());
+
+    // What is said about a block outlives changes of its name and contents.
+    REQUIRE(doc.renameBlock("Krzyzyk", "Plus"));
+    CHECK(doc.findBlock("Plus")->traits == request.traits);
+    auto contents = blockContents(doc, *doc.findBlock("Plus"));
+    contents.addEntity(geo::Circle{{0.0, 0.0}, 1.0});
+    auto edited = applyBlockContents(doc, contents, "Plus");
+    REQUIRE(edited);
+    undo.executeAndPush(std::move(*edited), doc);
+    CHECK(doc.findBlock("Plus")->entities.size() == 3);
+    CHECK(doc.findBlock("Plus")->traits == request.traits);
+
+    // The insert cannot become part of its own block.
+    request.name = "Plus";
+    request.objects = {doc.entities()[0].id};
+    CHECK_FALSE(makeBlockCommand(doc, request));
+    request.name = "a/b";
+    CHECK_FALSE(makeBlockCommand(doc, request));
+    request.name = "Nowy";
+    CHECK(makeBlockCommand(doc, request));
+    request.objects = {doc.addEntity(model::SheetView{})};
+    CHECK_FALSE(makeBlockCommand(doc, request)); // stays on its sheet
+}

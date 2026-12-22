@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <utility>
 
 namespace microcad::core::commands {
@@ -134,6 +135,43 @@ std::unique_ptr<Command> removeBlocks(const model::Document& document, std::vect
     return std::make_unique<SetBlocksCommand>(std::move(blocks), "Usuwanie bloków");
 }
 
+std::vector<model::EntityId> blockableObjects(const model::Document& document, std::span<const model::EntityId> ids) {
+    std::vector<model::EntityId> out;
+    std::ranges::copy_if(ids, std::back_inserter(out), [&](model::EntityId id) {
+        const auto* entity = document.findEntity(id);
+        return entity != nullptr && !std::holds_alternative<model::SheetView>(entity->geometry);
+    });
+    return model::inDrawOrder(document, out);
+}
+
+std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const model::Document& document, const BlockRequest& request) {
+    if (!model::isValidBlockName(request.name)) {
+        return std::unexpected{"Nazwa nie może być pusta ani zawierać znaków < > / \\ \" : ; ? * | , = `"};
+    }
+    const auto ids = blockableObjects(document, request.objects);
+    if (ids.empty()) {
+        return std::unexpected{"Wybierz obiekty, z których ma powstać blok."};
+    }
+    std::vector<model::Entity> entities;
+    for (const auto id : ids) {
+        entities.push_back(*document.findEntity(id));
+    }
+    auto block = model::makeBlock(request.name, request.base, std::move(entities), request.traits);
+    if (!document.canDefineBlock(block)) {
+        return std::unexpected{"Blok \"" + request.name + "\" nie może zawierać samego siebie ani mieć tylu obiektów."};
+    }
+    auto change = std::make_unique<CompositeCommand>("BLOK");
+    change->add(std::make_unique<DefineBlockCommand>(block));
+    if (request.afterwards == BlockRequest::Objects::Convert) {
+        std::vector<AddEntitiesCommand::NewEntitySpec> insert(1);
+        insert.front().geometry = model::Insert{std::move(block), request.base, 1.0, 1.0, {}};
+        change->add(std::make_unique<ReplaceEntitiesCommand>(ids, std::move(insert), "BLOK"));
+    } else if (request.afterwards == BlockRequest::Objects::Delete) {
+        change->add(std::make_unique<RemoveEntitiesCommand>(ids, "BLOK"));
+    }
+    return change;
+}
+
 model::Document blockContents(const model::Document& drawing, const model::BlockDefinition& block) {
     auto result = drawing;
     result.clearEntities();
@@ -154,7 +192,8 @@ model::Document blockContents(const model::Document& drawing, const model::Block
 std::expected<std::unique_ptr<Command>, std::string> applyBlockContents(
     model::Document& drawing, const model::Document& contents, const std::string& name
 ) {
-    auto edited = model::makeBlock(name, {}, model::copiesInDrawOrder(contents));
+    const auto before = drawing.findBlock(name);
+    auto edited = model::makeBlock(name, {}, model::copiesInDrawOrder(contents), before ? before->traits : model::BlockTraits{});
     if (contents.findBlock(name) || !drawing.canDefineBlock(edited)) {
         return std::unexpected{"Blok \"" + name + "\" nie może zawierać samego siebie ani mieć tylu obiektów."};
     }
