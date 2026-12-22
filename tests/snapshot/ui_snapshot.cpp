@@ -21,6 +21,7 @@
 #include <microcad/ui/Plot.hpp>
 #include <microcad/ui/PlotDialog.hpp>
 #include <microcad/ui/LinetypeDialog.hpp>
+#include <microcad/ui/UnitsDialog.hpp>
 #include <microcad/ui/TextStyleDialog.hpp>
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/model/EditGeometry.hpp>
@@ -254,6 +255,19 @@ int main(int argc, char* argv[]) {
         && linetypeDialog.grab().save(out.filePath(QStringLiteral("linetypes.png")))
         && panel.grab().save(out.filePath(QStringLiteral("properties_line.png")));
     std::printf("linestyles.png: %s\ndialogs: %s\n", okStyles ? "ok" : "FAILED", okDialogs ? "ok" : "FAILED");
+    // JEDN set up as geodesists use it: grads, clockwise, from the North, metres.
+    const microcad::core::model::DrawingUnits geodetic{
+        .angle = microcad::core::model::AngleFormat::Grads, .anglePrecision = 0, .clockwise = true,
+        .zeroDirection = 90.0, .insertUnit = 6
+    };
+    microcad::ui::UnitsDialog unitsDialog{geodetic};
+    unitsDialog.show();
+    microcad::ui::ZeroDirectionDialog directionDialog{geodetic};
+    directionDialog.show();
+    settle();
+    const bool okUnits = unitsDialog.grab().save(out.filePath(QStringLiteral("units.png")))
+        && directionDialog.grab().save(out.filePath(QStringLiteral("units_direction.png")));
+    std::printf("units: %s\n", okUnits ? "ok" : "FAILED");
 
     // Stage 7c: a plate with every kind of dimension, tight ones included.
     microcad::core::model::Document dimDoc;
@@ -1108,5 +1122,5 @@ int main(int argc, char* argv[]) {
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okGradient && okOffset && okEndless && okBoundary && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okUnits && okDims && okHatches && okGradient && okOffset && okEndless && okBoundary && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
 }

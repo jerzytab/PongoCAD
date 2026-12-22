@@ -66,7 +66,7 @@ TEST_CASE("Native format names its format and schema version", "[io][native]") {
     const auto json = native::serialize(makeSampleDrawing());
 
     CHECK(json.find(R"("format": "microcad-drawing")") != std::string::npos);
-    CHECK(json.find(R"("schema_version": 17)") != std::string::npos);
+    CHECK(json.find(R"("schema_version": 18)") != std::string::npos);
 }
 
 TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
@@ -80,7 +80,7 @@ TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
     }
     SECTION("newer schema version") {
         const auto result = native::deserialize(
-            replaceFirst(valid, R"("schema_version": 17)", R"("schema_version": 99)")
+            replaceFirst(valid, R"("schema_version": 18)", R"("schema_version": 99)")
         );
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().message.find("99") != std::string::npos);
@@ -290,4 +290,19 @@ TEST_CASE("Native format: a drawing asks for no newer program than it needs", "[
     CHECK(has("16"));
     doc.addEntity(geo::ConstructionLine{{0.0, 0.0}, {1.0, 0.0}, true});
     CHECK(has("17"));
+}
+
+TEST_CASE("Native file: units of the drawing", "[io][native][units]") {
+    using namespace microcad::core::model;
+    Document doc;
+    const auto plain = native::serialize(doc);
+    CHECK_FALSE(plain.contains("\"units\"")); // older programs still open it
+    CHECK(native::deserialize(plain)->units() == DrawingUnits{});
+    const DrawingUnits units{LengthFormat::Fractional, 0, AngleFormat::Surveyors, 8, true, 90.0, 0};
+    doc.setUnits(units);
+    const auto bytes = native::serialize(doc);
+    CHECK(bytes.contains("\"schema_version\": 18"));
+    CHECK(native::deserialize(bytes)->units() == units);
+    CHECK_FALSE(native::deserialize(replaceFirst(bytes, "\"insert\": 0", "\"insert\": 77")).has_value());
+    CHECK_FALSE(native::deserialize(replaceFirst(bytes, "\"length_precision\": 0", "\"x\": 0")).has_value());
 }

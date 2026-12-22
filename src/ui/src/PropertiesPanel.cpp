@@ -6,6 +6,9 @@
 #include "LineStyleWidgets.hpp"
 #include "MainWindowShared.hpp"
 
+#include <microcad/core/geometry/Angle.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
@@ -29,12 +32,27 @@ QString formatNumber(double value) {
     return QString::number(value, 'f', 4);
 }
 
-/// Accepts both "12.5" and "12,5".
-std::optional<double> parseNumber(QString text) {
-    text = text.trimmed().replace(QLatin1Char(','), QLatin1Char('.'));
-    bool ok = false;
-    const double value = text.toDouble(&ok);
-    return ok ? std::optional{value} : std::nullopt;
+QString shown(const core::model::DrawingUnits& units, tools::PropertyKind kind, double value) {
+    const double radians = value * core::geometry::kPi / 180.0;
+    switch (kind) {
+        case tools::PropertyKind::Angle: return QString::fromStdString(core::model::formatDirection(units, radians));
+        case tools::PropertyKind::Turn: return QString::fromStdString(core::model::formatTurn(units, radians));
+        case tools::PropertyKind::Span: return QString::fromStdString(core::model::formatSpan(units, radians));
+        case tools::PropertyKind::Number: return QString::fromStdString(core::model::formatLength(units, value));
+        default: return formatNumber(value);
+    }
+}
+
+/// The opposite; accepts both "12.5" and "12,5".
+std::optional<double> parseShown(const core::model::DrawingUnits& units, tools::PropertyKind kind, QString typed) {
+    const auto text = typed.replace(QLatin1Char(','), QLatin1Char('.')).toStdString();
+    const auto degrees = [](double radians) { return radians * 180.0 / core::geometry::kPi; };
+    switch (kind) {
+        case tools::PropertyKind::Angle: return core::model::parseDirection(units, text).transform(degrees);
+        case tools::PropertyKind::Turn: return core::model::parseTurn(units, text).transform(degrees);
+        case tools::PropertyKind::Span: return core::model::parseSpan(units, text).transform(degrees);
+        default: return core::model::parseLength(units, text);
+    }
 }
 
 void addColorItems(QComboBox* combo) {
@@ -319,13 +337,13 @@ QWidget* PropertiesPanel::makeEditor(
             return box;
         }
         case tools::PropertyKind::Number:
+        case tools::PropertyKind::Factor:
+        case tools::PropertyKind::Turn:
+        case tools::PropertyKind::Span:
         case tools::PropertyKind::Angle: {
             QString text = kVaries;
             if (row.value) {
-                text = formatNumber(std::get<double>(*row.value));
-                if (row.kind == tools::PropertyKind::Angle) {
-                    text += QStringLiteral("°");
-                }
+                text = shown(document.units(), row.kind, std::get<double>(*row.value));
             }
             if (row.readOnly) {
                 auto* label = new QLabel{text, parent};
@@ -337,16 +355,16 @@ QWidget* PropertiesPanel::makeEditor(
             auto* edit = new QLineEdit{parent};
             edit->setObjectName(name);
             if (row.value) {
-                edit->setText(formatNumber(std::get<double>(*row.value)));
+                edit->setText(shown(document.units(), row.kind, std::get<double>(*row.value)));
             } else {
                 edit->setPlaceholderText(kVaries);
             }
-            connect(edit, &QLineEdit::editingFinished, edit, [edit, emitEdit] {
+            connect(edit, &QLineEdit::editingFinished, edit, [edit, emitEdit, units = document.units(), kind = row.kind] {
                 if (!edit->isModified()) {
                     return;
                 }
                 edit->setModified(false);
-                if (const auto value = parseNumber(edit->text())) {
+                if (const auto value = parseShown(units, kind, edit->text())) {
                     emitEdit(*value);
                 }
             });

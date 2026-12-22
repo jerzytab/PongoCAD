@@ -6,6 +6,7 @@
 #include <microcad/core/model/Entity.hpp>
 #include <microcad/core/model/Ids.hpp>
 #include <microcad/core/model/Layout.hpp>
+#include <microcad/core/model/Units.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -100,6 +101,11 @@ public:
 
     [[nodiscard]] const LineSettings& lineSettings() const noexcept;
     void setLineSettings(const LineSettings& settings) noexcept;
+
+    /// How numbers are shown and read; the objects do not depend on it.
+    [[nodiscard]] const DrawingUnits& units() const noexcept;
+    /// Ignores units that are not valid.
+    void setUnits(const DrawingUnits& units) noexcept;
 
     // Text styles, kept like the dimension styles below. A dimension style
     // has a copy of the text style it uses.
@@ -248,6 +254,7 @@ private:
     ColorRgb activeColor_{ColorRgb::fromByLayer()};
     std::vector<Linetype> linetypes_{};
     LineSettings lineSettings_{};
+    DrawingUnits units_{};
     TextStyles textStyles_{};
     TableStyles tableStyles_{};
     DimensionStyles dimensionStyles_{};

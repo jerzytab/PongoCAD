@@ -99,7 +99,7 @@ public:
         });
         addGuide(out, points_.front(), target);
         out.labels.push_back(
-            PreviewLabel{geo::midpoint(points_.front(), target), 10.0, -24.0, fixed(delta.length(), 4), true}
+            PreviewLabel{geo::midpoint(points_.front(), target), 10.0, -24.0, shownLength(document, delta.length()), true}
         );
         return out;
     }

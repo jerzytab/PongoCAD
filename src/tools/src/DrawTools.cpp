@@ -75,7 +75,7 @@ public:
     [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override { return lastPoint(); }
 
     [[nodiscard]] ToolPreview preview(
-        const core::model::Document& /*document*/,
+        const core::model::Document& document,
         std::span<const core::model::EntityId> /*selection*/,
         const geo::Vec2& target
     ) const override {
@@ -85,9 +85,11 @@ public:
             return out;
         }
         out.shapes.push_back(PreviewShape{geo::LineSegment{*last, target}, PreviewStyle::Rubber});
-        out.labels.push_back(PreviewLabel{geo::midpoint(*last, target), 10.0, -24.0, fixed(last->distanceTo(target), 4), true});
-        const double degrees = (target - *last).angle().normalizedTwoPi().degrees();
-        out.labels.push_back(PreviewLabel{target, 18.0, -24.0, fixed(degrees, 1) + "°", false});
+        out.labels.push_back(
+            PreviewLabel{geo::midpoint(*last, target), 10.0, -24.0, shownLength(document, last->distanceTo(target)), true}
+        );
+
+        out.labels.push_back(PreviewLabel{target, 18.0, -24.0, core::model::formatDirection(document.units(), (target - *last).angle().radians()), false});
         return out;
     }
 };
@@ -142,7 +144,7 @@ public:
     [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override { return lastPoint(); }
 
     [[nodiscard]] ToolPreview preview(
-        const core::model::Document& /*document*/,
+        const core::model::Document& document,
         std::span<const core::model::EntityId> /*selection*/,
         const geo::Vec2& target
     ) const override {
@@ -155,7 +157,9 @@ public:
             out.shapes.push_back(PreviewShape{geo::LineSegment{points_[i], points_[i + 1]}, PreviewStyle::Rubber});
         }
         out.shapes.push_back(PreviewShape{geo::LineSegment{*last, target}, PreviewStyle::Rubber});
-        out.labels.push_back(PreviewLabel{geo::midpoint(*last, target), 10.0, -24.0, fixed(last->distanceTo(target), 4), true});
+        out.labels.push_back(
+            PreviewLabel{geo::midpoint(*last, target), 10.0, -24.0, shownLength(document, last->distanceTo(target)), true}
+        );
         return out;
     }
 };
@@ -293,7 +297,7 @@ public:
     [[nodiscard]] bool treatsPairAsRelative() const noexcept override { return !points_.empty(); }
 
     [[nodiscard]] ToolPreview preview(
-        const core::model::Document& /*document*/,
+        const core::model::Document& document,
         std::span<const core::model::EntityId> /*selection*/,
         const geo::Vec2& target
     ) const override {
@@ -306,11 +310,11 @@ public:
         addGuide(out, p1, target);
         out.labels.push_back(PreviewLabel{
             geo::Vec2{(p1.x + target.x) * 0.5, std::max(p1.y, target.y)},
-            -28.0, -24.0, fixed(std::abs(target.x - p1.x), 4), true
+            -28.0, -24.0, shownLength(document, std::abs(target.x - p1.x)), true
         });
         out.labels.push_back(PreviewLabel{
             geo::Vec2{std::max(p1.x, target.x), (p1.y + target.y) * 0.5},
-            8.0, -10.0, fixed(std::abs(target.y - p1.y), 4), false
+            8.0, -10.0, shownLength(document, std::abs(target.y - p1.y)), false
         });
         return out;
     }
@@ -346,7 +350,7 @@ public:
     }
 
     [[nodiscard]] ToolPreview preview(
-        const core::model::Document& /*document*/,
+        const core::model::Document& document,
         std::span<const core::model::EntityId> /*selection*/,
         const geo::Vec2& target
     ) const override {
@@ -364,7 +368,7 @@ public:
             PreviewStyle::Rubber
         });
         addGuide(out, center, target);
-        out.labels.push_back(PreviewLabel{geo::midpoint(center, target), 8.0, -22.0, "R = " + fixed(radius, 4), true});
+        out.labels.push_back(PreviewLabel{geo::midpoint(center, target), 8.0, -22.0, "R = " + shownLength(document, radius), true});
         return out;
     }
 
@@ -402,7 +406,7 @@ public:
     }
 
     [[nodiscard]] ToolPreview preview(
-        const core::model::Document& /*document*/,
+        const core::model::Document& document,
         std::span<const core::model::EntityId> /*selection*/,
         const geo::Vec2& target
     ) const override {
@@ -417,7 +421,9 @@ public:
         }
         out.shapes.push_back(PreviewShape{geo::Circle{center, radius}, PreviewStyle::Rubber});
         addGuide(out, center, target);
-        out.labels.push_back(PreviewLabel{geo::midpoint(center, target), 8.0, -22.0, fixed(radius, 4), true});
+        out.labels.push_back(
+            PreviewLabel{geo::midpoint(center, target), 8.0, -22.0, shownLength(document, radius), true}
+        );
         return out;
     }
 };
@@ -535,6 +541,11 @@ public:
         setAngle(host, ellipse_.paramTowards(point));
     }
 
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        const bool angle = stage_ == Stage::StartAngle || stage_ == Stage::EndAngle;
+        return angle ? NumberKind::Turn : NumberKind::Length;
+    }
+
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
         switch (stage_) {
             case Stage::Axis:
@@ -565,7 +576,7 @@ public:
     }
 
     [[nodiscard]] ToolPreview preview(
-        const core::model::Document& /*document*/,
+        const core::model::Document& document,
         std::span<const core::model::EntityId> /*selection*/,
         const geo::Vec2& target
     ) const override {
@@ -576,7 +587,7 @@ public:
         if (stage_ == Stage::Axis) {
             addGuide(out, points_[0], target);
             out.labels.push_back(PreviewLabel{
-                geo::midpoint(points_[0], target), 10.0, -24.0, fixed(points_[0].distanceTo(target), 4), true
+                geo::midpoint(points_[0], target), 10.0, -24.0, shownLength(document, points_[0].distanceTo(target)), true
             });
             return out;
         }
@@ -590,7 +601,7 @@ public:
             shape.ratio = other / ellipse_.majorRadius();
             shape = shape.normalized();
             out.labels.push_back(
-                PreviewLabel{geo::midpoint(ellipse_.center, target), 10.0, -24.0, fixed(other, 4), true}
+                PreviewLabel{geo::midpoint(ellipse_.center, target), 10.0, -24.0, shownLength(document, other), true}
             );
         } else if (stage_ == Stage::EndAngle) {
             shape.endParam = ellipse_.paramTowards(target);

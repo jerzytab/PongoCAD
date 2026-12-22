@@ -22,7 +22,10 @@ enum class PropertyKind {
     Text,   ///< read-only text (object type, count)
     Content, ///< editable text; "\P" stands for a line break
     Number, ///< a length or coordinate
-    Angle,  ///< degrees
+    Factor, ///< a ratio or an area
+    Angle,  ///< a direction; degrees counterclockwise from the X axis
+    Turn,   ///< a rotation; degrees counterclockwise
+    Span,   ///< any other angle; degrees
     Layer,
     Color,
     Linetype,

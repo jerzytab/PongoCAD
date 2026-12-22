@@ -12,13 +12,16 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include "AngleSpinBox.hpp"
+
 namespace microcad::ui {
 
 InsertBlockDialog::InsertBlockDialog(
     std::span<const core::model::BlockPtr> blocks,
     const tools::ToolSettings& settings,
     const Preview& preview,
-    QWidget* parent
+    QWidget* parent,
+    const core::model::DrawingUnits& units
 )
     : QDialog{parent}, settings_{settings} {
     setWindowTitle(QStringLiteral("Wstaw blok"));
@@ -70,11 +73,8 @@ InsertBlockDialog::InsertBlockDialog(
     uniform_->setChecked(core::geometry::isClose(settings.insertScaleX, settings.insertScaleY));
     scaleY_->setEnabled(!uniform_->isChecked());
     form->addRow(QString{}, uniform_);
-    rotation_ = new QDoubleSpinBox{this};
+    rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Turn, this};
     rotation_->setObjectName(QStringLiteral("insertRotation"));
-    rotation_->setDecimals(2);
-    rotation_->setRange(-360.0, 360.0);
-    rotation_->setSuffix(QStringLiteral("°"));
     rotation_->setValue(settings.insertRotation);
     form->addRow(QStringLiteral("Obrót:"), rotation_);
     layout->addLayout(form);

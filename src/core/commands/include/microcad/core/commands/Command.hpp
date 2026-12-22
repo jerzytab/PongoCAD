@@ -212,6 +212,20 @@ private:
     std::string description_;
 };
 
+/// How the drawing shows and reads numbers (JEDN).
+class SetUnitsCommand final : public Command {
+public:
+    explicit SetUnitsCommand(const model::DrawingUnits& units) noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::DrawingUnits newUnits_;
+    model::DrawingUnits previousUnits_{};
+};
+
 /// Changes the dimension style table or the current style; the dimensions of
 /// a changed style follow it.
 class SetDimensionStylesCommand final : public Command {

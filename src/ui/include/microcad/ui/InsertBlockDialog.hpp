@@ -28,7 +28,8 @@ public:
         std::span<const core::model::BlockPtr> blocks,
         const tools::ToolSettings& settings,
         const Preview& preview,
-        QWidget* parent = nullptr
+        QWidget* parent = nullptr,
+        const core::model::DrawingUnits& units = {}
     );
 
     /// The settings given, with the values chosen here.

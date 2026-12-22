@@ -11,6 +11,7 @@
 #include <microcad/ui/HatchDialog.hpp>
 #include <microcad/ui/InsertBlockDialog.hpp>
 #include <microcad/ui/LinetypeDialog.hpp>
+#include <microcad/ui/UnitsDialog.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
 #include <microcad/ui/QuickSelectDialog.hpp>
 #include <microcad/ui/TableDialog.hpp>
@@ -205,6 +206,7 @@ void MainWindow::onDocumentChanged() {
         canvasWidget_->syncWithDocument();
     }
     refreshLayoutTabs();
+    onCursorWorldPositionChanged(cursorWorld_.x, cursorWorld_.y); // perhaps in other units
 }
 
 void MainWindow::refreshLayerControls() {
@@ -328,6 +330,21 @@ void MainWindow::openLinetypeDialog(bool editScale) {
     if (chosen.linetype != current.linetype
         || !core::geometry::isClose(chosen.linetypeScale, current.linetypeScale, 1e-12)) {
         undoStack_.executeAndPush(std::make_unique<core::commands::SetLineSettingsCommand>(chosen), document_);
+    }
+}
+
+void MainWindow::openUnitsDialog(const std::optional<core::model::DrawingUnits>& draft) {
+    if (blockEdit_) {
+        appendHistory(QStringLiteral("JEDN Najpierw zamknij edycję bloku: jednostki ma cały rysunek."));
+        return;
+    }
+    UnitsDialog dialog{draft.value_or(document_.units()), this};
+    const int result = dialog.exec();
+    if (result == UnitsDialog::kPickDirection && canvasWidget_) {
+        canvasWidget_->startDrawTool(ActiveDrawTool::PickDirection);
+        unitsDraft_ = dialog.units();
+    } else if (result == QDialog::Accepted && dialog.units() != document_.units()) {
+        undoStack_.executeAndPush(std::make_unique<core::commands::SetUnitsCommand>(dialog.units()), document_);
     }
 }
 
@@ -482,7 +499,7 @@ void MainWindow::startHatching() {
     if (!canvasWidget_) {
         return;
     }
-    HatchDialog dialog{canvasWidget_->toolSettings(), this};
+    HatchDialog dialog{canvasWidget_->toolSettings(), this, document_.units()};
     if (dialog.exec() == QDialog::Accepted) {
         canvasWidget_->toolSettings() = dialog.settings();
         canvasWidget_->startDrawTool(ActiveDrawTool::Hatch);
@@ -493,7 +510,7 @@ void MainWindow::startGradient() {
     if (!canvasWidget_) {
         return;
     }
-    GradientDialog dialog{canvasWidget_->toolSettings(), this};
+    GradientDialog dialog{canvasWidget_->toolSettings(), this, document_.units()};
     if (dialog.exec() == QDialog::Accepted) {
         canvasWidget_->toolSettings() = dialog.settings();
         canvasWidget_->startDrawTool(ActiveDrawTool::Gradient);
@@ -511,7 +528,7 @@ void MainWindow::startInsertingBlock() {
             [this](const core::model::BlockPtr& block, const QSize& size) {
                 return canvasWidget_->blockPreview(block, size, devicePixelRatioF());
             },
-            this
+            this, document_.units()
         };
         if (dialog.exec() != QDialog::Accepted) {
             return;
@@ -950,12 +967,12 @@ void MainWindow::registerToolAction(
 }
 
 void MainWindow::onCursorWorldPositionChanged(double worldX, double worldY) {
+    cursorWorld_ = {worldX, worldY};
     if (coordsLabel_) {
-        coordsLabel_->setText(
-            QStringLiteral("%1, %2, 0.0000")
-                .arg(worldX, 0, 'f', 4)
-                .arg(worldY, 0, 'f', 4)
-        );
+        const auto shown = [&](double value) {
+            return QString::fromStdString(core::model::formatLength(document_.units(), value));
+        };
+        coordsLabel_->setText(QStringLiteral("%1, %2, %3").arg(shown(worldX), shown(worldY), shown(0.0)));
     }
 }
 
@@ -1172,6 +1189,7 @@ void MainWindow::registerCommandHandlers() {
     on("PAN", [this] { appendHistory(QStringLiteral("PAN Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok.")); });
     on("WARSTWA", [this] { openLayerManager(); });
     on("WŁAŚCIWOŚCI", [this] { togglePropertiesPanel(); });
+    on("JEDN", [this] { openUnitsDialog(); });
     on("RODZAJLINII", [this] { openLinetypeDialog(false); });
     on("SKALARL", [this] { openLinetypeDialog(true); });
     on("SZERLINII", [this] {
@@ -1262,6 +1280,17 @@ void MainWindow::setupPropertiesPanel() {
     });
     if (canvasWidget_) {
         connect(canvasWidget_, &CanvasWidget::selectionChanged, this, [this] { refreshPropertiesPanel(); });
+        connect(canvasWidget_, &CanvasWidget::toolEnded, this, [this](tools::ToolKind kind) {
+            if (kind != tools::ToolKind::PickDirection || !unitsDraft_) {
+                return;
+            }
+            auto draft = *std::exchange(unitsDraft_, std::nullopt);
+            if (const auto direction = canvasWidget_->toolSettings().pickedDirection) {
+                draft.zeroDirection = *direction * 180.0 / core::geometry::kPi;
+            }
+            // Not from within the click that ended the tool.
+            QMetaObject::invokeMethod(this, [this, draft] { openUnitsDialog(draft); }, Qt::QueuedConnection);
+        });
     }
 }
 

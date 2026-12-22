@@ -79,7 +79,7 @@ public:
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         if (keyword == "D") {
             awaitingLength_ = true;
-            host.prompt("CHMURKA Podaj długość łuku (0 = dobierz do wielkości) <" + lengthName() + ">:");
+            host.prompt("CHMURKA Podaj długość łuku (0 = dobierz do wielkości) <" + lengthName(host) + ">:");
             return true;
         }
         if (keyword == "S") {
@@ -175,13 +175,13 @@ private:
         markFinished();
     }
 
-    [[nodiscard]] std::string lengthName() const {
-        return arcLength_ > geo::kDefaultEps ? fixed(arcLength_, 2) : std::string{"auto"};
+    [[nodiscard]] std::string lengthName(const ToolHost& host) const {
+        return arcLength_ > geo::kDefaultEps ? shownLength(host.document(), arcLength_) : std::string{"auto"};
     }
 
     void ask(ToolHost& host) const {
         const std::string common = "Długość łuku (D)/Strona łuków (S)";
-        const std::string state = "CHMURKA (łuk = " + lengthName() + (inward_ ? ", do środka) " : ") ");
+        const std::string state = "CHMURKA (łuk = " + lengthName(host) + (inward_ ? ", do środka) " : ") ");
         if (byObject_) {
             host.prompt(state + "Wskaż obiekt lub [Prostokątna (P)/Wielokątna (W)/" + common + "]:");
         } else if (points_.empty()) {

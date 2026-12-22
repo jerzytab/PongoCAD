@@ -27,6 +27,7 @@ namespace microcad::tools::detail {
 [[nodiscard]] std::unique_ptr<Tool> makeRegionTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeRevisionCloudTool();
 [[nodiscard]] std::unique_ptr<Tool> makeBoundaryTool();
+[[nodiscard]] std::unique_ptr<Tool> makePickDirectionTool();
 [[nodiscard]] std::unique_ptr<Tool> makeConstructionLineTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeStretchTool();
 [[nodiscard]] std::unique_ptr<Tool> makeMatchTool();
@@ -35,6 +36,11 @@ namespace microcad::tools::detail {
 
 /// Previews of large selections show only so many shapes, to follow the mouse.
 inline constexpr std::size_t kMaxGhosts = 2000;
+
+/// As the drawing shows it.
+[[nodiscard]] inline std::string shownLength(const core::model::Document& document, double value) {
+    return core::model::formatLength(document.units(), value);
+}
 
 /// "12.3456"-style badge text, as shown next to the rubber band.
 [[nodiscard]] inline std::string fixed(double value, int decimals) {

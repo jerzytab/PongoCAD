@@ -76,6 +76,7 @@ public:
             case Stage::PickReference:
                 if (const auto line = pick(host, point)) {
                     reference_ = line->direction;
+                    relative_ = true;
                     ask(host, Stage::Angle);
                 }
                 return;
@@ -110,6 +111,10 @@ public:
                 }
                 return;
         }
+    }
+
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        return stage_ != Stage::Angle ? NumberKind::Length : relative_ ? NumberKind::Turn : NumberKind::Direction;
     }
 
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
@@ -184,15 +189,15 @@ public:
     }
 
     [[nodiscard]] ToolPreview preview(
-        const model::Document& /*document*/,
+        const model::Document& document,
         std::span<const model::EntityId> /*selection*/,
         const geo::Vec2& target
     ) const override {
         ToolPreview out;
         if (const auto line = lineAt(target)) {
             out.shapes.push_back({*line, PreviewStyle::Rubber});
-            const double degrees = line->direction.angle().normalizedTwoPi().degrees();
-            out.labels.push_back({target, 18.0, -24.0, fixed(degrees, 1) + "°", false});
+
+            out.labels.push_back({target, 18.0, -24.0, core::model::formatDirection(document.units(), line->direction.angle().radians()), false});
         }
         const bool guided = stage_ == Stage::FirstArm || stage_ == Stage::Angle || stage_ == Stage::Distance || bisects_;
         if (guided && !points_.empty()) {
@@ -234,10 +239,11 @@ private:
                 break;
             case Stage::Angle: {
                 const bool shown = !points_.empty();
-                const bool relative = !geo::areClose(reference_, {1.0, 0.0});
-                host.prompt(shown ? "PROSTA Określ drugi punkt kąta:"
-                            : relative ? "PROSTA Podaj kąt względem wskazanej linii <0>:"
-                                       : "PROSTA Podaj kąt prostej lub [Odniesienie] <0>:");
+
+                host.prompt(shown ? std::string{"PROSTA Określ drugi punkt kąta:"}
+                            : relative_ ? "PROSTA Podaj kąt względem wskazanej linii <0>:"
+                                       : "PROSTA Podaj kąt prostej lub [Odniesienie] <"
+                                             + core::model::formatDirection(host.document().units(), 0.0) + ">:");
                 break;
             }
             case Stage::PickReference:
@@ -251,7 +257,9 @@ private:
                 break;
             case Stage::Distance:
                 points_.clear();
-                host.prompt(std::format("PROSTA Określ odległość odsunięcia lub [Przez punkt] <{}>:", fixed(*distance_, 2)));
+                host.prompt(std::format(
+                    "PROSTA Określ odległość odsunięcia lub [Przez punkt] <{}>:", shownLength(host.document(), *distance_)
+                ));
                 break;
             case Stage::PickParallel:
                 points_.clear();
@@ -316,6 +324,7 @@ private:
     bool bisects_{false};
     geo::Vec2 direction_{1.0, 0.0};
     geo::Vec2 reference_{1.0, 0.0};
+    bool relative_{false}; ///< the angle is counted from reference_
     std::optional<double> distance_; ///< none: through a point
     std::optional<geo::ConstructionLine> parallelTo_;
 };

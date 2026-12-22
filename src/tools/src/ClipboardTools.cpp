@@ -79,6 +79,16 @@ public:
             markFinished();
             return;
         }
+        // Drawings in other units: the objects keep their real size.
+        if (const double factor = model::insertScale(objects_->units(), host.document().units());
+            !geo::isClose(factor, 1.0, 1e-12)) {
+            const auto unit = [](const model::Document& d) {
+                return model::insertUnits()[static_cast<std::size_t>(d.units().insertUnit)].name;
+            };
+            host.prompt(std::format("WKLEJ Przeliczono jednostki: {} na {} (× {:.6g})", unit(*objects_), unit(host.document()), factor));
+            objects_ = std::make_shared<const model::Document>(core::commands::scaledObjects(*objects_, factor));
+            base_ = base_ * factor;
+        }
         host.prompt("WKLEJ Określ punkt wstawienia:");
     }
 

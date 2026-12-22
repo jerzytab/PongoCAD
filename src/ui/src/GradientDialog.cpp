@@ -20,6 +20,8 @@
 
 #include <utility>
 
+#include "AngleSpinBox.hpp"
+
 namespace microcad::ui {
 
 namespace geo = core::geometry;
@@ -52,7 +54,9 @@ QPixmap gradientSwatch(const geo::HatchGradient& gradient, double degrees, const
     return pixmap;
 }
 
-GradientDialog::GradientDialog(const tools::ToolSettings& settings, QWidget* parent)
+GradientDialog::GradientDialog(
+    const tools::ToolSettings& settings, QWidget* parent, const core::model::DrawingUnits& units
+)
     : QDialog{parent}, settings_{settings} {
     setWindowTitle(QStringLiteral("Gradient"));
     auto* layout = new QVBoxLayout{this};
@@ -77,11 +81,8 @@ GradientDialog::GradientDialog(const tools::ToolSettings& settings, QWidget* par
     auto* swap = new QPushButton{QStringLiteral("Zamień kolory"), this};
     swap->setObjectName(QStringLiteral("gradientSwap"));
     form->addRow(QString{}, swap);
-    rotation_ = new QDoubleSpinBox{this};
+    rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Direction, this};
     rotation_->setObjectName(QStringLiteral("gradientRotation"));
-    rotation_->setDecimals(2);
-    rotation_->setRange(-360.0, 360.0);
-    rotation_->setSuffix(QStringLiteral("°"));
     rotation_->setValue(settings.gradientRotation);
     form->addRow(QStringLiteral("Kąt:"), rotation_);
     centered_ = new QCheckBox{QStringLiteral("Wyśrodkowany"), this};

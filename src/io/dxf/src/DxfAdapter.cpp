@@ -363,6 +363,29 @@ public:
             name != data->vars.end() && name->second->type() == DRW_Variant::STRING) {
             activeDimensionStyle_ = *name->second->content.s;
         }
+        const auto read = [&](const char* name, auto value) {
+            auto units = units_;
+            const auto found = data->vars.find(name);
+            if (found == data->vars.end()) {
+                return;
+            }
+            using Value = std::remove_reference_t<decltype(units.*value)>;
+            if (found->second->type() == DRW_Variant::INTEGER) {
+                units.*value = static_cast<Value>(found->second->content.i);
+            } else if (found->second->type() == DRW_Variant::DOUBLE) {
+                units.*value = static_cast<Value>(found->second->content.d);
+            }
+            if (units.isValid()) {
+                units_ = units;
+            }
+        };
+        read("$LUNITS", &model::DrawingUnits::length);
+        read("$LUPREC", &model::DrawingUnits::lengthPrecision);
+        read("$AUNITS", &model::DrawingUnits::angle);
+        read("$AUPREC", &model::DrawingUnits::anglePrecision);
+        read("$ANGBASE", &model::DrawingUnits::zeroDirection);
+        read("$ANGDIR", &model::DrawingUnits::clockwise);
+        read("$INSUNITS", &model::DrawingUnits::insertUnit);
         if (const auto weight = data->vars.find("$CELWEIGHT");
             weight != data->vars.end() && weight->second->type() == DRW_Variant::INTEGER) {
             activeLineweight_ = fromDxfWeight(DRW_LW_Conv::dxfInt2lineWidth(weight->second->content.i));
@@ -1035,6 +1058,7 @@ public:
             layer.linetype = linetype != nullptr ? linetype->id : model::LinetypeId::continuous();
         }
         doc.setLineSettings({linetypeId(doc, activeLinetype_), activeLineweight_, linetypeScale_});
+        doc.setUnits(units_);
 
         std::vector<model::Layer> layers;
         layers.push_back(layers_[layerIndex_.at("0")]);
@@ -1741,6 +1765,7 @@ private:
     std::vector<model::Linetype> linetypes_;
     std::unordered_map<std::string, std::string> layerLinetypes_;
     double linetypeScale_{1.0};
+    model::DrawingUnits units_{.insertUnit = 0}; ///< a file that names no unit has none
     std::string activeLinetype_{"BYLAYER"};
     model::Lineweight activeLineweight_{};
     /// Tables come before entities, so texts find their styles here. Starts
@@ -2048,6 +2073,14 @@ public:
         }
         const auto& settings = document_.lineSettings();
         data.addDouble("$LTSCALE", settings.linetypeScale, 40);
+        const auto& units = document_.units();
+        data.addInt("$LUNITS", static_cast<int>(units.length), 70);
+        data.addInt("$LUPREC", units.lengthPrecision, 70);
+        data.addInt("$AUNITS", static_cast<int>(units.angle), 70);
+        data.addInt("$AUPREC", units.anglePrecision, 70);
+        data.addDouble("$ANGBASE", units.zeroDirection, 50);
+        data.addInt("$ANGDIR", units.clockwise ? 1 : 0, 70);
+        data.addInt("$INSUNITS", units.insertUnit, 70);
         data.addInt("$CELWEIGHT", settings.lineweight.hundredths, 370);
         data.addStr("$DIMSTYLE", document_.currentDimensionStyle().name, 2);
         data.addStr("$TEXTSTYLE", document_.currentTextStyle().name, 7);

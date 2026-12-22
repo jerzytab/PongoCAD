@@ -523,6 +523,15 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
     painter.restore();
 }
 
+namespace {
+
+QString shownDirection(const core::model::Document& document, double degrees) {
+    const double radians = core::geometry::Angle::fromDegrees(degrees).radians();
+    return QString::fromStdString(core::model::formatDirection(document.units(), radians));
+}
+
+} // namespace
+
 void CanvasWidget::drawPolarTrackingGuide(QPainter& painter) const {
     if (!polarGuideActive_ || !isPointAcquisitionActive()) {
         return;
@@ -548,9 +557,9 @@ void CanvasWidget::drawPolarTrackingGuide(QPainter& painter) const {
     drawDimensionBadge(
         painter,
         currentMousePos_ + QPointF{16.0, 18.0},
-        QStringLiteral("Biegunowe: %1 < %2°")
-            .arg(dist, 0, 'f', 4)
-            .arg(polarGuideAngleDeg_, 0, 'f', 0),
+        QStringLiteral("Biegunowe: %1 < %2")
+            .arg(QString::fromStdString(core::model::formatLength(document_->units(), dist)))
+            .arg(shownDirection(*document_, polarGuideAngleDeg_)),
         false
     );
 
@@ -722,14 +731,14 @@ void CanvasWidget::drawObjectTracking(QPainter& painter) const {
                 label = QStringLiteral("Przecięcie śledzenia");
                 break;
             case core::snap::TrackingKind::Extension:
-                label = QStringLiteral("Przedłużenie: %1 < %2°")
-                            .arg(trackingHit_->distance, 0, 'f', 4)
-                            .arg(trackingHit_->angleDegrees, 0, 'f', 0);
+                label = QStringLiteral("Przedłużenie: %1 < %2")
+                            .arg(QString::fromStdString(core::model::formatLength(document_->units(), trackingHit_->distance)))
+                            .arg(shownDirection(*document_, trackingHit_->angleDegrees));
                 break;
             case core::snap::TrackingKind::Alignment:
-                label = QStringLiteral("Śledzenie: %1 < %2°")
-                            .arg(trackingHit_->distance, 0, 'f', 4)
-                            .arg(trackingHit_->angleDegrees, 0, 'f', 0);
+                label = QStringLiteral("Śledzenie: %1 < %2")
+                            .arg(QString::fromStdString(core::model::formatLength(document_->units(), trackingHit_->distance)))
+                            .arg(shownDirection(*document_, trackingHit_->angleDegrees));
                 break;
         }
         drawDimensionBadge(painter, currentMousePos_ + QPointF{16.0, 18.0}, label, false);

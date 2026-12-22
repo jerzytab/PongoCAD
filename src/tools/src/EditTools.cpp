@@ -86,7 +86,9 @@ const model::Entity* pickOrExplain(ToolHost& host, const geo::Vec2& point, std::
             return entity;
         }
     }
-    host.prompt(std::format("{} Nie wskazano obiektu. Kliknij bezpośrednio w obiekt:", command));
+    host.prompt(std::format(
+        "{} Nie wskazano obiektu. Kliknij bezpośrednio w obiekt:", command
+    ));
     return nullptr;
 }
 
@@ -169,16 +171,22 @@ public:
             return;
         }
         if (!accepts(entity->geometry)) {
-            host.prompt(std::format("{} {} Wskaż inny obiekt:", name(), whatItTakes()));
+            host.prompt(std::format(
+                "{} {} Wskaż inny obiekt:", name(), whatItTakes()
+            ));
             return;
         }
         if (!first_) {
             first_ = Pick{entity->id, point};
-            host.prompt(std::format("{} Wskaż drugi obiekt:", name()));
+            host.prompt(std::format(
+                "{} Wskaż drugi obiekt:", name()
+            ));
             return;
         }
         if (entity->id == first_->id) {
-            host.prompt(std::format("{} Wskaż inny obiekt:", name()));
+            host.prompt(std::format(
+                "{} Wskaż inny obiekt:", name()
+            ));
             return;
         }
         const auto* firstEntity = host.document().findEntity(first_->id);
@@ -189,7 +197,9 @@ public:
         }
         const auto edit = corner(host, firstEntity->geometry, first_->point, entity->geometry, point);
         if (!edit) {
-            host.prompt(std::format("{} {} Wskaż pierwszy obiekt:", name(), edit.error().message));
+            host.prompt(std::format(
+                "{} {} Wskaż pierwszy obiekt:", name(), edit.error().message
+            ));
             first_.reset();
             return;
         }
@@ -234,7 +244,9 @@ protected:
         }
         polylineMode_ = true;
         first_.reset();
-        host.prompt(std::format("{} Wskaż polilinię 2D:", name()));
+        host.prompt(std::format(
+            "{} Wskaż polilinię 2D:", name()
+        ));
         return true;
     }
 
@@ -242,14 +254,20 @@ private:
     void onPolyline(ToolHost& host, const model::Entity& entity) {
         const auto* poly = std::get_if<geo::Polyline>(&entity.geometry);
         if (poly == nullptr) {
-            host.prompt(std::format("{} To nie jest polilinia. Wskaż polilinię 2D:", name()));
+            host.prompt(std::format(
+                "{} To nie jest polilinia. Wskaż polilinię 2D:", name()
+            ));
             return;
         }
         const auto result = polylineCorners(host, *poly);
         if (!result) {
-            host.prompt(std::format("{} {}", name(), result.error().message));
+            host.prompt(std::format(
+                "{} {}", name(), result.error().message
+            ));
         } else if (result->corners == 0) {
-            host.prompt(std::format("{} Żaden narożnik nie zmieścił zmiany (za krótkie: {}).", name(), result->skipped));
+            host.prompt(std::format(
+                "{} Żaden narożnik nie zmieścił zmiany (za krótkie: {}).", name(), result->skipped
+            ));
         } else {
             replace(host, {entity.id}, {result->polyline}, entity, name() == "FAZUJ" ? "FAZUJ" : "ZAOKRĄGL");
             host.prompt(result->skipped == 0
@@ -274,7 +292,9 @@ public:
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         if (isKeyword(keyword, "P", "PROMIEŃ") || isKeyword(keyword, "R", "RADIUS")) {
-            host.prompt(std::format("ZAOKRĄGL Podaj promień zaokrąglenia <{}>:", fixed(host.settings().filletRadius, 2)));
+            host.prompt(std::format(
+                "ZAOKRĄGL Podaj promień zaokrąglenia <{}>:", shownLength(host.document(), host.settings().filletRadius)
+            ));
             return true;
         }
         return startPolylineMode(host, keyword);
@@ -305,7 +325,7 @@ private:
     void askFirst(ToolHost& host) override {
         host.prompt(std::format(
             "ZAOKRĄGL (promień = {}) Wskaż pierwszy obiekt lub [Promień/poLilinia]:",
-            fixed(host.settings().filletRadius, 2)
+            shownLength(host.document(), host.settings().filletRadius)
         ));
     }
 
@@ -335,7 +355,7 @@ public:
         if (isKeyword(keyword, "O", "ODLEGŁOŚĆ") || isKeyword(keyword, "D", "DISTANCE")) {
             awaiting_ = Awaiting::FirstDistance;
             host.prompt(std::format(
-                "FAZUJ Podaj pierwszą odległość fazy <{}>:", fixed(host.settings().chamferFirstDistance, 2)
+                "FAZUJ Podaj pierwszą odległość fazy <{}>:", shownLength(host.document(), host.settings().chamferFirstDistance)
             ));
             return true;
         }
@@ -356,7 +376,9 @@ public:
         // After O, or straight away: the first distance, then ask for the second.
         settings.chamferFirstDistance = value;
         awaiting_ = Awaiting::SecondDistance;
-        host.prompt(std::format("FAZUJ Podaj drugą odległość fazy <{}>:", fixed(value, 2)));
+        host.prompt(std::format(
+            "FAZUJ Podaj drugą odległość fazy <{}>:", shownLength(host.document(), value)
+        ));
         return true;
     }
 
@@ -386,8 +408,8 @@ private:
     void askFirst(ToolHost& host) override {
         host.prompt(std::format(
             "FAZUJ (odl. 1 = {}, odl. 2 = {}) Wskaż pierwszą linię lub łuk albo [Odległość/poLilinia]:",
-            fixed(host.settings().chamferFirstDistance, 2),
-            fixed(host.settings().chamferSecondDistance, 2)
+            shownLength(host.document(), host.settings().chamferFirstDistance),
+            shownLength(host.document(), host.settings().chamferSecondDistance)
         ));
     }
 
@@ -460,7 +482,9 @@ public:
         const geo::Vec2 first = atPoint_ ? point : *first_;
         auto result = model::breakGeometry(entity->geometry, first, point);
         if (!result) {
-            host.prompt(std::format("{} {}", name(), result.error().message));
+            host.prompt(std::format(
+                "{} {}", name(), result.error().message
+            ));
             host.prompt("Polecenie:");
             markFinished();
             return;
@@ -525,7 +549,9 @@ public:
         }
         host.execute(std::make_unique<ReplaceEntitiesCommand>(std::move(removed), std::move(added), "POŁĄCZ"));
         host.clearSelection();
-        host.prompt(std::format("POŁĄCZ Połączono obiektów: {} w {}.", joined, chains.size()));
+        host.prompt(std::format(
+            "POŁĄCZ Połączono obiektów: {} w {}.", joined, chains.size()
+        ));
         markFinished();
     }
 

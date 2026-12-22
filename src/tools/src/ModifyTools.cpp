@@ -140,7 +140,9 @@ public:
             return core::model::translateGeometry(g, delta);
         }, kind() == ToolKind::Copy);
         addGuide(out, base, target);
-        out.labels.push_back(PreviewLabel{geo::midpoint(base, target), 10.0, -24.0, fixed(base.distanceTo(target), 4), true});
+        out.labels.push_back(
+            PreviewLabel{geo::midpoint(base, target), 10.0, -24.0, shownLength(document, base.distanceTo(target)), true}
+        );
         return out;
     }
 };
@@ -188,13 +190,17 @@ class RotateTool final : public SelectionTool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Rotate; }
 
+    [[nodiscard]] NumberKind numberKind() const noexcept override { return NumberKind::Turn; }
+
     /// Typed angle in degrees.
     bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
         if (points_.empty()) {
             return false;
         }
         rotate(host, points_.front(), geo::Angle::fromDegrees(value));
-        host.prompt(std::format("OBRÓĆ Obrócono o {}°.", fixed(value, 2)));
+        const auto& units = host.document().units();
+        const double turned = core::model::turnSign(units) * geo::Angle::fromDegrees(value).radians();
+        host.prompt(std::format("OBRÓĆ Obrócono o {}.", core::model::formatSpan(units, turned)));
         markFinished();
         return true;
     }
@@ -214,14 +220,14 @@ public:
             return core::model::rotateGeometry(g, base, angle);
         });
         addGuide(out, base, target);
-        out.labels.push_back(PreviewLabel{target, 18.0, -24.0, fixed(angle.normalizedTwoPi().degrees(), 1) + "°", true});
+        out.labels.push_back(PreviewLabel{target, 18.0, -24.0, core::model::formatTurn(document.units(), angle.radians()), true});
         return out;
     }
 
 protected:
     [[nodiscard]] const char* basePrompt() const noexcept override { return "OBRÓĆ Określ punkt bazowy obrotu:"; }
     [[nodiscard]] const char* secondPrompt() const noexcept override {
-        return "OBRÓĆ Określ kąt obrotu kursorem lub wpisz kąt w stopniach:";
+        return "OBRÓĆ Określ kąt obrotu kursorem lub wpisz kąt:";
     }
 
     void apply(ToolHost& host, const geo::Vec2& base, const geo::Vec2& point) override {
@@ -347,11 +353,11 @@ public:
             target_ = selection.front();
             host.prompt(std::format(
                 "ODSUNIĘCIE (d = {}) Określ punkt po stronie odsunięcia lub wpisz nową odległość:",
-                fixed(distance_, 2)
+                shownLength(host.document(), distance_)
             ));
         } else {
             host.prompt(std::format(
-                "ODSUNIĘCIE (d = {}) Wybierz obiekt do odsunięcia lub wpisz odległość:", fixed(distance_, 2)
+                "ODSUNIĘCIE (d = {}) Wybierz obiekt do odsunięcia lub wpisz odległość:", shownLength(host.document(), distance_)
             ));
         }
     }
@@ -362,7 +368,7 @@ public:
             if (target_) {
                 host.prompt(std::format(
                     "ODSUNIĘCIE (d = {}) Określ punkt po stronie odsunięcia lub wpisz odległość:",
-                    fixed(distance_, 2)
+                    shownLength(host.document(), distance_)
                 ));
             } else {
                 host.prompt("ODSUNIĘCIE Kliknij bezpośrednio w obiekt (linię, łuk, okrąg, polilinię, elipsę, splajn, region):");
@@ -380,7 +386,7 @@ public:
         }
         target_.reset();
         host.prompt(std::format(
-            "ODSUNIĘCIE (d = {}) Wybierz kolejny obiekt do odsunięcia [lub Enter/Esc]:", fixed(distance_, 2)
+            "ODSUNIĘCIE (d = {}) Wybierz kolejny obiekt do odsunięcia [lub Enter/Esc]:", shownLength(host.document(), distance_)
         ));
     }
 
@@ -394,7 +400,7 @@ public:
             onPoint(host, cursor);
         } else {
             host.prompt(std::format(
-                "ODSUNIĘCIE Ustawiono d = {}. Wybierz obiekt do odsunięcia:", fixed(distance_, 2)
+                "ODSUNIĘCIE Ustawiono d = {}. Wybierz obiekt do odsunięcia:", shownLength(host.document(), distance_)
             ));
         }
         return true;
@@ -416,7 +422,7 @@ public:
             for (auto& offset : offsetFor(*entity, target)) {
                 out.shapes.push_back(PreviewShape{std::move(offset), PreviewStyle::Ghost});
             }
-            out.labels.push_back(PreviewLabel{target, 16.0, -24.0, "d = " + fixed(distance_, 2), true});
+            out.labels.push_back(PreviewLabel{target, 16.0, -24.0, "d = " + shownLength(document, distance_), true});
         }
         return out;
     }

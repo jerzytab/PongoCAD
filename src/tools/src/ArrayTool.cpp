@@ -73,6 +73,10 @@ public:
         }
     }
 
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        return stage_ == Stage::Angle ? NumberKind::Turn : NumberKind::Length;
+    }
+
     bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
         auto& settings = host.settings();
         switch (stage_) {
@@ -200,7 +204,7 @@ public:
             placements = grid(spacing);
             out.labels.push_back(PreviewLabel{
                 target, 18.0, -24.0,
-                std::format("{} × {}   {} × {}", columns_, rows_, fixed(spacing.x, 2), fixed(spacing.y, 2)), true
+                std::format("{} × {}   {} × {}", columns_, rows_, shownLength(document, spacing.x), shownLength(document, spacing.y)), true
             });
             addGuide(out, bounds_.min, target);
         } else if (stage_ == Stage::Angle || stage_ == Stage::Turn) {
@@ -240,18 +244,18 @@ private:
                 if (columns_ == 1 || rows_ == 1) {
                     host.prompt(std::format(
                         "SZYK Wskaż lub wpisz odstęp między {} <{}>:", columns_ == 1 ? "wierszami" : "kolumnami",
-                        fixed(columns_ == 1 ? usual.y : usual.x, 2)
+                        shownLength(host.document(), columns_ == 1 ? usual.y : usual.x)
                     ));
                 } else {
                     host.prompt(std::format(
-                        "SZYK Wskaż odstępy kursorem lub wpisz odstęp między kolumnami <{} × {}>:", fixed(usual.x, 2),
-                        fixed(usual.y, 2)
+                        "SZYK Wskaż odstępy kursorem lub wpisz odstęp między kolumnami <{} × {}>:", shownLength(host.document(), usual.x),
+                        shownLength(host.document(), usual.y)
                     ));
                 }
                 break;
             }
             case Stage::RowSpacing:
-                host.prompt(std::format("SZYK Podaj odstęp między wierszami <{}>:", fixed(usualSpacing().y, 2)));
+                host.prompt(std::format("SZYK Podaj odstęp między wierszami <{}>:", shownLength(host.document(), usualSpacing().y)));
                 break;
             case Stage::Centre:
                 host.prompt("SZYK Określ środek szyku kołowego:");
@@ -260,7 +264,10 @@ private:
                 host.prompt(std::format("SZYK Podaj liczbę elementów razem z oryginałem <{}>:", settings.arrayCount));
                 break;
             case Stage::Angle:
-                host.prompt(std::format("SZYK Podaj kąt wypełnienia w stopniach <{}>:", settings.arrayAngle));
+                host.prompt(std::format(
+                    "SZYK Podaj kąt wypełnienia <{}>:",
+                    model::formatSpan(host.document().units(), model::turnSign(host.document().units()) * geo::Angle::fromDegrees(settings.arrayAngle).radians())
+                ));
                 break;
             case Stage::Turn:
                 host.prompt("SZYK Obracać elementy wokół środka? [Tak (T)/Nie (N)] <T>:");

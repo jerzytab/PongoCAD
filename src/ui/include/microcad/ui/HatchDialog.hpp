@@ -23,7 +23,9 @@ class HatchDialog final : public QDialog {
     Q_OBJECT
 
 public:
-    explicit HatchDialog(const tools::ToolSettings& settings, QWidget* parent = nullptr);
+    explicit HatchDialog(
+        const tools::ToolSettings& settings, QWidget* parent = nullptr, const core::model::DrawingUnits& units = {}
+    );
 
     /// The settings given, with the values chosen here.
     [[nodiscard]] tools::ToolSettings settings() const;

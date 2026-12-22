@@ -1198,6 +1198,17 @@ void Document::setLineSettings(const LineSettings& settings) noexcept {
     lineSettings_ = settings;
 }
 
+const DrawingUnits& Document::units() const noexcept {
+    return units_;
+}
+
+void Document::setUnits(const DrawingUnits& units) noexcept {
+    if (units.isValid()) {
+        ++revision_;
+        units_ = units;
+    }
+}
+
 namespace {
 
 /// The new name, or the same one.

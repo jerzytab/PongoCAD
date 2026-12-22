@@ -18,6 +18,7 @@ add_executable(microcad_tests
     core/model/test_spline_model.cpp
     core/model/test_stretch.cpp
     core/model/test_text_style.cpp
+    core/model/test_units.cpp
     core/model/test_blocks.cpp
     core/model/test_layouts.cpp
     core/model/test_document.cpp
@@ -48,6 +49,7 @@ add_executable(microcad_tests
     tools/test_boundary_tool.cpp
     tools/test_spline_tool.cpp
     tools/test_entity_properties.cpp
+    tools/test_units_input.cpp
 )
 
 target_link_libraries(microcad_tests
@@ -72,6 +74,7 @@ if(TARGET MicroCAD::ui)
         ui/test_canvas_render.cpp
         ui/test_dimension_style.cpp
         ui/test_text_style.cpp
+        ui/test_units_ui.cpp
         ui/test_style_names.cpp
         ui/test_about.cpp
         ui/test_block_ui.cpp

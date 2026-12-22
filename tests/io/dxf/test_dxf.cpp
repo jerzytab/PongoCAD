@@ -937,3 +937,22 @@ TEST_CASE("DXF layers refer to a plot style that is there", "[io][dxf]") {
     CHECK(text.find("\n  5\nE\n") == text.rfind("\n  5\nE\n"));
     CHECK(text.find("\n  5\nF\n") == text.rfind("\n  5\nF\n"));
 }
+
+TEST_CASE("DXF header: units as AutoCAD writes them", "[io][dxf][units]") {
+    using namespace microcad::core::model;
+    const auto path = tempPath(u8"units.dxf");
+    const auto read = [&](const std::string& header) {
+        writeText(path, "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n" + header + "0\nENDSEC\n0\nEOF\n");
+        const auto imported = dxf::makeDxfReader()->readFile(path);
+        std::filesystem::remove(path);
+        REQUIRE(imported.has_value());
+        return imported->document.units();
+    };
+    // Grads, clockwise, from the North, in metres.
+    CHECK(read("9\n$LUNITS\n70\n2\n9\n$LUPREC\n70\n4\n9\n$AUNITS\n70\n2\n9\n$AUPREC\n70\n0\n9\n$ANGBASE\n50\n90.0\n"
+               "9\n$ANGDIR\n70\n1\n9\n$INSUNITS\n70\n6\n")
+          == DrawingUnits{LengthFormat::Decimal, 4, AngleFormat::Grads, 0, true, 90.0, 6});
+    // What makes no sense is passed over.
+    CHECK(read("9\n$LUNITS\n70\n77\n9\n$AUPREC\n70\n-3\n9\n$INSUNITS\n70\n1\n") == DrawingUnits{.insertUnit = 1});
+    CHECK(read("") == DrawingUnits{.insertUnit = 0});
+}

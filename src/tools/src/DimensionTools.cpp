@@ -126,6 +126,10 @@ public:
         return true;
     }
 
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        return stage_ == Stage::Direction ? NumberKind::Direction : NumberKind::Length;
+    }
+
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
         if (stage_ == Stage::Direction) {
             direction_ = geo::Angle::fromDegrees(value);

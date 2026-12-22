@@ -155,6 +155,8 @@ signals:
     /// Double click on an insert.
     void blockEditRequested(const QString& blockName);
     void tableEditRequested(core::model::EntityId id);
+    /// The running tool is done or was given up.
+    void toolEnded(tools::ToolKind kind);
     /// The set of selected objects changed (emitted before the next repaint).
     void selectionChanged();
 

@@ -12,6 +12,7 @@ add_library(microcad_tools STATIC
     src/BoundaryTool.cpp
     src/ArrayTool.cpp
     src/ClipboardTools.cpp
+    src/PickDirectionTool.cpp
     src/RegionTools.cpp
     src/ConstructionLineTool.cpp
     src/RevisionCloudTool.cpp

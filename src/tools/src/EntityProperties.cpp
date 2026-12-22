@@ -103,7 +103,7 @@ std::vector<GeometryProperty<geo::Circle>> circleProperties() {
          [](C& c, double v) { c.radius = v / 2.0; return positive(v); }},
         {"circumference", "Obwód", PropertyKind::Number, [](const C& c) { return c.circumference(); },
          [](C& c, double v) { c.radius = v / geo::kTwoPi; return positive(v); }},
-        {"area", "Pole", PropertyKind::Number, [](const C& c) { return c.area(); },
+        {"area", "Pole", PropertyKind::Factor, [](const C& c) { return c.area(); },
          [](C& c, double v) { c.radius = std::sqrt(std::max(v, 0.0) / geo::kPi); return positive(v); }},
     };
 }
@@ -123,7 +123,7 @@ std::vector<GeometryProperty<geo::Arc>> arcProperties() {
         {"endAngle", "Kąt końcowy", PropertyKind::Angle,
          [](const A& a) { return a.endAngle.normalizedTwoPi().degrees(); },
          [](A& a, double v) { a.endAngle = geo::Angle::fromDegrees(v); return true; }},
-        {"totalAngle", "Kąt całkowity", PropertyKind::Angle, [](const A& a) { return a.sweepAngle().degrees(); }, {}},
+        {"totalAngle", "Kąt całkowity", PropertyKind::Span, [](const A& a) { return a.sweepAngle().degrees(); }, {}},
         {"arcLength", "Długość łuku", PropertyKind::Number, [](const A& a) { return a.length(); }, {}},
     };
 }
@@ -136,7 +136,7 @@ std::vector<GeometryProperty<geo::Polyline>> polylineProperties(bool closed) {
         {"length", "Długość", PropertyKind::Number, [](const P& p) { return geo::lengthOf(p); }, {}},
     };
     if (closed) {
-        out.push_back({"area", "Pole", PropertyKind::Number, [](const P& p) { return polylineArea(p); }, {}});
+        out.push_back({"area", "Pole", PropertyKind::Factor, [](const P& p) { return polylineArea(p); }, {}});
     }
     return out;
 }
@@ -191,7 +191,7 @@ std::vector<GeometryProperty<geo::Ellipse>> ellipseProperties() {
              e = e.normalized();
              return true;
          }},
-        {"ratio", "Stosunek osi", PropertyKind::Number, [](const E& e) { return e.ratio; },
+        {"ratio", "Stosunek osi", PropertyKind::Factor, [](const E& e) { return e.ratio; },
          [](E& e, double v) { e.ratio = v; return positive(v) && v <= 1.0; }},
         {"rotation", "Obrót osi", PropertyKind::Angle,
          [](const E& e) { return e.majorAxis.angle().normalizedTwoPi().degrees(); },
@@ -199,7 +199,7 @@ std::vector<GeometryProperty<geo::Ellipse>> ellipseProperties() {
              e.majorAxis = geo::Vec2::fromPolar(e.majorRadius(), geo::Angle::fromDegrees(v));
              return true;
          }},
-        {"area", "Pole całej elipsy", PropertyKind::Number, [](const E& e) { return e.area(); }, {}},
+        {"area", "Pole całej elipsy", PropertyKind::Factor, [](const E& e) { return e.area(); }, {}},
     };
 }
 
@@ -211,9 +211,9 @@ std::vector<GeometryProperty<geo::Text>> textProperties() {
         {"rotation", "Obrót", PropertyKind::Angle,
          [](const T& t) { return t.rotation.normalizedTwoPi().degrees(); },
          [](T& t, double v) { t.rotation = geo::Angle::fromDegrees(v); return true; }},
-        {"width_factor", "Współcz. szerokości", PropertyKind::Number, [](const T& t) { return t.shownWidthFactor(); },
+        {"width_factor", "Współcz. szerokości", PropertyKind::Factor, [](const T& t) { return t.shownWidthFactor(); },
          [](T& t, double v) { t.setWidthFactor(v); return positive(v); }},
-        {"oblique", "Pochylenie", PropertyKind::Angle, [](const T& t) { return t.shownOblique().degrees(); },
+        {"oblique", "Pochylenie", PropertyKind::Span, [](const T& t) { return t.shownOblique().degrees(); },
          [](T& t, double v) {
              t.setOblique(geo::Angle::fromDegrees(v));
              return std::abs(v) <= geo::kMaxObliqueDegrees;
@@ -260,7 +260,7 @@ std::vector<GeometryProperty<geo::Spline>> splineProperties() {
     using S = geo::Spline;
     return {
         {"length", "Długość", PropertyKind::Number, [](const S& s) { return s.length(); }, {}},
-        {"area", "Pole", PropertyKind::Number, [](const S& s) { return s.area(); }, {}},
+        {"area", "Pole", PropertyKind::Factor, [](const S& s) { return s.area(); }, {}},
     };
 }
 
@@ -272,7 +272,7 @@ bool isShownAsZero(double value) {
 std::vector<GeometryProperty<geo::Region>> regionProperties() {
     using R = geo::Region;
     return {
-        {"area", "Pole", PropertyKind::Number, [](const R& r) { return r.area(); }, {}},
+        {"area", "Pole", PropertyKind::Factor, [](const R& r) { return r.area(); }, {}},
         {"perimeter", "Obwód", PropertyKind::Number, [](const R& r) { return r.perimeter(); }, {}},
         {"loops", "Kontury", PropertyKind::Number, [](const R& r) { return static_cast<double>(r.loops.size()); }, {}},
         {"centroid.x", "Środek ciężkości X", PropertyKind::Number, [](const R& r) { return isShownAsZero(r.centroid().x) ? 0.0 : r.centroid().x; }, {}},
@@ -287,12 +287,12 @@ std::string shownPattern(const geo::Hatch& hatch) {
 std::vector<GeometryProperty<geo::Hatch>> hatchProperties() {
     using H = geo::Hatch;
     return {
-        {"scale", "Skala wzoru", PropertyKind::Number, [](const H& h) { return h.scale; },
+        {"scale", "Skala wzoru", PropertyKind::Factor, [](const H& h) { return h.scale; },
          [](H& h, double v) { h.scale = v; return positive(v); }},
         {"rotation", "Kąt", PropertyKind::Angle,
          [](const H& h) { return h.rotation.normalizedTwoPi().degrees(); },
          [](H& h, double v) { h.rotation = geo::Angle::fromDegrees(v); return true; }},
-        {"area", "Pole", PropertyKind::Number, [](const H& h) { return h.area(); }, {}},
+        {"area", "Pole", PropertyKind::Factor, [](const H& h) { return h.area(); }, {}},
     };
 }
 
@@ -304,11 +304,11 @@ std::vector<GeometryProperty<model::Insert>> insertProperties() {
          [](I& i, double v) { i.position.x = v; return true; }},
         {"position.y", "Położenie Y", PropertyKind::Number, [](const I& i) { return i.position.y; },
          [](I& i, double v) { i.position.y = v; return true; }},
-        {"scale.x", "Skala X", PropertyKind::Number, [](const I& i) { return i.scaleX; },
+        {"scale.x", "Skala X", PropertyKind::Factor, [](const I& i) { return i.scaleX; },
          [allowed](I& i, double v) { i.scaleX = v; return allowed(v); }},
-        {"scale.y", "Skala Y", PropertyKind::Number, [](const I& i) { return i.scaleY; },
+        {"scale.y", "Skala Y", PropertyKind::Factor, [](const I& i) { return i.scaleY; },
          [allowed](I& i, double v) { i.scaleY = v; return allowed(v); }},
-        {"rotation", "Obrót", PropertyKind::Angle,
+        {"rotation", "Obrót", PropertyKind::Turn,
          [](const I& i) { return i.rotation.normalizedTwoPi().degrees(); },
          [](I& i, double v) { i.rotation = geo::Angle::fromDegrees(v); return true; }},
     };
@@ -637,7 +637,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
         [](double a, double b) { return geo::isClose(a, b); }
     );
     PropertyRow scaleRow{
-        "linetype_scale", "Ogólne", "Skala rodz. linii", PropertyKind::Number, std::nullopt, false
+        "linetype_scale", "Ogólne", "Skala rodz. linii", PropertyKind::Factor, std::nullopt, false
     };
     if (scale) {
         scaleRow.value = *scale;
@@ -820,7 +820,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 );
                 PropertyRow valueRow{
                     "measurement", "Wymiar", "Pomiar",
-                    d.kind == geo::DimensionKind::Angular ? PropertyKind::Angle : PropertyKind::Number,
+                    d.kind == geo::DimensionKind::Angular ? PropertyKind::Span : PropertyKind::Number,
                     std::nullopt, true
                 };
                 if (measured) {

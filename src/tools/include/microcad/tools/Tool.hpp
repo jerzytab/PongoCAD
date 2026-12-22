@@ -44,6 +44,7 @@ enum class ToolKind {
     IntersectRegions, ///< ILOCZYN
     MakeBlock,      ///< BLOK: the selection becomes a block
     InsertBlock,    ///< WSTAW
+    PickDirection,  ///< two points for the zero direction of JEDN
     SheetView,      ///< RZUTNIA: a window in a layout that shows the model
     Dimension,      ///< kind chosen by the picked object
     DimLinear,
@@ -100,6 +101,7 @@ struct ToolSettings {
     double insertScaleX{1.0};
     double insertScaleY{1.0};
     double insertRotation{0.0}; ///< degrees
+    std::optional<double> pickedDirection; ///< by PickDirection; radians
     int arrayColumns{4};
     int arrayRows{3};
     int arrayCount{6};        ///< with the original
@@ -130,6 +132,13 @@ public:
     /// `base` is the point of the objects that WKLEJ puts under the cursor.
     /// False when the clipboard cannot be written.
     virtual bool copyToClipboard(const core::model::Document& objects, const core::geometry::Vec2& base) = 0;
+};
+
+/// onNumber() always gets degrees counterclockwise for the last two.
+enum class NumberKind {
+    Length,    ///< or a count or a factor
+    Direction, ///< from the X axis
+    Turn
 };
 
 enum class PreviewStyle {
@@ -198,6 +207,8 @@ public:
     /// False while the tool expects an object pick rather than a point
     /// (cursor shows the pickbox, snapping is off).
     [[nodiscard]] virtual bool acquiresPoints() const noexcept;
+    /// What a typed number means now; decides how the units of the drawing apply.
+    [[nodiscard]] virtual NumberKind numberKind() const noexcept;
     /// Typed "x,y" is relative to lastPoint() (as if prefixed with '@').
     [[nodiscard]] virtual bool treatsPairAsRelative() const noexcept;
     /// Base for Ortho and polar tracking.

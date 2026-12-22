@@ -81,6 +81,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"STYLWYM", "D", "DIMSTYLE", "STYLWYM (D)", {"DDIM"}},
     {"STYLTABELI", "TS", "TABLESTYLE", "STYLTABELI (TS)"},
     {"WARSTWA", "LA", "LAYER", "WARSTWA (LA)"},
+    {"JEDN", "JED", "UNITS", "JEDN (JED)", {"JEDNOSTKI", "UN"}},
     {"RODZAJLINII", "LT", "LINETYPE", "RODZAJLINII (LT)", {"RODZLIN"}},
     {"SKALARL", "LTS", "LTSCALE", "SKALARL (LTS)"},
     {"SZERLINII", "LW", "LWEIGHT", "SZERLINII (LW)", {"LWDISPLAY"}},

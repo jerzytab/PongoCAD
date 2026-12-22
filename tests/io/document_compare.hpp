@@ -208,6 +208,8 @@ inline void requireSameDrawing(const Document& expected, const Document& actual,
             CHECK(isClose(other->pattern[i], linetype.pattern[i], eps));
         }
     }
+    CHECK(actual.units().zeroDirection == expected.units().zeroDirection);
+    CHECK(actual.units() == expected.units());
     const auto& settings = expected.lineSettings();
     CHECK(actual.lineSettings().lineweight == settings.lineweight);
     CHECK(actual.lineSettings().linetype.isByLayer() == settings.linetype.isByLayer());
@@ -310,6 +312,7 @@ inline Document makeSampleDrawing() {
         core::model::Lineweight{211}
     );
     doc.setLineSettings({center, core::model::Lineweight{35}, 2.5});
+    doc.setUnits({core::model::LengthFormat::Architectural, 3, core::model::AngleFormat::Grads, 1, true, 33.5, 6});
 
     core::model::TextStyles textStyles;
     textStyles.styles[0].font = "Bahnschrift"; // not in any table of ours

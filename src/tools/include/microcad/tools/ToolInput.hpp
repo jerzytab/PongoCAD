@@ -20,9 +20,9 @@ struct RelativePointInput {
 /// "dist<angle" or "@dist<angle" (always relative to the last point)
 struct PolarInput {
     double distance{0.0};
-    double angleDegrees{0.0};
+    double angleDegrees{0.0}; ///< counterclockwise from the X axis
 };
-/// "12.5"
+/// "12.5"; degrees counterclockwise when an angle was asked for
 struct NumberInput {
     double value{0.0};
 };
@@ -43,7 +43,9 @@ using ParsedInput = std::variant<
 >;
 
 /// Parses trimmed, upper-cased command-line input.
-[[nodiscard]] ParsedInput parseToolInput(std::string_view text);
+[[nodiscard]] ParsedInput parseToolInput(
+    std::string_view text, const core::model::DrawingUnits& units = {}, NumberKind kind = NumberKind::Length
+);
 
 /// Feeds typed input to the active tool. Returns false when the tool cannot
 /// use it (the caller may then treat the text as a command name). Empty

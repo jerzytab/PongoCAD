@@ -130,6 +130,8 @@ private:
     void applyCurrentLineweight(core::model::Lineweight weight);
     /// RODZAJLINII, or SKALARL with the scale ready to type.
     void openLinetypeDialog(bool editScale);
+    /// JEDN; `draft` has the choices made before a direction was picked.
+    void openUnitsDialog(const std::optional<core::model::DrawingUnits>& draft = std::nullopt);
     void refreshTextStyles();
     void applyTextStyle(const QString& name);
     void openTextStyleDialog();
@@ -261,6 +263,8 @@ private:
     PropertiesPanel* propertiesPanel_{nullptr};
     bool propertiesRefreshQueued_{false};
     QLabel* coordsLabel_{nullptr};
+    core::geometry::Vec2 cursorWorld_{};
+    std::optional<core::model::DrawingUnits> unitsDraft_{}; ///< while a direction is picked for it
     QToolButton* appLogoButton_{nullptr};
     QToolButton* helpDropdownButton_{nullptr};
     QLineEdit* searchEdit_{nullptr};

@@ -10,6 +10,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include "AngleSpinBox.hpp"
+
 namespace microcad::ui {
 
 namespace geo = core::geometry;
@@ -45,7 +47,9 @@ QPixmap hatchSwatch(const geo::HatchPattern& pattern, const QSize& size, qreal d
     return pixmap;
 }
 
-HatchDialog::HatchDialog(const tools::ToolSettings& settings, QWidget* parent) : QDialog{parent}, settings_{settings} {
+HatchDialog::HatchDialog(
+    const tools::ToolSettings& settings, QWidget* parent, const core::model::DrawingUnits& units
+) : QDialog{parent}, settings_{settings} {
     setWindowTitle(QStringLiteral("Kreskowanie"));
     auto* layout = new QVBoxLayout{this};
 
@@ -77,11 +81,8 @@ HatchDialog::HatchDialog(const tools::ToolSettings& settings, QWidget* parent) :
     scale_->setValue(settings.hatchScale);
     scale_->setToolTip(QStringLiteral("Większa skala rozsuwa linie; dla wydruku 1:100 wpisz 100"));
     form->addRow(QStringLiteral("Skala:"), scale_);
-    rotation_ = new QDoubleSpinBox{this};
+    rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Direction, this};
     rotation_->setObjectName(QStringLiteral("hatchRotation"));
-    rotation_->setDecimals(2);
-    rotation_->setRange(-360.0, 360.0);
-    rotation_->setSuffix(QStringLiteral("°"));
     rotation_->setValue(settings.hatchRotation);
     rotation_->setToolTip(QStringLiteral("Dodawany do kąta linii we wzorze"));
     form->addRow(QStringLiteral("Kąt:"), rotation_);

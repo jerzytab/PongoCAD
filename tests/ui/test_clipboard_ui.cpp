@@ -113,3 +113,17 @@ TEST_CASE("The new commands work from the menus", "[ui][clipboard]") {
         CHECK(window.isCommandAvailable(QString::fromUtf8(name)));
     }
 }
+
+TEST_CASE("Objects pasted in place come in the units of the drawing", "[ui][clipboard][units]") {
+    Drawing metres;
+    metres.doc.setUnits({.insertUnit = 6});
+    metres.doc.addEntity(geo::LineSegment{{1, 2}, {3, 4}});
+    metres.canvas.selectAll();
+    metres.canvas.startDrawTool(ToolKind::CopyClip);
+    Drawing millimetres;
+    millimetres.canvas.pasteFromClipboard(Mode::InPlace);
+    REQUIRE(millimetres.doc.entityCount() == 1);
+    const auto& line = std::get<geo::LineSegment>(millimetres.doc.entities()[0].geometry);
+    CHECK(geo::areClose(line.start, {1000, 2000}, 1e-6));
+    CHECK(geo::areClose(line.end, {3000, 4000}, 1e-6));
+}

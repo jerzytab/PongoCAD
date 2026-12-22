@@ -9,6 +9,7 @@ add_library(microcad_core_model STATIC
     src/Regions.cpp
     src/SelectionSet.cpp
     src/Stretch.cpp
+    src/Units.cpp
 )
 add_library(MicroCAD::core_model ALIAS microcad_core_model)
 

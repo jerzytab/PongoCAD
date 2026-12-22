@@ -922,7 +922,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuFormat, QStringLiteral("Styl &punktu..."), QStringLiteral("STYLPD"), CadIconId::PointStyle);
     addMenuItem(menuFormat, QStringLiteral("Styl &multilinii..."), QStringLiteral("STYLML"), CadIconId::MLineStyle);
     menuFormat->addSeparator();
-    addMenuItem(menuFormat, QStringLiteral("&Jednostki..."), QStringLiteral("JEDNOSTKI"), CadIconId::UnitsIcon);
+    addMenuItem(menuFormat, QStringLiteral("&Jednostki..."), QStringLiteral("JEDN"), CadIconId::UnitsIcon);
     addMenuItem(menuFormat, QStringLiteral("&Grubość"), QStringLiteral("GRUBOŚĆ"), CadIconId::ThicknessIcon);
     addMenuItem(menuFormat, QStringLiteral("&Granice rysunku"), QStringLiteral("GRANICE"));
     menuFormat->addSeparator();

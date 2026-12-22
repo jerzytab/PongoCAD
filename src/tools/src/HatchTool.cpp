@@ -83,6 +83,10 @@ public:
         }
     }
 
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        return stage_ == Stage::Rotation ? NumberKind::Direction : NumberKind::Length;
+    }
+
     bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
         if (stage_ == Stage::Scale) {
             if (value <= geo::kDefaultEps) {
@@ -198,7 +202,10 @@ private:
                 host.prompt(std::format("KRESKOWANIE Określ skalę wzoru <{}>:", style_.scale));
                 break;
             case Stage::Rotation:
-                host.prompt(std::format("{} Określ kąt <{}>:", name(), rotationSetting(host)));
+                host.prompt(std::format(
+                    "{} Określ kąt <{}>:", name(),
+                    model::formatDirection(host.document().units(), geo::Angle::fromDegrees(rotationSetting(host)).radians())
+                ));
                 break;
         }
     }

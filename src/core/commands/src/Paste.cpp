@@ -103,6 +103,7 @@ model::Document emptyDrawing() {
 
 model::Document copyOfObjects(const model::Document& source, std::span<const model::EntityId> ids) {
     auto result = emptyDrawing();
+    result.setUnits(source.units());
     result.setTextStyles(source.textStyles());
     result.setDimensionStyles(source.dimensionStyles());
     result.setTableStyles(source.tableStyles());
@@ -143,6 +144,17 @@ model::Document asOneBlock(const model::Document& objects, const geometry::Vec2&
     auto block = model::makeBlock(std::move(name), base, objects.entities());
     result.clearEntities();
     result.addEntity(model::Insert{std::move(block), base, 1.0, 1.0, {}}, model::LayerId{1});
+    return result;
+}
+
+model::Document scaledObjects(const model::Document& objects, double factor) {
+    auto result = objects;
+    std::vector<model::Entity> scaled{objects.entities().begin(), objects.entities().end()};
+    for (auto& entity : scaled) {
+        entity.geometry = model::scaleGeometry(entity.geometry, {}, factor);
+    }
+    result.clearEntities();
+    result.restoreEntities(scaled);
     return result;
 }
 

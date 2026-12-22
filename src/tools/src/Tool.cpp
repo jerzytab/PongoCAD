@@ -59,6 +59,10 @@ bool Tool::acquiresPoints() const noexcept {
     return true;
 }
 
+NumberKind Tool::numberKind() const noexcept {
+    return NumberKind::Length;
+}
+
 bool Tool::treatsPairAsRelative() const noexcept {
     return false;
 }
@@ -134,6 +138,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::BreakAtPoint:
         case ToolKind::Join:
             return detail::makeEditTool(kind);
+        case ToolKind::PickDirection:
+            return detail::makePickDirectionTool();
         case ToolKind::Boundary:
             return detail::makeBoundaryTool();
         case ToolKind::MakeRegion:

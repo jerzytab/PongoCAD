@@ -20,6 +20,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/StyleTableEdit.hpp
     include/microcad/ui/BlockManagerDialog.hpp
     include/microcad/ui/LinetypeDialog.hpp
+    include/microcad/ui/UnitsDialog.hpp
     include/microcad/ui/PropertiesPanel.hpp
     include/microcad/ui/QuickSelectDialog.hpp
     include/microcad/ui/MainWindow.hpp
@@ -51,6 +52,7 @@ add_library(microcad_ui STATIC
     src/BlockManagerDialog.cpp
     src/MainWindowBlocks.cpp
     src/LinetypeDialog.cpp
+    src/UnitsDialog.cpp
     src/LineStyleWidgets.cpp
     src/LineStyleWidgets.hpp
     src/PropertiesPanel.cpp

@@ -69,7 +69,7 @@ public:
                     break;
                 }
                 stage_ = Stage::Height;
-                host.prompt(std::format("{} Określ wysokość <{}>:", name(), fixed(text_.height, 2)));
+                host.prompt(std::format("{} Określ wysokość <{}>:", name(), shownLength(host.document(), text_.height)));
                 break;
             case Stage::Height:
                 setHeight(host, text_.position.distanceTo(point));
@@ -83,6 +83,10 @@ public:
             case Stage::Typing:
                 break;
         }
+    }
+
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        return stage_ == Stage::Rotation ? NumberKind::Direction : NumberKind::Length;
     }
 
     bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
@@ -153,7 +157,7 @@ public:
     }
 
     [[nodiscard]] ToolPreview preview(
-        const core::model::Document& /*document*/,
+        const core::model::Document& document,
         std::span<const core::model::EntityId> /*selection*/,
         const geo::Vec2& target
     ) const override {
@@ -164,7 +168,7 @@ public:
             addGuide(out, text_.position, target);
             if (stage_ == Stage::Height) {
                 out.labels.push_back(PreviewLabel{
-                    target, 18.0, -24.0, fixed(text_.position.distanceTo(target), 2), true
+                    target, 18.0, -24.0, shownLength(document, text_.position.distanceTo(target)), true
                 });
             }
         } else if (stage_ == Stage::Typing) {
@@ -252,7 +256,9 @@ private:
             startTyping(host);
         } else {
             stage_ = Stage::Rotation;
-            host.prompt(std::format("{} Określ kąt obrotu <0>:", name()));
+            host.prompt(std::format(
+                "{} Określ kąt obrotu <{}>:", name(), core::model::formatDirection(host.document().units(), 0.0)
+            ));
         }
     }
 

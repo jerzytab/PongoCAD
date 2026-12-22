@@ -176,6 +176,10 @@ public:
         return true;
     }
 
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        return stage_ == Stage::Rotation ? NumberKind::Turn : NumberKind::Length;
+    }
+
     bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
         if (stage_ == Stage::Scale) {
             if (geo::isZero(value)) {
@@ -313,7 +317,10 @@ private:
                 host.prompt(std::format("WSTAW Określ skalę <{}>:", chosen_.insertScaleX));
                 break;
             case Stage::Rotation:
-                host.prompt(std::format("WSTAW Określ kąt obrotu <{}>:", chosen_.insertRotation));
+                host.prompt(std::format(
+                    "WSTAW Określ kąt obrotu <{}>:",
+                    model::formatTurn(host.document().units(), geo::Angle::fromDegrees(chosen_.insertRotation).radians())
+                ));
                 break;
             case Stage::Value:
                 break; // see askValue()

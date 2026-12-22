@@ -19,6 +19,9 @@ namespace microcad::core::commands {
 /// The box of all objects of the drawing's model, hidden ones too.
 [[nodiscard]] geometry::BoundingBox objectBounds(const model::Document& objects);
 
+/// The objects made larger from the origin, for a drawing in smaller units.
+[[nodiscard]] model::Document scaledObjects(const model::Document& objects, double factor);
+
 /// The same objects made into one insert of a new block, based at `base`.
 [[nodiscard]] model::Document asOneBlock(const model::Document& objects, const geometry::Vec2& base, std::string name);
 

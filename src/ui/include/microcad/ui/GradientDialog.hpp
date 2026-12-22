@@ -24,7 +24,9 @@ class GradientDialog final : public QDialog {
     Q_OBJECT
 
 public:
-    explicit GradientDialog(const tools::ToolSettings& settings, QWidget* parent = nullptr);
+    explicit GradientDialog(
+        const tools::ToolSettings& settings, QWidget* parent = nullptr, const core::model::DrawingUnits& units = {}
+    );
 
     /// The settings given, with the values chosen here.
     [[nodiscard]] tools::ToolSettings settings() const;

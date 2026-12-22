@@ -272,6 +272,21 @@ void SetLineSettingsCommand::undo(model::Document& document) {
     document.setLineSettings(previousSettings_);
 }
 
+SetUnitsCommand::SetUnitsCommand(const model::DrawingUnits& units) noexcept : newUnits_{units} {}
+
+std::string_view SetUnitsCommand::description() const noexcept {
+    return "JEDN";
+}
+
+void SetUnitsCommand::execute(model::Document& document) {
+    previousUnits_ = document.units();
+    document.setUnits(newUnits_);
+}
+
+void SetUnitsCommand::undo(model::Document& document) {
+    document.setUnits(previousUnits_);
+}
+
 SetDimensionStylesCommand::SetDimensionStylesCommand(
     model::DimensionStyles styles, std::string cmdDescription, model::StyleRenames renames
 )

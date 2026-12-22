@@ -1596,6 +1596,22 @@ Result<model::Document> readDocument(const QJsonObject& root) {
     document.restoreEntities(*entities);
     document.setActiveColor(*activeColor);
     document.setLineSettings({activeStyle->linetype, activeStyle->lineweight, *scale});
+    if (const auto value = root.value(QStringLiteral("units")); !value.isUndefined()) {
+        const auto object = value.toObject();
+        const model::DrawingUnits units{
+            static_cast<model::LengthFormat>(object.value(QStringLiteral("length")).toInt(-1)),
+            object.value(QStringLiteral("length_precision")).toInt(-1),
+            static_cast<model::AngleFormat>(object.value(QStringLiteral("angle")).toInt(-1)),
+            object.value(QStringLiteral("angle_precision")).toInt(-1),
+            object.value(QStringLiteral("clockwise")).toBool(),
+            object.value(QStringLiteral("zero_direction")).toDouble(),
+            object.value(QStringLiteral("insert")).toInt(-1)
+        };
+        if (!units.isValid()) {
+            return fail(QStringLiteral("niepoprawne jednostki rysunku"));
+        }
+        document.setUnits(units);
+    }
     return document;
 }
 
@@ -1621,6 +1637,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     look(document.entities());
     for (const auto& block : document.blocks()) {
         look(block->entities);
+    }
+    if (document.units() != model::DrawingUnits{}) {
+        needed = std::max(needed, 18U);
     }
     return needed;
 }
@@ -1672,7 +1691,7 @@ std::string serialize(const model::Document& document) {
     QJsonObject active{{"color", color(document.activeColor())}};
     insertLineStyle(active, document, settings.linetype, settings.lineweight);
 
-    const QJsonObject root{
+    QJsonObject root{
         {"format", qstr(kFormatName)},
         {"schema_version", static_cast<int>(neededVersion(document))},
         {"name", qstr(document.name())},
@@ -1691,6 +1710,17 @@ std::string serialize(const model::Document& document) {
         {"layouts", layouts},
         {"entities", entities},
     };
+    if (const auto& units = document.units(); units != model::DrawingUnits{}) {
+        root.insert("units", QJsonObject{
+            {"length", static_cast<int>(units.length)},
+            {"length_precision", units.lengthPrecision},
+            {"angle", static_cast<int>(units.angle)},
+            {"angle_precision", units.anglePrecision},
+            {"clockwise", units.clockwise},
+            {"zero_direction", units.zeroDirection},
+            {"insert", units.insertUnit},
+        });
+    }
     return QJsonDocument{root}.toJson(QJsonDocument::Indented).toStdString();
 }
 

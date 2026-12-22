@@ -1,13 +1,14 @@
 #include <microcad/tools/ToolInput.hpp>
 
-#include <charconv>
-#include <cmath>
+#include <microcad/core/geometry/Angle.hpp>
+
 #include <optional>
-#include <system_error>
 
 namespace microcad::tools {
 
 namespace {
+
+using core::model::DrawingUnits;
 
 std::string_view trim(std::string_view text) noexcept {
     const auto first = text.find_first_not_of(" \t");
@@ -18,73 +19,58 @@ std::string_view trim(std::string_view text) noexcept {
     return text.substr(first, last - first + 1);
 }
 
-std::optional<double> parseNumber(std::string_view text) noexcept {
-    text = trim(text);
-    if (text.starts_with('+')) {
-        text.remove_prefix(1);
-    }
-    if (text.empty()) {
-        return std::nullopt;
-    }
-    double value = 0.0;
-    const auto* end = text.data() + text.size();
-    const auto [ptr, ec] = std::from_chars(text.data(), end, value);
-    if (ec != std::errc{} || ptr != end || !std::isfinite(value)) {
-        return std::nullopt;
-    }
-    return value;
+constexpr double degreesOf(double radians) noexcept {
+    return radians * 180.0 / core::geometry::kPi;
 }
 
-/// Splits "a<sep>b" into two numbers.
-std::optional<std::pair<double, double>> parsePair(std::string_view text, char separator) noexcept {
-    const auto pos = text.find(separator);
-    if (pos == std::string_view::npos || text.find(separator, pos + 1) != std::string_view::npos) {
+/// "x,y"
+std::optional<core::geometry::Vec2> parsePoint(std::string_view text, const DrawingUnits& units) {
+    const auto comma = text.find(',');
+    if (text.find(',', comma + 1) != std::string_view::npos) {
         return std::nullopt;
     }
-    const auto a = parseNumber(text.substr(0, pos));
-    const auto b = parseNumber(text.substr(pos + 1));
-    if (!a || !b) {
-        return std::nullopt;
-    }
-    return std::pair{*a, *b};
+    const auto x = core::model::parseLength(units, text.substr(0, comma));
+    const auto y = core::model::parseLength(units, text.substr(comma + 1));
+    return x && y ? std::optional{core::geometry::Vec2{*x, *y}} : std::nullopt;
 }
 
 } // namespace
 
-ParsedInput parseToolInput(std::string_view text) {
+ParsedInput parseToolInput(std::string_view text, const DrawingUnits& units, NumberKind kind) {
     text = trim(text);
     const bool relative = text.starts_with('@');
     const auto body = relative ? text.substr(1) : text;
 
-    if (body.find('<') != std::string_view::npos) {
-        if (const auto polar = parsePair(body, '<')) {
-            return PolarInput{polar->first, polar->second};
-        }
-        return InvalidInput{};
+    if (const auto mark = body.find('<'); mark != std::string_view::npos && !body.starts_with("<<")) {
+        const auto distance = core::model::parseLength(units, body.substr(0, mark));
+        // In "10<<45" both marks belong to the angle.
+        const bool absolute = body.substr(mark + 1).starts_with('<');
+        const auto angle = core::model::parseDirection(units, body.substr(absolute ? mark : mark + 1));
+        return distance && angle ? ParsedInput{PolarInput{*distance, degreesOf(*angle)}} : InvalidInput{};
     }
-    if (body.find(',') != std::string_view::npos) {
-        if (const auto pair = parsePair(body, ',')) {
-            const core::geometry::Vec2 v{pair->first, pair->second};
-            if (relative) {
-                return RelativePointInput{v};
-            }
-            return AbsolutePointInput{v};
+    if (body.contains(',')) {
+        const auto point = parsePoint(body, units);
+        if (!point) {
+            return InvalidInput{};
         }
-        return InvalidInput{};
-    }
-    if (!relative) {
-        if (const auto number = parseNumber(body)) {
-            return NumberInput{*number};
-        }
+        return relative ? ParsedInput{RelativePointInput{*point}} : AbsolutePointInput{*point};
     }
     if (relative || text.empty()) {
         return InvalidInput{};
+    }
+    if (kind == NumberKind::Length) {
+        if (const auto number = core::model::parseLength(units, body)) {
+            return NumberInput{*number};
+        }
+    } else if (const auto angle = kind == NumberKind::Direction ? core::model::parseDirection(units, body)
+                                                                : core::model::parseTurn(units, body)) {
+        return NumberInput{degreesOf(*angle)};
     }
     return KeywordInput{std::string{text}};
 }
 
 bool applyTypedInput(Tool& tool, ToolHost& host, std::string_view text, const core::geometry::Vec2& cursorTarget) {
-    const auto parsed = parseToolInput(text);
+    const auto parsed = parseToolInput(text, host.document().units(), tool.numberKind());
     const auto last = tool.lastPoint();
 
     if (const auto* polar = std::get_if<PolarInput>(&parsed)) {

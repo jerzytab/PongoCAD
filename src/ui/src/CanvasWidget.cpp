@@ -45,6 +45,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
     static constexpr Entry kIcons[] = {
         {"LINIA", CadIconId::DrawLine},
         {"PLINIA", CadIconId::DrawPolyline},
+        {"JEDN", CadIconId::UnitsIcon},
         {"PROSTA", CadIconId::DrawXLine},
         {"PÓŁPROSTA", CadIconId::DrawRay},
         {"WIELOBOK", CadIconId::DrawPolygon},
@@ -650,7 +651,9 @@ void CanvasWidget::withActiveTool(const std::function<void(tools::Tool&, tools::
     ToolHostAdapter host{*this};
     action(*tool_, host);
     if (tool_ && tool_->isFinished()) {
+        const auto kind = tool_->kind();
         tool_.reset();
+        emit toolEnded(kind);
     } else if (tool_ && tool_->wantsMoreObjects()) {
         awaitingToolSelection_ = true;
     }
@@ -722,7 +725,9 @@ void CanvasWidget::pasteFromClipboard(PasteMode mode) {
     toolSettings_.pastedBase = content ? content->base : core::geometry::Vec2{};
     startDrawTool(tools::ToolKind::Paste);
     if (mode == PasteMode::InPlace && tool_) {
-        withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { t.onPoint(host, content->base); });
+        withActiveTool([&](tools::Tool& t, tools::ToolHost& host) {
+            t.onPoint(host, content->base * core::model::insertScale(content->objects->units(), document_->units()));
+        });
     }
 }
 
@@ -805,12 +810,15 @@ core::geometry::Vec2 CanvasWidget::effectiveTargetWorldPoint() const noexcept {
             const auto delta = rawWorld - base;
             const double dist = delta.length();
             if (dist > core::geometry::kDefaultEps) {
-                const double rawDeg = delta.angle().normalizedTwoPi().degrees();
+                // Multiples are counted from the zero direction of the drawing.
+                const double zero = document_ ? document_->units().zeroDirection : 0.0;
+                const double rawDeg =
+                    (delta.angle() - core::geometry::Angle::fromDegrees(zero)).normalizedTwoPi().degrees();
                 const double nearestMultiple =
                     std::round(rawDeg / polarStepDegrees_) * polarStepDegrees_;
                 const double diffDeg = std::abs(rawDeg - nearestMultiple);
                 if (diffDeg <= 3.5 || std::abs(diffDeg - 360.0) <= 3.5) {
-                    const double normDeg = std::fmod(nearestMultiple + 360.0, 360.0);
+                    const double normDeg = std::fmod(std::fmod(nearestMultiple + zero, 360.0) + 360.0, 360.0);
                     polarGuideActive_ = true;
                     polarGuideAngleDeg_ = normDeg;
                     polarGuideBaseWorld_ = base;
@@ -1451,9 +1459,12 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
             ch.isLetterOrNumber() ||
             ch == QLatin1Char('_') ||
             ch == QLatin1Char('-') ||
+            ch == QLatin1Char('+') ||
             ch == QLatin1Char('.') ||
             ch == QLatin1Char(',') ||
             ch == QLatin1Char('@') ||
+            ch == QLatin1Char('/') || ch == QLatin1Char('\'') || ch == QLatin1Char('"') ||
+            ch == QChar{0x00b0} || // a degree sign
             ch == QLatin1Char('<');
 
         if (isAllowedChar) {
@@ -1488,7 +1499,13 @@ void CanvasWidget::updateDynamicSuggestions() {
     }
 
     // Do not show command suggestions when the user is typing numeric coordinates/lengths
-    if (query.at(0).isDigit() || query.startsWith(QLatin1Char('@')) || query.startsWith(QLatin1Char('-'))) {
+    // ... or a bearing, such as N45E.
+    if (tool_ && document_ && document_->units().angle == core::model::AngleFormat::Surveyors
+        && tool_->numberKind() != tools::NumberKind::Length) {
+        return;
+    }
+    if (query.at(0).isDigit() || query.startsWith(QLatin1Char('@')) || query.startsWith(QLatin1Char('-')) ||
+        query.startsWith(QLatin1Char('+'))) {
         return;
     }
 
