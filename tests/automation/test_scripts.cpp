@@ -188,7 +188,7 @@ TEST_CASE("An error leaves the drawing alone and tells the line", "[automation]"
     }
     SECTION("not a number") {
         b.run("import microcad as mc\nmc.add_circle((0, float('nan')), 1)\n");
-        CHECK(b.failure.contains(QStringLiteral("w wierszu 2: Nieprawidłowa wartość")));
+        CHECK(b.failure == QStringLiteral("Błąd skryptu w wierszu 2: „center” ma być liczbą"));
     }
     SECTION("a locked layer") {
         b.drawing.addEntity(geo::Circle{{0, 0}, 1});
@@ -317,4 +317,158 @@ TEST_CASE("Thousands of objects added one by one stay quick", "[automation]") {
     CHECK(b.drawing.entities().empty());
     INFO("20000 lines: " << added << " ms, undo " << timer.elapsed() << " ms");
     CHECK(timer.elapsed() < 5000);
+}
+
+TEST_CASE("A script adds dimensions that follow what they measure", "[automation]") {
+    Bench b;
+    b.run(R"(
+import microcad as mc
+line = mc.add_line((0, 0), (30, 40))
+circle = mc.add_circle((100, 0), 5)
+flat = mc.add_linear_dimension((0, 0), (30, 40), (15, -10))
+tall = mc.add_linear_dimension((0, 0), (30, 40), (-10, 20))
+long = mc.add_aligned_dimension(line.start, line.end, (0, 30), text="L=<>")
+r = mc.add_radius_dimension(circle, (110, 0))
+d = mc.add_diameter_dimension(circle, (100, 10))
+a = mc.add_angular_dimension((0, 0), (10, 0), (0, 10), (5, 5))
+print([round(x.value, 6) for x in (flat, tall, long, r, d, a)], tall.rotation, long.text, r.kind)
+level = mc.add_linear_dimension((200, 0), (220, 0), (0, -10))
+print(level.value, level.rotation)
+level.delete()
+circle.radius = 8
+print(r.value, d.value)
+circle.move((0, 50))
+)");
+    CHECK(b.failure.toStdString().empty());
+    CHECK(b.printed.value(0) == QStringLiteral("[30.0, 40.0, 50.0, 5.0, 10.0, 90.0] 90.0 L=<> radius"));
+    REQUIRE(b.drawing.entities().size() == 8);
+    CHECK(b.at<geo::Dimension>(4).displayedText() == "L=50");
+    CHECK(b.at<geo::Dimension>(5).value() == Catch::Approx(8)); // the circle changed later
+    CHECK(b.printed.value(1) == QStringLiteral("20.0 0.0"));
+    CHECK(b.printed.value(2) == QStringLiteral("8.0 16.0"));
+    CHECK(geo::areClose(b.at<geo::Dimension>(5).first, {100, 50}));
+
+    // And so does a change made by hand.
+    auto before = b.drawing.entities()[0];
+    auto after = before;
+    after.geometry = geo::LineSegment{{0, 0}, {60, 80}};
+    b.undo.executeAndPush(std::make_unique<commands::ModifyEntitiesCommand>(std::vector{before}, std::vector{after}), b.drawing);
+    CHECK(b.at<geo::Dimension>(2).value() == Catch::Approx(60));
+    b.undo.undo(b.drawing);
+    b.undo.undo(b.drawing);
+    CHECK(b.drawing.entities().empty());
+}
+
+TEST_CASE("A script defines a block and inserts it with attributes", "[automation]") {
+    Bench b;
+    b.run(R"(
+import microcad as mc
+frame = mc.add_rectangle((10, 10), 20, 8)
+tag = mc.add_attribute("NUMER", (12, 12), 3, default="?", prompt="Numer")
+mc.define_block("Tabliczka", [frame, tag], (10, 10))
+print(mc.blocks(), len(mc.entities()))
+for i in range(3):
+    mc.insert_block("tabliczka", (0, i * 10), attributes={"numer": i + 1})
+plain = mc.insert_block("Tabliczka", (50, 0), scale=(2, 1), rotation=90)
+print(plain.attributes, plain.scale_x, plain.block, plain.rotation)
+plain.attributes = {"NUMER": "X"}
+try:
+    mc.insert_block("Tabliczka", (0, 0), attributes={"KOLOR": 1})
+except mc.Error as error:
+    print(error)
+)");
+    CHECK(b.failure.toStdString().empty());
+    CHECK(b.printed == QStringList{
+        QStringLiteral("[Block(name='Tabliczka', attributes=('NUMER',))] 0"),
+        QStringLiteral("{'NUMER': '?'} 2.0 Tabliczka 90.0"),
+        QStringLiteral("Blok „Tabliczka” nie ma atrybutu „KOLOR”"),
+    });
+    REQUIRE(b.drawing.entities().size() == 4);
+    const auto& second = b.at<model::Insert>(1);
+    CHECK(second.block == b.drawing.findBlock("Tabliczka"));
+    const auto shown = model::attributeTextsOf(b.drawing.entities()[1]);
+    REQUIRE(shown.size() == 1);
+    CHECK(std::get<geo::Text>(shown[0].geometry).content == "2");
+    CHECK(geo::areClose(std::get<geo::Text>(shown[0].geometry).position, {2, 12}));
+    b.undo.undo(b.drawing);
+    CHECK(b.drawing.entities().empty());
+    CHECK(b.drawing.findBlock("Tabliczka") == nullptr);
+}
+
+TEST_CASE("A script adds a table with numbers and a formula", "[automation]") {
+    Bench b;
+    b.run(R"py(
+import microcad as mc
+t = mc.add_table([["Nazwa", "Sztuk"], ["Bardzo długa nazwa części", 2.5], ["B", 3], ["Razem", "=SUMA(B3:B4)"], [None]],
+                 (5, 50), title="Zestawienie")
+print(t.cells[2], t.position)
+cells = t.cells
+cells[3][1] = 10
+t.cells = cells
+mc.add_table([[1, 2]], (0, 0), header=False, column_widths=[10, 20], scale=2)
+)py");
+    CHECK(b.failure.toStdString().empty());
+    CHECK(b.printed.value(0) == QStringLiteral("['Bardzo długa nazwa części', '2,5'] Point(x=5.0, y=50.0)"));
+    const auto& table = b.at<geo::Table>(0);
+    CHECK(table.isValid());
+    CHECK((table.title && table.header));
+    CHECK(table.shownCells().at(4 * 2 + 1) == "12,5");
+    CHECK(table.columns[0] > table.columns[1]);
+    CHECK(geo::isClose(table.rowHeight(2), table.rowHeight(3))); // the long name fits in one line
+    CHECK(b.at<geo::Table>(1).width() == Catch::Approx(30));
+}
+
+TEST_CASE("A script hatches objects and the area around a point", "[automation]") {
+    Bench b;
+    b.run(R"(
+import microcad as mc
+outer = mc.add_rectangle((0, 0), 100, 50)
+hole = mc.add_circle((50, 25), 10)
+h = mc.add_hatch([outer, hole], scale=2, rotation=45)
+print(h.pattern, h.pattern_scale, round(h.area, 1))
+solid = mc.add_hatch((50, 25), "SOLID", color="gray")
+print(round(solid.area, 1))
+for bad in (lambda: mc.add_hatch((500, 0)), lambda: mc.add_hatch(outer, "NIC"), lambda: mc.add_hatch(outer, scale=1e-5)):
+    try:
+        bad()
+    except mc.Error as error:
+        print(error)
+outer.move((10, 0)); hole.move((10, 0))
+)");
+    CHECK(b.failure.toStdString().empty());
+    REQUIRE(b.printed.size() == 5);
+    CHECK(b.printed[0] == QStringLiteral("ANSI31 2.0 4685.8"));
+    CHECK(b.printed[1] == QStringLiteral("314.2"));
+    CHECK(b.printed[3] == QStringLiteral("Nie ma wzoru kreskowania „NIC”"));
+    REQUIRE(b.drawing.entities().size() == 4);
+    CHECK(b.at<geo::Hatch>(2).contains({105, 5})); // it moved with its objects
+    CHECK_FALSE(b.at<geo::Hatch>(2).contains({60, 25}));
+}
+
+TEST_CASE("Objects sent together keep their order, ids and mistakes", "[automation]") {
+    Bench b;
+    b.run(R"(
+import microcad as mc
+made = [mc.add_circle((i, 0), 1) for i in range(2500)]
+made[7].radius = 5
+made[2400].delete()
+print(len({c.id for c in made}), made[2499].center.x, len(mc.entities()))
+errors = 0
+for bad in (lambda: mc.add_circle((0, 0), 0), lambda: mc.add_line((1, 1), (1, 1)), lambda: mc.add_text("", (0, 0)),
+            lambda: mc.add_polyline([(0, 0)]), lambda: mc.add_circle((0, 0), 1, layer="Nie ma"),
+            lambda: mc.add_circle((0, 0), 1, color="rozowy"), lambda: mc.add_point((1, "a")), lambda: mc.add_point(3)):
+    try:
+        bad()
+    except mc.Error:
+        errors += 1
+print(errors)
+mc.add_point((9, 9))
+raise SystemExit
+)");
+    CHECK(b.failure.toStdString().empty());
+    CHECK(b.printed == QStringList{QStringLiteral("2500 2499.0 2499"), QStringLiteral("8")});
+    REQUIRE(b.drawing.entities().size() == 2500);
+    CHECK(b.at<geo::Circle>(7).radius == Catch::Approx(5));
+    CHECK(b.at<geo::Circle>(8).center.x == Catch::Approx(8));
+    CHECK(std::holds_alternative<geo::Point>(b.drawing.entities().back().geometry));
 }

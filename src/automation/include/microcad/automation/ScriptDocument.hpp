@@ -42,6 +42,9 @@ private:
     [[nodiscard]] Answer transform(const QJsonObject& params);
     [[nodiscard]] Answer measure(const QJsonObject& params) const;
     [[nodiscard]] Answer layers() const;
+    [[nodiscard]] Answer blocks() const;
+    /// The objects go into the block, as with BLOK, but none is inserted.
+    [[nodiscard]] Answer defineBlock(const QJsonObject& params);
     [[nodiscard]] Answer setLayer(const QJsonObject& params);
 
     /// Objects that may be changed, from "ids".
@@ -53,10 +56,16 @@ private:
     /// Puts the objects added since the last other change into one command.
     void closeAdded();
 
+    /// Lets dimensions and hatches follow the objects changed since the last
+    /// time. Changes made one after another count as one.
+    void settle();
+
     core::model::Document work_;
     std::unique_ptr<core::commands::CompositeCommand> changes_;
     std::vector<core::model::Entity> added_; ///< not yet in changes_
     std::uint64_t firstNew_{0};
+    bool linked_{false}; ///< something follows other objects
+    bool unsettled_{false};
 };
 
 } // namespace microcad::automation

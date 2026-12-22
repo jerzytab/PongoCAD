@@ -62,7 +62,8 @@ def holes(count: int = 5, spacing: float = 20.0, diameter: float = 8.0):
     print(f"Wstawiono {count} otworów")
 ```
 
-Gotowy plik do wypróbowania: [otwory.py](../skrypty/otwory.py).
+Gotowe pliki do wypróbowania: [otwory.py](../skrypty/otwory.py) z wymiarami i tabelą
+oraz [tabliczki.py](../skrypty/tabliczki.py) z blokiem i atrybutami.
 
 ## Etapy
 
@@ -72,8 +73,8 @@ Gotowy plik do wypróbowania: [otwory.py](../skrypty/otwory.py).
    i błędy z numerem wiersza, Esc.
 2. **Okno parametrów** z sygnatury funkcji, zamiast pytań w konsoli.
 3. **Okno „Skrypty”**: lista z poleceniami, włączanie, usuwanie, otwieranie w edytorze.
-4. **Reszta rysunku.** Bloki z atrybutami, teksty, wymiary, tabele, arkusze, PDF
-   i przetwarzanie wielu plików.
+4. **Reszta rysunku.** Zrobione: wymiary, bloki z atrybutami, tabele, kreskowanie i wysyłanie
+   obiektów w paczkach. Zostały arkusze, PDF i przetwarzanie wielu plików.
 5. **Wygoda.** Uruchamianie z PyCharma na otwartym rysunku i nagrywanie czynności do Pythona.
 6. **AutoLISP, jeśli będzie potrzebny.** Mały interpreter najczęstszych funkcji na tym samym
    API. Decyzja po etapie 4, na podstawie konkretnych plików `.lsp`.
@@ -82,7 +83,12 @@ Gotowy plik do wypróbowania: [otwory.py](../skrypty/otwory.py).
 
 - Bez zainstalowanego Pythona automatyzacja nie działa, a reszta programu tak.
 - API trzeba utrzymywać: istniejące skrypty nie powinny przestać działać po zmianach w programie.
-- Obiekty idą na razie pojedynczo: 20 000 linii w pętli to ok. 2,4 s w kompilacji Debug, a cofnięcie
-  ok. 0,03 s, bo w historii są jednym poleceniem. Paczki można dodać bez zmiany skryptów.
-- Skrypt dodaje linie, okręgi, łuki, polilinie, punkty, elipsy i teksty. Pozostałe rodzaje może na
-  razie tylko odczytać, przekształcić i usunąć.
+- Proste obiekty (linie, okręgi, łuki, polilinie, punkty, elipsy, teksty) biblioteka zbiera i wysyła
+  po 1000, a wcześniej wtedy, gdy skrypt o coś pyta. 20 000 linii w pętli to ok. 0,45 s w kompilacji
+  Debug (pojedynczo było 2,4 s). Ich wartości sprawdza od razu Python, żeby błąd wskazywał właściwy
+  wiersz skryptu.
+- Wymiary, bloki, tabele i kreskowania idą pojedynczo, bo sprawdzić je może tylko MicroCAD.
+- Wymiary i kreskowania trzymają się obiektów jak dodane ręcznie, także gdy skrypt zmieni te obiekty
+  później.
+- Linii odniesienia, splajnów, regionów i linii konstrukcyjnych skrypt nie doda; może je odczytać,
+  przekształcić i usunąć.

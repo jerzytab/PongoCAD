@@ -16,6 +16,7 @@ an error or is stopped with Esc, the drawing stays as it was.
 from __future__ import annotations
 
 import math
+import re
 import typing
 from collections.abc import Callable, Iterable, Iterator, Sequence
 
@@ -23,9 +24,11 @@ from ._engine import Command as _Command
 from ._engine import Error, commands as _commands, host as _host
 
 __all__ = [
-    "Entity", "Error", "Layer", "Point", "add_arc", "add_circle", "add_ellipse", "add_line", "add_point",
-    "add_polyline", "add_rectangle", "add_text", "ask_choice", "ask_integer", "ask_number", "ask_point",
-    "ask_selection", "ask_text", "ask_yes_no", "command", "delete", "entities", "layers", "selection", "update",
+    "Block", "Entity", "Error", "Layer", "Point", "add_aligned_dimension", "add_angular_dimension", "add_arc",
+    "add_attribute", "add_circle", "add_diameter_dimension", "add_ellipse", "add_hatch", "add_line",
+    "add_linear_dimension", "add_point", "add_polyline", "add_radius_dimension", "add_rectangle", "add_table",
+    "add_text", "ask_choice", "ask_integer", "ask_number", "ask_point", "ask_selection", "ask_text", "ask_yes_no",
+    "blocks", "command", "define_block", "delete", "entities", "insert_block", "layers", "selection", "update",
 ]
 
 _COLORS = {
@@ -109,12 +112,15 @@ def _color(value: Color) -> str | None:
     return f"#{red:02x}{green:02x}{blue:02x}"
 
 
-_POINTS = ("start", "end", "center", "position", "major_axis")
+_HEX = re.compile("#[0-9a-fA-F]{6}")
+_POINTS = ("start", "end", "center", "position", "major_axis", "first", "second", "vertex", "line_point")
 _WRITE: dict[str, Callable[[typing.Any], object]] = {
     "points": lambda points: [_point(p) for p in points],
     **{name: _point for name in _POINTS},
     "color": _color,
     "layer": lambda layer: _layer_name(layer),
+    "cells": lambda rows: _cells(rows),
+    "attributes": lambda values: {tag: "" if value is None else str(value) for tag, value in values.items()},
 }
 
 
@@ -129,24 +135,38 @@ class Entity:
 
     Its properties depend on `type`: a line has `start` and `end`, a circle
     `center` and `radius`, a polyline `points`, `bulges` and `closed`, a text
-    `text`, `position`, `height` and `rotation`. Every one has `layer` and
+    `text`, `position`, `height` and `rotation`, a dimension `kind`, `value`,
+    `first`, `second`, `line_point` and `text`, an insert `block`, `position`,
+    `scale_x`, `scale_y`, `rotation` and `attributes`, a table `cells`, a hatch
+    `pattern`, `pattern_scale` and `rotation`. Every one has `layer` and
     `color` (None: by the layer). Setting one changes the drawing.
     """
 
-    __slots__ = ("id", "_values")
-    id: int
+    __slots__ = ("_id", "_values", "_seen")
 
-    def __init__(self, id: int, values: dict[str, typing.Any] | None = None) -> None:
-        object.__setattr__(self, "id", id)
-        object.__setattr__(self, "_values", values)
+    def __init__(self, id: int | None, values: dict[str, typing.Any] | None = None) -> None:
+        object.__setattr__(self, "_id", id)
+        self._remember(values)
+
+    @property
+    def id(self) -> int:
+        if self._id is None:
+            _host.send_added() # gives every new object its id
+        return self._id
 
     def _read(self) -> dict[str, typing.Any]:
-        if self._values is None:
+        # A dimension or a hatch may have followed another object.
+        old = self._seen != _host.changes and self._values is not None and self._values["type"] in ("dimension", "hatch")
+        if self._values is None or old:
             found = _host.call("entities", ids=[self.id])
             if not found:
                 raise Error(f"Tego obiektu nie ma już w rysunku (id {self.id})")
-            object.__setattr__(self, "_values", found[0])
+            self._remember(found[0])
         return self._values
+
+    def _remember(self, values: dict[str, typing.Any] | None) -> None:
+        object.__setattr__(self, "_values", values)
+        object.__setattr__(self, "_seen", _host.changes)
 
     def _forget(self) -> None:
         object.__setattr__(self, "_values", None)
@@ -249,23 +269,83 @@ def delete(objects: Iterable[Entity]) -> None:
         entity._forget()
 
 
-def _add(type: str, layer: str | Layer | None, color: Color, **values: object) -> Entity:
-    made = {"type": type, **_written(values)}
+def _style(made: dict[str, typing.Any], layer: str | Layer | None, color: Color) -> dict[str, typing.Any]:
     if layer is not None:
-        made["layer"] = _layer_name(layer)
+        made["layer"] = _known_layer(layer)
     if color is not None:
-        made["color"] = _color(color)
-    return Entity(_host.call("add", objects=[made])[0])
+        made["color"] = _known_color(color)
+    return made
+
+
+def _add(type: str, layer: str | Layer | None, color: Color, **values: object) -> Entity:
+    """At once, for what only MicroCAD can check."""
+    return Entity(_host.call("add", objects=[_style({"type": type, **_written(values)}, layer, color)])[0])
+
+
+def _add_soon(made: dict[str, typing.Any], layer: str | Layer | None, color: Color) -> Entity:
+    """Together with others. The values have to be checked already: a mistake
+    is to be told in the line where it is."""
+    entity = Entity(None)
+    _host.add(entity, _style(made, layer, color))
+    return entity
+
+
+_EPS = 1e-9
+_layers_seen: set[str] = set()
+
+
+def _known_layer(layer: str | Layer) -> str:
+    name = _layer_name(layer)
+    if name not in _layers_seen: # a script cannot delete layers
+        if name not in layers:
+            raise Error(f"Nie ma warstwy „{name}”")
+        _layers_seen.add(name)
+    return name
+
+
+def _known_color(color: Color) -> str | None:
+    value = _color(color)
+    if value is not None and not _HEX.fullmatch(value):
+        raise Error(f"Nieznany kolor: {value}")
+    return value
+
+
+def _number(name: str, value: float) -> float:
+    try:
+        read = float(value)
+    except (TypeError, ValueError):
+        read = math.nan
+    if not math.isfinite(read):
+        raise Error(f"„{name}” ma być liczbą")
+    return read
+
+
+def _positive(name: str, value: float) -> float:
+    read = _number(name, value)
+    if read <= _EPS:
+        raise Error(f"„{name}” ma być większe od zera")
+    return read
+
+
+def _place(name: str, value: Sequence[float]) -> list[float]:
+    try:
+        x, y = value
+    except (TypeError, ValueError):
+        raise Error(f"„{name}” ma być punktem (x, y)") from None
+    return [_number(name, x), _number(name, y)]
 
 
 # Without a layer and a colour, the current ones of the drawing.
 
 def add_line(start: Sequence[float], end: Sequence[float], *, layer: str | Layer | None = None, color: Color = None) -> Entity:
-    return _add("line", layer, color, start=start, end=end)
+    a, b = _place("start", start), _place("end", end)
+    if abs(a[0] - b[0]) <= _EPS and abs(a[1] - b[1]) <= _EPS:
+        raise Error("Linia ma zerową długość")
+    return _add_soon({"type": "line", "start": a, "end": b}, layer, color)
 
 
 def add_circle(center: Sequence[float], radius: float, *, layer: str | Layer | None = None, color: Color = None) -> Entity:
-    return _add("circle", layer, color, center=center, radius=radius)
+    return _add_soon({"type": "circle", "center": _place("center", center), "radius": _positive("radius", radius)}, layer, color)
 
 
 def add_arc(
@@ -273,7 +353,10 @@ def add_arc(
     *, layer: str | Layer | None = None, color: Color = None,
 ) -> Entity:
     """Counterclockwise from start_angle to end_angle."""
-    return _add("arc", layer, color, center=center, radius=radius, start_angle=start_angle, end_angle=end_angle)
+    return _add_soon({
+        "type": "arc", "center": _place("center", center), "radius": _positive("radius", radius),
+        "start_angle": _number("start_angle", start_angle), "end_angle": _number("end_angle", end_angle),
+    }, layer, color)
 
 
 def add_polyline(
@@ -281,20 +364,27 @@ def add_polyline(
     layer: str | Layer | None = None, color: Color = None,
 ) -> Entity:
     """A bulge makes the segment after its point an arc: tan(angle / 4)."""
-    return _add("polyline", layer, color, points=points, closed=closed, bulges=list(bulges))
+    places = [_place("points", point) for point in points]
+    bends = [_number("bulges", bulge) for bulge in bulges]
+    if len(places) < 2:
+        raise Error("Polilinia potrzebuje co najmniej dwóch punktów")
+    if len(bends) > len(places):
+        raise Error("„bulges” ma więcej wartości niż jest punktów")
+    return _add_soon({"type": "polyline", "points": places, "bulges": bends, "closed": bool(closed)}, layer, color)
 
 
 def add_rectangle(
     corner: Sequence[float], width: float, height: float, *, layer: str | Layer | None = None, color: Color = None,
 ) -> Entity:
-    x, y = corner
+    x, y = _place("corner", corner)
+    width, height = _number("width", width), _number("height", height)
     return add_polyline(
         [(x, y), (x + width, y), (x + width, y + height), (x, y + height)], closed=True, layer=layer, color=color
     )
 
 
 def add_point(position: Sequence[float], *, layer: str | Layer | None = None, color: Color = None) -> Entity:
-    return _add("point", layer, color, position=position)
+    return _add_soon({"type": "point", "position": _place("position", position)}, layer, color)
 
 
 def add_ellipse(
@@ -302,14 +392,180 @@ def add_ellipse(
     *, layer: str | Layer | None = None, color: Color = None,
 ) -> Entity:
     """major_axis goes from the centre to an end; ratio is minor / major."""
-    return _add("ellipse", layer, color, center=center, major_axis=major_axis, ratio=ratio)
+    axis = _place("major_axis", major_axis)
+    if math.hypot(*axis) <= _EPS:
+        raise Error("Elipsa ma zerową oś")
+    return _add_soon({
+        "type": "ellipse", "center": _place("center", center), "major_axis": axis, "ratio": _positive("ratio", ratio),
+    }, layer, color)
 
 
 def add_text(
     text: object, position: Sequence[float], height: float = 2.5, rotation: float = 0.0,
     *, layer: str | Layer | None = None, color: Color = None,
 ) -> Entity:
-    return _add("text", layer, color, text=str(text), position=position, height=height, rotation=rotation)
+    if not str(text):
+        raise Error("Tekst jest pusty")
+    return _add_soon({
+        "type": "text", "text": str(text), "position": _place("position", position),
+        "height": _positive("height", height), "rotation": _number("rotation", rotation),
+    }, layer, color)
+
+
+# --- Dimensions -------------------------------------------------------------
+# In the current dimension style. They follow the objects their points are on.
+# `text` replaces the measured value; "<>" in it stands for the value.
+
+def add_linear_dimension(
+    first: Sequence[float], second: Sequence[float], line_point: Sequence[float], *, rotation: float | None = None,
+    text: str = "", layer: str | Layer | None = None, color: Color = None,
+) -> Entity:
+    """The distance along a direction, the dimension line going through
+    line_point. Without `rotation` horizontal or vertical, by the side
+    line_point is on, as with WYMLINIOWY. Between points on one level it is
+    always horizontal, between points one above the other always vertical."""
+    a, b, at = _place("first", first), _place("second", second), _place("line_point", line_point)
+    if rotation is None:
+        wide, tall = abs(b[0] - a[0]), abs(b[1] - a[1])
+        aside, above = (max(min(a[i], b[i]) - at[i], at[i] - max(a[i], b[i]), 0.0) for i in (0, 1))
+        if min(wide, tall) <= _EPS or max(aside, above) <= _EPS: # never a dimension of 0
+            upright = tall > wide
+        else:
+            upright = aside > above
+        rotation = 90.0 if upright else 0.0
+    return _add(
+        "dimension", layer, color, kind="linear", first=a, second=b, line_point=at, rotation=rotation, text=text
+    )
+
+
+def add_aligned_dimension(
+    first: Sequence[float], second: Sequence[float], line_point: Sequence[float], *,
+    text: str = "", layer: str | Layer | None = None, color: Color = None,
+) -> Entity:
+    """The distance between two points."""
+    return _add("dimension", layer, color, kind="aligned", first=first, second=second, line_point=line_point, text=text)
+
+
+def _round_dimension(kind: str, circle: Entity, text_point: Sequence[float], text: str, layer: typing.Any, color: Color) -> Entity:
+    if circle.type not in ("circle", "arc"):
+        raise Error("Promień i średnicę ma okrąg albo łuk")
+    center, at = circle.center, Point(*_place("text_point", text_point))
+    away = at - center
+    arm = (away / away.length if away.length > _EPS else Point(1.0, 0.0)) * circle.radius
+    first = center if kind == "radius" else center - arm
+    return _add("dimension", layer, color, kind=kind, first=first, second=center + arm, line_point=at, text=text)
+
+
+def add_radius_dimension(
+    circle: Entity, text_point: Sequence[float], *, text: str = "", layer: str | Layer | None = None, color: Color = None,
+) -> Entity:
+    """Of a circle or an arc; the text goes to text_point."""
+    return _round_dimension("radius", circle, text_point, text, layer, color)
+
+
+def add_diameter_dimension(
+    circle: Entity, text_point: Sequence[float], *, text: str = "", layer: str | Layer | None = None, color: Color = None,
+) -> Entity:
+    return _round_dimension("diameter", circle, text_point, text, layer, color)
+
+
+def add_angular_dimension(
+    vertex: Sequence[float], first: Sequence[float], second: Sequence[float], line_point: Sequence[float], *,
+    text: str = "", layer: str | Layer | None = None, color: Color = None,
+) -> Entity:
+    """The angle at `vertex` between the directions to two points, on the side
+    where line_point is."""
+    return _add(
+        "dimension", layer, color, kind="angular", vertex=vertex, first=first, second=second, line_point=line_point, text=text
+    )
+
+
+# --- Hatches and tables -----------------------------------------------------
+
+def add_hatch(
+    area: Entity | Iterable[Entity] | Sequence[float], pattern: str = "ANSI31", *, scale: float = 1.0, rotation: float = 0.0,
+    layer: str | Layer | None = None, color: Color = None,
+) -> Entity:
+    """Fills what the given objects enclose, one within another being a hole,
+    or the closed area around a point. "SOLID" is a plain fill."""
+    where: dict[str, object]
+    if isinstance(area, Entity):
+        where = {"around": [area.id]}
+    else:
+        parts = list(area)
+        if len(parts) == 2 and not any(isinstance(part, Entity) for part in parts):
+            where = {"point": _place("area", typing.cast("Sequence[float]", parts))}
+        else:
+            where = {"around": [part.id for part in typing.cast("list[Entity]", parts)]}
+    return _add("hatch", layer, color, pattern=pattern, pattern_scale=scale, rotation=rotation, **where)
+
+
+def _cells(rows: Iterable[Iterable[object]]) -> list[list[object]]:
+    def cell(value: object) -> object:
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return _number("rows", value)
+        return "" if value is None else str(value)
+
+    return [[cell(value) for value in row] for row in rows]
+
+
+def add_table(
+    rows: Iterable[Iterable[object]], position: Sequence[float], *, title: str = "", header: bool = True,
+    column_widths: Sequence[float] | None = None, scale: float = 1.0, layer: str | Layer | None = None, color: Color = None,
+) -> Entity:
+    """A table hanging down from `position`, its upper left corner. With
+    `header` the first of the rows names the columns. A text like "=SUMA(B2:B9)"
+    is a formula. Without widths the columns fit their texts. `scale` is that
+    of the texts."""
+    cells = _cells(rows)
+    if title:
+        cells.insert(0, [title])
+    return _add(
+        "table", layer, color, cells=cells, position=position, title=bool(title), header=header,
+        column_widths=None if column_widths is None else list(column_widths), text_scale=scale,
+    )
+
+
+# --- Blocks -----------------------------------------------------------------
+
+class Block(typing.NamedTuple):
+    name: str
+    attributes: tuple[str, ...] #: the tags
+
+
+def blocks() -> list[Block]:
+    return [Block(values["name"], tuple(values["attributes"])) for values in _host.call("blocks")]
+
+
+def insert_block(
+    name: str, position: Sequence[float], *, scale: float | Sequence[float] = 1.0, rotation: float = 0.0,
+    attributes: dict[str, object] | None = None, layer: str | Layer | None = None, color: Color = None,
+) -> Entity:
+    """Attributes not given have their default values."""
+    x, y = (scale, scale) if isinstance(scale, (int, float)) else scale
+    return _add(
+        "insert", layer, color, block=name, position=position, scale_x=x, scale_y=y, rotation=rotation,
+        attributes=attributes or {},
+    )
+
+
+def add_attribute(
+    tag: str, position: Sequence[float], height: float = 2.5, rotation: float = 0.0, *, default: object = "",
+    prompt: str = "", layer: str | Layer | None = None, color: Color = None,
+) -> Entity:
+    """The place of an attribute, to be put into a block with define_block()."""
+    return _add(
+        "attribute", layer, color, tag=tag, position=position, height=height, rotation=rotation,
+        default=str(default), prompt=prompt,
+    )
+
+
+def define_block(name: str, objects: Iterable[Entity], base: Sequence[float] = (0, 0), *, replace: bool = False) -> None:
+    """Moves objects from the drawing into a block; insert_block() places it."""
+    objects = list(objects)
+    _host.call("define_block", name=name, ids=[entity.id for entity in objects], base=_point(base), replace=replace)
+    for entity in objects:
+        entity._forget()
 
 
 # --- Layers -----------------------------------------------------------------

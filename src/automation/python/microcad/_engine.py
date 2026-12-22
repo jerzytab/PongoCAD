@@ -29,6 +29,8 @@ class Host:
         self._in: typing.BinaryIO | None = None
         self._out: typing.BinaryIO | None = None
         self.selection: list[int] = []
+        self._waiting: list[tuple[object, dict]] = []
+        self.changes = 0 # how many times objects were changed
 
     def open(self) -> None:
         # The pipe is for the protocol alone: whatever else writes to the
@@ -53,6 +55,32 @@ class Host:
         return json.loads(line)
 
     def call(self, method: str, **params: object) -> typing.Any:
+        if self._waiting:
+            self.send_added()
+        if method in ("update", "remove", "transform"):
+            self.changes += 1
+        return self._call(method, params)
+
+    # Waiting for an answer to each of thousands of objects takes much longer
+    # than sending them, so they go together, before anything else is asked.
+    MOST_WAITING = 1000
+
+    def add(self, entity: object, values: dict) -> None:
+        """`entity` gets its id when it is needed."""
+        if self._out is None:
+            raise Error("Ten skrypt działa tylko uruchomiony z MicroCAD-a")
+        self._waiting.append((entity, values))
+        if len(self._waiting) >= self.MOST_WAITING:
+            self.send_added()
+
+    def send_added(self) -> None:
+        waiting, self._waiting = self._waiting, []
+        if waiting:
+            ids = self._call("add", {"objects": [values for _, values in waiting]})
+            for (entity, _), id in zip(waiting, ids):
+                object.__setattr__(entity, "_id", id)
+
+    def _call(self, method: str, params: dict) -> typing.Any:
         if self._out is None:
             raise Error("Ten skrypt działa tylko uruchomiony z MicroCAD-a")
         try:
@@ -207,9 +235,11 @@ def run(job: dict) -> dict:
             if command is None:
                 raise Error(f"W pliku nie ma już polecenia {job['command']}")
             command.function(**ask_parameters(command))
+        host.send_added()
     except SystemExit as error:
         if error.code not in (None, 0):
             return {"failed": {"message": str(error.code), "line": None, "code": ""}}
+        host.send_added()
     except BaseException as error:  # noqa: BLE001 - every one ends the script
         console.finish()
         return {"failed": describe(error, path)}
