@@ -1,5 +1,6 @@
 #include <microcad/core/model/Block.hpp>
 
+#include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
@@ -226,15 +227,6 @@ std::optional<geo::Text> shownAttribute(const Insert& insert, const geo::Text& d
     return out;
 }
 
-template <typename Visit>
-void eachPart(const Insert& insert, Visit visit) {
-    Entity whole;
-    whole.geometry = insert;
-    for (const auto& part : partsOf(whole)) {
-        visit(part);
-    }
-}
-
 } // namespace
 
 bool isValidBlockName(std::string_view name) noexcept {
@@ -349,27 +341,38 @@ namespace {
 /// `area` as seen from inside the block.
 geo::BoundingBox areaInBlock(const Insert& insert, const geo::BoundingBox& area) {
     geo::BoundingBox out;
-    const auto back = geo::Angle::fromRadians(-insert.rotation.radians());
     for (const auto& corner : {area.min, geo::Vec2{area.max.x, area.min.y}, area.max, geo::Vec2{area.min.x, area.max.y}}) {
-        const auto p = (corner - insert.position).rotated(back);
-        out.expandToInclude(geo::Vec2{p.x / insert.scaleX, p.y / insert.scaleY} + insert.block->base);
+        out.expandToInclude(insert.toBlock(corner));
     }
     return out;
 }
 
-std::vector<Entity> collectParts(const Entity& entity, const geo::BoundingBox* area) {
-    std::vector<Entity> out;
+geo::BoundingBox common(const geo::BoundingBox& a, const geo::BoundingBox& b) {
+    return {{std::max(a.min.x, b.min.x), std::max(a.min.y, b.min.y)}, {std::min(a.max.x, b.max.x), std::min(a.max.y, b.max.y)}};
+}
+
+ClippedParts collectParts(const Entity& entity, const geo::BoundingBox* area) {
+    ClippedParts out;
     const auto* insert = std::get_if<Insert>(&entity.geometry);
     if (insert == nullptr || !insert->block) {
         return out;
     }
     const bool scaled = !geo::isClose(std::abs(insert->scaleX), 1.0) || !geo::isClose(std::abs(insert->scaleY), 1.0);
+    const bool clipped = insert->isClipped();
+    if (clipped) {
+        out.clips.push_back({insert->clipOutline()});
+    }
+    std::size_t clip = out.clips.size(); // of the part being added
     const auto add = [&](const Entity& part, const EntityGeometry& geometry) {
+        if (clipped && !geo::outlineTouchesBox(insert->clip.outline, searchBounds(geometry))) {
+            return;
+        }
         Entity copy{part.id, part.layerId, part.color, *placed(geometry, *insert),
                     part.linetype, part.lineweight, part.linetypeScale, {}};
         copy.ordered = part.ordered;
         takeLook(copy, entity);
-        out.push_back(std::move(copy));
+        out.entities.push_back(std::move(copy));
+        out.clipOf.push_back(clip);
     };
     const auto addPart = [&](const Entity& part) {
         const auto* text = std::get_if<geo::Text>(&part.geometry);
@@ -397,12 +400,30 @@ std::vector<Entity> collectParts(const Entity& entity, const geo::BoundingBox* a
         }
     };
     const auto& contents = insert->block->entities;
-    const auto inside = area != nullptr ? areaInBlock(*insert, *area) : geo::BoundingBox{};
+    auto inside = area != nullptr ? areaInBlock(*insert, *area) : geo::BoundingBox{};
+    if (clipped) {
+        const auto seen = geo::BoundingBox::fromPoints(insert->clip.outline);
+        inside = area != nullptr ? common(inside, seen) : seen;
+        if (!inside.isValid()) {
+            return out;
+        }
+        area = &inside;
+    }
     const auto addAny = [&](const Entity& part) {
         if (std::holds_alternative<Insert>(part.geometry)) {
-            for (const auto& nested : collectParts(part, area != nullptr ? &inside : nullptr)) {
-                addPart(nested);
+            const auto nested = collectParts(part, area != nullptr ? &inside : nullptr);
+            const auto own = clip;
+            const auto known = out.clips.size();
+            for (const auto& inner : nested.clips) {
+                auto outline = inner.outline;
+                std::ranges::transform(outline, outline.begin(), [&](const geo::Vec2& p) { return insert->toDrawing(p); });
+                out.clips.push_back({std::move(outline), inner.outer == 0 ? own : known + inner.outer});
             }
+            for (std::size_t i = 0; i < nested.entities.size(); ++i) {
+                clip = nested.clipOf[i] == 0 ? own : known + nested.clipOf[i];
+                addPart(nested.entities[i]);
+            }
+            clip = own;
         } else {
             addPart(part);
         }
@@ -412,10 +433,27 @@ std::vector<Entity> collectParts(const Entity& entity, const geo::BoundingBox* a
             addAny(contents[at]);
         }
     } else {
-        out.reserve(contents.size());
+        out.entities.reserve(contents.size());
+        out.clipOf.reserve(contents.size());
         std::ranges::for_each(contents, addAny);
     }
     return out;
+}
+
+/// Calls visit(part, shows) with a function that tells whether a point of the
+/// part can be seen.
+template <typename Visit>
+void eachPart(const ClippedParts& parts, Visit visit) {
+    for (std::size_t i = 0; i < parts.entities.size(); ++i) {
+        visit(parts.entities[i], [&](const geo::Vec2& point) { return parts.shows(parts.clipOf[i], point); });
+    }
+}
+
+template <typename Visit>
+void eachPart(const Insert& insert, Visit visit) {
+    Entity whole;
+    whole.geometry = insert;
+    eachPart(collectParts(whole, nullptr), visit);
 }
 
 /// The nearest part of a block with an index, looked for in growing squares.
@@ -430,9 +468,10 @@ bool visitNearest(const Insert& insert, const geo::Vec2& point, Visit distanceOf
     const double far = point.distanceTo(box.center()) + box.width() + box.height();
     for (double reach = far / 1024.0; reach < far; reach *= 4.0) {
         double nearest = std::numeric_limits<double>::infinity();
-        for (const auto& part : partsNear(whole, {point - geo::Vec2{reach, reach}, point + geo::Vec2{reach, reach}})) {
-            nearest = std::min(nearest, distanceOf(part));
-        }
+        const geo::BoundingBox near{point - geo::Vec2{reach, reach}, point + geo::Vec2{reach, reach}};
+        eachPart(collectParts(whole, &near), [&](const Entity& part, const auto& shows) {
+            nearest = std::min(nearest, distanceOf(part, shows));
+        });
         if (nearest <= reach) {
             return true;
         }
@@ -443,11 +482,24 @@ bool visitNearest(const Insert& insert, const geo::Vec2& point, Visit distanceOf
 } // namespace
 
 std::vector<Entity> partsOf(const Entity& entity) {
-    return collectParts(entity, nullptr);
+    return collectParts(entity, nullptr).entities;
 }
 
 std::vector<Entity> partsNear(const Entity& entity, const geometry::BoundingBox& area) {
+    return collectParts(entity, &area).entities;
+}
+
+ClippedParts clippedPartsNear(const Entity& entity, const geometry::BoundingBox& area) {
     return collectParts(entity, &area);
+}
+
+bool ClippedParts::shows(std::size_t clip, const geometry::Vec2& point) const noexcept {
+    for (; clip != 0; clip = clips[clip - 1].outer) {
+        if (!geo::isInsideOutline(clips[clip - 1].outline, point)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 std::vector<Entity> attributeTextsOf(const Entity& entity) {
@@ -517,20 +569,42 @@ const std::string& Insert::blockName() const noexcept {
     return block ? block->name : kNone;
 }
 
+geometry::Vec2 Insert::toDrawing(const geometry::Vec2& inBlock) const noexcept {
+    const auto p = inBlock - block->base;
+    return position + geo::Vec2{p.x * scaleX, p.y * scaleY}.rotated(rotation);
+}
+
+geometry::Vec2 Insert::toBlock(const geometry::Vec2& inDrawing) const noexcept {
+    const auto p = (inDrawing - position).rotated(geo::Angle::fromRadians(-rotation.radians()));
+    return geo::Vec2{p.x / scaleX, p.y / scaleY} + block->base;
+}
+
+std::vector<geometry::Vec2> Insert::clipOutline() const {
+    auto out = clip.outline;
+    std::ranges::transform(out, out.begin(), [this](const geo::Vec2& p) { return toDrawing(p); });
+    return out;
+}
+
 geometry::BoundingBox Insert::boundingBox() const noexcept {
     geo::BoundingBox box;
+    if (isClipped()) {
+        auto whole = *this;
+        whole.clip = {};
+        const auto seen = geo::BoundingBox::fromPoints(clipOutline());
+        const auto both = common(whole.boundingBox(), seen);
+        return both.isValid() ? both : seen;
+    }
     // A turned box would be larger than its contents; that is good enough for
     // a reference, whose contents may be a whole map.
     const auto along = geo::Vec2::fromPolar(1.0, rotation);
     if (block && block->box.isValid() && (geo::isZero(along.x) || geo::isZero(along.y) || !block->traits.file.empty())) {
         const auto& own = block->box;
         for (const auto& corner : {own.min, geo::Vec2{own.max.x, own.min.y}, own.max, geo::Vec2{own.min.x, own.max.y}}) {
-            const auto p = corner - block->base;
-            box.expandToInclude(position + geo::Vec2{p.x * scaleX, p.y * scaleY}.rotated(rotation));
+            box.expandToInclude(toDrawing(corner));
         }
         return box;
     }
-    eachPart(*this, [&](const Entity& part) { box.expandToInclude(part.boundingBox()); });
+    eachPart(*this, [&](const Entity& part, const auto& /*shows*/) { box.expandToInclude(part.boundingBox()); });
     if (!box.isValid()) {
         box.expandToInclude(position);
     }
@@ -540,14 +614,14 @@ geometry::BoundingBox Insert::boundingBox() const noexcept {
 geometry::Vec2 Insert::closestPoint(const geometry::Vec2& point) const noexcept {
     geo::Vec2 best = position;
     double distance = std::numeric_limits<double>::infinity();
-    const auto look = [&](const Entity& part) {
+    const auto look = [&](const Entity& part, const auto& shows) {
         const auto candidate = part.closestPoint(point);
         const double d = candidate.distanceTo(point);
-        if (d < distance) {
+        if (d < distance && shows(candidate)) {
             best = candidate;
             distance = d;
         }
-        return d;
+        return distance;
     };
     if (!visitNearest(*this, point, look)) {
         eachPart(*this, look);
@@ -557,10 +631,12 @@ geometry::Vec2 Insert::closestPoint(const geometry::Vec2& point) const noexcept 
 
 double Insert::distanceToPoint(const geometry::Vec2& point) const noexcept {
     double distance = std::numeric_limits<double>::infinity();
-    const auto look = [&](const Entity& part) {
+    const auto look = [&](const Entity& part, const auto& shows) {
         const double d = part.distanceToPoint(point);
-        distance = std::min(distance, d);
-        return d;
+        if (d < distance && shows(part.closestPoint(point))) {
+            distance = d;
+        }
+        return distance;
     };
     if (!visitNearest(*this, point, look)) {
         eachPart(*this, look);

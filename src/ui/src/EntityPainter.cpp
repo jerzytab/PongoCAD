@@ -18,9 +18,11 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <numeric>
 #include <optional>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace microcad::ui {
 
@@ -197,16 +199,46 @@ void EntityPainter::drawHatch(QPainter& painter, const core::geometry::Hatch& ha
 
 namespace {
 
-/// The parts of a block, hatches first so that they cover nothing.
-std::vector<core::model::Entity> partsInDrawOrder(const core::model::Entity& insert, const core::geometry::BoundingBox& shown) {
-    auto parts = core::model::partsNear(insert, shown);
-    std::ranges::stable_partition(parts, [](const auto& part) {
-        return std::holds_alternative<core::geometry::Hatch>(part.geometry) && !part.ordered;
-    });
-    return parts;
-}
-
 } // namespace
+
+template <typename Draw>
+void EntityPainter::drawParts(QPainter& painter, const core::model::Entity& insert, Draw draw) const {
+    const auto parts = core::model::clippedPartsNear(insert, visible_.inflated(view_.pixelsToWorld(8.0)));
+    std::vector<std::size_t> order(parts.entities.size());
+    std::ranges::iota(order, std::size_t{0});
+    std::ranges::stable_partition(order, [&](std::size_t i) { // hatches first so that they cover nothing
+        return std::holds_alternative<core::geometry::Hatch>(parts.entities[i].geometry) && !parts.entities[i].ordered;
+    });
+    std::size_t current = 0;
+    const auto clipTo = [&](std::size_t clip) {
+        if (current != 0) {
+            painter.restore();
+        }
+        current = clip;
+        if (clip != 0) {
+            painter.save();
+        }
+        for (; clip != 0; clip = parts.clips[clip - 1].outer) {
+            QPolygonF outline;
+            for (const auto& p : parts.clips[clip - 1].outline) {
+                outline.append(worldToScreen(p));
+            }
+            QPainterPath path;
+            path.addPolygon(outline);
+            path.closeSubpath();
+            painter.setClipPath(path, Qt::IntersectClip);
+        }
+    };
+    for (const auto i : order) {
+        if (isLayerShown(parts.entities[i])) {
+            if (parts.clipOf[i] != current) {
+                clipTo(parts.clipOf[i]);
+            }
+            draw(parts.entities[i]);
+        }
+    }
+    clipTo(0);
+}
 
 void EntityPainter::drawShape(
     QPainter& painter,
@@ -283,11 +315,7 @@ void EntityPainter::drawShape(
             } else if constexpr (std::is_same_v<T, core::model::Insert>) {
                 core::model::Entity whole;
                 whole.geometry = item;
-                for (const auto& part : partsInDrawOrder(whole, visible_.inflated(view_.pixelsToWorld(8.0)))) {
-                    if (isLayerShown(part)) {
-                        drawShape(painter, part.geometry, pen);
-                    }
-                }
+                drawParts(painter, whole, [&](const auto& part) { drawShape(painter, part.geometry, pen); });
             } else if constexpr (std::is_same_v<T, core::geometry::Polyline>) {
                 const std::size_t segCount = item.segmentCount();
                 for (std::size_t i = 0; i < segCount; ++i) {
@@ -448,11 +476,7 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity) c
         draw(painter, entity, entityPen(entity));
         return;
     }
-    for (const auto& part : partsInDrawOrder(entity, visible_.inflated(view_.pixelsToWorld(8.0)))) {
-        if (isLayerShown(part)) {
-            draw(painter, part);
-        }
-    }
+    drawParts(painter, entity, [&](const auto& part) { draw(painter, part); });
 }
 
 void EntityPainter::drawModelIn(QPainter& painter, const core::model::SheetView& view) const {

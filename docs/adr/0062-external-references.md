@@ -32,5 +32,4 @@ Wklejenie mapy powiększa rysunek, miesza warstwy i nie pokaże późniejszych z
 - Zmiany pliku widać po ponownym otwarciu rysunku albo po Odśwież, nie od razu.
 - Nowy kolor warstwy w pliku podkładu nie zmieni koloru ustawionego już w rysunku.
 - Otwarcie rysunku czyta pliki z zapisanych w nim ścieżek, także z sieci.
-- Odnośniki z plików DXF z AutoCADa nie są jeszcze rozpoznawane.
-- Drugi etap: przycinanie podkładu i zapis odnośnika w DXF.
+- Przycinanie i odnośniki w plikach DXF z AutoCADa opisuje [ADR 0063](0063-clipped-references.md).

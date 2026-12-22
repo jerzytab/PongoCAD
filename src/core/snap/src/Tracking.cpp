@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <utility>
 #include <variant>
 
 namespace microcad::core::snap {
@@ -197,6 +199,9 @@ class NearestCurve {
 public:
     NearestCurve(const Vec2& cursor, double aperture) : cursor_{cursor}, reach_{aperture} {}
 
+    /// Only what `shows` tells to be seen counts from now on.
+    void limit(std::function<bool(const Vec2&)> shows) { shows_ = std::move(shows); }
+
     void look(const model::EntityGeometry& geometry) {
         if (const auto* line = std::get_if<geo::LineSegment>(&geometry)) {
             if (!geo::areClose(line->start, line->end)) {
@@ -222,7 +227,7 @@ public:
 
 private:
     void offer(const auto& shape, const Vec2& at) {
-        if (const double distance = at.distanceTo(cursor_); distance <= reach_) {
+        if (const double distance = at.distanceTo(cursor_); distance <= reach_ && (!shows_ || shows_(at))) {
             reach_ = distance;
             found_ = HeldCurve{shape, at};
         }
@@ -231,6 +236,7 @@ private:
     Vec2 cursor_;
     double reach_;
     std::optional<HeldCurve> found_;
+    std::function<bool(const Vec2&)> shows_{};
 };
 
 /// The dotted way from the nearer end of a line to a point beyond it.
@@ -267,11 +273,15 @@ std::optional<HeldCurve> curveAt(const model::Document& document, const Vec2& cu
     NearestCurve nearest{cursor, aperture};
     const auto look = [&](const model::Entity& entity, const auto& isShown) {
         if (std::holds_alternative<model::Insert>(entity.geometry)) {
-            for (const auto& part : model::partsNear(entity, box)) {
+            const auto parts = model::clippedPartsNear(entity, box);
+            for (std::size_t i = 0; i < parts.entities.size(); ++i) {
+                const auto& part = parts.entities[i];
                 if (isShown(part.layerId) && model::searchBounds(part.geometry).intersects(box)) {
+                    nearest.limit([&](const Vec2& p) { return parts.shows(parts.clipOf[i], p); });
                     nearest.look(part.geometry);
                 }
             }
+            nearest.limit({});
         } else if (isShown(entity.layerId)) {
             nearest.look(entity.geometry);
         }

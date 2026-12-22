@@ -12,6 +12,7 @@ add_library(microcad_core_geometry STATIC
     src/Table.cpp
     src/TableFormula.cpp
     src/Hatch.cpp
+    src/Outline.cpp
     src/PlanarGraph.cpp
     src/PolylineOffset.cpp
     src/Region.cpp

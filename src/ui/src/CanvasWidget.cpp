@@ -63,6 +63,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"BIBLIOTEKA", CadIconId::Library},
         {"ODNOŚNIKI", CadIconId::ExternalRefs},
         {"DOŁĄCZODNOŚNIK", CadIconId::ExternalRefs},
+        {"PRZYTNIJODNOŚNIK", CadIconId::ExternalRefs},
         {"PACZKA", CadIconId::Library},
         {"MARKETPLACE", CadIconId::Marketplace},
         {"EDYTORBLOKU", CadIconId::BlockEditor},

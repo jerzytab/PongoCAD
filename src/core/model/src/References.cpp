@@ -152,6 +152,12 @@ private:
     std::map<const BlockDefinition*, BlockPtr> blocks_{};
 };
 
+/// AutoCAD opens only its own files.
+bool isOpenedElsewhere(const BlockDefinition& reference) {
+    const auto& file = reference.traits.file;
+    return file.size() > 4 && sameName(std::string_view{file}.substr(file.size() - 4), ".dwg");
+}
+
 } // namespace
 
 bool isReferenceLayer(const Document& document, std::string_view layerName) noexcept {
@@ -212,7 +218,8 @@ std::optional<Document> withOwnReferences(const Document& document) {
     auto out = document;
     auto layers = document.layers();
     for (auto& layer : layers) {
-        if (isReferenceLayer(document, layer.name)) {
+        if (const auto of = document.findBlock(layer.name.substr(0, layer.name.find('|')));
+            isReferenceLayer(document, layer.name) && !isOpenedElsewhere(*of)) {
             for (auto at = layer.name.find('|'); at != std::string::npos; at = layer.name.find('|')) {
                 layer.name.replace(at, 1, kOwn);
             }
@@ -220,7 +227,9 @@ std::optional<Document> withOwnReferences(const Document& document) {
     }
     out.setLayers(std::move(layers), document.activeLayerId());
     for (auto& block : blocks) {
-        if (isReference(*block)) {
+        if (isReference(*block) && isOpenedElsewhere(*block)) {
+            block = makeBlock(block->name, block->base, {}, block->traits);
+        } else if (isReference(*block)) {
             const auto name = block->name;
             block = Binder{document, name + std::string{kOwn}}.bound(*block, name);
         }

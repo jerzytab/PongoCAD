@@ -13,6 +13,7 @@ add_executable(microcad_tests
     core/model/test_leader.cpp
     core/model/test_table.cpp
     core/model/test_associations.cpp
+    core/model/test_insert_clip.cpp
     core/model/test_references.cpp
     core/model/test_slope_links.cpp
     core/model/test_seen_through.cpp
@@ -57,6 +58,7 @@ add_executable(microcad_tests
     tools/test_hatch_tool.cpp
     tools/test_region_tools.cpp
     tools/test_construction_lines.cpp
+    tools/test_clip_tool.cpp
     tools/test_draw_order_tool.cpp
     tools/test_layer_content_tools.cpp
     tools/test_layer_tools.cpp

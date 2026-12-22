@@ -29,19 +29,19 @@ public:
     using Source = std::shared_ptr<const core::model::Document>;
     using Load = std::function<std::expected<Source, QString>(const QString& file)>;
     using Execute = std::function<void(std::unique_ptr<core::commands::Command>)>;
-    enum class Next { Nothing, Attach, Open };
+    enum class Next { Nothing, Attach, Open, Clip };
 
     ReferencesDialog(const core::model::Document& document, Load load, Execute execute, QWidget* parent = nullptr);
 
     /// What to do after the dialog; Open is for chosenFile().
     [[nodiscard]] Next next() const noexcept { return next_; }
     [[nodiscard]] QString chosenFile() const;
+    [[nodiscard]] std::string chosen() const; ///< its name; empty: none
 
     /// Reads another file in place of the chosen one.
     void changeFile(const QString& file);
 
 private:
-    [[nodiscard]] std::string chosen() const;
     void fill(const std::string& chosen);
     void refresh();
     void reload(bool all);
@@ -56,6 +56,7 @@ private:
     QTreeWidget* list_{nullptr};
     QLabel* status_{nullptr};
     QPushButton* reload_{nullptr};
+    QPushButton* clip_{nullptr};
     QPushButton* reloadAll_{nullptr};
     QPushButton* change_{nullptr};
     QPushButton* open_{nullptr};

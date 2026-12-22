@@ -5,12 +5,14 @@
 #include "DxfLayerStates.hpp"
 #include "DxfLineMarks.hpp"
 #include "DxfMultileaders.hpp"
+#include "DxfReferences.hpp"
 #include "DxfRegions.hpp"
 #include "DxfTables.hpp"
 
 #include <microcad/io/dxf/AciColors.hpp>
 #include <microcad/io/dxf/DxfFactory.hpp>
 #include <microcad/io/dxf/DxfText.hpp>
+#include <microcad/io/dxf/ReferencePath.hpp>
 
 #include <microcad/core/geometry/Dimension.hpp>
 #include <microcad/core/geometry/Ellipse.hpp>
@@ -27,6 +29,7 @@
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <drw_interface.h>
+#include <intern/drw_textcodec.h>
 #include <libdxfrw.h>
 
 #include <algorithm>
@@ -45,6 +48,7 @@
 #include <optional>
 #include <set>
 #include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -332,6 +336,8 @@ struct RawFile {
     std::vector<RawBlockRecord> blockRecords;
     std::vector<std::pair<std::string, std::string>> blockDescriptions; ///< name, text
     std::vector<RawLayerState> layerStates;
+    std::vector<std::pair<std::string, std::string>> references; ///< name, file
+    std::unordered_map<std::uint64_t, model::InsertClip> clips;  ///< by insert
     std::vector<RawLinetype> linetypes;
     /// From SORTENTSTABLE objects: the handles that objects are sorted by,
     /// under their own, and the block records whose objects have them.
@@ -469,6 +475,9 @@ public:
         insert.scaleX = (geo::isZero(data.xscale) ? 1.0 : data.xscale) * flip;
         insert.scaleY = geo::isZero(data.yscale) ? 1.0 : data.yscale;
         insert.rotation = geo::Angle::fromRadians(data.angle * flip);
+        if (const auto clip = raw_.clips.find(data.handle); clip != raw_.clips.end()) {
+            insert.clip = clip->second;
+        }
         for (int row = 0; row < rows; ++row) {
             for (int column = 0; column < columns; ++column) {
                 const auto step = geo::Vec2{column * data.colspace, row * data.rowspace}
@@ -1386,6 +1395,10 @@ private:
         if (told != raw_.blockDescriptions.end()) {
             out.description = told->second;
         }
+        const auto file = std::ranges::find(raw_.references, name, &std::pair<std::string, std::string>::first);
+        if (file != raw_.references.end()) {
+            out.file = file->second;
+        }
         return out;
     }
 
@@ -2169,11 +2182,15 @@ RawFile prepareFile(const std::filesystem::path& path) {
     if (content.starts_with("AutoCAD Binary DXF")) {
         return {};
     }
+    const bool renamed = !referencesIn(content).empty();
+    if (renamed) {
+        content = stylesOnTheirOwn(content);
+    }
     auto cleaned = content.find("Embedded Object") != std::string::npos ? withoutEmbeddedObjects(content) : content;
     std::vector<Multileader> multileaders;
     std::vector<geo::Region> regions;
     cleaned = regionsAsTexts(tablesAsTexts(attributesAsTexts(multileadersAsTexts(cleaned, multileaders))), regions);
-    if (cleaned != content) {
+    if (renamed || cleaned != content) {
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
     }
@@ -2181,6 +2198,26 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.multileaders = std::move(multileaders);
     file.regions = std::move(regions);
     file.layerStates = layerStatesIn(content);
+    file.references = referencesIn(content);
+    if (!file.references.empty()) {
+        const auto variable = [&](std::string_view name) {
+            std::istringstream lines{content.substr(std::min(content.find(name), content.size()), 200)};
+            std::string line;
+            for (int i = 0; i < 3; ++i) { // the name, the group code, the value
+                std::getline(lines, line);
+            }
+            const auto last = line.find_last_not_of(" \t\r");
+            return line.substr(0, last == std::string::npos ? 0 : last + 1);
+        };
+        DRW_TextCodec codec;
+        codec.setVersion(variable("$ACADVER"), true);
+        codec.setCodePage(variable("$DWGCODEPAGE"), true);
+        for (auto& [name, path] : file.references) {
+            name = plainFromText(codec.toUtf8(name));
+            path = plainFromText(codec.toUtf8(path));
+        }
+    }
+    file.clips = clipsIn(content);
     return file;
 }
 
@@ -2197,7 +2234,12 @@ public:
             return fail("Nie można odczytać pliku: " + ec.message());
         }
 
-        Collector collector{prepareFile(scratch.path())};
+        auto raw = prepareFile(scratch.path());
+        for (auto& reference : raw.references) {
+            const auto file = referencePath(reference.second, std::filesystem::absolute(filePath, ec).parent_path()).generic_u8string();
+            reference.second = {file.begin(), file.end()};
+        }
+        Collector collector{std::move(raw)};
         dxfRW reader{scratch.narrow().c_str()};
         if (!reader.read(&collector, true)) {
             return fail(readErrorText(reader.getError()));
@@ -2246,6 +2288,8 @@ public:
     [[nodiscard]] const std::vector<const geo::Region*>& regions() const noexcept { return regions_; }
     [[nodiscard]] const std::vector<const geo::Spline*>& splines() const noexcept { return splines_; }
     [[nodiscard]] const std::vector<const geo::Leader*>& leaders() const noexcept { return leaders_; }
+    /// For every INSERT written, in file order: null for the pictures of tables.
+    [[nodiscard]] const std::vector<const model::Insert*>& inserts() const noexcept { return inserts_; }
     /// Height of the model shown by every viewport written, in file order.
     [[nodiscard]] const std::vector<ViewContents>& views() const noexcept { return views_; }
 
@@ -2280,7 +2324,9 @@ public:
             if (!layer.visible) {
                 out.color = -out.color;
             }
-            out.flags = (layer.frozen ? 0x01 : 0) | (layer.locked ? 0x04 : 0);
+            constexpr int kOfReference = 0x10 | 0x20;
+            out.flags = (layer.frozen ? 0x01 : 0) | (layer.locked ? 0x04 : 0)
+                | (model::isReferenceLayer(document_, layer.name) ? kOfReference : 0);
             out.plotF = layer.printed;
             const auto* linetype = document_.findLinetype(layer.linetype);
             out.lineType = linetype != nullptr ? linetype->name : "Continuous";
@@ -2382,7 +2428,8 @@ public:
             DRW_Block out;
             out.name = block->name;
             out.flags = (block->name.starts_with('*') ? 1 : 0) // anonymous
-                | (model::attributesOf(*block).empty() ? 0 : 2);
+                | (model::attributesOf(*block).empty() ? 0 : 2)
+                | (model::isReference(*block) ? 4 | 32 : 0);
             out.basePoint = coord(block->base);
             writer_.writeBlock(&out);
             std::vector<const model::Entity*> drawn;
@@ -2753,6 +2800,7 @@ private:
         out.zscale = 1.0;
         out.angle = g.rotation.radians();
         writer_.writeInsert(&out);
+        inserts_.push_back(&g);
         const auto attributes = model::attributesOf(*g.block);
         if (attributes.empty()) {
             return;
@@ -2777,6 +2825,7 @@ private:
         out.xscale = out.yscale = out.zscale = 1.0;
         out.angle = g.rotation.radians();
         writer_.writeInsert(&out);
+        inserts_.push_back(nullptr);
 
         PackedTable packed{.table = g};
         for (auto& cell : packed.table.cells) {
@@ -2971,6 +3020,7 @@ private:
     std::vector<const geo::Region*> regions_;
     std::vector<const geo::Spline*> splines_;
     std::vector<const geo::Leader*> leaders_;
+    std::vector<const model::Insert*> inserts_;
     std::vector<const geo::Table*> tables_;
     std::unordered_map<const geo::Table*, std::string> tableBlocks_;
     int dimensionsWritten_{0};
@@ -3202,6 +3252,7 @@ void completeFile(
     const std::vector<const geo::Region*>& regions,
     const std::vector<const geo::Spline*>& splines,
     const std::vector<const geo::Leader*>& leaders,
+    const std::vector<const model::Insert*>& inserts,
     const std::vector<ViewContents>& views
 ) {
     std::string content;
@@ -3257,6 +3308,12 @@ void completeFile(
     std::string_view layerTable; // its handle
     model::BlockPtr block; // of a BLOCK or its record
     const std::uint64_t firstStateHandle = firstLayoutHandle + (layouts.empty() ? 0 : layouts.size() + 2);
+    std::size_t insert = 0;
+    const auto hasClip = [](const model::Insert* one) { return one != nullptr && one->clip.isSet(); };
+    const auto clipCount = static_cast<std::size_t>(std::ranges::count_if(inserts, hasClip));
+    const std::uint64_t firstClipHandle = firstStateHandle + layerStateHandles(document) + 1;
+    std::uint64_t nextClipHandle = firstClipHandle;
+    std::string clips; // for the OBJECTS section
     while (at < content.size()) {
         const auto codeLine = nextLine();
         const auto valueLine = at < content.size() ? nextLine() : std::string_view{};
@@ -3307,7 +3364,11 @@ void completeFile(
                 out += group(210, 0.0) + group(220, 0.0) + group(230, 1.0);
                 out += group(211, along.x) + group(221, along.y) + group(231, 0.0);
             }
+            if (section == "CLASSES" && value == "ENDSEC" && clipCount > 0) {
+                out += clipClass(clipCount);
+            }
             if (section == "OBJECTS" && value == "ENDSEC") {
+                out += clips;
                 out += kPlotStyles;
             }
             if (section == "OBJECTS" && value == "ENDSEC" && !layouts.empty()) {
@@ -3336,6 +3397,7 @@ void completeFile(
             hatch += value == "HATCH" ? 1U : 0U;
             spline += value == "SPLINE" ? 1U : 0U;
             leader += value == "LEADER" ? 1U : 0U;
+            insert += value == "INSERT" ? 1U : 0U;
             pointsCounted = false;
             if (region != nullptr) {
                 out += "  0\nREGION\n";
@@ -3348,7 +3410,7 @@ void completeFile(
             variable = value;
         } else if (record == "SECTION" && code == "5" && variable == "$HANDSEED") {
             out += codeLine;
-            out += handleText(firstStateHandle + layerStateHandles(document) + 1) + '\n';
+            out += handleText(firstClipHandle + clipCount * kClipHandles) + '\n';
             variable = {};
             continue;
         } else if (record == "TABLE" && code == "2") {
@@ -3376,6 +3438,16 @@ void completeFile(
             } else {
                 layerHandles[value] = recordHandle;
             }
+        } else if (record == "INSERT" && code == "5" && insert <= inserts.size() && hasClip(inserts[insert - 1])) {
+            out += codeLine;
+            out += valueLine;
+            out += clipLink(nextClipHandle);
+            clips += clipObjects(inserts[insert - 1]->clip, nextClipHandle, value);
+            nextClipHandle += kClipHandles;
+            continue;
+        } else if (record == "BLOCK" && code == "1" && block && model::isReference(*block)) {
+            out += "  1\n" + textFromPlain(block->traits.file) + '\n';
+            continue;
         } else if (record == "BLOCK_RECORD" && code == "5") {
             recordHandle = value;
         } else if (record == "BLOCK_RECORD" && block && (code == "70" || code == "280" || code == "281")) {
@@ -3480,6 +3552,7 @@ public:
         std::vector<const geo::Region*> regions;
         std::vector<const geo::Spline*> splines;
         std::vector<const geo::Leader*> leaders;
+        std::vector<const model::Insert*> inserts;
         std::vector<ViewContents> views;
         {
             dxfRW writer{scratch.narrow().c_str()};
@@ -3494,6 +3567,7 @@ public:
             regions = emitter.regions();
             splines = emitter.splines();
             leaders = emitter.leaders();
+            inserts = emitter.inserts();
             views = emitter.views();
         }
         // dxfRW::write reports success even when it could not open the file.
@@ -3501,7 +3575,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), document, linetypeScales, hatches, marks, regions, splines, leaders, views);
+        completeFile(scratch.path(), document, linetypeScales, hatches, marks, regions, splines, leaders, inserts, views);
         // Next to the old file, then in its place: it stays whole if this fails.
         // (copy_file() of the runtime that comes with Qt cannot overwrite.)
         auto fresh = filePath;

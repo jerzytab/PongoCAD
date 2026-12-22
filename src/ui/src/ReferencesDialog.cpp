@@ -4,6 +4,8 @@
 
 #include <microcad/core/commands/BlockCommands.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/io/dxf/ReferencePath.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -36,8 +38,17 @@ QString text(const std::string& value) {
     return QString::fromStdString(value);
 }
 
+/// The file that is read: another one for a .dwg.
+QString readFrom(const model::BlockDefinition& block) {
+    return toQString(io::dxf::readableDrawing(toPath(text(block.traits.file))));
+}
+
 QString stateOf(const model::BlockDefinition& block) {
-    const bool there = QFileInfo::exists(text(block.traits.file));
+    const auto file = readFrom(block);
+    const bool there = QFileInfo::exists(file) && formatForPath(toPath(file));
+    if (there && !block.traits.fileMissing && file != text(block.traits.file)) {
+        return QStringLiteral("Wczytany z pliku .%1").arg(QFileInfo{file}.suffix());
+    }
     if (block.traits.fileMissing) {
         return there ? QStringLiteral("Niewczytany") : QStringLiteral("Brak pliku");
     }
@@ -76,6 +87,8 @@ ReferencesDialog::ReferencesDialog(const model::Document& document, Load load, E
     reloadAll_ = add(QStringLiteral("Odśwież wszystkie"), "reloadReferences", [this] { reload(true); });
     change_ = add(QStringLiteral("Zmień plik..."), "changeReference", [this] { askForFile(); });
     open_ = add(QStringLiteral("Otwórz plik"), "openReference", [this] { leaveFor(Next::Open); });
+    clip_ = add(QStringLiteral("Przytnij"), "clipReference", [this] { leaveFor(Next::Clip); });
+    clip_->setToolTip(QStringLiteral("Pokaż tylko wybraną część podkładu"));
     column->addStretch(1);
     detach_ = add(QStringLiteral("Odłącz"), "detachReference", [this] { detach(); });
 
@@ -101,7 +114,7 @@ std::string ReferencesDialog::chosen() const {
 
 QString ReferencesDialog::chosenFile() const {
     const auto block = document_.findBlock(chosen());
-    return block ? text(block->traits.file) : QString{};
+    return block ? readFrom(*block) : QString{};
 }
 
 void ReferencesDialog::fill(const std::string& chosen) {
@@ -143,6 +156,7 @@ void ReferencesDialog::refresh() {
         button->setEnabled(block != nullptr);
     }
     open_->setEnabled(block && QFileInfo::exists(chosenFile()));
+    clip_->setEnabled(block && core::commands::blockUse(document_, name).inserts > 0);
     reloadAll_->setEnabled(list_->topLevelItemCount() > 0);
     detach_->setEnabled(block && !nested);
     detach_->setToolTip(nested ? QStringLiteral("Ten podkład jest częścią bloku.") : QString{});

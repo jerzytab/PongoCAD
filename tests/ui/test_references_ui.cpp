@@ -133,6 +133,87 @@ TEST_CASE("DXF holds the underlay as blocks", "[ui][reference][file]") {
     CHECK(loaded.document.findLayerByName("mapa$0$DROGI") != nullptr);
 }
 
+TEST_CASE("Clip of an underlay is kept in both kinds of files", "[ui][reference][file][clip]") {
+    const Folder folder;
+    folder.save("mapa.mcad", lines(10));
+    auto drawing = over(folder.file("mapa.mcad"), lines(10));
+    auto entity = drawing.entities().front();
+    auto& insert = std::get<model::Insert>(entity.geometry);
+    insert.position = {100.0, 50.0};
+    insert.scaleX = -2.0;
+    insert.scaleY = 2.0;
+    insert.rotation = geo::Angle::fromDegrees(30.0);
+    insert.clip.outline = {{2.0, 1.5}, {8.0, 1.5}, {5.0, 4.5}};
+    for (const bool on : {true, false}) {
+        insert.clip.on = on;
+        drawing.updateEntity(entity);
+        for (const char* name : {"projekt.mcad", "projekt.dxf"}) {
+            CAPTURE(name, on);
+            folder.save(name, drawing);
+            const auto loaded = folder.load(name);
+            REQUIRE(loaded.document.entityCount() == 1);
+            const auto& back = std::get<model::Insert>(loaded.document.entities().front().geometry);
+            CHECK(back.clip.on == on);
+            REQUIRE(back.clip.outline.size() == 3);
+            CHECK(geo::areClose(back.clip.outline[2], {5.0, 4.5}, 1e-9));
+            CHECK(model::partsOf(loaded.document.entities().front()).size() == (on ? 3U : 10U));
+        }
+    }
+}
+
+TEST_CASE("DWG reference of a DXF is read from the DXF saved beside it", "[ui][reference][file]") {
+    const Folder folder;
+    folder.save("mapy/mapa.dxf", lines(4));
+    folder.save("projekt.dxf", over(folder.file("mapy/mapa.dwg"), lines(1)));
+    QFile written{folder.file("projekt.dxf")};
+    REQUIRE(written.open(QIODevice::ReadOnly));
+    const auto text = written.readAll();
+    written.close();
+    CHECK(text.contains("mapa.dwg"));
+    CHECK(text.contains("mapa|DROGI"));
+    // AutoCAD also lists the line types of the reference, "mapa|OSIE". It would
+    // refuse a file with that name and without the reference.
+    auto own = over(folder.file("mapy/mapa.dwg"), lines(1));
+    const auto axes = own.defineLinetype("mapa|OSIE", "", {3.0, -1.0});
+    auto roads = *own.findLayerByName("mapa|DROGI");
+    roads.linetype = axes;
+    own.updateLayer(roads);
+    folder.save("osie.dxf", own);
+    const auto renamed = folder.load("osie.dxf").document;
+    const auto* line = renamed.findLinetypeByName("mapa$0$OSIE");
+    REQUIRE(line != nullptr);
+    CHECK(renamed.findLinetypeByName("mapa|OSIE") == nullptr);
+    CHECK(renamed.findLayerByName("mapa|DROGI")->linetype == line->id);
+
+    auto loaded = folder.load("projekt.dxf");
+    CHECK(loaded.missingReferences.isEmpty());
+    CHECK(shownObjects(loaded.document) == 4);
+    CHECK(loaded.document.findBlock("mapa")->traits.file == folder.file("mapy/mapa.dwg").toStdString()); // for AutoCAD
+    folder.save("projekt.mcad", loaded.document);
+    CHECK(shownObjects(folder.load("projekt.mcad").document) == 4);
+
+    // As AutoCAD writes it: relative, and moved since.
+    auto moved = text;
+    moved.replace(folder.file("mapy/mapa.dwg").toUtf8(), "..\\gdzies\\mapa.dwg");
+    const auto put = [&](const QByteArray& content) {
+        QFile out{folder.file("projekt.dxf")};
+        REQUIRE(out.open(QIODevice::WriteOnly));
+        out.write(content);
+    };
+    put(moved);
+    const auto lost = folder.load("projekt.dxf");
+    REQUIRE(lost.missingReferences.size() == 1);
+    CHECK(lost.missingReferences.front().contains(QStringLiteral("DWG")));
+    folder.save("mapa.dxf", lines(6));
+    CHECK(shownObjects(folder.load("projekt.dxf").document) == 6);
+    auto old = moved; // before 2007: in the encoding of Windows
+    old.replace("AC1021", "AC1015").replace("..\\gdzies\\mapa.dwg", "\xB3\xB9ka\\mapa.dwg");
+    old.replace("  9\n$ACADVER", "  9\n$DWGCODEPAGE\n  3\nANSI_1250\n  9\n$ACADVER");
+    put(old);
+    const auto file = folder.load("projekt.dxf").document.findBlock("mapa")->traits.file;
+    CHECK(file == folder.file("mapa.dwg").toStdString());
+}
+
 TEST_CASE("Window attaches, saves and opens a drawing with an underlay", "[ui][reference]") {
     const Folder folder;
     folder.save("mapa.mcad", lines(3));
@@ -153,6 +234,13 @@ TEST_CASE("Window attaches, saves and opens a drawing with an underlay", "[ui][r
     auto* canvas = window.findChild<ui::CanvasWidget*>();
     canvas->selectAll();
     CHECK(canvas->selectedEntityIds().size() == 1); // not the locked one
+    run("XC");
+    CHECK(canvas->activeDrawTool() == tools::ToolKind::ClipInsert);
+    REQUIRE(canvas->submitToolInput(QStringLiteral("0,-1")));
+    REQUIRE(canvas->submitToolInput(QStringLiteral("5,1.5")));
+    run("ZAPISZ");
+    const auto clipped = folder.load("projekt.mcad").document;
+    CHECK(std::ranges::count_if(clipped.entities(), [](const auto& e) { return std::get<model::Insert>(e.geometry).isClipped(); }) == 1);
     run("ROZBIJ");
     run("ZAPISZ");
     CHECK(folder.load("projekt.mcad").document.entityCount() == 2);
@@ -193,6 +281,9 @@ TEST_CASE("ODNOSNIKI reloads, changes and detaches files", "[ui][reference]") {
     REQUIRE(list->topLevelItemCount() == 1);
     CHECK(list->topLevelItem(0)->text(1) == QStringLiteral("Wczytany"));
     CHECK(list->topLevelItem(0)->text(2) == QStringLiteral("1"));
+
+    CHECK(dialog.chosen() == "mapa");
+    CHECK(dialog.findChild<QPushButton*>(QStringLiteral("clipReference"))->isEnabled());
 
     folder.save("mapa.mcad", lines(5));
     click("reloadReference");

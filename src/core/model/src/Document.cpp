@@ -3,6 +3,7 @@
 #include <microcad/core/model/References.hpp>
 
 #include <microcad/core/geometry/Intersections.hpp>
+#include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
@@ -929,7 +930,7 @@ bool doesGeometryCrossOrInsideBox(
             } else if constexpr (std::is_same_v<T, Insert>) {
                 Entity whole;
                 whole.geometry = item;
-                return box.intersects(searchBounds(geom))
+                return box.intersects(searchBounds(geom)) && (!item.isClipped() || geometry::outlineTouchesBox(item.clipOutline(), box))
                     && std::ranges::any_of(partsNear(whole, box), [&](const Entity& part) {
                            return doesGeometryCrossOrInsideBox(part.geometry, box);
                        });

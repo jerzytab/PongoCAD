@@ -13,10 +13,12 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <functional>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -51,14 +53,16 @@ void forEachCurve(const model::Document& document, const geo::BoundingBox& box, 
         }
         if (const auto* insert = std::get_if<model::Insert>(&entity->geometry)) {
             if (insert->block->partCount <= kMostParts) {
-                for (const auto& part : model::partsNear(*entity, box)) {
+                const auto parts = model::clippedPartsNear(*entity, box);
+                for (std::size_t i = 0; i < parts.entities.size(); ++i) {
+                    const auto& part = parts.entities[i];
                     if (isShown(part) && isCurve(part.geometry) && model::searchBounds(part.geometry).intersects(box)) {
-                        f(part.geometry);
+                        f(part.geometry, [&](const geo::Vec2& p) { return parts.shows(parts.clipOf[i], p); });
                     }
                 }
             }
         } else if (isCurve(entity->geometry)) {
-            f(entity->geometry);
+            f(entity->geometry, [](const geo::Vec2&) { return true; });
         }
     }
 }
@@ -78,6 +82,12 @@ public:
         constexpr double kFar = 1e15;
         const geo::Vec2 reach = upright_ ? geo::Vec2{0.0, kFar} : geo::Vec2{kFar, 0.0};
         return {from_ - reach, from_ + reach};
+    }
+
+    /// `shows` tells which points of the curve can be seen.
+    void take(const model::EntityGeometry& geometry, std::function<bool(const geo::Vec2&)> shows) {
+        shows_ = std::move(shows);
+        take(geometry);
     }
 
     void take(const model::EntityGeometry& geometry) {
@@ -123,7 +133,7 @@ private:
     void offer(double at, const Measurable& piece) {
         const double here = component(from_, upright_);
         auto& side = at < here ? before_ : after_;
-        if (!side || std::abs(at - here) < std::abs(side->at - here)) {
+        if ((!side || std::abs(at - here) < std::abs(side->at - here)) && shows_(pointAt(at))) {
             side = Hit{at, piece};
         }
     }
@@ -168,6 +178,7 @@ private:
     bool upright_;
     std::optional<Hit> before_;
     std::optional<Hit> after_;
+    std::function<bool(const geo::Vec2&)> shows_{};
 };
 
 /// Where two edges meet: end to end, or the end of one on the other.
@@ -242,7 +253,7 @@ public:
         std::vector<geo::Circle> rounds;
         for (const bool upright : {true, false}) {
             Ray ray{target, upright};
-            forEachCurve(document, ray.box(), [&](const auto& geometry) { ray.take(geometry); });
+            forEachCurve(document, ray.box(), [&](const auto& geometry, const auto& shows) { ray.take(geometry, shows); });
             if (ray.before() && ray.after()) {
                 const double size = ray.after()->at - ray.before()->at;
                 if (size > geo::kDefaultEps) {
@@ -332,8 +343,8 @@ private:
     /// Is there a curve at the point? `scale` tells what is close.
     static bool isLineAt(const model::Document& document, const geo::Vec2& point, double scale) {
         bool found = false;
-        forEachCurve(document, geo::BoundingBox{point, point}.inflated(1e-3 * scale), [&](const model::EntityGeometry& geometry) {
-            found = found || std::visit([&](const auto& g) { return g.distanceToPoint(point); }, geometry) <= 1e-3 * scale;
+        forEachCurve(document, geo::BoundingBox{point, point}.inflated(1e-3 * scale), [&](const model::EntityGeometry& geometry, const auto& shows) {
+            found = found || (shows(point) && std::visit([&](const auto& g) { return g.distanceToPoint(point); }, geometry) <= 1e-3 * scale);
         });
         return found;
     }

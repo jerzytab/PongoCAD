@@ -1,5 +1,6 @@
 #include <microcad/io/native/NativeSerializer.hpp>
 
+#include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Associations.hpp>
@@ -357,6 +358,14 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                         attributes.append(QJsonObject{{"tag", qstr(a.tag)}, {"value", qstr(a.value)}});
                     }
                     object.insert(QStringLiteral("attributes"), attributes);
+                }
+                if (g.clip.isSet()) {
+                    QJsonArray outline;
+                    for (const auto& p : g.clip.outline) {
+                        outline.append(point(p));
+                    }
+                    object.insert(QStringLiteral("clip"), outline);
+                    object.insert(QStringLiteral("clip_on"), g.clip.on);
                 }
                 return object;
             } else {
@@ -1650,6 +1659,15 @@ Result<model::EntityGeometry> readGeometry(
             }
             model::setAttributeValue(insert, tag.toStdString(), item[QStringLiteral("value")].toString().toStdString());
         }
+        if (object.contains(QStringLiteral("clip"))) {
+            auto outline = readPoints(object, "clip", where);
+            if (!outline) return std::unexpected{outline.error()};
+            insert.clip.outline = std::move(*outline);
+            if (!geo::isSimpleOutline(insert.clip.outline)) {
+                return fail(QStringLiteral("%1: niepoprawna granica przycięcia").arg(where));
+            }
+            insert.clip.on = object.value(QStringLiteral("clip_on")).toBool(true);
+        }
         return insert;
     }
     if (type == QStringLiteral("sheet_view")) {
@@ -2055,6 +2073,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             }
             if (const auto* view = std::get_if<model::SheetView>(&entity.geometry); view != nullptr && !view->frozenLayers.empty()) {
                 needed = std::max(needed, 20U);
+            }
+            if (const auto* insert = std::get_if<model::Insert>(&entity.geometry); insert != nullptr && insert->clip.isSet()) {
+                needed = std::max(needed, 31U);
             }
             if (std::holds_alternative<geo::ConstructionLine>(entity.geometry)) {
                 needed = std::max(needed, 17U);

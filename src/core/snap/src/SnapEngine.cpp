@@ -253,8 +253,16 @@ SnapResult SnapEngine::findBestSnap(
     // What is outside the frame of a view cannot be seen, so only a centre may
     // be there, as the curve around it is what the cursor is on.
     const geometry::BoundingBox* frame = nullptr;
+    // The same goes for parts of clipped blocks.
+    struct Cut {
+        const model::ClippedParts* parts{nullptr};
+        std::size_t clip{0};
+        [[nodiscard]] bool shows(const geometry::Vec2& p) const { return parts == nullptr || parts->shows(clip, p); }
+    };
+    std::array<Cut, 2> cuts{};
     auto considerExact = [&](SnapType type, const geometry::Vec2& pt, double triggerDist) {
-        if (frame != nullptr && type != SnapType::Center && type != SnapType::GeomCenter && !frame->contains(pt)) {
+        if (type != SnapType::Center && type != SnapType::GeomCenter
+            && ((frame != nullptr && !frame->contains(pt)) || !cuts[0].shows(pt) || !cuts[1].shows(pt))) {
             return;
         }
         if (triggerDist <= bestExact.distance) {
@@ -289,22 +297,35 @@ SnapResult SnapEngine::findBestSnap(
         });
 
         // Inserts stay in the list for their insertion points; what they draw
-        // joins it, kept alive by `blockParts`.
-        std::deque<model::Entity> blockParts;
-        for (std::size_t i = 0, count = visibleEntities.size(); i < count; ++i) {
-            if (const auto* view = std::get_if<model::SheetView>(&visibleEntities[i]->geometry)) {
-                auto frame = *visibleEntities[i];
-                frame.geometry = view->outline();
-                visibleEntities.push_back(&blockParts.emplace_back(std::move(frame)));
-                continue;
+        // joins it, kept alive by `opened`.
+        std::deque<model::Entity> frames;
+        std::deque<model::ClippedParts> opened;
+        std::vector<Cut> cutOf(visibleEntities.size()); // by entity
+        const auto open = [&](const model::Entity& entity, const auto& isShown) {
+            if (!std::holds_alternative<model::Insert>(entity.geometry)) {
+                return;
             }
-            for (auto& part : model::partsNear(*visibleEntities[i], aperture)) {
-                const auto* layer = document.findLayer(part.layerId);
-                const bool shown = layer == nullptr || (layer->visible && !layer->frozen);
-                if (shown && model::searchBounds(part.geometry).intersects(aperture)) {
-                    visibleEntities.push_back(&blockParts.emplace_back(std::move(part)));
+            const auto& parts = opened.emplace_back(model::clippedPartsNear(entity, aperture));
+            for (std::size_t i = 0; i < parts.entities.size(); ++i) {
+                const auto& part = parts.entities[i];
+                if (isShown(part.layerId) && model::searchBounds(part.geometry).intersects(aperture)) {
+                    visibleEntities.push_back(&part);
+                    cutOf.push_back({&parts, parts.clipOf[i]});
                 }
             }
+        };
+        for (std::size_t i = 0, count = visibleEntities.size(); i < count; ++i) {
+            if (const auto* view = std::get_if<model::SheetView>(&visibleEntities[i]->geometry)) {
+                auto outline = *visibleEntities[i];
+                outline.geometry = view->outline();
+                visibleEntities.push_back(&frames.emplace_back(std::move(outline)));
+                cutOf.emplace_back();
+                continue;
+            }
+            open(*visibleEntities[i], [&](model::LayerId id) {
+                const auto* layer = document.findLayer(id);
+                return layer == nullptr || (layer->visible && !layer->frozen);
+            });
         }
 
         // On a sheet, also the objects of the model that a view shows here.
@@ -315,12 +336,8 @@ SnapResult SnapEngine::findBestSnap(
             seenFrame = seen.view->boundingBox().inflated(geometry::kDefaultEps);
             for (const auto& entity : seen.objects) {
                 visibleEntities.push_back(&entity);
-                for (auto& part : model::partsNear(entity, aperture)) {
-                    if (model::isLayerSeen(document, *seen.view, part.layerId)
-                        && model::searchBounds(part.geometry).intersects(aperture)) {
-                        visibleEntities.push_back(&blockParts.emplace_back(std::move(part)));
-                    }
-                }
+                cutOf.emplace_back();
+                open(entity, [&](model::LayerId id) { return model::isLayerSeen(document, *seen.view, id); });
             }
         }
 
@@ -328,6 +345,7 @@ SnapResult SnapEngine::findBestSnap(
         for (std::size_t i = 0; i < visibleEntities.size(); ++i) {
             const auto* entity = visibleEntities[i];
             frame = i < ownCount ? nullptr : &seenFrame;
+            cuts = {cutOf[i]};
             const auto offer = [&](const auto& item) {
                 using T = std::decay_t<decltype(item)>;
 
@@ -576,7 +594,7 @@ SnapResult SnapEngine::findBestSnap(
                 && !std::holds_alternative<geometry::Hatch>(entity->geometry)) {
                 const auto cp = entity->closestPoint(cursorWorld);
                 const double d = cursorWorld.distanceTo(cp);
-                if (d <= bestNearest.distance) {
+                if (d <= bestNearest.distance && cutOf[i].shows(cp)) {
                     bestNearest.type = SnapType::Nearest;
                     bestNearest.point = cp;
                     bestNearest.distance = d;
@@ -587,11 +605,13 @@ SnapResult SnapEngine::findBestSnap(
         // 2. Pairwise Intersection OSNAP (only for entities whose inflated AABB contains cursorWorld)
         if (settings_.intersection) {
             std::vector<SimplePrimitive> nearbyPrimitives;
+            std::vector<std::size_t> primitiveOf; // the entity each one comes from
             std::size_t ownPrimitives = 0;
             for (std::size_t i = 0; i < visibleEntities.size(); ++i) {
                 const auto* entity = visibleEntities[i];
                 if (model::searchBounds(entity->geometry).inflated(apertureRadiusWorld).contains(cursorWorld)) {
                     decomposeToPrimitives(entity->geometry, nearbyPrimitives);
+                    primitiveOf.resize(nearbyPrimitives.size(), i);
                 }
                 if (i + 1 == ownCount) {
                     ownPrimitives = nearbyPrimitives.size();
@@ -600,6 +620,7 @@ SnapResult SnapEngine::findBestSnap(
             for (std::size_t i = 0; i < nearbyPrimitives.size(); ++i) {
                 for (std::size_t j = i + 1; j < nearbyPrimitives.size(); ++j) {
                     frame = j < ownPrimitives ? nullptr : &seenFrame;
+                    cuts = {cutOf[primitiveOf[i]], cutOf[primitiveOf[j]]};
                     const auto hits = intersectPrimitives(nearbyPrimitives[i], nearbyPrimitives[j]);
                     for (const auto& hit : hits) {
                         const double d = cursorWorld.distanceTo(hit);

@@ -32,6 +32,8 @@ void putMissingReference(Document& host, const std::string& name, const std::str
 
 /// The drawing with its references made into blocks of its own, for files
 /// that go elsewhere: "mapa|DROGI" becomes "mapa$0$DROGI", as in AutoCAD.
+/// Those of .dwg files stay references, without contents: programs that open
+/// such files read them again.
 /// Nothing for a drawing without references.
 [[nodiscard]] std::optional<Document> withOwnReferences(const Document& document);
 

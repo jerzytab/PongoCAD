@@ -32,6 +32,7 @@ namespace microcad::tools::detail {
 [[nodiscard]] std::unique_ptr<Tool> makePickTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeInquiryTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeDivideTool(ToolKind kind);
+[[nodiscard]] std::unique_ptr<Tool> makeClipTool();
 [[nodiscard]] std::unique_ptr<Tool> makeSlopeTool();
 [[nodiscard]] std::unique_ptr<Tool> makeOpeningTool();
 [[nodiscard]] std::unique_ptr<Tool> makeMeasureGeometryTool();

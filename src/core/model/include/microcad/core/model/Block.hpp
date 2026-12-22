@@ -90,8 +90,24 @@ void setAttributeValue(Insert& insert, std::string_view tag, std::string value);
 [[nodiscard]] std::vector<Entity> partsOf(const Entity& insert);
 
 /// Those of partsOf() that may touch `area`. Fast for large blocks; for small
-/// ones it is partsOf().
+/// ones it is partsOf(). Parts wholly outside a clip are left out of both, those
+/// it cuts are given whole.
 [[nodiscard]] std::vector<Entity> partsNear(const Entity& insert, const geometry::BoundingBox& area);
+
+/// The same parts with the clips that cut them.
+struct ClippedParts {
+    struct Clip {
+        std::vector<geometry::Vec2> outline;
+        std::size_t outer{0}; ///< the clip around this one, like in `clipOf`
+    };
+    std::vector<Entity> entities;
+    std::vector<std::size_t> clipOf; ///< by entity: 1 for the first of `clips`; 0: not clipped
+    std::vector<Clip> clips;
+
+    /// Whether clip number `clip` leaves the point to be seen.
+    [[nodiscard]] bool shows(std::size_t clip, const geometry::Vec2& point) const noexcept;
+};
+[[nodiscard]] ClippedParts clippedPartsNear(const Entity& insert, const geometry::BoundingBox& area);
 
 /// The texts of attributesOf() where `insert` puts them, with their values as
 /// contents; hidden and empty ones too. For files.

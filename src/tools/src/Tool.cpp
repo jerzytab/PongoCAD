@@ -179,6 +179,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::Divide:
         case ToolKind::Measure:
             return detail::makeDivideTool(kind);
+        case ToolKind::ClipInsert:
+            return detail::makeClipTool();
         case ToolKind::Slope:
             return detail::makeSlopeTool();
         case ToolKind::Opening:

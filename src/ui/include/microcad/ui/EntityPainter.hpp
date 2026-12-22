@@ -46,6 +46,9 @@ public:
     void draw(QPainter& painter, const core::model::Entity& entity, const QPen& pen) const;
     /// Only the shape, with the pen as it is; the frame of a sheet view.
     void drawShape(QPainter& painter, const core::model::EntityGeometry& geometry, const QPen& pen) const;
+    /// Calls draw(part) for what is seen of a block, with the painter clipped as the block is.
+    template <typename Draw>
+    void drawParts(QPainter& painter, const core::model::Entity& insert, Draw draw) const;
     /// What a sheet view shows of the model.
     void drawModelIn(QPainter& painter, const core::model::SheetView& view) const;
     /// Every visible object of a space.

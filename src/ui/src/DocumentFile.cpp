@@ -2,6 +2,7 @@
 
 #include <microcad/core/model/References.hpp>
 #include <microcad/io/dxf/DxfFactory.hpp>
+#include <microcad/io/dxf/ReferencePath.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
 
 #include <QDir>
@@ -23,6 +24,9 @@ std::string lowerExtension(const std::filesystem::path& path) {
 }
 
 QString unsupportedFormat(const std::filesystem::path& path) {
+    if (io::dxf::isDwg(path)) {
+        return QStringLiteral("MicroCAD nie czyta plików DWG. Zapisz ten rysunek w AutoCADzie jako DXF w tym samym folderze i pod tą samą nazwą");
+    }
     return QStringLiteral("Nieobsługiwany typ pliku: %1 (MicroCAD otwiera pliki .mcad i .dxf)")
         .arg(toQString(path.filename()));
 }
@@ -80,7 +84,7 @@ void fillReferences(core::model::Document& document, std::vector<QString>& opene
             continue;
         }
         const auto& file = block->traits.file;
-        const QString path = QString::fromStdString(file);
+        const QString path = toQString(io::dxf::readableDrawing(toPath(QString::fromStdString(file))));
         QString trouble;
         if (std::ranges::any_of(opened, [&](const QString& one) { return samePath(one, path); })) {
             trouble = QStringLiteral("ten rysunek podpina sam siebie");
@@ -121,7 +125,8 @@ QStringList loadReferences(core::model::Document& document) {
     return missing;
 }
 
-std::expected<LoadedDrawing, QString> loadUnderlay(const std::filesystem::path& file, const std::filesystem::path& drawing) {
+std::expected<LoadedDrawing, QString> loadUnderlay(const std::filesystem::path& wanted, const std::filesystem::path& drawing) {
+    const auto file = io::dxf::readableDrawing(wanted);
     std::vector<QString> opened;
     if (!drawing.empty()) {
         opened.push_back(toQString(std::filesystem::absolute(drawing)));

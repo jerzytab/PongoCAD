@@ -909,6 +909,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuWstaw, QStringLiteral("Obiekt O&LE..."), QStringLiteral("WSTAWOBIEKT"), CadIconId::OleObject);
     menuWstaw->addSeparator();
     addMenuItem(menuWstaw, QStringLiteral("&Dołącz odnośnik..."), QStringLiteral("DOŁĄCZODNOŚNIK"), CadIconId::ExternalRefs);
+    addMenuItem(menuWstaw, QStringLiteral("Prz&ytnij odnośnik"), QStringLiteral("PRZYTNIJODNOŚNIK"), CadIconId::ExternalRefs);
     addMenuItem(menuWstaw, QStringLiteral("Odnoś&niki..."), QStringLiteral("ODNOŚNIKI"), CadIconId::ExternalRefs);
     menuWstaw->addSeparator();
     addMenuItem(menuWstaw, QStringLiteral("&Hiperłącze..."), QStringLiteral("HIPERŁĄCZE"), CadIconId::Hyperlink, QKeySequence{QStringLiteral("Ctrl+K")});

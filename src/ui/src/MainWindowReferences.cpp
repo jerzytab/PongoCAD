@@ -21,6 +21,7 @@ namespace microcad::ui {
 void MainWindow::registerReferenceCommands() {
     commandHandlers_.insert_or_assign("ODNOŚNIKI", [this] { openReferences(); });
     commandHandlers_.insert_or_assign("DOŁĄCZODNOŚNIK", [this] { askForReference(); });
+    commandHandlers_.insert_or_assign("PRZYTNIJODNOŚNIK", [this] { canvasWidget_->startDrawTool(tools::ToolKind::ClipInsert); });
 }
 
 void MainWindow::openReferences() {
@@ -46,6 +47,9 @@ void MainWindow::openReferences() {
         askForReference();
     } else if (dialog.next() == ReferencesDialog::Next::Open) {
         openDrawingFile(dialog.chosenFile());
+    } else if (dialog.next() == ReferencesDialog::Next::Clip) {
+        canvasWidget_->toolSettings().clipReference = dialog.chosen();
+        canvasWidget_->startDrawTool(tools::ToolKind::ClipInsert);
     }
 }
 

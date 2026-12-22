@@ -52,9 +52,11 @@ add_library(microcad_io_dxf STATIC
     src/DxfLayerStates.cpp
     src/DxfLineMarks.cpp
     src/DxfMultileaders.cpp
+    src/DxfReferences.cpp
     src/DxfRegions.cpp
     src/DxfTables.cpp
     src/DxfText.cpp
+    src/ReferencePath.cpp
 )
 add_library(MicroCAD::io_dxf ALIAS microcad_io_dxf)
 

@@ -5,6 +5,7 @@
 
 #include <microcad/core/model/References.hpp>
 
+#include <microcad/io/dxf/ReferencePath.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
@@ -272,9 +273,10 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     discardAutosave();
     updateDocumentTitle();
     appendHistory(QStringLiteral("Zapisano: %1").arg(QDir::toNativeSeparators(pathText)));
-    if (formatForPath(path) == FileFormat::Dxf
-        && std::ranges::any_of(drawing().blocks(), [](const auto& block) { return core::model::isReference(*block); })) {
-        appendHistory(QStringLiteral("W pliku DXF podkłady są zapisane na stałe jako bloki, bez powiązania z plikami."));
+    if (formatForPath(path) == FileFormat::Dxf && std::ranges::any_of(drawing().blocks(), [](const auto& block) {
+            return core::model::isReference(*block) && !io::dxf::isDwg(toPath(QString::fromStdString(block->traits.file)));
+        })) {
+        appendHistory(QStringLiteral("W pliku DXF podkłady .mcad i .dxf są zapisane na stałe jako bloki, bez powiązania z plikami."));
     }
     return true;
 }

@@ -78,6 +78,7 @@ enum class ToolKind {
     LayerIsolateInView, ///< IZOLUJWRZUTNI
     Divide,           ///< PODZIEL: points at even distances, by their number
     Measure,          ///< ZMIERZ: the same, by the distance
+    ClipInsert,       ///< PRZYTNIJODNOŚNIK: hides a part of an underlay or a block
     SheetView,      ///< RZUTNIA: a window in a layout that shows the model
     Dimension,      ///< kind chosen by the picked object
     DimLinear,
@@ -151,6 +152,7 @@ struct ToolSettings {
     double insertScaleY{1.0};
     double insertRotation{0.0}; ///< degrees
     std::optional<InsertSource> insertSource; ///< in place of insertBlock
+    std::string clipReference; ///< name; the next ClipInsert takes it without asking
     std::optional<double> pickedDirection; ///< by PickDirection; radians
     std::string pickPrompt;                ///< what PickPoint asks
     std::optional<core::geometry::Vec2> pickedPoint; ///< by PickPoint
