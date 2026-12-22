@@ -731,6 +731,28 @@ int main(int argc, char* argv[]) {
     about.show();
     settle();
     okLayouts = about.grab().save(out.filePath(QStringLiteral("about.png"))) && okLayouts;
+
+    // The dimensions and the axes frozen in the detail only, and the list then.
+    {
+        auto detail = blockDoc.entities()[blockDoc.entityCount() - 4];
+        const auto pipes = blockDoc.addLayer("Rury", {0xe0, 0x50, 0x50});
+        blockDoc.setCurrentSpace(model::SpaceId::model());
+        blockDoc.addEntity(geo::LineSegment{{700.0, 330.0}, {1000.0, 330.0}}, pipes);
+        blockDoc.addEntity(geo::Circle{{850.0, 330.0}, 60.0}, pipes);
+        blockDoc.setCurrentSpace(planLayout.id);
+        std::get<model::SheetView>(detail.geometry).frozenLayers = {pipes};
+        blockDoc.updateEntity(detail);
+        plan.syncWithDocument();
+        settle();
+        okLayouts = plan.grab().save(out.filePath(QStringLiteral("layout_frozen.png"))) && okLayouts;
+        microcad::ui::LayerCombo combo;
+        combo.setFixedWidth(272);
+        combo.setLayers(blockDoc.layers(), blockDoc.activeLayerId(), std::vector{pipes});
+        combo.showPopup();
+        settle();
+        okLayouts = combo.view()->parentWidget()->grab().save(out.filePath(QStringLiteral("layer_list_view.png"))) && okLayouts;
+        combo.hidePopup();
+    }
     std::printf("layouts: %s\n", okLayouts ? "ok" : "FAILED");
 
     // Changing objects: previews of SZYK (around a point, in a grid) and ROZCIĄGNIJ.

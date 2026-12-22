@@ -48,7 +48,7 @@ std::array<geo::Vec2, 5> SheetView::gripPoints() const noexcept {
     return {center, frame.min, {frame.max.x, frame.min.y}, frame.max, {frame.min.x, frame.max.y}};
 }
 
-SheetView SheetView::withGripMoved(std::size_t index, const geo::Vec2& position) const noexcept {
+SheetView SheetView::withGripMoved(std::size_t index, const geo::Vec2& position) const {
     auto moved = *this;
     if (index == 0) {
         moved.center = position;
@@ -70,7 +70,7 @@ SheetView SheetView::withGripMoved(std::size_t index, const geo::Vec2& position)
     return moved;
 }
 
-SheetView SheetView::showing(const geo::BoundingBox& box) const noexcept {
+SheetView SheetView::showing(const geo::BoundingBox& box) const {
     auto view = *this;
     if (!box.isValid()) {
         return view;

@@ -253,7 +253,7 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 }
                 return object;
             } else if constexpr (std::is_same_v<T, model::SheetView>) {
-                return QJsonObject{
+                QJsonObject object{
                     {"type", "sheet_view"},
                     {"center", point(g.center)},
                     {"width", g.width},
@@ -261,6 +261,14 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"view_center", point(g.viewCenter)},
                     {"scale", g.scale},
                 };
+                if (!g.frozenLayers.empty()) {
+                    QJsonArray frozen;
+                    for (const auto layer : g.frozenLayers) {
+                        frozen.append(idValue(layer.value));
+                    }
+                    object[QLatin1String{"frozen_layers"}] = frozen;
+                }
+                return object;
             } else if constexpr (std::is_same_v<T, model::Insert>) {
                 QJsonObject object{
                     {"type", "insert"},
@@ -1362,7 +1370,16 @@ Result<model::EntityGeometry> readGeometry(
         if (*width <= 0.0 || *height <= 0.0 || *scale <= 0.0) {
             return fail(QStringLiteral("%1: wymiary i skala rzutni muszą być dodatnie").arg(where));
         }
-        return model::SheetView{*center, *width, *height, *viewCenter, *scale};
+        model::SheetView view{*center, *width, *height, *viewCenter, *scale};
+        for (const auto& layer : object.value(QStringLiteral("frozen_layers")).toArray()) {
+            const auto value = layer.toInteger(0);
+            if (value <= 0) {
+                return fail(QStringLiteral("%1: niepoprawna lista warstw zamrożonych w rzutni").arg(where));
+            }
+            view.frozenLayers.push_back(model::LayerId{static_cast<std::uint64_t>(value)});
+        }
+        std::ranges::sort(view.frozenLayers, {}, &model::LayerId::value);
+        return view;
     }
     return fail(QStringLiteral("%1: nieznany typ obiektu \"%2\"").arg(where, type));
 }
@@ -1596,8 +1613,11 @@ Result<model::Document> readDocument(const QJsonObject& root) {
     if (auto layouts = readLayouts(root, document); !layouts) {
         return std::unexpected{layouts.error()};
     }
-    for (const auto& entity : *entities) {
+    for (auto& entity : *entities) {
         const bool onSheet = !entity.space.isModel();
+        if (auto* view = std::get_if<model::SheetView>(&entity.geometry)) { // of layers deleted since
+            std::erase_if(view->frozenLayers, [&](auto layer) { return document.findLayer(layer) == nullptr; });
+        }
         if (onSheet && document.findLayout(entity.space) == nullptr) {
             return fail(QStringLiteral("obiekt %1: układ nie istnieje").arg(entity.id.value));
         }
@@ -1639,6 +1659,9 @@ std::uint32_t neededVersion(const model::Document& document) {
         for (const auto& entity : entities) {
             if (entity.drawKey != 0 || entity.ordered) {
                 needed = std::max(needed, 19U);
+            }
+            if (const auto* view = std::get_if<model::SheetView>(&entity.geometry); view != nullptr && !view->frozenLayers.empty()) {
+                needed = std::max(needed, 20U);
             }
             if (std::holds_alternative<geo::ConstructionLine>(entity.geometry)) {
                 needed = std::max(needed, 17U);

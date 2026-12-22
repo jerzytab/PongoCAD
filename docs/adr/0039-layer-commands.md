@@ -40,6 +40,6 @@ nazwy (zamrażanie było podpisane jako blokowanie).
 - Historia warstw i izolowanie nie są zapisywane w pliku. Po ponownym otwarciu
   rysunku wyłączone warstwy włącza WŁĄCZWSZYSTKIE.
 - Wejście do edytora bloku i wyjście z niego zeruje historię warstw.
-- Na liście nie ma ikony zamrażania w bieżącej rzutni, bo tej funkcji jeszcze brak.
+- Ikonę zamrażania w bieżącej rzutni dodaje [ADR 0040](0040-layers-frozen-in-views.md).
 - Bez obsługi pozostają: spacer warstw, scalanie, usuwanie, kopiowanie na warstwę,
   izolowanie w rzutni i stany warstw.

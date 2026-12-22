@@ -87,6 +87,8 @@ public:
     bool enterSheetView(core::model::EntityId id);
     void leaveSheetView();
     [[nodiscard]] bool isInSheetView() const noexcept { return activeView_.has_value(); }
+    /// The entered sheet view, or the only selected object if it is one.
+    [[nodiscard]] std::optional<core::model::EntityId> currentSheetView() const;
 
     [[nodiscard]] ActiveDrawTool activeDrawTool() const noexcept;
     void startDrawTool(ActiveDrawTool tool);

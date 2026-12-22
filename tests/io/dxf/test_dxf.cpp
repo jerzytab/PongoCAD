@@ -1028,3 +1028,34 @@ TEST_CASE("DXF import follows the SORTENTSTABLE of AutoCAD", "[io][dxf][draworde
     }
     CHECK(heights == std::vector<double>{3, 1, 2, 0, 4});
 }
+
+TEST_CASE("DXF keeps the layers frozen in a sheet view", "[io][dxf][layout]") {
+    namespace model = microcad::core::model;
+    model::Document doc;
+    const auto axes = doc.addLayer("Osie główne", {});
+    const auto notes = doc.addLayer("Opisy", {});
+    auto layout = doc.makeLayout();
+    doc.setLayouts({layout});
+    doc.setCurrentSpace(layout.id);
+    model::SheetView view{{100, 100}, 80, 60, {0, 0}, 1.0};
+    doc.addEntity(view);
+    view.center.x = 200;
+    view.frozenLayers = {axes, notes};
+    doc.addEntity(view);
+
+    const auto path = tempPath(u8"rzutnie.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    const auto& back = imported->document;
+    REQUIRE(back.entityCount() == 2);
+    for (const auto& entity : back.entities()) {
+        const auto& read = std::get<model::SheetView>(entity.geometry);
+        std::vector<std::string> names;
+        for (const auto id : read.frozenLayers) {
+            names.push_back(back.findLayer(id)->name);
+        }
+        CHECK(names == (read.center.x > 150 ? std::vector<std::string>{"Osie główne", "Opisy"} : std::vector<std::string>{}));
+    }
+}

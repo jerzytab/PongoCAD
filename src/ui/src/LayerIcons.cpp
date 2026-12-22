@@ -89,4 +89,29 @@ QIcon lockIcon(bool locked) {
     return QIcon{pix};
 }
 
+QIcon viewFreezeIcon(std::optional<bool> frozen) {
+    QPixmap pix = makePixmap();
+    QPainter p{&pix};
+    p.setRenderHint(QPainter::Antialiasing, true);
+    // The frame of a view, with a small sun or snowflake at its corner.
+    p.setPen(QPen{frozen ? QColor{0xb4, 0xb8, 0xbf} : QColor{0x55, 0x58, 0x5e}, 1.2});
+    p.drawPolyline(QPolygonF{{7.0, 11.5}, {1.5, 11.5}, {1.5, 1.5}, {13.0, 1.5}, {13.0, 6.0}});
+    constexpr int kRays = 4;
+    const QPointF center{11.0, 11.0};
+    const QColor color = !frozen ? QColor{0x55, 0x58, 0x5e} : *frozen ? QColor{0x54, 0x8a, 0xf7} : QColor{0xf5, 0xc5, 0x2b};
+    p.setPen(QPen{color, 1.2});
+    const int lines = frozen.value_or(false) ? 3 : kRays;
+    for (int i = 0; i < lines; ++i) {
+        const double a = static_cast<double>(i) * 3.14159265358979 / lines;
+        const QPointF ray{std::cos(a) * 4.2, std::sin(a) * 4.2};
+        p.drawLine(center - ray, center + ray);
+    }
+    if (!frozen.value_or(false)) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(color);
+        p.drawEllipse(center, 2.4, 2.4);
+    }
+    return QIcon{pix};
+}
+
 } // namespace microcad::ui

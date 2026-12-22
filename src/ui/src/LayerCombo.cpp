@@ -21,15 +21,15 @@ namespace {
 using core::model::Layer;
 using Cell = LayerCombo::Cell;
 
-constexpr std::array kCells{Cell::On, Cell::Freeze, Cell::Lock, Cell::Color};
+constexpr std::array kCells{Cell::On, Cell::Freeze, Cell::ViewFreeze, Cell::Lock, Cell::Color};
 constexpr int kCellWidth = 21;
 constexpr int kCellsWidth = kCellWidth * static_cast<int>(kCells.size());
 constexpr int kLeft = 4;
 constexpr int kRowHeight = 22;
 
-void paintCells(QPainter& painter, const QRect& area, const Layer& layer) {
+void paintCells(QPainter& painter, const QRect& area, const Layer& layer, std::optional<bool> frozenInView) {
     QRect cell{area.left(), area.top(), kCellWidth, area.height()};
-    for (const QIcon& icon : {bulbIcon(layer.visible), freezeIcon(layer.frozen), lockIcon(layer.locked)}) {
+    for (const QIcon& icon : {bulbIcon(layer.visible), freezeIcon(layer.frozen), viewFreezeIcon(frozenInView), lockIcon(layer.locked)}) {
         QRect square{0, 0, 16, 16};
         square.moveCenter(cell.center());
         icon.paint(&painter, square);
@@ -56,9 +56,8 @@ public:
         style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, opt.widget);
 
         painter->save();
-        paintCells(
-            *painter, option.rect.adjusted(kLeft, 0, 0, 0), combo_->layers()[static_cast<std::size_t>(index.row())]
-        );
+        const auto& layer = combo_->layers()[static_cast<std::size_t>(index.row())];
+        paintCells(*painter, option.rect.adjusted(kLeft, 0, 0, 0), layer, combo_->isFrozenInView(layer.id));
         painter->setPen(opt.palette.color(QPalette::Text));
         painter->setFont(opt.font);
         painter->drawText(
@@ -79,6 +78,7 @@ QString tipFor(Cell cell) {
     switch (cell) {
         case Cell::On: return QStringLiteral("Włącza lub wyłącza warstwę");
         case Cell::Freeze: return QStringLiteral("Zamraża lub rozmraża warstwę");
+        case Cell::ViewFreeze: return QStringLiteral("Zamraża lub rozmraża warstwę tylko w bieżącej rzutni");
         case Cell::Lock: return QStringLiteral("Blokuje lub odblokowuje warstwę");
         case Cell::Color: return QStringLiteral("Zmienia kolor warstwy");
     }
@@ -97,27 +97,46 @@ LayerCombo::LayerCombo(QWidget* parent) : QComboBox{parent} {
     view()->parentWidget()->installEventFilter(this); // the window of the list
 }
 
-void LayerCombo::setLayers(std::vector<Layer> layers, core::model::LayerId active) {
+void LayerCombo::setLayers(
+    std::vector<Layer> layers, core::model::LayerId active, std::optional<LayerIds> frozenInView
+) {
     clear();
-    layers_ = std::move(layers);
+    state_ = {std::move(layers), std::move(frozenInView)};
     active_ = active;
-    given_ = layers_;
+    given_ = state_;
     pressed_.reset();
-    for (std::size_t i = 0; i < layers_.size(); ++i) {
-        addItem(QString::fromStdString(layers_[i].name), QVariant::fromValue<qulonglong>(layers_[i].id.value));
+    for (std::size_t i = 0; i < state_.layers.size(); ++i) {
+        addItem(QString::fromStdString(state_.layers[i].name), QVariant::fromValue<qulonglong>(state_.layers[i].id.value));
         refreshIcon(static_cast<int>(i));
-        if (layers_[i].id == active) {
+        if (state_.layers[i].id == active) {
             setCurrentIndex(static_cast<int>(i));
         }
     }
 }
 
-std::optional<std::vector<Layer>> LayerCombo::takeChanges() {
-    if (layers_ == given_) {
+void LayerCombo::setFrozenInView(std::optional<LayerIds> layers) {
+    if (layers == given_.frozenInView) {
+        return;
+    }
+    state_.frozenInView = given_.frozenInView = std::move(layers);
+    for (int row = 0; row < count(); ++row) {
+        refreshIcon(row);
+    }
+}
+
+std::optional<bool> LayerCombo::isFrozenInView(core::model::LayerId layer) const {
+    if (!state_.frozenInView) {
         return std::nullopt;
     }
-    given_ = layers_;
-    return layers_;
+    return std::ranges::contains(*state_.frozenInView, layer);
+}
+
+std::optional<LayerCombo::State> LayerCombo::takeChanges() {
+    if (state_ == given_) {
+        return std::nullopt;
+    }
+    given_ = state_;
+    return state_;
 }
 
 void LayerCombo::refreshIcon(int row) {
@@ -127,7 +146,8 @@ void LayerCombo::refreshIcon(int row) {
     pixmap.fill(Qt::transparent);
     {
         QPainter painter{&pixmap};
-        paintCells(painter, QRect{0, 0, kCellsWidth, 16}, layers_[static_cast<std::size_t>(row)]);
+        const auto& layer = state_.layers[static_cast<std::size_t>(row)];
+        paintCells(painter, QRect{0, 0, kCellsWidth, 16}, layer, isFrozenInView(layer.id));
     }
     setItemIcon(row, QIcon{pixmap});
 }
@@ -156,7 +176,7 @@ void LayerCombo::showPopup() {
 }
 
 void LayerCombo::click(const Hit& hit) {
-    auto& layer = layers_[static_cast<std::size_t>(hit.row)];
+    auto& layer = state_.layers[static_cast<std::size_t>(hit.row)];
     switch (hit.cell) {
         case Cell::On:
             layer.visible = !layer.visible;
@@ -168,6 +188,22 @@ void LayerCombo::click(const Hit& hit) {
             }
             layer.frozen = !layer.frozen;
             break;
+        case Cell::ViewFreeze: {
+            if (!state_.frozenInView) {
+                emit messageRequested(QStringLiteral(
+                    "Ta ikona działa w rzutni na arkuszu. Zaznacz rzutnię albo kliknij ją dwukrotnie."
+                ));
+                return;
+            }
+            auto& frozen = *state_.frozenInView;
+            const auto place = std::ranges::lower_bound(frozen, layer.id.value, {}, &core::model::LayerId::value);
+            if (place != frozen.end() && *place == layer.id) {
+                frozen.erase(place);
+            } else {
+                frozen.insert(place, layer.id);
+            }
+            break;
+        }
         case Cell::Lock:
             layer.locked = !layer.locked;
             break;
@@ -182,10 +218,10 @@ void LayerCombo::click(const Hit& hit) {
 
 bool LayerCombo::eventFilter(QObject* watched, QEvent* event) {
     if (watched != view()->viewport()) {
-        if (event->type() == QEvent::Hide && layers_ != given_) {
+        if (event->type() == QEvent::Hide && state_ != given_) {
             // Later: a layer chosen by the same click joins the changes.
             QMetaObject::invokeMethod(this, [this] {
-                if (layers_ != given_) {
+                if (state_ != given_) {
                     emit changesReady();
                 }
             }, Qt::QueuedConnection);

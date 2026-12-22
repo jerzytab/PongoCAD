@@ -299,3 +299,35 @@ TEST_CASE("Gradients print in colour, or in gray on a monochrome sheet", "[ui][l
     CHECK(left.red() == left.blue());
     CHECK(left.lightness() < pixel(495.0).lightness());
 }
+
+TEST_CASE("A layer frozen in a sheet view is missing there, on screen and on paper", "[ui][layout][layers]") {
+    Sheet s;
+    const auto red = s.doc.addLayer("Czerwona", {255, 0, 0});
+    auto line = s.doc.entities()[1];
+    line.layerId = red;
+    line.lineweight = model::Lineweight{211}; // several pixels
+    s.doc.updateEntity(line);
+    const auto isRed = [](const QColor& c) { return c.red() > 150 && c.green() < 100; };
+    const auto on = s.view().toSheet({300.0, 250.0});
+    const auto printed = [&] {
+        QImage paper{297 * 4, 210 * 4, QImage::Format_ARGB32_Premultiplied};
+        paper.fill(Qt::white);
+        QPainter painter{&paper};
+        paintPage(painter, s.doc, {s.doc.layouts().front(), std::nullopt}, 4.0);
+        painter.end();
+        const auto height = s.doc.layouts().front().height;
+        const QPoint at{static_cast<int>(on.x * 4.0), static_cast<int>((height - on.y) * 4.0)};
+        return isRed(paper.pixelColor(at)) || isRed(paper.pixelColor(at - QPoint{0, 1})) || isRed(paper.pixelColor(at + QPoint{0, 1}));
+    };
+    CHECK(isRed(s.pixelAt(on)));
+    CHECK(printed());
+
+    auto frame = s.doc.entities().back();
+    std::get<model::SheetView>(frame.geometry).frozenLayers = {red};
+    s.doc.updateEntity(frame);
+    CHECK_FALSE(isRed(s.pixelAt(on)));
+    CHECK_FALSE(printed());
+    s.canvas.showSpace(model::SpaceId::model());
+    s.canvas.zoomExtents();
+    CHECK(isRed(s.pixelAt({300.0, 250.0}))); // still in the model
+}

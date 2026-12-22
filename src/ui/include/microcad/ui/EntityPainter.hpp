@@ -67,6 +67,7 @@ private:
     GlyphPainter& glyphs_;
     DrawStyle style_;
     core::geometry::BoundingBox visible_; ///< the part of the world worth drawing
+    std::span<const core::model::LayerId> frozenHere_{}; ///< in the sheet view being drawn
 };
 
 } // namespace microcad::ui

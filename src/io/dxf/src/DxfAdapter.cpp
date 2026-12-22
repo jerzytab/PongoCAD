@@ -312,6 +312,8 @@ struct RawViewport {
     geo::Vec2 target{};
     geo::Vec2 direction{}; ///< x and y; zero when seen from above
     double twist{0.0};
+    std::vector<std::uint64_t> frozenLayers; ///< handles
+    bool flagsSeen{false}; ///< group 90, which ends the list of layers
 };
 
 struct RawLayout {
@@ -333,6 +335,7 @@ struct RawFile {
     std::vector<RawViewport> viewports; ///< in file order
     std::vector<RawLayout> layouts;
     std::vector<std::pair<std::string, std::string>> blockRecords; ///< handle, name
+    std::unordered_map<std::uint64_t, std::string> layers; ///< names under handles
     /// From SORTENTSTABLE objects: the handles that objects are sorted by,
     /// under their own, and the block records whose objects have them.
     std::unordered_map<std::uint64_t, std::uint64_t> sortHandles;
@@ -989,9 +992,16 @@ public:
             return;
         }
         const auto middle = geo::Vec2{data.centerPX, data.centerPY} + raw.target;
-        add(data, model::SheetView{
+        model::SheetView view{
             point(data.basePoint), data.pswidth, data.psheight, middle, data.psheight / raw.viewHeight
-        });
+        };
+        for (const auto handle : raw.frozenLayers) {
+            if (const auto layer = raw_.layers.find(handle); layer != raw_.layers.end()) {
+                view.frozenLayers.push_back(layerFor(layer->second));
+            }
+        }
+        std::ranges::sort(view.frozenLayers, {}, &model::LayerId::value);
+        add(data, std::move(view));
     }
     void addVport(const DRW_Vport&) override {}
     void addTextStyle(const DRW_Textstyle& data) override {
@@ -1894,6 +1904,12 @@ double numberOf(std::string_view value) {
     return std::strtod(std::string{value}.c_str(), nullptr);
 }
 
+std::uint64_t handleOf(std::string_view value) {
+    std::uint64_t handle = 0;
+    std::from_chars(value.data(), value.data() + value.size(), handle, 16);
+    return handle;
+}
+
 void readRaw(RawViewport& viewport, std::string_view code, std::string_view value) {
     if (code == "45") {
         viewport.viewHeight = numberOf(value);
@@ -1907,6 +1923,10 @@ void readRaw(RawViewport& viewport, std::string_view code, std::string_view valu
         viewport.direction.y = numberOf(value);
     } else if (code == "51") {
         viewport.twist = numberOf(value);
+    } else if ((code == "331" || code == "341") && !viewport.flagsSeen) { // later ones are something else
+        viewport.frozenLayers.push_back(handleOf(value));
+    } else if (code == "90") {
+        viewport.flagsSeen = true;
     }
 }
 
@@ -1937,12 +1957,6 @@ void readRaw(RawLayout& layout, std::string_view subclass, std::string_view code
     }
 }
 
-std::uint64_t handleOf(std::string_view value) {
-    std::uint64_t handle = 0;
-    std::from_chars(value.data(), value.data() + value.size(), handle, 16);
-    return handle;
-}
-
 /// Pattern lines (as written: turned and scaled) and spline edges of every
 /// HATCH, in file order. libdxfrw skips them.
 /// ASCII DXF only.
@@ -1959,6 +1973,7 @@ RawFile rawFileOf(const std::string& dxf) {
         return line;
     };
     std::string_view record;
+    std::uint64_t handle = 0; // of the record
     std::string_view subclass;
     std::uint64_t sorted = 0; // the object whose place comes next
     bool inHatch = false;
@@ -1980,6 +1995,12 @@ RawFile rawFileOf(const std::string& dxf) {
             }
         } else if (code == "100") {
             subclass = value;
+        } else if (record == "LAYER") {
+            if (code == "5") {
+                handle = handleOf(value);
+            } else if (code == "2") {
+                file.layers[handle] = value;
+            }
         } else if (record == "BLOCK_RECORD") {
             if (code == "5") {
                 file.blockRecords.back().first = value;
@@ -2124,6 +2145,12 @@ struct Marks {
     bool ordered{false};
 };
 
+/// What a VIEWPORT shows, which libdxfrw does not write.
+struct ViewContents {
+    double height; ///< of the model
+    std::vector<model::LayerId> frozenLayers;
+};
+
 class Emitter final : public DRW_Interface {
 public:
     /// `entities`: those of the drawing in the order of drawing, which other programs
@@ -2144,7 +2171,7 @@ public:
     [[nodiscard]] const std::vector<const geo::Spline*>& splines() const noexcept { return splines_; }
     [[nodiscard]] const std::vector<const geo::Leader*>& leaders() const noexcept { return leaders_; }
     /// Height of the model shown by every viewport written, in file order.
-    [[nodiscard]] const std::vector<double>& viewHeights() const noexcept { return viewHeights_; }
+    [[nodiscard]] const std::vector<ViewContents>& views() const noexcept { return views_; }
 
     void writeHeader(DRW_Header& data) override {
         if (const auto* active = document_.findLayer(document_.activeLayerId())) {
@@ -2218,7 +2245,7 @@ public:
         out.centerPY = g.viewCenter.y;
         out.vpstatus = out.vpID = ++viewportNumber_;
         writer_.writeViewport(&out);
-        viewHeights_.push_back(g.height / g.scale); // completeFile() adds it
+        views_.push_back({g.height / g.scale, g.frozenLayers}); // completeFile() adds them
     }
 
     void writeLTypes() override {
@@ -2865,7 +2892,7 @@ private:
     std::vector<const geo::Table*> tables_;
     std::unordered_map<const geo::Table*, std::string> tableBlocks_;
     int dimensionsWritten_{0};
-    std::vector<double> viewHeights_;
+    std::vector<ViewContents> views_;
     int viewportNumber_{0};
 };
 
@@ -3011,7 +3038,7 @@ std::string layoutObjects(
 }
 
 /// The groups of a VIEWPORT after its centres: seen from above, on.
-std::string viewportGroups(double viewHeight) {
+std::string viewportGroups(double viewHeight, const std::vector<std::string_view>& frozenLayers) {
     std::string out;
     for (const int code : {13, 23}) {
         out += group(code, 0.0);
@@ -3021,7 +3048,11 @@ std::string viewportGroups(double viewHeight) {
     }
     out += group(16, 0.0) + group(26, 0.0) + group(36, 1.0) + group(17, 0.0) + group(27, 0.0) + group(37, 0.0);
     out += group(42, 50.0) + group(43, 0.0) + group(44, 0.0) + group(45, viewHeight) + group(50, 0.0) + group(51, 0.0);
-    out += group(72, std::size_t{100}) + group(90, std::size_t{32768}); // 32768: on, seen from above
+    out += group(72, std::size_t{100});
+    for (const auto handle : frozenLayers) {
+        out += std::format("331\n{}\n", handle);
+    }
+    out += group(90, std::size_t{32768}); // 32768: on, seen from above
     return out + "  1\n\n281\n0\n 71\n1\n";
 }
 
@@ -3063,7 +3094,7 @@ void completeFile(
     const std::vector<const geo::Region*>& regions,
     const std::vector<const geo::Spline*>& splines,
     const std::vector<const geo::Leader*>& leaders,
-    const std::vector<double>& viewHeights
+    const std::vector<ViewContents>& views
 ) {
     std::string content;
     {
@@ -3109,6 +3140,7 @@ void completeFile(
     const std::uint64_t firstLayoutHandle = lastHandle(content) + 1;
     std::vector<std::string> layoutRecords(layouts.size() + 1);
     std::string_view recordHandle;
+    std::unordered_map<std::string_view, std::string_view> layerHandles; // by names
     while (at < content.size()) {
         const auto codeLine = nextLine();
         const auto valueLine = at < content.size() ? nextLine() : std::string_view{};
@@ -3179,6 +3211,12 @@ void completeFile(
             out += handleText(firstLayoutHandle + layouts.size() + 2) + '\n';
             variable = {};
             continue;
+        } else if (record == "LAYER" && (code == "5" || code == "2")) {
+            if (code == "5") {
+                recordHandle = value;
+            } else {
+                layerHandles[value] = recordHandle;
+            }
         } else if (record == "BLOCK_RECORD" && code == "5") {
             recordHandle = value;
         } else if (record == "BLOCK_RECORD" && code == "2" && !layouts.empty()) {
@@ -3199,10 +3237,18 @@ void completeFile(
             if (!layouts.empty()) {
                 out += "  3\nACAD_LAYOUT\n350\n" + handleText(firstLayoutHandle) + '\n';
             }
-        } else if (record == "VIEWPORT" && code == "22" && viewport <= viewHeights.size()) {
+        } else if (record == "VIEWPORT" && code == "22" && viewport <= views.size()) {
             out += codeLine;
             out += valueLine;
-            out += viewportGroups(viewHeights[viewport - 1]);
+            std::vector<std::string_view> frozen;
+            for (const auto id : views[viewport - 1].frozenLayers) {
+                const auto* layer = document.findLayer(id);
+                const auto known = layer != nullptr ? layerHandles.find(layer->name) : layerHandles.end();
+                if (known != layerHandles.end()) {
+                    frozen.push_back(known->second);
+                }
+            }
+            out += viewportGroups(views[viewport - 1].height, frozen);
             continue;
         } else if (record == "SECTION" && code == "2" && (value == "BLOCKS" || value == "ENTITIES")) {
             inEntities = true;
@@ -3267,7 +3313,7 @@ public:
         std::vector<const geo::Region*> regions;
         std::vector<const geo::Spline*> splines;
         std::vector<const geo::Leader*> leaders;
-        std::vector<double> viewHeights;
+        std::vector<ViewContents> views;
         {
             dxfRW writer{scratch.narrow().c_str()};
             Emitter emitter{document, entities, writer};
@@ -3281,14 +3327,14 @@ public:
             regions = emitter.regions();
             splines = emitter.splines();
             leaders = emitter.leaders();
-            viewHeights = emitter.viewHeights();
+            views = emitter.views();
         }
         // dxfRW::write reports success even when it could not open the file.
         std::error_code ec;
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), document, linetypeScales, hatches, marks, regions, splines, leaders, viewHeights);
+        completeFile(scratch.path(), document, linetypeScales, hatches, marks, regions, splines, leaders, views);
         // Next to the old file, then in its place: it stays whole if this fails.
         // (copy_file() of the runtime that comes with Qt cannot overwrite.)
         auto fresh = filePath;

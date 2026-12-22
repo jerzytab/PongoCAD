@@ -282,6 +282,7 @@ void CanvasWidget::syncWithDocument() {
             view.center = frame.center;
             view.width = frame.width;
             view.height = frame.height;
+            view.frozenLayers = frame.frozenLayers;
             ++activeViewRevision_;
         }
     }
@@ -312,6 +313,20 @@ bool CanvasWidget::enterSheetView(core::model::EntityId id) {
     return true;
 }
 
+std::optional<core::model::EntityId> CanvasWidget::currentSheetView() const {
+    if (activeView_) {
+        return activeView_->id;
+    }
+    const auto selected = selection_.ids();
+    if (document_ == nullptr || selected.size() != 1) {
+        return std::nullopt;
+    }
+    const auto* entity = document_->findEntity(selected.front());
+    return entity != nullptr && std::holds_alternative<core::model::SheetView>(entity->geometry)
+        ? std::optional{entity->id}
+        : std::nullopt;
+}
+
 void CanvasWidget::leaveSheetView() {
     if (!activeView_) {
         return;
@@ -336,6 +351,7 @@ void CanvasWidget::leaveSheetView() {
             );
         }
     }
+    emit selectionChanged(); // the current sheet view may be another
     emit consoleMessageRequested(QStringLiteral("Polecenie:"));
     update();
 }

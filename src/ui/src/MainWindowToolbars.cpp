@@ -354,12 +354,12 @@ void MainWindow::setupTopToolbarsRow2() {
     );
 
     layerCombo_ = new LayerCombo{layersToolbar_};
-    layerCombo_->setFixedWidth(250);
+    layerCombo_->setFixedWidth(272);
     // Items are filled from the document by refreshLayerControls().
     layerCombo_->setToolTip(formatRichToolTip(
         QStringLiteral("Sterowanie warstwami"),
         QStringLiteral("Ustawia bieżącą warstwę rysunku i prezentuje jej stan"),
-        QStringLiteral("Wszystkie nowo rysowane obiekty są umieszczane na bieżącej warstwie. Na rozwiniętej liście kliknij żarówkę, słońce lub kłódkę, aby wyłączyć, zamrozić lub zablokować warstwy. Zmiany wejdą po zamknięciu listy.")
+        QStringLiteral("Wszystkie nowo rysowane obiekty są umieszczane na bieżącej warstwie. Na rozwiniętej liście kliknij żarówkę, słońce lub kłódkę, aby wyłączyć, zamrozić lub zablokować warstwy. Ikona ramki ze słońcem zamraża warstwę tylko w bieżącej rzutni na arkuszu. Zmiany wejdą po zamknięciu listy.")
     ));
     connect(
         layerCombo_,

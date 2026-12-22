@@ -328,3 +328,25 @@ TEST_CASE("Native format keeps the draw order", "[io][native][draworder]") {
     CHECK(model::inDrawOrder(*loaded, ids) == model::inDrawOrder(doc, ids));
     CHECK(loaded->findEntity(fill)->ordered);
 }
+
+TEST_CASE("Native format keeps the layers frozen in a sheet view", "[io][native][layout]") {
+    namespace model = microcad::core::model;
+    model::Document doc;
+    const auto a = doc.addLayer("A", {});
+    const auto layout = doc.makeLayout();
+    doc.setLayouts({layout});
+    doc.setCurrentSpace(layout.id);
+    model::SheetView view;
+    const auto id = doc.addEntity(view);
+    CHECK_FALSE(native::serialize(doc).contains("frozen_layers"));
+
+    auto entity = *doc.findEntity(id);
+    std::get<model::SheetView>(entity.geometry).frozenLayers = {a, model::LayerId{777}}; // the second was deleted
+    doc.updateEntity(entity);
+    const auto bytes = native::serialize(doc);
+    CHECK(bytes.contains("\"schema_version\": 20"));
+    const auto loaded = native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    CHECK(std::get<model::SheetView>(loaded->findEntity(id)->geometry).frozenLayers == std::vector{a});
+    CHECK_FALSE(native::deserialize(replaceFirst(bytes, "777", "-7")).has_value());
+}

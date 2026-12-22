@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace microcad::core::model {
 
@@ -38,6 +39,7 @@ struct SheetView {
     double height{100.0};
     geometry::Vec2 viewCenter{};  ///< the model point in the middle
     double scale{1.0};            ///< millimetres of paper per model unit
+    std::vector<LayerId> frozenLayers{}; ///< not shown here, though in the model; sorted
 
     [[nodiscard]] geometry::Vec2 toModel(const geometry::Vec2& sheet) const noexcept;
     [[nodiscard]] geometry::Vec2 toSheet(const geometry::Vec2& model) const noexcept;
@@ -47,9 +49,9 @@ struct SheetView {
     /// Centre, then the corners from the lower left one, counter-clockwise.
     [[nodiscard]] std::array<geometry::Vec2, 5> gripPoints() const noexcept;
     /// A corner moves the frame, not the model behind it.
-    [[nodiscard]] SheetView withGripMoved(std::size_t index, const geometry::Vec2& position) const noexcept;
+    [[nodiscard]] SheetView withGripMoved(std::size_t index, const geometry::Vec2& position) const;
     /// The other centre and scale so that `box` fits, at a standard scale if possible.
-    [[nodiscard]] SheetView showing(const geometry::BoundingBox& box) const noexcept;
+    [[nodiscard]] SheetView showing(const geometry::BoundingBox& box) const;
 
     /// Picked by its frame, not by what it shows.
     [[nodiscard]] geometry::BoundingBox boundingBox() const noexcept;

@@ -236,21 +236,48 @@ void MainWindow::refreshLayerControls() {
         return;
     }
     const QSignalBlocker blocker{layerCombo_};
-    layerCombo_->setLayers(document_.layers(), document_.activeLayerId());
+    layerCombo_->setLayers(document_.layers(), document_.activeLayerId(), layersFrozenInView());
+}
+
+std::optional<std::vector<core::model::LayerId>> MainWindow::layersFrozenInView() const {
+    const auto id = canvasWidget_ != nullptr ? canvasWidget_->currentSheetView() : std::nullopt;
+    const auto* entity = id ? document_.findEntity(*id) : nullptr;
+    const auto* view = entity != nullptr ? std::get_if<core::model::SheetView>(&entity->geometry) : nullptr;
+    return view != nullptr ? std::optional{view->frozenLayers} : std::nullopt;
+}
+
+void MainWindow::addLayerListChanges(core::commands::CompositeCommand& change) {
+    auto edited = layerCombo_ != nullptr ? layerCombo_->takeChanges() : std::nullopt;
+    if (!edited) {
+        return;
+    }
+    if (edited->layers != document_.layers()) {
+        const auto active = document_.activeLayerId();
+        change.add(std::make_unique<core::commands::SetLayersCommand>(
+            document_.layers(), active, std::move(edited->layers), active
+        ));
+    }
+    if (edited->frozenInView && edited->frozenInView != layersFrozenInView()) {
+        const auto id = canvasWidget_->currentSheetView();
+        const auto* before = id ? document_.findEntity(*id) : nullptr;
+        if (before != nullptr) {
+            auto after = *before;
+            std::get<core::model::SheetView>(after.geometry).frozenLayers = std::move(*edited->frozenInView);
+            change.add(std::make_unique<core::commands::ModifyEntitiesCommand>(
+                std::vector{*before}, std::vector{std::move(after)}, "Warstwy w rzutni"
+            ));
+        }
+    }
 }
 
 void MainWindow::applyLayerListChanges() {
-    auto layers = layerCombo_->takeChanges();
-    if (!layers) {
+    auto change = std::make_unique<core::commands::CompositeCommand>("Zmiana warstw z listy");
+    addLayerListChanges(*change);
+    if (change->empty()) {
         return;
     }
+    undoStack_.executeAndPush(std::move(change), document_);
     const auto active = document_.activeLayerId();
-    undoStack_.executeAndPush(
-        std::make_unique<core::commands::SetLayersCommand>(
-            document_.layers(), active, std::move(*layers), active, "Zmiana warstw z listy"
-        ),
-        document_
-    );
     if (const auto* layer = document_.findLayer(active); layer != nullptr && !layer->visible) {
         appendHistory(QStringLiteral("Bieżąca warstwa „%1” jest wyłączona: nowych obiektów nie będzie widać.")
                           .arg(QString::fromStdString(layer->name)));
@@ -291,23 +318,26 @@ void MainWindow::refreshColorControl() {
 }
 
 void MainWindow::applyCurrentLayer(core::model::LayerId layerId) {
-    const auto edited = layerCombo_ != nullptr ? layerCombo_->takeChanges() : std::nullopt;
-    const auto& layers = edited ? *edited : document_.layers();
-    const auto chosen = std::ranges::find(layers, layerId, &core::model::Layer::id);
-    const bool frozen = chosen != layers.end() && chosen->frozen;
-    if (frozen) {
-        appendHistory(QStringLiteral("Warstwa „%1” jest zamrożona, więc nie może być bieżąca.")
-                          .arg(QString::fromStdString(chosen->name)));
-    }
     auto change = std::make_unique<core::commands::CompositeCommand>("Warstwa bieżąca");
-    if (edited) {
-        const auto active = document_.activeLayerId();
-        change->add(std::make_unique<core::commands::SetLayersCommand>(document_.layers(), active, *edited, active));
+    const auto isFrozen = [&](const auto& layers) {
+        const auto it = std::ranges::find(layers, layerId, &core::model::Layer::id);
+        return it != layers.end() && it->frozen;
+    };
+    const bool frozen = isFrozen(layerCombo_ != nullptr ? layerCombo_->layers() : document_.layers());
+    if (frozen) {
+        const auto* layer = document_.findLayer(layerId);
+        appendHistory(QStringLiteral("Warstwa „%1” jest zamrożona, więc nie może być bieżąca.")
+                          .arg(QString::fromStdString(layer != nullptr ? layer->name : std::string{})));
+    }
+    addLayerListChanges(*change);
+    if (!change->empty() && canvasWidget_ && canvasWidget_->currentSheetView()) {
+        // The view may change here and its layer below: one after the other.
+        undoStack_.executeAndPush(std::exchange(change, std::make_unique<core::commands::CompositeCommand>("Warstwa bieżąca")), document_);
     }
     if (!frozen && layerId != document_.activeLayerId()) {
         change->add(std::make_unique<core::commands::SetActiveLayerCommand>(layerId));
     }
-    if (!frozen && canvasWidget_) {
+    if (!frozen && canvasWidget_ && !canvasWidget_->isInSheetView()) { // else only the view itself is selected
         change->add(canvasWidget_->makeSelectionLayerChange(layerId));
     }
     if (!change->empty()) {
@@ -1390,7 +1420,10 @@ void MainWindow::setupPropertiesPanel() {
         }
     });
     if (canvasWidget_) {
-        connect(canvasWidget_, &CanvasWidget::selectionChanged, this, [this] { refreshPropertiesPanel(); });
+        connect(canvasWidget_, &CanvasWidget::selectionChanged, this, [this] {
+            refreshPropertiesPanel();
+            layerCombo_->setFrozenInView(layersFrozenInView());
+        });
         connect(canvasWidget_, &CanvasWidget::toolEnded, this, [this](tools::ToolKind kind) {
             if (kind == tools::ToolKind::List) {
                 showListing(QString::fromStdString(canvasWidget_->toolSettings().listing));

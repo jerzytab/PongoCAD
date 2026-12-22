@@ -1,5 +1,6 @@
 // The layer commands in the main window, with real clicks.
 
+#include <microcad/core/commands/Command.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/LayerCombo.hpp>
@@ -210,4 +211,69 @@ TEST_CASE("Objects of a layer turned off are no longer selected", "[ui][layers]"
     list.click(1, LayerCombo::Cell::On);
     list.close();
     CHECK(list.s.canvas->selectedEntityIds().empty());
+}
+
+TEST_CASE("The fourth icon freezes a layer in one sheet view only", "[ui][layers][layout]") {
+    using Cell = LayerCombo::Cell;
+    QTemporaryDir folder;
+    const auto path = std::filesystem::path{folder.path().toStdU16String()} / "arkusz.mcad";
+    model::Document doc;
+    const auto a = doc.addLayer("A", {255, 0, 0});
+    doc.addEntity(geo::Circle{{0, 0}, 20}, a);
+    const auto layout = doc.makeLayout();
+    microcad::core::commands::addLayout(doc, layout)->execute(doc);
+    doc.setCurrentSpace(layout.id);
+    const auto left = doc.addEntity(model::SheetView{{60, 100}, 80, 80, {0, 0}, 1.0});
+    const auto right = doc.addEntity(model::SheetView{{200, 100}, 80, 80, {0, 0}, 1.0});
+    doc.setCurrentSpace(model::SpaceId::model());
+    REQUIRE(native::saveFile(doc, path));
+
+    microcad::ui::MainWindow window;
+    REQUIRE(window.openDrawingFile(QString::fromStdU16String(path.u16string())));
+    window.show();
+    auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
+    auto* combo = window.findChild<LayerCombo*>();
+    const auto run = [&](const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+    };
+    const auto frozenIn = [&](model::EntityId id) {
+        run("ZAPISZ");
+        const auto saved = native::loadFile(path);
+        REQUIRE(saved);
+        return std::get<model::SheetView>(saved->findEntity(id)->geometry).frozenLayers;
+    };
+    int row = combo->findText(QStringLiteral("A"));
+    const auto toggle = [&] {
+        combo->showPopup();
+        const QPoint at = combo->cellRect(row, Cell::ViewFreeze).center();
+        auto* viewport = combo->view()->viewport();
+        for (const auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event{type, at, viewport->mapToGlobal(QPointF{at}), Qt::LeftButton,
+                              type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier};
+            QApplication::sendEvent(viewport, &event);
+        }
+        combo->hidePopup();
+        QApplication::processEvents();
+    };
+    CHECK_FALSE(combo->isFrozenInView(a).has_value());
+    toggle(); // nothing to freeze it in
+    CHECK(frozenIn(left).empty());
+
+    canvas->showSpace(layout.id);
+    REQUIRE(canvas->enterSheetView(left));
+    canvas->repaint();
+    QApplication::processEvents();
+    CHECK(combo->isFrozenInView(a) == false);
+    toggle();
+    CHECK(combo->isFrozenInView(a) == true);
+    CHECK(canvas->isInSheetView());
+    CHECK(frozenIn(left) == std::vector{a}); // saving leaves the view and keeps it
+    CHECK(frozenIn(right).empty());
+
+    canvas->setSelection(std::vector{right});
+    canvas->repaint();
+    QApplication::processEvents();
+    CHECK(combo->isFrozenInView(a) == false);
+    run("COFNIJ");
+    CHECK(frozenIn(left).empty());
 }

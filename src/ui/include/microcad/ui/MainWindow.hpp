@@ -128,6 +128,10 @@ private:
     void refreshLayerControls();
     void restorePreviousLayers();
     void applyLayerListChanges();
+    /// The layers and those frozen in the current sheet view, as changed in the list.
+    void addLayerListChanges(core::commands::CompositeCommand& change);
+    /// Of the current sheet view; nullopt without one.
+    [[nodiscard]] std::optional<std::vector<core::model::LayerId>> layersFrozenInView() const;
     void chooseLayerColor(core::model::LayerId layerId);
     void refreshColorControl();
     void applyCurrentLayer(core::model::LayerId layerId);
