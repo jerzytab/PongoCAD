@@ -82,6 +82,7 @@ if(TARGET MicroCAD::ui)
         ui/test_canvas_render.cpp
         ui/test_dimension_style.cpp
         ui/test_text_style.cpp
+        ui/test_command_line.cpp
         ui/test_text_editor.cpp
         ui/test_layer_commands_ui.cpp
         ui/test_units_ui.cpp

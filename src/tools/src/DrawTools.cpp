@@ -56,11 +56,34 @@ public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Line; }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        std::optional<core::model::EntityId> segment;
         if (const auto last = lastPoint(); last && !geo::areClose(*last, point)) {
             addEntity(host, geo::LineSegment{*last, point}, "LINIA");
+            segment = host.document().entities().back().id;
         }
         points_.push_back(point);
-        host.prompt("Określ następny punkt lub [Enter/Esc aby zakończyć]:");
+        segments_.push_back(segment);
+        ask(host);
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if ((keyword == "Z" || keyword == "ZAMKNIJ") && points_.size() >= 3) {
+            onPoint(host, points_.front());
+            finish(host);
+            return true;
+        }
+        if ((keyword != "C" && keyword != "COFAJ") || points_.empty()) {
+            return false;
+        }
+        // Gone already when the user took it back with Ctrl+Z.
+        const auto& entities = host.document().entities();
+        if (const auto segment = segments_.back(); segment && !entities.empty() && entities.back().id == *segment) {
+            host.undoLast();
+        }
+        points_.pop_back();
+        segments_.pop_back();
+        ask(host);
+        return true;
     }
 
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
@@ -92,6 +115,17 @@ public:
         out.labels.push_back(PreviewLabel{target, 18.0, -24.0, core::model::formatDirection(document.units(), (target - *last).angle().radians()), false});
         return out;
     }
+
+private:
+    void ask(ToolHost& host) const {
+        host.prompt(
+            points_.empty()       ? "LINIA Określ pierwszy punkt:"
+            : points_.size() < 3 ? "LINIA Określ następny punkt lub [Cofaj (C)]:"
+                                  : "LINIA Określ następny punkt lub [Zamknij (Z)/Cofaj (C)]:"
+        );
+    }
+
+    std::vector<std::optional<core::model::EntityId>> segments_{}; ///< drawn to each of the points
 };
 
 class PolylineTool final : public Tool {

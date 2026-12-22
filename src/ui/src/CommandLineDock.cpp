@@ -2,6 +2,7 @@
 
 #include <QCursor>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
@@ -187,8 +188,6 @@ CommandLineDock::CommandLineDock(QWidget* parent)
         "  padding: 2px 4px;"
         "}"
     ));
-    historyEdit_->appendPlainText(QStringLiteral("Polecenie:"));
-    historyEdit_->appendPlainText(QStringLiteral("Polecenie:"));
 
     // Bottom white input row
     auto* inputRow = new QWidget{container};
@@ -208,7 +207,27 @@ CommandLineDock::CommandLineDock(QWidget* parent)
         "font-family: 'Consolas', monospace; font-size: 9px; font-weight: bold;"
     ));
 
+    promptLabel_ = new QLabel{inputRow};
+    promptLabel_->setObjectName(QStringLiteral("commandPrompt"));
+    promptLabel_->setTextFormat(Qt::RichText);
+    promptLabel_->setTextInteractionFlags(Qt::LinksAccessibleByMouse);
+    promptLabel_->setFocusPolicy(Qt::NoFocus); // typing goes on where it was
+    promptLabel_->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+    promptLabel_->setMinimumWidth(1); // a long question is cut, the window stays as narrow
+    promptLabel_->setStyleSheet(QStringLiteral(
+        "background: transparent; color: #dfe1e5; border: none; font-family: 'Segoe UI', sans-serif; font-size: 12px;"
+    ));
+    promptLabel_->hide();
+    connect(promptLabel_, &QLabel::linkActivated, this, [this](const QString& link) {
+        const auto index = static_cast<std::size_t>(link.toInt());
+        if (index < prompt_.parts.size()) {
+            emit optionChosen(prompt_.parts[index].key);
+        }
+    });
+
     inputEdit_ = new QLineEdit{inputRow};
+    inputEdit_->setFocusPolicy(Qt::ClickFocus); // the keyboard belongs to the drawing
+    inputEdit_->setMinimumWidth(80);
     inputEdit_->setPlaceholderText(QStringLiteral("Wpisz polecenie"));
     inputEdit_->setFrame(false);
     inputEdit_->setStyleSheet(QStringLiteral(
@@ -219,12 +238,13 @@ CommandLineDock::CommandLineDock(QWidget* parent)
         "  font-size: 12px;"
         "}"
     ));
-    connect(inputEdit_, &QLineEdit::returnPressed, this, &CommandLineDock::onReturnPressed);
+    inputEdit_->installEventFilter(this);
 
     auto* sizeGrip = new QSizeGrip{inputRow};
     sizeGrip->setToolTip(QStringLiteral("Zmień rozmiar okna linii poleceń"));
 
     inputLayout->addWidget(promptIcon);
+    inputLayout->addWidget(promptLabel_);
     inputLayout->addWidget(inputEdit_, 1);
     inputLayout->addWidget(sizeGrip, 0, Qt::AlignBottom | Qt::AlignRight);
 
@@ -235,6 +255,67 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     setWidget(container);
 }
 
+void CommandLineDock::showMessage(const QString& message) {
+    if (message.startsWith(QStringLiteral("Polecenie:"))) {
+        clearPrompt();
+        if (message.trimmed() != QStringLiteral("Polecenie:")) {
+            appendHistory(message);
+        }
+        return;
+    }
+    moveToHistory();
+    if (!message.trimmed().endsWith(QLatin1Char{':'})) {
+        appendHistory(message); // the question asked before it stands
+        return;
+    }
+    prompt_ = CommandPrompt::parse(message);
+    inHistory_ = false;
+    if (prompt_.command.isEmpty()) {
+        prompt_.command = command_;
+    }
+    showPrompt();
+}
+
+void CommandLineDock::clearPrompt() {
+    moveToHistory();
+    prompt_ = {};
+    command_.clear();
+    showPrompt();
+}
+
+void CommandLineDock::moveToHistory() {
+    if (!prompt_.parts.empty() && !inHistory_) {
+        appendHistory(answer_.isEmpty() ? prompt_.text() : prompt_.text() + QLatin1Char{' '} + answer_);
+        inHistory_ = true;
+    }
+    answer_.clear();
+}
+
+void CommandLineDock::showPrompt() {
+    QString html;
+    if (!prompt_.command.isEmpty() && !prompt_.parts.empty()) {
+        html = QStringLiteral("<b>%1</b>&nbsp; ").arg(prompt_.command.toHtmlEscaped());
+    }
+    for (std::size_t i = 0; i < prompt_.parts.size(); ++i) {
+        const auto& part = prompt_.parts[i];
+        if (!part.option) {
+            html += part.text.toHtmlEscaped();
+            continue;
+        }
+        const auto at = part.keyAt < 0 ? part.text.size() : part.keyAt;
+        const auto size = part.keyAt < 0 ? 0 : part.key.size();
+        html += QStringLiteral(
+            "<a href=\"%1\" style=\"color:#dfe1e5; background-color:#4e5157; text-decoration:none;\">%2"
+            "<span style=\"color:#7ba7ff; background-color:#4e5157; font-weight:bold; text-decoration:none;\">%3</span>%4</a>"
+        ).arg(i).arg(
+            part.text.left(at).toHtmlEscaped(), part.text.mid(at, size).toHtmlEscaped(), part.text.mid(at + size).toHtmlEscaped()
+        );
+    }
+    promptLabel_->setText(html);
+    promptLabel_->setVisible(!html.isEmpty());
+    inputEdit_->setPlaceholderText(html.isEmpty() ? QStringLiteral("Wpisz polecenie") : QString{});
+}
+
 void CommandLineDock::appendHistory(const QString& line) {
     historyEdit_->appendPlainText(line);
     if (auto* bar = historyEdit_->verticalScrollBar()) {
@@ -243,23 +324,29 @@ void CommandLineDock::appendHistory(const QString& line) {
 }
 
 void CommandLineDock::triggerCommand(const QString& commandName) {
+    clearPrompt();
     appendHistory(QStringLiteral("Polecenie: _%1").arg(commandName));
 }
 
-void CommandLineDock::focusInput() {
-    inputEdit_->setFocus();
+QString CommandLineDock::history() const {
+    return historyEdit_->toPlainText();
 }
 
-void CommandLineDock::onReturnPressed() {
+bool CommandLineDock::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == inputEdit_ && event->type() == QEvent::KeyPress) {
+        const int key = static_cast<QKeyEvent*>(event)->key();
+        if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+            // A field passes Enter on: it would end the command it has just started.
+            submit();
+            return true;
+        }
+    }
+    return QDockWidget::eventFilter(watched, event);
+}
+
+void CommandLineDock::submit() {
     const QString text = inputEdit_->text().trimmed();
     inputEdit_->clear();
-
-    if (text.isEmpty()) {
-        emit commandSubmitted(QString{});
-        return;
-    }
-
-    appendHistory(QStringLiteral("Polecenie: %1").arg(text));
     emit commandSubmitted(text);
 }
 

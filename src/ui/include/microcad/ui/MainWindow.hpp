@@ -184,6 +184,7 @@ private:
     /// Maps canonical command names (tools::standardCommands) to actions.
     void registerCommandHandlers();
     void appendHistory(const QString& line);
+    void giveKeyboardToDrawing();
 
     /// Connects a menu item or button to a command and greys it out (with a
     /// "wkrótce" tooltip) when the command is not implemented. Every control

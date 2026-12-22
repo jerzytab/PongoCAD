@@ -35,6 +35,7 @@ public:
         return outer_.pickEntity(world);
     }
     void clearSelection() override { outer_.clearSelection(); }
+    void undoLast() override { outer_.undoLast(); }
     void editText(const geo::Text& /*text*/) override {}
     [[nodiscard]] ToolSettings& settings() override { return outer_.settings(); }
     bool copyToClipboard(const model::Document& objects, const geo::Vec2& base) override {

@@ -699,6 +699,10 @@ public:
         canvas_.undoStack_->executeAndPush(std::move(command), *canvas_.document_);
     }
 
+    void undoLast() override {
+        canvas_.undoStack_->undo(*canvas_.document_);
+    }
+
     void prompt(std::string_view message) override {
         emit canvas_.consoleMessageRequested(
             QString::fromUtf8(message.data(), static_cast<qsizetype>(message.size()))
@@ -1050,9 +1054,13 @@ bool CanvasWidget::handleToolTypedInput(const QString& input) {
     const auto cursor = effectiveTargetWorldPoint();
     const std::string text = trimmed.toStdString();
     bool handled = false;
+    emit toolInputTyped(trimmed);
     withActiveTool([&](tools::Tool& t, tools::ToolHost& host) {
         handled = tools::applyTypedInput(t, host, text, cursor);
     });
+    if (!handled) {
+        emit toolInputTyped({});
+    }
     return handled;
 }
 
@@ -1064,6 +1072,7 @@ bool CanvasWidget::submitToolInput(const QString& input) {
         return handleToolTypedInput(input);
     }
     typedText_.clear();
+    emit toolInputTyped(input);
     withActiveTool([line = input.toStdString()](tools::Tool& t, tools::ToolHost& host) { t.onText(host, line); });
     return true;
 }
@@ -1082,6 +1091,7 @@ bool CanvasWidget::handleTextKeyPress(const QKeyEvent& event) {
             return true;
         case Qt::Key_Return:
         case Qt::Key_Enter: {
+            emit toolInputTyped(typedText_);
             const std::string line = typedText_.toStdString();
             typedText_.clear();
             withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { t.onText(host, line); });
@@ -1756,6 +1766,19 @@ void CanvasWidget::updateDynamicSuggestions() {
         return;
     }
 
+    if (tool_ && !awaitingToolSelection_) {
+        for (const auto& [label, key] : promptOptions_) {
+            if (!key.isEmpty() && (key == query || label.startsWith(query, Qt::CaseInsensitive))) {
+                dynamicSuggestions_.push_back(DynamicSuggestion{key, label, static_cast<int>(CadIconId::CommandLineIcon), QRectF{}});
+            }
+        }
+        // The one typed whole goes first.
+        std::ranges::stable_partition(dynamicSuggestions_, [&](const auto& item) { return item.command == query; });
+        if (!dynamicSuggestions_.empty()) {
+            return;
+        }
+    }
+
     constexpr std::size_t kMaxSuggestions = 7;
     const auto utf8Query = query.toStdString();
     for (const auto* info : tools::suggestCommands(tools::standardCommands(), utf8Query, kMaxSuggestions)) {
@@ -1786,7 +1809,11 @@ void CanvasWidget::submitDynamicInput() {
     dynamicSuggestions_.clear();
     update();
 
-    if (tool_ && handleToolTypedInput(rawInput)) {
+    // A choice picked by its name or from the list.
+    const bool choice = tool_ && std::ranges::any_of(promptOptions_, [&](const auto& option) {
+        return !option.key.isEmpty() && option.key == cmdToExecute;
+    });
+    if (tool_ && handleToolTypedInput(choice ? cmdToExecute : rawInput)) {
         return;
     }
 

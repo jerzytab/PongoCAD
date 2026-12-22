@@ -441,3 +441,22 @@ TEST_CASE("JOIN (POLACZ) joins the selected lines that meet", "[tools][edit]") {
     CHECK(hasLine(host.doc, {0, 0}, {10, 0}));
     CHECK(host.selected.empty());
 }
+
+TEST_CASE("LINIA takes back its last segment and closes", "[tools][line]") {
+    FakeHost host;
+    auto tool = started(ToolKind::Line, host);
+    CHECK_FALSE(tool->onKeyword(host, "C")); // nothing to take back
+    tool->onPoint(host, {0.0, 0.0});
+    tool->onPoint(host, {10.0, 0.0});
+    CHECK_FALSE(tool->onKeyword(host, "Z")); // one line cannot be closed
+    tool->onPoint(host, {10.0, 10.0});
+    CHECK(host.prompts.back() == "LINIA Określ następny punkt lub [Zamknij (Z)/Cofaj (C)]:");
+    REQUIRE(tool->onKeyword(host, "C"));
+    CHECK(host.doc.entityCount() == 1);
+    CHECK(geo::areClose(*tool->lastPoint(), {10.0, 0.0}));
+    tool->onPoint(host, {5.0, 5.0});
+    REQUIRE(tool->onKeyword(host, "Z"));
+    CHECK(tool->isFinished());
+    REQUIRE(host.doc.entityCount() == 3);
+    CHECK(geo::areClose(geometryOf<geo::LineSegment>(host.doc.entities().back()).end, {0.0, 0.0}));
+}

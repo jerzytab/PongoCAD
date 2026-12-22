@@ -167,6 +167,8 @@ public:
     [[nodiscard]] virtual std::span<const core::model::EntityId> selection() const = 0;
     /// Executes the command through the undo stack.
     virtual void execute(std::unique_ptr<core::commands::Command> command) = 0;
+    /// Takes back the last executed command.
+    virtual void undoLast() = 0;
     /// Shows a line on the command line (UTF-8).
     virtual void prompt(std::string_view message) = 0;
     /// The visible, unlocked entity under a world point, if any.

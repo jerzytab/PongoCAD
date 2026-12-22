@@ -8,6 +8,7 @@
 #include <microcad/core/snap/Tracking.hpp>
 #include <microcad/core/snap/SnapEngine.hpp>
 #include <microcad/tools/Tool.hpp>
+#include <microcad/ui/CommandPrompt.hpp>
 #include <microcad/ui/EntityPainter.hpp>
 #include <microcad/ui/GlyphPainter.hpp>
 #include <microcad/ui/Viewport.hpp>
@@ -164,12 +165,16 @@ public:
     /// Command-line text for the running command: coordinates, an option or a
     /// line of text. False when no command can use it.
     bool submitToolInput(const QString& input);
+    /// What the running command asks to choose from; offered while typing.
+    void setPromptOptions(std::vector<PromptOption> options) { promptOptions_ = std::move(options); }
 
 signals:
     void cursorWorldPositionChanged(double worldX, double worldY);
     void canvasContextMenuRequested(const QPoint& globalPos);
     void dynamicCommandSubmitted(const QString& commandText);
     void consoleMessageRequested(const QString& message);
+    /// Just before the running command gets it; empty when it had no use for it.
+    void toolInputTyped(const QString& text);
     /// Double click on an insert.
     void blockEditRequested(const QString& blockName);
     void tableEditRequested(core::model::EntityId id);
@@ -350,6 +355,7 @@ private:
     mutable GlyphPainter glyphs_{};
     int dynamicSelectedIndex_{0};
     std::vector<DynamicSuggestion> dynamicSuggestions_{};
+    std::vector<PromptOption> promptOptions_{};
 };
 
 } // namespace microcad::ui

@@ -734,9 +734,19 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
             QApplication::activePopupWidget() == nullptr &&
             QApplication::activeModalWidget() == nullptr) {
             QWidget* focused = QApplication::focusWidget();
-            // Do not hijack keys if the user explicitly clicked inside a QLineEdit (e.g. search bar or bottom console)
+            auto* keyEvent = static_cast<QKeyEvent*>(event);
+            if (commandDock_ && (focused == commandDock_->input() || watched == commandDock_->input())) {
+                const bool escape = keyEvent->key() == Qt::Key_Escape;
+                // Clicked, but the user went back to the drawing: so does the typing.
+                if (!escape && (!commandDock_->input()->text().isEmpty() || !canvasWidget_->underMouse())) {
+                    return QMainWindow::eventFilter(watched, event);
+                }
+                commandDock_->input()->clear();
+                giveKeyboardToDrawing();
+                focused = canvasWidget_;
+            }
+            // Do not hijack keys if the user is in a field, e.g. of the properties
             if (qobject_cast<QLineEdit*>(focused) == nullptr && watched != canvasWidget_) {
-                auto* keyEvent = static_cast<QKeyEvent*>(event);
                 if (canvasWidget_->handleDynamicKeyPress(keyEvent)) {
                     return true;
                 }
@@ -994,22 +1004,25 @@ void MainWindow::setupCentralWorkspace() {
         &CanvasWidget::dynamicCommandSubmitted,
         this,
         [this](const QString& cmd) {
-            if (commandDock_) {
+            if (commandDock_ && !cmd.isEmpty()) {
+                commandDock_->clearPrompt();
                 commandDock_->appendHistory(QStringLiteral("Polecenie: %1").arg(cmd));
             }
             onCommandSubmitted(cmd);
         }
     );
-    connect(
-        canvasWidget_,
-        &CanvasWidget::consoleMessageRequested,
-        this,
-        [this](const QString& msg) {
-            if (commandDock_) {
-                commandDock_->appendHistory(msg);
-            }
+    connect(canvasWidget_, &CanvasWidget::consoleMessageRequested, this, &MainWindow::appendHistory);
+    connect(canvasWidget_, &CanvasWidget::toolInputTyped, this, [this](const QString& text) {
+        if (commandDock_) {
+            commandDock_->setAnswer(text);
         }
-    );
+    });
+    connect(canvasWidget_, &CanvasWidget::toolEnded, this, [this] {
+        if (commandDock_ && canvasWidget_->activeDrawTool() == ActiveDrawTool::None) {
+            commandDock_->clearPrompt();
+            canvasWidget_->setPromptOptions({});
+        }
+    });
 
     connect(canvasWidget_, &CanvasWidget::blockEditRequested, this, [this](const QString& name) {
         editBlock(name.toStdString());
@@ -1064,17 +1077,36 @@ void MainWindow::setupCentralWorkspace() {
 void MainWindow::setupCommandDock() {
     commandDock_ = new CommandLineDock{this};
     addDockWidget(Qt::BottomDockWidgetArea, commandDock_);
-    connect(
-        commandDock_,
-        &CommandLineDock::commandSubmitted,
-        this,
-        [this](const QString& text) {
-            // Coordinates, options and text belong to the running command.
-            if (canvasWidget_ == nullptr || !canvasWidget_->submitToolInput(text)) {
-                onCommandSubmitted(text);
+    connect(commandDock_, &CommandLineDock::commandSubmitted, this, [this](const QString& text) {
+        // Coordinates, options and text belong to the running command.
+        if (canvasWidget_ == nullptr || !canvasWidget_->submitToolInput(text)) {
+            if (!text.isEmpty()) {
+                commandDock_->clearPrompt();
+                commandDock_->appendHistory(QStringLiteral("Polecenie: %1").arg(text));
             }
+            onCommandSubmitted(text);
         }
-    );
+        giveKeyboardToDrawing();
+    });
+    connect(commandDock_, &CommandLineDock::optionChosen, this, [this](const QString& key) {
+        if (canvasWidget_ == nullptr) {
+            return;
+        }
+        if (key.isEmpty()) {
+            canvasWidget_->finishActiveTool();
+        } else {
+            canvasWidget_->submitToolInput(key);
+        }
+        giveKeyboardToDrawing();
+    });
+    giveKeyboardToDrawing();
+}
+
+void MainWindow::giveKeyboardToDrawing() {
+    // A text being edited keeps it.
+    if (canvasWidget_ && canvasWidget_->textEditor() == nullptr) {
+        canvasWidget_->setFocus();
+    }
 }
 
 void MainWindow::registerToolAction(
@@ -1130,6 +1162,9 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
     if (info != nullptr) {
         const auto handler = commandHandlers_.find(std::string{info->name});
         if (handler != commandHandlers_.end()) {
+            if (commandDock_) {
+                commandDock_->setCommand(QString::fromUtf8(info->name.data(), static_cast<qsizetype>(info->name.size())));
+            }
             handler->second();
             return;
         }
@@ -1213,7 +1248,10 @@ void MainWindow::openLayerManager() {
 
 void MainWindow::appendHistory(const QString& line) {
     if (commandDock_) {
-        commandDock_->appendHistory(line);
+        commandDock_->showMessage(line);
+        if (canvasWidget_) {
+            canvasWidget_->setPromptOptions(commandDock_->prompt().options());
+        }
     }
 }
 
