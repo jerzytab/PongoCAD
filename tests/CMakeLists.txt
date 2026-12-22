@@ -5,6 +5,7 @@ add_executable(microcad_tests
     core/geometry/test_dimension.cpp
     core/geometry/test_hatch.cpp
     core/geometry/test_region.cpp
+    core/geometry/test_polyline_offset.cpp
     core/geometry/test_revision_cloud.cpp
     core/geometry/test_spline.cpp
     core/model/test_annotation_geometry.cpp

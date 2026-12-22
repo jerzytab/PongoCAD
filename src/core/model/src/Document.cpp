@@ -589,71 +589,12 @@ std::optional<EntityGeometry> offsetGeometry(
                                  std::is_same_v<T, geometry::Hatch> ||
                                  std::is_same_v<T, geometry::Region> ||
                                  std::is_same_v<T, geometry::Spline> ||
+                                 std::is_same_v<T, geometry::Polyline> ||
                                  std::is_same_v<T, geometry::Ellipse> ||
                                  std::is_same_v<T, Insert> || std::is_same_v<T, SheetView>) {
-                // A curve parallel to an ellipse or a spline is not one: see offsetObject().
+                // Polylines may fall into parts, and a curve parallel to an ellipse or
+                // a spline is not one: see offsetObject().
                 return std::nullopt;
-            } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
-                const std::size_t n = item.vertices.size();
-                const std::size_t segCount = item.segmentCount();
-                if (segCount == 0 || n < 2) {
-                    return std::nullopt;
-                }
-
-                // Determine offset sign from the closest segment to sidePoint
-                std::size_t bestSeg = 0;
-                double bestDist = 1e30;
-                for (std::size_t i = 0; i < segCount; ++i) {
-                    const geometry::LineSegment seg{
-                        item.vertices[i].position,
-                        item.vertices[(i + 1) % n].position
-                    };
-                    const double distSeg = seg.distanceToPoint(sidePoint);
-                    if (distSeg < bestDist) {
-                        bestDist = distSeg;
-                        bestSeg = i;
-                    }
-                }
-                const geometry::LineSegment refSeg{
-                    item.vertices[bestSeg].position,
-                    item.vertices[(bestSeg + 1) % n].position
-                };
-                const auto refNormal = refSeg.direction().perpCcw();
-                const double sign = ((sidePoint - refSeg.start).dot(refNormal) >= 0.0) ? 1.0 : -1.0;
-
-                std::vector<geometry::LineSegment> shiftedSegs;
-                shiftedSegs.reserve(segCount);
-                for (std::size_t i = 0; i < segCount; ++i) {
-                    const geometry::LineSegment seg{
-                        item.vertices[i].position,
-                        item.vertices[(i + 1) % n].position
-                    };
-                    const auto nrm = seg.direction().perpCcw() * (sign * d);
-                    shiftedSegs.emplace_back(seg.start + nrm, seg.end + nrm);
-                }
-
-                geometry::Polyline result;
-                result.closed = item.closed;
-                result.vertices.resize(n);
-
-                for (std::size_t i = 0; i < n; ++i) {
-                    result.vertices[i].bulge = item.vertices[i].bulge;
-                    if (!item.closed && i == 0) {
-                        result.vertices[i].position = shiftedSegs.front().start;
-                    } else if (!item.closed && i == n - 1) {
-                        result.vertices[i].position = shiftedSegs.back().end;
-                    } else {
-                        const auto& prevLine = shiftedSegs[(i + segCount - 1) % segCount];
-                        const auto& nextLine = shiftedSegs[i % segCount];
-                        if (auto hit = geometry::intersectInfiniteLines(
-                                prevLine.start, prevLine.end, nextLine.start, nextLine.end)) {
-                            result.vertices[i].position = *hit;
-                        } else {
-                            result.vertices[i].position = nextLine.start;
-                        }
-                    }
-                }
-                return EntityGeometry{std::move(result)};
             }
         },
         geom

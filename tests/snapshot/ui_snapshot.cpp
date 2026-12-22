@@ -23,6 +23,7 @@
 #include <microcad/ui/LinetypeDialog.hpp>
 #include <microcad/ui/TextStyleDialog.hpp>
 #include <microcad/core/commands/Command.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
@@ -42,6 +43,7 @@
 #include <QTimer>
 
 #include <array>
+#include <tuple>
 #include <cstdio>
 
 namespace {
@@ -810,6 +812,45 @@ int main(int argc, char* argv[]) {
     }
     std::printf("gradients: %s\n", okGradient ? "ok" : "FAILED");
 
+    // ODSUNIĘCIE of polylines with arcs, both ways and more than once.
+    bool okOffset = true;
+    {
+        namespace geo = microcad::core::geometry;
+        model::Document doc;
+        microcad::core::commands::UndoStack undo;
+        microcad::ui::CanvasWidget view;
+        view.setDocumentAndUndoStack(&doc, &undo);
+        view.resize(1000, 640);
+        view.show();
+        settle();
+        const geo::Polyline slot{{{{0, 0}, 0.0}, {{40, 0}, 1.0}, {{40, 20}, 0.0}, {{0, 20}, 1.0}}, true};
+        const geo::Polyline bone{
+            {{{90, 0}, 0.0}, {{110, 0}, -0.5}, {{130, 0}, 0.0}, {{150, 0}, 0.0}, {{150, 24}, 0.0}, {{130, 24}, -0.5},
+             {{110, 24}, 0.0}, {{90, 24}, 0.0}},
+            true
+        };
+        const geo::Polyline wire{{{{0, -50}, 0.0}, {{40, -50}, 0.5}, {{60, -30}, 0.0}, {{100, -30}, -0.4}, {{120, -50}, 0.0}, {{150, -50}, 0.0}}, false};
+        for (const auto& [line, inside, outside] :
+             {std::tuple{slot, geo::Vec2{20, 10}, geo::Vec2{20, -30}}, std::tuple{bone, geo::Vec2{95, 5}, geo::Vec2{85, 10}},
+              std::tuple{wire, geo::Vec2{5, -40}, geo::Vec2{5, -60}}}) {
+            doc.addEntity(line);
+            for (const double distance : {3.0, 6.0}) {
+                for (const auto& side : {inside, outside}) {
+                    auto made = model::offsetObject(line, distance, side);
+                    okOffset = okOffset && !made.empty();
+                    for (auto& part : made) {
+                        doc.addEntity(std::move(part));
+                    }
+                }
+            }
+        }
+        view.syncWithDocument();
+        view.zoomExtents();
+        settle();
+        okOffset = view.grab().save(out.filePath(QStringLiteral("polyline_offset.png"))) && okOffset;
+    }
+    std::printf("offset: %s\n", okOffset ? "ok" : "FAILED");
+
     // Regions: a flange made with the tools from circles and rectangles, its
     // hatch and the palette.
     bool okRegions = true;
@@ -982,5 +1023,5 @@ int main(int argc, char* argv[]) {
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okGradient && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okGradient && okOffset && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
 }

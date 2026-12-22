@@ -1,5 +1,6 @@
 #include <microcad/core/model/EditGeometry.hpp>
 
+#include <microcad/core/geometry/PolylineOffset.hpp>
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/Intersections.hpp>
 #include <microcad/core/geometry/Spline.hpp>
@@ -636,6 +637,10 @@ std::expected<std::vector<EntityGeometry>, EditError> trimGeometry(
 // --- OFFSET -----------------------------------------------------------------
 
 std::vector<EntityGeometry> offsetObject(const EntityGeometry& target, double distance, const Vec2& sidePoint) {
+    if (const auto* line = std::get_if<geo::Polyline>(&target)) {
+        auto moved = geo::offsetPolyline(*line, distance, sidePoint);
+        return {std::make_move_iterator(moved.begin()), std::make_move_iterator(moved.end())};
+    }
     if (const auto* region = std::get_if<geo::Region>(&target)) {
         auto moved = region->offset(region->contains(sidePoint) ? -std::abs(distance) : std::abs(distance));
         return moved.loops.empty() ? std::vector<EntityGeometry>{} : std::vector<EntityGeometry>{std::move(moved)};

@@ -4,6 +4,7 @@
 #include "BuiltinTools.hpp"
 
 #include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/PolylineOffset.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/EditGeometry.hpp>
 
@@ -421,15 +422,17 @@ public:
     }
 
 private:
-    /// A region takes a while, yet only the side of the cursor matters to it.
+    /// Regions and polylines take a while, yet only the side of the cursor
+    /// matters to them.
     [[nodiscard]] std::vector<core::model::EntityGeometry> offsetFor(
         const core::model::Entity& entity, const geo::Vec2& target
     ) const {
         const auto* region = std::get_if<geo::Region>(&entity.geometry);
-        if (region == nullptr) {
+        const auto* line = std::get_if<geo::Polyline>(&entity.geometry);
+        if (region == nullptr && line == nullptr) {
             return core::model::offsetObject(entity.geometry, distance_, target);
         }
-        const Shown wanted{entity.id, region->contains(target), distance_};
+        const Shown wanted{entity.id, line ? geo::isLeftOf(*line, target) : region->contains(target), distance_};
         if (shown_ != wanted) {
             shownOffset_ = core::model::offsetObject(entity.geometry, distance_, target);
             shown_ = wanted;
@@ -439,7 +442,7 @@ private:
 
     struct Shown {
         core::model::EntityId id;
-        bool inside;
+        bool side; ///< inside, or left
         double distance;
         bool operator==(const Shown&) const = default;
     };
