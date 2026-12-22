@@ -31,6 +31,11 @@ i stałe utrzymanie.
 7. **Aktualizacja to wyższy numer wersji od tego samego autora.** Paczkę innego autora o tym samym
    identyfikatorze można zastąpić tylko osobnym przyciskiem.
 
+8. **Jedno okno na wszystko, co dotyczy paczek**, ułożone jak wtyczki w QGIS: z lewej kategorie
+   (Wszystkie, Zainstalowane, Niezainstalowane, Do aktualizacji, Dodaj z pliku), obok lista i opis.
+   Tu się instaluje, aktualizuje i odinstalowuje paczki, także własne z pliku. Panel Biblioteka
+   służy tylko do wstawiania symboli. Bez internetu okno nadal pokazuje zainstalowane paczki.
+
 ## Konsekwencje
 
 - Dochodzi moduł Qt Network, a paczka ZIP programu zawiera `Qt6Network.dll` i wtyczki TLS.

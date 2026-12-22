@@ -4,13 +4,11 @@
 
 #include <QComboBox>
 #include <QFormLayout>
-#include <QHBoxLayout>
 #include <QIcon>
 #include <QIntValidator>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
-#include <QPushButton>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
@@ -79,21 +77,6 @@ LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{QStringLiteral("Biblio
     map->addRow(QStringLiteral("Jednostka rysunku to"), unit_);
     layout->addWidget(mapRow_);
 
-    auto* market = new QPushButton{QStringLiteral("Marketplace..."), body};
-    market->setObjectName(QStringLiteral("libraryMarket"));
-    market->setToolTip(QStringLiteral("Pobierz gotowe paczki z internetu"));
-    layout->addWidget(market);
-    connect(market, &QPushButton::clicked, this, &LibraryPanel::marketClicked);
-    auto* buttons = new QHBoxLayout;
-    auto* add = new QPushButton{QStringLiteral("Dodaj paczkę..."), body};
-    add->setObjectName(QStringLiteral("libraryAdd"));
-    remove_ = new QPushButton{QStringLiteral("Usuń paczkę..."), body};
-    remove_->setObjectName(QStringLiteral("libraryRemove"));
-    remove_->setToolTip(QStringLiteral("Wybierz najpierw paczkę z listy u góry"));
-    buttons->addWidget(add);
-    buttons->addWidget(remove_);
-    layout->addLayout(buttons);
-
     connect(search_, &QLineEdit::textChanged, this, &LibraryPanel::refresh);
     connect(package_, &QComboBox::currentIndexChanged, this, &LibraryPanel::refresh);
     connect(symbols_, &QListWidget::itemClicked, this, &LibraryPanel::choose);
@@ -108,12 +91,6 @@ LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{QStringLiteral("Biblio
     });
     connect(mapScale_, &QComboBox::currentTextChanged, this, &LibraryPanel::placementChanged);
     connect(unit_, &QComboBox::currentIndexChanged, this, &LibraryPanel::placementChanged);
-    connect(add, &QPushButton::clicked, this, &LibraryPanel::addClicked);
-    connect(remove_, &QPushButton::clicked, this, [this] {
-        if (const auto package = chosenPackage()) {
-            emit removeClicked(package);
-        }
-    });
 
     setWidget(body);
     setMinimumWidth(260);
@@ -176,12 +153,11 @@ void LibraryPanel::refresh() {
         item->setHidden(!matches);
         shown += matches ? 1 : 0;
     }
-    remove_->setEnabled(chosen != nullptr);
     mapRow_->setVisible(std::ranges::any_of(packages_, [&](const auto& package) {
         return package->mapSigns && (!chosen || package == chosen);
     }));
     if (packages_.empty()) {
-        details_->setText(QStringLiteral("Nie ma jeszcze żadnej paczki. Pobierz ją z Marketplace albo przeciągnij plik .mcpack na okno."));
+        details_->setText(QStringLiteral("Nie ma jeszcze żadnej paczki. Dodasz ją w oknie Marketplace w menu Wstaw albo przeciągając plik .mcpack na okno."));
     } else if (!words.isEmpty() && shown == 0) {
         details_->setText(QStringLiteral("Nic nie pasuje do szukanego tekstu."));
     } else if (chosen) {

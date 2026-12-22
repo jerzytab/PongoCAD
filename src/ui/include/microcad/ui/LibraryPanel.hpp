@@ -16,12 +16,12 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
-class QPushButton;
 
 namespace microcad::ui {
 
 /// The symbols of the installed packages, to be clicked and placed. The panel
-/// only shows them; the window installs packages and starts the insertion.
+/// only shows them: packages come and go in the Marketplace window, and the main
+/// window starts the insertion.
 class LibraryPanel final : public QDockWidget {
     Q_OBJECT
 
@@ -45,9 +45,6 @@ public:
 signals:
     void symbolChosen(const microcad::ui::LibraryPanel::PackagePtr& package, qulonglong symbol);
     void placementChanged();
-    void addClicked();
-    void marketClicked();
-    void removeClicked(const microcad::ui::LibraryPanel::PackagePtr& package);
 
 private:
     [[nodiscard]] PackagePtr chosenPackage() const; ///< null for all of them
@@ -62,7 +59,6 @@ private:
     QComboBox* mapScale_{nullptr};
     QComboBox* unit_{nullptr};
     QLabel* details_{nullptr};
-    QPushButton* remove_{nullptr};
 };
 
 } // namespace microcad::ui

@@ -1,18 +1,28 @@
 #include <microcad/ui/MarketplaceDialog.hpp>
 
+#include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/MarketClient.hpp>
 
 #include <QDialogButtonBox>
+#include <QDragEnterEvent>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QLocale>
+#include <QMessageBox>
+#include <QMimeData>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSplitter>
+#include <QStackedWidget>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <array>
 #include <utility>
 
 namespace microcad::ui {
@@ -22,10 +32,49 @@ using package::MarketState;
 
 namespace {
 
-constexpr int kIndexRole = Qt::UserRole; ///< index into the packages of the index
+constexpr int kRowRole = Qt::UserRole; ///< index into the rows
+
+struct CategoryInfo {
+    const char* name;
+    CadIconId icon;
+    const char* about;
+};
+/// In the order of MarketplaceDialog::Category.
+constexpr std::array kCategories{
+    CategoryInfo{"Wszystkie", CadIconId::PackageAll,
+        "Paczki z Marketplace i te, które masz już w programie. Paczka zawiera gotowe symbole albo skrypty.\n\n"
+        "Zaznacz paczkę na liście, aby zobaczyć jej opis. Po zainstalowaniu jej symbole znajdziesz w panelu Biblioteka."},
+    CategoryInfo{"Zainstalowane", CadIconId::PackageInstalled,
+        "Paczki, które masz w programie. Zaznacz paczkę, aby zobaczyć jej opis albo ją odinstalować.\n\n"
+        "Symbole wstawione do rysunków zostają w nich także po odinstalowaniu paczki."},
+    CategoryInfo{"Niezainstalowane", CadIconId::Package, "Paczki z Marketplace, których nie masz jeszcze w programie."},
+    CategoryInfo{"Do aktualizacji", CadIconId::PackageUpdate,
+        "Zainstalowane paczki, które mają w Marketplace nowszą wersję. MicroCAD sprawdza to tylko wtedy, gdy otwierasz to okno."},
+    CategoryInfo{"Dodaj z pliku", CadIconId::PackageFile, ""},
+};
 
 QString text(const std::string& value) {
     return QString::fromStdString(value);
+}
+
+QString orNone(const std::string& value) {
+    return value.empty() ? QStringLiteral("nie podano") : text(value);
+}
+
+std::vector<std::string> symbolNames(const package::Package& of) {
+    std::vector<std::string> out;
+    for (const auto* symbol : package::symbolsOf(of)) {
+        out.push_back(std::get<core::model::Insert>(symbol->geometry).blockName());
+    }
+    return out;
+}
+
+std::vector<std::string> scriptNames(const package::Package& of) {
+    std::vector<std::string> out;
+    for (const auto& script : of.scripts) {
+        out.push_back(script.name);
+    }
+    return out;
 }
 
 QString joined(const std::vector<std::string>& names) {
@@ -36,61 +85,130 @@ QString joined(const std::vector<std::string>& names) {
     return out.join(QStringLiteral(", "));
 }
 
+QStringList packagesIn(const QMimeData& data) {
+    QStringList out;
+    for (const auto& url : data.urls()) {
+        if (const QString path = url.toLocalFile(); path.endsWith(QStringLiteral(".mcpack"), Qt::CaseInsensitive)) {
+            out.append(path);
+        }
+    }
+    return out;
+}
+
+QPushButton* button(const QString& label, const char* name, QWidget* parent) {
+    auto* out = new QPushButton{label, parent};
+    out->setObjectName(QString::fromLatin1(name));
+    out->setAutoDefault(false); // Enter is for the search
+    return out;
+}
+
 } // namespace
 
-MarketplaceDialog::MarketplaceDialog(const QUrl& address, Installed installed, Install install, QWidget* parent)
-    : QDialog{parent}, installed_{std::move(installed)}, install_{std::move(install)}, client_{new MarketClient{address, this}} {
-    setWindowTitle(QStringLiteral("Marketplace"));
-    resize(820, 520);
-    auto* layout = new QVBoxLayout{this};
-    search_ = new QLineEdit{this};
-    search_->setObjectName(QStringLiteral("marketSearch"));
-    search_->setPlaceholderText(QStringLiteral("Szukaj paczki albo symbolu, na przykład hydrant"));
-    search_->setClearButtonEnabled(true);
-    layout->addWidget(search_);
+MarketState MarketplaceDialog::Row::state() const {
+    return offered != nullptr ? package::marketStateOf(*offered, own.get()) : MarketState::Installed;
+}
 
-    auto* row = new QHBoxLayout;
-    layout->addLayout(row, 1);
-    list_ = new QListWidget{this};
-    list_->setObjectName(QStringLiteral("marketPackages"));
-    list_->setWordWrap(true);
-    list_->setSpacing(2);
-    row->addWidget(list_, 2);
+MarketplaceDialog::MarketplaceDialog(const QUrl& address, MarketLibrary library, QString startFolder, QWidget* parent)
+    : QDialog{parent}, library_{std::move(library)}, folder_{std::move(startFolder)}, client_{new MarketClient{address, this}} {
+    resize(1000, 640);
+    setAcceptDrops(true);
+    auto* layout = new QHBoxLayout{this};
+    categories_ = new QListWidget{this};
+    categories_->setObjectName(QStringLiteral("marketCategories"));
+    categories_->setIconSize(QSize{24, 24});
+    categories_->setFixedWidth(190);
+    for (const auto& info : kCategories) {
+        auto* item = new QListWidgetItem{CadIcons::icon(info.icon, 24), QString::fromUtf8(info.name), categories_};
+        item->setSizeHint(QSize{0, 40});
+    }
+    layout->addWidget(categories_);
+
     auto* right = new QVBoxLayout;
-    row->addLayout(right, 3);
-    details_ = new QPlainTextEdit{this}; // plain: the text comes from strangers
-    details_->setObjectName(QStringLiteral("marketDetails"));
-    details_->setReadOnly(true);
-    right->addWidget(details_, 1);
-    get_ = new QPushButton{this};
-    get_->setObjectName(QStringLiteral("marketGet"));
-    get_->setAutoDefault(false);
-    right->addWidget(get_);
+    layout->addLayout(right, 1);
+    pages_ = new QStackedWidget{this};
+    pages_->addWidget(packagesPage());
+    pages_->addWidget(filePage());
+    right->addWidget(pages_, 1);
 
     status_ = new QLabel{this};
     status_->setObjectName(QStringLiteral("marketStatus"));
     status_->setTextFormat(Qt::PlainText);
     status_->setWordWrap(true);
-    layout->addWidget(status_);
-
+    right->addWidget(status_);
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Close, this};
     buttons->button(QDialogButtonBox::Close)->setText(QStringLiteral("Zamknij"));
-    buttons->button(QDialogButtonBox::Close)->setAutoDefault(false); // Enter is for the search
-    reload_ = buttons->addButton(QStringLiteral("Odśwież"), QDialogButtonBox::ResetRole);
-    reload_->setObjectName(QStringLiteral("marketReload"));
-    reload_->setAutoDefault(false);
-    updateAll_ = buttons->addButton(QStringLiteral("Aktualizuj wszystkie"), QDialogButtonBox::ActionRole);
-    updateAll_->setObjectName(QStringLiteral("marketUpdateAll"));
-    updateAll_->setAutoDefault(false);
-    layout->addWidget(buttons);
+    buttons->button(QDialogButtonBox::Close)->setAutoDefault(false);
+    reload_ = button(QStringLiteral("Odśwież"), "marketReload", this);
+    reload_->setToolTip(QStringLiteral("Pobierz spis paczek jeszcze raz"));
+    buttons->addButton(reload_, QDialogButtonBox::ResetRole);
+    right->addWidget(buttons);
 
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(reload_, &QPushButton::clicked, this, &MarketplaceDialog::load);
+    categories_->setCurrentRow(0);
+    connect(categories_, &QListWidget::currentRowChanged, this, [this] {
+        const bool file = category() == Category::File;
+        pages_->setCurrentIndex(file ? 1 : 0);
+        list_->setCurrentRow(-1); // first what the category is
+        search();
+    });
+    fill();
+    load();
+}
+
+QWidget* MarketplaceDialog::packagesPage() {
+    auto* page = new QWidget{this};
+    auto* layout = new QVBoxLayout{page};
+    layout->setContentsMargins(0, 0, 0, 0);
+    search_ = new QLineEdit{page};
+    search_->setObjectName(QStringLiteral("marketSearch"));
+    search_->setPlaceholderText(QStringLiteral("Szukaj paczki albo symbolu, na przykład hydrant"));
+    search_->setClearButtonEnabled(true);
+    layout->addWidget(search_);
+
+    auto* split = new QSplitter{page};
+    split->setChildrenCollapsible(false);
+    layout->addWidget(split, 1);
+    list_ = new QListWidget{split};
+    list_->setObjectName(QStringLiteral("marketPackages"));
+    list_->setIconSize(QSize{16, 16});
+    list_->setTextElideMode(Qt::ElideRight);
+    list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* about = new QWidget{split};
+    auto* text = new QVBoxLayout{about};
+    text->setContentsMargins(6, 0, 0, 0);
+    title_ = new QLabel{about};
+    title_->setObjectName(QStringLiteral("marketTitle"));
+    title_->setTextFormat(Qt::PlainText);
+    title_->setWordWrap(true);
+    auto font = title_->font();
+    font.setBold(true);
+    font.setPointSizeF(font.pointSizeF() * 1.3);
+    title_->setFont(font);
+    text->addWidget(title_);
+    details_ = new QPlainTextEdit{about}; // plain: the text comes from strangers
+    details_->setObjectName(QStringLiteral("marketDetails"));
+    details_->setReadOnly(true);
+    text->addWidget(details_, 1);
+    split->setSizes({300, 480});
+    split->setStretchFactor(1, 1);
+
+    auto* row = new QHBoxLayout;
+    layout->addLayout(row);
+    updateAll_ = button(QStringLiteral("Aktualizuj wszystkie"), "marketUpdateAll", page);
+    row->addWidget(updateAll_);
+    row->addStretch(1);
+    remove_ = button(QStringLiteral("Odinstaluj..."), "marketRemove", page);
+    row->addWidget(remove_);
+    get_ = button({}, "marketGet", page);
+    row->addWidget(get_);
+
     connect(search_, &QLineEdit::textChanged, this, &MarketplaceDialog::search);
     connect(list_, &QListWidget::currentRowChanged, this, &MarketplaceDialog::refresh);
-    connect(reload_, &QPushButton::clicked, this, &MarketplaceDialog::load);
+    connect(remove_, &QPushButton::clicked, this, &MarketplaceDialog::removeChosen);
     connect(get_, &QPushButton::clicked, this, [this] {
-        if (const auto* entry = chosen()) {
-            download({*entry});
+        if (const auto* row = chosen(); row != nullptr && row->offered != nullptr) {
+            download({*row->offered});
         }
     });
     connect(updateAll_, &QPushButton::clicked, this, [this] {
@@ -100,23 +218,54 @@ MarketplaceDialog::MarketplaceDialog(const QUrl& address, Installed installed, I
         }
         download(std::move(all));
     });
-    load();
+    return page;
 }
 
-const package::MarketEntry* MarketplaceDialog::chosen() const {
+QWidget* MarketplaceDialog::filePage() {
+    auto* page = new QWidget{this};
+    auto* layout = new QVBoxLayout{page};
+    layout->setContentsMargins(12, 6, 6, 6);
+    layout->setSpacing(12);
+    auto* title = new QLabel{QStringLiteral("Dodaj paczkę z pliku"), page};
+    title->setFont(title_->font());
+    layout->addWidget(title);
+    auto* about = new QLabel{
+        QStringLiteral("Wybierz plik .mcpack, na przykład własną paczkę zrobioną poleceniem PACZKA albo otrzymaną od kogoś. "
+                       "Możesz też przeciągnąć plik na to okno.\n\n"
+                       "Paczka o tym samym identyfikatorze zostanie zastąpiona. Przed uruchomieniem skryptów z paczki MicroCAD zapyta o zgodę."),
+        page
+    };
+    about->setWordWrap(true);
+    layout->addWidget(about);
+    auto* choose = button(QStringLiteral("Wybierz plik..."), "marketAddFile", page);
+    layout->addWidget(choose, 0, Qt::AlignLeft);
+    layout->addStretch(1);
+    connect(choose, &QPushButton::clicked, this, [this] {
+        addFiles(QFileDialog::getOpenFileNames(
+            this, QStringLiteral("Dodaj paczkę"), folder_, QStringLiteral("Paczki MicroCAD-a (*.mcpack)")
+        ));
+    });
+    return page;
+}
+
+void MarketplaceDialog::showCategory(Category category) {
+    categories_->setCurrentRow(static_cast<int>(category));
+}
+
+MarketplaceDialog::Category MarketplaceDialog::category() const {
+    return static_cast<Category>(std::max(0, categories_->currentRow()));
+}
+
+const MarketplaceDialog::Row* MarketplaceDialog::chosen() const {
     const auto* item = list_->currentItem();
-    return item != nullptr && !item->isHidden() ? &index_.packages[item->data(kIndexRole).toUInt()] : nullptr;
-}
-
-MarketState MarketplaceDialog::stateOf(const package::MarketEntry& entry) const {
-    return package::marketStateOf(entry, installed_(entry.id).get());
+    return item != nullptr && !item->isHidden() ? &rows_[item->data(kRowRole).toUInt()] : nullptr;
 }
 
 std::vector<const package::MarketEntry*> MarketplaceDialog::outdated() const {
     std::vector<const package::MarketEntry*> out;
-    for (const auto& entry : index_.packages) {
-        if (stateOf(entry) == MarketState::Outdated) {
-            out.push_back(&entry);
+    for (const auto& row : rows_) {
+        if (row.state() == MarketState::Outdated) {
+            out.push_back(row.offered);
         }
     }
     return out;
@@ -134,17 +283,20 @@ void MarketplaceDialog::load() {
         } else if (auto read = package::readMarketIndex({file->constData(), static_cast<std::size_t>(file->size())}); !read) {
             trouble = text(read.error().message);
         } else {
+            const auto* row = chosen(); // its entry goes with the old index
+            const auto id = row != nullptr ? row->id() : std::string{};
+            rows_.clear();
+            list_->clear();
             index_ = std::move(*read);
-            fill();
+            fill(id);
         }
         if (!trouble.isEmpty()) {
             status_->setText(QStringLiteral("Nie udało się wczytać spisu paczek. %1").arg(trouble));
         } else if (index_.packages.empty()) {
             status_->setText(QStringLiteral("W Marketplace nie ma jeszcze żadnej paczki."));
         } else {
-            const auto updates = outdated().size();
             status_->setText(
-                QStringLiteral("Paczki: %1. Aktualizacje: %2.").arg(index_.packages.size()).arg(updates)
+                QStringLiteral("Paczki w Marketplace: %1.").arg(index_.packages.size())
                 + (index_.skipped > 0 ? QStringLiteral(" Pominięte uszkodzone wpisy: %1.").arg(index_.skipped) : QString{})
             );
         }
@@ -152,94 +304,212 @@ void MarketplaceDialog::load() {
     });
 }
 
-void MarketplaceDialog::fill() {
-    const auto* before = chosen();
-    const auto id = before != nullptr ? before->id : std::string{};
+void MarketplaceDialog::fill(std::string chosenId) {
+    if (const auto* before = chosen(); chosenId.empty() && before != nullptr) {
+        chosenId = before->id();
+    }
     list_->clear();
-    int row = 0;
-    for (int i = 0; i < static_cast<int>(index_.packages.size()); ++i) {
-        const auto& entry = index_.packages[static_cast<std::size_t>(i)];
-        (new QListWidgetItem{list_})->setData(kIndexRole, i);
-        if (entry.id == id) {
-            row = i;
+    rows_.clear();
+    auto own = library_.packages();
+    for (const auto& entry : index_.packages) {
+        const auto same = std::ranges::find(own, entry.id, [](const auto& p) { return p->id; });
+        rows_.push_back({&entry, same != own.end() ? *same : nullptr});
+        if (same != own.end()) {
+            own.erase(same);
         }
     }
-    list_->setCurrentRow(list_->count() > 0 ? row : -1);
+    for (auto& rest : own) {
+        rows_.push_back({nullptr, std::move(rest)});
+    }
+    std::ranges::stable_sort(rows_, [](const Row& a, const Row& b) {
+        return QString::localeAwareCompare(text(a.name()), text(b.name())) < 0;
+    });
+    int current = -1;
+    for (int i = 0; i < static_cast<int>(rows_.size()); ++i) {
+        const auto& row = rows_[static_cast<std::size_t>(i)];
+        const auto state = row.state();
+        const bool ours = row.own != nullptr;
+        auto* item = new QListWidgetItem{
+            CadIcons::icon(state == MarketState::Outdated ? CadIconId::PackageUpdate : ours ? CadIconId::PackageInstalled : CadIconId::Package, 16),
+            text(row.name()), list_
+        };
+        item->setData(kRowRole, i);
+        item->setToolTip(QStringLiteral("<p>%1</p>").arg(text(row.name()).toHtmlEscaped()));
+        if (row.id() == chosenId) {
+            current = i;
+        }
+    }
+    const auto updates = outdated().size();
+    categories_->item(static_cast<int>(Category::Outdated))->setText(
+        updates > 0 ? QStringLiteral("Do aktualizacji (%1)").arg(updates) : QStringLiteral("Do aktualizacji")
+    );
+    list_->setCurrentRow(current);
     search();
 }
 
 void MarketplaceDialog::search() {
     const auto words = search_->text().split(u' ', Qt::SkipEmptyParts);
+    const auto shownIn = category();
     int first = -1;
-    for (int row = 0; row < list_->count(); ++row) {
-        auto* item = list_->item(row);
-        const auto& entry = index_.packages[item->data(kIndexRole).toUInt()];
-        const QString all = QStringList{
-            text(entry.name), text(entry.author), text(entry.description), joined(entry.symbols), joined(entry.scripts)
-        }.join(u'\n');
+    int count = 0;
+    for (int i = 0; i < list_->count(); ++i) {
+        auto* item = list_->item(i);
+        const auto& row = rows_[item->data(kRowRole).toUInt()];
+        const auto* offer = row.offered;
+        const bool belongs = shownIn == Category::Installed ? row.own != nullptr
+            : shownIn == Category::Available                ? row.own == nullptr
+            : shownIn == Category::Outdated                 ? row.state() == MarketState::Outdated
+                                                            : true;
+        const QString all = (offer != nullptr
+            ? QStringList{text(offer->name), text(offer->author), text(offer->description), joined(offer->symbols), joined(offer->scripts)}
+            : QStringList{text(row.own->name), text(row.own->author), text(row.own->description), joined(symbolNames(*row.own)),
+                          joined(scriptNames(*row.own))}).join(u'\n');
         const bool matches =
-            std::ranges::all_of(words, [&](const QString& word) { return all.contains(word, Qt::CaseInsensitive); });
+            belongs && std::ranges::all_of(words, [&](const QString& word) { return all.contains(word, Qt::CaseInsensitive); });
         item->setHidden(!matches);
+        count += matches ? 1 : 0;
         if (matches && first < 0) {
-            first = row;
+            first = i;
         }
     }
-    if (chosen() == nullptr && first >= 0) {
-        list_->setCurrentRow(first);
+    if (chosen() == nullptr) {
+        list_->setCurrentRow(words.isEmpty() ? -1 : first);
     }
+    const QString name = QString::fromUtf8(kCategories[static_cast<std::size_t>(shownIn)].name);
+    setWindowTitle(
+        shownIn == Category::File ? QStringLiteral("Marketplace | %1").arg(name) : QStringLiteral("Marketplace | %1 (%2)").arg(name).arg(count)
+    );
     refresh();
 }
 
 void MarketplaceDialog::refresh() {
-    for (int row = 0; row < list_->count(); ++row) {
-        const auto& entry = index_.packages[list_->item(row)->data(kIndexRole).toUInt()];
-        QString state;
-        switch (stateOf(entry)) {
-            case MarketState::NotInstalled: state = QStringLiteral("Wersja %1").arg(text(entry.version)); break;
-            case MarketState::Installed: state = QStringLiteral("W bibliotece"); break;
-            case MarketState::Outdated: state = QStringLiteral("Jest nowsza wersja: %1").arg(text(entry.version)); break;
-            case MarketState::OtherAuthor: state = QStringLiteral("W bibliotece jest inna paczka o tej nazwie"); break;
-        }
-        list_->item(row)->setText(text(entry.name) + u'\n' + state);
-    }
-
-    const auto* entry = chosen();
-    const auto state = entry != nullptr ? stateOf(*entry) : MarketState::NotInstalled;
+    const auto* row = chosen();
+    const auto state = row != nullptr ? row->state() : MarketState::NotInstalled;
     QStringList lines;
-    if (entry != nullptr) {
-        lines.append(text(entry->name));
-        lines.append(QStringLiteral("Wersja %1, autor: %2").arg(text(entry->version), entry->author.empty() ? QStringLiteral("nie podano") : text(entry->author)));
-        lines.append(QStringLiteral("Licencja: %1").arg(entry->licence.empty() ? QStringLiteral("nie podano") : text(entry->licence)));
-        lines.append(QStringLiteral("Wielkość pliku: %1").arg(QLocale{QLocale::Polish}.formattedDataSize(entry->size, 1)));
-        if (const auto installed = installed_(entry->id)) {
-            lines.append(QStringLiteral("W bibliotece masz wersję %1, autor: %2").arg(
-                text(installed->version), installed->author.empty() ? QStringLiteral("nie podano") : text(installed->author)
-            ));
+    if (row != nullptr) {
+        const auto* offer = row->offered;
+        const auto* own = row->own.get();
+        title_->setText(text(row->name()));
+        if (offer != nullptr) {
+            lines.append(QStringLiteral("Wersja w Marketplace: %1, autor: %2").arg(text(offer->version), orNone(offer->author)));
         }
-        if (!entry->description.empty()) {
-            lines.append({QString{}, text(entry->description)});
+        if (own != nullptr) {
+            lines.append(QStringLiteral("Zainstalowana wersja: %1, autor: %2").arg(text(own->version), orNone(own->author)));
         }
-        if (!entry->symbols.empty()) {
-            lines.append({QString{}, QStringLiteral("Symbole (%1): %2").arg(entry->symbols.size()).arg(joined(entry->symbols))});
+        if (state == MarketState::OtherAuthor) {
+            lines.append(QStringLiteral("To dwie różne paczki o tym samym identyfikatorze. Zainstalowanie tej z Marketplace zastąpi Twoją."));
+        } else if (offer == nullptr) {
+            lines.append(QStringLiteral("Tej paczki nie ma w spisie z Marketplace."));
         }
-        if (!entry->scripts.empty()) {
-            lines.append({QString{}, QStringLiteral("Skrypty (%1): %2").arg(entry->scripts.size()).arg(joined(entry->scripts))});
+        lines.append(QStringLiteral("Licencja: %1").arg(orNone(offer != nullptr ? offer->licence : own->licence)));
+        if (offer != nullptr) {
+            lines.append(QStringLiteral("Wielkość pliku: %1").arg(QLocale{QLocale::Polish}.formattedDataSize(offer->size, 1)));
+        }
+        if (const auto& about = offer != nullptr ? offer->description : own->description; !about.empty()) {
+            lines.append({QString{}, text(about)});
+        }
+        if (const auto symbols = offer != nullptr ? offer->symbols : symbolNames(*own); !symbols.empty()) {
+            lines.append({QString{}, QStringLiteral("Symbole (%1): %2").arg(symbols.size()).arg(joined(symbols))});
+        }
+        if (const auto scripts = offer != nullptr ? offer->scripts : scriptNames(*own); !scripts.empty()) {
+            lines.append({QString{}, QStringLiteral("Skrypty (%1): %2").arg(scripts.size()).arg(joined(scripts))});
             lines.append(QStringLiteral("Przed uruchomieniem skryptu MicroCAD zapyta o zgodę."));
         }
-    } else if (list_->count() > 0) {
-        lines.append(QStringLiteral("Nic nie pasuje do szukanego tekstu."));
+    } else {
+        const auto& info = kCategories[static_cast<std::size_t>(category())];
+        title_->setText(QString::fromUtf8(info.name));
+        if (!search_->text().trimmed().isEmpty()) {
+            lines.append(QStringLiteral("Nic nie pasuje do szukanego tekstu."));
+        } else {
+            lines.append(QString::fromUtf8(info.about));
+        }
     }
     details_->setPlainText(lines.join(u'\n'));
 
-    get_->setEnabled(!busy_ && entry != nullptr && state != MarketState::Installed);
+    get_->setEnabled(!busy_ && row != nullptr && state != MarketState::Installed);
     get_->setText(
-        entry == nullptr || state == MarketState::NotInstalled ? QStringLiteral("Dodaj do biblioteki")
-        : state == MarketState::Installed                      ? QStringLiteral("Już w bibliotece")
-        : state == MarketState::Outdated                       ? QStringLiteral("Aktualizuj do wersji %1").arg(text(entry->version))
-                                                               : QStringLiteral("Zastąp paczkę w bibliotece")
+        row == nullptr || state == MarketState::NotInstalled ? QStringLiteral("Zainstaluj")
+        : state == MarketState::Installed                    ? QStringLiteral("Zainstalowana")
+        : state == MarketState::Outdated                     ? QStringLiteral("Aktualizuj do wersji %1").arg(text(row->offered->version))
+                                                             : QStringLiteral("Zastąp zainstalowaną")
     );
+    remove_->setEnabled(!busy_ && row != nullptr && row->own != nullptr);
     updateAll_->setEnabled(!busy_ && !outdated().empty());
     reload_->setEnabled(!busy_);
+}
+
+void MarketplaceDialog::removeChosen() {
+    const auto* row = chosen();
+    if (busy_ || row == nullptr || !row->own) {
+        return;
+    }
+    const auto own = row->own; // the row goes with the package
+    QMessageBox box{
+        QMessageBox::Question, QStringLiteral("Marketplace"), QStringLiteral("Odinstalować paczkę „%1”?").arg(text(own->name)),
+        QMessageBox::NoButton, this
+    };
+    box.setTextFormat(Qt::PlainText);
+    box.setInformativeText(QStringLiteral(
+        "Symbole wstawione do rysunków zostaną. Zainstalowane skrypty z paczki też zostaną w folderze skryptów."
+    ));
+    const auto* remove = box.addButton(QStringLiteral("Odinstaluj"), QMessageBox::DestructiveRole);
+    box.setDefaultButton(box.addButton(QStringLiteral("Anuluj"), QMessageBox::RejectRole));
+    box.exec();
+    if (box.clickedButton() != remove) {
+        return;
+    }
+    const auto done = library_.remove(own->id);
+    status_->setText(done ? QStringLiteral("Odinstalowano paczkę „%1”.").arg(text(own->name)) : text(done.error().message));
+    fill();
+}
+
+void MarketplaceDialog::addFiles(const QStringList& paths) {
+    if (busy_ || paths.isEmpty()) {
+        return;
+    }
+    QStringList results;
+    std::string last;
+    for (const QString& path : paths) {
+        auto loaded = package::loadFile(toPath(path));
+        MarketLibrary::Done done;
+        QString name = QFileInfo{path}.fileName();
+        if (loaded) {
+            const auto id = loaded->id;
+            const QString version = text(loaded->version);
+            name = text(loaded->name);
+            done = library_.install(std::move(*loaded));
+            if (done) {
+                last = id;
+                results.append(QStringLiteral("Zainstalowano paczkę „%1” %2.").arg(name, version));
+                continue;
+            }
+        } else {
+            done = std::unexpected{loaded.error()};
+        }
+        results.append(QStringLiteral("%1: %2").arg(name, text(done.error().message)));
+    }
+    if (!last.empty()) {
+        search_->clear();
+        showCategory(Category::Installed);
+        fill(last);
+        list_->scrollToItem(list_->currentItem());
+    }
+    status_->setText(results.join(u'\n'));
+}
+
+void MarketplaceDialog::dragEnterEvent(QDragEnterEvent* event) {
+    if (!packagesIn(*event->mimeData()).isEmpty()) {
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
+    }
+}
+
+void MarketplaceDialog::dropEvent(QDropEvent* event) {
+    const QStringList paths = packagesIn(*event->mimeData());
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
+    // After the drop is over: the program it came from waits for its end.
+    QMetaObject::invokeMethod(this, [this, paths] { addFiles(paths); }, Qt::QueuedConnection);
 }
 
 void MarketplaceDialog::download(std::vector<package::MarketEntry> packages) {
@@ -256,7 +526,7 @@ void MarketplaceDialog::downloadNext() {
     if (waiting_.empty()) {
         busy_ = false;
         status_->setText(results_.join(u'\n'));
-        refresh();
+        fill();
         return;
     }
     const auto entry = std::move(waiting_.front());
@@ -272,16 +542,16 @@ void MarketplaceDialog::downloadNext() {
 }
 
 void MarketplaceDialog::finish(const package::MarketEntry& entry, const std::expected<QByteArray, QString>& file) {
-    std::expected<void, package::PackageError> done;
+    MarketLibrary::Done done;
     if (!file) {
         done = std::unexpected{package::PackageError{file.error().toStdString()}};
     } else if (auto read = package::readMarketPackage(entry, {file->constData(), static_cast<std::size_t>(file->size())}); !read) {
         done = std::unexpected{read.error()};
     } else {
-        done = install_(std::move(*read));
+        done = library_.install(std::move(*read));
     }
     results_.append(
-        done ? QStringLiteral("Paczka „%1” %2 jest w bibliotece.").arg(text(entry.name), text(entry.version))
+        done ? QStringLiteral("Zainstalowano paczkę „%1” %2.").arg(text(entry.name), text(entry.version))
              : QStringLiteral("%1: %2").arg(text(entry.name), text(done.error().message))
     );
     downloadNext();

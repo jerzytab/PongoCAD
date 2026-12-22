@@ -52,29 +52,6 @@ void MainWindow::setupLibrary() {
     connect(libraryPanel_, &LibraryPanel::symbolChosen, this, [this](const auto& from, qulonglong symbol) {
         insertSymbol(*from, core::model::EntityId{symbol});
     });
-    connect(libraryPanel_, &LibraryPanel::addClicked, this, [this] {
-        addPackages(QFileDialog::getOpenFileNames(this, QStringLiteral("Dodaj paczkę"), startFolder(), kFilter));
-    });
-    connect(libraryPanel_, &LibraryPanel::marketClicked, this, &MainWindow::openMarketplace);
-    connect(libraryPanel_, &LibraryPanel::removeClicked, this, [this](const auto& chosen) {
-        QMessageBox box{
-            QMessageBox::Question, QStringLiteral("Biblioteka"),
-            QStringLiteral("Usunąć paczkę „%1” z biblioteki?").arg(QString::fromStdString(chosen->name)), QMessageBox::NoButton, this
-        };
-        box.setInformativeText(QStringLiteral(
-            "Symbole wstawione do rysunków zostaną. Zainstalowane skrypty z paczki też zostaną w folderze skryptów."
-        ));
-        const auto* remove = box.addButton(QStringLiteral("Usuń"), QMessageBox::DestructiveRole);
-        box.setDefaultButton(box.addButton(QStringLiteral("Anuluj"), QMessageBox::RejectRole));
-        box.exec();
-        if (box.clickedButton() != remove) {
-            return;
-        }
-        if (const auto removed = library_->remove(chosen->id); !removed) {
-            QMessageBox::warning(this, QStringLiteral("Biblioteka"), QString::fromStdString(removed.error().message));
-        }
-        refreshLibrary();
-    });
 }
 
 void MainWindow::toggleLibrary() {
@@ -181,9 +158,9 @@ void MainWindow::openMarketplace() {
     loadLibrary();
     QStringList added;
     std::string last;
-    MarketplaceDialog dialog{
-        MarketClient::address(), [this](const std::string& id) { return library_->find(id); },
-        [&](package::Package package) -> std::expected<void, package::PackageError> {
+    MarketLibrary library{
+        .packages = [this] { return library_->packages(); },
+        .install = [&](package::Package package) -> std::expected<void, package::PackageError> {
             const auto id = package.id;
             const auto installed = installPackage(std::move(package));
             if (!installed) {
@@ -193,8 +170,17 @@ void MainWindow::openMarketplace() {
             added.append(*installed);
             return {};
         },
-        this
+        .remove = [&](const std::string& id) -> std::expected<void, package::PackageError> {
+            const auto package = library_->find(id);
+            auto removed = library_->remove(id);
+            if (removed) {
+                appendHistory(QStringLiteral("MARKETPLACE Odinstalowano paczkę „%1”.").arg(QString::fromStdString(package->name)));
+            }
+            refreshLibrary();
+            return removed;
+        },
     };
+    MarketplaceDialog dialog{MarketClient::address(), std::move(library), startFolder(), this};
     dialog.exec();
     showAdded(std::move(added), last);
 }

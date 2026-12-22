@@ -117,6 +117,11 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::DrawMakeBlock: return "draw-make-block";
         case CadIconId::Library: return "library";
         case CadIconId::Marketplace: return "marketplace";
+        case CadIconId::Package: return "package";
+        case CadIconId::PackageAll: return "package-all";
+        case CadIconId::PackageInstalled: return "package-installed";
+        case CadIconId::PackageUpdate: return "package-update";
+        case CadIconId::PackageFile: return "package-file";
         case CadIconId::DrawPoint: return "draw-point";
         case CadIconId::DrawSlope: return "draw-slope";
         case CadIconId::DimLinear: return "dim-linear";

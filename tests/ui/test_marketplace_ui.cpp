@@ -2,6 +2,7 @@
 
 #include <microcad/core/model/Block.hpp>
 #include <microcad/io/package/Marketplace.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/LibraryPanel.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/MarketClient.hpp>
@@ -20,12 +21,14 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMap>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTemporaryDir>
 #include <QTimer>
 
 #include <map>
@@ -116,26 +119,54 @@ struct Shop {
     QListWidget* list{nullptr};
     QPushButton* get{nullptr};
     QPushButton* updateAll{nullptr};
+    QPushButton* remove{nullptr};
     QLabel* status{nullptr};
 
     void open(const QUrl& url) {
         dialog = std::make_unique<ui::MarketplaceDialog>(
             url,
-            [this](const std::string& id) {
-                const auto found = library.find(id);
-                return found != library.end() ? found->second : nullptr;
-            },
-            [this](package::Package added) -> std::expected<void, package::PackageError> {
-                const auto id = added.id;
-                library[id] = std::make_shared<const package::Package>(std::move(added));
-                return {};
+            ui::MarketLibrary{
+                .packages = [this] {
+                    std::vector<ui::MarketLibrary::PackagePtr> out;
+                    for (const auto& [id, package] : library) {
+                        out.push_back(package);
+                    }
+                    return out;
+                },
+                .install = [this](package::Package added) -> ui::MarketLibrary::Done {
+                    const auto id = added.id;
+                    library[id] = std::make_shared<const package::Package>(std::move(added));
+                    return {};
+                },
+                .remove = [this](const std::string& id) -> ui::MarketLibrary::Done {
+                    library.erase(id);
+                    return {};
+                },
             }
         );
         list = dialog->findChild<QListWidget*>(QStringLiteral("marketPackages"));
         get = dialog->findChild<QPushButton*>(QStringLiteral("marketGet"));
         updateAll = dialog->findChild<QPushButton*>(QStringLiteral("marketUpdateAll"));
+        remove = dialog->findChild<QPushButton*>(QStringLiteral("marketRemove"));
         status = dialog->findChild<QLabel*>(QStringLiteral("marketStatus"));
         REQUIRE(settled());
+    }
+    [[nodiscard]] QStringList shown() const {
+        QStringList out;
+        for (int i = 0; i < list->count(); ++i) {
+            if (!list->item(i)->isHidden()) {
+                out.append(list->item(i)->text());
+            }
+        }
+        return out;
+    }
+    void choose(const char* id) {
+        const auto found = list->findItems(QStringLiteral("Paczka %1").arg(QString::fromLatin1(id)), Qt::MatchExactly);
+        REQUIRE(found.size() == 1);
+        list->setCurrentItem(found.front());
+    }
+    [[nodiscard]] QString details() const {
+        return dialog->findChild<QPlainTextEdit*>(QStringLiteral("marketDetails"))->toPlainText();
     }
     [[nodiscard]] bool settled() const {
         return eventually([this] { return dialog->findChild<QPushButton*>(QStringLiteral("marketReload"))->isEnabled(); });
@@ -151,18 +182,20 @@ TEST_CASE("Marketplace lists packages and downloads the chosen one", "[ui][marke
     Shop shop;
     shop.open(market.url());
     REQUIRE(shop.list->count() == 2);
-    CHECK(shop.status->text().contains(QStringLiteral("Paczki: 2")));
+    CHECK(shop.status->text().contains(QStringLiteral("Marketplace: 2")));
+    CHECK_FALSE(shop.get->isEnabled()); // nothing is chosen yet
+    CHECK(shop.details().contains(QStringLiteral("Zaznacz paczkę")));
     CHECK_FALSE(shop.updateAll->isEnabled());
 
     shop.dialog->findChild<QLineEdit*>(QStringLiteral("marketSearch"))->setText(QStringLiteral("drzewo")); // a symbol
-    CHECK(shop.list->item(0)->isHidden());
-    CHECK(shop.dialog->findChild<QPlainTextEdit*>(QStringLiteral("marketDetails"))->toPlainText().contains(QStringLiteral("OTZL drzewo")));
+    CHECK(shop.shown() == QStringList{QStringLiteral("Paczka drzewa")});
+    CHECK(shop.details().contains(QStringLiteral("OTZL drzewo")));
     shop.get->click();
     REQUIRE(shop.settled());
     CHECK(shop.library.contains("drzewa"));
     CHECK_FALSE(shop.library.contains("woda"));
     CHECK_FALSE(shop.get->isEnabled());
-    CHECK(shop.status->text().contains(QStringLiteral("jest w bibliotece")));
+    CHECK(shop.status->text().contains(QStringLiteral("Zainstalowano")));
     CHECK(market.asked == QStringList{QStringLiteral("/m/index.json"), QStringLiteral("/m/packages/drzewa.mcpack")});
     CHECK(market.lastRequest.contains("User-Agent: MicroCAD\r\n"));
     CHECK_FALSE(market.lastRequest.toLower().contains("cookie"));
@@ -186,7 +219,7 @@ TEST_CASE("Marketplace updates all outdated packages, not those of others", "[ui
     CHECK(shop.library["b"]->version == "0.10");
     CHECK(shop.library["c"]->version == "0.1");
     CHECK_FALSE(shop.updateAll->isEnabled());
-    shop.list->setCurrentRow(2);
+    shop.choose("c");
     CHECK(shop.get->isEnabled());
     CHECK(shop.get->text().contains(QStringLiteral("Zastąp")));
 }
@@ -201,11 +234,11 @@ TEST_CASE("Changed or missing files are not installed", "[ui][marketplace]") {
     market.files.remove(QStringLiteral("/m/packages/brak.mcpack"));
     Shop shop;
     shop.open(market.url());
-    for (const auto& [row, reason] : {
-             std::pair{0, QStringLiteral("nie zgadza się ze spisem")}, std::pair{1, QStringLiteral("większy")},
-             std::pair{2, QStringLiteral("nie ma tego pliku")},
+    for (const auto& [id, reason] : {
+             std::pair{"zmieniona", QStringLiteral("nie zgadza się ze spisem")}, std::pair{"za-duza", QStringLiteral("większy")},
+             std::pair{"brak", QStringLiteral("nie ma tego pliku")},
          }) {
-        shop.list->setCurrentRow(row);
+        shop.choose(id);
         shop.get->click();
         REQUIRE(shop.settled());
         INFO(shop.status->text().toStdString());
@@ -213,6 +246,81 @@ TEST_CASE("Changed or missing files are not installed", "[ui][marketplace]") {
         CHECK(shop.get->isEnabled()); // to try again
     }
     CHECK(shop.library.empty());
+}
+
+TEST_CASE("Categories show installed, available and outdated packages", "[ui][marketplace]") {
+    using Category = ui::MarketplaceDialog::Category;
+    Market market;
+    market.offer(signs("nowa", "0.1.0"));
+    market.offer(signs("stara", "0.2.0"));
+    Shop shop;
+    shop.library["stara"] = std::make_shared<const package::Package>(signs("stara", "0.1.0"));
+    shop.library["wlasna"] = std::make_shared<const package::Package>(signs("wlasna", "1.0", "Moja studnia")); // not on the server
+    shop.open(market.url());
+    const auto names = [](std::initializer_list<const char*> ids) {
+        QStringList out;
+        for (const char* id : ids) {
+            out.append(QStringLiteral("Paczka %1").arg(QString::fromLatin1(id)));
+        }
+        return out;
+    };
+    CHECK(shop.shown() == names({"nowa", "stara", "wlasna"}));
+    CHECK(shop.dialog->windowTitle() == QStringLiteral("Marketplace | Wszystkie (3)"));
+    const auto* categories = shop.dialog->findChild<QListWidget*>(QStringLiteral("marketCategories"));
+    CHECK(categories->item(3)->text().contains(QStringLiteral("(1)")));
+    shop.dialog->showCategory(Category::Available);
+    CHECK(shop.shown() == names({"nowa"}));
+    shop.dialog->showCategory(Category::Outdated);
+    CHECK(shop.shown() == names({"stara"}));
+    shop.dialog->showCategory(Category::Installed);
+    CHECK(shop.shown() == names({"stara", "wlasna"}));
+    shop.choose("wlasna");
+    CHECK_FALSE(shop.get->isEnabled());
+    CHECK(shop.details().contains(QStringLiteral("Moja studnia")));
+
+    // Removing asks first.
+    for (const bool agree : {false, true}) {
+        QTimer::singleShot(0, shop.dialog.get(), [agree] {
+            auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            REQUIRE(box != nullptr);
+            for (auto* button : box->buttons()) {
+                if ((box->buttonRole(button) == QMessageBox::DestructiveRole) == agree) {
+                    button->click();
+                    return;
+                }
+            }
+        });
+        shop.remove->click();
+        CHECK(shop.library.contains("wlasna") != agree);
+    }
+    CHECK(shop.shown() == names({"stara"}));
+    CHECK_FALSE(shop.remove->isEnabled());
+
+    // Without the server the installed ones are still there.
+    market.files.clear();
+    shop.open(market.url());
+    CHECK(shop.shown() == names({"stara"}));
+    shop.choose("stara");
+    CHECK(shop.remove->isEnabled());
+}
+
+TEST_CASE("Own package is added from a file", "[ui][marketplace]") {
+    Market market;
+    Shop shop;
+    shop.open(market.url());
+    const QTemporaryDir folder;
+    const QString good = folder.filePath(QStringLiteral("moja.mcpack"));
+    const QString bad = folder.filePath(QStringLiteral("zla.mcpack"));
+    REQUIRE(package::saveFile(signs("moja", "0.1.0"), ui::toPath(good)));
+    REQUIRE(QFile{bad}.open(QIODevice::WriteOnly));
+    shop.dialog->showCategory(ui::MarketplaceDialog::Category::File);
+    CHECK(shop.dialog->findChild<QPushButton*>(QStringLiteral("marketAddFile"))->isEnabled());
+    shop.dialog->addFiles({good, bad});
+    CHECK(shop.library.contains("moja"));
+    CHECK(shop.library.size() == 1);
+    CHECK(shop.status->text().contains(QStringLiteral("zla.mcpack")));
+    CHECK(shop.shown() == QStringList{QStringLiteral("Paczka moja")});
+    CHECK(shop.remove->isEnabled()); // it is chosen
 }
 
 TEST_CASE("Marketplace says what is wrong when there is no index", "[ui][marketplace]") {
@@ -239,8 +347,8 @@ TEST_CASE("Only encrypted addresses are allowed, or this computer", "[ui][market
 
 TEST_CASE("Window can be closed while something is downloaded", "[ui][marketplace]") {
     Market market;
-    ui::MarketplaceDialog* const dialog = new ui::MarketplaceDialog{market.url(), [](const auto&) { return nullptr; }, [](auto) {
-        return std::expected<void, package::PackageError>{};
+    ui::MarketplaceDialog* const dialog = new ui::MarketplaceDialog{market.url(), ui::MarketLibrary{
+        .packages = [] { return std::vector<ui::MarketLibrary::PackagePtr>{}; }, .install = {}, .remove = {}
     }};
     delete dialog;
     const QDeadlineTimer deadline{200};
@@ -257,9 +365,12 @@ TEST_CASE("MARKETPLACE puts the package into the library panel", "[ui][marketpla
             auto* dialog = qobject_cast<ui::MarketplaceDialog*>(QApplication::activeModalWidget());
             REQUIRE(dialog != nullptr);
             auto* get = dialog->findChild<QPushButton*>(QStringLiteral("marketGet"));
+            auto* list = dialog->findChild<QListWidget*>(QStringLiteral("marketPackages"));
+            CHECK(eventually([&] { return list->count() == 1; }));
+            list->setCurrentRow(0);
             CHECK(eventually([&] { return get->isEnabled(); }));
             get->click();
-            CHECK(eventually([&] { return !get->isEnabled() && get->text() == QStringLiteral("Już w bibliotece"); }));
+            CHECK(eventually([&] { return !get->isEnabled() && get->text() == QStringLiteral("Zainstalowana"); }));
             // On the start page there is a message about where to look.
             QTimer::singleShot(0, dialog, [dialog] {
                 QTimer::singleShot(50, qApp, [] {
