@@ -5,6 +5,7 @@
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/CommandLineDock.hpp>
+#include <microcad/ui/LayerCombo.hpp>
 #include <microcad/ui/LayerManagerDialog.hpp>
 #include <microcad/ui/DimensionStyleDialog.hpp>
 #include <microcad/ui/GradientDialog.hpp>
@@ -22,6 +23,7 @@
 #include <microcad/ui/Theme.hpp>
 #include <microcad/tools/CommandCatalog.hpp>
 
+#include <QColorDialog>
 #include <QPlainTextEdit>
 #include <QGuiApplication>
 #include <QDialogButtonBox>
@@ -234,24 +236,50 @@ void MainWindow::refreshLayerControls() {
         return;
     }
     const QSignalBlocker blocker{layerCombo_};
-    layerCombo_->clear();
-    int activeIndex = 0;
-    for (const auto& layer : document_.layers()) {
-        if (layer.id == document_.activeLayerId()) {
-            activeIndex = layerCombo_->count();
-        }
-        layerCombo_->addItem(
-            CadIcons::layerRowIcon(
-                layer.visible,
-                layer.frozen,
-                layer.locked,
-                QColor{layer.color.r, layer.color.g, layer.color.b}
-            ),
-            QString::fromStdString(layer.name),
-            QVariant::fromValue<qulonglong>(layer.id.value)
-        );
+    layerCombo_->setLayers(document_.layers(), document_.activeLayerId());
+}
+
+void MainWindow::applyLayerListChanges() {
+    auto layers = layerCombo_->takeChanges();
+    if (!layers) {
+        return;
     }
-    layerCombo_->setCurrentIndex(activeIndex);
+    const auto active = document_.activeLayerId();
+    undoStack_.executeAndPush(
+        std::make_unique<core::commands::SetLayersCommand>(
+            document_.layers(), active, std::move(*layers), active, "Zmiana warstw z listy"
+        ),
+        document_
+    );
+    if (const auto* layer = document_.findLayer(active); layer != nullptr && !layer->visible) {
+        appendHistory(QStringLiteral("Bieżąca warstwa „%1” jest wyłączona: nowych obiektów nie będzie widać.")
+                          .arg(QString::fromStdString(layer->name)));
+    }
+}
+
+void MainWindow::chooseLayerColor(core::model::LayerId layerId) {
+    const auto* layer = document_.findLayer(layerId);
+    if (layer == nullptr) {
+        return;
+    }
+    const auto chosen = QColorDialog::getColor(
+        QColor{layer->color.r, layer->color.g, layer->color.b}, this,
+        QStringLiteral("Kolor warstwy „%1”").arg(QString::fromStdString(layer->name))
+    );
+    if (!chosen.isValid()) {
+        return;
+    }
+    auto layers = document_.layers();
+    const auto changed = std::ranges::find(layers, layerId, &core::model::Layer::id);
+    changed->color = {
+        static_cast<std::uint8_t>(chosen.red()), static_cast<std::uint8_t>(chosen.green()),
+        static_cast<std::uint8_t>(chosen.blue()), false
+    };
+    const auto active = document_.activeLayerId();
+    undoStack_.executeAndPush(
+        std::make_unique<core::commands::SetLayersCommand>(document_.layers(), active, std::move(layers), active, "Kolor warstwy"),
+        document_
+    );
 }
 
 void MainWindow::refreshColorControl() {
@@ -263,15 +291,29 @@ void MainWindow::refreshColorControl() {
 }
 
 void MainWindow::applyCurrentLayer(core::model::LayerId layerId) {
+    const auto edited = layerCombo_ != nullptr ? layerCombo_->takeChanges() : std::nullopt;
+    const auto& layers = edited ? *edited : document_.layers();
+    const auto chosen = std::ranges::find(layers, layerId, &core::model::Layer::id);
+    const bool frozen = chosen != layers.end() && chosen->frozen;
+    if (frozen) {
+        appendHistory(QStringLiteral("Warstwa „%1” jest zamrożona, więc nie może być bieżąca.")
+                          .arg(QString::fromStdString(chosen->name)));
+    }
     auto change = std::make_unique<core::commands::CompositeCommand>("Warstwa bieżąca");
-    if (layerId != document_.activeLayerId()) {
+    if (edited) {
+        const auto active = document_.activeLayerId();
+        change->add(std::make_unique<core::commands::SetLayersCommand>(document_.layers(), active, *edited, active));
+    }
+    if (!frozen && layerId != document_.activeLayerId()) {
         change->add(std::make_unique<core::commands::SetActiveLayerCommand>(layerId));
     }
-    if (canvasWidget_) {
+    if (!frozen && canvasWidget_) {
         change->add(canvasWidget_->makeSelectionLayerChange(layerId));
     }
     if (!change->empty()) {
         undoStack_.executeAndPush(std::move(change), document_);
+    } else {
+        refreshLayerControls(); // back to the current one
     }
 }
 

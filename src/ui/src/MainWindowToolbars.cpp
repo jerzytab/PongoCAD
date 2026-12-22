@@ -4,6 +4,7 @@
 
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/LayerCombo.hpp>
 #include <microcad/ui/CommandLineDock.hpp>
 #include <microcad/ui/Theme.hpp>
 #include <microcad/tools/CommandCatalog.hpp>
@@ -352,14 +353,13 @@ void MainWindow::setupTopToolbarsRow2() {
         QStringLiteral("WARSTWA")
     );
 
-    layerCombo_ = new QComboBox{layersToolbar_};
-    layerCombo_->setFixedWidth(220);
-    layerCombo_->setIconSize(QSize{56, 16});
+    layerCombo_ = new LayerCombo{layersToolbar_};
+    layerCombo_->setFixedWidth(250);
     // Items are filled from the document by refreshLayerControls().
     layerCombo_->setToolTip(formatRichToolTip(
         QStringLiteral("Sterowanie warstwami"),
         QStringLiteral("Ustawia bieżącą warstwę rysunku i prezentuje jej stan"),
-        QStringLiteral("Wszystkie nowo rysowane obiekty są umieszczane na bieżącej warstwie. Ikony pokazują stan: Włączona (żarówka), Zamrożona (słońce), Zablokowana (kłódka) oraz Kolor.")
+        QStringLiteral("Wszystkie nowo rysowane obiekty są umieszczane na bieżącej warstwie. Na rozwiniętej liście kliknij żarówkę, słońce lub kłódkę, aby wyłączyć, zamrozić lub zablokować warstwy. Zmiany wejdą po zamknięciu listy.")
     ));
     connect(
         layerCombo_,
@@ -373,6 +373,12 @@ void MainWindow::setupTopToolbarsRow2() {
             }
         }
     );
+    connect(layerCombo_, &LayerCombo::changesReady, this, &MainWindow::applyLayerListChanges);
+    connect(layerCombo_, &LayerCombo::messageRequested, this, [this](const QString& text) { appendHistory(text); });
+    connect(layerCombo_, &LayerCombo::colorRequested, this, [this](qulonglong id) {
+        applyLayerListChanges();
+        chooseLayerColor(core::model::LayerId{id});
+    }, Qt::QueuedConnection);
     layersToolbar_->addWidget(layerCombo_);
 
     registerToolAction(

@@ -1714,41 +1714,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
     return withDisabledMode(QIcon{pix}, pix);
 }
 
-QIcon CadIcons::layerRowIcon(
-    bool on,
-    bool frozen,
-    bool locked,
-    const QColor& layerColor
-) {
-    QPixmap pix{56, 16};
-    pix.fill(Qt::transparent);
-
-    QPainter p{&pix};
-    p.setRenderHint(QPainter::Antialiasing, true);
-
-    p.setPen(QPen{QColor{0xf2, 0xc5, 0x5c}, 0.8});
-    p.setBrush(on ? kAccentGold : QColor{0x6f, 0x73, 0x7a});
-    p.drawEllipse(QPointF{6.0, 6.5}, 4.0, 4.0);
-    p.fillRect(QRectF{4.2, 10.0, 3.6, 3.0}, QColor{0xce, 0xd0, 0xd6});
-
-    p.setBrush(frozen ? kAccentCyan : kAccentGold);
-    p.drawEllipse(QPointF{19.0, 8.0}, 3.5, 3.5);
-    p.setPen(QPen{frozen ? kAccentCyan : kAccentGold, 1.2});
-    p.drawLine(QPointF{19.0, 2.0}, QPointF{19.0, 14.0});
-    p.drawLine(QPointF{13.0, 8.0}, QPointF{25.0, 8.0});
-
-    p.setPen(QPen{locked ? kAccentRed : QColor{0xce, 0xd0, 0xd6}, 1.2});
-    p.setBrush(locked ? kAccentGold : QColor{0x6f, 0x73, 0x7a});
-    p.drawRect(QRectF{29.0, 7.0, 8.0, 6.0});
-    p.setBrush(Qt::NoBrush);
-    p.drawArc(QRectF{30.0, 3.0, 6.0, 6.0}, 0, 180 * 16);
-
-    p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.0});
-    p.setBrush(layerColor);
-    p.drawRect(QRectF{42.0, 3.0, 10.0, 10.0});
-
-    return QIcon{pix};
-}
 
 QIcon CadIcons::colorSwatchIcon(const QColor& color) {
     QPixmap pix{14, 14};

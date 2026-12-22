@@ -2,6 +2,7 @@
 
 #include <microcad/ui/CadIcons.hpp>
 
+#include "LayerIcons.hpp"
 #include "LineStyleWidgets.hpp"
 
 #include <QAbstractItemView>
@@ -84,76 +85,6 @@ constexpr std::array<AciColor, 9> kAciPalette{{
     QPixmap pix{16, 16};
     pix.fill(Qt::transparent);
     return pix;
-}
-
-[[nodiscard]] QIcon bulbIcon(bool on) {
-    QPixmap pix = makePixmap();
-    QPainter p{&pix};
-    p.setRenderHint(QPainter::Antialiasing, true);
-    const QColor glass = on ? QColor{0xf5, 0xd0, 0x3b} : QColor{0x2e, 0x43, 0x6e};
-    const QColor outline = on ? QColor{0xb8, 0x8d, 0x0b} : QColor{0x2f, 0x3a, 0x52};
-    p.setPen(QPen{outline, 1.0});
-    p.setBrush(glass);
-    p.drawEllipse(QPointF{8.0, 6.5}, 4.6, 4.6);
-    p.setBrush(QColor{0x9d, 0xa0, 0xa8});
-    p.setPen(QPen{QColor{0x5a, 0x5d, 0x63}, 0.8});
-    p.drawRect(QRectF{6.0, 10.5, 4.0, 3.5});
-    return QIcon{pix};
-}
-
-[[nodiscard]] QIcon freezeIcon(bool frozen) {
-    QPixmap pix = makePixmap();
-    QPainter p{&pix};
-    p.setRenderHint(QPainter::Antialiasing, true);
-    if (frozen) {
-        // Blue snowflake
-        p.setPen(QPen{QColor{0x54, 0x8a, 0xf7}, 1.4});
-        for (int i = 0; i < 3; ++i) {
-            const double a = static_cast<double>(i) * 3.14159265358979 / 3.0;
-            const double dx = std::cos(a) * 6.0;
-            const double dy = std::sin(a) * 6.0;
-            p.drawLine(QPointF{8.0 - dx, 8.0 - dy}, QPointF{8.0 + dx, 8.0 + dy});
-        }
-    } else {
-        // Yellow sun
-        p.setPen(QPen{QColor{0xf5, 0xc5, 0x2b}, 1.2});
-        for (int i = 0; i < 8; ++i) {
-            const double a = static_cast<double>(i) * 3.14159265358979 / 4.0;
-            p.drawLine(
-                QPointF{8.0 + std::cos(a) * 4.6, 8.0 + std::sin(a) * 4.6},
-                QPointF{8.0 + std::cos(a) * 7.0, 8.0 + std::sin(a) * 7.0}
-            );
-        }
-        p.setPen(QPen{QColor{0xc9, 0x96, 0x0c}, 1.0});
-        p.setBrush(QColor{0xf7, 0xd3, 0x4a});
-        p.drawEllipse(QPointF{8.0, 8.0}, 3.4, 3.4);
-    }
-    return QIcon{pix};
-}
-
-[[nodiscard]] QIcon lockIcon(bool locked) {
-    QPixmap pix = makePixmap();
-    QPainter p{&pix};
-    p.setRenderHint(QPainter::Antialiasing, true);
-    const QColor body = locked ? QColor{0xe0, 0xa8, 0x2e} : QColor{0xb4, 0xb8, 0xbf};
-    p.setPen(QPen{QColor{0x6f, 0x73, 0x7a}, 1.4});
-    p.setBrush(Qt::NoBrush);
-    QPainterPath shackle;
-    if (locked) {
-        shackle.moveTo(5.0, 8.0);
-        shackle.lineTo(5.0, 5.5);
-        shackle.arcTo(QRectF{5.0, 2.0, 6.0, 7.0}, 180.0, -180.0);
-        shackle.lineTo(11.0, 8.0);
-    } else {
-        shackle.moveTo(5.0, 8.0);
-        shackle.lineTo(5.0, 4.5);
-        shackle.arcTo(QRectF{5.0, 1.0, 6.0, 7.0}, 180.0, -180.0);
-    }
-    p.drawPath(shackle);
-    p.setPen(QPen{QColor{0x5a, 0x4a, 0x22}, 0.8});
-    p.setBrush(body);
-    p.drawRoundedRect(QRectF{3.5, 8.0, 9.0, 6.5}, 1.2, 1.2);
-    return QIcon{pix};
 }
 
 [[nodiscard]] QIcon currentIcon(bool isCurrent) {

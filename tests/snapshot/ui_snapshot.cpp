@@ -7,6 +7,7 @@
 #include <microcad/ui/BlockManagerDialog.hpp>
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/DocumentFile.hpp>
+#include <microcad/ui/LayerCombo.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
@@ -29,6 +30,7 @@
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
 #include <microcad/tools/EntityProperties.hpp>
+#include <QAbstractItemView>
 #include <QImage>
 #include <QMenu>
 #include <QDialog>
@@ -1109,6 +1111,40 @@ int main(int argc, char* argv[]) {
             }
         }
         okLayers = menu != nullptr && menu->grab().save(out.filePath(QStringLiteral("layer_menu.png"))) && okLayers;
+        // The open list of layers in the toolbar.
+        microcad::core::model::Document many;
+        int number = 0;
+        for (const char* name : {"Drzewo", "Latarnia", "Maszt oświetleniowy", "Plac zabaw", "Profil terenu",
+                                 "Punkty wysokościowe", "Siatka triangulacyjna", "Warstwica ciągła"}) {
+            const auto id = many.addLayer(name, {static_cast<std::uint8_t>(number * 30), 0xa0, 0x50});
+            auto layer = *many.findLayer(id);
+            layer.visible = number % 3 != 0;
+            layer.frozen = number % 4 == 1;
+            layer.locked = number % 5 == 2;
+            many.updateLayer(layer);
+            ++number;
+        }
+        microcad::ui::LayerCombo combo;
+        combo.setFixedWidth(250);
+        combo.setLayers(many.layers(), many.activeLayerId());
+        combo.show();
+        combo.showPopup();
+        settle();
+        const auto closed = combo.grab();
+        const auto list = combo.view()->parentWidget()->grab();
+        QPixmap together{std::max(closed.width(), list.width()), closed.height() + list.height()};
+        together.fill(Qt::black);
+        {
+            auto top = closed;
+            auto below = list;
+            top.setDevicePixelRatio(1.0);
+            below.setDevicePixelRatio(1.0);
+            QPainter painter{&together};
+            painter.drawPixmap(0, 0, top);
+            painter.drawPixmap(0, top.height(), below);
+        }
+        combo.hidePopup();
+        okLayers = together.save(out.filePath(QStringLiteral("layer_list.png"))) && okLayers;
     }
     std::printf("layers: %s\n", okLayers ? "ok" : "FAILED");
 

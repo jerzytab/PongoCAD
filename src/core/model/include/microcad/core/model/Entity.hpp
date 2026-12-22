@@ -61,6 +61,8 @@ struct Layer {
     bool locked{false};
     LinetypeId linetype{LinetypeId::continuous()};
     Lineweight lineweight{Lineweight::standard()};
+
+    friend bool operator==(const Layer&, const Layer&) = default;
 };
 
 using EntityGeometry = std::variant<

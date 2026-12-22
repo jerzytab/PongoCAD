@@ -259,12 +259,6 @@ enum class CadIconId {
 class CadIcons {
 public:
     [[nodiscard]] static QIcon icon(CadIconId id, int size = 20);
-    [[nodiscard]] static QIcon layerRowIcon(
-        bool on,
-        bool frozen,
-        bool locked,
-        const QColor& layerColor
-    );
     [[nodiscard]] static QIcon colorSwatchIcon(const QColor& color);
 };
 

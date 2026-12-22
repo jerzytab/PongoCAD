@@ -37,6 +37,7 @@ class QToolButton;
 namespace microcad::ui {
 
 class CanvasWidget;
+class LayerCombo;
 class CommandLineDock;
 class PropertiesPanel;
 
@@ -126,6 +127,8 @@ private:
     void onDocumentChanged();
     void refreshLayerControls();
     void restorePreviousLayers();
+    void applyLayerListChanges();
+    void chooseLayerColor(core::model::LayerId layerId);
     void refreshColorControl();
     void applyCurrentLayer(core::model::LayerId layerId);
     void applyCurrentColor(core::model::ColorRgb color);
@@ -315,7 +318,7 @@ private:
     QComboBox* tableStyleCombo_{nullptr};
     QComboBox* mleaderStyleCombo_{nullptr};
     QComboBox* workspaceCombo_{nullptr};
-    QComboBox* layerCombo_{nullptr};
+    LayerCombo* layerCombo_{nullptr};
     QComboBox* colorCombo_{nullptr};
     QComboBox* linetypeCombo_{nullptr};
     QComboBox* lineweightCombo_{nullptr};

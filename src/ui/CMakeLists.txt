@@ -4,6 +4,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/CanvasWidget.hpp
     include/microcad/ui/CommandLineDock.hpp
     include/microcad/ui/DocumentFile.hpp
+    include/microcad/ui/LayerCombo.hpp
     include/microcad/ui/LayerManagerDialog.hpp
     include/microcad/ui/DimensionStyleDialog.hpp
     include/microcad/ui/TextStyleDialog.hpp
@@ -34,6 +35,9 @@ add_library(microcad_ui STATIC
     src/Clipboard.cpp
     src/CommandLineDock.cpp
     src/DocumentFile.cpp
+    src/LayerCombo.cpp
+    src/LayerIcons.cpp
+    src/LayerIcons.hpp
     src/LayerManagerDialog.cpp
     src/DimensionStyleDialog.cpp
     src/TextStyleDialog.cpp

@@ -2,15 +2,19 @@
 
 #include <microcad/io/native/NativeSerializer.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/LayerCombo.hpp>
 #include <microcad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
 #include <QMouseEvent>
 #include <QSettings>
+#include <QEventLoop>
 #include <QTemporaryDir>
+#include <QTimer>
 
 namespace geo = microcad::core::geometry;
 namespace model = microcad::core::model;
@@ -111,4 +115,99 @@ TEST_CASE("The layer menu has its commands", "[ui][layers]") {
         }
         CHECK(found);
     }
+}
+
+namespace {
+
+using microcad::ui::LayerCombo;
+
+void waitFor(int milliseconds) {
+    QEventLoop loop;
+    QTimer::singleShot(milliseconds, &loop, &QEventLoop::quit);
+    loop.exec();
+}
+
+/// The open list of layers: "0", "A" and "B" (locked).
+struct OpenList {
+    Session s;
+    LayerCombo* combo{nullptr};
+
+    OpenList() {
+        combo = s.window.findChild<LayerCombo*>();
+        REQUIRE(combo != nullptr);
+        s.window.show();
+        combo->showPopup();
+    }
+    void click(const QPoint& at, QEvent::Type down = QEvent::MouseButtonPress) {
+        auto* viewport = combo->view()->viewport();
+        const QPointF global = viewport->mapToGlobal(QPointF{at});
+        QMouseEvent press{down, at, global, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+        QMouseEvent release{QEvent::MouseButtonRelease, at, global, Qt::LeftButton, Qt::NoButton, Qt::NoModifier};
+        QApplication::sendEvent(viewport, &press);
+        QApplication::sendEvent(viewport, &release);
+    }
+    void click(int row, LayerCombo::Cell cell) { click(combo->cellRect(row, cell).center()); }
+    void close() {
+        combo->hidePopup();
+        QApplication::processEvents();
+    }
+};
+
+} // namespace
+
+TEST_CASE("Clicks on the bulb, sun and padlock wait for the list to close", "[ui][layers]") {
+    using Cell = LayerCombo::Cell;
+    OpenList list;
+    auto& s = list.s;
+    list.click(1, Cell::On);
+    list.click(2, Cell::Lock);
+    list.click(2, Cell::Freeze);
+    list.click(0, Cell::Freeze); // the current one: refused
+    QApplication::processEvents();
+    CHECK(list.combo->view()->isVisible());
+    CHECK(s.state() == "0:0AB#");
+    list.close();
+    CHECK(s.state() == "0:0");
+    s.run("COFNIJ"); // all of them at once
+    CHECK(s.state() == "0:0AB#");
+
+    // Twice quickly is there and back, and nothing to undo.
+    list.combo->showPopup();
+    list.click(1, Cell::On);
+    list.click(list.combo->cellRect(1, Cell::On).center(), QEvent::MouseButtonDblClick);
+    list.close();
+    CHECK(s.state() == "0:0AB#");
+}
+
+TEST_CASE("A layer chosen after the clicks joins them in one step", "[ui][layers]") {
+    using Cell = LayerCombo::Cell;
+    OpenList list;
+    auto& s = list.s;
+    waitFor(QApplication::doubleClickInterval() + 20); // the list ignores a release right after opening
+    list.click(0, Cell::On);
+    list.click(QPoint{list.combo->cellRect(1, Cell::Color).right() + 15, list.combo->cellRect(1, Cell::On).center().y()});
+    QApplication::processEvents();
+    CHECK_FALSE(list.combo->view()->isVisible());
+    CHECK(s.state() == "A:AB#");
+    s.run("COFNIJ");
+    CHECK(s.state() == "0:0AB#");
+
+    // A frozen layer cannot be made current.
+    list.combo->showPopup();
+    list.click(1, Cell::Freeze);
+    list.combo->setCurrentIndex(1);
+    list.close();
+    CHECK(s.state() == "0:0B#");
+    CHECK(list.combo->currentText() == QStringLiteral("0"));
+}
+
+TEST_CASE("Objects of a layer turned off are no longer selected", "[ui][layers]") {
+    OpenList list;
+    list.combo->hidePopup();
+    list.s.click({120, 0});
+    REQUIRE(list.s.canvas->selectedEntityIds().size() == 1);
+    list.combo->showPopup();
+    list.click(1, LayerCombo::Cell::On);
+    list.close();
+    CHECK(list.s.canvas->selectedEntityIds().empty());
 }

@@ -359,7 +359,11 @@ void CanvasWidget::pruneInvalidSelections() {
     }
     selection_.removeIf([this](core::model::EntityId id) {
         const auto* entity = document_->findEntity(id);
-        return entity == nullptr || entity->space != space_;
+        if (entity == nullptr || entity->space != space_) {
+            return true;
+        }
+        const auto* layer = document_->findLayer(entity->layerId); // as for picking
+        return layer != nullptr && (!layer->visible || layer->frozen || layer->locked);
     });
     if (hoveredEntityId_.has_value() && document_->findEntity(*hoveredEntityId_) == nullptr) {
         hoveredEntityId_.reset();

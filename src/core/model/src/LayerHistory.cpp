@@ -9,13 +9,9 @@ namespace microcad::core::model {
 
 namespace {
 
-bool sameLayer(const Layer& a, const Layer& b) {
-    return a.id == b.id && a.name == b.name && a.color == b.color && a.visible == b.visible && a.frozen == b.frozen
-        && a.locked == b.locked && a.linetype == b.linetype && a.lineweight == b.lineweight;
-}
 
 bool sameTable(const LayerTable& a, const LayerTable& b) {
-    return a.active == b.active && std::ranges::equal(a.layers, b.layers, sameLayer);
+    return a.active == b.active && a.layers == b.layers;
 }
 
 } // namespace

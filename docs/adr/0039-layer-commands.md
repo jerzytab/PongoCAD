@@ -29,10 +29,17 @@ nazwy (zamrażanie było podpisane jako blokowanie).
 6. **Nazwy** są własne, a skrótami są angielskie nazwy AutoCAD-a (LAYOFF, LAYISO…).
    Z polskich nazw AutoCAD-a udało się potwierdzić tylko WARIZO.
 
+7. **Lista warstw w pasku** (`LayerCombo`): na rozwiniętej liście klika się żarówkę,
+   słońce i kłódkę, ile razy trzeba. Zmiany wchodzą razem po zamknięciu listy, jako
+   jeden krok do cofnięcia; wybrana przy okazji warstwa bieżąca dołącza do niego.
+   Kwadrat koloru zamyka listę i otwiera wybór koloru. Zamrożona warstwa nie może być
+   bieżąca. Obiekty na warstwie ukrytej lub zablokowanej tracą zaznaczenie.
+
 ## Konsekwencje
 
 - Historia warstw i izolowanie nie są zapisywane w pliku. Po ponownym otwarciu
   rysunku wyłączone warstwy włącza WŁĄCZWSZYSTKIE.
 - Wejście do edytora bloku i wyjście z niego zeruje historię warstw.
+- Na liście nie ma ikony zamrażania w bieżącej rzutni, bo tej funkcji jeszcze brak.
 - Bez obsługi pozostają: spacer warstw, scalanie, usuwanie, kopiowanie na warstwę,
   izolowanie w rzutni i stany warstw.
