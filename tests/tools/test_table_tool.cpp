@@ -27,10 +27,10 @@ TEST_CASE("TABELA places the table of the settings", "[tools][table]") {
 
 TEST_CASE("Properties of tables", "[tools][table][properties]") {
     FakeHost host;
-    auto styles = host.doc.textStyles();
+    auto styles = host.doc.tableStyles();
     styles.styles.push_back(styles.styles[0]);
     styles.styles.back().name = "Wąski";
-    host.doc.setTextStyles(styles);
+    host.doc.setTableStyles(styles);
     const std::vector ids{host.doc.addEntity(geo::Table::make(2, 3, 10.0, 5.0))};
     const auto now = [&] { return geometryOf<geo::Table>(*host.doc.findEntity(ids[0])); };
     const auto change = [&](const char* key, PropertyValue value) {
@@ -41,12 +41,13 @@ TEST_CASE("Properties of tables", "[tools][table][properties]") {
         CHECK(makePropertyChange(host.doc, ids, key, value) == nullptr);
     };
     CHECK(describeSelection(host.doc, ids).title == "Tabela");
-    change("text_style", std::string{"Wąski"});
+    change("table_style", std::string{"Wąski"});
     CHECK(now().style.name == "Wąski");
+    change("header", true);
     change("title", true);
     CHECK(now().title);
     change("height", 3.5);
-    CHECK(geo::isClose(now().textHeight, 3.5));
+    CHECK(geo::isClose(now().textHeight(), 3.5));
     change("rotation", 90.0);
     change("position.x", 7.0);
     CHECK(geo::areClose(now().position, {7, 0}));

@@ -9,6 +9,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -29,6 +31,22 @@ struct DimensionStyles {
     std::size_t current{0};
 
     [[nodiscard]] bool operator==(const DimensionStyles&) const noexcept = default;
+};
+
+struct TableStyles {
+    std::vector<geometry::TableStyle> styles{geometry::TableStyle{}};
+    std::size_t current{0};
+
+    [[nodiscard]] bool operator==(const TableStyles&) const noexcept = default;
+};
+
+/// Which objects a command touched.
+struct EntityChanges {
+    std::vector<EntityId> added{};   ///< sorted, like the others
+    std::vector<EntityId> changed{};
+    std::vector<EntityId> removed{};
+
+    [[nodiscard]] bool empty() const noexcept { return added.empty() && changed.empty() && removed.empty(); }
 };
 
 class Document {
@@ -81,6 +99,12 @@ public:
 
     // Text styles, kept like the dimension styles below. A dimension style
     // has a copy of the text style it uses.
+    [[nodiscard]] const TableStyles& tableStyles() const noexcept;
+    [[nodiscard]] const geometry::TableStyle& currentTableStyle() const noexcept;
+    [[nodiscard]] const geometry::TableStyle* findTableStyle(std::string_view name) const noexcept;
+    /// Tables of a style take its new values.
+    void setTableStyles(TableStyles styles);
+
     [[nodiscard]] const TextStyles& textStyles() const noexcept;
     [[nodiscard]] const geometry::TextStyle& currentTextStyle() const noexcept;
     /// Ignores ASCII case, as DXF does.
@@ -173,6 +197,12 @@ public:
     /// Returns the removed entities in draw order.
     std::vector<Entity> removeEntities(std::span<const EntityId> ids);
     void clearEntities() noexcept;
+    /// What the object follows; not a change of its geometry.
+    void setLinks(EntityId id, std::shared_ptr<const Links> links);
+
+    /// Between the two, notes which objects are added, changed and removed.
+    void watchChanges();
+    [[nodiscard]] EntityChanges takeChanges();
 
     /// Of what is shown in the current space, or in `space`.
     [[nodiscard]] geometry::BoundingBox computeExtents(std::optional<SpaceId> space = std::nullopt) const noexcept;
@@ -186,11 +216,13 @@ private:
     [[nodiscard]] std::vector<Entity>::iterator lowerBound(EntityId id) noexcept;
     [[nodiscard]] std::vector<Entity>::const_iterator lowerBound(EntityId id) const noexcept;
     void indexEntity(const Entity& entity);
+    void note(EntityId id, bool existed);
     /// Give texts, dimensions and inserts what the tables have under their names;
     /// what is missing there is added.
     void matchStyles(EntityGeometry& geometry);
     [[nodiscard]] BlockPtr matched(const BlockDefinition& block);
     void restyleInserts();
+    void matchTableStyle(geometry::TableStyle& style);
     void matchTextStyle(geometry::TextStyle& style);
     void matchDimensionStyle(geometry::DimensionStyle& style);
 
@@ -201,6 +233,7 @@ private:
     std::vector<Linetype> linetypes_{};
     LineSettings lineSettings_{};
     TextStyles textStyles_{};
+    TableStyles tableStyles_{};
     DimensionStyles dimensionStyles_{};
     std::vector<BlockPtr> blocks_{};
     std::vector<Layout> layouts_{};
@@ -210,6 +243,7 @@ private:
     std::uint64_t nextEntityId_{1};
     std::uint64_t revision_{0};
     std::uint64_t nextLayerId_{6};
+    std::optional<std::map<EntityId, bool>> watched_{}; ///< and whether each was there before
 };
 
 } // namespace microcad::core::model

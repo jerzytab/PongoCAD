@@ -1,5 +1,8 @@
 #include <microcad/core/commands/Command.hpp>
 
+#include <microcad/core/model/Associations.hpp>
+
+#include <algorithm>
 #include <utility>
 
 namespace microcad::core::commands {
@@ -13,6 +16,44 @@ std::vector<model::EntityId> idsOf(const std::vector<model::Entity>& entities) {
         ids.push_back(entity.id);
     }
     return ids;
+}
+
+/// Objects with `keeps` take the id of one of `replaced`.
+std::vector<model::Entity> addAll(
+    model::Document& document,
+    const std::vector<AddEntitiesCommand::NewEntitySpec>& specs,
+    const std::vector<model::Entity>& replaced = {}
+) {
+    std::vector<model::EntityId> ids;
+    ids.reserve(specs.size());
+    bool copiesFollow = false;
+    for (const auto& spec : specs) {
+        const auto old = std::ranges::find_if(replaced, [&](const auto& e) { return spec.keeps == e.id; });
+        if (old != replaced.end() && document.findEntity(old->id) == nullptr) {
+            auto entity = *old;
+            entity.geometry = spec.geometry;
+            document.restoreEntity(entity);
+            ids.push_back(entity.id);
+            continue;
+        }
+        const auto id = document.addEntity(
+            spec.geometry, spec.layerId, spec.color, spec.linetype, spec.lineweight, spec.linetypeScale
+        );
+        if (spec.links) {
+            document.setLinks(id, spec.links);
+            copiesFollow = true;
+        }
+        ids.push_back(id);
+    }
+    if (copiesFollow) {
+        model::relinkCopies(document, ids);
+    }
+    std::vector<model::Entity> added;
+    added.reserve(ids.size());
+    for (const auto id : ids) {
+        added.push_back(*document.findEntity(id));
+    }
+    return added;
 }
 
 } // namespace
@@ -38,6 +79,9 @@ void AddEntityCommand::execute(model::Document& document) {
         document.setCurrentSpace(space_.value_or(current));
         const auto id = document.addEntity(initialGeometry_);
         document.setCurrentSpace(current);
+        if (const auto* added = document.findEntity(id); added != nullptr && model::canBeLinked(added->geometry)) {
+            document.setLinks(id, model::linksOf(document, *added));
+        }
         if (const auto* entity = document.findEntity(id)) {
             savedEntity_ = *entity;
         }
@@ -84,15 +128,7 @@ void AddEntitiesCommand::execute(model::Document& document) {
     if (!savedEntities_.empty()) {
         document.restoreEntities(savedEntities_);
     } else {
-        savedEntities_.reserve(specs_.size());
-        for (const auto& spec : specs_) {
-            const auto id = document.addEntity(
-                spec.geometry, spec.layerId, spec.color, spec.linetype, spec.lineweight, spec.linetypeScale
-            );
-            if (const auto* entity = document.findEntity(id)) {
-                savedEntities_.push_back(*entity);
-            }
-        }
+        savedEntities_ = addAll(document, specs_);
     }
 }
 
@@ -143,15 +179,7 @@ void ReplaceEntitiesCommand::execute(model::Document& document) {
     if (!addedEntities_.empty()) {
         document.restoreEntities(addedEntities_);
     } else {
-        addedEntities_.reserve(toAddSpecs_.size());
-        for (const auto& spec : toAddSpecs_) {
-            const auto id = document.addEntity(
-                spec.geometry, spec.layerId, spec.color, spec.linetype, spec.lineweight, spec.linetypeScale
-            );
-            if (const auto* entity = document.findEntity(id)) {
-                addedEntities_.push_back(*entity);
-            }
-        }
+        addedEntities_ = addAll(document, toAddSpecs_, removedEntities_);
     }
 }
 
@@ -270,6 +298,23 @@ void SetTextStylesCommand::undo(model::Document& document) {
     document.setTextStyles(previousStyles_);
 }
 
+SetTableStylesCommand::SetTableStylesCommand(model::TableStyles styles, std::string cmdDescription)
+    : newStyles_{std::move(styles)}
+    , description_{std::move(cmdDescription)} {}
+
+std::string_view SetTableStylesCommand::description() const noexcept {
+    return description_;
+}
+
+void SetTableStylesCommand::execute(model::Document& document) {
+    previousStyles_ = document.tableStyles();
+    document.setTableStyles(newStyles_);
+}
+
+void SetTableStylesCommand::undo(model::Document& document) {
+    document.setTableStyles(previousStyles_);
+}
+
 DefineBlockCommand::DefineBlockCommand(model::BlockPtr block, std::string cmdDescription)
     : block_{std::move(block)}
     , description_{std::move(cmdDescription)} {}
@@ -385,7 +430,21 @@ void UndoStack::executeAndPush(std::unique_ptr<Command> command, model::Document
             history_.end()
         );
     }
+    document.watchChanges();
     command->execute(document);
+    if (auto after = model::followers(document, document.takeChanges()); !after.empty()) {
+        std::vector<model::Entity> before;
+        before.reserve(after.size());
+        for (const auto& entity : after) {
+            before.push_back(*document.findEntity(entity.id));
+        }
+        auto follow = std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after));
+        follow->execute(document);
+        auto both = std::make_unique<CompositeCommand>(std::string{command->description()});
+        both->add(std::move(command));
+        both->add(std::move(follow));
+        command = std::move(both);
+    }
     history_.push_back(std::move(command));
     currentIndex_ = history_.size();
     notifyChanged();

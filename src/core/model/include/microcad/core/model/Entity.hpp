@@ -14,9 +14,11 @@
 #include <microcad/core/model/Insert.hpp>
 #include <microcad/core/model/Layout.hpp>
 #include <microcad/core/model/LineStyle.hpp>
+#include <microcad/core/model/Links.hpp>
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <variant>
@@ -149,6 +151,7 @@ struct Entity {
     Lineweight lineweight{};
     double linetypeScale{1.0};
     SpaceId space{}; ///< says nothing inside a block
+    std::shared_ptr<const Links> links{}; ///< null: follows nothing; never inside a block
 
     [[nodiscard]] geometry::BoundingBox boundingBox() const noexcept {
         return std::visit(

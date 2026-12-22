@@ -71,12 +71,17 @@ public:
         std::optional<model::LinetypeId> linetype{std::nullopt};
         std::optional<model::Lineweight> lineweight{std::nullopt};
         double linetypeScale{1.0};
+        std::shared_ptr<const model::Links> links{}; ///< not null: a copy that follows the other copies
+        /// Takes the place of this replaced object, so that what follows it
+        /// goes on doing so (ReplaceEntitiesCommand only).
+        std::optional<model::EntityId> keeps{};
 
         /// New geometry that looks like an existing object: same layer,
         /// colour and line style.
         [[nodiscard]] static NewEntitySpec like(const model::Entity& style, model::EntityGeometry geometry) {
             return NewEntitySpec{
-                std::move(geometry), style.layerId, style.color, style.linetype, style.lineweight, style.linetypeScale
+                std::move(geometry), style.layerId, style.color, style.linetype, style.lineweight, style.linetypeScale,
+                style.links, std::nullopt
             };
         }
     };
@@ -239,6 +244,20 @@ private:
     std::string description_;
 };
 
+class SetTableStylesCommand final : public Command {
+public:
+    explicit SetTableStylesCommand(model::TableStyles styles, std::string cmdDescription = "STYLTABELI");
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::TableStyles newStyles_;
+    model::TableStyles previousStyles_{};
+    std::string description_;
+};
+
 /// BLOK: adds a block definition or replaces the one with that name.
 class DefineBlockCommand final : public Command {
 public:
@@ -293,6 +312,7 @@ private:
 /// Removes a layout with everything on its sheet, in one step.
 [[nodiscard]] std::unique_ptr<Command> removeLayout(const model::Document& document, model::SpaceId layout);
 
+/// Dimensions and hatches follow what a command changes, as a part of it.
 class UndoStack {
 public:
     /// Called after every execute, undo and redo, so views can refresh.

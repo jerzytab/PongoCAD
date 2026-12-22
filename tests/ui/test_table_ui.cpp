@@ -3,6 +3,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/TableDialog.hpp>
+#include <microcad/ui/TableStyleDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,6 +11,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDoubleSpinBox>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QResizeEvent>
@@ -51,9 +53,21 @@ TEST_CASE("The table window edits cells, rows, columns and sizes", "[ui][table]"
 
     dialog.findChild<QCheckBox*>(QStringLiteral("tableTitle"))->setChecked(true);
     CHECK(grid->columnSpan(0, 0) == 3);
-    dialog.findChild<QComboBox*>(QStringLiteral("tableAlign"))->setCurrentIndex(2);
+    dialog.findChild<QComboBox*>(QStringLiteral("tableAlign"))->setCurrentIndex(3);
     CHECK(dialog.table().align == geo::TextAlignH::Right);
     CHECK(dialog.table().isValid());
+    CHECK(grid->horizontalHeaderItem(2)->text() == QStringLiteral("C"));
+    dialog.findChild<QCheckBox*>(QStringLiteral("tableHeader"))->setChecked(true);
+    CHECK(dialog.table().header);
+
+    grid->setRangeSelected({1, 0, 1, 1}, true);
+    dialog.findChild<QPushButton*>(QStringLiteral("tableMerge"))->click();
+    CHECK(grid->columnSpan(1, 0) == 2);
+    CHECK(dialog.table().merged.size() == 1);
+    dialog.findChild<QPushButton*>(QStringLiteral("tableSplit"))->click();
+    CHECK(grid->columnSpan(1, 0) == 1);
+    grid->item(1, 0)->setText(QStringLiteral("=2*3,5"));
+    CHECK(dialog.findChild<QLabel*>(QStringLiteral("tableResult"))->text().endsWith(QStringLiteral("A2: 7")));
 }
 
 TEST_CASE("Double-clicking a table asks to edit it", "[ui][table]") {
@@ -79,4 +93,22 @@ TEST_CASE("Double-clicking a table asks to edit it", "[ui][table]") {
     QMouseEvent twice{QEvent::MouseButtonDblClick, at, at, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
     QCoreApplication::sendEvent(&canvas, &twice);
     CHECK(asked == std::vector{id});
+}
+
+TEST_CASE("The table style window edits and copies styles", "[ui][table][style]") {
+    model::Document doc;
+    microcad::ui::TableStyleDialog dialog{doc};
+    CHECK(dialog.styles() == doc.tableStyles()); // opening changes nothing
+    CHECK_FALSE(dialog.addStyle(QStringLiteral("standard")));
+    REQUIRE(dialog.addStyle(QStringLiteral("Wykaz")));
+    dialog.findChild<QDoubleSpinBox*>(QStringLiteral("titleHeight"))->setValue(7.0);
+    dialog.findChild<QComboBox*>(QStringLiteral("borders"))->setCurrentIndex(1);
+    CHECK(dialog.styles().current == 1);
+    CHECK(dialog.styles().styles[1].titleHeight == 7.0);
+    CHECK(dialog.styles().styles[1].borders == geo::TableBorders::Frame);
+    CHECK(dialog.styles().styles[0] == geo::TableStyle{});
+    CHECK_FALSE(dialog.grab().isNull());
+
+    const microcad::ui::MainWindow window;
+    CHECK(window.isCommandAvailable(QStringLiteral("STYLTABELI")));
 }

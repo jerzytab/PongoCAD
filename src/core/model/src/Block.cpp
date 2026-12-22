@@ -264,6 +264,7 @@ BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Ent
     for (auto& entity : block->entities) {
         entity.id = EntityId{id++};
         entity.space = {};
+        entity.links.reset(); // the ids have changed
         std::size_t parts = 1;
         if (const auto* insert = std::get_if<Insert>(&entity.geometry); insert != nullptr && insert->block) {
             parts = insert->block->partCount;

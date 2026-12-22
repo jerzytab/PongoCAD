@@ -367,7 +367,7 @@ EntityGeometry scaleGeometry(
             } else if constexpr (std::is_same_v<T, geometry::Table>) {
                 auto result = item;
                 result.position = scalePt(item.position);
-                result.textHeight *= safeFactor;
+                result.scale *= safeFactor;
                 for (auto* sizes : {&result.columns, &result.rows}) {
                     std::ranges::for_each(*sizes, [&](double& size) { size *= safeFactor; });
                 }
@@ -574,7 +574,7 @@ std::optional<EntityGeometry> offsetGeometry(
                                  std::is_same_v<T, geometry::Spline> ||
                                  std::is_same_v<T, geometry::Ellipse> ||
                                  std::is_same_v<T, Insert> || std::is_same_v<T, SheetView>) {
-                // A curve parallel to an ellipse or a spline is not one.
+                // A curve parallel to an ellipse or a spline is not one: see offsetObject().
                 return std::nullopt;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 const std::size_t n = item.vertices.size();
@@ -1220,6 +1220,37 @@ void Document::setDimensionStyles(DimensionStyles styles) {
     restyleInserts();
 }
 
+const TableStyles& Document::tableStyles() const noexcept {
+    return tableStyles_;
+}
+
+const geometry::TableStyle& Document::currentTableStyle() const noexcept {
+    return tableStyles_.styles[tableStyles_.current];
+}
+
+const geometry::TableStyle* Document::findTableStyle(std::string_view name) const noexcept {
+    const auto it = std::ranges::find_if(tableStyles_.styles, [&](const auto& s) { return sameName(s.name, name); });
+    return it != tableStyles_.styles.end() ? &*it : nullptr;
+}
+
+void Document::setTableStyles(TableStyles styles) {
+    if (styles.current >= styles.styles.size()) {
+        return;
+    }
+    ++revision_;
+    tableStyles_ = std::move(styles);
+    for (auto& style : tableStyles_.styles) {
+        matchTextStyle(style.textStyle);
+    }
+    for (auto& entity : entities_) {
+        if (std::holds_alternative<geometry::Table>(entity.geometry)) {
+            matchStyles(entity.geometry);
+            indexEntity(entity);
+        }
+    }
+    restyleInserts();
+}
+
 const TextStyles& Document::textStyles() const noexcept {
     return textStyles_;
 }
@@ -1240,6 +1271,9 @@ void Document::setTextStyles(TextStyles styles) {
     ++revision_;
     textStyles_ = std::move(styles);
     for (auto& style : dimensionStyles_.styles) {
+        matchTextStyle(style.textStyle);
+    }
+    for (auto& style : tableStyles_.styles) {
         matchTextStyle(style.textStyle);
     }
     for (auto& entity : entities_) {
@@ -1393,7 +1427,7 @@ void Document::matchStyles(EntityGeometry& geometry) {
     } else if (auto* dimension = std::get_if<geometry::Dimension>(&geometry)) {
         matchDimensionStyle(dimension->style);
     } else if (auto* table = std::get_if<geometry::Table>(&geometry)) {
-        matchTextStyle(table->style);
+        matchTableStyle(table->style);
     } else if (auto* leader = std::get_if<geometry::Leader>(&geometry)) {
         matchDimensionStyle(leader->style);
     } else if (auto* insert = std::get_if<Insert>(&geometry); insert != nullptr && insert->block) {
@@ -1410,6 +1444,15 @@ void Document::matchTextStyle(geometry::TextStyle& style) {
         style = *known;
     } else {
         textStyles_.styles.push_back(style);
+    }
+}
+
+void Document::matchTableStyle(geometry::TableStyle& style) {
+    if (const auto* known = findTableStyle(style.name)) {
+        style = *known;
+    } else {
+        matchTextStyle(style.textStyle);
+        tableStyles_.styles.push_back(style);
     }
 }
 
@@ -1544,6 +1587,7 @@ EntityId Document::addEntity(
     matchStyles(geometry);
     const EntityId id{nextEntityId_++};
     // nextEntityId_ exceeds every stored id, so appending keeps the order.
+    note(id, false);
     entities_.push_back(Entity{
         id,
         layerId.value_or(activeLayerId_),
@@ -1552,7 +1596,8 @@ EntityId Document::addEntity(
         linetype.value_or(lineSettings_.linetype),
         lineweight.value_or(lineSettings_.lineweight),
         linetypeScale,
-        currentSpace_
+        currentSpace_,
+        {}
     });
     indexEntity(entities_.back());
     return id;
@@ -1586,6 +1631,7 @@ void Document::restoreEntities(std::span<const Entity> restored) {
     );
 
     for (const auto& entity : incoming) {
+        note(entity.id, false);
         indexEntity(entity);
     }
     nextEntityId_ = std::max(nextEntityId_, incoming.back().id.value + 1);
@@ -1610,6 +1656,7 @@ bool Document::updateEntity(const Entity& updated) {
     if (it == entities_.end() || it->id != updated.id) {
         return false;
     }
+    note(updated.id, true);
     *it = updated;
     matchStyles(it->geometry);
     indexEntity(*it);
@@ -1622,6 +1669,7 @@ std::optional<Entity> Document::removeEntity(EntityId id) {
     if (it == entities_.end() || it->id != id) {
         return std::nullopt;
     }
+    note(id, true);
     Entity removed = std::move(*it);
     entities_.erase(it);
     spatialIndex_.remove(id.value);
@@ -1637,6 +1685,7 @@ std::vector<Entity> Document::removeEntities(std::span<const EntityId> ids) {
     std::size_t write = 0;
     for (std::size_t read = 0; read < entities_.size(); ++read) {
         if (std::binary_search(targets.begin(), targets.end(), entities_[read].id)) {
+            note(entities_[read].id, true);
             spatialIndex_.remove(entities_[read].id.value);
             removed.push_back(std::move(entities_[read]));
         } else {
@@ -1648,6 +1697,38 @@ std::vector<Entity> Document::removeEntities(std::span<const EntityId> ids) {
     }
     entities_.resize(write);
     return removed;
+}
+
+void Document::setLinks(EntityId id, std::shared_ptr<const Links> links) {
+    ++revision_;
+    if (const auto it = lowerBound(id); it != entities_.end() && it->id == id) {
+        it->links = std::move(links);
+    }
+}
+
+void Document::watchChanges() {
+    watched_.emplace();
+}
+
+EntityChanges Document::takeChanges() {
+    EntityChanges changes;
+    if (watched_) {
+        for (const auto& [id, existed] : *watched_) {
+            if (findEntity(id) != nullptr) {
+                (existed ? changes.changed : changes.added).push_back(id);
+            } else if (existed) {
+                changes.removed.push_back(id);
+            }
+        }
+        watched_.reset();
+    }
+    return changes;
+}
+
+void Document::note(EntityId id, bool existed) {
+    if (watched_) {
+        watched_->try_emplace(id, existed);
+    }
 }
 
 void Document::clearEntities() noexcept {

@@ -3,6 +3,7 @@
 
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/Associations.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -241,8 +242,8 @@ std::vector<GeometryProperty<geo::Leader>> leaderProperties() {
 std::vector<GeometryProperty<geo::Table>> tableProperties() {
     using T = geo::Table;
     return {
-        {"height", "Wysokość tekstu", PropertyKind::Number, [](const T& t) { return t.textHeight; },
-         [](T& t, double v) { t.textHeight = v; return positive(v); }},
+        {"height", "Wysokość tekstu", PropertyKind::Number, [](const T& t) { return t.textHeight(); },
+         [](T& t, double v) { t.scale = v / t.style.dataHeight; return positive(v); }},
         {"rotation", "Obrót", PropertyKind::Angle,
          [](const T& t) { return t.rotation.normalizedTwoPi().degrees(); },
          [](T& t, double v) { t.rotation = geo::Angle::fromDegrees(v); return true; }},
@@ -330,10 +331,8 @@ std::string_view dimensionName(geo::DimensionKind kind) noexcept {
     return "Wymiar";
 }
 
-/// Of a text or a table.
 const std::string& textStyleNameOf(const model::EntityGeometry& geometry) {
-    const auto* table = std::get_if<geo::Table>(&geometry);
-    return table != nullptr ? table->style.name : std::get<geo::Text>(geometry).style.name;
+    return std::get<geo::Text>(geometry).style.name;
 }
 
 /// The style of a dimension or a leader; nullptr for other objects.
@@ -468,6 +467,17 @@ std::vector<model::Entity> withEach(
     return after;
 }
 
+/// Does a dimension or hatch follow what it is on?
+PropertyRow linkedRow(const std::vector<const model::Entity*>& entities, const char* group) {
+    PropertyRow row{"linked", group, "Zespolony", PropertyKind::Flag, std::nullopt, false};
+    if (const auto linked = common<bool>(
+            entities, [](const model::Entity& e) { return e.links != nullptr; }, std::equal_to<>{}
+        )) {
+        row.value = *linked;
+    }
+    return row;
+}
+
 } // namespace
 
 std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept {
@@ -493,12 +503,17 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
 }
 
 bool takesTextStyle(const model::EntityGeometry& geometry) noexcept {
-    return std::holds_alternative<geo::Text>(geometry) || std::holds_alternative<geo::Table>(geometry);
+    return std::holds_alternative<geo::Text>(geometry);
+}
+
+bool takesTableStyle(const model::EntityGeometry& geometry) noexcept {
+    return std::holds_alternative<geo::Table>(geometry);
 }
 
 bool takesDimensionStyle(const model::EntityGeometry& geometry) noexcept {
     return std::holds_alternative<geo::Dimension>(geometry) || std::holds_alternative<geo::Leader>(geometry);
 }
+
 
 PropertySheet describeSelection(const model::Document& document, std::span<const model::EntityId> selection) {
     const auto entities = entitiesOf(document, selection);
@@ -678,18 +693,30 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     row.value = *name;
                 }
                 sheet.rows.push_back(std::move(row));
+                sheet.rows.push_back(linkedRow(entities, "Wzór"));
                 appendGeometryRows(sheet, entities, hatchProperties());
             },
             [&](const geo::Table&) {
-                sheet.rows.push_back(textStyleRow("Tabela"));
-                PropertyRow title{"title", "Tabela", "Tytuł", PropertyKind::Flag, std::nullopt, false};
-                if (const auto flag = common<bool>(
-                        entities, [](const model::Entity& e) { return std::get<geo::Table>(e.geometry).title; },
+                PropertyRow style{"table_style", "Tabela", "Styl tabeli", PropertyKind::TableStyle, std::nullopt, false};
+                if (const auto name = common<std::string>(
+                        entities, [](const model::Entity& e) { return std::get<geo::Table>(e.geometry).style.name; },
                         std::equal_to<>{}
                     )) {
-                    title.value = *flag;
+                    style.value = *name;
                 }
-                sheet.rows.push_back(std::move(title));
+                sheet.rows.push_back(std::move(style));
+                const auto flagRow = [&](const char* key, const char* label, bool geo::Table::*member) {
+                    PropertyRow row{key, "Tabela", label, PropertyKind::Flag, std::nullopt, false};
+                    if (const auto flag = common<bool>(
+                            entities, [member](const model::Entity& e) { return std::get<geo::Table>(e.geometry).*member; },
+                            std::equal_to<>{}
+                        )) {
+                        row.value = *flag;
+                    }
+                    sheet.rows.push_back(std::move(row));
+                };
+                flagRow("title", "Tytuł", &geo::Table::title);
+                flagRow("header", "Nagłówek", &geo::Table::header);
                 appendGeometryRows(sheet, entities, tableProperties());
             },
             [&](const geo::Leader&) {
@@ -713,6 +740,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     valueRow.value = *measured;
                 }
                 sheet.rows.push_back(std::move(valueRow));
+                sheet.rows.push_back(linkedRow(entities, "Wymiar"));
             },
             [&](const geo::Polyline&) {
                 const auto closed = common<bool>(
@@ -804,12 +832,30 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                 poly.closed = *flag;
                 after->push_back(std::move(updated));
             }
-        } else if (key == "title") {
+        } else if (key == "linked") {
+            const auto* flag = std::get_if<bool>(&value);
+            if (flag == nullptr || !model::canBeLinked(entities.front()->geometry)) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) {
+                if (!*flag) {
+                    e.links.reset();
+                } else if (!e.links) {
+                    e.links = model::linksOf(document, e); // null when it is on nothing
+                }
+            });
+        } else if (key == "title" || key == "header") {
             const auto* flag = std::get_if<bool>(&value);
             if (flag == nullptr || !std::holds_alternative<geo::Table>(entities.front()->geometry)) {
                 return nullptr;
             }
-            after = withEach(entities, [&](model::Entity& e) { std::get<geo::Table>(e.geometry).title = *flag; });
+            after = withEach(entities, [&](model::Entity& e) {
+                if (auto& table = std::get<geo::Table>(e.geometry); key == "title") {
+                    table.setTitle(*flag);
+                } else {
+                    table.header = *flag;
+                }
+            });
         } else if (key == "content") {
             const auto* typed = std::get_if<std::string>(&value);
             const auto& front = entities.front()->geometry;
@@ -887,14 +933,19 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                 return nullptr;
             }
             after = withEach(entities, [&](model::Entity& e) {
-                if (auto* table = std::get_if<geo::Table>(&e.geometry)) {
-                    table->style = *style;
-                } else if (auto& text = std::get<geo::Text>(e.geometry); text.style.name != style->name) {
+                if (auto& text = std::get<geo::Text>(e.geometry); text.style.name != style->name) {
                     text.style = *style;
                     text.widthFactor.reset(); // a newly chosen style shows as it is
                     text.oblique.reset();
                 }
             });
+        } else if (key == "table_style") {
+            const auto* name = std::get_if<std::string>(&value);
+            const auto* style = name != nullptr ? document.findTableStyle(*name) : nullptr;
+            if (style == nullptr || !takesTableStyle(entities.front()->geometry)) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) { std::get<geo::Table>(e.geometry).style = *style; });
         } else if (key == "dim_style") {
             const auto* name = std::get_if<std::string>(&value);
             const auto* style = name != nullptr ? document.findDimensionStyle(*name) : nullptr;
@@ -945,6 +996,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
         const auto& old = *entities[i];
         const auto& updated = (*after)[i];
         const bool same = old.layerId == updated.layerId && old.color == updated.color
+            && old.links == updated.links
             && old.linetype == updated.linetype && old.lineweight == updated.lineweight
             && geo::isClose(old.linetypeScale, updated.linetypeScale, 1e-12)
             && old.geometry.index() == updated.geometry.index()
@@ -992,8 +1044,8 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     } else if constexpr (std::is_same_v<G, geo::Dimension>) {
                         return g.text == h.text && g.style == h.style;
                     } else if constexpr (std::is_same_v<G, geo::Table>) {
-                        return g.title == h.title && g.style == h.style && geo::areClose(g.position, h.position, 1e-12)
-                            && geo::isClose(g.textHeight, h.textHeight, 1e-12)
+                        return g.title == h.title && g.header == h.header && g.style == h.style && geo::areClose(g.position, h.position, 1e-12)
+                            && geo::isClose(g.scale, h.scale, 1e-12)
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Leader>) {
                         return g.text == h.text && g.style == h.style && std::ranges::equal(g.points, h.points, [](const auto& p, const auto& q) {

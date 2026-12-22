@@ -165,7 +165,7 @@ model::Entity matched(const model::Entity& source, model::Entity target) {
     } else if (const auto* table = std::get_if<geo::Table>(&source.geometry)) {
         if (auto* to = std::get_if<geo::Table>(&target.geometry)) {
             to->style = table->style;
-            to->textHeight = table->textHeight;
+            to->scale = table->scale;
             to->align = table->align;
         }
     } else if (const auto* hatch = std::get_if<geo::Hatch>(&source.geometry)) {

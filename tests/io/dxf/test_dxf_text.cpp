@@ -167,7 +167,7 @@ dxf::ImportResult importLeader(const char* textX, const char* hook) {
         "40", "2.5", "41", "10.0", "76", "2", "10", "0.0", "20", "0.0", "30", "0.0",
         "10", "10.0", "20", "10.0", "30", "0.0", "340", "A2",
         "0", "MTEXT", "5", "A2", "8", "0", "10", textX, "20", "10.0", "30", "0.0", "40", "2.5", "71", "4", "1", "Opis",
-        "0", "MULTILEADER", "5", "A3", "8", "0", "10", "1.0", "20", "1.0", "30", "0.0",
+        "0", "MULTILEADER", "5", "A3", "8", "0", "100", "AcDbMLeader", "170", "1",
     });
 }
 
@@ -186,4 +186,107 @@ TEST_CASE("LEADER joins its MTEXT only when the drawing stays the same", "[io][d
 
     // No line by the text in the file: it is not to appear.
     CHECK(importLeader("13.125", "0").document.entityCount() == 2);
+}
+
+namespace {
+
+using microcad::core::geometry::Leader;
+
+/// A MULTILEADER as AutoCAD writes it; `body`: the content, `arms`: the leaders.
+dxf::ImportResult importMultileader(const std::vector<const char*>& body, const std::vector<const char*>& arms) {
+    std::vector<std::string> pairs{
+        "0", "ENDSEC", "0", "SECTION", "2", "TABLES",
+        "0", "TABLE", "2", "STYLE", "70", "1",
+        "0", "STYLE", "5", "2A", "2", "OPIS", "70", "0", "40", "0.0", "41", "1.0", "50", "0.0", "3", "arial.ttf",
+        "0", "ENDTAB",
+        "0", "TABLE", "2", "BLOCK_RECORD", "70", "1", "0", "BLOCK_RECORD", "5", "3B", "2", "NUMER", "0", "ENDTAB",
+        "0", "ENDSEC", "0", "SECTION", "2", "BLOCKS",
+        "0", "BLOCK", "8", "0", "2", "NUMER", "70", "2", "10", "0.0", "20", "0.0", "30", "0.0", "3", "NUMER",
+        "0", "CIRCLE", "8", "0", "10", "0.0", "20", "0.0", "30", "0.0", "40", "5.0",
+        "0", "ATTDEF", "5", "3C", "8", "0", "10", "0.0", "20", "0.0", "30", "0.0", "40", "2.5", "1", "", "3", "Numer", "2", "NR", "70", "0",
+        "0", "ENDBLK", "8", "0",
+        "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES",
+        "0", "MULTILEADER", "5", "A3", "330", "1F", "100", "AcDbEntity", "8", "OPISY", "62", "1", "100", "AcDbMLeader", "270", "2",
+        "300", "CONTEXT_DATA{", "40", "1.0", "10", "18.0", "20", "10.0", "30", "0.0", "41", "4.0", "140", "3.0", "145", "2.0",
+        "174", "1", "175", "1", "176", "0", "177", "0",
+    };
+    pairs.insert(pairs.end(), body.begin(), body.end());
+    pairs.insert(pairs.end(), arms.begin(), arms.end());
+    for (const char* p : {"272", "9", "273", "9", "301", "}", "340", "4D", "90", "0", "170", "1", "91", "-1056964608", "341", "14",
+                          "171", "-2", "290", "1", "291", "1", "41", "8.0", "42", "4.0", "172", "2", "343", "2A", "173", "1",
+                          "330", "3C", "177", "1", "44", "0.0", "302", "17", "294", "0", "178", "0", "179", "1", "45", "1.0",
+                          "0", "LINE", "8", "0", "10", "0.0", "20", "0.0", "30", "0.0", "11", "4.0", "21", "0.0", "31", "0.0",
+                          "0", "ENDSEC", "0", "SECTION", "2", "OBJECTS",
+                          "0", "DICTIONARY", "5", "4C", "330", "C", "100", "AcDbDictionary", "3", "Opisowy", "350", "4D"}) {
+        pairs.push_back(p);
+    }
+    return importEntities("AC1021", pairs);
+}
+
+const std::vector<const char*> kArm{
+    "302", "LEADER{", "290", "1", "291", "1", "10", "10.0", "20", "10.0", "30", "0.0", "11", "1.0", "21", "0.0", "31", "0.0",
+    "90", "0", "40", "8.0",
+    "304", "LEADER_LINE{", "10", "0.0", "20", "0.0", "30", "0.0", "91", "0", "305", "}",
+    "304", "LEADER_LINE{", "10", "0.0", "20", "20.0", "30", "0.0", "10", "5.0", "20", "15.0", "30", "0.0", "91", "1", "305", "}",
+    "271", "0", "303", "}",
+};
+
+std::vector<const char*> noteAt(const char* y) {
+    return {"290", "1", "304", "{\\fArial|b0;Beton C25}", "11", "0.0", "21", "0.0", "31", "1.0", "340", "2A",
+            "12", "20.0", "22", y, "32", "0.0", "13", "1.0", "23", "0.0", "33", "0.0", "42", "0.0", "43", "0.0", "44", "0.0",
+            "45", "1.0", "170", "1", "90", "-1056964608", "171", "1", "172", "5"};
+}
+
+} // namespace
+
+TEST_CASE("MULTILEADER becomes leaders with one text", "[io][dxf][leader]") {
+    const auto result = importMultileader(noteAt("12.0"), kArm);
+    const auto& entities = result.document.entities();
+    REQUIRE(entities.size() == 3); // two arrows and the line after them
+    const auto& first = std::get<Leader>(entities[0].geometry);
+    CHECK(first.text == "Beton C25");
+    CHECK(samePoint(first.points.front(), Vec2{0.0, 0.0}, 1e-9));
+    CHECK(samePoint(first.landingEnd(), Vec2{18.0, 10.0}, 1e-9)); // the landing is 8 long
+    CHECK(first.style.name == "Wielolinia Opisowy");
+    CHECK(isClose(first.style.arrowSize, 3.0));
+    CHECK(isClose(first.parts().text.height, 4.0));
+    CHECK(first.parts().text.style.name == "OPIS");
+    CHECK(result.document.findLayer(entities[0].layerId)->name == "OPISY");
+    CHECK(entities[0].color == ColorRgb{255, 0, 0});
+    const auto& second = std::get<Leader>(entities[1].geometry);
+    CHECK(second.text.empty());
+    REQUIRE(second.points.size() == 4);
+    CHECK(samePoint(second.points.front(), Vec2{0.0, 20.0}, 1e-9));
+    CHECK(samePoint(second.points.back(), Vec2{18.0, 10.0}, 1e-9));
+    CHECK(result.report.skippedEntities == 0);
+    CHECK(result.document.currentDimensionStyle().name == "ISO-25");
+}
+
+TEST_CASE("MULTILEADER with a text elsewhere keeps it there", "[io][dxf][leader]") {
+    const auto result = importMultileader(noteAt("30.0"), kArm);
+    const auto& entities = result.document.entities();
+    REQUIRE(entities.size() == 4);
+    CHECK(std::get<Leader>(entities[0].geometry).text.empty());
+    const auto& text = std::get<Text>(entities[2].geometry);
+    CHECK(text.content == "Beton C25");
+    CHECK(samePoint(text.position, Vec2{20.0, 30.0}, 1e-9));
+    CHECK(text.alignV == TextAlignV::Top);
+}
+
+TEST_CASE("MULTILEADER may have a block or nothing", "[io][dxf][leader]") {
+    const auto result = importMultileader(
+        {"290", "0", "296", "1", "341", "3B", "14", "0.0", "24", "0.0", "34", "1.0", "15", "23.0", "25", "10.0", "35", "0.0",
+         "16", "2.0", "26", "2.0", "36", "2.0", "46", "0.0", "93", "-1056964608"},
+        kArm
+    );
+    const auto& entities = result.document.entities();
+    REQUIRE(entities.size() == 4);
+    const auto& insert = std::get<microcad::core::model::Insert>(entities[2].geometry);
+    CHECK(insert.blockName() == "NUMER");
+    CHECK(samePoint(insert.position, Vec2{23.0, 10.0}, 1e-9));
+    CHECK(isClose(insert.scaleX, 2.0));
+    REQUIRE(insert.attributes.size() == 1);
+    CHECK(insert.attributes.front().value == "17");
+
+    CHECK(importMultileader({"290", "0"}, {}).report.skippedByType.at("MULTILEADER") == 1);
 }

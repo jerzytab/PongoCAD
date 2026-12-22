@@ -13,6 +13,7 @@
 #include <microcad/ui/PropertiesPanel.hpp>
 #include <microcad/ui/QuickSelectDialog.hpp>
 #include <microcad/ui/TableDialog.hpp>
+#include <microcad/ui/TableStyleDialog.hpp>
 #include <microcad/tools/EntityProperties.hpp>
 #include <microcad/tools/QuickSelect.hpp>
 #include <microcad/ui/TextStyleDialog.hpp>
@@ -167,8 +168,8 @@ MainWindow::MainWindow(QWidget* parent)
     setupMenuBar();
     setupStatusBar();
 
-    // Table, leader and plot styles come later.
-    for (QComboBox* notYet : {tableStyleCombo_, mleaderStyleCombo_,
+    // Leader and plot styles come later.
+    for (QComboBox* notYet : {mleaderStyleCombo_,
                               workspaceCombo_, plotStyleCombo_}) {
         if (notYet != nullptr) {
             notYet->setEnabled(false);
@@ -183,6 +184,7 @@ MainWindow::MainWindow(QWidget* parent)
     refreshLineControls();
     refreshTextStyles();
     refreshDimensionStyles();
+    refreshTableStyles();
 
     if (qApp) {
         qApp->installEventFilter(this);
@@ -197,6 +199,7 @@ void MainWindow::onDocumentChanged() {
     refreshLineControls();
     refreshTextStyles();
     refreshDimensionStyles();
+    refreshTableStyles();
     if (canvasWidget_) {
         canvasWidget_->syncWithDocument();
     }
@@ -425,6 +428,55 @@ void MainWindow::openDimensionStyleDialog() {
     }
 }
 
+void MainWindow::refreshTableStyles() {
+    if (!tableStyleCombo_) {
+        return;
+    }
+    const QSignalBlocker block{tableStyleCombo_};
+    tableStyleCombo_->clear();
+    for (const auto& style : document_.tableStyles().styles) {
+        tableStyleCombo_->addItem(QString::fromStdString(style.name));
+    }
+    tableStyleCombo_->setCurrentIndex(static_cast<int>(document_.tableStyles().current));
+}
+
+void MainWindow::applyTableStyle(const QString& name) {
+    const auto styleName = name.toStdString();
+    auto change = std::make_unique<core::commands::CompositeCommand>("Styl tabeli");
+    auto table = document_.tableStyles();
+    const auto chosen = std::ranges::find(table.styles, styleName, &core::geometry::TableStyle::name);
+    if (chosen == table.styles.end()) {
+        return;
+    }
+    const auto index = static_cast<std::size_t>(chosen - table.styles.begin());
+    if (index != table.current) {
+        table.current = index;
+        change->add(std::make_unique<core::commands::SetTableStylesCommand>(std::move(table)));
+    }
+    if (canvasWidget_) {
+        std::vector<core::model::EntityId> tables;
+        for (const auto id : canvasWidget_->selectedEntityIds()) {
+            const auto* entity = document_.findEntity(id);
+            if (entity != nullptr && tools::takesTableStyle(entity->geometry)) {
+                tables.push_back(id);
+            }
+        }
+        change->add(tools::makePropertyChange(document_, tables, "table_style", styleName));
+    }
+    if (!change->empty()) {
+        undoStack_.executeAndPush(std::move(change), document_);
+    }
+}
+
+void MainWindow::openTableStyleDialog() {
+    TableStyleDialog dialog{document_, this};
+    if (dialog.exec() == QDialog::Accepted && dialog.styles() != document_.tableStyles()) {
+        undoStack_.executeAndPush(
+            std::make_unique<core::commands::SetTableStylesCommand>(dialog.styles()), document_
+        );
+    }
+}
+
 void MainWindow::startHatching() {
     if (!canvasWidget_) {
         return;
@@ -468,15 +520,15 @@ void MainWindow::startInsertingTable() {
         table = *settings.table;
         table.rotation = {};
         std::ranges::for_each(table.cells, [](std::string& cell) { cell.clear(); });
-        const auto* style = document_.findTextStyle(table.style.name);
-        table.style = style != nullptr ? *style : document_.currentTextStyle();
+        const auto* style = document_.findTableStyle(table.style.name);
+        table.style = style != nullptr ? *style : document_.currentTableStyle();
     } else {
-        const auto& style = document_.currentTextStyle();
-        const double height = style.fixedHeight > 0.0 ? style.fixedHeight : settings.textHeight;
+        const auto& style = document_.currentTableStyle();
+        const double height = settings.textHeight;
         table = core::geometry::Table::make(3, 4, 16.0 * height, 2.0 * height);
-        table.textHeight = height;
+        table.scale = height / style.dataHeight;
         table.style = style;
-        table.title = true;
+        table.title = table.header = true;
     }
     TableDialog dialog{document_, std::move(table), TableDialog::Purpose::Place, this};
     if (dialog.exec() == QDialog::Accepted) {
@@ -1056,6 +1108,7 @@ void MainWindow::registerCommandHandlers() {
     on("WYMSZEREG", tool(ActiveDrawTool::DimContinue));
     on("O_PROGRAMIE", [this] { AboutDialog{this}.exec(); });
     on("STYL", [this] { openTextStyleDialog(); });
+    on("STYLTABELI", [this] { openTableStyleDialog(); });
     on("STYLWYM", [this] { openDimensionStyleDialog(); });
     on("PRZESUŃ", tool(ActiveDrawTool::Move));
     on("KOPIUJ", tool(ActiveDrawTool::Copy));

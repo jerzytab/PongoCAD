@@ -25,8 +25,6 @@ obiektem mógłby się w ogóle nie otworzyć.
 ## Konsekwencje
 - W AutoCAD-zie nasza tabela jest blokiem: widać ją, ale komórek nie edytuje się jak
   w tabeli.
-- Dane tabeli większe niż 16 kB nie mieszczą się w obiekcie DXF. Taka tabela wraca
-  jako blok.
-- Scalone komórki (poza tytułem) i bloki w komórkach zostają blokiem. Kolory, grubości
+- Duże tabele, scalone komórki, formuły i style opisuje [ADR 0024](0024-table-formulas-and-styles.md).
+- ACAD_TABLE z blokami w komórkach zostaje blokiem. Kolory, grubości
   linii i osobne wysokości tekstu komórek z AutoCAD-a przepadają przy zamianie na tabelę.
-- Nie ma formuł ani stylów tabel.

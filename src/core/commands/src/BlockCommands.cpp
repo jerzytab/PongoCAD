@@ -176,6 +176,10 @@ std::expected<std::unique_ptr<Command>, std::string> applyBlockContents(
         styles.current = std::min(drawing.dimensionStyles().current, styles.styles.size() - 1);
         change->add(std::make_unique<SetDimensionStylesCommand>(std::move(styles)));
     }
+    if (auto styles = contents.tableStyles(); styles.styles != drawing.tableStyles().styles) {
+        styles.current = std::min(drawing.tableStyles().current, styles.styles.size() - 1);
+        change->add(std::make_unique<SetTableStylesCommand>(std::move(styles)));
+    }
     auto blocks = drawing.blocks();
     const auto put = [&](const model::BlockPtr& block) {
         const auto known = drawing.findBlock(block->name);

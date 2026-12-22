@@ -25,6 +25,9 @@ public:
     /// everything lying inside it. nullopt when nothing encloses the point.
     [[nodiscard]] std::optional<std::vector<Polyline>> regionAt(const Vec2& point) const;
 
+    /// Every area the curves divide the plane into, each as from regionAt().
+    [[nodiscard]] std::vector<std::vector<Polyline>> areas() const;
+
     /// The outer outline of every group of connected curves.
     [[nodiscard]] std::vector<Polyline> outlines() const;
 
@@ -36,6 +39,7 @@ private:
         std::size_t group{0}; ///< curves connected with one another
     };
 
+    [[nodiscard]] std::vector<Polyline> withIslands(const Face& outer) const;
     /// The smallest area around the point, not counting those of `ignoredGroup`.
     [[nodiscard]] const Face* faceAt(const Vec2& point, std::optional<std::size_t> ignoredGroup = {}) const;
 

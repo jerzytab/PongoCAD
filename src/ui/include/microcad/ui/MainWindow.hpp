@@ -137,6 +137,9 @@ private:
     /// Makes a style current and gives it to the selected dimensions.
     void applyDimensionStyle(const QString& name);
     void openDimensionStyleDialog();
+    void refreshTableStyles();
+    void applyTableStyle(const QString& name);
+    void openTableStyleDialog();
     void startHatching();
     void startInsertingBlock();
     void startInsertingTable();

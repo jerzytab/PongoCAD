@@ -40,12 +40,13 @@ geo::Polyline frameOf(const geo::Text& text) {
 }
 
 /// The objects, with the parts of blocks in place of the blocks; `parts` owns those.
+/// Hidden ones too when `all`.
 std::vector<const Entity*> withBlocksOpened(
-    std::span<const Entity* const> entities, const Document& document, std::deque<Entity>& parts
+    std::span<const Entity* const> entities, const Document& document, std::deque<Entity>& parts, bool all = false
 ) {
     std::vector<const Entity*> out;
     for (const auto* entity : entities) {
-        if (!isShown(document, *entity)) {
+        if (!all && !isShown(document, *entity)) {
             continue;
         }
         if (!std::holds_alternative<Insert>(entity->geometry)) {
@@ -53,7 +54,7 @@ std::vector<const Entity*> withBlocksOpened(
             continue;
         }
         for (auto& part : partsOf(*entity)) {
-            if (isShown(document, part)) {
+            if (all || isShown(document, part)) {
                 out.push_back(&parts.emplace_back(std::move(part)));
             }
         }
@@ -61,8 +62,39 @@ std::vector<const Entity*> withBlocksOpened(
     return out;
 }
 
+/// The frame of the text the object shows, if any.
+std::optional<geo::Polyline> textFrameOf(const EntityGeometry& geometry) {
+    if (const auto* text = std::get_if<geo::Text>(&geometry)) {
+        return frameOf(*text);
+    }
+    if (const auto* dimension = std::get_if<geo::Dimension>(&geometry)) {
+        return frameOf(dimension->parts().text);
+    }
+    if (const auto* leader = std::get_if<geo::Leader>(&geometry); leader != nullptr && !leader->text.empty()) {
+        return frameOf(leader->parts().text);
+    }
+    return std::nullopt;
+}
+
 bool cross(const geo::Polyline& a, const geo::Polyline& b) {
     return !intersectGeometries(a, b).empty();
+}
+
+/// Leaves the texts lying in an area out of it.
+void cutOut(std::vector<geo::Polyline>& loops, std::span<const geo::Polyline> frames) {
+    const auto box = loops.front().boundingBox();
+    for (const auto& frame : frames) {
+        // A frame over an edge or another text would spoil the even-odd rule.
+        const bool fits = box.containsBox(frame.boundingBox())
+            && geo::isInsideLoops(loops, frame.vertices.front().position)
+            && std::ranges::none_of(loops, [&](const auto& loop) {
+                   return cross(frame, loop)
+                       || geo::isInsideLoops(std::span{&frame, 1}, loop.vertices.front().position);
+               });
+        if (fits) {
+            loops.push_back(frame);
+        }
+    }
 }
 
 } // namespace
@@ -178,12 +210,8 @@ std::optional<std::vector<geo::Polyline>> HatchBoundary::around(const geo::Vec2&
                     continue;
                 }
                 shown.push_back(entity);
-                if (const auto* text = std::get_if<geo::Text>(&entity->geometry)) {
-                    frames.push_back(frameOf(*text));
-                } else if (const auto* dimension = std::get_if<geo::Dimension>(&entity->geometry)) {
-                    frames.push_back(frameOf(dimension->parts().text));
-                } else if (const auto* leader = std::get_if<geo::Leader>(&entity->geometry); leader != nullptr && !leader->text.empty()) {
-                    frames.push_back(frameOf(leader->parts().text));
+                if (auto frame = textFrameOf(entity->geometry)) {
+                    frames.push_back(std::move(*frame));
                 }
             }
             part.emplace(Part{box, geo::RegionFinder{boundaryCurves(shown)}, std::move(frames)});
@@ -194,33 +222,95 @@ std::optional<std::vector<geo::Polyline>> HatchBoundary::around(const geo::Vec2&
         if (!loops || (!whole && !part->box.containsBox(loops->front().boundingBox()))) {
             continue;
         }
-        const auto box = loops->front().boundingBox();
-        for (const auto& frame : part->textFrames) {
-            // A frame over an edge or another text would spoil the even-odd rule.
-            const bool fits = box.containsBox(frame.boundingBox())
-                && geo::isInsideLoops(*loops, frame.vertices.front().position)
-                && std::ranges::none_of(*loops, [&](const auto& loop) {
-                       return cross(frame, loop)
-                           || geo::isInsideLoops(std::span{&frame, 1}, loop.vertices.front().position);
-                   });
-            if (fits) {
-                loops->push_back(frame);
-            }
-        }
+        cutOut(*loops, part->textFrames);
         return loops;
     }
     return std::nullopt;
 }
 
-std::vector<geo::Polyline> outlinesOf(const Document& document, std::span<const EntityId> ids) {
+namespace {
+
+std::vector<const Entity*> listed(const Document& document, std::span<const EntityId> ids) {
     std::vector<const Entity*> entities;
     for (const auto id : ids) {
         if (const auto* entity = document.findEntity(id)) {
             entities.push_back(entity);
         }
     }
+    return entities;
+}
+
+} // namespace
+
+std::vector<geo::Polyline> outlinesOf(const Document& document, std::span<const EntityId> ids, bool hiddenToo) {
     std::deque<Entity> blockParts;
-    return geo::RegionFinder{boundaryCurves(withBlocksOpened(entities, document, blockParts))}.outlines();
+    return geo::RegionFinder{
+        boundaryCurves(withBlocksOpened(listed(document, ids), document, blockParts, hiddenToo))
+    }.outlines();
+}
+
+std::vector<std::vector<geo::Polyline>> areasOf(const Document& document, std::span<const EntityId> ids) {
+    std::deque<Entity> blockParts;
+    const auto entities = withBlocksOpened(listed(document, ids), document, blockParts, true);
+    std::vector<geo::Polyline> frames;
+    for (const auto* entity : entities) {
+        if (auto frame = textFrameOf(entity->geometry)) {
+            frames.push_back(std::move(*frame));
+        }
+    }
+    auto areas = geo::RegionFinder{boundaryCurves(entities)}.areas();
+    for (auto& loops : areas) {
+        cutOut(loops, frames);
+    }
+    return areas;
+}
+
+std::vector<EntityId> objectsAlong(
+    const Document& document, std::span<const geo::Polyline> loops, SpaceId space, std::span<const EntityId> among
+) {
+    std::vector<EntityId> found;
+    const auto near = [&](const geo::Vec2& p, auto&& belongs) {
+        for (const auto* entity : document.queryEntities(geo::BoundingBox{p, p}.inflated(1e-3), space)) {
+            if (!isShown(document, *entity) || std::ranges::find(found, entity->id) != found.end()
+                || (!among.empty() && !std::ranges::binary_search(among, entity->id))) {
+                continue;
+            }
+            std::deque<Entity> parts;
+            const Entity* const one[]{entity};
+            for (const auto* piece : withBlocksOpened(one, document, parts)) {
+                if (belongs(*piece)) {
+                    found.push_back(entity->id);
+                    break;
+                }
+            }
+        }
+    };
+    for (const auto& loop : loops) {
+        near(loop.vertices.front().position, [&](const Entity& e) {
+            const auto frame = textFrameOf(e.geometry);
+            return frame && geo::areClose(frame->vertices[0].position, loop.vertices[0].position, 1e-6)
+                && loop.vertices.size() > 2 && geo::areClose(frame->vertices[2].position, loop.vertices[2].position, 1e-6);
+        });
+        const std::size_t n = loop.vertices.size();
+        for (std::size_t i = 0; i < loop.segmentCount(); ++i) {
+            const auto& from = loop.vertices[i];
+            const auto to = loop.vertices[(i + 1) % n].position;
+            const auto arc = geo::bulgeToArc(from.position, to, from.bulge);
+            const auto middle = arc ? arc->midPoint() : geo::midpoint(from.position, to);
+            near(middle, [&](const Entity& e) {
+                if (!boundaryCurve(e.geometry)) {
+                    return false;
+                }
+                // The loops only come close to ellipses and splines.
+                const bool curved = std::holds_alternative<geo::Ellipse>(e.geometry)
+                    || std::holds_alternative<geo::Spline>(e.geometry);
+                const auto box = e.boundingBox();
+                return e.distanceToPoint(middle) <= (curved ? 1e-3 * std::max(box.width(), box.height()) : 1e-6);
+            });
+        }
+    }
+    std::ranges::sort(found);
+    return found;
 }
 
 } // namespace microcad::core::model

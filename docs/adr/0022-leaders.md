@@ -23,6 +23,6 @@ libdxfrw zna tylko LEADER, a uchwytu tekstu (grupa 340) nie zapisuje.
 6. **Format `.mcad` ma wersję 11.** Starsze pliki nie mają linii odniesienia.
 
 ## Konsekwencje
-- MULTILEADER nie jest czytany; raport importu podaje, ile ich pominięto.
+- MULTILEADER opisuje [ADR 0027](0027-multileaders.md).
 - LEADER o kształcie splajnu wczytuje się jako łamana, a bez grotu jako polilinia.
 - Linia nie jest powiązana z elementem, który wskazuje: nie idzie za nim.

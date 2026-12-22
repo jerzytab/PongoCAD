@@ -260,8 +260,14 @@ void MainWindow::setupTopToolbarsRow1() {
     );
     tableStyleCombo_ = new QComboBox{stylesToolbar_};
     tableStyleCombo_->setFixedWidth(105);
-    tableStyleCombo_->addItems({QStringLiteral("Standard")});
+    tableStyleCombo_->setToolTip(formatRichToolTip(
+        QStringLiteral("Sterowanie stylem tabeli"),
+        QStringLiteral("Określa bieżący styl nowych tabel i zmienia styl zaznaczonych"),
+        QStringLiteral("Style tworzy się i zmienia poleceniem STYLTABELI.")
+    ));
     stylesToolbar_->addWidget(tableStyleCombo_);
+    // Items come from the document: refreshTableStyles().
+    connect(tableStyleCombo_, &QComboBox::textActivated, this, &MainWindow::applyTableStyle);
 
     stylesToolbar_->addSeparator();
     registerToolAction(

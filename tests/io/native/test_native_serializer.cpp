@@ -6,11 +6,13 @@
 
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
 
 namespace {
 
 namespace native = microcad::io::native;
+using microcad::test::isClose;
 using microcad::test::makeSampleDrawing;
 using microcad::test::requireSameDrawing;
 
@@ -64,7 +66,7 @@ TEST_CASE("Native format names its format and schema version", "[io][native]") {
     const auto json = native::serialize(makeSampleDrawing());
 
     CHECK(json.find(R"("format": "microcad-drawing")") != std::string::npos);
-    CHECK(json.find(R"("schema_version": 12)") != std::string::npos);
+    CHECK(json.find(R"("schema_version": 14)") != std::string::npos);
 }
 
 TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
@@ -78,7 +80,7 @@ TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
     }
     SECTION("newer schema version") {
         const auto result = native::deserialize(
-            replaceFirst(valid, R"("schema_version": 12)", R"("schema_version": 99)")
+            replaceFirst(valid, R"("schema_version": 14)", R"("schema_version": 99)")
         );
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().message.find("99") != std::string::npos);
@@ -201,8 +203,60 @@ TEST_CASE("Native format: drawings of schema 9 have no attributes", "[io][native
     doc.addEntity(microcad::core::model::Insert{doc.findBlock("B"), {}, 1.0, 1.0, {}, {}});
     const auto bytes = native::serialize(doc);
     CHECK(bytes.find("attribute") == std::string::npos);
-    const auto old = replaceFirst(bytes, "\"schema_version\": 12", "\"schema_version\": 9");
+    const auto old = replaceFirst(bytes, "\"schema_version\": 14", "\"schema_version\": 9");
     const auto loaded = native::deserialize(old);
     REQUIRE(loaded.has_value());
     CHECK(std::get<microcad::core::model::Insert>(loaded->entities()[0].geometry).attributes.empty());
+}
+
+TEST_CASE("Native format: tables of schema 12 had a text style and one height", "[io][native][table]") {
+    namespace geo = microcad::core::geometry;
+    microcad::core::model::Document doc;
+    auto table = geo::Table::make(1, 2, 10.0, 5.0);
+    table.style = doc.currentTableStyle();
+    doc.addEntity(table);
+    auto old = replaceFirst(native::serialize(doc), "\"schema_version\": 14", "\"schema_version\": 12");
+    old = replaceFirst(old, "\"scale\": 1,\n            \"style\"", "\"text_height\": 5, \"align_h\": \"right\", \"style\"");
+    const auto loaded = native::deserialize(old);
+    REQUIRE(loaded.has_value());
+    const auto& read = std::get<geo::Table>(loaded->entities()[0].geometry);
+    CHECK(geo::isClose(read.textHeight(), 5.0));
+    CHECK(geo::isClose(read.margin(), 2.0));
+    CHECK(read.align == geo::TextAlignH::Right);
+    CHECK(read.style.name == "Tabela Standard");
+    CHECK(read.style.textStyle.name == "Standard");
+}
+
+TEST_CASE("Native format keeps what follows what", "[io][native][links]") {
+    namespace model = microcad::core::model;
+    namespace geo = microcad::core::geometry;
+    model::Document doc;
+    const auto line = doc.addEntity(geo::LineSegment{{0, 0}, {10, 0}});
+    const auto dimension = doc.addEntity(geo::Dimension{});
+    const auto hatch = doc.addEntity(geo::Hatch{{geo::Polyline::makeRectangle({0, 0}, {5, 5})}, {}, 1.0, {}, {}});
+    model::Links onLine;
+    onLine.points[0] = model::Anchor{line, model::AnchorSpot::End, 0, 0, {}, false};
+    onLine.points[2] = model::Anchor{line, model::AnchorSpot::Segment, 3, 7, hatch, true};
+    doc.setLinks(dimension, std::make_shared<const model::Links>(onLine));
+    model::Links around;
+    around.boundary = {line, dimension};
+    around.outlines = true;
+    around.reach = {{0, 0}, {5, 5}};
+    doc.setLinks(hatch, std::make_shared<const model::Links>(around));
+
+    const auto bytes = native::serialize(doc);
+    const auto loaded = native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    CHECK_FALSE(loaded->findEntity(line)->links);
+    REQUIRE(loaded->findEntity(dimension)->links);
+    CHECK(loaded->findEntity(dimension)->links->points == onLine.points);
+    REQUIRE(loaded->findEntity(hatch)->links);
+    CHECK(loaded->findEntity(hatch)->links->boundary == around.boundary);
+    CHECK(loaded->findEntity(hatch)->links->outlines);
+    CHECK(isClose(loaded->findEntity(hatch)->links->reach.max.x, 5.0));
+
+    // Links of a damaged file are left out, the objects are not.
+    const auto odd = native::deserialize(replaceFirst(bytes, "\"spot\": \"end\"", "\"spot\": \"nowhere\""));
+    REQUIRE(odd.has_value());
+    CHECK_FALSE(odd->findEntity(dimension)->links->points[0]);
 }

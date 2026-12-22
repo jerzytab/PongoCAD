@@ -95,7 +95,7 @@ TEST_CASE("An ellipse cuts and bounds other objects", "[core][model][edit]") {
     REQUIRE(extended);
     CHECK(areClose(std::get<LineSegment>(*extended).end, Vec2{5.0, 0.0}));
 
-    CHECK_FALSE(trimGeometry(kEllipse, std::vector<EntityGeometry>{line}, {10.0, 3.0}));
+    CHECK(trimGeometry(kEllipse, std::vector<EntityGeometry>{LineSegment{{0.0, 0.0}, {20.0, 0.0}}}, {10.0, 3.0}));
     CHECK_FALSE(extendGeometry(Text{{0.0, 0.0}, 1.0, Angle{}, "A"}, edges, {0.0, 0.0}));
     CHECK_FALSE(breakGeometry(Point{{0.0, 0.0}}, {0.0, 0.0}, {1.0, 0.0}));
     CHECK_FALSE(offsetGeometry(kEllipse, 1.0, {30.0, 0.0}));

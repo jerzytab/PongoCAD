@@ -49,6 +49,7 @@ add_library(microcad_io_dxf STATIC
     src/AciColors.cpp
     src/DxfAdapter.cpp
     src/DxfAttributes.cpp
+    src/DxfMultileaders.cpp
     src/DxfTables.cpp
     src/DxfText.cpp
 )

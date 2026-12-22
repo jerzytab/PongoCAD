@@ -78,7 +78,8 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                 };
                 return samePoint(lhs.position, rhs.position, eps) && lhs.cells == rhs.cells && lhs.title == rhs.title
                     && isClose(lhs.rotation.radians(), rhs.rotation.radians(), 1e-9) && lhs.align == rhs.align
-                    && isClose(lhs.textHeight, rhs.textHeight, eps) && lhs.style == rhs.style
+                    && isClose(lhs.scale, rhs.scale, eps) && lhs.style == rhs.style
+                    && lhs.header == rhs.header && lhs.merged == rhs.merged
                     && sameSizes(lhs.columns, rhs.columns) && sameSizes(lhs.rows, rhs.rows);
             } else if constexpr (std::is_same_v<T, core::geometry::Leader>) {
                 return std::ranges::equal(lhs.points, rhs.points, [eps](const Vec2& p, const Vec2& q) { return samePoint(p, q, eps); })
@@ -386,19 +387,37 @@ inline Document makeSampleDrawing() {
     leader.rotation = {};
     doc.addEntity(leader);
 
+    core::model::TableStyles tableStyles;
+    tableStyles.styles[0].titleHeight = 6.0;
+    core::geometry::TableStyle parts;
+    parts.name = "Wykaz ąę";
+    parts.textStyle = textStyles.styles[2];
+    parts.borders = core::geometry::TableBorders::Frame;
+    parts.align = core::geometry::TextAlignH::Right;
+    parts.decimals = 1;
+    parts.decimalSeparator = '.';
+    tableStyles.styles.push_back(parts);
+    doc.setTableStyles(tableStyles);
+
     // Tables: a list with a title, and one without, turned.
     auto table = core::geometry::Table::make(3, 3, 25.0, 6.0);
     table.title = true;
     table.columns = {12.5, 40.0, 20.0};
     table.align = core::geometry::TextAlignH::Center;
     table.position = {200.0, 80.0};
-    table.style = doc.currentTextStyle();
+    table.style = tableStyles.styles[0];
     table.cell(0, 0) = "Wykaz części";
     table.cell(1, 1) = "Śruba {M12} 50%%d z łbem sześciokątnym\ni nakrętką";
     table.cell(2, 0) = " 1 ";
     table.cell(2, 2) = std::string(300, 'x') + " ąę"; // longer than one piece of extended data
     doc.addEntity(table, axes, ColorRgb{10, 200, 30});
     table.title = false;
+    table.header = true;
+    table.scale = 1.5;
+    table.align.reset();
+    table.style = parts;
+    table.cell(0, 2) = "=2*1.25";
+    table.merge({1, 0, 2, 2});
     table.rotation = Angle::fromDegrees(30.0);
     table.cell(2, 2).clear();
     doc.addEntity(table);

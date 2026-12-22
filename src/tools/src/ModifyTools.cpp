@@ -5,6 +5,7 @@
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -358,14 +359,16 @@ public:
                     fixed(distance_, 2)
                 ));
             } else {
-                host.prompt("ODSUNIĘCIE Kliknij bezpośrednio w obiekt (linię, okrąg, łuk, prostokąt):");
+                host.prompt("ODSUNIĘCIE Kliknij bezpośrednio w obiekt (linię, łuk, okrąg, polilinię, elipsę, splajn):");
             }
             return;
         }
         if (const auto* entity = host.document().findEntity(*target_)) {
-            if (auto offset = core::model::offsetGeometry(entity->geometry, distance_, point)) {
-                std::vector<AddEntitiesCommand::NewEntitySpec> specs;
-                specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*entity, std::move(*offset)));
+            std::vector<AddEntitiesCommand::NewEntitySpec> specs;
+            for (auto& offset : core::model::offsetObject(entity->geometry, distance_, point)) {
+                specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*entity, std::move(offset)));
+            }
+            if (!specs.empty()) {
                 host.execute(std::make_unique<AddEntitiesCommand>(std::move(specs), "ODSUNIĘCIE"));
             }
         }
@@ -404,8 +407,8 @@ public:
             return out;
         }
         if (const auto* entity = document.findEntity(*target_)) {
-            if (auto offset = core::model::offsetGeometry(entity->geometry, distance_, target)) {
-                out.shapes.push_back(PreviewShape{std::move(*offset), PreviewStyle::Ghost});
+            for (auto& offset : core::model::offsetObject(entity->geometry, distance_, target)) {
+                out.shapes.push_back(PreviewShape{std::move(offset), PreviewStyle::Ghost});
             }
             out.labels.push_back(PreviewLabel{target, 16.0, -24.0, "d = " + fixed(distance_, 2), true});
         }

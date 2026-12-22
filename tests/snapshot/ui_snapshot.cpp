@@ -11,6 +11,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
 #include <microcad/ui/TableDialog.hpp>
+#include <microcad/ui/TableStyleDialog.hpp>
 #include <microcad/ui/LayerManagerDialog.hpp>
 #include <microcad/ui/DimensionStyleDialog.hpp>
 #include <microcad/ui/HatchDialog.hpp>
@@ -345,13 +346,16 @@ int main(int argc, char* argv[]) {
     // Tables: a list of parts, turned one, and the window with its cells.
     microcad::core::model::Document tableDoc;
     microcad::core::commands::UndoStack tableUndo;
-    auto list = geo::Table::make(4, 5, 20, 6);
+    auto list = geo::Table::make(4, 6, 20, 6);
     list.columns = {14, 52, 16, 28};
     list.title = true;
-    list.style = tableDoc.currentTextStyle();
-    const std::vector<std::string> words{"Wykaz części", "", "", "", "Poz.", "Nazwa", "Szt.", "Materiał",
-        "1", "Śruba z łbem sześciokątnym M12×50 ISO 4014", "8", "Stal 8.8", "2", "Podkładka", "16", "Stal", "3", "Blacha\nłącząca", "2", "S235JR"};
+    list.header = true;
+    list.style = tableDoc.currentTableStyle();
+    const std::vector<std::string> words{"Wykaz części", "", "", "", "Poz.", "Nazwa", "Szt.", "Cena",
+        "1", "Śruba z łbem sześciokątnym M12×50 ISO 4014", "8", "4,2", "2", "Podkładka", "16", "0,35", "3", "Blacha\nłącząca", "2", "12,8",
+        "Razem", "", "=SUMA(C3:C5)", "=C3*D3+C4*D4+C5*D5"};
     list.cells = words;
+    list.merge({5, 0, 1, 2});
     const auto pickedTable = tableDoc.addEntity(list);
     auto side = geo::Table::make(2, 3, 18, 7);
     side.position = {125, -45};
@@ -370,9 +374,12 @@ int main(int argc, char* argv[]) {
     panel.showSheet(tableDoc, microcad::tools::describeSelection(tableDoc, std::array{pickedTable}));
     microcad::ui::TableDialog tableDialog{tableDoc, list, microcad::ui::TableDialog::Purpose::Edit};
     tableDialog.show();
+    microcad::ui::TableStyleDialog tableStyles{tableDoc};
+    tableStyles.show();
     settle();
     const bool okTables = tableView.grab().save(out.filePath(QStringLiteral("tables.png")))
         && tableDialog.grab().save(out.filePath(QStringLiteral("table_dialog.png")))
+        && tableStyles.grab().save(out.filePath(QStringLiteral("table_styles.png")))
         && panel.grab().save(out.filePath(QStringLiteral("properties_table.png")));
     std::printf("tables: %s\n", okTables ? "ok" : "FAILED");
 
@@ -749,6 +756,49 @@ int main(int argc, char* argv[]) {
     }
     std::printf("change tools: %s\n", okChange ? "ok" : "FAILED");
 
+    // Dimensions and hatches that follow: the same tools, then ROZCIĄGNIJ of
+    // the right half of the plan and an edit of the window opening.
+    bool okLinked = true;
+    {
+        model::Document doc;
+        microcad::core::commands::UndoStack undo;
+        doc.addEntity(geo::Polyline::makeRectangle({0.0, 0.0}, {100.0, 60.0}));
+        doc.addEntity(geo::LineSegment{{40.0, 0.0}, {40.0, 60.0}});
+        doc.addEntity(geo::Ellipse{{20.0, 30.0}, {12.0, 0.0}, 0.6});
+        doc.addEntity(geo::Circle{{75.0, 30.0}, 12.0});
+        microcad::ui::CanvasWidget view;
+        view.setDocumentAndUndoStack(&doc, &undo);
+        view.resize(900, 600);
+        view.show();
+        settle();
+        const auto type = [&](std::initializer_list<const char*> lines) {
+            for (const char* line : lines) {
+                view.submitToolInput(QString::fromUtf8(line));
+            }
+        };
+        using microcad::tools::ToolKind;
+        view.startDrawTool(ToolKind::Hatch);
+        type({"5,5"});
+        view.cancelActiveTool();
+        view.startDrawTool(ToolKind::DimLinear);
+        type({"0,60", "40,60", "40,72"});
+        view.startDrawTool(ToolKind::DimLinear);
+        type({"0,60", "100,60", "100,84"});
+        view.startDrawTool(ToolKind::DimLinear);
+        type({"40,0", "75,30", "75,-12"});
+        view.startDrawTool(ToolKind::DimDiameter);
+        view.zoomExtents();
+        settle();
+        type({"87,30", "100,45"});
+        okLinked = view.grab().save(out.filePath(QStringLiteral("linked_before.png")));
+        view.startDrawTool(ToolKind::Stretch);
+        type({"30,-5", "110,62", "0,0", "30,0"});
+        view.zoomExtents();
+        settle();
+        okLinked = view.grab().save(out.filePath(QStringLiteral("linked_after.png"))) && okLinked;
+    }
+    std::printf("linked: %s\n", okLinked ? "ok" : "FAILED");
+
     // The block manager and a block opened in the main window.
     bool okEditor = true;
     {
@@ -778,5 +828,5 @@ int main(int argc, char* argv[]) {
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okEditor ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okEditor ? 0 : 1;
 }

@@ -35,8 +35,16 @@ struct EditError {
     const geometry::Vec2& pick
 );
 
-/// EXTEND: lengthens the end of a line, arc or open polyline nearest `pick`
-/// to the first boundary it meets.
+/// ODSUNIĘCIE: the objects at a distance on the side of `sidePoint`. Splines
+/// and ellipses give splines, more than one when the curve falls apart.
+[[nodiscard]] std::vector<EntityGeometry> offsetObject(
+    const EntityGeometry& target,
+    double distance,
+    const geometry::Vec2& sidePoint
+);
+
+/// EXTEND: lengthens the end of a line, arc, open polyline or spline nearest
+/// `pick` to the first boundary it meets. A spline goes on straight.
 [[nodiscard]] std::expected<EntityGeometry, EditError> extendGeometry(
     const EntityGeometry& target,
     std::span<const EntityGeometry> boundaries,
@@ -87,18 +95,20 @@ struct JoinedChain {
     std::vector<std::size_t> sources;
 };
 
-/// JOIN: links lines, arcs and open polylines whose ends meet (within
+/// JOIN: links lines, arcs, open polylines and curves whose ends meet (within
 /// `tolerance`). Collinear lines become one line, arcs of one circle one arc,
-/// anything else a polyline (closed when the chain closes). Inputs that join
-/// nothing are not in the result.
+/// arcs of one ellipse stay one. With another curve among them they become a
+/// spline of the same shape, and otherwise a polyline (closed when the chain
+/// closes). Inputs that join nothing are not in the result.
 [[nodiscard]] std::vector<JoinedChain> joinGeometries(
     std::span<const EntityGeometry> pieces,
     double tolerance = 1e-6
 );
 
-/// FILLET of any two of line, arc and circle. Lines and arcs are trimmed or
-/// extended to the tangent points, keeping the picked side; a circle is left
-/// whole (as in AutoCAD). Radius 0 meets the two at their crossing.
+/// FILLET of any two of line, arc, circle, ellipse and spline. Lines and arcs
+/// are trimmed or extended to the tangent points, keeping the picked side;
+/// splines are only trimmed, and closed curves are left whole (as in AutoCAD).
+/// Radius 0 meets the two at their crossing.
 struct CurveCornerEdit {
     EntityGeometry first;
     EntityGeometry second;

@@ -324,6 +324,106 @@ std::optional<Spline> Spline::throughPoints(std::span<const Vec2> points, bool c
     return out;
 }
 
+Spline Spline::fromLine(const Vec2& start, const Vec2& end) {
+    Spline out;
+    out.degree = 1;
+    out.controls = {start, end};
+    out.knots = {0.0, 0.0, 1.0, 1.0};
+    return out;
+}
+
+Spline Spline::fromEllipse(const Ellipse& ellipse) {
+    // Rational quadratics, a quarter each at most.
+    const double sweep = ellipse.sweepRadians();
+    const int pieces = std::max(1, static_cast<int>(std::ceil(sweep / (0.5 * kPi) - 1e-9)));
+    const double step = sweep / pieces;
+    const double from = ellipse.startParam.radians();
+    const double w = std::cos(0.5 * step);
+    const auto at = [&](double t) { return ellipse.pointAt(Angle::fromRadians(from + t)); };
+    Spline out;
+    out.degree = 2;
+    out.closed = ellipse.isFull();
+    out.controls = {at(0.0)};
+    out.weights = {1.0};
+    out.knots.assign(3, 0.0);
+    for (int i = 0; i < pieces; ++i) {
+        out.controls.push_back(ellipse.center + (at((i + 0.5) * step) - ellipse.center) / w);
+        out.controls.push_back(i + 1 == pieces && out.closed ? out.controls.front() : at((i + 1) * step));
+        out.weights.push_back(w);
+        out.weights.push_back(1.0);
+        out.knots.insert(out.knots.end(), i + 1 == pieces ? 3 : 2, (i + 1) * step);
+    }
+    return out;
+}
+
+Spline Spline::reversed() const {
+    Spline out = *this;
+    std::ranges::reverse(out.controls);
+    std::ranges::reverse(out.weights);
+    std::ranges::reverse(out.fitPoints);
+    std::ranges::reverse(out.knots);
+    const double sum = knots.front() + knots.back();
+    for (auto& k : out.knots) {
+        k = sum - k;
+    }
+    return out;
+}
+
+std::optional<Spline> Spline::chained(std::span<const Spline> pieces) {
+    if (pieces.empty()) {
+        return std::nullopt;
+    }
+    const int top = std::ranges::max(pieces, {}, &Spline::degree).degree;
+    const bool weighted = std::ranges::any_of(pieces, [](const Spline& s) { return !s.weights.empty(); });
+    std::optional<Spline> out;
+    const auto add = [&](Spline piece) {
+        if (weighted && piece.weights.empty()) {
+            piece.weights.assign(piece.controls.size(), 1.0);
+        }
+        out = out ? joined(std::move(*out), piece) : std::move(piece);
+    };
+    for (const auto& piece : pieces) {
+        if (piece.degree == top) {
+            if (auto whole = piece.part(piece.startParam(), piece.endParam())) { // with its ends clamped
+                add(std::move(*whole));
+            }
+            continue;
+        }
+        // The degree goes up one Bezier curve at a time.
+        const auto params = sampleParams(piece, 1);
+        for (std::size_t i = 0; i + 1 < params.size(); ++i) {
+            const auto bezier = piece.part(params[i], params[i + 1]);
+            if (!bezier) {
+                continue;
+            }
+            std::vector<Weighted> net;
+            for (std::size_t j = 0; j < bezier->controls.size(); ++j) {
+                net.push_back(weightedControl(*bezier, j));
+            }
+            for (int p = piece.degree; p < top; ++p) {
+                auto next = net;
+                next.push_back(net.back());
+                for (std::size_t j = 1; j < net.size(); ++j) {
+                    next[j] = mix(net[j], net[j - 1], static_cast<double>(j) / (p + 1));
+                }
+                net = std::move(next);
+            }
+            Spline raised;
+            raised.degree = top;
+            for (const auto& c : net) {
+                raised.controls.push_back(c.p / c.w);
+                if (weighted) {
+                    raised.weights.push_back(c.w);
+                }
+            }
+            raised.knots.assign(net.size(), params[i]);
+            raised.knots.insert(raised.knots.end(), net.size(), params[i + 1]);
+            add(std::move(raised));
+        }
+    }
+    return out;
+}
+
 std::optional<Spline> Spline::fromControls(std::span<const Vec2> points, bool closed) {
     Spline out;
     out.closed = closed;

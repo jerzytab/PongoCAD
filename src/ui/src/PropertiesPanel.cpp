@@ -217,6 +217,7 @@ QWidget* PropertiesPanel::makeEditor(
             return combo;
         }
         case tools::PropertyKind::TextStyle:
+        case tools::PropertyKind::TableStyle:
         case tools::PropertyKind::DimensionStyle: {
             auto* combo = new QComboBox{parent};
             combo->setObjectName(name);
@@ -227,6 +228,8 @@ QWidget* PropertiesPanel::makeEditor(
             };
             if (row.kind == tools::PropertyKind::TextStyle) {
                 addNames(document.textStyles().styles);
+            } else if (row.kind == tools::PropertyKind::TableStyle) {
+                addNames(document.tableStyles().styles);
             } else {
                 addNames(document.dimensionStyles().styles);
             }

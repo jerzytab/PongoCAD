@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Associations.hpp>
 
 #include <QByteArray>
 #include <QFile>
@@ -18,6 +19,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <type_traits>
 #include <utility>
@@ -64,6 +66,7 @@ constexpr std::array kAlignH{"left", "center", "right"};
 constexpr std::array kAlignV{"baseline", "bottom", "middle", "top"};
 constexpr std::array kDimensionKinds{"linear", "aligned", "radius", "diameter", "angular"};
 constexpr std::array kDimensionArrows{"closed_filled", "oblique"};
+constexpr std::array kTableBorders{"all", "frame", "none"};
 
 QJsonArray verticesArray(const geo::Polyline& polyline) {
     QJsonArray vertices;
@@ -207,7 +210,13 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 std::ranges::for_each(g.rows, [&](double size) { rows.append(size); });
                 QJsonArray cells;
                 std::ranges::for_each(g.cells, [&](const std::string& cell) { cells.append(qstr(cell)); });
-                return QJsonObject{
+                QJsonArray merged;
+                std::ranges::for_each(g.merged, [&](const geo::CellBlock& b) {
+                    merged.append(QJsonArray{
+                        static_cast<int>(b.row), static_cast<int>(b.column), static_cast<int>(b.rows), static_cast<int>(b.columns)
+                    });
+                });
+                QJsonObject object{
                     {"type", "table"},
                     {"position", point(g.position)},
                     {"rotation_rad", g.rotation.radians()},
@@ -215,10 +224,15 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"rows", rows},
                     {"cells", cells},
                     {"title", g.title},
-                    {"align_h", QLatin1String{kAlignH[static_cast<std::size_t>(g.align)]}},
-                    {"text_height", g.textHeight},
+                    {"header", g.header},
+                    {"merged", merged},
+                    {"scale", g.scale},
                     {"style", qstr(g.style.name)},
                 };
+                if (g.align) {
+                    object[QLatin1String{"align_h"}] = QLatin1String{kAlignH[static_cast<std::size_t>(*g.align)]};
+                }
+                return object;
             } else if constexpr (std::is_same_v<T, model::SheetView>) {
                 return QJsonObject{
                     {"type", "sheet_view"},
@@ -295,6 +309,46 @@ void insertLineStyle(
     }
 }
 
+/// In the order of model::AnchorSpot.
+constexpr std::array kSpots{"start", "end", "middle", "center", "vertex", "side", "quadrant", "place", "part", "crossing", "segment"};
+
+QJsonObject linksObject(const model::Links& links) {
+    QJsonObject object;
+    if (std::ranges::any_of(links.points, [](const auto& a) { return a.has_value(); })) {
+        QJsonArray points;
+        for (const auto& anchor : links.points) {
+            if (!anchor) {
+                points.append(QJsonValue{});
+                continue;
+            }
+            QJsonObject item{
+                {"object", idValue(anchor->object.value)},
+                {"spot", QLatin1String{kSpots[static_cast<std::size_t>(anchor->spot)]}},
+                {"index", static_cast<double>(anchor->index)},
+                {"count", static_cast<double>(anchor->count)},
+            };
+            if (anchor->other.isValid()) {
+                item.insert("other", idValue(anchor->other.value));
+            }
+            if (anchor->backwards) {
+                item.insert("backwards", true);
+            }
+            points.append(item);
+        }
+        object.insert("points", points);
+    }
+    if (!links.boundary.empty()) {
+        QJsonArray boundary;
+        for (const auto id : links.boundary) {
+            boundary.append(idValue(id.value));
+        }
+        object.insert("boundary", boundary);
+        object.insert("outlines", links.outlines);
+        object.insert("reach", QJsonArray{links.reach.min.x, links.reach.min.y, links.reach.max.x, links.reach.max.y});
+    }
+    return object;
+}
+
 QJsonObject entityObject(const model::Document& document, const model::Entity& entity) {
     QJsonObject object = geometryObject(entity.geometry);
     object.insert("id", idValue(entity.id.value));
@@ -303,6 +357,9 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
     insertLineStyle(object, document, entity.linetype, entity.lineweight);
     if (!geo::isClose(entity.linetypeScale, 1.0)) {
         object.insert("linetype_scale", entity.linetypeScale);
+    }
+    if (entity.links) {
+        object.insert("links", linksObject(*entity.links));
     }
     if (!entity.space.isModel()) {
         object.insert("space", idValue(entity.space.value));
@@ -346,6 +403,21 @@ QJsonObject textStyleObject(const geo::TextStyle& s) {
         {"fixed_height", s.fixedHeight},
         {"width_factor", s.widthFactor},
         {"oblique_rad", s.oblique.radians()},
+    };
+}
+
+QJsonObject tableStyleObject(const geo::TableStyle& s) {
+    return {
+        {"name", qstr(s.name)},
+        {"text_style", qstr(s.textStyle.name)},
+        {"title_height", s.titleHeight},
+        {"header_height", s.headerHeight},
+        {"data_height", s.dataHeight},
+        {"margin", s.margin},
+        {"align_h", QLatin1String{kAlignH[static_cast<std::size_t>(s.align)]}},
+        {"borders", QLatin1String{kTableBorders[static_cast<std::size_t>(s.borders)]}},
+        {"decimals", s.decimals},
+        {"decimal_separator", QString{QLatin1Char{s.decimalSeparator}}},
     };
 }
 
@@ -855,23 +927,108 @@ Result<geo::Dimension> readDimension(const QJsonObject& object, const model::Doc
     return d;
 }
 
+Result<geo::TableStyle> readTableStyle(const QJsonObject& object, const model::Document& document, const QString& where) {
+    geo::TableStyle style;
+    style.name = object.value(QLatin1String{"name"}).toString().toStdString();
+    if (style.name.empty()) {
+        return fail(QStringLiteral("%1: styl tabeli musi mieć nazwę").arg(where));
+    }
+    for (const auto& [key, target] : {
+             std::pair{"title_height", &style.titleHeight}, std::pair{"header_height", &style.headerHeight},
+             std::pair{"data_height", &style.dataHeight}, std::pair{"margin", &style.margin},
+         }) {
+        auto value = number(object, key, where);
+        if (!value) return std::unexpected{value.error()};
+        if (*value < 0.0 || (target != &style.margin && *value <= 0.0)) {
+            return fail(QStringLiteral("%1: niedozwolona wartość pola \"%2\"").arg(where, QLatin1String{key}));
+        }
+        *target = *value;
+    }
+    auto textStyle = readTextStyleName(object, "text_style", document, where);
+    auto align = oneOf(object, "align_h", kAlignH, where);
+    auto borders = oneOf(object, "borders", kTableBorders, where);
+    auto decimals = number(object, "decimals", where);
+    if (!textStyle) return std::unexpected{textStyle.error()};
+    if (!align) return std::unexpected{align.error()};
+    if (!borders) return std::unexpected{borders.error()};
+    if (!decimals) return std::unexpected{decimals.error()};
+    style.textStyle = std::move(*textStyle);
+    style.align = static_cast<geo::TextAlignH>(*align);
+    style.borders = static_cast<geo::TableBorders>(*borders);
+    style.decimals = static_cast<int>(std::clamp(*decimals, 0.0, 8.0));
+    style.decimalSeparator = object.value(QLatin1String{"decimal_separator"}).toString() == QStringLiteral(".") ? '.' : ',';
+    return style;
+}
+
+/// Files older than schema 13 have no table styles: the document keeps Standard.
+Result<void> readTableStyles(const QJsonObject& root, model::Document& document) {
+    const auto list = root.value(QLatin1String{"table_styles"}).toArray();
+    if (list.isEmpty()) {
+        return {};
+    }
+    model::TableStyles table;
+    table.styles.clear();
+    const auto active = root.value(QLatin1String{"active_table_style"}).toString().toStdString();
+    for (qsizetype i = 0; i < list.size(); ++i) {
+        auto style = readTableStyle(list[i].toObject(), document, QStringLiteral("table_styles[%1]").arg(i));
+        if (!style) return std::unexpected{style.error()};
+        if (style->name == active) {
+            table.current = table.styles.size();
+        }
+        table.styles.push_back(std::move(*style));
+    }
+    document.setTableStyles(std::move(table));
+    return {};
+}
+
+/// The style and what goes with it. Until schema 12 a table had a text style
+/// and one height for all its texts.
+Result<void> readTableLook(const QJsonObject& object, const model::Document& document, const QString& where, geo::Table& table) {
+    if (object.contains(QLatin1String{"text_height"})) {
+        auto height = number(object, "text_height", where);
+        auto align = oneOf(object, "align_h", kAlignH, where);
+        auto style = readTextStyleName(object, "style", document, where);
+        if (!height) return std::unexpected{height.error()};
+        if (!align) return std::unexpected{align.error()};
+        if (!style) return std::unexpected{style.error()};
+        table.style.name = "Tabela " + style->name;
+        table.style.textStyle = std::move(*style);
+        table.style.titleHeight = table.style.dataHeight;
+        table.scale = *height / table.style.dataHeight;
+        table.align = static_cast<geo::TextAlignH>(*align);
+        return {};
+    }
+    auto scale = number(object, "scale", where);
+    if (!scale) return std::unexpected{scale.error()};
+    table.scale = *scale;
+    if (object.contains(QLatin1String{"align_h"})) {
+        auto align = oneOf(object, "align_h", kAlignH, where);
+        if (!align) return std::unexpected{align.error()};
+        table.align = static_cast<geo::TextAlignH>(*align);
+    }
+    const QString name = object.value(QLatin1String{"style"}).toString();
+    const auto* style = document.findTableStyle(name.toStdString());
+    if (style == nullptr) {
+        return fail(QStringLiteral("%1: nieznany styl tabeli \"%2\"").arg(where, name));
+    }
+    table.style = *style;
+    table.header = object.value(QLatin1String{"header"}).toBool();
+    for (const auto& item : object.value(QLatin1String{"merged"}).toArray()) {
+        const auto numbers = item.toArray();
+        const auto at = [&](qsizetype i) { return static_cast<std::size_t>(std::max(numbers.at(i).toInt(), 0)); };
+        table.merged.push_back({at(0), at(1), at(2), at(3)});
+    }
+    return {};
+}
+
 Result<geo::Table> readTable(const QJsonObject& object, const model::Document& document, const QString& where) {
     auto position = readPoint(object, "position", where);
     auto rotation = number(object, "rotation_rad", where);
-    auto height = number(object, "text_height", where);
-    auto align = oneOf(object, "align_h", kAlignH, where);
-    auto style = readTextStyleName(object, "style", document, where);
     if (!position) return std::unexpected{position.error()};
     if (!rotation) return std::unexpected{rotation.error()};
-    if (!height) return std::unexpected{height.error()};
-    if (!align) return std::unexpected{align.error()};
-    if (!style) return std::unexpected{style.error()};
     geo::Table table;
     table.position = *position;
     table.rotation = geo::Angle::fromRadians(*rotation);
-    table.textHeight = *height;
-    table.align = static_cast<geo::TextAlignH>(*align);
-    table.style = std::move(*style);
     table.title = object.value(QLatin1String{"title"}).toBool();
     for (const auto& size : object.value(QLatin1String{"columns"}).toArray()) {
         table.columns.push_back(size.toDouble());
@@ -881,6 +1038,9 @@ Result<geo::Table> readTable(const QJsonObject& object, const model::Document& d
     }
     for (const auto& cell : object.value(QLatin1String{"cells"}).toArray()) {
         table.cells.push_back(cell.toString().toStdString());
+    }
+    if (auto look = readTableLook(object, document, where, table); !look) {
+        return std::unexpected{look.error()};
     }
     if (!table.isValid()) {
         return fail(QStringLiteral("%1: niepoprawne wymiary lub komórki tabeli").arg(where));
@@ -1144,6 +1304,47 @@ Result<model::EntityGeometry> readGeometry(
     return fail(QStringLiteral("%1: nieznany typ obiektu \"%2\"").arg(where, type));
 }
 
+/// Null for anything odd: links only say what follows what, so a drawing is
+/// complete without them.
+std::shared_ptr<const model::Links> readLinks(const QJsonObject& object) {
+    const auto count = [](const QJsonValue& value) {
+        const double number = value.toDouble();
+        return number >= 1.0 && number < 9e15 ? static_cast<std::uint64_t>(number) : std::uint64_t{0};
+    };
+    auto links = std::make_shared<model::Links>();
+    bool any = false;
+    const auto points = object.value(QLatin1String{"points"}).toArray();
+    for (std::size_t i = 0; i < links->points.size(); ++i) {
+        const auto item = points.at(static_cast<qsizetype>(i)).toObject();
+        const auto spot = std::ranges::find(kSpots, item.value(QLatin1String{"spot"}).toString(), [](const char* name) {
+            return QString::fromLatin1(name);
+        });
+        const model::EntityId target{count(item.value(QLatin1String{"object"}))};
+        if (spot == kSpots.end() || !target.isValid()) {
+            continue;
+        }
+        links->points[i] = model::Anchor{
+            target, static_cast<model::AnchorSpot>(spot - kSpots.begin()),
+            static_cast<std::size_t>(count(item.value(QLatin1String{"index"}))),
+            static_cast<std::size_t>(count(item.value(QLatin1String{"count"}))),
+            model::EntityId{count(item.value(QLatin1String{"other"}))}, item.value(QLatin1String{"backwards"}).toBool()
+        };
+        any = true;
+    }
+    for (const auto& id : object.value(QLatin1String{"boundary"}).toArray()) {
+        if (const auto value = count(id); value != 0) {
+            links->boundary.push_back(model::EntityId{value});
+            any = true;
+        }
+    }
+    std::ranges::sort(links->boundary);
+    links->outlines = object.value(QLatin1String{"outlines"}).toBool();
+    if (const auto box = object.value(QLatin1String{"reach"}).toArray(); box.size() == 4) {
+        links->reach = {{box[0].toDouble(), box[1].toDouble()}, {box[2].toDouble(), box[3].toDouble()}};
+    }
+    return any ? links : nullptr;
+}
+
 Result<model::Entity> readEntity(const QJsonObject& object, const model::Document& document, const QString& where) {
     auto style = readLineStyle(object, document, {}, where);
     auto scale = readLinetypeScale(object, where);
@@ -1170,6 +1371,9 @@ Result<model::Entity> readEntity(const QJsonObject& object, const model::Documen
         auto space = id(object, "space", where);
         if (!space) return std::unexpected{space.error()};
         entity.space = model::SpaceId{*space};
+    }
+    if (model::canBeLinked(entity.geometry) && object.contains(QLatin1String{"links"})) {
+        entity.links = readLinks(object.value(QLatin1String{"links"}).toObject());
     }
     return entity;
 }
@@ -1244,6 +1448,9 @@ Result<model::Document> readDocument(const QJsonObject& root) {
         return std::unexpected{linetypes.error()};
     }
     if (auto styles = readTextStyles(root, document); !styles) { // dimension styles name them
+        return std::unexpected{styles.error()};
+    }
+    if (auto styles = readTableStyles(root, document); !styles) {
         return std::unexpected{styles.error()};
     }
     if (auto styles = readDimensionStyles(root, document); !styles) {
@@ -1374,6 +1581,10 @@ std::string serialize(const model::Document& document) {
     for (const auto& style : document.dimensionStyles().styles) {
         dimensionStyles.append(dimensionStyleObject(style));
     }
+    QJsonArray tableStyles;
+    for (const auto& style : document.tableStyles().styles) {
+        tableStyles.append(tableStyleObject(style));
+    }
     const auto& settings = document.lineSettings();
     QJsonObject active{{"color", color(document.activeColor())}};
     insertLineStyle(active, document, settings.linetype, settings.lineweight);
@@ -1390,6 +1601,8 @@ std::string serialize(const model::Document& document) {
         {"active_text_style", qstr(document.currentTextStyle().name)},
         {"dimension_styles", dimensionStyles},
         {"active_dimension_style", qstr(document.currentDimensionStyle().name)},
+        {"table_styles", tableStyles},
+        {"active_table_style", qstr(document.currentTableStyle().name)},
         {"layers", layers},
         {"blocks", blocks},
         {"layouts", layouts},

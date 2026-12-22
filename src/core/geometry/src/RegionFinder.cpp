@@ -363,20 +363,31 @@ const RegionFinder::Face* RegionFinder::faceAt(const Vec2& point, std::optional<
     return best;
 }
 
-std::optional<std::vector<Polyline>> RegionFinder::regionAt(const Vec2& point) const {
-    const Face* outer = faceAt(point);
-    if (outer == nullptr) {
-        return std::nullopt;
-    }
-    std::vector<Polyline> loops{outer->outline};
+std::vector<Polyline> RegionFinder::withIslands(const Face& outer) const {
+    std::vector<Polyline> loops{outer.outline};
     for (const auto& face : faces_) {
         // Groups do not touch, so one vertex tells where the whole one is.
-        if (face.area < 0.0 && face.group != outer->group && outer->box.containsBox(face.box)
-            && faceAt(face.outline.vertices.front().position, face.group) == outer) {
+        if (face.area < 0.0 && face.group != outer.group && outer.box.containsBox(face.box)
+            && faceAt(face.outline.vertices.front().position, face.group) == &outer) {
             loops.push_back(face.outline);
         }
     }
     return loops;
+}
+
+std::optional<std::vector<Polyline>> RegionFinder::regionAt(const Vec2& point) const {
+    const Face* outer = faceAt(point);
+    return outer != nullptr ? std::optional{withIslands(*outer)} : std::nullopt;
+}
+
+std::vector<std::vector<Polyline>> RegionFinder::areas() const {
+    std::vector<std::vector<Polyline>> out;
+    for (const auto& face : faces_) {
+        if (face.area > 0.0) {
+            out.push_back(withIslands(face));
+        }
+    }
+    return out;
 }
 
 std::vector<Polyline> RegionFinder::outlines() const {

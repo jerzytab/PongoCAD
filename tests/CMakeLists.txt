@@ -9,6 +9,8 @@ add_executable(microcad_tests
     core/model/test_dimension_model.cpp
     core/model/test_leader.cpp
     core/model/test_table.cpp
+    core/model/test_associations.cpp
+    core/model/test_curve_editing.cpp
     core/model/test_hatch_model.cpp
     core/model/test_spline_model.cpp
     core/model/test_stretch.cpp
@@ -88,7 +90,9 @@ if(TARGET MicroCAD::ui)
     if(TARGET microcad_app)
         add_dependencies(microcad_ui_tests microcad_app)
     endif()
-    catch_discover_tests(microcad_ui_tests DISCOVERY_MODE PRE_TEST)
+    # There is one system clipboard for all of them.
+    catch_discover_tests(microcad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "[clipboard]" PROPERTIES RESOURCE_LOCK clipboard)
+    catch_discover_tests(microcad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "~[clipboard]")
 
     # Rendering benchmarks; run manually from a Release build.
     add_executable(microcad_ui_benchmarks

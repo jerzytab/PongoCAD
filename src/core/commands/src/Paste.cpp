@@ -1,5 +1,7 @@
 #include <microcad/core/commands/Paste.hpp>
 
+#include <microcad/core/model/Associations.hpp>
+
 #include <algorithm>
 #include <map>
 #include <utility>
@@ -81,9 +83,12 @@ private:
 
 model::EntityId addMatched(TableMatcher& tables, model::Document& to, model::Entity entity) {
     tables.match(entity);
-    return to.addEntity(
+    auto links = std::move(entity.links);
+    const auto id = to.addEntity(
         std::move(entity.geometry), entity.layerId, entity.color, entity.linetype, entity.lineweight, entity.linetypeScale
     );
+    to.setLinks(id, std::move(links)); // until relinkCopies()
+    return id;
 }
 
 /// No layers but "0": the default ones of a new drawing would win over those
@@ -100,15 +105,18 @@ model::Document copyOfObjects(const model::Document& source, std::span<const mod
     auto result = emptyDrawing();
     result.setTextStyles(source.textStyles());
     result.setDimensionStyles(source.dimensionStyles());
+    result.setTableStyles(source.tableStyles());
     std::vector<model::EntityId> ordered{ids.begin(), ids.end()};
     std::ranges::sort(ordered); // draw order
+    std::vector<model::EntityId> copies;
     TableMatcher tables{source, result};
     for (const auto id : ordered) {
         const auto* entity = source.findEntity(id);
         if (entity != nullptr && !std::holds_alternative<model::SheetView>(entity->geometry)) {
-            addMatched(tables, result, *entity);
+            copies.push_back(addMatched(tables, result, *entity));
         }
     }
+    model::relinkCopies(result, copies);
     return result;
 }
 
@@ -148,6 +156,7 @@ void PasteCommand::execute(model::Document& document) {
     layersBefore_ = document.layers();
     textStylesBefore_ = document.textStyles();
     dimensionStylesBefore_ = document.dimensionStyles();
+    tableStylesBefore_ = document.tableStyles();
     blocksBefore_ = document.blocks();
 
     TableMatcher tables{*objects_, document};
@@ -162,6 +171,14 @@ void PasteCommand::execute(model::Document& document) {
             added_.push_back(*added);
         }
     }
+    std::vector<model::EntityId> ids;
+    for (const auto& entity : added_) {
+        ids.push_back(entity.id);
+    }
+    model::relinkCopies(document, ids);
+    for (auto& entity : added_) {
+        entity.links = document.findEntity(entity.id)->links;
+    }
     layersAfter_ = document.layers();
 }
 
@@ -174,6 +191,9 @@ void PasteCommand::undo(model::Document& document) {
     document.removeEntities(ids);
     if (document.blocks().size() != blocksBefore_.size()) {
         document.setBlocks(blocksBefore_);
+    }
+    if (document.tableStyles() != tableStylesBefore_) {
+        document.setTableStyles(tableStylesBefore_);
     }
     if (document.dimensionStyles() != dimensionStylesBefore_) {
         document.setDimensionStyles(dimensionStylesBefore_);

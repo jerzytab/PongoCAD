@@ -1,5 +1,7 @@
 #include "../document_compare.hpp"
 
+#include <microcad/core/model/Associations.hpp>
+#include <microcad/core/model/HatchBoundary.hpp>
 #include <microcad/io/dxf/DxfFactory.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -720,17 +722,60 @@ TEST_CASE("Tables of AutoCAD are read, others keep their picture", "[io][dxf][ta
     CHECK(samePoint(table.position, {100.0, 50.0}, 1e-9));
     CHECK(isClose(table.rotation.degrees(), 90.0));
     CHECK(table.title);
-    CHECK(table.align == geo::TextAlignH::Center);
-    CHECK(isClose(table.textHeight, 2.5));
+    CHECK(table.style.align == geo::TextAlignH::Center);
+    CHECK(read.document.findTableStyle(table.style.name) != nullptr);
+    CHECK(isClose(table.textHeight(), 2.5));
     CHECK(table.columns == std::vector{20.0, 30.0});
     CHECK(table.cells == std::vector<std::string>{"Tytuł", "", "Poz.", "12.50"});
     CHECK(read.document.blocks().empty());
 
-    // The picture says something else, or cells are merged: it stays an insert.
+    // The picture says something else, or the merged cells make no sense.
     for (const auto& other : {fileWith("inne", "1"), fileWith("12.50", "2")}) {
         CHECK(std::holds_alternative<microcad::core::model::Insert>(other.document.entities()[0].geometry));
         CHECK(other.document.blocks().size() == 1);
     }
+}
+
+TEST_CASE("Tables of any size come back from DXF", "[io][dxf][table]") {
+    namespace geo = microcad::core::geometry;
+    microcad::core::model::Document doc;
+    auto table = geo::Table::make(12, 300, 30.0, 6.0);
+    for (std::size_t i = 0; i < table.cells.size(); ++i) {
+        table.cells[i] = std::format("Pozycja nr {} żółć", i);
+    }
+    table.cell(299, 11) = "=SUMA(A1:A2;2)";
+    table.merge({10, 3, 2, 4});
+    doc.addEntity(table);
+    auto blank = geo::Table::make(20, 500, 30.0, 6.0); // hardly any text, no lines
+    blank.style.name = "Bez linii";
+    blank.style.borders = geo::TableBorders::None;
+    blank.cell(250, 3) = "x";
+    doc.addEntity(blank);
+    const auto path = std::filesystem::temp_directory_path() / std::format("microcad_test_table_{}.dxf", std::random_device{}());
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    // No object may carry more than 16 kB.
+    std::ifstream in{path, std::ios::binary};
+    std::size_t carried = 0;
+    std::size_t most = 0;
+    for (std::string code, value; std::getline(in, code) && std::getline(in, value);) {
+        const int number = std::stoi(code);
+        carried = number == 0 ? 0 : number >= 1000 ? carried + value.size() + 3 : carried;
+        most = std::max(most, carried);
+    }
+    in.close();
+    CHECK(most > 10'000);
+    CHECK(most <= 16'383);
+    const auto again = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(again.has_value());
+    REQUIRE(again->document.entityCount() == 2);
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto* read = std::get_if<geo::Table>(&again->document.entities()[i].geometry);
+        REQUIRE(read != nullptr);
+        CHECK(read->cells == (i == 0 ? table : blank).cells);
+        CHECK(read->merged == (i == 0 ? table : blank).merged);
+    }
+    CHECK(again->document.blocks().empty());
 }
 
 TEST_CASE("A table goes out as an insert of its picture", "[io][dxf][table]") {
@@ -759,4 +804,40 @@ TEST_CASE("A table goes out as an insert of its picture", "[io][dxf][table]") {
     std::filesystem::remove(path);
     REQUIRE(changed.has_value());
     CHECK(std::holds_alternative<microcad::core::model::Insert>(changed->document.entities()[0].geometry));
+}
+
+TEST_CASE("Dimensions and hatches still follow after DXF", "[io][dxf][links]") {
+    namespace model = microcad::core::model;
+    namespace geo = microcad::core::geometry;
+    model::Document doc;
+    const auto add = [&](model::EntityGeometry g) {
+        const auto id = doc.addEntity(std::move(g));
+        doc.setLinks(id, model::linksOf(doc, *doc.findEntity(id)));
+    };
+    add(Circle{{5, 3}, 1});
+    add(Polyline::makeRectangle({0, 0}, {10, 6}));
+    geo::Dimension d;
+    d.first = {0, 6};
+    d.second = {10, 6};
+    d.linePoint = {10, 9};
+    add(d);
+    geo::Hatch hatch;
+    hatch.loops = {Polyline::makeRectangle({0, 0}, {10, 6}), *model::boundaryCurve(Circle{{5, 3}, 1})};
+    hatch.pattern = *geo::findHatchPattern("ANSI31");
+    add(hatch);
+    doc.addEntity(d); // on the same corners, but free
+    REQUIRE(doc.entities()[3].links);
+
+    const auto path = tempPath(u8"links.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    auto result = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(result.has_value());
+    const auto& back = result->document.entities();
+    REQUIRE(back.size() == 5);
+    REQUIRE(back[2].links);
+    CHECK(back[2].links->points[0]->object == back[1].id);
+    REQUIRE(back[3].links);
+    CHECK(back[3].links->boundary == std::vector{back[0].id, back[1].id});
+    CHECK_FALSE(back[4].links);
 }

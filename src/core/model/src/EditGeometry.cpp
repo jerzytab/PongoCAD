@@ -7,8 +7,11 @@
 #include <microcad/core/model/Block.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <functional>
+#include <iterator>
 #include <limits>
 #include <utility>
 #include <type_traits>
@@ -99,8 +102,7 @@ struct Segment {
     }
 };
 
-// Ellipses only ever cut or bound other objects; they have no Path. Neither
-// have splines, which are cut by parameter instead.
+// Ellipses and splines have no Path: they are cut by parameter instead.
 using Primitive = std::variant<geo::LineSegment, geo::Arc, geo::Circle, geo::Ellipse, geo::Spline>;
 
 Primitive primitiveOf(const Segment& seg) {
@@ -230,7 +232,7 @@ Shape shapeOf(const EntityGeometry& geometry) {
                 }
                 return shape;
             },
-            // Not edited piece by piece (yet): no path.
+            // Cut by parameter, or not at all: no path.
             [](const geo::Point&) { return Shape{}; },
             [](const geo::Ellipse&) { return Shape{}; },
             [](const geo::Text&) { return Shape{}; },
@@ -531,6 +533,44 @@ std::vector<EntityGeometry> piecesOf(const geo::Spline& spline, const std::vecto
     return out;
 }
 
+// So are ellipses, over the angle they take.
+
+double fractionAt(const geo::Ellipse& ellipse, const Vec2& p) {
+    const Angle at = ellipse.paramTowards(ellipse.closestPoint(p));
+    const double sweep = ellipse.sweepRadians();
+    const double turn = geo::ccwSweepRadians(ellipse.startParam, at);
+    if (ellipse.isFull()) {
+        return turn >= sweep - kParamEps ? 0.0 : turn / sweep;
+    }
+    // Rounding may put an end of an arc just outside of it.
+    return turn <= sweep ? turn / sweep : turn - sweep <= geo::kTwoPi - turn ? 1.0 : 0.0;
+}
+
+std::vector<double> cutParams(const geo::Ellipse& ellipse, std::span<const EntityGeometry> cutters) {
+    std::vector<double> params;
+    for (const auto& cutter : primitivesOf(cutters)) {
+        for (const auto& hit : intersect(ellipse, cutter)) {
+            params.push_back(fractionAt(ellipse, hit));
+        }
+    }
+    return tidied(std::move(params));
+}
+
+std::vector<EntityGeometry> piecesOf(const geo::Ellipse& ellipse, const std::vector<Stretch>& stretches) {
+    const double sweep = ellipse.sweepRadians();
+    std::vector<EntityGeometry> out;
+    for (const auto& [from, to] : stretches) {
+        const double part = to > from ? to - from : 1.0 + to - from;
+        if (part * sweep * ellipse.minorRadius() > kLengthEps) {
+            auto piece = ellipse;
+            piece.startParam = (ellipse.startParam + Angle::fromRadians(from * sweep)).normalizedTwoPi();
+            piece.endParam = (ellipse.startParam + Angle::fromRadians(to * sweep)).normalizedTwoPi();
+            out.emplace_back(piece);
+        }
+    }
+    return out;
+}
+
 std::vector<EntityGeometry> piecesOf(const Shape& shape, const std::vector<Stretch>& stretches) {
     std::vector<EntityGeometry> out;
     for (const auto& [from, to] : stretches) {
@@ -571,6 +611,10 @@ std::expected<std::vector<EntityGeometry>, EditError> trimGeometry(
         return stretchesAfterTrim(1.0, spline->closed, cutParams(*spline, cutters), fractionAt(*spline, pick))
             .transform([&](const auto& left) { return piecesOf(*spline, left); });
     }
+    if (const auto* ellipse = std::get_if<geo::Ellipse>(&target)) {
+        return stretchesAfterTrim(1.0, ellipse->isFull(), cutParams(*ellipse, cutters), fractionAt(*ellipse, pick))
+            .transform([&](const auto& left) { return piecesOf(*ellipse, left); });
+    }
     const Shape shape = shapeOf(target);
     const Path& path = shape.path;
     if (path.segments.empty()) {
@@ -580,13 +624,103 @@ std::expected<std::vector<EntityGeometry>, EditError> trimGeometry(
         .transform([&](const auto& left) { return piecesOf(shape, left); });
 }
 
+// --- OFFSET -----------------------------------------------------------------
+
+std::vector<EntityGeometry> offsetObject(const EntityGeometry& target, double distance, const Vec2& sidePoint) {
+    std::optional<geo::Spline> curve;
+    if (const auto* spline = std::get_if<geo::Spline>(&target)) {
+        curve = *spline;
+    } else if (const auto* ellipse = std::get_if<geo::Ellipse>(&target)) {
+        curve = geo::Spline::fromEllipse(*ellipse);
+    }
+    std::vector<EntityGeometry> out;
+    if (!curve) {
+        if (auto single = offsetGeometry(target, distance, sidePoint)) {
+            out.push_back(std::move(*single));
+        }
+        return out;
+    }
+    const double at = curve->closestParam(sidePoint);
+    const bool left = curve->tangentAt(at).cross(sidePoint - curve->pointAt(at)) >= 0.0;
+    for (auto& parallel : curve->offset(left ? std::abs(distance) : -std::abs(distance))) {
+        out.emplace_back(std::move(parallel));
+    }
+    return out;
+}
+
 // --- EXTEND -----------------------------------------------------------------
+
+namespace {
+
+/// A spline goes on along the tangent at its end.
+std::expected<EntityGeometry, EditError> extendSpline(
+    const geo::Spline& spline, std::span<const EntityGeometry> boundaries, bool atStart
+) {
+    const Vec2 end = atStart ? spline.startPoint() : spline.endPoint();
+    const Vec2 slope = spline.tangentAt(atStart ? spline.startParam() : spline.endParam()).normalized();
+    const Segment last{end - (atStart ? -slope : slope), end, 0.0};
+    std::optional<double> best;
+    for (const auto& prim : primitivesOf(boundaries)) {
+        for (const auto& hit : intersectCarrier(last, prim)) {
+            const double t = last.paramOf(hit);
+            if (t > 1.0 + kParamEps && (!best || t < *best)) {
+                best = t;
+            }
+        }
+    }
+    if (!best) {
+        return fail("W tym kierunku nie ma krawędzi, do której można wydłużyć.");
+    }
+    const Vec2 target = last.pointAt(*best);
+    auto longer = atStart ? geo::Spline::chained(std::array{geo::Spline::fromLine(target, end), spline})
+                          : geo::Spline::chained(std::array{spline, geo::Spline::fromLine(end, target)});
+    if (!longer) {
+        return fail("Nie udało się wydłużyć obiektu.");
+    }
+    return std::move(*longer);
+}
+
+std::expected<EntityGeometry, EditError> extendEllipse(
+    const geo::Ellipse& ellipse, std::span<const EntityGeometry> boundaries, bool atStart
+) {
+    auto whole = ellipse;
+    whole.startParam = whole.endParam = Angle{};
+    const double free = geo::kTwoPi - ellipse.sweepRadians();
+    std::optional<double> best; // how far the end goes
+    for (const auto& prim : primitivesOf(boundaries)) {
+        for (const auto& hit : intersect(whole, prim)) {
+            const Angle at = whole.paramTowards(hit);
+            const double turn = atStart ? geo::ccwSweepRadians(at, ellipse.startParam) : geo::ccwSweepRadians(ellipse.endParam, at);
+            if (turn > 1e-9 && turn < free - 1e-9 && (!best || turn < *best)) {
+                best = turn;
+            }
+        }
+    }
+    if (!best) {
+        return fail("W tym kierunku nie ma krawędzi, do której można wydłużyć.");
+    }
+    auto longer = ellipse;
+    auto& end = atStart ? longer.startParam : longer.endParam;
+    end = (end + Angle::fromRadians(atStart ? -*best : *best)).normalizedTwoPi();
+    return longer;
+}
+
+} // namespace
 
 std::expected<EntityGeometry, EditError> extendGeometry(
     const EntityGeometry& target,
     std::span<const EntityGeometry> boundaries,
     const Vec2& pick
 ) {
+    if (const auto* spline = std::get_if<geo::Spline>(&target); spline != nullptr && !spline->closed) {
+        return extendSpline(*spline, boundaries, fractionAt(*spline, pick) < 0.5);
+    }
+    if (const auto* ellipse = std::get_if<geo::Ellipse>(&target); ellipse != nullptr && !ellipse->isFull()) {
+        return extendEllipse(*ellipse, boundaries, fractionAt(*ellipse, pick) < 0.5);
+    }
+    if (std::holds_alternative<geo::Spline>(target) || std::holds_alternative<geo::Ellipse>(target)) {
+        return fail("Obiektu zamkniętego nie można wydłużyć.");
+    }
     const Shape shape = shapeOf(target);
     if (shape.path.segments.empty()) {
         return fail("Tego obiektu nie można wydłużyć.");
@@ -637,6 +771,9 @@ std::expected<std::vector<EntityGeometry>, EditError> breakGeometry(
     if (const auto* spline = std::get_if<geo::Spline>(&target)) {
         pieces = stretchesAfterBreak(1.0, spline->closed, fractionAt(*spline, first), fractionAt(*spline, second))
                      .transform([&](const auto& left) { return piecesOf(*spline, left); });
+    } else if (const auto* ellipse = std::get_if<geo::Ellipse>(&target)) {
+        pieces = stretchesAfterBreak(1.0, ellipse->isFull(), fractionAt(*ellipse, first), fractionAt(*ellipse, second))
+                     .transform([&](const auto& left) { return piecesOf(*ellipse, left); });
     } else {
         const Shape shape = shapeOf(target);
         const Path& path = shape.path;
@@ -820,60 +957,170 @@ EntityGeometry chainGeometry(const Path& chain, double tolerance) {
 
 } // namespace
 
-std::vector<JoinedChain> joinGeometries(std::span<const EntityGeometry> pieces, double tolerance) {
-    std::vector<std::optional<Path>> paths;
-    for (const auto& piece : pieces) {
-        Shape shape = shapeOf(piece);
-        const bool joinable = shape.kind != SourceKind::Circle && !shape.path.closed && !shape.path.segments.empty();
-        paths.push_back(joinable ? std::optional{std::move(shape.path)} : std::nullopt);
+namespace {
+
+/// The same curve, for chains with one that is not made of lines and arcs.
+std::vector<geo::Spline> splinesOf(const EntityGeometry& geometry) {
+    if (const auto* spline = std::get_if<geo::Spline>(&geometry)) {
+        return {*spline};
     }
-
-    std::vector<JoinedChain> out;
-    std::vector<bool> used(paths.size(), false);
-    const auto near = [tolerance](const Vec2& a, const Vec2& b) { return a.distanceTo(b) <= tolerance; };
-
-    for (std::size_t seed = 0; seed < paths.size(); ++seed) {
-        if (used[seed] || !paths[seed]) {
+    if (const auto* ellipse = std::get_if<geo::Ellipse>(&geometry)) {
+        return {geo::Spline::fromEllipse(*ellipse)};
+    }
+    std::vector<geo::Spline> out;
+    for (const auto& seg : shapeOf(geometry).path.segments) {
+        if (seg.a.distanceTo(seg.b) <= kLengthEps) {
             continue;
         }
-        used[seed] = true;
-        Path chain = *paths[seed];
-        std::vector<std::size_t> sources{seed};
+        if (!seg.isArc()) {
+            out.push_back(geo::Spline::fromLine(seg.a, seg.b));
+            continue;
+        }
+        const Vec2 c = seg.center();
+        const bool ccw = seg.sweep() > 0.0;
+        const auto arc = geo::Spline::fromEllipse(
+            {c, (ccw ? seg.a : seg.b) - c, 1.0, Angle{}, Angle::fromRadians(std::abs(seg.sweep()))}
+        );
+        out.push_back(ccw ? arc : arc.reversed());
+    }
+    return out;
+}
 
-        bool grew = true;
-        while (grew) {
+/// Something with two ends that others can meet.
+struct Link {
+    std::size_t source;
+    Vec2 front;
+    Vec2 back;
+    bool turned{false};
+
+    [[nodiscard]] Link reversed() const { return {source, back, front, !turned}; }
+};
+
+std::optional<Link> linkOf(const EntityGeometry& geometry, std::size_t source) {
+    if (const auto* spline = std::get_if<geo::Spline>(&geometry)) {
+        return spline->closed ? std::nullopt : std::optional{Link{source, spline->startPoint(), spline->endPoint()}};
+    }
+    if (const auto* ellipse = std::get_if<geo::Ellipse>(&geometry)) {
+        return ellipse->isFull() ? std::nullopt : std::optional{Link{source, ellipse->startPoint(), ellipse->endPoint()}};
+    }
+    const Shape shape = shapeOf(geometry);
+    const bool joinable = shape.kind != SourceKind::Circle && !shape.path.closed && !shape.path.segments.empty();
+    return joinable ? std::optional{Link{source, shape.path.front(), shape.path.back()}} : std::nullopt;
+}
+
+/// Arcs of one ellipse, one after another, as a longer one.
+std::optional<EntityGeometry> oneEllipse(
+    std::span<const EntityGeometry> pieces, const std::vector<Link>& chain, double tolerance
+) {
+    const auto* first = std::get_if<geo::Ellipse>(&pieces[chain.front().source]);
+    const auto* last = std::get_if<geo::Ellipse>(&pieces[chain.back().source]);
+    if (first == nullptr || last == nullptr) {
+        return std::nullopt;
+    }
+    double sweep = 0.0;
+    for (const auto& link : chain) {
+        const auto* e = std::get_if<geo::Ellipse>(&pieces[link.source]);
+        if (e == nullptr || link.turned != chain.front().turned || e->center.distanceTo(first->center) > tolerance
+            || e->majorAxis.distanceTo(first->majorAxis) > tolerance || !geo::isClose(e->ratio, first->ratio, 1e-9)) {
+            return std::nullopt;
+        }
+        sweep += e->sweepRadians();
+    }
+    if (sweep > geo::kTwoPi + 1e-9) {
+        return std::nullopt;
+    }
+    auto whole = *first;
+    (chain.front().turned ? whole.startParam : whole.endParam) = chain.front().turned ? last->startParam : last->endParam;
+    if (sweep > geo::kTwoPi - 1e-9) {
+        whole.startParam = whole.endParam = Angle{};
+    }
+    return whole;
+}
+
+std::optional<EntityGeometry> chainOf(
+    std::span<const EntityGeometry> pieces, const std::vector<Link>& chain, double tolerance
+) {
+    const bool curved = std::ranges::any_of(chain, [&](const Link& link) {
+        return std::holds_alternative<geo::Spline>(pieces[link.source])
+            || std::holds_alternative<geo::Ellipse>(pieces[link.source]);
+    });
+    if (!curved) {
+        Path path;
+        for (const auto& link : chain) {
+            const Path whole = shapeOf(pieces[link.source]).path;
+            const Path part = link.turned ? whole.reversed() : whole;
+            path.segments.insert(path.segments.end(), part.segments.begin(), part.segments.end());
+        }
+        return chainGeometry(path, tolerance);
+    }
+    if (auto ellipse = oneEllipse(pieces, chain, tolerance)) {
+        return ellipse;
+    }
+    std::vector<geo::Spline> parts;
+    for (const auto& link : chain) {
+        auto some = splinesOf(pieces[link.source]);
+        if (link.turned) {
+            std::ranges::reverse(some);
+            std::ranges::for_each(some, [](geo::Spline& s) { s = s.reversed(); });
+        }
+        parts.insert(parts.end(), some.begin(), some.end());
+    }
+    auto whole = geo::Spline::chained(parts);
+    if (!whole) {
+        return std::nullopt;
+    }
+    if (chain.front().front.distanceTo(chain.back().back) <= tolerance) {
+        whole->controls.back() = whole->controls.front();
+        whole->closed = true;
+    }
+    return std::move(*whole);
+}
+
+} // namespace
+
+std::vector<JoinedChain> joinGeometries(std::span<const EntityGeometry> pieces, double tolerance) {
+    std::vector<std::optional<Link>> links;
+    for (std::size_t i = 0; i < pieces.size(); ++i) {
+        links.push_back(linkOf(pieces[i], i));
+    }
+    std::vector<JoinedChain> out;
+    const auto near = [tolerance](const Vec2& a, const Vec2& b) { return a.distanceTo(b) <= tolerance; };
+    for (auto& seed : links) {
+        if (!seed) {
+            continue;
+        }
+        std::vector<Link> chain{*std::exchange(seed, std::nullopt)};
+        for (bool grew = true; grew;) {
             grew = false;
-            for (std::size_t j = 0; j < paths.size(); ++j) {
-                if (used[j] || !paths[j]) {
+            for (auto& other : links) {
+                if (!other) {
                     continue;
                 }
-                const Path& other = *paths[j];
-                std::optional<Path> append;
-                std::optional<Path> prepend;
-                if (near(chain.back(), other.front())) {
-                    append = other;
-                } else if (near(chain.back(), other.back())) {
-                    append = other.reversed();
-                } else if (near(chain.front(), other.back())) {
-                    prepend = other;
-                } else if (near(chain.front(), other.front())) {
-                    prepend = other.reversed();
-                }
-                if (append) {
-                    chain.segments.insert(chain.segments.end(), append->segments.begin(), append->segments.end());
-                } else if (prepend) {
-                    chain.segments.insert(chain.segments.begin(), prepend->segments.begin(), prepend->segments.end());
+                const Vec2 front = chain.front().front;
+                const Vec2 back = chain.back().back;
+                if (near(back, other->front)) {
+                    chain.push_back(*other);
+                } else if (near(back, other->back)) {
+                    chain.push_back(other->reversed());
+                } else if (near(front, other->back)) {
+                    chain.insert(chain.begin(), *other);
+                } else if (near(front, other->front)) {
+                    chain.insert(chain.begin(), other->reversed());
                 } else {
                     continue;
                 }
-                used[j] = true;
-                sources.push_back(j);
+                other.reset();
                 grew = true;
             }
         }
-        if (sources.size() > 1) {
+        if (chain.size() < 2) {
+            continue;
+        }
+        if (auto geometry = chainOf(pieces, chain, tolerance)) {
+            std::vector<std::size_t> sources;
+            std::ranges::transform(chain, std::back_inserter(sources), &Link::source);
             std::ranges::sort(sources);
-            out.push_back(JoinedChain{chainGeometry(chain, tolerance), std::move(sources)});
+            out.push_back(JoinedChain{std::move(*geometry), std::move(sources)});
         }
     }
     return out;
@@ -979,6 +1226,207 @@ geo::Arc shortArc(const Vec2& c, double r, const Vec2& p, const Vec2& q) {
 
 } // namespace
 
+// --- FILLET of ellipses and splines -----------------------------------------
+
+namespace {
+
+/// A curve by parameter. Lines, arcs and arcs of ellipses go on past their
+/// ends, as FILLET may lengthen them.
+struct Track {
+    std::function<Vec2(double)> point;
+    std::function<Vec2(double)> direction; // unit
+    std::vector<double> samples;           // from one end to the other
+    bool wraps{false};                     // comes round to its start
+
+    [[nodiscard]] Vec2 beside(double t, double distance) const {
+        return point(t) + direction(t).perpCcw() * distance;
+    }
+    [[nodiscard]] double inside(double t) const { return wraps ? t : std::clamp(t, samples.front(), samples.back()); }
+};
+
+std::vector<double> evenly(double from, double to, int steps) {
+    std::vector<double> out;
+    for (int i = 0; i <= steps; ++i) {
+        out.push_back(std::lerp(from, to, static_cast<double>(i) / steps));
+    }
+    return out;
+}
+
+/// `reach`: how far lines go on.
+std::optional<Track> trackOf(const EntityGeometry& geometry, double reach) {
+    constexpr int kTurnSteps = 180;
+    if (const auto* spline = std::get_if<geo::Spline>(&geometry)) {
+        Track out{[spline](double t) { return spline->pointAt(t); },
+                  [spline](double t) { return spline->tangentAt(t).normalized(); }, {}};
+        constexpr int kPerSpan = 16;
+        const auto& knots = spline->knots;
+        for (std::size_t i = 0; i + 1 < knots.size(); ++i) {
+            if (knots[i] < knots[i + 1] && knots[i] >= spline->startParam() && knots[i + 1] <= spline->endParam()) {
+                const auto some = evenly(knots[i], knots[i + 1], kPerSpan);
+                out.samples.insert(out.samples.end(), some.begin() + (out.samples.empty() ? 0 : 1), some.end());
+            }
+        }
+        return out;
+    }
+    if (const auto* line = std::get_if<geo::LineSegment>(&geometry)) {
+        if (line->length() <= kLengthEps) {
+            return std::nullopt;
+        }
+        const Vec2 along = line->direction();
+        return Track{[start = line->start, along](double t) { return start + along * t; }, [along](double) { return along; },
+                     {-reach, line->length() + reach}};
+    }
+    geo::Ellipse round;
+    if (const auto* ellipse = std::get_if<geo::Ellipse>(&geometry)) {
+        round = *ellipse;
+    } else if (const auto carrier = carrierOf(geometry)) {
+        round.center = carrier->center;
+        round.majorAxis = {carrier->radius, 0.0};
+    } else {
+        return std::nullopt;
+    }
+    return Track{
+        [round](double t) { return round.pointAt(Angle::fromRadians(t)); },
+        [round](double t) { return (round.minorAxis() * std::cos(t) - round.majorAxis * std::sin(t)).normalized(); },
+        evenly(0.0, geo::kTwoPi, kTurnSteps), true
+    };
+}
+
+struct Meeting {
+    double first;
+    double second;
+};
+
+/// Parameters where the parallels at these distances cross.
+std::vector<Meeting> meetings(const Track& a, double besideA, const Track& b, double besideB, double scale) {
+    const auto pointsOf = [](const Track& track, double beside) {
+        std::vector<Vec2> out;
+        for (const double t : track.samples) {
+            out.push_back(track.beside(t, beside));
+        }
+        return out;
+    };
+    const auto pa = pointsOf(a, besideA);
+    const auto pb = pointsOf(b, besideB);
+    std::vector<Meeting> out;
+    for (std::size_t i = 0; i + 1 < pa.size(); ++i) {
+        const Vec2 da = pa[i + 1] - pa[i];
+        for (std::size_t j = 0; j + 1 < pb.size(); ++j) {
+            const Vec2 db = pb[j + 1] - pb[j];
+            const double det = da.cross(db);
+            if (det == 0.0) {
+                continue;
+            }
+            const Vec2 between = pb[j] - pa[i];
+            const double s = between.cross(db) / det;
+            const double t = between.cross(da) / det;
+            constexpr double kBeyond = 0.05; // the curves are not quite the chords
+            if (s < -kBeyond || s > 1.0 + kBeyond || t < -kBeyond || t > 1.0 + kBeyond) {
+                continue;
+            }
+            // Newton, from the crossing of the chords.
+            Meeting m{std::lerp(a.samples[i], a.samples[i + 1], s), std::lerp(b.samples[j], b.samples[j + 1], t)};
+            const double ha = (a.samples[i + 1] - a.samples[i]) * 1e-4;
+            const double hb = (b.samples[j + 1] - b.samples[j]) * 1e-4;
+            bool met = false;
+            for (int step = 0; step < 30 && !met; ++step) {
+                m = {a.inside(m.first), b.inside(m.second)};
+                const Vec2 off = b.beside(m.second, besideB) - a.beside(m.first, besideA);
+                met = off.length() <= 1e-10 * scale;
+                const Vec2 ua = (a.beside(m.first + ha, besideA) - a.beside(m.first - ha, besideA)) / (2.0 * ha);
+                const Vec2 ub = (b.beside(m.second + hb, besideB) - b.beside(m.second - hb, besideB)) / (2.0 * hb);
+                const double turn = ua.cross(ub);
+                if (met || turn == 0.0) {
+                    break;
+                }
+                m.first += off.cross(ub) / turn;
+                m.second += off.cross(ua) / turn;
+            }
+            if (met) {
+                out.push_back(m);
+            }
+        }
+    }
+    return out;
+}
+
+/// The curve cut at `t`, a point on it, as keepSide() does it.
+std::optional<EntityGeometry> keepCurveSide(const EntityGeometry& g, const Vec2& t, const Vec2& pick) {
+    if (const auto* spline = std::get_if<geo::Spline>(&g)) {
+        if (spline->closed) {
+            return g;
+        }
+        const double at = spline->closestParam(t);
+        auto kept = spline->closestParam(pick) >= at ? spline->part(at, spline->endParam()) : spline->part(spline->startParam(), at);
+        return kept ? std::optional<EntityGeometry>{std::move(*kept)} : std::nullopt;
+    }
+    if (const auto* ellipse = std::get_if<geo::Ellipse>(&g)) {
+        if (ellipse->isFull()) {
+            return g;
+        }
+        // An ellipse is a circle by its parameters.
+        const geo::Arc arc{{}, 1.0, ellipse->startParam, ellipse->endParam};
+        const auto onCircle = [&](const Vec2& p) { return Vec2::fromPolar(1.0, ellipse->paramTowards(p)); };
+        const auto kept = std::get<geo::Arc>(keepSide(arc, onCircle(t), onCircle(ellipse->closestPoint(pick))));
+        auto out = *ellipse;
+        out.startParam = kept.startAngle.normalizedTwoPi();
+        out.endParam = kept.endAngle.normalizedTwoPi();
+        return out.isFull() ? std::nullopt : std::optional<EntityGeometry>{out};
+    }
+    return keepSide(g, t, pick);
+}
+
+std::expected<CurveCornerEdit, EditError> filletTracks(
+    const EntityGeometry& first, const Vec2& firstPick, const EntityGeometry& second, const Vec2& secondPick, double radius
+) {
+    auto box = searchBounds(first);
+    box.expandToInclude(searchBounds(second));
+    const double scale = box.min.distanceTo(box.max) + radius;
+    const auto a = trackOf(first, 2.0 * scale);
+    const auto b = trackOf(second, 2.0 * scale);
+    if (!a || !b) {
+        return fail("ZAOKRĄGL działa na linie, łuki, okręgi, elipsy i splajny.");
+    }
+    struct Candidate {
+        Vec2 center;
+        Vec2 t1;
+        Vec2 t2;
+        double score;
+    };
+    std::optional<Candidate> best;
+    const bool sharp = geo::isZero(radius);
+    for (const double sideA : {1.0, -1.0}) {
+        for (const double sideB : {1.0, -1.0}) {
+            if (sharp && (sideA < 0.0 || sideB < 0.0)) {
+                continue;
+            }
+            for (const auto& m : meetings(*a, sideA * radius, *b, sideB * radius, scale)) {
+                const Vec2 t1 = a->point(m.first);
+                const Vec2 t2 = b->point(m.second);
+                const double score = t1.distanceTo(firstPick) + t2.distanceTo(secondPick);
+                if (!best || score < best->score) {
+                    best = Candidate{a->beside(m.first, sideA * radius), t1, t2, score};
+                }
+            }
+        }
+    }
+    if (!best) {
+        return fail(sharp ? "Te obiekty nigdzie się nie spotykają." : "Promień jest za duży dla tych obiektów.");
+    }
+    auto kept1 = keepCurveSide(first, best->t1, firstPick);
+    auto kept2 = keepCurveSide(second, best->t2, secondPick);
+    if (!kept1 || !kept2) {
+        return fail("Z obiektu nic by nie zostało.");
+    }
+    CurveCornerEdit edit{std::move(*kept1), std::move(*kept2), std::nullopt};
+    if (!sharp) {
+        edit.bridge = shortArc(best->center, radius, best->t1, best->t2);
+    }
+    return edit;
+}
+
+} // namespace
+
 std::expected<CurveCornerEdit, EditError> filletCurves(
     const EntityGeometry& first,
     const Vec2& firstPick,
@@ -1001,7 +1449,7 @@ std::expected<CurveCornerEdit, EditError> filletCurves(
     const auto c1 = carrierOf(first);
     const auto c2 = carrierOf(second);
     if (!c1 || !c2) {
-        return fail("ZAOKRĄGL działa na linie, łuki i okręgi.");
+        return filletTracks(first, firstPick, second, secondPick, radius);
     }
 
     struct Candidate {

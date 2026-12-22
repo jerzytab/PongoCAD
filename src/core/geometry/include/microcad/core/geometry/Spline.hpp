@@ -47,6 +47,18 @@ struct Spline {
     /// Between the curve and the chord joining its ends.
     [[nodiscard]] double area() const;
 
+    /// A line, and exactly the curve of an elliptical arc (or whole ellipse).
+    [[nodiscard]] static Spline fromLine(const Vec2& start, const Vec2& end);
+    [[nodiscard]] static Spline fromEllipse(const Ellipse& ellipse);
+    /// One curve of open ones, each starting where the last one ends. It
+    /// takes the highest degree; the shape does not change.
+    [[nodiscard]] static std::optional<Spline> chained(std::span<const Spline> pieces);
+    [[nodiscard]] Spline reversed() const;
+    /// The curves at `distance` to the left (to the right when negative), as
+    /// close as anyone can see. Parts nearer to this curve than that are left
+    /// out, so there may be none or several; outer corners are rounded.
+    [[nodiscard]] std::vector<Spline> offset(double distance) const;
+
     /// Points along the curve; the chords stay within `tolerance` of it.
     [[nodiscard]] std::vector<Vec2> flattened(double tolerance) const;
     /// A close chain of arcs, with vertices at the listed parameters too.

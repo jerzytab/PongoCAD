@@ -182,3 +182,25 @@ TEST_CASE("Quick select can search only inside the current selection", "[tools][
     query.withinSelection = false;
     CHECK(quickSelect(doc, query, current) == std::vector{a, b});
 }
+
+TEST_CASE("A dimension can be let go and tied again", "[tools][properties][links]") {
+    model::Document doc;
+    microcad::core::commands::UndoStack undo;
+    doc.addEntity(geo::LineSegment{{0.0, 0.0}, {10.0, 0.0}});
+    geo::Dimension d;
+    d.second = {10.0, 0.0};
+    d.linePoint = {10.0, 5.0};
+    const std::vector dimension{doc.addEntity(d)};
+    const auto linked = [&] {
+        const auto sheet = describeSelection(doc, dimension);
+        const auto row = std::ranges::find(sheet.rows, "linked", &PropertyRow::key);
+        REQUIRE(row != sheet.rows.end());
+        return std::get<bool>(row->value.value());
+    };
+    CHECK_FALSE(linked());
+    undo.executeAndPush(makePropertyChange(doc, dimension, "linked", true), doc);
+    CHECK(linked());
+    undo.executeAndPush(makePropertyChange(doc, dimension, "linked", false), doc);
+    CHECK_FALSE(linked());
+    CHECK(makePropertyChange(doc, dimension, "linked", false) == nullptr);
+}

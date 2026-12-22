@@ -10,6 +10,7 @@
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
+class QLabel;
 class QTableWidget;
 
 namespace microcad::ui {
@@ -29,8 +30,9 @@ public:
     [[nodiscard]] const core::geometry::Table& table() const noexcept { return table_; }
 
 private:
-    /// The grid and the size boxes from the table.
+    /// The grid and the boxes from the table.
     void fillGrid(int row, int column);
+    /// Of the current cell, with the result of its formula.
     void showSizes();
     /// Changes the rows or columns at the current cell.
     void reshape(const std::function<void(std::size_t row, std::size_t column)>& change, int rowStep, int columnStep);
@@ -38,6 +40,7 @@ private:
     core::geometry::Table table_;
     bool filling_{false};
     QTableWidget* grid_{nullptr};
+    QLabel* result_{nullptr};
     QDoubleSpinBox* columnWidth_{nullptr};
     QDoubleSpinBox* rowHeight_{nullptr};
 };

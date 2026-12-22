@@ -60,7 +60,8 @@ std::vector<EntityGeometry> edgesFor(
     return out;
 }
 
-/// Replaces `removed` with `added` (looking like `style`) in one step.
+/// Replaces `removed` with `added` (looking like `style`) in one step. The first
+/// new object is the one that was there, only changed.
 void replace(
     ToolHost& host,
     std::vector<model::EntityId> removed,
@@ -71,6 +72,9 @@ void replace(
     std::vector<AddEntitiesCommand::NewEntitySpec> specs;
     for (auto& geometry : added) {
         specs.push_back(AddEntitiesCommand::NewEntitySpec::like(style, std::move(geometry)));
+    }
+    if (!specs.empty()) {
+        specs.front().keeps = style.id;
     }
     host.execute(std::make_unique<ReplaceEntitiesCommand>(std::move(removed), std::move(specs), description));
 }
@@ -194,6 +198,8 @@ public:
             AddEntitiesCommand::NewEntitySpec::like(*firstEntity, edit->first),
             AddEntitiesCommand::NewEntitySpec::like(*entity, edit->second),
         };
+        specs[0].keeps = firstEntity->id;
+        specs[1].keeps = entity->id;
         if (edit->bridge) {
             specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*firstEntity, *edit->bridge));
         }
@@ -517,6 +523,7 @@ public:
             }
             joined += chain.sources.size();
             added.push_back(AddEntitiesCommand::NewEntitySpec::like(style, chain.geometry));
+            added.back().keeps = style.id;
         }
         host.execute(std::make_unique<ReplaceEntitiesCommand>(std::move(removed), std::move(added), "POŁĄCZ"));
         host.clearSelection();

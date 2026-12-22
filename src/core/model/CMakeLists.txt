@@ -1,4 +1,5 @@
 add_library(microcad_core_model STATIC
+    src/Associations.cpp
     src/Block.cpp
     src/Document.cpp
     src/EditGeometry.cpp

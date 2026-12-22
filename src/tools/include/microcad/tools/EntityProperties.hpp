@@ -29,6 +29,7 @@ enum class PropertyKind {
     Lineweight,
     TextStyle,      ///< name of a text style
     DimensionStyle, ///< name of a dimension style
+    TableStyle,     ///< name of a table style
     HatchPattern,   ///< name of a hatch pattern
     Flag,
 };
@@ -54,10 +55,11 @@ struct PropertySheet {
     std::vector<PropertyRow> rows;
 };
 
-/// Texts and tables.
+/// Texts.
 [[nodiscard]] bool takesTextStyle(const core::model::EntityGeometry& geometry) noexcept;
 /// Dimensions and leaders.
 [[nodiscard]] bool takesDimensionStyle(const core::model::EntityGeometry& geometry) noexcept;
+[[nodiscard]] bool takesTableStyle(const core::model::EntityGeometry& geometry) noexcept;
 
 [[nodiscard]] PropertySheet describeSelection(
     const core::model::Document& document,

@@ -8,9 +8,11 @@ add_library(microcad_core_geometry STATIC
     src/Dimension.cpp
     src/Leader.cpp
     src/Table.cpp
+    src/TableFormula.cpp
     src/Hatch.cpp
     src/RegionFinder.cpp
     src/Spline.cpp
+    src/SplineOffset.cpp
 )
 add_library(MicroCAD::core_geometry ALIAS microcad_core_geometry)
 

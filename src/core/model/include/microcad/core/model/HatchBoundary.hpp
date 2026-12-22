@@ -54,6 +54,23 @@ private:
 
 /// Outlines of the listed objects; one within another makes a hole. Empty
 /// when they enclose nothing.
-[[nodiscard]] std::vector<geometry::Polyline> outlinesOf(const Document& document, std::span<const EntityId> ids);
+[[nodiscard]] std::vector<geometry::Polyline> outlinesOf(
+    const Document& document, std::span<const EntityId> ids, bool hiddenToo = false
+);
+
+/// Every area the listed objects divide the plane into, hidden objects too; like
+/// HatchBoundary::around() without the rest of the drawing.
+[[nodiscard]] std::vector<std::vector<geometry::Polyline>> areasOf(
+    const Document& document, std::span<const EntityId> ids
+);
+
+/// The visible objects the loops run along, texts cut out of an area among
+/// them; sorted. Looks only at those `among`, also sorted, unless it is empty.
+[[nodiscard]] std::vector<EntityId> objectsAlong(
+    const Document& document,
+    std::span<const geometry::Polyline> loops,
+    SpaceId space,
+    std::span<const EntityId> among = {}
+);
 
 } // namespace microcad::core::model

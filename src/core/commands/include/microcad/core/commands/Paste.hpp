@@ -47,6 +47,7 @@ private:
     std::vector<model::Layer> layersAfter_{};
     model::TextStyles textStylesBefore_{};
     model::DimensionStyles dimensionStylesBefore_{};
+    model::TableStyles tableStylesBefore_{};
     std::vector<model::BlockPtr> blocksBefore_{};
 };
 

@@ -2,6 +2,7 @@
 // MicroCAD sees IDxfReader / IDxfWriter (see DxfFactory.hpp).
 
 #include "DxfAttributes.hpp"
+#include "DxfMultileaders.hpp"
 #include "DxfTables.hpp"
 
 #include <microcad/io/dxf/AciColors.hpp>
@@ -15,6 +16,7 @@
 #include <microcad/core/geometry/Table.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
+#include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
 #include <microcad/core/geometry/Text.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
@@ -214,6 +216,22 @@ struct RawHatch {
     std::vector<geo::Spline> splines;
 };
 
+/// In the data we add to a dimension or hatch that follows what it is on.
+constexpr std::string_view kLinkedMark = "LINKED";
+
+bool isMarkedLinked(const DRW_Entity& e) {
+    bool ours = false;
+    for (const auto& item : e.extData) {
+        if (item->type() == DRW_Variant::STRING) {
+            ours = item->code() == 1001 ? *item->content.s == kTableApplication : ours;
+            if (ours && item->code() == 1000 && *item->content.s == kLinkedMark) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 /// The block of the layout used last; its objects are among the entities.
 constexpr std::string_view kPaperSpace = "*Paper_Space";
 
@@ -239,11 +257,14 @@ struct RawLayout {
 
 struct RawFile {
     std::vector<RawHatch> hatches; ///< in file order
-    std::size_t multileaders{0};
+    std::vector<Multileader> multileaders;
     std::vector<RawViewport> viewports; ///< in file order
     std::vector<RawLayout> layouts;
     std::vector<std::pair<std::string, std::string>> blockRecords; ///< handle, name
 };
+
+/// Before the name of a multileader style.
+constexpr std::string_view kMultileaderStyle = "Wielolinia ";
 
 class Collector final : public DRW_Interface {
 public:
@@ -429,6 +450,12 @@ public:
             }
             return;
         }
+        if (const auto index = multileaderIndex(data.text)) {
+            if (*index < raw_.multileaders.size()) {
+                addMultileader(data, raw_.multileaders[*index]);
+            }
+            return;
+        }
         const auto attribute = unpackAttribute(data.text);
         if (attribute && attribute->kind != PackedAttribute::Kind::Definition) {
             addAttributeValue(*attribute);
@@ -480,6 +507,111 @@ public:
             geometry = model::mirrorGeometry(geometry, geo::Vec2{0.0, 0.0}, geo::Vec2{0.0, 1.0});
         }
         addTextEntity(data, std::move(geometry), "TEXT");
+    }
+
+    /// The arrows, the first one with the text when it looks the same in one
+    /// of our leaders, and otherwise a text or block of its own.
+    void addMultileader(const DRW_Entity& e, const Multileader& data) {
+        std::optional<geo::Text> note;
+        if (data.text) {
+            note.emplace();
+            note->position = data.textPosition;
+            note->height = data.textHeight;
+            note->rotation = geo::Angle::fromRadians(data.textRotation).normalizedTwoPi();
+            note->alignV = geo::TextAlignV::Top;
+            note->alignH = data.textColumn == 3   ? geo::TextAlignH::Right
+                         : data.textColumn == 2 ? geo::TextAlignH::Center
+                                                : geo::TextAlignH::Left;
+            std::uint64_t handle = 0;
+            std::from_chars(data.textStyle.data(), data.textStyle.data() + data.textStyle.size(), handle, 16);
+            const auto style = std::ranges::find(textStyleHandles_, handle, [](const auto& s) {
+                return static_cast<std::uint64_t>(s.first);
+            });
+            note->style = textStyle(style != textStyleHandles_.end() ? style->second : "Standard");
+            note->content = geo::wrapText(
+                plainFromMText(*data.text), note->height * note->shownWidthFactor(), data.textWidth, note->style.font
+            );
+            if (note->height <= 0.0 || note->content.find_first_not_of(" \n") == std::string::npos) {
+                note.reset();
+            }
+        }
+        bool any = note.has_value() || !data.block.empty();
+        const auto style = multileaderStyle(data, note);
+        for (const auto& line : data.lines) {
+            geo::Leader leader;
+            leader.style = style;
+            for (const auto& p : line.points) {
+                if (leader.points.empty() || !geo::areClose(leader.points.back(), p)) {
+                    leader.points.push_back(p);
+                }
+            }
+            const double landing = line.landing.length();
+            const double own = style.arrowSize * style.scale; // of the line our leaders draw by the text
+            if (note && !leader.points.empty() && landing >= own - 1e-9) {
+                auto whole = leader;
+                if (landing > own + 1e-9) {
+                    whole.points.push_back(whole.points.back() + line.landing * (1.0 - own / landing));
+                }
+                if (whole.points.size() >= 2) {
+                    if (auto joined = withNote(whole, *note, true)) {
+                        leader = std::move(*joined);
+                        note.reset();
+                    }
+                }
+            }
+            if (leader.text.empty() && landing > 0.0 && !leader.points.empty()) {
+                leader.points.push_back(leader.points.back() + line.landing);
+            }
+            if (leader.points.size() >= 2) {
+                add(e, std::move(leader));
+                any = true;
+            }
+        }
+        if (note) {
+            add(e, std::move(*note));
+        }
+        if (!data.block.empty()) {
+            auto& named = namedBlocks_[data.block]; // the real one is put in by finish()
+            if (!named) {
+                named = model::makeBlock(data.block, {}, {});
+            }
+            model::Insert insert{named, data.blockPosition, data.blockScale.x, data.blockScale.y,
+                                 geo::Angle::fromRadians(data.blockRotation).normalizedTwoPi()};
+            if (geo::isZero(insert.scaleX) || geo::isZero(insert.scaleY)) {
+                insert.scaleX = insert.scaleY = 1.0;
+            }
+            for (const auto& [tag, value] : data.attributes) {
+                model::setAttributeValue(insert, plainFromText(tag), plainFromMText(value));
+            }
+            add(e, std::move(insert));
+        }
+        if (!any) {
+            skip("MULTILEADER");
+        }
+    }
+
+    /// Our leaders have dimension styles. Those of multileaders are something
+    /// else, so they get names of their own; changed sizes add a number.
+    geo::DimensionStyle multileaderStyle(const Multileader& data, const std::optional<geo::Text>& note) {
+        geo::DimensionStyle style;
+        style.arrowSize = data.arrowSize > 0.0 ? data.arrowSize : style.arrowSize;
+        style.textHeight = note ? note->height : data.textHeight > 0.0 ? data.textHeight : style.textHeight;
+        style.textGap = data.textGap > 0.0 ? data.textGap : style.textGap;
+        if (note) {
+            style.textStyle = note->style;
+        }
+        const std::string base = std::string{kMultileaderStyle} + (data.style.empty() ? "Standard" : data.style);
+        for (int i = 1;; ++i) {
+            style.name = i == 1 ? base : base + " " + std::to_string(i);
+            const auto known = std::ranges::find_if(dimensionStyles_, [&](const auto& s) { return sameName(s.name, style.name); });
+            if (known == dimensionStyles_.end()) {
+                dimensionStyles_.push_back(style);
+                return style;
+            }
+            if (*known == style) {
+                return style;
+            }
+        }
     }
 
     void addMText(const DRW_MText& data) override {
@@ -633,7 +765,7 @@ public:
         if (data->extPoint.z < 0.0) {
             geometry = model::mirrorGeometry(geometry, geo::Vec2{0.0, 0.0}, geo::Vec2{0.0, 1.0});
         }
-        add(*data, std::move(geometry));
+        add(*data, std::move(geometry), data->associative != 0);
     }
 
     void addSpline(const DRW_Spline* data) override {
@@ -836,6 +968,15 @@ public:
             }
         }
         doc.setTextStyles(std::move(textStyles_));
+        if (!tableStyles_.empty()) {
+            model::TableStyles styles;
+            styles.styles = std::move(tableStyles_);
+            const bool standard = std::ranges::any_of(styles.styles, [](const auto& s) { return sameName(s.name, "Standard"); });
+            if (!standard) {
+                styles.styles.insert(styles.styles.begin(), geo::TableStyle{});
+            }
+            doc.setTableStyles(std::move(styles));
+        }
         setDimensionStyles(doc);
         joinNotes(entities_);
         for (auto& block : blocks_) {
@@ -844,11 +985,8 @@ public:
         for (std::size_t i = 0; i < blocks_.size(); ++i) {
             defineBlock(doc, blocks_[i].name);
         }
-        if (raw_.multileaders > 0) {
-            report_.skippedEntities += raw_.multileaders;
-            report_.skippedByType["MULTILEADER"] = raw_.multileaders;
-        }
         const auto spaces = defineLayouts(doc);
+        std::vector<model::EntityId> linked;
         for (auto& pending : entities_) {
             if (auto* insert = std::get_if<model::Insert>(&pending.geometry);
                 insert != nullptr && !resolveInsert(doc, *insert)) {
@@ -857,10 +995,16 @@ public:
             }
             const auto space = std::ranges::find_if(spaces, [&](const auto& s) { return sameName(s.first, pending.sheet); });
             doc.setCurrentSpace(space != spaces.end() ? space->second : model::SpaceId::model());
-            doc.addEntity(
+            const auto id = doc.addEntity(
                 std::move(pending.geometry), pending.layer, pending.color,
                 linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale
             );
+            if (pending.linked) {
+                linked.push_back(id);
+            }
+        }
+        for (const auto id : linked) {
+            doc.setLinks(id, model::linksOf(doc, *doc.findEntity(id)));
         }
         doc.setCurrentSpace(model::SpaceId::model());
         report_.importedEntities = doc.entityCount();
@@ -881,6 +1025,7 @@ private:
         std::uint64_t note{0}; ///< handle of the text of a leader
         bool hooked{false};    ///< a leader drawn with a line by its text
         std::optional<PackedTable> table{}; ///< what an insert is the picture of
+        bool linked{false};    ///< a dimension or hatch that follows what it is on
     };
 
     struct PendingBlock {
@@ -934,7 +1079,8 @@ private:
         return upsertLayer(std::move(created));
     }
 
-    void add(const DRW_Entity& e, model::EntityGeometry geometry) {
+    /// `linked`: follows the objects it is on, as do those we marked.
+    void add(const DRW_Entity& e, model::EntityGeometry geometry, bool linked = false) {
         if (inBlock_ && !collecting_ && sheet_.empty()) {
             return;
         }
@@ -942,6 +1088,7 @@ private:
             std::move(geometry), layerFor(e.layer), entityColor(e),
             e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0, {}, e.handle
         };
+        pending.linked = linked || (model::canBeLinked(pending.geometry) && isMarkedLinked(e));
         if (!collecting_) {
             if (!sheet_.empty()) {
                 pending.sheet = sheet_;
@@ -1105,6 +1252,9 @@ private:
         if (table.styles.empty()) {
             return; // the document keeps ISO-25
         }
+        if (table.styles.front().name.starts_with(kMultileaderStyle)) {
+            table.styles.insert(table.styles.begin(), geo::DimensionStyle{}); // for new dimensions
+        }
         const auto active = std::ranges::find_if(
             table.styles, [this](const auto& s) { return sameName(s.name, activeDimensionStyle_); }
         );
@@ -1267,6 +1417,60 @@ private:
         return hooked && fits(leader) ? std::optional{std::move(leader)} : std::nullopt;
     }
 
+    /// For tables of other programs, which keep their styles elsewhere.
+    static void styleFromPicture(geo::Table& table, const std::vector<const geo::Text*>& texts, bool lines) {
+        if (texts.empty()) {
+            return;
+        }
+        auto& style = table.style;
+        style.textStyle = texts.back()->style; // cells come after the title
+        style.name = "Tabela " + style.textStyle.name;
+        style.dataHeight = style.headerHeight = texts.back()->height;
+        style.titleHeight = table.title ? texts.front()->height : style.dataHeight;
+        style.margin = 0.4 * style.dataHeight;
+        style.align = table.align.value_or(texts.back()->alignH);
+        table.align.reset();
+        if (!lines) {
+            style.borders = geo::TableBorders::None;
+        }
+        // A row of centred or higher texts above other ones names the columns.
+        const std::size_t row = table.title ? 1 : 0;
+        if (row + 1 >= table.rows.size()) {
+            return;
+        }
+        const double top = table.title ? -table.rows.front() : 0.0;
+        const double bottom = top - table.rows[row];
+        std::vector<const geo::Text*> names;
+        std::ranges::copy_if(texts, std::back_inserter(names), [&](const geo::Text* text) {
+            const double y = text->frameCenter().y;
+            return y < top && y > bottom;
+        });
+        const auto differs = [&](const geo::Text* text) {
+            return text->alignH == geo::TextAlignH::Center
+                && (style.align != geo::TextAlignH::Center || !geo::isClose(text->height, style.dataHeight, 1e-6));
+        };
+        if (!names.empty() && names.size() < texts.size() && std::ranges::all_of(names, differs)) {
+            table.header = true;
+            style.headerHeight = names.front()->height;
+        }
+    }
+
+    /// Styles by name; two of the same name and different values both stay.
+    void keepTableStyle(geo::TableStyle& style) {
+        const auto name = style.name;
+        for (int n = 2;; ++n) {
+            const auto known = std::ranges::find_if(tableStyles_, [&](const auto& s) { return sameName(s.name, style.name); });
+            if (known == tableStyles_.end()) {
+                tableStyles_.push_back(style);
+                return;
+            }
+            if (style.name = known->name; style == *known) {
+                return;
+            }
+            style.name = std::format("{} ({})", name, n);
+        }
+    }
+
     /// The table that `insert` of a block with its picture stands for; nullopt
     /// when it would look different, as after a change in another program.
     [[nodiscard]] std::optional<geo::Table> tableOf(
@@ -1275,37 +1479,31 @@ private:
         if (!geo::isClose(insert.scaleX, insert.scaleY, 1e-9 * std::abs(insert.scaleX)) || insert.scaleX <= 0.0) {
             return std::nullopt;
         }
-        geo::Table table;
-        table.columns = packed.columns;
-        table.rows = packed.rows;
-        table.title = packed.title;
-        table.align = static_cast<geo::TextAlignH>(std::clamp(packed.align, 0, 2));
-        table.textHeight = packed.textHeight;
-        table.style = textStyle(packed.style);
-        for (const auto& cell : packed.cells) {
-            table.cells.push_back(plainFromMText(cell));
+        geo::Table table = packed.table;
+        table.style.textStyle = textStyle(packed.table.style.textStyle.name);
+        for (auto& cell : table.cells) {
+            cell = plainFromMText(cell);
         }
         const auto letters = [](const std::string& text) {
             std::string out;
             std::ranges::copy_if(text, std::back_inserter(out), [](char c) { return static_cast<unsigned char>(c) > 0x20; });
             return out;
         };
+        std::vector<const geo::Text*> texts;
         std::vector<std::string> shown;
         geo::BoundingBox frame;
         for (const auto& e : block.entities) {
             if (const auto* text = std::get_if<geo::Text>(&e.geometry)) {
+                texts.push_back(text);
                 shown.push_back(letters(text->content));
-                if (packed.textHeight <= 0.0) {
-                    table.textHeight = text->height; // cells come after the title
-                }
-                if (packed.style.empty()) {
-                    table.style = text->style;
-                }
             } else if (const auto* line = std::get_if<geo::LineSegment>(&e.geometry)) {
                 frame.expandToInclude(line->boundingBox());
             } else if (const auto* outline = std::get_if<geo::Polyline>(&e.geometry)) {
                 frame.expandToInclude(outline->boundingBox());
             }
+        }
+        if (!packed.styled) {
+            styleFromPicture(table, texts, frame.isValid());
         }
         if (!table.isValid()) {
             return std::nullopt;
@@ -1316,9 +1514,10 @@ private:
         }
         std::ranges::sort(shown);
         std::ranges::sort(expected);
-        const double off = table.textHeight;
+        const double off = table.textHeight();
         const auto box = geo::BoundingBox::fromTwoPoints({0.0, 0.0}, {table.width(), -table.height()});
-        if (shown != expected || distance(frame.min, box.min) > off || distance(frame.max, box.max) > off) {
+        const bool moved = frame.isValid() && (distance(frame.min, box.min) > off || distance(frame.max, box.max) > off);
+        if (shown != expected || moved) {
             return std::nullopt;
         }
         table.position = -block.base;
@@ -1343,6 +1542,7 @@ private:
                     continue;
                 }
                 if (auto table = tableOf(*e.table, *insert, *block)) {
+                    keepTableStyle(table->style);
                     e.geometry = std::move(*table);
                     pictures.insert(name);
                 }
@@ -1457,6 +1657,7 @@ private:
     /// Tables come before entities, so texts find their styles here. Starts
     /// with "Standard" for files without styles.
     model::TextStyles textStyles_;
+    std::vector<geo::TableStyle> tableStyles_; ///< of the tables made
     std::string activeTextStyle_;
     std::unordered_map<std::uint32_t, std::string> textStyleHandles_;
     std::vector<geo::DimensionStyle> dimensionStyles_;
@@ -1617,7 +1818,6 @@ RawFile rawFileOf(const std::string& dxf) {
             readRaw(file.layouts.back(), subclass, code, value);
         }
         if (code == "0") {
-            file.multileaders += value == "MULTILEADER" || value == "MLEADER" ? 1U : 0U;
             inHatch = value == "HATCH";
             inPattern = false;
             if (inHatch) {
@@ -1692,12 +1892,15 @@ RawFile prepareFile(const std::filesystem::path& path) {
         return {};
     }
     auto cleaned = content.find("Embedded Object") != std::string::npos ? withoutEmbeddedObjects(content) : content;
-    cleaned = tablesAsTexts(attributesAsTexts(cleaned));
+    std::vector<Multileader> multileaders;
+    cleaned = tablesAsTexts(attributesAsTexts(multileadersAsTexts(cleaned, multileaders)));
     if (cleaned != content) {
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
     }
-    return rawFileOf(content);
+    auto file = rawFileOf(content);
+    file.multileaders = std::move(multileaders);
+    return file;
 }
 
 class LibDxfrwReader final : public IDxfReader {
@@ -1730,7 +1933,6 @@ std::string sheetBlock(std::size_t index) {
     return std::string{kPaperSpace} + (index == 0 ? std::string{} : std::to_string(index - 1));
 }
 
-
 class Emitter final : public DRW_Interface {
 public:
     Emitter(const model::Document& document, dxfRW& writer) : document_{document}, writer_{writer} { nameTableBlocks(); }
@@ -1739,6 +1941,8 @@ public:
     [[nodiscard]] const std::vector<double>& linetypeScales() const noexcept { return linetypeScales_; }
     /// Every hatch written, in file order.
     [[nodiscard]] const std::vector<const geo::Hatch*>& hatches() const noexcept { return hatches_; }
+    /// For every hatch and dimension written, in file order: does it follow anything?
+    [[nodiscard]] const std::vector<bool>& linked() const noexcept { return linked_; }
     [[nodiscard]] const std::vector<const geo::Spline*>& splines() const noexcept { return splines_; }
     [[nodiscard]] const std::vector<const geo::Leader*>& leaders() const noexcept { return leaders_; }
     /// Height of the model shown by every viewport written, in file order.
@@ -1934,7 +2138,8 @@ public:
     void writeVports() override {}
     void writeObjects() override {}
     void writeAppId() override {
-        if (!tableBlocks_.empty()) {
+        const bool links = std::ranges::any_of(document_.entities(), [](const auto& e) { return e.links != nullptr; });
+        if (!tableBlocks_.empty() || links) {
             DRW_AppId application;
             application.name = kTableApplication;
             writer_.writeAppId(&application);
@@ -2230,11 +2435,9 @@ private:
         out.angle = g.rotation.radians();
         writer_.writeInsert(&out);
 
-        PackedTable packed{
-            g.columns, g.rows, {}, g.title, static_cast<int>(g.align), g.textHeight, g.style.name
-        };
-        for (const auto& cell : g.cells) {
-            packed.cells.push_back(mtextFromPlain(cell));
+        PackedTable packed{.table = g};
+        for (auto& cell : packed.table.cells) {
+            cell = mtextFromPlain(cell);
         }
         DRW_Text data;
         setCommon(data, entity);
@@ -2351,6 +2554,7 @@ private:
         out.angle = g.rotation.degrees();
         out.scale = g.scale;
         writer_.writeHatch(&out);
+        linked_.push_back(entity.links != nullptr);
         hatches_.push_back(&g);
     }
 
@@ -2363,6 +2567,7 @@ private:
             out.setStyle(g.style.name);
             out.setText(mtextFromPlain(g.text));
             writer_.writeDimension(&out);
+            linked_.push_back(entity.links != nullptr);
         };
         switch (g.kind) {
             case geo::DimensionKind::Linear: {
@@ -2414,6 +2619,7 @@ private:
     dxfRW& writer_;
     std::vector<double> linetypeScales_;
     std::vector<const geo::Hatch*> hatches_;
+    std::vector<bool> linked_;
     std::vector<const geo::Spline*> splines_;
     std::vector<const geo::Leader*> leaders_;
     std::vector<const geo::Table*> tables_;
@@ -2562,6 +2768,7 @@ std::string viewportGroups(double viewHeight) {
 ///   never writes; `scales` are in file order;
 /// - fills in the outlines and pattern lines of hatches;
 /// - adds the fit points of splines;
+/// - marks the dimensions and hatches that follow what they are on;
 /// - ties leaders to their texts and writes the number of their points once;
 /// - adds what a VIEWPORT shows and the objects describing layouts;
 /// - corrects the next free handle ($HANDSEED), which it writes as a constant;
@@ -2576,6 +2783,7 @@ void completeFile(
     const model::Document& document,
     const std::vector<double>& scales,
     const std::vector<const geo::Hatch*>& hatches,
+    const std::vector<bool>& linked,
     const std::vector<const geo::Spline*>& splines,
     const std::vector<const geo::Leader*>& leaders,
     const std::vector<double>& viewHeights
@@ -2609,6 +2817,7 @@ void completeFile(
     std::string_view styleHandle;
     std::size_t next = 0;
     std::size_t hatch = 0; // how many have begun
+    std::size_t link = 0;
     std::size_t spline = 0;
     std::size_t leader = 0;
     std::uint64_t leaderHandle = 0;
@@ -2635,6 +2844,9 @@ void completeFile(
                     // 34: a proportional sans serif, as AutoCAD writes for Arial.
                     out += std::format("1001\nACAD\n1000\n{}\n1071\n34\n", style->font);
                 }
+            }
+            if ((record == "HATCH" || record == "DIMENSION") && link < linked.size() && linked[link++]) {
+                out += std::format("1001\n{}\n1000\n{}\n", kTableApplication, kLinkedMark);
             }
             if (record == "SPLINE" && spline <= splines.size()) {
                 for (const auto& p : splines[spline - 1]->fitPoints) {
@@ -2747,6 +2959,7 @@ public:
         const ScratchFile scratch;
         std::vector<double> linetypeScales;
         std::vector<const geo::Hatch*> hatches;
+        std::vector<bool> linked;
         std::vector<const geo::Spline*> splines;
         std::vector<const geo::Leader*> leaders;
         std::vector<double> viewHeights;
@@ -2759,6 +2972,7 @@ public:
             }
             linetypeScales = emitter.linetypeScales();
             hatches = emitter.hatches();
+            linked = emitter.linked();
             splines = emitter.splines();
             leaders = emitter.leaders();
             viewHeights = emitter.viewHeights();
@@ -2768,7 +2982,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), document, linetypeScales, hatches, splines, leaders, viewHeights);
+        completeFile(scratch.path(), document, linetypeScales, hatches, linked, splines, leaders, viewHeights);
         std::filesystem::copy_file(scratch.path(), filePath, std::filesystem::copy_options::overwrite_existing, ec);
         if (ec) {
             return fail("Nie można zapisać pliku: " + ec.message());
