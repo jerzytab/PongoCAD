@@ -45,6 +45,7 @@ add_executable(microcad_tests
     tools/test_hatch_tool.cpp
     tools/test_region_tools.cpp
     tools/test_construction_lines.cpp
+    tools/test_boundary_tool.cpp
     tools/test_spline_tool.cpp
     tools/test_entity_properties.cpp
 )

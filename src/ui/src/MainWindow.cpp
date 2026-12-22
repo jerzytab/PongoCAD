@@ -1108,6 +1108,7 @@ void MainWindow::registerCommandHandlers() {
     on("DEFATR", tool(ActiveDrawTool::DefineAttribute));
     on("KRESKOWANIE", [this] { startHatching(); });
     on("GRADIENT", [this] { startGradient(); });
+    on("OBWIEDNIA", tool(ActiveDrawTool::Boundary));
     on("REGION", tool(ActiveDrawTool::MakeRegion));
     on("SUMA", tool(ActiveDrawTool::UniteRegions));
     on("RÓŻNICA", tool(ActiveDrawTool::SubtractRegions));

@@ -42,6 +42,19 @@ std::vector<Vec2> crossings(const Side& s, const Side& t) {
 
 namespace {
 
+/// Do the sides share a stretch that runs between these points, the ends of one
+/// lying on the other? Arcs of one ellipse, worked out twice, differ by less than
+/// anything can be told apart, yet cross time and again.
+bool runTogether(const Side& s, const Side& t, const std::vector<Vec2>& touching) {
+    for (std::size_t i = 1; i < touching.size(); ++i) {
+        if (touching[i].distanceTo(touching[0]) > 4.0 * kJoinDistance) {
+            const auto middle = s.pointAt((s.paramOf(touching[0]) + s.paramOf(touching[i])) / 2.0);
+            return t.closestPoint(middle).distanceTo(middle) <= kJoinDistance;
+        }
+    }
+    return false;
+}
+
 /// Where each side has to be cut, as parameters.
 std::vector<std::vector<double>> findCuts(const std::vector<Side>& sides) {
     std::vector<std::vector<double>> cuts(sides.size());
@@ -56,10 +69,12 @@ std::vector<std::vector<double>> findCuts(const std::vector<Side>& sides) {
 
     // Also catches T-junctions and sides lying on one another, where the
     // intersection formulas report nothing.
+    std::vector<Vec2> touching;
     const auto cutAtEnds = [&](std::size_t cut, const Side& by) {
         for (const Vec2& end : {by.a, by.b}) {
             if (sides[cut].closestPoint(end).distanceTo(end) <= kJoinDistance) {
                 cuts[cut].push_back(sides[cut].paramOf(end));
+                touching.push_back(end);
             }
         }
     };
@@ -70,12 +85,16 @@ std::vector<std::vector<double>> findCuts(const std::vector<Side>& sides) {
             if (!boxes[i].intersects(boxes[j])) {
                 continue;
             }
+            touching.clear();
+            cutAtEnds(i, sides[j]);
+            cutAtEnds(j, sides[i]);
+            if (runTogether(sides[i], sides[j], touching)) {
+                continue;
+            }
             for (const auto& p : crossings(sides[i], sides[j])) {
                 cuts[i].push_back(sides[i].paramOf(p));
                 cuts[j].push_back(sides[j].paramOf(p));
             }
-            cutAtEnds(i, sides[j]);
-            cutAtEnds(j, sides[i]);
         }
         active.push_back(i);
     }

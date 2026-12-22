@@ -2839,6 +2839,13 @@ std::uint64_t lastHandle(const std::string& dxf) {
     return last;
 }
 
+/// libdxfrw gives every layer the plot style F but does not write it. As AutoCAD
+/// has it: a dictionary with one style, used by all that ask for no other.
+constexpr std::string_view kPlotStyles =
+    "  0\nACDBDICTIONARYWDFLT\n  5\nE\n330\nC\n100\nAcDbDictionary\n281\n1\n  3\nNormal\n350\nF\n"
+    "100\nAcDbDictionaryWithDefault\n340\nF\n"
+    "  0\nACDBPLACEHOLDER\n  5\nF\n330\nE\n";
+
 /// The LAYOUT objects and their dictionary, for the end of the OBJECTS
 /// section. `first` is the handle of the dictionary; the layouts follow it,
 /// the model before the others. `records`: their block records.
@@ -3008,6 +3015,9 @@ void completeFile(
                 out += group(210, 0.0) + group(220, 0.0) + group(230, 1.0);
                 out += group(211, along.x) + group(221, along.y) + group(231, 0.0);
             }
+            if (section == "OBJECTS" && value == "ENDSEC") {
+                out += kPlotStyles;
+            }
             if (section == "OBJECTS" && value == "ENDSEC" && !layouts.empty()) {
                 out += layoutObjects(layouts, firstLayoutHandle, layoutRecords);
             }
@@ -3051,8 +3061,11 @@ void completeFile(
             if (std::ranges::contains(layoutRecords, recordHandle)) {
                 continue;
             }
-        } else if (record == "DICTIONARY" && code == "3" && value == "ACAD_GROUP" && !layouts.empty()) {
-            out += "  3\nACAD_LAYOUT\n350\n" + handleText(firstLayoutHandle) + '\n';
+        } else if (record == "DICTIONARY" && code == "3" && value == "ACAD_GROUP") {
+            out += "  3\nACAD_PLOTSTYLENAME\n350\nE\n";
+            if (!layouts.empty()) {
+                out += "  3\nACAD_LAYOUT\n350\n" + handleText(firstLayoutHandle) + '\n';
+            }
         } else if (record == "VIEWPORT" && code == "22" && viewport <= viewHeights.size()) {
             out += codeLine;
             out += valueLine;

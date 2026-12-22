@@ -919,3 +919,21 @@ TEST_CASE("DXF construction lines", "[io][dxf]") {
     CHECK_FALSE(std::get<ConstructionLine>(made->document.entities()[0].geometry).ray);
     CHECK(std::get<ConstructionLine>(made->document.entities()[1].geometry).ray);
 }
+
+TEST_CASE("DXF layers refer to a plot style that is there", "[io][dxf]") {
+    auto doc = makeSampleDrawing();
+    const auto path = tempPath(u8"styl_wydruku.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    std::string text;
+    {
+        std::ifstream in{path, std::ios::binary};
+        text.assign(std::istreambuf_iterator<char>{in}, {});
+    }
+    std::filesystem::remove(path);
+    std::erase(text, '\r');
+    CHECK(text.find("390\nF\n") != std::string::npos);
+    CHECK(text.find("ACAD_PLOTSTYLENAME\n350\nE\n") != std::string::npos);
+    CHECK(text.find("ACDBPLACEHOLDER\n  5\nF\n") != std::string::npos);
+    CHECK(text.find("\n  5\nE\n") == text.rfind("\n  5\nE\n"));
+    CHECK(text.find("\n  5\nF\n") == text.rfind("\n  5\nF\n"));
+}

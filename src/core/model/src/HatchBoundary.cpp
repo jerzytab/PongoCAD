@@ -269,11 +269,11 @@ std::optional<std::vector<geo::Polyline>> HatchBoundary::around(const geo::Vec2&
                     continue;
                 }
                 shown.push_back(entity);
-                if (auto frame = textFrameOf(entity->geometry)) {
+                if (auto frame = leaveTextsOut_ ? textFrameOf(entity->geometry) : std::nullopt) {
                     frames.push_back(std::move(*frame));
                 }
             }
-            part.emplace(Part{box, geo::RegionFinder{boundaryCurves(shown, box)}, std::move(frames)});
+            part.emplace(Part{box, geo::RegionFinder{boundaryCurves(shown, box, detail_)}, std::move(frames)});
         }
 
         auto loops = part->finder.regionAt(point);

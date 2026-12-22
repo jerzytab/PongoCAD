@@ -37,6 +37,7 @@ enum class ToolKind {
     DefineAttribute, ///< DEFATR: a text that inserts of the block replace
     Hatch,
     Gradient,       ///< GRADIENT: a hatch of two colours
+    Boundary,       ///< OBWIEDNIA
     MakeRegion,       ///< REGION
     UniteRegions,     ///< SUMA
     SubtractRegions,  ///< RÓŻNICA
@@ -89,6 +90,8 @@ struct ToolSettings {
     double hatchRotation{0.0}; ///< degrees
     core::geometry::HatchGradient gradient{};
     double gradientRotation{0.0}; ///< degrees
+    bool boundaryAsRegion{false}; ///< not polylines
+    bool boundaryIslands{true};   ///< outlines within the area too
     bool splineByFit{true};    ///< through the points, not pulled by them
     double cloudArcLength{0.0}; ///< 0: by the size of the cloud
     bool cloudInward{false};

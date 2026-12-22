@@ -898,6 +898,44 @@ int main(int argc, char* argv[]) {
     }
     std::printf("construction lines: %s\n", okEndless ? "ok" : "FAILED");
 
+    // OBWIEDNIA: the area under the cursor, one taken as polylines before.
+    bool okBoundary = true;
+    {
+        namespace geo = microcad::core::geometry;
+        model::Document doc;
+        microcad::core::commands::UndoStack undo;
+        microcad::ui::CanvasWidget view;
+        view.setDocumentAndUndoStack(&doc, &undo);
+        view.resize(1000, 640);
+        view.show();
+        const auto thin = model::LayerId{3};
+        doc.addEntity(geo::Polyline::makeRectangle({0, 0}, {120, 70}), thin);
+        doc.addEntity(geo::Circle{{30, 35}, 12}, thin);
+        doc.addEntity(geo::LineSegment{{60, -8}, {60, 78}}, thin);
+        doc.addEntity(geo::Circle{{120, 35}, 25}, thin);
+        view.syncWithDocument();
+        view.zoomExtents();
+        settle();
+        view.startDrawTool(microcad::tools::ToolKind::Boundary);
+        const auto move = [&](geo::Vec2 world, bool press) {
+            const QPointF at = view.worldToScreen(world);
+            QMouseEvent hover{QEvent::MouseMove, at, at, Qt::NoButton, Qt::NoButton, Qt::NoModifier};
+            QApplication::sendEvent(&view, &hover);
+            for (const auto kind : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                if (press) {
+                    QMouseEvent event{kind, at, at, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+                    QApplication::sendEvent(&view, &event);
+                }
+            }
+        };
+        move({10.0, 10.0}, true);
+        okBoundary = doc.entityCount() == 6;
+        move({80.0, 35.0}, false);
+        settle();
+        okBoundary = view.grab().save(out.filePath(QStringLiteral("boundary.png"))) && okBoundary;
+    }
+    std::printf("boundary: %s\n", okBoundary ? "ok" : "FAILED");
+
     // Regions: a flange made with the tools from circles and rectangles, its
     // hatch and the palette.
     bool okRegions = true;
@@ -1070,5 +1108,5 @@ int main(int argc, char* argv[]) {
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okGradient && okOffset && okEndless && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okGradient && okOffset && okEndless && okBoundary && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
 }

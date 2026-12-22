@@ -43,9 +43,12 @@ enum class CurveDetail {
 /// new finder when its objects change.
 class HatchBoundary {
 public:
-    explicit HatchBoundary(const Document& document) noexcept : document_{&document} {}
+    explicit HatchBoundary(
+        const Document& document, CurveDetail detail = CurveDetail::Drawing, bool leaveTextsOut = true
+    ) noexcept : document_{&document}, detail_{detail}, leaveTextsOut_{leaveTextsOut} {}
 
-    /// The closed area around the point, without the objects and texts in it.
+    /// The closed area around the point, without the objects in it, nor the
+    /// texts unless told otherwise.
     /// nullopt when the area is not closed, or when telling would take more
     /// than `mostObjects` at once.
     [[nodiscard]] std::optional<std::vector<geometry::Polyline>> around(
@@ -62,6 +65,8 @@ private:
     };
 
     const Document* document_;
+    CurveDetail detail_;
+    bool leaveTextsOut_;
     std::vector<std::optional<Part>> parts_; ///< each wider than the one before
     std::optional<geometry::BoundingBox> extents_;
 };
