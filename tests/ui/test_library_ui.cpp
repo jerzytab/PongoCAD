@@ -169,6 +169,36 @@ TEST_CASE("Symbol from the library lands on its layer, in the scale of the map",
     CHECK(QSettings{}.value(QStringLiteral("library/mapScale")).toInt() == 1000);
 }
 
+TEST_CASE("Line sign from the library is drawn, not inserted", "[ui][library][signs]") {
+    Desk desk;
+    model::Document made;
+    const auto water = made.addLayer("SUWP", {0, 0, 255, false});
+    model::Entity line;
+    line.geometry = geo::Polyline{{{{0, 0}, 0.0}, {{60, 0}, 0.0}}, false};
+    line.layerId = model::LayerId{1};
+    line.linetype = made.defineLinetype("w", "", geo::LinePattern{.dashes = {46.0, -4.0}, .marks = {{.at = 48.0, .text = "w", .height = 1.5}}});
+    model::BlockTraits traits;
+    traits.sign = model::SignKind::Line;
+    made.addEntity(model::Insert{model::makeBlock("SUWP przewód", {}, {line}, traits), {}, 1.0, 1.0, {}}, water);
+    auto packed = sample();
+    packed.drawing = package::drawingOfBlocks(made, std::array<std::string, 1>{"SUWP przewód"});
+    desk.add(packed);
+    desk.click(0);
+    REQUIRE(desk.canvas->activeDrawTool() == ToolKind::DrawSign);
+    for (const char* point : {"0,0", "100,0", "100,50"}) {
+        CHECK(desk.canvas->submitToolInput(QString::fromLatin1(point)));
+    }
+    desk.canvas->finishActiveTool();
+    const auto drawing = desk.saved();
+    REQUIRE(drawing.entityCount() == 1);
+    CHECK(drawing.blocks().empty());
+    const auto& drawn = drawing.entities()[0];
+    CHECK(std::get<geo::Polyline>(drawn.geometry).vertices.size() == 3);
+    CHECK(drawing.findLayer(drawn.layerId)->name == "SUWP");
+    CHECK(drawing.resolveEntityLinetype(drawn).pattern.marks.size() == 1);
+    CHECK(geo::isClose(drawn.linetypeScale, 0.5)); // 1:500, in metres
+}
+
 TEST_CASE("PACZKA describes the package and takes the chosen blocks", "[ui][library]") {
     const auto drawing = signs();
     ui::MakePackageDialog dialog{drawing, [](const model::BlockPtr&, const QSize& size) { return QPixmap{size}; }};

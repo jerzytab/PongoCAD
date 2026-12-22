@@ -205,6 +205,21 @@ private:
     std::string description_;
 };
 
+/// Adds a linetype, or changes the one with this name. Undo leaves a new one
+/// in the table (see Document::linetypes), but brings back a changed one.
+class DefineLinetypeCommand final : public Command {
+public:
+    explicit DefineLinetypeCommand(model::Linetype linetype);
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::Linetype linetype_; ///< its id does not matter
+    std::optional<model::Linetype> before_{};
+};
+
 /// Sets the linetype, lineweight (CELTYPE, CELWEIGHT) and pattern scale (LTSCALE).
 class SetLineSettingsCommand final : public Command {
 public:

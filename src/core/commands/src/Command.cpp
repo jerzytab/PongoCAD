@@ -258,6 +258,25 @@ void SetActiveColorCommand::undo(model::Document& document) {
     document.setActiveColor(previousColor_);
 }
 
+DefineLinetypeCommand::DefineLinetypeCommand(model::Linetype linetype) : linetype_{std::move(linetype)} {}
+
+std::string_view DefineLinetypeCommand::description() const noexcept {
+    return "Rodzaj linii";
+}
+
+void DefineLinetypeCommand::execute(model::Document& document) {
+    if (const auto* known = document.findLinetypeByName(linetype_.name)) {
+        before_ = *known;
+    }
+    document.defineLinetype(linetype_.name, linetype_.description, linetype_.pattern);
+}
+
+void DefineLinetypeCommand::undo(model::Document& document) {
+    if (before_) {
+        document.defineLinetype(before_->name, before_->description, before_->pattern);
+    }
+}
+
 SetLineSettingsCommand::SetLineSettingsCommand(model::LineSettings settings, std::string cmdDescription)
     : newSettings_{settings}
     , description_{std::move(cmdDescription)} {}

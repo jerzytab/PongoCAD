@@ -3,6 +3,7 @@
 #include "GradientBrush.hpp"
 
 #include <microcad/core/geometry/Dashes.hpp>
+#include <microcad/core/geometry/Flatten.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/ui/Theme.hpp>
@@ -34,70 +35,14 @@ QPointF EntityPainter::worldToScreen(const core::geometry::Vec2& world) const no
 
 namespace {
 
-// Chords stay within this distance of the true curve at the current zoom:
-// tiny curves get a few of them, huge ones up to the limit.
+/// Chords stay within this distance of the true curve at the current zoom.
 constexpr double kMaxChordErrorPx = 0.25;
-
-std::vector<core::geometry::Vec2> flattened(const core::geometry::Arc& arc, double pixelsPerUnit, bool full = false) {
-    const double sweepRad = full ? 2.0 * std::numbers::pi : arc.sweepAngle().radians();
-    const double startRad = arc.startAngle.normalizedTwoPi().radians();
-    const double radiusPx = arc.radius * pixelsPerUnit;
-    double stepRad = sweepRad;
-    if (radiusPx > kMaxChordErrorPx) {
-        stepRad = 2.0 * std::acos(1.0 - kMaxChordErrorPx / radiusPx);
-    }
-    const int steps = std::clamp(static_cast<int>(std::ceil(sweepRad / std::max(stepRad, 1e-6))), 2, 256);
-
-    std::vector<core::geometry::Vec2> points;
-    points.reserve(static_cast<std::size_t>(steps) + 1);
-    for (int i = 0; i <= steps; ++i) {
-        const double t = static_cast<double>(i) / static_cast<double>(steps);
-        const auto a = core::geometry::Angle::fromRadians(startRad + t * sweepRad);
-        points.push_back(arc.center + core::geometry::Vec2::fromPolar(arc.radius, a));
-    }
-    return points;
-}
-
-std::vector<core::geometry::Vec2> flattened(const core::geometry::Ellipse& ellipse, double pixelsPerUnit) {
-    const double radiusPx = std::max(ellipse.majorRadius() * pixelsPerUnit, 1.0);
-    const double step = 2.0 * std::acos(1.0 - kMaxChordErrorPx / radiusPx);
-    const int count = std::clamp(static_cast<int>(std::ceil(ellipse.sweepRadians() / step)), 8, 512);
-    return ellipse.flattened(count);
-}
-
-std::vector<core::geometry::Vec2> flattened(const core::geometry::Spline& spline, double pixelsPerUnit) {
-    return spline.flattened(kMaxChordErrorPx / pixelsPerUnit);
-}
-
-/// The stretch of a-b inside the box, as parameters 0..1 (Liang-Barsky).
-std::optional<std::pair<double, double>> clipSegment(
-    const core::geometry::Vec2& a,
-    const core::geometry::Vec2& b,
-    const core::geometry::BoundingBox& box
-) {
-    double t0 = 0.0;
-    double t1 = 1.0;
-    const auto clip = [&](double origin, double delta, double low, double high) {
-        if (delta == 0.0) {
-            return origin >= low && origin <= high;
-        }
-        const double u = (low - origin) / delta;
-        const double v = (high - origin) / delta;
-        t0 = std::max(t0, std::min(u, v));
-        t1 = std::min(t1, std::max(u, v));
-        return t0 <= t1;
-    };
-    if (!clip(a.x, b.x - a.x, box.min.x, box.max.x) || !clip(a.y, b.y - a.y, box.min.y, box.max.y)) {
-        return std::nullopt;
-    }
-    return std::pair{t0, t1};
-}
 
 } // namespace
 
 void EntityPainter::drawArc(QPainter& painter, const core::geometry::Arc& arc) const {
     QPolygonF polyline;
-    for (const auto& p : flattened(arc, view_.pixelsPerUnit())) {
+    for (const auto& p : flattened(arc, chordError())) {
         polyline.append(worldToScreen(p));
     }
     painter.drawPolyline(polyline);
@@ -105,32 +50,28 @@ void EntityPainter::drawArc(QPainter& painter, const core::geometry::Arc& arc) c
 
 void EntityPainter::drawEllipse(QPainter& painter, const core::geometry::Ellipse& ellipse) const {
     QPolygonF polyline;
-    for (const auto& p : flattened(ellipse, view_.pixelsPerUnit())) {
+    for (const auto& p : flattened(ellipse, chordError())) {
         polyline.append(worldToScreen(p));
     }
     painter.drawPolyline(polyline);
 }
 
-void EntityPainter::drawDashedPath(
+double EntityPainter::chordError() const noexcept {
+    return kMaxChordErrorPx / view_.pixelsPerUnit();
+}
+
+void EntityPainter::drawPatternPath(
     QPainter& painter,
     std::span<const core::geometry::Vec2> points,
-    std::span<const double> pattern,
+    const core::geometry::LinePattern& pattern,
     double scale
 ) const {
     if (points.size() < 2) {
         return;
     }
-    double length = 0.0;
-    for (std::size_t i = 1; i < points.size(); ++i) {
-        length += (points[i] - points[i - 1]).length();
-    }
-    const bool closed = points.size() > 2 && core::geometry::areClose(points.front(), points.back(), 1e-9 * length);
+    const double length = core::geometry::pathLength(points);
+    const bool closed = core::geometry::isClosedPath(points);
     const auto visible = visible_.inflated(view_.pixelsToWorld(8.0));
-
-    std::vector<double> scaled{pattern.begin(), pattern.end()};
-    for (double& element : scaled) {
-        element *= scale;
-    }
 
     QList<QLineF> dashes;
     double start = 0.0; // distance from the beginning of the path to the chord
@@ -138,11 +79,11 @@ void EntityPainter::drawDashedPath(
         const auto& a = points[i - 1];
         const auto& b = points[i];
         const double chord = (b - a).length();
-        const auto shown = chord > 0.0 ? clipSegment(a, b, visible) : std::nullopt;
+        const auto shown = chord > 0.0 ? core::geometry::clippedSegment(a, b, visible) : std::nullopt;
         if (shown) {
             const auto direction = (b - a) / chord;
             const auto spans = core::geometry::dashSpans(
-                length, scaled, closed, start + shown->first * chord, start + shown->second * chord
+                length, pattern, scale, closed, start + shown->first * chord, start + shown->second * chord
             );
             for (const auto& span : spans) {
                 QPointF p = worldToScreen(a + direction * (span.from - start));
@@ -161,6 +102,27 @@ void EntityPainter::drawDashedPath(
         start += chord;
     }
     painter.drawLines(dashes);
+
+    const QPen pen = painter.pen();
+    for (const auto& placed : core::geometry::marksAlong(points, pattern, scale, visible)) {
+        if (const auto text = placed.text()) {
+            drawText(painter, *text);
+            continue;
+        }
+        if (placed.mark->filled) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(pen.color());
+        }
+        for (const auto& stroke : placed.strokes()) {
+            QPolygonF line;
+            for (const auto& p : stroke) {
+                line.append(worldToScreen(p));
+            }
+            placed.mark->filled ? painter.drawPolygon(line) : painter.drawPolyline(line);
+        }
+        painter.setPen(pen);
+        painter.setBrush(Qt::NoBrush);
+    }
 }
 
 void EntityPainter::drawText(QPainter& painter, const core::geometry::Text& text) const {
@@ -172,19 +134,8 @@ void EntityPainter::drawHatch(QPainter& painter, const core::geometry::Hatch& ha
         QPainterPath path; // odd-even filling, like Hatch::contains()
         for (const auto& loop : hatch.loops) {
             QPolygonF outline;
-            for (std::size_t i = 0; i < loop.vertices.size(); ++i) {
-                const auto& v = loop.vertices[i];
-                const auto& next = loop.vertices[(i + 1) % loop.vertices.size()];
-                outline.append(worldToScreen(v.position));
-                if (const auto arc = core::geometry::bulgeToArc(v.position, next.position, v.bulge)) {
-                    auto points = flattened(*arc, view_.pixelsPerUnit());
-                    if (v.bulge < 0.0) {
-                        std::ranges::reverse(points);
-                    }
-                    for (const auto& p : points) {
-                        outline.append(worldToScreen(p));
-                    }
-                }
+            for (const auto& p : flattened(loop, chordError())) {
+                outline.append(worldToScreen(p));
             }
             path.addPolygon(outline);
             path.closeSubpath();
@@ -284,7 +235,7 @@ void EntityPainter::drawShape(
                 drawEllipse(painter, item);
             } else if constexpr (std::is_same_v<T, core::geometry::Spline>) {
                 QPolygonF line;
-                for (const auto& p : flattened(item, view_.pixelsPerUnit())) {
+                for (const auto& p : flattened(item, chordError())) {
                     line.append(worldToScreen(p));
                 }
                 painter.drawPolyline(line);
@@ -408,7 +359,7 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity, c
     const double ppu = view_.pixelsPerUnit();
     // Denser than this, dashes only blur into a line that is slow to draw.
     constexpr double kMinPatternPx = 4.0;
-    if (linetype.pattern.empty() || geo::patternLength(linetype.pattern) * scale * ppu < kMinPatternPx) {
+    if (linetype.pattern.dashes.empty() || geo::patternLength(linetype.pattern.dashes) * scale * ppu < kMinPatternPx) {
         drawShape(painter, entity.geometry, pen);
         return;
     }
@@ -418,7 +369,7 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity, c
     painter.setPen(dashPen);
     painter.setBrush(Qt::NoBrush);
     const auto dash = [&](std::span<const geo::Vec2> points) {
-        drawDashedPath(painter, points, linetype.pattern, scale);
+        drawPatternPath(painter, points, linetype.pattern, scale);
     };
     const auto drawItem = [&](const auto& item) {
         using T = std::decay_t<decltype(item)>;
@@ -428,26 +379,24 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity, c
             if (const auto part = item.within(visible_.inflated(view_.pixelsToWorld(8.0)))) {
                 // From a whole number of patterns off the base, so that the
                 // dashes stay put when the view moves.
-                const double length = geo::patternLength(linetype.pattern) * scale;
+                const double length = geo::patternLength(linetype.pattern.dashes) * scale;
                 const double from = std::floor(item.along(part->start) / length) * length;
                 dash(std::array{item.pointAt(from), part->end});
             }
         } else if constexpr (std::is_same_v<T, geo::Circle>) {
-            dash(flattened(geo::Arc{item.center, item.radius, {}, {}}, ppu, true));
+            dash(flattened(geo::Arc{item.center, item.radius, {}, {}}, chordError(), true));
         } else if constexpr (std::is_same_v<T, geo::Arc> || std::is_same_v<T, geo::Ellipse>
                              || std::is_same_v<T, geo::Spline>) {
-            dash(flattened(item, ppu));
+            dash(flattened(item, chordError()));
         } else if constexpr (std::is_same_v<T, geo::Polyline>) {
+            if (linetype.pattern.runsThroughCorners()) {
+                dash(flattened(item, chordError()));
+                return;
+            }
             // The pattern starts again at every vertex (PLINEGEN 0), so
             // corners are always drawn.
             for (std::size_t i = 0; i < item.segmentCount(); ++i) {
-                const auto& v1 = item.vertices[i];
-                const auto& v2 = item.vertices[(i + 1) % item.vertices.size()];
-                if (const auto arc = geo::bulgeToArc(v1.position, v2.position, v1.bulge)) {
-                    dash(flattened(*arc, ppu));
-                } else {
-                    dash(std::array{v1.position, v2.position});
-                }
+                dash(geo::flattenedSegment(item, i, chordError()));
             }
         } else {
             drawShape(painter, entity.geometry, pen); // point, text, dimension, hatch, block

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <microcad/core/geometry/Dashes.hpp>
 #include <microcad/core/model/Ids.hpp>
 
 #include <array>
@@ -18,12 +19,12 @@ struct LinetypeId {
     [[nodiscard]] constexpr bool operator==(const LinetypeId&) const noexcept = default;
 };
 
-/// As in DXF: dash > 0, gap < 0, dot 0, in drawing units; empty = continuous.
+/// Sizes in drawing units; without dashes: continuous.
 struct Linetype {
     LinetypeId id{};
     std::string name;
     std::string description;
-    std::vector<double> pattern;
+    geometry::LinePattern pattern;
 };
 
 /// Lineweight in hundredths of a millimetre, as in DXF.

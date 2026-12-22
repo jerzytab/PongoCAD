@@ -3,6 +3,7 @@
 
 #include "DxfAttributes.hpp"
 #include "DxfLayerStates.hpp"
+#include "DxfLineMarks.hpp"
 #include "DxfMultileaders.hpp"
 #include "DxfRegions.hpp"
 #include "DxfTables.hpp"
@@ -329,6 +330,7 @@ struct RawFile {
     std::vector<RawBlockRecord> blockRecords;
     std::vector<std::pair<std::string, std::string>> blockDescriptions; ///< name, text
     std::vector<RawLayerState> layerStates;
+    std::vector<RawLinetype> linetypes;
     /// From SORTENTSTABLE objects: the handles that objects are sorted by,
     /// under their own, and the block records whose objects have them.
     std::unordered_map<std::uint64_t, std::uint64_t> sortHandles;
@@ -395,9 +397,10 @@ public:
     }
 
     void addLType(const DRW_LType& data) override {
-        // Text and shapes inside complex linetypes are lost; the dashes stay.
         if (!sameName(data.name, "BYLAYER") && !sameName(data.name, "BYBLOCK")) {
-            linetypes_.push_back(model::Linetype{{}, data.name, data.desc, data.path});
+            const auto raw = std::ranges::find_if(raw_.linetypes, [&](const auto& l) { return sameName(l.name, data.name); });
+            const auto complex = raw != raw_.linetypes.end() ? raw->pattern() : std::nullopt;
+            linetypes_.push_back(model::Linetype{{}, data.name, data.desc, complex.value_or(geo::LinePattern{data.path})});
             linetypeHandles_[data.handle] = data.name;
         }
     }
@@ -426,7 +429,7 @@ public:
         // Every layout but the last used one has its objects in a block.
         sheet_ = startsWith("*PAPER_SPACE") && data.name.size() > kPaperSpace.size() ? data.name : std::string{};
         collecting_ = !data.name.empty() && !startsWith("*D") && !startsWith("*MODEL_SPACE") && !startsWith("*PAPER_SPACE")
-            && !startsWith("$MODEL_SPACE") && !startsWith("$PAPER_SPACE");
+            && !startsWith("$MODEL_SPACE") && !startsWith("$PAPER_SPACE") && !isMarkBlock(data.name);
         if (collecting_) {
             blocks_.push_back(PendingBlock{data.name, point(data.basePoint), {}});
         }
@@ -445,6 +448,10 @@ public:
         if (columns > kMostCopies / rows) {
             insertCopies_ = 0;
             skip("INSERT (zbyt duży szyk)");
+            return;
+        }
+        if (isMarkBlock(data.name)) {
+            insertCopies_ = 0; // the linetype draws it
             return;
         }
         const auto& target = collecting_ ? blocks_.back().entities : entities_;
@@ -2045,9 +2052,13 @@ RawFile rawFileOf(const std::string& dxf) {
                 file.layouts.emplace_back();
             } else if (value == "BLOCK_RECORD") {
                 file.blockRecords.emplace_back();
+            } else if (value == "LTYPE") {
+                file.linetypes.emplace_back();
             }
         } else if (code == "100") {
             subclass = value;
+        } else if (record == "LTYPE") {
+            file.linetypes.back().read(code, value);
         } else if (record == "BLOCK_RECORD") {
             if (code == "5") {
                 file.blockRecords.back().handle = value;
@@ -2314,7 +2325,7 @@ public:
             DRW_LType out;
             out.name = linetype.name;
             out.desc = linetype.description;
-            out.path = linetype.pattern;
+            out.path = writtenDashes(linetype.pattern);
             writer_.writeLineType(&out); // skips "Continuous", which it adds itself
         }
     }
@@ -2440,7 +2451,8 @@ public:
         const auto isMarked = [](const model::Entity& e) { return e.links != nullptr || e.ordered; };
         const bool marked = std::ranges::any_of(entities_, isMarked)
             || std::ranges::any_of(document_.blocks(), [&](const auto& b) { return std::ranges::any_of(b->entities, isMarked); });
-        if (!tableBlocks_.empty() || marked) {
+        const bool symbols = std::ranges::any_of(document_.linetypes(), [](const auto& l) { return !patternData(l.pattern).empty(); });
+        if (!tableBlocks_.empty() || marked || symbols) {
             DRW_AppId application;
             application.name = kTableApplication;
             writer_.writeAppId(&application);
@@ -2580,6 +2592,9 @@ private:
         DRW_LWPolyline out;
         setCommon(out, entity);
         out.flags = g.closed ? 0x01 : 0;
+        if (document_.resolveEntityLinetype(entity).pattern.runsThroughCorners()) {
+            out.flags |= 0x80; // PLINEGEN
+        }
         for (const auto& v : g.vertices) {
             out.addVertex(DRW_Vertex2D{v.position.x, v.position.y, v.bulge});
         }
@@ -3136,6 +3151,25 @@ std::string markGroups(const Marks& marks) {
     return out;
 }
 
+/// Text styles come after linetypes, which need the handle.
+std::string_view handleOfTextStyle(std::string_view dxf, std::string_view name) {
+    const auto lineAfter = [&](std::size_t from) {
+        const auto start = dxf.find('\n', from) + 1;
+        auto line = dxf.substr(start, dxf.find('\n', start) - start);
+        line.remove_suffix(line.ends_with('\r') ? 1 : 0);
+        return line;
+    };
+    for (auto at = dxf.find("\nSTYLE"); at != std::string_view::npos; at = dxf.find("\nSTYLE", at + 1)) {
+        const auto end = std::min(dxf.find("\n  0", at), dxf.size());
+        const auto handle = dxf.find("\n  5", at);
+        const auto named = dxf.find("\n  2", at);
+        if (handle < end && named < end && sameName(lineAfter(named + 1), name)) {
+            return lineAfter(handle + 1);
+        }
+    }
+    return {};
+}
+
 /// Finishes the file libdxfrw wrote:
 /// - adds the linetype scale of each entity (group 48), which it reads but
 ///   never writes; `scales` are in file order;
@@ -3148,6 +3182,7 @@ std::string markGroups(const Marks& marks) {
 /// - adds the saved states of layers;
 /// - corrects the next free handle ($HANDSEED), which it writes as a constant;
 /// - turns packed texts into block attributes;
+/// - puts the texts and symbols into linetypes;
 /// - names the subclass of three-point angular dimensions, which it forgets;
 /// - names the font of TrueType text styles the way AutoCAD does;
 /// - puts the handle of the text style in group 340 of dimension styles and
@@ -3211,6 +3246,9 @@ void completeFile(
     std::unordered_map<std::string_view, std::string_view> layerHandles; // by names
     std::vector<NameAndHandle> linetypeHandles;
     std::string_view tableName;
+    const model::Linetype* linetype = nullptr; // being written
+    std::size_t dash = 0;
+    const auto standardStyle = std::string{handleOfTextStyle(content, "Standard")};
     std::string_view layerTable; // its handle
     model::BlockPtr block; // of a BLOCK or its record
     const std::uint64_t firstStateHandle = firstLayoutHandle + (layouts.empty() ? 0 : layouts.size() + 2);
@@ -3237,6 +3275,10 @@ void completeFile(
                 out += "  4\n" + rawBlockDescription(block->traits.description) + '\n';
             }
             block = nullptr;
+            if (linetype != nullptr) {
+                out += patternData(linetype->pattern);
+                linetype = nullptr;
+            }
             if (record == "HATCH" && hatch <= hatches.size() && hatches[hatch - 1]->gradient) {
                 out += hatchGradientGroups(*hatches[hatch - 1]);
             }
@@ -3317,7 +3359,12 @@ void completeFile(
                 recordHandle = value;
             } else {
                 linetypeHandles.emplace_back(value, recordHandle);
+                linetype = document.findLinetypeByName(value);
+                dash = 0;
             }
+        } else if (record == "LTYPE" && code == "74" && linetype != nullptr) {
+            out += dashGroups(linetype->pattern, dash++, standardStyle);
+            continue;
         } else if (record == "LAYER" && (code == "5" || code == "2")) {
             if (code == "5") {
                 recordHandle = value;
@@ -3414,9 +3461,11 @@ void completeFile(
 class LibDxfrwWriter final : public IDxfWriter {
 public:
     std::expected<void, DxfError> writeFile(
-        const model::Document& document,
+        const model::Document& drawing,
         const std::filesystem::path& filePath
     ) override {
+        const auto marked = withSymbolsOfLines(drawing);
+        const auto& document = marked ? *marked : drawing;
         const ScratchFile scratch;
         const auto entities = model::copiesInDrawOrder(document);
         std::vector<double> linetypeScales;

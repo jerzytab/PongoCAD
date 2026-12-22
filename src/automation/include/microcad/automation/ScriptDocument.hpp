@@ -51,6 +51,8 @@ private:
     [[nodiscard]] Answer blocks() const;
     /// The objects go into the block, as with BLOK, but none is inserted.
     [[nodiscard]] Answer defineBlock(const QJsonObject& params);
+    [[nodiscard]] Answer linetypes() const;
+    [[nodiscard]] Answer defineLinetype(const QJsonObject& params);
     [[nodiscard]] Answer setLayer(const QJsonObject& params);
     [[nodiscard]] Answer layouts() const;
     [[nodiscard]] Answer addLayout(const QJsonObject& params);

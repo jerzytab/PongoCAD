@@ -492,3 +492,27 @@ TEST_CASE("What is said about a block is kept", "[io][native][block]") {
     CHECK(loaded->findBlock("Zwykły")->traits == model::BlockTraits{});
     CHECK_FALSE(microcad::io::native::deserialize(replaceFirst(bytes, "\"unit\": 4", "\"unit\": 400")).has_value());
 }
+
+TEST_CASE("Texts and symbols of linetypes are kept", "[io][native][linestyle]") {
+    namespace native = microcad::io::native;
+    microcad::core::model::Document document;
+    CHECK_FALSE(native::serialize(document).contains("\"schema_version\": 27"));
+    const microcad::core::geometry::LinePattern pattern{
+        .dashes = {20.0, -4.0},
+        .marks = {{.at = 22.0, .text = "wA ż", .height = 1.5}, {.at = 5.0, .offset = -0.5, .strokes = {{{0.0, 0.0}, {0.25, -1.0}}}, .filled = true}},
+        .fromEnds = true
+    };
+    document.defineLinetype("WODA", "wodociąg", pattern);
+    microcad::core::model::BlockTraits traits;
+    traits.sign = microcad::core::model::SignKind::AreaAlong;
+    REQUIRE(document.defineBlock(microcad::core::model::makeBlock("Płot", {}, {}, traits)));
+    const auto bytes = native::serialize(document);
+    CHECK(bytes.contains("\"schema_version\": 27"));
+    const auto loaded = native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    const auto* linetype = loaded->findLinetypeByName("WODA");
+    REQUIRE(linetype != nullptr);
+    CHECK(microcad::test::samePattern(linetype->pattern, pattern, 0.0));
+    CHECK(loaded->findBlock("Płot")->traits.sign == microcad::core::model::SignKind::AreaAlong);
+    CHECK_FALSE(native::deserialize(replaceFirst(bytes, "\"height\": 1.5", "\"height\": 0")).has_value());
+}

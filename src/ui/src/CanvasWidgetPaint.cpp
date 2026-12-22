@@ -273,7 +273,7 @@ void CanvasWidget::drawEntities(QPainter& painter) const {
         if (selection_.contains(entity->id)) {
             objects.drawShape(painter, entity->geometry, glowPen);
             // A dashed object keeps its own pattern, only in the selection colour.
-            const bool dashed = !document_->resolveEntityLinetype(*entity).pattern.empty();
+            const bool dashed = !document_->resolveEntityLinetype(*entity).pattern.dashes.empty();
             objects.draw(painter, *entity, dashed ? QPen{selPen.color(), selPen.widthF()} : selPen);
         } else if (view != nullptr) {
             const auto rgb = document_->resolveEntityColor(*entity);

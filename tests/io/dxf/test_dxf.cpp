@@ -1205,3 +1205,83 @@ TEST_CASE("DXF keeps what is said about blocks", "[io][dxf][block]") {
     REQUIRE(result->document.findBlock("Zwykły"));
     CHECK(result->document.findBlock("Zwykły")->traits == model::BlockTraits{});
 }
+
+TEST_CASE("DXF keeps texts and symbols of linetypes, and shows both to others", "[io][dxf][linestyle]") {
+    namespace geo = microcad::core::geometry;
+    namespace model = microcad::core::model;
+    model::Document doc;
+    const geo::LinePattern letters{.dashes = {20.0, -4.0}, .marks = {{.at = 22.0, .text = "wż", .height = 1.5}}};
+    const geo::LinePattern posts{
+        .dashes = {10.0},
+        .marks = {{.at = 5.0, .offset = -0.5, .strokes = {{{0.0, 0.0}, {0.5, -1.0}, {1.0, 0.0}}}, .filled = true}},
+    };
+    const auto water = doc.defineLinetype("WODA", "wodociąg", letters);
+    const auto fence = doc.defineLinetype("PŁOT", "", posts);
+    doc.addEntity(LineSegment{{0.0, 0.0}, {100.0, 0.0}}, std::nullopt, std::nullopt, water);
+    Polyline corner;
+    corner.vertices = {{{0.0, 10.0}, 0.0}, {{15.0, 10.0}, 0.0}, {{15.0, 25.0}, 0.0}};
+    doc.addEntity(corner, std::nullopt, ColorRgb{255, 0, 0}, fence);
+    model::Entity part;
+    part.geometry = LineSegment{{0.0, 0.0}, {20.0, 0.0}};
+    part.layerId = model::LayerId{1};
+    part.linetype = fence;
+    REQUIRE(doc.defineBlock(model::makeBlock("KAWAŁEK", {}, {part})));
+    doc.addEntity(model::Insert{doc.findBlock("KAWAŁEK"), {50.0, 50.0}, 1.0, 1.0, {}});
+
+    geo::LinePattern ditch{.dashes = {}, .marks = {{.at = 10.0, .offset = 1.4, .text = "w.", .height = 1.5}}};
+    for (int i = 0; i < 10; ++i) {
+        ditch.dashes.insert(ditch.dashes.end(), {1.0, -1.0});
+    }
+    doc.addEntity(LineSegment{{40.0, 80.0}, {0.0, 80.0}}, std::nullopt, std::nullopt, doc.defineLinetype("RÓW", "", ditch));
+
+    const auto path = tempPath(u8"rodzaje.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    std::string text;
+    {
+        std::ifstream in{path, std::ios::binary};
+        text.assign(std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{});
+    }
+    std::erase(text, '\r');
+    CHECK(text.contains(" 74\n    10\n 75\n     0\n340\n"));
+    CHECK(text.contains("AcDbRegAppTableRecord\n  2\nMICROCAD\n")); // or AutoCAD refuses the file
+    const auto countOf = [&](std::string_view what) {
+        std::size_t count = 0;
+        for (auto at = text.find(what); at != std::string::npos; at = text.find(what, at + 1)) {
+            ++count;
+        }
+        return count;
+    };
+    CHECK(countOf("\nINSERT\n") == 1 + 4 + 3 + 2); // the block, 30 and 20 units of the fence with posts at both ends, words by the ditch
+    const auto ditchAt = text.find("\nRÓW\n");
+    REQUIRE(ditchAt != std::string::npos);
+    const auto record = text.substr(ditchAt, text.find("\n  0\n", ditchAt) - ditchAt);
+    CHECK(record.contains("\n 49\n1\n 74\n     0\n 49\n-1\n 74\n     0\n1001\n")); // AutoCAD takes 12 dashes at most
+
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    REQUIRE(imported.has_value());
+    CHECK(imported->report.skippedEntities == 0);
+    CHECK(imported->document.entityCount() == 4);
+    CHECK(imported->document.blocks().size() == 1);
+    CHECK(imported->document.findBlock("KAWAŁEK")->entities.size() == 1);
+    for (const auto& [name, expected] : {std::pair{"WODA", letters}, std::pair{"PŁOT", posts}, std::pair{"RÓW", ditch}}) {
+        INFO(name);
+        const auto* linetype = imported->document.findLinetypeByName(name);
+        REQUIRE(linetype != nullptr);
+        CHECK(microcad::test::samePattern(linetype->pattern, expected, 1e-9));
+    }
+
+    // Written by another program: no data of ours.
+    for (auto at = text.find("1001\nMICROCAD\n1000\nLINETYPE"); at != std::string::npos; at = text.find("1001\nMICROCAD\n1000\nLINETYPE", at)) {
+        text.erase(at, text.find("\n  0\n", at) + 1 - at);
+    }
+    writeText(path, text);
+    const auto foreign = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(foreign.has_value());
+    const auto& marks = foreign->document.findLinetypeByName("WODA")->pattern.marks;
+    REQUIRE(marks.size() == 1);
+    CHECK(marks[0].text == "wż");
+    CHECK(isClose(marks[0].at, 22.0, 1e-6));
+    CHECK(isClose(marks[0].offset, 0.0, 1e-6));
+    CHECK(isClose(marks[0].height, 1.5));
+}

@@ -103,7 +103,8 @@ public:
     [[nodiscard]] const Linetype* findLinetypeByName(std::string_view name) const noexcept;
     /// Adds a linetype, or replaces the pattern of the one with that name.
     /// "Continuous" cannot be changed.
-    LinetypeId defineLinetype(std::string name, std::string description, std::vector<double> pattern);
+    LinetypeId defineLinetype(std::string name, std::string description, geometry::LinePattern pattern);
+    LinetypeId defineLinetype(std::string name, std::string description, std::vector<double> dashes);
 
     [[nodiscard]] const LineSettings& lineSettings() const noexcept;
     void setLineSettings(const LineSettings& settings) noexcept;

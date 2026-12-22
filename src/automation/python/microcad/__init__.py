@@ -26,13 +26,13 @@ from ._engine import Command as _Command
 from ._engine import Error, commands as _commands, host as _host
 
 __all__ = [
-    "Block", "Drawing", "Entity", "Error", "Layer", "Layout", "Point", "add_aligned_dimension", "add_angular_dimension", "add_arc",
+    "Block", "Drawing", "Entity", "Error", "HatchLine", "HatchPattern", "Layer", "Layout", "LineMark", "Point", "add_aligned_dimension", "add_angular_dimension", "add_arc",
     "add_attribute", "add_circle", "add_diameter_dimension", "add_ellipse", "add_hatch", "add_layout", "add_line",
     "add_linear_dimension", "add_point", "add_polyline", "add_radius_dimension", "add_rectangle", "add_table",
     "add_text", "add_view", "ask_choice", "ask_files", "ask_folder", "ask_integer", "ask_number", "ask_point", "ask_save_file",
     "ask_selection", "ask_text", "ask_yes_no",
-    "blocks", "command", "define_block", "delete", "drawing",
-    "entities", "insert_block", "layers", "layouts", "model", "new_drawing", "open_drawing", "selection", "update",
+    "blocks", "command", "define_block", "define_linetype", "delete", "drawing",
+    "entities", "insert_block", "layers", "layouts", "linetypes", "model", "new_drawing", "open_drawing", "selection", "update",
 ]
 
 _COLORS = {
@@ -124,6 +124,7 @@ _WRITE: dict[str, Callable[[typing.Any], object]] = {
     "color": _color,
     "layer": lambda layer: _layer_name(layer),
     "cells": lambda rows: _cells(rows),
+    "pattern": lambda pattern: _pattern(pattern),
     "attributes": lambda values: {tag: "" if value is None else str(value) for tag, value in values.items()},
 }
 
@@ -143,8 +144,9 @@ class Entity:
     `first`, `second`, `line_point` and `text`, an insert `block`, `position`,
     `scale_x`, `scale_y`, `rotation` and `attributes`, a table `cells`, a hatch
     `pattern`, `pattern_scale` and `rotation`, a sheet view `center`, `width`,
-    `height`, `view_center` and `view_scale`. Every one has `layer` and
-    `color` (None: by the layer). Setting one changes the drawing.
+    `height`, `view_center` and `view_scale`. Every one has `layer`, `color`
+    and `linetype` (None: by the layer) and `linetype_scale`. Setting one
+    changes the drawing.
     """
 
     __slots__ = ("_id", "_values", "_seen", "_home")
@@ -493,10 +495,77 @@ def add_angular_dimension(
     )
 
 
+# --- Linetypes --------------------------------------------------------------
+
+class LineMark(typing.NamedTuple):
+    """What a linetype draws in every repetition besides its dashes, `at` a
+    distance from its beginning: a text, whose middle lies there, or strokes,
+    lists of points with X along the line and Y to its left. `offset` moves
+    it to the left of the line, a negative one to the right."""
+
+    at: float
+    text: str = ""
+    height: float = 0.0
+    strokes: Sequence[Sequence[Sequence[float]]] = ()
+    filled: bool = False #: the strokes are outlines of filled areas
+    offset: float = 0.0
+
+
+def linetypes() -> list[str]:
+    return _host.call("linetypes")
+
+
+def define_linetype(
+    name: str, pattern: Iterable[float], marks: Iterable[LineMark] = (), *, description: str = "", from_ends: bool = False,
+    replace: bool = False,
+) -> str:
+    """A pattern has dashes above zero, gaps below it and dots equal to it, in
+    units of the drawing. A line with marks alone is one dash. With `from_ends`
+    the marks are counted from both ends of every segment to its middle and
+    look away from them. Gives back the name, for `linetype` of layers and
+    objects."""
+    _host.call(
+        "define_linetype", name=name, description=description, pattern=[_number("pattern", dash) for dash in pattern],
+        marks=[
+            {**mark._asdict(), "strokes": [[_place("strokes", point) for point in stroke] for stroke in mark.strokes]}
+            for mark in marks
+        ],
+        from_ends=from_ends, replace=replace,
+    )
+    return name
+
+
 # --- Hatches and tables -----------------------------------------------------
 
+class HatchLine(typing.NamedTuple):
+    """A family of parallel lines through `base`, as in .pat files. The next
+    line is `offset` away: X along the line, Y across it."""
+
+    angle: float
+    base: Sequence[float]
+    offset: Sequence[float]
+    dashes: Sequence[float] = () #: as in define_linetype(); none: whole lines
+
+
+class HatchPattern(typing.NamedTuple):
+    """A pattern of one's own, for add_hatch()."""
+
+    name: str
+    lines: Sequence[HatchLine]
+    description: str = ""
+
+
+def _pattern(pattern: object) -> object:
+    if not isinstance(pattern, HatchPattern):
+        return pattern
+    return {"name": pattern.name, "description": pattern.description, "lines": [
+        {"angle": line.angle, "base": _point(line.base), "offset": _point(line.offset), "dashes": list(line.dashes)}
+        for line in pattern.lines
+    ]}
+
+
 def add_hatch(
-    area: Entity | Iterable[Entity] | Sequence[float], pattern: str = "ANSI31", *, scale: float = 1.0, rotation: float = 0.0,
+    area: Entity | Iterable[Entity] | Sequence[float], pattern: str | HatchPattern = "ANSI31", *, scale: float = 1.0, rotation: float = 0.0,
     layer: str | Layer | None = None, color: Color = None,
 ) -> Entity:
     """Fills what the given objects enclose, one within another being a hole,
@@ -573,10 +642,19 @@ def add_attribute(
     )
 
 
-def define_block(name: str, objects: Iterable[Entity], base: Sequence[float] = (0, 0), *, replace: bool = False) -> None:
-    """Moves objects from the drawing into a block; insert_block() places it."""
+def define_block(
+    name: str, objects: Iterable[Entity], base: Sequence[float] = (0, 0), *, replace: bool = False, sign: str = "symbol",
+) -> None:
+    """Moves objects from the drawing into a block; insert_block() places it.
+
+    `sign` tells what the Library does with it. A "symbol" is inserted. With
+    "line" the user draws a line, and every polyline of the block, a sample
+    along X, follows it as far to its left as it is above `base`. With "area"
+    the user draws an outline that looks like the first polyline. Smaller
+    outlines run inside it, hatches fill it, and the rest goes to its middle.
+    "area_along" also turns the hatches like the first side of the outline."""
     objects = list(objects)
-    _host.call("define_block", name=name, ids=[entity.id for entity in objects], base=_point(base), replace=replace)
+    _host.call("define_block", name=name, ids=[entity.id for entity in objects], base=_point(base), replace=replace, sign=sign)
     for entity in objects:
         entity._forget()
 
@@ -584,8 +662,8 @@ def define_block(name: str, objects: Iterable[Entity], base: Sequence[float] = (
 # --- Layers -----------------------------------------------------------------
 
 class Layer:
-    """Has `name`, `color`, `visible`, `frozen`, `locked`, `printed`, `current`
-    and `lineweight` in millimetres, None being the default one."""
+    """Has `name`, `color`, `visible`, `frozen`, `locked`, `printed`, `current`,
+    `linetype` and `lineweight` in millimetres, None being the default one."""
 
     __slots__ = ("name",)
     name: str
@@ -604,7 +682,7 @@ class Layer:
         raise Error(f"Nie ma warstwy „{self.name}”")
 
     def __setattr__(self, name: str, value: object) -> None:
-        if name not in ("color", "visible", "frozen", "locked", "printed", "current", "lineweight"):
+        if name not in ("color", "visible", "frozen", "locked", "printed", "current", "lineweight", "linetype"):
             raise AttributeError(f"Warstwa nie ma właściwości „{name}”, którą można ustawić")
         _host.call("set_layer", name=self.name, set={name: _color(value) if name == "color" else value})  # type: ignore[arg-type]
 

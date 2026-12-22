@@ -9,6 +9,7 @@
 #include <microcad/ui/MarketplaceDialog.hpp>
 
 #include <microcad/core/commands/Paste.hpp>
+#include <microcad/core/commands/Signs.hpp>
 
 #include "MainWindowShared.hpp"
 
@@ -214,7 +215,8 @@ void MainWindow::insertSymbol(const package::Package& from, core::model::EntityI
     };
     settings.insertScaleX = settings.insertScaleY = 1.0;
     settings.insertRotation = 0.0;
-    canvasWidget_->startDrawTool(ActiveDrawTool::InsertBlock);
+    const bool drawn = core::commands::signBlock(*settings.insertSource->drawing) != nullptr;
+    canvasWidget_->startDrawTool(drawn ? ActiveDrawTool::DrawSign : ActiveDrawTool::InsertBlock);
     giveKeyboardToDrawing();
 }
 

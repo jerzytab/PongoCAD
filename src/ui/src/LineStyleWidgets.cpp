@@ -5,13 +5,16 @@
 
 #include <QAction>
 #include <QComboBox>
+#include <QFont>
 #include <QLineF>
 #include <QMenu>
 #include <QPainter>
 #include <QPixmap>
+#include <QPolygonF>
 #include <QSize>
 
 #include <algorithm>
+#include <array>
 
 namespace microcad::ui {
 
@@ -31,18 +34,70 @@ QPixmap samplePixmap() {
     return pixmap;
 }
 
+/// The surroundings of the first mark, so large that it can be recognised.
+void drawMarkedSample(QPainter& painter, const core::geometry::LinePattern& pattern) {
+    namespace geo = core::geometry;
+    const auto& first = pattern.marks.front();
+    double low = std::min(first.offset, 0.0);
+    double high = std::max(first.offset, 0.0) + first.height;
+    for (const auto& stroke : first.strokes) {
+        for (const auto& p : stroke) {
+            low = std::min(low, first.offset + p.y);
+            high = std::max(high, first.offset + p.y);
+        }
+    }
+    const double period = std::max(geo::patternLength(pattern.dashes), 1e-6);
+    const double toPixels = std::clamp((kSampleHeight - 5.0) / std::max(high - low, 1e-6), 0.5 * kSampleWidth / period, 8.0 * kSampleWidth / period);
+    const std::array path{geo::Vec2{0.0, 0.0}, geo::Vec2{5.0 * period, 0.0}};
+    const auto marks = geo::marksAlong(path, pattern, 1.0);
+    if (marks.empty()) {
+        return;
+    }
+    const double middle = marks[marks.size() / 3].origin.x;
+    const auto place = [&](const geo::Vec2& p) {
+        const double axis = first.text.empty() ? (low + high) / 2.0 : first.offset / 2.0;
+        return QPointF{kSampleWidth / 2.0 + (p.x - middle) * toPixels, kSampleHeight / 2.0 - (p.y - axis) * toPixels};
+    };
+    const QPen pen = painter.pen();
+    for (const auto& span : geo::dashSpans(path[1].x, pattern, 1.0, false, 0.0, path[1].x)) {
+        const QPointF from = place({span.from, 0.0});
+        painter.drawLine(QLineF{from, QPointF{std::max(place({span.to, 0.0}).x(), from.x() + 1.0), from.y()}});
+    }
+    for (const auto& mark : marks) {
+        if (const auto text = mark.text()) {
+            QFont font = painter.font();
+            font.setPixelSize(std::clamp(qRound(text->height * toPixels * 1.35), 6, 13)); // capitals are 0.7 of it
+            painter.setFont(font);
+            const QPointF at = place(text->position);
+            painter.drawText(QRectF{at.x() - 30.0, at.y() - 10.0, 60.0, 20.0}, Qt::AlignCenter, QString::fromStdString(text->content));
+        }
+        for (const auto& stroke : mark.strokes()) {
+            QPolygonF line;
+            for (const auto& p : stroke) {
+                line.append(place(p));
+            }
+            painter.setBrush(mark.mark->filled ? QBrush{pen.color()} : QBrush{});
+            mark.mark->filled ? painter.drawPolygon(line) : painter.drawPolyline(line);
+        }
+    }
+}
+
 } // namespace
 
 QIcon linetypeIcon(const model::Linetype& linetype) {
     QPixmap pixmap = samplePixmap();
     QPainter painter{&pixmap};
     painter.setPen(QPen{kSampleColor, 1.0, Qt::SolidLine, Qt::FlatCap});
+    if (!linetype.pattern.marks.empty()) {
+        drawMarkedSample(painter, linetype.pattern);
+        return QIcon{pixmap};
+    }
     // Two repetitions, whatever the size of the pattern.
-    const double period = core::geometry::patternLength(linetype.pattern);
+    const double period = core::geometry::patternLength(linetype.pattern.dashes);
     const double length = period > 0.0 ? 2.0 * period : 1.0;
     const double toPixels = kSampleWidth / length;
     constexpr double kY = kSampleHeight / 2.0;
-    for (const auto& span : core::geometry::dashSpans(length, linetype.pattern, false, 0.0, length)) {
+    for (const auto& span : core::geometry::dashSpans(length, linetype.pattern.dashes, false, 0.0, length)) {
         const double from = span.from * toPixels;
         painter.drawLine(QLineF{from, kY, std::max(span.to * toPixels, from + 1.0), kY});
     }

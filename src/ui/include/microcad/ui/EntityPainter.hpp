@@ -60,9 +60,11 @@ public:
 private:
     [[nodiscard]] QPen entityPen(const core::model::Entity& entity) const;
     [[nodiscard]] bool isFaded(const core::model::Entity& entity) const noexcept;
-    /// Dashes of a path given in world points, only where it is visible.
-    void drawDashedPath(
-        QPainter& painter, std::span<const core::geometry::Vec2> points, std::span<const double> pattern, double scale
+    /// How far drawn chords may be from a curve, in world units.
+    [[nodiscard]] double chordError() const noexcept;
+    /// Dashes and marks along a path of world points, only where it is visible.
+    void drawPatternPath(
+        QPainter& painter, std::span<const core::geometry::Vec2> points, const core::geometry::LinePattern& pattern, double scale
     ) const;
     void drawArc(QPainter& painter, const core::geometry::Arc& arc) const;
     void drawHatch(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const;

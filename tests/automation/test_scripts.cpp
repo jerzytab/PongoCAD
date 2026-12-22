@@ -669,3 +669,49 @@ mc.layers.ensure("Zwykła").lineweight = None
     CHECK(bench.drawing.findLayerByName("Cienka")->lineweight == model::Lineweight{18});
     CHECK(bench.drawing.findLayerByName("Zwykła")->lineweight == model::Lineweight::standard());
 }
+
+TEST_CASE("A script defines linetypes, patterns and signs of the Library", "[automation][signs]") {
+    Bench b;
+    b.run(R"(
+import microcad as mc
+mc.define_linetype("WODA", [20, -4], [mc.LineMark(22, "w", 1.5)], description="wodociąg")
+mc.define_linetype("STRZALKI", [20], [mc.LineMark(10, strokes=[[(-1, 1), (0, 0)]], offset=0.5)], from_ends=True)
+layer = mc.layers.ensure("SUWP", "blue")
+layer.linetype = "WODA"
+line = mc.add_line((0, 0), (100, 0), layer=layer)
+print(layer.linetype, line.linetype, line.linetype_scale, "WODA" in mc.linetypes())
+line.update(linetype="STRZALKI", linetype_scale=0.5)
+area = mc.add_rectangle((0, 0), 40, 40, layer="0")
+grass = mc.HatchPattern("TRAWNIK", [mc.HatchLine(90, (0, 0), (0, 10), (1.5, -8.5))])
+fill = mc.add_hatch(area, grass)
+print(fill.pattern)
+mc.define_block("OTZT trawnik", [area, fill], sign="area")
+for wrong in (
+    lambda: mc.define_linetype("woda", [1, -1]), lambda: mc.define_linetype("X", [-1, 1]),
+    lambda: mc.define_linetype("X", [1], [mc.LineMark(0)]), lambda: line.update(linetype="BRAK"),
+    lambda: mc.define_block("Y", [mc.add_circle((0, 0), 1)], sign="line"),
+):
+    try:
+        wrong()
+    except mc.Error as error:
+        print(error)
+)");
+    CHECK(b.failure.toStdString() == "");
+    CHECK(b.printed == QStringList{
+        QStringLiteral("WODA None 1.0 True"), QStringLiteral("TRAWNIK"),
+        QStringLiteral("Rodzaj linii „woda” już istnieje"),
+        QStringLiteral("Wzór linii zaczyna się od kreski albo kropki i ma jakąś długość"),
+        QStringLiteral("Znaczek w linii potrzebuje tekstu albo kresek"), QStringLiteral("Nie ma rodzaju linii „BRAK”"),
+        QStringLiteral("Znak liniowy lub powierzchniowy potrzebuje polilinii, która pokaże, jak go rysować"),
+    });
+    REQUIRE(!b.drawing.entities().empty());
+    const auto& linetype = b.drawing.resolveEntityLinetype(b.drawing.entities()[0]);
+    CHECK(linetype.name == "STRZALKI");
+    CHECK(linetype.pattern.fromEnds);
+    REQUIRE(linetype.pattern.marks.size() == 1);
+    CHECK(geo::isClose(linetype.pattern.marks[0].offset, 0.5));
+    const auto block = b.drawing.findBlock("OTZT trawnik");
+    REQUIRE(block);
+    CHECK(block->traits.sign == model::SignKind::Area);
+    CHECK(block->entities.size() == 2);
+}

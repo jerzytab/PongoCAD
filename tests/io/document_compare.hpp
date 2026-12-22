@@ -38,6 +38,18 @@ inline bool samePoint(const Vec2& a, const Vec2& b, double eps) {
     return isClose(a.x, b.x, eps) && isClose(a.y, b.y, eps);
 }
 
+inline bool samePattern(const core::geometry::LinePattern& a, const core::geometry::LinePattern& b, double eps) {
+    const auto sameNumber = [eps](double x, double y) { return isClose(x, y, eps); };
+    const auto sameStroke = [eps](const auto& x, const auto& y) {
+        return std::ranges::equal(x, y, [eps](const Vec2& p, const Vec2& q) { return samePoint(p, q, eps); });
+    };
+    return a.fromEnds == b.fromEnds && std::ranges::equal(a.dashes, b.dashes, sameNumber)
+        && std::ranges::equal(a.marks, b.marks, [&](const auto& x, const auto& y) {
+               return sameNumber(x.at, y.at) && sameNumber(x.offset, y.offset) && sameNumber(x.height, y.height) && x.text == y.text
+                   && x.filled == y.filled && std::ranges::equal(x.strokes, y.strokes, sameStroke);
+           });
+}
+
 inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model::EntityGeometry& b, double eps) {
     if (a.index() != b.index()) {
         return false;
@@ -210,10 +222,7 @@ inline void requireSameDrawing(const Document& expected, const Document& actual,
         INFO(linetype.name);
         const auto* other = actual.findLinetypeByName(linetype.name);
         REQUIRE(other != nullptr);
-        REQUIRE(other->pattern.size() == linetype.pattern.size());
-        for (std::size_t i = 0; i < linetype.pattern.size(); ++i) {
-            CHECK(isClose(other->pattern[i], linetype.pattern[i], eps));
-        }
+        CHECK(samePattern(other->pattern, linetype.pattern, eps));
     }
     CHECK(actual.units().zeroDirection == expected.units().zeroDirection);
     CHECK(actual.units() == expected.units());

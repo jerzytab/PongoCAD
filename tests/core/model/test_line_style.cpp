@@ -17,7 +17,7 @@ using namespace microcad::core::model;
 TEST_CASE("A new drawing has the metric linetypes", "[model][linestyle]") {
     const Document doc;
     REQUIRE(doc.findLinetypeByName("hidden") != nullptr);
-    CHECK(doc.findLinetypeByName("HIDDEN")->pattern.size() == 2);
+    CHECK(doc.findLinetypeByName("HIDDEN")->pattern.dashes.size() == 2);
     CHECK(doc.findLinetype(LinetypeId::continuous())->name == "Continuous");
     CHECK(doc.findLinetype(LinetypeId::byLayer()) == nullptr);
     // The layers for axes and hidden edges use their usual linetypes.
@@ -31,9 +31,9 @@ TEST_CASE("Defining a linetype twice replaces its pattern", "[model][linestyle]"
     const auto id = doc.defineLinetype("GAZ", "gaz", {5.0, -1.0});
     CHECK(doc.defineLinetype("gaz", "gaz 2", {8.0, -2.0}) == id);
     CHECK(doc.linetypes().size() == count + 1);
-    CHECK(geo::isClose(doc.findLinetype(id)->pattern[0], 8.0));
+    CHECK(geo::isClose(doc.findLinetype(id)->pattern.dashes[0], 8.0));
     doc.defineLinetype("CONTINUOUS", "", {1.0, -1.0});
-    CHECK(doc.findLinetype(LinetypeId::continuous())->pattern.empty());
+    CHECK(doc.findLinetype(LinetypeId::continuous())->pattern.dashes.empty());
 }
 
 TEST_CASE("Line style comes from the object or its layer", "[model][linestyle]") {

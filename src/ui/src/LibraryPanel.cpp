@@ -197,7 +197,7 @@ void LibraryPanel::refresh() {
         }
         details_->setText(lines.join(u'\n'));
     } else {
-        details_->setText(QStringLiteral("Kliknij symbol, a potem wskaż miejsce na rysunku."));
+        details_->setText(QStringLiteral("Kliknij symbol, a potem wskaż miejsce na rysunku. Znak liniowy lub powierzchniowy narysuj punkt po punkcie i zakończ klawiszem Enter."));
     }
 }
 

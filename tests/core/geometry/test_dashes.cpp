@@ -69,3 +69,102 @@ TEST_CASE("Only the visible part is split and it matches the whole", "[geometry]
     // A line a million patterns long costs no more than its visible piece.
     CHECK(dashSpans(7e6, kCenter, false, 3e6, 3e6 + 20.0).size() < 10);
 }
+
+namespace {
+/// A letter in the gap of the line.
+const LinePattern kLettered{.dashes = {8.0, -2.0}, .marks = {{.at = 9.0, .text = "w", .height = 1.5}}};
+} // namespace
+
+TEST_CASE("A text of a linetype stands in the middle of its gap", "[geometry][dashes][marks]") {
+    const std::array path{Vec2{0.0, 0.0}, Vec2{30.0, 0.0}};
+    const auto marks = marksAlong(path, kLettered, 1.0);
+    // 3 repeats; the end dashes are 4 long, so the gaps are 4-6, 14-16, 24-26.
+    REQUIRE(marks.size() == 3);
+    CHECK(areClose(marks[0].origin, {5.0, 0.0}));
+    CHECK(areClose(marks[2].origin, {25.0, 0.0}));
+    const auto text = marks[0].text();
+    REQUIRE(text.has_value());
+    CHECK(text->content == "w");
+    CHECK(isClose(text->height, 1.5));
+    CHECK(marks[0].strokes().empty());
+    CHECK(marksAlong(std::array{Vec2{0.0, 0.0}, Vec2{9.0, 0.0}}, kLettered, 1.0).empty()); // solid
+
+    // Twice as large, twice as rare.
+    const auto larger = marksAlong(path, kLettered, 2.0);
+    REQUIRE(larger.size() == 1);
+    CHECK(isClose(larger[0].text()->height, 3.0));
+}
+
+TEST_CASE("Texts on a line are never upside down", "[geometry][dashes][marks]") {
+    const auto turnOf = [](const Vec2& end) {
+        const auto marks = marksAlong(std::array{Vec2{}, end}, kLettered, 1.0);
+        REQUIRE(!marks.empty());
+        return marks.front().text()->rotation.degrees();
+    };
+    CHECK(isClose(turnOf({-20.0, 0.0}), 0.0, 1e-6));
+    CHECK(isClose(turnOf({0.0, 20.0}), 90.0, 1e-6));
+    CHECK(isClose(turnOf({0.0, -20.0}), 90.0, 1e-6));
+    CHECK(isClose(turnOf({-20.0, -20.0}), 45.0, 1e-6));
+    CHECK(isClose(turnOf({20.0, -20.0}), 315.0, 1e-6));
+}
+
+TEST_CASE("Marks run around corners and keep to their side", "[geometry][dashes][marks]") {
+    const LinePattern ticks{.dashes = {10.0}, .marks = {{.at = 5.0, .offset = -1.0, .strokes = {{{0.0, 0.0}, {0.0, -2.0}}}}}};
+    const std::array path{Vec2{0.0, 0.0}, Vec2{12.0, 0.0}, Vec2{12.0, 18.0}};
+    const auto marks = marksAlong(path, ticks, 1.0);
+    REQUIRE(marks.size() == 4); // half a dash at each end, so also on the ends
+    CHECK(areClose(marks[0].origin, {0.0, -1.0}));
+    CHECK(areClose(marks[2].origin, {13.0, 8.0})); // to the right, going up
+    const auto stroke = marks[2].strokes().front();
+    CHECK(areClose(stroke[0], {13.0, 8.0}));
+    CHECK(areClose(stroke[1], {15.0, 8.0}));
+    // Only what is seen, but in the same places.
+    const auto seen = marksAlong(path, ticks, 1.0, BoundingBox{{10.0, 13.0}, {14.0, 20.0}});
+    REQUIRE(seen.size() == 1);
+    CHECK(areClose(seen[0].origin, marks[3].origin));
+}
+
+TEST_CASE("Dashes go on to the ends of a line with marks", "[geometry][dashes][marks]") {
+    // As a designed pipe: dashes, and a word in the last gap.
+    const LinePattern pipe{.dashes = {3.0, -1.0, 3.0, -4.0}, .marks = {{.at = 9.0, .text = "w", .height = 1.5}}};
+    const auto spans = dashSpans(30.0, pipe, 1.0, false, 0.0, 30.0);
+    REQUIRE(spans.size() == 7);
+    CHECK(isClose(spans[0].from, 0.0)); // the gap of a word that does not fit
+    CHECK(isClose(spans[0].to, 2.5));
+    CHECK(isClose(spans[1].from, 2.5));
+    CHECK(isClose(spans[2].from, 6.5));
+    CHECK(isClose(spans[6].from, 28.5));
+    CHECK(isClose(spans[6].to, 30.0));
+    const auto words = marksAlong(std::array{Vec2{}, Vec2{30.0, 0.0}}, pipe, 1.0);
+    REQUIRE(words.size() == 2);
+    CHECK(isClose(words[0].origin.x, 11.5));
+    CHECK(isClose(words[1].origin.x, 22.5));
+
+    // Too short for the word, but still dashed.
+    const auto few = dashSpans(10.0, pipe, 1.0, false, 0.0, 10.0);
+    REQUIRE(few.size() == 3);
+    CHECK(isClose(few[0].to, 3.0));
+    CHECK(isClose(few[2].to, 10.0));
+}
+
+TEST_CASE("Marks fit a closed path and may start on its corner once", "[geometry][dashes][marks]") {
+    const LinePattern posts{.dashes = {3.0}, .marks = {{.at = 0.0, .strokes = {{{0.0, 0.0}, {0.0, 1.0}}}}}};
+    const std::array square{Vec2{0.0, 0.0}, Vec2{5.0, 0.0}, Vec2{5.0, 5.0}, Vec2{0.0, 5.0}, Vec2{0.0, 0.0}};
+    const auto marks = marksAlong(square, posts, 1.0);
+    REQUIRE(marks.size() == 6); // 20 / 3
+    CHECK(areClose(marks[0].origin, {0.0, 0.0}));
+    CHECK(areClose(marks[3].origin, {5.0, 5.0}, 1e-6));
+}
+
+TEST_CASE("Marks counted from both ends look to the middle", "[geometry][dashes][marks]") {
+    const LinePattern arrows{.dashes = {20.0}, .marks = {{.at = 10.0, .strokes = {{{-1.0, 1.0}, {0.0, 0.0}}}}}, .fromEnds = true};
+    const auto marks = marksAlong(std::array{Vec2{0.0, 0.0}, Vec2{100.0, 0.0}}, arrows, 1.0);
+    REQUIRE(marks.size() == 4); // 10, 30 and 70, 90; those in the middle would meet at 50
+    CHECK(areClose(marks[0].origin, {10.0, 0.0}));
+    CHECK(areClose(marks[1].origin, {30.0, 0.0}));
+    CHECK(areClose(marks[2].origin, {70.0, 0.0}));
+    CHECK(isClose(marks[1].direction.degrees(), 0.0));
+    CHECK(isClose(std::abs(marks[2].direction.degrees()), 180.0));
+    CHECK(marksAlong(std::array{Vec2{0.0, 0.0}, Vec2{25.0, 0.0}}, arrows, 1.0).size() == 2);
+    CHECK(marksAlong(std::array{Vec2{0.0, 0.0}, Vec2{15.0, 0.0}}, arrows, 1.0).empty());
+}

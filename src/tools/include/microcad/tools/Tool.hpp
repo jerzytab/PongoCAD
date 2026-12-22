@@ -43,6 +43,7 @@ enum class ToolKind {
     SubtractRegions,  ///< RÓŻNICA
     IntersectRegions, ///< ILOCZYN
     InsertBlock,    ///< WSTAW
+    DrawSign,       ///< a line or an outline that looks like InsertSource
     PickDirection,  ///< two points for the zero direction of JEDN
     PickPoint,      ///< a point for a dialog
     PickObjects,    ///< a selection for a dialog
@@ -118,7 +119,7 @@ struct LayerIsolation {
     core::model::LayerId activeBefore{};
 };
 
-/// A block from outside the drawing, for WSTAW.
+/// A block from outside the drawing, for WSTAW and DrawSign.
 struct InsertSource {
     /// One insert, on the layer it belongs to; "0" stands for the current one.
     std::shared_ptr<const core::model::Document> drawing;

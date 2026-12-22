@@ -70,6 +70,7 @@ constexpr std::array kDimensionKinds{"linear", "aligned", "radius", "diameter", 
 constexpr std::array kGradientShapes{"linear", "cylinder", "spherical", "hemispherical", "curved"};
 constexpr std::array kDimensionArrows{"closed_filled", "oblique"};
 constexpr std::array kTableBorders{"all", "frame", "none"};
+constexpr std::array kSignNames{"symbol", "line", "area", "area_along"};
 
 struct TextLineField {
     const char* key;
@@ -501,6 +502,9 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
         object.insert("unit", traits.insertUnit);
         object.insert("uniform_scale", traits.uniformScale);
         object.insert("explodable", traits.explodable);
+        if (traits.sign != model::SignKind::Symbol) {
+            object.insert("sign", kSignNames[static_cast<std::size_t>(traits.sign)]);
+        }
     }
     return object;
 }
@@ -523,10 +527,35 @@ QJsonObject layerObject(const model::Document& document, const model::Layer& lay
 
 QJsonObject linetypeObject(const model::Linetype& linetype) {
     QJsonArray pattern;
-    for (const double element : linetype.pattern) {
+    for (const double element : linetype.pattern.dashes) {
         pattern.append(element);
     }
-    return {{"name", qstr(linetype.name)}, {"description", qstr(linetype.description)}, {"pattern", pattern}};
+    QJsonObject object{{"name", qstr(linetype.name)}, {"description", qstr(linetype.description)}, {"pattern", pattern}};
+    if (!linetype.pattern.marks.empty()) {
+        QJsonArray marks;
+        for (const auto& mark : linetype.pattern.marks) {
+            QJsonObject its{{"at", mark.at}, {"offset", mark.offset}};
+            if (!mark.text.empty()) {
+                its.insert("text", qstr(mark.text));
+                its.insert("height", mark.height);
+            } else {
+                QJsonArray strokes;
+                for (const auto& stroke : mark.strokes) {
+                    QJsonArray line;
+                    for (const auto& p : stroke) {
+                        line.append(QJsonArray{p.x, p.y});
+                    }
+                    strokes.append(line);
+                }
+                its.insert("strokes", strokes);
+                its.insert("filled", mark.filled);
+            }
+            marks.append(its);
+        }
+        object.insert("marks", marks);
+        object.insert("from_ends", linetype.pattern.fromEnds);
+    }
+    return object;
 }
 
 QJsonObject textStyleObject(const geo::TextStyle& s) {
@@ -718,6 +747,44 @@ Result<double> readLinetypeScale(const QJsonObject& object, const QString& where
     return value.toDouble();
 }
 
+/// The texts and strokes of a linetype.
+Result<std::vector<geo::LineMark>> readLineMarks(const QJsonArray& list, const QString& where) {
+    constexpr qsizetype kMost = 1000; // of marks, and of strokes and points in each
+    constexpr qsizetype kLongestText = 200;
+    const auto bad = [&] { return fail(QStringLiteral("%1: niepoprawny symbol w linii").arg(where)); };
+    if (list.size() > kMost) {
+        return bad();
+    }
+    std::vector<geo::LineMark> marks;
+    for (const auto& item : list) {
+        const auto object = item.toObject();
+        if (!object.value(QLatin1String{"at"}).isDouble()) {
+            return bad();
+        }
+        geo::LineMark mark{.at = object.value(QLatin1String{"at"}).toDouble(), .offset = object.value(QLatin1String{"offset"}).toDouble()};
+        const QString text = object.value(QLatin1String{"text"}).toString();
+        mark.text = text.toStdString();
+        mark.height = object.value(QLatin1String{"height"}).toDouble();
+        mark.filled = object.value(QLatin1String{"filled"}).toBool();
+        const auto strokes = object.value(QLatin1String{"strokes"}).toArray();
+        if (text.isEmpty() ? strokes.isEmpty() || strokes.size() > kMost : text.size() > kLongestText || !(mark.height > 0.0)) {
+            return bad();
+        }
+        for (const auto& stroke : strokes) {
+            const auto points = stroke.toArray();
+            if (points.size() < 2 || points.size() > kMost) {
+                return bad();
+            }
+            auto& line = mark.strokes.emplace_back();
+            for (const auto& p : points) {
+                line.push_back({p[0].toDouble(), p[1].toDouble()});
+            }
+        }
+        marks.push_back(std::move(mark));
+    }
+    return marks;
+}
+
 Result<void> readLinetypes(const QJsonObject& root, model::Document& document) {
     const auto list = root.value(QLatin1String{"linetypes"}).toArray();
     for (qsizetype i = 0; i < list.size(); ++i) {
@@ -727,13 +794,19 @@ Result<void> readLinetypes(const QJsonObject& root, model::Document& document) {
         if (name.isEmpty()) {
             return fail(QStringLiteral("%1: rodzaj linii musi mieć nazwę").arg(where));
         }
-        std::vector<double> pattern;
+        geo::LinePattern pattern;
         for (const auto& element : object.value(QLatin1String{"pattern"}).toArray()) {
             if (!element.isDouble()) {
                 return fail(QStringLiteral("%1: niepoprawny wzór").arg(where));
             }
-            pattern.push_back(element.toDouble());
+            pattern.dashes.push_back(element.toDouble());
         }
+        auto marks = readLineMarks(object.value(QLatin1String{"marks"}).toArray(), where);
+        if (!marks) {
+            return std::unexpected{marks.error()};
+        }
+        pattern.marks = std::move(*marks);
+        pattern.fromEnds = object.value(QLatin1String{"from_ends"}).toBool();
         document.defineLinetype(
             name.toStdString(),
             object.value(QLatin1String{"description"}).toString().toStdString(),
@@ -1841,6 +1914,10 @@ Result<model::Document> readDocument(const QJsonObject& root) {
         traits.insertUnit = object.value(QLatin1String{"unit"}).toInt();
         traits.uniformScale = object.value(QLatin1String{"uniform_scale"}).toBool();
         traits.explodable = object.value(QLatin1String{"explodable"}).toBool(true);
+        const auto isIts = [sign = object.value(QLatin1String{"sign"}).toString()](const char* name) { return sign == QLatin1String{name}; };
+        if (const auto known = std::ranges::find_if(kSignNames, isIts); known != kSignNames.end()) {
+            traits.sign = static_cast<model::SignKind>(known - kSignNames.begin());
+        }
         if (!model::DrawingUnits{.insertUnit = traits.insertUnit}.isValid()) {
             return fail(QStringLiteral("%1: nieznana jednostka bloku").arg(where));
         }
@@ -1949,8 +2026,11 @@ std::uint32_t neededVersion(const model::Document& document) {
     for (const auto& block : document.blocks()) {
         look(block->entities);
         if (block->traits != model::BlockTraits{}) {
-            needed = std::max(needed, 26U);
+            needed = std::max(needed, block->traits.sign != model::SignKind::Symbol ? 27U : 26U);
         }
+    }
+    if (std::ranges::any_of(document.linetypes(), [](const model::Linetype& l) { return !l.pattern.marks.empty(); })) {
+        needed = std::max(needed, 27U);
     }
     if (!document.layerStates().empty()) {
         needed = std::max(needed, 21U);

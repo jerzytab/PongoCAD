@@ -7,6 +7,7 @@ add_library(microcad_core_geometry STATIC
     src/Text.cpp
     src/Dashes.cpp
     src/Dimension.cpp
+    src/Flatten.cpp
     src/Leader.cpp
     src/Table.cpp
     src/TableFormula.cpp

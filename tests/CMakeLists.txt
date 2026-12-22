@@ -46,6 +46,7 @@ add_executable(microcad_tests
     tools/test_attributes.cpp
     tools/test_change_tools.cpp
     tools/test_revision_cloud.cpp
+    tools/test_sign_tool.cpp
     tools/test_layout_tools.cpp
     tools/test_hatch_tool.cpp
     tools/test_region_tools.cpp

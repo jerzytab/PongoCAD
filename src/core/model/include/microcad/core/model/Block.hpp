@@ -13,12 +13,21 @@
 
 namespace microcad::core::model {
 
+/// How the Library puts the block into a drawing.
+enum class SignKind {
+    Symbol,   ///< as an insert
+    Line,     ///< its polylines, drawn along X, follow a drawn line
+    Area,     ///< its first polyline, closed, shows how to draw an outline; the hatches fill it
+    AreaAlong ///< the same, with the hatches turned like the first side
+};
+
 /// What is said about a block besides its contents.
 struct BlockTraits {
     std::string description;
     int insertUnit{0};        ///< index into insertUnits(); 0: placed without converting
     bool uniformScale{false}; ///< inserts keep X and Y scales of one size
     bool explodable{true};    ///< ROZBIJ may take inserts apart
+    SignKind sign{SignKind::Symbol};
 
     [[nodiscard]] bool operator==(const BlockTraits&) const noexcept = default;
 };

@@ -88,6 +88,95 @@ model::ColorRgb color(const QJsonValue& value) {
     return {static_cast<std::uint8_t>(rgb >> 16U), static_cast<std::uint8_t>((rgb >> 8U) & 0xffU), static_cast<std::uint8_t>(rgb & 0xffU)};
 }
 
+/// The name of a linetype, null being "JakWarstwa".
+QJsonValue linetypeName(const model::Document& document, model::LinetypeId id) {
+    const auto* linetype = document.findLinetype(id);
+    return linetype != nullptr ? QJsonValue{text(linetype->name)} : QJsonValue{};
+}
+
+model::LinetypeId linetypeNamed(const model::Document& document, const QJsonValue& name) {
+    if (name.isNull()) {
+        return model::LinetypeId::byLayer();
+    }
+    const auto* linetype = document.findLinetypeByName(name.toString().toStdString());
+    if (linetype == nullptr) {
+        refuse(QStringLiteral("Nie ma rodzaju linii „%1”").arg(name.toString()));
+    }
+    return linetype->id;
+}
+
+constexpr qsizetype kMostOfMarks = 1000; // of strokes and points too; as in the file
+
+/// What a linetype draws besides its dashes: a text or strokes.
+geo::LineMark lineMark(const QJsonObject& object) {
+    constexpr qsizetype kLongestText = 200;
+    geo::LineMark mark{
+        .at = number(object.value(QStringLiteral("at")), QStringLiteral("at")),
+        .offset = number(object.value(QStringLiteral("offset")), QStringLiteral("offset")),
+    };
+    const QString words = object.value(QStringLiteral("text")).toString();
+    const auto strokes = object.value(QStringLiteral("strokes")).toArray();
+    if (words.isEmpty() == strokes.isEmpty() || words.size() > kLongestText || strokes.size() > kMostOfMarks) {
+        refuse(QStringLiteral("Znaczek w linii potrzebuje tekstu albo kresek"));
+    }
+    if (!words.isEmpty()) {
+        mark.text = words.toStdString();
+        mark.height = positive(object.value(QStringLiteral("height")), QStringLiteral("height"));
+        return mark;
+    }
+    mark.filled = object.value(QStringLiteral("filled")).toBool();
+    for (const auto& stroke : strokes) {
+        const auto points = stroke.toArray();
+        if (points.size() < 2 || points.size() > kMostOfMarks) {
+            refuse(QStringLiteral("Kreska znaczka potrzebuje co najmniej dwóch punktów"));
+        }
+        auto& line = mark.strokes.emplace_back();
+        for (const auto& p : points) {
+            line.push_back(point(p, QStringLiteral("strokes")));
+        }
+    }
+    return mark;
+}
+
+/// A pattern by its name, or one described in the script.
+geo::HatchPattern hatchPattern(const QJsonValue& value) {
+    if (!value.isObject()) {
+        const auto* known = geo::findHatchPattern(value.toString().toStdString());
+        if (known == nullptr) {
+            refuse(QStringLiteral("Nie ma wzoru kreskowania „%1”").arg(value.toString()));
+        }
+        return *known;
+    }
+    geo::HatchPattern made;
+    made.name = value[QStringLiteral("name")].toString().trimmed().toStdString();
+    made.description = value[QStringLiteral("description")].toString().toStdString();
+    if (made.name.empty() || geo::findHatchPattern(made.name) != nullptr) {
+        refuse(QStringLiteral("Własny wzór kreskowania potrzebuje własnej nazwy"));
+    }
+    for (const auto& item : value[QStringLiteral("lines")].toArray()) {
+        geo::HatchLine line;
+        line.angle = angle(item[QStringLiteral("angle")], QStringLiteral("angle"));
+        line.base = point(item[QStringLiteral("base")], QStringLiteral("base"));
+        line.offset = point(item[QStringLiteral("offset")], QStringLiteral("offset"));
+        for (const auto& dash : item[QStringLiteral("dashes")].toArray()) {
+            line.dashes.push_back(number(dash, QStringLiteral("dashes")));
+        }
+        if (geo::isZero(line.offset.y)) {
+            refuse(QStringLiteral("Linie wzoru kreskowania leżą jedna na drugiej"));
+        }
+        made.lines.push_back(std::move(line));
+    }
+    if (made.lines.empty()) {
+        refuse(QStringLiteral("Wzór kreskowania nie ma linii"));
+    }
+    return made;
+}
+
+constexpr std::array kSigns{
+    std::pair{model::SignKind::Symbol, "symbol"}, std::pair{model::SignKind::Line, "line"},
+    std::pair{model::SignKind::Area, "area"}, std::pair{model::SignKind::AreaAlong, "area_along"},
+};
+
 struct TypeName {
     QString operator()(const geo::LineSegment&) const { return QStringLiteral("line"); }
     QString operator()(const geo::Circle&) const { return QStringLiteral("circle"); }
@@ -432,12 +521,7 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         }
     } else if (auto* hatch = std::get_if<geo::Hatch>(&geometry)) {
         if (set.contains(QStringLiteral("pattern"))) {
-            const QString wanted = set.value(QStringLiteral("pattern")).toString();
-            const auto* pattern = geo::findHatchPattern(wanted.toStdString());
-            if (pattern == nullptr) {
-                refuse(QStringLiteral("Nie ma wzoru kreskowania „%1”").arg(wanted));
-            }
-            hatch->pattern = *pattern;
+            hatch->pattern = hatchPattern(set.value(QStringLiteral("pattern")));
             hatch->gradient.reset();
         }
         with("pattern_scale", positive, hatch->scale);
@@ -651,6 +735,12 @@ ScriptDocument::Answer ScriptDocument::call(const QString& method, const QJsonOb
         if (method == QStringLiteral("set_layer")) {
             return setLayer(params);
         }
+        if (method == QStringLiteral("linetypes")) {
+            return linetypes();
+        }
+        if (method == QStringLiteral("define_linetype")) {
+            return defineLinetype(params);
+        }
         if (method == QStringLiteral("layouts")) {
             return layouts();
         }
@@ -828,6 +918,8 @@ ScriptDocument::Answer ScriptDocument::entities(const QJsonObject& params) const
         object.insert(QStringLiteral("type"), itsType);
         object.insert(QStringLiteral("layer"), layer != nullptr ? text(layer->name) : QString{});
         object.insert(QStringLiteral("color"), entity.color.byLayer || entity.color.byBlock ? QJsonValue{} : hex(entity.color));
+        object.insert(QStringLiteral("linetype"), linetypeName(work_, entity.linetype));
+        object.insert(QStringLiteral("linetype_scale"), entity.linetypeScale);
         out.append(object);
     }
     return out;
@@ -849,6 +941,12 @@ ScriptDocument::Answer ScriptDocument::add(const QJsonObject& params) {
         }
         if (object.contains(QStringLiteral("color"))) {
             spec.color = color(object.take(QStringLiteral("color")));
+        }
+        if (object.contains(QStringLiteral("linetype"))) {
+            spec.linetype = linetypeNamed(work_, object.take(QStringLiteral("linetype")));
+        }
+        if (object.contains(QStringLiteral("linetype_scale"))) {
+            spec.linetypeScale = positive(object.take(QStringLiteral("linetype_scale")), QStringLiteral("linetype_scale"));
         }
         spec.geometry = withFields(std::move(spec.geometry), object);
         if (auto* dimension = std::get_if<geo::Dimension>(&spec.geometry)) {
@@ -898,6 +996,12 @@ ScriptDocument::Answer ScriptDocument::update(const QJsonObject& params) {
         }
         if (set.contains(QStringLiteral("color"))) {
             entity.color = color(set.take(QStringLiteral("color")));
+        }
+        if (set.contains(QStringLiteral("linetype"))) {
+            entity.linetype = linetypeNamed(work_, set.take(QStringLiteral("linetype")));
+        }
+        if (set.contains(QStringLiteral("linetype_scale"))) {
+            entity.linetypeScale = positive(set.take(QStringLiteral("linetype_scale")), QStringLiteral("linetype_scale"));
         }
         entity.geometry = withFields(std::move(entity.geometry), set);
     }
@@ -1090,12 +1194,59 @@ ScriptDocument::Answer ScriptDocument::defineBlock(const QJsonObject& params) {
     for (const auto id : ids) {
         contents.push_back(*work_.findEntity(id));
     }
-    auto block = model::makeBlock(name.toStdString(), point(params.value(QStringLiteral("base")), QStringLiteral("base")), std::move(contents));
+    model::BlockTraits traits;
+    const auto sign = params.value(QStringLiteral("sign")).toString(QStringLiteral("symbol")).toStdString();
+    const auto kind = std::ranges::find(kSigns, sign, [](const auto& pair) { return pair.second; });
+    if (kind == kSigns.end()) {
+        return std::unexpected{QStringLiteral("Nieznany rodzaj znaku: %1").arg(text(sign))};
+    }
+    traits.sign = kind->first;
+    if (traits.sign != model::SignKind::Symbol &&
+        std::ranges::none_of(contents, [](const auto& e) { return std::holds_alternative<geo::Polyline>(e.geometry); })) {
+        return std::unexpected{QStringLiteral("Znak liniowy lub powierzchniowy potrzebuje polilinii, która pokaże, jak go rysować")};
+    }
+    auto block = model::makeBlock(
+        name.toStdString(), point(params.value(QStringLiteral("base")), QStringLiteral("base")), std::move(contents), std::move(traits)
+    );
     if (!work_.canDefineBlock(block)) {
         return std::unexpected{QStringLiteral("Blok „%1” nie może zawierać samego siebie").arg(name)};
     }
     apply(std::make_unique<core::commands::DefineBlockCommand>(std::move(block)));
     apply(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(ids)));
+    return QJsonValue{};
+}
+
+ScriptDocument::Answer ScriptDocument::linetypes() const {
+    QJsonArray out;
+    std::ranges::transform(work_.linetypes(), std::back_inserter(out), [](const auto& linetype) { return text(linetype.name); });
+    return out;
+}
+
+ScriptDocument::Answer ScriptDocument::defineLinetype(const QJsonObject& params) {
+    model::Linetype made;
+    made.name = params.value(QStringLiteral("name")).toString().trimmed().toStdString();
+    made.description = params.value(QStringLiteral("description")).toString().toStdString();
+    if (made.name.empty() || made.name == "Continuous") {
+        return std::unexpected{QStringLiteral("„%1” nie może być nazwą rodzaju linii").arg(text(made.name))};
+    }
+    if (work_.findLinetypeByName(made.name) != nullptr && !params.value(QStringLiteral("replace")).toBool()) {
+        return std::unexpected{QStringLiteral("Rodzaj linii „%1” już istnieje").arg(text(made.name))};
+    }
+    for (const auto& dash : params.value(QStringLiteral("pattern")).toArray()) {
+        made.pattern.dashes.push_back(number(dash, QStringLiteral("pattern")));
+    }
+    if (!(geo::patternLength(made.pattern.dashes) > geo::kDefaultEps) || made.pattern.dashes.front() < 0.0) {
+        return std::unexpected{QStringLiteral("Wzór linii zaczyna się od kreski albo kropki i ma jakąś długość")};
+    }
+    const auto marks = params.value(QStringLiteral("marks")).toArray();
+    if (marks.size() > kMostOfMarks) {
+        return std::unexpected{QStringLiteral("Rodzaj linii może mieć najwyżej %1 znaczków").arg(kMostOfMarks)};
+    }
+    for (const auto& mark : marks) {
+        made.pattern.marks.push_back(lineMark(mark.toObject()));
+    }
+    made.pattern.fromEnds = params.value(QStringLiteral("from_ends")).toBool();
+    apply(std::make_unique<core::commands::DefineLinetypeCommand>(std::move(made)));
     return QJsonValue{};
 }
 
@@ -1110,6 +1261,7 @@ ScriptDocument::Answer ScriptDocument::layers() const {
             {QStringLiteral("locked"), layer.locked},
             {QStringLiteral("printed"), layer.printed},
             {QStringLiteral("lineweight"), layer.lineweight.hundredths < 0 ? QJsonValue{} : QJsonValue{layer.lineweight.hundredths / 100.0}},
+            {QStringLiteral("linetype"), linetypeName(work_, layer.linetype)},
             {QStringLiteral("current"), layer.id == work_.activeLayerId()},
         });
     }
@@ -1147,6 +1299,9 @@ ScriptDocument::Answer ScriptDocument::setLayer(const QJsonObject& params) {
             return std::unexpected{QStringLiteral("Nie ma takiej szerokości linii. Są na przykład 0.13, 0.18, 0.25, 0.35, 0.5 i 0.7 mm")};
         }
         layer.lineweight = model::Lineweight{hundredths};
+    }
+    if (const auto its = set.value(QStringLiteral("linetype")); !its.isUndefined()) {
+        layer.linetype = its.isNull() ? model::LinetypeId::continuous() : linetypeNamed(work_, its);
     }
     const auto active = set.value(QStringLiteral("current")).toBool() ? id : work_.activeLayerId();
     if (layer.frozen && active == id) {

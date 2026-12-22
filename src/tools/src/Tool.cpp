@@ -116,6 +116,7 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeConstructionLineTool(kind);
         case ToolKind::Line:
         case ToolKind::Polyline:
+        case ToolKind::DrawSign:
         case ToolKind::Rectangle:
         case ToolKind::Polygon:
         case ToolKind::Circle:

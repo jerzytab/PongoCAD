@@ -4,11 +4,16 @@
 #include "BuiltinTools.hpp"
 
 #include <microcad/core/commands/Command.hpp>
+#include <microcad/core/commands/Paste.hpp>
+#include <microcad/core/commands/Signs.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <cmath>
+#include <format>
+#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -138,7 +143,7 @@ private:
     std::vector<std::optional<core::model::EntityId>> segments_{}; ///< drawn to each of the points
 };
 
-class PolylineTool final : public Tool {
+class PolylineTool : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Polyline; }
 
@@ -160,9 +165,7 @@ public:
         if ((keyword != "Z" && keyword != "C") || points_.size() < 3) {
             return false;
         }
-        addEntity(host, polylineThrough(points_, true), "PLINIA");
-        host.prompt("Polecenie: <PLINIA zamknięta>");
-        markFinished();
+        place(host, polylineThrough(points_, true));
         return true;
     }
 
@@ -171,9 +174,7 @@ public:
             Tool::finish(host);
             return;
         }
-        addEntity(host, polylineThrough(points_, false), "PLINIA");
-        host.prompt("Polecenie: <PLINIA zakończona>");
-        markFinished();
+        place(host, polylineThrough(points_, false));
     }
 
     /// Esc keeps what was drawn so far, like Enter.
@@ -204,6 +205,84 @@ public:
         addPolarFields(out, document, *last, target);
         return out;
     }
+
+protected:
+    virtual void place(ToolHost& host, geo::Polyline line) {
+        const bool closed = line.closed;
+        addEntity(host, std::move(line), "PLINIA");
+        host.prompt(closed ? "Polecenie: <PLINIA zamknięta>" : "Polecenie: <PLINIA zakończona>");
+        markFinished();
+    }
+};
+
+/// Draws lines or outlines that look like a sign of the Library, one after another.
+class SignTool final : public PolylineTool {
+public:
+    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::DrawSign; }
+
+    void start(ToolHost& host) override {
+        source_ = host.settings().insertSource;
+        const auto block = source_ ? core::commands::signBlock(*source_->drawing) : nullptr;
+        if (!block) {
+            markFinished();
+            return;
+        }
+        outline_ = block->traits.sign != core::model::SignKind::Line;
+        ask(host, *block);
+    }
+
+    void finish(ToolHost& host) override {
+        if (outline_ && points_.size() == 2) {
+            host.prompt("ZNAK Obrys potrzebuje co najmniej trzech punktów. Określ następny punkt:");
+        } else if (outline_ && points_.size() > 2) {
+            place(host, polylineThrough(points_, true));
+        } else {
+            PolylineTool::finish(host);
+        }
+    }
+
+    void cancel(ToolHost& host) override {
+        if (outline_ && points_.size() == 2) {
+            points_.clear();
+        }
+        PolylineTool::cancel(host);
+        markFinished();
+    }
+
+    [[nodiscard]] ToolPreview preview(
+        const core::model::Document& document,
+        std::span<const core::model::EntityId> selection,
+        const geo::Vec2& target
+    ) const override {
+        auto out = PolylineTool::preview(document, selection, target);
+        if (outline_ && points_.size() > 1) {
+            out.shapes.push_back(PreviewShape{geo::LineSegment{target, points_.front()}, PreviewStyle::Guide});
+        }
+        return out;
+    }
+
+private:
+    void place(ToolHost& host, geo::Polyline line) override {
+        auto objects = core::commands::signAlong(*source_->drawing, line, source_->scale, host.document());
+        if (!objects) {
+            host.prompt(std::format("ZNAK {}", objects.error()));
+        } else {
+            host.execute(std::make_unique<core::commands::PasteCommand>(
+                std::make_shared<const core::model::Document>(std::move(*objects)), geo::Vec2{}, "ZNAK"
+            ));
+        }
+        points_.clear(); // signs come in numbers; Enter ends
+        ask(host, *core::commands::signBlock(*source_->drawing));
+    }
+
+    void ask(ToolHost& host, const core::model::BlockDefinition& block) const {
+        host.prompt(std::format(
+            "ZNAK \"{}\": określ punkt początkowy {} <koniec>:", block.name, outline_ ? "obrysu (Enter go zamknie)" : "linii"
+        ));
+    }
+
+    std::optional<InsertSource> source_;
+    bool outline_{false};
 };
 
 class SplineTool final : public Tool {
@@ -705,6 +784,8 @@ std::unique_ptr<Tool> makeDrawTool(ToolKind kind) {
             return std::make_unique<LineTool>();
         case ToolKind::Polyline:
             return std::make_unique<PolylineTool>();
+        case ToolKind::DrawSign:
+            return std::make_unique<SignTool>();
         case ToolKind::Rectangle:
             return std::make_unique<RectangleTool>();
         case ToolKind::Polygon:

@@ -1189,7 +1189,11 @@ const Linetype* Document::findLinetypeByName(std::string_view name) const noexce
     return it != linetypes_.end() ? &*it : nullptr;
 }
 
-LinetypeId Document::defineLinetype(std::string name, std::string description, std::vector<double> pattern) {
+LinetypeId Document::defineLinetype(std::string name, std::string description, std::vector<double> dashes) {
+    return defineLinetype(std::move(name), std::move(description), geometry::LinePattern{std::move(dashes)});
+}
+
+LinetypeId Document::defineLinetype(std::string name, std::string description, geometry::LinePattern pattern) {
     ++revision_;
     if (const auto* existing = findLinetypeByName(name)) {
         if (existing->id != LinetypeId::continuous()) {

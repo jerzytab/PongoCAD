@@ -352,3 +352,34 @@ TEST_CASE("Resting on lines feeds the Parallel and Apparent Intersection modes",
     CHECK(geo::areClose(std::get<geo::LineSegment>(doc.entities().back().geometry).end, {120, 120}, 1e-9));
     t.canvas.cancelActiveTool();
 }
+
+TEST_CASE("Canvas draws texts and symbols of a linetype", "[ui][render][linestyle]") {
+    model::Document doc;
+    microcad::core::commands::UndoStack undo;
+    const auto posts = doc.defineLinetype(
+        "PLOT", "", geo::LinePattern{.dashes = {40.0}, .marks = {{.at = 20.0, .strokes = {{{-3, 4}, {3, 4}, {3, 10}, {-3, 10}}}, .filled = true}}}
+    );
+    const auto letters = doc.defineLinetype("LITERA", "", geo::LinePattern{.dashes = {30.0, -10.0}, .marks = {{.at = 35.0, .text = "M", .height = 8.0}}});
+    doc.addEntity(geo::LineSegment{{0.0, 0.0}, {200.0, 0.0}}, std::nullopt, std::nullopt, posts);
+    doc.addEntity(geo::LineSegment{{0.0, 60.0}, {200.0, 60.0}}, std::nullopt, std::nullopt, letters);
+    TestCanvas view{doc, undo};
+    view.canvas.setGridVisible(false);
+    view.canvas.zoomExtents();
+    const QImage image = view.render();
+    const auto lit = [&](geo::Vec2 low, geo::Vec2 high) {
+        const auto a = view.canvas.worldToScreen({low.x, high.y});
+        const auto b = view.canvas.worldToScreen({high.x, low.y});
+        int count = 0;
+        for (int y = qRound(a.y()); y < qRound(b.y()); ++y) {
+            for (int x = qRound(a.x()); x < qRound(b.x()); ++x) {
+                count += qGray(image.pixel(x, y)) > 120 ? 1 : 0;
+            }
+        }
+        return count;
+    };
+    CHECK(lit({118, 5}, {122, 9}) > 0); // 5 repeats of 40: symbols at 0, 40... from the middle of the first dash
+    CHECK(lit({135, 4}, {145, 10}) == 0);
+    CHECK(lit({140, 5}, {162, 9}) > 0);
+    // Letters reach 4 above the line, in the gap only.
+    CHECK(lit({0, 62}, {200, 64}) > 0);
+}
