@@ -571,7 +571,7 @@ bool changeGradient(geo::HatchGradient& gradient, std::string_view key, const Pr
     return true;
 }
 
-/// Does a dimension or hatch follow what it is on?
+/// Does a dimension, a hatch or the strokes of a slope follow what it is on?
 PropertyRow linkedRow(const std::vector<const model::Entity*>& entities, const char* group) {
     PropertyRow row{"linked", group, "Zespolony", PropertyKind::Flag, std::nullopt, false};
     if (const auto linked = common<bool>(
@@ -756,6 +756,9 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     row.value = *name;
                 }
                 sheet.rows.push_back(std::move(row));
+                if (std::ranges::all_of(entities, [](const auto* e) { return model::canBeLinked(e->geometry); })) {
+                    sheet.rows.push_back(linkedRow(entities, "Blok")); // strokes of a slope
+                }
                 // The attributes all of them have.
                 for (const auto* definition : model::attributesOf(*std::get<model::Insert>(entities.front()->geometry).block)) {
                     const auto& tag = definition->content;

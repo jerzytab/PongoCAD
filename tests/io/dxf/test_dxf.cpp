@@ -1,5 +1,6 @@
 #include "../document_compare.hpp"
 
+#include <microcad/core/model/SlopeStrokes.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
@@ -1284,4 +1285,24 @@ TEST_CASE("DXF keeps texts and symbols of linetypes, and shows both to others", 
     CHECK(isClose(marks[0].at, 22.0, 1e-6));
     CHECK(isClose(marks[0].offset, 0.0, 1e-6));
     CHECK(isClose(marks[0].height, 1.5));
+}
+
+TEST_CASE("Strokes of a slope find their edges after DXF", "[io][dxf][links][slope]") {
+    namespace model = microcad::core::model;
+    namespace geo = microcad::core::geometry;
+    model::Document doc;
+    const Circle top{{500'000.5, 5'700'000.25}, 20.0};
+    const Circle foot{top.center, 31.0};
+    doc.addEntity(foot);
+    doc.addEntity(top);
+    doc.addEntity(model::slopeInsert(geo::slopeStrokes(*model::slopeEdgeOf(top), *model::slopeEdgeOf(foot)), {}, "Skarpa 1"));
+    const auto path = tempPath(u8"slope_links.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto result = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(result.has_value());
+    const auto& back = result->document.entities();
+    REQUIRE(back.size() == 3);
+    REQUIRE(back[2].links);
+    CHECK(back[2].links->slope == model::SlopeEdges{back[1].id, back[0].id});
 }

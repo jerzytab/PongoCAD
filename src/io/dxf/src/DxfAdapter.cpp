@@ -20,6 +20,7 @@
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/model/Associations.hpp>
+#include <microcad/core/model/SlopeStrokes.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
 #include <microcad/core/geometry/Text.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
@@ -1141,7 +1142,10 @@ public:
             if (pending.ordered) {
                 doc.setDrawPlaces(std::vector{model::DrawPlace{id, id.value, true}});
             }
-            if (pending.linked) {
+            // Strokes of slopes have no mark: between their edges they are found.
+            const auto* insert = std::get_if<model::Insert>(&doc.findEntity(id)->geometry);
+            const bool slope = insert != nullptr && insert->block->name.starts_with(model::kSlopeBlock);
+            if (pending.linked || slope) {
                 linked.push_back(id);
             }
         }

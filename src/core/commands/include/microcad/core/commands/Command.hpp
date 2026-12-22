@@ -131,6 +131,22 @@ private:
     std::string description_;
 };
 
+/// Puts the objects given by model::followers() into the drawing, with the new
+/// blocks of slopes.
+class FollowCommand final : public Command {
+public:
+    FollowCommand(const model::Document& document, std::vector<model::Entity> after);
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::Entity> before_{};
+    std::vector<model::Entity> after_;
+    std::vector<model::BlockPtr> blocksBefore_{}; ///< empty when the blocks stay
+};
+
 class ReplaceEntitiesCommand final : public Command {
 public:
     ReplaceEntitiesCommand(

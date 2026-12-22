@@ -13,6 +13,7 @@ add_library(microcad_core_model STATIC
     src/Regions.cpp
     src/SeenThrough.cpp
     src/SelectionSet.cpp
+    src/SlopeStrokes.cpp
     src/Stretch.cpp
     src/Units.cpp
 )

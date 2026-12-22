@@ -31,6 +31,6 @@ rodzajem linii, bo długość i rozstaw kresek zależą od dwóch krawędzi nara
 
 ## Konsekwencje
 
-- Kreski nie idą za krawędzią po jej zmianie. Trzeba usunąć blok i użyć polecenia jeszcze raz.
+- Kreski idą za krawędziami od [ADR 0061](0061-slopes-that-follow.md).
 - Bloki „Skarpa N” są widoczne na liście bloków.
 - Jedno zbocze może mieć najwyżej 5000 kresek. Dłuższe trzeba podzielić.

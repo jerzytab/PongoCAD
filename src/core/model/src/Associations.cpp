@@ -5,10 +5,13 @@
 #include <microcad/core/model/EditGeometry.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
 #include <microcad/core/model/SeenThrough.hpp>
+#include <microcad/core/model/SlopeStrokes.hpp>
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <functional>
+#include <string>
 #include <utility>
 
 namespace microcad::core::model {
@@ -890,10 +893,135 @@ bool followHatch(const Touched& touched, bool itself, const Entity& entity, geo:
     return changed;
 }
 
+// --- Slopes following -------------------------------------------------------
+
+std::vector<geo::LineSegment> strokesOf(const Entity& slope) {
+    std::vector<geo::LineSegment> out;
+    for (const auto& part : explodeEntity(slope)) {
+        if (const auto* stroke = std::get_if<geo::LineSegment>(&part.geometry)) {
+            out.push_back(*stroke);
+        }
+    }
+    return out;
+}
+
+std::vector<geo::LineSegment> strokesBetween(const Entity& top, const Entity& foot) {
+    const auto upper = slopeEdgeOf(top.geometry);
+    const auto lower = slopeEdgeOf(foot.geometry);
+    return upper && lower ? geo::slopeStrokes(*upper, *lower) : std::vector<geo::LineSegment>{};
+}
+
+bool sameStrokes(std::span<const geo::LineSegment> a, std::span<const geo::LineSegment> b) {
+    geo::BoundingBox box;
+    for (const auto& stroke : a) {
+        box.expandToInclude(stroke.start);
+        box.expandToInclude(stroke.end);
+    }
+    const double eps = box.isValid() ? std::max(kReach, 1e-6 * box.min.distanceTo(box.max)) : kReach;
+    return std::ranges::equal(a, b, [&](const auto& s, const auto& t) {
+        return geo::areClose(s.start, t.start, eps) && geo::areClose(s.end, t.end, eps);
+    });
+}
+
+/// The two objects between which just these strokes would be drawn.
+std::optional<Links> linksOfSlope(const Document& document, const Entity& slope, std::span<const EntityId> among) {
+    const auto strokes = strokesOf(slope);
+    if (strokes.empty()) {
+        return std::nullopt;
+    }
+    // Strokes end on straight pieces of a curve, so not quite on it.
+    const auto edgesAt = [&](const geo::Vec2& p) {
+        const double reach = 1e-3 * std::max(slope.boundingBox().width(), slope.boundingBox().height());
+        auto near = document.queryEntities(geo::BoundingBox{p, p}.inflated(reach), slope.space);
+        std::erase_if(near, [&](const Entity* e) {
+            const auto* layer = document.findLayer(e->layerId);
+            return (layer != nullptr && (!layer->visible || layer->frozen)) || (!among.empty() && !std::ranges::binary_search(among, e->id))
+                || !slopeEdgeOf(e->geometry);
+        });
+        std::ranges::reverse(near); // the topmost first
+        return near;
+    };
+    const auto feet = edgesAt(strokes.front().end); // the first one is long
+    for (const auto* top : edgesAt(strokes.front().start)) {
+        for (const auto* foot : feet) {
+            if (top != foot && sameStrokes(strokes, strokesBetween(*top, *foot))) {
+                Links links;
+                links.slope = SlopeEdges{top->id, foot->id};
+                return links;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+class SlopeFollower {
+public:
+    explicit SlopeFollower(const Touched& touched) : touched_{touched} {}
+
+    /// False when nothing changes.
+    bool follow(bool itself, Entity& slope) {
+        const auto& document = touched_.document;
+        const auto edges = *slope.links->slope;
+        const bool sources = touched_.has(edges.top) || touched_.has(edges.foot);
+        if (!sources && !itself) {
+            return false;
+        }
+        const auto* top = document.findEntity(edges.top);
+        const auto* foot = document.findEntity(edges.foot);
+        if (top == nullptr || foot == nullptr || !isSlopeInsert(slope.geometry)) {
+            slope.links.reset();
+            return true;
+        }
+        const auto strokes = strokesBetween(*top, *foot);
+        if (sameStrokes(strokes, strokesOf(slope))) {
+            return false;
+        }
+        if (!sources) {
+            slope.links.reset(); // taken elsewhere
+            return true;
+        }
+        if (strokes.empty()) {
+            return false; // no room now; the next change may make some
+        }
+        const auto block = std::get<Insert>(slope.geometry).block;
+        slope.geometry = slopeInsert(strokes, block->entities.front(), nameFor(*block));
+        return true;
+    }
+
+private:
+    /// The block may be used by copies that follow nothing or something else.
+    std::string nameFor(const BlockDefinition& block) {
+        const auto& document = touched_.document;
+        const auto isIt = [&](const Entity& e) {
+            const auto* insert = std::get_if<Insert>(&e.geometry);
+            return insert != nullptr && insert->block && insert->block->name == block.name;
+        };
+        auto uses = std::ranges::count_if(document.entities(), isIt) - std::ranges::count(left_, block.name);
+        for (const auto& other : document.blocks()) {
+            uses += std::ranges::count_if(other->entities, isIt);
+        }
+        if (uses <= 1) {
+            return block.name;
+        }
+        left_.push_back(block.name);
+        for (;; ++number_) {
+            if (auto name = std::format("{}{}", kSlopeBlock, number_); !document.findBlock(name)) {
+                ++number_;
+                return name;
+            }
+        }
+    }
+
+    const Touched& touched_;
+    std::vector<std::string> left_{}; ///< blocks one insert less uses now
+    int number_{1};
+};
+
 } // namespace
 
 bool canBeLinked(const EntityGeometry& geometry) noexcept {
-    return std::holds_alternative<geo::Dimension>(geometry) || std::holds_alternative<geo::Hatch>(geometry);
+    return std::holds_alternative<geo::Dimension>(geometry) || std::holds_alternative<geo::Hatch>(geometry)
+        || isSlopeInsert(geometry);
 }
 
 std::shared_ptr<const Links> linksOf(const Document& document, const Entity& entity, std::span<const EntityId> among) {
@@ -905,6 +1033,8 @@ std::shared_ptr<const Links> linksOf(const Document& document, const Entity& ent
         }
     } else if (const auto* hatch = std::get_if<geo::Hatch>(&entity.geometry)) {
         links = linksOfHatch(document, *hatch, entity.space, among);
+    } else if (isSlopeInsert(entity.geometry)) {
+        links = linksOfSlope(document, entity, among);
     }
     return links ? std::make_shared<const Links>(std::move(*links)) : nullptr;
 }
@@ -940,7 +1070,11 @@ void relinkCopies(Document& document, std::span<const EntityId> copies) {
     std::ranges::sort(all);
     for (const auto id : all) {
         if (const auto* entity = document.findEntity(id); entity != nullptr && entity->links) {
-            document.setLinks(id, linksOf(document, *entity, all));
+            auto links = linksOf(document, *entity, all);
+            if (!links && isSlopeInsert(entity->geometry)) {
+                links = linksOf(document, *entity);
+            }
+            document.setLinks(id, std::move(links));
         }
     }
 }
@@ -951,6 +1085,7 @@ std::vector<Entity> followers(const Document& document, const EntityChanges& cha
         return out;
     }
     const Touched touched{document, changes};
+    SlopeFollower slopes{touched};
     for (const auto& entity : document.entities()) {
         // A new one has just been linked.
         if (!entity.links || touched.isAdded(entity.id)) {
@@ -958,7 +1093,8 @@ std::vector<Entity> followers(const Document& document, const EntityChanges& cha
         }
         const bool itself = touched.isChanged(entity.id);
         const auto follows = [&](EntityId id) { return id.isValid() && touched.has(id); };
-        if (!itself && std::ranges::none_of(entity.links->boundary, follows)
+        const auto& slope = entity.links->slope;
+        if (!itself && std::ranges::none_of(entity.links->boundary, follows) && !(slope && (follows(slope->top) || follows(slope->foot)))
             && !(entity.links->through && follows(entity.links->through->view))
             && std::ranges::none_of(entity.links->points, [&](const auto& a) {
                    return a && (follows(a->object) || follows(a->other));
@@ -977,6 +1113,8 @@ std::vector<Entity> followers(const Document& document, const EntityChanges& cha
             if (followHatch(touched, itself, entity, *hatch, updated.links)) {
                 out.push_back(std::move(updated));
             }
+        } else if (slope && slopes.follow(itself, updated)) {
+            out.push_back(std::move(updated));
         }
     }
     return out;
@@ -1002,6 +1140,7 @@ std::vector<Entity> followersOf(
         }
         const auto& links = *entity.links;
         if (!isMoving(entity.id) && std::ranges::none_of(links.boundary, isMoving)
+            && !(links.slope && (isMoving(links.slope->top) || isMoving(links.slope->foot)))
             && !(links.through && isMoving(links.through->view))
             && std::ranges::none_of(links.points, [&](const auto& a) {
                    return a && (isMoving(a->object) || isMoving(a->other));
@@ -1012,6 +1151,10 @@ std::vector<Entity> followersOf(
         wanted.insert(wanted.end(), links.boundary.begin(), links.boundary.end());
         if (links.through) {
             wanted.push_back(links.through->view);
+        }
+        if (links.slope) {
+            wanted.push_back(links.slope->top);
+            wanted.push_back(links.slope->foot);
         }
         for (const auto& anchor : links.points) {
             if (anchor) {

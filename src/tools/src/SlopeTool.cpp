@@ -8,6 +8,7 @@
 #include <microcad/core/commands/Slopes.hpp>
 #include <microcad/core/geometry/Slope.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/SlopeStrokes.hpp>
 
 #include <algorithm>
 #include <format>
@@ -50,7 +51,7 @@ public:
         const auto* entity = id ? host.document().findEntity(*id) : nullptr;
         if (entity == nullptr) {
             host.prompt(std::format("{} Nie wskazano obiektu.", name_));
-        } else if (!core::commands::slopeEdgeOf(entity->geometry)) {
+        } else if (!model::slopeEdgeOf(entity->geometry)) {
             host.prompt(std::format("{} Ten obiekt nie może być krawędzią skarpy.", name_));
         } else if (top_ && *id == topId_) {
             host.prompt(std::format("{} To jest już górna krawędź.", name_));
@@ -113,7 +114,7 @@ public:
         for (std::size_t i = 1; i < drawn.size(); ++i) {
             out.shapes.push_back({geo::LineSegment{drawn[i - 1], drawn[i]}, PreviewStyle::Rubber});
         }
-        if (const auto edge = top_ ? core::commands::slopeEdgeOf(top_->line) : std::nullopt) {
+        if (const auto edge = top_ ? model::slopeEdgeOf(top_->line) : std::nullopt) {
             const auto strokes = geo::slopeStrokes(*edge, {std::move(drawn), false});
             for (std::size_t i = 0; i < std::min(strokes.size(), kMaxGhosts); ++i) {
                 out.shapes.push_back({strokes[i], PreviewStyle::Ghost});

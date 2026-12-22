@@ -455,6 +455,9 @@ QJsonObject linksObject(const model::Links& links) {
             {"view_center", point(as.viewCenter)}, {"scale", as.scale},
         });
     }
+    if (links.slope) {
+        object.insert("slope", QJsonObject{{"top", idValue(links.slope->top.value)}, {"foot", idValue(links.slope->foot.value)}});
+    }
     if (!links.boundary.empty()) {
         QJsonArray boundary;
         for (const auto id : links.boundary) {
@@ -1700,6 +1703,16 @@ std::shared_ptr<const model::Links> readLinks(const QJsonObject& object) {
         through.as.center = *center;
         through.as.viewCenter = *viewCenter;
         through.as.scale = scale;
+    }
+    if (object.contains(QLatin1String{"slope"})) {
+        const auto edges = object.value(QLatin1String{"slope"}).toObject();
+        const model::SlopeEdges slope{
+            model::EntityId{count(edges.value(QLatin1String{"top"}))}, model::EntityId{count(edges.value(QLatin1String{"foot"}))}
+        };
+        if (slope.top.isValid() && slope.foot.isValid()) {
+            links->slope = slope;
+            any = true;
+        }
     }
     for (const auto& id : object.value(QLatin1String{"boundary"}).toArray()) {
         if (const auto value = count(id); value != 0) {

@@ -3,11 +3,11 @@
 #include "SignObjects.hpp"
 
 #include <microcad/core/commands/Signs.hpp>
-#include <microcad/core/geometry/Flatten.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
+#include <microcad/core/model/SlopeStrokes.hpp>
 
 #include <algorithm>
 #include <format>
+#include <memory>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -20,26 +20,15 @@ namespace geo = geometry;
 
 std::string freeName(const model::Document& drawing) {
     for (int n = 1;; ++n) {
-        if (auto name = std::format("Skarpa {}", n); !drawing.findBlock(name)) {
+        if (auto name = std::format("{}{}", model::kSlopeBlock, n); !drawing.findBlock(name)) {
             return name;
         }
     }
 }
 
-/// The strokes as one object. In the block they are on layer "0" and take the
-/// colour of the insert, so that both can be changed in the drawing.
-model::Insert asInsert(const std::vector<geo::LineSegment>& strokes, model::Entity look, const model::Document& drawing) {
-    look.layerId = model::LayerId{1};
-    look.color = model::ColorRgb::fromByBlock();
-    std::vector<model::Entity> parts;
-    for (const auto& stroke : strokes) {
-        parts.push_back(look);
-        parts.back().geometry = stroke;
-    }
-    const auto base = strokes.front().start;
-    model::BlockTraits traits;
-    traits.uniformScale = true;
-    return {model::makeBlock(freeName(drawing), base, std::move(parts), std::move(traits)), base, 1.0, 1.0, {}, {}};
+/// Its links are empty: PasteCommand finds the edges.
+void toBeLinked(model::Document& out, model::EntityId strokes) {
+    out.setLinks(strokes, std::make_shared<const model::Links>());
 }
 
 /// Without a sign: everything on the current layer, with the current properties.
@@ -63,34 +52,17 @@ model::Document inCurrentLook(
     model::Entity look;
     look.linetype = model::LinetypeId::continuous();
     look.lineweight = settings.lineweight;
-    out.addEntity(asInsert(strokes, std::move(look), drawing), layer, drawing.activeColor());
+    toBeLinked(out, out.addEntity(model::slopeInsert(strokes, std::move(look), freeName(drawing)), layer, drawing.activeColor()));
     return out;
 }
 
 } // namespace
 
-std::optional<geo::SlopeEdge> slopeEdgeOf(const model::EntityGeometry& geometry) {
-    const auto line = model::boundaryCurve(geometry, {}, model::CurveDetail::Fine);
-    if (!line || line->vertices.size() < 2) {
-        return std::nullopt;
-    }
-    const auto box = line->boundingBox();
-    const double size = box.min.distanceTo(box.max);
-    if (!(size > 0.0)) {
-        return std::nullopt;
-    }
-    geo::SlopeEdge out{geo::flattened(*line, size * 1e-4), line->closed};
-    if (out.closed && out.points.size() > 1) {
-        out.points.pop_back(); // the first one again
-    }
-    return out;
-}
-
 std::expected<model::Document, std::string> slopeBetween(
     const SlopeSide& top, const SlopeSide& foot, const model::Document* sign, double scale, const model::Document& drawing
 ) {
-    const auto upper = slopeEdgeOf(top.line);
-    const auto lower = slopeEdgeOf(foot.line);
+    const auto upper = model::slopeEdgeOf(top.line);
+    const auto lower = model::slopeEdgeOf(foot.line);
     if (!upper || !lower) {
         return std::unexpected{"Krawędzią skarpy może być linia, polilinia, łuk, okrąg, elipsa albo splajn."};
     }
@@ -128,7 +100,7 @@ std::expected<model::Document, std::string> slopeBetween(
     auto asWhole = *stroke;
     asWhole.linetype = {};
     asWhole.lineweight = {};
-    out.add(asWhole, asInsert(strokes, *stroke, drawing));
+    toBeLinked(out.objects, out.add(asWhole, model::slopeInsert(strokes, *stroke, freeName(drawing))));
     return std::move(out.objects);
 }
 

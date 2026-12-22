@@ -1,6 +1,6 @@
 #pragma once
 
-// Dimensions and hatches that follow the objects they describe.
+// Dimensions, hatches and strokes of slopes that follow the objects they describe.
 
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/Entity.hpp>
@@ -29,11 +29,14 @@ namespace microcad::core::model {
 [[nodiscard]] double viewFactorOf(const Document& document, const geometry::Dimension& dimension, SpaceId space);
 
 /// Links anew each of the listed objects that carries links, with the others on
-/// the list: copies follow the copies.
+/// the list: copies follow the copies. Strokes of a slope whose edges are not
+/// both there follow those between which they lie.
 void relinkCopies(Document& document, std::span<const EntityId> copies);
 
 /// Dimensions and hatches as they should be after the changes. One that has
-/// been moved away, or has lost what it was linked to, is let go.
+/// been moved away, or has lost what it was linked to, is let go. New strokes of
+/// a slope come in a block with the name of the old one, or a new name when
+/// something else uses that one.
 [[nodiscard]] std::vector<Entity> followers(const Document& document, const EntityChanges& changes);
 
 /// What followers() would give if the objects `moving` became moved(object),

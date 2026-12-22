@@ -847,11 +847,7 @@ void ScriptDocument::settle() {
     if (after.empty()) {
         return;
     }
-    std::vector<model::Entity> before;
-    for (const auto& entity : after) {
-        before.push_back(*work_.findEntity(entity.id));
-    }
-    auto follow = std::make_unique<core::commands::ModifyEntitiesCommand>(std::move(before), std::move(after));
+    auto follow = std::make_unique<core::commands::FollowCommand>(work_, std::move(after));
     follow->execute(work_);
     changes_->add(std::move(follow));
 }

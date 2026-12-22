@@ -1,5 +1,6 @@
 #include "../document_compare.hpp"
 
+#include <microcad/core/model/SlopeStrokes.hpp>
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
 
@@ -255,6 +256,15 @@ TEST_CASE("Native format keeps what follows what", "[io][native][links]") {
     CHECK(loaded->findEntity(hatch)->links->boundary == around.boundary);
     CHECK(loaded->findEntity(hatch)->links->outlines);
     CHECK(isClose(loaded->findEntity(hatch)->links->reach.max.x, 5.0));
+
+    const auto slope = doc.addEntity(model::slopeInsert({{{0, 0}, {0, -8}}}, {}, "Skarpa 1"));
+    model::Links between;
+    between.slope = model::SlopeEdges{line, hatch};
+    doc.setLinks(slope, std::make_shared<const model::Links>(between));
+    const auto more = native::deserialize(native::serialize(doc));
+    REQUIRE(more.has_value());
+    REQUIRE(more->findEntity(slope)->links);
+    CHECK(more->findEntity(slope)->links->slope == between.slope);
 
     // Links of a damaged file are left out, the objects are not.
     const auto odd = native::deserialize(replaceFirst(bytes, "\"spot\": \"end\"", "\"spot\": \"nowhere\""));

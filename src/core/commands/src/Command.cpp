@@ -172,6 +172,50 @@ void ModifyEntitiesCommand::undo(model::Document& document) {
     }
 }
 
+FollowCommand::FollowCommand(const model::Document& document, std::vector<model::Entity> after) : after_{std::move(after)} {
+    for (const auto& entity : after_) {
+        before_.push_back(*document.findEntity(entity.id));
+    }
+}
+
+std::string_view FollowCommand::description() const noexcept {
+    return "Modyfikuj obiekty";
+}
+
+void FollowCommand::execute(model::Document& document) {
+    auto blocks = document.blocks();
+    bool changed = false;
+    for (const auto& entity : after_) {
+        const auto* insert = std::get_if<model::Insert>(&entity.geometry);
+        if (insert == nullptr || !entity.links) {
+            continue; // the blocks of the others are as they were
+        }
+        const auto known = std::ranges::find(blocks, insert->block->name, [](const auto& block) { return block->name; });
+        if (known == blocks.end()) {
+            blocks.push_back(insert->block);
+        } else {
+            *known = insert->block;
+        }
+        changed = true;
+    }
+    if (changed) {
+        blocksBefore_ = document.blocks();
+        document.setBlocks(std::move(blocks));
+    }
+    for (const auto& entity : after_) {
+        document.updateEntity(entity);
+    }
+}
+
+void FollowCommand::undo(model::Document& document) {
+    for (const auto& entity : before_) {
+        document.updateEntity(entity);
+    }
+    if (!blocksBefore_.empty()) { // last: a block that is still in use would come back
+        document.setBlocks(blocksBefore_);
+    }
+}
+
 ReplaceEntitiesCommand::ReplaceEntitiesCommand(
     std::vector<model::EntityId> toRemoveIds,
     std::vector<AddEntitiesCommand::NewEntitySpec> toAddSpecs,
@@ -524,12 +568,7 @@ void UndoStack::executeAndPush(std::unique_ptr<Command> command, model::Document
     document.watchChanges();
     command->execute(document);
     if (auto after = model::followers(document, document.takeChanges()); !after.empty()) {
-        std::vector<model::Entity> before;
-        before.reserve(after.size());
-        for (const auto& entity : after) {
-            before.push_back(*document.findEntity(entity.id));
-        }
-        auto follow = std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after));
+        auto follow = std::make_unique<FollowCommand>(document, std::move(after));
         follow->execute(document);
         auto both = std::make_unique<CompositeCommand>(std::string{command->description()});
         both->add(std::move(command));

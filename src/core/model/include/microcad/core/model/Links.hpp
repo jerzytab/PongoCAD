@@ -40,7 +40,15 @@ struct Through {
     SheetView as{}; ///< when last looked at; its frame and layers do not matter
 };
 
-/// What a dimension or a hatch follows. Says nothing about other objects.
+/// The edges between which the strokes of a slope are drawn.
+struct SlopeEdges {
+    EntityId top{};
+    EntityId foot{};
+
+    [[nodiscard]] bool operator==(const SlopeEdges&) const noexcept = default;
+};
+
+/// What a dimension, a hatch or the strokes of a slope follow. Says nothing about other objects.
 struct Links {
     /// Of a dimension: `first`, `second`, `vertex`. A radius or diameter has
     /// only the first one: the centre of what is round.
@@ -51,6 +59,7 @@ struct Links {
     std::vector<EntityId> boundary{};
     bool outlines{false};           ///< all that `boundary` encloses, not one area of it
     geometry::BoundingBox reach{};  ///< the box of `boundary` when last looked at
+    std::optional<SlopeEdges> slope{};
 };
 
 } // namespace microcad::core::model
