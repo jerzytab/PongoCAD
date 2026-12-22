@@ -48,6 +48,8 @@ public:
         return hits.back()->id;
     }
     void clearSelection() override { selected.clear(); }
+    std::vector<geo::Text> opened; ///< texts to be typed in the editor
+    void editText(const geo::Text& text) override { opened.push_back(text); }
     [[nodiscard]] ToolSettings& settings() override { return toolSettings; }
     bool copyToClipboard(const model::Document& objects, const geo::Vec2& base) override {
         toolSettings.pasted = std::make_shared<const model::Document>(objects);

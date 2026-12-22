@@ -33,5 +33,5 @@ zajmować tyle samo miejsca na każdym komputerze, także bez danej czcionki.
 - Pogrubienie i kursywa czcionki nie są obsługiwane; z importu przepadają.
 - Nieznane czcionki `.shx` stają się Simplex, tak jak brakujące w AutoCAD-zie.
   `isocp.shx` staje się ISOCPEUR, bo ma te same litery i dodatkowo polskie.
-- Formatowanie części MTEXT nadal przepada; liczą się tylko kody na początku.
+- Formatowanie części MTEXT: zob. [ADR 0046](0046-text-editor.md).
 - Stylów nie da się usunąć ani przemianować.

@@ -218,6 +218,10 @@ std::vector<GeometryProperty<geo::Text>> textProperties() {
              t.setOblique(geo::Angle::fromDegrees(v));
              return std::abs(v) <= geo::kMaxObliqueDegrees;
          }},
+        {"column_width", "Szerokość ramki", PropertyKind::Number, [](const T& t) { return t.columnWidth; },
+         [](T& t, double v) { t.columnWidth = v; return v >= 0.0; }},
+        {"spacing", "Odstęp wierszy", PropertyKind::Factor, [](const T& t) { return t.spacingFactor; },
+         [](T& t, double v) { t.spacingFactor = v; return v >= 0.25 && v <= 4.0; }},
         {"position.x", "Położenie X", PropertyKind::Number, [](const T& t) { return t.position.x; },
          [](T& t, double v) { t.position.x = v; return true; }},
         {"position.y", "Położenie Y", PropertyKind::Number, [](const T& t) { return t.position.y; },
@@ -1023,7 +1027,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                 } else if (auto* leader = std::get_if<geo::Leader>(&e.geometry)) {
                     leader->text = blank ? std::string{} : content;
                 } else {
-                    std::get<geo::Text>(e.geometry).content = content;
+                    std::get<geo::Text>(e.geometry).setContent(content);
                 }
             });
         } else if (key.starts_with(kAttributeKey)) {
@@ -1189,6 +1193,8 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12) && g.content == h.content
                             && g.style.name == h.style.name
                             && g.attribute == h.attribute
+                            && g.runs == h.runs && geo::isClose(g.columnWidth, h.columnWidth, 1e-12)
+                            && geo::isClose(g.spacingFactor, h.spacingFactor, 1e-12)
                             && geo::isClose(g.shownWidthFactor(), h.shownWidthFactor(), 1e-12)
                             && geo::isClose(g.shownOblique().radians(), h.shownOblique().radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Hatch>) {

@@ -139,69 +139,6 @@ bool sameName(std::string_view a, std::string_view b) {
     return std::ranges::equal(a, b, {}, upper, upper);
 }
 
-// ---------------------------------------------------------------------------
-// Fonts: DXF names a file, MicroCAD a font family
-// ---------------------------------------------------------------------------
-
-struct FontFile {
-    std::string_view family;
-    std::string_view file;
-};
-
-/// The first file of a family is the one written.
-constexpr std::array kFontFiles = std::to_array<FontFile>({
-    {"Arial", "arial.ttf"},
-    {"Arial", "arialbd.ttf"},
-    {"Arial", "ariali.ttf"},
-    {"Arial Narrow", "arialn.ttf"},
-    {"Calibri", "calibri.ttf"},
-    {"Consolas", "consola.ttf"},
-    {"Courier New", "cour.ttf"},
-    {"ISOCPEUR", "isocpeur.ttf"},
-    // The same letters, with the Polish ones the .shx has not got.
-    {"ISOCPEUR", "isocp.shx"},
-    {"ISOCPEUR", "isocp2.shx"},
-    {"ISOCPEUR", "isocp3.shx"},
-    {"ISOCTEUR", "isocteur.ttf"},
-    {"ISOCTEUR", "isoct.shx"},
-    {"RomanS", "romans.shx"},
-    {"Segoe UI", "segoeui.ttf"},
-    {"Simplex", "simplex.shx"},
-    {"Tahoma", "tahoma.ttf"},
-    {"Times New Roman", "times.ttf"},
-    {"Txt", "txt.shx"},
-    {"Txt", "txt"},
-    {"Verdana", "verdana.ttf"},
-});
-
-std::string fontFileOf(std::string_view family) {
-    const auto it = std::ranges::find_if(kFontFiles, [&](const FontFile& f) { return sameName(f.family, family); });
-    return it != kFontFiles.end() ? std::string{it->file} : std::string{family} + ".ttf";
-}
-
-/// An unknown .shx, which only AutoCAD can draw, becomes Simplex, AutoCAD's
-/// own stand-in for missing fonts.
-std::string familyOfFontFile(std::string_view path) {
-    const auto slash = path.find_last_of("\\/");
-    const auto file = slash == std::string_view::npos ? path : path.substr(slash + 1);
-    const auto it = std::ranges::find_if(kFontFiles, [&](const FontFile& f) { return sameName(f.file, file); });
-    if (it != kFontFiles.end()) {
-        return std::string{it->family};
-    }
-    const auto dot = file.rfind('.');
-    if (dot != std::string_view::npos && sameName(file.substr(dot), ".shx")) {
-        return "Simplex";
-    }
-    const auto stem = file.substr(0, dot);
-    return stem.empty() ? geo::TextStyle{}.font : std::string{stem};
-}
-
-/// DXF writes a slant to the left as 345 degrees.
-geo::Angle obliqueFrom(double degrees) {
-    const double symmetric = geo::Angle::fromDegrees(degrees).normalizedSymmetric().degrees();
-    return geo::Angle::fromDegrees(std::clamp(symmetric, -geo::kMaxObliqueDegrees, geo::kMaxObliqueDegrees));
-}
-
 model::Lineweight fromDxfWeight(DRW_LW_Conv::lineWidth weight) {
     const int value = DRW_LW_Conv::lineWidth2dxfInt(weight);
     // ByBlock (-2) outside a block: nothing overrides the default.
@@ -598,8 +535,9 @@ public:
             return;
         }
         geo::Text text;
-        text.content = plainFromText(data.text);
+        readText(data.text, text);
         if (attribute) {
+            text.runs.clear();
             if (attribute->constant) {
                 text.content = plainFromText(attribute->value); // the same in every insert
             } else {
@@ -763,16 +701,9 @@ public:
         // Group 41 is the column width; libdxfrw reports 1 when it is missing.
         const double width = data.widthscale > data.height ? data.widthscale : 0.0;
         text.style = textStyle(data.style);
-        const auto shape = shapeFromMText(data.text);
-        if (shape.widthFactor && *shape.widthFactor > 0.0) {
-            text.setWidthFactor(*shape.widthFactor);
-        }
-        if (shape.obliqueDegrees) {
-            text.setOblique(obliqueFrom(*shape.obliqueDegrees));
-        }
-        text.content = geo::wrapText(
-            plainFromMText(data.text), data.height * text.shownWidthFactor(), width, text.style.font
-        );
+        text.columnWidth = width;
+        text.spacingFactor = data.interlin >= 0.25 && data.interlin <= 4.0 ? data.interlin : 1.0;
+        readMText(data.text, text);
         addTextEntity(data, std::move(text), "MTEXT");
     }
 
@@ -2646,7 +2577,7 @@ private:
         out.basePoint = coord(g.lineOrigin(0));
         out.secPoint = coord(g.position);
         out.height = g.height;
-        out.text = textFromPlain(g.content);
+        out.text = writeText(g);
         out.style = g.style.name;
         out.widthscale = g.shownWidthFactor();
         out.oblique = g.shownOblique().degrees();
@@ -2655,14 +2586,14 @@ private:
         out.alignV = static_cast<DRW_Text::VAlign>(g.alignV);
     }
 
-    /// For text of many lines.
+    /// For text of many lines or formats.
     static void fill(DRW_MText& out, const geo::Text& g) {
         // MTEXT has no baseline alignment: hang it from the top of line one.
         auto position = g.position;
         int row = 0;
         switch (g.alignV) {
             case geo::TextAlignV::Baseline:
-                position += geo::Vec2{0.0, g.height}.rotated(g.rotation);
+                position += geo::Vec2{0.0, g.layout().front().height}.rotated(g.rotation);
                 break;
             case geo::TextAlignV::Top: break;
             case geo::TextAlignV::Middle: row = 1; break;
@@ -2670,12 +2601,9 @@ private:
         }
         out.basePoint = coord(position);
         out.height = g.height;
-        out.widthscale = 0.0; // group 41, column width: no wrapping
-        MTextShape shape{g.widthFactor, {}};
-        if (g.oblique) {
-            shape.obliqueDegrees = g.oblique->degrees();
-        }
-        out.text = mtextFromShape(shape) + mtextFromPlain(g.content);
+        out.widthscale = g.columnWidth; // group 41; 0: no wrapping
+        out.interlin = g.spacingFactor;
+        out.text = writeMText(g);
         out.style = g.style.name;
         out.angle = g.rotation.degrees();
         out.textgen = row * 3 + static_cast<int>(g.alignH) + 1; // group 71, attachment
@@ -2701,7 +2629,7 @@ private:
             });
             return;
         }
-        if (g.content.find('\n') != std::string::npos) {
+        if (!fitsText(g)) {
             DRW_MText out;
             setCommon(out, entity);
             fill(out, g);

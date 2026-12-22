@@ -120,6 +120,12 @@ std::optional<EntityGeometry> stretchGeometry(const EntityGeometry& geom, double
                 out.position = stretch(item.position);
                 out.rotation = along.angle().normalizedTwoPi();
                 out.height *= up;
+                out.columnWidth *= along.length();
+                for (auto& run : out.runs) {
+                    if (run.format.widthFactor) {
+                        *run.format.widthFactor *= along.length() / up;
+                    }
+                }
                 out.setWidthFactor(item.shownWidthFactor() * along.length() / up);
                 return out;
             } else if constexpr (std::is_same_v<T, SheetView>) {
@@ -216,7 +222,7 @@ std::optional<geo::Text> shownAttribute(const Insert& insert, const geo::Text& d
     }
     auto out = definition;
     out.attribute.reset();
-    out.content = value;
+    out.setContent(value);
     return out;
 }
 
@@ -359,7 +365,7 @@ std::vector<Entity> attributeTextsOf(const Entity& entity) {
             continue;
         }
         auto text = *definition;
-        text.content = attributeValue(*insert, *definition);
+        text.setContent(attributeValue(*insert, *definition));
         auto copy = part;
         copy.geometry = *placed(text, *insert); // texts take any scale
         copy.space = entity.space;

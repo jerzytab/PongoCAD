@@ -125,3 +125,70 @@ TEST_CASE("wrapText breaks between words only", "[core][geometry]") {
     CHECK(wrapText("a\n\nb", 2.0, width) == "a\n\nb");
     CHECK(wrapText("aaa bbb ccc", 2.0, 0.0) == "aaa bbb ccc");
 }
+
+namespace {
+
+TextFormat bigger(double factor) {
+    TextFormat format;
+    format.heightFactor = factor;
+    return format;
+}
+
+} // namespace
+
+TEST_CASE("Parts of a text have formats of their own", "[core][geometry][text]") {
+    Text text{{0.0, 0.0}, 2.0, Angle{}, "aa bbb cc"};
+    text.alignV = TextAlignV::Top;
+    TextFormat bold;
+    bold.bold = true;
+    text.setRuns({{7, 9, bigger(2.0)}, {3, 5, bold}, {5, 6, bold}, {0, 1, TextFormat{}}, {8, 40, bigger(2.0)}});
+    REQUIRE(text.runs.size() == 2); // equal neighbours joined, plain dropped
+    CHECK(text.runs[0] == TextRun{3, 6, bold});
+    CHECK(text.runs[1] == TextRun{7, 9, bigger(2.0)});
+
+    const auto lines = text.layout();
+    REQUIRE(lines.size() == 1);
+    REQUIRE(lines[0].pieces.size() == 4);
+    CHECK(lines[0].pieces[1].text == "bbb");
+    CHECK(isClose(lines[0].pieces[1].width, textAdvance("bbb", "Arial", true) * 2.0));
+    CHECK(lines[0].pieces[1].width > textAdvance("bbb") * 2.0);
+    CHECK(isClose(lines[0].pieces[2].origin.x, lines[0].pieces[1].origin.x + lines[0].pieces[1].width));
+    CHECK(isClose(lines[0].height, 4.0));
+    CHECK(isClose(lines[0].origin.y, -4.0)); // the highest letters touch the top
+    CHECK(isClose(text.boundingBox().width(), lines[0].width));
+
+    TextFormat raised;
+    raised.script = TextScript::Super;
+    text.setRuns({{0, 1, raised}});
+    CHECK(text.layout()[0].pieces[0].height < 2.0);
+    CHECK(text.layout()[0].pieces[0].origin.y > text.layout()[0].origin.y);
+    CHECK(isClose(text.layout()[0].height, 2.0));
+}
+
+TEST_CASE("A text is wrapped to its column", "[core][geometry][text]") {
+    Text text{{0.0, 0.0}, 2.0, Angle{}, "aaa bbb  cc\nd"};
+    text.columnWidth = textAdvance("aaa bbb") * 2.0;
+    using Lines = std::vector<std::string_view>;
+    CHECK(text.lines() == Lines{"aaa bbb", "cc", "d"});
+    text.setRuns({{0, 3, bigger(1.5)}});
+    CHECK(text.lines() == Lines{"aaa", "bbb  cc", "d"});
+    text.columnWidth = 0.1; // words are never broken
+    CHECK(text.lines() == Lines{"aaa", "bbb", "cc", "d"});
+    text.spacingFactor = 2.0;
+    text.setRuns({});
+    CHECK(isClose(text.lineOrigin(0).y - text.lineOrigin(1).y, 2.0 * 2.0 * 5.0 / 3.0));
+}
+
+TEST_CASE("Formats stay with their letters when the words change", "[core][geometry][text]") {
+    TextFormat bold;
+    bold.bold = true;
+    Text text{{0.0, 0.0}, 2.0, Angle{}, "Rzut piętra"};
+    text.setRuns({{5, 12, bold}});
+    text.setContent("Pierwszy rzut piętra");
+    REQUIRE(text.runs.size() == 1);
+    CHECK(text.content.substr(text.runs[0].from, text.runs[0].to - text.runs[0].from) == "piętra");
+    text.setContent("Pierwszy rzut piętrą"); // two letters that begin with the same byte
+    CHECK(text.runs[0].to == text.content.size());
+    text.setContent("x");
+    CHECK(text.runs.empty());
+}

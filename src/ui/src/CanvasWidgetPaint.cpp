@@ -70,7 +70,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
         drawViewCube(painter);
     }
 
-    if ((cursorInside_ || dynamicInputActive_) && !isPanning_ && !hoveringViewCube_) {
+    if (textEditor_ == nullptr && (cursorInside_ || dynamicInputActive_) && !isPanning_ && !hoveringViewCube_) {
         drawCrosshair(painter);
     }
     if (dynamicInputActive_ && !isPanning_) {
@@ -254,6 +254,9 @@ void CanvasWidget::drawEntities(QPainter& painter) const {
     for (const auto* stored : objects.inDrawOrder(space_)) {
         // The sheet view being moved is drawn as it is now, not as stored.
         const auto* entity = activeView_ && activeView_->id == stored->id ? &*activeView_ : stored;
+        if (editedText_ == stored->id) {
+            continue; // the editor shows it
+        }
         const auto* view = std::get_if<core::model::SheetView>(&entity->geometry);
         if (view != nullptr) {
             objects.drawModelIn(painter, *view);
@@ -309,7 +312,8 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         lockedFaded_,
         space_.value,
         activeViewRevision_,
-        walkRevision_
+        walkRevision_,
+        editedText_ ? editedText_->value : 0
     };
     if (!sceneCacheKey_ || *sceneCacheKey_ != key) {
         const QSize pixelSize = (QSizeF{size()} * dpr).toSize();

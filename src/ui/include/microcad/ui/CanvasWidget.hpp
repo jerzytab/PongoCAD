@@ -31,7 +31,10 @@
 class QKeyEvent;
 class QTimer;
 
+
 namespace microcad::ui {
+
+class TextEditor;
 
 /// Kept for the UI code; the tools themselves live in the tools module.
 using ActiveDrawTool = tools::ToolKind;
@@ -99,6 +102,12 @@ public:
     void startDrawTool(ActiveDrawTool tool);
     void finishActiveTool();
     void cancelActiveTool();
+    /// Opens a text on the drawing for editing; false when it is not a text or
+    /// its layer is locked.
+    bool editText(core::model::EntityId id);
+    /// Keeps the text being edited on the drawing, if there is one.
+    void finishTextEditing();
+    [[nodiscard]] TextEditor* textEditor() const noexcept { return textEditor_; }
     /// The text of TEKST and the like is being typed.
     [[nodiscard]] bool isTypingText() const noexcept;
     enum class PasteMode { AtPoint, AsBlock, InPlace };
@@ -265,6 +274,11 @@ private:
     std::unordered_map<std::uint64_t, Viewport> otherViews_{}; ///< of the spaces not shown now
     std::optional<core::model::Entity> activeView_{}; ///< the sheet view with the changes so far
     std::uint64_t activeViewRevision_{0};
+    TextEditor* textEditor_{nullptr};
+    std::optional<core::model::EntityId> editedText_{}; ///< not drawn meanwhile; none for a new text
+    void openTextEditor(const core::geometry::Text& text, std::optional<core::model::EntityId> id);
+    void closeTextEditor();
+    void placeTextEditor();
     std::optional<std::vector<core::model::LayerId>> walkedLayers_{};
     std::uint64_t walkRevision_{0};
     bool isPanning_{false};
@@ -295,6 +309,7 @@ private:
         std::uint64_t space{0};
         std::uint64_t activeViewRevision{0};
         std::uint64_t walkRevision{0};
+        std::uint64_t editedText{0};
 
         bool operator==(const SceneCacheKey&) const = default;
     };

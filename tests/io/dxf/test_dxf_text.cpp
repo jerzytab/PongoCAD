@@ -90,7 +90,9 @@ TEST_CASE("MTEXT from AutoCAD 2018 ignores its embedded object", "[io][dxf][text
     CHECK(isClose(text.rotation.radians(), 0.0));
     CHECK(text.alignH == TextAlignH::Center);
     CHECK(text.alignV == TextAlignV::Middle);
-    CHECK(text.content == "jeden\ndwa\ntrzy"); // wrapped to the 12 unit column
+    CHECK(text.content == "jeden dwa trzy");
+    CHECK(isClose(text.columnWidth, 12.0));
+    CHECK(text.lines().size() == 3);
 }
 
 TEST_CASE("ELLIPSE drawn from below keeps its world position", "[io][dxf]") {
@@ -113,14 +115,84 @@ TEST_CASE("Text without visible characters is reported as skipped", "[io][dxf][t
     CHECK(result.report.skippedByType.at("MTEXT") == 1);
 }
 
-TEST_CASE("MTEXT starts with its width factor and slant", "[io][dxf][text]") {
-    const auto shape = dxf::shapeFromMText("{\\fArial|b0;\\W0.8;\\Q-15;Uwagi}");
-    CHECK(isClose(shape.widthFactor.value(), 0.8));
-    CHECK(isClose(shape.obliqueDegrees.value(), -15.0));
-    CHECK_FALSE(dxf::shapeFromMText("a \\W0.8;b").widthFactor.has_value());
-    CHECK_FALSE(dxf::shapeFromMText("{\\W0.8;a} b").widthFactor.has_value());
-    CHECK(dxf::mtextFromShape(shape) == "\\W0.8;\\Q-15;");
-    CHECK(dxf::mtextFromShape({}).empty());
+TEST_CASE("MTEXT keeps the formats of its parts", "[io][dxf][text]") {
+    using microcad::core::geometry::Angle;
+    using microcad::core::geometry::TextFormat;
+    using microcad::core::geometry::TextRun;
+    using microcad::core::geometry::TextScript;
+    Text text{{0.0, 0.0}, 2.5, Angle{}, ""};
+    const auto letters = [&](std::size_t i) { return text.content.substr(text.runs.at(i).from, text.runs.at(i).to - text.runs.at(i).from); };
+
+    dxf::readMText("{\\fArial|b1|i0|c238|p34;Uwagi:} \\H5;du{\\C1;\\Lze\\l}\\H0.5x; m\\H0.7x;\\S2^ ; x", text);
+    CHECK(text.content == "Uwagi: duze m2 x");
+    REQUIRE(text.runs.size() >= 4);
+    CHECK(letters(0) == "Uwagi:");
+    CHECK(text.runs[0].format.bold);
+    CHECK_FALSE(text.runs[0].format.font.has_value()); // the style has it
+    CHECK(letters(1) == "du");
+    CHECK(isClose(text.runs[1].format.heightFactor, 2.0));
+    CHECK(letters(2) == "ze");
+    CHECK(text.runs[2].format.underline);
+    CHECK(text.runs[2].format.color == microcad::core::geometry::Rgb{255, 0, 0});
+    CHECK(letters(3) == "2");
+    CHECK(text.runs[3].format.script == TextScript::Super);
+    CHECK(isClose(text.runs[3].format.heightFactor, 1.0));
+
+    // What the whole text has is its own.
+    Text whole{{0.0, 0.0}, 2.5, Angle{}, ""};
+    dxf::readMText("{\\W0.8;\\Q-15;\\H2x;Uwagi {\\W1.2;x}}", whole);
+    CHECK(isClose(whole.shownWidthFactor(), 0.8));
+    CHECK(isClose(whole.shownOblique().degrees(), -15.0));
+    CHECK(isClose(whole.height, 5.0));
+    REQUIRE(whole.runs.size() == 1);
+    CHECK(isClose(whole.runs[0].format.widthFactor.value(), 1.2));
+
+    // Every format there and back.
+    Text all{{0.0, 0.0}, 2.5, Angle{}, "aą{b}c\nd;^e f"};
+    std::vector<TextRun> runs(6);
+    runs[0].format.bold = runs[0].format.italic = true;
+    runs[1].format.font = "Simplex";
+    runs[1].format.color = microcad::core::geometry::Rgb{12, 34, 56};
+    runs[2].format.underline = runs[2].format.overline = runs[2].format.strikethrough = true;
+    runs[2].format.heightFactor = 1.5;
+    runs[3].format.widthFactor = 0.9;
+    runs[3].format.oblique = Angle::fromDegrees(10.0);
+    runs[3].format.tracking = 1.25;
+    runs[4].format.script = TextScript::Sub;
+    runs[5].format.script = TextScript::Super;
+    std::size_t at = 1;
+    for (auto& run : runs) {
+        run.from = at;
+        at += at == 1 ? 2 : 1;
+        run.to = at;
+    }
+    runs[4].from = 9; // ";^"
+    runs[4].to = 11;
+    runs[5].from = 12;
+    runs[5].to = 14;
+    all.setRuns(runs);
+    REQUIRE(all.runs.size() == 6);
+    Text back{{0.0, 0.0}, 2.5, Angle{}, ""};
+    dxf::readMText(dxf::writeMText(all), back);
+    CHECK(back.content == all.content);
+    CHECK(back.runs == all.runs);
+    CHECK_FALSE(dxf::fitsText(all));
+}
+
+TEST_CASE("TEXT keeps its lines under, over and through the letters", "[io][dxf][text]") {
+    Text text;
+    dxf::readText("%%uRZUT%%u %%o%%kA%%k%%c", text);
+    CHECK(text.content == "RZUT AØ");
+    REQUIRE(text.runs.size() == 3);
+    CHECK(text.runs[0].format.underline);
+    CHECK(text.runs[1].format.strikethrough);
+    CHECK(text.runs[2].format.overline);
+    CHECK(dxf::fitsText(text));
+    Text back;
+    dxf::readText(dxf::writeText(text), back);
+    CHECK(back.runs == text.runs);
+    text.runs[0].format.bold = true;
+    CHECK_FALSE(dxf::fitsText(text));
 }
 
 TEST_CASE("DXF text styles of other programs", "[io][dxf][text]") {

@@ -9,6 +9,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/LayerStateDialog.hpp
     include/microcad/ui/LayerWalkDialog.hpp
     include/microcad/ui/DimensionStyleDialog.hpp
+    include/microcad/ui/TextEditor.hpp
     include/microcad/ui/TextStyleDialog.hpp
     include/microcad/ui/EntityPainter.hpp
     include/microcad/ui/GlyphPainter.hpp
@@ -55,6 +56,9 @@ add_library(microcad_ui STATIC
     src/InsertBlockDialog.cpp
     src/TableDialog.cpp
     src/TableStyleDialog.cpp
+    src/TextEditor.cpp
+    src/TextFormatBar.cpp
+    src/TextFormatBar.hpp
     src/StyleBar.cpp
     src/StyleBar.hpp
     src/BlockManagerDialog.cpp

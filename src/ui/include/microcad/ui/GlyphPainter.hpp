@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/Text.hpp>
 
+#include <QColor>
 #include <QHash>
 #include <QPainterPath>
 #include <QPointF>
@@ -20,7 +21,14 @@ class GlyphPainter {
 public:
     using ToScreen = std::function<QPointF(const core::geometry::Vec2&)>;
 
-    void draw(QPainter& painter, const core::geometry::Text& text, double pixelsPerUnit, const ToScreen& toScreen);
+    using ToColor = std::function<QColor(const core::geometry::Rgb&)>;
+
+    /// Parts with a colour of their own get it through `toColor`; without it
+    /// everything has the colour of the pen.
+    void draw(
+        QPainter& painter, const core::geometry::Text& text, double pixelsPerUnit, const ToScreen& toScreen,
+        const ToColor& toColor = {}
+    );
 
 private:
     struct Face {
@@ -28,7 +36,13 @@ private:
         bool hairline{false}; ///< letters of single lines, like those of .shx fonts
         QHash<QString, QPainterPath> lines{};
     };
-    /// Outlines of the lines drawn so far, by font.
+    [[nodiscard]] Face& faceOf(const core::geometry::TextPiece& piece);
+    void drawPiece(
+        QPainter& painter, const core::geometry::TextPiece& piece, core::geometry::Angle rotation,
+        double pixelsPerUnit, const ToScreen& toScreen
+    );
+
+    /// Outlines of the pieces drawn so far, by font.
     QHash<QString, Face> faces_{};
 };
 

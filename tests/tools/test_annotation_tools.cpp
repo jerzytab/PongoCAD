@@ -86,29 +86,56 @@ TEST_CASE("TEKST makes one object per line and remembers the height", "[tools][t
     CHECK(geo::isClose(host.toolSettings.textHeight, 5.0));
 }
 
-TEST_CASE("WTEKST makes one object; Enter elsewhere keeps the typed line", "[tools][text]") {
+TEST_CASE("WTEKST opens a text in the frame of two corners", "[tools][text]") {
     FakeHost host;
     auto tool = started(ToolKind::TextMultiline, host);
-    REQUIRE(applyTypedInput(*tool, host, "P", {}));
-    tool->onPoint(host, {0.0, 0.0});
-    tool->finish(host); // default height
-    REQUIRE(tool->wantsText());
-    tool->onText(host, "Uwagi:");
-    tool->onTextChanged("- faza 1x45°");
-    tool->finish(host);
-    REQUIRE(host.doc.entityCount() == 1);
-    const auto& text = geometryOf<geo::Text>(host.doc.entities()[0]);
-    CHECK(text.content == "Uwagi:\n- faza 1x45°");
+    tool->onPoint(host, {10.0, 0.0});
+    REQUIRE(applyTypedInput(*tool, host, "W", {}));
+    CHECK_FALSE(tool->onNumber(host, 0.0, {}));
+    REQUIRE(tool->onNumber(host, 5.0, {}));
+    CHECK(geo::isClose(host.toolSettings.textHeight, 5.0));
+    REQUIRE(applyTypedInput(*tool, host, "U", {}));
+    CHECK_FALSE(applyTypedInput(*tool, host, "XX", {}));
+    REQUIRE(applyTypedInput(*tool, host, "GP", {}));
+    CHECK(tool->preview(host.doc, {}, {50.0, 20.0}).shapes.size() == 2);
+    tool->onPoint(host, {50.0, 20.0});
+    CHECK(tool->isFinished());
+    CHECK(host.doc.entityCount() == 0); // only when something is typed
+    REQUIRE(host.opened.size() == 1);
+    const auto& text = host.opened.front();
+    CHECK(geo::areClose(text.position, geo::Vec2{50.0, 20.0}));
     CHECK(text.alignH == geo::TextAlignH::Right);
     CHECK(text.alignV == geo::TextAlignV::Top);
-    CHECK(geo::isClose(text.height, 2.5));
+    CHECK(geo::isClose(text.columnWidth, 40.0));
+    CHECK(geo::isClose(text.height, 5.0));
+}
+
+TEST_CASE("WTEKST turned or of a given width", "[tools][text]") {
+    FakeHost host;
+    auto tool = started(ToolKind::TextMultiline, host);
+    tool->onPoint(host, {0.0, 0.0});
+    REQUIRE(applyTypedInput(*tool, host, "O", {}));
+    REQUIRE(tool->onNumber(host, 90.0, {}));
+    tool->onPoint(host, {5.0, 30.0}); // 30 along the text, 5 down from its top
+    REQUIRE(host.opened.size() == 1);
+    CHECK(geo::areClose(host.opened[0].position, geo::Vec2{0.0, 0.0}));
+    CHECK(geo::isClose(host.opened[0].columnWidth, 30.0));
+
+    tool = started(ToolKind::TextMultiline, host);
+    tool->onPoint(host, {1.0, 2.0});
+    REQUIRE(applyTypedInput(*tool, host, "E", {}));
+    REQUIRE(tool->onNumber(host, 0.0, {}));
+    REQUIRE(host.opened.size() == 2);
+    CHECK(geo::areClose(host.opened[1].position, geo::Vec2{1.0, 2.0}));
+    CHECK(geo::isClose(host.opened[1].columnWidth, 0.0));
 }
 
 TEST_CASE("Text left without content adds nothing", "[tools][text]") {
     FakeHost host;
-    auto tool = started(ToolKind::TextMultiline, host);
+    auto tool = started(ToolKind::TextSingle, host);
     tool->onPoint(host, {0.0, 0.0});
     CHECK_FALSE(tool->onNumber(host, 0.0, {}));
+    tool->finish(host);
     tool->finish(host);
     tool->onText(host, "  ");
     CHECK(tool->isFinished());
@@ -161,16 +188,17 @@ TEST_CASE("New texts take the current style; its fixed height is not asked for",
 
     auto tool = started(ToolKind::TextMultiline, host);
     tool->onPoint(host, {0.0, 0.0});
-    REQUIRE(tool->wantsText());
-    tool->onText(host, "Uwagi");
-    tool->finish(host);
+    tool->onPoint(host, {10.0, -5.0});
+    REQUIRE(host.opened.size() == 1);
+    CHECK(host.opened[0].style.name == "Opis");
+    CHECK(geo::isClose(host.opened[0].height, 7.0));
     auto single = started(ToolKind::TextSingle, host);
     single->onPoint(host, {0.0, 0.0});
     CHECK_FALSE(single->wantsText()); // the angle is still asked for
     single->finish(host);
     single->onText(host, "Opis");
     single->finish(host);
-    REQUIRE(host.doc.entityCount() == 2);
+    REQUIRE(host.doc.entityCount() == 1);
     for (const auto& entity : host.doc.entities()) {
         const auto& text = geometryOf<geo::Text>(entity);
         CHECK(text.style.name == "Opis");

@@ -2,6 +2,7 @@
 
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/TextEditor.hpp>
 #include <microcad/ui/Theme.hpp>
 #include <microcad/core/commands/Paste.hpp>
 #include <microcad/tools/CommandCatalog.hpp>
@@ -86,6 +87,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"TABELA", CadIconId::DrawTable},
         {"TABEDYCJA", CadIconId::DrawTable},
         {"WTEKST", CadIconId::DrawMText},
+        {"TEKSTEDYCJA", CadIconId::DrawMText},
         {"TEKST", CadIconId::DrawMText},
         {"WYMAŻ", CadIconId::ModErase},
         {"KOPIUJ", CadIconId::ModCopy},
@@ -196,6 +198,7 @@ QPointF CanvasWidget::worldToScreen(const core::geometry::Vec2& worldPos) const 
 
 void CanvasWidget::resizeEvent(QResizeEvent* event) {
     viewport_.setScreenSize(QSizeF{size()});
+    placeTextEditor();
     QWidget::resizeEvent(event);
 }
 
@@ -228,6 +231,7 @@ void CanvasWidget::setDocumentAndUndoStack(
 ) noexcept {
     document_ = document;
     undoStack_ = undoStack;
+    closeTextEditor(); // the text belongs to the previous drawing
     sceneCacheKey_.reset(); // another document may reuse the address and revision
     space_ = document != nullptr ? document->currentSpace() : core::model::SpaceId::model();
     otherViews_.clear();
@@ -268,6 +272,7 @@ void CanvasWidget::showSpace(core::model::SpaceId space) {
         return;
     }
     if (space != space_) {
+        finishTextEditing();
         leaveSheetView();
         cancelActiveTool();
         clearSelection();
@@ -716,6 +721,10 @@ public:
         return canvas_.pickThroughView(sheetPoint);
     }
 
+    void editText(const core::geometry::Text& text) override {
+        canvas_.openTextEditor(text, std::nullopt);
+    }
+
     void clearSelection() override {
         canvas_.clearSelection();
     }
@@ -750,6 +759,7 @@ void CanvasWidget::withActiveTool(const std::function<void(tools::Tool&, tools::
 }
 
 void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
+    finishTextEditing();
     leaveSheetView();
     pruneInvalidSelections();
     trackingPoints_.clear();
@@ -781,6 +791,106 @@ void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
         return;
     }
     withActiveTool([](tools::Tool& t, tools::ToolHost& host) { t.start(host); });
+}
+
+bool CanvasWidget::editText(core::model::EntityId id) {
+    const auto* entity = document_ != nullptr && undoStack_ != nullptr ? document_->findEntity(id) : nullptr;
+    const auto* text = entity != nullptr ? std::get_if<core::geometry::Text>(&entity->geometry) : nullptr;
+    const auto* layer = entity != nullptr ? document_->findLayer(entity->layerId) : nullptr;
+    if (text == nullptr || text->attribute || (layer != nullptr && layer->locked)) {
+        return false;
+    }
+    cancelActiveTool();
+    openTextEditor(*text, id);
+    return true;
+}
+
+void CanvasWidget::openTextEditor(const core::geometry::Text& text, std::optional<core::model::EntityId> id) {
+    finishTextEditing();
+    // Colours as the object has, or will have.
+    core::model::Entity like;
+    like.layerId = document_->activeLayerId();
+    like.color = document_->activeColor();
+    if (id) {
+        like = *document_->findEntity(*id);
+    }
+    const auto rgb = document_->resolveEntityColor(like);
+    TextEditor::Look look;
+    look.letters = entityPainter().shownColor({rgb.r, rgb.g, rgb.b}, false);
+    look.background = isPaperSpace() ? QColor{0xe4, 0xe6, 0xea} : CadPalette::kGray4;
+    look.toColor = [this](const auto& c) { return entityPainter().shownColor(c, false); };
+    look.toCanvas = [this](const auto& p) { return worldToScreen(p); };
+
+    clearSelection();
+    hoveredEntityId_.reset();
+    hoveredGrip_.reset();
+    selectionBoxActive_ = false;
+    dynamicInputActive_ = false;
+    editedText_ = id;
+    textEditor_ = new TextEditor{text, document_->textStyles().styles, std::move(look), this};
+    connect(textEditor_, &TextEditor::accepted, this, &CanvasWidget::finishTextEditing);
+    connect(textEditor_, &TextEditor::cancelled, this, [this] {
+        closeTextEditor();
+        emit consoleMessageRequested(QStringLiteral("Polecenie: *Anulowano*"));
+    });
+    setCursor(Qt::ArrowCursor);
+    placeTextEditor();
+    textEditor_->focus();
+    update();
+}
+
+void CanvasWidget::placeTextEditor() {
+    if (textEditor_ != nullptr) {
+        textEditor_->place(viewport_.pixelsPerUnit());
+    }
+}
+
+void CanvasWidget::closeTextEditor() {
+    if (textEditor_ == nullptr) {
+        return;
+    }
+    // It may be the one that asked for this.
+    auto* editor = std::exchange(textEditor_, nullptr);
+    editor->close();
+    editor->deleteLater();
+    editedText_.reset();
+    setCursor(Qt::BlankCursor);
+    setFocus();
+    update();
+}
+
+void CanvasWidget::finishTextEditing() {
+    if (textEditor_ == nullptr) {
+        return;
+    }
+    textEditor_->focus(); // a value being typed in the bar counts
+    const auto text = textEditor_->text();
+    const bool changed = textEditor_->isChanged();
+    const auto id = editedText_;
+    closeTextEditor();
+    const bool blank = text.content.find_first_not_of(" \n") == std::string::npos;
+    std::unique_ptr<core::commands::Command> command;
+    if (!id) {
+        toolSettings_.textHeight = text.style.fixedHeight > 0.0 ? toolSettings_.textHeight : text.height;
+        if (!blank) {
+            command = std::make_unique<core::commands::AddEntityCommand>(text, "WTEKST");
+        }
+    } else if (const auto* entity = document_->findEntity(*id); entity != nullptr && changed) {
+        if (blank) {
+            command = std::make_unique<core::commands::RemoveEntitiesCommand>(std::vector{*id});
+        } else {
+            auto after = *entity;
+            after.geometry = text;
+            command = std::make_unique<core::commands::ModifyEntitiesCommand>(
+                std::vector{*entity}, std::vector{std::move(after)}, "TEKSTEDYCJA"
+            );
+        }
+    }
+    if (command) {
+        undoStack_->executeAndPush(std::move(command), *document_);
+    }
+    emit consoleMessageRequested(QStringLiteral("Polecenie:"));
+    update();
 }
 
 bool CanvasWidget::isTypingText() const noexcept {
@@ -1001,6 +1111,7 @@ void CanvasWidget::panByScreenDelta(double dx, double dy) {
         ++activeViewRevision_;
     } else {
         viewport_.panByScreenDelta(dx, dy);
+        placeTextEditor();
     }
     update();
 }
@@ -1015,6 +1126,7 @@ void CanvasWidget::zoomExtents() {
     }
     if (const auto* layout = document_ != nullptr ? document_->findLayout(space_) : nullptr) {
         viewport_.fitBox(layout->sheet(), 30.0);
+        placeTextEditor();
         update();
         return;
     }
@@ -1024,6 +1136,7 @@ void CanvasWidget::zoomExtents() {
     } else {
         viewport_.resetView();
     }
+    placeTextEditor();
     update();
 }
 
@@ -1032,6 +1145,7 @@ void CanvasWidget::rotateView90(int deltaQuarterTurns) {
         return; // sheets stay upright
     }
     viewport_.rotateQuarterTurns(deltaQuarterTurns);
+    placeTextEditor();
     update();
 }
 
@@ -1208,6 +1322,10 @@ void CanvasWidget::contextMenuEvent(QContextMenuEvent* event) {
 }
 
 void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
+    if (textEditor_ != nullptr && !isPanning_) {
+        event->accept();
+        return;
+    }
     cursorInside_ = true;
     currentMousePos_ = event->position();
 
@@ -1254,6 +1372,11 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mousePressEvent(QMouseEvent* event) {
+    if (textEditor_ != nullptr && event->button() == Qt::LeftButton) {
+        finishTextEditing(); // a click beside the text only ends the editing
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::LeftButton) {
         const QPointF clickPos = event->position();
         currentMousePos_ = clickPos;
@@ -1420,6 +1543,11 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
             emit tableEditRequested(*id);
             return;
         }
+        if (entity != nullptr && std::holds_alternative<core::geometry::Text>(entity->geometry) && editText(*id)) {
+            activeGrip_.reset();
+            event->accept();
+            return;
+        }
         const auto* insert = entity != nullptr ? std::get_if<core::model::Insert>(&entity->geometry) : nullptr;
         if (insert != nullptr && insert->block) {
             // The first click selected it, or took its grip.
@@ -1464,6 +1592,7 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
     }
 
     viewport_.zoomAt(cursorPos, zoomFactor);
+    placeTextEditor();
 
     const auto updatedWorld = screenToWorld(cursorPos);
     emit cursorWorldPositionChanged(updatedWorld.x, updatedWorld.y);
@@ -1479,7 +1608,7 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
 }
 
 bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
-    if (!event) {
+    if (!event || textEditor_ != nullptr) { // the keys are for the text
         return false;
     }
 

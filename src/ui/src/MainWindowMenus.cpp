@@ -400,6 +400,9 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
         } else if (entity != nullptr && std::holds_alternative<core::geometry::Table>(entity->geometry)) {
             addItem(QStringLiteral("Edytuj &tabelę..."), QStringLiteral("TABEDYCJA"), CadIconId::DrawTable);
             menu.addSeparator();
+        } else if (entity != nullptr && std::holds_alternative<core::geometry::Text>(entity->geometry)) {
+            addItem(QStringLiteral("Edytuj &tekst..."), QStringLiteral("TEKSTEDYCJA"), CadIconId::DrawMText);
+            menu.addSeparator();
         }
     }
     addItem(QStringLiteral("&Powtórz %1").arg(lastCommand_), lastCommand_);

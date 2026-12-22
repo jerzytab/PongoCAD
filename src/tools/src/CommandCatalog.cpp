@@ -57,6 +57,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"TABELA", "TB", "TABLE", "TABELA (TB)"},
     {"TABEDYCJA", "TABEDIT", "TABLEDIT", "TABEDYCJA"},
     {"WTEKST", "T", "MTEXT", "WTEKST (T)"},
+    {"TEKSTEDYCJA", "TED", "TEXTEDIT", "TEKSTEDYCJA (TED)", {"ODREDAGUJ", "DDEDIT"}},
     {"TEKST", "DT", "TEXT", "TEKST (DT)"},
     {"WYMAŻ", "E", "ERASE", "WYMAŻ (E)", {"USUŃ"}},
     {"KOPIUJ", "CO", "COPY", "KOPIUJ (CO)"},

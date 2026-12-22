@@ -703,6 +703,16 @@ void MainWindow::editTable(core::model::EntityId id) {
     );
 }
 
+void MainWindow::editSelectedText() {
+    if (canvasWidget_) {
+        const std::vector<core::model::EntityId> selected{std::from_range, canvasWidget_->selectedEntityIds()};
+        if (std::ranges::any_of(selected, [this](auto id) { return canvasWidget_->editText(id); })) {
+            return;
+        }
+    }
+    appendHistory(QStringLiteral("TEKSTEDYCJA Zaznacz tekst albo kliknij go dwukrotnie."));
+}
+
 void MainWindow::editSelectedTable() {
     if (canvasWidget_) {
         for (const auto id : canvasWidget_->selectedEntityIds()) {
@@ -1094,6 +1104,9 @@ void MainWindow::onCursorWorldPositionChanged(double worldX, double worldY) {
 }
 
 void MainWindow::onCommandSubmitted(const QString& commandText) {
+    if (canvasWidget_) {
+        canvasWidget_->finishTextEditing();
+    }
     QString upper = commandText.trimmed().toUpper();
     if (upper.isEmpty()) {
         if (canvasWidget_ && canvasWidget_->activeDrawTool() != ActiveDrawTool::None) {
@@ -1265,6 +1278,7 @@ void MainWindow::registerCommandHandlers() {
     on("WSTAW", [this] { startInsertingBlock(); });
     on("TABELA", [this] { startInsertingTable(); });
     on("TABEDYCJA", [this] { editSelectedTable(); });
+    on("TEKSTEDYCJA", [this] { editSelectedText(); });
     on("RZUTNIA", tool(ActiveDrawTool::SheetView));
     on("WYMIAR", tool(ActiveDrawTool::Dimension));
     on("WYMLINIOWY", tool(ActiveDrawTool::DimLinear));

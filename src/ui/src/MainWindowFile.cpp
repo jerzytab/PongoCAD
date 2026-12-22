@@ -207,6 +207,7 @@ bool MainWindow::openDrawingFile(const QString& path) {
 }
 
 bool MainWindow::saveDrawing() {
+    canvasWidget_->finishTextEditing();
     if (!filePath_) {
         return saveDrawingAs();
     }
@@ -217,6 +218,7 @@ bool MainWindow::saveDrawing() {
 }
 
 bool MainWindow::saveDrawingAs() {
+    canvasWidget_->finishTextEditing();
     if (!applyBlockEdit()) { // the file holds the drawing with the block as it is now
         return false;
     }
@@ -266,6 +268,7 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
 }
 
 bool MainWindow::confirmDiscardChanges() {
+    canvasWidget_->finishTextEditing();
     if (!closeBlockEditor()) {
         return false;
     }

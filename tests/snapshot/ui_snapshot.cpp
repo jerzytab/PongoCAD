@@ -13,6 +13,7 @@
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
+#include <microcad/ui/TextEditor.hpp>
 #include <microcad/ui/TableDialog.hpp>
 #include <microcad/ui/TableStyleDialog.hpp>
 #include <microcad/ui/LayerManagerDialog.hpp>
@@ -48,6 +49,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QThread>
+#include <QTextEdit>
 #include <QTimer>
 
 #include <array>
@@ -209,11 +211,10 @@ int main(int argc, char* argv[]) {
     const bool okSheet = sheet.grab().save(out.filePath(QStringLiteral("annotation.png")));
     sheet.clearSelection();
     sheet.startDrawTool(microcad::tools::ToolKind::TextMultiline);
-    for (const char* input : {"0,75", "5", "Pierwszy wiersz"}) {
+    for (const char* input : {"0,75", "80,60"}) {
         sheet.submitToolInput(QString::fromUtf8(input));
     }
-    QKeyEvent key{QEvent::KeyPress, Qt::Key_D, Qt::NoModifier, QStringLiteral("drugi")};
-    sheet.handleDynamicKeyPress(&key);
+    sheet.textEditor()->edit()->insertPlainText(QStringLiteral("Pierwszy wiersz\ndrugi"));
     settle();
     const bool okTyping = sheet.grab().save(out.filePath(QStringLiteral("typing.png")));
     std::printf("annotation.png: %s\ntyping.png: %s\n", okSheet ? "ok" : "FAILED", okTyping ? "ok" : "FAILED");

@@ -362,18 +362,23 @@ bool EntityPainter::isFaded(const core::model::Entity& entity) const noexcept {
     return layer != nullptr && layer->locked;
 }
 
-QPen EntityPainter::entityPen(const core::model::Entity& entity) const {
-    const auto rgb = document_.resolveEntityColor(entity);
+QColor EntityPainter::shownColor(const core::geometry::Rgb& rgb, bool faded) const {
     QColor color{rgb.r, rgb.g, rgb.b};
     constexpr int kNearlyWhite = 200;
     if (style_.monochrome || (style_.onPaper && std::min({rgb.r, rgb.g, rgb.b}) >= kNearlyWhite)) {
         color = Qt::black;
     }
-    if (isFaded(entity)) {
+    if (faded) {
         const QColor back = style_.onPaper ? QColor{Qt::white} : CadPalette::kCanvasBg;
         const auto mixed = [&](int own, int other) { return qRound(own + (other - own) * style_.lockedFade); };
         color = {mixed(color.red(), back.red()), mixed(color.green(), back.green()), mixed(color.blue(), back.blue())};
     }
+    return color;
+}
+
+QPen EntityPainter::entityPen(const core::model::Entity& entity) const {
+    const auto rgb = document_.resolveEntityColor(entity);
+    const QColor color = shownColor({rgb.r, rgb.g, rgb.b}, isFaded(entity));
     // Cosmetic 1 px: QPainter's fast stroker; wider pens take the slow path.
     QPen pen{color, style_.thinnestPen};
     pen.setCosmetic(true);
@@ -479,6 +484,15 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity) c
         painter.setOpacity(before * (1.0 - style_.lockedFade));
         draw(painter, entity, entityPen(entity));
         painter.setOpacity(before);
+        return;
+    }
+    if (const auto* text = std::get_if<core::geometry::Text>(&entity.geometry); text != nullptr && !text->runs.empty()) {
+        painter.setPen(entityPen(entity));
+        painter.setBrush(Qt::NoBrush);
+        glyphs_.draw(
+            painter, *text, view_.pixelsPerUnit(), [this](const auto& p) { return worldToScreen(p); },
+            [&, faded = isFaded(entity)](const auto& rgb) { return shownColor(rgb, faded); }
+        );
         return;
     }
     if (!std::holds_alternative<core::model::Insert>(entity.geometry)) {

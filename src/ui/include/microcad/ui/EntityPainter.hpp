@@ -54,6 +54,8 @@ public:
     /// Objects on the screen: sheet views, then hatches, then the rest.
     [[nodiscard]] std::vector<const core::model::Entity*> inDrawOrder(core::model::SpaceId space) const;
     [[nodiscard]] bool isLayerShown(const core::model::Entity& entity) const noexcept;
+    /// A colour as the paper and a locked layer change it.
+    [[nodiscard]] QColor shownColor(const core::geometry::Rgb& rgb, bool faded) const;
 
 private:
     [[nodiscard]] QPen entityPen(const core::model::Entity& entity) const;

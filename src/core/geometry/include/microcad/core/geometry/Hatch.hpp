@@ -3,6 +3,7 @@
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Rgb.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
 
 #include <cstddef>
@@ -38,14 +39,6 @@ struct HatchPattern {
 [[nodiscard]] const std::vector<HatchPattern>& hatchPatterns();
 /// Ignores ASCII case; nullptr when there is none.
 [[nodiscard]] const HatchPattern* findHatchPattern(std::string_view name) noexcept;
-
-struct Rgb {
-    std::uint8_t r{0};
-    std::uint8_t g{0};
-    std::uint8_t b{0};
-
-    [[nodiscard]] constexpr bool operator==(const Rgb&) const noexcept = default;
-};
 
 enum class GradientShape {
     Linear,        ///< from one side to the other

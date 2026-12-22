@@ -427,3 +427,33 @@ TEST_CASE("Dimensions that measure the model from a sheet are kept", "[io][nativ
     CHECK(isClose(back->links->through->as.scale, 0.05));
     CHECK(geo::areClose(back->links->through->as.viewCenter, {500, 200}));
 }
+
+TEST_CASE("Native format keeps formats of parts of a text", "[io][native][text]") {
+    using namespace microcad::core::geometry;
+    microcad::core::model::Document doc;
+    Text text{{1.0, 2.0}, 2.5, Angle{}, "Rzut piętra m2"};
+    text.columnWidth = 40.0;
+    text.spacingFactor = 1.5;
+    TextFormat look;
+    look.bold = look.strikethrough = true;
+    look.font = "ISOCPEUR";
+    look.color = Rgb{1, 2, 3};
+    look.heightFactor = 1.2;
+    look.tracking = 0.9;
+    look.widthFactor = 0.8;
+    look.oblique = Angle::fromDegrees(12.0);
+    TextFormat raised;
+    raised.script = TextScript::Super;
+    text.setRuns({{5, 12, look}, {14, 15, raised}});
+    const auto id = doc.addEntity(text);
+    const auto bytes = native::serialize(doc);
+    CHECK(bytes.contains("\"schema_version\": 24"));
+    const auto loaded = native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    const auto& back = std::get<Text>(loaded->findEntity(id)->geometry);
+    CHECK(back.runs == text.runs);
+    CHECK(back.columnWidth == 40.0);
+    CHECK(back.spacingFactor == 1.5);
+    // Into the middle of "ę".
+    CHECK_FALSE(native::deserialize(replaceFirst(bytes, "\"to\": 12", "\"to\": 8")).has_value());
+}

@@ -399,6 +399,7 @@ EntityGeometry scaleGeometry(
                 auto result = item;
                 result.position = scalePt(item.position);
                 result.height = item.height * safeFactor;
+                result.columnWidth = item.columnWidth * safeFactor;
                 return result;
             } else if constexpr (std::is_same_v<T, Insert>) {
                 auto result = item;

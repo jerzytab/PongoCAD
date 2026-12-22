@@ -161,6 +161,7 @@ private:
     void startInsertingTable();
     void editTable(core::model::EntityId id);
     void editSelectedTable();
+    void editSelectedText();
 
     // Blocks (MainWindowBlocks.cpp)
     void registerBlockCommands();

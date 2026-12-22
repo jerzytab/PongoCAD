@@ -69,6 +69,54 @@ constexpr std::array kGradientShapes{"linear", "cylinder", "spherical", "hemisph
 constexpr std::array kDimensionArrows{"closed_filled", "oblique"};
 constexpr std::array kTableBorders{"all", "frame", "none"};
 
+struct TextLineField {
+    const char* key;
+    bool geo::TextFormat::*member;
+};
+constexpr std::array kTextLines = std::to_array<TextLineField>({
+    {"bold", &geo::TextFormat::bold},
+    {"italic", &geo::TextFormat::italic},
+    {"underline", &geo::TextFormat::underline},
+    {"overline", &geo::TextFormat::overline},
+    {"strikethrough", &geo::TextFormat::strikethrough},
+});
+
+/// Parts of a text with a format of their own; places count bytes of UTF-8.
+QJsonArray runsArray(const geo::Text& text) {
+    QJsonArray out;
+    for (const auto& [from, to, format] : text.runs) {
+        QJsonObject object{{"from", static_cast<qint64>(from)}, {"to", static_cast<qint64>(to)}};
+        for (const auto& [key, member] : kTextLines) {
+            if (format.*member) {
+                object.insert(QLatin1String{key}, true);
+            }
+        }
+        if (format.script != geo::TextScript::None) {
+            object.insert(QStringLiteral("script"), format.script == geo::TextScript::Super ? 1 : -1);
+        }
+        if (format.font) {
+            object.insert(QStringLiteral("font"), qstr(*format.font));
+        }
+        if (!geo::isClose(format.heightFactor, 1.0)) {
+            object.insert(QStringLiteral("height_factor"), format.heightFactor);
+        }
+        if (format.color) {
+            object.insert(QStringLiteral("color"), color(model::ColorRgb{format.color->r, format.color->g, format.color->b}));
+        }
+        if (format.widthFactor) {
+            object.insert(QStringLiteral("width_factor"), *format.widthFactor);
+        }
+        if (format.oblique) {
+            object.insert(QStringLiteral("oblique_rad"), format.oblique->radians());
+        }
+        if (!geo::isClose(format.tracking, 1.0)) {
+            object.insert(QStringLiteral("tracking"), format.tracking);
+        }
+        out.append(object);
+    }
+    return out;
+}
+
 QJsonArray verticesArray(const geo::Polyline& polyline) {
     QJsonArray vertices;
     for (const auto& v : polyline.vertices) {
@@ -306,6 +354,15 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 }
                 if (g.oblique) {
                     object.insert(QStringLiteral("oblique_rad"), g.oblique->radians());
+                }
+                if (!g.runs.empty()) {
+                    object.insert(QStringLiteral("runs"), runsArray(g));
+                }
+                if (g.columnWidth > 0.0) {
+                    object.insert(QStringLiteral("column_width"), g.columnWidth);
+                }
+                if (!geo::isClose(g.spacingFactor, 1.0)) {
+                    object.insert(QStringLiteral("spacing"), g.spacingFactor);
                 }
                 if (g.attribute) {
                     object.insert(QStringLiteral("attribute"), QJsonObject{
@@ -832,6 +889,60 @@ Result<geo::Angle> readOblique(const QJsonObject& object, const QString& where) 
     return angle;
 }
 
+/// Files older than schema 24 have no formats of parts.
+Result<std::vector<geo::TextRun>> readRuns(const QJsonObject& object, const std::string& content, const QString& where) {
+    std::vector<geo::TextRun> out;
+    const auto letterAt = [&](double place) {
+        if (place < 0.0 || place > static_cast<double>(content.size()) || place != std::floor(place)) {
+            return false;
+        }
+        const auto i = static_cast<std::size_t>(place);
+        return i == content.size() || (static_cast<unsigned char>(content[i]) & 0xc0u) != 0x80u;
+    };
+    for (const auto& value : object.value(QLatin1String{"runs"}).toArray()) {
+        const auto source = value.toObject();
+        auto from = number(source, "from", where);
+        auto to = number(source, "to", where);
+        if (!from) return std::unexpected{from.error()};
+        if (!to) return std::unexpected{to.error()};
+        if (!letterAt(*from) || !letterAt(*to)) {
+            return fail(QStringLiteral("%1: format poza treścią tekstu").arg(where));
+        }
+        geo::TextRun run{static_cast<std::size_t>(*from), static_cast<std::size_t>(*to), {}};
+        auto& format = run.format;
+        for (const auto& [key, member] : kTextLines) {
+            format.*member = source.value(QLatin1String{key}).toBool();
+        }
+        const int script = source.value(QLatin1String{"script"}).toInt();
+        format.script = script > 0 ? geo::TextScript::Super : script < 0 ? geo::TextScript::Sub : geo::TextScript::None;
+        if (const auto font = source.value(QLatin1String{"font"}).toString(); !font.isEmpty()) {
+            format.font = font.toStdString();
+        }
+        format.heightFactor = source.value(QLatin1String{"height_factor"}).toDouble(1.0);
+        format.tracking = source.value(QLatin1String{"tracking"}).toDouble(1.0);
+        if (format.heightFactor <= 0.0 || format.tracking <= 0.0) {
+            return fail(QStringLiteral("%1: wysokość i odstępy liter muszą być dodatnie").arg(where));
+        }
+        if (source.contains(QLatin1String{"color"})) {
+            auto rgb = readColor(source, where);
+            if (!rgb) return std::unexpected{rgb.error()};
+            format.color = geo::Rgb{rgb->r, rgb->g, rgb->b};
+        }
+        if (source.contains(QLatin1String{"width_factor"})) {
+            auto factor = readWidthFactor(source, where);
+            if (!factor) return std::unexpected{factor.error()};
+            format.widthFactor = *factor;
+        }
+        if (source.contains(QLatin1String{"oblique_rad"})) {
+            auto oblique = readOblique(source, where);
+            if (!oblique) return std::unexpected{oblique.error()};
+            format.oblique = *oblique;
+        }
+        out.push_back(std::move(run));
+    }
+    return out;
+}
+
 Result<geo::Text> readText(const QJsonObject& object, const model::Document& document, const QString& where) {
     auto position = readPoint(object, "position", where);
     auto height = number(object, "height", where);
@@ -867,6 +978,14 @@ Result<geo::Text> readText(const QJsonObject& object, const model::Document& doc
         auto oblique = readOblique(object, where);
         if (!oblique) return std::unexpected{oblique.error()};
         text.oblique = *oblique;
+    }
+    auto runs = readRuns(object, text.content, where);
+    if (!runs) return std::unexpected{runs.error()};
+    text.setRuns(std::move(*runs));
+    text.columnWidth = object.value(QLatin1String{"column_width"}).toDouble(0.0);
+    text.spacingFactor = object.value(QLatin1String{"spacing"}).toDouble(1.0);
+    if (text.columnWidth < 0.0 || text.spacingFactor <= 0.0) {
+        return fail(QStringLiteral("%1: niepoprawna szerokość ramki lub odstęp wierszy").arg(where));
     }
     // Files older than schema 10 have no attributes.
     if (const auto attribute = object.value(QLatin1String{"attribute"}); !attribute.isUndefined()) {
@@ -1734,6 +1853,10 @@ std::uint32_t neededVersion(const model::Document& document) {
             const auto* dimension = std::get_if<geo::Dimension>(&entity.geometry);
             if ((dimension != nullptr && !geo::isClose(dimension->viewFactor, 1.0)) || (entity.links && entity.links->through)) {
                 needed = std::max(needed, 23U);
+            }
+            if (const auto* text = std::get_if<geo::Text>(&entity.geometry); text != nullptr
+                && (!text->runs.empty() || text->columnWidth > 0.0 || !geo::isClose(text->spacingFactor, 1.0))) {
+                needed = std::max(needed, 24U);
             }
             if (const auto* view = std::get_if<model::SheetView>(&entity.geometry); view != nullptr && !view->frozenLayers.empty()) {
                 needed = std::max(needed, 20U);

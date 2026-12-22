@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/BoundingBox.hpp>
+#include <microcad/core/geometry/Rgb.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
 
 #include <array>
@@ -43,6 +44,56 @@ struct AttributeDefinition {
     [[nodiscard]] bool operator==(const AttributeDefinition& other) const = default;
 };
 
+enum class TextScript { None, Super, Sub };
+
+/// How a part of a text differs from the rest of it.
+struct TextFormat {
+    bool bold{false};
+    bool italic{false};
+    bool underline{false};
+    bool overline{false};
+    bool strikethrough{false};
+    TextScript script{TextScript::None};
+    std::optional<std::string> font{};   ///< instead of the style's
+    double heightFactor{1.0};            ///< times the height of the text
+    std::optional<Rgb> color{};          ///< instead of the object's
+    std::optional<double> widthFactor{}; ///< instead of the text's
+    std::optional<Angle> oblique{};      ///< instead of the text's
+    double tracking{1.0};                ///< times the usual distance between letters
+
+    [[nodiscard]] bool isPlain() const noexcept { return *this == TextFormat{}; }
+    [[nodiscard]] bool operator==(const TextFormat& other) const noexcept;
+};
+
+/// Bytes [from, to) of the content set in a format of their own.
+struct TextRun {
+    std::size_t from{0};
+    std::size_t to{0};
+    TextFormat format{};
+
+    [[nodiscard]] bool operator==(const TextRun& other) const = default;
+};
+
+/// Letters of one line in one format, ready to be drawn.
+struct TextPiece {
+    std::string_view text{};
+    TextFormat format{};
+    std::string font{};
+    Vec2 origin{}; ///< left end of its baseline
+    double height{0.0};
+    double width{0.0};
+    double widthFactor{1.0};
+    Angle oblique{};
+};
+
+struct TextLine {
+    std::string_view text{};
+    Vec2 origin{}; ///< left end of the baseline
+    double width{0.0};
+    double height{0.0}; ///< of its highest capital letters
+    std::vector<TextPiece> pieces{};
+};
+
 /// Single- or multi-line text (lines separated by '\n', UTF-8). `height` is
 /// the height of a capital letter, as in CAD. The width of a line comes from a
 /// width table of its font (see measuredFonts), so picking, extents and export do not depend on
@@ -58,6 +109,11 @@ struct Text {
     std::optional<double> widthFactor{}; ///< instead of the style's
     std::optional<Angle> oblique{};      ///< instead of the style's
     std::optional<AttributeDefinition> attribute{};
+    /// Parts with a format of their own: in order, apart, never plain. Only
+    /// setRuns() and setContent() keep them so.
+    std::vector<TextRun> runs{};
+    double columnWidth{0.0};   ///< lines are broken between words to fit it; 0: only at '\n'
+    double spacingFactor{1.0}; ///< times the usual distance between lines
 
     [[nodiscard]] double shownWidthFactor() const noexcept;
     [[nodiscard]] Angle shownOblique() const noexcept;
@@ -65,9 +121,22 @@ struct Text {
     void setWidthFactor(double factor) noexcept;
     void setOblique(Angle angle) noexcept;
 
+    /// Puts the runs in order, joins equal neighbours and drops what is plain
+    /// or outside the content.
+    void setRuns(std::vector<TextRun> newRuns);
+    /// A height of all letters goes to the text itself, like the width factor and
+    /// the slant most of them have when every letter has its own.
+    void adoptCommonFormat();
+    /// Other words; the formats stay with the letters that stay.
+    void setContent(std::string newContent);
+
+    /// The lines as shown, wrapped to the column width.
     [[nodiscard]] std::vector<std::string_view> lines() const;
-    /// Distance between baselines.
+    /// The same with places and formats. Views are into the content.
+    [[nodiscard]] std::vector<TextLine> layout() const;
+    /// Distance between baselines of lines in the height of the text.
     [[nodiscard]] double lineSpacing() const noexcept;
+    /// Width of a line without formats of its own.
     [[nodiscard]] double lineWidth(std::string_view line) const noexcept;
     /// Left end of the baseline of line `index` (one of lines()).
     [[nodiscard]] Vec2 lineOrigin(std::size_t index) const;
@@ -87,7 +156,7 @@ struct Text {
 [[nodiscard]] std::span<const std::string_view> measuredFonts() noexcept;
 
 /// Width of a UTF-8 line set in `font` with capital letters 1.0 high.
-[[nodiscard]] double textAdvance(std::string_view line, std::string_view font = "Arial") noexcept;
+[[nodiscard]] double textAdvance(std::string_view line, std::string_view font = "Arial", bool bold = false) noexcept;
 
 /// The direction of a line of text along `angle` that is read from below or
 /// from the left: `angle` or its opposite, in (-90°, 90°].

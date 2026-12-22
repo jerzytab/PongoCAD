@@ -178,6 +178,8 @@ public:
     [[nodiscard]] virtual std::optional<ViewPick> pickThroughView(const core::geometry::Vec2& /*sheetPoint*/) const {
         return std::nullopt;
     }
+    /// Opens a text on the drawing to be typed; what is typed becomes an object.
+    virtual void editText(const core::geometry::Text& text) = 0;
     virtual void clearSelection() = 0;
     [[nodiscard]] virtual ToolSettings& settings() = 0;
     /// `base` is the point of the objects that WKLEJ puts under the cursor.
