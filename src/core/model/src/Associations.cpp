@@ -82,6 +82,13 @@ Spots spotsOf(const Entity& entity) {
                 add(AnchorSpot::Side, geo::midpoint(from.position, to), i);
             }
         }
+    } else if (const auto* region = std::get_if<geo::Region>(&entity.geometry)) {
+        for (const auto& loop : region->loops) {
+            for (const auto& v : loop.vertices) {
+                add(AnchorSpot::Part, v.position, out.count++);
+            }
+        }
+        add(AnchorSpot::Center, region->centroid());
     } else if (const auto* point = std::get_if<geo::Point>(&entity.geometry)) {
         add(AnchorSpot::Place, point->position);
     } else if (const auto* text = std::get_if<geo::Text>(&entity.geometry)) {
@@ -188,7 +195,7 @@ std::optional<geo::Vec2> crossingOf(const Entity& a, const Entity& b, const geo:
 std::optional<Anchor> crossingAt(const std::vector<const Entity*>& near, const geo::Vec2& p) {
     std::vector<const Entity*> through;
     for (const auto* entity : near) {
-        if (through.size() < 8 && boundaryCurve(entity->geometry) && entity->distanceToPoint(p) <= kReach) {
+        if (through.size() < 8 && isBoundary(entity->geometry) && entity->distanceToPoint(p) <= kReach) {
             through.push_back(entity);
         }
     }
@@ -713,7 +720,7 @@ bool followHatch(const Touched& touched, bool itself, const Entity& entity, geo:
         // rounded or broken up.
         for (const auto id : touched.changes.added) {
             const auto* added = document.findEntity(id);
-            if (added->space == entity.space && boundaryCurve(added->geometry)) {
+            if (added->space == entity.space && isBoundary(added->geometry)) {
                 ids.push_back(id);
             }
         }

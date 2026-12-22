@@ -18,11 +18,15 @@ namespace microcad::core::model {
 
 /// The object as a polyline with bulges; ellipses and splines become chains of
 /// arcs, which have vertices at the points `touching` them.
-/// nullopt for objects that bound nothing: points, text, dimensions, hatches.
+/// nullopt for objects that bound nothing (points, text, dimensions, hatches),
+/// and for regions, which may have more outlines.
 [[nodiscard]] std::optional<geometry::Polyline> boundaryCurve(
     const EntityGeometry& geometry,
     std::span<const geometry::Vec2> touching = {}
 );
+
+/// Does the object divide the plane? Any that boundaryCurve() takes, and regions.
+[[nodiscard]] bool isBoundary(const EntityGeometry& geometry);
 
 /// Finds what to hatch among the visible objects of a drawing. Looks near the
 /// point first and widens the search only when the area reaches further, so a

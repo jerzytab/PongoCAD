@@ -99,6 +99,10 @@ void cutOut(std::vector<geo::Polyline>& loops, std::span<const geo::Polyline> fr
 
 } // namespace
 
+bool isBoundary(const EntityGeometry& geometry) {
+    return std::holds_alternative<geo::Region>(geometry) || boundaryCurve(geometry).has_value();
+}
+
 std::optional<geo::Polyline> boundaryCurve(const EntityGeometry& geometry, std::span<const geo::Vec2> touching) {
     geo::Polyline curve;
     if (const auto* line = std::get_if<geo::LineSegment>(&geometry)) {
@@ -158,6 +162,13 @@ std::vector<geo::Polyline> boundaryCurves(std::span<const Entity* const> entitie
             curved.push_back(&geometry);
             ends.push_back(ellipse->startPoint());
             ends.push_back(ellipse->endPoint());
+        } else if (const auto* region = std::get_if<geo::Region>(&geometry)) {
+            for (const auto& loop : region->loops) {
+                for (const auto& v : loop.vertices) {
+                    ends.push_back(v.position);
+                }
+                curves.push_back(loop);
+            }
         } else if (auto curve = boundaryCurve(geometry)) {
             for (const auto& v : curve->vertices) {
                 ends.push_back(v.position);
@@ -298,7 +309,7 @@ std::vector<EntityId> objectsAlong(
             const auto arc = geo::bulgeToArc(from.position, to, from.bulge);
             const auto middle = arc ? arc->midPoint() : geo::midpoint(from.position, to);
             near(middle, [&](const Entity& e) {
-                if (!boundaryCurve(e.geometry)) {
+                if (!isBoundary(e.geometry)) {
                     return false;
                 }
                 // The loops only come close to ellipses and splines.

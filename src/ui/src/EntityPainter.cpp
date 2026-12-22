@@ -283,6 +283,10 @@ void EntityPainter::drawShape(
                     line.append(worldToScreen(p));
                 }
                 painter.drawPolyline(line);
+            } else if constexpr (std::is_same_v<T, core::geometry::Region>) {
+                for (const auto& loop : item.loops) {
+                    drawShape(painter, loop, pen);
+                }
             } else if constexpr (std::is_same_v<T, core::geometry::Hatch>) {
                 drawHatch(painter, item, pen);
             } else if constexpr (std::is_same_v<T, core::geometry::Dimension> || std::is_same_v<T, core::geometry::Leader>) {
@@ -396,34 +400,36 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity, c
     const auto dash = [&](std::span<const geo::Vec2> points) {
         drawDashedPath(painter, points, linetype.pattern, scale);
     };
-    std::visit(
-        [&](const auto& item) {
-            using T = std::decay_t<decltype(item)>;
-            if constexpr (std::is_same_v<T, geo::LineSegment>) {
-                dash(std::array{item.start, item.end});
-            } else if constexpr (std::is_same_v<T, geo::Circle>) {
-                dash(flattened(geo::Arc{item.center, item.radius, {}, {}}, ppu, true));
-            } else if constexpr (std::is_same_v<T, geo::Arc> || std::is_same_v<T, geo::Ellipse>
-                                 || std::is_same_v<T, geo::Spline>) {
-                dash(flattened(item, ppu));
-            } else if constexpr (std::is_same_v<T, geo::Polyline>) {
-                // The pattern starts again at every vertex (PLINEGEN 0), so
-                // corners are always drawn.
-                for (std::size_t i = 0; i < item.segmentCount(); ++i) {
-                    const auto& v1 = item.vertices[i];
-                    const auto& v2 = item.vertices[(i + 1) % item.vertices.size()];
-                    if (const auto arc = geo::bulgeToArc(v1.position, v2.position, v1.bulge)) {
-                        dash(flattened(*arc, ppu));
-                    } else {
-                        dash(std::array{v1.position, v2.position});
-                    }
+    const auto drawItem = [&](const auto& item) {
+        using T = std::decay_t<decltype(item)>;
+        if constexpr (std::is_same_v<T, geo::LineSegment>) {
+            dash(std::array{item.start, item.end});
+        } else if constexpr (std::is_same_v<T, geo::Circle>) {
+            dash(flattened(geo::Arc{item.center, item.radius, {}, {}}, ppu, true));
+        } else if constexpr (std::is_same_v<T, geo::Arc> || std::is_same_v<T, geo::Ellipse>
+                             || std::is_same_v<T, geo::Spline>) {
+            dash(flattened(item, ppu));
+        } else if constexpr (std::is_same_v<T, geo::Polyline>) {
+            // The pattern starts again at every vertex (PLINEGEN 0), so
+            // corners are always drawn.
+            for (std::size_t i = 0; i < item.segmentCount(); ++i) {
+                const auto& v1 = item.vertices[i];
+                const auto& v2 = item.vertices[(i + 1) % item.vertices.size()];
+                if (const auto arc = geo::bulgeToArc(v1.position, v2.position, v1.bulge)) {
+                    dash(flattened(*arc, ppu));
+                } else {
+                    dash(std::array{v1.position, v2.position});
                 }
-            } else {
-                drawShape(painter, entity.geometry, pen); // point, text, dimension, hatch, block
             }
-        },
-        entity.geometry
-    );
+        } else {
+            drawShape(painter, entity.geometry, pen); // point, text, dimension, hatch, block
+        }
+    };
+    if (const auto* region = std::get_if<geo::Region>(&entity.geometry)) {
+        std::ranges::for_each(region->loops, drawItem);
+    } else {
+        std::visit(drawItem, entity.geometry);
+    }
 }
 
 bool EntityPainter::isLayerShown(const core::model::Entity& entity) const noexcept {

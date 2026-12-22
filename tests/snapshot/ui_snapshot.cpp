@@ -810,6 +810,57 @@ int main(int argc, char* argv[]) {
     }
     std::printf("gradients: %s\n", okGradient ? "ok" : "FAILED");
 
+    // Regions: a flange made with the tools from circles and rectangles, its
+    // hatch and the palette.
+    bool okRegions = true;
+    {
+        using microcad::tools::ToolKind;
+        model::Document doc;
+        microcad::core::commands::UndoStack undo;
+        microcad::ui::CanvasWidget view;
+        view.setDocumentAndUndoStack(&doc, &undo);
+        view.resize(1000, 640);
+        view.show();
+        doc.addEntity(geo::Circle{{0.0, 0.0}, 30.0});
+        doc.addEntity(geo::Polyline::makeRectangle({-50.0, -12.0}, {50.0, 12.0}));
+        view.selectAll();
+        view.startDrawTool(ToolKind::UniteRegions);
+        for (const geo::Circle& hole : {geo::Circle{{0.0, 0.0}, 14.0}, geo::Circle{{-40.0, 0.0}, 5.0}, geo::Circle{{40.0, 0.0}, 5.0}}) {
+            doc.addEntity(hole);
+        }
+        view.syncWithDocument();
+        view.zoomExtents();
+        settle();
+        const auto click = [&](geo::Vec2 world) {
+            const QPointF at = view.worldToScreen(world);
+            for (const auto kind : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                QMouseEvent event{kind, at, at, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+                QApplication::sendEvent(&view, &event);
+            }
+        };
+        click({-50.0, 5.0});
+        view.startDrawTool(ToolKind::SubtractRegions);
+        click({0.0, 14.0});
+        click({-40.0, 5.0});
+        click({40.0, 5.0});
+        settle();
+        okRegions = view.grab().save(out.filePath(QStringLiteral("region_picking.png")));
+        QKeyEvent enter{QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier};
+        view.handleDynamicKeyPress(&enter);
+        okRegions = okRegions && doc.entityCount() == 1;
+        const auto plate = doc.entities().front().id;
+        view.startDrawTool(ToolKind::Hatch);
+        view.submitToolInput(QStringLiteral("0,20"));
+        view.cancelActiveTool();
+        click({-50.0, 5.0});
+        settle();
+        okRegions = view.grab().save(out.filePath(QStringLiteral("regions.png"))) && okRegions;
+        panel.showSheet(doc, microcad::tools::describeSelection(doc, std::array{plate}));
+        settle();
+        okRegions = panel.grab().save(out.filePath(QStringLiteral("properties_region.png"))) && okRegions;
+    }
+    std::printf("regions: %s\n", okRegions ? "ok" : "FAILED");
+
     // Dimensions and hatches that follow: the same tools, then ROZCIĄGNIJ of
     // the right half of the plan and an edit of the window opening.
     bool okLinked = true;
@@ -931,5 +982,5 @@ int main(int argc, char* argv[]) {
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okGradient && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okGradient && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
 }

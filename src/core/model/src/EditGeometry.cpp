@@ -240,6 +240,7 @@ Shape shapeOf(const EntityGeometry& geometry) {
             [](const geo::Leader&) { return Shape{}; },
             [](const geo::Table&) { return Shape{}; },
             [](const geo::Hatch&) { return Shape{}; },
+            [](const geo::Region&) { return Shape{}; },
             [](const geo::Spline&) { return Shape{}; },
             [](const Insert&) { return Shape{}; },
             [](const SheetView&) { return Shape{}; },

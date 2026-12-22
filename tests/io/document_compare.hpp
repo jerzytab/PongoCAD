@@ -95,6 +95,8 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                 return lhs.degree == rhs.degree && lhs.closed == rhs.closed && samePoints(lhs.controls, rhs.controls)
                     && samePoints(lhs.fitPoints, rhs.fitPoints) && sameNumbers(lhs.knots, rhs.knots)
                     && sameNumbers(lhs.weights, rhs.weights);
+            } else if constexpr (std::is_same_v<T, core::geometry::Region>) {
+                return std::ranges::equal(lhs.loops, rhs.loops, [eps](const auto& p, const auto& q) { return sameGeometry(p, q, eps); });
             } else if constexpr (std::is_same_v<T, core::geometry::Hatch>) {
                 if (lhs.gradient != rhs.gradient || lhs.loops.size() != rhs.loops.size() || lhs.pattern.name != rhs.pattern.name
                     || lhs.pattern.lines.size() != rhs.pattern.lines.size() || !isClose(lhs.scale, rhs.scale, eps)
@@ -422,6 +424,8 @@ inline Document makeSampleDrawing() {
     table.cell(2, 2).clear();
     doc.addEntity(table);
 
+    doc.addEntity(combined(std::vector{Polyline::makeRectangle({200.0, 0.0}, {260.0, 40.0})}, std::vector{Polyline::makeRectangle({210.0, 10.0}, {220.0, 20.0})}, RegionOperation::Subtract), axes);
+    doc.addEntity(regionWithin(Polyline::makeRectangle({300.0, 0.0}, {310.0, 10.0})));
     Hatch hatch;
     hatch.loops = {Polyline::makeRectangle({0.0, 0.0}, {60.0, 40.0}), poly};
     for (auto& v : hatch.loops[1].vertices) {

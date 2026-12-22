@@ -287,12 +287,17 @@ struct RawHatch {
 /// In the data we add to a dimension or hatch that follows what it is on.
 constexpr std::string_view kLinkedMark = "LINKED";
 
-bool isMarkedLinked(const DRW_Entity& e) {
+/// On the outlines of a region, which goes out as closed polylines: AutoCAD
+/// keeps its regions in a closed format. The first one, then the others.
+constexpr std::string_view kRegionMark = "REGION";
+constexpr std::string_view kMoreRegionMark = "REGION+";
+
+bool isMarked(const DRW_Entity& e, std::string_view mark) {
     bool ours = false;
     for (const auto& item : e.extData) {
         if (item->type() == DRW_Variant::STRING) {
             ours = item->code() == 1001 ? *item->content.s == kTableApplication : ours;
-            if (ours && item->code() == 1000 && *item->content.s == kLinkedMark) {
+            if (ours && item->code() == 1000 && *item->content.s == mark) {
                 return true;
             }
         }
@@ -467,6 +472,16 @@ public:
         polyline.closed = (data.flags & 0x01) != 0;
         for (const auto& v : data.vertlist) {
             polyline.vertices.emplace_back(geo::Vec2{v->x, v->y}, v->bulge * bulgeSign);
+        }
+        if (polyline.closed && polyline.vertices.size() >= 2) {
+            if (isMarked(data, kRegionMark)) {
+                add(data, geo::Region{{std::move(polyline)}});
+                return;
+            }
+            if (auto* region = isMarked(data, kMoreRegionMark) ? lastRegion() : nullptr) {
+                region->loops.push_back(std::move(polyline));
+                return;
+            }
         }
         addPolylineEntity(data, std::move(polyline), "LWPOLYLINE");
     }
@@ -1159,7 +1174,7 @@ private:
             std::move(geometry), layerFor(e.layer), entityColor(e),
             e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0, {}, e.handle
         };
-        pending.linked = linked || (model::canBeLinked(pending.geometry) && isMarkedLinked(e));
+        pending.linked = linked || (model::canBeLinked(pending.geometry) && isMarked(e, kLinkedMark));
         if (!collecting_) {
             if (!sheet_.empty()) {
                 pending.sheet = sheet_;
@@ -1452,6 +1467,12 @@ private:
             out.vertices.emplace_back(open.vertices[i].position, i > 0 ? -open.vertices[i - 1].bulge : 0.0);
         }
         return out;
+    }
+
+    /// The object read just before, if it is a region.
+    geo::Region* lastRegion() {
+        auto& list = collecting_ ? blocks_.back().entities : entities_;
+        return list.empty() ? nullptr : std::get_if<geo::Region>(&list.back().geometry);
     }
 
     void addPolylineEntity(const DRW_Entity& e, geo::Polyline polyline, const char* typeName) {
@@ -2015,6 +2036,8 @@ public:
     [[nodiscard]] const std::vector<const geo::Hatch*>& hatches() const noexcept { return hatches_; }
     /// For every hatch and dimension written, in file order: does it follow anything?
     [[nodiscard]] const std::vector<bool>& linked() const noexcept { return linked_; }
+    /// For every LWPOLYLINE written, in file order: its mark, or nothing.
+    [[nodiscard]] const std::vector<std::string_view>& polylineMarks() const noexcept { return polylineMarks_; }
     [[nodiscard]] const std::vector<const geo::Spline*>& splines() const noexcept { return splines_; }
     [[nodiscard]] const std::vector<const geo::Leader*>& leaders() const noexcept { return leaders_; }
     /// Height of the model shown by every viewport written, in file order.
@@ -2322,7 +2345,16 @@ private:
         writer_.writeArc(&out);
     }
 
-    void write(const model::Entity& entity, const geo::Polyline& g) {
+    void write(const model::Entity& entity, const geo::Polyline& g) { writeOutline(entity, g, {}); }
+
+    void write(const model::Entity& entity, const geo::Region& g) {
+        for (std::size_t i = 0; i < g.loops.size(); ++i) {
+            writeOutline(entity, g.loops[i], i == 0 ? kRegionMark : kMoreRegionMark);
+        }
+    }
+
+    void writeOutline(const model::Entity& entity, const geo::Polyline& g, std::string_view mark) {
+        polylineMarks_.push_back(mark);
         DRW_LWPolyline out;
         setCommon(out, entity);
         out.flags = g.closed ? 0x01 : 0;
@@ -2692,6 +2724,7 @@ private:
     std::vector<double> linetypeScales_;
     std::vector<const geo::Hatch*> hatches_;
     std::vector<bool> linked_;
+    std::vector<std::string_view> polylineMarks_;
     std::vector<const geo::Spline*> splines_;
     std::vector<const geo::Leader*> leaders_;
     std::vector<const geo::Table*> tables_;
@@ -2856,6 +2889,7 @@ std::string viewportGroups(double viewHeight) {
 /// - fills in the outlines, pattern lines and gradients of hatches;
 /// - adds the fit points of splines;
 /// - marks the dimensions and hatches that follow what they are on;
+/// - marks the outlines of regions;
 /// - ties leaders to their texts and writes the number of their points once;
 /// - adds what a VIEWPORT shows and the objects describing layouts;
 /// - corrects the next free handle ($HANDSEED), which it writes as a constant;
@@ -2871,6 +2905,7 @@ void completeFile(
     const std::vector<double>& scales,
     const std::vector<const geo::Hatch*>& hatches,
     const std::vector<bool>& linked,
+    const std::vector<std::string_view>& polylineMarks,
     const std::vector<const geo::Spline*>& splines,
     const std::vector<const geo::Leader*>& leaders,
     const std::vector<double>& viewHeights
@@ -2905,6 +2940,7 @@ void completeFile(
     std::size_t next = 0;
     std::size_t hatch = 0; // how many have begun
     std::size_t link = 0;
+    std::size_t outline = 0;
     std::size_t spline = 0;
     std::size_t leader = 0;
     std::uint64_t leaderHandle = 0;
@@ -2937,6 +2973,11 @@ void completeFile(
             }
             if ((record == "HATCH" || record == "DIMENSION") && link < linked.size() && linked[link++]) {
                 out += std::format("1001\n{}\n1000\n{}\n", kTableApplication, kLinkedMark);
+            }
+            if (record == "LWPOLYLINE" && outline < polylineMarks.size()) {
+                if (const auto mark = polylineMarks[outline++]; !mark.empty()) {
+                    out += std::format("1001\n{}\n1000\n{}\n", kTableApplication, mark);
+                }
             }
             if (record == "SPLINE" && spline <= splines.size()) {
                 for (const auto& p : splines[spline - 1]->fitPoints) {
@@ -3050,6 +3091,7 @@ public:
         std::vector<double> linetypeScales;
         std::vector<const geo::Hatch*> hatches;
         std::vector<bool> linked;
+        std::vector<std::string_view> polylineMarks;
         std::vector<const geo::Spline*> splines;
         std::vector<const geo::Leader*> leaders;
         std::vector<double> viewHeights;
@@ -3063,6 +3105,7 @@ public:
             linetypeScales = emitter.linetypeScales();
             hatches = emitter.hatches();
             linked = emitter.linked();
+            polylineMarks = emitter.polylineMarks();
             splines = emitter.splines();
             leaders = emitter.leaders();
             viewHeights = emitter.viewHeights();
@@ -3072,7 +3115,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), document, linetypeScales, hatches, linked, splines, leaders, viewHeights);
+        completeFile(scratch.path(), document, linetypeScales, hatches, linked, polylineMarks, splines, leaders, viewHeights);
         std::filesystem::copy_file(scratch.path(), filePath, std::filesystem::copy_options::overwrite_existing, ec);
         if (ec) {
             return fail("Nie można zapisać pliku: " + ec.message());

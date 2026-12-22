@@ -137,6 +137,8 @@ std::optional<EntityGeometry> stretchGeometry(
                 return stretchDimension(item, window, delta);
             } else if constexpr (std::is_same_v<T, geometry::Circle> || std::is_same_v<T, geometry::Ellipse>) {
                 return movedWith(item, item.center);
+            } else if constexpr (std::is_same_v<T, geometry::Region>) {
+                return movedWith(item, item.centroid());
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 return std::nullopt; // moves only as a whole
             } else {

@@ -59,6 +59,7 @@ QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool
     type_->addItem(QStringLiteral("Linia odniesienia"), static_cast<int>(tools::QuickSelectType::Leader));
     type_->addItem(QStringLiteral("Tabela"), static_cast<int>(tools::QuickSelectType::Table));
     type_->addItem(QStringLiteral("Kreskowanie"), static_cast<int>(tools::QuickSelectType::Hatch));
+    type_->addItem(QStringLiteral("Region"), static_cast<int>(tools::QuickSelectType::Region));
     type_->addItem(QStringLiteral("Blok"), static_cast<int>(tools::QuickSelectType::Insert));
     form->addRow(QStringLiteral("Typ obiektu:"), type_);
 

@@ -4,6 +4,7 @@ add_executable(microcad_tests
     core/geometry/test_dashes.cpp
     core/geometry/test_dimension.cpp
     core/geometry/test_hatch.cpp
+    core/geometry/test_region.cpp
     core/geometry/test_revision_cloud.cpp
     core/geometry/test_spline.cpp
     core/model/test_annotation_geometry.cpp
@@ -41,6 +42,7 @@ add_executable(microcad_tests
     tools/test_revision_cloud.cpp
     tools/test_layout_tools.cpp
     tools/test_hatch_tool.cpp
+    tools/test_region_tools.cpp
     tools/test_spline_tool.cpp
     tools/test_entity_properties.cpp
 )

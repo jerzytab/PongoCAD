@@ -127,6 +127,11 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::BreakAtPoint:
         case ToolKind::Join:
             return detail::makeEditTool(kind);
+        case ToolKind::MakeRegion:
+        case ToolKind::UniteRegions:
+        case ToolKind::SubtractRegions:
+        case ToolKind::IntersectRegions:
+            return detail::makeRegionTool(kind);
         case ToolKind::RevisionCloud:
             return detail::makeRevisionCloudTool();
         case ToolKind::Stretch:

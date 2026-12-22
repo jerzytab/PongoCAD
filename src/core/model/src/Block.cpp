@@ -94,6 +94,12 @@ std::optional<EntityGeometry> stretchGeometry(const EntityGeometry& geom, double
                 out.origin = stretch(item.origin);
                 out.scale *= std::sqrt(sx * sy); // the pattern itself is not slanted
                 return out;
+            } else if constexpr (std::is_same_v<T, geo::Region>) {
+                auto out = item;
+                for (auto& loop : out.loops) {
+                    loop = stretched(loop, stretch);
+                }
+                return out;
             } else if constexpr (std::is_same_v<T, geo::Leader>) {
                 auto out = item.withPointsMoved(stretch);
                 out.rotation = stretch(geo::Vec2::fromPolar(1.0, item.rotation)).angle().normalizedTwoPi();

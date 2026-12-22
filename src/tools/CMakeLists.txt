@@ -11,6 +11,7 @@ add_library(microcad_tools STATIC
     src/BlockTools.cpp
     src/ArrayTool.cpp
     src/ClipboardTools.cpp
+    src/RegionTools.cpp
     src/RevisionCloudTool.cpp
     src/StretchTools.cpp
     src/SheetViewTool.cpp

@@ -77,11 +77,15 @@ QJsonArray verticesArray(const geo::Polyline& polyline) {
     return vertices;
 }
 
-QJsonObject hatchObject(const geo::Hatch& g) {
+QJsonArray loopsArray(const std::vector<geo::Polyline>& lines) {
     QJsonArray loops;
-    for (const auto& loop : g.loops) {
+    for (const auto& loop : lines) {
         loops.append(QJsonObject{{"closed", true}, {"vertices", verticesArray(loop)}});
     }
+    return loops;
+}
+
+QJsonObject hatchObject(const geo::Hatch& g) {
     // The lines are kept, not only the name: the pattern may come from a DXF.
     QJsonArray lines;
     for (const auto& line : g.pattern.lines) {
@@ -98,7 +102,7 @@ QJsonObject hatchObject(const geo::Hatch& g) {
     }
     QJsonObject object{
         {"type", "hatch"},
-        {"loops", loops},
+        {"loops", loopsArray(g.loops)},
         {"pattern", qstr(g.pattern.name)},
         {"pattern_lines", lines},
         {"scale", g.scale},
@@ -179,6 +183,8 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 };
             } else if constexpr (std::is_same_v<T, geo::Spline>) {
                 return splineObject(g);
+            } else if constexpr (std::is_same_v<T, geo::Region>) {
+                return {{"type", "region"}, {"loops", loopsArray(g.loops)}};
             } else if constexpr (std::is_same_v<T, geo::Hatch>) {
                 return hatchObject(g);
             } else if constexpr (std::is_same_v<T, geo::Dimension>) {
@@ -847,6 +853,21 @@ Result<geo::Text> readText(const QJsonObject& object, const model::Document& doc
     return text;
 }
 
+Result<std::vector<geo::Polyline>> readLoops(const QJsonObject& object, const QString& where) {
+    std::vector<geo::Polyline> out;
+    const QJsonArray loops = object.value(QLatin1String{"loops"}).toArray();
+    for (qsizetype i = 0; i < loops.size(); ++i) {
+        auto loop = readPolyline(loops[i].toObject(), QStringLiteral("%1.loops[%2]").arg(where).arg(i));
+        if (!loop) return std::unexpected{loop.error()};
+        loop->closed = true;
+        out.push_back(std::move(*loop));
+    }
+    if (out.empty()) {
+        return fail(QStringLiteral("%1: obiekt nie ma konturu").arg(where));
+    }
+    return out;
+}
+
 Result<geo::Hatch> readHatch(const QJsonObject& object, const QString& where) {
     auto scale = number(object, "scale", where);
     auto rotation = number(object, "rotation_rad", where);
@@ -866,16 +887,9 @@ Result<geo::Hatch> readHatch(const QJsonObject& object, const QString& where) {
         hatch.pattern.description = known->description;
     }
 
-    const QJsonArray loops = object.value(QLatin1String{"loops"}).toArray();
-    for (qsizetype i = 0; i < loops.size(); ++i) {
-        auto loop = readPolyline(loops[i].toObject(), QStringLiteral("%1.loops[%2]").arg(where).arg(i));
-        if (!loop) return std::unexpected{loop.error()};
-        loop->closed = true;
-        hatch.loops.push_back(std::move(*loop));
-    }
-    if (hatch.loops.empty()) {
-        return fail(QStringLiteral("%1: kreskowanie nie ma konturu").arg(where));
-    }
+    auto loops = readLoops(object, where);
+    if (!loops) return std::unexpected{loops.error()};
+    hatch.loops = std::move(*loops);
 
     const QJsonArray lines = object.value(QLatin1String{"pattern_lines"}).toArray();
     for (qsizetype i = 0; i < lines.size(); ++i) {
@@ -1263,6 +1277,11 @@ Result<model::EntityGeometry> readGeometry(
         auto spline = readSpline(object, where);
         if (!spline) return std::unexpected{spline.error()};
         return std::move(*spline);
+    }
+    if (type == QStringLiteral("region")) {
+        auto loops = readLoops(object, where);
+        if (!loops) return std::unexpected{loops.error()};
+        return geo::Region{std::move(*loops)};
     }
     if (type == QStringLiteral("hatch")) {
         auto hatch = readHatch(object, where);

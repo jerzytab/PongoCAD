@@ -1201,10 +1201,10 @@ void MainWindow::setupMenuBar() {
     addMenuItem(operacje3dSub, QStringLiteral("&Obrót 3D"), QStringLiteral("OBRÓT3D"));
     addMenuItem(operacje3dSub, QStringLiteral("&Lustro 3D"), QStringLiteral("LUSTRO3D"));
 
-    auto* edycjaBrylSub = menuZmiana->addMenu(QStringLiteral("Edycja &brył"));
-    addMenuItem(edycjaBrylSub, QStringLiteral("&Suma"), QStringLiteral("SUMA"));
-    addMenuItem(edycjaBrylSub, QStringLiteral("&Różnica"), QStringLiteral("RÓŻNICA"));
-    addMenuItem(edycjaBrylSub, QStringLiteral("&Iloczyn"), QStringLiteral("ILOCZYN"));
+    auto* edycjaRegionowSub = menuZmiana->addMenu(QStringLiteral("Edycja re&gionów"));
+    addMenuItem(edycjaRegionowSub, QStringLiteral("&Suma"), QStringLiteral("SUMA"));
+    addMenuItem(edycjaRegionowSub, QStringLiteral("&Różnica"), QStringLiteral("RÓŻNICA"));
+    addMenuItem(edycjaRegionowSub, QStringLiteral("&Iloczyn"), QStringLiteral("ILOCZYN"));
 
     menuZmiana->addSeparator();
     addMenuItem(menuZmiana, QStringLiteral("&Zmień obszar"), QStringLiteral("ZMIEŃOBSZAR"), CadIconId::ChangeSpace);

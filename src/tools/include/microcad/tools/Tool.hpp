@@ -35,6 +35,10 @@ enum class ToolKind {
     DefineAttribute, ///< DEFATR: a text that inserts of the block replace
     Hatch,
     Gradient,       ///< GRADIENT: a hatch of two colours
+    MakeRegion,       ///< REGION
+    UniteRegions,     ///< SUMA
+    SubtractRegions,  ///< RÓŻNICA
+    IntersectRegions, ///< ILOCZYN
     MakeBlock,      ///< BLOK: the selection becomes a block
     InsertBlock,    ///< WSTAW
     SheetView,      ///< RZUTNIA: a window in a layout that shows the model

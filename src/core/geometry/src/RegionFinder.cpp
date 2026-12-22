@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/Hatch.hpp>
 #include <microcad/core/geometry/Intersections.hpp>
+#include <microcad/core/geometry/Region.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
@@ -24,6 +25,7 @@ struct Side {
     Vec2 b;
     double bulge{0.0};
     std::optional<Arc> arc{};
+    unsigned owner{0}; ///< for combined(): the set of loops it is of
 
     Side(const Vec2& from, const Vec2& to, double bulgeValue)
         : a{from}, b{to}, bulge{bulgeValue}, arc{bulgeToArc(from, to, bulgeValue)} {}
@@ -159,11 +161,13 @@ struct Edge {
     std::size_t to;
     double bulge;
     Vec2 middle;
+    unsigned owners{0}; ///< sets with an odd number of sides here
 };
 
 struct Graph {
     std::vector<Vec2> nodes;
     std::vector<Edge> edges;
+    std::vector<std::size_t> sideStarts; ///< node where each side begins
 };
 
 Graph makeGraph(const std::vector<Side>& sides) {
@@ -178,6 +182,7 @@ Graph makeGraph(const std::vector<Side>& sides) {
         params.push_back(1.0);
         std::ranges::sort(params);
         std::size_t previous = nodes.at(sides[i].a);
+        graph.sideStarts.push_back(previous);
         double previousParam = 0.0;
         for (const double t : params) {
             const std::size_t node = nodes.at(t >= 1.0 ? sides[i].b : sides[i].pointAt(t));
@@ -190,12 +195,14 @@ Graph makeGraph(const std::vector<Side>& sides) {
             const auto [low, high] = std::minmax(previous, node);
             const std::uint64_t key = static_cast<std::uint64_t>(low) << 32U | high;
             const auto [first, last] = known.equal_range(key);
-            const bool repeated = std::any_of(first, last, [&](const auto& item) {
+            const auto same = std::find_if(first, last, [&](const auto& item) {
                 return graph.edges[item.second].middle.distanceTo(middle) <= 4.0 * kJoinDistance;
             });
-            if (!repeated) {
+            if (same != last) {
+                graph.edges[same->second].owners ^= sides[i].owner;
+            } else {
                 known.emplace(key, graph.edges.size());
-                graph.edges.push_back(Edge{previous, node, bulge, middle});
+                graph.edges.push_back(Edge{previous, node, bulge, middle, sides[i].owner});
             }
             previous = node;
             previousParam = t;
@@ -293,6 +300,187 @@ Polyline simplified(const Polyline& loop) {
 }
 
 } // namespace
+
+namespace {
+
+/// One arc in place of neighbouring arcs of the same circle.
+Polyline withArcsJoined(const Polyline& loop) {
+    Polyline out;
+    out.closed = true;
+    const std::size_t n = loop.vertices.size();
+    const auto arcFrom = [&](std::size_t i) {
+        return bulgeToArc(loop.vertices[i].position, loop.vertices[(i + 1) % n].position, loop.vertices[i].bulge);
+    };
+    const auto continues = [&](std::size_t before, std::size_t i) {
+        const auto a = arcFrom(before);
+        const auto b = arcFrom(i);
+        return a && b && loop.vertices[before].bulge * loop.vertices[i].bulge > 0.0
+            && areClose(a->center, b->center, 1e-7 * (1.0 + a->radius)) && isClose(a->radius, b->radius, 1e-7 * (1.0 + a->radius));
+    };
+    // From a vertex that stays, or anywhere on a whole circle.
+    std::size_t first = 0;
+    while (first < n && continues((first + n - 1) % n, first)) {
+        ++first;
+    }
+    first %= n;
+    double sweep = 0.0;
+    for (std::size_t k = 0; k < n; ++k) {
+        const std::size_t i = (first + k) % n;
+        const double turn = 4.0 * std::atan(loop.vertices[i].bulge);
+        // At most half a circle in one piece, as elsewhere.
+        if (k > 0 && continues((i + n - 1) % n, i) && std::abs(sweep + turn) <= kPi + 1e-9) {
+            sweep += turn;
+            out.vertices.back().bulge = std::tan(sweep / 4.0);
+        } else {
+            sweep = turn;
+            out.vertices.push_back(loop.vertices[i]);
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+Region combined(std::span<const Polyline> first, std::span<const Polyline> second, RegionOperation operation) {
+    struct Loop {
+        const Polyline* line;
+        unsigned owner;     ///< 1: the first set, 2: the second
+        std::size_t side;   ///< its first side
+    };
+    std::vector<Side> sides;
+    std::vector<Loop> loops;
+    const auto addAll = [&](std::span<const Polyline> lines, unsigned owner) {
+        for (const auto& line : lines) {
+            const std::size_t start = sides.size();
+            const std::size_t n = line.vertices.size();
+            for (std::size_t i = 0; i < n; ++i) {
+                addSides(sides, line.vertices[i].position, line.vertices[(i + 1) % n].position, line.vertices[i].bulge);
+            }
+            for (std::size_t i = start; i < sides.size(); ++i) {
+                sides[i].owner = owner;
+            }
+            if (sides.size() > start) {
+                loops.push_back({&line, owner, start});
+            }
+        }
+    };
+    addAll(first, 1U);
+    addAll(second, 2U);
+
+    auto graph = makeGraph(sides);
+    const auto walk = walkFaces(graph);
+
+    // The outside of each group of connected edges is its smallest face.
+    std::vector<double> areas(walk.faceCount, 0.0);
+    std::vector<std::vector<std::size_t>> facesHalves(walk.faceCount);
+    {
+        std::vector<bool> done(walk.next.size(), false);
+        for (std::size_t h = 0; h < walk.next.size(); ++h) {
+            if (done[h]) {
+                continue;
+            }
+            Polyline outline;
+            outline.closed = true;
+            for (std::size_t at = h; !done[at]; at = walk.next[at]) {
+                done[at] = true;
+                outline.vertices.emplace_back(graph.nodes[startOf(graph, at)], bulgeOf(graph, at));
+                facesHalves[walk.face[h]].push_back(at);
+            }
+            areas[walk.face[h]] = signedArea(outline);
+        }
+    }
+    constexpr unsigned kUnknown = ~0U;
+    std::vector<unsigned> within(walk.faceCount, kUnknown); // which sets the face lies in
+    std::vector<std::size_t> group(walk.faceCount, 0);
+    std::vector<std::size_t> nodeGroup(graph.nodes.size(), 0);
+    std::size_t groups = 0;
+    std::vector<std::vector<std::size_t>> members;
+    for (std::size_t face = 0; face < walk.faceCount; ++face) {
+        if (group[face] != 0) {
+            continue;
+        }
+        group[face] = ++groups;
+        auto& found = members.emplace_back(1, face);
+        for (std::size_t k = 0; k < found.size(); ++k) {
+            for (const auto h : facesHalves[found[k]]) {
+                nodeGroup[startOf(graph, h)] = groups;
+                if (const auto other = walk.face[h ^ 1U]; group[other] == 0) {
+                    group[other] = groups;
+                    found.push_back(other);
+                }
+            }
+        }
+    }
+    for (std::size_t g = 0; g < members.size(); ++g) {
+        auto& faces = members[g];
+        const auto outside = *std::ranges::min_element(faces, {}, [&](std::size_t f) { return areas[f]; });
+        // Groups do not touch, so one point tells which other loops are around.
+        const Vec2 point = graph.nodes[startOf(graph, facesHalves[outside].front())];
+        unsigned sets = 0;
+        for (const auto& loop : loops) {
+            if (nodeGroup[graph.sideStarts[loop.side]] != g + 1 && loop.line->boundingBox().contains(point)
+                && isInsideLoops(std::span{loop.line, 1}, point)) {
+                sets ^= loop.owner;
+            }
+        }
+        // Stepping over an edge leaves or enters the sets it belongs to.
+        within[outside] = sets;
+        std::vector<std::size_t> queue{outside};
+        while (!queue.empty()) {
+            const auto face = queue.back();
+            queue.pop_back();
+            for (const auto h : facesHalves[face]) {
+                if (const auto other = walk.face[h ^ 1U]; within[other] == kUnknown) {
+                    within[other] = within[face] ^ graph.edges[h / 2].owners;
+                    queue.push_back(other);
+                }
+            }
+        }
+    }
+
+    const auto isKept = [&](std::size_t face) {
+        const bool a = (within[face] & 1U) != 0;
+        const bool b = (within[face] & 2U) != 0;
+        switch (operation) {
+            case RegionOperation::Union:
+                return a || b;
+            case RegionOperation::Subtract:
+                return a && !b;
+            case RegionOperation::Intersect:
+                return a && b;
+        }
+        return false;
+    };
+    // What is left bounds the result, which each edge keeps on its left.
+    std::vector<Edge> kept;
+    for (std::size_t i = 0; i < graph.edges.size(); ++i) {
+        const bool left = isKept(walk.face[2 * i]);
+        if (left != isKept(walk.face[2 * i + 1])) {
+            const auto& edge = graph.edges[i];
+            kept.push_back(left ? edge : Edge{edge.to, edge.from, -edge.bulge, edge.middle, edge.owners});
+        }
+    }
+    graph.edges = std::move(kept);
+    const auto around = walkFaces(graph);
+    Region out;
+    std::vector<bool> done(around.next.size(), false);
+    for (std::size_t h = 0; h < around.next.size(); h += 2) {
+        if (done[h]) {
+            continue;
+        }
+        Polyline loop;
+        loop.closed = true;
+        for (std::size_t at = h; !done[at]; at = around.next[at]) {
+            done[at] = true;
+            loop.vertices.emplace_back(graph.nodes[startOf(graph, at)], bulgeOf(graph, at));
+        }
+        loop = withArcsJoined(simplified(loop));
+        if (loop.vertices.size() >= 2 && std::abs(signedArea(loop)) > kDefaultEps) {
+            out.loops.push_back(std::move(loop));
+        }
+    }
+    return out;
+}
 
 RegionFinder::RegionFinder(std::span<const Polyline> curves) {
     std::vector<Side> sides;

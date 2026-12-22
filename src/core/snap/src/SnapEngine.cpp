@@ -35,6 +35,10 @@ void decomposeToPrimitives(
                           std::is_same_v<T, geometry::Ellipse> ||
                           std::is_same_v<T, geometry::Spline>) {
                 out.emplace_back(item);
+            } else if constexpr (std::is_same_v<T, geometry::Region>) {
+                for (const auto& loop : item.loops) {
+                    decomposeToPrimitives(loop, out);
+                }
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 const std::size_t n = item.vertices.size();
                 const std::size_t segCount = item.segmentCount();
@@ -249,221 +253,230 @@ SnapResult SnapEngine::findBestSnap(
 
         // 1. Single-entity OSNAP modes
         for (const auto* entity : visibleEntities) {
-            std::visit(
-                [&](const auto& item) {
-                    using T = std::decay_t<decltype(item)>;
+            const auto offer = [&](const auto& item) {
+                using T = std::decay_t<decltype(item)>;
 
-                    if constexpr (std::is_same_v<T, geometry::LineSegment>) {
-                        if (settings_.endpoint) {
-                            considerExact(SnapType::Endpoint, item.start, cursorWorld.distanceTo(item.start));
-                            considerExact(SnapType::Endpoint, item.end, cursorWorld.distanceTo(item.end));
+                if constexpr (std::is_same_v<T, geometry::LineSegment>) {
+                    if (settings_.endpoint) {
+                        considerExact(SnapType::Endpoint, item.start, cursorWorld.distanceTo(item.start));
+                        considerExact(SnapType::Endpoint, item.end, cursorWorld.distanceTo(item.end));
+                    }
+                    if (settings_.midpoint) {
+                        const auto mid = item.midpoint();
+                        considerExact(SnapType::Midpoint, mid, cursorWorld.distanceTo(mid));
+                    }
+                    if (settings_.perpendicular && referencePoint.has_value()) {
+                        const double t = item.projectParameter(*referencePoint);
+                        if (t >= -geometry::kDefaultEps && t <= 1.0 + geometry::kDefaultEps) {
+                            const auto foot = item.pointAt(std::clamp(t, 0.0, 1.0));
+                            considerExact(SnapType::Perpendicular, foot, cursorWorld.distanceTo(foot));
                         }
-                        if (settings_.midpoint) {
-                            const auto mid = item.midpoint();
-                            considerExact(SnapType::Midpoint, mid, cursorWorld.distanceTo(mid));
+                    }
+                } else if constexpr (std::is_same_v<T, geometry::Circle>) {
+                    if (settings_.center) {
+                        const double dCenter = cursorWorld.distanceTo(item.center);
+                        const double dRim = item.distanceToPoint(cursorWorld);
+                        considerExact(SnapType::Center, item.center, dCenter);
+                        considerRemote(SnapType::Center, item.center, dRim);
+                    }
+                    if (settings_.quadrant) {
+                        for (const auto& q : item.quadrantPoints()) {
+                            considerExact(SnapType::Quadrant, q, cursorWorld.distanceTo(q));
                         }
-                        if (settings_.perpendicular && referencePoint.has_value()) {
-                            const double t = item.projectParameter(*referencePoint);
-                            if (t >= -geometry::kDefaultEps && t <= 1.0 + geometry::kDefaultEps) {
-                                const auto foot = item.pointAt(std::clamp(t, 0.0, 1.0));
-                                considerExact(SnapType::Perpendicular, foot, cursorWorld.distanceTo(foot));
-                            }
+                    }
+                    if (settings_.perpendicular && referencePoint.has_value()) {
+                        const auto dir = (*referencePoint - item.center).normalized();
+                        if (!geometry::isZero(dir.lengthSquared())) {
+                            const auto p1 = item.center + dir * item.radius;
+                            const auto p2 = item.center - dir * item.radius;
+                            considerExact(SnapType::Perpendicular, p1, cursorWorld.distanceTo(p1));
+                            considerExact(SnapType::Perpendicular, p2, cursorWorld.distanceTo(p2));
                         }
-                    } else if constexpr (std::is_same_v<T, geometry::Circle>) {
-                        if (settings_.center) {
-                            const double dCenter = cursorWorld.distanceTo(item.center);
-                            const double dRim = item.distanceToPoint(cursorWorld);
-                            considerExact(SnapType::Center, item.center, dCenter);
-                            considerRemote(SnapType::Center, item.center, dRim);
+                    }
+                    if (settings_.tangent && referencePoint.has_value()) {
+                        const auto v = *referencePoint - item.center;
+                        const double d = v.length();
+                        if (d > item.radius + geometry::kDefaultEps) {
+                            const double alpha = std::acos(std::clamp(item.radius / d, -1.0, 1.0));
+                            const double baseRad = v.angle().radians();
+                            const auto t1 = item.pointAt(geometry::Angle::fromRadians(baseRad + alpha));
+                            const auto t2 = item.pointAt(geometry::Angle::fromRadians(baseRad - alpha));
+                            considerExact(SnapType::Tangent, t1, cursorWorld.distanceTo(t1));
+                            considerExact(SnapType::Tangent, t2, cursorWorld.distanceTo(t2));
                         }
-                        if (settings_.quadrant) {
-                            for (const auto& q : item.quadrantPoints()) {
+                    }
+                } else if constexpr (std::is_same_v<T, geometry::Arc>) {
+                    if (settings_.endpoint) {
+                        const auto pStart = item.startPoint();
+                        const auto pEnd = item.endPoint();
+                        considerExact(SnapType::Endpoint, pStart, cursorWorld.distanceTo(pStart));
+                        considerExact(SnapType::Endpoint, pEnd, cursorWorld.distanceTo(pEnd));
+                    }
+                    if (settings_.midpoint) {
+                        const auto pMid = item.midPoint();
+                        considerExact(SnapType::Midpoint, pMid, cursorWorld.distanceTo(pMid));
+                    }
+                    if (settings_.center) {
+                        const double dCenter = cursorWorld.distanceTo(item.center);
+                        const double dRim = item.distanceToPoint(cursorWorld);
+                        considerExact(SnapType::Center, item.center, dCenter);
+                        considerRemote(SnapType::Center, item.center, dRim);
+                    }
+                    if (settings_.quadrant) {
+                        constexpr std::array<double, 4> kQuadDeg{0.0, 90.0, 180.0, 270.0};
+                        for (double deg : kQuadDeg) {
+                            const auto ang = geometry::Angle::fromDegrees(deg);
+                            if (item.containsAngle(ang)) {
+                                const auto q = item.center + geometry::Vec2::fromPolar(item.radius, ang);
                                 considerExact(SnapType::Quadrant, q, cursorWorld.distanceTo(q));
                             }
                         }
-                        if (settings_.perpendicular && referencePoint.has_value()) {
-                            const auto dir = (*referencePoint - item.center).normalized();
-                            if (!geometry::isZero(dir.lengthSquared())) {
-                                const auto p1 = item.center + dir * item.radius;
-                                const auto p2 = item.center - dir * item.radius;
-                                considerExact(SnapType::Perpendicular, p1, cursorWorld.distanceTo(p1));
-                                considerExact(SnapType::Perpendicular, p2, cursorWorld.distanceTo(p2));
-                            }
-                        }
-                        if (settings_.tangent && referencePoint.has_value()) {
-                            const auto v = *referencePoint - item.center;
-                            const double d = v.length();
-                            if (d > item.radius + geometry::kDefaultEps) {
-                                const double alpha = std::acos(std::clamp(item.radius / d, -1.0, 1.0));
-                                const double baseRad = v.angle().radians();
-                                const auto t1 = item.pointAt(geometry::Angle::fromRadians(baseRad + alpha));
-                                const auto t2 = item.pointAt(geometry::Angle::fromRadians(baseRad - alpha));
-                                considerExact(SnapType::Tangent, t1, cursorWorld.distanceTo(t1));
-                                considerExact(SnapType::Tangent, t2, cursorWorld.distanceTo(t2));
-                            }
-                        }
-                    } else if constexpr (std::is_same_v<T, geometry::Arc>) {
-                        if (settings_.endpoint) {
-                            const auto pStart = item.startPoint();
-                            const auto pEnd = item.endPoint();
-                            considerExact(SnapType::Endpoint, pStart, cursorWorld.distanceTo(pStart));
-                            considerExact(SnapType::Endpoint, pEnd, cursorWorld.distanceTo(pEnd));
-                        }
-                        if (settings_.midpoint) {
-                            const auto pMid = item.midPoint();
-                            considerExact(SnapType::Midpoint, pMid, cursorWorld.distanceTo(pMid));
-                        }
-                        if (settings_.center) {
-                            const double dCenter = cursorWorld.distanceTo(item.center);
-                            const double dRim = item.distanceToPoint(cursorWorld);
-                            considerExact(SnapType::Center, item.center, dCenter);
-                            considerRemote(SnapType::Center, item.center, dRim);
-                        }
-                        if (settings_.quadrant) {
-                            constexpr std::array<double, 4> kQuadDeg{0.0, 90.0, 180.0, 270.0};
-                            for (double deg : kQuadDeg) {
-                                const auto ang = geometry::Angle::fromDegrees(deg);
-                                if (item.containsAngle(ang)) {
-                                    const auto q = item.center + geometry::Vec2::fromPolar(item.radius, ang);
-                                    considerExact(SnapType::Quadrant, q, cursorWorld.distanceTo(q));
-                                }
-                            }
-                        }
-                    } else if constexpr (std::is_same_v<T, geometry::Point>) {
-                        if (settings_.node) {
-                            considerExact(SnapType::Node, item.position, cursorWorld.distanceTo(item.position));
-                        }
-                    } else if constexpr (std::is_same_v<T, geometry::Table>) {
-                        if (settings_.endpoint) {
-                            for (const auto& line : item.parts().lines) {
-                                for (const auto& p : {line.start, line.end}) {
-                                    considerExact(SnapType::Endpoint, p, cursorWorld.distanceTo(p));
-                                }
-                            }
-                        }
-                    } else if constexpr (std::is_same_v<T, geometry::Leader>) {
-                        if (settings_.endpoint) {
-                            for (const auto& p : item.points) {
+                    }
+                } else if constexpr (std::is_same_v<T, geometry::Point>) {
+                    if (settings_.node) {
+                        considerExact(SnapType::Node, item.position, cursorWorld.distanceTo(item.position));
+                    }
+                } else if constexpr (std::is_same_v<T, geometry::Table>) {
+                    if (settings_.endpoint) {
+                        for (const auto& line : item.parts().lines) {
+                            for (const auto& p : {line.start, line.end}) {
                                 considerExact(SnapType::Endpoint, p, cursorWorld.distanceTo(p));
-                            }
-                        }
-                    } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
-                        if (settings_.node) {
-                            for (const auto& p : item.definitionPoints()) {
-                                considerExact(SnapType::Node, p, cursorWorld.distanceTo(p));
-                            }
-                        }
-                        if (settings_.endpoint) {
-                            for (const auto& p : item.lineEnds()) {
-                                considerExact(SnapType::Endpoint, p, cursorWorld.distanceTo(p));
-                            }
-                        }
-                    } else if constexpr (std::is_same_v<T, geometry::Text> || std::is_same_v<T, model::Insert>) {
-                        if (settings_.insertion) {
-                            considerExact(SnapType::Insertion, item.position, cursorWorld.distanceTo(item.position));
-                        }
-                    } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
-                        const auto consider = [&](SnapType type, const geometry::Vec2& p) {
-                            considerExact(type, p, cursorWorld.distanceTo(p));
-                        };
-                        if (settings_.endpoint && !item.isFull()) {
-                            consider(SnapType::Endpoint, item.startPoint());
-                            consider(SnapType::Endpoint, item.endPoint());
-                        }
-                        if (settings_.center) {
-                            const double dCenter = cursorWorld.distanceTo(item.center);
-                            const double dRim = item.distanceToPoint(cursorWorld);
-                            considerExact(SnapType::Center, item.center, dCenter);
-                            considerRemote(SnapType::Center, item.center, dRim);
-                        }
-                        if (settings_.quadrant) {
-                            for (const auto& q : item.axisEnds()) {
-                                if (item.containsParam(item.paramTowards(q))) {
-                                    consider(SnapType::Quadrant, q);
-                                }
-                            }
-                        }
-                        if (settings_.perpendicular && referencePoint.has_value()) {
-                            for (const auto& p : item.perpendicularPointsFrom(*referencePoint)) {
-                                consider(SnapType::Perpendicular, p);
-                            }
-                        }
-                        if (settings_.tangent && referencePoint.has_value()) {
-                            for (const auto& p : item.tangentPointsFrom(*referencePoint)) {
-                                consider(SnapType::Tangent, p);
-                            }
-                        }
-                    } else if constexpr (std::is_same_v<T, geometry::Spline>) {
-                        const auto consider = [&](SnapType type, const geometry::Vec2& p) {
-                            considerExact(type, p, cursorWorld.distanceTo(p));
-                        };
-                        if (settings_.endpoint && !item.closed) {
-                            consider(SnapType::Endpoint, item.startPoint());
-                            consider(SnapType::Endpoint, item.endPoint());
-                        }
-                        if (settings_.perpendicular && referencePoint.has_value()) {
-                            for (const auto& p : item.perpendicularPointsFrom(*referencePoint)) {
-                                consider(SnapType::Perpendicular, p);
-                            }
-                        }
-                        if (settings_.tangent && referencePoint.has_value()) {
-                            for (const auto& p : item.tangentPointsFrom(*referencePoint)) {
-                                consider(SnapType::Tangent, p);
-                            }
-                        }
-                    } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
-                        const std::size_t n = item.vertices.size();
-                        const std::size_t segCount = item.segmentCount();
-                        if (settings_.endpoint) {
-                            for (const auto& v : item.vertices) {
-                                considerExact(
-                                    SnapType::Endpoint,
-                                    v.position,
-                                    cursorWorld.distanceTo(v.position)
-                                );
-                            }
-                        }
-                        if (settings_.midpoint) {
-                            for (std::size_t i = 0; i < segCount; ++i) {
-                                const auto& v1 = item.vertices[i];
-                                const auto& v2 = item.vertices[(i + 1) % n];
-                                if (auto arcOpt = geometry::bulgeToArc(v1.position, v2.position, v1.bulge)) {
-                                    const auto mid = arcOpt->midPoint();
-                                    considerExact(SnapType::Midpoint, mid, cursorWorld.distanceTo(mid));
-                                } else {
-                                    const auto mid = geometry::midpoint(v1.position, v2.position);
-                                    considerExact(SnapType::Midpoint, mid, cursorWorld.distanceTo(mid));
-                                }
-                            }
-                        }
-                        if (settings_.geomCenter && item.closed && n >= 3) {
-                            geometry::Vec2 centroid{0.0, 0.0};
-                            for (const auto& v : item.vertices) {
-                                centroid += v.position;
-                            }
-                            centroid = centroid / static_cast<double>(n);
-                            const double dCenter = cursorWorld.distanceTo(centroid);
-                            const double dEdge = item.distanceToPoint(cursorWorld);
-                            considerExact(SnapType::GeomCenter, centroid, dCenter);
-                            considerRemote(SnapType::GeomCenter, centroid, dEdge);
-                        }
-                        if (settings_.perpendicular && referencePoint.has_value()) {
-                            for (std::size_t i = 0; i < segCount; ++i) {
-                                const geometry::LineSegment seg{
-                                    item.vertices[i].position,
-                                    item.vertices[(i + 1) % n].position
-                                };
-                                const double t = seg.projectParameter(*referencePoint);
-                                if (t >= -geometry::kDefaultEps && t <= 1.0 + geometry::kDefaultEps) {
-                                    const auto foot = seg.pointAt(std::clamp(t, 0.0, 1.0));
-                                    considerExact(SnapType::Perpendicular, foot, cursorWorld.distanceTo(foot));
-                                }
                             }
                         }
                     }
-                },
-                entity->geometry
-            );
+                } else if constexpr (std::is_same_v<T, geometry::Leader>) {
+                    if (settings_.endpoint) {
+                        for (const auto& p : item.points) {
+                            considerExact(SnapType::Endpoint, p, cursorWorld.distanceTo(p));
+                        }
+                    }
+                } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
+                    if (settings_.node) {
+                        for (const auto& p : item.definitionPoints()) {
+                            considerExact(SnapType::Node, p, cursorWorld.distanceTo(p));
+                        }
+                    }
+                    if (settings_.endpoint) {
+                        for (const auto& p : item.lineEnds()) {
+                            considerExact(SnapType::Endpoint, p, cursorWorld.distanceTo(p));
+                        }
+                    }
+                } else if constexpr (std::is_same_v<T, geometry::Text> || std::is_same_v<T, model::Insert>) {
+                    if (settings_.insertion) {
+                        considerExact(SnapType::Insertion, item.position, cursorWorld.distanceTo(item.position));
+                    }
+                } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
+                    const auto consider = [&](SnapType type, const geometry::Vec2& p) {
+                        considerExact(type, p, cursorWorld.distanceTo(p));
+                    };
+                    if (settings_.endpoint && !item.isFull()) {
+                        consider(SnapType::Endpoint, item.startPoint());
+                        consider(SnapType::Endpoint, item.endPoint());
+                    }
+                    if (settings_.center) {
+                        const double dCenter = cursorWorld.distanceTo(item.center);
+                        const double dRim = item.distanceToPoint(cursorWorld);
+                        considerExact(SnapType::Center, item.center, dCenter);
+                        considerRemote(SnapType::Center, item.center, dRim);
+                    }
+                    if (settings_.quadrant) {
+                        for (const auto& q : item.axisEnds()) {
+                            if (item.containsParam(item.paramTowards(q))) {
+                                consider(SnapType::Quadrant, q);
+                            }
+                        }
+                    }
+                    if (settings_.perpendicular && referencePoint.has_value()) {
+                        for (const auto& p : item.perpendicularPointsFrom(*referencePoint)) {
+                            consider(SnapType::Perpendicular, p);
+                        }
+                    }
+                    if (settings_.tangent && referencePoint.has_value()) {
+                        for (const auto& p : item.tangentPointsFrom(*referencePoint)) {
+                            consider(SnapType::Tangent, p);
+                        }
+                    }
+                } else if constexpr (std::is_same_v<T, geometry::Spline>) {
+                    const auto consider = [&](SnapType type, const geometry::Vec2& p) {
+                        considerExact(type, p, cursorWorld.distanceTo(p));
+                    };
+                    if (settings_.endpoint && !item.closed) {
+                        consider(SnapType::Endpoint, item.startPoint());
+                        consider(SnapType::Endpoint, item.endPoint());
+                    }
+                    if (settings_.perpendicular && referencePoint.has_value()) {
+                        for (const auto& p : item.perpendicularPointsFrom(*referencePoint)) {
+                            consider(SnapType::Perpendicular, p);
+                        }
+                    }
+                    if (settings_.tangent && referencePoint.has_value()) {
+                        for (const auto& p : item.tangentPointsFrom(*referencePoint)) {
+                            consider(SnapType::Tangent, p);
+                        }
+                    }
+                } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
+                    const std::size_t n = item.vertices.size();
+                    const std::size_t segCount = item.segmentCount();
+                    if (settings_.endpoint) {
+                        for (const auto& v : item.vertices) {
+                            considerExact(
+                                SnapType::Endpoint,
+                                v.position,
+                                cursorWorld.distanceTo(v.position)
+                            );
+                        }
+                    }
+                    if (settings_.midpoint) {
+                        for (std::size_t i = 0; i < segCount; ++i) {
+                            const auto& v1 = item.vertices[i];
+                            const auto& v2 = item.vertices[(i + 1) % n];
+                            if (auto arcOpt = geometry::bulgeToArc(v1.position, v2.position, v1.bulge)) {
+                                const auto mid = arcOpt->midPoint();
+                                considerExact(SnapType::Midpoint, mid, cursorWorld.distanceTo(mid));
+                            } else {
+                                const auto mid = geometry::midpoint(v1.position, v2.position);
+                                considerExact(SnapType::Midpoint, mid, cursorWorld.distanceTo(mid));
+                            }
+                        }
+                    }
+                    if (settings_.geomCenter && item.closed && n >= 3) {
+                        geometry::Vec2 centroid{0.0, 0.0};
+                        for (const auto& v : item.vertices) {
+                            centroid += v.position;
+                        }
+                        centroid = centroid / static_cast<double>(n);
+                        const double dCenter = cursorWorld.distanceTo(centroid);
+                        const double dEdge = item.distanceToPoint(cursorWorld);
+                        considerExact(SnapType::GeomCenter, centroid, dCenter);
+                        considerRemote(SnapType::GeomCenter, centroid, dEdge);
+                    }
+                    if (settings_.perpendicular && referencePoint.has_value()) {
+                        for (std::size_t i = 0; i < segCount; ++i) {
+                            const geometry::LineSegment seg{
+                                item.vertices[i].position,
+                                item.vertices[(i + 1) % n].position
+                            };
+                            const double t = seg.projectParameter(*referencePoint);
+                            if (t >= -geometry::kDefaultEps && t <= 1.0 + geometry::kDefaultEps) {
+                                const auto foot = seg.pointAt(std::clamp(t, 0.0, 1.0));
+                                considerExact(SnapType::Perpendicular, foot, cursorWorld.distanceTo(foot));
+                            }
+                        }
+                    }
+                }
+            };
+            if (const auto* region = std::get_if<geometry::Region>(&entity->geometry)) {
+                for (const auto& loop : region->loops) {
+                    offer(loop);
+                }
+                if (settings_.geomCenter) {
+                    const auto centroid = region->centroid();
+                    considerExact(SnapType::GeomCenter, centroid, cursorWorld.distanceTo(centroid));
+                    considerRemote(SnapType::GeomCenter, centroid, region->distanceToPoint(cursorWorld));
+                }
+            } else {
+                std::visit(offer, entity->geometry);
+            }
 
             // Text, dimensions, hatches and whole blocks are there to be picked, not to land on.
             if (settings_.nearest && !std::holds_alternative<geometry::Text>(entity->geometry)

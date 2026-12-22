@@ -1106,6 +1106,10 @@ void MainWindow::registerCommandHandlers() {
     on("DEFATR", tool(ActiveDrawTool::DefineAttribute));
     on("KRESKOWANIE", [this] { startHatching(); });
     on("GRADIENT", [this] { startGradient(); });
+    on("REGION", tool(ActiveDrawTool::MakeRegion));
+    on("SUMA", tool(ActiveDrawTool::UniteRegions));
+    on("RÓŻNICA", tool(ActiveDrawTool::SubtractRegions));
+    on("ILOCZYN", tool(ActiveDrawTool::IntersectRegions));
     on("BLOK", tool(ActiveDrawTool::MakeBlock));
     on("WSTAW", [this] { startInsertingBlock(); });
     on("TABELA", [this] { startInsertingTable(); });

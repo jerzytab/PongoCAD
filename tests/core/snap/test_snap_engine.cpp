@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Region.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/snap/SnapEngine.hpp>
@@ -212,4 +213,23 @@ TEST_CASE("Quadrant on a circle beats the centre reached over its rim", "[core][
     CHECK(snap.findBestSnap(doc, {50.5, 0.5}, 2.0).type == microcad::core::snap::SnapType::Quadrant);
     // Elsewhere on the rim the centre is still offered.
     CHECK(snap.findBestSnap(doc, {35.4, 35.4}, 2.0).type == microcad::core::snap::SnapType::Center);
+}
+
+TEST_CASE("Snapping to the corners, sides and centroid of a region", "[core][snap][region]") {
+    using namespace microcad::core::geometry;
+    Document doc;
+    doc.addEntity(combined(
+        std::vector{Polyline::makeRectangle({0.0, 0.0}, {100.0, 60.0})},
+        std::vector{Polyline::makeRectangle({60.0, 20.0}, {80.0, 40.0})}, RegionOperation::Subtract
+    ));
+    SnapEngine snap;
+    const auto at = [&](bool SnapSettings::*mode, Vec2 cursor) {
+        auto settings = onlyMode(mode);
+        snap.setSettings(settings);
+        return snap.findBestSnap(doc, cursor, kAperture);
+    };
+    CHECK(areClose(at(&SnapSettings::endpoint, {61.0, 21.0}).point, Vec2{60.0, 20.0})); // of the hole
+    CHECK(areClose(at(&SnapSettings::midpoint, {51.0, 1.0}).point, Vec2{50.0, 0.0}));
+    // (6000 * 50 - 400 * 70) / 5600
+    CHECK(areClose(at(&SnapSettings::geomCenter, {48.0, 30.0}).point, Vec2{272000.0 / 5600.0, 30.0}, 1e-6));
 }

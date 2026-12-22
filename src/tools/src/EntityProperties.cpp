@@ -29,21 +29,6 @@ struct Overloaded : Fs... {
 
 // --- Polyline measures (with bulges) ----------------------------------------
 
-double polylineLength(const geo::Polyline& poly) {
-    double total = 0.0;
-    const std::size_t n = poly.vertices.size();
-    for (std::size_t i = 0; i < poly.segmentCount(); ++i) {
-        const auto& a = poly.vertices[i];
-        const auto& b = poly.vertices[(i + 1) % n];
-        if (const auto arc = geo::bulgeToArc(a.position, b.position, a.bulge)) {
-            total += arc->length();
-        } else {
-            total += a.position.distanceTo(b.position);
-        }
-    }
-    return total;
-}
-
 /// Enclosed area of a closed polyline: shoelace plus the circular segments.
 double polylineArea(const geo::Polyline& poly) {
     double twice = 0.0;
@@ -148,7 +133,7 @@ std::vector<GeometryProperty<geo::Polyline>> polylineProperties(bool closed) {
     std::vector<GeometryProperty<P>> out{
         {"vertices", "Wierzchołki", PropertyKind::Number,
          [](const P& p) { return static_cast<double>(p.vertices.size()); }, {}},
-        {"length", "Długość", PropertyKind::Number, [](const P& p) { return polylineLength(p); }, {}},
+        {"length", "Długość", PropertyKind::Number, [](const P& p) { return geo::lengthOf(p); }, {}},
     };
     if (closed) {
         out.push_back({"area", "Pole", PropertyKind::Number, [](const P& p) { return polylineArea(p); }, {}});
@@ -263,6 +248,22 @@ std::vector<GeometryProperty<geo::Spline>> splineProperties() {
     return {
         {"length", "Długość", PropertyKind::Number, [](const S& s) { return s.length(); }, {}},
         {"area", "Pole", PropertyKind::Number, [](const S& s) { return s.area(); }, {}},
+    };
+}
+
+/// Or a computed value next to nothing would read "-0.0000".
+bool isShownAsZero(double value) {
+    return std::abs(value) < 5e-5;
+}
+
+std::vector<GeometryProperty<geo::Region>> regionProperties() {
+    using R = geo::Region;
+    return {
+        {"area", "Pole", PropertyKind::Number, [](const R& r) { return r.area(); }, {}},
+        {"perimeter", "Obwód", PropertyKind::Number, [](const R& r) { return r.perimeter(); }, {}},
+        {"loops", "Kontury", PropertyKind::Number, [](const R& r) { return static_cast<double>(r.loops.size()); }, {}},
+        {"centroid.x", "Środek ciężkości X", PropertyKind::Number, [](const R& r) { return isShownAsZero(r.centroid().x) ? 0.0 : r.centroid().x; }, {}},
+        {"centroid.y", "Środek ciężkości Y", PropertyKind::Number, [](const R& r) { return isShownAsZero(r.centroid().y) ? 0.0 : r.centroid().y; }, {}},
     };
 }
 
@@ -548,6 +549,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Table&) { return std::string_view{"Tabela"}; },
             [](const geo::Leader&) { return std::string_view{"Linia odniesienia"}; },
             [](const geo::Hatch& h) { return std::string_view{h.gradient ? "Gradient" : "Kreskowanie"}; },
+            [](const geo::Region&) { return std::string_view{"Region"}; },
             [](const geo::Spline&) { return std::string_view{"Splajn"}; },
             [](const model::Insert&) { return std::string_view{"Odniesienie do bloku"}; },
             [](const model::SheetView&) { return std::string_view{"Rzutnia"}; },
@@ -765,6 +767,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 sheet.rows.push_back(linkedRow(entities, "Wzór"));
                 appendGeometryRows(sheet, entities, hatchProperties());
             },
+            [&](const geo::Region&) { appendGeometryRows(sheet, entities, regionProperties()); },
             [&](const geo::Table&) {
                 PropertyRow style{"table_style", "Tabela", "Styl tabeli", PropertyKind::TableStyle, std::nullopt, false};
                 if (const auto name = common<std::string>(
@@ -1062,6 +1065,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     [&](const geo::Dimension&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
                     [&](const geo::Table&) { return editGeometry(entities, tableProperties(), key, *number); },
                     [&](const geo::Leader&) { return editGeometry(entities, leaderProperties(), key, *number); },
+                    [&](const geo::Region&) { return editGeometry(entities, regionProperties(), key, *number); },
                     [&](const geo::Hatch&) { return editGeometry(entities, hatchProperties(), key, *number); },
                     [&](const model::Insert&) { return editGeometry(entities, insertProperties(), key, *number); },
                     [&](const model::SheetView&) { return editGeometry(entities, sheetViewProperties(), key, *number); },
@@ -1114,8 +1118,8 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     } else if constexpr (std::is_same_v<G, geo::Hatch>) {
                         return g.gradient == h.gradient && g.pattern.name == h.pattern.name && geo::isClose(g.scale, h.scale, 1e-12)
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
-                    } else if constexpr (std::is_same_v<G, geo::Spline>) {
-                        return true; // nothing of a spline is edited here
+                    } else if constexpr (std::is_same_v<G, geo::Spline> || std::is_same_v<G, geo::Region>) {
+                        return true; // nothing of these is edited here
                     } else if constexpr (std::is_same_v<G, model::SheetView>) {
                         return geo::areClose(g.center, h.center, 1e-12) && geo::isClose(g.width, h.width, 1e-12)
                             && geo::isClose(g.height, h.height, 1e-12)
@@ -1192,6 +1196,8 @@ std::vector<model::EntityId> quickSelect(
                 return std::holds_alternative<geo::Leader>(g);
             case QuickSelectType::Hatch:
                 return std::holds_alternative<geo::Hatch>(g);
+            case QuickSelectType::Region:
+                return std::holds_alternative<geo::Region>(g);
             case QuickSelectType::Insert:
                 return std::holds_alternative<model::Insert>(g);
         }

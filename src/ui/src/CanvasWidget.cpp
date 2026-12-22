@@ -382,7 +382,7 @@ void CanvasWidget::explodeSelection() {
     }
     if (selection_.empty()) {
         emit consoleMessageRequested(
-            QStringLiteral("ROZBIJ Najpierw zaznacz bloki, polilinie, wymiary lub kreskowania do rozbicia.")
+            QStringLiteral("ROZBIJ Najpierw zaznacz bloki, polilinie, regiony, wymiary lub kreskowania do rozbicia.")
         );
         return;
     }

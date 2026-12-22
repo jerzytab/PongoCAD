@@ -6,6 +6,7 @@ add_library(microcad_core_model STATIC
     src/HatchBoundary.cpp
     src/Layout.cpp
     src/Names.hpp
+    src/Regions.cpp
     src/SelectionSet.cpp
     src/Stretch.cpp
 )

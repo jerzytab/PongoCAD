@@ -6,6 +6,7 @@
 #include <microcad/core/geometry/Hatch.hpp>
 #include <microcad/core/geometry/Leader.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Region.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/geometry/Table.hpp>
 #include <microcad/core/geometry/Text.hpp>
@@ -74,6 +75,7 @@ using EntityGeometry = std::variant<
     geometry::Table,
     geometry::Hatch,
     geometry::Spline,
+    geometry::Region,
     Insert,
     SheetView
 >;

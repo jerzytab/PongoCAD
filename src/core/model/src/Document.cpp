@@ -212,6 +212,8 @@ EntityGeometry translateGeometry(
                 auto result = item;
                 result.center += delta;
                 return result;
+            } else if constexpr (std::is_same_v<T, geometry::Region>) {
+                return item.withPointsMoved([&](const geometry::Vec2& p) { return p + delta; });
             } else if constexpr (std::is_same_v<T, geometry::Hatch>) {
                 return withLoopsMoved(item, [&](const geometry::Vec2& p) { return p + delta; });
             } else if constexpr (std::is_same_v<T, geometry::Table>) {
@@ -280,6 +282,8 @@ EntityGeometry rotateGeometry(
                 result.center = item.center.rotatedAround(basePoint, deltaAngle);
                 result.majorAxis = item.majorAxis.rotated(deltaAngle);
                 return result;
+            } else if constexpr (std::is_same_v<T, geometry::Region>) {
+                return item.withPointsMoved([&](const geometry::Vec2& p) { return p.rotatedAround(basePoint, deltaAngle); });
             } else if constexpr (std::is_same_v<T, geometry::Hatch>) {
                 auto result = withLoopsMoved(item, [&](const geometry::Vec2& p) {
                     return p.rotatedAround(basePoint, deltaAngle);
@@ -360,6 +364,8 @@ EntityGeometry scaleGeometry(
                 result.center = scalePt(item.center);
                 result.majorAxis = item.majorAxis * safeFactor;
                 return result;
+            } else if constexpr (std::is_same_v<T, geometry::Region>) {
+                return item.withPointsMoved(scalePt);
             } else if constexpr (std::is_same_v<T, geometry::Hatch>) {
                 auto result = withLoopsMoved(item, scalePt);
                 result.scale *= safeFactor;
@@ -456,6 +462,16 @@ EntityGeometry mirrorGeometry(
                     // The mirror reverses the direction: t becomes -t.
                     result.startParam = geometry::Angle::fromRadians(-item.endParam.radians()).normalizedTwoPi();
                     result.endParam = geometry::Angle::fromRadians(-item.startParam.radians()).normalizedTwoPi();
+                }
+                return result;
+            } else if constexpr (std::is_same_v<T, geometry::Region>) {
+                auto result = item.withPointsMoved([&](const geometry::Vec2& p) {
+                    return reflectPointAcrossLine(p, axisP1, axisP2);
+                });
+                for (auto& loop : result.loops) {
+                    for (auto& v : loop.vertices) {
+                        v.bulge = -v.bulge;
+                    }
                 }
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Hatch>) {
@@ -571,6 +587,7 @@ std::optional<EntityGeometry> offsetGeometry(
                                  std::is_same_v<T, geometry::Leader> ||
                                  std::is_same_v<T, geometry::Table> ||
                                  std::is_same_v<T, geometry::Hatch> ||
+                                 std::is_same_v<T, geometry::Region> ||
                                  std::is_same_v<T, geometry::Spline> ||
                                  std::is_same_v<T, geometry::Ellipse> ||
                                  std::is_same_v<T, Insert> || std::is_same_v<T, SheetView>) {
@@ -659,6 +676,10 @@ std::vector<EntityGeometry> explodeGeometry(const EntityGeometry& geom) {
         }
         return parts;
     }
+    if (const auto* region = std::get_if<geometry::Region>(&geom)) {
+        parts.assign(region->loops.begin(), region->loops.end());
+        return parts;
+    }
     if (const auto* dimension = std::get_if<geometry::Dimension>(&geom)) {
         return piecesOf(dimension->parts());
     }
@@ -709,7 +730,7 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 }
                 const auto ends = item.axisEnds();
                 return {item.center, ends[0], ends[1], ends[2], ends[3]};
-            } else if constexpr (std::is_same_v<T, geometry::Hatch>) {
+            } else if constexpr (std::is_same_v<T, geometry::Hatch> || std::is_same_v<T, geometry::Region>) {
                 return item.gripPoints();
             } else if constexpr (std::is_same_v<T, geometry::Table>) {
                 return item.gripPoints();
@@ -800,7 +821,7 @@ EntityGeometry applyGripMove(
                 return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 return moveEllipseGrip(item, gripIndex, newPos);
-            } else if constexpr (std::is_same_v<T, geometry::Hatch>) {
+            } else if constexpr (std::is_same_v<T, geometry::Hatch> || std::is_same_v<T, geometry::Region>) {
                 return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Table>) {
                 return item.withGripMoved(gripIndex, newPos);
@@ -905,6 +926,8 @@ bool doesGeometryCrossOrInsideBox(
                 return box.intersects(extents) && chainCrossesBox(item.flattened(tolerance), box);
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 return box.intersects(item.boundingBox()) && chainCrossesBox(item.flattened(96), box);
+            } else if constexpr (std::is_same_v<T, geometry::Region>) {
+                return std::ranges::any_of(item.loops, [&](const auto& loop) { return doesGeometryCrossOrInsideBox(loop, box); });
             } else if constexpr (std::is_same_v<T, geometry::Hatch>) {
                 return item.contains(box.center()) || std::ranges::any_of(item.loops, [&](const auto& loop) {
                     return doesGeometryCrossOrInsideBox(loop, box);
