@@ -5,6 +5,7 @@
 #include <microcad/core/geometry/Dashes.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QLineF>
 #include <QList>
@@ -356,12 +357,22 @@ void EntityPainter::drawShape(
     );
 }
 
+bool EntityPainter::isFaded(const core::model::Entity& entity) const noexcept {
+    const auto* layer = style_.lockedFade > 0.0 ? document_.findLayer(entity.layerId) : nullptr;
+    return layer != nullptr && layer->locked;
+}
+
 QPen EntityPainter::entityPen(const core::model::Entity& entity) const {
     const auto rgb = document_.resolveEntityColor(entity);
     QColor color{rgb.r, rgb.g, rgb.b};
     constexpr int kNearlyWhite = 200;
     if (style_.monochrome || (style_.onPaper && std::min({rgb.r, rgb.g, rgb.b}) >= kNearlyWhite)) {
         color = Qt::black;
+    }
+    if (isFaded(entity)) {
+        const QColor back = style_.onPaper ? QColor{Qt::white} : CadPalette::kCanvasBg;
+        const auto mixed = [&](int own, int other) { return qRound(own + (other - own) * style_.lockedFade); };
+        color = {mixed(color.red(), back.red()), mixed(color.green(), back.green()), mixed(color.blue(), back.blue())};
     }
     // Cosmetic 1 px: QPainter's fast stroker; wider pens take the slow path.
     QPen pen{color, style_.thinnestPen};
@@ -463,13 +474,20 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity) c
         }
         return;
     }
+    if (const auto* hatch = std::get_if<core::geometry::Hatch>(&entity.geometry); hatch != nullptr && hatch->gradient && isFaded(entity)) {
+        const double before = painter.opacity(); // it has colours of its own
+        painter.setOpacity(before * (1.0 - style_.lockedFade));
+        draw(painter, entity, entityPen(entity));
+        painter.setOpacity(before);
+        return;
+    }
     if (!std::holds_alternative<core::model::Insert>(entity.geometry)) {
         draw(painter, entity, entityPen(entity));
         return;
     }
     for (const auto& part : partsInDrawOrder(entity)) {
         if (isLayerShown(part)) {
-            draw(painter, part, entityPen(part));
+            draw(painter, part);
         }
     }
 }

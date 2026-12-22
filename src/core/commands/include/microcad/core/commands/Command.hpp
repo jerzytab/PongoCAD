@@ -227,6 +227,20 @@ private:
     model::DrawingUnits previousUnits_{};
 };
 
+/// STANWARSTW: replaces the saved states of layers.
+class SetLayerStatesCommand final : public Command {
+public:
+    explicit SetLayerStatesCommand(std::vector<model::LayerState> states) noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::LayerState> newStates_;
+    std::vector<model::LayerState> previousStates_{};
+};
+
 /// PORZĄDEKRYS: gives objects the places found by model::placesAfterMove().
 class SetDrawOrderCommand final : public Command {
 public:

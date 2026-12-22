@@ -200,6 +200,7 @@ void CanvasWidget::drawGrid(QPainter& painter) const {
 EntityPainter CanvasWidget::entityPainter() const {
     DrawStyle style;
     style.lineweights = lineweightsShown_;
+    style.lockedFade = lockedFaded_ ? 0.5 : 0.0; // as in AutoCAD
     if (isPaperSpace()) {
         style.onPaper = true;
         style.pixelsPerMm = viewport_.pixelsPerUnit();
@@ -305,6 +306,7 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         gridVisible_,
         gripsShown(),
         lineweightsShown_,
+        lockedFaded_,
         space_.value,
         activeViewRevision_,
         walkRevision_

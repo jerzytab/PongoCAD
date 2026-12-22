@@ -275,6 +275,22 @@ void SetLineSettingsCommand::undo(model::Document& document) {
     document.setLineSettings(previousSettings_);
 }
 
+SetLayerStatesCommand::SetLayerStatesCommand(std::vector<model::LayerState> states) noexcept
+    : newStates_{std::move(states)} {}
+
+std::string_view SetLayerStatesCommand::description() const noexcept {
+    return "STANWARSTW";
+}
+
+void SetLayerStatesCommand::execute(model::Document& document) {
+    previousStates_ = document.layerStates();
+    document.setLayerStates(newStates_);
+}
+
+void SetLayerStatesCommand::undo(model::Document& document) {
+    document.setLayerStates(previousStates_);
+}
+
 SetUnitsCommand::SetUnitsCommand(const model::DrawingUnits& units) noexcept : newUnits_{units} {}
 
 std::string_view SetUnitsCommand::description() const noexcept {

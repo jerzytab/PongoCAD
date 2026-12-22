@@ -4,10 +4,12 @@
 #include <microcad/io/native/NativeSerializer.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/LayerCombo.hpp>
+#include <microcad/ui/LayerStateDialog.hpp>
 #include <microcad/ui/LayerWalkDialog.hpp>
 #include <microcad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -15,7 +17,9 @@
 #include <QCheckBox>
 #include <QListWidget>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QSettings>
+#include <QTableWidget>
 #include <QEventLoop>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -112,7 +116,7 @@ TEST_CASE("The layer menu has its commands", "[ui][layers]") {
     for (const char* name : {"WARSTWABIEŻ", "WARSTWAPOPRZ", "WYŁĄCZWARSTWĘ", "WŁĄCZWSZYSTKIE", "ZAMROŹWARSTWĘ",
                              "ROZMROŹWSZYSTKIE", "ZABLOKUJWARSTWĘ", "ODBLOKUJWARSTWĘ", "IZOLUJWARSTWĘ",
                              "ODIZOLUJWARSTWĘ", "ZMIEŃNAWARSTWĘBIEŻ", "DOPASUJWARSTWĘ", "SCALWARSTWY", "USUŃWARSTWĘ",
-                             "KOPIUJNAWARSTWĘ", "IZOLUJWRZUTNI", "SPACERWARSTW"}) {
+                             "KOPIUJNAWARSTWĘ", "IZOLUJWRZUTNI", "SPACERWARSTW", "STANWARSTW", "PRZYGASZANIE"}) {
         CAPTURE(name);
         bool found = false;
         for (const auto* action : window.findChildren<QAction*>()) {
@@ -368,4 +372,119 @@ TEST_CASE("The layer walk shows the chosen layers alone", "[ui][layers]") {
     canvas.walkLayers(std::nullopt);
     CHECK(shown() == "A");
     CHECK_FALSE(undo.canUndo());
+}
+
+namespace {
+
+/// Runs `act` on the dialog that `command` opens.
+template <typename Dialog, typename Act>
+void inDialog(Session& s, const char* command, Act act) {
+    bool met = false;
+    QTimer::singleShot(0, &s.window, [&] {
+        if (auto* dialog = qobject_cast<Dialog*>(QApplication::activeModalWidget())) {
+            met = true;
+            act(*dialog);
+            dialog->close();
+        }
+    });
+    s.run(command);
+    CHECK(met);
+}
+
+void press(QWidget& dialog, const char* button) {
+    auto* found = dialog.findChild<QPushButton*>(QString::fromLatin1(button));
+    REQUIRE(found != nullptr);
+    REQUIRE(found->isEnabled());
+    found->click();
+}
+
+} // namespace
+
+TEST_CASE("Closing the layer walk can leave the chosen layers", "[ui][layers]") {
+    Session s;
+    const bool restore = GENERATE(true, false);
+    inDialog<microcad::ui::LayerWalkDialog>(s, "SPACERWARSTW", [&](auto& dialog) {
+        auto* list = dialog.template findChild<QListWidget*>(QStringLiteral("walkLayers"));
+        list->clearSelection();
+        list->item(1)->setSelected(true);
+        dialog.template findChild<QCheckBox*>(QStringLiteral("walkRestore"))->setChecked(restore);
+    });
+    CHECK(s.state() == (restore ? "0:0AB#" : "0:A"));
+    if (!restore) {
+        s.run("COFNIJ");
+        CHECK(s.state() == "0:0AB#");
+    }
+}
+
+TEST_CASE("Layer states are saved, restored and undone", "[ui][layers]") {
+    using microcad::ui::LayerStateDialog;
+    Session s;
+    inDialog<LayerStateDialog>(s, "STANWARSTW", [](auto& dialog) {
+        CHECK_FALSE(dialog.template findChild<QPushButton*>(QStringLiteral("stateRestore"))->isEnabled());
+        press(dialog, "stateNew");
+        press(dialog, "stateNew");
+        auto* table = dialog.template findChild<QTableWidget*>(QStringLiteral("layerStates"));
+        REQUIRE(table->rowCount() == 2);
+        CHECK(table->item(0, 2)->text() == QStringLiteral("Tak"));
+        table->item(0, 0)->setText(QStringLiteral("Całość"));
+        table->item(0, 1)->setText(QStringLiteral("wszystko widać"));
+        table->item(1, 0)->setText(QStringLiteral("CAŁOŚĆ")); // taken
+        CHECK(table->item(1, 0)->text() == QStringLiteral("Stan 2"));
+        press(dialog, "stateRemove");
+    });
+    s.run("ZAPISZ");
+    const auto doc = native::loadFile(s.path);
+    REQUIRE(doc);
+    REQUIRE(doc->layerStates().size() == 1);
+    CHECK(doc->layerStates().front().name == "Całość");
+    CHECK(doc->layerStates().front().description == "wszystko widać");
+
+    s.run("LAYOFF");
+    s.click({120, 0});
+    s.run("LAYULK");
+    s.click({220, 0});
+    REQUIRE(s.state() == "0:0B");
+    inDialog<LayerStateDialog>(s, "LAYERSTATE", [](auto& dialog) {
+        CHECK(dialog.template findChild<QTableWidget*>()->item(0, 2)->text() == QStringLiteral("Nie"));
+        dialog.template findChild<QCheckBox*>(QStringLiteral("partLocked"))->setChecked(false);
+        press(dialog, "stateRestore");
+    });
+    CHECK(s.state() == "0:0AB");
+    s.run("COFNIJ");
+    CHECK(s.state() == "0:0B");
+}
+
+TEST_CASE("Objects on locked layers are paler on the screen", "[ui][layers]") {
+    model::Document doc;
+    microcad::core::commands::UndoStack undo;
+    const auto a = doc.addLayer("A", {255, 0, 0});
+    geo::Hatch fill;
+    fill.loops.push_back(geo::Polyline::makeRectangle({0, 0}, {50, 50}));
+    doc.addEntity(fill, a);
+    std::vector<model::Entity> parts(1);
+    fill.loops.front() = geo::Polyline::makeRectangle({100, 0}, {150, 50});
+    fill.gradient = geo::HatchGradient{};
+    fill.gradient->first = fill.gradient->second = {255, 0, 0};
+    parts[0].geometry = fill;
+    parts[0].layerId = a;
+    doc.addEntity(model::Insert{model::makeBlock("W", {}, parts), {}, 1.0, 1.0, {}}, model::LayerId{1});
+    microcad::ui::CanvasWidget canvas;
+    canvas.setDocumentAndUndoStack(&doc, &undo);
+    canvas.resize(600, 300);
+    canvas.show();
+    canvas.setViewport([&] { auto v = canvas.viewport(); v.showAt({75, 25}, {300, 150}, 3.0); return v; }());
+    const auto redAt = [&](const geo::Vec2& world) {
+        const auto image = canvas.grab().toImage();
+        return image.pixelColor((canvas.worldToScreen(world) * image.devicePixelRatio()).toPoint()).red();
+    };
+    const auto isPale = [](int red) { return red > 110 && red < 190; };
+    CHECK(redAt({30, 33}) == 255);
+    CHECK(redAt({130, 33}) > 250);
+    auto locked = *doc.findLayer(a);
+    locked.locked = true;
+    doc.updateLayer(locked);
+    CHECK(isPale(redAt({30, 33})));
+    CHECK(isPale(redAt({130, 33})));
+    canvas.setLockedFaded(false);
+    CHECK(redAt({30, 33}) == 255);
 }

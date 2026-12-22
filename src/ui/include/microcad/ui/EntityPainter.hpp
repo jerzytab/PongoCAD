@@ -26,6 +26,7 @@ struct DrawStyle {
     bool onPaper{false};     ///< white lines are black
     bool monochrome{false};  ///< everything is black
     bool viewFrames{true};   ///< frames of sheet views
+    double lockedFade{0.0};  ///< how far objects on locked layers go to the background, 0-1
 };
 
 /// Draws objects of a document, on the screen or on paper.
@@ -55,6 +56,7 @@ public:
 
 private:
     [[nodiscard]] QPen entityPen(const core::model::Entity& entity) const;
+    [[nodiscard]] bool isFaded(const core::model::Entity& entity) const noexcept;
     /// Dashes of a path given in world points, only where it is visible.
     void drawDashedPath(
         QPainter& painter, std::span<const core::geometry::Vec2> points, std::span<const double> pattern, double scale

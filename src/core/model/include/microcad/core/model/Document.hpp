@@ -6,6 +6,7 @@
 #include <microcad/core/model/DrawOrder.hpp>
 #include <microcad/core/model/Entity.hpp>
 #include <microcad/core/model/Ids.hpp>
+#include <microcad/core/model/LayerState.hpp>
 #include <microcad/core/model/Layout.hpp>
 #include <microcad/core/model/Units.hpp>
 
@@ -83,6 +84,10 @@ public:
     /// Replaces the full layer table (used by undo/redo of layer edits).
     void setLayers(std::vector<Layer> newLayers, LayerId newActive);
     [[nodiscard]] std::string makeUniqueLayerName(std::string_view baseName) const;
+
+    /// Saved settings of the layers, under names that differ in more than case.
+    [[nodiscard]] const std::vector<LayerState>& layerStates() const noexcept;
+    void setLayerStates(std::vector<LayerState> states);
 
     [[nodiscard]] ColorRgb activeColor() const noexcept;
     void setActiveColor(ColorRgb color) noexcept;
@@ -254,6 +259,7 @@ private:
     std::string name_{"Rysunek1"};
     std::vector<Layer> layers_{};
     LayerId activeLayerId_{1};
+    std::vector<LayerState> layerStates_{};
     ColorRgb activeColor_{ColorRgb::fromByLayer()};
     std::vector<Linetype> linetypes_{};
     LineSettings lineSettings_{};

@@ -2,6 +2,7 @@
 // MicroCAD sees IDxfReader / IDxfWriter (see DxfFactory.hpp).
 
 #include "DxfAttributes.hpp"
+#include "DxfLayerStates.hpp"
 #include "DxfMultileaders.hpp"
 #include "DxfRegions.hpp"
 #include "DxfTables.hpp"
@@ -335,7 +336,7 @@ struct RawFile {
     std::vector<RawViewport> viewports; ///< in file order
     std::vector<RawLayout> layouts;
     std::vector<std::pair<std::string, std::string>> blockRecords; ///< handle, name
-    std::unordered_map<std::uint64_t, std::string> layers; ///< names under handles
+    std::vector<RawLayerState> layerStates;
     /// From SORTENTSTABLE objects: the handles that objects are sorted by,
     /// under their own, and the block records whose objects have them.
     std::unordered_map<std::uint64_t, std::uint64_t> sortHandles;
@@ -405,6 +406,7 @@ public:
         // Text and shapes inside complex linetypes are lost; the dashes stay.
         if (!sameName(data.name, "BYLAYER") && !sameName(data.name, "BYBLOCK")) {
             linetypes_.push_back(model::Linetype{{}, data.name, data.desc, data.path});
+            linetypeHandles_[data.handle] = data.name;
         }
     }
 
@@ -418,7 +420,7 @@ public:
         layer.lineweight = data.lWeight == DRW_LW_Conv::widthByLayer ? model::Lineweight::standard()
                                                                      : fromDxfWeight(data.lWeight);
         layerLinetypes_[data.name] = data.lineType;
-        upsertLayer(std::move(layer));
+        layerHandles_[data.handle] = upsertLayer(std::move(layer));
     }
 
     // The pictures of dimensions ("*D1") are left out: we
@@ -996,8 +998,8 @@ public:
             point(data.basePoint), data.pswidth, data.psheight, middle, data.psheight / raw.viewHeight
         };
         for (const auto handle : raw.frozenLayers) {
-            if (const auto layer = raw_.layers.find(handle); layer != raw_.layers.end()) {
-                view.frozenLayers.push_back(layerFor(layer->second));
+            if (const auto layer = layerHandles_.find(handle); layer != layerHandles_.end()) {
+                view.frozenLayers.push_back(layer->second);
             }
         }
         std::ranges::sort(view.frozenLayers, {}, &model::LayerId::value);
@@ -1088,6 +1090,7 @@ public:
             active = layers_[it->second].id;
         }
         doc.setLayers(std::move(layers), active);
+        doc.setLayerStates(layerStates(doc));
 
         makeTables();
         for (std::size_t i = 0; i < textStyles_.styles.size(); ++i) {
@@ -1186,6 +1189,38 @@ private:
     }
 
     static geo::Vec2 point(const DRW_Coord& c) { return geo::Vec2{c.x, c.y}; }
+
+    /// Once the linetypes and layers are in the drawing.
+    [[nodiscard]] std::vector<model::LayerState> layerStates(const model::Document& doc) const {
+        std::vector<model::LayerState> out;
+        for (const auto& raw : raw_.layerStates) {
+            model::LayerState state{raw.name, raw.description, doc.layers().front().id, {}};
+            if (const auto* active = doc.findLayerByName(raw.active)) {
+                state.active = active->id;
+            }
+            for (const auto& saved : raw.layers) {
+                const auto known = layerHandles_.find(saved.layer);
+                const auto* now = known != layerHandles_.end() ? doc.findLayer(known->second) : nullptr;
+                if (now == nullptr) {
+                    continue;
+                }
+                model::Layer layer = *now;
+                layer.visible = (saved.flags & 1) == 0;
+                layer.frozen = (saved.flags & 2) != 0;
+                layer.locked = (saved.flags & 4) != 0;
+                layer.color = saved.trueColor ? fromTrueColor(*saved.trueColor) : aciToRgb(saved.aci);
+                layer.lineweight = std::ranges::contains(model::kLineweights, saved.lineweight)
+                    ? model::Lineweight{saved.lineweight}
+                    : model::Lineweight::standard();
+                const auto line = linetypeHandles_.find(saved.linetype);
+                const auto* linetype = line != linetypeHandles_.end() ? doc.findLinetypeByName(line->second) : nullptr;
+                layer.linetype = linetype != nullptr ? linetype->id : model::LinetypeId::continuous();
+                state.layers.push_back(std::move(layer));
+            }
+            out.push_back(std::move(state));
+        }
+        return out;
+    }
 
     model::LayerId upsertLayer(model::Layer layer) {
         if (const auto it = layerIndex_.find(layer.name); it != layerIndex_.end()) {
@@ -1823,6 +1858,8 @@ private:
 
     std::vector<model::Layer> layers_;
     std::unordered_map<std::string, std::size_t> layerIndex_;
+    std::unordered_map<std::uint64_t, model::LayerId> layerHandles_;
+    std::unordered_map<std::uint64_t, std::string> linetypeHandles_;
     std::uint64_t nextLayerId_{2};
     std::string activeLayerName_;
     std::vector<model::Linetype> linetypes_;
@@ -1973,7 +2010,6 @@ RawFile rawFileOf(const std::string& dxf) {
         return line;
     };
     std::string_view record;
-    std::uint64_t handle = 0; // of the record
     std::string_view subclass;
     std::uint64_t sorted = 0; // the object whose place comes next
     bool inHatch = false;
@@ -1995,12 +2031,6 @@ RawFile rawFileOf(const std::string& dxf) {
             }
         } else if (code == "100") {
             subclass = value;
-        } else if (record == "LAYER") {
-            if (code == "5") {
-                handle = handleOf(value);
-            } else if (code == "2") {
-                file.layers[handle] = value;
-            }
         } else if (record == "BLOCK_RECORD") {
             if (code == "5") {
                 file.blockRecords.back().first = value;
@@ -2106,6 +2136,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     auto file = rawFileOf(content);
     file.multileaders = std::move(multileaders);
     file.regions = std::move(regions);
+    file.layerStates = layerStatesIn(content);
     return file;
 }
 
@@ -3078,6 +3109,7 @@ std::string markGroups(const Marks& marks) {
 /// - marks the outlines of regions;
 /// - ties leaders to their texts and writes the number of their points once;
 /// - adds what a VIEWPORT shows and the objects describing layouts;
+/// - adds the saved states of layers;
 /// - corrects the next free handle ($HANDSEED), which it writes as a constant;
 /// - turns packed texts into block attributes;
 /// - names the subclass of three-point angular dimensions, which it forgets;
@@ -3141,6 +3173,10 @@ void completeFile(
     std::vector<std::string> layoutRecords(layouts.size() + 1);
     std::string_view recordHandle;
     std::unordered_map<std::string_view, std::string_view> layerHandles; // by names
+    std::vector<NameAndHandle> linetypeHandles;
+    std::string_view tableName;
+    std::string_view layerTable; // its handle
+    const std::uint64_t firstStateHandle = firstLayoutHandle + (layouts.empty() ? 0 : layouts.size() + 2);
     while (at < content.size()) {
         const auto codeLine = nextLine();
         const auto valueLine = at < content.size() ? nextLine() : std::string_view{};
@@ -3186,6 +3222,19 @@ void completeFile(
             if (section == "OBJECTS" && value == "ENDSEC" && !layouts.empty()) {
                 out += layoutObjects(layouts, firstLayoutHandle, layoutRecords);
             }
+            if (section == "OBJECTS" && value == "ENDSEC") {
+                out += layerStateObjects(
+                    document, firstStateHandle, layerTable,
+                    [&](std::string_view name) {
+                        const auto known = layerHandles.find(name);
+                        return known != layerHandles.end() ? known->second : std::string_view{};
+                    },
+                    [&](std::string_view name) {
+                        const auto known = std::ranges::find_if(linetypeHandles, [&](const auto& l) { return sameName(l.first, name); });
+                        return known != linetypeHandles.end() ? known->second : std::string_view{};
+                    }
+                );
+            }
             if (value == "LWPOLYLINE" && outline < regions.size()) {
                 region = regions[outline++];
             }
@@ -3208,9 +3257,23 @@ void completeFile(
             variable = value;
         } else if (record == "SECTION" && code == "5" && variable == "$HANDSEED") {
             out += codeLine;
-            out += handleText(firstLayoutHandle + layouts.size() + 2) + '\n';
+            out += handleText(firstStateHandle + layerStateHandles(document) + 1) + '\n';
             variable = {};
             continue;
+        } else if (record == "TABLE" && code == "2") {
+            tableName = value;
+        } else if (record == "TABLE" && code == "5" && tableName == "LAYER" && !document.layerStates().empty()) {
+            layerTable = value;
+            out += codeLine;
+            out += valueLine;
+            out += "102\n{ACAD_XDICTIONARY\n360\n" + handleText(firstStateHandle) + "\n102\n}\n";
+            continue;
+        } else if (record == "LTYPE" && (code == "5" || code == "2")) {
+            if (code == "5") {
+                recordHandle = value;
+            } else {
+                linetypeHandles.emplace_back(value, recordHandle);
+            }
         } else if (record == "LAYER" && (code == "5" || code == "2")) {
             if (code == "5") {
                 recordHandle = value;

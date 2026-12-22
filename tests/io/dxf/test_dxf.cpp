@@ -6,6 +6,7 @@
 #include <microcad/io/dxf/DxfFactory.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <filesystem>
@@ -1057,5 +1058,51 @@ TEST_CASE("DXF keeps the layers frozen in a sheet view", "[io][dxf][layout]") {
             names.push_back(back.findLayer(id)->name);
         }
         CHECK(names == (read.center.x > 150 ? std::vector<std::string>{"Osie główne", "Opisy"} : std::vector<std::string>{}));
+    }
+}
+
+TEST_CASE("DXF keeps the saved states of layers", "[io][dxf][layers]") {
+    namespace model = microcad::core::model;
+    const bool withSheet = GENERATE(false, true);
+    Document doc;
+    const auto axes = doc.addLayer("Osie główne", {255, 0, 0});
+    doc.addLayer("Szara", {10, 20, 30});
+    if (withSheet) {
+        doc.setLayouts({doc.makeLayout()});
+    }
+    auto state = model::captureLayerState(doc, "Do druku", "Żółć");
+    state.active = axes;
+    for (auto& layer : state.layers) {
+        layer.locked = layer.id == axes;
+        layer.frozen = layer.name == "Szara";
+        layer.visible = layer.name != "Szara";
+        layer.lineweight = model::Lineweight{layer.id == axes ? 50 : -3};
+        layer.linetype = doc.findLinetypeByName(layer.id == axes ? "HIDDEN" : "Continuous")->id;
+    }
+    auto second = model::captureLayerState(doc, "Drugi");
+    doc.setLayerStates({state, second});
+
+    const auto path = tempPath(u8"stany.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    const auto& back = imported->document;
+    REQUIRE(back.layerStates().size() == 2);
+    const auto& read = back.layerStates().front();
+    CHECK(read.name == "Do druku");
+    CHECK(read.description == "Żółć");
+    CHECK(back.findLayer(read.active)->name == "Osie główne");
+    REQUIRE(read.layers.size() == state.layers.size());
+    for (const auto& saved : state.layers) {
+        CAPTURE(saved.name);
+        const auto it = std::ranges::find(read.layers, saved.name, &model::Layer::name);
+        REQUIRE(it != read.layers.end());
+        CHECK((it->visible == saved.visible && it->frozen == saved.frozen && it->locked == saved.locked));
+        CHECK(it->lineweight == saved.lineweight);
+        CHECK(back.findLinetype(it->linetype)->name == doc.findLinetype(saved.linetype)->name);
+        if (saved.name == "Szara" || saved.id == axes) {
+            CHECK(it->color == saved.color);
+        }
     }
 }

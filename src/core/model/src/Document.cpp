@@ -1127,6 +1127,21 @@ bool Document::removeLayer(LayerId id) {
     return true;
 }
 
+const std::vector<LayerState>& Document::layerStates() const noexcept {
+    return layerStates_;
+}
+
+void Document::setLayerStates(std::vector<LayerState> states) {
+    ++revision_;
+    layerStates_ = std::move(states);
+    // A new layer must not get the number of a deleted one that a state knows.
+    for (const auto& state : layerStates_) {
+        for (const auto& layer : state.layers) {
+            nextLayerId_ = std::max(nextLayerId_, layer.id.value + 1);
+        }
+    }
+}
+
 void Document::setLayers(std::vector<Layer> newLayers, LayerId newActive) {
     ++revision_;
     if (newLayers.empty()) {

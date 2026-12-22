@@ -1509,6 +1509,37 @@ Result<void> readLayouts(const QJsonObject& root, model::Document& document) {
     return {};
 }
 
+/// Older files have none. Layers deleted since are left out.
+Result<void> readLayerStates(const QJsonObject& root, model::Document& document) {
+    std::vector<model::LayerState> states;
+    const auto list = root.value(QLatin1String{"layer_states"}).toArray();
+    for (qsizetype i = 0; i < list.size(); ++i) {
+        const auto where = QStringLiteral("layer_states[%1]").arg(i);
+        const auto object = list[i].toObject();
+        model::LayerState state;
+        state.name = object.value(QLatin1String{"name"}).toString().toStdString();
+        state.description = object.value(QLatin1String{"description"}).toString().toStdString();
+        if (state.name.empty() || std::ranges::contains(states, state.name, &model::LayerState::name)) {
+            return fail(QStringLiteral("%1: stan warstw musi mieć własną nazwę").arg(where));
+        }
+        auto active = id(object, "active_layer", where);
+        auto layers = array(object, "layers");
+        if (!active) return std::unexpected{active.error()};
+        if (!layers) return std::unexpected{layers.error()};
+        state.active = model::LayerId{*active};
+        for (qsizetype j = 0; j < layers->size(); ++j) {
+            auto layer = readLayer((*layers)[j].toObject(), document, QStringLiteral("%1.layers[%2]").arg(where).arg(j));
+            if (!layer) return std::unexpected{layer.error()};
+            if (document.findLayer(layer->id) != nullptr) {
+                state.layers.push_back(std::move(*layer));
+            }
+        }
+        states.push_back(std::move(state));
+    }
+    document.setLayerStates(std::move(states));
+    return {};
+}
+
 Result<model::Document> readDocument(const QJsonObject& root) {
     if (root.value(QStringLiteral("format")).toString() != qstr(kFormatName)) {
         return fail(QStringLiteral("To nie jest rysunek MicroCAD"));
@@ -1610,6 +1641,9 @@ Result<model::Document> readDocument(const QJsonObject& root) {
 
     document.setName(root.value(QStringLiteral("name")).toString().toStdString());
     document.setLayers(std::move(layers), model::LayerId{*activeLayer});
+    if (auto states = readLayerStates(root, document); !states) {
+        return std::unexpected{states.error()};
+    }
     if (auto layouts = readLayouts(root, document); !layouts) {
         return std::unexpected{layouts.error()};
     }
@@ -1675,6 +1709,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     look(document.entities());
     for (const auto& block : document.blocks()) {
         look(block->entities);
+    }
+    if (!document.layerStates().empty()) {
+        needed = std::max(needed, 21U);
     }
     if (document.units() != model::DrawingUnits{}) {
         needed = std::max(needed, 18U);
@@ -1748,6 +1785,22 @@ std::string serialize(const model::Document& document) {
         {"layouts", layouts},
         {"entities", entities},
     };
+    if (!document.layerStates().empty()) {
+        QJsonArray states;
+        for (const auto& state : document.layerStates()) {
+            QJsonArray saved;
+            for (const auto& layer : state.layers) {
+                saved.append(layerObject(document, layer));
+            }
+            states.append(QJsonObject{
+                {"name", qstr(state.name)},
+                {"description", qstr(state.description)},
+                {"active_layer", idValue(state.active.value)},
+                {"layers", saved},
+            });
+        }
+        root.insert("layer_states", states);
+    }
     if (const auto& units = document.units(); units != model::DrawingUnits{}) {
         root.insert("units", QJsonObject{
             {"length", static_cast<int>(units.length)},

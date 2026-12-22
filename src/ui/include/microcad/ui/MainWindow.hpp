@@ -191,6 +191,7 @@ private:
     void bindCommand(QAbstractButton* button, const QString& commandName);
     void openLayerManager();
     void openLayerWalk();
+    void openLayerStates();
     void openQuickSelect();
     void togglePropertiesPanel();
     /// Shows the current selection in WŁAŚCIWOŚCI on the next event-loop turn

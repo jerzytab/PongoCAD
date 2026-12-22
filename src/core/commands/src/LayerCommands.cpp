@@ -52,6 +52,11 @@ model::LayerId freeLayerId(const model::Document& document) {
             }
         }
     }
+    for (const auto& state : document.layerStates()) {
+        for (const auto& layer : state.layers) {
+            last = std::max(last, layer.id.value);
+        }
+    }
     return model::LayerId{last + 1};
 }
 

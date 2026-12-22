@@ -9,7 +9,7 @@
 namespace microcad::core::commands {
 
 /// A number for a new layer that nothing in the drawing remembers, not even
-/// a sheet view in which a deleted layer was frozen.
+/// a sheet view in which a deleted layer was frozen or a saved state.
 [[nodiscard]] model::LayerId freeLayerId(const model::Document& document);
 
 /// Moves everything on the layers `from`, also inside blocks, to `into` and

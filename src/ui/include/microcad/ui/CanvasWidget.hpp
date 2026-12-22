@@ -73,6 +73,9 @@ public:
     /// LWDISPLAY: draw objects with their lineweights.
     [[nodiscard]] bool areLineweightsShown() const noexcept;
     void setLineweightsShown(bool shown);
+    /// Objects on locked layers are drawn paler.
+    [[nodiscard]] bool isLockedFaded() const noexcept { return lockedFaded_; }
+    void setLockedFaded(bool faded);
 
     [[nodiscard]] bool isOrthoEnabled() const noexcept;
     void setOrthoEnabled(bool enabled);
@@ -254,6 +257,7 @@ private:
     Viewport viewport_{};
     bool gridVisible_{true};
     bool lineweightsShown_{true};
+    bool lockedFaded_{true};
     bool orthoEnabled_{false};
     core::model::SpaceId space_{};
     std::unordered_map<std::uint64_t, Viewport> otherViews_{}; ///< of the spaces not shown now
@@ -285,6 +289,7 @@ private:
         bool gridVisible{true};
         bool gripsShown{false};
         bool lineweightsShown{true};
+        bool lockedFaded{true};
         std::uint64_t space{0};
         std::uint64_t activeViewRevision{0};
         std::uint64_t walkRevision{0};

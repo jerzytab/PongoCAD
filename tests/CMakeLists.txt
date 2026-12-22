@@ -22,6 +22,7 @@ add_executable(microcad_tests
     core/model/test_units.cpp
     core/model/test_draw_order.cpp
     core/model/test_blocks.cpp
+    core/model/test_layer_states.cpp
     core/model/test_layouts.cpp
     core/model/test_document.cpp
     core/model/test_edit_geometry.cpp

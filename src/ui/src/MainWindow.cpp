@@ -7,6 +7,7 @@
 #include <microcad/ui/CommandLineDock.hpp>
 #include <microcad/ui/LayerCombo.hpp>
 #include <microcad/ui/LayerManagerDialog.hpp>
+#include <microcad/ui/LayerStateDialog.hpp>
 #include <microcad/ui/LayerWalkDialog.hpp>
 #include <microcad/ui/DimensionStyleDialog.hpp>
 #include <microcad/ui/GradientDialog.hpp>
@@ -1335,6 +1336,14 @@ void MainWindow::registerCommandHandlers() {
     on("KOPIUJNAWARSTWĘ", tool(ActiveDrawTool::CopyToLayer));
     on("IZOLUJWRZUTNI", tool(ActiveDrawTool::LayerIsolateInView));
     on("SPACERWARSTW", [this] { openLayerWalk(); });
+    on("STANWARSTW", [this] { openLayerStates(); });
+    on("PRZYGASZANIE", [this] {
+        canvasWidget_->setLockedFaded(!canvasWidget_->isLockedFaded());
+        appendHistory(
+            canvasWidget_->isLockedFaded() ? QStringLiteral("PRZYGASZANIE Obiekty na zablokowanych warstwach: PRZYGASZONE")
+                                           : QStringLiteral("PRZYGASZANIE Obiekty na zablokowanych warstwach: ZWYKŁE")
+        );
+    });
     on("WŁAŚCIWOŚCI", [this] { togglePropertiesPanel(); });
     on("JEDN", [this] { openUnitsDialog(); });
     on("RODZAJLINII", [this] { openLinetypeDialog(false); });
@@ -1471,6 +1480,32 @@ void MainWindow::refreshPropertiesPanel() {
         const auto selection = canvasWidget_->selectedEntityIds();
         propertiesPanel_->showSheet(document_, tools::describeSelection(document_, selection));
     }, Qt::QueuedConnection);
+}
+
+void MainWindow::openLayerStates() {
+    if (blockEdit_) {
+        appendHistory(QStringLiteral("STANWARSTW Najpierw zamknij edycję bloku: stany warstw ma cały rysunek."));
+        return;
+    }
+    LayerStateDialog dialog{document_, this};
+    dialog.exec();
+    auto change = std::make_unique<core::commands::CompositeCommand>("STANWARSTW");
+    if (dialog.states() != document_.layerStates()) {
+        change->add(std::make_unique<core::commands::SetLayerStatesCommand>(dialog.states()));
+    }
+    if (const auto& state = dialog.toRestore()) {
+        const auto active = document_.activeLayerId();
+        auto table = core::model::layersOfState(document_, *state, dialog.parts());
+        if (table.active != active || table.layers != document_.layers()) {
+            change->add(std::make_unique<core::commands::SetLayersCommand>(
+                document_.layers(), active, std::move(table.layers), table.active, "STANWARSTW"
+            ));
+        }
+        appendHistory(QStringLiteral("STANWARSTW Przywrócono stan „%1”.").arg(QString::fromStdString(state->name)));
+    }
+    if (!change->empty()) {
+        undoStack_.executeAndPush(std::move(change), document_);
+    }
 }
 
 void MainWindow::openLayerWalk() {

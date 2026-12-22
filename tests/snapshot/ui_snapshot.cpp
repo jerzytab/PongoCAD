@@ -8,6 +8,7 @@
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/LayerCombo.hpp>
+#include <microcad/ui/LayerStateDialog.hpp>
 #include <microcad/ui/LayerWalkDialog.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
@@ -1131,6 +1132,23 @@ int main(int argc, char* argv[]) {
         settle();
         okLayers = walk.grab().save(out.filePath(QStringLiteral("layer_walk.png"))) && okLayers;
         view.walkLayers(std::nullopt);
+        auto lockedAxes = *doc.findLayer(axes);
+        lockedAxes.locked = true;
+        lockedAxes.visible = true;
+        lockedAxes.frozen = false;
+        doc.updateLayer(lockedAxes);
+        view.syncWithDocument();
+        settle();
+        okLayers = view.grab().save(out.filePath(QStringLiteral("layer_locked.png"))) && okLayers;
+        auto plain = microcad::core::model::captureLayerState(doc, "Tylko ściany", "Bez osi i drzwi");
+        for (auto& layer : plain.layers) {
+            layer.visible = layer.id == walls;
+        }
+        doc.setLayerStates({microcad::core::model::captureLayerState(doc, "Do wydruku", "Wszystkie warstwy"), plain});
+        microcad::ui::LayerStateDialog states{doc};
+        states.show();
+        settle();
+        okLayers = states.grab().save(out.filePath(QStringLiteral("layer_states.png"))) && okLayers;
 
         microcad::ui::MainWindow window;
         QMenu* menu = nullptr;

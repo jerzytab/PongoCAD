@@ -132,6 +132,8 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"KOPIUJNAWARSTWĘ", CadIconId::LayerCopyObjects},
         {"IZOLUJWRZUTNI", CadIconId::LayerVpFreeze},
         {"SPACERWARSTW", CadIconId::LayerWalk},
+        {"STANWARSTW", CadIconId::LayerStateMgr},
+        {"PRZYGASZANIE", CadIconId::LayerLock},
         {"WŁAŚCIWOŚCI", CadIconId::PropertiesPalette},
         {"DOPASUJ", CadIconId::MatchProperties},
         {"WYTNIJ", CadIconId::Cut},
@@ -203,6 +205,11 @@ bool CanvasWidget::areLineweightsShown() const noexcept {
 
 void CanvasWidget::setLineweightsShown(bool shown) {
     lineweightsShown_ = shown;
+    update();
+}
+
+void CanvasWidget::setLockedFaded(bool faded) {
+    lockedFaded_ = faded;
     update();
 }
 

@@ -6,6 +6,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/DocumentFile.hpp
     include/microcad/ui/LayerCombo.hpp
     include/microcad/ui/LayerManagerDialog.hpp
+    include/microcad/ui/LayerStateDialog.hpp
     include/microcad/ui/LayerWalkDialog.hpp
     include/microcad/ui/DimensionStyleDialog.hpp
     include/microcad/ui/TextStyleDialog.hpp
@@ -40,6 +41,7 @@ add_library(microcad_ui STATIC
     src/LayerIcons.cpp
     src/LayerIcons.hpp
     src/LayerManagerDialog.cpp
+    src/LayerStateDialog.cpp
     src/LayerWalkDialog.cpp
     src/DimensionStyleDialog.cpp
     src/TextStyleDialog.cpp

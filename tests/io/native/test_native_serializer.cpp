@@ -350,3 +350,28 @@ TEST_CASE("Native format keeps the layers frozen in a sheet view", "[io][native]
     CHECK(std::get<model::SheetView>(loaded->findEntity(id)->geometry).frozenLayers == std::vector{a});
     CHECK_FALSE(native::deserialize(replaceFirst(bytes, "777", "-7")).has_value());
 }
+
+TEST_CASE("Saved states of layers are kept", "[io][native][layers]") {
+    namespace model = microcad::core::model;
+    model::Document doc;
+    const auto a = doc.addLayer("A", {255, 0, 0});
+    CHECK_FALSE(native::serialize(doc).contains("layer_states"));
+    auto state = model::captureLayerState(doc, "Żółty", "opis");
+    state.active = a;
+    state.layers.front().frozen = true;
+    auto other = state;
+    other.name = "Drugi";
+    doc.setLayerStates({state, other});
+    const auto bytes = native::serialize(doc);
+    CHECK(bytes.contains("\"schema_version\": 21"));
+    const auto loaded = native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->layerStates() == doc.layerStates());
+    CHECK_FALSE(native::deserialize(replaceFirst(bytes, "Drugi", "Żółty")).has_value());
+
+    state.layers.back().id = model::LayerId{777}; // deleted since
+    doc.setLayerStates({state});
+    const auto without = native::deserialize(native::serialize(doc));
+    REQUIRE(without.has_value());
+    CHECK(without->layerStates().front().layers.size() == state.layers.size() - 1);
+}

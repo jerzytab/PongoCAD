@@ -6,6 +6,7 @@ add_library(microcad_core_model STATIC
     src/EditGeometry.cpp
     src/HatchBoundary.cpp
     src/LayerHistory.cpp
+    src/LayerState.cpp
     src/Layout.cpp
     src/Measure.cpp
     src/Names.hpp
