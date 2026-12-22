@@ -29,7 +29,7 @@ Szczegółowa specyfikacja i roadmapa znajdują się w pliku [docs/PLAN.md](docs
 ### Wymagania
 - Kompilator wspierający **C++23** (GCC 13+, Clang 17+, MSVC 19.38+)
 - **CMake 3.25+**
-- **Qt 6** (`Core`, `Gui`, `Widgets`, `PrintSupport`, `Svg`)
+- **Qt 6** (`Core`, `Gui`, `Network`, `Widgets`, `PrintSupport`, `Svg`)
 - **Catch2 v3** (pobierane automatycznie przez `FetchContent` lub z `vcpkg`)
 
 ### Szybki start w CLion

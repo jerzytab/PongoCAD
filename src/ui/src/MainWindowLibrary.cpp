@@ -5,6 +5,8 @@
 #include <microcad/ui/LibraryPanel.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/MakePackageDialog.hpp>
+#include <microcad/ui/MarketClient.hpp>
+#include <microcad/ui/MarketplaceDialog.hpp>
 
 #include <microcad/core/commands/Paste.hpp>
 
@@ -52,6 +54,7 @@ void MainWindow::setupLibrary() {
     connect(libraryPanel_, &LibraryPanel::addClicked, this, [this] {
         addPackages(QFileDialog::getOpenFileNames(this, QStringLiteral("Dodaj paczkę"), startFolder(), kFilter));
     });
+    connect(libraryPanel_, &LibraryPanel::marketClicked, this, &MainWindow::openMarketplace);
     connect(libraryPanel_, &LibraryPanel::removeClicked, this, [this](const auto& chosen) {
         QMessageBox box{
             QMessageBox::Question, QStringLiteral("Biblioteka"),
@@ -81,14 +84,18 @@ void MainWindow::toggleLibrary() {
     }
 }
 
-void MainWindow::showLibrary() {
-    if (!libraryLoaded_) {
-        libraryLoaded_ = true;
-        for (const auto& trouble : library_->load()) {
-            appendHistory(QStringLiteral("BIBLIOTEKA %1").arg(QString::fromStdString(trouble)));
-        }
-        refreshLibrary();
+void MainWindow::loadLibrary() {
+    if (std::exchange(libraryLoaded_, true)) {
+        return;
     }
+    for (const auto& trouble : library_->load()) {
+        appendHistory(QStringLiteral("BIBLIOTEKA %1").arg(QString::fromStdString(trouble)));
+    }
+    refreshLibrary();
+}
+
+void MainWindow::showLibrary() {
+    loadLibrary();
     const bool first = !std::exchange(libraryWasShown_, true);
     libraryPanel_->show();
     libraryPanel_->raise();
@@ -118,30 +125,40 @@ void MainWindow::addPackages(const QStringList& paths) {
             refuse(loaded.error());
             continue;
         }
-        if (!libraryLoaded_) {
-            libraryLoaded_ = true;
-            (void)library_->load();
-        }
-        const auto before = library_->find(loaded->id);
-        const QString name = QString::fromStdString(loaded->name);
-        const QString version = QString::fromStdString(loaded->version);
-        last = loaded->id;
-        if (const auto installed = library_->install(std::move(*loaded)); !installed) {
+        const auto id = loaded->id;
+        const auto installed = installPackage(std::move(*loaded));
+        if (!installed) {
             refuse(installed.error());
             continue;
         }
-        added.append(
-            before ? QStringLiteral("Paczka „%1”: wersja %2 zastąpiła %3.").arg(name, version, QString::fromStdString(before->version))
-                   : QStringLiteral("Dodano paczkę „%1” %2.").arg(name, version)
-        );
-        QStringList scripts;
-        for (const auto& file : library_->scriptFiles(last)) {
-            scripts.append(toQString(file));
-        }
-        if (!scripts.isEmpty()) {
-            loadScripts(scripts, QStringLiteral("Skrypt pochodzi z paczki „%1”.").arg(name));
-        }
+        last = id;
+        added.append(*installed);
     }
+    showAdded(std::move(added), last);
+}
+
+std::expected<QString, package::PackageError> MainWindow::installPackage(package::Package package) {
+    loadLibrary();
+    const auto id = package.id;
+    const auto before = library_->find(id);
+    const QString name = QString::fromStdString(package.name);
+    const QString version = QString::fromStdString(package.version);
+    if (const auto installed = library_->install(std::move(package)); !installed) {
+        return std::unexpected{installed.error()};
+    }
+    QStringList scripts;
+    for (const auto& file : library_->scriptFiles(id)) {
+        scripts.append(toQString(file));
+    }
+    if (!scripts.isEmpty()) {
+        loadScripts(scripts, QStringLiteral("Skrypt pochodzi z paczki „%1”.").arg(name));
+    }
+    return before
+        ? QStringLiteral("Paczka „%1”: wersja %2 zastąpiła %3.").arg(name, version, QString::fromStdString(before->version))
+        : QStringLiteral("Dodano paczkę „%1” %2.").arg(name, version);
+}
+
+void MainWindow::showAdded(QStringList added, const std::string& last) {
     if (added.isEmpty()) {
         return;
     }
@@ -157,6 +174,28 @@ void MainWindow::addPackages(const QStringList& paths) {
         added.append(QStringLiteral("Symbole znajdziesz w panelu Biblioteka po otwarciu rysunku."));
         QMessageBox::information(this, QStringLiteral("Biblioteka"), added.join(u'\n'));
     }
+}
+
+void MainWindow::openMarketplace() {
+    loadLibrary();
+    QStringList added;
+    std::string last;
+    MarketplaceDialog dialog{
+        MarketClient::address(), [this](const std::string& id) { return library_->find(id); },
+        [&](package::Package package) -> std::expected<void, package::PackageError> {
+            const auto id = package.id;
+            const auto installed = installPackage(std::move(package));
+            if (!installed) {
+                return std::unexpected{installed.error()};
+            }
+            last = id;
+            added.append(*installed);
+            return {};
+        },
+        this
+    };
+    dialog.exec();
+    showAdded(std::move(added), last);
 }
 
 void MainWindow::insertSymbol(const package::Package& from, core::model::EntityId symbol) {

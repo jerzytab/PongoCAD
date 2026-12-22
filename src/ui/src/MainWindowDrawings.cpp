@@ -421,7 +421,8 @@ bool MainWindow::isCommandUsable(const QString& commandName) const {
         return true;
     }
     const auto* info = tools::findCommand(tools::standardCommands(), commandName.trimmed().toUpper().toStdString());
-    return info != nullptr && (info->name == "NOWY" || info->name == "OTWÓRZ" || info->name == "O_PROGRAMIE" || info->name == "SKRYPT");
+    return info != nullptr && (info->name == "NOWY" || info->name == "OTWÓRZ" || info->name == "O_PROGRAMIE" || info->name == "SKRYPT"
+                               || info->name == "MARKETPLACE");
 }
 
 } // namespace microcad::ui

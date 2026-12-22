@@ -258,6 +258,12 @@ private:
     void refreshLibrary();
     void insertSymbol(const io::package::Package& from, core::model::EntityId symbol);
     void makePackage();
+    void openMarketplace();
+    void loadLibrary(); ///< unless done already
+    /// Tells in one line what was done. Its scripts are offered at once.
+    [[nodiscard]] std::expected<QString, io::package::PackageError> installPackage(io::package::Package package);
+    /// Shows the package added last and tells about all of them.
+    void showAdded(QStringList lines, const std::string& last);
 
     /// Maps canonical command names (tools::standardCommands) to actions.
     void registerCommandHandlers();

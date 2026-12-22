@@ -79,6 +79,11 @@ LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{QStringLiteral("Biblio
     map->addRow(QStringLiteral("Jednostka rysunku to"), unit_);
     layout->addWidget(mapRow_);
 
+    auto* market = new QPushButton{QStringLiteral("Marketplace..."), body};
+    market->setObjectName(QStringLiteral("libraryMarket"));
+    market->setToolTip(QStringLiteral("Pobierz gotowe paczki z internetu"));
+    layout->addWidget(market);
+    connect(market, &QPushButton::clicked, this, &LibraryPanel::marketClicked);
     auto* buttons = new QHBoxLayout;
     auto* add = new QPushButton{QStringLiteral("Dodaj paczkę..."), body};
     add->setObjectName(QStringLiteral("libraryAdd"));
@@ -176,7 +181,7 @@ void LibraryPanel::refresh() {
         return package->mapSigns && (!chosen || package == chosen);
     }));
     if (packages_.empty()) {
-        details_->setText(QStringLiteral("Nie ma jeszcze żadnej paczki. Przeciągnij plik .mcpack na okno albo naciśnij „Dodaj paczkę”."));
+        details_->setText(QStringLiteral("Nie ma jeszcze żadnej paczki. Pobierz ją z Marketplace albo przeciągnij plik .mcpack na okno."));
     } else if (!words.isEmpty() && shown == 0) {
         details_->setText(QStringLiteral("Nic nie pasuje do szukanego tekstu."));
     } else if (chosen) {

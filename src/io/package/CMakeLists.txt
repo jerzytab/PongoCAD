@@ -1,4 +1,5 @@
 add_library(microcad_io_package STATIC
+    src/Marketplace.cpp
     src/Package.cpp
     src/PackageLibrary.cpp
 )

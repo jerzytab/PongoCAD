@@ -888,6 +888,7 @@ void MainWindow::setupMenuBar() {
     auto* menuWstaw = mb->addMenu(QStringLiteral("W&staw"));
     addMenuItem(menuWstaw, QStringLiteral("&Blok..."), QStringLiteral("WSTAW"), CadIconId::DrawInsertBlock);
     addMenuItem(menuWstaw, QStringLiteral("Z b&iblioteki"), QStringLiteral("BIBLIOTEKA"), CadIconId::Library);
+    addMenuItem(menuWstaw, QStringLiteral("&Marketplace..."), QStringLiteral("MARKETPLACE"), CadIconId::Marketplace);
     addMenuItem(menuWstaw, QStringLiteral("Od&niesienie do pliku DWG..."), QStringLiteral("XDOŁĄCZ"), CadIconId::DwgRef);
     addMenuItem(menuWstaw, QStringLiteral("Podkładanie DW&F..."), QStringLiteral("DOŁĄCZDWF"), CadIconId::DwfUnderlay);
     addMenuItem(menuWstaw, QStringLiteral("Podkładanie D&GN..."), QStringLiteral("DOŁĄCZDGN"), CadIconId::DgnUnderlay);

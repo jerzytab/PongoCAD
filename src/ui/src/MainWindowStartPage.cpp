@@ -92,6 +92,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     };
     addSideButton(QStringLiteral("Otwórz..."), CadIconId::OpenFile, QStringLiteral("OTWÓRZ"), QStringLiteral("Ctrl+O · pliki .mcad i .dxf"));
     addSideButton(QStringLiteral("Nowy rysunek"), CadIconId::NewFile, QStringLiteral("NOWY"), QStringLiteral("Ctrl+N"));
+    addSideButton(QStringLiteral("Marketplace..."), CadIconId::Marketplace, QStringLiteral("MARKETPLACE"), QStringLiteral("paczki symboli i skryptów"));
     sideLayout->addStretch();
 
     auto* hint = new QLabel{

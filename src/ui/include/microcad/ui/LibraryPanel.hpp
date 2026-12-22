@@ -46,6 +46,7 @@ signals:
     void symbolChosen(const microcad::ui::LibraryPanel::PackagePtr& package, qulonglong symbol);
     void placementChanged();
     void addClicked();
+    void marketClicked();
     void removeClicked(const microcad::ui::LibraryPanel::PackagePtr& package);
 
 private:

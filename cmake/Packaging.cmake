@@ -25,8 +25,8 @@ qt_deploy_runtime_dependencies(
     PLUGINS_DIR .
     NO_TRANSLATIONS
     NO_COMPILER_RUNTIME
-    DEPLOY_TOOL_OPTIONS --no-system-d3d-compiler --no-opengl-sw --no-network
-        --skip-plugin-types generic,networkinformation,tls
+    DEPLOY_TOOL_OPTIONS --no-system-d3d-compiler --no-opengl-sw
+        --skip-plugin-types generic,networkinformation
 )
 ")
     install(SCRIPT "${_deploy_script}" COMPONENT ${_component})

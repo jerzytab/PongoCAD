@@ -97,6 +97,7 @@ if(TARGET MicroCAD::ui)
         ui/test_clipboard_ui.cpp
         ui/test_layout_ui.cpp
         ui/test_library_ui.cpp
+        ui/test_marketplace_ui.cpp
         ui/test_hatch_ui.cpp
         ui/test_document_file.cpp
         ui/test_honest_ui.cpp
@@ -106,6 +107,7 @@ if(TARGET MicroCAD::ui)
     target_link_libraries(microcad_ui_tests
         PRIVATE
             MicroCAD::ui
+            Qt6::Network
             Catch2::Catch2
             microcad_warnings
             microcad_sanitizers
@@ -197,6 +199,7 @@ if(TARGET MicroCAD::io_native)
         io/dxf/test_dxf_text.cpp
         io/dxf/test_dxf_regions.cpp
         io/package/test_package.cpp
+        io/package/test_marketplace.cpp
     )
     target_compile_definitions(microcad_io_tests PRIVATE
         MICROCAD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/io/dxf/data"

@@ -23,7 +23,6 @@ namespace {
 
 constexpr std::size_t kLongestId = 64;
 constexpr qsizetype kLongestText = 4000;
-constexpr qint64 kLargestFile = 64 * 1024 * 1024;
 constexpr qsizetype kMostScripts = 100;
 
 std::unexpected<PackageError> fail(const QString& message) {

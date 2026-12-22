@@ -1318,6 +1318,7 @@ void MainWindow::registerCommandHandlers() {
     on("WŁAŚCIWOŚCI", [this] { togglePropertiesPanel(); });
     on("BIBLIOTEKA", [this] { toggleLibrary(); });
     on("PACZKA", [this] { makePackage(); });
+    on("MARKETPLACE", [this] { openMarketplace(); });
     on("JEDN", [this] { openUnitsDialog(); });
     on("RODZAJLINII", [this] { openLinetypeDialog(false); });
     on("SKALARL", [this] { openLinetypeDialog(true); });

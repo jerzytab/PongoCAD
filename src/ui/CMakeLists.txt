@@ -8,6 +8,8 @@ add_library(microcad_ui STATIC
     include/microcad/ui/LayerCombo.hpp
     include/microcad/ui/LibraryPanel.hpp
     include/microcad/ui/MakePackageDialog.hpp
+    include/microcad/ui/MarketClient.hpp
+    include/microcad/ui/MarketplaceDialog.hpp
     include/microcad/ui/LayerManagerDialog.hpp
     include/microcad/ui/LayerStateDialog.hpp
     include/microcad/ui/LayerWalkDialog.hpp
@@ -47,6 +49,8 @@ add_library(microcad_ui STATIC
     src/LayerIcons.cpp
     src/LibraryPanel.cpp
     src/MakePackageDialog.cpp
+    src/MarketClient.cpp
+    src/MarketplaceDialog.cpp
     src/LayerIcons.hpp
     src/LayerManagerDialog.cpp
     src/LayerStateDialog.cpp
@@ -123,6 +127,7 @@ target_link_libraries(microcad_ui
         Qt6::PrintSupport
         Qt6::Svg
     PRIVATE
+        Qt6::Network
         microcad_warnings
         microcad_sanitizers
 )

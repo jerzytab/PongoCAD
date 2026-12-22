@@ -2,6 +2,7 @@
 
 #include <microcad/core/model/Document.hpp>
 
+#include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <optional>
@@ -15,6 +16,7 @@ namespace microcad::io::package {
 inline constexpr int kFormatVersion = 1;
 inline constexpr std::string_view kFormatName = "microcad-package";
 inline constexpr std::string_view kFileExtension = ".mcpack";
+inline constexpr std::int64_t kLargestFile = 64 * 1024 * 1024;
 
 struct PackageError {
     std::string message;

@@ -229,6 +229,7 @@ enum class CadIconId {
     DrawInsertBlock,
     DrawMakeBlock,
     Library,
+    Marketplace,
     DrawPoint,
     DrawHatch,
     DrawGradient,
