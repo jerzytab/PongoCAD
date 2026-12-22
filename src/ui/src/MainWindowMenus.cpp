@@ -380,6 +380,13 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
         return act;
     };
 
+    if (const auto selection = canvasWidget_->selectedEntityIds(); selection.size() == 1) {
+        const auto* entity = document_.findEntity(selection.front());
+        if (entity != nullptr && std::holds_alternative<core::model::Insert>(entity->geometry)) {
+            addItem(QStringLiteral("Edytuj &blok"), QStringLiteral("EDYTORBLOKU"), CadIconId::BlockEditor);
+            menu.addSeparator();
+        }
+    }
     addItem(QStringLiteral("&Powtórz %1").arg(lastCommand_), lastCommand_);
 
     auto* recentSub = menu.addMenu(QStringLiteral("&Ostatnie wprowadzenia"));
@@ -1077,6 +1084,8 @@ void MainWindow::setupMenuBar() {
 
     auto* blokSub = menuRysuj->addMenu(QStringLiteral("&Blok"));
     addMenuItem(blokSub, QStringLiteral("&Utwórz..."), QStringLiteral("BLOK"), CadIconId::DrawMakeBlock);
+    addMenuItem(blokSub, QStringLiteral("&Edytuj zawartość"), QStringLiteral("EDYTORBLOKU"), CadIconId::BlockEditor);
+    addMenuItem(blokSub, QStringLiteral("&Zarządzaj blokami..."), QStringLiteral("BLOKI"), CadIconId::DrawInsertBlock);
     addMenuItem(blokSub, QStringLiteral("&Baza"), QStringLiteral("BAZA"));
     addMenuItem(blokSub, QStringLiteral("&Definiuj atrybuty..."), QStringLiteral("DEFATR"));
 

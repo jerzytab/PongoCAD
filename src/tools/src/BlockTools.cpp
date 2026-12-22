@@ -53,8 +53,7 @@ public:
             Tool::finish(host);
             return;
         }
-        // What DXF does not allow in a name; "*" starts those programs make up.
-        if (name_.find_first_of("<>/\\\":;?*|,=`") != std::string::npos) {
+        if (!model::isValidBlockName(name_)) {
             host.prompt("BLOK Nazwa nie może zawierać znaków < > / \\ \" : ; ? * | , = `");
             askName(host);
             return;

@@ -28,6 +28,9 @@ struct BlockDefinition {
 
 using BlockPtr = std::shared_ptr<const BlockDefinition>;
 
+/// Names DXF can hold. "*" starts those programs make up.
+[[nodiscard]] bool isValidBlockName(std::string_view name) noexcept;
+
 [[nodiscard]] BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Entity> entities);
 
 /// Whether `block` has the named one inside, at any depth.

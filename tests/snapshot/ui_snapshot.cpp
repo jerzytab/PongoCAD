@@ -4,7 +4,9 @@
 // icons_x4.png (every icon at 16 px, magnified 4x).
 
 #include <microcad/ui/AboutDialog.hpp>
+#include <microcad/ui/BlockManagerDialog.hpp>
 #include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
@@ -29,6 +31,7 @@
 #include <QToolButton>
 #include <QApplication>
 #include <QDir>
+#include <QFile>
 #include <QFont>
 #include <QPainter>
 #include <QPixmap>
@@ -111,6 +114,7 @@ QPixmap iconSheetZoomed() {
 
 int main(int argc, char* argv[]) {
     QApplication app{argc, argv};
+    QApplication::setOrganizationName(QStringLiteral("MicroCAD-tests")); // not the settings of the user
     microcad::ui::Theme::apply(app);
     const QDir out{argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral(".")};
     QDir{}.mkpath(out.absolutePath());
@@ -634,8 +638,34 @@ int main(int argc, char* argv[]) {
     }
     std::printf("change tools: %s\n", okChange ? "ok" : "FAILED");
 
+    // The block manager and a block opened in the main window.
+    bool okEditor = true;
+    {
+        microcad::ui::BlockManagerDialog manager{
+            blockDoc,
+            [&](const model::BlockPtr& block, const QSize& size) { return plan.blockPreview(block, size, 1.0); },
+            [](std::unique_ptr<microcad::core::commands::Command>) {}
+        };
+        manager.show();
+        settle();
+        okEditor = manager.grab().save(out.filePath(QStringLiteral("block_manager.png")));
+
+        const QString file = out.filePath(QStringLiteral("block_editor.mcad"));
+        okEditor = microcad::ui::saveDrawing(blockDoc, microcad::ui::toPath(file)).has_value() && okEditor;
+        microcad::ui::MainWindow window;
+        window.resize(1280, 800);
+        window.show();
+        okEditor = window.openDrawingFile(file) && okEditor;
+        auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
+        emit canvas->blockEditRequested(QString::fromStdString(blockDoc.blocks().front()->name));
+        settle();
+        okEditor = window.grab().save(out.filePath(QStringLiteral("block_editor.png"))) && okEditor;
+        QFile::remove(file);
+    }
+    std::printf("block editor: %s\n", okEditor ? "ok" : "FAILED");
+
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks && okLayouts && okChange ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okEditor ? 0 : 1;
 }

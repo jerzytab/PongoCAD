@@ -153,6 +153,7 @@ MainWindow::MainWindow(QWidget* parent)
     registerCommandHandlers();
     registerFileCommands();
     registerLayoutCommands();
+    registerBlockCommands();
 
     setupTopToolbarsRow1();
     addToolBarBreak(Qt::TopToolBarArea);
@@ -740,6 +741,10 @@ void MainWindow::setupCentralWorkspace() {
         }
     );
 
+    connect(canvasWidget_, &CanvasWidget::blockEditRequested, this, [this](const QString& name) {
+        editBlock(name.toStdString());
+    });
+
     auto* vScroll = new QScrollBar{Qt::Vertical, drawingPageWidget_};
     vScroll->setRange(-2000, 2000);
     vScroll->setValue(0);
@@ -767,11 +772,12 @@ void MainWindow::setupCentralWorkspace() {
     auto* cornerBox = new QWidget{drawingPageWidget_};
     cornerBox->setStyleSheet(QStringLiteral("background-color: #2b2d30;"));
 
-    grid->addWidget(canvasWidget_, 0, 0);
-    grid->addWidget(vScroll, 0, 1);
-    grid->addWidget(hScroll, 1, 0);
-    grid->addWidget(cornerBox, 1, 1);
-    grid->setRowStretch(0, 1);
+    grid->addWidget(createBlockEditBar(drawingPageWidget_), 0, 0, 1, 2);
+    grid->addWidget(canvasWidget_, 1, 0);
+    grid->addWidget(vScroll, 1, 1);
+    grid->addWidget(hScroll, 2, 0);
+    grid->addWidget(cornerBox, 2, 1);
+    grid->setRowStretch(1, 1);
     grid->setColumnStretch(0, 1);
 
     centralStack_->addWidget(startPageWidget_);

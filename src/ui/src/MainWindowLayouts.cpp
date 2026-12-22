@@ -110,6 +110,10 @@ void MainWindow::switchToLayoutTab(int layoutIndex) {
 }
 
 void MainWindow::addLayout() {
+    if (blockEdit_) {
+        appendHistory(QStringLiteral("NOWYUKŁAD Najpierw zamknij edytor bloku."));
+        return;
+    }
     canvasWidget_->leaveSheetView();
     auto layout = document_.makeLayout();
     if (!document_.layouts().empty()) { // like the last one

@@ -56,6 +56,10 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"ELIPSA", CadIconId::DrawEllipse},
         {"BLOK", CadIconId::DrawMakeBlock},
         {"WSTAW", CadIconId::DrawInsertBlock},
+        {"BLOKI", CadIconId::DrawInsertBlock},
+        {"EDYTORBLOKU", CadIconId::BlockEditor},
+        {"ZAPISZBLOK", CadIconId::BlockEditor},
+        {"ZAMKNIJBLOK", CadIconId::BlockEditor},
         {"PUNKT", CadIconId::DrawPoint},
         {"PUNKTYWIELE", CadIconId::DrawPoint},
         {"ELIPSAŚRODEK", CadIconId::DrawEllipse},
@@ -199,6 +203,13 @@ void CanvasWidget::setOrthoEnabled(bool enabled) {
 
 bool CanvasWidget::isPaperSpace() const noexcept {
     return !space_.isModel();
+}
+
+void CanvasWidget::setViewport(const Viewport& viewport) {
+    viewport_ = viewport;
+    viewport_.setScreenSize(QSizeF{size()});
+    sceneCacheKey_.reset();
+    update();
 }
 
 void CanvasWidget::showSpace(core::model::SpaceId space) {
@@ -1268,6 +1279,19 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton && document_ && !tool_ && !activeView_) {
+        const auto id = hitTestEntityAtScreen(event->position());
+        const auto* entity = id ? document_->findEntity(*id) : nullptr;
+        const auto* insert = entity != nullptr ? std::get_if<core::model::Insert>(&entity->geometry) : nullptr;
+        if (insert != nullptr && insert->block) {
+            // The first click selected it, or took its grip.
+            selectionBoxActive_ = false;
+            activeGrip_.reset();
+            event->accept();
+            emit blockEditRequested(QString::fromStdString(insert->blockName()));
+            return; // the document may be another one now
+        }
+    }
     if (event->button() == Qt::LeftButton && isPaperSpace() && document_ && !tool_ && !activeGrip_) {
         // The first click may have started a selection window.
         selectionBoxActive_ = false;

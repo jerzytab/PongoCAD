@@ -19,6 +19,7 @@ add_executable(microcad_tests
     core/model/test_selection_set.cpp
     core/commands/test_commands.cpp
     core/commands/test_paste.cpp
+    core/commands/test_block_commands.cpp
     core/snap/test_snap_engine.cpp
     core/snap/test_tracking.cpp
     core/index/test_spatial_index.cpp
@@ -58,6 +59,7 @@ if(TARGET MicroCAD::ui)
         ui/test_text_style.cpp
         ui/test_about.cpp
         ui/test_block_ui.cpp
+        ui/test_block_editor.cpp
         ui/test_clipboard_ui.cpp
         ui/test_layout_ui.cpp
         ui/test_hatch_ui.cpp

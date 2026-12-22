@@ -14,6 +14,7 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFrame>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
@@ -71,7 +72,7 @@ void MainWindow::registerFileCommands() {
     on("ZAPISZJAKO", [this] { (void)saveDrawingAs(); });
 
     recentFiles_ = RecentFiles{QSettings{}.value(kRecentFilesKey).toStringList()};
-    savedRevision_ = document_.revision();
+    savedRevision_ = drawing().revision();
     autosavedRevision_ = savedRevision_;
 
     autosaveTimer_ = new QTimer{this};
@@ -87,21 +88,24 @@ void MainWindow::registerFileCommands() {
 // ---------------------------------------------------------------------------
 
 bool MainWindow::isDocumentModified() const noexcept {
-    return document_.revision() != savedRevision_;
+    return drawing().revision() != savedRevision_ || isBlockEditModified();
 }
 
 QString MainWindow::documentDisplayName() const {
     if (filePath_) {
         return toQString(filePath_->filename());
     }
-    if (!document_.name().empty()) {
-        return QString::fromStdString(document_.name());
+    if (!drawing().name().empty()) {
+        return QString::fromStdString(drawing().name());
     }
     return QStringLiteral("Rysunek%1").arg(untitledNumber_);
 }
 
 void MainWindow::updateDocumentTitle() {
-    const QString name = documentDisplayName();
+    QString name = documentDisplayName();
+    if (blockEdit_) {
+        name += QStringLiteral(" · blok %1").arg(QString::fromStdString(blockEdit_->name));
+    }
     const bool modified = isDocumentModified();
     // "[*]" is where Qt shows the modified marker.
     setWindowTitle(QStringLiteral("MicroCAD - %1[*]").arg(name));
@@ -118,10 +122,14 @@ void MainWindow::updateDocumentTitle() {
 }
 
 void MainWindow::replaceDocument(core::model::Document document, std::optional<std::filesystem::path> path) {
+    blockEdit_.reset();
+    if (blockEditBar_) {
+        blockEditBar_->hide();
+    }
     document_ = std::move(document);
     undoStack_.clear();
     filePath_ = std::move(path);
-    savedRevision_ = document_.revision();
+    savedRevision_ = drawing().revision();
     autosavedRevision_ = savedRevision_;
     if (canvasWidget_) {
         canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
@@ -200,10 +208,16 @@ bool MainWindow::saveDrawing() {
     if (!filePath_) {
         return saveDrawingAs();
     }
+    if (!applyBlockEdit()) {
+        return false;
+    }
     return saveDrawingTo(*filePath_);
 }
 
 bool MainWindow::saveDrawingAs() {
+    if (!applyBlockEdit()) { // the file holds the drawing with the block as it is now
+        return false;
+    }
     QString selectedFilter = nativeFilter();
     QString suggested = QDir{startFolder()}.filePath(documentDisplayName());
     if (QFileInfo{suggested}.suffix().isEmpty()) {
@@ -229,7 +243,7 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     if (canvasWidget_) {
         canvasWidget_->leaveSheetView();
     }
-    if (auto saved = ui::saveDrawing(document_, path); !saved) {
+    if (auto saved = ui::saveDrawing(drawing(), path); !saved) {
         QMessageBox::warning(
             this,
             QStringLiteral("Nie można zapisać rysunku"),
@@ -238,7 +252,7 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
         return false;
     }
     filePath_ = path;
-    savedRevision_ = document_.revision();
+    savedRevision_ = drawing().revision();
     autosavedRevision_ = savedRevision_;
     const QString pathText = toQString(path);
     rememberFolder(pathText);
@@ -250,6 +264,9 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
 }
 
 bool MainWindow::confirmDiscardChanges() {
+    if (!closeBlockEditor()) {
+        return false;
+    }
     if (canvasWidget_) {
         canvasWidget_->leaveSheetView(); // may be a change
     }
@@ -330,14 +347,14 @@ std::filesystem::path MainWindow::autosavePath() {
 }
 
 void MainWindow::autosave() {
-    if (!isDocumentModified() || document_.revision() == autosavedRevision_) {
+    if (drawing().revision() == savedRevision_ || drawing().revision() == autosavedRevision_) {
         return;
     }
     const auto path = autosavePath();
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
-    if (io::native::saveFile(document_, path)) {
-        autosavedRevision_ = document_.revision();
+    if (io::native::saveFile(drawing(), path)) {
+        autosavedRevision_ = drawing().revision();
         appendHistory(QStringLiteral("Automatyczna kopia zapisana."));
     }
 }

@@ -1,0 +1,210 @@
+// MainWindow: the block manager and the block editor.
+//
+// While a block is edited its contents take the place of document_ and
+// undoStack_, so every tool, panel and list works on them. The drawing waits
+// untouched in blockEdit_ and gets the result as one undo step.
+
+#include <microcad/ui/MainWindow.hpp>
+
+#include <microcad/core/commands/BlockCommands.hpp>
+#include <microcad/ui/BlockManagerDialog.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+
+#include <QAbstractButton>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
+
+#include <utility>
+
+namespace microcad::ui {
+
+void MainWindow::registerBlockCommands() {
+    const auto on = [this](std::string_view name, std::function<void()> handler) {
+        commandHandlers_.insert_or_assign(std::string{name}, std::move(handler));
+    };
+    on("BLOKI", [this] { openBlockManager(); });
+    on("EDYTORBLOKU", [this] { editSelectedBlock(); });
+    on("ZAPISZBLOK", [this] {
+        if (!blockEdit_) {
+            appendHistory(QStringLiteral("ZAPISZBLOK Żaden blok nie jest teraz edytowany."));
+        } else if (applyBlockEdit()) {
+            appendHistory(QStringLiteral("ZAPISZBLOK Zapisano blok „%1” w rysunku.").arg(QString::fromStdString(blockEdit_->name)));
+        }
+    });
+    on("ZAMKNIJBLOK", [this] {
+        if (!blockEdit_) {
+            appendHistory(QStringLiteral("ZAMKNIJBLOK Żaden blok nie jest teraz edytowany."));
+        } else {
+            (void)closeBlockEditor();
+        }
+    });
+}
+
+QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
+    blockEditBar_ = new QFrame{parent};
+    blockEditBar_->setObjectName(QStringLiteral("blockEditBar"));
+    blockEditBar_->setStyleSheet(QStringLiteral(
+        "#blockEditBar { background-color: #25324d; border: none; border-bottom: 1px solid #3574f0; }"
+        "#blockEditBar QLabel { color: #dfe1e5; }"
+    ));
+    auto* row = new QHBoxLayout{blockEditBar_};
+    row->setContentsMargins(12, 5, 8, 5);
+    blockEditLabel_ = new QLabel{blockEditBar_};
+    blockEditLabel_->setTextFormat(Qt::PlainText);
+    row->addWidget(blockEditLabel_, 1);
+    auto* save = new QPushButton{QStringLiteral("Zapisz i zamknij"), blockEditBar_};
+    save->setObjectName(QStringLiteral("saveBlockEdit"));
+    auto* discard = new QPushButton{QStringLiteral("Zamknij bez zapisywania"), blockEditBar_};
+    discard->setObjectName(QStringLiteral("discardBlockEdit"));
+    for (auto* button : {save, discard}) {
+        button->setFocusPolicy(Qt::NoFocus); // typing goes to the drawing
+        row->addWidget(button);
+    }
+    connect(save, &QPushButton::clicked, this, [this] {
+        if (applyBlockEdit()) {
+            leaveBlockEditor();
+        }
+    });
+    connect(discard, &QPushButton::clicked, this, [this] { leaveBlockEditor(); });
+    blockEditBar_->hide();
+    return blockEditBar_;
+}
+
+void MainWindow::openBlockManager() {
+    if (!canvasWidget_) {
+        return;
+    }
+    if (blockEdit_) {
+        appendHistory(QStringLiteral("BLOKI Najpierw zamknij edytor bloku."));
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    BlockManagerDialog dialog{
+        document_,
+        [this](const core::model::BlockPtr& block, const QSize& size) {
+            return canvasWidget_->blockPreview(block, size, devicePixelRatioF());
+        },
+        [this](std::unique_ptr<core::commands::Command> change) {
+            undoStack_.executeAndPush(std::move(change), document_);
+        },
+        this
+    };
+    dialog.exec();
+    if (dialog.next() == BlockManagerDialog::Next::Edit) {
+        editBlock(dialog.chosenBlock());
+    } else if (dialog.next() == BlockManagerDialog::Next::Insert) {
+        canvasWidget_->toolSettings().insertBlock = dialog.chosenBlock();
+        startInsertingBlock();
+    }
+}
+
+void MainWindow::editSelectedBlock() {
+    if (!canvasWidget_) {
+        return;
+    }
+    const auto selection = canvasWidget_->selectedEntityIds();
+    const auto* entity = selection.size() == 1 ? document_.findEntity(selection.front()) : nullptr;
+    const auto* insert = entity != nullptr ? std::get_if<core::model::Insert>(&entity->geometry) : nullptr;
+    if (insert != nullptr) {
+        editBlock(insert->blockName());
+    } else {
+        openBlockManager();
+    }
+}
+
+void MainWindow::editBlock(std::string name) {
+    if (blockEdit_) {
+        appendHistory(QStringLiteral("EDYTORBLOKU Najpierw zamknij edycję bloku „%1”.").arg(QString::fromStdString(blockEdit_->name)));
+        return;
+    }
+    const auto block = document_.findBlock(name);
+    if (!block || !canvasWidget_) {
+        return;
+    }
+    canvasWidget_->leaveSheetView();
+    canvasWidget_->cancelActiveTool();
+    auto contents = core::commands::blockContents(document_, *block);
+    blockEdit_.emplace(BlockEdit{
+        block->name, std::exchange(document_, std::move(contents)), std::exchange(undoStack_, {}), 0,
+        canvasWidget_->viewport()
+    });
+    blockEdit_->savedRevision = document_.revision();
+    undoStack_.setChangeListener([this] { onDocumentChanged(); });
+    blockEditLabel_->setText(
+        QStringLiteral("Edytujesz blok „%1”. Punkt bazowy leży w 0,0.").arg(QString::fromStdString(block->name))
+    );
+    blockEditBar_->show();
+    canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
+    canvasWidget_->zoomExtents();
+    switchToDrawingTab(activeDocTabIndex_);
+    onDocumentChanged();
+    appendHistory(QStringLiteral("EDYTORBLOKU Zmień zawartość, potem ZAPISZBLOK (BS) i ZAMKNIJBLOK (BC)."));
+}
+
+bool MainWindow::isBlockEditModified() const noexcept {
+    return blockEdit_ && document_.revision() != blockEdit_->savedRevision;
+}
+
+bool MainWindow::applyBlockEdit() {
+    if (!isBlockEditModified()) {
+        return true;
+    }
+    canvasWidget_->cancelActiveTool();
+    auto change = core::commands::applyBlockContents(blockEdit_->drawing, document_, blockEdit_->name);
+    if (!change) {
+        QMessageBox::warning(this, QStringLiteral("Edytor bloku"), QString::fromStdString(change.error()));
+        return false;
+    }
+    blockEdit_->undo.executeAndPush(std::move(*change), blockEdit_->drawing);
+    blockEdit_->savedRevision = document_.revision();
+    updateDocumentTitle();
+    return true;
+}
+
+void MainWindow::leaveBlockEditor() {
+    if (!blockEdit_) {
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    document_ = std::move(blockEdit_->drawing);
+    undoStack_ = std::move(blockEdit_->undo);
+    const auto viewport = blockEdit_->viewport;
+    const QString name = QString::fromStdString(blockEdit_->name);
+    blockEdit_.reset();
+    blockEditBar_->hide();
+    canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
+    canvasWidget_->setViewport(viewport);
+    onDocumentChanged();
+    appendHistory(QStringLiteral("Zamknięto edytor bloku „%1”.").arg(name));
+}
+
+bool MainWindow::closeBlockEditor() {
+    if (!blockEdit_) {
+        return true;
+    }
+    if (isBlockEditModified()) {
+        QMessageBox box{this};
+        box.setIcon(QMessageBox::Warning);
+        box.setWindowTitle(QStringLiteral("Edytor bloku"));
+        box.setText(QStringLiteral("Zapisać zmiany w bloku „%1”?").arg(QString::fromStdString(blockEdit_->name)));
+        auto* save = box.addButton(QStringLiteral("Zapisz"), QMessageBox::AcceptRole);
+        auto* discard = box.addButton(QStringLiteral("Nie zapisuj"), QMessageBox::DestructiveRole);
+        box.addButton(QStringLiteral("Anuluj"), QMessageBox::RejectRole);
+        box.setDefaultButton(save);
+        box.exec();
+        if (box.clickedButton() == save) {
+            if (!applyBlockEdit()) {
+                return false;
+            }
+        } else if (box.clickedButton() != static_cast<QAbstractButton*>(discard)) {
+            return false;
+        }
+    }
+    leaveBlockEditor();
+    return true;
+}
+
+} // namespace microcad::ui

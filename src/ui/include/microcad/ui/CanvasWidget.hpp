@@ -56,6 +56,10 @@ public:
     explicit CanvasWidget(QWidget* parent = nullptr);
     ~CanvasWidget() override = default;
 
+    [[nodiscard]] const Viewport& viewport() const noexcept { return viewport_; }
+    /// The same view as before, in the present size of the widget.
+    void setViewport(const Viewport& viewport);
+
     void setDocumentAndUndoStack(
         core::model::Document* document,
         core::commands::UndoStack* undoStack
@@ -148,6 +152,8 @@ signals:
     void canvasContextMenuRequested(const QPoint& globalPos);
     void dynamicCommandSubmitted(const QString& commandText);
     void consoleMessageRequested(const QString& message);
+    /// Double click on an insert.
+    void blockEditRequested(const QString& blockName);
     /// The set of selected objects changed (emitted before the next repaint).
     void selectionChanged();
 

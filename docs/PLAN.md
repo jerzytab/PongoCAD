@@ -59,4 +59,4 @@ Specyfikacja, architektura i roadmapa implementacji (wersja 1.0).
 - **Etap 7. Warstwy** — Panel warstw, kolor ByLayer, widoczność, blokada
 - **Etap 8. Zapis i eksport** — JSON ze `schema_version`, `IDxfWriter` i eksport DXF
 - **Etap 9. Paczka ZIP i licencje** — zrobione, wersja 0.1.0 ([ADR 0018](adr/0018-release-packages.md)). Instalator i wersja 1.0 dopiero po uzupełnieniu funkcji
-- **Etap 10. Uzupełnianie funkcji** — schowek, SZYK, ROZCIĄGNIJ, DOPASUJ (zrobione, [ADR 0019](adr/0019-clipboard-and-changes.md)); dalej: edycja bloków, tabele i linie odniesienia, zespolone wymiary i kreskowania, splajny i elipsy w poleceniach edycji
+- **Etap 10. Uzupełnianie funkcji** — schowek, SZYK, ROZCIĄGNIJ, DOPASUJ (zrobione, [ADR 0019](adr/0019-clipboard-and-changes.md)); edycja, zmiana nazwy i usuwanie bloków (zrobione, [ADR 0020](adr/0020-block-editor.md)); dalej: atrybuty bloków, tabele i linie odniesienia, zespolone wymiary i kreskowania, splajny i elipsy w poleceniach edycji

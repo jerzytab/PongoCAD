@@ -1,0 +1,72 @@
+#pragma once
+
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/Document.hpp>
+
+#include <cstddef>
+#include <expected>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace microcad::core::commands {
+
+class RenameBlockCommand final : public Command {
+public:
+    RenameBlockCommand(std::string name, std::string newName);
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::string name_;
+    std::string newName_;
+    bool done_{false};
+};
+
+/// Replaces the block table. Blocks still inserted come back by themselves,
+/// so only unused ones can be left out.
+class SetBlocksCommand final : public Command {
+public:
+    explicit SetBlocksCommand(std::vector<model::BlockPtr> blocks, std::string cmdDescription = "BLOKI");
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::BlockPtr> newBlocks_;
+    std::vector<model::BlockPtr> previousBlocks_{};
+    std::string description_;
+};
+
+struct BlockUse {
+    std::size_t inserts{0}; ///< in the drawing, all spaces
+    std::size_t inBlocks{0}; ///< other blocks that contain it directly
+};
+[[nodiscard]] BlockUse blockUse(const model::Document& document, std::string_view name);
+
+/// Blocks no insert of the drawing shows, not even inside another block.
+[[nodiscard]] std::vector<std::string> unusedBlocks(const model::Document& document);
+
+/// Removes those of the named blocks that nothing uses once all of them are
+/// gone; nullptr when there are none.
+[[nodiscard]] std::unique_ptr<Command> removeBlocks(const model::Document& document, std::vector<std::string> names);
+
+/// The block editor's drawing: the contents of the block, with its base point
+/// at 0,0, and the tables of `drawing`. The block and those that contain it
+/// are missing, because it cannot hold itself.
+[[nodiscard]] model::Document blockContents(const model::Document& drawing, const model::BlockDefinition& block);
+
+/// Puts what the editor holds back into `drawing` as the block `name`, with
+/// the changes of layers, styles and other blocks. Layers deleted in the
+/// editor stay: the drawing may use them. Line types are added at once (the
+/// table only grows). The error is a message for the user.
+[[nodiscard]] std::expected<std::unique_ptr<Command>, std::string> applyBlockContents(
+    model::Document& drawing, const model::Document& contents, const std::string& name
+);
+
+} // namespace microcad::core::commands

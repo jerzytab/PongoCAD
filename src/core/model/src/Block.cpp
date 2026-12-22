@@ -203,6 +203,10 @@ void eachPart(const Insert& insert, Visit visit) {
 
 } // namespace
 
+bool isValidBlockName(std::string_view name) noexcept {
+    return !name.empty() && name.find_first_of("<>/\\\":;?*|,=`") == std::string_view::npos;
+}
+
 BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Entity> entities) {
     auto block = std::make_shared<BlockDefinition>();
     block->name = std::move(name);

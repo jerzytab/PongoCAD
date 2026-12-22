@@ -3,6 +3,7 @@
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/model/Document.hpp>
 #include <microcad/ui/DocumentFile.hpp>
+#include <microcad/ui/Viewport.hpp>
 
 #include <QMainWindow>
 #include <QPoint>
@@ -21,6 +22,7 @@ class QAction;
 class QCloseEvent;
 class QComboBox;
 class QDialog;
+class QFrame;
 class QHBoxLayout;
 class QLabel;
 class QLineEdit;
@@ -138,6 +140,24 @@ private:
     void startHatching();
     void startInsertingBlock();
 
+    // Blocks (MainWindowBlocks.cpp)
+    void registerBlockCommands();
+    QWidget* createBlockEditBar(QWidget* parent);
+    void openBlockManager();
+    /// The selected insert, or a choice from the manager.
+    void editSelectedBlock();
+    /// Opens the contents of a block in place of the drawing.
+    void editBlock(std::string name);
+    [[nodiscard]] bool isBlockEditModified() const noexcept;
+    /// Puts the contents into the drawing and stays in the editor.
+    bool applyBlockEdit();
+    /// Back to the drawing; changes not applied are lost.
+    void leaveBlockEditor();
+    /// Asks about changes; false when the user cancels. True without an editor.
+    [[nodiscard]] bool closeBlockEditor();
+    /// The drawing itself, also while a block is edited.
+    [[nodiscard]] const core::model::Document& drawing() const noexcept { return blockEdit_ ? blockEdit_->drawing : document_; }
+
     /// Maps canonical command names (tools::standardCommands) to actions.
     void registerCommandHandlers();
     void appendHistory(const QString& line);
@@ -210,6 +230,17 @@ private:
 
     core::model::Document document_{};
     core::commands::UndoStack undoStack_{};
+    /// While set, document_ and undoStack_ belong to the block editor.
+    struct BlockEdit {
+        std::string name;
+        core::model::Document drawing;
+        core::commands::UndoStack undo;
+        std::uint64_t savedRevision{0};
+        Viewport viewport;
+    };
+    std::optional<BlockEdit> blockEdit_{};
+    QFrame* blockEditBar_{nullptr};
+    QLabel* blockEditLabel_{nullptr};
     /// Where the drawing is saved; empty for a new, never saved drawing.
     std::optional<std::filesystem::path> filePath_{};
     std::uint64_t savedRevision_{0};

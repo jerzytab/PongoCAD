@@ -111,6 +111,9 @@ public:
     /// Adds a block, or replaces the one with that name in every insert.
     /// False, with nothing changed, unless canDefineBlock().
     bool defineBlock(const BlockPtr& block);
+    /// Also renames the inserts, in blocks too. False, with nothing changed, for
+    /// an unknown block, a wrong name and a name of another block.
+    bool renameBlock(std::string_view name, std::string newName);
     /// Replaces the whole table (undo).
     void setBlocks(std::vector<BlockPtr> blocks);
 

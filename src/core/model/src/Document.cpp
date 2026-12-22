@@ -1221,6 +1221,42 @@ bool Document::defineBlock(const BlockPtr& block) {
     return true;
 }
 
+bool Document::renameBlock(std::string_view name, std::string newName) {
+    const auto block = findBlock(name);
+    if (!block || newName.empty()) {
+        return false;
+    }
+    if (const auto other = findBlock(newName); other && other != block) {
+        return false;
+    }
+    const auto renamed = makeBlock(std::move(newName), block->base, block->entities);
+    // The table is matched by name, so first every insert gets the new one.
+    const auto rename = [&](Entity& entity) {
+        auto* insert = std::get_if<Insert>(&entity.geometry);
+        if (insert == nullptr || !insert->block || !sameName(insert->block->name, block->name)) {
+            return false;
+        }
+        insert->block = renamed;
+        return true;
+    };
+    auto table = blocks_;
+    for (auto& entry : table) {
+        if (entry == block) {
+            entry = renamed;
+            continue;
+        }
+        auto entities = entry->entities;
+        if (std::ranges::count_if(entities, rename) > 0) {
+            entry = makeBlock(entry->name, entry->base, std::move(entities));
+        }
+    }
+    for (auto& entity : entities_) {
+        rename(entity);
+    }
+    setBlocks(std::move(table));
+    return true;
+}
+
 void Document::setBlocks(std::vector<BlockPtr> blocks) {
     ++revision_;
     blocks_.clear();
