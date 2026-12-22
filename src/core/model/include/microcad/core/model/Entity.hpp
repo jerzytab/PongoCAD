@@ -156,6 +156,10 @@ struct Entity {
     double linetypeScale{1.0};
     SpaceId space{}; ///< says nothing inside a block
     std::shared_ptr<const Links> links{}; ///< null: follows nothing; never inside a block
+    /// Its place in the draw order among the objects of its space; 0: that of its id.
+    std::uint64_t drawKey{0};
+    /// Hatches and sheet views lie under everything else until this is set.
+    bool ordered{false};
 
     [[nodiscard]] geometry::BoundingBox boundingBox() const noexcept {
         return std::visit(

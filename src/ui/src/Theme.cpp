@@ -180,6 +180,13 @@ QString Theme::styleSheet() {
             padding: 3px;
             margin: 0px;
         }
+        QToolButton[popupMode="1"] {
+            padding-right: 14px;
+        }
+        QToolButton::menu-button {
+            border: none;
+            width: 12px;
+        }
         QToolButton:hover {
             background-color: #393b40;
         }

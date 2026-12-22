@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <iterator>
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -182,6 +183,11 @@ inline void requireSameEntities(
 /// Layers by name, entities in order; ids are compared only when asked
 /// (DXF does not keep them).
 inline void requireSameDrawing(const Document& expected, const Document& actual, bool compareIds, double eps) {
+    // DXF keeps the order of drawing, not that of ids, and only within a sheet.
+    const auto drawn = [](std::vector<Entity> entities) {
+        std::ranges::sort(entities, core::model::isDrawnBefore);
+        return entities;
+    };
     REQUIRE(actual.layers().size() == expected.layers().size());
     for (const Layer& layer : expected.layers()) {
         const Layer* other = actual.findLayerByName(layer.name);
@@ -235,15 +241,14 @@ inline void requireSameDrawing(const Document& expected, const Document& actual,
         const auto other = actual.findBlock(block->name);
         REQUIRE(other != nullptr);
         CHECK(samePoint(other->base, block->base, eps));
-        requireSameEntities(expected, block->entities, actual, other->entities, compareIds, eps);
+        requireSameEntities(expected, drawn(block->entities), actual, drawn(other->entities), compareIds, eps);
     }
     REQUIRE(actual.layouts().size() == expected.layouts().size());
     REQUIRE(actual.entityCount() == expected.entityCount());
-    // DXF keeps the order only within a sheet.
-    const auto inSpace = [](const Document& doc, core::model::SpaceId space) {
+    const auto inSpace = [&](const Document& doc, core::model::SpaceId space) {
         std::vector<Entity> found;
         std::ranges::copy_if(doc.entities(), std::back_inserter(found), [&](const Entity& e) { return e.space == space; });
-        return found;
+        return drawn(std::move(found));
     };
     const auto model = core::model::SpaceId::model();
     requireSameEntities(expected, inSpace(expected, model), actual, inSpace(actual, model), compareIds, eps);

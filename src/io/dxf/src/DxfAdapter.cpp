@@ -287,6 +287,8 @@ struct RawHatch {
 
 /// In the data we add to a dimension or hatch that follows what it is on.
 constexpr std::string_view kLinkedMark = "LINKED";
+/// The same for a hatch that does not simply lie under everything else.
+constexpr std::string_view kOrderedMark = "ORDERED";
 
 bool isMarked(const DRW_Entity& e, std::string_view mark) {
     bool ours = false;
@@ -331,6 +333,10 @@ struct RawFile {
     std::vector<RawViewport> viewports; ///< in file order
     std::vector<RawLayout> layouts;
     std::vector<std::pair<std::string, std::string>> blockRecords; ///< handle, name
+    /// From SORTENTSTABLE objects: the handles that objects are sorted by,
+    /// under their own, and the block records whose objects have them.
+    std::unordered_map<std::uint64_t, std::uint64_t> sortHandles;
+    std::vector<std::string> sortedRecords;
 };
 
 /// Before the name of a multileader style.
@@ -1090,6 +1096,7 @@ public:
             doc.setTableStyles(std::move(styles));
         }
         setDimensionStyles(doc);
+        sortAsDrawn();
         joinNotes(entities_);
         for (auto& block : blocks_) {
             joinNotes(block.entities);
@@ -1111,6 +1118,9 @@ public:
                 std::move(pending.geometry), pending.layer, pending.color,
                 linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale
             );
+            if (pending.ordered) {
+                doc.setDrawPlaces(std::vector{model::DrawPlace{id, id.value, true}});
+            }
             if (pending.linked) {
                 linked.push_back(id);
             }
@@ -1138,6 +1148,7 @@ private:
         bool hooked{false};    ///< a leader drawn with a line by its text
         std::optional<PackedTable> table{}; ///< what an insert is the picture of
         bool linked{false};    ///< a dimension or hatch that follows what it is on
+        bool ordered{false};   ///< see model::Entity
     };
 
     struct PendingBlock {
@@ -1201,6 +1212,7 @@ private:
             e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0, {}, e.handle
         };
         pending.linked = linked || (model::canBeLinked(pending.geometry) && isMarked(e, kLinkedMark));
+        pending.ordered = isMarked(e, kOrderedMark);
         if (!collecting_) {
             if (!sheet_.empty()) {
                 pending.sheet = sheet_;
@@ -1298,6 +1310,7 @@ private:
                 {}, pending.layer, pending.color, std::move(pending.geometry),
                 linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale, {}
             });
+            entities.back().ordered = pending.ordered;
         }
         return doc.defineBlock(model::makeBlock(it->name, it->base, std::move(entities)));
     }
@@ -1680,6 +1693,46 @@ private:
         }
     }
 
+    /// Puts the objects in the order in which AutoCAD draws them, where the file tells it.
+    void sortAsDrawn() {
+        const auto keyOf = [this](const PendingEntity& e) {
+            const auto known = raw_.sortHandles.find(e.handle);
+            return known != raw_.sortHandles.end() ? known->second : e.handle;
+        };
+        /// Those that are not `wanted` stay where they are.
+        const auto sort = [&](std::vector<PendingEntity>& entities, const auto& wanted) {
+            std::vector<std::size_t> at;
+            std::vector<PendingEntity> sorted;
+            for (std::size_t i = 0; i < entities.size(); ++i) {
+                if (wanted(entities[i])) {
+                    at.push_back(i);
+                    sorted.push_back(std::move(entities[i]));
+                }
+            }
+            std::ranges::stable_sort(sorted, {}, keyOf);
+            for (std::size_t i = 0; i < at.size(); ++i) {
+                const bool hatch = std::holds_alternative<geo::Hatch>(sorted[i].geometry);
+                sorted[i].ordered = sorted[i].ordered || hatch;
+                entities[at[i]] = std::move(sorted[i]);
+            }
+        };
+        for (const auto& [handle, name] : raw_.blockRecords) {
+            if (!std::ranges::contains(raw_.sortedRecords, handle)) {
+                continue;
+            }
+            if (sameName(name, "*Model_Space")) {
+                sort(entities_, [](const PendingEntity& e) { return e.sheet.empty(); });
+                continue;
+            }
+            sort(entities_, [&](const PendingEntity& e) { return sameName(e.sheet, name); });
+            for (auto& block : blocks_) {
+                if (sameName(block.name, name)) {
+                    sort(block.entities, [](const PendingEntity&) { return true; });
+                }
+            }
+        }
+    }
+
     /// Joins leaders with the MTEXT they point at.
     static void joinNotes(std::vector<PendingEntity>& entities) {
         std::unordered_map<std::uint64_t, std::size_t> texts;
@@ -1884,6 +1937,12 @@ void readRaw(RawLayout& layout, std::string_view subclass, std::string_view code
     }
 }
 
+std::uint64_t handleOf(std::string_view value) {
+    std::uint64_t handle = 0;
+    std::from_chars(value.data(), value.data() + value.size(), handle, 16);
+    return handle;
+}
+
 /// Pattern lines (as written: turned and scaled) and spline edges of every
 /// HATCH, in file order. libdxfrw skips them.
 /// ASCII DXF only.
@@ -1901,6 +1960,7 @@ RawFile rawFileOf(const std::string& dxf) {
     };
     std::string_view record;
     std::string_view subclass;
+    std::uint64_t sorted = 0; // the object whose place comes next
     bool inHatch = false;
     bool inPattern = false; // from group 78, the number of lines
     bool polyline = false;  // the current outline has no edges
@@ -1925,6 +1985,14 @@ RawFile rawFileOf(const std::string& dxf) {
                 file.blockRecords.back().first = value;
             } else if (code == "2") {
                 file.blockRecords.back().second = value;
+            }
+        } else if (record == "SORTENTSTABLE" && subclass == "AcDbSortentsTable") {
+            if (code == "330") {
+                file.sortedRecords.emplace_back(value);
+            } else if (code == "331") {
+                sorted = handleOf(value);
+            } else if (code == "5") {
+                file.sortHandles[sorted] = handleOf(value);
             }
         } else if (record == "VIEWPORT") {
             readRaw(file.viewports.back(), code, value);
@@ -2050,16 +2118,27 @@ std::string sheetBlock(std::size_t index) {
     return std::string{kPaperSpace} + (index == 0 ? std::string{} : std::to_string(index - 1));
 }
 
+/// What only we read, for a hatch or dimension.
+struct Marks {
+    bool linked{false};
+    bool ordered{false};
+};
+
 class Emitter final : public DRW_Interface {
 public:
-    Emitter(const model::Document& document, dxfRW& writer) : document_{document}, writer_{writer} { nameTableBlocks(); }
+    /// `entities`: those of the drawing in the order of drawing, which other programs
+    /// take from the order of the file.
+    Emitter(const model::Document& document, const std::vector<model::Entity>& entities, dxfRW& writer)
+        : document_{document}, entities_{entities}, writer_{writer} {
+        nameTableBlocks();
+    }
 
     /// Scale of every entity written, in file order.
     [[nodiscard]] const std::vector<double>& linetypeScales() const noexcept { return linetypeScales_; }
     /// Every hatch written, in file order.
     [[nodiscard]] const std::vector<const geo::Hatch*>& hatches() const noexcept { return hatches_; }
-    /// For every hatch and dimension written, in file order: does it follow anything?
-    [[nodiscard]] const std::vector<bool>& linked() const noexcept { return linked_; }
+    /// For every hatch and dimension written, in file order: what to add to it.
+    [[nodiscard]] const std::vector<Marks>& marks() const noexcept { return marks_; }
     /// For every LWPOLYLINE written, in file order: the region it stands for, or null.
     [[nodiscard]] const std::vector<const geo::Region*>& regions() const noexcept { return regions_; }
     [[nodiscard]] const std::vector<const geo::Spline*>& splines() const noexcept { return splines_; }
@@ -2113,7 +2192,7 @@ public:
         if (!layouts.empty()) {
             writeSheet(layouts.front());
         }
-        for (const auto& entity : document_.entities()) {
+        for (const auto& entity : entities_) {
             if (entity.space.isModel() || (!layouts.empty() && entity.space == layouts.front().id)) {
                 std::visit([&](const auto& g) { write(entity, g); }, entity.geometry);
             }
@@ -2168,9 +2247,9 @@ public:
         }
         const auto& layouts = document_.layouts();
         for (std::size_t i = 1; i < layouts.size(); ++i) {
-            among(document_.entities(), [&](model::SpaceId space) { return space == layouts[i].id; });
+            among(entities_, [&](model::SpaceId space) { return space == layouts[i].id; });
         }
-        among(document_.entities(), [&](model::SpaceId space) {
+        among(entities_, [&](model::SpaceId space) {
             return space.isModel() || (!layouts.empty() && space == layouts.front().id);
         });
     }
@@ -2202,8 +2281,13 @@ public:
                 | (model::attributesOf(*block).empty() ? 0 : 2);
             out.basePoint = coord(block->base);
             writer_.writeBlock(&out);
+            std::vector<const model::Entity*> drawn;
             for (const auto& entity : block->entities) {
-                std::visit([&](const auto& g) { write(entity, g); }, entity.geometry);
+                drawn.push_back(&entity);
+            }
+            model::sortForDrawing(drawn);
+            for (const auto* entity : drawn) {
+                std::visit([&](const auto& g) { write(*entity, g); }, entity->geometry);
             }
         }
         const auto& layouts = document_.layouts();
@@ -2212,7 +2296,7 @@ public:
             out.name = sheetBlock(i);
             writer_.writeBlock(&out);
             writeSheet(layouts[i]);
-            for (const auto& entity : document_.entities()) {
+            for (const auto& entity : entities_) {
                 if (entity.space == layouts[i].id) {
                     std::visit([&](const auto& g) { write(entity, g); }, entity.geometry);
                 }
@@ -2265,8 +2349,10 @@ public:
     void writeVports() override {}
     void writeObjects() override {}
     void writeAppId() override {
-        const bool links = std::ranges::any_of(document_.entities(), [](const auto& e) { return e.links != nullptr; });
-        if (!tableBlocks_.empty() || links) {
+        const auto isMarked = [](const model::Entity& e) { return e.links != nullptr || e.ordered; };
+        const bool marked = std::ranges::any_of(entities_, isMarked)
+            || std::ranges::any_of(document_.blocks(), [&](const auto& b) { return std::ranges::any_of(b->entities, isMarked); });
+        if (!tableBlocks_.empty() || marked) {
             DRW_AppId application;
             application.name = kTableApplication;
             writer_.writeAppId(&application);
@@ -2615,7 +2701,7 @@ private:
         for (const auto& block : document_.blocks()) {
             name(block->entities);
         }
-        name(document_.entities());
+        name(entities_);
     }
 
     void writeTableBlock(const std::string& name, geo::Table table) {
@@ -2706,7 +2792,7 @@ private:
         out.angle = g.rotation.degrees();
         out.scale = g.scale;
         writer_.writeHatch(&out);
-        linked_.push_back(entity.links != nullptr);
+        marks_.push_back({entity.links != nullptr, entity.ordered});
         hatches_.push_back(&g);
     }
 
@@ -2719,7 +2805,7 @@ private:
             out.setStyle(g.style.name);
             out.setText(mtextFromPlain(g.text));
             writer_.writeDimension(&out);
-            linked_.push_back(entity.links != nullptr);
+            marks_.push_back({entity.links != nullptr, entity.ordered});
         };
         switch (g.kind) {
             case geo::DimensionKind::Linear: {
@@ -2768,10 +2854,11 @@ private:
     }
 
     const model::Document& document_;
+    const std::vector<model::Entity>& entities_;
     dxfRW& writer_;
     std::vector<double> linetypeScales_;
     std::vector<const geo::Hatch*> hatches_;
-    std::vector<bool> linked_;
+    std::vector<Marks> marks_;
     std::vector<const geo::Region*> regions_;
     std::vector<const geo::Spline*> splines_;
     std::vector<const geo::Leader*> leaders_;
@@ -2938,6 +3025,19 @@ std::string viewportGroups(double viewHeight) {
     return out + "  1\n\n281\n0\n 71\n1\n";
 }
 
+std::string markGroups(const Marks& marks) {
+    std::string out;
+    if (marks.linked || marks.ordered) {
+        out += std::format("1001\n{}\n", kTableApplication);
+    }
+    for (const auto& [set, text] : {std::pair{marks.linked, kLinkedMark}, std::pair{marks.ordered, kOrderedMark}}) {
+        if (set) {
+            out += std::format("1000\n{}\n", text);
+        }
+    }
+    return out;
+}
+
 /// Finishes the file libdxfrw wrote:
 /// - adds the linetype scale of each entity (group 48), which it reads but
 ///   never writes; `scales` are in file order;
@@ -2959,7 +3059,7 @@ void completeFile(
     const model::Document& document,
     const std::vector<double>& scales,
     const std::vector<const geo::Hatch*>& hatches,
-    const std::vector<bool>& linked,
+    const std::vector<Marks>& marks,
     const std::vector<const geo::Region*>& regions,
     const std::vector<const geo::Spline*>& splines,
     const std::vector<const geo::Leader*>& leaders,
@@ -2994,7 +3094,7 @@ void completeFile(
     std::string_view styleHandle;
     std::size_t next = 0;
     std::size_t hatch = 0; // how many have begun
-    std::size_t link = 0;
+    std::size_t mark = 0;
     std::size_t outline = 0;
     const geo::Region* region = nullptr; // being written in place of a polyline
     bool ownGroups = false; // those of the polyline have begun
@@ -3028,8 +3128,8 @@ void completeFile(
             if (record == "HATCH" && hatch <= hatches.size() && hatches[hatch - 1]->gradient) {
                 out += hatchGradientGroups(*hatches[hatch - 1]);
             }
-            if ((record == "HATCH" || record == "DIMENSION") && link < linked.size() && linked[link++]) {
-                out += std::format("1001\n{}\n1000\n{}\n", kTableApplication, kLinkedMark);
+            if ((record == "HATCH" || record == "DIMENSION") && mark < marks.size()) {
+                out += markGroups(marks[mark++]);
             }
             if (region != nullptr) {
                 out += regionGroups(*region);
@@ -3160,23 +3260,24 @@ public:
         const std::filesystem::path& filePath
     ) override {
         const ScratchFile scratch;
+        const auto entities = model::copiesInDrawOrder(document);
         std::vector<double> linetypeScales;
         std::vector<const geo::Hatch*> hatches;
-        std::vector<bool> linked;
+        std::vector<Marks> marks;
         std::vector<const geo::Region*> regions;
         std::vector<const geo::Spline*> splines;
         std::vector<const geo::Leader*> leaders;
         std::vector<double> viewHeights;
         {
             dxfRW writer{scratch.narrow().c_str()};
-            Emitter emitter{document, writer};
+            Emitter emitter{document, entities, writer};
             // AutoCAD 2007 ASCII: text is UTF-8, so Polish layer names survive.
             if (!writer.write(&emitter, DRW::AC1021, false)) {
                 return fail("Nie można zapisać pliku DXF");
             }
             linetypeScales = emitter.linetypeScales();
             hatches = emitter.hatches();
-            linked = emitter.linked();
+            marks = emitter.marks();
             regions = emitter.regions();
             splines = emitter.splines();
             leaders = emitter.leaders();
@@ -3187,7 +3288,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), document, linetypeScales, hatches, linked, regions, splines, leaders, viewHeights);
+        completeFile(scratch.path(), document, linetypeScales, hatches, marks, regions, splines, leaders, viewHeights);
         // Next to the old file, then in its place: it stays whole if this fails.
         // (copy_file() of the runtime that comes with Qt cannot overwrite.)
         auto fresh = filePath;

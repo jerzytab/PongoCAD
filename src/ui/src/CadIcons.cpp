@@ -1051,6 +1051,36 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             drawSheetLayer(6.5, kAccentCyan);
             break;
         }
+        case CadIconId::OrderFront:
+        case CadIconId::OrderBack:
+        case CadIconId::OrderAbove:
+        case CadIconId::OrderBelow: {
+            // The blue sheet is the one that moves; two grey ones: the whole drawing.
+            const bool top = id == CadIconId::OrderFront || id == CadIconId::OrderAbove;
+            const bool all = id == CadIconId::OrderFront || id == CadIconId::OrderBack;
+            p.setPen(QPen{kGeomShadow, 1.1});
+            const auto others = [&] {
+                p.setBrush(kPaperFill);
+                if (all) {
+                    p.drawRect(QRectF{3.0, 3.0, 7.0, 7.0});
+                    p.drawRect(QRectF{10.0, 10.0, 7.0, 7.0});
+                } else {
+                    p.drawRect(QRectF{8.0, 8.0, 9.0, 9.0});
+                }
+            };
+            const auto moved = [&] {
+                p.setBrush(kAccentBlue);
+                p.drawRect(all ? QRectF{6.0, 6.0, 8.0, 8.0} : QRectF{3.0, 3.0, 9.0, 9.0});
+            };
+            if (top) {
+                others();
+                moved();
+            } else {
+                moved();
+                others();
+            }
+            break;
+        }
         case CadIconId::LayerMakeCurrent: {
             p.setPen(QPen{kGeomShadow, 1.1});
             p.setBrush(kAccentCyan);

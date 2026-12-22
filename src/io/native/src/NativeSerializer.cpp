@@ -380,6 +380,12 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
     if (entity.links) {
         object.insert("links", linksObject(*entity.links));
     }
+    if (entity.drawKey != 0) {
+        object.insert("draw_key", idValue(entity.drawKey));
+    }
+    if (entity.ordered) {
+        object.insert("ordered", true);
+    }
     if (!entity.space.isModel()) {
         object.insert("space", idValue(entity.space.value));
     }
@@ -1424,6 +1430,12 @@ Result<model::Entity> readEntity(const QJsonObject& object, const model::Documen
     entity.linetype = style->linetype;
     entity.lineweight = style->lineweight;
     entity.linetypeScale = *scale;
+    if (object.contains(QLatin1String{"draw_key"})) {
+        auto key = id(object, "draw_key", where);
+        if (!key) return std::unexpected{key.error()};
+        entity.drawKey = *key;
+    }
+    entity.ordered = object.value(QLatin1String{"ordered"}).toBool();
     if (object.contains(QLatin1String{"space"})) {
         auto space = id(object, "space", where);
         if (!space) return std::unexpected{space.error()};
@@ -1625,6 +1637,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     std::uint32_t needed = 14;
     const auto look = [&](const auto& entities) {
         for (const auto& entity : entities) {
+            if (entity.drawKey != 0 || entity.ordered) {
+                needed = std::max(needed, 19U);
+            }
             if (std::holds_alternative<geo::ConstructionLine>(entity.geometry)) {
                 needed = std::max(needed, 17U);
             } else if (std::holds_alternative<geo::Region>(entity.geometry)) {

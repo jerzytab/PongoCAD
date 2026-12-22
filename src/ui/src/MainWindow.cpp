@@ -1162,6 +1162,11 @@ void MainWindow::registerCommandHandlers() {
     on("ZMIERZKĄT", tool(ActiveDrawTool::MeasureAngle));
     on("ID", tool(ActiveDrawTool::PointCoordinates));
     on("LISTA", tool(ActiveDrawTool::List));
+    on("PORZĄDEKRYS", tool(ActiveDrawTool::DrawOrder));
+    on("NAWIERZCH", tool(ActiveDrawTool::BringToFront));
+    on("NASPÓD", tool(ActiveDrawTool::SendToBack));
+    on("NADOBIEKT", tool(ActiveDrawTool::BringAbove));
+    on("PODOBIEKT", tool(ActiveDrawTool::SendBelow));
     on("REGION", tool(ActiveDrawTool::MakeRegion));
     on("SUMA", tool(ActiveDrawTool::UniteRegions));
     on("RÓŻNICA", tool(ActiveDrawTool::SubtractRegions));

@@ -46,7 +46,7 @@ void modifySelection(ToolHost& host, const char* description, const GeometryMap&
 /// Adds map(geometry) of each selected entity, keeping layer and colour.
 void copySelection(ToolHost& host, const char* description, const GeometryMap& map) {
     std::vector<AddEntitiesCommand::NewEntitySpec> specs;
-    for (const auto id : host.selection()) {
+    for (const auto id : core::model::inDrawOrder(host.document(), host.selection())) {
         if (const auto* entity = host.document().findEntity(id)) {
             specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*entity, map(entity->geometry)));
         }

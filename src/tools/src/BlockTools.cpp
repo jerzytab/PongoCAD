@@ -43,7 +43,7 @@ public:
             markFinished();
             return;
         }
-        std::ranges::sort(ids_); // draw order
+        ids_ = model::inDrawOrder(host.document(), ids_);
         askName(host);
     }
 

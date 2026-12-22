@@ -75,13 +75,14 @@ public:
         /// Takes the place of this replaced object, so that what follows it
         /// goes on doing so (ReplaceEntitiesCommand only).
         std::optional<model::EntityId> keeps{};
+        bool ordered{false}; ///< see model::Entity
 
         /// New geometry that looks like an existing object: same layer,
         /// colour and line style.
         [[nodiscard]] static NewEntitySpec like(const model::Entity& style, model::EntityGeometry geometry) {
             return NewEntitySpec{
                 std::move(geometry), style.layerId, style.color, style.linetype, style.lineweight, style.linetypeScale,
-                style.links, std::nullopt
+                style.links, std::nullopt, style.ordered
             };
         }
     };
@@ -224,6 +225,20 @@ public:
 private:
     model::DrawingUnits newUnits_;
     model::DrawingUnits previousUnits_{};
+};
+
+/// PORZĄDEKRYS: gives objects the places found by model::placesAfterMove().
+class SetDrawOrderCommand final : public Command {
+public:
+    explicit SetDrawOrderCommand(std::vector<model::DrawPlace> places) noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::DrawPlace> newPlaces_;
+    std::vector<model::DrawPlace> previousPlaces_{};
 };
 
 /// Changes the dimension style table or the current style; the dimensions of

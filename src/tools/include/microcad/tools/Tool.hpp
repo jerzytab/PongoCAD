@@ -52,6 +52,11 @@ enum class ToolKind {
     PointCoordinates, ///< ID
     List,             ///< LISTA
     MeasureGeometry,  ///< ZMIERZGEOM: the measuring ones above together
+    DrawOrder,        ///< PORZĄDEKRYS
+    BringToFront,     ///< NAWIERZCH
+    SendToBack,       ///< NASPÓD
+    BringAbove,       ///< NADOBIEKT
+    SendBelow,        ///< PODOBIEKT
     Divide,           ///< PODZIEL: points at even distances, by their number
     Measure,          ///< ZMIERZ: the same, by the distance
     SheetView,      ///< RZUTNIA: a window in a layout that shows the model

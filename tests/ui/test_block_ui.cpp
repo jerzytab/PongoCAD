@@ -116,7 +116,9 @@ TEST_CASE("Making, inserting and exploding a block through the real canvas", "[u
     CHECK(picked[0] == v.doc.entities()[1].id);
     v.canvas.explodeSelection();
     REQUIRE(v.doc.entityCount() == 3);
-    CHECK(geo::isClose(v.doc.entities()[1].boundingBox().max.x, 140.0));
+    // The hatch comes first: it is drawn under the plate.
+    CHECK(geo::isClose(v.doc.entities()[1].boundingBox().max.x, 135.0));
+    CHECK(geo::isClose(v.doc.entities()[2].boundingBox().max.x, 140.0));
     CHECK(v.doc.entities()[1].layerId == model::LayerId{1}); // its own layer again
 
     // The picture in the insert dialog shows the filled plate.

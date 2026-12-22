@@ -322,12 +322,18 @@ void MainWindow::setupTopToolbarsRow2() {
     configureToolbarContextMenu(drawOrderToolbar_);
 
     registerToolAction(
-        drawOrderToolbar_, static_cast<int>(CadIconId::LayerMakeCurrent),
+        drawOrderToolbar_, static_cast<int>(CadIconId::OrderFront),
         QStringLiteral("Przesuń na wierzch"),
         QStringLiteral("Zmienia porządek rysowania obiektów, przesuwając wybrane elementy na pierwszy plan"),
         QStringLiteral("Wybrane obiekty będą wyświetlane i drukowane przed pozostałymi nakładającymi się obiektami."),
-        QStringLiteral("PORZĄDEKRYS")
+        QStringLiteral("NAWIERZCH")
     );
+    if (auto* button = qobject_cast<QToolButton*>(drawOrderToolbar_->widgetForAction(drawOrderToolbar_->actions().constLast()))) {
+        auto* menu = new QMenu{button};
+        addDrawOrderActions(menu);
+        button->setMenu(menu);
+        button->setPopupMode(QToolButton::MenuButtonPopup);
+    }
 
     // 5. Pasek "Warstwy"
     layersToolbar_ = addToolBar(QStringLiteral("Warstwy"));

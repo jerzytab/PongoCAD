@@ -306,3 +306,25 @@ TEST_CASE("Native file: units of the drawing", "[io][native][units]") {
     CHECK_FALSE(native::deserialize(replaceFirst(bytes, "\"insert\": 0", "\"insert\": 77")).has_value());
     CHECK_FALSE(native::deserialize(replaceFirst(bytes, "\"length_precision\": 0", "\"x\": 0")).has_value());
 }
+
+TEST_CASE("Native format keeps the draw order", "[io][native][draworder]") {
+    namespace model = microcad::core::model;
+    using model::Document;
+    using namespace microcad::core::geometry;
+    Document doc;
+    const auto first = doc.addEntity(LineSegment{{0, 0}, {10, 0}});
+    microcad::core::geometry::Hatch hatch;
+    hatch.loops.push_back(Polyline::makeRectangle({0, 0}, {10, 10}));
+    const auto fill = doc.addEntity(hatch);
+    const auto last = doc.addEntity(Circle{{5, 5}, 2});
+    CHECK_FALSE(native::serialize(doc).contains("draw_key")); // older programs still open it
+
+    doc.setDrawPlaces(model::placesAfterMove(doc, std::vector{first, fill}, model::DrawMove::Front));
+    const auto bytes = native::serialize(doc);
+    CHECK(bytes.contains("\"schema_version\": 19"));
+    const auto loaded = native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    const std::vector ids{last, fill, first};
+    CHECK(model::inDrawOrder(*loaded, ids) == model::inDrawOrder(doc, ids));
+    CHECK(loaded->findEntity(fill)->ordered);
+}

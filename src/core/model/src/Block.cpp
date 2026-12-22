@@ -273,6 +273,7 @@ BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Ent
         entity.id = EntityId{id++};
         entity.space = {};
         entity.links.reset(); // the ids have changed
+        entity.drawKey = 0;
         block->endless = block->endless || std::holds_alternative<geo::ConstructionLine>(entity.geometry);
         std::size_t parts = 1;
         if (const auto* insert = std::get_if<Insert>(&entity.geometry); insert != nullptr && insert->block) {
@@ -304,6 +305,7 @@ std::vector<Entity> partsOf(const Entity& entity) {
     const auto add = [&](const Entity& part, const EntityGeometry& geometry) {
         Entity copy{part.id, part.layerId, part.color, *placed(geometry, *insert),
                     part.linetype, part.lineweight, part.linetypeScale, {}};
+        copy.ordered = part.ordered;
         takeLook(copy, entity);
         out.push_back(std::move(copy));
     };
@@ -361,6 +363,7 @@ std::vector<Entity> attributeTextsOf(const Entity& entity) {
         auto copy = part;
         copy.geometry = *placed(text, *insert); // texts take any scale
         copy.space = entity.space;
+        copy.ordered = part.ordered;
         takeLook(copy, entity);
         out.push_back(std::move(copy));
     }

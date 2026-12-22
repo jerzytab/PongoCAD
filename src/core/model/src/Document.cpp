@@ -1676,7 +1676,7 @@ std::vector<const Entity*> Document::queryEntities(
     const auto keys = spatialIndex_.query(area);
     std::vector<const Entity*> result;
     result.reserve(keys.size());
-    // Keys come back ascending, i.e. in draw order.
+    // Keys come back ascending.
     for (const auto key : keys) {
         if (const Entity* entity = findEntity(EntityId{key}); entity != nullptr && entity->space == wanted) {
             result.push_back(entity);
@@ -1745,6 +1745,9 @@ void Document::restoreEntities(std::span<const Entity> restored) {
         indexEntity(entity);
     }
     nextEntityId_ = std::max(nextEntityId_, incoming.back().id.value + 1);
+    for (const auto& entity : incoming) {
+        nextEntityId_ = std::max(nextEntityId_, entity.drawKey + 1); // new objects come on top
+    }
 
     const auto middle = static_cast<std::ptrdiff_t>(entities_.size());
     entities_.insert(
@@ -1807,6 +1810,17 @@ std::vector<Entity> Document::removeEntities(std::span<const EntityId> ids) {
     }
     entities_.resize(write);
     return removed;
+}
+
+void Document::setDrawPlaces(std::span<const DrawPlace> places) {
+    ++revision_;
+    for (const auto& place : places) {
+        if (const auto it = lowerBound(place.id); it != entities_.end() && it->id == place.id) {
+            it->drawKey = place.key == place.id.value ? 0 : place.key;
+            it->ordered = place.ordered;
+            nextEntityId_ = std::max(nextEntityId_, place.key + 1); // new objects come on top
+        }
+    }
 }
 
 void Document::setLinks(EntityId id, std::shared_ptr<const Links> links) {

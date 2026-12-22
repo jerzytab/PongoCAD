@@ -356,6 +356,18 @@ void MainWindow::showLayoutTabsMenu(const QPoint& globalPos) {
     menu.exec(globalPos);
 }
 
+void MainWindow::addDrawOrderActions(QMenu* menu) {
+    const auto add = [&](const QString& text, const QString& command, CadIconId icon) {
+        auto* action = menu->addAction(CadIcons::icon(icon, 16), text);
+        action->setIconVisibleInMenu(true);
+        bindCommand(action, command);
+    };
+    add(QStringLiteral("Przesuń na &wierzch"), QStringLiteral("NAWIERZCH"), CadIconId::OrderFront);
+    add(QStringLiteral("Przesuń na &spód"), QStringLiteral("NASPÓD"), CadIconId::OrderBack);
+    add(QStringLiteral("Przesuń &nad obiekt"), QStringLiteral("NADOBIEKT"), CadIconId::OrderAbove);
+    add(QStringLiteral("Przesuń &pod obiekt"), QStringLiteral("PODOBIEKT"), CadIconId::OrderBelow);
+}
+
 void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     // Classic light AutoCAD Canvas Right-Click Context Menu (1:1 as in Screenshot 5)
     QMenu menu{this};
@@ -405,6 +417,11 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     addItem(QStringLiteral("&Wklej"), QStringLiteral("WKLEJ"), CadIconId::PasteClip, QKeySequence{QStringLiteral("Ctrl+V")});
     addItem(QStringLiteral("Wkl&ej jako blok"), QStringLiteral("WKLEJBLOK"), CadIconId::PasteBlock, QKeySequence{QStringLiteral("Ctrl+Shift+V")});
     addItem(QStringLiteral("Wklej z o&ryginalnymi współrzędnymi"), QStringLiteral("WKLEJORYG"));
+
+    if (!canvasWidget_->selectedEntityIds().empty()) {
+        menu.addSeparator();
+        addDrawOrderActions(menu.addMenu(QStringLiteral("Porządek &wyświetlania")));
+    }
 
     menu.addSeparator();
     addItem(QStringLiteral("Co&faj Nowy fragment i zoom"), QStringLiteral("COFNIJ"), CadIconId::Undo);
@@ -965,10 +982,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuNarzedzia, QStringLiteral("Szy&bki wybór..."), QStringLiteral("SZYBKIWYBÓR"), CadIconId::QuickSelect);
 
     auto* porzadekSub = menuNarzedzia->addMenu(QStringLiteral("Por&ządek wyświetlania"));
-    addMenuItem(porzadekSub, QStringLiteral("Przesuń na &wierzch"), QStringLiteral("PORZĄDEKRYS"));
-    addMenuItem(porzadekSub, QStringLiteral("Przesuń pod &spód"), QStringLiteral("PORZĄDEKRYS"));
-    addMenuItem(porzadekSub, QStringLiteral("Przesuń &nad obiekt"), QStringLiteral("PORZĄDEKRYS"));
-    addMenuItem(porzadekSub, QStringLiteral("Przesuń &pod obiekt"), QStringLiteral("PORZĄDEKRYS"));
+    addDrawOrderActions(porzadekSub);
 
     auto* zapytaniaSub = menuNarzedzia->addMenu(QStringLiteral("&Zapytania"));
     addMenuItem(zapytaniaSub, QStringLiteral("&Zmierz geometrię"), QStringLiteral("ZMIERZGEOM"), CadIconId::DimAligned);

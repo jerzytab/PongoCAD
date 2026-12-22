@@ -145,6 +145,12 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::PointCoordinates:
         case ToolKind::List:
             return detail::makeInquiryTool(kind);
+        case ToolKind::DrawOrder:
+        case ToolKind::BringToFront:
+        case ToolKind::SendToBack:
+        case ToolKind::BringAbove:
+        case ToolKind::SendBelow:
+            return detail::makeDrawOrderTool(kind);
         case ToolKind::MeasureGeometry:
             return detail::makeMeasureGeometryTool();
         case ToolKind::Divide:

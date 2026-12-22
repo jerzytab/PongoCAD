@@ -1,5 +1,6 @@
 #include "../document_compare.hpp"
 
+#include <microcad/core/model/Block.hpp>
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
 #include <microcad/io/dxf/DxfFactory.hpp>
@@ -23,6 +24,9 @@ namespace {
 namespace dxf = microcad::io::dxf;
 using microcad::test::Arc;
 using microcad::test::Circle;
+using microcad::core::model::Document;
+using microcad::core::model::Entity;
+namespace core = microcad::core;
 using microcad::test::ColorRgb;
 using microcad::test::isClose;
 using microcad::test::LineSegment;
@@ -861,11 +865,11 @@ TEST_CASE("Dimensions and hatches still follow after DXF", "[io][dxf][links]") {
     std::filesystem::remove(path);
     REQUIRE(result.has_value());
     const auto& back = result->document.entities();
-    REQUIRE(back.size() == 5);
-    REQUIRE(back[2].links);
-    CHECK(back[2].links->points[0]->object == back[1].id);
+    REQUIRE(back.size() == 5); // the hatch comes first: it is drawn under the others
     REQUIRE(back[3].links);
-    CHECK(back[3].links->boundary == std::vector{back[0].id, back[1].id});
+    CHECK(back[3].links->points[0]->object == back[2].id);
+    REQUIRE(back[0].links);
+    CHECK(back[0].links->boundary == std::vector{back[1].id, back[2].id});
     CHECK_FALSE(back[4].links);
 }
 
@@ -955,4 +959,72 @@ TEST_CASE("DXF header: units as AutoCAD writes them", "[io][dxf][units]") {
     // What makes no sense is passed over.
     CHECK(read("9\n$LUNITS\n70\n77\n9\n$AUPREC\n70\n-3\n9\n$INSUNITS\n70\n1\n") == DrawingUnits{.insertUnit = 1});
     CHECK(read("") == DrawingUnits{.insertUnit = 0});
+}
+
+namespace {
+
+/// "L" for a line, "C" for a circle, "H" for a hatch: the first drawn comes first.
+std::string drawnOrder(const std::vector<Entity>& entities) {
+    std::string out;
+    for (const auto& entity : entities) {
+        out += std::holds_alternative<core::geometry::Hatch>(entity.geometry) ? 'H'
+            : std::holds_alternative<Circle>(entity.geometry)                 ? 'C'
+                                                                              : 'L';
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("DXF keeps the draw order, also of hatches and in blocks", "[io][dxf][draworder]") {
+    namespace model = core::model;
+    Document doc;
+    const auto line = doc.addEntity(LineSegment{{0, 0}, {10, 0}});
+    core::geometry::Hatch hatch;
+    hatch.loops.push_back(Polyline::makeRectangle({0, 0}, {10, 10}));
+    const auto fill = doc.addEntity(hatch);
+    const auto circle = doc.addEntity(Circle{{5, 5}, 2});
+    const auto path = tempPath(u8"kolejnosc.dxf");
+    const auto again = [&] {
+        REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+        auto imported = dxf::makeDxfReader()->readFile(path);
+        REQUIRE(imported.has_value());
+        return imported->document;
+    };
+    CHECK(drawnOrder(model::copiesInDrawOrder(again())) == "HLC");
+
+    const std::vector under{line};
+    doc.setDrawPlaces(model::placesAfterMove(doc, std::vector{fill}, model::DrawMove::Above, under));
+    doc.setDrawPlaces(model::placesAfterMove(doc, std::vector{circle}, model::DrawMove::Back));
+    CHECK(drawnOrder(model::copiesInDrawOrder(doc)) == "CLH");
+    doc.defineBlock(model::makeBlock("Znak", {}, model::copiesInDrawOrder(doc)));
+    const auto back = again();
+    CHECK(drawnOrder(model::copiesInDrawOrder(back)) == "CLH");
+    REQUIRE(back.findBlock("Znak"));
+    CHECK(drawnOrder(back.findBlock("Znak")->entities) == "CLH");
+    CHECK(back.findBlock("Znak")->entities.back().ordered);
+}
+
+TEST_CASE("DXF import follows the SORTENTSTABLE of AutoCAD", "[io][dxf][draworder]") {
+    // As AutoCAD 2027 wrote it after DRAWORDER: 2D9 and 2DC traded places.
+    const std::string sorted =
+        "0\nSORTENTSTABLE\n5\n2DD\n330\n1CE\n100\nAcDbSortentsTable\n330\n1F\n331\n2D9\n5\n2DC\n331\n2DC\n5\n2D9\n";
+    const auto line = [](const std::string& handle, int y) {
+        return "0\nLINE\n5\n" + handle + "\n330\n1F\n100\nAcDbEntity\n8\n0\n100\nAcDbLine\n10\n0\n20\n" + std::to_string(y)
+            + "\n30\n0\n11\n10\n21\n" + std::to_string(y) + "\n31\n0\n";
+    };
+    const auto path = tempPath(u8"sortents.dxf");
+    writeText(path, "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1021\n0\nENDSEC\n"
+                    "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nBLOCK_RECORD\n5\n1\n100\nAcDbSymbolTable\n70\n1\n"
+                    "0\nBLOCK_RECORD\n5\n1F\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n2\n*Model_Space\n"
+                    "0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n"
+                    + line("2D9", 0) + line("2DA", 1) + line("2DB", 2) + line("2DC", 3) + line("2DE", 4)
+                    + "0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n" + sorted + "0\nENDSEC\n0\nEOF\n");
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    REQUIRE(imported.has_value());
+    std::vector<double> heights;
+    for (const auto& entity : core::model::copiesInDrawOrder(imported->document)) {
+        heights.push_back(std::get<LineSegment>(entity.geometry).start.y);
+    }
+    CHECK(heights == std::vector<double>{3, 1, 2, 0, 4});
 }

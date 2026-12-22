@@ -154,7 +154,7 @@ model::Document blockContents(const model::Document& drawing, const model::Block
 std::expected<std::unique_ptr<Command>, std::string> applyBlockContents(
     model::Document& drawing, const model::Document& contents, const std::string& name
 ) {
-    auto edited = model::makeBlock(name, {}, contents.entities());
+    auto edited = model::makeBlock(name, {}, model::copiesInDrawOrder(contents));
     if (contents.findBlock(name) || !drawing.canDefineBlock(edited)) {
         return std::unexpected{"Blok \"" + name + "\" nie może zawierać samego siebie ani mieć tylu obiektów."};
     }

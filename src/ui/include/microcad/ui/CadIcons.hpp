@@ -197,6 +197,12 @@ enum class CadIconId {
     TableStyle,
     MLeaderStyle,
 
+    // Draw order
+    OrderFront,
+    OrderBack,
+    OrderAbove,
+    OrderBelow,
+
     // Layers toolbar
     LayerManager,
     LayerMakeCurrent,

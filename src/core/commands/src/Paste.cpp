@@ -84,10 +84,14 @@ private:
 model::EntityId addMatched(TableMatcher& tables, model::Document& to, model::Entity entity) {
     tables.match(entity);
     auto links = std::move(entity.links);
+    const bool ordered = entity.ordered;
     const auto id = to.addEntity(
         std::move(entity.geometry), entity.layerId, entity.color, entity.linetype, entity.lineweight, entity.linetypeScale
     );
     to.setLinks(id, std::move(links)); // until relinkCopies()
+    if (ordered) {
+        to.setDrawPlaces(std::vector{model::DrawPlace{id, id.value, true}});
+    }
     return id;
 }
 
@@ -107,11 +111,9 @@ model::Document copyOfObjects(const model::Document& source, std::span<const mod
     result.setTextStyles(source.textStyles());
     result.setDimensionStyles(source.dimensionStyles());
     result.setTableStyles(source.tableStyles());
-    std::vector<model::EntityId> ordered{ids.begin(), ids.end()};
-    std::ranges::sort(ordered); // draw order
     std::vector<model::EntityId> copies;
     TableMatcher tables{source, result};
-    for (const auto id : ordered) {
+    for (const auto id : model::inDrawOrder(source, ids)) {
         const auto* entity = source.findEntity(id);
         if (entity != nullptr && !std::holds_alternative<model::SheetView>(entity->geometry)) {
             copies.push_back(addMatched(tables, result, *entity));
@@ -141,7 +143,7 @@ geometry::BoundingBox objectBounds(const model::Document& objects) {
 
 model::Document asOneBlock(const model::Document& objects, const geometry::Vec2& base, std::string name) {
     auto result = objects;
-    auto block = model::makeBlock(std::move(name), base, objects.entities());
+    auto block = model::makeBlock(std::move(name), base, model::copiesInDrawOrder(objects));
     result.clearEntities();
     result.addEntity(model::Insert{std::move(block), base, 1.0, 1.0, {}}, model::LayerId{1});
     return result;
@@ -180,7 +182,8 @@ void PasteCommand::execute(model::Document& document) {
     blocksBefore_ = document.blocks();
 
     TableMatcher tables{*objects_, document};
-    for (const auto& entity : objects_->entities()) {
+    for (const auto* object : model::entitiesInDrawOrder(*objects_)) {
+        const auto& entity = *object;
         if (entity.space != model::SpaceId::model() || std::holds_alternative<model::SheetView>(entity.geometry)) {
             continue;
         }

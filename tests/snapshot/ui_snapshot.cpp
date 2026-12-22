@@ -1023,6 +1023,42 @@ int main(int argc, char* argv[]) {
     }
     std::printf("boundary: %s\n", okBoundary ? "ok" : "FAILED");
 
+    // The same three objects twice; on the right the hatch and then the
+    // thick line are brought to the front.
+    bool okOrder = true;
+    {
+        namespace geo = microcad::core::geometry;
+        using microcad::tools::ToolKind;
+        microcad::core::model::Document doc;
+        microcad::core::commands::UndoStack undo;
+        microcad::ui::CanvasWidget view;
+        view.resize(1000, 480);
+        view.setDocumentAndUndoStack(&doc, &undo);
+        view.show();
+        const auto blue = microcad::core::model::ColorRgb{0x35, 0x74, 0xf0};
+        const microcad::core::model::LayerId layer{1};
+        std::vector<microcad::core::model::EntityId> last;
+        for (const double x : {0.0, 60.0}) {
+            last.clear();
+            geo::Hatch fill;
+            fill.loops.push_back(geo::Polyline::makeRectangle({x + 10, 10}, {x + 40, 30}));
+            const microcad::core::model::Lineweight thick{211};
+            last.push_back(doc.addEntity(geo::LineSegment{{x, 20}, {x + 50, 20}}, layer, microcad::core::model::ColorRgb{0xf0, 0xa0, 0x30}, {}, thick));
+            last.push_back(doc.addEntity(geo::Circle{{x + 25, 20}, 14}, layer, microcad::core::model::ColorRgb{0xff, 0xff, 0xff}, {}, thick));
+            last.push_back(doc.addEntity(fill, layer, blue));
+        }
+        view.syncWithDocument();
+        view.zoomExtents();
+        for (const std::size_t i : {std::size_t{2}, std::size_t{0}}) {
+            view.setSelection(std::vector{last[i]});
+            view.startDrawTool(ToolKind::BringToFront);
+        }
+        okOrder = undo.canUndo() && view.activeDrawTool() == ToolKind::None;
+        settle();
+        okOrder = view.grab().save(out.filePath(QStringLiteral("draworder.png"))) && okOrder;
+    }
+    std::printf("draw order: %s\n", okOrder ? "ok" : "FAILED");
+
     // Regions: a flange made with the tools from circles and rectangles, its
     // hatch and the palette.
     bool okRegions = true;
@@ -1195,5 +1231,5 @@ int main(int argc, char* argv[]) {
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okUnits && okDims && okHatches && okGradient && okOffset && okEndless && okBoundary && okMeasure && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okUnits && okDims && okHatches && okGradient && okOffset && okEndless && okBoundary && okOrder && okMeasure && okRegions && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
 }

@@ -2,6 +2,7 @@ add_library(microcad_core_model STATIC
     src/Associations.cpp
     src/Block.cpp
     src/Document.cpp
+    src/DrawOrder.cpp
     src/EditGeometry.cpp
     src/HatchBoundary.cpp
     src/Layout.cpp

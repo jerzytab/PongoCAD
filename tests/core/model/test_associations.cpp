@@ -316,15 +316,15 @@ TEST_CASE("Copies follow the copies", "[model][links]") {
     const auto dim = d.add(measure(geo::DimensionKind::Linear, {0, 6}, {10, 6}, {10, 9}));
     const auto hatch = d.hatch({1, 1});
     const std::vector ids{room, dim, hatch};
-    const auto check = [&](Document& doc, std::size_t from) {
+    const auto check = [&](Document& doc, std::size_t from, std::size_t dimensionAt, std::size_t hatchAt) {
         const auto copy = doc.entities()[from];
         auto wide = copy;
         wide.geometry = geo::Polyline::makeRectangle(
             copy.boundingBox().min, copy.boundingBox().max + geo::Vec2{10, 0}
         );
         UndoStack{}.executeAndPush(std::make_unique<ModifyEntitiesCommand>(std::vector{copy}, std::vector{wide}), doc);
-        CHECK(std::get<geo::Dimension>(doc.entities()[from + 1].geometry).value() == Approx(20));
-        CHECK(std::get<geo::Hatch>(doc.entities()[from + 2].geometry).area() == Approx(120));
+        CHECK(std::get<geo::Dimension>(doc.entities()[dimensionAt].geometry).value() == Approx(20));
+        CHECK(std::get<geo::Hatch>(doc.entities()[hatchAt].geometry).area() == Approx(120));
         CHECK(d.dimension(dim).value() == Approx(10));
     };
     std::vector<AddEntitiesCommand::NewEntitySpec> specs;
@@ -333,11 +333,11 @@ TEST_CASE("Copies follow the copies", "[model][links]") {
         specs.push_back(AddEntitiesCommand::NewEntitySpec::like(e, translateGeometry(e.geometry, {10, 0})));
     }
     d.undo.executeAndPush(std::make_unique<AddEntitiesCommand>(specs), d.doc);
-    check(d.doc, 3);
+    check(d.doc, 3, 4, 5);
 
     const auto objects = std::make_shared<const Document>(copyOfObjects(d.doc, ids));
     d.undo.executeAndPush(std::make_unique<PasteCommand>(objects, geo::Vec2{0, 100}, "WKLEJ"), d.doc);
-    check(d.doc, 6);
+    check(d.doc, 7, 8, 6); // the hatch is drawn first
 
     // A dimension copied alone follows nothing.
     const auto alone = copyOfObjects(d.doc, std::vector{dim});

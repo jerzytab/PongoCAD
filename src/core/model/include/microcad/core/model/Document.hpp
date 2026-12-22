@@ -3,6 +3,7 @@
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/index/SpatialIndex.hpp>
 #include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/DrawOrder.hpp>
 #include <microcad/core/model/Entity.hpp>
 #include <microcad/core/model/Ids.hpp>
 #include <microcad/core/model/Layout.hpp>
@@ -178,8 +179,8 @@ public:
 
     // Entity management
     //
-    // Entities are kept sorted by id. Ids only grow, so this is also creation
-    // order, which is the draw order; undo restores an entity to its old place.
+    // Entities are kept sorted by id, that is in the order of creation. For the
+    // order of drawing see DrawOrder.hpp.
 
     [[nodiscard]] std::size_t entityCount() const noexcept;
     [[nodiscard]] const std::vector<Entity>& entities() const noexcept;
@@ -187,7 +188,7 @@ public:
     [[nodiscard]] const Entity* findEntity(EntityId id) const noexcept;
 
     /// Entities of the current space, or of `space`, whose search bounds (see searchBounds) intersect `area`, in
-    /// draw order. Layer visibility is not filtered. Pointers are invalidated
+    /// order of ids. Layer visibility is not filtered. Pointers are invalidated
     /// by any entity mutation.
     [[nodiscard]] std::vector<const Entity*> queryEntities(
         const geometry::BoundingBox& area, std::optional<SpaceId> space = std::nullopt
@@ -211,9 +212,11 @@ public:
     bool updateEntity(const Entity& updated);
     std::optional<Entity> removeEntity(EntityId id);
     /// Removes all listed entities in one pass; unknown ids are skipped.
-    /// Returns the removed entities in draw order.
+    /// Returns the removed entities in order of ids.
     std::vector<Entity> removeEntities(std::span<const EntityId> ids);
     void clearEntities() noexcept;
+    /// Objects that are gone are passed over. See placesAfterMove().
+    void setDrawPlaces(std::span<const DrawPlace> places);
     /// What the object follows; not a change of its geometry.
     void setLinks(EntityId id, std::shared_ptr<const Links> links);
 

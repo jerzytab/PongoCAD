@@ -249,7 +249,7 @@ namespace {
 std::vector<core::model::Entity> partsInDrawOrder(const core::model::Entity& insert) {
     auto parts = core::model::partsOf(insert);
     std::ranges::stable_partition(parts, [](const auto& part) {
-        return std::holds_alternative<core::geometry::Hatch>(part.geometry);
+        return std::holds_alternative<core::geometry::Hatch>(part.geometry) && !part.ordered;
     });
     return parts;
 }
@@ -492,13 +492,7 @@ void EntityPainter::drawModelIn(QPainter& painter, const core::model::SheetView&
 std::vector<const core::model::Entity*> EntityPainter::inDrawOrder(core::model::SpaceId space) const {
     // Widened by the selection glow.
     auto shown = document_.queryEntities(visible_.inflated(view_.pixelsToWorld(4.0)), space);
-    // Hatches lie under everything else, or a solid one would cover its outline.
-    const auto rank = [](const core::model::Entity* entity) {
-        return std::holds_alternative<core::model::SheetView>(entity->geometry) ? 0
-            : std::holds_alternative<core::geometry::Hatch>(entity->geometry) ? 1
-                                                                              : 2;
-    };
-    std::ranges::stable_sort(shown, {}, rank);
+    core::model::sortForDrawing(shown);
     return shown;
 }
 

@@ -47,6 +47,9 @@ std::vector<model::Entity> addAll(
         const auto id = document.addEntity(
             spec.geometry, spec.layerId, spec.color, spec.linetype, spec.lineweight, spec.linetypeScale
         );
+        if (spec.ordered) {
+            document.setDrawPlaces(std::vector{model::DrawPlace{id, id.value, true}});
+        }
         if (spec.links) {
             document.setLinks(id, spec.links);
             copiesFollow = true;
@@ -285,6 +288,27 @@ void SetUnitsCommand::execute(model::Document& document) {
 
 void SetUnitsCommand::undo(model::Document& document) {
     document.setUnits(previousUnits_);
+}
+
+SetDrawOrderCommand::SetDrawOrderCommand(std::vector<model::DrawPlace> places) noexcept : newPlaces_{std::move(places)} {}
+
+std::string_view SetDrawOrderCommand::description() const noexcept {
+    return "PORZĄDEKRYS";
+}
+
+void SetDrawOrderCommand::execute(model::Document& document) {
+    previousPlaces_.clear();
+    for (const auto& place : newPlaces_) {
+        if (const auto* entity = document.findEntity(place.id)) {
+            const auto key = entity->drawKey != 0 ? entity->drawKey : entity->id.value;
+            previousPlaces_.push_back({entity->id, key, entity->ordered});
+        }
+    }
+    document.setDrawPlaces(newPlaces_);
+}
+
+void SetDrawOrderCommand::undo(model::Document& document) {
+    document.setDrawPlaces(previousPlaces_);
 }
 
 SetDimensionStylesCommand::SetDimensionStylesCommand(

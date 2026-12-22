@@ -77,6 +77,11 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"ZMIERZKĄT", CadIconId::DimAngular},
         {"ID", CadIconId::DrawPoint},
         {"LISTA", CadIconId::QuickSelect},
+        {"PORZĄDEKRYS", CadIconId::OrderFront},
+        {"NAWIERZCH", CadIconId::OrderFront},
+        {"NASPÓD", CadIconId::OrderBack},
+        {"NADOBIEKT", CadIconId::OrderAbove},
+        {"PODOBIEKT", CadIconId::OrderBelow},
         {"REGION", CadIconId::DrawRegion},
         {"TABELA", CadIconId::DrawTable},
         {"TABEDYCJA", CadIconId::DrawTable},
@@ -987,9 +992,10 @@ std::optional<core::model::EntityId> CanvasWidget::hitTestEntityAtScreen(
     bool bestIsHatch = false;
 
     const core::geometry::Vec2 margin{pickTolWorld, pickTolWorld};
-    const auto candidates = document_->queryEntities(
+    auto candidates = document_->queryEntities(
         core::geometry::BoundingBox{worldPt - margin, worldPt + margin}
     );
+    core::model::sortForDrawing(candidates); // the one on top wins
     for (const auto* entity : candidates) {
         if (const auto* layer = document_->findLayer(entity->layerId)) {
             if (!layer->visible || layer->frozen || layer->locked) {

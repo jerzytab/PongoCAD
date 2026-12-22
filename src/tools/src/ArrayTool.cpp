@@ -359,8 +359,9 @@ private:
     void apply(ToolHost& host) {
         const auto placements = columnsAndRows_ ? grid(spacing_) : circle();
         std::vector<AddEntitiesCommand::NewEntitySpec> specs;
+        const auto ids = core::model::inDrawOrder(host.document(), host.selection());
         for (const auto& placement : placements) {
-            for (const auto id : host.selection()) {
+            for (const auto id : ids) {
                 if (const auto* entity = host.document().findEntity(id)) {
                     specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*entity, placement.of(entity->geometry)));
                 }

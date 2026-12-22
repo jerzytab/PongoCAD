@@ -73,6 +73,7 @@ private slots:
     void showHelpDropdownMenu();
     void showLayoutTabsMenu(const QPoint& globalPos);
     void showCanvasContextMenu(const QPoint& globalPos);
+    void addDrawOrderActions(QMenu* menu);
     void showToolbarIconContextMenu(QToolBar* toolbar, const QPoint& localPos);
     void showPolarTrackingMenu(QWidget* anchor);
     void showIsoDraftMenu(QWidget* anchor);
