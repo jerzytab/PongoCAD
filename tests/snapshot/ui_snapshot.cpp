@@ -807,6 +807,47 @@ int main(int argc, char* argv[]) {
     }
     std::printf("linked: %s\n", okLinked ? "ok" : "FAILED");
 
+    // Revision clouds of each kind, and a chamfer between a line and an arc.
+    bool okCloud = true;
+    {
+        model::Document doc;
+        microcad::core::commands::UndoStack undo;
+        doc.addEntity(geo::Polyline::makeRectangle({20.0, 20.0}, {70.0, 45.0}));
+        doc.addEntity(geo::Circle{{120.0, 32.0}, 16.0});
+        doc.addEntity(geo::Ellipse{{120.0, 90.0}, {28.0, 0.0}, 0.55});
+        doc.addEntity(geo::LineSegment{{10.0, 75.0}, {40.0, 75.0}});
+        doc.addEntity(geo::Arc{{40.0, 95.0}, 20.0, microcad::core::geometry::Angle::fromDegrees(-90.0),
+                               microcad::core::geometry::Angle::fromDegrees(90.0)});
+        doc.addEntity(geo::LineSegment{{10.0, 115.0}, {66.0, 115.0}});
+        microcad::ui::CanvasWidget view;
+        view.setDocumentAndUndoStack(&doc, &undo);
+        view.resize(1000, 700);
+        view.show();
+        settle();
+        view.zoomExtents();
+        settle();
+        const auto type = [&](std::initializer_list<const char*> lines) {
+            for (const char* line : lines) {
+                view.submitToolInput(QString::fromUtf8(line));
+            }
+        };
+        using microcad::tools::ToolKind;
+        view.startDrawTool(ToolKind::RevisionCloud);
+        type({"10,10", "80,55"});
+        view.startDrawTool(ToolKind::RevisionCloud);
+        type({"O", "148,90"});
+        view.startDrawTool(ToolKind::Chamfer);
+        type({"O", "8", "8", "12,115", "60,95"});
+        view.startDrawTool(ToolKind::RevisionCloud);
+        type({"W", "D", "8", "95,10", "150,8", "145,58"});
+        const QPointF at = view.worldToScreen({100.0, 60.0});
+        QMouseEvent move{QEvent::MouseMove, at, view.mapToGlobal(at), Qt::NoButton, Qt::NoButton, Qt::NoModifier};
+        QApplication::sendEvent(&view, &move);
+        settle();
+        okCloud = view.grab().save(out.filePath(QStringLiteral("revision_cloud.png")));
+    }
+    std::printf("revision cloud: %s\n", okCloud ? "ok" : "FAILED");
+
     // The block manager and a block opened in the main window.
     bool okEditor = true;
     {
@@ -836,5 +877,5 @@ int main(int argc, char* argv[]) {
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okEditor ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
 }

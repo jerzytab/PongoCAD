@@ -13,7 +13,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"PROSTOKĄT", "REC", "RECTANG", "PROSTOKĄT (REC)"},
     {"ŁUK", "A", "ARC", "ŁUK (A)"},
     {"OKRĄG", "C", "CIRCLE", "OKRĄG (C)"},
-    {"CHMURKA", "REVCLOUD", "REVCLOUD", "CHMURKA"},
+    {"CHMURKA", "REVCLOUD", "REVCLOUD", "CHMURKA (REVCLOUD)"},
     {"SPLAJN", "SPL", "SPLINE", "SPLAJN (SPL)"},
     {"ELIPSA", "EL", "ELLIPSE", "ELIPSA (EL)"},
     {"ELIPSAŚRODEK", "ELC", "ELC", "ELIPSAŚRODEK (ELC)"},

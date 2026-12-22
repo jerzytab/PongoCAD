@@ -11,6 +11,7 @@ add_library(microcad_core_geometry STATIC
     src/TableFormula.cpp
     src/Hatch.cpp
     src/RegionFinder.cpp
+    src/RevisionCloud.cpp
     src/Spline.cpp
     src/SplineOffset.cpp
 )

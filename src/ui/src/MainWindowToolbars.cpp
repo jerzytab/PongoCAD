@@ -521,7 +521,7 @@ void MainWindow::setupLeftDrawToolbar() {
         drawToolbar_, static_cast<int>(CadIconId::DrawRevCloud),
         QStringLiteral("Chmurka wersji"),
         QStringLiteral("Tworzy chmurkę rewizji złożoną z połączonych łuków"),
-        QStringLiteral("Służy do oznaczania na rysunku technicznym obszarów, które zostały zmienione lub wymagają weryfikacji projektowej."),
+        QStringLiteral("Otacza zmienione miejsce na rysunku. Podaj dwa narożniki, punkty wielokąta albo wskaż obiekt, który ma stać się chmurką."),
         QStringLiteral("CHMURKA")
     );
     registerToolAction(
@@ -715,7 +715,7 @@ void MainWindow::setupRightModifyToolbar() {
         modifyToolbar_, static_cast<int>(CadIconId::ModChamfer),
         QStringLiteral("Fazuj"),
         QStringLiteral("Ścina narożniki dwóch nie-równoległych obiektów za pomocą odcinka skośnego"),
-        QStringLiteral("Tworzy fazę o określonych odległościach ścięcia od narożnika lub na podstawie długości i kąta."),
+        QStringLiteral("Tworzy fazę o podanych odległościach od narożnika. Działa na liniach, łukach i narożnikach polilinii; na łuku odległość liczy się wzdłuż niego."),
         QStringLiteral("FAZUJ")
     );
     registerToolAction(

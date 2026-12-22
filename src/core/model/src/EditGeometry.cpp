@@ -1488,6 +1488,89 @@ std::expected<CurveCornerEdit, EditError> filletCurves(
     return edit;
 }
 
+// --- CHAMFER of arcs --------------------------------------------------------
+
+namespace {
+
+/// The line or arc without the last `distance` before its end at `corner`, and
+/// the new end. Nothing when it is not that long.
+struct Shortened {
+    EntityGeometry rest;
+    Vec2 end;
+};
+
+std::optional<Shortened> shortened(const EntityGeometry& g, const Vec2& corner, double distance) {
+    if (const auto* line = std::get_if<geo::LineSegment>(&g)) {
+        if (distance > line->length() + kLengthEps) {
+            return std::nullopt;
+        }
+        const bool atStart = line->start.distanceTo(corner) < line->end.distanceTo(corner);
+        const Vec2 end = atStart ? line->start + line->direction() * distance : line->end - line->direction() * distance;
+        return Shortened{atStart ? geo::LineSegment{end, line->end} : geo::LineSegment{line->start, end}, end};
+    }
+    auto arc = std::get<geo::Arc>(g);
+    if (distance > arc.length() + kLengthEps) {
+        return std::nullopt;
+    }
+    const Angle turn = Angle::fromRadians(distance / arc.radius);
+    if (arc.startPoint().distanceTo(corner) < arc.endPoint().distanceTo(corner)) {
+        arc.startAngle = arc.startAngle + turn;
+        return Shortened{arc, arc.startPoint()};
+    }
+    arc.endAngle = arc.endAngle - turn;
+    return Shortened{arc, arc.endPoint()};
+}
+
+} // namespace
+
+std::expected<CurveCornerEdit, EditError> chamferCurves(
+    const EntityGeometry& first,
+    const Vec2& firstPick,
+    const EntityGeometry& second,
+    const Vec2& secondPick,
+    double firstDistance,
+    double secondDistance
+) {
+    const auto* l1 = std::get_if<geo::LineSegment>(&first);
+    const auto* l2 = std::get_if<geo::LineSegment>(&second);
+    if (l1 != nullptr && l2 != nullptr) {
+        auto lines = chamferLines(*l1, firstPick, *l2, secondPick, firstDistance, secondDistance);
+        if (!lines) {
+            return std::unexpected{lines.error()};
+        }
+        return CurveCornerEdit{lines->first, lines->second, lines->bridge};
+    }
+    if (firstDistance < 0.0 || secondDistance < 0.0) {
+        return fail("Odległość fazy nie może być ujemna.");
+    }
+    if ((l1 == nullptr && !std::holds_alternative<geo::Arc>(first))
+        || (l2 == nullptr && !std::holds_alternative<geo::Arc>(second))) {
+        return fail("FAZUJ działa na linie i łuki.");
+    }
+    const auto c1 = carrierOf(first);
+    const auto c2 = carrierOf(second);
+    if (!c1 || !c2) {
+        return fail("Linia ma zerową długość.");
+    }
+    const auto corners = meet(*c1, *c2);
+    if (corners.empty()) {
+        return fail("Te obiekty nigdzie się nie spotykają.");
+    }
+    const Vec2 corner = std::ranges::min(corners, {}, [&](const Vec2& p) {
+        return p.distanceTo(firstPick) + p.distanceTo(secondPick);
+    });
+    const auto cut1 = shortened(keepSide(first, corner, firstPick), corner, firstDistance);
+    const auto cut2 = shortened(keepSide(second, corner, secondPick), corner, secondDistance);
+    if (!cut1 || !cut2) {
+        return fail("Faza jest dłuższa niż obiekt.");
+    }
+    CurveCornerEdit edit{cut1->rest, cut2->rest, std::nullopt};
+    if (cut1->end.distanceTo(cut2->end) > kLengthEps) {
+        edit.bridge = geo::LineSegment{cut1->end, cut2->end};
+    }
+    return edit;
+}
+
 // --- Polyline corners -------------------------------------------------------
 
 namespace {
@@ -1600,12 +1683,69 @@ std::expected<PolylineCornerResult, EditError> chamferPolyline(
     if (firstDistance < 0.0 || secondDistance < 0.0) {
         return fail("Odległość fazy nie może być ujemna.");
     }
-    return cutCorners(polyline, [&](const Vec2& back, const Vec2& forward) -> std::optional<CornerCut> {
-        if (std::abs(back.cross(forward)) <= 1e-12) {
-            return std::nullopt;
+    const std::size_t n = polyline.vertices.size();
+    PolylineCornerResult result{polyline, 0, 0};
+    if (n < (polyline.closed ? 2U : 3U)) {
+        return result;
+    }
+    struct Side {
+        Segment segment;
+        double length{0.0};
+        double fromStart{0.0}; // cut off, by length
+        double fromEnd{0.0};
+    };
+    std::vector<Side> sides;
+    for (std::size_t i = 0; i < polyline.segmentCount(); ++i) {
+        const auto& from = polyline.vertices[i];
+        Side side{{from.position, polyline.vertices[(i + 1) % n].position, from.bulge}};
+        side.length = side.segment.a.distanceTo(side.segment.b) > kLengthEps ? side.segment.length() : 0.0;
+        sides.push_back(side);
+    }
+    std::vector<bool> isCut(n, false);
+    for (std::size_t i = polyline.closed ? 0 : 1; i < sides.size(); ++i) {
+        auto& in = sides[(i + n - 1) % n];
+        auto& out = sides[i];
+        if (in.length <= 0.0 || out.length <= 0.0) {
+            continue;
         }
-        return CornerCut{firstDistance, secondDistance, 0.0};
-    });
+        const auto direction = [](const Segment& s, double halfTurns) {
+            return (s.b - s.a).normalized().rotated(Angle::fromRadians(halfTurns * 0.5 * s.sweep()));
+        };
+        if (std::abs(direction(in.segment, 1.0).cross(direction(out.segment, -1.0))) <= 1e-9) {
+            continue; // smooth: no corner
+        }
+        if (in.fromStart + firstDistance > in.length + kLengthEps
+            || out.fromEnd + secondDistance > out.length + kLengthEps) {
+            ++result.skipped;
+            continue;
+        }
+        in.fromEnd = firstDistance;
+        out.fromStart = secondDistance;
+        isCut[i] = true;
+        ++result.corners;
+    }
+    const auto rest = [](const Side& side) {
+        const bool whole = side.length <= 0.0 || (geo::isZero(side.fromStart) && geo::isZero(side.fromEnd));
+        return whole ? side.segment : side.segment.sub(side.fromStart / side.length, 1.0 - side.fromEnd / side.length);
+    };
+    geo::Polyline out;
+    out.closed = polyline.closed;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (i == sides.size()) {
+            out.vertices.push_back(polyline.vertices[i]); // the end of an open one
+            break;
+        }
+        const Segment next = rest(sides[i]);
+        if (isCut[i]) {
+            const Vec2 before = rest(sides[(i + n - 1) % n]).b;
+            if (before.distanceTo(next.a) > kLengthEps) {
+                out.vertices.emplace_back(before, 0.0);
+            }
+        }
+        out.vertices.emplace_back(next.a, next.bulge);
+    }
+    result.polyline = std::move(out);
+    return result;
 }
 
 } // namespace microcad::core::model

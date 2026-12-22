@@ -1088,6 +1088,7 @@ void MainWindow::registerCommandHandlers() {
     on("ELIPSAŚRODEK", tool(ActiveDrawTool::EllipseCenter));
     on("ŁUKELIPT", tool(ActiveDrawTool::EllipseArc));
     on("SPLAJN", tool(ActiveDrawTool::Spline));
+    on("CHMURKA", tool(ActiveDrawTool::RevisionCloud));
     on("TEKST", tool(ActiveDrawTool::TextSingle));
     on("WTEKST", tool(ActiveDrawTool::TextMultiline));
     on("DEFATR", tool(ActiveDrawTool::DefineAttribute));

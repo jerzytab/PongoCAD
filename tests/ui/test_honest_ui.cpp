@@ -95,8 +95,8 @@ TEST_CASE("Typed commands that do not exist yet say so", "[ui][honest]") {
     auto* history = w.window.findChild<QPlainTextEdit*>();
     REQUIRE(history != nullptr);
 
-    QMetaObject::invokeMethod(&w.window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("chmurka")));
-    CHECK(history->toPlainText().contains(QStringLiteral("CHMURKA: tego polecenia nie ma jeszcze w MicroCAD")));
+    QMetaObject::invokeMethod(&w.window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("gradient")));
+    CHECK(history->toPlainText().contains(QStringLiteral("GRADIENT: tego polecenia nie ma jeszcze w MicroCAD")));
 
     QMetaObject::invokeMethod(&w.window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("XYZZY")));
     CHECK(history->toPlainText().contains(QStringLiteral("Nieznane polecenie „XYZZY”")));

@@ -123,8 +123,21 @@ struct CurveCornerEdit {
     double radius
 );
 
-/// FILLET / CHAMFER option "Polilinia": every corner between two straight
-/// segments that has room for it. `corners` = how many were changed.
+/// CHAMFER of any two of line and arc, `firstDistance` and `secondDistance`
+/// measured from the corner along each. An arc stays on its circle, also when
+/// it has to be extended to the corner.
+[[nodiscard]] std::expected<CurveCornerEdit, EditError> chamferCurves(
+    const EntityGeometry& first,
+    const geometry::Vec2& firstPick,
+    const EntityGeometry& second,
+    const geometry::Vec2& secondPick,
+    double firstDistance,
+    double secondDistance
+);
+
+/// FILLET / CHAMFER option "Polilinia": every corner that has room for it;
+/// FILLET only between straight segments, CHAMFER also at arcs. `corners` = how
+/// many were changed.
 struct PolylineCornerResult {
     geometry::Polyline polyline;
     std::size_t corners{0};

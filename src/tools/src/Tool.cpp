@@ -127,6 +127,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::BreakAtPoint:
         case ToolKind::Join:
             return detail::makeEditTool(kind);
+        case ToolKind::RevisionCloud:
+            return detail::makeRevisionCloudTool();
         case ToolKind::Stretch:
             return detail::makeStretchTool();
         case ToolKind::MatchProperties:

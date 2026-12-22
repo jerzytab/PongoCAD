@@ -15,4 +15,4 @@ Przyjęta. Uzupełnia [ADR 0008](0008-edit-geometry.md) i [ADR 0014](0014-spline
 ## Konsekwencje
 - Odsunięcie jest przybliżeniem o małym, kontrolowanym błędzie i ma więcej punktów
   sterujących niż oryginał.
-- FAZUJ działa nadal tylko dla linii i polilinii.
+- FAZUJ działa dla linii, łuków i polilinii ([ADR 0029](0029-revision-cloud-and-arc-chamfer.md)).

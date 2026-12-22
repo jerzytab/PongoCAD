@@ -29,6 +29,7 @@ enum class ToolKind {
     EllipseCenter,  ///< by the centre
     EllipseArc,
     Spline,
+    RevisionCloud,  ///< CHMURKA
     TextSingle,
     TextMultiline,
     DefineAttribute, ///< DEFATR: a text that inserts of the block replace
@@ -80,6 +81,9 @@ struct ToolSettings {
     double hatchScale{1.0};
     double hatchRotation{0.0}; ///< degrees
     bool splineByFit{true};    ///< through the points, not pulled by them
+    double cloudArcLength{0.0}; ///< 0: by the size of the cloud
+    bool cloudInward{false};
+    bool cloudPolygon{false};  ///< not a rectangle
     std::string insertBlock;   ///< name; empty until one is made or chosen
     double insertScaleX{1.0};
     double insertScaleY{1.0};

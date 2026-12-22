@@ -293,11 +293,12 @@ public:
 private:
     [[nodiscard]] std::string_view name() const noexcept override { return "ZAOKRĄGL"; }
     [[nodiscard]] std::string_view whatItTakes() const noexcept override {
-        return "działa na linie, łuki i okręgi (polilinie: opcja Polilinia).";
+        return "działa na linie, łuki, okręgi, elipsy i splajny (polilinie: opcja Polilinia).";
     }
     [[nodiscard]] bool accepts(const EntityGeometry& g) const noexcept override {
         return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::Arc>(g)
-            || std::holds_alternative<geo::Circle>(g);
+            || std::holds_alternative<geo::Circle>(g)
+            || std::holds_alternative<geo::Ellipse>(g) || std::holds_alternative<geo::Spline>(g);
     }
 
     void askFirst(ToolHost& host) override {
@@ -374,15 +375,15 @@ private:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "FAZUJ"; }
     [[nodiscard]] std::string_view whatItTakes() const noexcept override {
-        return "działa na linie (polilinie: opcja Polilinia).";
+        return "działa na linie i łuki (polilinie: opcja Polilinia).";
     }
     [[nodiscard]] bool accepts(const EntityGeometry& g) const noexcept override {
-        return std::holds_alternative<geo::LineSegment>(g);
+        return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::Arc>(g);
     }
 
     void askFirst(ToolHost& host) override {
         host.prompt(std::format(
-            "FAZUJ (odl. 1 = {}, odl. 2 = {}) Wskaż pierwszą linię lub [Odległość/poLilinia]:",
+            "FAZUJ (odl. 1 = {}, odl. 2 = {}) Wskaż pierwszą linię lub łuk albo [Odległość/poLilinia]:",
             fixed(host.settings().chamferFirstDistance, 2),
             fixed(host.settings().chamferSecondDistance, 2)
         ));
@@ -396,14 +397,9 @@ private:
         const geo::Vec2& secondPick
     ) const override {
         const auto& settings = host.settings();
-        auto edit = model::chamferLines(
-            std::get<geo::LineSegment>(first), firstPick, std::get<geo::LineSegment>(second), secondPick,
-            settings.chamferFirstDistance, settings.chamferSecondDistance
+        return model::chamferCurves(
+            first, firstPick, second, secondPick, settings.chamferFirstDistance, settings.chamferSecondDistance
         );
-        if (!edit) {
-            return std::unexpected{edit.error()};
-        }
-        return model::CurveCornerEdit{edit->first, edit->second, edit->bridge};
     }
 
     [[nodiscard]] std::expected<model::PolylineCornerResult, model::EditError> polylineCorners(

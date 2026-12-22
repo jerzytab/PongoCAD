@@ -395,3 +395,77 @@ TEST_CASE("CHAMFER of an open polyline bevels its inner corner", "[model][edit][
     CHECK(samePoint(cut.vertices[1].position, {0, 2}));
     CHECK(samePoint(cut.vertices[2].position, {3, 0}));
 }
+
+// --- CHAMFER of arcs --------------------------------------------------------
+
+TEST_CASE("CHAMFER of a line and an arc measures along the arc", "[model][edit][chamfer]") {
+    // Upper half circle r = 5 crossing the X axis at (±5, 0).
+    const geo::Arc arc{{0, 0}, 5, geo::Angle::fromDegrees(0), geo::Angle::fromDegrees(180)};
+    const double quarter = 5.0 * geo::kPi / 2.0;
+    const auto result = chamferCurves(line(-20, 0, 20, 0), {18, 0}, arc, {3, 4}, 2.0, quarter);
+    REQUIRE(result.has_value());
+    CHECK(lineIs(result->first, {7, 0}, {20, 0}));
+    const auto& kept = as<geo::Arc>(result->second);
+    CHECK(samePoint(kept.startPoint(), {0, 5}));
+    CHECK(samePoint(kept.endPoint(), {-5, 0}));
+    REQUIRE(result->bridge.has_value());
+    CHECK(lineIs(*result->bridge, {7, 0}, {0, 5}));
+
+    CHECK_FALSE(chamferCurves(line(-20, 0, 20, 0), {18, 0}, arc, {3, 4}, 2.0, 100.0).has_value());
+    CHECK_FALSE(chamferCurves(line(-20, 9, 20, 9), {18, 9}, arc, {3, 4}, 1.0, 1.0).has_value()); // never meet
+    CHECK_FALSE(chamferCurves(geo::Circle{{0, 0}, 5}, {3, 4}, line(-20, 0, 20, 0), {18, 0}, 1.0, 1.0).has_value());
+}
+
+TEST_CASE("CHAMFER extends an arc to the corner first", "[model][edit][chamfer]") {
+    const geo::Arc arc{{0, 0}, 5, geo::Angle::fromDegrees(45), geo::Angle::fromDegrees(180)};
+    const auto result = chamferCurves(line(8, 0, 20, 0), {15, 0}, arc, {0, 5}, 1.0, 5.0 * geo::kPi / 6.0);
+    REQUIRE(result.has_value());
+    CHECK(lineIs(result->first, {6, 0}, {20, 0}));
+    CHECK(samePoint(as<geo::Arc>(result->second).startPoint(), geo::Vec2::fromPolar(5.0, geo::Angle::fromDegrees(30))));
+}
+
+TEST_CASE("CHAMFER of two arcs, distance 0 meets them", "[model][edit][chamfer]") {
+    // Two circles r = 5 crossing at (0, ±3).
+    const geo::Arc left{{-4, 0}, 5, geo::Angle::fromDegrees(0), geo::Angle::fromDegrees(120)};
+    const geo::Arc right{{4, 0}, 5, geo::Angle::fromDegrees(60), geo::Angle::fromDegrees(180)};
+    const auto sharp = chamferCurves(left, {-4, 5}, right, {4, 5}, 0.0, 0.0);
+    REQUIRE(sharp.has_value());
+    CHECK_FALSE(sharp->bridge.has_value());
+    CHECK(samePoint(as<geo::Arc>(sharp->first).startPoint(), {0, 3}));
+    CHECK(samePoint(as<geo::Arc>(sharp->second).endPoint(), {0, 3}));
+
+    const auto cut = chamferCurves(left, {-4, 5}, right, {4, 5}, 1.0, 1.0);
+    REQUIRE(cut.has_value());
+    const auto& bevel = as<geo::LineSegment>(*cut->bridge);
+    CHECK(geo::isClose(bevel.start.y, bevel.end.y, 1e-9)); // symmetric
+    CHECK(geo::isClose(bevel.start.x, -bevel.end.x, 1e-9));
+}
+
+TEST_CASE("CHAMFER of a polyline also cuts corners at arcs", "[model][edit][chamfer]") {
+    // A half disc: its diameter and a half circle r = 10.
+    geo::Polyline half;
+    half.closed = true;
+    half.vertices = {{{-10, 0}}, {{10, 0}, 1.0}};
+    const auto result = chamferPolyline(half, 2.0, 10.0 * geo::kPi / 6.0);
+    REQUIRE(result.has_value());
+    CHECK(result->corners == 2);
+    const auto& cut = result->polyline;
+    REQUIRE(cut.vertices.size() == 4);
+    // The first distance goes back, the second one forward.
+    int arcs = 0;
+    for (std::size_t i = 0; i < 4; ++i) {
+        if (!geo::isZero(cut.vertices[i].bulge)) {
+            ++arcs;
+            CHECK(samePoint(cut.vertices[i].position, geo::Vec2::fromPolar(10.0, geo::Angle::fromDegrees(30))));
+            const double sweep = geo::kPi * 5.0 / 6.0 - 0.2;
+            CHECK(geo::isClose(cut.vertices[i].bulge, std::tan(sweep / 4.0), 1e-9));
+        }
+    }
+    CHECK(arcs == 1);
+
+    // Where an arc runs smoothly into a line there is no corner.
+    geo::Polyline slot;
+    slot.closed = true;
+    slot.vertices = {{{0, 0}}, {{20, 0}, 1.0}, {{20, 10}}, {{0, 10}, 1.0}};
+    CHECK(chamferPolyline(slot, 1.0, 1.0)->corners == 0);
+}

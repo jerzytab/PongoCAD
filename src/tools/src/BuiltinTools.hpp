@@ -24,6 +24,7 @@ namespace microcad::tools::detail {
 [[nodiscard]] std::unique_ptr<Tool> makeHatchTool();
 [[nodiscard]] std::unique_ptr<Tool> makeBlockTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeSheetViewTool();
+[[nodiscard]] std::unique_ptr<Tool> makeRevisionCloudTool();
 [[nodiscard]] std::unique_ptr<Tool> makeStretchTool();
 [[nodiscard]] std::unique_ptr<Tool> makeMatchTool();
 [[nodiscard]] std::unique_ptr<Tool> makeArrayTool();
