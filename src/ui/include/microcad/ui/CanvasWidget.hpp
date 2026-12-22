@@ -88,6 +88,11 @@ public:
     void startDrawTool(ActiveDrawTool tool);
     void finishActiveTool();
     void cancelActiveTool();
+    /// The text of TEKST and the like is being typed.
+    [[nodiscard]] bool isTypingText() const noexcept;
+    enum class PasteMode { AtPoint, AsBlock, InPlace };
+    /// WKLEJ: asks for a point, except InPlace, which keeps the coordinates.
+    void pasteFromClipboard(PasteMode mode);
 
     // Selection & Modify operations (Stage 4)
     [[nodiscard]] std::span<const core::model::EntityId> selectedEntityIds() const noexcept;

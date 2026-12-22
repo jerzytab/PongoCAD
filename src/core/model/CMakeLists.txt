@@ -6,6 +6,7 @@ add_library(microcad_core_model STATIC
     src/Layout.cpp
     src/Names.hpp
     src/SelectionSet.cpp
+    src/Stretch.cpp
 )
 add_library(MicroCAD::core_model ALIAS microcad_core_model)
 

@@ -56,7 +56,14 @@ enum class ToolKind {
     Chamfer,
     Break,
     BreakAtPoint,
-    Join
+    Join,
+    Stretch,
+    MatchProperties,
+    Array,
+    CopyClip,
+    CutClip,
+    CopyBase, ///< to the clipboard, with a chosen base point
+    Paste     ///< ToolSettings::pasted
 };
 
 /// Values remembered between tool runs (like AutoCAD's OFFSETDIST).
@@ -74,6 +81,13 @@ struct ToolSettings {
     double insertScaleX{1.0};
     double insertScaleY{1.0};
     double insertRotation{0.0}; ///< degrees
+    int arrayColumns{4};
+    int arrayRows{3};
+    int arrayCount{6};        ///< with the original
+    double arrayAngle{360.0}; ///< degrees
+    /// What WKLEJ places, taken from the clipboard just before.
+    std::shared_ptr<const core::model::Document> pasted;
+    core::geometry::Vec2 pastedBase{};
 };
 
 /// What a tool may do to the outside world. Implemented by the canvas; tests
@@ -92,6 +106,9 @@ public:
     [[nodiscard]] virtual std::optional<core::model::EntityId> pickEntity(const core::geometry::Vec2& world) const = 0;
     virtual void clearSelection() = 0;
     [[nodiscard]] virtual ToolSettings& settings() = 0;
+    /// `base` is the point of the objects that WKLEJ puts under the cursor.
+    /// False when the clipboard cannot be written.
+    virtual bool copyToClipboard(const core::model::Document& objects, const core::geometry::Vec2& base) = 0;
 };
 
 enum class PreviewStyle {

@@ -3,9 +3,11 @@
 #include <microcad/core/geometry/Vec2.hpp>
 #include <microcad/tools/Tool.hpp>
 
+#include <cstddef>
 #include <format>
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace microcad::tools::detail {
 
@@ -17,10 +19,25 @@ namespace microcad::tools::detail {
 [[nodiscard]] std::unique_ptr<Tool> makeHatchTool();
 [[nodiscard]] std::unique_ptr<Tool> makeBlockTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeSheetViewTool();
+[[nodiscard]] std::unique_ptr<Tool> makeStretchTool();
+[[nodiscard]] std::unique_ptr<Tool> makeMatchTool();
+[[nodiscard]] std::unique_ptr<Tool> makeArrayTool();
+[[nodiscard]] std::unique_ptr<Tool> makeClipboardTool(ToolKind kind);
+
+/// Previews of large selections show only so many shapes, to follow the mouse.
+inline constexpr std::size_t kMaxGhosts = 2000;
 
 /// "12.3456"-style badge text, as shown next to the rubber band.
 [[nodiscard]] inline std::string fixed(double value, int decimals) {
     return std::format("{:.{}f}", value, decimals);
+}
+
+/// A dashed rectangle.
+inline void addFrame(ToolPreview& preview, const core::geometry::BoundingBox& box) {
+    core::geometry::Polyline frame;
+    frame.closed = true;
+    frame.vertices = {box.min, core::geometry::Vec2{box.max.x, box.min.y}, box.max, core::geometry::Vec2{box.min.x, box.max.y}};
+    preview.shapes.push_back(PreviewShape{std::move(frame), PreviewStyle::Guide});
 }
 
 inline void addGuide(ToolPreview& preview, const core::geometry::Vec2& a, const core::geometry::Vec2& b) {

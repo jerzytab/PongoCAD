@@ -104,6 +104,17 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::BreakAtPoint:
         case ToolKind::Join:
             return detail::makeEditTool(kind);
+        case ToolKind::Stretch:
+            return detail::makeStretchTool();
+        case ToolKind::MatchProperties:
+            return detail::makeMatchTool();
+        case ToolKind::Array:
+            return detail::makeArrayTool();
+        case ToolKind::CopyClip:
+        case ToolKind::CutClip:
+        case ToolKind::CopyBase:
+        case ToolKind::Paste:
+            return detail::makeClipboardTool(kind);
         case ToolKind::TextSingle:
         case ToolKind::TextMultiline:
             return detail::makeTextTool(kind);

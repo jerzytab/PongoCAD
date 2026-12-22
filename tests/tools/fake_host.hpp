@@ -46,6 +46,11 @@ public:
     }
     void clearSelection() override { selected.clear(); }
     [[nodiscard]] ToolSettings& settings() override { return toolSettings; }
+    bool copyToClipboard(const model::Document& objects, const geo::Vec2& base) override {
+        toolSettings.pasted = std::make_shared<const model::Document>(objects);
+        toolSettings.pastedBase = base;
+        return true;
+    }
 };
 
 inline std::unique_ptr<Tool> started(ToolKind kind, FakeHost& host) {

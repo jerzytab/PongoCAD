@@ -997,6 +997,30 @@ void MainWindow::registerCommandHandlers() {
     on("PRZERWIJ", tool(ActiveDrawTool::Break));
     on("PRZERWIJPUNKT", tool(ActiveDrawTool::BreakAtPoint));
     on("POŁĄCZ", tool(ActiveDrawTool::Join));
+    on("ROZCIĄGNIJ", tool(ActiveDrawTool::Stretch));
+    on("DOPASUJ", tool(ActiveDrawTool::MatchProperties));
+    on("SZYK", tool(ActiveDrawTool::Array));
+    // While a text is typed there is nothing of the drawing to copy.
+    const auto clip = [this](ActiveDrawTool kind) {
+        return [this, kind] {
+            if (canvasWidget_ && !canvasWidget_->isTypingText()) {
+                canvasWidget_->startDrawTool(kind);
+            }
+        };
+    };
+    const auto paste = [this](CanvasWidget::PasteMode mode) {
+        return [this, mode] {
+            if (canvasWidget_) {
+                canvasWidget_->pasteFromClipboard(mode);
+            }
+        };
+    };
+    on("KOPIUJSCHOWEK", clip(ActiveDrawTool::CopyClip));
+    on("WYTNIJ", clip(ActiveDrawTool::CutClip));
+    on("KOPIUJBAZ", clip(ActiveDrawTool::CopyBase));
+    on("WKLEJ", paste(CanvasWidget::PasteMode::AtPoint));
+    on("WKLEJBLOK", paste(CanvasWidget::PasteMode::AsBlock));
+    on("WKLEJORYG", paste(CanvasWidget::PasteMode::InPlace));
 
     on("PAN", [this] { appendHistory(QStringLiteral("PAN Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok.")); });
     on("WARSTWA", [this] { openLayerManager(); });

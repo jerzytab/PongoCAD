@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <microcad/core/commands/Command.hpp>
+#include <microcad/core/commands/Paste.hpp>
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
@@ -149,6 +150,14 @@ TEST_CASE("Core benchmarks with 50k entities", "[!benchmark]") {
             victims.push_back(f.ids[(i * 37) % f.ids.size()]);
         }
         stack.executeAndPush(std::make_unique<commands::RemoveEntitiesCommand>(victims), f.doc);
+        stack.undo(f.doc);
+        return f.doc.entityCount();
+    };
+
+    BENCHMARK("copy everything, paste and undo") {
+        const auto objects = std::make_shared<const model::Document>(commands::copyOfObjects(f.doc, f.ids));
+        commands::UndoStack stack;
+        stack.executeAndPush(std::make_unique<commands::PasteCommand>(objects, geometry::Vec2{5.0, 5.0}), f.doc);
         stack.undo(f.doc);
         return f.doc.entityCount();
     };

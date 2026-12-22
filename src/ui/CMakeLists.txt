@@ -25,6 +25,7 @@ add_library(microcad_ui STATIC
     src/CanvasWidget.cpp
     src/CanvasWidgetOverlays.cpp
     src/CanvasWidgetPaint.cpp
+    src/Clipboard.cpp
     src/CommandLineDock.cpp
     src/DocumentFile.cpp
     src/LayerManagerDialog.cpp

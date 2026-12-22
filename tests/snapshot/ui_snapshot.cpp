@@ -589,8 +589,53 @@ int main(int argc, char* argv[]) {
     okLayouts = about.grab().save(out.filePath(QStringLiteral("about.png"))) && okLayouts;
     std::printf("layouts: %s\n", okLayouts ? "ok" : "FAILED");
 
+    // Changing objects: previews of SZYK (around a point, in a grid) and ROZCIĄGNIJ.
+    bool okChange = true;
+    {
+        model::Document doc;
+        microcad::core::commands::UndoStack undo;
+        geo::Polyline slot = geo::Polyline::makeRectangle({60.0, -6.0}, {90.0, 6.0});
+        const auto slotId = doc.addEntity(slot);
+        doc.addEntity(geo::Circle{{0.0, 0.0}, 100.0});
+        doc.addEntity(geo::Circle{{0.0, 0.0}, 30.0});
+        microcad::ui::CanvasWidget view;
+        view.setDocumentAndUndoStack(&doc, &undo);
+        view.resize(900, 600);
+        view.show();
+        settle();
+        view.zoomExtents();
+        const auto hover = [&](const geo::Vec2& world) {
+            const QPointF at = view.worldToScreen(world);
+            QMouseEvent move{QEvent::MouseMove, at, view.mapToGlobal(at), Qt::NoButton, Qt::NoButton, Qt::NoModifier};
+            QApplication::sendEvent(&view, &move);
+            settle();
+        };
+        const auto type = [&](std::initializer_list<const char*> lines) {
+            for (const char* line : lines) {
+                view.submitToolInput(QString::fromUtf8(line));
+            }
+        };
+        view.setSelection(std::array{slotId});
+        view.startDrawTool(microcad::tools::ToolKind::Array);
+        type({"K", "0,0", "8"});
+        settle();
+        okChange = view.grab().save(out.filePath(QStringLiteral("array_polar.png"))) && okChange;
+        view.cancelActiveTool();
+        view.startDrawTool(microcad::tools::ToolKind::Array);
+        type({"P", "3", "4"});
+        hover({95.0, 14.0});
+        okChange = view.grab().save(out.filePath(QStringLiteral("array_grid.png"))) && okChange;
+        view.cancelActiveTool();
+        view.clearSelection();
+        view.startDrawTool(microcad::tools::ToolKind::Stretch);
+        type({"75,-15", "110,15", "90,0"});
+        hover({130.0, 20.0});
+        okChange = view.grab().save(out.filePath(QStringLiteral("stretch.png"))) && okChange;
+    }
+    std::printf("change tools: %s\n", okChange ? "ok" : "FAILED");
+
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks && okLayouts ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks && okLayouts && okChange ? 0 : 1;
 }

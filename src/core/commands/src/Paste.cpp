@@ -1,0 +1,189 @@
+#include <microcad/core/commands/Paste.hpp>
+
+#include <algorithm>
+#include <map>
+#include <utility>
+
+namespace microcad::core::commands {
+
+namespace {
+
+/// Rewrites the ids of layers and line types from one drawing to another, and
+/// adds the ones the other drawing lacks.
+class TableMatcher {
+public:
+    TableMatcher(const model::Document& from, model::Document& to) : from_{from}, to_{to} {}
+
+    void match(model::Entity& entity) {
+        entity.layerId = matchedLayer(entity.layerId);
+        entity.linetype = matchedLinetype(entity.linetype);
+        if (auto* insert = std::get_if<model::Insert>(&entity.geometry); insert != nullptr && insert->block) {
+            insert->block = matchedBlock(insert->block);
+        }
+    }
+
+private:
+    model::LayerId matchedLayer(model::LayerId id) {
+        if (const auto known = layers_.find(id.value); known != layers_.end()) {
+            return known->second;
+        }
+        auto result = model::LayerId{1};
+        if (const auto* layer = from_.findLayer(id)) {
+            if (const auto* same = to_.findLayerByName(layer->name)) {
+                result = same->id;
+            } else {
+                result = to_.addLayer(layer->name, layer->color);
+                auto added = *layer;
+                added.id = result;
+                added.linetype = matchedLinetype(layer->linetype);
+                // What was just pasted should be there to see and to edit.
+                added.visible = true;
+                added.frozen = added.locked = false;
+                to_.updateLayer(added);
+            }
+        }
+        layers_.emplace(id.value, result);
+        return result;
+    }
+
+    model::LinetypeId matchedLinetype(model::LinetypeId id) {
+        const auto* linetype = from_.findLinetype(id);
+        if (linetype == nullptr) {
+            return {}; // "JakWarstwa"
+        }
+        if (const auto* same = to_.findLinetypeByName(linetype->name)) {
+            return same->id;
+        }
+        return to_.defineLinetype(linetype->name, linetype->description, linetype->pattern);
+    }
+
+    model::BlockPtr matchedBlock(const model::BlockPtr& block) {
+        if (auto same = to_.findBlock(block->name)) {
+            return same;
+        }
+        if (const auto known = blocks_.find(block.get()); known != blocks_.end()) {
+            return known->second;
+        }
+        auto entities = block->entities;
+        for (auto& entity : entities) {
+            match(entity);
+        }
+        auto result = model::makeBlock(block->name, block->base, std::move(entities));
+        blocks_.emplace(block.get(), result);
+        return result;
+    }
+
+    const model::Document& from_;
+    model::Document& to_;
+    std::map<std::uint64_t, model::LayerId> layers_{};
+    std::map<const model::BlockDefinition*, model::BlockPtr> blocks_{};
+};
+
+model::EntityId addMatched(TableMatcher& tables, model::Document& to, model::Entity entity) {
+    tables.match(entity);
+    return to.addEntity(
+        std::move(entity.geometry), entity.layerId, entity.color, entity.linetype, entity.lineweight, entity.linetypeScale
+    );
+}
+
+/// No layers but "0": the default ones of a new drawing would win over those
+/// that come with the objects.
+model::Document emptyDrawing() {
+    model::Document document;
+    document.setLayers({document.layers().front()}, document.layers().front().id);
+    return document;
+}
+
+} // namespace
+
+model::Document copyOfObjects(const model::Document& source, std::span<const model::EntityId> ids) {
+    auto result = emptyDrawing();
+    result.setTextStyles(source.textStyles());
+    result.setDimensionStyles(source.dimensionStyles());
+    std::vector<model::EntityId> ordered{ids.begin(), ids.end()};
+    std::ranges::sort(ordered); // draw order
+    TableMatcher tables{source, result};
+    for (const auto id : ordered) {
+        const auto* entity = source.findEntity(id);
+        if (entity != nullptr && !std::holds_alternative<model::SheetView>(entity->geometry)) {
+            addMatched(tables, result, *entity);
+        }
+    }
+    return result;
+}
+
+geometry::BoundingBox objectBounds(const model::Document& objects) noexcept {
+    geometry::BoundingBox box;
+    for (const auto& entity : objects.entities()) {
+        if (entity.space == model::SpaceId::model()) {
+            box.expandToInclude(entity.boundingBox());
+        }
+    }
+    return box;
+}
+
+model::Document asOneBlock(const model::Document& objects, const geometry::Vec2& base, std::string name) {
+    auto result = objects;
+    auto block = model::makeBlock(std::move(name), base, objects.entities());
+    result.clearEntities();
+    result.addEntity(model::Insert{std::move(block), base, 1.0, 1.0, {}}, model::LayerId{1});
+    return result;
+}
+
+PasteCommand::PasteCommand(
+    std::shared_ptr<const model::Document> objects, const geometry::Vec2& offset, std::string cmdDescription
+)
+    : objects_{std::move(objects)}, offset_{offset}, description_{std::move(cmdDescription)} {}
+
+std::string_view PasteCommand::description() const noexcept {
+    return description_;
+}
+
+void PasteCommand::execute(model::Document& document) {
+    if (!added_.empty()) { // redo: the same ids as before
+        document.setLayers(layersAfter_, document.activeLayerId());
+        document.restoreEntities(added_);
+        return;
+    }
+    layersBefore_ = document.layers();
+    textStylesBefore_ = document.textStyles();
+    dimensionStylesBefore_ = document.dimensionStyles();
+    blocksBefore_ = document.blocks();
+
+    TableMatcher tables{*objects_, document};
+    for (const auto& entity : objects_->entities()) {
+        if (entity.space != model::SpaceId::model() || std::holds_alternative<model::SheetView>(entity.geometry)) {
+            continue;
+        }
+        auto moved = entity;
+        moved.geometry = model::translateGeometry(entity.geometry, offset_);
+        const auto id = addMatched(tables, document, std::move(moved));
+        if (const auto* added = document.findEntity(id)) {
+            added_.push_back(*added);
+        }
+    }
+    layersAfter_ = document.layers();
+}
+
+void PasteCommand::undo(model::Document& document) {
+    std::vector<model::EntityId> ids;
+    ids.reserve(added_.size());
+    for (const auto& entity : added_) {
+        ids.push_back(entity.id);
+    }
+    document.removeEntities(ids);
+    if (document.blocks().size() != blocksBefore_.size()) {
+        document.setBlocks(blocksBefore_);
+    }
+    if (document.dimensionStyles() != dimensionStylesBefore_) {
+        document.setDimensionStyles(dimensionStylesBefore_);
+    }
+    if (document.textStyles() != textStylesBefore_) {
+        document.setTextStyles(textStylesBefore_);
+    }
+    if (document.layers().size() != layersBefore_.size()) {
+        document.setLayers(layersBefore_, document.activeLayerId());
+    }
+}
+
+} // namespace microcad::core::commands

@@ -7,6 +7,9 @@ add_library(microcad_tools STATIC
     src/TextTools.cpp
     src/DimensionTools.cpp
     src/BlockTools.cpp
+    src/ArrayTool.cpp
+    src/ClipboardTools.cpp
+    src/StretchTools.cpp
     src/SheetViewTool.cpp
     src/HatchTool.cpp
     src/ModifyTools.cpp

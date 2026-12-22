@@ -1,13 +1,18 @@
+#include "Clipboard.hpp"
+
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/Theme.hpp>
+#include <microcad/core/commands/Paste.hpp>
 #include <microcad/tools/CommandCatalog.hpp>
 #include <microcad/tools/ToolInput.hpp>
 
+#include <QClipboard>
 #include <QContextMenuEvent>
 #include <QCursor>
 #include <QFont>
 #include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -90,6 +95,11 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"WARSTWA", CadIconId::LayerManager},
         {"WŁAŚCIWOŚCI", CadIconId::PropertiesPalette},
         {"DOPASUJ", CadIconId::MatchProperties},
+        {"WYTNIJ", CadIconId::Cut},
+        {"KOPIUJSCHOWEK", CadIconId::CopyClip},
+        {"KOPIUJBAZ", CadIconId::CopyBase},
+        {"WKLEJ", CadIconId::PasteClip},
+        {"WKLEJBLOK", CadIconId::PasteBlock},
         {"ZOOM", CadIconId::ZoomRealtime},
         {"PAN", CadIconId::Pan},
         {"SIATKA", CadIconId::StatusGrid},
@@ -606,6 +616,10 @@ public:
         canvas_.clearSelection();
     }
 
+    bool copyToClipboard(const core::model::Document& objects, const core::geometry::Vec2& base) override {
+        return writeClipboard(objects, base);
+    }
+
     [[nodiscard]] tools::ToolSettings& settings() override {
         return canvas_.toolSettings_;
     }
@@ -658,6 +672,42 @@ void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
         return;
     }
     withActiveTool([](tools::Tool& t, tools::ToolHost& host) { t.start(host); });
+}
+
+bool CanvasWidget::isTypingText() const noexcept {
+    return tool_ && !awaitingToolSelection_ && tool_->wantsText();
+}
+
+void CanvasWidget::pasteFromClipboard(PasteMode mode) {
+    if (isTypingText()) {
+        // A text being typed takes the text of the clipboard, as one line.
+        QString text = QGuiApplication::clipboard()->text();
+        text.replace(QLatin1Char{'\r'}, QString{}).replace(QLatin1Char{'\n'}, QLatin1Char{' '});
+        text.removeIf([](QChar c) { return !c.isPrint(); });
+        setTypedText(typedText_ + text);
+        return;
+    }
+    if (!document_ || !undoStack_) {
+        return;
+    }
+    leaveSheetView();
+    auto content = readClipboard();
+    if (content && mode == PasteMode::AsBlock) {
+        // The first name that neither drawing has.
+        std::string name;
+        for (int number = 1; name.empty() || document_->findBlock(name) || content->objects->findBlock(name); ++number) {
+            name = "WKLEJONY" + std::to_string(number);
+        }
+        content->objects = std::make_shared<const core::model::Document>(
+            core::commands::asOneBlock(*content->objects, content->base, std::move(name))
+        );
+    }
+    toolSettings_.pasted = content ? content->objects : nullptr;
+    toolSettings_.pastedBase = content ? content->base : core::geometry::Vec2{};
+    startDrawTool(tools::ToolKind::Paste);
+    if (mode == PasteMode::InPlace && tool_) {
+        withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { t.onPoint(host, content->base); });
+    }
 }
 
 void CanvasWidget::finishActiveTool() {

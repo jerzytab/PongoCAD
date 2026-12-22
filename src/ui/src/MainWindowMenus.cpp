@@ -393,8 +393,8 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     addItem(QStringLiteral("&Kopiuj"), QStringLiteral("KOPIUJSCHOWEK"), CadIconId::CopyClip, QKeySequence{QStringLiteral("Ctrl+C")});
     addItem(QStringLiteral("Kopiuj z punktem b&azowym"), QStringLiteral("KOPIUJBAZ"), CadIconId::CopyBase, QKeySequence{QStringLiteral("Ctrl+Shift+C")});
     addItem(QStringLiteral("&Wklej"), QStringLiteral("WKLEJ"), CadIconId::PasteClip, QKeySequence{QStringLiteral("Ctrl+V")});
-    addItem(QStringLiteral("Wkl&ej jako blok"), QStringLiteral("WKLEJBLOK"), CadIconId::PasteBlock, QKeySequence{QStringLiteral("Ctrl+Shift+V")}, false);
-    addItem(QStringLiteral("Wklej z o&ryginalnymi współrzędnymi"), QStringLiteral("WKLEJORYG"), std::nullopt, {}, false);
+    addItem(QStringLiteral("Wkl&ej jako blok"), QStringLiteral("WKLEJBLOK"), CadIconId::PasteBlock, QKeySequence{QStringLiteral("Ctrl+Shift+V")});
+    addItem(QStringLiteral("Wklej z o&ryginalnymi współrzędnymi"), QStringLiteral("WKLEJORYG"));
 
     menu.addSeparator();
     addItem(QStringLiteral("Co&faj Nowy fragment i zoom"), QStringLiteral("COFNIJ"), CadIconId::Undo);
@@ -746,7 +746,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuEdycja, QStringLiteral("&Wklej"), QStringLiteral("WKLEJ"), CadIconId::PasteClip, QKeySequence{QStringLiteral("Ctrl+V")});
     addMenuItem(menuEdycja, QStringLiteral("Wkl&ej jako blok"), QStringLiteral("WKLEJBLOK"), CadIconId::PasteBlock, QKeySequence{QStringLiteral("Ctrl+Shift+V")});
     addMenuItem(menuEdycja, QStringLiteral("Wklej jako &hiperłącze"), QStringLiteral("WKLEJHIPERŁ"), std::nullopt, {}, false);
-    addMenuItem(menuEdycja, QStringLiteral("Wklej z o&ryginalnymi współrzędnymi"), QStringLiteral("WKLEJORYG"), std::nullopt, {}, false);
+    addMenuItem(menuEdycja, QStringLiteral("Wklej z o&ryginalnymi współrzędnymi"), QStringLiteral("WKLEJORYG"));
     addMenuItem(menuEdycja, QStringLiteral("Wklej &specjalnie..."), QStringLiteral("WKLEJSPEC"), CadIconId::PasteSpecial);
     menuEdycja->addSeparator();
     addMenuItem(menuEdycja, QStringLiteral("Wy&czyść"), QStringLiteral("WYMAŻ"), CadIconId::ModErase, QKeySequence{QStringLiteral("Del")});
