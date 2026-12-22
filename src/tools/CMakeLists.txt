@@ -15,12 +15,14 @@ add_library(microcad_tools STATIC
     src/DivideTool.cpp
     src/InquiryTools.cpp
     src/PickDirectionTool.cpp
+    src/QuickMeasureTool.cpp
     src/RegionTools.cpp
     src/ConstructionLineTool.cpp
     src/RevisionCloudTool.cpp
     src/StretchTools.cpp
     src/SheetViewTool.cpp
     src/HatchTool.cpp
+    src/MeasureGeometryTool.cpp
     src/ModifyTools.cpp
     src/Tool.cpp
     src/ToolInput.cpp

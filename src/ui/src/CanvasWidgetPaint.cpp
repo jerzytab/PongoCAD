@@ -6,6 +6,8 @@
 #include <microcad/core/model/Block.hpp>
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
+
+#include "MeasurePainter.hpp"
 #include <microcad/ui/Theme.hpp>
 
 #include <QContextMenuEvent>
@@ -489,7 +491,7 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
         return;
     }
     const auto preview = tool_->preview(*document_, selection_.ids(), effectiveTargetWorldPoint());
-    if (preview.shapes.empty() && preview.labels.empty()) {
+    if (preview.shapes.empty() && preview.labels.empty() && preview.measures.empty()) {
         return;
     }
 
@@ -511,6 +513,10 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
         }
         shapes.drawShape(painter, shape.geometry, *pen);
     }
+    drawMeasures(
+        painter, preview.measures, [this](const core::geometry::Vec2& p) { return worldToScreen(p); },
+        QRectF{rect()}.adjusted(4.0, 4.0, -4.0, -4.0), isPaperSpace()
+    );
     for (const auto& label : preview.labels) {
         drawDimensionBadge(
             painter,

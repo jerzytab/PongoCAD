@@ -37,6 +37,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"GRADIENT", "GD", "GRADIENT", "GRADIENT (GD)"},
     {"PODZIEL", "DIV", "DIVIDE", "PODZIEL (DIV)"},
     {"ZMIERZ", "ME", "MEASURE", "ZMIERZ (ME)"},
+    {"ZMIERZGEOM", "ZMG", "MEASUREGEOM", "ZMIERZGEOM (ZMG)", {"MEA"}},
     {"ODLEG", "DI", "DIST", "ODLEG (DI)", {"ODLEGŁOŚĆ"}},
     {"POLE", "AA", "AREA", "POLE (AA)", {"POLEPOW"}},
     {"ZMIERZPROMIEŃ", "MRA", "MEASURERADIUS", "ZMIERZPROMIEŃ (MRA)", {"ZAPYTANIEPROMIEŃ"}},

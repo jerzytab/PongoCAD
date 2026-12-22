@@ -70,6 +70,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"OBWIEDNIA", CadIconId::DrawBoundary},
         {"PODZIEL", CadIconId::DrawPoint},
         {"ZMIERZ", CadIconId::DrawPoint},
+        {"ZMIERZGEOM", CadIconId::DimAligned},
         {"ODLEG", CadIconId::DimAligned},
         {"POLE", CadIconId::DrawBoundary},
         {"ZMIERZPROMIEŃ", CadIconId::DimRadius},

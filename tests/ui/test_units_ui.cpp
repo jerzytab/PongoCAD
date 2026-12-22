@@ -172,7 +172,7 @@ TEST_CASE("The canvas tells when a direction was picked or given up", "[ui][unit
 
 TEST_CASE("Measuring commands and their menu items", "[ui][inquiry]") {
     const microcad::ui::MainWindow window;
-    for (const char* name : {"ODLEG", "ODLEGŁOŚĆ", "DI", "POLE", "AREA", "ZMIERZPROMIEŃ", "ZMIERZKĄT", "ID", "LISTA", "LI",
+    for (const char* name : {"ZMIERZGEOM", "ZMG", "MEA", "ODLEG", "ODLEGŁOŚĆ", "DI", "POLE", "AREA", "ZMIERZPROMIEŃ", "ZMIERZKĄT", "ID", "LISTA", "LI",
                              "PODZIEL", "DIV", "ZMIERZ", "ME"}) {
         INFO(name);
         CHECK(window.isCommandAvailable(QString::fromUtf8(name)));

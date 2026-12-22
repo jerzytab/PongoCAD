@@ -52,6 +52,8 @@ add_library(microcad_ui STATIC
     src/BlockManagerDialog.cpp
     src/MainWindowBlocks.cpp
     src/LinetypeDialog.cpp
+    src/MeasurePainter.hpp
+    src/MeasurePainter.cpp
     src/UnitsDialog.cpp
     src/LineStyleWidgets.cpp
     src/LineStyleWidgets.hpp

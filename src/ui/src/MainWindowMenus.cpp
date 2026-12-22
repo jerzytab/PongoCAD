@@ -971,6 +971,8 @@ void MainWindow::setupMenuBar() {
     addMenuItem(porzadekSub, QStringLiteral("Przesuń &pod obiekt"), QStringLiteral("PORZĄDEKRYS"));
 
     auto* zapytaniaSub = menuNarzedzia->addMenu(QStringLiteral("&Zapytania"));
+    addMenuItem(zapytaniaSub, QStringLiteral("&Zmierz geometrię"), QStringLiteral("ZMIERZGEOM"), CadIconId::DimAligned);
+    zapytaniaSub->addSeparator();
     addMenuItem(zapytaniaSub, QStringLiteral("&Odległość"), QStringLiteral("ODLEG"), CadIconId::DimAligned);
     addMenuItem(zapytaniaSub, QStringLiteral("P&romień"), QStringLiteral("ZMIERZPROMIEŃ"), CadIconId::DimRadius);
     addMenuItem(zapytaniaSub, QStringLiteral("&Kąt"), QStringLiteral("ZMIERZKĄT"), CadIconId::DimAngular);

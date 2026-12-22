@@ -1155,6 +1155,7 @@ void MainWindow::registerCommandHandlers() {
     on("OBWIEDNIA", tool(ActiveDrawTool::Boundary));
     on("PODZIEL", tool(ActiveDrawTool::Divide));
     on("ZMIERZ", tool(ActiveDrawTool::Measure));
+    on("ZMIERZGEOM", tool(ActiveDrawTool::MeasureGeometry));
     on("ODLEG", tool(ActiveDrawTool::Distance));
     on("POLE", tool(ActiveDrawTool::Area));
     on("ZMIERZPROMIEŃ", tool(ActiveDrawTool::MeasureRadius));

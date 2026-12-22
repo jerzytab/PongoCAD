@@ -1,0 +1,26 @@
+#pragma once
+
+#include <microcad/tools/Tool.hpp>
+
+#include <QPointF>
+#include <QRectF>
+
+#include <functional>
+#include <span>
+
+class QPainter;
+
+namespace microcad::ui {
+
+/// Draws the sizes ZMIERZGEOM shows, in the manner of AutoCAD: dotted
+/// dimensions with dots at the ends, and numbers in gaps of the lines. Numbers
+/// keep to the part of a line that is in `view` and do not cover one another.
+void drawMeasures(
+    QPainter& painter,
+    std::span<const tools::PreviewMeasure> measures,
+    const std::function<QPointF(const core::geometry::Vec2&)>& toScreen,
+    const QRectF& view,
+    bool onPaper
+);
+
+} // namespace microcad::ui

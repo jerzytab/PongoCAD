@@ -24,5 +24,9 @@
 
 - Pozycja menu Wstaw → Pole (pole tekstowe) nazywa się teraz WSTAWPOLE i nadal
   nie działa, bo POLE to w polskim AutoCAD-zie pomiar powierzchni.
-- Nie ma ZMIERZGEOM: jego opcje są osobnymi poleceniami.
+- ZMIERZGEOM uruchamia te same narzędzia jedno po drugim, aż do opcji Koniec.
+  Zaczyna od opcji Szybki, jak AutoCAD: odległości w pionie i poziomie między
+  najbliższymi liniami, długości tych linii, promienie i kąty między nimi
+  (`QuickMeasureTool`, rysuje `MeasurePainter`). Obszar nie musi być zamknięty.
+  Kliknięcie w zamkniętym obszarze podaje pole i obwód. Nie ma opcji Objętość i Tryb.
 - Punkty z podziału nie podążają za obiektem, tak jak w AutoCAD-zie.

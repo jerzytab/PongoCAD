@@ -226,3 +226,108 @@ TEST_CASE("Blocks at a distance along an object", "[tools][divide]") {
     REQUIRE(host.doc.entityCount() == 5);
     CHECK(geo::isZero(geometryOf<model::Insert>(host.doc.entities()[3]).rotation.degrees()));
 }
+
+TEST_CASE("One command measures again and again", "[tools][inquiry][measuregeom]") {
+    FakeHost host;
+    host.doc.addEntity(geo::Circle{{50, 0}, 10});
+    const auto tool = started(ToolKind::MeasureGeometry, host);
+    CHECK_FALSE(tool->acquiresPoints()); // sizes around the cursor come first
+    REQUIRE(tool->onKeyword(host, "O"));
+    CHECK(tool->acquiresPoints());
+
+    // "@" counts from the last point.
+    tool->onPoint(host, {1, 1});
+    REQUIRE(applyTypedInput(*tool, host, "@3,4", {0, 0}));
+    CHECK(said(host, "Odległość = 5.0000"));
+    CHECK_FALSE(tool->isFinished());
+    CHECK_FALSE(tool->lastPoint().has_value());
+    CHECK(host.prompts.back().contains("Podaj opcję"));
+
+    REQUIRE(tool->onKeyword(host, "P"));
+    CHECK_FALSE(tool->acquiresPoints());
+    tool->onPoint(host, {60, 0});
+    CHECK(said(host, "Promień = 10.0000"));
+    CHECK(host.prompts.back().ends_with("<Promień>:"));
+
+    REQUIRE(tool->onKeyword(host, "E"));
+    REQUIRE(tool->onKeyword(host, "O")); // the object for the area, not the distance
+    tool->onPoint(host, {60, 0});
+    CHECK(said(host, "Pole = 314.1593"));
+
+    REQUIRE(tool->onKeyword(host, "K"));
+    tool->finish(host); // by a vertex
+    for (const Vec2 p : {Vec2{0, 0}, Vec2{5, 0}, Vec2{0, 5}}) {
+        tool->onPoint(host, p);
+    }
+    CHECK(said(host, "Kąt = 90.00°"));
+
+    REQUIRE(tool->onKeyword(host, "O"));
+    tool->finish(host); // nothing measured: back to the options
+    CHECK_FALSE(tool->isFinished());
+    CHECK_FALSE(tool->onKeyword(host, "BZDURA"));
+    CHECK_FALSE(tool->onNumber(host, 5, {}));
+    CHECK_FALSE(said(host, "Polecenie:"));
+    REQUIRE(tool->onKeyword(host, "I"));
+    CHECK(tool->isFinished());
+    CHECK(host.doc.entityCount() == 1);
+}
+
+TEST_CASE("A quick look at the sizes around the cursor", "[tools][inquiry][measuregeom]") {
+    using Kind = microcad::tools::PreviewMeasure::Kind;
+    FakeHost host;
+    const auto tool = started(ToolKind::MeasureGeometry, host);
+    const auto texts = [&](const Vec2& at, Kind kind) {
+        std::vector<std::string> out;
+        for (const auto& m : tool->preview(host.doc, {}, at).measures) {
+            if (m.kind == kind) {
+                out.push_back(m.text);
+            }
+        }
+        std::ranges::sort(out);
+        return out;
+    };
+    using Texts = std::vector<std::string>;
+
+    SECTION("in a closed shape with a hole") {
+        host.doc.addEntity(geo::Polyline{{Vec2{0, 0}, Vec2{40, 0}, Vec2{40, 30}, Vec2{0, 60}}, true});
+        host.doc.addEntity(geo::Circle{{10, 10}, 5});
+        const Vec2 at{30, 10};
+        CHECK(texts(at, Kind::Distance) == Texts{"25", "37.5"});
+        CHECK(texts(at, Kind::Edge) == Texts{"30", "40", "50"});
+        CHECK(texts(at, Kind::Radius) == Texts{"R 5"});
+        CHECK(texts(at, Kind::Angle) == Texts{"126.87°"});
+        CHECK(texts(at, Kind::RightAngle).size() == 1);
+        CHECK(tool->preview(host.doc, {}, at).labels.empty());
+
+        // A click tells the area, which stays shown until the cursor leaves it.
+        tool->onPoint(host, at);
+        CHECK(said(host, "Pole = 1721.4602, obwód = 211.4159"));
+        CHECK(tool->preview(host.doc, {}, at).labels.size() == 1);
+        CHECK(tool->preview(host.doc, {}, {500, 0}).labels.empty());
+        CHECK(tool->preview(host.doc, {}, at).labels.empty());
+        CHECK_FALSE(tool->isFinished());
+        tool->finish(host);
+        CHECK(tool->isFinished());
+    }
+
+    SECTION("between open lines, where one runs on past the corner") {
+        host.doc.addEntity(geo::Polyline{{Vec2{0, -20}, Vec2{0, 0}, Vec2{10, 10}, Vec2{30, 30}}});
+        host.doc.addEntity(geo::LineSegment{{0, 0}, {60, 0}});
+        host.doc.addEntity(geo::LineSegment{{10, 10}, {60, 10}});
+        host.doc.addEntity(geo::LineSegment{{60, -20}, {60, 80}});
+        CHECK(texts({40, 5}, Kind::Distance) == Texts{"10", "55"});
+        CHECK(texts({40, 5}, Kind::Edge) == Texts{"100", "14.1421", "50", "60"});
+        CHECK(texts({40, 5}, Kind::Angle) == Texts{"45°", "45°"}); // not 135 at the upper one
+        CHECK(texts({40, 5}, Kind::RightAngle).size() == 2);
+        CHECK(texts({-50, 500}, Kind::Distance).empty());
+    }
+
+    SECTION("arcs, ellipses, endless lines, blocks and hidden layers") {
+        host.doc.addEntity(geo::Ellipse{.center = {0, 0}, .majorAxis = {10, 0}, .ratio = 0.5});
+        CHECK(texts({0, 0}, Kind::Distance) == Texts{"10", "20"});
+        host.doc.addEntity(geo::ConstructionLine{.base = {100, 3}, .direction = {1, 0}});
+        host.doc.addEntity(geo::ConstructionLine{.base = {-100, -2}, .direction = {1, 0}, .ray = true});
+        CHECK(texts({0, 0}, Kind::Distance) == Texts{"20", "5"});
+        CHECK(texts({-200, 0}, Kind::Distance).empty()); // the ray does not reach there
+    }
+}

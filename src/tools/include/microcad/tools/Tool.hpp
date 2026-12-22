@@ -51,6 +51,7 @@ enum class ToolKind {
     MeasureAngle,     ///< ZMIERZKĄT
     PointCoordinates, ///< ID
     List,             ///< LISTA
+    MeasureGeometry,  ///< ZMIERZGEOM: the measuring ones above together
     Divide,           ///< PODZIEL: points at even distances, by their number
     Measure,          ///< ZMIERZ: the same, by the distance
     SheetView,      ///< RZUTNIA: a window in a layout that shows the model
@@ -170,9 +171,26 @@ struct PreviewLabel {
     bool highlight{true};
 };
 
+/// A size shown by ZMIERZGEOM, with everything but its points in pixels.
+struct PreviewMeasure {
+    enum class Kind {
+        Distance,  ///< a line from `a` to `b`, across the place pointed at
+        Edge,      ///< a dimension of the edge from `a` to `b`, on the side away from `c`
+        Radius,    ///< from the centre `a` to `b` on the curve
+        Angle,     ///< at `a`, between the directions `b` and `c`
+        RightAngle ///< the same, shown as a square without a number
+    };
+    Kind kind{Kind::Distance};
+    core::geometry::Vec2 a{};
+    core::geometry::Vec2 b{};
+    core::geometry::Vec2 c{};
+    std::string text{};
+};
+
 struct ToolPreview {
     std::vector<PreviewShape> shapes;
     std::vector<PreviewLabel> labels;
+    std::vector<PreviewMeasure> measures{};
 };
 
 /// An interactive drawing or editing command as a small state machine.

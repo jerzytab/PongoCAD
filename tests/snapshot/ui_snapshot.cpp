@@ -963,6 +963,24 @@ int main(int argc, char* argv[]) {
         okMeasure = window.grab().save(out.filePath(QStringLiteral("measure.png"))) && okMeasure;
         auto* listing = window.findChild<QDialog*>(QStringLiteral("listing"));
         okMeasure = listing != nullptr && listing->grab().save(out.filePath(QStringLiteral("listing.png"))) && okMeasure;
+        canvas->cancelActiveTool();
+        canvas->selectAll();
+        canvas->eraseSelection();
+        for (const std::vector<const char*>& steps : std::vector<std::vector<const char*>>{
+                 {"0,60", "0,75", "10,90.6", "20,106.2", "32,116"}, {"0,75", "60,75"}, {"10,90.6", "60,90.6"},
+                 {"20,106.2", "60,106.2"}, {"60,60", "60,118"}}) {
+            canvas->startDrawTool(ToolKind::Polyline);
+            for (const char* step : steps) {
+                okMeasure = canvas->submitToolInput(QString::fromLatin1(step)) && okMeasure;
+            }
+            canvas->finishActiveTool();
+        }
+        canvas->zoomExtents();
+        canvas->startDrawTool(ToolKind::MeasureGeometry);
+        okMeasure = canvas->submitToolInput(QStringLiteral("s")) && okMeasure;
+        move({28, 85}, false);
+        settle();
+        okMeasure = window.grab().save(out.filePath(QStringLiteral("measure_quick.png"))) && okMeasure;
         QFile::remove(file);
     }
     std::printf("measure: %s\n", okMeasure ? "ok" : "FAILED");
