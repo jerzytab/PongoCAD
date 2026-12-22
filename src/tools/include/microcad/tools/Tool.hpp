@@ -207,6 +207,9 @@ struct PreviewShape {
     PreviewStyle style{PreviewStyle::Rubber};
 };
 
+/// A value of the next point that can be typed over the badge showing it.
+enum class PreviewField { None, Length, Angle, Width, Height };
+
 /// A dimension badge drawn at worldToScreen(anchor) + (offsetX, offsetY) px.
 struct PreviewLabel {
     core::geometry::Vec2 anchor;
@@ -214,6 +217,7 @@ struct PreviewLabel {
     double offsetY{0.0};
     std::string text;
     bool highlight{true};
+    PreviewField field{PreviewField::None}; ///< either Length and Angle or Width and Height
 };
 
 /// A size shown by ZMIERZGEOM, with everything but its points in pixels.
@@ -236,6 +240,7 @@ struct ToolPreview {
     std::vector<PreviewShape> shapes;
     std::vector<PreviewLabel> labels;
     std::vector<PreviewMeasure> measures{};
+    core::geometry::Vec2 fieldBase{}; ///< what the fields are measured from
 };
 
 /// An interactive drawing or editing command as a small state machine.

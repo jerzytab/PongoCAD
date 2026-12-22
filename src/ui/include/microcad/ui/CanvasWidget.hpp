@@ -22,6 +22,7 @@
 #include <QString>
 #include <QWidget>
 #include <cstdint>
+#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -191,6 +192,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
+    bool event(QEvent* event) override; ///< Tab is for the fields, not for the focus
     void keyPressEvent(QKeyEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
@@ -212,6 +214,8 @@ private:
     void drawActiveToolPreview(QPainter& painter) const;
     void drawPolarTrackingGuide(QPainter& painter) const;
     void drawOsnapMarker(QPainter& painter) const;
+    /// A badge being typed into, or with a value that holds.
+    void drawFieldBadge(QPainter& painter, const QPointF& screenPos, const QString& text, bool active) const;
     void drawDimensionBadge(
         QPainter& painter,
         const QPointF& screenPos,
@@ -234,7 +238,13 @@ private:
     void updateDynamicSuggestions();
     void submitDynamicInput();
 
-    [[nodiscard]] core::geometry::Vec2 effectiveTargetWorldPoint() const noexcept;
+    /// Where the next point goes: under the cursor, with snapping and typed values.
+    [[nodiscard]] core::geometry::Vec2 effectiveTargetWorldPoint() const;
+    [[nodiscard]] core::geometry::Vec2 freeTargetWorldPoint() const noexcept;
+    /// Length and angle (or width and height) typed over their badges.
+    bool handleFieldKey(const QKeyEvent& event);
+    [[nodiscard]] std::optional<double> fieldValue(std::size_t index) const;
+    void clearFields();
     bool handleToolTypedInput(const QString& input);
     /// Keys while the active tool takes free text (TEKST, WTEKST).
     bool handleTextKeyPress(const QKeyEvent& event);
@@ -349,6 +359,13 @@ private:
     mutable double polarGuideAngleDeg_{0.0};
     mutable core::geometry::Vec2 polarGuideBaseWorld_{};
 
+    struct PointFields {
+        std::array<tools::PreviewField, 2> kinds{}; ///< None: nothing typed so far
+        std::array<QString, 2> texts{};
+        core::geometry::Vec2 base{};
+        std::size_t active{0};
+        bool fresh{false}; ///< the next letter replaces the text
+    } fields_{};
     bool dynamicInputActive_{false};
     QString dynamicInputText_{};
     QString typedText_{}; ///< the line being typed into a text tool

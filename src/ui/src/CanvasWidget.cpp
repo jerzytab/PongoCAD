@@ -750,6 +750,7 @@ void CanvasWidget::withActiveTool(const std::function<void(tools::Tool&, tools::
         return;
     }
     pruneInvalidSelections();
+    clearFields(); // they are of one point
     ToolHostAdapter host{*this};
     action(*tool_, host);
     if (tool_ && tool_->isFinished()) {
@@ -774,6 +775,7 @@ void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
     activeGrip_.reset();
     selectionBoxActive_ = false;
     dynamicInputActive_ = false;
+    clearFields();
     dynamicInputText_.clear();
     typedText_.clear();
     dynamicSuggestions_.clear();
@@ -974,7 +976,148 @@ void CanvasWidget::cancelActiveTool() {
     }
 }
 
-core::geometry::Vec2 CanvasWidget::effectiveTargetWorldPoint() const noexcept {
+core::geometry::Vec2 CanvasWidget::effectiveTargetWorldPoint() const {
+    const auto free = freeTargetWorldPoint();
+    const auto first = fieldValue(0);
+    const auto second = fieldValue(1);
+    if (!first && !second) {
+        return free;
+    }
+    polarGuideActive_ = false;
+    const auto toCursor = free - fields_.base;
+    if (fields_.kinds[0] == tools::PreviewField::Width) {
+        // A positive size goes to the side of the cursor.
+        const auto side = [](std::optional<double> size, double cursor) {
+            return !size ? cursor : cursor < 0.0 ? -*size : *size;
+        };
+        return fields_.base + core::geometry::Vec2{side(first, toCursor.x), side(second, toCursor.y)};
+    }
+    auto direction = second ? core::geometry::Vec2::fromPolar(1.0, core::geometry::Angle::fromRadians(*second)) : toCursor.normalized();
+    if (core::geometry::isZero(direction.lengthSquared())) {
+        direction = {1.0, 0.0};
+    }
+    // Without a length the point is across from the cursor.
+    return fields_.base + direction * first.value_or(std::abs(toCursor.dot(direction)));
+}
+
+std::optional<double> CanvasWidget::fieldValue(std::size_t index) const {
+    const auto kind = fields_.kinds[index];
+    if (kind == tools::PreviewField::None || document_ == nullptr || fields_.texts[index].isEmpty()) {
+        return std::nullopt;
+    }
+    const auto text = fields_.texts[index].toStdString();
+    if (kind == tools::PreviewField::Angle) {
+        return core::model::parseDirection(document_->units(), text);
+    }
+    const auto length = core::model::parseLength(document_->units(), text);
+    const bool usable = length && (kind == tools::PreviewField::Length ? *length > core::geometry::kDefaultEps
+                                                                        : !core::geometry::isZero(*length));
+    return usable ? length : std::nullopt;
+}
+
+void CanvasWidget::clearFields() {
+    fields_ = {};
+}
+
+bool CanvasWidget::handleFieldKey(const QKeyEvent& event) {
+    if (!tool_ || awaitingToolSelection_ || !document_ || dynamicInputActive_) {
+        return false;
+    }
+    const int key = event.key();
+    const bool typed = !fields_.texts[0].isEmpty() || !fields_.texts[1].isEmpty();
+    const bool tab = key == Qt::Key_Tab || key == Qt::Key_Backtab;
+    if (key == Qt::Key_Escape && (typed || fields_.active != 0)) {
+        clearFields();
+        update();
+        return true;
+    }
+    if (typed && (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Space)) {
+        for (std::size_t i = 0; i < 2; ++i) {
+            if (!fields_.texts[i].isEmpty() && !fieldValue(i)) {
+                fields_.active = i; // not a number: to be typed again
+                fields_.fresh = true;
+                update();
+                return true;
+            }
+        }
+        const bool box = fields_.kinds[0] == tools::PreviewField::Width;
+        emit toolInputTyped(
+            fields_.texts[1].isEmpty() ? fields_.texts[0] : fields_.texts[0] + QLatin1Char(box ? ',' : '<') + fields_.texts[1]
+        );
+        const auto point = effectiveTargetWorldPoint();
+        withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { t.onPoint(host, point); });
+        return true;
+    }
+    if (typed && key == Qt::Key_Backspace) {
+        auto& text = fields_.texts[fields_.active];
+        text.chop(fields_.fresh ? text.size() : 1);
+        fields_.fresh = false;
+        update();
+        return true;
+    }
+
+    const QString letters = event.text();
+    const QChar c = letters.isEmpty() ? QChar{} : letters.at(0).toUpper();
+    if (!tab && !c.isPrint()) {
+        return false;
+    }
+    if (fields_.kinds[0] == tools::PreviewField::None) {
+        // Only when the command shows such values now.
+        const auto preview = tool_->preview(*document_, selection_.ids(), freeTargetWorldPoint());
+        std::array<tools::PreviewField, 2> kinds{};
+        for (const auto& label : preview.labels) {
+            using enum tools::PreviewField;
+            if (label.field != None) {
+                kinds[label.field == Length || label.field == Width ? 0 : 1] = label.field;
+            }
+        }
+        if (kinds[0] == tools::PreviewField::None || kinds[1] == tools::PreviewField::None) {
+            return false;
+        }
+        fields_.kinds = kinds;
+        fields_.base = preview.fieldBase;
+    }
+
+    auto& text = fields_.texts[fields_.active];
+    const bool box = fields_.kinds[0] == tools::PreviewField::Width;
+    const bool angle = fields_.kinds[fields_.active] == tools::PreviewField::Angle;
+    if (tab || (fields_.active == 0 && !text.isEmpty() && c == QLatin1Char(box ? ',' : '<'))) {
+        if (!text.isEmpty() && !fieldValue(fields_.active)) {
+            fields_.fresh = true; // not a number: to be typed again
+        } else {
+            fields_.active = 1 - fields_.active;
+            fields_.fresh = !fields_.texts[fields_.active].isEmpty();
+        }
+        update();
+        return true;
+    }
+    if (c == QLatin1Char(',') && fields_.active == 0 && !text.isEmpty()) {
+        // "60,20" is a point: typed on beside the cursor.
+        dynamicInputActive_ = true;
+        dynamicInputText_ = text + c;
+        clearFields();
+        updateDynamicSuggestions();
+        update();
+        return true;
+    }
+    const bool bearing = angle && document_->units().angle == core::model::AngleFormat::Surveyors;
+    const bool begins = c.isDigit() || c == QLatin1Char('.') || c == QLatin1Char('-') || c == QLatin1Char('+')
+        || (bearing && c.isLetter());
+    const bool goesOn = !text.isEmpty() && !fields_.fresh
+        && (c.isLetter() || QStringLiteral("/'\"").contains(c) || c == QChar{0x00b0} || (angle && c == QLatin1Char(',')));
+    if (!begins && !goesOn) {
+        return typed; // a command or an option, unless a value is being typed
+    }
+    if (fields_.fresh) {
+        text.clear();
+        fields_.fresh = false;
+    }
+    text += c == QLatin1Char(',') ? QChar{QLatin1Char('.')} : c;
+    update();
+    return true;
+}
+
+core::geometry::Vec2 CanvasWidget::freeTargetWorldPoint() const noexcept {
     polarGuideActive_ = false;
 
     // 1. Exact geometric OSNAP takes highest priority when active
@@ -1609,6 +1752,18 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
     update();
 }
 
+bool CanvasWidget::event(QEvent* event) {
+    if (event->type() == QEvent::KeyPress) {
+        auto* key = static_cast<QKeyEvent*>(event);
+        if (key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab) {
+            handleDynamicKeyPress(key);
+            event->accept();
+            return true;
+        }
+    }
+    return QWidget::event(event);
+}
+
 void CanvasWidget::keyPressEvent(QKeyEvent* event) {
     if (handleDynamicKeyPress(event)) {
         event->accept();
@@ -1634,6 +1789,9 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
         return false;
     }
 
+    if (handleFieldKey(*event)) {
+        return true;
+    }
     if (dynamicInputActive_) {
         if (key == Qt::Key_Escape) {
             dynamicInputActive_ = false;

@@ -24,6 +24,19 @@ geo::Vec2 pointTowards(const geo::Vec2& base, const geo::Vec2& cursor, double di
     return base + dir * distance;
 }
 
+void addPolarFields(
+    ToolPreview& out, const core::model::Document& document, const geo::Vec2& base, const geo::Vec2& target
+) {
+    out.fieldBase = base;
+    out.labels.push_back({
+        geo::midpoint(base, target), 10.0, -24.0, shownLength(document, base.distanceTo(target)), true, PreviewField::Length
+    });
+    out.labels.push_back({
+        target, 18.0, -24.0, core::model::formatDirection(document.units(), (target - base).angle().radians()), false,
+        PreviewField::Angle
+    });
+}
+
 namespace {
 
 constexpr int kPolygonSides = 6;
@@ -108,11 +121,8 @@ public:
             return out;
         }
         out.shapes.push_back(PreviewShape{geo::LineSegment{*last, target}, PreviewStyle::Rubber});
-        out.labels.push_back(
-            PreviewLabel{geo::midpoint(*last, target), 10.0, -24.0, shownLength(document, last->distanceTo(target)), true}
-        );
+        addPolarFields(out, document, *last, target);
 
-        out.labels.push_back(PreviewLabel{target, 18.0, -24.0, core::model::formatDirection(document.units(), (target - *last).angle().radians()), false});
         return out;
     }
 
@@ -191,9 +201,7 @@ public:
             out.shapes.push_back(PreviewShape{geo::LineSegment{points_[i], points_[i + 1]}, PreviewStyle::Rubber});
         }
         out.shapes.push_back(PreviewShape{geo::LineSegment{*last, target}, PreviewStyle::Rubber});
-        out.labels.push_back(
-            PreviewLabel{geo::midpoint(*last, target), 10.0, -24.0, shownLength(document, last->distanceTo(target)), true}
-        );
+        addPolarFields(out, document, *last, target);
         return out;
     }
 };
@@ -340,15 +348,16 @@ public:
             return out;
         }
         const auto p1 = points_.front();
+        out.fieldBase = p1;
         out.shapes.push_back(PreviewShape{geo::Polyline::makeRectangle(p1, target), PreviewStyle::Rubber});
         addGuide(out, p1, target);
         out.labels.push_back(PreviewLabel{
             geo::Vec2{(p1.x + target.x) * 0.5, std::max(p1.y, target.y)},
-            -28.0, -24.0, shownLength(document, std::abs(target.x - p1.x)), true
+            -28.0, -24.0, shownLength(document, std::abs(target.x - p1.x)), true, PreviewField::Width
         });
         out.labels.push_back(PreviewLabel{
             geo::Vec2{std::max(p1.x, target.x), (p1.y + target.y) * 0.5},
-            8.0, -10.0, shownLength(document, std::abs(target.y - p1.y)), false
+            8.0, -10.0, shownLength(document, std::abs(target.y - p1.y)), false, PreviewField::Height
         });
         return out;
     }

@@ -497,6 +497,43 @@ void CanvasWidget::drawDimensionBadge(
     painter.restore();
 }
 
+void CanvasWidget::drawFieldBadge(QPainter& painter, const QPointF& screenPos, const QString& text, bool active) const {
+    painter.save();
+    QFont font{QStringLiteral("Consolas")};
+    font.setPixelSize(11);
+    font.setBold(true);
+    painter.setFont(font);
+    const double textW = QFontMetricsF{font}.horizontalAdvance(text);
+    constexpr double kLock = 14.0;
+    const double boxW = std::max(active ? 64.0 : 0.0, textW + 14.0 + (active ? 0.0 : kLock));
+    const QRectF box{
+        std::clamp(screenPos.x(), 4.0, std::max(4.0, width() - boxW - 4.0)),
+        std::clamp(screenPos.y(), 4.0, std::max(4.0, height() - 24.0)), boxW, 20.0
+    };
+    painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.4});
+    painter.setBrush(active ? QColor{Qt::white} : QColor{0x2b, 0x2d, 0x30, 230});
+    painter.drawRoundedRect(box, 2.0, 2.0);
+
+    const double left = box.left() + 6.0;
+    painter.setPen(active ? QColor{0x1e, 0x1f, 0x22} : QColor{Qt::white});
+    if (active) {
+        if (fields_.fresh) { // as selected: the next letter replaces it
+            painter.fillRect(QRectF{left - 1.0, box.top() + 3.0, textW + 2.0, box.height() - 6.0}, QColor{0xb5, 0xcf, 0xff});
+        }
+        painter.drawText(QRectF{left, box.top(), textW + 2.0, box.height()}, Qt::AlignLeft | Qt::AlignVCenter, text);
+        painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.4});
+        painter.drawLine(QPointF{left + textW + 1.5, box.top() + 4.0}, QPointF{left + textW + 1.5, box.bottom() - 4.0});
+    } else {
+        painter.drawText(QRectF{left, box.top(), textW + 2.0, box.height()}, Qt::AlignLeft | Qt::AlignVCenter, text);
+        const QPointF lock{box.right() - kLock, box.top() + 9.0};
+        painter.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.3});
+        painter.setBrush(Qt::NoBrush);
+        painter.drawArc(QRectF{lock.x() + 1.5, lock.y() - 4.0, 5.0, 7.0}, 0, 180 * 16);
+        painter.fillRect(QRectF{lock.x(), lock.y(), 8.0, 6.0}, QColor{0xce, 0xd0, 0xd6});
+    }
+    painter.restore();
+}
+
 void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
     if (!tool_ || awaitingToolSelection_ || !document_) {
         return;
@@ -529,12 +566,17 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
         QRectF{rect()}.adjusted(4.0, 4.0, -4.0, -4.0), isPaperSpace()
     );
     for (const auto& label : preview.labels) {
-        drawDimensionBadge(
-            painter,
-            worldToScreen(label.anchor) + QPointF{label.offsetX, label.offsetY},
-            QString::fromStdString(label.text),
-            label.highlight
-        );
+        const QPointF at = worldToScreen(label.anchor) + QPointF{label.offsetX, label.offsetY};
+        const bool second = label.field == tools::PreviewField::Angle || label.field == tools::PreviewField::Height;
+        const std::size_t index = second ? 1 : 0;
+        const bool isField = label.field != tools::PreviewField::None && fields_.kinds[index] == label.field;
+        if (isField && !fields_.texts[index].isEmpty()) {
+            drawFieldBadge(painter, at, fields_.texts[index], fields_.active == index);
+        } else {
+            drawDimensionBadge(
+                painter, at, QString::fromStdString(label.text), isField ? fields_.active == index : label.highlight
+            );
+        }
     }
 
     painter.restore();

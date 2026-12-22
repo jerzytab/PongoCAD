@@ -140,9 +140,7 @@ public:
             return core::model::translateGeometry(g, delta);
         }, kind() == ToolKind::Copy);
         addGuide(out, base, target);
-        out.labels.push_back(
-            PreviewLabel{geo::midpoint(base, target), 10.0, -24.0, shownLength(document, base.distanceTo(target)), true}
-        );
+        addPolarFields(out, document, base, target);
         return out;
     }
 };

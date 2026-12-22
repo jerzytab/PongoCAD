@@ -90,8 +90,9 @@ public:
         const auto& last = points_.back();
         out.shapes.push_back({geo::LineSegment{last, target}, PreviewStyle::Rubber});
         const double length = last.distanceTo(target);
-        out.labels.push_back({geo::midpoint(last, target), 10.0, -24.0, shownLength(document, length), true});
-        out.labels.push_back({target, 18.0, -24.0, direction(document, last, target), false});
+        out.labels.push_back({geo::midpoint(last, target), 10.0, -24.0, shownLength(document, length), true, PreviewField::Length});
+        out.labels.push_back({target, 18.0, -24.0, direction(document, last, target), false, PreviewField::Angle});
+        out.fieldBase = last;
         if (many_) {
             out.labels.push_back({target, 18.0, 4.0, "Razem: " + shownLength(document, total() + length), false});
         }

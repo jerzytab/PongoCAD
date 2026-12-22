@@ -89,4 +89,10 @@ inline void addGuide(ToolPreview& preview, const core::geometry::Vec2& a, const 
     double distance
 ) noexcept;
 
+/// Badges with the length and the angle from `base` to `target`; both can be typed.
+void addPolarFields(
+    ToolPreview& out, const core::model::Document& document, const core::geometry::Vec2& base,
+    const core::geometry::Vec2& target
+);
+
 } // namespace microcad::tools::detail

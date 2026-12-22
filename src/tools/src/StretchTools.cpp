@@ -98,9 +98,7 @@ public:
             return model::stretchGeometry(entity.geometry, window_, delta).value_or(entity.geometry);
         });
         addGuide(out, points_.front(), target);
-        out.labels.push_back(
-            PreviewLabel{geo::midpoint(points_.front(), target), 10.0, -24.0, shownLength(document, delta.length()), true}
-        );
+        addPolarFields(out, document, points_.front(), target);
         return out;
     }
 
