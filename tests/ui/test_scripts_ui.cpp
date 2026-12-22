@@ -1,0 +1,239 @@
+// A script dropped on the window: consent, its own command, the question for a point.
+
+#include <microcad/automation/PythonFinder.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/CommandLineDock.hpp>
+#include <microcad/ui/MainWindow.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+
+#include <QApplication>
+#include <QDeadlineTimer>
+#include <QDir>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFile>
+#include <QKeyEvent>
+#include <QLineEdit>
+#include <QMimeData>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QUrl>
+
+using microcad::tools::ToolKind;
+using microcad::ui::CanvasWidget;
+using microcad::ui::MainWindow;
+using Consent = MainWindow::ScriptConsent;
+
+namespace {
+
+QString scriptFolder() {
+    return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/scripts");
+}
+
+const QByteArray kHoles =
+    "import microcad as mc\n"
+    "@mc.command('OTWORY', title='Rząd otworów', labels={'count': 'Liczba'})\n"
+    "def holes(count: int = 5, spacing: float = 20.0):\n"
+    "    start = mc.ask_point('Pierwszy otwór')\n"
+    "    for i in range(count):\n"
+    "        mc.add_circle(start + (i * spacing, 0), 4, layer=mc.layers.ensure('Otwory', color='red'))\n"
+    "    print(f'Wstawiono: {count}')\n";
+
+struct Desk {
+    QTemporaryDir folder;
+    MainWindow window;
+    CanvasWidget* canvas{window.findChild<CanvasWidget*>()};
+    microcad::ui::CommandLineDock* dock{window.findChild<microcad::ui::CommandLineDock*>()};
+    Consent consent{Consent::Once};
+    int asked{0};
+
+    Desk() {
+        if (!microcad::automation::findPython()) {
+            SKIP("no Python 3.11+");
+        }
+        window.setScriptConsent([this](const auto&, const QString&) {
+            ++asked;
+            return consent;
+        });
+        canvas->resize(600, 400);
+        run("NOWY");
+    }
+    ~Desk() { QDir{scriptFolder()}.removeRecursively(); }
+
+    void run(const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+    }
+    template <class Done>
+    bool wait(Done done) {
+        const QDeadlineTimer limit{20000};
+        while (!done() && !limit.hasExpired()) {
+            QApplication::processEvents(QEventLoop::WaitForMoreEvents, 50);
+        }
+        return done();
+    }
+    bool waitForText(const char* text) {
+        return wait([&] { return dock->history().contains(QString::fromUtf8(text)); });
+    }
+    [[nodiscard]] QStringList suggested(const char* typed) {
+        key(typed);
+        const QStringList out = canvas->suggestedCommands();
+        esc();
+        return out;
+    }
+    void key(const char* text) {
+        for (const QChar c : QString::fromUtf8(text)) {
+            QKeyEvent press{QEvent::KeyPress, 0, Qt::NoModifier, QString{c}};
+            QApplication::sendEvent(canvas, &press);
+        }
+    }
+    void press(int code) {
+        QKeyEvent event{QEvent::KeyPress, code, Qt::NoModifier};
+        QApplication::sendEvent(canvas, &event);
+    }
+    void esc() { press(Qt::Key_Escape); }
+    [[nodiscard]] int objects() {
+        canvas->selectAll();
+        const auto count = static_cast<int>(canvas->selectedEntityIds().size());
+        canvas->clearSelection();
+        return count;
+    }
+    QString file(const char* name, const QByteArray& text) {
+        const QString path = folder.filePath(QString::fromUtf8(name));
+        QFile out{path};
+        REQUIRE(out.open(QIODevice::WriteOnly));
+        out.write(text);
+        return path;
+    }
+    bool drop(const QString& path) {
+        QMimeData data;
+        data.setUrls({QUrl::fromLocalFile(path)});
+        QDragEnterEvent enter{QPointF{10, 10}, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier};
+        enter.ignore();
+        QApplication::sendEvent(&window, &enter);
+        if (!enter.isAccepted()) {
+            return false;
+        }
+        QDropEvent event{QPointF{10, 10}, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier};
+        QApplication::sendEvent(&window, &event);
+        return true;
+    }
+    [[nodiscard]] QString prompt() {
+        return dock->prompt().text();
+    }
+};
+
+} // namespace
+
+TEST_CASE("A dropped script brings a command that asks and draws", "[scripts]") {
+    Desk desk;
+    CHECK_FALSE(desk.drop(desk.file("a.txt", "x")));
+    REQUIRE(desk.drop(desk.file("otwory.py", kHoles)));
+    REQUIRE(desk.waitForText("Wczytano polecenie: OTWORY"));
+    CHECK(desk.asked == 1);
+    CHECK_FALSE(QDir{scriptFolder()}.exists());
+    CHECK(desk.suggested("OTWOR").contains(QStringLiteral("OTWORY")));
+    CHECK(desk.suggested("OTWORY").front() == QStringLiteral("OTWORY"));
+    CHECK(desk.suggested("O").front() != QStringLiteral("OTWORY"));
+
+    desk.key("OTWORY");
+    desk.press(Qt::Key_Return);
+    CHECK(desk.canvas->activeDrawTool() == ToolKind::Script);
+    REQUIRE(desk.wait([&] { return desk.prompt() == QStringLiteral("Liczba <5>:"); }));
+    desk.key("3");
+    desk.press(Qt::Key_Return);
+    REQUIRE(desk.wait([&] { return desk.prompt() == QStringLiteral("Spacing <20>:"); }));
+    desk.press(Qt::Key_Return);
+    REQUIRE(desk.wait([&] { return desk.prompt() == QStringLiteral("Pierwszy otwór:"); }));
+    CHECK(desk.objects() == 0);
+    desk.key("100,50");
+    desk.press(Qt::Key_Return);
+    REQUIRE(desk.waitForText("Wstawiono: 3"));
+    REQUIRE(desk.wait([&] { return desk.canvas->activeDrawTool() == ToolKind::None; }));
+    CHECK(desk.objects() == 3);
+    desk.run("COFNIJ");
+    CHECK(desk.objects() == 0);
+}
+
+TEST_CASE("Esc stops a script, waiting or at work, and nothing stays", "[scripts]") {
+    Desk desk;
+    const bool busy = GENERATE(false, true);
+    const QByteArray end = busy ? "print('praca')\nwhile True: pass\n" : "print('praca')\nmc.ask_point('Gdzie')\n";
+    desk.window.loadScripts({desk.file("a.py", "import microcad as mc\nmc.add_line((0, 0), (1, 1))\n" + end)});
+    REQUIRE(desk.waitForText("praca"));
+    REQUIRE(desk.wait([&] { return busy || desk.prompt() == QStringLiteral("Gdzie:"); }));
+    desk.esc();
+    CHECK(desk.canvas->activeDrawTool() == ToolKind::None);
+    CHECK(desk.dock->history().contains(QStringLiteral("*Anulowano*")));
+    CHECK(desk.objects() == 0);
+}
+
+TEST_CASE("A script takes text in the console and objects from the drawing", "[scripts]") {
+    Desk desk;
+    desk.run("LINIA");
+    REQUIRE(desk.canvas->submitToolInput(QStringLiteral("0,0")));
+    REQUIRE(desk.canvas->submitToolInput(QStringLiteral("10,0")));
+    desk.canvas->cancelActiveTool();
+    desk.window.loadScripts({desk.file("a.py",
+        "import microcad as mc\nname = mc.ask_text('Nazwa')\nchosen = mc.ask_selection()\n"
+        "print(name, len(chosen), mc.ask_yes_no('Dalej', default=True))\n")});
+    REQUIRE(desk.wait([&] { return desk.prompt() == QStringLiteral("Nazwa:"); }));
+    desk.key("Zawór b 2");
+    CHECK(desk.dock->findChild<QLineEdit*>()->text() == QStringLiteral("Zawór b 2"));
+    desk.press(Qt::Key_Return);
+    REQUIRE(desk.wait([&] { return desk.prompt() == QStringLiteral("Wybierz obiekty:"); }));
+    desk.canvas->selectAll();
+    desk.press(Qt::Key_Return);
+    REQUIRE(desk.wait([&] { return desk.prompt().startsWith(QStringLiteral("Dalej")); }));
+    desk.key("nie");
+    desk.press(Qt::Key_Return);
+    CHECK(desk.waitForText("Zawór b 2 1 False"));
+}
+
+TEST_CASE("An error is told in the console and the drawing stays", "[scripts]") {
+    Desk desk;
+    desk.window.loadScripts({desk.file("a.py", "import microcad as mc\nmc.add_line((0, 0), (1, 1))\nboom\n")});
+    REQUIRE(desk.waitForText("Rysunek został bez zmian."));
+    CHECK(desk.dock->history().contains(QStringLiteral("w wierszu 3: NameError")));
+    CHECK(desk.canvas->activeDrawTool() == ToolKind::None);
+    CHECK(desk.objects() == 0);
+}
+
+TEST_CASE("A changed file needs consent again, an installed one does not", "[scripts]") {
+    Desk desk;
+    const QByteArray first = "import microcad as mc\n@mc.command('ZNAK')\ndef f():\n    print('pierwszy')\n";
+    const QByteArray second = QByteArray{first}.replace("pierwszy", "drugi");
+    const QString path = desk.file("znak.py", first);
+    desk.window.loadScripts({path});
+    REQUIRE(desk.waitForText("Wczytano polecenie: ZNAK"));
+    desk.file("znak.py", second);
+    desk.consent = Consent::Cancel;
+    desk.run("ZNAK");
+    REQUIRE(desk.wait([&] { return desk.asked == 2; }));
+    CHECK(desk.canvas->activeDrawTool() == ToolKind::None);
+
+    desk.consent = Consent::Install;
+    desk.run("ZNAK");
+    REQUIRE(desk.waitForText("drugi"));
+    CHECK(desk.asked == 3);
+    CHECK(QFile::exists(scriptFolder() + QStringLiteral("/znak.py")));
+
+    // The next start has it.
+    MainWindow next;
+    auto* canvas = next.findChild<CanvasWidget*>();
+    CHECK(desk.wait([&] {
+        canvas->setTypedInput(QString{});
+        canvas->setTypedInput(QStringLiteral("ZNAK"));
+        return canvas->suggestedCommands().contains(QStringLiteral("ZNAK"));
+    }));
+}
+
+TEST_CASE("Refusing consent loads nothing", "[scripts]") {
+    Desk desk;
+    desk.consent = Consent::Cancel;
+    desk.window.loadScripts({desk.file("otwory.py", kHoles)});
+    REQUIRE(desk.wait([&] { return desk.asked == 1; }));
+    desk.run("OTWORY");
+    CHECK(desk.dock->history().contains(QStringLiteral("Nieznane polecenie „OTWORY”")));
+}

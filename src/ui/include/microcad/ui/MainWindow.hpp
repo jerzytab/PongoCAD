@@ -1,5 +1,6 @@
 #pragma once
 
+#include <microcad/automation/ScriptLibrary.hpp>
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/LayerHistory.hpp>
@@ -25,6 +26,8 @@
 class QAbstractButton;
 class QAction;
 class QCloseEvent;
+class QDragEnterEvent;
+class QDropEvent;
 class QComboBox;
 class QDialog;
 class QFrame;
@@ -63,11 +66,21 @@ public:
     /// does something in MicroCAD. Everything else is shown greyed out.
     [[nodiscard]] bool isCommandAvailable(const QString& commandName) const;
 
+    /// Loads dropped or chosen scripts: a file with commands makes them work, one
+    /// without runs at once. Asks first, unless the file is the user's own.
+    void loadScripts(const QStringList& paths);
+    enum class ScriptConsent { Cancel, Once, Install };
+    using AskScriptConsent = std::function<ScriptConsent(const automation::ScriptFile&, const QString& reason)>;
+    /// In place of the question on the screen.
+    void setScriptConsent(AskScriptConsent ask) { askScriptConsent_ = std::move(ask); }
+
     /// Tooltip for features that are not there yet.
     [[nodiscard]] static QString comingSoonToolTip(const QString& title);
 
 protected:
     void closeEvent(QCloseEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
 
 public:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -210,6 +223,15 @@ private:
     /// The drawing itself, also while a block is edited.
     [[nodiscard]] const core::model::Document& drawing() const noexcept { return blockEdit_ ? blockEdit_->drawing : document_; }
 
+    // Scripts (MainWindowScripts.cpp)
+    void setupScripts();
+    [[nodiscard]] ScriptConsent scriptConsent(const automation::ScriptFile& file, const QString& reason);
+    /// False when no script has such a command.
+    bool runScriptCommand(const QString& name);
+    /// `command` is empty for a file run as a whole.
+    void runScript(const automation::ScriptSource& source, const QString& command);
+    void finishScript(automation::ScriptRun& run, std::uint64_t revision);
+
     /// Maps canonical command names (tools::standardCommands) to actions.
     void registerCommandHandlers();
     void appendHistory(const QString& line);
@@ -328,6 +350,8 @@ private:
     CanvasWidget* canvasWidget_{nullptr};
     CommandLineDock* commandDock_{nullptr};
     PropertiesPanel* propertiesPanel_{nullptr};
+    automation::ScriptLibrary* scripts_{nullptr};
+    AskScriptConsent askScriptConsent_{};
     bool propertiesRefreshQueued_{false};
     QLabel* coordsLabel_{nullptr};
     QDialog* listingWindow_{nullptr};

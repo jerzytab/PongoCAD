@@ -71,6 +71,10 @@ bool Tool::wantsText() const noexcept {
     return false;
 }
 
+bool Tool::showsTypedText() const noexcept {
+    return true;
+}
+
 void Tool::onTextChanged(std::string_view /*typed*/) {}
 
 void Tool::onText(ToolHost& /*host*/, std::string_view /*line*/) {}
@@ -105,6 +109,7 @@ void Tool::markFinished() noexcept {
 std::unique_ptr<Tool> makeTool(ToolKind kind) {
     switch (kind) {
         case ToolKind::None:
+        case ToolKind::Script: // needs the script
             return nullptr;
         case ToolKind::ConstructionLine:
         case ToolKind::Ray:

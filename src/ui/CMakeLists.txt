@@ -80,6 +80,7 @@ add_library(microcad_ui STATIC
     src/MainWindowLayouts.cpp
     src/MainWindowMenus.cpp
     src/MainWindowShared.hpp
+    src/MainWindowScripts.cpp
     src/MainWindowStartPage.cpp
     src/MainWindowStatusBar.cpp
     src/MainWindowToolbars.cpp
@@ -107,6 +108,7 @@ target_link_libraries(microcad_ui
         MicroCAD::tools
         MicroCAD::io_native
         MicroCAD::io_dxf
+        MicroCAD::automation
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets

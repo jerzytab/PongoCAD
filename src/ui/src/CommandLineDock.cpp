@@ -228,6 +228,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     inputEdit_ = new QLineEdit{inputRow};
     inputEdit_->setFocusPolicy(Qt::ClickFocus); // the keyboard belongs to the drawing
     inputEdit_->setMinimumWidth(80);
+    inputEdit_->setAcceptDrops(false); // files go to the window
     inputEdit_->setPlaceholderText(QStringLiteral("Wpisz polecenie"));
     inputEdit_->setFrame(false);
     inputEdit_->setStyleSheet(QStringLiteral(

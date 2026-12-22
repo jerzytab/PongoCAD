@@ -72,6 +72,7 @@ if(MICROCAD_BUILD_APP)
 
     add_subdirectory(src/io/native)
     add_subdirectory(src/io/dxf)
+    add_subdirectory(src/automation)
     add_subdirectory(src/ui)
     add_subdirectory(src/app)
     include(cmake/Packaging.cmake)

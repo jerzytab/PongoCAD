@@ -97,6 +97,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"STYLTABELI", "TS", "TABLESTYLE", "STYLTABELI (TS)"},
     {"WARSTWA", "LA", "LAYER", "WARSTWA (LA)"},
     {"WARSTWABIEŻ", "LAYMCUR", "LAYMCUR", "WARSTWABIEŻ (LAYMCUR)"},
+    {"SKRYPT", "SCR", "SCRIPT", "SKRYPT (SCR)"},
     {"WARSTWAPOPRZ", "LAYERP", "LAYERP", "WARSTWAPOPRZ (LAYERP)"},
     {"WYŁĄCZWARSTWĘ", "LAYOFF", "LAYOFF", "WYŁĄCZWARSTWĘ (LAYOFF)"},
     {"WŁĄCZWSZYSTKIE", "LAYON", "LAYON", "WŁĄCZWSZYSTKIE (LAYON)"},

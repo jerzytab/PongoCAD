@@ -105,7 +105,8 @@ enum class ToolKind {
     CopyClip,
     CutClip,
     CopyBase, ///< to the clipboard, with a chosen base point
-    Paste     ///< ToolSettings::pasted
+    Paste,    ///< ToolSettings::pasted
+    Script    ///< a running script; made by the automation module
 };
 
 /// Values remembered between tool runs (like AutoCAD's OFFSETDIST).
@@ -271,6 +272,8 @@ public:
     /// True while the tool takes free text: every printable key belongs to it
     /// (case and spaces kept) and Enter sends the line through onText().
     [[nodiscard]] virtual bool wantsText() const noexcept;
+    /// False when the console shows the line being typed instead of the preview.
+    [[nodiscard]] virtual bool showsTypedText() const noexcept;
     /// The line typed so far, for the preview.
     virtual void onTextChanged(std::string_view typed);
     /// A finished line (UTF-8); an empty one completes the text.

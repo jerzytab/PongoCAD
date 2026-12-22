@@ -91,6 +91,13 @@ public:
         std::vector<NewEntitySpec> specs,
         std::string cmdDescription = "Dodaj obiekty"
     );
+    /// Objects made before in a copy of the drawing: they keep their ids.
+    explicit AddEntitiesCommand(
+        std::vector<model::Entity> made,
+        std::string cmdDescription = "Dodaj obiekty"
+    )
+        : description_{std::move(cmdDescription)}
+        , savedEntities_{std::move(made)} {}
 
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;

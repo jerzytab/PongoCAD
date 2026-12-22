@@ -20,6 +20,7 @@
 #include <QRectF>
 #include <QSize>
 #include <QString>
+#include <QStringList>
 #include <QWidget>
 #include <cstdint>
 #include <array>
@@ -109,6 +110,18 @@ public:
 
     [[nodiscard]] ActiveDrawTool activeDrawTool() const noexcept;
     void startDrawTool(ActiveDrawTool tool);
+    /// A tool made elsewhere, in place of the active one.
+    void startTool(std::unique_ptr<tools::Tool> tool);
+    /// Lets the owner of such a tool change what it waits for.
+    void updateTool(const std::function<void(tools::Tool&, tools::ToolHost&)>& change);
+    /// Commands of scripts, suggested along with the built-in ones.
+    struct OwnCommand {
+        QString name;
+        QString title;
+    };
+    void setOwnCommands(std::vector<OwnCommand> commands) { ownCommands_ = std::move(commands); }
+    /// Offered for what is typed now, the one Enter takes first.
+    [[nodiscard]] QStringList suggestedCommands() const;
     void finishActiveTool();
     void cancelActiveTool();
     /// Opens a text on the drawing for editing; false when it is not a text or
@@ -387,6 +400,7 @@ private:
     int dynamicSelectedIndex_{0};
     std::vector<DynamicSuggestion> dynamicSuggestions_{};
     std::vector<PromptOption> promptOptions_{};
+    std::vector<OwnCommand> ownCommands_{};
 };
 
 } // namespace microcad::ui

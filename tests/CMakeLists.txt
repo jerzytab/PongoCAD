@@ -85,6 +85,7 @@ if(TARGET MicroCAD::ui)
         ui/test_command_line.cpp
         ui/test_point_fields.cpp
         ui/test_drawing_tabs.cpp
+        ui/test_scripts_ui.cpp
         ui/test_text_editor.cpp
         ui/test_layer_commands_ui.cpp
         ui/test_units_ui.cpp
@@ -168,6 +169,25 @@ endif()
 # File format tests (native JSON and DXF). Built with the GUI because the io
 # modules use Qt Core.
 if(TARGET MicroCAD::io_native)
+    add_executable(microcad_automation_tests
+        automation/main.cpp
+        automation/test_scripts.cpp
+    )
+    target_link_libraries(microcad_automation_tests
+        PRIVATE
+            MicroCAD::automation
+            Catch2::Catch2
+            microcad_warnings
+            microcad_sanitizers
+    )
+    set_target_properties(microcad_automation_tests PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+    )
+    if(TARGET microcad_app)
+        add_dependencies(microcad_automation_tests microcad_app)
+    endif()
+    catch_discover_tests(microcad_automation_tests DISCOVERY_MODE PRE_TEST)
+
     add_executable(microcad_io_tests
         io/native/test_native_serializer.cpp
         io/dxf/test_aci_colors.cpp

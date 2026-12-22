@@ -1027,7 +1027,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(rejestratorSub, QStringLiteral("&Nagraj"), QStringLiteral("REJOPER"));
 
     addMenuItem(menuNarzedzia, QStringLiteral("&Wczytaj aplikację..."), QStringLiteral("WCZYTAJAPL"), CadIconId::LoadApp);
-    addMenuItem(menuNarzedzia, QStringLiteral("Poka&z..."), QStringLiteral("SKRYPT"), CadIconId::ScriptRun);
+    addMenuItem(menuNarzedzia, QStringLiteral("Uruchom s&krypt..."), QStringLiteral("SKRYPT"), CadIconId::ScriptRun);
 
     auto* makroSub = menuNarzedzia->addMenu(QStringLiteral("&Makro"));
     addMenuItem(makroSub, QStringLiteral("&Makra..."), QStringLiteral("MAKRA"));

@@ -26,6 +26,7 @@
 #include <microcad/tools/CommandCatalog.hpp>
 
 #include <QColorDialog>
+#include <QFileDialog>
 #include <QPlainTextEdit>
 #include <QGuiApplication>
 #include <QDialogButtonBox>
@@ -195,6 +196,7 @@ MainWindow::MainWindow(QWidget* parent)
     refreshTextStyles();
     refreshDimensionStyles();
     refreshTableStyles();
+    setupScripts();
 
     if (qApp) {
         qApp->installEventFilter(this);
@@ -1066,6 +1068,9 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
             return;
         }
     }
+    if (info == nullptr && runScriptCommand(upper)) {
+        return;
+    }
     if (info == nullptr) {
         appendHistory(QStringLiteral("Nieznane polecenie „%1”. Wpisz nazwę polecenia, np. LINIA lub L.").arg(upper));
     } else {
@@ -1172,6 +1177,9 @@ void MainWindow::registerCommandHandlers() {
         commandHandlers_.emplace(std::string{name}, std::move(handler));
     };
 
+    on("SKRYPT", [this] {
+        loadScripts(QFileDialog::getOpenFileNames(this, QStringLiteral("Wczytaj skrypt"), {}, QStringLiteral("Skrypty Pythona (*.py)")));
+    });
     on("LINIA", tool(ActiveDrawTool::Line, QStringLiteral("LINIA Określ pierwszy punkt:")));
     on("OKRĄG", tool(ActiveDrawTool::Circle, QStringLiteral("OKRĄG Określ środek okręgu:")));
     on("PLINIA", tool(ActiveDrawTool::Polyline, QStringLiteral("PLINIA Określ punkt początkowy:")));

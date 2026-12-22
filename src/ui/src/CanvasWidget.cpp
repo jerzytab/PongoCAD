@@ -774,6 +774,17 @@ void CanvasWidget::withActiveTool(const std::function<void(tools::Tool&, tools::
 }
 
 void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
+    startTool(tools::makeTool(tool));
+}
+
+void CanvasWidget::updateTool(const std::function<void(tools::Tool&, tools::ToolHost&)>& change) {
+    awaitingToolSelection_ = false;
+    setTypedInput({});
+    typedText_.clear();
+    withActiveTool(change);
+}
+
+void CanvasWidget::startTool(std::unique_ptr<tools::Tool> tool) {
     finishTextEditing();
     leaveSheetView();
     pruneInvalidSelections();
@@ -789,7 +800,7 @@ void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
     typedText_.clear();
 
     if (document_ && undoStack_) {
-        tool_ = tools::makeTool(tool);
+        tool_ = std::move(tool);
     }
     if (!tool_) {
         update();
@@ -1252,13 +1263,16 @@ bool CanvasWidget::submitToolInput(const QString& input) {
 void CanvasWidget::setTypedText(const QString& text) {
     typedText_ = text;
     tool_->onTextChanged(typedText_.toStdString());
+    if (!tool_->showsTypedText()) {
+        emit typedInputChanged(typedText_);
+    }
     update();
 }
 
 bool CanvasWidget::handleTextKeyPress(const QKeyEvent& event) {
     switch (event.key()) {
         case Qt::Key_Escape:
-            typedText_.clear();
+            setTypedText({});
             cancelActiveTool();
             return true;
         case Qt::Key_Return:
@@ -1266,6 +1280,9 @@ bool CanvasWidget::handleTextKeyPress(const QKeyEvent& event) {
             emit toolInputTyped(typedText_);
             const std::string line = typedText_.toStdString();
             typedText_.clear();
+            if (!tool_->showsTypedText()) {
+                emit typedInputChanged({});
+            }
             withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { t.onText(host, line); });
             return true;
         }
@@ -1962,6 +1979,29 @@ void CanvasWidget::updateDynamicSuggestions() {
             QRectF{}
         });
     }
+
+    // Commands of scripts come last, so that no built-in one gets longer to
+    // type, but always find room; the one typed whole goes first.
+    constexpr std::size_t kMaxOwn = 3;
+    std::vector<DynamicSuggestion> own;
+    for (const auto& command : ownCommands_) {
+        if (own.size() < kMaxOwn && command.name.contains(query)) {
+            const QString label = command.title.isEmpty() ? command.name : QStringLiteral("%1   [%2]").arg(command.name, command.title);
+            const DynamicSuggestion item{command.name, label, static_cast<int>(CadIconId::ScriptRun), QRectF{}};
+            own.insert(command.name == query ? own.begin() : own.end(), item);
+        }
+    }
+    dynamicSuggestions_.resize(std::min(dynamicSuggestions_.size(), kMaxSuggestions - own.size()));
+    const bool whole = !own.empty() && own.front().command == query;
+    dynamicSuggestions_.insert(whole ? dynamicSuggestions_.begin() : dynamicSuggestions_.end(), own.begin(), own.end());
+}
+
+QStringList CanvasWidget::suggestedCommands() const {
+    QStringList out;
+    for (const auto& item : dynamicSuggestions_) {
+        out.append(item.command);
+    }
+    return out;
 }
 
 void CanvasWidget::submitDynamicInput() {
