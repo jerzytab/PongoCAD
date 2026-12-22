@@ -130,3 +130,13 @@ qt_add_resources(microcad_ui "cad_icons"
     PREFIX "/"
     FILES ${MICROCAD_CAD_ICON_FILES}
 )
+
+# The logo of the program; the .ico of the executable has the same pictures.
+qt_add_resources(microcad_ui "logo"
+    PREFIX "/"
+    FILES
+        icons/logo/microcad_16.png
+        icons/logo/microcad_24.png
+        icons/logo/microcad_48.png
+        icons/logo/microcad_256.png
+)

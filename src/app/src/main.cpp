@@ -1,3 +1,4 @@
+#include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/Theme.hpp>
 
@@ -12,7 +13,7 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationName(QStringLiteral("MicroCAD"));
     QApplication::setApplicationVersion(QStringLiteral(MICROCAD_VERSION));
 
-    QApplication::setWindowIcon(QIcon{QStringLiteral(":/app/microcad.ico")});
+    QApplication::setWindowIcon(microcad::ui::CadIcons::icon(microcad::ui::CadIconId::AppLogoA));
 
     microcad::ui::Theme::apply(app);
 

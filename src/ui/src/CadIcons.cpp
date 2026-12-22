@@ -206,6 +206,13 @@ QIcon svgIcon(const char* name, int size) {
 } // namespace
 
 QIcon CadIcons::icon(CadIconId id, int size) {
+    if (id == CadIconId::AppLogoA) {
+        QIcon logo;
+        for (const int side : {16, 24, 48, 256}) {
+            logo.addFile(QStringLiteral(":/icons/logo/microcad_%1.png").arg(side), QSize{side, side});
+        }
+        return logo;
+    }
     if (const char* name = svgIconName(id)) {
         if (QIcon svg = svgIcon(name, size); !svg.isNull()) {
             return svg;
@@ -224,26 +231,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
     const QPen cyanPen{kAccentCyan, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin};
 
     switch (id) {
-        case CadIconId::AppLogoA: {
-            // JetBrains-style product logo: gradient tile with the "MC" abbreviation.
-            QLinearGradient tile{QPointF{1.0, 19.0}, QPointF{19.0, 1.0}};
-            tile.setColorAt(0.0, QColor{0x35, 0x74, 0xf0});
-            tile.setColorAt(0.55, QColor{0x7b, 0x5c, 0xf0});
-            tile.setColorAt(1.0, QColor{0xe0, 0x5c, 0xb0});
-            p.setPen(Qt::NoPen);
-            p.setBrush(tile);
-            p.drawRoundedRect(QRectF{1.0, 1.0, 18.0, 18.0}, 4.5, 4.5);
-            QFont f = p.font();
-            f.setFamilies({QStringLiteral("Segoe UI"), QStringLiteral("Inter")});
-            f.setPixelSize(8);
-            f.setWeight(QFont::Black);
-            p.setFont(f);
-            p.setPen(Qt::white);
-            p.drawText(QRectF{1.0, 1.5, 18.0, 17.0}, Qt::AlignCenter, QStringLiteral("MC"));
-            p.setPen(QPen{Qt::white, 1.4, Qt::SolidLine, Qt::FlatCap});
-            p.drawLine(QPointF{4.5, 15.6}, QPointF{9.5, 15.6});
-            break;
-        }
         case CadIconId::NewFile: {
             drawPaperSheet(p, 4.0, 2.5, 12.0, 15.0);
             break;

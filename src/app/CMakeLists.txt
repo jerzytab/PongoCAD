@@ -11,11 +11,6 @@ target_link_libraries(microcad_app
 
 target_compile_definitions(microcad_app PRIVATE MICROCAD_VERSION="${PROJECT_VERSION}")
 
-qt_add_resources(microcad_app "app_icon"
-    PREFIX "/app"
-    BASE icons
-    FILES icons/microcad.ico
-)
 if(WIN32)
     configure_file(microcad.rc.in microcad.rc @ONLY)
     # Next to the .rc file: windres cannot open paths with Polish letters.
