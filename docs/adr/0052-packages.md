@@ -33,8 +33,9 @@ wstawia się symbole.
    identyfikatory, nazwy skryptów ze ścieżką, za duże pliki i nowsze wersje formatu. Bloki to
    same dane. Skrypt z paczki wymaga takiej samej zgody jak każdy inny
    ([ADR 0051](0051-python-automation.md)), także po dodaniu nowej wersji paczki.
-7. **Paczkę robi polecenie PACZKA** z bloków otwartego rysunku. Próbna paczka
-   `docs/paczki/bdot500-proba.mcpack` powstała tą drogą, a rysuje ją skrypt obok niej.
+7. **Paczkę robi polecenie PACZKA** z bloków otwartego rysunku. Paczka
+   `docs/paczki/bdot500-znaki-punktowe.mcpack` powstała tą drogą, a rysuje ją skrypt obok niej.
+   Zastąpiła próbną paczkę z dziesięcioma znakami ([ADR 0054](0054-bdot500-point-signs.md)).
 
 ## Konsekwencje
 
@@ -43,7 +44,7 @@ wstawia się symbole.
 - Nowa wersja paczki nie zmienia znaków już wstawionych do rysunków.
 - Dwie paczki różnych autorów o tej samej nazwie zastąpią się nawzajem. Rozwiąże to dopiero
   Marketplace, w którym nazwy będą sprawdzane przy dodawaniu.
-- Dla skal innych niż 1:500 rozporządzenie zmniejsza też linie 0,5 mm i 0,35 mm. Próbne znaki
-  mają tylko 0,18 mm, więc na razie tego nie robimy.
+- Dla skal innych niż 1:500 rozporządzenie zmniejsza też linie 0,5 mm i 0,35 mm. Znaki punktowe
+  mają tylko 0,18 mm i 0,25 mm, więc na razie tego nie robimy.
 - Znak OTZL ma w tabeli rozporządzenia promień łuku 0,8 mm, co nie zgadza się z promieniem
   całego znaku 1,5 mm ani z rysunkiem. Przyjęliśmy 0,7 mm.

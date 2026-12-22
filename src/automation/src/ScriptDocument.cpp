@@ -769,7 +769,9 @@ void ScriptDocument::closeAdded() {
     }
 }
 
-QJsonArray ScriptDocument::addAll(std::vector<AddEntitiesCommand::NewEntitySpec> specs) {
+QJsonArray ScriptDocument::addAll(
+    std::vector<AddEntitiesCommand::NewEntitySpec> specs, const std::vector<std::vector<model::EntityId>>& around
+) {
     AddEntitiesCommand command{std::move(specs)};
     command.execute(work_);
     QJsonArray ids;
@@ -777,7 +779,8 @@ QJsonArray ScriptDocument::addAll(std::vector<AddEntitiesCommand::NewEntitySpec>
         ids.append(static_cast<qint64>(entity.id.value));
         added_.push_back(entity);
         if (!entity.links && model::canBeLinked(entity.geometry)) { // from now on it follows what it is on
-            added_.back().links = model::linksOf(work_, entity);
+            const auto index = static_cast<std::size_t>(ids.size() - 1);
+            added_.back().links = model::linksOf(work_, entity, around.empty() ? std::span<const model::EntityId>{} : around[index]);
             work_.setLinks(entity.id, added_.back().links);
             linked_ = linked_ || added_.back().links;
         }
@@ -832,8 +835,10 @@ ScriptDocument::Answer ScriptDocument::entities(const QJsonObject& params) const
 
 ScriptDocument::Answer ScriptDocument::add(const QJsonObject& params) {
     std::vector<AddEntitiesCommand::NewEntitySpec> specs;
+    std::vector<std::vector<model::EntityId>> around;
     for (const auto& value : params.value(QStringLiteral("objects")).toArray()) {
         auto object = value.toObject();
+        std::ranges::sort(around.emplace_back(idsIn(object.value(QStringLiteral("around")))));
         auto spec = AddEntitiesCommand::NewEntitySpec{newGeometry(object, work_)};
         if (const auto layer = object.take(QStringLiteral("layer")); layer.isString()) {
             const auto found = layerNamed(layer);
@@ -854,7 +859,7 @@ ScriptDocument::Answer ScriptDocument::add(const QJsonObject& params) {
     if (specs.empty()) {
         return QJsonArray{};
     }
-    return addAll(std::move(specs));
+    return addAll(std::move(specs), around);
 }
 
 std::expected<std::vector<model::Entity>, QString> ScriptDocument::changeable(const QJsonObject& params) const {

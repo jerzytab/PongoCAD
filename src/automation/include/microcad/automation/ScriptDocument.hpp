@@ -64,7 +64,12 @@ private:
     [[nodiscard]] std::expected<std::vector<core::model::Entity>, QString> changeable(const QJsonObject& params) const;
     [[nodiscard]] std::expected<core::model::LayerId, QString> layerNamed(const QJsonValue& name) const;
     /// Adds to the copy; the ids of the new objects.
-    [[nodiscard]] QJsonArray addAll(std::vector<core::commands::AddEntitiesCommand::NewEntitySpec> specs);
+    /// `around`, sorted: the only objects a hatch or dimension may follow, for
+    /// each of the specs; empty for any.
+    [[nodiscard]] QJsonArray addAll(
+        std::vector<core::commands::AddEntitiesCommand::NewEntitySpec> specs,
+        const std::vector<std::vector<core::model::EntityId>>& around = {}
+    );
     void apply(std::unique_ptr<core::commands::Command> command);
     /// Puts the objects added since the last other change into one command.
     void closeAdded();

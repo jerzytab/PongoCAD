@@ -452,6 +452,21 @@ outer.move((10, 0)); hole.move((10, 0))
     CHECK_FALSE(b.at<geo::Hatch>(2).contains({60, 25}));
 }
 
+TEST_CASE("A script's hatch follows only the objects it was given", "[automation]") {
+    Bench b;
+    b.run(R"(
+import microcad as mc
+mc.add_polyline([(0, 2), (1, 0), (0, -2), (-1, 0)], closed=True)
+quarter = mc.add_polyline([(0, 0), (0, 2), (1, 0)], closed=True)
+h = mc.add_hatch(quarter, "SOLID")
+quarter.delete()
+print(round(h.area, 3))
+)");
+    CHECK(b.failure.toStdString() == "");
+    REQUIRE(b.printed.size() == 1);
+    CHECK(b.printed[0] == QStringLiteral("1.0")); // not the rhombus, which shares an edge
+}
+
 TEST_CASE("Objects sent together keep their order, ids and mistakes", "[automation]") {
     Bench b;
     b.run(R"(

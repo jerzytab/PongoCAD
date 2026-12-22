@@ -241,18 +241,18 @@ TEST_CASE("Library goes away with the last drawing and comes back with the next"
     CHECK(desk.panel->isHidden());
 }
 
-TEST_CASE("Trial package of map signs can be read", "[ui][library]") {
-    const auto read = package::loadFile(ui::toPath(QStringLiteral(MICROCAD_PACKAGES "/bdot500-proba.mcpack")));
+TEST_CASE("Package of all point map signs can be read", "[ui][library]") {
+    const auto read = package::loadFile(ui::toPath(QStringLiteral(MICROCAD_PACKAGES "/bdot500-znaki-punktowe.mcpack")));
     REQUIRE(read);
     CHECK(read->mapSigns == package::MapSigns{});
     const auto symbols = package::symbolsOf(*read);
-    REQUIRE(symbols.size() == 10);
+    REQUIRE(symbols.size() == 64);
     for (const auto* symbol : symbols) {
         const auto name = std::get<model::Insert>(symbol->geometry).blockName();
         CAPTURE(name);
         const auto* layer = read->drawing.findLayer(symbol->layerId);
         REQUIRE(layer != nullptr);
         CHECK(name.starts_with(layer->name + " "));
-        CHECK(layer->lineweight == model::Lineweight{18});
+        CHECK(layer->lineweight == model::Lineweight{layer->name.starts_with("GRZ") ? 25 : 18});
     }
 }
