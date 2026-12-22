@@ -192,3 +192,65 @@ TEST_CASE("Formats stay with their letters when the words change", "[core][geome
     text.setContent("x");
     CHECK(text.runs.empty());
 }
+
+TEST_CASE("Paragraphs stand at sides of the column", "[core][geometry][text]") {
+    Text text{{0.0, 0.0}, 2.0, Angle{}, "aa bb cc\nd\ne"};
+    text.columnWidth = 1.2 * textAdvance("aa bb") * 2.0;
+    text.setParagraphs({{TextSide::Justify, {}, 0.0}, {TextSide::Right, {}, 0.0}, {}, {TextSide::Left, {}, 0.0}});
+    REQUIRE(text.paragraphs.size() == 2); // plain and needless ones dropped
+    const auto lines = text.layout();
+    REQUIRE(lines.size() == 4);
+    CHECK(isClose(lines[0].width, text.columnWidth));
+    REQUIRE(lines[0].pieces.size() == 3); // a word, the space, a word
+    CHECK(isClose(lines[0].pieces[2].origin.x + lines[0].pieces[2].width, text.columnWidth));
+    CHECK(lines[1].width < text.columnWidth); // the last line is not stretched
+    CHECK(isClose(lines[2].origin.x + lines[2].width, text.columnWidth));
+    CHECK(isClose(lines[3].origin.x, 0.0));
+
+    text.setContent("aa bb cc\nx\nd\ne");
+    CHECK(text.paragraph(0).side == TextSide::Justify);
+    CHECK(text.paragraph(2).side == TextSide::Right);
+    CHECK_FALSE(text.paragraph(3).side.has_value());
+    text.setContent("d");
+    CHECK(text.paragraphs.size() <= 1);
+}
+
+TEST_CASE("Lists count their paragraphs", "[core][geometry][text]") {
+    CHECK(listMarker(TextList::Number, 12) == "12.");
+    CHECK(listMarker(TextList::Lower, 28) == "ab.");
+    CHECK(listMarker(TextList::Upper, 26) == "Z.");
+    Text text{{0.0, 0.0}, 2.0, Angle{}, "aa bb\ncc\ndd\nee"};
+    text.columnWidth = (kListIndent + textAdvance("aa")) * 2.0 * 1.01;
+    const ParagraphFormat item{{}, TextList::Number, 0.0};
+    text.setParagraphs({item, item, {}, item});
+    const auto lines = text.layout();
+    REQUIRE(lines.size() == 5);
+    CHECK(lines[0].pieces.front().text == "1.");
+    CHECK(isClose(lines[0].pieces.back().origin.x, kListIndent * 2.0));
+    CHECK(isClose(lines[1].pieces.front().origin.x, kListIndent * 2.0)); // under the words, not the number
+    CHECK(lines[2].pieces.front().text == "2.");
+    CHECK(lines[3].pieces.front().text == "dd");
+    CHECK(lines[4].pieces.front().text == "1."); // begins again
+}
+
+TEST_CASE("Fractions stand in one line", "[core][geometry][text]") {
+    Text text{{0.0, 0.0}, 10.0, Angle{}, "H 1/2 a"};
+    TextFormat stack;
+    stack.script = TextScript::Stack;
+    text.setRuns({{2, 5, stack}});
+    auto pieces = text.layout().front().pieces;
+    REQUIRE(pieces.size() == 5);
+    CHECK(pieces[1].text == "1");
+    CHECK(isClose(pieces[1].height, 7.0));
+    CHECK(pieces[1].origin.y > 5.0);
+    CHECK(pieces[2].origin.y + 7.0 < 5.0);
+    CHECK(pieces[3].rule);
+    CHECK(isClose(pieces[3].origin.y, 5.0));
+    CHECK(isClose(text.layout().front().height, 10.0));
+    CHECK(text.layout().front().ascent > 13.0);
+    text.content[3] = '^';
+    CHECK(text.layout().front().pieces.size() == 4); // no bar
+    text.content[3] = '#';
+    CHECK(text.layout().front().pieces[2].text == "/");
+    CHECK(isClose(text.layout().front().pieces[2].height, 10.0));
+}

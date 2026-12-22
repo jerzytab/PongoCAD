@@ -14,8 +14,8 @@ namespace {
 
 constexpr double kDescent = 0.3;        // below the baseline, per text height
 constexpr double kScriptSize = 0.7; // superscripts and subscripts
-constexpr double kSuperRise = 0.6; // measured in AutoCAD
-constexpr double kSubRise = -0.3;
+constexpr double kSuperRise = 0.617; // measured in AutoCAD
+constexpr double kSubRise = -0.32;
 constexpr double kLineSpacing = 5.0 / 3.0; // AutoCAD's MTEXT spacing
 
 const FontWidths& widthsOf(std::string_view font) noexcept {
@@ -34,6 +34,8 @@ double advanceOf(const FontWidths& font, char32_t c) noexcept {
         c = U' ';
     } else if (c == U'⌀') {
         c = U'Ø';
+    } else if (c == U'•') {
+        c = U'-'; // nearly the same in every font
     }
     std::size_t index = U'0' - 0x20; // a character not in the table is as wide as a digit
     if (c <= 0x7e) {
@@ -106,6 +108,9 @@ double boldFactor(const FontWidths& font) noexcept {
 struct LineRange {
     std::size_t from;
     std::size_t to;
+    std::size_t paragraph;
+    bool first; ///< of its paragraph
+    bool last;
 };
 
 /// Splits [from, to) of the content where the format changes.
@@ -136,27 +141,72 @@ double pieceHeight(const Text& text, const TextFormat& format) noexcept {
     return text.height * format.heightFactor * (format.script == TextScript::None ? 1.0 : kScriptSize);
 }
 
-double pieceWidth(const Text& text, std::string_view piece, const TextFormat& format) noexcept {
+/// Where "1/2" is divided; npos when it is not a fraction.
+std::size_t dividerOf(std::string_view letters) noexcept {
+    return letters.find_first_of("^/#");
+}
+
+double plainWidth(const Text& text, std::string_view piece, const TextFormat& format) noexcept {
     return textAdvance(piece, format.font ? std::string_view{*format.font} : text.style.font, format.bold)
         * pieceHeight(text, format) * format.widthFactor.value_or(text.shownWidthFactor()) * format.tracking;
+}
+
+/// The two parts of a fraction and what is between them, by the line.
+struct Fraction {
+    std::string_view upper;
+    std::string_view lower;
+    char divider;
+    double upperWidth;
+    double lowerWidth;
+    double slashWidth; ///< 0: one part stands over the other
+    double width;
+};
+
+Fraction fractionOf(const Text& text, std::string_view letters, const TextFormat& format) noexcept {
+    const auto at = dividerOf(letters);
+    Fraction out{letters.substr(0, at), letters.substr(at + 1), letters[at], 0.0, 0.0, 0.0, 0.0};
+    out.upperWidth = plainWidth(text, out.upper, format);
+    out.lowerWidth = plainWidth(text, out.lower, format);
+    const double gap = 0.1 * pieceHeight(text, format);
+    if (out.divider == '#') {
+        out.slashWidth = 0.35 * text.height * format.heightFactor;
+        out.width = out.upperWidth + out.slashWidth + out.lowerWidth + 2.0 * gap;
+    } else {
+        out.width = std::max(out.upperWidth, out.lowerWidth) + 2.0 * gap;
+    }
+    return out;
+}
+
+bool isFraction(std::string_view letters, const TextFormat& format) noexcept {
+    return format.script == TextScript::Stack && dividerOf(letters) != std::string_view::npos;
+}
+
+double pieceWidth(const Text& text, std::string_view piece, const TextFormat& format) noexcept {
+    return isFraction(piece, format) ? fractionOf(text, piece, format).width : plainWidth(text, piece, format);
 }
 
 std::vector<LineRange> brokenLines(const Text& text) {
     std::vector<LineRange> out;
     const std::string_view all{text.content};
-    for (std::size_t from = 0;;) {
+    std::size_t paragraph = 0;
+    for (std::size_t from = 0;; ++paragraph) {
         const auto end = std::min(all.find('\n', from), all.size());
+        bool first = true;
         if (text.columnWidth > 0.0) {
-            const double limit = text.columnWidth * (1.0 + 1e-9);
+            const double limit = (text.columnWidth - text.paragraph(paragraph).indent * text.height) * (1.0 + 1e-9);
             double x = 0.0;           // end of the letters so far
             std::size_t gap = from;   // spaces before the word being measured
             std::size_t word = from;  // its first letter
             double wordStart = 0.0;
             bool inSpaces = false;
             eachPiece(text, from, end, [&](std::size_t a, std::size_t b, const TextFormat& format) {
+                const bool whole = isFraction(all.substr(a, b - a), format);
                 for (std::size_t i = a; i < b;) {
                     const auto at = i;
-                    const bool space = nextChar(all, i) == U' ';
+                    const bool space = nextChar(all, i) == U' ' && !whole;
+                    if (whole) {
+                        i = b;
+                    }
                     if (space && !inSpaces) {
                         gap = at;
                     } else if (!space && inSpaces) {
@@ -166,7 +216,8 @@ std::vector<LineRange> brokenLines(const Text& text) {
                     inSpaces = space;
                     x += pieceWidth(text, all.substr(at, i - at), format);
                     if (!space && x > limit && word > from && gap > from) {
-                        out.push_back({from, gap});
+                        out.push_back({from, gap, paragraph, first, false});
+                        first = false;
                         from = word;
                         gap = word;
                         x -= wordStart;
@@ -175,7 +226,7 @@ std::vector<LineRange> brokenLines(const Text& text) {
                 }
             });
         }
-        out.push_back({from, end});
+        out.push_back({from, end, paragraph, first, true});
         if (end == all.size()) {
             return out;
         }
@@ -183,46 +234,147 @@ std::vector<LineRange> brokenLines(const Text& text) {
     }
 }
 
+/// Adds the letters to the end of the line, which is not placed yet.
+void addPieces(const Text& text, std::string_view letters, const TextFormat& format, TextLine& line) {
+    const double full = text.height * format.heightFactor;
+    const auto add = [&](std::string_view part, double x, double y, double width) -> TextPiece& {
+        return line.pieces.emplace_back(TextPiece{
+            std::string{part}, format, format.font.value_or(text.style.font), {line.width + x, y * full},
+            pieceHeight(text, format), width, format.widthFactor.value_or(text.shownWidthFactor()),
+            format.oblique.value_or(text.shownOblique()), false
+        });
+    };
+    line.height = std::max(line.height, full);
+    const bool raised = format.script == TextScript::Super || format.script == TextScript::Stack;
+    line.ascent = std::max(line.ascent, raised ? full * (kSuperRise + kScriptSize) : full);
+    if (!isFraction(letters, format)) {
+        const double rise = format.script == TextScript::Super ? kSuperRise : format.script == TextScript::Sub ? kSubRise : 0.0;
+        const double width = plainWidth(text, letters, format);
+        add(letters, 0.0, rise, width);
+        line.width += width;
+        return;
+    }
+    const auto f = fractionOf(text, letters, format);
+    const double gap = 0.1 * pieceHeight(text, format);
+    if (f.divider == '#') {
+        add(f.upper, gap, 0.5, f.upperWidth);
+        add("/", gap + f.upperWidth, 0.0, f.slashWidth).height = full;
+        add(f.lower, gap + f.upperWidth + f.slashWidth, 0.5 - kScriptSize, f.lowerWidth);
+    } else {
+        const double middle = f.divider == '/' ? 0.5 : 0.0; // tolerances begin together
+        const double inner = f.width - 2.0 * gap;
+        add(f.upper, gap + middle * (inner - f.upperWidth), kSuperRise, f.upperWidth);
+        add(f.lower, gap + middle * (inner - f.lowerWidth), kSubRise, f.lowerWidth);
+        if (f.divider == '/') {
+            add({}, 0.0, 0.5, f.width).rule = true;
+        }
+    }
+    line.width += f.width;
+}
+
+/// Moves the words of a line apart until it is `width` wide.
+void justify(TextLine& line, double width) {
+    const auto gaps = std::ranges::count(line.text, ' ');
+    if (gaps == 0 || line.width >= width) {
+        return;
+    }
+    const double extra = (width - line.width) / static_cast<double>(gaps);
+    std::vector<TextPiece> out;
+    double added = 0.0;
+    for (const auto& piece : line.pieces) {
+        const double letters = textAdvance(piece.text, piece.font, piece.format.bold);
+        double x = piece.origin.x;
+        for (std::size_t from = 0; from < piece.text.size() || piece.text.empty();) {
+            const bool space = !piece.text.empty() && piece.text[from] == ' ';
+            const auto end = space ? from + 1 : std::min(piece.text.find(' ', from), piece.text.size());
+            auto part = piece;
+            part.text = piece.text.substr(from, end - from);
+            if (letters > 0.0) {
+                part.width = piece.width * textAdvance(part.text, piece.font, piece.format.bold) / letters;
+            }
+            part.origin.x = x + added;
+            x += part.width;
+            if (space) {
+                part.width += extra;
+                added += extra;
+            }
+            out.push_back(std::move(part));
+            if (piece.text.empty()) {
+                break;
+            }
+            from = end;
+        }
+    }
+    line.pieces = std::move(out);
+    line.width = width;
+}
+
 /// The lines, each with its left end and baseline relative to the position.
 std::vector<TextLine> linesOf(const Text& text) {
     const std::string_view all{text.content};
     std::vector<TextLine> out;
+    std::vector<std::optional<TextSide>> sides;
     double below = 0.0;
-    for (const auto& [from, to] : brokenLines(text)) {
+    double widest = 0.0;
+    int number = 0;
+    auto counted = TextList::None;
+    for (const auto& [from, to, index, first, last] : brokenLines(text)) {
+        const auto paragraph = text.paragraph(index);
+        if (first) {
+            number = paragraph.list == counted ? number + 1 : 1;
+            counted = paragraph.list;
+        }
         TextLine line;
         line.text = all.substr(from, to - from);
-        eachPiece(text, from, to, [&](std::size_t a, std::size_t b, const TextFormat& format) {
-            const auto letters = all.substr(a, b - a);
-            const double rise = format.script == TextScript::Super ? kSuperRise
-                : format.script == TextScript::Sub                 ? kSubRise
-                                                                   : 0.0;
-            line.pieces.push_back(TextPiece{
-                letters, format, format.font.value_or(text.style.font),
-                {line.width, rise * text.height * format.heightFactor}, pieceHeight(text, format),
-                pieceWidth(text, letters, format), format.widthFactor.value_or(text.shownWidthFactor()),
-                format.oblique.value_or(text.shownOblique())
-            });
-            line.width += line.pieces.back().width;
-            line.height = std::max(line.height, text.height * format.heightFactor);
-        });
-        if (line.pieces.empty()) {
-            line.height = text.height;
+        if (paragraph.list != TextList::None && first) {
+            TextFormat look; // of the first letters
+            eachPiece(text, from, std::min(from + 1, to), [&](std::size_t, std::size_t, const TextFormat& f) { look = f; });
+            look.script = TextScript::None;
+            look.underline = look.overline = look.strikethrough = false;
+            addPieces(text, listMarker(paragraph.list, number), look, line);
+            line.width += 0.3 * text.height;
         }
+        line.width = std::max(line.width, paragraph.indent * text.height);
+        const auto marker = std::move(line.pieces);
+        line.pieces.clear();
+        eachPiece(text, from, to, [&](std::size_t a, std::size_t b, const TextFormat& format) {
+            addPieces(text, all.substr(a, b - a), format, line);
+        });
+        if (line.height <= 0.0) {
+            line.height = line.ascent = text.height;
+        }
+        if (paragraph.side == TextSide::Justify && !last) {
+            justify(line, text.columnWidth);
+        }
+        line.pieces.insert(line.pieces.begin(), marker.begin(), marker.end());
         if (!out.empty()) {
             below += line.height * kLineSpacing * text.spacingFactor;
         }
-        line.origin = {alignedLeft(text.alignH, line.width), -below};
+        line.origin.y = -below;
+        widest = std::max(widest, line.width);
+        sides.push_back(paragraph.side);
         out.push_back(std::move(line));
+    }
+    // Sides chosen for paragraphs are those of the column.
+    const double column = text.columnWidth > 0.0 ? text.columnWidth : widest;
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        auto& line = out[i];
+        const double rest = column - line.width;
+        line.origin.x = !sides[i] ? alignedLeft(text.alignH, line.width)
+                                  : alignedLeft(text.alignH, column)
+                + (*sides[i] == TextSide::Center ? 0.5 * rest : *sides[i] == TextSide::Right ? rest : 0.0);
     }
     return out;
 }
 
 Frame frameOf(const Text& text, std::span<const TextLine> lines) noexcept {
-    double width = 0.0;
+    double left = lines.front().origin.x;
+    double right = left;
     for (const auto& line : lines) {
-        width = std::max(width, line.width);
+        left = std::min(left, line.origin.x);
+        right = std::max(right, line.origin.x + line.width);
     }
-    const double first = lines.front().height;
+    const double first = lines.front().ascent;
     const double below = -lines.back().origin.y;
     double baseline = 0.0;
     switch (text.alignV) {
@@ -234,7 +386,7 @@ Frame frameOf(const Text& text, std::span<const TextLine> lines) noexcept {
     // Slanted letters reach past the ends of their lines.
     const double lean = text.height * std::tan(text.shownOblique().radians());
     return Frame{
-        alignedLeft(text.alignH, width) + std::min(lean, 0.0), width + std::abs(lean),
+        left + std::min(lean, 0.0), right - left + std::abs(lean),
         baseline + first, baseline - below - kDescent * text.height, baseline
     };
 }
@@ -277,6 +429,45 @@ bool TextFormat::operator==(const TextFormat& other) const noexcept {
 bool TextStyle::operator==(const TextStyle& other) const noexcept {
     return name == other.name && font == other.font && isClose(fixedHeight, other.fixedHeight)
         && isClose(widthFactor, other.widthFactor) && isClose(oblique.radians(), other.oblique.radians());
+}
+
+bool ParagraphFormat::operator==(const ParagraphFormat& other) const noexcept {
+    return side == other.side && list == other.list && isClose(indent, other.indent);
+}
+
+std::string listMarker(TextList list, int number) {
+    switch (list) {
+        case TextList::None: break;
+        case TextList::Bullet: return "•";
+        case TextList::Number: return std::to_string(number) + '.';
+        case TextList::Lower:
+        case TextList::Upper: {
+            std::string letters; // a..z, aa, ab...
+            for (int rest = number; rest > 0; rest = (rest - 1) / 26) {
+                letters.insert(letters.begin(), static_cast<char>((list == TextList::Lower ? 'a' : 'A') + (rest - 1) % 26));
+            }
+            return letters + '.';
+        }
+    }
+    return {};
+}
+
+ParagraphFormat Text::paragraph(std::size_t index) const {
+    return index < paragraphs.size() ? paragraphs[index] : ParagraphFormat{};
+}
+
+void Text::setParagraphs(std::vector<ParagraphFormat> formats) {
+    const auto count = static_cast<std::size_t>(std::ranges::count(content, '\n')) + 1;
+    if (formats.size() > count) {
+        formats.resize(count);
+    }
+    for (auto& format : formats) {
+        format.indent = format.list == TextList::None ? 0.0 : format.indent > 0.0 ? format.indent : kListIndent;
+    }
+    while (!formats.empty() && formats.back() == ParagraphFormat{}) {
+        formats.pop_back();
+    }
+    paragraphs = std::move(formats);
 }
 
 std::span<const std::string_view> measuredFonts() noexcept {
@@ -450,6 +641,19 @@ void Text::setContent(std::string newContent) {
     const auto oldEnd = content.size() - tail;
     const auto newEnd = newContent.size() - tail;
     // New letters take the format of the one before them, or of the first they replace.
+    // Paragraphs before and after the change keep theirs; new ones are like
+    // the one that was changed.
+    const auto breaks = [](std::string_view s) { return static_cast<std::size_t>(std::ranges::count(s, '\n')); };
+    const auto oldCount = breaks(content) + 1;
+    const auto newCount = breaks(newContent) + 1;
+    const auto firstChanged = breaks(std::string_view{content}.substr(0, same));
+    const auto after = breaks(std::string_view{content}.substr(oldEnd));
+    std::vector<ParagraphFormat> kept;
+    for (std::size_t i = 0; !paragraphs.empty() && i < newCount; ++i) {
+        kept.push_back(paragraph(
+            i <= firstChanged ? i : i + after >= newCount ? i + oldCount - newCount : firstChanged
+        ));
+    }
     auto moved = runs;
     for (auto& run : moved) {
         run.from = run.from <= same ? run.from : std::max(run.from, oldEnd) - oldEnd + newEnd;
@@ -457,12 +661,13 @@ void Text::setContent(std::string newContent) {
     }
     content = std::move(newContent);
     setRuns(std::move(moved));
+    setParagraphs(std::move(kept));
 }
 
 std::vector<std::string_view> Text::lines() const {
     std::vector<std::string_view> out;
-    for (const auto& [from, to] : brokenLines(*this)) {
-        out.push_back(std::string_view{content}.substr(from, to - from));
+    for (const auto& line : brokenLines(*this)) {
+        out.push_back(std::string_view{content}.substr(line.from, line.to - line.from));
     }
     return out;
 }

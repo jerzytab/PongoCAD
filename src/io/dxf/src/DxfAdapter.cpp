@@ -2593,7 +2593,7 @@ private:
         int row = 0;
         switch (g.alignV) {
             case geo::TextAlignV::Baseline:
-                position += geo::Vec2{0.0, g.layout().front().height}.rotated(g.rotation);
+                position += geo::Vec2{0.0, g.layout().front().ascent}.rotated(g.rotation);
                 break;
             case geo::TextAlignV::Top: break;
             case geo::TextAlignV::Middle: row = 1; break;

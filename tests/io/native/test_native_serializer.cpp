@@ -457,3 +457,22 @@ TEST_CASE("Native format keeps formats of parts of a text", "[io][native][text]"
     // Into the middle of "ę".
     CHECK_FALSE(native::deserialize(replaceFirst(bytes, "\"to\": 12", "\"to\": 8")).has_value());
 }
+
+TEST_CASE("Paragraphs and fractions of texts are kept", "[io][native][text]") {
+    namespace geo = microcad::core::geometry;
+    microcad::core::model::Document document;
+    geo::Text text{{1.0, 2.0}, 3.0, geo::Angle{}, "1/2 a\nb\nc"};
+    text.columnWidth = 40.0;
+    geo::TextFormat stack;
+    stack.script = geo::TextScript::Stack;
+    text.setRuns({{0, 3, stack}});
+    text.setParagraphs({{geo::TextSide::Justify, {}, 0.0}, {{}, geo::TextList::Bullet, 4.0}});
+    document.addEntity(text);
+    const auto bytes = microcad::io::native::serialize(document);
+    CHECK(bytes.contains("\"schema_version\": 25"));
+    const auto loaded = microcad::io::native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    const auto& back = std::get<geo::Text>(loaded->entities().front().geometry);
+    CHECK(back.runs == text.runs);
+    CHECK(back.paragraphs == text.paragraphs);
+}

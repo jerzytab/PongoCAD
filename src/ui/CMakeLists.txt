@@ -56,6 +56,7 @@ add_library(microcad_ui STATIC
     src/InsertBlockDialog.cpp
     src/TableDialog.cpp
     src/TableStyleDialog.cpp
+    src/FractionObject.hpp
     src/TextEditor.cpp
     src/TextFormatBar.cpp
     src/TextFormatBar.hpp

@@ -44,7 +44,9 @@ struct AttributeDefinition {
     [[nodiscard]] bool operator==(const AttributeDefinition& other) const = default;
 };
 
-enum class TextScript { None, Super, Sub };
+/// Stack: a fraction written "1/2" (with a bar), "1#2" (with a slash) or
+/// "0^1" (one over the other, without a line).
+enum class TextScript { None, Super, Sub, Stack };
 
 /// How a part of a text differs from the rest of it.
 struct TextFormat {
@@ -74,9 +76,27 @@ struct TextRun {
     [[nodiscard]] bool operator==(const TextRun& other) const = default;
 };
 
+enum class TextSide { Left, Center, Right, Justify };
+
+enum class TextList { None, Bullet, Number, Lower, Upper };
+
+/// A paragraph: the content between two '\n'.
+struct ParagraphFormat {
+    std::optional<TextSide> side{}; ///< in the column; none: the side the text hangs on
+    TextList list{TextList::None};
+    double indent{0.0}; ///< of the words of a list, times the height of the text
+
+    [[nodiscard]] bool operator==(const ParagraphFormat& other) const noexcept;
+};
+
+inline constexpr double kListIndent = 2.5;
+
+/// "3.", "c." or "•": what stands before the paragraph `number` (from 1) of a list.
+[[nodiscard]] std::string listMarker(TextList list, int number);
+
 /// Letters of one line in one format, ready to be drawn.
 struct TextPiece {
-    std::string_view text{};
+    std::string text{};
     TextFormat format{};
     std::string font{};
     Vec2 origin{}; ///< left end of its baseline
@@ -84,6 +104,7 @@ struct TextPiece {
     double width{0.0};
     double widthFactor{1.0};
     Angle oblique{};
+    bool rule{false}; ///< no letters: the bar of a fraction, along the baseline
 };
 
 struct TextLine {
@@ -91,6 +112,7 @@ struct TextLine {
     Vec2 origin{}; ///< left end of the baseline
     double width{0.0};
     double height{0.0}; ///< of its highest capital letters
+    double ascent{0.0}; ///< the same with fractions and raised letters
     std::vector<TextPiece> pieces{};
 };
 
@@ -112,6 +134,7 @@ struct Text {
     /// Parts with a format of their own: in order, apart, never plain. Only
     /// setRuns() and setContent() keep them so.
     std::vector<TextRun> runs{};
+    std::vector<ParagraphFormat> paragraphs{}; ///< in order; the missing last ones are plain
     double columnWidth{0.0};   ///< lines are broken between words to fit it; 0: only at '\n'
     double spacingFactor{1.0}; ///< times the usual distance between lines
 
@@ -124,6 +147,9 @@ struct Text {
     /// Puts the runs in order, joins equal neighbours and drops what is plain
     /// or outside the content.
     void setRuns(std::vector<TextRun> newRuns);
+    [[nodiscard]] ParagraphFormat paragraph(std::size_t index) const;
+    /// Drops the plain ones at the end and those without a paragraph.
+    void setParagraphs(std::vector<ParagraphFormat> formats);
     /// A height of all letters goes to the text itself, like the width factor and
     /// the slant most of them have when every letter has its own.
     void adoptCommonFormat();
@@ -132,7 +158,7 @@ struct Text {
 
     /// The lines as shown, wrapped to the column width.
     [[nodiscard]] std::vector<std::string_view> lines() const;
-    /// The same with places and formats. Views are into the content.
+    /// The same with places and formats.
     [[nodiscard]] std::vector<TextLine> layout() const;
     /// Distance between baselines of lines in the height of the text.
     [[nodiscard]] double lineSpacing() const noexcept;

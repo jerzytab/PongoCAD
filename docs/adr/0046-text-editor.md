@@ -28,6 +28,5 @@
 
 - Tekst obrócony edytuje się poziomo, a dowolny kąt pochylenia edytor pokazuje jako
   kursywę (Qt nie ma innego). Na rysunku kąt jest dokładny.
-- Nie ma: kolumn, numerowania, pól, ułamków piętrowych, justowania i osobnego
-  wyrównania akapitów. Z DXF ułamek wchodzi jako „1/2”, reszta tych kodów przepada.
+- Nie ma kolumn ani pól. Wcięcia akapitów spoza list przepadają przy odczycie DXF.
 - Tabele, wymiary, odnośniki i atrybuty bloków mają nadal jeden format.

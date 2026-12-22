@@ -139,7 +139,7 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     && lhs.alignH == rhs.alignH && lhs.alignV == rhs.alignV && lhs.style == rhs.style
                     && isClose(lhs.shownWidthFactor(), rhs.shownWidthFactor(), eps)
                     && isClose(lhs.shownOblique().radians(), rhs.shownOblique().radians(), eps)
-                    && lhs.attribute == rhs.attribute && lhs.runs == rhs.runs
+                    && lhs.attribute == rhs.attribute && lhs.runs == rhs.runs && lhs.paragraphs == rhs.paragraphs
                     && isClose(lhs.columnWidth, rhs.columnWidth, eps) && isClose(lhs.spacingFactor, rhs.spacingFactor, eps);
             } else {
                 if (lhs.closed != rhs.closed || lhs.vertices.size() != rhs.vertices.size()) {

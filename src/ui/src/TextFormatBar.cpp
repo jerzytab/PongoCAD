@@ -44,15 +44,42 @@ QIcon drawn(const Draw& draw) {
 }
 
 /// Lines of a paragraph standing at one side.
-QIcon sideIcon(geo::TextAlignH side) {
+QIcon sideIcon(geo::TextSide side) {
     return drawn([&](QPainter& p) {
-        const std::array widths{13.0, 8.0, 13.0, 6.0};
+        const bool full = side == geo::TextSide::Justify;
+        const std::array widths{13.0, full ? 13.0 : 8.0, 13.0, 6.0};
         for (std::size_t i = 0; i < widths.size(); ++i) {
-            const double left = side == geo::TextAlignH::Left ? 2.5
-                : side == geo::TextAlignH::Center             ? 9.0 - widths[i] / 2.0
-                                                              : 15.5 - widths[i];
+            const double left = side == geo::TextSide::Center ? 9.0 - widths[i] / 2.0
+                : side == geo::TextSide::Right                ? 15.5 - widths[i]
+                                                              : 2.5;
             const double y = 4.0 + 3.4 * static_cast<double>(i);
             p.drawLine(QPointF{left, y}, QPointF{left + widths[i], y});
+        }
+    });
+}
+
+QIcon listIcon() {
+    return drawn([](QPainter& p) {
+        for (const double y : {4.0, 9.0, 14.0}) {
+            p.drawLine(QPointF{7.0, y}, QPointF{16.0, y});
+        }
+        p.setPen(Qt::NoPen);
+        p.setBrush(kAccent);
+        for (const double y : {4.0, 9.0, 14.0}) {
+            p.drawEllipse(QPointF{3.0, y}, 1.5, 1.5);
+        }
+    });
+}
+
+QIcon brushIcon() {
+    return drawn([](QPainter& p) {
+        p.translate(9.0, 9.0);
+        p.rotate(40.0);
+        p.drawRoundedRect(QRectF{-1.3, -8.5, 2.6, 7.0}, 1.0, 1.0);
+        p.drawRect(QRectF{-3.5, -1.5, 7.0, 2.5});
+        p.setPen(QPen{kAccent, 1.3});
+        for (const double x : {-3.0, -1.0, 1.0, 3.0}) {
+            p.drawLine(QPointF{x, 1.8}, QPointF{x, 7.0});
         }
     });
 }
@@ -100,6 +127,18 @@ constexpr std::array kPlaces = std::to_array<NamedPlace>({
     {"Dół lewo", geo::TextAlignH::Left, geo::TextAlignV::Bottom},
     {"Dół środek", geo::TextAlignH::Center, geo::TextAlignV::Bottom},
     {"Dół prawo", geo::TextAlignH::Right, geo::TextAlignV::Bottom},
+});
+
+struct NamedList {
+    const char* name;
+    geo::TextList list;
+};
+constexpr std::array kLists = std::to_array<NamedList>({
+    {"Bez listy", geo::TextList::None},
+    {"•  Punktory", geo::TextList::Bullet},
+    {"1.  Numery", geo::TextList::Number},
+    {"a.  Małe litery", geo::TextList::Lower},
+    {"A.  Wielkie litery", geo::TextList::Upper},
 });
 
 struct NamedColor {
@@ -331,6 +370,12 @@ void TextFormatBar::fillFirstRow(QHBoxLayout* row) {
     row->addWidget(color_);
     row->addWidget(separator());
 
+    brush_ = addButton(row, "brush", QStringLiteral("Kopiuj format: kliknij, a potem zaznacz tekst, który ma go dostać"), {});
+    brush_->setIcon(brushIcon());
+    brush_->setCheckable(true);
+    connect(brush_, &QToolButton::clicked, this, &TextFormatBar::brushToggled);
+    row->addWidget(separator());
+
     auto* ok = addButton(row, "ok", QStringLiteral("Zapisz tekst na rysunku (Ctrl+Enter)"), [this] { emit accepted(); });
     ok->setText(QStringLiteral("OK"));
     ok->setMinimumWidth(36);
@@ -347,16 +392,27 @@ void TextFormatBar::fillSecondRow(QHBoxLayout* row) {
     row->addWidget(separator());
 
     const std::array tips{
-        QStringLiteral("Wyrównaj do lewej"), QStringLiteral("Wyśrodkuj"), QStringLiteral("Wyrównaj do prawej")
+        QStringLiteral("Wyrównaj akapit do lewej"), QStringLiteral("Wyśrodkuj akapit"),
+        QStringLiteral("Wyrównaj akapit do prawej"), QStringLiteral("Wyjustuj akapit")
     };
-    const std::array names{"left", "center", "right"};
+    const std::array names{"left", "center", "right", "justify"};
     for (std::size_t i = 0; i < tips.size(); ++i) {
-        const auto side = static_cast<geo::TextAlignH>(i);
-        auto* button = addButton(row, names[i], tips[i], [this, side] { emit placeChosen(side, state_.text.alignV); });
+        const auto side = static_cast<geo::TextSide>(i);
+        auto* button = addButton(row, names[i], tips[i], [this, side] { emit sideChosen(side); });
         button->setIcon(sideIcon(side));
         button->setCheckable(true);
         sides_.push_back(button);
     }
+    list_ = addButton(row, "list", QStringLiteral("Punktory i numerowanie"), {});
+    list_->setIcon(listIcon());
+    list_->setPopupMode(QToolButton::InstantPopup);
+    auto* lists = new QMenu{list_};
+    for (const auto& [name, list] : kLists) {
+        auto* action = lists->addAction(QString::fromUtf8(name), this, [this, list] { emit listChosen(list); });
+        action->setCheckable(true);
+        action->setData(static_cast<int>(list));
+    }
+    list_->setMenu(lists);
     row->addWidget(separator());
 
     spacing_ = addButton(row, "spacing", QStringLiteral("Odstęp między wierszami"), {});
@@ -388,6 +444,13 @@ void TextFormatBar::fillSecondRow(QHBoxLayout* row) {
     };
     super_ = script("super", QStringLiteral("X²"), QStringLiteral("Indeks górny"), geo::TextScript::Super);
     sub_ = script("sub", QStringLiteral("X₂"), QStringLiteral("Indeks dolny"), geo::TextScript::Sub);
+    row->addWidget(separator());
+
+    fraction_ = addButton(row, "fraction", QStringLiteral(
+        "Ułamek z zaznaczonych liter i z powrotem\n1/2 z kreską, 1#2 z ukośnikiem, +0,1^-0,2 jedno nad drugim"
+    ), [this] { emit fractionRequested(); });
+    fraction_->setText(QStringLiteral("½"));
+    fraction_->setCheckable(true);
     row->addWidget(separator());
 
     auto* symbols = addButton(row, "symbol", QStringLiteral("Wstaw symbol"), {});
@@ -438,7 +501,7 @@ void TextFormatBar::chooseColor(int index) {
 void TextFormatBar::showState(const State& state) {
     state_ = state;
     showing_ = true;
-    const auto& [format, text] = state_;
+    const auto& [format, text, paragraph, brush] = state_;
     style_->setCurrentIndex(style_->findText(QString::fromStdString(text.style.name), Qt::MatchFixedString));
     const auto family = QString::fromStdString(format.font.value_or(text.style.font));
     if (font_->findText(family, Qt::MatchFixedString) < 0) {
@@ -464,14 +527,20 @@ void TextFormatBar::showState(const State& state) {
     }
     color_->setCurrentIndex(shown);
     place_->setIcon(placeIcon(text.alignH, text.alignV));
+    const auto side = paragraph.side.value_or(static_cast<geo::TextSide>(text.alignH));
     for (std::size_t i = 0; i < sides_.size(); ++i) {
-        sides_[i]->setChecked(static_cast<std::size_t>(text.alignH) == i);
+        sides_[i]->setChecked(static_cast<std::size_t>(side) == i);
+    }
+    for (auto* action : list_->menu()->actions()) {
+        action->setChecked(action->data().toInt() == static_cast<int>(paragraph.list));
     }
     for (auto* action : spacing_->menu()->actions()) {
         action->setChecked(geo::isClose(action->data().toDouble(), text.spacingFactor));
     }
     super_->setChecked(format.script == geo::TextScript::Super);
     sub_->setChecked(format.script == geo::TextScript::Sub);
+    fraction_->setChecked(format.script == geo::TextScript::Stack);
+    brush_->setChecked(brush);
     oblique_->setValue(format.oblique.value_or(text.shownOblique()).degrees());
     tracking_->setValue(format.tracking);
     widthFactor_->setValue(format.widthFactor.value_or(text.shownWidthFactor()));

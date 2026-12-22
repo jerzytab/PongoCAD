@@ -19,6 +19,11 @@ using microcad::core::geometry::Ellipse;
 using microcad::core::geometry::Text;
 using microcad::core::geometry::TextAlignH;
 using microcad::core::geometry::TextAlignV;
+using microcad::core::geometry::ParagraphFormat;
+using microcad::core::geometry::TextFormat;
+using microcad::core::geometry::TextList;
+using microcad::core::geometry::TextScript;
+using microcad::core::geometry::TextSide;
 
 /// Imports a DXF made of the given ENTITIES groups.
 dxf::ImportResult importEntities(const std::string& version, const std::vector<std::string>& groups) {
@@ -361,4 +366,43 @@ TEST_CASE("MULTILEADER may have a block or nothing", "[io][dxf][leader]") {
     CHECK(insert.attributes.front().value == "17");
 
     CHECK(importMultileader({"290", "0"}, {}).report.skippedByType.at("MULTILEADER") == 1);
+}
+
+TEST_CASE("MTEXT keeps fractions", "[io][dxf][text]") {
+    Text text;
+    text.height = 5.0;
+    microcad::io::dxf::readMText(R"(a {\H0.7x;\S1/2;} b {\H0.7x;\S3#4;} {\H0.7x;\S+0,1^ -0,2;})", text);
+    CHECK(text.content == "a 1/2 b 3#4 +0,1^-0,2");
+    REQUIRE(text.runs.size() == 3);
+    CHECK(text.runs[0].format.script == TextScript::Stack);
+    CHECK(isClose(text.runs[0].format.heightFactor, 1.0));
+    CHECK(microcad::io::dxf::writeMText(text) == R"(\A1;a {\H0.7x;\S1/2;} b {\H0.7x;\S3#4;} {\H0.7x;\S+0,1^ -0,2;})");
+}
+
+TEST_CASE("MTEXT keeps sides of paragraphs and lists", "[io][dxf][text]") {
+    Text text{{0.0, 0.0}, 5.0, microcad::core::geometry::Angle{}, "tytuł\nraz\ndwa\nkoniec\nprosty"};
+    text.columnWidth = 50.0;
+    const ParagraphFormat item{{}, TextList::Number, 3.0};
+    text.setParagraphs({{TextSide::Center, {}, 0.0}, item, item, {TextSide::Justify, {}, 0.0}});
+    TextFormat bold;
+    bold.bold = true;
+    text.setRuns({{0, text.content.find("dwa") + 1, bold}});
+    const auto raw = microcad::io::dxf::writeMText(text);
+    INFO(raw);
+    CHECK(raw.contains("\\pxi-3,l3,t3,q*;"));
+    CHECK_FALSE(microcad::io::dxf::fitsText(text));
+    auto back = text;
+    back.content.clear();
+    back.runs.clear();
+    back.paragraphs.clear();
+    microcad::io::dxf::readMText(raw, back);
+    CHECK(back.content == text.content);
+    CHECK(back.runs == text.runs);
+    CHECK(back.paragraphs == text.paragraphs);
+
+    // Codes last over a brace; letters that only look like a list stay.
+    microcad::io::dxf::readMText(R"({\pxqc;a}\Pb\P\pi-2,l2,q*;7.^Ic\P\pi0,l0;1.^Id)", back);
+    CHECK(back.content == "a\nb\n7. c\n1. d");
+    REQUIRE(back.paragraphs.size() == 2);
+    CHECK(back.paragraphs[1].side == TextSide::Center);
 }

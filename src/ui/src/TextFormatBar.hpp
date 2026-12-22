@@ -26,6 +26,8 @@ public:
     struct State {
         core::geometry::TextFormat format{}; ///< at the cursor or where the selection begins
         core::geometry::Text text{};         ///< without its content
+        core::geometry::ParagraphFormat paragraph{}; ///< of the cursor
+        bool brush{false};                           ///< waits for a selection
     };
 
     TextFormatBar(std::vector<core::geometry::TextStyle> styles, QWidget* parent);
@@ -38,6 +40,10 @@ signals:
     void formatChanged(const microcad::ui::TextFormatBar::FormatChange& change);
     void styleChosen(const microcad::core::geometry::TextStyle& style);
     void placeChosen(microcad::core::geometry::TextAlignH alignH, microcad::core::geometry::TextAlignV alignV);
+    void sideChosen(microcad::core::geometry::TextSide side);
+    void listChosen(microcad::core::geometry::TextList list);
+    void fractionRequested();
+    void brushToggled(bool on);
     void spacingChosen(double factor);
     void caseChosen(bool upper);
     void symbolChosen(const QString& symbol);
@@ -78,9 +84,12 @@ private:
     std::vector<Toggle> toggles_{};
     QToolButton* place_{nullptr};
     std::vector<QToolButton*> sides_{};
+    QToolButton* list_{nullptr};
     QToolButton* spacing_{nullptr};
     QToolButton* super_{nullptr};
     QToolButton* sub_{nullptr};
+    QToolButton* fraction_{nullptr};
+    QToolButton* brush_{nullptr};
     QDoubleSpinBox* oblique_{nullptr};
     QDoubleSpinBox* tracking_{nullptr};
     QDoubleSpinBox* widthFactor_{nullptr};

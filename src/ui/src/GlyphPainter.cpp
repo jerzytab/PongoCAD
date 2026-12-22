@@ -83,6 +83,10 @@ void GlyphPainter::drawPiece(
     const auto right = core::geometry::Vec2::fromPolar(1.0, rotation);
     const auto& origin = piece.origin;
     const QPointF o = toScreen(origin);
+    if (piece.rule) {
+        painter.drawLine(o, toScreen(origin + right * piece.width));
+        return;
+    }
     if (piece.height * pixelsPerUnit < kReadablePx) {
         // Too small to read: a line in its place, much cheaper.
         painter.drawLine(o, toScreen(origin + right * piece.width));
@@ -96,7 +100,7 @@ void GlyphPainter::drawPiece(
     if (face.lines.size() >= kMaxCachedLines) {
         face.lines.clear();
     }
-    const QString letters = QString::fromUtf8(piece.text.data(), static_cast<qsizetype>(piece.text.size()));
+    const QString letters = QString::fromStdString(piece.text);
     auto outline = face.lines.find(letters);
     if (outline == face.lines.end()) {
         // Laid out to a width of 1, whatever the font on this computer.

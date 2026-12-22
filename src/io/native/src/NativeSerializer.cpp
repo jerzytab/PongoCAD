@@ -64,6 +64,8 @@ QJsonValue color(const model::ColorRgb& c) {
 // Indexed by the enum values.
 constexpr std::array kAlignH{"left", "center", "right"};
 constexpr std::array kAlignV{"baseline", "bottom", "middle", "top"};
+constexpr std::array kTextSides{"left", "center", "right", "justify"};
+constexpr std::array kTextLists{"none", "bullet", "number", "lower", "upper"};
 constexpr std::array kDimensionKinds{"linear", "aligned", "radius", "diameter", "angular"};
 constexpr std::array kGradientShapes{"linear", "cylinder", "spherical", "hemispherical", "curved"};
 constexpr std::array kDimensionArrows{"closed_filled", "oblique"};
@@ -92,7 +94,8 @@ QJsonArray runsArray(const geo::Text& text) {
             }
         }
         if (format.script != geo::TextScript::None) {
-            object.insert(QStringLiteral("script"), format.script == geo::TextScript::Super ? 1 : -1);
+            const int script = format.script == geo::TextScript::Super ? 1 : format.script == geo::TextScript::Sub ? -1 : 2;
+            object.insert(QStringLiteral("script"), script);
         }
         if (format.font) {
             object.insert(QStringLiteral("font"), qstr(*format.font));
@@ -111,6 +114,23 @@ QJsonArray runsArray(const geo::Text& text) {
         }
         if (!geo::isClose(format.tracking, 1.0)) {
             object.insert(QStringLiteral("tracking"), format.tracking);
+        }
+        out.append(object);
+    }
+    return out;
+}
+
+/// Formats of paragraphs, in order; the missing last ones are plain.
+QJsonArray paragraphsArray(const geo::Text& text) {
+    QJsonArray out;
+    for (const auto& [side, list, indent] : text.paragraphs) {
+        QJsonObject object;
+        if (side) {
+            object.insert(QStringLiteral("side"), QLatin1String{kTextSides[static_cast<std::size_t>(*side)]});
+        }
+        if (list != geo::TextList::None) {
+            object.insert(QStringLiteral("list"), QLatin1String{kTextLists[static_cast<std::size_t>(list)]});
+            object.insert(QStringLiteral("indent"), indent);
         }
         out.append(object);
     }
@@ -357,6 +377,9 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 }
                 if (!g.runs.empty()) {
                     object.insert(QStringLiteral("runs"), runsArray(g));
+                }
+                if (!g.paragraphs.empty()) {
+                    object.insert(QStringLiteral("paragraphs"), paragraphsArray(g));
                 }
                 if (g.columnWidth > 0.0) {
                     object.insert(QStringLiteral("column_width"), g.columnWidth);
@@ -914,7 +937,10 @@ Result<std::vector<geo::TextRun>> readRuns(const QJsonObject& object, const std:
             format.*member = source.value(QLatin1String{key}).toBool();
         }
         const int script = source.value(QLatin1String{"script"}).toInt();
-        format.script = script > 0 ? geo::TextScript::Super : script < 0 ? geo::TextScript::Sub : geo::TextScript::None;
+        format.script = script == 2 ? geo::TextScript::Stack
+            : script > 0           ? geo::TextScript::Super
+            : script < 0           ? geo::TextScript::Sub
+                                   : geo::TextScript::None;
         if (const auto font = source.value(QLatin1String{"font"}).toString(); !font.isEmpty()) {
             format.font = font.toStdString();
         }
@@ -939,6 +965,31 @@ Result<std::vector<geo::TextRun>> readRuns(const QJsonObject& object, const std:
             format.oblique = *oblique;
         }
         out.push_back(std::move(run));
+    }
+    return out;
+}
+
+/// Files older than schema 25 have no formats of paragraphs.
+Result<std::vector<geo::ParagraphFormat>> readParagraphs(const QJsonObject& object, const QString& where) {
+    std::vector<geo::ParagraphFormat> out;
+    for (const auto& value : object.value(QLatin1String{"paragraphs"}).toArray()) {
+        const auto source = value.toObject();
+        geo::ParagraphFormat format;
+        if (source.contains(QLatin1String{"side"})) {
+            auto side = oneOf(source, "side", kTextSides, where);
+            if (!side) return std::unexpected{side.error()};
+            format.side = static_cast<geo::TextSide>(*side);
+        }
+        if (source.contains(QLatin1String{"list"})) {
+            auto list = oneOf(source, "list", kTextLists, where);
+            if (!list) return std::unexpected{list.error()};
+            format.list = static_cast<geo::TextList>(*list);
+        }
+        format.indent = source.value(QLatin1String{"indent"}).toDouble(0.0);
+        if (format.indent < 0.0) {
+            return fail(QStringLiteral("%1: ujemne wcięcie listy").arg(where));
+        }
+        out.push_back(format);
     }
     return out;
 }
@@ -982,6 +1033,9 @@ Result<geo::Text> readText(const QJsonObject& object, const model::Document& doc
     auto runs = readRuns(object, text.content, where);
     if (!runs) return std::unexpected{runs.error()};
     text.setRuns(std::move(*runs));
+    auto paragraphs = readParagraphs(object, where);
+    if (!paragraphs) return std::unexpected{paragraphs.error()};
+    text.setParagraphs(std::move(*paragraphs));
     text.columnWidth = object.value(QLatin1String{"column_width"}).toDouble(0.0);
     text.spacingFactor = object.value(QLatin1String{"spacing"}).toDouble(1.0);
     if (text.columnWidth < 0.0 || text.spacingFactor <= 0.0) {
@@ -1857,6 +1911,12 @@ std::uint32_t neededVersion(const model::Document& document) {
             if (const auto* text = std::get_if<geo::Text>(&entity.geometry); text != nullptr
                 && (!text->runs.empty() || text->columnWidth > 0.0 || !geo::isClose(text->spacingFactor, 1.0))) {
                 needed = std::max(needed, 24U);
+            }
+            if (const auto* text = std::get_if<geo::Text>(&entity.geometry); text != nullptr
+                && (!text->paragraphs.empty() || std::ranges::any_of(text->runs, [](const geo::TextRun& run) {
+                       return run.format.script == geo::TextScript::Stack;
+                   }))) {
+                needed = std::max(needed, 25U);
             }
             if (const auto* view = std::get_if<model::SheetView>(&entity.geometry); view != nullptr && !view->frozenLayers.empty()) {
                 needed = std::max(needed, 20U);

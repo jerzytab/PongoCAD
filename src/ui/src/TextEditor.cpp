@@ -1,5 +1,6 @@
 #include <microcad/ui/TextEditor.hpp>
 
+#include "FractionObject.hpp"
 #include "TextFormatBar.hpp"
 
 #include <microcad/core/geometry/Tolerance.hpp>
@@ -13,7 +14,9 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QPainterPath>
+#include <QRegularExpression>
 #include <QScrollBar>
 #include <QStringList>
 #include <QTextBlock>
@@ -27,6 +30,7 @@
 #include <cmath>
 
 Q_DECLARE_METATYPE(microcad::core::geometry::TextFormat)
+Q_DECLARE_METATYPE(microcad::core::geometry::ParagraphFormat)
 
 namespace microcad::ui {
 
@@ -35,6 +39,8 @@ namespace geo = core::geometry;
 namespace {
 
 constexpr int kFormatProperty = QTextFormat::UserProperty + 1;
+constexpr int kFractionProperty = QTextFormat::UserProperty + 2;  ///< its letters: "1/2"
+constexpr int kParagraphProperty = QTextFormat::UserProperty + 3; ///< of blocks
 constexpr int kMargin = 6;       ///< around the letters, pixels
 constexpr int kHandleWidth = 7;
 constexpr double kLeastPx = 11.0; ///< a capital letter is at least that high
@@ -65,6 +71,8 @@ double capHeightOf(const std::string& family) {
 /// every hyphen is the kind that does not break.
 constexpr QChar kHyphen{0x2011};
 
+const QRegularExpression kFractionBars{QStringLiteral("[/#^]")};
+
 QString toEditor(QString letters) {
     return letters.replace(QLatin1Char{'-'}, kHyphen);
 }
@@ -73,21 +81,51 @@ QString fromEditor(QString letters) {
     return letters.replace(kHyphen, QLatin1Char{'-'});
 }
 
-/// Takes and gives only letters, and leaves the wheel to the drawing.
+/// The letters between two places, with fractions written out.
+QString lettersOf(const QTextDocument* document, int from, int to) {
+    QTextCursor hand{const_cast<QTextDocument*>(document)};
+    hand.setPosition(from);
+    hand.setPosition(to, QTextCursor::KeepAnchor);
+    const QString shown = hand.selection().toPlainText();
+    if (!shown.contains(QChar::ObjectReplacementCharacter)) {
+        return fromEditor(shown);
+    }
+    QString out;
+    for (int i = from; i < to; ++i) {
+        const QChar c = document->characterAt(i);
+        if (c == QChar::ObjectReplacementCharacter) {
+            hand.setPosition(i + 1); // the format before a cursor is the one it has
+            out += hand.charFormat().stringProperty(kFractionProperty);
+        } else {
+            out += c == QChar::ParagraphSeparator || c == QChar::LineSeparator ? QChar{QLatin1Char{'\n'}} : c;
+        }
+    }
+    return fromEditor(out);
+}
+
+/// Takes and gives only letters, and leaves the wheel to the drawing. Draws
+/// the numbers of lists.
 class LettersEdit final : public QTextEdit {
 public:
     using QTextEdit::QTextEdit;
+
+    /// What stands before the paragraph, "" for none.
+    std::function<QString(const QTextBlock&)> markerOf{};
+    std::function<void()> released{}; ///< the mouse, maybe after selecting
 
 protected:
     void insertFromMimeData(const QMimeData* source) override {
         QString letters = source->text();
         letters.replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(QLatin1Char{'\t'}, QStringLiteral("    "));
-        letters.removeIf([](QChar c) { return !c.isPrint() && c != QLatin1Char{'\n'}; });
+        letters.removeIf([](QChar c) {
+            return (!c.isPrint() && c != QLatin1Char{'\n'}) || c == QChar::ObjectReplacementCharacter;
+        });
         textCursor().insertText(toEditor(letters), currentCharFormat());
     }
     QMimeData* createMimeDataFromSelection() const override {
+        const auto cursor = textCursor();
         auto* out = new QMimeData;
-        out->setText(fromEditor(textCursor().selection().toPlainText()));
+        out->setText(lettersOf(document(), cursor.selectionStart(), cursor.selectionEnd()));
         return out;
     }
     void keyPressEvent(QKeyEvent* event) override {
@@ -97,7 +135,40 @@ protected:
         }
         QTextEdit::keyPressEvent(event);
     }
+    void mouseReleaseEvent(QMouseEvent* event) override {
+        QTextEdit::mouseReleaseEvent(event);
+        if (released) {
+            released();
+        }
+    }
     void wheelEvent(QWheelEvent* event) override { event->ignore(); }
+    void paintEvent(QPaintEvent* event) override {
+        QTextEdit::paintEvent(event);
+        QPainter painter{viewport()};
+        painter.setRenderHint(QPainter::TextAntialiasing, true);
+        for (auto block = document()->begin(); block.isValid(); block = block.next()) {
+            const QString marker = markerOf ? markerOf(block) : QString{};
+            const auto* lines = block.layout();
+            if (marker.isEmpty() || lines == nullptr || lines->lineCount() == 0) {
+                continue;
+            }
+            auto look = block.begin().atEnd() ? block.charFormat() : block.begin().fragment().charFormat();
+            if (block.begin().atEnd() && block == textCursor().block()) {
+                look = currentCharFormat();
+            }
+            QFont font = look.font();
+            font.setUnderline(false);
+            font.setOverline(false);
+            font.setStrikeOut(false);
+            painter.setFont(font);
+            painter.setPen(look.foreground().color());
+            const auto line = lines->lineAt(0);
+            painter.drawText(
+                lines->position() + QPointF{line.naturalTextRect().left() - block.blockFormat().leftMargin(), line.y() + line.ascent()},
+                marker
+            );
+        }
+    }
 };
 
 } // namespace
@@ -109,7 +180,32 @@ TextEditor::TextEditor(geo::Text text, std::vector<geo::TextStyle> styles, Look 
     box_->setAttribute(Qt::WA_NoMousePropagation);
     box_->setCursor(Qt::IBeamCursor);
     box_->setStyleSheet(QStringLiteral("#textBox { background-color: %1; border: 1px solid #6f737a; }").arg(look_.background.name()));
-    edit_ = new LettersEdit{box_};
+    auto* letters = new LettersEdit{box_};
+    letters->markerOf = [this](const QTextBlock& block) {
+        const auto list = paragraphAt(block).list;
+        int number = 1;
+        for (auto before = block.previous(); before.isValid() && paragraphAt(before).list == list; before = before.previous()) {
+            ++number;
+        }
+        return QString::fromStdString(geo::listMarker(list, number));
+    };
+    letters->released = [this] { applyBrush(); };
+    edit_ = letters;
+    edit_->document()->documentLayout()->registerHandler(FractionObject::kType, new FractionObject{
+        [this](const QTextFormat& format) {
+            geo::Text out;
+            out.content = format.stringProperty(kFractionProperty).toStdString();
+            out.style = text_.style;
+            out.widthFactor = text_.shownWidthFactor();
+            out.oblique = text_.shownOblique();
+            out.height = text_.height * scale_;
+            auto look = format.property(kFormatProperty).value<geo::TextFormat>();
+            look.color.reset(); // the pen has it
+            out.setRuns({{0, out.content.size(), look}});
+            return out;
+        },
+        edit_
+    });
     edit_->setObjectName(QStringLiteral("textEdit"));
     edit_->setFrameShape(QFrame::NoFrame);
     edit_->setStyleSheet(QStringLiteral(
@@ -150,22 +246,27 @@ TextEditor::TextEditor(geo::Text text, std::vector<geo::TextStyle> styles, Look 
         refresh();
         focus();
     });
-    connect(bar_, &TextFormatBar::placeChosen, this, [this](geo::TextAlignH h, geo::TextAlignV v) {
-        // The frame stays where it is; only the point it hangs on moves.
-        const auto topLeft = [this] {
-            const auto now = this->text();
-            return (now.corners()[3] - now.position).rotated(geo::Angle::fromRadians(-now.rotation.radians()));
-        };
-        const auto before = topLeft();
-        const int steps = static_cast<int>(h) - static_cast<int>(text_.alignH);
-        text_.alignH = h;
-        text_.alignV = v;
-        auto shift = before - topLeft();
-        if (text_.columnWidth > 0.0) {
-            shift.x = 0.5 * steps * text_.columnWidth;
+    connect(bar_, &TextFormatBar::placeChosen, this, &TextEditor::choosePlace);
+    connect(bar_, &TextFormatBar::sideChosen, this, &TextEditor::chooseSide);
+    connect(bar_, &TextFormatBar::listChosen, this, [this](geo::TextList list) {
+        changeParagraphs([list](geo::ParagraphFormat& format) {
+            format.indent = list == geo::TextList::None ? 0.0 : format.indent > 0.0 ? format.indent : geo::kListIndent;
+            format.list = list;
+        });
+        focus();
+    });
+    connect(bar_, &TextFormatBar::fractionRequested, this, [this] {
+        toggleFraction();
+        showState();
+        focus();
+    });
+    connect(bar_, &TextFormatBar::brushToggled, this, [this](bool on) {
+        brush_.reset();
+        if (on) {
+            brush_ = shownFormat();
         }
-        text_.position += shift.rotated(text_.rotation);
-        refresh();
+        edit_->viewport()->setCursor(on ? Qt::CrossCursor : Qt::IBeamCursor);
+        showState();
         focus();
     });
     connect(bar_, &TextFormatBar::spacingChosen, this, [this](double factor) {
@@ -185,7 +286,10 @@ TextEditor::TextEditor(geo::Text text, std::vector<geo::TextStyle> styles, Look 
     load();
     before_ = this->text();
     connect(edit_, &QTextEdit::textChanged, this, &TextEditor::arrange);
-    connect(edit_, &QTextEdit::cursorPositionChanged, this, &TextEditor::showState);
+    connect(edit_, &QTextEdit::cursorPositionChanged, this, [this] {
+        leaveFraction();
+        showState();
+    });
     connect(edit_, &QTextEdit::currentCharFormatChanged, this, &TextEditor::showState);
     connect(edit_, &QTextEdit::selectionChanged, this, &TextEditor::showState);
 }
@@ -247,6 +351,24 @@ QTextCharFormat TextEditor::shown(const geo::TextFormat& format) const {
     return out;
 }
 
+QTextCharFormat TextEditor::shownLike(const QTextCharFormat& old, geo::TextFormat format) const {
+    if (old.objectType() != FractionObject::kType) {
+        if (format.script == geo::TextScript::Stack) {
+            format.script = geo::TextScript::None;
+        }
+        return shown(format);
+    }
+    format.script = geo::TextScript::Stack;
+    auto out = shown(format);
+    out.setObjectType(FractionObject::kType);
+    out.setProperty(kFractionProperty, old.property(kFractionProperty));
+    return out;
+}
+
+geo::ParagraphFormat TextEditor::paragraphAt(const QTextBlock& block) const {
+    return block.blockFormat().property(kParagraphProperty).value<geo::ParagraphFormat>();
+}
+
 geo::TextFormat TextEditor::formatAt(const QTextCharFormat& format) const {
     return format.property(kFormatProperty).value<geo::TextFormat>();
 }
@@ -256,9 +378,18 @@ void TextEditor::load() {
     const std::string_view all{text_.content};
     const auto insert = [&](std::size_t from, std::size_t to, const geo::TextFormat& format) {
         const auto letters = all.substr(from, to - from);
-        cursor.insertText(
-            toEditor(QString::fromUtf8(letters.data(), static_cast<qsizetype>(letters.size()))), shown(format)
-        );
+        const auto shownLetters = QString::fromUtf8(letters.data(), static_cast<qsizetype>(letters.size()));
+        if (format.script != geo::TextScript::Stack) {
+            cursor.insertText(toEditor(shownLetters), shown(format));
+            return;
+        }
+        const auto parts = shownLetters.split(QLatin1Char{'\n'});
+        for (qsizetype i = 0; i < parts.size(); ++i) {
+            if (i > 0) {
+                cursor.insertText(QStringLiteral("\n"), shown({}));
+            }
+            insertFraction(cursor, parts[i], format);
+        }
     };
     std::size_t at = 0;
     for (const auto& run : text_.runs) {
@@ -267,24 +398,62 @@ void TextEditor::load() {
         at = run.to;
     }
     insert(at, all.size(), {});
+    std::size_t index = 0;
+    for (auto block = edit_->document()->begin(); block.isValid(); block = block.next()) {
+        auto format = block.blockFormat();
+        format.setProperty(kParagraphProperty, QVariant::fromValue(text_.paragraph(index++)));
+        QTextCursor{block}.setBlockFormat(format);
+    }
     edit_->document()->clearUndoRedoStacks();
     edit_->moveCursor(QTextCursor::End);
     if (all.empty()) {
         edit_->setCurrentCharFormat(shown({}));
     }
+    leaveFraction();
+}
+
+void TextEditor::insertFraction(QTextCursor& cursor, const QString& letters, geo::TextFormat format) const {
+    const auto bar = letters.indexOf(kFractionBars);
+    if (bar <= 0 || bar + 1 == letters.size()) { // a side is missing
+        format.script = geo::TextScript::None;
+        cursor.insertText(toEditor(letters), shown(format));
+        return;
+    }
+    QTextCharFormat like;
+    like.setObjectType(FractionObject::kType);
+    like.setProperty(kFractionProperty, letters);
+    cursor.insertText(QString{QChar::ObjectReplacementCharacter}, shownLike(like, std::move(format)));
 }
 
 geo::Text TextEditor::text() const {
     auto out = text_;
     out.content.clear();
     std::vector<geo::TextRun> runs;
+    std::vector<geo::ParagraphFormat> paragraphs;
     for (auto block = edit_->document()->begin(); block.isValid(); block = block.next()) {
         out.content += block == edit_->document()->begin() ? "" : "\n";
+        const auto first = out.content.size();
         for (auto it = block.begin(); !it.atEnd(); ++it) {
             const auto fragment = it.fragment();
             const auto from = out.content.size();
-            out.content += fromEditor(fragment.text()).replace(QChar::LineSeparator, QLatin1Char{'\n'}).toStdString();
             auto format = formatAt(fragment.charFormat());
+            if (fragment.charFormat().objectType() == FractionObject::kType) {
+                const auto letters = fragment.charFormat().stringProperty(kFractionProperty).toStdString();
+                for (int i = 0; i < fragment.length(); ++i) {
+                    // Two fractions without anything between would be read as one.
+                    if (!runs.empty() && runs.back().to == out.content.size() && runs.back().format.script == geo::TextScript::Stack) {
+                        out.content += ' ';
+                    }
+                    const auto start = out.content.size();
+                    out.content += letters;
+                    runs.push_back({start, out.content.size(), format});
+                }
+                continue;
+            }
+            if (format.script == geo::TextScript::Stack) {
+                format.script = geo::TextScript::None;
+            }
+            out.content += fromEditor(fragment.text()).replace(QChar::LineSeparator, QLatin1Char{'\n'}).toStdString();
             // Ends of lines have no format: one that goes on after them did not end.
             if (!runs.empty() && runs.back().format == format
                 && out.content.substr(runs.back().to, from - runs.back().to).find_first_not_of('\n') == std::string::npos) {
@@ -293,15 +462,22 @@ geo::Text TextEditor::text() const {
                 runs.push_back({from, out.content.size(), std::move(format)});
             }
         }
+        auto paragraph = paragraphAt(block);
+        paragraphs.push_back(paragraph);
+        // Lines divided with Shift+Enter belong to the item, without numbers.
+        paragraph.list = geo::TextList::None;
+        paragraphs.insert(paragraphs.end(), static_cast<std::size_t>(std::count(out.content.begin() + static_cast<std::ptrdiff_t>(first), out.content.end(), '\n')), paragraph);
     }
     out.setRuns(std::move(runs));
+    out.setParagraphs(std::move(paragraphs));
     out.adoptCommonFormat();
     return out;
 }
 
 bool TextEditor::isChanged() const {
     const auto now = this->text();
-    return now.content != before_.content || now.runs != before_.runs || now.style.name != before_.style.name
+    return now.content != before_.content || now.runs != before_.runs
+        || now.paragraphs != before_.paragraphs || now.style.name != before_.style.name
         || now.alignH != before_.alignH || now.alignV != before_.alignV
         || !geo::isClose(now.height, before_.height) || !geo::isClose(now.columnWidth, before_.columnWidth)
         || !geo::isClose(now.spacingFactor, before_.spacingFactor)
@@ -323,7 +499,7 @@ void TextEditor::changeFormat(const std::function<void(geo::TextFormat&)>& chang
     struct Part {
         int from;
         int to;
-        geo::TextFormat format;
+        QTextCharFormat old;
     };
     std::vector<Part> parts;
     for (auto block = edit_->document()->findBlock(from); block.isValid() && block.position() < to; block = block.next()) {
@@ -332,20 +508,147 @@ void TextEditor::changeFormat(const std::function<void(geo::TextFormat&)>& chang
             const int a = std::max(from, fragment.position());
             const int b = std::min(to, fragment.position() + fragment.length());
             if (a < b) {
-                parts.push_back({a, b, formatAt(fragment.charFormat())});
+                parts.push_back({a, b, fragment.charFormat()});
             }
         }
     }
     QTextCursor hand{edit_->document()};
     hand.beginEditBlock();
     for (auto& part : parts) {
-        change(part.format);
+        auto format = formatAt(part.old);
+        change(format);
         hand.setPosition(part.from);
         hand.setPosition(part.to, QTextCursor::KeepAnchor);
-        hand.setCharFormat(shown(part.format));
+        hand.setCharFormat(shownLike(part.old, std::move(format)));
     }
     hand.endEditBlock();
     arrange();
+    showState();
+}
+
+void TextEditor::changeParagraphs(const std::function<void(geo::ParagraphFormat&)>& change) {
+    const auto cursor = edit_->textCursor();
+    auto* document = edit_->document();
+    QTextCursor hand{document};
+    hand.beginEditBlock();
+    for (auto block = document->findBlock(cursor.selectionStart());
+         block.isValid() && block.position() <= cursor.selectionEnd(); block = block.next()) {
+        auto paragraph = paragraphAt(block);
+        change(paragraph);
+        auto format = block.blockFormat();
+        format.setProperty(kParagraphProperty, QVariant::fromValue(paragraph));
+        QTextCursor{block}.setBlockFormat(format);
+    }
+    hand.endEditBlock();
+    arrange();
+    showState();
+}
+
+void TextEditor::chooseSide(geo::TextSide side) {
+    const auto cursor = edit_->textCursor();
+    const auto* document = edit_->document();
+    const bool whole = document->findBlock(cursor.selectionStart()) == document->begin()
+        && document->findBlock(cursor.selectionEnd()) == document->lastBlock();
+    if (whole && side != geo::TextSide::Justify) {
+        // The text itself stands so, not each of its paragraphs.
+        changeParagraphs([](geo::ParagraphFormat& format) { format.side.reset(); });
+        choosePlace(static_cast<geo::TextAlignH>(side), text_.alignV);
+        return;
+    }
+    changeParagraphs([side](geo::ParagraphFormat& format) { format.side = side; });
+    focus();
+}
+
+void TextEditor::choosePlace(geo::TextAlignH h, geo::TextAlignV v) {
+    // The frame stays where it is; only the point it hangs on moves.
+    const auto topLeft = [this] {
+        const auto now = this->text();
+        return (now.corners()[3] - now.position).rotated(geo::Angle::fromRadians(-now.rotation.radians()));
+    };
+    const auto before = topLeft();
+    const int steps = static_cast<int>(h) - static_cast<int>(text_.alignH);
+    text_.alignH = h;
+    text_.alignV = v;
+    auto shift = before - topLeft();
+    if (text_.columnWidth > 0.0) {
+        shift.x = 0.5 * steps * text_.columnWidth;
+    }
+    text_.position += shift.rotated(text_.rotation);
+    refresh();
+    focus();
+}
+
+void TextEditor::toggleFraction() {
+    auto cursor = edit_->textCursor();
+    const auto* document = edit_->document();
+    int from = cursor.selectionStart();
+    int to = cursor.selectionEnd();
+    if (from == to) { // the word before the cursor
+        const int start = document->findBlock(from).position();
+        while (from > start && !document->characterAt(from - 1).isSpace()) {
+            --from;
+            if (document->characterAt(from) == QChar::ObjectReplacementCharacter) {
+                from = to == from + 1 ? from : from + 1;
+                break;
+            }
+        }
+    }
+    while (from < to && document->characterAt(from).isSpace()) {
+        ++from;
+    }
+    while (from < to && document->characterAt(to - 1).isSpace()) {
+        --to;
+    }
+    if (from == to || document->findBlock(from) != document->findBlock(to)) {
+        return;
+    }
+    QTextCursor first{edit_->document()};
+    first.setPosition(from + 1);
+    const auto look = first.charFormat();
+    const QString letters = lettersOf(document, from, to);
+    cursor.setPosition(from);
+    cursor.setPosition(to, QTextCursor::KeepAnchor);
+    auto format = formatAt(look);
+    if (to == from + 1 && look.objectType() == FractionObject::kType) {
+        format.script = geo::TextScript::None;
+        cursor.insertText(toEditor(letters), shown(format));
+        cursor.setPosition(from);
+        cursor.setPosition(from + static_cast<int>(letters.size()), QTextCursor::KeepAnchor);
+        edit_->setTextCursor(cursor);
+        return;
+    }
+    const auto bar = letters.indexOf(kFractionBars);
+    if (bar <= 0 || bar + 1 == letters.size() || cursor.selectedText().contains(QChar::ObjectReplacementCharacter)) {
+        return;
+    }
+    format.script = geo::TextScript::Stack;
+    insertFraction(cursor, letters, format);
+    edit_->setTextCursor(cursor);
+    leaveFraction();
+}
+
+void TextEditor::leaveFraction() {
+    const auto cursor = edit_->textCursor();
+    const auto now = edit_->currentCharFormat();
+    if (!busy_ && !cursor.hasSelection() && now.objectType() == FractionObject::kType) {
+        edit_->setCurrentCharFormat(shownLike({}, formatAt(now)));
+    }
+}
+
+void TextEditor::applyBrush() {
+    if (!brush_) {
+        return;
+    }
+    if (!edit_->textCursor().hasSelection()) {
+        auto word = edit_->textCursor();
+        word.select(QTextCursor::WordUnderCursor);
+        edit_->setTextCursor(word);
+    }
+    if (edit_->textCursor().hasSelection()) {
+        changeFormat([look = *brush_](geo::TextFormat& format) { format = look; });
+        brush_.reset();
+        edit_->viewport()->setCursor(Qt::IBeamCursor);
+    }
     showState();
 }
 
@@ -382,15 +685,15 @@ void TextEditor::refresh() {
     hand.joinPreviousEditBlock();
     for (auto block = document->begin(); block.isValid(); block = block.next()) {
         std::vector<std::pair<int, int>> places;
-        std::vector<geo::TextFormat> formats;
+        std::vector<QTextCharFormat> formats;
         for (auto it = block.begin(); !it.atEnd(); ++it) {
             places.emplace_back(it.fragment().position(), it.fragment().position() + it.fragment().length());
-            formats.push_back(formatAt(it.fragment().charFormat()));
+            formats.push_back(it.fragment().charFormat());
         }
         for (std::size_t i = 0; i < places.size(); ++i) {
             hand.setPosition(places[i].first);
             hand.setPosition(places[i].second, QTextCursor::KeepAnchor);
-            hand.setCharFormat(shown(formats[i]));
+            hand.setCharFormat(shownLike(formats[i], formatAt(formats[i])));
         }
     }
     hand.endEditBlock();
@@ -412,9 +715,6 @@ void TextEditor::arrange() {
     auto* document = edit_->document();
 
     std::size_t index = 0;
-    const auto side = text_.alignH == geo::TextAlignH::Left ? Qt::AlignLeft
-        : text_.alignH == geo::TextAlignH::Center           ? Qt::AlignHCenter
-                                                            : Qt::AlignRight;
     const double typedFactor = formatAt(edit_->currentCharFormat()).heightFactor;
     for (auto block = document->begin(); block.isValid(); block = block.next(), ++index) {
         double factor = block.begin().atEnd() ? typedFactor : 0.0;
@@ -426,7 +726,15 @@ void TextEditor::arrange() {
             std::round(100.0 * text_.height * factor * scale_ * text_.spacingFactor * 5.0 / 3.0) / 100.0,
             QTextBlockFormat::FixedHeight
         );
-        wanted.setAlignment(side);
+        const auto paragraph = paragraphAt(block);
+        const auto side = paragraph.side.value_or(static_cast<geo::TextSide>(text_.alignH));
+        wanted.setAlignment(
+            side == geo::TextSide::Left         ? Qt::AlignLeft
+                : side == geo::TextSide::Center ? Qt::AlignHCenter
+                : side == geo::TextSide::Right  ? Qt::AlignRight
+                                                : Qt::AlignJustify
+        );
+        wanted.setLeftMargin(std::round(100.0 * paragraph.indent * text_.height * scale_) / 100.0);
         if (wanted != block.blockFormat()) {
             QTextCursor hand{block};
             hand.joinPreviousEditBlock(); // goes with the change that caused it
@@ -454,7 +762,7 @@ void TextEditor::arrange() {
     // The baseline of the first line goes where the drawing has it.
     const auto first = document->begin();
     const auto* lines = first.layout();
-    const double letter = now.layout().front().height * scale_;
+    const double letter = now.layout().front().ascent * scale_;
     double baseline = letter;
     if (lines != nullptr && lines->lineCount() > 0) {
         baseline = document->documentLayout()->blockBoundingRect(first).top() + lines->lineAt(0).y() + lines->lineAt(0).ascent();
@@ -507,21 +815,31 @@ void TextEditor::focus() {
     edit_->setFocus(Qt::OtherFocusReason);
 }
 
+geo::TextFormat TextEditor::shownFormat() const {
+    const auto cursor = edit_->textCursor();
+    if (cursor.hasSelection()) {
+        QTextCursor first{edit_->document()};
+        first.setPosition(cursor.selectionStart() + 1); // the format before a cursor is the one it has
+        return formatAt(first.charFormat());
+    }
+    auto format = formatAt(edit_->currentCharFormat());
+    // The button takes apart the fraction just before the cursor.
+    if (cursor.position() > 0 && edit_->document()->characterAt(cursor.position() - 1) == QChar::ObjectReplacementCharacter) {
+        format.script = geo::TextScript::Stack;
+    }
+    return format;
+}
+
 void TextEditor::showState() {
     if (busy_ || !bar_) {
         return;
     }
-    const auto cursor = edit_->textCursor();
-    auto format = formatAt(edit_->currentCharFormat());
-    if (cursor.hasSelection()) {
-        QTextCursor first{edit_->document()};
-        first.setPosition(cursor.selectionStart() + 1); // the format before a cursor is the one it has
-        format = formatAt(first.charFormat());
-    }
     auto text = text_;
     text.content.clear();
     text.runs.clear();
-    bar_->showState({format, std::move(text)});
+    text.paragraphs.clear();
+    const auto block = edit_->document()->findBlock(edit_->textCursor().selectionStart());
+    bar_->showState({shownFormat(), std::move(text), paragraphAt(block), brush_.has_value()});
 }
 
 void TextEditor::accept() {
@@ -550,6 +868,12 @@ void TextEditor::cancel() {
 bool TextEditor::handleKey(int key, Qt::KeyboardModifiers modifiers) {
     const bool ctrl = (modifiers & Qt::ControlModifier) != 0 && (modifiers & Qt::AltModifier) == 0;
     if (key == Qt::Key_Escape) {
+        if (brush_) {
+            brush_.reset();
+            edit_->viewport()->setCursor(Qt::IBeamCursor);
+            showState();
+            return true;
+        }
         cancel();
         return true;
     }
@@ -605,6 +929,20 @@ bool TextEditor::eventFilter(QObject* watched, QEvent* event) {
         const bool on = !(formatAt(edit_->currentCharFormat()).*member);
         changeFormat([member, on](geo::TextFormat& format) { format.*member = on; });
         return true;
+    }
+    if (watched == edit_ && !edit_->textCursor().hasSelection()) {
+        // A list ends at an empty item, a number goes away like a letter.
+        const auto cursor = edit_->textCursor();
+        const auto block = cursor.block();
+        const bool enter = key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter;
+        const bool back = key->key() == Qt::Key_Backspace && cursor.atBlockStart();
+        if (paragraphAt(block).list != geo::TextList::None && (back || (enter && block.length() <= 1))) {
+            changeParagraphs([](geo::ParagraphFormat& format) {
+                format.list = geo::TextList::None;
+                format.indent = 0.0;
+            });
+            return true;
+        }
     }
     if (watched == edit_ && key->key() == Qt::Key_Tab) {
         edit_->textCursor().insertText(QStringLiteral("    "), edit_->currentCharFormat());

@@ -1193,7 +1193,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12) && g.content == h.content
                             && g.style.name == h.style.name
                             && g.attribute == h.attribute
-                            && g.runs == h.runs && geo::isClose(g.columnWidth, h.columnWidth, 1e-12)
+                            && g.runs == h.runs && g.paragraphs == h.paragraphs && geo::isClose(g.columnWidth, h.columnWidth, 1e-12)
                             && geo::isClose(g.spacingFactor, h.spacingFactor, 1e-12)
                             && geo::isClose(g.shownWidthFactor(), h.shownWidthFactor(), 1e-12)
                             && geo::isClose(g.shownOblique().radians(), h.shownOblique().radians(), 1e-12);

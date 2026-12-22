@@ -269,3 +269,105 @@ TEST_CASE("In the window the keys go to the text, a command ends it", "[ui][text
     REQUIRE(canvas->textEditor() != nullptr);
     CHECK(canvas->textEditor()->text().content == "l e");
 }
+
+TEST_CASE("Paragraphs get sides and lists from the bar", "[ui][text][texteditor]") {
+    Desk desk;
+    Text text{{0.0, 0.0}, 5.0, geo::Angle{}, "Uwagi\nbeton\nstal"};
+    text.alignV = geo::TextAlignV::Top;
+    text.columnWidth = 60.0;
+    REQUIRE(desk.canvas.editText(desk.doc.addEntity(text)));
+    desk.select(0, 0);
+    desk.field<QToolButton>("center").click();
+    CHECK(desk.field<QToolButton>("center").isChecked());
+    desk.select(6, 13);
+    desk.field<QToolButton>("list").menu()->actions().at(2)->trigger();
+    desk.field<QToolButton>("justify").click();
+    auto now = desk.canvas.textEditor()->text();
+    REQUIRE(now.paragraphs.size() == 3);
+    CHECK(now.alignH == geo::TextAlignH::Left);
+    CHECK(now.paragraphs[0].side == geo::TextSide::Center);
+    CHECK(now.paragraphs[2] == geo::ParagraphFormat{geo::TextSide::Justify, geo::TextList::Number, geo::kListIndent});
+
+    // Enter goes on with the list, the next one ends it.
+    desk.edit().moveCursor(QTextCursor::End);
+    desk.press(Qt::Key_Return);
+    CHECK(desk.canvas.textEditor()->text().paragraph(3).list == geo::TextList::Number);
+    desk.press(Qt::Key_Return);
+    now = desk.canvas.textEditor()->text();
+    CHECK(now.content == "Uwagi\nbeton\nstal\n");
+    CHECK(now.paragraph(3).list == geo::TextList::None);
+    desk.edit().undo();
+    CHECK(desk.canvas.textEditor()->text().paragraph(3).list == geo::TextList::Number);
+    desk.canvas.finishTextEditing();
+
+    // Opened again it is as it was saved.
+    const auto saved = desk.only();
+    REQUIRE(desk.canvas.editText(desk.doc.entities().front().id));
+    CHECK_FALSE(desk.canvas.textEditor()->isChanged());
+    CHECK(desk.canvas.textEditor()->text().paragraphs == saved.paragraphs);
+}
+
+TEST_CASE("The fraction button works both ways", "[ui][text][texteditor]") {
+    Desk desk;
+    REQUIRE(desk.canvas.editText(desk.doc.addEntity(Text{{0.0, 0.0}, 5.0, geo::Angle{}, "rura 1/2 cala"})));
+    desk.select(5, 9); // the space does not count
+    desk.field<QToolButton>("fraction").click();
+    auto now = desk.canvas.textEditor()->text();
+    CHECK(now.content == "rura 1/2 cala");
+    REQUIRE(now.runs.size() == 1);
+    CHECK((now.runs[0].from == 5 && now.runs[0].to == 8));
+    CHECK(now.runs[0].format.script == geo::TextScript::Stack);
+    CHECK(desk.edit().toPlainText().size() == 11);
+    CHECK(desk.field<QToolButton>("fraction").isChecked());
+
+    // Letters typed after it are common ones.
+    desk.edit().textCursor().insertText(QStringLiteral("x"), desk.edit().currentCharFormat());
+    now = desk.canvas.textEditor()->text();
+    CHECK(now.content == "rura 1/2x cala");
+    CHECK(now.runs.size() == 1);
+    desk.edit().undo();
+
+    // A format of all leaves it a fraction.
+    desk.edit().selectAll();
+    desk.field<QToolButton>("bold").click();
+    now = desk.canvas.textEditor()->text();
+    CHECK(now.runs.size() == 3);
+    CHECK(now.runs[1].format.script == geo::TextScript::Stack);
+    CHECK(now.runs[1].format.bold);
+    desk.canvas.finishTextEditing();
+    CHECK(desk.only().runs == now.runs);
+
+    REQUIRE(desk.canvas.editText(desk.doc.entities().front().id));
+    CHECK_FALSE(desk.canvas.textEditor()->isChanged());
+    desk.select(6, 6); // just after it
+    desk.field<QToolButton>("fraction").click();
+    CHECK(desk.edit().toPlainText().contains(QStringLiteral("1/2")));
+    CHECK(desk.canvas.textEditor()->text().content == "rura 1/2 cala");
+}
+
+TEST_CASE("The brush gives a format to the next selection", "[ui][text][texteditor]") {
+    Desk desk;
+    Text text{{0.0, 0.0}, 5.0, geo::Angle{}, "wzór dalej"};
+    geo::TextFormat look;
+    look.bold = true;
+    look.color = geo::Rgb{255, 0, 0};
+    text.setRuns({{0, 5, look}});
+    REQUIRE(desk.canvas.editText(desk.doc.addEntity(text)));
+    desk.select(0, 3);
+    desk.field<QToolButton>("brush").click();
+    CHECK(desk.field<QToolButton>("brush").isChecked());
+    desk.select(5, 10);
+    const QPointF at{5.0, 5.0};
+    QMouseEvent released{
+        QEvent::MouseButtonRelease, at, desk.edit().viewport()->mapToGlobal(at), Qt::RightButton, Qt::NoButton, Qt::NoModifier
+    };
+    QApplication::sendEvent(desk.edit().viewport(), &released);
+    CHECK_FALSE(desk.field<QToolButton>("brush").isChecked());
+    const auto now = desk.canvas.textEditor()->text();
+    REQUIRE(now.runs.size() == 2);
+    CHECK(now.runs[1].format == look);
+    desk.field<QToolButton>("brush").click();
+    desk.press(Qt::Key_Escape); // only the brush ends
+    CHECK(desk.canvas.textEditor() != nullptr);
+    CHECK_FALSE(desk.field<QToolButton>("brush").isChecked());
+}

@@ -8,10 +8,14 @@
 #include <QPointer>
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 class QFrame;
+class QTextBlock;
+class QTextBlockFormat;
 class QTextCharFormat;
+class QTextCursor;
 class QTextEdit;
 
 namespace microcad::ui {
@@ -51,6 +55,11 @@ public:
 
     /// Changes the selected letters, or those to be typed.
     void changeFormat(const std::function<void(core::geometry::TextFormat&)>& change);
+    /// Changes the paragraphs of the selection or of the cursor.
+    void changeParagraphs(const std::function<void(core::geometry::ParagraphFormat&)>& change);
+    /// Makes the selected letters ("1/2", "1#2", "0^1"), or those before the
+    /// cursor, one fraction; a fraction becomes letters again.
+    void toggleFraction();
     void accept();
 
 signals:
@@ -67,7 +76,18 @@ private:
     void arrange();
     void showState();
     void changeCase(bool upper);
+    void chooseSide(core::geometry::TextSide side);
+    void choosePlace(core::geometry::TextAlignH alignH, core::geometry::TextAlignV alignV);
+    /// Letters typed after a fraction are not a part of it.
+    void leaveFraction();
+    void applyBrush();
+    void insertFraction(QTextCursor& cursor, const QString& letters, core::geometry::TextFormat format) const;
+    [[nodiscard]] core::geometry::ParagraphFormat paragraphAt(const QTextBlock& block) const;
     [[nodiscard]] QTextCharFormat shown(const core::geometry::TextFormat& format) const;
+    /// The same letter or fraction in another format.
+    [[nodiscard]] QTextCharFormat shownLike(const QTextCharFormat& old, core::geometry::TextFormat format) const;
+    /// At the cursor or where the selection begins.
+    [[nodiscard]] core::geometry::TextFormat shownFormat() const;
     [[nodiscard]] core::geometry::TextFormat formatAt(const QTextCharFormat& format) const;
 
     core::geometry::Text text_; ///< the content and the runs are in the document of edit_
@@ -80,6 +100,7 @@ private:
     QWidget* handle_{nullptr}; ///< at the right side: the width of the column
     QPointer<TextFormatBar> bar_;
     core::geometry::Vec2 grabbedPosition_{};
+    std::optional<core::geometry::TextFormat> brush_{}; ///< to be given to the next selection
     double scale_{1.0}; ///< pixels per unit in the editor; small texts are shown bigger
     double grabbedWidth_{0.0};
     int grabbedX_{0};
