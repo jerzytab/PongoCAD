@@ -215,8 +215,9 @@ void MainWindow::insertSymbol(const package::Package& from, core::model::EntityI
     };
     settings.insertScaleX = settings.insertScaleY = 1.0;
     settings.insertRotation = 0.0;
-    const bool drawn = core::commands::signBlock(*settings.insertSource->drawing) != nullptr;
-    canvasWidget_->startDrawTool(drawn ? ActiveDrawTool::DrawSign : ActiveDrawTool::InsertBlock);
+    const auto drawn = core::commands::signBlock(*settings.insertSource->drawing);
+    const bool slope = drawn && drawn->traits.sign == core::model::SignKind::Slope;
+    canvasWidget_->startDrawTool(slope ? ActiveDrawTool::Slope : drawn ? ActiveDrawTool::DrawSign : ActiveDrawTool::InsertBlock);
     giveKeyboardToDrawing();
 }
 

@@ -716,6 +716,22 @@ for wrong in (
     CHECK(block->entities.size() == 2);
 }
 
+TEST_CASE("A script makes a sign of a slope", "[automation][slope]") {
+    Bench b;
+    b.run(R"(
+import microcad as mc
+edges = [mc.add_polyline([(0, y), (24, y)], layer="0") for y in (8, 0)]
+try:
+    mc.define_block("Zła", edges, sign="slope")
+except mc.Error as error:
+    print(error)
+mc.define_block("Skarpa", [*edges, mc.add_line((0, 8), (0, 0), layer="0")], sign="slope")
+)");
+    CHECK(b.failure.toStdString() == "");
+    REQUIRE(b.printed.size() == 1);
+    CHECK(b.printed[0].contains(QStringLiteral("dwóch polilinii")));
+}
+
 TEST_CASE("A script changes the text of a line", "[automation][linetext]") {
     Bench b;
     b.run(R"(

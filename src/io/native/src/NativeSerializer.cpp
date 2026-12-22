@@ -70,7 +70,7 @@ constexpr std::array kDimensionKinds{"linear", "aligned", "radius", "diameter", 
 constexpr std::array kGradientShapes{"linear", "cylinder", "spherical", "hemispherical", "curved"};
 constexpr std::array kDimensionArrows{"closed_filled", "oblique"};
 constexpr std::array kTableBorders{"all", "frame", "none"};
-constexpr std::array kSignNames{"symbol", "line", "area", "area_along"};
+constexpr std::array kSignNames{"symbol", "line", "area", "area_along", "slope"};
 
 struct TextLineField {
     const char* key;
@@ -2026,7 +2026,8 @@ std::uint32_t neededVersion(const model::Document& document) {
     for (const auto& block : document.blocks()) {
         look(block->entities);
         if (block->traits != model::BlockTraits{}) {
-            needed = std::max(needed, block->traits.sign != model::SignKind::Symbol ? 27U : 26U);
+            const auto sign = block->traits.sign;
+            needed = std::max(needed, sign == model::SignKind::Slope ? 28U : sign != model::SignKind::Symbol ? 27U : 26U);
         }
     }
     if (std::ranges::any_of(document.linetypes(), [](const model::Linetype& l) { return !l.pattern.marks.empty(); })) {

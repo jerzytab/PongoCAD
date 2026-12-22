@@ -289,3 +289,46 @@ TEST_CASE("Package of all point map signs can be read", "[ui][library]") {
         CHECK(layer->lineweight == model::Lineweight{layer->name.starts_with("GRZ") ? 25 : 18});
     }
 }
+
+TEST_CASE("Slope sign from the library asks for two edges, the command picks them", "[ui][library][slope]") {
+    Desk desk;
+    model::Document made;
+    const auto layer = made.addLayer("OTRK", {255, 255, 255, false});
+    const auto look = [&](model::EntityGeometry geometry) {
+        model::Entity out;
+        out.geometry = std::move(geometry);
+        out.layerId = model::LayerId{1};
+        return out;
+    };
+    const auto edge = [&](double y) { return look(geo::Polyline{{{{0, y}, 0.0}, {{24, y}, 0.0}}, false}); };
+    model::BlockTraits traits;
+    traits.sign = model::SignKind::Slope;
+    made.addEntity(model::Insert{
+        model::makeBlock("OTRK skarpa", {}, {edge(8), edge(0), look(geo::LineSegment{{0, 8}, {0, 0}})}, traits), {}, 1.0, 1.0, {}
+    }, layer);
+    auto packed = sample();
+    packed.drawing = package::drawingOfBlocks(made, std::array<std::string, 1>{"OTRK skarpa"});
+    desk.add(packed);
+    desk.click(0);
+    REQUIRE(desk.canvas->activeDrawTool() == ToolKind::Slope);
+    for (const char* point : {"0,10", "40,10"}) {
+        CHECK(desk.canvas->submitToolInput(QString::fromLatin1(point)));
+    }
+    desk.canvas->finishActiveTool();
+    for (const char* point : {"0,0", "40,0"}) {
+        CHECK(desk.canvas->submitToolInput(QString::fromLatin1(point)));
+    }
+    desk.canvas->finishActiveTool();
+    desk.canvas->finishActiveTool();
+    CHECK(desk.canvas->activeDrawTool() == ToolKind::None);
+    const auto drawing = desk.saved();
+    REQUIRE(drawing.entityCount() == 3);
+    REQUIRE(drawing.blocks().size() == 1);
+    CHECK(drawing.blocks()[0]->name == "Skarpa 1");
+    CHECK(drawing.findLayer(drawing.entities()[2].layerId)->name == "OTRK");
+
+    // Typed by hand it has nothing to do with the sign used before.
+    desk.run("SKARPA");
+    REQUIRE(desk.canvas->activeDrawTool() == ToolKind::Slope);
+    CHECK_FALSE(desk.canvas->toolSettings().insertSource.has_value());
+}

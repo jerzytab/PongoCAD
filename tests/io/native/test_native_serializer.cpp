@@ -516,3 +516,20 @@ TEST_CASE("Texts and symbols of linetypes are kept", "[io][native][linestyle]") 
     CHECK(loaded->findBlock("Płot")->traits.sign == microcad::core::model::SignKind::AreaAlong);
     CHECK_FALSE(native::deserialize(replaceFirst(bytes, "\"height\": 1.5", "\"height\": 0")).has_value());
 }
+
+TEST_CASE("Only a sign of a slope needs schema 28", "[io][native][slope]") {
+    namespace native = microcad::io::native;
+    namespace model = microcad::core::model;
+    model::Document document;
+    model::BlockTraits traits;
+    traits.sign = model::SignKind::Area;
+    REQUIRE(document.defineBlock(model::makeBlock("Plac", {}, {}, traits)));
+    CHECK_FALSE(native::serialize(document).contains("\"schema_version\": 28"));
+    traits.sign = model::SignKind::Slope;
+    REQUIRE(document.defineBlock(model::makeBlock("Skarpa", {}, {}, traits)));
+    const auto bytes = native::serialize(document);
+    CHECK(bytes.contains("\"schema_version\": 28"));
+    const auto loaded = native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->findBlock("Skarpa")->traits == traits);
+}

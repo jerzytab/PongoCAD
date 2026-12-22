@@ -1213,6 +1213,10 @@ void MainWindow::registerCommandHandlers() {
     on("KRESKOWANIE", [this] { startHatching(); });
     on("GRADIENT", [this] { startGradient(); });
     on("OBWIEDNIA", tool(ActiveDrawTool::Boundary));
+    on("SKARPA", [this] {
+        canvasWidget_->toolSettings().insertSource.reset(); // the Library may have left a sign there
+        canvasWidget_->startDrawTool(ActiveDrawTool::Slope);
+    });
     on("PODZIEL", tool(ActiveDrawTool::Divide));
     on("ZMIERZ", tool(ActiveDrawTool::Measure));
     on("ZMIERZGEOM", tool(ActiveDrawTool::MeasureGeometry));

@@ -231,6 +231,7 @@ enum class CadIconId {
     Library,
     Marketplace,
     DrawPoint,
+    DrawSlope,
     DrawHatch,
     DrawGradient,
     DrawRegion,

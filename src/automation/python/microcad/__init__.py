@@ -652,7 +652,9 @@ def define_block(
     along X, follows it as far to its left as it is above `base`. With "area"
     the user draws an outline that looks like the first polyline. Smaller
     outlines run inside it, hatches fill it, and the rest goes to its middle.
-    "area_along" also turns the hatches like the first side of the outline."""
+    "area_along" also turns the hatches like the first side of the outline. With "slope" the user shows
+    a top and a foot, which look like the first and the second polyline, and
+    strokes like the first line are drawn between them."""
     objects = list(objects)
     _host.call("define_block", name=name, ids=[entity.id for entity in objects], base=_point(base), replace=replace, sign=sign)
     for entity in objects:

@@ -7,8 +7,8 @@ i zaznacz „To znaki mapy 1:500, rysowane w milimetrach”.
 Wymiary, kolory i grubości linii są z załącznika nr 4 do rozporządzenia o BDOT500
 i mapie zasadniczej (Dz.U. 2021 poz. 1385). 1 jednostka to 1 mm na mapie w skali 1:500.
 Czarne znaki mają warstwę białą: na ciemnym tle są widoczne, a drukują się na czarno.
-Każdy blok jest wzorem: po kliknięciu w Bibliotece rysuje się linię albo obrys, które
-wyglądają tak jak on.
+Każdy blok jest wzorem: po kliknięciu w Bibliotece rysuje się linię, obrys albo krawędzie
+skarpy, które wyglądają tak jak on.
 """
 
 import math
@@ -272,6 +272,21 @@ def covered(kind, pattern, sign="area"):
     return draw
 
 
+def slope(kind=None, both_sides=False):
+    """Zbocza po 8 mm. Pierwsza polilinia to góra, druga podnóże, pierwsza linia to kreska."""
+    def draw():
+        look = kind and kind()
+        edges, strokes = [], []
+        for top, foot in ((16, 24), (8, 0)) if both_sides else ((12, 4),):
+            for y in (top, foot):
+                edges.append(mc.add_polyline([(0, y), (WIDTH, y)], layer="0"))
+                edges[-1].linetype = look
+            for i in range(WIDTH // 4 + 1):
+                strokes.append(mc.add_line((i * 4, top), (i * 4, (top + foot) / 2 if i % 2 else foot), layer="0"))
+        return "slope", [*edges, *strokes]
+    return draw
+
+
 CONIFER = [((2, 2), (3, 2 + 5 / 3)), ((4, 2), (3, 2 + 5 / 3))]
 FOREST = chequered("BDOT LAS", 10, round_sides((3, 3), 2), CONIFER)
 BUSHES = chequered("BDOT KRZEWY", 6, round_sides((3, 3), 2), round_sides((3, 3), 2, -41.4, 221.4))
@@ -456,6 +471,8 @@ SIGNS = [
     ("OTSI", "inny obiekt sportowy", BLACK, area(lambda: dashed(2, 1))),
     ("OTWP", "woda płynąca", OPEN_WATER, area()),
     ("OTWS", "woda stojąca", OPEN_WATER, area(text="w.", height=2.5)),
+    ("OTWW", "wał przeciwpowodziowy", BLACK, slope(lambda: dashed(2, 1), both_sides=True)),
+    ("OTWG", "grobla", BLACK, slope(lambda: dashed(2, 1), both_sides=True)),
     ("OTWM", "rów melioracyjny (linia)", BLACK, ditch((1, -1), "rów melioracyjny")),
     ("OTWM", "rów melioracyjny (obszar)", BLACK, area(lambda: dashed(1, 1), "w.")),
     ("OTWJ", "jaz", BLACK, area(text="jaz")),
@@ -465,6 +482,8 @@ SIGNS = [
     ("OTWO", "pomost lub molo", BLACK, area(text="molo")),
     ("OTWI", "inny obiekt związany z wodą (linia)", BLACK, one(None)),
     ("OTWI", "inny obiekt związany z wodą (obszar)", BLACK, area()),
+    ("OTRU", "skarpa umocniona", BLACK, slope()),
+    ("OTRK", "skarpa nieumocniona", BLACK, slope(lambda: dashed(2, 1))),
 ]
 # Reszta znaków ma linię 0,18 mm.
 WIDER = {

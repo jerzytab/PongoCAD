@@ -176,6 +176,7 @@ geo::HatchPattern hatchPattern(const QJsonValue& value) {
 constexpr std::array kSigns{
     std::pair{model::SignKind::Symbol, "symbol"}, std::pair{model::SignKind::Line, "line"},
     std::pair{model::SignKind::Area, "area"}, std::pair{model::SignKind::AreaAlong, "area_along"},
+    std::pair{model::SignKind::Slope, "slope"},
 };
 
 struct TypeName {
@@ -1226,6 +1227,12 @@ ScriptDocument::Answer ScriptDocument::defineBlock(const QJsonObject& params) {
     if (traits.sign != model::SignKind::Symbol &&
         std::ranges::none_of(contents, [](const auto& e) { return std::holds_alternative<geo::Polyline>(e.geometry); })) {
         return std::unexpected{QStringLiteral("Znak liniowy lub powierzchniowy potrzebuje polilinii, która pokaże, jak go rysować")};
+    }
+    if (traits.sign == model::SignKind::Slope) {
+        const auto polylines = std::ranges::count_if(contents, [](const auto& e) { return std::holds_alternative<geo::Polyline>(e.geometry); });
+        if (polylines < 2 || std::ranges::none_of(contents, [](const auto& e) { return std::holds_alternative<geo::LineSegment>(e.geometry); })) {
+            return std::unexpected{QStringLiteral("Znak skarpy potrzebuje dwóch polilinii, górnej i dolnej, oraz linii, która pokaże kreskę")};
+        }
     }
     auto block = model::makeBlock(
         name.toStdString(), point(params.value(QStringLiteral("base")), QStringLiteral("base")), std::move(contents), std::move(traits)

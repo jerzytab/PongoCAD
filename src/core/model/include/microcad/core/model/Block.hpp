@@ -18,7 +18,8 @@ enum class SignKind {
     Symbol,   ///< as an insert
     Line,     ///< its polylines, drawn along X, follow a drawn line
     Area,     ///< its first polyline, closed, shows how to draw an outline; the hatches fill it
-    AreaAlong ///< the same, with the hatches turned like the first side
+    AreaAlong, ///< the same, with the hatches turned like the first side
+    Slope     ///< its first two polylines show a top and a foot, its first line the strokes between
 };
 
 /// What is said about a block besides its contents.

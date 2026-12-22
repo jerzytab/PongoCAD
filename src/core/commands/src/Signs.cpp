@@ -1,5 +1,7 @@
 #include <microcad/core/commands/Signs.hpp>
 
+#include "SignObjects.hpp"
+
 #include <microcad/core/geometry/Hatch.hpp>
 #include <microcad/core/geometry/PolylineOffset.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
@@ -107,28 +109,9 @@ std::expected<model::Document, std::string> signAlong(
         return block->traits.sign == model::SignKind::AreaAlong ? geo::Angle::fromRadians(std::atan2(side.y, side.x)) : geo::Angle{};
     }();
 
-    auto out = sign;
-    const auto insert = sign.entities().front();
-    out.clearEntities();
-    out.setCurrentSpace(model::SpaceId::model());
-    auto itsLayer = insert.layerId;
-    const bool current = itsLayer == model::LayerId{1};
-    if (current) {
-        const auto* active = drawing.findLayer(drawing.activeLayerId());
-        const auto* same = out.findLayerByName(active->name); // PasteCommand matches layers by name
-        itsLayer = same != nullptr ? same->id : out.addLayer(active->name, active->color);
-    }
-    const double linetypeScale = scale / drawing.lineSettings().linetypeScale;
-    const auto add = [&](const model::Entity& part, model::EntityGeometry geometry) {
-        const bool plain = part.layerId == model::LayerId{1};
-        auto color = part.color.byBlock ? insert.color : part.color;
-        if (plain && current && color.byLayer) {
-            color = drawing.activeColor();
-        }
-        return out.addEntity(
-            std::move(geometry), plain ? itsLayer : part.layerId, color, part.linetype, part.lineweight, part.linetypeScale * linetypeScale
-        );
-    };
+    detail::SignObjects made{sign, scale, drawing};
+    auto& out = made.objects;
+    const auto add = [&](const model::Entity& part, model::EntityGeometry geometry) { return made.add(part, std::move(geometry)); };
 
     auto line = path;
     line.closed = path.closed || outline;
@@ -164,7 +147,7 @@ std::expected<model::Document, std::string> signAlong(
             add(part, model::translateGeometry(model::scaleGeometry(part.geometry, from, scale), middleOf(line) - from));
         }
     }
-    return out;
+    return std::move(out);
 }
 
 } // namespace microcad::core::commands

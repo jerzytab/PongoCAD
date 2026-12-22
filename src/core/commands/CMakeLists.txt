@@ -4,7 +4,9 @@ add_library(microcad_core_commands STATIC
     src/LayerCommands.cpp
     src/Paste.cpp
     src/LineText.cpp
+    src/SignObjects.hpp
     src/Signs.cpp
+    src/Slopes.cpp
 )
 add_library(MicroCAD::core_commands ALIAS microcad_core_commands)
 

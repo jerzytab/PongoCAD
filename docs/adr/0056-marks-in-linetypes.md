@@ -38,8 +38,9 @@ Rodzaj linii był dotąd samą listą kresek i odstępów, a Biblioteka umiała 
 - Opis w linii jest stały dla rodzaju linii. Własny, na przykład „w100”, daje
   [ADR 0057](0057-own-text-in-line.md).
 - Rodzaj znaku ustawia tylko skrypt, nie okno „Definicja bloku”.
-- Poza paczką zostały znaki, które potrzebują dwóch różnych krawędzi (skarpy, wał, grobla) albo
-  zależą od sąsiednich obiektów (brama, furtka). Wiata też, bo ma kwadraty w narożnikach.
+- Skarpy, wał i grobla, które potrzebują dwóch różnych krawędzi, doszły w
+  [ADR 0058](0058-slopes-between-edges.md). Poza paczką zostały znaki, które zależą od sąsiednich
+  obiektów (brama, furtka), i wiata, bo ma kwadraty w narożnikach.
 - Równoległe krawędzie, na przykład ekranu akustycznego, są osobnymi obiektami i po zmianie linii
   trzeba je poprawić razem z nią.
 - W innym programie po wydłużeniu linii z DXF symbole się nie dorysują.

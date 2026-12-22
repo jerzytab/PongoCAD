@@ -24,6 +24,7 @@ add_library(microcad_tools STATIC
     src/RevisionCloudTool.cpp
     src/StretchTools.cpp
     src/SheetViewTool.cpp
+    src/SlopeTool.cpp
     src/HatchTool.cpp
     src/MeasureGeometryTool.cpp
     src/ModifyTools.cpp

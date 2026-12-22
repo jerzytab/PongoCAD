@@ -1141,6 +1141,7 @@ void MainWindow::setupMenuBar() {
     menuRysuj->addSeparator();
     addMenuItem(menuRysuj, QStringLiteral("Gradie&nt..."), QStringLiteral("GRADIENT"), CadIconId::DrawGradient);
     addMenuItem(menuRysuj, QStringLiteral("O&bwiednia"), QStringLiteral("OBWIEDNIA"), CadIconId::DrawBoundary);
+    addMenuItem(menuRysuj, QStringLiteral("&Skarpa"), QStringLiteral("SKARPA"), CadIconId::DrawSlope);
     addMenuItem(menuRysuj, QStringLiteral("&Region"), QStringLiteral("REGION"), CadIconId::DrawRegion);
     addMenuItem(menuRysuj, QStringLiteral("Pr&zykryj"), QStringLiteral("PRZYKRYJ"), CadIconId::DrawWipeout);
     addMenuItem(menuRysuj, QStringLiteral("&Chmurka wersji"), QStringLiteral("CHMURKA"), CadIconId::DrawRevCloud);

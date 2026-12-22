@@ -73,6 +73,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"KRESKOWANIE", CadIconId::DrawHatch},
         {"GRADIENT", CadIconId::DrawGradient},
         {"OBWIEDNIA", CadIconId::DrawBoundary},
+        {"SKARPA", CadIconId::DrawSlope},
         {"PODZIEL", CadIconId::DrawPoint},
         {"ZMIERZ", CadIconId::DrawPoint},
         {"ZMIERZGEOM", CadIconId::DimAligned},

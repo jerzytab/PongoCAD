@@ -38,6 +38,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"PUNKTYWIELE", "POM", "MULTIPLE", "PUNKTYWIELE (POM)"},
     {"KRESKOWANIE", "H", "HATCH", "KRESKOWANIE (H)", {"KRESKUJ"}},
     {"GRADIENT", "GD", "GRADIENT", "GRADIENT (GD)"},
+    {"SKARPA", "SKP", "SLOPE", "SKARPA (SKP)", {"WAŁ", "GROBLA"}},
     {"PODZIEL", "DIV", "DIVIDE", "PODZIEL (DIV)"},
     {"ZMIERZ", "ME", "MEASURE", "ZMIERZ (ME)"},
     {"ZMIERZGEOM", "ZMG", "MEASUREGEOM", "ZMIERZGEOM (ZMG)", {"MEA"}},
