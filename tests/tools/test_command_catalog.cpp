@@ -1,13 +1,13 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/tools/CommandCatalog.hpp>
+#include <microcad/tools/CommandCatalog.hpp>
 
 #include <set>
 #include <string_view>
 
-using opencad2d::tools::findCommand;
-using opencad2d::tools::standardCommands;
-using opencad2d::tools::suggestCommands;
+using microcad::tools::findCommand;
+using microcad::tools::standardCommands;
+using microcad::tools::suggestCommands;
 
 TEST_CASE("Command catalog resolves every kind of name to the canonical command", "[tools][commands]") {
     const auto commands = standardCommands();

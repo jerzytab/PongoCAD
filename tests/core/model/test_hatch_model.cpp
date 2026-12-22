@@ -1,13 +1,13 @@
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/HatchBoundary.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/HatchBoundary.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
 #include <vector>
 
-namespace geo = opencad2d::core::geometry;
-using namespace opencad2d::core::model;
+namespace geo = microcad::core::geometry;
+using namespace microcad::core::model;
 using geo::isClose;
 
 namespace {

@@ -1,8 +1,8 @@
-#include <opencad2d/core/snap/SnapEngine.hpp>
+#include <microcad/core/snap/SnapEngine.hpp>
 
-#include <opencad2d/core/geometry/Intersections.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Block.hpp>
+#include <microcad/core/geometry/Intersections.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Block.hpp>
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 #include <deque>
 #include <vector>
 
-namespace opencad2d::core::snap {
+namespace microcad::core::snap {
 
 namespace {
 
@@ -514,4 +514,4 @@ SnapResult SnapEngine::findBestSnap(
     return SnapResult{};
 }
 
-} // namespace opencad2d::core::snap
+} // namespace microcad::core::snap

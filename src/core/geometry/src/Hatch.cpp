@@ -1,6 +1,6 @@
-#include <opencad2d/core/geometry/Hatch.hpp>
+#include <microcad/core/geometry/Hatch.hpp>
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <array>
@@ -8,7 +8,7 @@
 #include <limits>
 #include <utility>
 
-namespace opencad2d::core::geometry {
+namespace microcad::core::geometry {
 
 namespace {
 
@@ -435,4 +435,4 @@ double Hatch::distanceToPoint(const Vec2& point) const noexcept {
     return closestPoint(point).distanceTo(point);
 }
 
-} // namespace opencad2d::core::geometry
+} // namespace microcad::core::geometry

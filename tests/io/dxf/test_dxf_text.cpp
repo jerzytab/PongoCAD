@@ -1,7 +1,7 @@
 #include "../document_compare.hpp"
 
-#include <opencad2d/io/dxf/DxfFactory.hpp>
-#include <opencad2d/io/dxf/DxfText.hpp>
+#include <microcad/io/dxf/DxfFactory.hpp>
+#include <microcad/io/dxf/DxfText.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,12 +13,12 @@
 
 namespace {
 
-namespace dxf = opencad2d::io::dxf;
-using namespace opencad2d::test;
-using opencad2d::core::geometry::Ellipse;
-using opencad2d::core::geometry::Text;
-using opencad2d::core::geometry::TextAlignH;
-using opencad2d::core::geometry::TextAlignV;
+namespace dxf = microcad::io::dxf;
+using namespace microcad::test;
+using microcad::core::geometry::Ellipse;
+using microcad::core::geometry::Text;
+using microcad::core::geometry::TextAlignH;
+using microcad::core::geometry::TextAlignV;
 
 /// Imports a DXF made of the given ENTITIES groups.
 dxf::ImportResult importEntities(const std::string& version, const std::vector<std::string>& groups) {

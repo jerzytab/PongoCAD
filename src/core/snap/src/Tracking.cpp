@@ -1,13 +1,13 @@
-#include <opencad2d/core/snap/Tracking.hpp>
+#include <microcad/core/snap/Tracking.hpp>
 
-#include <opencad2d/core/geometry/Intersections.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Intersections.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <variant>
 
-namespace opencad2d::core::snap {
+namespace microcad::core::snap {
 
 namespace geo = geometry;
 using geo::Vec2;
@@ -161,4 +161,4 @@ std::optional<TrackingHit> findTracking(
     };
 }
 
-} // namespace opencad2d::core::snap
+} // namespace microcad::core::snap

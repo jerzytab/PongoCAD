@@ -2,12 +2,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/tools/Tool.hpp>
-#include <opencad2d/tools/ToolInput.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/tools/Tool.hpp>
+#include <microcad/tools/ToolInput.hpp>
 
 #include <string>
 #include <variant>
@@ -15,12 +15,12 @@
 
 namespace {
 
-namespace geo = opencad2d::core::geometry;
-namespace model = opencad2d::core::model;
-using namespace opencad2d::tools;
-using opencad2d::test::FakeHost;
-using opencad2d::test::geometryOf;
-using opencad2d::test::started;
+namespace geo = microcad::core::geometry;
+namespace model = microcad::core::model;
+using namespace microcad::tools;
+using microcad::test::FakeHost;
+using microcad::test::geometryOf;
+using microcad::test::started;
 
 } // namespace
 

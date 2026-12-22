@@ -14,7 +14,7 @@ MicroCAD musi zapisywać rysunki bez strat i wymieniać je z AutoCAD-em. AutoCAD
    - Zapisujemy warstwy z identyfikatorami, obiekty, aktywną warstwę i kolor. Liczby `double` przechodzą bez strat.
    - Zapis jest atomowy (`QSaveFile`): przerwany zapis nie niszczy poprzedniej wersji pliku.
    - Błędy wczytywania są po polsku i podają ścieżkę w JSON (np. `entities[3].radius`).
-2. **DXF** idzie przez libdxfrw (GPL-2.0-or-later, projekt LibreCAD) i jest schowany za `IDxfReader` / `IDxfWriter` (`io_dxf`). Bibliotekę dołączamy przez `FetchContent` na przypiętym commicie (tag LC2.2.0). Budujemy ją jako osobny cel `opencad2d_libdxfrw` z wyłączonymi ostrzeżeniami, bo jej własny CMakeLists wymaga CMake < 4 i włącza `-Werror`.
+2. **DXF** idzie przez libdxfrw (GPL-2.0-or-later, projekt LibreCAD) i jest schowany za `IDxfReader` / `IDxfWriter` (`io_dxf`). Bibliotekę dołączamy przez `FetchContent` na przypiętym commicie (tag LC2.2.0). Budujemy ją jako osobny cel `microcad_libdxfrw` z wyłączonymi ostrzeżeniami, bo jej własny CMakeLists wymaga CMake < 4 i włącza `-Werror`.
    - Zapisujemy DXF AutoCAD 2007 (AC1021, ASCII). Tekst jest w UTF-8, więc polskie nazwy warstw przechodzą.
    - Kolory: jeśli kolor jest w palecie ACI, zapisujemy indeks ACI. W przeciwnym razie zapisujemy true color (kod 420) i najbliższy ACI.
    - Import obejmuje LINE, CIRCLE, ARC, LWPOLYLINE i POLYLINE 2D, z wybrzuszeniami. Pozostałe typy są liczone w raporcie importu (`ImportReport::skippedByType`), a interfejs je pokazuje.

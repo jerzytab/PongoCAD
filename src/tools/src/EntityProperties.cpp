@@ -1,7 +1,7 @@
-#include <opencad2d/tools/EntityProperties.hpp>
-#include <opencad2d/tools/QuickSelect.hpp>
+#include <microcad/tools/EntityProperties.hpp>
+#include <microcad/tools/QuickSelect.hpp>
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace opencad2d::tools {
+namespace microcad::tools {
 
 namespace {
 
@@ -876,4 +876,4 @@ std::vector<model::EntityId> quickSelect(
     return out;
 }
 
-} // namespace opencad2d::tools
+} // namespace microcad::tools

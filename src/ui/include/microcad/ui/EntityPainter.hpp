@@ -1,0 +1,72 @@
+#pragma once
+
+#include <microcad/core/geometry/BoundingBox.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/ui/GlyphPainter.hpp>
+#include <microcad/ui/Viewport.hpp>
+
+#include <QPen>
+
+#include <span>
+#include <vector>
+
+class QPainter;
+
+namespace microcad::ui {
+
+struct DrawStyle {
+    bool lineweights{true};
+    /// Lineweights in true size on a sheet; 0: a few pixels whatever the zoom,
+    /// as AutoCAD shows the model.
+    double pixelsPerMm{0.0};
+    double thinnestPen{1.0}; ///< pixels
+    double pointArm{4.0};    ///< half the cross of a point, pixels
+    bool onPaper{false};     ///< white lines are black
+    bool monochrome{false};  ///< everything is black
+    bool viewFrames{true};   ///< frames of sheet views
+};
+
+/// Draws objects of a document, on the screen or on paper.
+class EntityPainter {
+public:
+    /// The references must outlive the painter.
+    EntityPainter(
+        const core::model::Document& document, const Viewport& view, GlyphPainter& glyphs, const DrawStyle& style = {}
+    );
+
+    /// Colour, linetype and lineweight as set; blocks part by part.
+    void draw(QPainter& painter, const core::model::Entity& entity) const;
+    /// In its own linetype, but with another pen.
+    void draw(QPainter& painter, const core::model::Entity& entity, const QPen& pen) const;
+    /// Only the shape, with the pen as it is; the frame of a sheet view.
+    void drawShape(QPainter& painter, const core::model::EntityGeometry& geometry, const QPen& pen) const;
+    /// What a sheet view shows of the model.
+    void drawModelIn(QPainter& painter, const core::model::SheetView& view) const;
+    /// Every visible object of a space.
+    void drawSpace(QPainter& painter, core::model::SpaceId space) const;
+
+    /// Objects on the screen: sheet views, then hatches, then the rest.
+    [[nodiscard]] std::vector<const core::model::Entity*> inDrawOrder(core::model::SpaceId space) const;
+    [[nodiscard]] bool isLayerShown(const core::model::Entity& entity) const noexcept;
+
+private:
+    [[nodiscard]] QPen entityPen(const core::model::Entity& entity) const;
+    /// Dashes of a path given in world points, only where it is visible.
+    void drawDashedPath(
+        QPainter& painter, std::span<const core::geometry::Vec2> points, std::span<const double> pattern, double scale
+    ) const;
+    void drawArc(QPainter& painter, const core::geometry::Arc& arc) const;
+    void drawHatch(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const;
+    void drawEllipse(QPainter& painter, const core::geometry::Ellipse& ellipse) const;
+    void drawText(QPainter& painter, const core::geometry::Text& text) const;
+    [[nodiscard]] QPointF worldToScreen(const core::geometry::Vec2& world) const noexcept;
+
+    const core::model::Document& document_;
+    const Viewport& view_;
+    GlyphPainter& glyphs_;
+    DrawStyle style_;
+    core::geometry::BoundingBox visible_; ///< the part of the world worth drawing
+};
+
+} // namespace microcad::ui

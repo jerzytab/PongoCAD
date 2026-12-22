@@ -1,11 +1,11 @@
-#include <opencad2d/core/index/SpatialIndex.hpp>
+#include <microcad/core/index/SpatialIndex.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <optional>
 #include <stdexcept>
 
-namespace opencad2d::core::index {
+namespace microcad::core::index {
 
 namespace {
 
@@ -188,4 +188,4 @@ std::vector<SpatialIndex::Key> SpatialIndex::query(const geometry::BoundingBox& 
     return result;
 }
 
-} // namespace opencad2d::core::index
+} // namespace microcad::core::index

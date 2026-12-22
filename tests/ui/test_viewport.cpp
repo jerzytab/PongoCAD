@@ -1,19 +1,19 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/geometry/BoundingBox.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/geometry/Vec2.hpp>
-#include <opencad2d/ui/Viewport.hpp>
+#include <microcad/core/geometry/BoundingBox.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/ui/Viewport.hpp>
 
 #include <cmath>
 
 namespace {
 
-using opencad2d::core::geometry::areClose;
-using opencad2d::core::geometry::BoundingBox;
-using opencad2d::core::geometry::isClose;
-using opencad2d::core::geometry::Vec2;
-using opencad2d::ui::Viewport;
+using microcad::core::geometry::areClose;
+using microcad::core::geometry::BoundingBox;
+using microcad::core::geometry::isClose;
+using microcad::core::geometry::Vec2;
+using microcad::ui::Viewport;
 
 bool samePoint(const QPointF& a, const QPointF& b) {
     return isClose(a.x(), b.x(), 1e-6) && isClose(a.y(), b.y(), 1e-6);

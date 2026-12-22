@@ -1,0 +1,40 @@
+#pragma once
+
+#include <microcad/core/model/Document.hpp>
+
+#include <cstdint>
+#include <expected>
+#include <filesystem>
+#include <string>
+#include <string_view>
+
+namespace microcad::io::native {
+
+/// Bumped on every incompatible change of the JSON layout. Files with a newer
+/// version are rejected instead of being half-read.
+inline constexpr std::uint32_t kCurrentSchemaVersion = 9;
+inline constexpr std::string_view kFormatName = "microcad-drawing";
+inline constexpr std::string_view kFileExtension = ".mcad";
+
+struct NativeError {
+    std::string message;
+};
+
+/// The whole document as UTF-8 JSON: layers, entities (ids kept), active
+/// layer and colour. Numbers are written with round-trip precision.
+[[nodiscard]] std::string serialize(const core::model::Document& document);
+
+[[nodiscard]] std::expected<core::model::Document, NativeError> deserialize(std::string_view json);
+
+/// Writes atomically: an existing file is replaced only after the new content
+/// has been written completely.
+[[nodiscard]] std::expected<void, NativeError> saveFile(
+    const core::model::Document& document,
+    const std::filesystem::path& filePath
+);
+
+[[nodiscard]] std::expected<core::model::Document, NativeError> loadFile(
+    const std::filesystem::path& filePath
+);
+
+} // namespace microcad::io::native

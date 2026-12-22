@@ -1,10 +1,10 @@
-#include <opencad2d/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace opencad2d::core::geometry {
+namespace microcad::core::geometry {
 
 double LineSegment::length() const noexcept {
     return start.distanceTo(end);
@@ -319,4 +319,4 @@ Polyline Polyline::makeRegularPolygon(
     return poly;
 }
 
-} // namespace opencad2d::core::geometry
+} // namespace microcad::core::geometry

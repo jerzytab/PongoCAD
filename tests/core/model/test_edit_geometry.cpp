@@ -1,7 +1,7 @@
-#include <opencad2d/core/model/EditGeometry.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
 
-#include <opencad2d/core/geometry/Angle.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Angle.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,9 +11,9 @@
 
 namespace {
 
-namespace geo = opencad2d::core::geometry;
-using opencad2d::core::model::EntityGeometry;
-using namespace opencad2d::core::model;
+namespace geo = microcad::core::geometry;
+using microcad::core::model::EntityGeometry;
+using namespace microcad::core::model;
 using geo::Vec2;
 
 constexpr double kEps = 1e-9;

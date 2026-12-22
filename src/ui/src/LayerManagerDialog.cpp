@@ -1,6 +1,6 @@
-#include <opencad2d/ui/LayerManagerDialog.hpp>
+#include <microcad/ui/LayerManagerDialog.hpp>
 
-#include <opencad2d/ui/CadIcons.hpp>
+#include <microcad/ui/CadIcons.hpp>
 
 #include "LineStyleWidgets.hpp"
 
@@ -23,7 +23,7 @@
 #include <cmath>
 #include <utility>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -831,4 +831,4 @@ void LayerManagerDialog::applyChanges() {
     showInfo(QStringLiteral("Zastosowano zmiany warstw."));
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

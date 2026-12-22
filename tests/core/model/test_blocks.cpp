@@ -1,12 +1,12 @@
 // Stage 8a: block definitions and inserts in the model.
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Block.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/core/model/EditGeometry.hpp>
-#include <opencad2d/core/model/HatchBoundary.hpp>
-#include <opencad2d/core/snap/SnapEngine.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
+#include <microcad/core/model/HatchBoundary.hpp>
+#include <microcad/core/snap/SnapEngine.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,9 +14,9 @@
 #include <numbers>
 #include <vector>
 
-using namespace opencad2d::core;
-using namespace opencad2d::core::model;
-namespace geo = opencad2d::core::geometry;
+using namespace microcad::core;
+using namespace microcad::core::model;
+namespace geo = microcad::core::geometry;
 using geo::Angle;
 using geo::Vec2;
 

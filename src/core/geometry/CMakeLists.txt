@@ -1,4 +1,4 @@
-add_library(opencad2d_core_geometry STATIC
+add_library(microcad_core_geometry STATIC
     src/Vec2.cpp
     src/Primitives.cpp
     src/Intersections.cpp
@@ -10,16 +10,16 @@ add_library(opencad2d_core_geometry STATIC
     src/RegionFinder.cpp
     src/Spline.cpp
 )
-add_library(OpenCAD2D::core_geometry ALIAS opencad2d_core_geometry)
+add_library(MicroCAD::core_geometry ALIAS microcad_core_geometry)
 
-target_include_directories(opencad2d_core_geometry
+target_include_directories(microcad_core_geometry
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(opencad2d_core_geometry
+target_link_libraries(microcad_core_geometry
     PRIVATE
-        opencad2d_warnings
-        opencad2d_sanitizers
+        microcad_warnings
+        microcad_sanitizers
 )

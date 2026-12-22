@@ -1,16 +1,16 @@
 // Core performance benchmarks (PLAN.md target: 50k entities).
 // Not registered with CTest; run manually:
-//   opencad2d_benchmarks --benchmark-samples 20
+//   microcad_benchmarks --benchmark-samples 20
 
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Angle.hpp>
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Vec2.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/core/snap/SnapEngine.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Angle.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/core/snap/SnapEngine.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -19,7 +19,7 @@
 
 namespace {
 
-using namespace opencad2d::core;
+using namespace microcad::core;
 
 constexpr std::size_t kEntityCount = 50'000;
 constexpr double kWorldSize = 5'000.0;

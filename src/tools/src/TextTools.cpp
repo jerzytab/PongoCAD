@@ -2,14 +2,14 @@
 
 #include "BuiltinTools.hpp"
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Text.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Text.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <string>
 #include <utility>
 
-namespace opencad2d::tools::detail {
+namespace microcad::tools::detail {
 
 namespace {
 
@@ -218,4 +218,4 @@ std::unique_ptr<Tool> makeTextTool(ToolKind kind) {
     return std::make_unique<TextTool>(kind == ToolKind::TextMultiline);
 }
 
-} // namespace opencad2d::tools::detail
+} // namespace microcad::tools::detail

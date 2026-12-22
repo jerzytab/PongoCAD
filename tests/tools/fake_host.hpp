@@ -2,10 +2,10 @@
 
 // A ToolHost over a real document and undo stack, for tool tests.
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/tools/Tool.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/tools/Tool.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,23 +17,23 @@
 #include <variant>
 #include <vector>
 
-namespace opencad2d::test {
+namespace microcad::test {
 
-namespace geo = opencad2d::core::geometry;
-namespace model = opencad2d::core::model;
-using namespace opencad2d::tools;
+namespace geo = microcad::core::geometry;
+namespace model = microcad::core::model;
+using namespace microcad::tools;
 
 class FakeHost final : public ToolHost {
 public:
     model::Document doc;
-    opencad2d::core::commands::UndoStack undo;
+    microcad::core::commands::UndoStack undo;
     std::vector<model::EntityId> selected;
     std::vector<std::string> prompts;
     ToolSettings toolSettings;
 
     [[nodiscard]] const model::Document& document() const override { return doc; }
     [[nodiscard]] std::span<const model::EntityId> selection() const override { return selected; }
-    void execute(std::unique_ptr<opencad2d::core::commands::Command> command) override {
+    void execute(std::unique_ptr<microcad::core::commands::Command> command) override {
         undo.executeAndPush(std::move(command), doc);
     }
     void prompt(std::string_view message) override { prompts.emplace_back(message); }
@@ -62,4 +62,4 @@ const T& geometryOf(const model::Entity& entity) {
     return std::get<T>(entity.geometry);
 }
 
-} // namespace opencad2d::test
+} // namespace microcad::test

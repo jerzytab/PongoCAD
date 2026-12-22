@@ -1,10 +1,10 @@
 // MainWindow: the start page ("Początek"): open, new and recent drawings.
 // Everything here works; features that do not exist yet are not shown.
 
-#include <opencad2d/ui/MainWindow.hpp>
+#include <microcad/ui/MainWindow.hpp>
 
-#include <opencad2d/ui/CadIcons.hpp>
-#include <opencad2d/ui/DocumentFile.hpp>
+#include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 
 #include <QApplication>
 #include <QClipboard>
@@ -26,7 +26,7 @@
 
 #include "MainWindowShared.hpp"
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -216,4 +216,4 @@ void MainWindow::showRecentFileContextMenu(const QString& path, const QPoint& gl
     menu.exec(globalPos);
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

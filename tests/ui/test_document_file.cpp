@@ -1,6 +1,6 @@
-#include <opencad2d/ui/DocumentFile.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 
-#include <opencad2d/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -9,17 +9,17 @@
 
 namespace {
 
-using opencad2d::core::geometry::Circle;
-using opencad2d::core::geometry::LineSegment;
-using opencad2d::core::geometry::Vec2;
-using opencad2d::core::model::Document;
-using opencad2d::io::dxf::ImportReport;
-using opencad2d::ui::describeSkipped;
-using opencad2d::ui::FileFormat;
-using opencad2d::ui::formatForPath;
-using opencad2d::ui::loadDrawing;
-using opencad2d::ui::RecentFiles;
-using opencad2d::ui::saveDrawing;
+using microcad::core::geometry::Circle;
+using microcad::core::geometry::LineSegment;
+using microcad::core::geometry::Vec2;
+using microcad::core::model::Document;
+using microcad::io::dxf::ImportReport;
+using microcad::ui::describeSkipped;
+using microcad::ui::FileFormat;
+using microcad::ui::formatForPath;
+using microcad::ui::loadDrawing;
+using microcad::ui::RecentFiles;
+using microcad::ui::saveDrawing;
 
 std::filesystem::path tempPath(const std::u8string& name) {
     return std::filesystem::temp_directory_path() / (u8"microcad_ui_test_" + name);

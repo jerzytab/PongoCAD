@@ -1,18 +1,18 @@
-add_library(opencad2d_core_commands STATIC
+add_library(microcad_core_commands STATIC
     src/Command.cpp
 )
-add_library(OpenCAD2D::core_commands ALIAS opencad2d_core_commands)
+add_library(MicroCAD::core_commands ALIAS microcad_core_commands)
 
-target_include_directories(opencad2d_core_commands
+target_include_directories(microcad_core_commands
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(opencad2d_core_commands
+target_link_libraries(microcad_core_commands
     PUBLIC
-        OpenCAD2D::core_model
+        MicroCAD::core_model
     PRIVATE
-        opencad2d_warnings
-        opencad2d_sanitizers
+        microcad_warnings
+        microcad_sanitizers
 )

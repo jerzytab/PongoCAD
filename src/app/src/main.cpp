@@ -1,7 +1,8 @@
-#include <opencad2d/ui/MainWindow.hpp>
-#include <opencad2d/ui/Theme.hpp>
+#include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QApplication>
+#include <QIcon>
 #include <QStringList>
 #include <QTimer>
 
@@ -9,11 +10,13 @@ int main(int argc, char* argv[]) {
     QApplication app{argc, argv};
     QApplication::setOrganizationName(QStringLiteral("MicroCAD"));
     QApplication::setApplicationName(QStringLiteral("MicroCAD"));
-    QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QApplication::setApplicationVersion(QStringLiteral(MICROCAD_VERSION));
 
-    opencad2d::ui::Theme::apply(app);
+    QApplication::setWindowIcon(QIcon{QStringLiteral(":/app/microcad.ico")});
 
-    opencad2d::ui::MainWindow window;
+    microcad::ui::Theme::apply(app);
+
+    microcad::ui::MainWindow window;
     window.show();
 
     // After the window is on screen, so dialogs have a parent to sit on.

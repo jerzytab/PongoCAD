@@ -1,8 +1,8 @@
-#include <opencad2d/core/model/SelectionSet.hpp>
+#include <microcad/core/model/SelectionSet.hpp>
 
 #include <algorithm>
 
-namespace opencad2d::core::model {
+namespace microcad::core::model {
 
 bool SelectionSet::contains(EntityId id) const noexcept {
     return members_.contains(id.value);
@@ -81,4 +81,4 @@ void SelectionSet::rebuildMembers() {
     }
 }
 
-} // namespace opencad2d::core::model
+} // namespace microcad::core::model

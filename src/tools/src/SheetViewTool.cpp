@@ -2,12 +2,12 @@
 
 #include "BuiltinTools.hpp"
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <format>
 
-namespace opencad2d::tools::detail {
+namespace microcad::tools::detail {
 
 namespace {
 
@@ -87,4 +87,4 @@ std::unique_ptr<Tool> makeSheetViewTool() {
     return std::make_unique<SheetViewTool>();
 }
 
-} // namespace opencad2d::tools::detail
+} // namespace microcad::tools::detail

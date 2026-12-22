@@ -1,12 +1,12 @@
 // MainWindow: menu bar, application menu and context menus.
 
-#include <opencad2d/ui/MainWindow.hpp>
+#include <microcad/ui/MainWindow.hpp>
 
-#include <opencad2d/ui/CadIcons.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
-#include <opencad2d/ui/CommandLineDock.hpp>
-#include <opencad2d/ui/Theme.hpp>
-#include <opencad2d/tools/CommandCatalog.hpp>
+#include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/CommandLineDock.hpp>
+#include <microcad/ui/Theme.hpp>
+#include <microcad/tools/CommandCatalog.hpp>
 
 #include <QAction>
 #include <QActionGroup>
@@ -47,7 +47,7 @@
 
 #include "MainWindowShared.hpp"
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 void MainWindow::configureToolbarContextMenu(QToolBar* toolbar) {
     if (!toolbar) {
@@ -1335,4 +1335,4 @@ void MainWindow::setupMenuBar() {
 }
 
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

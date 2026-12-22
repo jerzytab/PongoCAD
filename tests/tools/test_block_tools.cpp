@@ -1,13 +1,13 @@
 #include "fake_host.hpp"
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Block.hpp>
-#include <opencad2d/tools/EntityProperties.hpp>
-#include <opencad2d/tools/QuickSelect.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Block.hpp>
+#include <microcad/tools/EntityProperties.hpp>
+#include <microcad/tools/QuickSelect.hpp>
 
 #include <array>
 
-using namespace opencad2d::test;
+using namespace microcad::test;
 using model::Insert;
 
 namespace {

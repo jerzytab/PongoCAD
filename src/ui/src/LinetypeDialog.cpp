@@ -1,8 +1,8 @@
-#include <opencad2d/ui/LinetypeDialog.hpp>
+#include <microcad/ui/LinetypeDialog.hpp>
 
 #include "LineStyleWidgets.hpp"
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -12,7 +12,7 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 LinetypeDialog::LinetypeDialog(const core::model::Document& document, QWidget* parent)
     : QDialog{parent}
@@ -83,4 +83,4 @@ void LinetypeDialog::focusScale() {
     scale_->selectAll();
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

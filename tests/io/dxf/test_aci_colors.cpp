@@ -1,13 +1,13 @@
-#include <opencad2d/io/dxf/AciColors.hpp>
+#include <microcad/io/dxf/AciColors.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 namespace {
 
-using opencad2d::core::model::ColorRgb;
-using opencad2d::io::dxf::aciToRgb;
-using opencad2d::io::dxf::isAciColor;
-using opencad2d::io::dxf::nearestAci;
+using microcad::core::model::ColorRgb;
+using microcad::io::dxf::aciToRgb;
+using microcad::io::dxf::isAciColor;
+using microcad::io::dxf::nearestAci;
 
 } // namespace
 

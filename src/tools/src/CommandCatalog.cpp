@@ -1,6 +1,6 @@
-#include <opencad2d/tools/CommandCatalog.hpp>
+#include <microcad/tools/CommandCatalog.hpp>
 
-namespace opencad2d::tools {
+namespace microcad::tools {
 
 namespace {
 
@@ -60,6 +60,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"WYMBAZA", "DBA", "DIMBASELINE", "WYMBAZA (DBA)"},
     {"WYMSZEREG", "DCO", "DIMCONTINUE", "WYMSZEREG (DCO)", {"WYMKONT"}},
     {"STYL", "ST", "STYLE", "STYL (ST)"},
+    {"O_PROGRAMIE", "INFORMACJE", "ABOUT", "INFORMACJE (O_PROGRAMIE)"},
     {"STYLWYM", "D", "DIMSTYLE", "STYLWYM (D)", {"DDIM"}},
     {"WARSTWA", "LA", "LAYER", "WARSTWA (LA)"},
     {"RODZAJLINII", "LT", "LINETYPE", "RODZAJLINII (LT)", {"RODZLIN"}},
@@ -149,4 +150,4 @@ std::vector<const CommandInfo*> suggestCommands(
     return prefixMatches;
 }
 
-} // namespace opencad2d::tools
+} // namespace microcad::tools

@@ -1,14 +1,14 @@
-#include <opencad2d/core/geometry/Text.hpp>
+#include <microcad/core/geometry/Text.hpp>
 
 #include "FontWidths.hpp"
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 
-namespace opencad2d::core::geometry {
+namespace microcad::core::geometry {
 
 namespace {
 
@@ -269,4 +269,4 @@ double Text::distanceToPoint(const Vec2& point) const {
     return closestPoint(point).distanceTo(point);
 }
 
-} // namespace opencad2d::core::geometry
+} // namespace microcad::core::geometry

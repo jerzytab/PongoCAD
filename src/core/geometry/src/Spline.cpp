@@ -1,6 +1,6 @@
-#include <opencad2d/core/geometry/Spline.hpp>
+#include <microcad/core/geometry/Spline.hpp>
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <array>
@@ -8,7 +8,7 @@
 #include <limits>
 #include <utility>
 
-namespace opencad2d::core::geometry {
+namespace microcad::core::geometry {
 
 namespace {
 
@@ -775,4 +775,4 @@ std::vector<Vec2> intersectSplineSpline(const Spline& a, const Spline& b) {
     return out;
 }
 
-} // namespace opencad2d::core::geometry
+} // namespace microcad::core::geometry

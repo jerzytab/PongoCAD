@@ -3,16 +3,16 @@
 
 #include "BuiltinTools.hpp"
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Spline.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Spline.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <cmath>
 #include <string>
 #include <utility>
 
-namespace opencad2d::tools::detail {
+namespace microcad::tools::detail {
 
 namespace geo = core::geometry;
 
@@ -674,4 +674,4 @@ std::unique_ptr<Tool> makeDrawTool(ToolKind kind) {
     }
 }
 
-} // namespace opencad2d::tools::detail
+} // namespace microcad::tools::detail

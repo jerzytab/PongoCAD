@@ -1,8 +1,8 @@
-#include <opencad2d/tools/Tool.hpp>
+#include <microcad/tools/Tool.hpp>
 
 #include "BuiltinTools.hpp"
 
-namespace opencad2d::tools {
+namespace microcad::tools {
 
 bool Tool::requiresSelection() const noexcept {
     return false;
@@ -127,4 +127,4 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
     return nullptr;
 }
 
-} // namespace opencad2d::tools
+} // namespace microcad::tools

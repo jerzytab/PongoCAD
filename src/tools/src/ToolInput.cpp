@@ -1,11 +1,11 @@
-#include <opencad2d/tools/ToolInput.hpp>
+#include <microcad/tools/ToolInput.hpp>
 
 #include <charconv>
 #include <cmath>
 #include <optional>
 #include <system_error>
 
-namespace opencad2d::tools {
+namespace microcad::tools {
 
 namespace {
 
@@ -114,4 +114,4 @@ bool applyTypedInput(Tool& tool, ToolHost& host, std::string_view text, const co
     return false;
 }
 
-} // namespace opencad2d::tools
+} // namespace microcad::tools

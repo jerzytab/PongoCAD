@@ -1,10 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Dimension.hpp>
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Dimension.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
 
 #include <QCoreApplication>
 #include <QImage>
@@ -17,9 +17,9 @@
 
 namespace {
 
-namespace geo = opencad2d::core::geometry;
-namespace model = opencad2d::core::model;
-using opencad2d::ui::CanvasWidget;
+namespace geo = microcad::core::geometry;
+namespace model = microcad::core::model;
+using microcad::ui::CanvasWidget;
 
 constexpr int kWidth = 400;
 constexpr int kHeight = 300;
@@ -28,7 +28,7 @@ constexpr int kHeight = 300;
 struct TestCanvas {
     CanvasWidget canvas;
 
-    TestCanvas(model::Document& doc, opencad2d::core::commands::UndoStack& undo) {
+    TestCanvas(model::Document& doc, microcad::core::commands::UndoStack& undo) {
         canvas.setDocumentAndUndoStack(&doc, &undo);
         canvas.resize(kWidth, kHeight);
         QResizeEvent resize{QSize{kWidth, kHeight}, QSize{}};
@@ -44,7 +44,7 @@ struct TestCanvas {
 
 struct Fixture {
     model::Document doc;
-    opencad2d::core::commands::UndoStack undo;
+    microcad::core::commands::UndoStack undo;
 
     Fixture() {
         doc.addEntity(geo::LineSegment{{0.0, 0.0}, {100.0, 50.0}});
@@ -136,14 +136,14 @@ TEST_CASE("Replacing the document forgets the old selection and tool", "[ui][ren
     Fixture first;
     TestCanvas canvas{first.doc, first.undo};
     canvas.canvas.selectAll();
-    canvas.canvas.startDrawTool(opencad2d::ui::ActiveDrawTool::Line);
+    canvas.canvas.startDrawTool(microcad::ui::ActiveDrawTool::Line);
     REQUIRE_FALSE(canvas.canvas.selectedEntityIds().empty());
 
     Fixture second;
     canvas.canvas.setDocumentAndUndoStack(&second.doc, &second.undo);
 
     CHECK(canvas.canvas.selectedEntityIds().empty());
-    CHECK(canvas.canvas.activeDrawTool() == opencad2d::ui::ActiveDrawTool::None);
+    CHECK(canvas.canvas.activeDrawTool() == microcad::ui::ActiveDrawTool::None);
 }
 
 TEST_CASE("Acquired tracking points carry line extensions and clear per command", "[ui][tracking]") {
@@ -159,14 +159,14 @@ TEST_CASE("Acquired tracking points carry line extensions and clear per command"
     CHECK(t.canvas.trackingPoints().empty());
 
     t.canvas.acquireTrackingPoint({40.0, 20.0});
-    t.canvas.startDrawTool(opencad2d::tools::ToolKind::Line);
+    t.canvas.startDrawTool(microcad::tools::ToolKind::Line);
     CHECK(t.canvas.trackingPoints().empty());
     t.canvas.cancelActiveTool();
 }
 
 TEST_CASE("Text typed on the canvas keeps case, spaces and Polish letters", "[ui][text]") {
     model::Document doc;
-    opencad2d::core::commands::UndoStack undo;
+    microcad::core::commands::UndoStack undo;
     TestCanvas test{doc, undo};
     auto& canvas = test.canvas;
     const auto press = [&](int key, const QString& text, Qt::KeyboardModifiers mods = Qt::NoModifier) {
@@ -174,7 +174,7 @@ TEST_CASE("Text typed on the canvas keeps case, spaces and Polish letters", "[ui
         return canvas.handleDynamicKeyPress(&event);
     };
 
-    canvas.startDrawTool(opencad2d::tools::ToolKind::TextSingle);
+    canvas.startDrawTool(microcad::tools::ToolKind::TextSingle);
     REQUIRE(canvas.submitToolInput(QStringLiteral("0,0")));
     REQUIRE(canvas.submitToolInput(QStringLiteral("10")));
     REQUIRE(canvas.submitToolInput(QStringLiteral("0")));
@@ -191,7 +191,7 @@ TEST_CASE("Text typed on the canvas keeps case, spaces and Polish letters", "[ui
     REQUIRE(canvas.submitToolInput(QStringLiteral("z Linii Poleceń")));
     press(Qt::Key_Return, QStringLiteral("\r"));
 
-    CHECK(canvas.activeDrawTool() == opencad2d::tools::ToolKind::None);
+    CHECK(canvas.activeDrawTool() == microcad::tools::ToolKind::None);
     REQUIRE(doc.entityCount() == 2);
     CHECK(std::get<geo::Text>(doc.entities()[0].geometry).content == "Ló 1");
     CHECK(std::get<geo::Text>(doc.entities()[1].geometry).content == "z Linii Poleceń");
@@ -205,7 +205,7 @@ TEST_CASE("Point, ellipse and text are painted", "[ui][render]") {
          }) {
         INFO("type " << geometry.index());
         model::Document doc;
-        opencad2d::core::commands::UndoStack undo;
+        microcad::core::commands::UndoStack undo;
         TestCanvas test{doc, undo};
         const QImage blank = test.render();
         const auto id = doc.addEntity(geometry);
@@ -218,7 +218,7 @@ TEST_CASE("Point, ellipse and text are painted", "[ui][render]") {
 
 TEST_CASE("Canvas draws linetypes and lineweights", "[ui][render][linestyle]") {
     model::Document doc;
-    opencad2d::core::commands::UndoStack undo;
+    microcad::core::commands::UndoStack undo;
     const auto id = doc.addEntity(geo::LineSegment{{0.0, 0.0}, {200.0, 0.0}});
     doc.addEntity(geo::Point{{0.0, 60.0}});
     TestCanvas view{doc, undo};
@@ -258,7 +258,7 @@ TEST_CASE("Canvas draws linetypes and lineweights", "[ui][render][linestyle]") {
 }
 
 TEST_CASE("Dimension commands work through the real canvas", "[ui][dimension]") {
-    using opencad2d::tools::ToolKind;
+    using microcad::tools::ToolKind;
     Fixture f;
     TestCanvas view{f.doc, f.undo};
     auto& canvas = view.canvas;

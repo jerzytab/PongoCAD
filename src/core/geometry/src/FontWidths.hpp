@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace opencad2d::core::geometry {
+namespace microcad::core::geometry {
 
 /// U+0020..U+007E, then kExtraCharacters.
 inline constexpr std::u32string_view kExtraCharacters{U"ąćęłńóśźżĄĆĘŁŃÓŚŹŻØ°±×²³—…"};
@@ -136,4 +136,4 @@ inline constexpr std::array kFontWidths = std::to_array<FontWidths>({
     }},
 });
 
-} // namespace opencad2d::core::geometry
+} // namespace microcad::core::geometry

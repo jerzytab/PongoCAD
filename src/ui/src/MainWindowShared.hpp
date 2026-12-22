@@ -2,12 +2,12 @@
 
 // Helpers shared by the MainWindow*.cpp files. Internal to the ui module.
 
-#include <opencad2d/core/model/Entity.hpp>
+#include <microcad/core/model/Entity.hpp>
 
 #include <QString>
 
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 /// Style sheet of the dark popup menus (status bar, tabs, start page).
 [[nodiscard]] QString darkPopupMenuStyleSheet();
@@ -19,4 +19,4 @@ namespace opencad2d::ui {
 /// Where file dialogs open: the last folder used.
 [[nodiscard]] QString startFolder();
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

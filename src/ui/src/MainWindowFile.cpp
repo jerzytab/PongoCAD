@@ -1,12 +1,12 @@
 // MainWindow: new / open / save, unsaved-changes prompt, recent files and
 // autosave. Reading and writing files is in DocumentFile.cpp.
 
-#include <opencad2d/ui/MainWindow.hpp>
+#include <microcad/ui/MainWindow.hpp>
 
-#include <opencad2d/io/native/NativeSerializer.hpp>
-#include <opencad2d/ui/CadIcons.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
-#include <opencad2d/ui/DocumentFile.hpp>
+#include <microcad/io/native/NativeSerializer.hpp>
+#include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 
 #include "MainWindowShared.hpp"
 
@@ -26,7 +26,7 @@
 #include <system_error>
 #include <utility>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -377,4 +377,4 @@ void MainWindow::offerAutosaveRecovery() {
     appendHistory(QStringLiteral("Przywrócono rysunek z automatycznej kopii. Zapisz go, aby go zachować."));
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

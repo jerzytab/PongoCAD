@@ -18,7 +18,7 @@ Indeks musi być zawsze zgodny z dokumentem. W projekcie nie ma jeszcze mechaniz
 
 ## Konsekwencje
 
-- **Pozytywne** (Release, 50 tys. obiektów, `opencad2d_benchmarks`): snap ok. 9,2 ms → 2 µs na ruch myszy, hit-test ok. 3 ms → 1,3 µs, `findEntity` 15 µs → 14 ns, usunięcie i przywrócenie 1000 obiektów 68 ms → 1,8 ms. Cofnięcie usunięcia nie zmienia już kolejności rysowania.
+- **Pozytywne** (Release, 50 tys. obiektów, `microcad_benchmarks`): snap ok. 9,2 ms → 2 µs na ruch myszy, hit-test ok. 3 ms → 1,3 µs, `findEntity` 15 µs → 14 ns, usunięcie i przywrócenie 1000 obiektów 68 ms → 1,8 ms. Cofnięcie usunięcia nie zmienia już kolejności rysowania.
 - **Negatywne**: budowa dokumentu z 50 tys. obiektów trwa ok. 30 ms zamiast ok. 5 ms (koszt indeksowania). Przy imporcie DXF można dodać wsadowe budowanie indeksu.
 - **Ograniczenia**: rozmiar komórki jest stały (50 jednostek). Rysunki w bardzo innej skali (np. kilometry albo mikrometry) dadzą więcej kandydatów na zapytanie. Wyniki pozostaną poprawne, tylko zapytania będą wolniejsze. Gdy pojawi się potrzeba, można dodać przebudowę indeksu z rozmiarem komórki dobranym do zakresu rysunku.
 - **Przyszłość**: polecenia zmiany kolejności rysowania (DRAWORDER) naruszą założenie „kolejność = ID”. Wtedy kolejność trzeba będzie przechowywać osobno, a `findEntity` przełączyć na mapę `EntityId → pozycja`.

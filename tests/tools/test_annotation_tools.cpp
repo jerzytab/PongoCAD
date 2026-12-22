@@ -1,13 +1,13 @@
 #include "fake_host.hpp"
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/tools/EntityProperties.hpp>
-#include <opencad2d/tools/QuickSelect.hpp>
-#include <opencad2d/tools/ToolInput.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/tools/EntityProperties.hpp>
+#include <microcad/tools/QuickSelect.hpp>
+#include <microcad/tools/ToolInput.hpp>
 
 #include <algorithm>
 
-using namespace opencad2d::test;
+using namespace microcad::test;
 
 TEST_CASE("PUNKT places one point, PUNKTYWIELE until Enter", "[tools][draw]") {
     FakeHost host;

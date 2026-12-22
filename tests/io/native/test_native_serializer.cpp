@@ -1,6 +1,6 @@
 #include "../document_compare.hpp"
 
-#include <opencad2d/io/native/NativeSerializer.hpp>
+#include <microcad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,9 +10,9 @@
 
 namespace {
 
-namespace native = opencad2d::io::native;
-using opencad2d::test::makeSampleDrawing;
-using opencad2d::test::requireSameDrawing;
+namespace native = microcad::io::native;
+using microcad::test::makeSampleDrawing;
+using microcad::test::requireSameDrawing;
 
 // Every value must survive exactly: the native format is lossless.
 constexpr double kExact = 0.0;
@@ -46,13 +46,13 @@ TEST_CASE("Native format: new entities after loading get fresh ids", "[io][nativ
     auto loaded = native::deserialize(native::serialize(original));
     REQUIRE(loaded.has_value());
 
-    const auto newId = loaded->addEntity(opencad2d::test::LineSegment{});
+    const auto newId = loaded->addEntity(microcad::test::LineSegment{});
 
     CHECK(newId.value > original.entities().back().id.value);
 }
 
 TEST_CASE("Native format: an empty drawing round-trips", "[io][native]") {
-    const opencad2d::core::model::Document empty;
+    const microcad::core::model::Document empty;
 
     const auto loaded = native::deserialize(native::serialize(empty));
 
@@ -132,15 +132,15 @@ TEST_CASE("Files without line styles read as continuous lines", "[io][native][li
         "layers": [{"id": 1, "name": "0", "color": {"r": 1, "g": 2, "b": 3},
                     "visible": true, "frozen": false, "locked": false}],
         "entities": [{"id": 1, "type": "point", "layer": 1, "color": "bylayer", "position": [0, 0]}]})";
-    const auto doc = opencad2d::io::native::deserialize(v2);
+    const auto doc = microcad::io::native::deserialize(v2);
     REQUIRE(doc.has_value());
-    CHECK(doc->layers().front().linetype == opencad2d::core::model::LinetypeId::continuous());
+    CHECK(doc->layers().front().linetype == microcad::core::model::LinetypeId::continuous());
     CHECK(doc->entities().front().linetype.isByLayer());
     CHECK(doc->entities().front().lineweight.isByLayer());
 
     std::string bad = v2;
     bad.replace(bad.find(R"("position")"), 0, R"("linetype": "NIEMA", )");
-    CHECK_FALSE(opencad2d::io::native::deserialize(bad).has_value());
+    CHECK_FALSE(microcad::io::native::deserialize(bad).has_value());
 }
 
 TEST_CASE("Texts of older files get the Standard style, unknown styles are refused", "[io][native][text]") {
@@ -150,21 +150,21 @@ TEST_CASE("Texts of older files get the Standard style, unknown styles are refus
                     "visible": true, "frozen": false, "locked": false}],
         "entities": [{"id": 1, "type": "text", "layer": 1, "color": "bylayer", "position": [0, 0], "height": 2.5,
                       "rotation_rad": 0, "content": "a", "align_h": "left", "align_v": "baseline"}]})";
-    const auto doc = opencad2d::io::native::deserialize(v6);
+    const auto doc = microcad::io::native::deserialize(v6);
     REQUIRE(doc.has_value());
-    using opencad2d::core::geometry::Text;
-    CHECK(std::get<Text>(doc->entities().front().geometry).style == opencad2d::core::geometry::TextStyle{});
+    using microcad::core::geometry::Text;
+    CHECK(std::get<Text>(doc->entities().front().geometry).style == microcad::core::geometry::TextStyle{});
 
     for (const char* wrong : {R"("style": "NIEMA", )", R"("width_factor": 0, )", R"("oblique_rad": 1.6, )"}) {
         INFO(wrong);
         std::string bad = v6;
         bad.replace(bad.find(R"("content")"), 0, wrong);
-        CHECK_FALSE(opencad2d::io::native::deserialize(bad).has_value());
+        CHECK_FALSE(microcad::io::native::deserialize(bad).has_value());
     }
 }
 
 TEST_CASE("Native reader refuses broken blocks", "[io][native][block]") {
-    using namespace opencad2d::core;
+    using namespace microcad::core;
     model::Document doc;
     model::Entity line;
     line.geometry = geometry::LineSegment{{0.0, 0.0}, {1.0, 0.0}};

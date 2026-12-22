@@ -1,7 +1,7 @@
-#include <opencad2d/core/model/Document.hpp>
+#include <microcad/core/model/Document.hpp>
 
-#include <opencad2d/core/geometry/Intersections.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Intersections.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <array>
@@ -11,7 +11,7 @@
 
 #include "Names.hpp"
 
-namespace opencad2d::core::model {
+namespace microcad::core::model {
 
 namespace {
 
@@ -1553,4 +1553,4 @@ geometry::BoundingBox Document::computeExtents(std::optional<SpaceId> space) con
     return box;
 }
 
-} // namespace opencad2d::core::model
+} // namespace microcad::core::model

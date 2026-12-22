@@ -1,14 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/model/SelectionSet.hpp>
+#include <microcad/core/model/SelectionSet.hpp>
 
 #include <array>
 #include <vector>
 
 namespace {
 
-using opencad2d::core::model::EntityId;
-using opencad2d::core::model::SelectionSet;
+using microcad::core::model::EntityId;
+using microcad::core::model::SelectionSet;
 
 std::vector<EntityId> idsOf(const SelectionSet& set) {
     return {set.ids().begin(), set.ids().end()};

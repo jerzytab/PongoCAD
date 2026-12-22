@@ -1,4 +1,4 @@
-#include <opencad2d/ui/DimensionStyleDialog.hpp>
+#include <microcad/ui/DimensionStyleDialog.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -16,7 +16,7 @@
 
 #include <algorithm>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 using core::geometry::DimensionArrow;
 using core::geometry::DimensionStyle;
@@ -202,4 +202,4 @@ void DimensionStyleDialog::askForNewStyle() {
     }
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

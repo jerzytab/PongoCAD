@@ -1,5 +1,5 @@
-#include <opencad2d/core/geometry/Dashes.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Dashes.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -7,7 +7,7 @@
 #include <array>
 #include <cstddef>
 
-using namespace opencad2d::core::geometry;
+using namespace microcad::core::geometry;
 
 namespace {
 constexpr std::array kHidden{2.0, -1.0};

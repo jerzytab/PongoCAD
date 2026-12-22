@@ -1,25 +1,25 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Vec2.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/core/snap/SnapEngine.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/core/snap/SnapEngine.hpp>
 
 #include <cmath>
 #include <numbers>
 
 namespace {
 
-using opencad2d::core::geometry::areClose;
-using opencad2d::core::geometry::Circle;
-using opencad2d::core::geometry::LineSegment;
-using opencad2d::core::geometry::Vec2;
-using opencad2d::core::model::Document;
-using opencad2d::core::model::Layer;
-using opencad2d::core::model::LayerId;
-using opencad2d::core::snap::SnapEngine;
-using opencad2d::core::snap::SnapSettings;
-using opencad2d::core::snap::SnapType;
+using microcad::core::geometry::areClose;
+using microcad::core::geometry::Circle;
+using microcad::core::geometry::LineSegment;
+using microcad::core::geometry::Vec2;
+using microcad::core::model::Document;
+using microcad::core::model::Layer;
+using microcad::core::model::LayerId;
+using microcad::core::snap::SnapEngine;
+using microcad::core::snap::SnapSettings;
+using microcad::core::snap::SnapType;
 
 constexpr double kAperture = 5.0;
 constexpr LayerId kLayerOsie{3};
@@ -166,8 +166,8 @@ TEST_CASE("SnapEngine Intersection ignores entities far from the cursor", "[core
 }
 
 TEST_CASE("SnapEngine finds the centre of an arc whose box excludes it", "[core][snap][index]") {
-    using opencad2d::core::geometry::Angle;
-    using opencad2d::core::geometry::Arc;
+    using microcad::core::geometry::Angle;
+    using microcad::core::geometry::Arc;
 
     Document doc;
     doc.addEntity(Arc{Vec2{500.0, 500.0}, 100.0, Angle::fromDegrees(10.0), Angle::fromDegrees(80.0)});
@@ -203,13 +203,13 @@ TEST_CASE("SnapEngine grid snap is used only when no object snap applies", "[cor
 }
 
 TEST_CASE("Quadrant on a circle beats the centre reached over its rim", "[core][snap]") {
-    opencad2d::core::model::Document doc;
-    doc.addEntity(opencad2d::core::geometry::Circle{{0.0, 0.0}, 50.0});
-    opencad2d::core::snap::SnapEngine snap;
+    microcad::core::model::Document doc;
+    doc.addEntity(microcad::core::geometry::Circle{{0.0, 0.0}, 50.0});
+    microcad::core::snap::SnapEngine snap;
     auto settings = snap.settings();
     settings.quadrant = true;
     snap.setSettings(settings);
-    CHECK(snap.findBestSnap(doc, {50.5, 0.5}, 2.0).type == opencad2d::core::snap::SnapType::Quadrant);
+    CHECK(snap.findBestSnap(doc, {50.5, 0.5}, 2.0).type == microcad::core::snap::SnapType::Quadrant);
     // Elsewhere on the rim the centre is still offered.
-    CHECK(snap.findBestSnap(doc, {35.4, 35.4}, 2.0).type == opencad2d::core::snap::SnapType::Center);
+    CHECK(snap.findBestSnap(doc, {35.4, 35.4}, 2.0).type == microcad::core::snap::SnapType::Center);
 }

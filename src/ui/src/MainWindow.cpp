@@ -1,21 +1,22 @@
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/ui/MainWindow.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/ui/AboutDialog.hpp>
+#include <microcad/ui/MainWindow.hpp>
 
-#include <opencad2d/ui/CadIcons.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
-#include <opencad2d/ui/CommandLineDock.hpp>
-#include <opencad2d/ui/LayerManagerDialog.hpp>
-#include <opencad2d/ui/DimensionStyleDialog.hpp>
-#include <opencad2d/ui/HatchDialog.hpp>
-#include <opencad2d/ui/InsertBlockDialog.hpp>
-#include <opencad2d/ui/LinetypeDialog.hpp>
-#include <opencad2d/ui/PropertiesPanel.hpp>
-#include <opencad2d/ui/QuickSelectDialog.hpp>
-#include <opencad2d/tools/EntityProperties.hpp>
-#include <opencad2d/tools/QuickSelect.hpp>
-#include <opencad2d/ui/TextStyleDialog.hpp>
-#include <opencad2d/ui/Theme.hpp>
-#include <opencad2d/tools/CommandCatalog.hpp>
+#include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/CommandLineDock.hpp>
+#include <microcad/ui/LayerManagerDialog.hpp>
+#include <microcad/ui/DimensionStyleDialog.hpp>
+#include <microcad/ui/HatchDialog.hpp>
+#include <microcad/ui/InsertBlockDialog.hpp>
+#include <microcad/ui/LinetypeDialog.hpp>
+#include <microcad/ui/PropertiesPanel.hpp>
+#include <microcad/ui/QuickSelectDialog.hpp>
+#include <microcad/tools/EntityProperties.hpp>
+#include <microcad/tools/QuickSelect.hpp>
+#include <microcad/ui/TextStyleDialog.hpp>
+#include <microcad/ui/Theme.hpp>
+#include <microcad/tools/CommandCatalog.hpp>
 
 #include <QAbstractButton>
 #include <QAction>
@@ -56,7 +57,7 @@
 #include "LineStyleWidgets.hpp"
 #include "MainWindowShared.hpp"
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -980,6 +981,7 @@ void MainWindow::registerCommandHandlers() {
     on("WYMKĄT", tool(ActiveDrawTool::DimAngular));
     on("WYMBAZA", tool(ActiveDrawTool::DimBaseline));
     on("WYMSZEREG", tool(ActiveDrawTool::DimContinue));
+    on("O_PROGRAMIE", [this] { AboutDialog{this}.exec(); });
     on("STYL", [this] { openTextStyleDialog(); });
     on("STYLWYM", [this] { openDimensionStyleDialog(); });
     on("PRZESUŃ", tool(ActiveDrawTool::Move));
@@ -1059,11 +1061,11 @@ void MainWindow::registerCommandHandlers() {
     });
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui
 
 // --- WŁAŚCIWOŚCI / SZYBKIWYBÓR (stage 6) -------------------------------------
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 void MainWindow::setupPropertiesPanel() {
     propertiesPanel_ = new PropertiesPanel{this};
@@ -1132,4 +1134,4 @@ void MainWindow::openQuickSelect() {
     appendHistory(QStringLiteral("SZYBKIWYBÓR Wybrano obiektów: %1").arg(found.size()));
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

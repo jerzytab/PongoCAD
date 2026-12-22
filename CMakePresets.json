@@ -11,8 +11,8 @@
       "hidden": true,
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
-        "OPENCAD2D_BUILD_TESTS": "ON",
-        "OPENCAD2D_WARNINGS_AS_ERRORS": "ON"
+        "MICROCAD_BUILD_TESTS": "ON",
+        "MICROCAD_WARNINGS_AS_ERRORS": "ON"
       }
     },
     {
@@ -34,12 +34,22 @@
       }
     },
     {
+      "name": "package",
+      "displayName": "Release package",
+      "description": "What is given to users (cpack)",
+      "inherits": "release",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "MICROCAD_BUILD_TESTS": "OFF"
+      }
+    },
+    {
       "name": "asan-ubsan",
       "displayName": "Debug with ASan & UBSan",
       "description": "Debug build with AddressSanitizer and UndefinedBehaviorSanitizer",
       "inherits": "debug",
       "cacheVariables": {
-        "OPENCAD2D_ENABLE_SANITIZERS": "ON"
+        "MICROCAD_ENABLE_SANITIZERS": "ON"
       }
     },
     {
@@ -71,6 +81,10 @@
       "configurePreset": "release"
     },
     {
+      "name": "package",
+      "configurePreset": "package"
+    },
+    {
       "name": "asan-ubsan",
       "configurePreset": "asan-ubsan"
     },
@@ -85,6 +99,17 @@
     {
       "name": "ci-windows",
       "configurePreset": "ci-windows"
+    }
+  ],
+  "packagePresets": [
+    {
+      "name": "package",
+      "configurePreset": "package"
+    },
+    {
+      "name": "package-source",
+      "configurePreset": "package",
+      "configFile": "CPackSourceConfig.cmake"
     }
   ],
   "testPresets": [

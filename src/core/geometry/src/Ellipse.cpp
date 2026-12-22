@@ -1,10 +1,10 @@
-#include <opencad2d/core/geometry/Ellipse.hpp>
+#include <microcad/core/geometry/Ellipse.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace opencad2d::core::geometry {
+namespace microcad::core::geometry {
 
 namespace {
 
@@ -296,4 +296,4 @@ std::vector<Vec2> intersectEllipseEllipse(const Ellipse& a, const Ellipse& b) {
     return hits;
 }
 
-} // namespace opencad2d::core::geometry
+} // namespace microcad::core::geometry

@@ -1,13 +1,13 @@
-#include <opencad2d/core/model/Layout.hpp>
+#include <microcad/core/model/Layout.hpp>
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <format>
 
-namespace opencad2d::core::model {
+namespace microcad::core::model {
 
 namespace geo = geometry;
 
@@ -159,4 +159,4 @@ std::optional<double> parseScale(std::string_view text) {
     return scale >= 1e-9 && scale <= 1e9 ? std::optional{scale} : std::nullopt;
 }
 
-} // namespace opencad2d::core::model
+} // namespace microcad::core::model

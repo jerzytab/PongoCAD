@@ -1,8 +1,8 @@
-#include <opencad2d/core/geometry/Vec2.hpp>
+#include <microcad/core/geometry/Vec2.hpp>
 
 #include <cmath>
 
-namespace opencad2d::core::geometry {
+namespace microcad::core::geometry {
 
 Vec2 Vec2::fromPolar(double radius, Angle angle) noexcept {
     return {radius * std::cos(angle.radians()), radius * std::sin(angle.radians())};
@@ -38,4 +38,4 @@ Vec2 Vec2::rotatedAround(const Vec2& pivot, Angle angle) const noexcept {
     return pivot + (*this - pivot).rotated(angle);
 }
 
-} // namespace opencad2d::core::geometry
+} // namespace microcad::core::geometry

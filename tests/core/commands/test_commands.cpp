@@ -1,10 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/geometry/Vec2.hpp>
-#include <opencad2d/core/model/Document.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/Document.hpp>
 
 #include <algorithm>
 #include <memory>
@@ -12,25 +12,25 @@
 
 namespace {
 
-using opencad2d::core::commands::AddEntitiesCommand;
-using opencad2d::core::commands::AddEntityCommand;
-using opencad2d::core::commands::CompositeCommand;
-using opencad2d::core::commands::ModifyEntitiesCommand;
-using opencad2d::core::commands::SetActiveColorCommand;
-using opencad2d::core::commands::SetActiveLayerCommand;
-using opencad2d::core::commands::RemoveEntitiesCommand;
-using opencad2d::core::commands::ReplaceEntitiesCommand;
-using opencad2d::core::commands::SetLayersCommand;
-using opencad2d::core::commands::UndoStack;
-using opencad2d::core::geometry::Circle;
-using opencad2d::core::geometry::isClose;
-using opencad2d::core::geometry::LineSegment;
-using opencad2d::core::geometry::Vec2;
-using opencad2d::core::model::ColorRgb;
-using opencad2d::core::model::Document;
-using opencad2d::core::model::EntityId;
-using opencad2d::core::model::Layer;
-using opencad2d::core::model::LayerId;
+using microcad::core::commands::AddEntitiesCommand;
+using microcad::core::commands::AddEntityCommand;
+using microcad::core::commands::CompositeCommand;
+using microcad::core::commands::ModifyEntitiesCommand;
+using microcad::core::commands::SetActiveColorCommand;
+using microcad::core::commands::SetActiveLayerCommand;
+using microcad::core::commands::RemoveEntitiesCommand;
+using microcad::core::commands::ReplaceEntitiesCommand;
+using microcad::core::commands::SetLayersCommand;
+using microcad::core::commands::UndoStack;
+using microcad::core::geometry::Circle;
+using microcad::core::geometry::isClose;
+using microcad::core::geometry::LineSegment;
+using microcad::core::geometry::Vec2;
+using microcad::core::model::ColorRgb;
+using microcad::core::model::Document;
+using microcad::core::model::EntityId;
+using microcad::core::model::Layer;
+using microcad::core::model::LayerId;
 
 LineSegment lineAtY(double y) {
     return LineSegment{Vec2{0.0, y}, Vec2{10.0, y}};

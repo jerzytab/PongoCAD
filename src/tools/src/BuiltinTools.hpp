@@ -1,13 +1,13 @@
 #pragma once
 
-#include <opencad2d/core/geometry/Vec2.hpp>
-#include <opencad2d/tools/Tool.hpp>
+#include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/tools/Tool.hpp>
 
 #include <format>
 #include <memory>
 #include <string>
 
-namespace opencad2d::tools::detail {
+namespace microcad::tools::detail {
 
 [[nodiscard]] std::unique_ptr<Tool> makeDrawTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeModifyTool(ToolKind kind);
@@ -34,4 +34,4 @@ inline void addGuide(ToolPreview& preview, const core::geometry::Vec2& a, const 
     double distance
 ) noexcept;
 
-} // namespace opencad2d::tools::detail
+} // namespace microcad::tools::detail

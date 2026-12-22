@@ -1,4 +1,4 @@
-#include <opencad2d/ui/Theme.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QApplication>
 #include <QFont>
@@ -6,7 +6,7 @@
 #include <QProxyStyle>
 #include <QStyleFactory>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -344,4 +344,4 @@ QString Theme::styleSheet() {
     )");
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

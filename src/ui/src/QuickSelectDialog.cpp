@@ -1,6 +1,6 @@
-#include <opencad2d/ui/QuickSelectDialog.hpp>
+#include <microcad/ui/QuickSelectDialog.hpp>
 
-#include <opencad2d/ui/CadIcons.hpp>
+#include <microcad/ui/CadIcons.hpp>
 
 #include "MainWindowShared.hpp"
 
@@ -12,7 +12,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -115,4 +115,4 @@ tools::QuickSelectQuery QuickSelectDialog::query() const {
     return q;
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

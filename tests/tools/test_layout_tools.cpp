@@ -1,14 +1,14 @@
 #include "fake_host.hpp"
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/tools/EntityProperties.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/tools/EntityProperties.hpp>
 
 #include <algorithm>
 #include <string>
 #include <variant>
 #include <vector>
 
-using namespace opencad2d::test;
+using namespace microcad::test;
 
 namespace {
 

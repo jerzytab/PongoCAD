@@ -1,6 +1,6 @@
-#include <opencad2d/ui/TextStyleDialog.hpp>
+#include <microcad/ui/TextStyleDialog.hpp>
 
-#include <opencad2d/ui/GlyphPainter.hpp>
+#include <microcad/ui/GlyphPainter.hpp>
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -19,7 +19,7 @@
 #include <functional>
 #include <utility>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 using core::geometry::TextStyle;
 
@@ -214,4 +214,4 @@ void TextStyleDialog::askForNewStyle() {
     }
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

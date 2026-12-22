@@ -1,17 +1,17 @@
-#include <opencad2d/core/model/HatchBoundary.hpp>
+#include <microcad/core/model/HatchBoundary.hpp>
 
-#include <opencad2d/core/geometry/Hatch.hpp>
-#include <opencad2d/core/geometry/Spline.hpp>
-#include <opencad2d/core/geometry/Text.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/EditGeometry.hpp>
+#include <microcad/core/geometry/Hatch.hpp>
+#include <microcad/core/geometry/Spline.hpp>
+#include <microcad/core/geometry/Text.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <deque>
 #include <utility>
 
-namespace opencad2d::core::model {
+namespace microcad::core::model {
 
 namespace {
 
@@ -221,4 +221,4 @@ std::vector<geo::Polyline> outlinesOf(const Document& document, std::span<const 
     return geo::RegionFinder{boundaryCurves(withBlocksOpened(entities, document, blockParts))}.outlines();
 }
 
-} // namespace opencad2d::core::model
+} // namespace microcad::core::model

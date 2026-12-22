@@ -1,7 +1,7 @@
 #include "LineStyleWidgets.hpp"
 
-#include <opencad2d/core/geometry/Dashes.hpp>
-#include <opencad2d/ui/Theme.hpp>
+#include <microcad/core/geometry/Dashes.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QAction>
 #include <QComboBox>
@@ -13,7 +13,7 @@
 
 #include <algorithm>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -139,4 +139,4 @@ void addLineweightActions(QMenu& menu, const std::function<void(model::Lineweigh
     }
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

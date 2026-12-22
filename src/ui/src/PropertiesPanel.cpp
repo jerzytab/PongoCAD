@@ -1,7 +1,7 @@
-#include <opencad2d/ui/PropertiesPanel.hpp>
+#include <microcad/ui/PropertiesPanel.hpp>
 
-#include <opencad2d/ui/CadIcons.hpp>
-#include <opencad2d/ui/Theme.hpp>
+#include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include "LineStyleWidgets.hpp"
 #include "MainWindowShared.hpp"
@@ -17,7 +17,7 @@
 #include <array>
 #include <variant>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -338,4 +338,4 @@ QWidget* PropertiesPanel::makeEditor(
     return label;
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

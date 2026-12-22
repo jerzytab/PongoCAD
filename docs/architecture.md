@@ -1,4 +1,4 @@
-# Architektura OpenCAD2D
+# Architektura MicroCAD
 
 ## Podział warstwowy i kierunek zależności
 
@@ -22,7 +22,7 @@ Wszystkie moduły `core_*` oraz `tools` nie posiadają zależności od Qt, co gw
 
 1. **Jednostki świata vs. piksele ekranu**:
    - Model przechowuje współrzędne w jednostkach świata (`double`, oś `Y` skierowana w górę).
-   - Konwersja do współrzędnych ekranu (piksele, oś `Y` skierowana w dół) odbywa się wyłącznie w `ui::Viewport` (testy: `opencad2d_ui_tests`).
+   - Konwersja do współrzędnych ekranu (piksele, oś `Y` skierowana w dół) odbywa się wyłącznie w `ui::Viewport` (testy: `microcad_ui_tests`).
 2. **Modyfikacje stanu przez wzorzec `Command`**:
    - Obiekt `Document` jest modyfikowany wyłącznie za pośrednictwem obiektów implementujących interfejs `Command` (`execute()` / `undo()`), zarządzanych przez `UndoStack`.
 3. **Porównywanie liczb zmiennoprzecinkowych**:
@@ -30,7 +30,7 @@ Wszystkie moduły `core_*` oraz `tools` nie posiadają zależności od Qt, co gw
 4. **Zapytania przestrzenne przez `Document::queryEntities`**:
    - Snap, hit-test i zaznaczanie oknem pobierają kandydatów z indeksu, a dopiero na nich wykonują dokładne testy geometryczne. Pętla po `entities()` jest zarezerwowana dla operacji na całym rysunku (np. Zaznacz wszystko, rysowanie).
 5. **Wydajność**:
-   - `opencad2d_benchmarks` (budowany razem z testami, uruchamiany ręcznie: `opencad2d_benchmarks "[!benchmark]"`) mierzy operacje rdzenia na 50 tys. obiektów. Pomiary wykonuj w buildzie Release.
+   - `microcad_benchmarks` (budowany razem z testami, uruchamiany ręcznie: `microcad_benchmarks "[!benchmark]"`) mierzy operacje rdzenia na 50 tys. obiektów. Pomiary wykonuj w buildzie Release.
 6. **Narzędzia rysowania i edycji w module `tools`** (ADR 0003):
    - Każde polecenie interaktywne (LINIA, PRZESUŃ, ODSUNIĘCIE, …) to klasa `tools::Tool`. Narzędzie dostaje punkty, liczby i słowa kluczowe, a do świata zewnętrznego sięga przez interfejs `tools::ToolHost` (dokument, zaznaczenie, `execute(Command)`, komunikaty linii poleceń).
    - Podgląd (gumka, „duchy” obiektów, etykiety wymiarów) narzędzie zwraca jako dane (`ToolPreview`), a `CanvasWidget` tylko je rysuje.
@@ -39,7 +39,7 @@ Wszystkie moduły `core_*` oraz `tools` nie posiadają zależności od Qt, co gw
 7. **Rysowanie płótna** (ADR 0004):
    - Tło, siatka, obiekty i zwykłe uchwyty pochodzą z pixmapy w cache. Jest rysowana od nowa tylko wtedy, gdy zmieni się rewizja dokumentu, zaznaczenia lub widoku albo rozmiar. Wszystko, co zależy od kursora, rysujemy co klatkę jako nakładkę.
    - Rysowane są tylko obiekty z `Viewport::visibleWorldBounds()`. Obiekty używają kosmetycznego pióra 1 px (szybka ścieżka QPainter).
-   - `opencad2d_ui_benchmarks "[!benchmark]"` (build Release z GUI) mierzy czas klatki na 50 tys. obiektów.
+   - `microcad_ui_benchmarks "[!benchmark]"` (build Release z GUI) mierzy czas klatki na 50 tys. obiektów.
 8. **Pliki** (ADR 0006):
    - `.mcad` (JSON) zapisuje rysunek bez strat. DXF służy do wymiany z AutoCAD-em.
    - Interfejs wybiera format po rozszerzeniu przez `ui::loadDrawing` / `ui::saveDrawing` (`DocumentFile.hpp`). Okno główne nie zna libdxfrw ani JSON.

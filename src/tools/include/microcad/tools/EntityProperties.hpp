@@ -1,0 +1,75 @@
+#pragma once
+
+// What the WŁAŚCIWOŚCI palette shows for a selection, and how an edit in it
+// becomes an undoable command. No Qt: the palette only draws these rows.
+
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/core/model/Entity.hpp>
+#include <microcad/core/model/Ids.hpp>
+
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+namespace microcad::tools {
+
+enum class PropertyKind {
+    Text,   ///< read-only text (object type, count)
+    Content, ///< editable text; "\P" stands for a line break
+    Number, ///< a length or coordinate
+    Angle,  ///< degrees
+    Layer,
+    Color,
+    Linetype,
+    Lineweight,
+    TextStyle,      ///< name of a text style
+    DimensionStyle, ///< name of a dimension style
+    HatchPattern,   ///< name of a hatch pattern
+    Flag,
+};
+
+/// One value in a row; std::nullopt in a row's value means the selected
+/// objects differ (*RÓŻNE*).
+using PropertyValue = std::variant<
+    std::string, double, core::model::LayerId, core::model::ColorRgb, bool, core::model::LinetypeId, core::model::Lineweight
+>;
+
+struct PropertyRow {
+    std::string key;   ///< stable id, e.g. "layer", "start.x", "radius"
+    std::string group; ///< "Ogólne" or "Geometria"
+    std::string label;
+    PropertyKind kind{PropertyKind::Text};
+    std::optional<PropertyValue> value;
+    bool readOnly{false};
+};
+
+struct PropertySheet {
+    /// "Linia", "Okrąg", ... or "Wszystkie (3)" for mixed types; "Brak wyboru".
+    std::string title;
+    std::vector<PropertyRow> rows;
+};
+
+[[nodiscard]] PropertySheet describeSelection(
+    const core::model::Document& document,
+    std::span<const core::model::EntityId> selection
+);
+
+/// The command that sets `key` to `value` on every selected object, or
+/// nullptr if the key is unknown, read-only, the value invalid (e.g. a
+/// negative radius) or nothing would change.
+[[nodiscard]] std::unique_ptr<core::commands::Command> makePropertyChange(
+    const core::model::Document& document,
+    std::span<const core::model::EntityId> selection,
+    std::string_view key,
+    const PropertyValue& value
+);
+
+/// Polish name of the object type, as the palette and SZYBWYB show it.
+[[nodiscard]] std::string_view entityTypeName(const core::model::EntityGeometry& geometry) noexcept;
+
+} // namespace microcad::tools

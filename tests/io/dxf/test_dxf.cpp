@@ -1,6 +1,6 @@
 #include "../document_compare.hpp"
 
-#include <opencad2d/io/dxf/DxfFactory.hpp>
+#include <microcad/io/dxf/DxfFactory.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,16 +16,16 @@
 
 namespace {
 
-namespace dxf = opencad2d::io::dxf;
-using opencad2d::test::Arc;
-using opencad2d::test::Circle;
-using opencad2d::test::ColorRgb;
-using opencad2d::test::isClose;
-using opencad2d::test::LineSegment;
-using opencad2d::test::makeSampleDrawing;
-using opencad2d::test::Polyline;
-using opencad2d::test::requireSameDrawing;
-using opencad2d::test::samePoint;
+namespace dxf = microcad::io::dxf;
+using microcad::test::Arc;
+using microcad::test::Circle;
+using microcad::test::ColorRgb;
+using microcad::test::isClose;
+using microcad::test::LineSegment;
+using microcad::test::makeSampleDrawing;
+using microcad::test::Polyline;
+using microcad::test::requireSameDrawing;
+using microcad::test::samePoint;
 
 // DXF stores numbers as text with 16 significant digits and angles in degrees.
 constexpr double kDxfEps = 1e-9;
@@ -147,7 +147,7 @@ TEST_CASE("DXF import reads an AutoCAD R12 drawing", "[io][dxf]") {
         CHECK(imported->report.importedEntities == 6);
         CHECK(imported->report.skippedEntities == 0);
         REQUIRE(doc.blocks().size() == 1);
-        const auto& insert = std::get<opencad2d::core::model::Insert>(doc.entities()[4].geometry);
+        const auto& insert = std::get<microcad::core::model::Insert>(doc.entities()[4].geometry);
         CHECK(insert.blockName() == "SRUBA");
         CHECK(isClose(insert.boundingBox().min.x, 3.0));
         CHECK(isClose(insert.boundingBox().max.x, 4.0));
@@ -156,7 +156,7 @@ TEST_CASE("DXF import reads an AutoCAD R12 drawing", "[io][dxf]") {
 
 TEST_CASE("DXF polylines keep bulges and the closed flag", "[io][dxf]") {
     const auto path = tempPath(u8"poly.dxf");
-    opencad2d::core::model::Document doc;
+    microcad::core::model::Document doc;
     Polyline open;
     open.vertices = {{{0.0, 0.0}, 1.0}, {{4.0, 0.0}, 0.0}, {{4.0, 4.0}, -0.5}, {{8.0, 4.0}, 0.0}};
     doc.addEntity(open);
@@ -227,8 +227,8 @@ TEST_CASE("DXF import of dimensions written by other programs", "[io][dxf][dimen
     // The unused "Standard" stays out.
     REQUIRE(doc.dimensionStyles().styles.size() == 1);
 
-    using opencad2d::core::geometry::Dimension;
-    using opencad2d::core::geometry::DimensionArrow;
+    using microcad::core::geometry::Dimension;
+    using microcad::core::geometry::DimensionArrow;
     CHECK(std::get<Dimension>(doc.entities()[0].geometry).measuredText() == "45°");
     const auto& linear = std::get<Dimension>(doc.entities()[1].geometry);
     CHECK(linear.text.empty());
@@ -238,9 +238,9 @@ TEST_CASE("DXF import of dimensions written by other programs", "[io][dxf][dimen
 }
 
 TEST_CASE("DXF import of splines written by other programs", "[io][dxf][spline]") {
-    using opencad2d::core::geometry::Hatch;
-    using opencad2d::core::geometry::kPi;
-    using opencad2d::core::geometry::Spline;
+    using microcad::core::geometry::Hatch;
+    using microcad::core::geometry::kPi;
+    using microcad::core::geometry::Spline;
     const auto path = tempPath(u8"obce_splajny.dxf");
     // Half a circle of radius 10 as a weighted curve.
     const std::string half = "40\n0.0\n40\n0.0\n40\n0.0\n40\n1.0\n40\n1.0\n40\n2.0\n40\n2.0\n40\n2.0\n";
@@ -281,8 +281,8 @@ TEST_CASE("DXF import of splines written by other programs", "[io][dxf][spline]"
 }
 
 TEST_CASE("DXF import of hatches written by other programs", "[io][dxf][hatch]") {
-    using opencad2d::core::geometry::Hatch;
-    using opencad2d::core::geometry::kPi;
+    using microcad::core::geometry::Hatch;
+    using microcad::core::geometry::kPi;
     const auto path = tempPath(u8"obce_kreski.dxf");
     const std::string head = "0\nHATCH\n8\n0\n100\nAcDbHatch\n10\n0.0\n20\n0.0\n30\n0.0\n210\n0.0\n220\n0.0\n230\n1.0\n";
     writeText(path, "0\nSECTION\n2\nENTITIES\n"
@@ -369,7 +369,7 @@ TEST_CASE("DXF block contents marked ByBlock take the look of the insert", "[io]
     const auto result = readText(blocksDxf(kUnitLine, "0 INSERT\n8 OPIS\n62 1\n2 ODCINEK\n10 5.0\n20 0.0\n"));
     const auto& doc = result.document;
     REQUIRE(doc.entityCount() == 1);
-    const auto parts = opencad2d::core::model::partsOf(doc.entities()[0]);
+    const auto parts = microcad::core::model::partsOf(doc.entities()[0]);
     REQUIRE(parts.size() == 1);
     CHECK(doc.resolveEntityColor(parts[0]) == ColorRgb{255, 0, 0});
     CHECK(doc.findLayer(parts[0].layerId)->name == "OPIS");
@@ -386,13 +386,13 @@ TEST_CASE("DXF insert arrays, mirrored planes and attributes", "[io][dxf][block]
     ));
     const auto& doc = result.document;
     REQUIRE(doc.entityCount() == 7);
-    using opencad2d::core::model::Insert;
+    using microcad::core::model::Insert;
     // Columns run along the turned x axis, rows across it.
     const auto& last = std::get<Insert>(doc.entities()[5].geometry);
     CHECK(isClose(last.position.x, 0.0));
     CHECK(isClose(last.position.y, 4.0));
 
-    const auto parts = opencad2d::core::model::partsOf(doc.entities()[6]);
+    const auto parts = microcad::core::model::partsOf(doc.entities()[6]);
     const auto& line = std::get<LineSegment>(parts.at(0).geometry);
     CHECK(samePoint(line.start, {7.0, 2.0}, 1e-9));
     CHECK(samePoint(line.end, {8.0, 4.0}, 1e-9));
@@ -509,12 +509,12 @@ TEST_CASE("DXF layouts written by other programs", "[io][dxf][layout]") {
     CHECK(isClose(layout.height, 210.0));
     CHECK(layout.monochrome);
     REQUIRE(doc.entityCount() == 2);
-    CHECK(doc.computeExtents(opencad2d::core::model::SpaceId::model()).isValid() == false);
+    CHECK(doc.computeExtents(microcad::core::model::SpaceId::model()).isValid() == false);
     const auto& line = std::get<LineSegment>(doc.entities()[0].geometry);
     // Turned a quarter counter-clockwise: its left edge is at the bottom of the paper.
     CHECK(samePoint(line.start, {7.0, 6.0}, 1e-9));
     CHECK(isClose(line.length(), 25.4));
-    const auto& view = std::get<opencad2d::core::model::SheetView>(doc.entities()[1].geometry);
+    const auto& view = std::get<microcad::core::model::SheetView>(doc.entities()[1].geometry);
     CHECK(isClose(view.width, 6 * 25.4));
     CHECK(samePoint(view.viewCenter, {110.0, 50.0}, 1e-9));
     CHECK(isClose(view.scale, 4 * 25.4 / 200.0));

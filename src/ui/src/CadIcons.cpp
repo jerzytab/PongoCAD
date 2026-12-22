@@ -1,4 +1,4 @@
-#include <opencad2d/ui/CadIcons.hpp>
+#include <microcad/ui/CadIcons.hpp>
 
 #include <QFont>
 #include <QLinearGradient>
@@ -10,7 +10,7 @@
 #include <QString>
 #include <QSvgRenderer>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -1731,4 +1731,4 @@ QIcon CadIcons::colorSwatchIcon(const QColor& color) {
     return QIcon{pix};
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

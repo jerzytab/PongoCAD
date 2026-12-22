@@ -1,4 +1,4 @@
-# OpenCAD2D
+# MicroCAD
 
 Desktopowy edytor CAD 2D napisany w **C++23** oraz **Qt 6 Widgets** z obsługą formatu **DXF**.
 
@@ -28,15 +28,28 @@ Szczegółowa specyfikacja i roadmapa znajdują się w pliku [docs/PLAN.md](docs
 ### Wymagania
 - Kompilator wspierający **C++23** (GCC 13+, Clang 17+, MSVC 19.38+)
 - **CMake 3.25+**
-- **Qt 6** (`Core`, `Gui`, `Widgets`)
+- **Qt 6** (`Core`, `Gui`, `Widgets`, `PrintSupport`, `Svg`)
 - **Catch2 v3** (pobierane automatycznie przez `FetchContent` lub z `vcpkg`)
 
 ### Szybki start w CLion
-1. Otwórz folder `opencad2d` w CLion.
+1. Otwórz folder `microcad` w CLion.
 2. CLion automatycznie wykryje profile z `CMakePresets.json` (`debug`, `release`, `asan-ubsan`).
 3. Jeśli używasz zewnętrznej instalacji Qt 6 (np. `C:/Qt/6.x.x/mingw_64` lub `msvc2022_64`), ustaw `CMAKE_PREFIX_PATH` w ustawieniach CMake w CLion lub aktywuj integrację `vcpkg`.
-4. Zbuduj cel `opencad2d_app` (uruchomienie aplikacji) lub `opencad2d_tests` (testy jednostkowe).
+4. Zbuduj cel `microcad_app` (uruchomienie aplikacji) lub `microcad_tests` (testy jednostkowe).
+
+## Paczka do uruchomienia
+
+```
+cmake --preset package -DCMAKE_PREFIX_PATH=C:/Qt/6.12.0/mingw_64
+cmake --build --preset package
+cpack --preset package
+cpack --preset package-source
+```
+
+Pliki powstają w `build/package/packages`: `MicroCAD-<wersja>-win64.zip` (rozpakuj i uruchom
+`MicroCAD.exe`) i kod źródłowy wymagany przez GPL. Instalatora na razie nie ma.
+Numer wersji ustawia `project(... VERSION ...)` w głównym `CMakeLists.txt`.
 
 ## Licencja
 
-Projekt udostępniany na licencji **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). Szczegóły w pliku [LICENSE](LICENSE).
+Projekt udostępniany na licencji **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). Szczegóły w pliku [LICENSE](LICENSE), a licencje użytych bibliotek w [licenses/README.md](licenses/README.md).

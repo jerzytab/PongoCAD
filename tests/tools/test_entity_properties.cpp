@@ -1,10 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/tools/EntityProperties.hpp>
-#include <opencad2d/tools/QuickSelect.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/tools/EntityProperties.hpp>
+#include <microcad/tools/QuickSelect.hpp>
 
 #include <string>
 #include <variant>
@@ -12,9 +12,9 @@
 
 namespace {
 
-namespace geo = opencad2d::core::geometry;
-namespace model = opencad2d::core::model;
-using namespace opencad2d::tools;
+namespace geo = microcad::core::geometry;
+namespace model = microcad::core::model;
+using namespace microcad::tools;
 
 const PropertyRow* rowOf(const PropertySheet& sheet, std::string_view key) {
     for (const auto& row : sheet.rows) {

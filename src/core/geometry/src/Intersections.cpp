@@ -1,9 +1,9 @@
-#include <opencad2d/core/geometry/Intersections.hpp>
+#include <microcad/core/geometry/Intersections.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace opencad2d::core::geometry {
+namespace microcad::core::geometry {
 
 namespace {
 
@@ -208,4 +208,4 @@ std::vector<Vec2> intersectArcArc(
     return results;
 }
 
-} // namespace opencad2d::core::geometry
+} // namespace microcad::core::geometry

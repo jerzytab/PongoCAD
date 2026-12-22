@@ -1,11 +1,11 @@
 #include "fake_host.hpp"
 
-#include <opencad2d/core/geometry/Dimension.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/tools/EntityProperties.hpp>
-#include <opencad2d/tools/ToolInput.hpp>
+#include <microcad/core/geometry/Dimension.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/tools/EntityProperties.hpp>
+#include <microcad/tools/ToolInput.hpp>
 
-using namespace opencad2d::test;
+using namespace microcad::test;
 using geo::DimensionKind;
 
 namespace {

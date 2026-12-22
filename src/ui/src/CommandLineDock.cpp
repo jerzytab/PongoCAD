@@ -1,4 +1,4 @@
-#include <opencad2d/ui/CommandLineDock.hpp>
+#include <microcad/ui/CommandLineDock.hpp>
 
 #include <QCursor>
 #include <QHBoxLayout>
@@ -14,7 +14,7 @@
 #include <QWidget>
 #include <algorithm>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -263,4 +263,4 @@ void CommandLineDock::onReturnPressed() {
     emit commandSubmitted(text);
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

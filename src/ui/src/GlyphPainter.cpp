@@ -1,4 +1,4 @@
-#include <opencad2d/ui/GlyphPainter.hpp>
+#include <microcad/ui/GlyphPainter.hpp>
 
 #include <QFont>
 #include <QFontMetricsF>
@@ -9,7 +9,7 @@
 
 #include <cmath>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -91,4 +91,4 @@ void GlyphPainter::draw(
     }
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

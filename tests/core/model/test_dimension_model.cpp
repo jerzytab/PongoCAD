@@ -1,16 +1,16 @@
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/core/snap/SnapEngine.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/core/snap/SnapEngine.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>
 #include <variant>
 
-using namespace opencad2d::core;
-using namespace opencad2d::core::geometry;
-using namespace opencad2d::core::model;
+using namespace microcad::core;
+using namespace microcad::core::geometry;
+using namespace microcad::core::model;
 
 namespace {
 

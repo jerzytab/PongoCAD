@@ -1,11 +1,11 @@
-#include <opencad2d/core/geometry/Dimension.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Dimension.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 
-using namespace opencad2d::core::geometry;
+using namespace microcad::core::geometry;
 
 namespace {
 

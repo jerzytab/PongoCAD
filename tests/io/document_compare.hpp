@@ -3,11 +3,11 @@
 // Shared helpers for io round-trip tests: build a document that uses every
 // entity type and compare two documents field by field.
 
-#include <opencad2d/core/geometry/Dimension.hpp>
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Spline.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Document.hpp>
+#include <microcad/core/geometry/Dimension.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Spline.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Document.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -18,7 +18,7 @@
 #include <variant>
 #include <vector>
 
-namespace opencad2d::test {
+namespace microcad::test {
 
 using core::geometry::Angle;
 using core::geometry::Arc;
@@ -427,4 +427,4 @@ inline Document makeSampleDrawing() {
     return doc;
 }
 
-} // namespace opencad2d::test
+} // namespace microcad::test

@@ -1,4 +1,4 @@
-# OpenCAD2D - zasady projektu
+# MicroCAD - zasady projektu
 
 ## Kontekst
 - Pelny plan: docs/PLAN.md. Pracuj tylko nad biezacym etapem.

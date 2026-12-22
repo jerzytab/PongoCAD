@@ -1,7 +1,7 @@
-#include <opencad2d/ui/DocumentFile.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 
-#include <opencad2d/io/dxf/DxfFactory.hpp>
-#include <opencad2d/io/native/NativeSerializer.hpp>
+#include <microcad/io/dxf/DxfFactory.hpp>
+#include <microcad/io/native/NativeSerializer.hpp>
 
 #include <QDir>
 
@@ -10,7 +10,7 @@
 #include <string>
 #include <utility>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -125,4 +125,4 @@ std::filesystem::path toPath(const QString& path) {
     return std::filesystem::path{path.toStdU16String()};
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

@@ -1,8 +1,8 @@
-#include <opencad2d/core/geometry/RegionFinder.hpp>
+#include <microcad/core/geometry/RegionFinder.hpp>
 
-#include <opencad2d/core/geometry/Hatch.hpp>
-#include <opencad2d/core/geometry/Intersections.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Hatch.hpp>
+#include <microcad/core/geometry/Intersections.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@
 #include <unordered_map>
 #include <utility>
 
-namespace opencad2d::core::geometry {
+namespace microcad::core::geometry {
 
 namespace {
 
@@ -389,4 +389,4 @@ std::vector<Polyline> RegionFinder::outlines() const {
     return out;
 }
 
-} // namespace opencad2d::core::geometry
+} // namespace microcad::core::geometry

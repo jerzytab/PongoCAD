@@ -1,7 +1,7 @@
-#include <opencad2d/io/native/NativeSerializer.hpp>
+#include <microcad/io/native/NativeSerializer.hpp>
 
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <QByteArray>
 #include <QFile>
@@ -24,7 +24,7 @@
 #include <variant>
 #include <vector>
 
-namespace opencad2d::io::native {
+namespace microcad::io::native {
 
 namespace {
 
@@ -1308,4 +1308,4 @@ std::expected<model::Document, NativeError> loadFile(const std::filesystem::path
     return deserialize(std::string_view{content.constData(), static_cast<std::size_t>(content.size())});
 }
 
-} // namespace opencad2d::io::native
+} // namespace microcad::io::native

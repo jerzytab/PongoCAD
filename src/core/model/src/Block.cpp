@@ -1,6 +1,6 @@
-#include <opencad2d/core/model/Block.hpp>
+#include <microcad/core/model/Block.hpp>
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 
 #include "Names.hpp"
 
-namespace opencad2d::core::model {
+namespace microcad::core::model {
 
 namespace {
 
@@ -332,4 +332,4 @@ double Insert::distanceToPoint(const geometry::Vec2& point) const noexcept {
     return std::isfinite(distance) ? distance : position.distanceTo(point);
 }
 
-} // namespace opencad2d::core::model
+} // namespace microcad::core::model

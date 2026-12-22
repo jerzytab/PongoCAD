@@ -1,8 +1,8 @@
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Hatch.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
-#include <opencad2d/ui/HatchDialog.hpp>
-#include <opencad2d/ui/MainWindow.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Hatch.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/HatchDialog.hpp>
+#include <microcad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,16 +17,16 @@
 
 #include <vector>
 
-namespace geo = opencad2d::core::geometry;
-namespace model = opencad2d::core::model;
-using opencad2d::tools::ToolKind;
+namespace geo = microcad::core::geometry;
+namespace model = microcad::core::model;
+using microcad::tools::ToolKind;
 
 namespace {
 
 struct View {
     model::Document doc;
-    opencad2d::core::commands::UndoStack undo;
-    opencad2d::ui::CanvasWidget canvas;
+    microcad::core::commands::UndoStack undo;
+    microcad::ui::CanvasWidget canvas;
 
     View() {
         canvas.setDocumentAndUndoStack(&doc, &undo);
@@ -56,15 +56,15 @@ struct View {
 } // namespace
 
 TEST_CASE("Hatch command and dialog", "[ui][hatch]") {
-    const opencad2d::ui::MainWindow window;
+    const microcad::ui::MainWindow window;
     CHECK(window.isCommandAvailable(QStringLiteral("KRESKUJ")));
     CHECK(window.isCommandAvailable(QStringLiteral("H")));
     CHECK_FALSE(window.isCommandAvailable(QStringLiteral("GRADIENT")));
 
-    opencad2d::tools::ToolSettings settings;
+    microcad::tools::ToolSettings settings;
     settings.hatchPattern = "ANSI37";
     settings.offsetDistance = 7.0;
-    opencad2d::ui::HatchDialog dialog{settings};
+    microcad::ui::HatchDialog dialog{settings};
     CHECK(dialog.settings().hatchPattern == "ANSI37");
     dialog.findChild<QListWidget*>()->setCurrentRow(0);
     dialog.findChild<QDoubleSpinBox*>(QStringLiteral("hatchScale"))->setValue(2.5);

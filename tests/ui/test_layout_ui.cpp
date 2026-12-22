@@ -1,10 +1,10 @@
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
-#include <opencad2d/ui/MainWindow.hpp>
-#include <opencad2d/ui/PageSetupDialog.hpp>
-#include <opencad2d/ui/Plot.hpp>
-#include <opencad2d/ui/PlotDialog.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/PageSetupDialog.hpp>
+#include <microcad/ui/Plot.hpp>
+#include <microcad/ui/PlotDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -27,10 +27,10 @@
 
 #include <variant>
 
-namespace geo = opencad2d::core::geometry;
-namespace model = opencad2d::core::model;
-namespace commands = opencad2d::core::commands;
-using namespace opencad2d::ui;
+namespace geo = microcad::core::geometry;
+namespace model = microcad::core::model;
+namespace commands = microcad::core::commands;
+using namespace microcad::ui;
 
 namespace {
 

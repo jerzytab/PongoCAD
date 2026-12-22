@@ -1,4 +1,4 @@
-add_executable(opencad2d_tests
+add_executable(microcad_tests
     core/test_geometry_smoke.cpp
     core/geometry/test_ellipse_text.cpp
     core/geometry/test_dashes.cpp
@@ -31,28 +31,29 @@ add_executable(opencad2d_tests
     tools/test_entity_properties.cpp
 )
 
-target_link_libraries(opencad2d_tests
+target_link_libraries(microcad_tests
     PRIVATE
-        OpenCAD2D::core_geometry
-        OpenCAD2D::core_model
-        OpenCAD2D::core_commands
-        OpenCAD2D::core_index
-        OpenCAD2D::core_snap
-        OpenCAD2D::tools
+        MicroCAD::core_geometry
+        MicroCAD::core_model
+        MicroCAD::core_commands
+        MicroCAD::core_index
+        MicroCAD::core_snap
+        MicroCAD::tools
         Catch2::Catch2WithMain
-        opencad2d_warnings
-        opencad2d_sanitizers
+        microcad_warnings
+        microcad_sanitizers
 )
 
-catch_discover_tests(opencad2d_tests)
+catch_discover_tests(microcad_tests)
 
 # UI tests: Qt Core only, no QApplication. Built when the GUI is built.
-if(TARGET OpenCAD2D::ui)
-    add_executable(opencad2d_ui_tests
+if(TARGET MicroCAD::ui)
+    add_executable(microcad_ui_tests
         ui/main.cpp
         ui/test_canvas_render.cpp
         ui/test_dimension_style.cpp
         ui/test_text_style.cpp
+        ui/test_about.cpp
         ui/test_block_ui.cpp
         ui/test_layout_ui.cpp
         ui/test_hatch_ui.cpp
@@ -61,87 +62,87 @@ if(TARGET OpenCAD2D::ui)
         ui/test_properties_panel.cpp
         ui/test_viewport.cpp
     )
-    target_link_libraries(opencad2d_ui_tests
+    target_link_libraries(microcad_ui_tests
         PRIVATE
-            OpenCAD2D::ui
+            MicroCAD::ui
             Catch2::Catch2
-            opencad2d_warnings
-            opencad2d_sanitizers
+            microcad_warnings
+            microcad_sanitizers
     )
     # Next to the app so the Qt DLLs it deploys are found on Windows.
-    set_target_properties(opencad2d_ui_tests PROPERTIES
+    set_target_properties(microcad_ui_tests PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
-    if(TARGET opencad2d_app)
-        add_dependencies(opencad2d_ui_tests opencad2d_app)
+    if(TARGET microcad_app)
+        add_dependencies(microcad_ui_tests microcad_app)
     endif()
-    catch_discover_tests(opencad2d_ui_tests DISCOVERY_MODE PRE_TEST)
+    catch_discover_tests(microcad_ui_tests DISCOVERY_MODE PRE_TEST)
 
     # Rendering benchmarks; run manually from a Release build.
-    add_executable(opencad2d_ui_benchmarks
+    add_executable(microcad_ui_benchmarks
         benchmarks/bench_render.cpp
     )
-    target_link_libraries(opencad2d_ui_benchmarks
+    target_link_libraries(microcad_ui_benchmarks
         PRIVATE
-            OpenCAD2D::ui
+            MicroCAD::ui
             Catch2::Catch2
-            opencad2d_warnings
+            microcad_warnings
     )
-    set_target_properties(opencad2d_ui_benchmarks PROPERTIES
+    set_target_properties(microcad_ui_benchmarks PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
-    if(TARGET opencad2d_app)
-        add_dependencies(opencad2d_ui_benchmarks opencad2d_app)
+    if(TARGET microcad_app)
+        add_dependencies(microcad_ui_benchmarks microcad_app)
     endif()
 endif()
 
 # Performance benchmarks: built with the tests, run manually (not part of CTest).
-add_executable(opencad2d_benchmarks
+add_executable(microcad_benchmarks
     benchmarks/bench_core.cpp
 )
 
-target_link_libraries(opencad2d_benchmarks
+target_link_libraries(microcad_benchmarks
     PRIVATE
-        OpenCAD2D::core_geometry
-        OpenCAD2D::core_model
-        OpenCAD2D::core_commands
-        OpenCAD2D::core_snap
+        MicroCAD::core_geometry
+        MicroCAD::core_model
+        MicroCAD::core_commands
+        MicroCAD::core_snap
         Catch2::Catch2WithMain
-        opencad2d_warnings
+        microcad_warnings
 )
 
 # Developer tool: UI screenshots for visual review (not a test).
-if(TARGET OpenCAD2D::ui)
-    add_executable(opencad2d_ui_snapshot snapshot/ui_snapshot.cpp)
-    target_link_libraries(opencad2d_ui_snapshot PRIVATE OpenCAD2D::ui opencad2d_warnings)
-    set_target_properties(opencad2d_ui_snapshot PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
-    if(TARGET opencad2d_app)
-        add_dependencies(opencad2d_ui_snapshot opencad2d_app)
+if(TARGET MicroCAD::ui)
+    add_executable(microcad_ui_snapshot snapshot/ui_snapshot.cpp)
+    target_link_libraries(microcad_ui_snapshot PRIVATE MicroCAD::ui microcad_warnings)
+    set_target_properties(microcad_ui_snapshot PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+    if(TARGET microcad_app)
+        add_dependencies(microcad_ui_snapshot microcad_app)
     endif()
 endif()
 
 # File format tests (native JSON and DXF). Built with the GUI because the io
 # modules use Qt Core.
-if(TARGET OpenCAD2D::io_native)
-    add_executable(opencad2d_io_tests
+if(TARGET MicroCAD::io_native)
+    add_executable(microcad_io_tests
         io/native/test_native_serializer.cpp
         io/dxf/test_aci_colors.cpp
         io/dxf/test_dxf.cpp
         io/dxf/test_dxf_text.cpp
     )
-    target_link_libraries(opencad2d_io_tests
+    target_link_libraries(microcad_io_tests
         PRIVATE
-            OpenCAD2D::io_native
-            OpenCAD2D::io_dxf
+            MicroCAD::io_native
+            MicroCAD::io_dxf
             Catch2::Catch2WithMain
-            opencad2d_warnings
-            opencad2d_sanitizers
+            microcad_warnings
+            microcad_sanitizers
     )
-    set_target_properties(opencad2d_io_tests PROPERTIES
+    set_target_properties(microcad_io_tests PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
-    if(TARGET opencad2d_app)
-        add_dependencies(opencad2d_io_tests opencad2d_app)
+    if(TARGET microcad_app)
+        add_dependencies(microcad_io_tests microcad_app)
     endif()
-    catch_discover_tests(opencad2d_io_tests DISCOVERY_MODE PRE_TEST)
+    catch_discover_tests(microcad_io_tests DISCOVERY_MODE PRE_TEST)
 endif()

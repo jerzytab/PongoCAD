@@ -1,6 +1,6 @@
-#include <opencad2d/ui/PlotDialog.hpp>
+#include <microcad/ui/PlotDialog.hpp>
 
-#include <opencad2d/ui/PageSetupDialog.hpp>
+#include <microcad/ui/PageSetupDialog.hpp>
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -16,7 +16,7 @@
 
 #include <algorithm>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 PlotDialog::PlotDialog(
     const core::model::Document& document, const core::model::Layout& sheet, bool ofModel, bool toPdf, QWidget* parent
@@ -138,4 +138,4 @@ void PlotDialog::refresh() {
     preview_->setPixmap(picture);
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

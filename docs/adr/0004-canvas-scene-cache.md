@@ -10,7 +10,7 @@
 - pióro obiektów miało 1,35 px, co w Qt oznacza wolną ścieżkę pełnego strokera,
 - łuki dzielono na 16–144 odcinki niezależnie od ich rozmiaru na ekranie.
 
-Przy 50 tys. obiektów (Release, 1600×900, `opencad2d_ui_benchmarks`) jedna klatka trwała 374 ms. Przy zaznaczeniu wszystkiego trwała 1,6 s.
+Przy 50 tys. obiektów (Release, 1600×900, `microcad_ui_benchmarks`) jedna klatka trwała 374 ms. Przy zaznaczeniu wszystkiego trwała 1,6 s.
 
 ## Decyzja
 

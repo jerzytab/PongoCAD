@@ -1,9 +1,9 @@
 // CanvasWidget overlays: viewport header, UCS icon, ViewCube, paper space,
 // crosshair and dynamic input.
 
-#include <opencad2d/ui/CadIcons.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
-#include <opencad2d/ui/Theme.hpp>
+#include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QContextMenuEvent>
 #include <QCursor>
@@ -25,7 +25,7 @@
 #include <string>
 #include <string_view>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 void CanvasWidget::drawViewportHeader(QPainter& painter) const {
     painter.save();
@@ -458,4 +458,4 @@ void CanvasWidget::drawDynamicInput(QPainter& painter) {
     painter.restore();
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

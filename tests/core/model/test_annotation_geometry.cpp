@@ -2,19 +2,19 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/core/model/EditGeometry.hpp>
-#include <opencad2d/core/snap/SnapEngine.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
+#include <microcad/core/snap/SnapEngine.hpp>
 
 #include <vector>
 
 namespace {
 
-using namespace opencad2d::core::geometry;
-using namespace opencad2d::core::model;
-using opencad2d::core::snap::SnapEngine;
-using opencad2d::core::snap::SnapType;
+using namespace microcad::core::geometry;
+using namespace microcad::core::model;
+using microcad::core::snap::SnapEngine;
+using microcad::core::snap::SnapType;
 
 const Ellipse kEllipse{Vec2{10.0, 0.0}, Vec2{5.0, 0.0}, 0.6, Angle{}, Angle{}};
 

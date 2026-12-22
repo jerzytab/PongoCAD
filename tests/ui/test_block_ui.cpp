@@ -1,9 +1,9 @@
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Block.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
-#include <opencad2d/ui/InsertBlockDialog.hpp>
-#include <opencad2d/ui/MainWindow.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Block.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/InsertBlockDialog.hpp>
+#include <microcad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,16 +21,16 @@
 #include <array>
 #include <vector>
 
-namespace geo = opencad2d::core::geometry;
-namespace model = opencad2d::core::model;
-using opencad2d::tools::ToolKind;
+namespace geo = microcad::core::geometry;
+namespace model = microcad::core::model;
+using microcad::tools::ToolKind;
 
 namespace {
 
 struct View {
     model::Document doc;
-    opencad2d::core::commands::UndoStack undo;
-    opencad2d::ui::CanvasWidget canvas;
+    microcad::core::commands::UndoStack undo;
+    microcad::ui::CanvasWidget canvas;
 
     View() {
         canvas.setDocumentAndUndoStack(&doc, &undo);
@@ -60,16 +60,16 @@ struct View {
 } // namespace
 
 TEST_CASE("Block commands and the insert dialog", "[ui][block]") {
-    const opencad2d::ui::MainWindow window;
+    const microcad::ui::MainWindow window;
     CHECK(window.isCommandAvailable(QStringLiteral("BLOK")));
     CHECK(window.isCommandAvailable(QStringLiteral("I")));
 
     const std::array blocks{model::makeBlock("Zawór", {}, {}), model::makeBlock("*U1", {}, {}), model::makeBlock("Drzwi", {}, {})};
-    opencad2d::tools::ToolSettings settings;
+    microcad::tools::ToolSettings settings;
     settings.insertBlock = "Zawór";
     settings.offsetDistance = 7.0;
     const auto preview = [](const model::BlockPtr&, const QSize& size) { return QPixmap{size}; };
-    opencad2d::ui::InsertBlockDialog dialog{blocks, settings, preview};
+    microcad::ui::InsertBlockDialog dialog{blocks, settings, preview};
     auto* list = dialog.findChild<QListWidget*>();
     CHECK(list->count() == 2);
     CHECK(dialog.settings().insertBlock == "Zawór");

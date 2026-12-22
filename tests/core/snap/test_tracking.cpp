@@ -1,8 +1,8 @@
-#include <opencad2d/core/snap/Tracking.hpp>
+#include <microcad/core/snap/Tracking.hpp>
 
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Document.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Document.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,9 +10,9 @@
 
 namespace {
 
-namespace geo = opencad2d::core::geometry;
-namespace model = opencad2d::core::model;
-using namespace opencad2d::core::snap;
+namespace geo = microcad::core::geometry;
+namespace model = microcad::core::model;
+using namespace microcad::core::snap;
 using geo::Vec2;
 
 bool near(const Vec2& a, const Vec2& b) {

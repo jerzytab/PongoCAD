@@ -1,11 +1,11 @@
-#include <opencad2d/io/dxf/AciColors.hpp>
+#include <microcad/io/dxf/AciColors.hpp>
 
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
 
-namespace opencad2d::io::dxf {
+namespace microcad::io::dxf {
 
 namespace {
 
@@ -100,4 +100,4 @@ bool isAciColor(const ColorRgb& color) noexcept {
     return aciToRgb(nearestAci(rgb)) == rgb;
 }
 
-} // namespace opencad2d::io::dxf
+} // namespace microcad::io::dxf

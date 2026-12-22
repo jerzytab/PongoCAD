@@ -1,8 +1,8 @@
-#include <opencad2d/ui/EntityPainter.hpp>
+#include <microcad/ui/EntityPainter.hpp>
 
-#include <opencad2d/core/geometry/Dashes.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Block.hpp>
+#include <microcad/core/geometry/Dashes.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Block.hpp>
 
 #include <QLineF>
 #include <QList>
@@ -18,7 +18,7 @@
 #include <utility>
 #include <variant>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 EntityPainter::EntityPainter(
     const core::model::Document& document, const Viewport& view, GlyphPainter& glyphs, const DrawStyle& style
@@ -476,4 +476,4 @@ void EntityPainter::drawSpace(QPainter& painter, core::model::SpaceId space) con
     }
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

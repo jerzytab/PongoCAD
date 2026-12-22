@@ -3,7 +3,7 @@
 // Lists of linetypes and lineweights with a drawn sample, shared by the
 // toolbar, the palette and the dialogs. Internal to the ui module.
 
-#include <opencad2d/core/model/Document.hpp>
+#include <microcad/core/model/Document.hpp>
 
 #include <QIcon>
 #include <QString>
@@ -14,7 +14,7 @@ class QComboBox;
 class QMenu;
 class QSize;
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 [[nodiscard]] QIcon linetypeIcon(const core::model::Linetype& linetype);
 [[nodiscard]] QIcon lineweightIcon(core::model::Lineweight weight);
@@ -39,4 +39,4 @@ void addLinetypeActions(
 );
 void addLineweightActions(QMenu& menu, const std::function<void(core::model::Lineweight)>& chosen);
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

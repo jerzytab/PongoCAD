@@ -3,8 +3,8 @@
 
 #include "BuiltinTools.hpp"
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace opencad2d::tools::detail {
+namespace microcad::tools::detail {
 
 namespace {
 
@@ -460,4 +460,4 @@ std::unique_ptr<Tool> makeModifyTool(ToolKind kind) {
     }
 }
 
-} // namespace opencad2d::tools::detail
+} // namespace microcad::tools::detail

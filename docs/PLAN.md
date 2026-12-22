@@ -1,4 +1,4 @@
-# Plan projektu: OpenCAD2D
+# Plan projektu: MicroCAD
 
 Desktopowy edytor CAD 2D w C++23 i Qt 6 z obsługą DXF.
 Specyfikacja, architektura i roadmapa implementacji (wersja 1.0).
@@ -12,7 +12,7 @@ Specyfikacja, architektura i roadmapa implementacji (wersja 1.0).
 | DXF | libdxfrw (przez adapter) |
 | Licencja | GPL-3.0-or-later |
 | Charakter | Projekt osobisty (nauka i portfolio) |
-| Nazwa robocza | OpenCAD2D |
+| Nazwa robocza | MicroCAD |
 
 ## 1. Cel i założenia
 - **Cel**: desktopowy program do rysunku technicznego 2D, inspirowany pracą w AutoCAD: rysowanie i edycja obiektów, warstwy, precyzyjne wskazywanie punktów (snapy), linia poleceń oraz import i eksport DXF.

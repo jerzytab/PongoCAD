@@ -1,8 +1,8 @@
-#include <opencad2d/core/commands/Command.hpp>
+#include <microcad/core/commands/Command.hpp>
 
 #include <utility>
 
-namespace opencad2d::core::commands {
+namespace microcad::core::commands {
 
 namespace {
 
@@ -436,4 +436,4 @@ void UndoStack::clear() noexcept {
     currentIndex_ = 0;
 }
 
-} // namespace opencad2d::core::commands
+} // namespace microcad::core::commands

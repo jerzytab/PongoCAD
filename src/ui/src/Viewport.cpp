@@ -1,10 +1,10 @@
-#include <opencad2d/ui/Viewport.hpp>
+#include <microcad/ui/Viewport.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -169,4 +169,4 @@ double Viewport::gridMinorStep(double minPixels) const noexcept {
     return kBaseMinorWorld * std::pow(5.0, exponent);
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

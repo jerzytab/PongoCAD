@@ -1,8 +1,8 @@
-#include <opencad2d/ui/CadIcons.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
-#include <opencad2d/ui/Theme.hpp>
-#include <opencad2d/tools/CommandCatalog.hpp>
-#include <opencad2d/tools/ToolInput.hpp>
+#include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/Theme.hpp>
+#include <microcad/tools/CommandCatalog.hpp>
+#include <microcad/tools/ToolInput.hpp>
 
 #include <QContextMenuEvent>
 #include <QCursor>
@@ -27,7 +27,7 @@
 #include <string_view>
 #include <utility>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -1452,9 +1452,9 @@ void CanvasWidget::leaveEvent(QEvent* event) {
     QWidget::leaveEvent(event);
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 void CanvasWidget::setSelection(std::span<const core::model::EntityId> ids) {
     selection_.clear();
@@ -1470,11 +1470,11 @@ void CanvasWidget::setSelection(std::span<const core::model::EntityId> ids) {
     update();
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui
 
 // --- Object snap tracking and Extension (stage 6) ---------------------------
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 bool CanvasWidget::isObjectTrackingEnabled() const noexcept {
     return objectTrackingEnabled_;
@@ -1536,4 +1536,4 @@ void CanvasWidget::updateTracking(const core::geometry::Vec2& rawWorld, double a
     trackingHit_ = core::snap::findTracking(trackingPoints_.points(), rawWorld, apertureWorld, options);
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

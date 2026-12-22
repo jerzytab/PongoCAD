@@ -1,7 +1,7 @@
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Text.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Document.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Text.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Document.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,13 +10,13 @@
 #include <string>
 #include <variant>
 
-namespace geo = opencad2d::core::geometry;
-namespace commands = opencad2d::core::commands;
+namespace geo = microcad::core::geometry;
+namespace commands = microcad::core::commands;
 using geo::Angle;
 using geo::isClose;
 using geo::Text;
 using geo::TextStyle;
-using opencad2d::core::model::Document;
+using microcad::core::model::Document;
 
 namespace {
 

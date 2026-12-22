@@ -1,7 +1,7 @@
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/ui/DimensionStyleDialog.hpp>
-#include <opencad2d/ui/MainWindow.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/ui/DimensionStyleDialog.hpp>
+#include <microcad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -9,12 +9,12 @@
 #include <QDoubleSpinBox>
 #include <QString>
 
-using opencad2d::core::geometry::isClose;
-using opencad2d::core::model::Document;
-using opencad2d::ui::DimensionStyleDialog;
+using microcad::core::geometry::isClose;
+using microcad::core::model::Document;
+using microcad::ui::DimensionStyleDialog;
 
 TEST_CASE("Dimension commands are available", "[ui][dimension]") {
-    const opencad2d::ui::MainWindow window;
+    const microcad::ui::MainWindow window;
     for (const char* name : {"WYMIAR", "WYMLIN", "WYMNORM", "DIMRADIUS", "DDI", "WYMKĄT", "WYMBAZA", "WYMSZEREG", "STYLWYM"}) {
         INFO(name);
         CHECK(window.isCommandAvailable(QString::fromUtf8(name)));
@@ -44,6 +44,6 @@ TEST_CASE("Style dialog adds a copy and makes it current", "[ui][dimension]") {
     const auto table = dialog.styles();
     REQUIRE(table.styles.size() == 2);
     CHECK(table.current == 1);
-    CHECK(table.styles[1].arrow == opencad2d::core::geometry::DimensionArrow::Oblique);
-    CHECK(table.styles[0].arrow == opencad2d::core::geometry::DimensionArrow::ClosedFilled);
+    CHECK(table.styles[1].arrow == microcad::core::geometry::DimensionArrow::Oblique);
+    CHECK(table.styles[0].arrow == microcad::core::geometry::DimensionArrow::ClosedFilled);
 }

@@ -1,8 +1,8 @@
-#include <opencad2d/ui/Plot.hpp>
+#include <microcad/ui/Plot.hpp>
 
-#include <opencad2d/ui/EntityPainter.hpp>
-#include <opencad2d/ui/GlyphPainter.hpp>
-#include <opencad2d/ui/Viewport.hpp>
+#include <microcad/ui/EntityPainter.hpp>
+#include <microcad/ui/GlyphPainter.hpp>
+#include <microcad/ui/Viewport.hpp>
 
 #include <QFileInfo>
 #include <QMarginsF>
@@ -15,7 +15,7 @@
 
 #include <algorithm>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace {
 
@@ -143,4 +143,4 @@ std::expected<void, QString> printPage(
     return {};
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

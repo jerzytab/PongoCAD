@@ -1,11 +1,11 @@
 // Layout tabs, page setup and printing.
 
-#include <opencad2d/ui/CanvasWidget.hpp>
-#include <opencad2d/ui/CommandLineDock.hpp>
-#include <opencad2d/ui/MainWindow.hpp>
-#include <opencad2d/ui/PageSetupDialog.hpp>
-#include <opencad2d/ui/Plot.hpp>
-#include <opencad2d/ui/PlotDialog.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/CommandLineDock.hpp>
+#include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/PageSetupDialog.hpp>
+#include <microcad/ui/Plot.hpp>
+#include <microcad/ui/PlotDialog.hpp>
 
 #include "MainWindowShared.hpp"
 
@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 void MainWindow::registerLayoutCommands() {
     const auto on = [this](std::string_view name, std::function<void()> handler) {
@@ -219,4 +219,4 @@ void MainWindow::plot(bool toPdf) {
     appendHistory(message);
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

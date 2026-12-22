@@ -2,6 +2,10 @@
 # built from its sources: its own CMakeLists needs CMake < 4 and forces -Werror.
 # Only DxfAdapter.cpp includes it (see CLAUDE.md: DXF behind IDxfReader/IDxfWriter).
 include(FetchContent)
+# The source package carries it along.
+if(EXISTS "${PROJECT_SOURCE_DIR}/third_party/libdxfrw/src/libdxfrw.cpp")
+    set(FETCHCONTENT_SOURCE_DIR_LIBDXFRW "${PROJECT_SOURCE_DIR}/third_party/libdxfrw")
+endif()
 FetchContent_Declare(
     libdxfrw
     GIT_REPOSITORY https://github.com/LibreCAD/libdxfrw.git
@@ -9,8 +13,9 @@ FetchContent_Declare(
     SOURCE_SUBDIR do-not-add-subdirectory
 )
 FetchContent_MakeAvailable(libdxfrw)
+set(MICROCAD_LIBDXFRW_SOURCE_DIR "${libdxfrw_SOURCE_DIR}" CACHE INTERNAL "for the source package")
 
-add_library(opencad2d_libdxfrw STATIC
+add_library(microcad_libdxfrw STATIC
     ${libdxfrw_SOURCE_DIR}/src/intern/drw_dbg.cpp
     ${libdxfrw_SOURCE_DIR}/src/intern/drw_textcodec.cpp
     ${libdxfrw_SOURCE_DIR}/src/intern/dwgbuffer.cpp
@@ -32,32 +37,32 @@ add_library(opencad2d_libdxfrw STATIC
     ${libdxfrw_SOURCE_DIR}/src/libdwgr.cpp
     ${libdxfrw_SOURCE_DIR}/src/libdxfrw.cpp
 )
-set_target_properties(opencad2d_libdxfrw PROPERTIES
+set_target_properties(microcad_libdxfrw PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
 )
 # Third-party code: our warning policy does not apply to it.
-target_compile_options(opencad2d_libdxfrw PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-w> $<$<CXX_COMPILER_ID:MSVC>:/w>)
-target_include_directories(opencad2d_libdxfrw SYSTEM PUBLIC ${libdxfrw_SOURCE_DIR}/src)
+target_compile_options(microcad_libdxfrw PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-w> $<$<CXX_COMPILER_ID:MSVC>:/w>)
+target_include_directories(microcad_libdxfrw SYSTEM PUBLIC ${libdxfrw_SOURCE_DIR}/src)
 
-add_library(opencad2d_io_dxf STATIC
+add_library(microcad_io_dxf STATIC
     src/AciColors.cpp
     src/DxfAdapter.cpp
     src/DxfText.cpp
 )
-add_library(OpenCAD2D::io_dxf ALIAS opencad2d_io_dxf)
+add_library(MicroCAD::io_dxf ALIAS microcad_io_dxf)
 
-target_include_directories(opencad2d_io_dxf
+target_include_directories(microcad_io_dxf
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(opencad2d_io_dxf
+target_link_libraries(microcad_io_dxf
     PUBLIC
-        OpenCAD2D::core_model
+        MicroCAD::core_model
     PRIVATE
-        opencad2d_libdxfrw
-        opencad2d_warnings
-        opencad2d_sanitizers
+        microcad_libdxfrw
+        microcad_warnings
+        microcad_sanitizers
 )

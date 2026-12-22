@@ -1,4 +1,4 @@
-#include <opencad2d/ui/HatchDialog.hpp>
+#include <microcad/ui/HatchDialog.hpp>
 
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -10,7 +10,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 namespace geo = core::geometry;
 
@@ -111,4 +111,4 @@ tools::ToolSettings HatchDialog::settings() const {
     return result;
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

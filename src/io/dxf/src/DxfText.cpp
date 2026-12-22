@@ -1,4 +1,4 @@
-#include <opencad2d/io/dxf/DxfText.hpp>
+#include <microcad/io/dxf/DxfText.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -7,7 +7,7 @@
 #include <format>
 #include <optional>
 
-namespace opencad2d::io::dxf {
+namespace microcad::io::dxf {
 
 namespace {
 
@@ -232,4 +232,4 @@ std::string mtextFromShape(const MTextShape& shape) {
     return out;
 }
 
-} // namespace opencad2d::io::dxf
+} // namespace microcad::io::dxf

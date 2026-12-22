@@ -1,18 +1,18 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Angle.hpp>
-#include <opencad2d/core/geometry/BoundingBox.hpp>
-#include <opencad2d/core/geometry/Intersections.hpp>
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/geometry/Vec2.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/core/snap/SnapEngine.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Angle.hpp>
+#include <microcad/core/geometry/BoundingBox.hpp>
+#include <microcad/core/geometry/Intersections.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/core/snap/SnapEngine.hpp>
 
 namespace {
 
-class RenameDocumentCommand final : public opencad2d::core::commands::Command {
+class RenameDocumentCommand final : public microcad::core::commands::Command {
 public:
     explicit RenameDocumentCommand(std::string newName)
         : newName_{std::move(newName)} {}
@@ -21,12 +21,12 @@ public:
         return "Rename Document";
     }
 
-    void execute(opencad2d::core::model::Document& document) override {
+    void execute(microcad::core::model::Document& document) override {
         previousName_ = document.name();
         document.setName(newName_);
     }
 
-    void undo(opencad2d::core::model::Document& document) override {
+    void undo(microcad::core::model::Document& document) override {
         document.setName(previousName_);
     }
 
@@ -38,8 +38,8 @@ private:
 } // namespace
 
 TEST_CASE("Tolerance isClose compares floating point numbers within EPS", "[core][geometry]") {
-    using opencad2d::core::geometry::isClose;
-    using opencad2d::core::geometry::isZero;
+    using microcad::core::geometry::isClose;
+    using microcad::core::geometry::isZero;
 
     CHECK(isClose(1.0, 1.0 + 1e-10));
     CHECK_FALSE(isClose(1.0, 1.0 + 1e-6));
@@ -47,9 +47,9 @@ TEST_CASE("Tolerance isClose compares floating point numbers within EPS", "[core
 }
 
 TEST_CASE("Angle normalization and CCW sweep checks", "[core][geometry]") {
-    using opencad2d::core::geometry::Angle;
-    using opencad2d::core::geometry::isAngleOnCcwSweep;
-    using opencad2d::core::geometry::isClose;
+    using microcad::core::geometry::Angle;
+    using microcad::core::geometry::isAngleOnCcwSweep;
+    using microcad::core::geometry::isClose;
 
     const auto a = Angle::fromDegrees(450.0).normalizedTwoPi();
     CHECK(isClose(a.degrees(), 90.0));
@@ -69,10 +69,10 @@ TEST_CASE("Angle normalization and CCW sweep checks", "[core][geometry]") {
 }
 
 TEST_CASE("Vec2 computes vector operations, rotation, and distance", "[core][geometry]") {
-    using opencad2d::core::geometry::Angle;
-    using opencad2d::core::geometry::areClose;
-    using opencad2d::core::geometry::isClose;
-    using opencad2d::core::geometry::Vec2;
+    using microcad::core::geometry::Angle;
+    using microcad::core::geometry::areClose;
+    using microcad::core::geometry::isClose;
+    using microcad::core::geometry::Vec2;
 
     constexpr Vec2 a{3.0, 4.0};
     constexpr Vec2 b{1.0, -2.0};
@@ -90,8 +90,8 @@ TEST_CASE("Vec2 computes vector operations, rotation, and distance", "[core][geo
 }
 
 TEST_CASE("BoundingBox containment and intersection", "[core][geometry]") {
-    using opencad2d::core::geometry::BoundingBox;
-    using opencad2d::core::geometry::Vec2;
+    using microcad::core::geometry::BoundingBox;
+    using microcad::core::geometry::Vec2;
 
     const auto boxA = BoundingBox::fromTwoPoints(Vec2{10.0, 20.0}, Vec2{0.0, 0.0});
     CHECK(boxA.isValid());
@@ -104,15 +104,15 @@ TEST_CASE("BoundingBox containment and intersection", "[core][geometry]") {
 }
 
 TEST_CASE("LineSegment, Circle, Arc, and Polyline geometry queries", "[core][geometry]") {
-    using opencad2d::core::geometry::Angle;
-    using opencad2d::core::geometry::Arc;
-    using opencad2d::core::geometry::areClose;
-    using opencad2d::core::geometry::bulgeToArc;
-    using opencad2d::core::geometry::Circle;
-    using opencad2d::core::geometry::isClose;
-    using opencad2d::core::geometry::LineSegment;
-    using opencad2d::core::geometry::Polyline;
-    using opencad2d::core::geometry::Vec2;
+    using microcad::core::geometry::Angle;
+    using microcad::core::geometry::Arc;
+    using microcad::core::geometry::areClose;
+    using microcad::core::geometry::bulgeToArc;
+    using microcad::core::geometry::Circle;
+    using microcad::core::geometry::isClose;
+    using microcad::core::geometry::LineSegment;
+    using microcad::core::geometry::Polyline;
+    using microcad::core::geometry::Vec2;
 
     const LineSegment seg{Vec2{0.0, 0.0}, Vec2{10.0, 0.0}};
     CHECK(areClose(seg.midpoint(), Vec2{5.0, 0.0}));
@@ -152,16 +152,16 @@ TEST_CASE("LineSegment, Circle, Arc, and Polyline geometry queries", "[core][geo
 }
 
 TEST_CASE("2D Intersections: Line-Line, Segment-Circle, Circle-Circle, Arc-Arc", "[core][geometry]") {
-    using opencad2d::core::geometry::Angle;
-    using opencad2d::core::geometry::Arc;
-    using opencad2d::core::geometry::areClose;
-    using opencad2d::core::geometry::Circle;
-    using opencad2d::core::geometry::intersectCircleCircle;
-    using opencad2d::core::geometry::intersectSegmentArc;
-    using opencad2d::core::geometry::intersectSegmentCircle;
-    using opencad2d::core::geometry::intersectSegments;
-    using opencad2d::core::geometry::LineSegment;
-    using opencad2d::core::geometry::Vec2;
+    using microcad::core::geometry::Angle;
+    using microcad::core::geometry::Arc;
+    using microcad::core::geometry::areClose;
+    using microcad::core::geometry::Circle;
+    using microcad::core::geometry::intersectCircleCircle;
+    using microcad::core::geometry::intersectSegmentArc;
+    using microcad::core::geometry::intersectSegmentCircle;
+    using microcad::core::geometry::intersectSegments;
+    using microcad::core::geometry::LineSegment;
+    using microcad::core::geometry::Vec2;
 
     // 1. Segment-Segment intersection
     const LineSegment s1{Vec2{0.0, 0.0}, Vec2{10.0, 10.0}};
@@ -194,8 +194,8 @@ TEST_CASE("2D Intersections: Line-Line, Segment-Circle, Circle-Circle, Arc-Arc",
 }
 
 TEST_CASE("UndoStack executes command and restores initial state on undo", "[core][commands]") {
-    opencad2d::core::model::Document doc;
-    opencad2d::core::commands::UndoStack undoStack;
+    microcad::core::model::Document doc;
+    microcad::core::commands::UndoStack undoStack;
 
     REQUIRE(doc.name() == "Rysunek1");
     REQUIRE_FALSE(undoStack.canUndo());
@@ -215,14 +215,14 @@ TEST_CASE("UndoStack executes command and restores initial state on undo", "[cor
 }
 
 TEST_CASE("Document entities and AddEntityCommand / RemoveEntitiesCommand undo-redo", "[core][model][commands]") {
-    using opencad2d::core::commands::AddEntityCommand;
-    using opencad2d::core::commands::RemoveEntitiesCommand;
-    using opencad2d::core::commands::UndoStack;
-    using opencad2d::core::geometry::Circle;
-    using opencad2d::core::geometry::isClose;
-    using opencad2d::core::geometry::LineSegment;
-    using opencad2d::core::geometry::Vec2;
-    using opencad2d::core::model::Document;
+    using microcad::core::commands::AddEntityCommand;
+    using microcad::core::commands::RemoveEntitiesCommand;
+    using microcad::core::commands::UndoStack;
+    using microcad::core::geometry::Circle;
+    using microcad::core::geometry::isClose;
+    using microcad::core::geometry::LineSegment;
+    using microcad::core::geometry::Vec2;
+    using microcad::core::model::Document;
 
     Document doc;
     UndoStack stack;
@@ -264,31 +264,31 @@ TEST_CASE("Document entities and AddEntityCommand / RemoveEntitiesCommand undo-r
 }
 
 TEST_CASE("Stage 4: Transformations, Grips, Window/Crossing selection and Modify/Explode commands", "[core][model][commands]") {
-    using opencad2d::core::commands::AddEntitiesCommand;
-    using opencad2d::core::commands::AddEntityCommand;
-    using opencad2d::core::commands::ModifyEntitiesCommand;
-    using opencad2d::core::commands::ReplaceEntitiesCommand;
-    using opencad2d::core::commands::UndoStack;
-    using opencad2d::core::geometry::Angle;
-    using opencad2d::core::geometry::areClose;
-    using opencad2d::core::geometry::BoundingBox;
-    using opencad2d::core::geometry::Circle;
-    using opencad2d::core::geometry::isClose;
-    using opencad2d::core::geometry::LineSegment;
-    using opencad2d::core::geometry::Polyline;
-    using opencad2d::core::geometry::Vec2;
-    using opencad2d::core::model::applyGripMove;
-    using opencad2d::core::model::computeGripPoints;
-    using opencad2d::core::model::Document;
-    using opencad2d::core::model::doesGeometryCrossOrInsideBox;
-    using opencad2d::core::model::EntityGeometry;
-    using opencad2d::core::model::explodeGeometry;
-    using opencad2d::core::model::isGeometryInsideWindow;
-    using opencad2d::core::model::mirrorGeometry;
-    using opencad2d::core::model::offsetGeometry;
-    using opencad2d::core::model::rotateGeometry;
-    using opencad2d::core::model::scaleGeometry;
-    using opencad2d::core::model::translateGeometry;
+    using microcad::core::commands::AddEntitiesCommand;
+    using microcad::core::commands::AddEntityCommand;
+    using microcad::core::commands::ModifyEntitiesCommand;
+    using microcad::core::commands::ReplaceEntitiesCommand;
+    using microcad::core::commands::UndoStack;
+    using microcad::core::geometry::Angle;
+    using microcad::core::geometry::areClose;
+    using microcad::core::geometry::BoundingBox;
+    using microcad::core::geometry::Circle;
+    using microcad::core::geometry::isClose;
+    using microcad::core::geometry::LineSegment;
+    using microcad::core::geometry::Polyline;
+    using microcad::core::geometry::Vec2;
+    using microcad::core::model::applyGripMove;
+    using microcad::core::model::computeGripPoints;
+    using microcad::core::model::Document;
+    using microcad::core::model::doesGeometryCrossOrInsideBox;
+    using microcad::core::model::EntityGeometry;
+    using microcad::core::model::explodeGeometry;
+    using microcad::core::model::isGeometryInsideWindow;
+    using microcad::core::model::mirrorGeometry;
+    using microcad::core::model::offsetGeometry;
+    using microcad::core::model::rotateGeometry;
+    using microcad::core::model::scaleGeometry;
+    using microcad::core::model::translateGeometry;
 
     // 1. Translate, Rotate, Scale, Mirror
     const EntityGeometry lineGeom = LineSegment{Vec2{10.0, 0.0}, Vec2{30.0, 0.0}};
@@ -386,13 +386,13 @@ TEST_CASE("Stage 4: Transformations, Grips, Window/Crossing selection and Modify
 }
 
 TEST_CASE("Stage 6: SnapEngine OSNAP modes (Endpoint, Midpoint, Center, Intersection, Grid)", "[core][snap]") {
-    using opencad2d::core::geometry::areClose;
-    using opencad2d::core::geometry::Circle;
-    using opencad2d::core::geometry::LineSegment;
-    using opencad2d::core::geometry::Vec2;
-    using opencad2d::core::model::Document;
-    using opencad2d::core::snap::SnapEngine;
-    using opencad2d::core::snap::SnapType;
+    using microcad::core::geometry::areClose;
+    using microcad::core::geometry::Circle;
+    using microcad::core::geometry::LineSegment;
+    using microcad::core::geometry::Vec2;
+    using microcad::core::model::Document;
+    using microcad::core::snap::SnapEngine;
+    using microcad::core::snap::SnapType;
 
     Document doc;
     doc.addEntity(LineSegment{Vec2{0.0, 0.0}, Vec2{100.0, 0.0}});

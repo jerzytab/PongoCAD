@@ -1,12 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/geometry/Ellipse.hpp>
-#include <opencad2d/core/geometry/Text.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Ellipse.hpp>
+#include <microcad/core/geometry/Text.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <cmath>
 
-using namespace opencad2d::core::geometry;
+using namespace microcad::core::geometry;
 
 namespace {
 

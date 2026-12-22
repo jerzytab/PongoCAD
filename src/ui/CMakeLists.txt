@@ -1,24 +1,26 @@
-add_library(opencad2d_ui STATIC
-    include/opencad2d/ui/CadIcons.hpp
-    include/opencad2d/ui/CanvasWidget.hpp
-    include/opencad2d/ui/CommandLineDock.hpp
-    include/opencad2d/ui/DocumentFile.hpp
-    include/opencad2d/ui/LayerManagerDialog.hpp
-    include/opencad2d/ui/DimensionStyleDialog.hpp
-    include/opencad2d/ui/TextStyleDialog.hpp
-    include/opencad2d/ui/EntityPainter.hpp
-    include/opencad2d/ui/GlyphPainter.hpp
-    include/opencad2d/ui/PageSetupDialog.hpp
-    include/opencad2d/ui/Plot.hpp
-    include/opencad2d/ui/PlotDialog.hpp
-    include/opencad2d/ui/HatchDialog.hpp
-    include/opencad2d/ui/InsertBlockDialog.hpp
-    include/opencad2d/ui/LinetypeDialog.hpp
-    include/opencad2d/ui/PropertiesPanel.hpp
-    include/opencad2d/ui/QuickSelectDialog.hpp
-    include/opencad2d/ui/MainWindow.hpp
-    include/opencad2d/ui/Theme.hpp
-    include/opencad2d/ui/Viewport.hpp
+add_library(microcad_ui STATIC
+    include/microcad/ui/AboutDialog.hpp
+    include/microcad/ui/CadIcons.hpp
+    include/microcad/ui/CanvasWidget.hpp
+    include/microcad/ui/CommandLineDock.hpp
+    include/microcad/ui/DocumentFile.hpp
+    include/microcad/ui/LayerManagerDialog.hpp
+    include/microcad/ui/DimensionStyleDialog.hpp
+    include/microcad/ui/TextStyleDialog.hpp
+    include/microcad/ui/EntityPainter.hpp
+    include/microcad/ui/GlyphPainter.hpp
+    include/microcad/ui/PageSetupDialog.hpp
+    include/microcad/ui/Plot.hpp
+    include/microcad/ui/PlotDialog.hpp
+    include/microcad/ui/HatchDialog.hpp
+    include/microcad/ui/InsertBlockDialog.hpp
+    include/microcad/ui/LinetypeDialog.hpp
+    include/microcad/ui/PropertiesPanel.hpp
+    include/microcad/ui/QuickSelectDialog.hpp
+    include/microcad/ui/MainWindow.hpp
+    include/microcad/ui/Theme.hpp
+    include/microcad/ui/Viewport.hpp
+    src/AboutDialog.cpp
     src/CadIcons.cpp
     src/CanvasWidget.cpp
     src/CanvasWidgetOverlays.cpp
@@ -51,45 +53,45 @@ add_library(opencad2d_ui STATIC
     src/Theme.cpp
     src/Viewport.cpp
 )
-add_library(OpenCAD2D::ui ALIAS opencad2d_ui)
+add_library(MicroCAD::ui ALIAS microcad_ui)
 
-set_target_properties(opencad2d_ui PROPERTIES
+set_target_properties(microcad_ui PROPERTIES
     AUTOMOC ON
 )
 
-target_include_directories(opencad2d_ui
+target_include_directories(microcad_ui
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(opencad2d_ui
+target_link_libraries(microcad_ui
     PUBLIC
-        OpenCAD2D::core_geometry
-        OpenCAD2D::core_model
-        OpenCAD2D::core_commands
-        OpenCAD2D::core_snap
-        OpenCAD2D::tools
-        OpenCAD2D::io_native
-        OpenCAD2D::io_dxf
+        MicroCAD::core_geometry
+        MicroCAD::core_model
+        MicroCAD::core_commands
+        MicroCAD::core_snap
+        MicroCAD::tools
+        MicroCAD::io_native
+        MicroCAD::io_dxf
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets
         Qt6::PrintSupport
         Qt6::Svg
     PRIVATE
-        opencad2d_warnings
-        opencad2d_sanitizers
+        microcad_warnings
+        microcad_sanitizers
 )
 
 # Hand-drawn CAD icons (16 px grid, JetBrains New UI style), compiled in as
 # Qt resources under :/icons/cad/. CadIcons falls back to painted icons for
 # ids that have no SVG yet.
-file(GLOB OPENCAD2D_CAD_ICON_FILES CONFIGURE_DEPENDS
+file(GLOB MICROCAD_CAD_ICON_FILES CONFIGURE_DEPENDS
     RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/icons/cad/*.svg"
 )
-qt_add_resources(opencad2d_ui "cad_icons"
+qt_add_resources(microcad_ui "cad_icons"
     PREFIX "/"
-    FILES ${OPENCAD2D_CAD_ICON_FILES}
+    FILES ${MICROCAD_CAD_ICON_FILES}
 )

@@ -15,6 +15,6 @@ int main(int argc, char* argv[]) {
     QApplication app{argc, argv};
     // Own settings and app-data folder: tests never touch the real recent files.
     QApplication::setOrganizationName(QStringLiteral("MicroCAD-tests"));
-    QApplication::setApplicationName(QStringLiteral("opencad2d_ui_tests"));
+    QApplication::setApplicationName(QStringLiteral("microcad_ui_tests"));
     return Catch::Session().run(argc, argv);
 }

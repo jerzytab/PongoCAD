@@ -2,16 +2,16 @@
 
 #include "BuiltinTools.hpp"
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Block.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Block.hpp>
 
 #include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
 
-namespace opencad2d::tools::detail {
+namespace microcad::tools::detail {
 
 namespace {
 
@@ -289,4 +289,4 @@ std::unique_ptr<Tool> makeBlockTool(ToolKind kind) {
     return std::make_unique<InsertBlockTool>();
 }
 
-} // namespace opencad2d::tools::detail
+} // namespace microcad::tools::detail

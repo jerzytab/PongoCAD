@@ -1,29 +1,30 @@
 // Developer tool: saves screenshots of the UI for visual review.
-//   opencad2d_ui_snapshot <output-dir>
+//   microcad_ui_snapshot <output-dir>
 // Writes main_window.png, icons.png (every CadIconId at 16, 20 and 32 px) and
 // icons_x4.png (every icon at 16 px, magnified 4x).
 
-#include <opencad2d/ui/CadIcons.hpp>
-#include <opencad2d/ui/MainWindow.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
-#include <opencad2d/ui/PropertiesPanel.hpp>
-#include <opencad2d/ui/LayerManagerDialog.hpp>
-#include <opencad2d/ui/DimensionStyleDialog.hpp>
-#include <opencad2d/ui/HatchDialog.hpp>
-#include <opencad2d/ui/InsertBlockDialog.hpp>
-#include <opencad2d/ui/PageSetupDialog.hpp>
-#include <opencad2d/ui/Plot.hpp>
-#include <opencad2d/ui/PlotDialog.hpp>
-#include <opencad2d/ui/LinetypeDialog.hpp>
-#include <opencad2d/ui/TextStyleDialog.hpp>
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/model/Block.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/core/model/HatchBoundary.hpp>
-#include <opencad2d/tools/EntityProperties.hpp>
+#include <microcad/ui/AboutDialog.hpp>
+#include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/PropertiesPanel.hpp>
+#include <microcad/ui/LayerManagerDialog.hpp>
+#include <microcad/ui/DimensionStyleDialog.hpp>
+#include <microcad/ui/HatchDialog.hpp>
+#include <microcad/ui/InsertBlockDialog.hpp>
+#include <microcad/ui/PageSetupDialog.hpp>
+#include <microcad/ui/Plot.hpp>
+#include <microcad/ui/PlotDialog.hpp>
+#include <microcad/ui/LinetypeDialog.hpp>
+#include <microcad/ui/TextStyleDialog.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/core/model/HatchBoundary.hpp>
+#include <microcad/tools/EntityProperties.hpp>
 #include <QKeyEvent>
 #include <QMouseEvent>
-#include <opencad2d/ui/Theme.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QToolButton>
 #include <QApplication>
@@ -39,8 +40,8 @@
 
 namespace {
 
-using opencad2d::ui::CadIconId;
-using opencad2d::ui::CadIcons;
+using microcad::ui::CadIconId;
+using microcad::ui::CadIcons;
 
 void settle() {
     for (int i = 0; i < 20; ++i) {
@@ -110,11 +111,11 @@ QPixmap iconSheetZoomed() {
 
 int main(int argc, char* argv[]) {
     QApplication app{argc, argv};
-    opencad2d::ui::Theme::apply(app);
+    microcad::ui::Theme::apply(app);
     const QDir out{argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral(".")};
     QDir{}.mkpath(out.absolutePath());
 
-    opencad2d::ui::MainWindow window;
+    microcad::ui::MainWindow window;
     window.resize(1600, 960);
     window.show();
     settle();
@@ -133,26 +134,26 @@ int main(int argc, char* argv[]) {
         && iconSheetZoomed().save(out.filePath(QStringLiteral("icons_x4.png")));
 
     // Stage 6: the WŁAŚCIWOŚCI palette for a circle, and OTRACK on a canvas.
-    namespace geo = opencad2d::core::geometry;
-    opencad2d::core::model::Document doc;
-    opencad2d::core::commands::UndoStack undo;
+    namespace geo = microcad::core::geometry;
+    microcad::core::model::Document doc;
+    microcad::core::commands::UndoStack undo;
     const auto circle = doc.addEntity(geo::Circle{{60.0, 40.0}, 15.0});
     doc.addEntity(geo::LineSegment{{0.0, 0.0}, {40.0, 20.0}});
-    opencad2d::ui::PropertiesPanel panel;
+    microcad::ui::PropertiesPanel panel;
     panel.resize(300, 420);
     panel.show();
     const std::vector ids{circle};
-    panel.showSheet(doc, opencad2d::tools::describeSelection(doc, ids));
+    panel.showSheet(doc, microcad::tools::describeSelection(doc, ids));
     settle();
     const bool okPanel = panel.grab().save(out.filePath(QStringLiteral("properties.png")));
 
-    opencad2d::ui::CanvasWidget canvas;
+    microcad::ui::CanvasWidget canvas;
     canvas.setDocumentAndUndoStack(&doc, &undo);
     canvas.resize(800, 500);
     canvas.show();
     settle();
     canvas.zoomExtents();
-    canvas.startDrawTool(opencad2d::tools::ToolKind::Line);
+    canvas.startDrawTool(microcad::tools::ToolKind::Line);
     canvas.acquireTrackingPoint({40.0, 20.0});
     canvas.acquireTrackingPoint({60.0, 40.0});
     const QPointF target = canvas.worldToScreen({80.0, 40.0}) + QPointF{2.0, 3.0};
@@ -164,8 +165,8 @@ int main(int argc, char* argv[]) {
 
     // Stage 7: every annotation object, one of them selected, and a text
     // being typed.
-    opencad2d::core::model::Document sheetDoc;
-    opencad2d::core::commands::UndoStack sheetUndo;
+    microcad::core::model::Document sheetDoc;
+    microcad::core::commands::UndoStack sheetUndo;
     using geo::Text;
     sheetDoc.addEntity(geo::LineSegment{{0.0, 0.0}, {120.0, 0.0}});
     sheetDoc.addEntity(geo::Ellipse{{30.0, 40.0}, geo::Vec2{22.0, 0.0}.rotated(geo::Angle::fromDegrees(20.0)), 0.5, {}, {}});
@@ -180,7 +181,7 @@ int main(int argc, char* argv[]) {
         {60.0, -8.0}, 4.0, geo::Angle{}, "UWAGI:\nFazować krawędzie 1x45°\nWyśrodkowane",
         geo::TextAlignH::Center, geo::TextAlignV::Top
     });
-    opencad2d::ui::CanvasWidget sheet;
+    microcad::ui::CanvasWidget sheet;
     sheet.setDocumentAndUndoStack(&sheetDoc, &sheetUndo);
     sheet.resize(1000, 640);
     sheet.show();
@@ -190,7 +191,7 @@ int main(int argc, char* argv[]) {
     settle();
     const bool okSheet = sheet.grab().save(out.filePath(QStringLiteral("annotation.png")));
     sheet.clearSelection();
-    sheet.startDrawTool(opencad2d::tools::ToolKind::TextMultiline);
+    sheet.startDrawTool(microcad::tools::ToolKind::TextMultiline);
     for (const char* input : {"0,75", "5", "Pierwszy wiersz"}) {
         sheet.submitToolInput(QString::fromUtf8(input));
     }
@@ -202,9 +203,9 @@ int main(int argc, char* argv[]) {
 
     // Stage 7b: linetypes and lineweights on lines, a circle, an arc, an
     // ellipse and a polyline; plus the layer manager and linetype dialogs.
-    opencad2d::core::model::Document styleDoc;
-    opencad2d::core::commands::UndoStack styleUndo;
-    using opencad2d::core::model::Lineweight;
+    microcad::core::model::Document styleDoc;
+    microcad::core::commands::UndoStack styleUndo;
+    using microcad::core::model::Lineweight;
     double y = 0.0;
     for (const auto& linetype : styleDoc.linetypes()) {
         styleDoc.addEntity(geo::LineSegment{{0.0, y}, {150.0, y}}, {}, {}, linetype.id);
@@ -219,13 +220,13 @@ int main(int argc, char* argv[]) {
     const auto hiddenType = styleDoc.findLinetypeByName("HIDDEN")->id;
     const auto centerType = styleDoc.findLinetypeByName("CENTER2")->id;
     styleDoc.addEntity(geo::Circle{{40.0, -45.0}, 30.0}, {}, {}, hiddenType);
-    styleDoc.addEntity(geo::LineSegment{{5.0, -45.0}, {75.0, -45.0}}, {}, opencad2d::core::model::ColorRgb{255, 75, 75}, centerType);
-    styleDoc.addEntity(geo::LineSegment{{40.0, -80.0}, {40.0, -10.0}}, {}, opencad2d::core::model::ColorRgb{255, 75, 75}, centerType);
+    styleDoc.addEntity(geo::LineSegment{{5.0, -45.0}, {75.0, -45.0}}, {}, microcad::core::model::ColorRgb{255, 75, 75}, centerType);
+    styleDoc.addEntity(geo::LineSegment{{40.0, -80.0}, {40.0, -10.0}}, {}, microcad::core::model::ColorRgb{255, 75, 75}, centerType);
     styleDoc.addEntity(geo::Ellipse{{130.0, -45.0}, {40.0, 0.0}, 0.5, {}, {}}, {}, {}, hiddenType, Lineweight{50});
     const auto box = styleDoc.addEntity(
         geo::Polyline::makeRectangle({190.0, -70.0}, {280.0, -20.0}), {}, {}, hiddenType, Lineweight{35}
     );
-    opencad2d::ui::CanvasWidget styles;
+    microcad::ui::CanvasWidget styles;
     styles.setDocumentAndUndoStack(&styleDoc, &styleUndo);
     styles.resize(1200, 640);
     styles.show();
@@ -234,11 +235,11 @@ int main(int argc, char* argv[]) {
     styles.setSelection(std::array{box});
     settle();
     const bool okStyles = styles.grab().save(out.filePath(QStringLiteral("linestyles.png")));
-    opencad2d::ui::LayerManagerDialog layerDialog{styleDoc, {}};
+    microcad::ui::LayerManagerDialog layerDialog{styleDoc, {}};
     layerDialog.show();
-    opencad2d::ui::LinetypeDialog linetypeDialog{styleDoc};
+    microcad::ui::LinetypeDialog linetypeDialog{styleDoc};
     linetypeDialog.show();
-    panel.showSheet(styleDoc, opencad2d::tools::describeSelection(styleDoc, std::array{box}));
+    panel.showSheet(styleDoc, microcad::tools::describeSelection(styleDoc, std::array{box}));
     settle();
     const bool okDialogs = layerDialog.grab().save(out.filePath(QStringLiteral("layers.png")))
         && linetypeDialog.grab().save(out.filePath(QStringLiteral("linetypes.png")))
@@ -246,15 +247,15 @@ int main(int argc, char* argv[]) {
     std::printf("linestyles.png: %s\ndialogs: %s\n", okStyles ? "ok" : "FAILED", okDialogs ? "ok" : "FAILED");
 
     // Stage 7c: a plate with every kind of dimension, tight ones included.
-    opencad2d::core::model::Document dimDoc;
-    opencad2d::core::commands::UndoStack dimUndo;
+    microcad::core::model::Document dimDoc;
+    microcad::core::commands::UndoStack dimUndo;
     using geo::Dimension;
     using geo::DimensionKind;
     dimDoc.addEntity(geo::Polyline{{{{0, 0}, 0}, {{120, 0}, 0}, {{120, 40}, 0}, {{90, 70}, 0}, {{0, 70}, 0}}, true});
     dimDoc.addEntity(geo::Circle{{30, 40}, 12.5});
     dimDoc.addEntity(geo::Circle{{75, 25}, 5.0});
     dimDoc.addEntity(geo::Arc{{75, 45}, 14.0, geo::Angle{}, geo::Angle::fromDegrees(180.0)});
-    const auto dims = dimDoc.addLayer("Wymiary opisowe", opencad2d::core::model::ColorRgb{0, 210, 255});
+    const auto dims = dimDoc.addLayer("Wymiary opisowe", microcad::core::model::ColorRgb{0, 210, 255});
     const auto addDim = [&](DimensionKind kind, geo::Vec2 a, geo::Vec2 b, geo::Vec2 at, double degrees = 0.0) {
         Dimension d;
         d.kind = kind;
@@ -289,7 +290,7 @@ int main(int argc, char* argv[]) {
     tick.text = "<> H7";
     tick.style = ticks;
     dimDoc.addEntity(tick, dims);
-    opencad2d::ui::CanvasWidget plate;
+    microcad::ui::CanvasWidget plate;
     plate.setDocumentAndUndoStack(&dimDoc, &dimUndo);
     plate.resize(1300, 900);
     plate.show();
@@ -297,9 +298,9 @@ int main(int argc, char* argv[]) {
     plate.zoomExtents();
     plate.setSelection(std::array{slanted});
     settle();
-    opencad2d::ui::DimensionStyleDialog dimDialog{dimDoc};
+    microcad::ui::DimensionStyleDialog dimDialog{dimDoc};
     dimDialog.show();
-    panel.showSheet(dimDoc, opencad2d::tools::describeSelection(dimDoc, std::array{slanted}));
+    panel.showSheet(dimDoc, microcad::tools::describeSelection(dimDoc, std::array{slanted}));
     settle();
     const bool okDims = plate.grab().save(out.filePath(QStringLiteral("dimensions.png")))
         && dimDialog.grab().save(out.filePath(QStringLiteral("dimension_style.png")))
@@ -307,8 +308,8 @@ int main(int argc, char* argv[]) {
     std::printf("dimensions: %s\n", okDims ? "ok" : "FAILED");
 
     // Stage 7d: a section with materials, islands, a text and a dimension.
-    opencad2d::core::model::Document hatchDoc;
-    opencad2d::core::commands::UndoStack hatchUndo;
+    microcad::core::model::Document hatchDoc;
+    microcad::core::commands::UndoStack hatchUndo;
     hatchDoc.addEntity(geo::Polyline{{{{0, 0}, 0}, {{140, 0}, 0}, {{140, 60}, 0.4}, {{100, 80}, 0}, {{0, 80}, 0}}, true});
     hatchDoc.addEntity(geo::Circle{{35, 40}, 18});
     hatchDoc.addEntity(geo::Circle{{35, 40}, 9});
@@ -318,7 +319,7 @@ int main(int argc, char* argv[]) {
     const auto hatchLayer = hatchDoc.findLayerByName("Kreskowanie")->id;
     const auto hatchAt = [&](geo::Vec2 at, const char* pattern, double scale, double degrees = 0.0) {
         geo::Hatch h;
-        h.loops = opencad2d::core::model::HatchBoundary{hatchDoc}.around(at).value();
+        h.loops = microcad::core::model::HatchBoundary{hatchDoc}.around(at).value();
         h.pattern = *geo::findHatchPattern(pattern);
         h.scale = scale;
         h.rotation = geo::Angle::fromDegrees(degrees);
@@ -342,7 +343,7 @@ int main(int argc, char* argv[]) {
             bottom += 24.0;
         }
     }
-    opencad2d::ui::CanvasWidget section;
+    microcad::ui::CanvasWidget section;
     section.setDocumentAndUndoStack(&hatchDoc, &hatchUndo);
     section.resize(1500, 560);
     section.show();
@@ -350,9 +351,9 @@ int main(int argc, char* argv[]) {
     section.zoomExtents();
     section.setSelection(std::array{chosenHatch});
     settle();
-    opencad2d::ui::HatchDialog hatchDialog{opencad2d::tools::ToolSettings{}};
+    microcad::ui::HatchDialog hatchDialog{microcad::tools::ToolSettings{}};
     hatchDialog.show();
-    panel.showSheet(hatchDoc, opencad2d::tools::describeSelection(hatchDoc, std::array{chosenHatch}));
+    panel.showSheet(hatchDoc, microcad::tools::describeSelection(hatchDoc, std::array{chosenHatch}));
     settle();
     const bool okHatches = section.grab().save(out.filePath(QStringLiteral("hatches.png")))
         && hatchDialog.grab().save(out.filePath(QStringLiteral("hatch_dialog.png")))
@@ -360,8 +361,8 @@ int main(int argc, char* argv[]) {
     std::printf("hatches: %s\n", okHatches ? "ok" : "FAILED");
 
     // Stage 7e: splines through points, by control points, closed, cut and hatched.
-    opencad2d::core::model::Document splineDoc;
-    opencad2d::core::commands::UndoStack splineUndo;
+    microcad::core::model::Document splineDoc;
+    microcad::core::commands::UndoStack splineUndo;
     const auto fit = [](std::vector<geo::Vec2> points, bool closed) {
         return geo::Spline::throughPoints(points, closed).value();
     };
@@ -374,13 +375,13 @@ int main(int argc, char* argv[]) {
     const auto ringPoints = std::vector<geo::Vec2>{{20, 22}, {34, 34}, {52, 28}, {60, 16}, {40, 12}};
     splineDoc.addEntity(fit(ringPoints, true));
     geo::Hatch material;
-    material.loops = opencad2d::core::model::HatchBoundary{splineDoc}.around({5, 5}).value();
+    material.loops = microcad::core::model::HatchBoundary{splineDoc}.around({5, 5}).value();
     material.pattern = *geo::findHatchPattern("ANSI31");
     splineDoc.addEntity(material, splineDoc.findLayerByName("Kreskowanie")->id);
     const std::vector<geo::Vec2> shape{{110, 5}, {125, 45}, {145, -5}, {160, 40}, {185, 20}};
     const auto throughId = splineDoc.addEntity(fit(shape, false));
     splineDoc.addEntity(geo::Spline::fromControls(shape, false).value(), splineDoc.findLayerByName("Osie")->id);
-    opencad2d::ui::CanvasWidget curves;
+    microcad::ui::CanvasWidget curves;
     curves.setDocumentAndUndoStack(&splineDoc, &splineUndo);
     curves.resize(1500, 560);
     curves.show();
@@ -392,8 +393,8 @@ int main(int argc, char* argv[]) {
     std::printf("splines: %s\n", okSplines ? "ok" : "FAILED");
 
     // Stage 7f: text styles, one row per measured font, in the frames of the model.
-    opencad2d::core::model::Document styleTextDoc;
-    opencad2d::core::commands::UndoStack styleTextUndo;
+    microcad::core::model::Document styleTextDoc;
+    microcad::core::commands::UndoStack styleTextUndo;
     double rowY = 0.0;
     const auto addStyled = [&](geo::Vec2 at, const geo::TextStyle& style, const std::string& content) {
         Text text{at, 5.0, geo::Angle{}, content};
@@ -422,7 +423,7 @@ int main(int argc, char* argv[]) {
     isoDim.style.textHeight = 5.0;
     isoDim.style.arrowSize = 4.0;
     styleTextDoc.addEntity(isoDim);
-    opencad2d::ui::CanvasWidget letters;
+    microcad::ui::CanvasWidget letters;
     letters.setDocumentAndUndoStack(&styleTextDoc, &styleTextUndo);
     letters.resize(1500, 900);
     letters.show();
@@ -432,9 +433,9 @@ int main(int argc, char* argv[]) {
     auto shownStyles = styleTextDoc.textStyles();
     shownStyles.current = static_cast<std::size_t>(styleTextDoc.findTextStyle("Pochylony") - styleTextDoc.textStyles().styles.data());
     styleTextDoc.setTextStyles(shownStyles);
-    opencad2d::ui::TextStyleDialog textDialog{styleTextDoc};
+    microcad::ui::TextStyleDialog textDialog{styleTextDoc};
     textDialog.show();
-    panel.showSheet(styleTextDoc, opencad2d::tools::describeSelection(styleTextDoc, std::array{twoLines}));
+    panel.showSheet(styleTextDoc, microcad::tools::describeSelection(styleTextDoc, std::array{twoLines}));
     settle();
     const bool okTextStyles = letters.grab().save(out.filePath(QStringLiteral("text_styles.png")))
         && textDialog.grab().save(out.filePath(QStringLiteral("text_style_dialog.png")))
@@ -442,9 +443,9 @@ int main(int argc, char* argv[]) {
     std::printf("text styles: %s\n", okTextStyles ? "ok" : "FAILED");
 
     // Stage 8a: a floor plan and a flange, all of it from blocks.
-    namespace model = opencad2d::core::model;
+    namespace model = microcad::core::model;
     model::Document blockDoc;
-    opencad2d::core::commands::UndoStack blockUndo;
+    microcad::core::commands::UndoStack blockUndo;
     const auto part = [](model::EntityGeometry geometry, model::LayerId layer = model::LayerId{1},
                          model::ColorRgb color = model::ColorRgb::fromByLayer()) {
         model::Entity entity;
@@ -505,7 +506,7 @@ int main(int argc, char* argv[]) {
     put("Kołnierz DN50", {850, 330}, 1.6, 1.6, 0, model::LayerId{1});
     put("Kołnierz DN50", {850, 120}, 1.6, 0.6, 20, model::LayerId{1});
     const auto chosenInsert = put("Drzwi 90", {240, 0}, 0.7, 0.7, 0, doors);
-    opencad2d::ui::CanvasWidget plan;
+    microcad::ui::CanvasWidget plan;
     plan.setDocumentAndUndoStack(&blockDoc, &blockUndo);
     plan.resize(1500, 800);
     plan.show();
@@ -513,14 +514,14 @@ int main(int argc, char* argv[]) {
     plan.zoomExtents();
     plan.setSelection(std::array{chosenInsert});
     settle();
-    opencad2d::tools::ToolSettings insertSettings;
+    microcad::tools::ToolSettings insertSettings;
     insertSettings.insertBlock = "Stół z krzesłami";
-    opencad2d::ui::InsertBlockDialog insertDialog{
+    microcad::ui::InsertBlockDialog insertDialog{
         blockDoc.blocks(), insertSettings,
         [&](const model::BlockPtr& block, const QSize& size) { return plan.blockPreview(block, size, 1.0); }
     };
     insertDialog.show();
-    panel.showSheet(blockDoc, opencad2d::tools::describeSelection(blockDoc, std::array{chosenInsert}));
+    panel.showSheet(blockDoc, microcad::tools::describeSelection(blockDoc, std::array{chosenInsert}));
     settle();
     const bool okBlocks = plan.grab().save(out.filePath(QStringLiteral("blocks.png")))
         && insertDialog.grab().save(out.filePath(QStringLiteral("insert_dialog.png")))
@@ -532,7 +533,7 @@ int main(int argc, char* argv[]) {
     planLayout.name = "Rzut parteru";
     planLayout.width = 420.0;
     planLayout.height = 297.0;
-    blockUndo.executeAndPush(opencad2d::core::commands::addLayout(blockDoc, planLayout), blockDoc);
+    blockUndo.executeAndPush(microcad::core::commands::addLayout(blockDoc, planLayout), blockDoc);
     plan.showSpace(planLayout.id);
     {
         const auto whole = blockDoc.entities().back();
@@ -543,7 +544,7 @@ int main(int argc, char* argv[]) {
         view.height = 220.0;
         view = view.showing(blockDoc.computeExtents(model::SpaceId::model()));
         blockUndo.executeAndPush(
-            std::make_unique<opencad2d::core::commands::ModifyEntitiesCommand>(
+            std::make_unique<microcad::core::commands::ModifyEntitiesCommand>(
                 std::vector{whole}, std::vector{frame}, "Rzutnia"
             ),
             blockDoc
@@ -560,20 +561,20 @@ int main(int argc, char* argv[]) {
     settle();
     okLayouts = plan.grab().save(out.filePath(QStringLiteral("layout_view.png"))) && okLayouts;
     plan.leaveSheetView();
-    opencad2d::ui::PlotDialog plotDialog{blockDoc, planLayout, false, true};
+    microcad::ui::PlotDialog plotDialog{blockDoc, planLayout, false, true};
     plotDialog.show();
-    opencad2d::ui::PlotDialog modelPlot{blockDoc, model::Layout{}, true, true};
+    microcad::ui::PlotDialog modelPlot{blockDoc, model::Layout{}, true, true};
     modelPlot.show();
-    opencad2d::ui::PageSetupDialog pageSetup{planLayout, {}};
+    microcad::ui::PageSetupDialog pageSetup{planLayout, {}};
     pageSetup.show();
     settle();
     okLayouts = plotDialog.grab().save(out.filePath(QStringLiteral("plot_layout.png"))) && okLayouts;
     okLayouts = modelPlot.grab().save(out.filePath(QStringLiteral("plot_model.png"))) && okLayouts;
     okLayouts = pageSetup.grab().save(out.filePath(QStringLiteral("page_setup.png"))) && okLayouts;
-    okLayouts = opencad2d::ui::writePdf(
+    okLayouts = microcad::ui::writePdf(
         out.filePath(QStringLiteral("layout.pdf")), blockDoc, {planLayout, std::nullopt}
     ).has_value() && okLayouts;
-    opencad2d::ui::MainWindow layoutWindow;
+    microcad::ui::MainWindow layoutWindow;
     layoutWindow.resize(1500, 850);
     layoutWindow.show();
     settle();
@@ -582,6 +583,10 @@ int main(int argc, char* argv[]) {
     }
     settle();
     okLayouts = layoutWindow.grab().save(out.filePath(QStringLiteral("layout_window.png"))) && okLayouts;
+    microcad::ui::AboutDialog about;
+    about.show();
+    settle();
+    okLayouts = about.grab().save(out.filePath(QStringLiteral("about.png"))) && okLayouts;
     std::printf("layouts: %s\n", okLayouts ? "ok" : "FAILED");
 
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",

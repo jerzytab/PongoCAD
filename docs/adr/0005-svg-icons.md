@@ -22,4 +22,4 @@ Ikony wyciągnięte z zasobów AutoCAD nie wchodzą w grę: należą do Autodesk
 
 - Program zależy od modułu Qt Svg (`Qt6Svg.dll` kopiuje CMake).
 - **Zrobione:** paski Rysuj i Zmiana oraz menu OSNAP (51 ikon). Pozostałe ikony mogą przechodzić na SVG po kolei, bez zmian w kodzie poza dopisaniem nazwy w `svgIconName()`.
-- **Narzędzie:** `opencad2d_ui_snapshot <katalog>` zapisuje arkusz ikon, także powiększony 4×, do przeglądu.
+- **Narzędzie:** `microcad_ui_snapshot <katalog>` zapisuje arkusz ikon, także powiększony 4×, do przeglądu.

@@ -1,14 +1,14 @@
-#include <opencad2d/core/geometry/Dimension.hpp>
+#include <microcad/core/geometry/Dimension.hpp>
 
-#include <opencad2d/core/geometry/Intersections.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Intersections.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <format>
 #include <utility>
 
-namespace opencad2d::core::geometry {
+namespace microcad::core::geometry {
 
 namespace {
 
@@ -512,4 +512,4 @@ double Dimension::distanceToPoint(const Vec2& point) const {
     return closestPoint(point).distanceTo(point);
 }
 
-} // namespace opencad2d::core::geometry
+} // namespace microcad::core::geometry

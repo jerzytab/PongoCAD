@@ -1,6 +1,6 @@
-#include <opencad2d/ui/InsertBlockDialog.hpp>
+#include <microcad/ui/InsertBlockDialog.hpp>
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -12,7 +12,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 InsertBlockDialog::InsertBlockDialog(
     std::span<const core::model::BlockPtr> blocks,
@@ -116,4 +116,4 @@ tools::ToolSettings InsertBlockDialog::settings() const {
     return result;
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

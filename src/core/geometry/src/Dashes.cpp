@@ -1,10 +1,10 @@
-#include <opencad2d/core/geometry/Dashes.hpp>
+#include <microcad/core/geometry/Dashes.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 
-namespace opencad2d::core::geometry {
+namespace microcad::core::geometry {
 
 double patternLength(std::span<const double> pattern) noexcept {
     double sum = 0.0;
@@ -70,4 +70,4 @@ std::vector<DashSpan> dashSpans(
     return spans;
 }
 
-} // namespace opencad2d::core::geometry
+} // namespace microcad::core::geometry

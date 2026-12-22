@@ -1,9 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/geometry/Vec2.hpp>
-#include <opencad2d/core/model/Document.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/Document.hpp>
 
 #include <algorithm>
 #include <array>
@@ -12,16 +12,16 @@
 
 namespace {
 
-using opencad2d::core::geometry::Circle;
-using opencad2d::core::geometry::isClose;
-using opencad2d::core::geometry::LineSegment;
-using opencad2d::core::geometry::Vec2;
-using opencad2d::core::model::ColorRgb;
-using opencad2d::core::model::Document;
-using opencad2d::core::model::Entity;
-using opencad2d::core::model::EntityId;
-using opencad2d::core::model::Layer;
-using opencad2d::core::model::LayerId;
+using microcad::core::geometry::Circle;
+using microcad::core::geometry::isClose;
+using microcad::core::geometry::LineSegment;
+using microcad::core::geometry::Vec2;
+using microcad::core::model::ColorRgb;
+using microcad::core::model::Document;
+using microcad::core::model::Entity;
+using microcad::core::model::EntityId;
+using microcad::core::model::Layer;
+using microcad::core::model::LayerId;
 
 constexpr LayerId kLayerZero{1};
 constexpr LayerId kLayerOsie{3};
@@ -288,9 +288,9 @@ TEST_CASE("Document keeps draw order when removed entities are restored", "[core
 }
 
 TEST_CASE("Document::queryEntities finds arcs by their centre", "[core][model][index]") {
-    using opencad2d::core::geometry::Angle;
-    using opencad2d::core::geometry::Arc;
-    using opencad2d::core::geometry::BoundingBox;
+    using microcad::core::geometry::Angle;
+    using microcad::core::geometry::Arc;
+    using microcad::core::geometry::BoundingBox;
 
     Document doc;
     // A 10..80 degree arc: its own bounding box does not contain its centre,
@@ -307,7 +307,7 @@ TEST_CASE("Document::queryEntities finds arcs by their centre", "[core][model][i
 }
 
 TEST_CASE("Document::queryEntities stays in sync with every mutation", "[core][model][index]") {
-    using opencad2d::core::geometry::BoundingBox;
+    using microcad::core::geometry::BoundingBox;
 
     Document doc;
     const auto a = doc.addEntity(LineSegment{Vec2{0.0, 0.0}, Vec2{10.0, 0.0}});
@@ -336,10 +336,10 @@ TEST_CASE("Document::queryEntities stays in sync with every mutation", "[core][m
 }
 
 TEST_CASE("Document::queryEntities never misses an entity within pick distance", "[core][model][index]") {
-    using opencad2d::core::geometry::Angle;
-    using opencad2d::core::geometry::Arc;
-    using opencad2d::core::geometry::BoundingBox;
-    using opencad2d::core::geometry::Polyline;
+    using microcad::core::geometry::Angle;
+    using microcad::core::geometry::Arc;
+    using microcad::core::geometry::BoundingBox;
+    using microcad::core::geometry::Polyline;
 
     std::mt19937_64 rng{77};
     std::uniform_real_distribution<double> pos{0.0, 1000.0};

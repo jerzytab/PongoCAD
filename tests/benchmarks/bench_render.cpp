@@ -1,16 +1,16 @@
 // Canvas rendering benchmarks (PLAN.md target: 50k entities).
 // Not registered with CTest; run manually from a Release build:
-//   opencad2d_ui_benchmarks "[!benchmark]" --benchmark-samples 20
+//   microcad_ui_benchmarks "[!benchmark]" --benchmark-samples 20
 
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Angle.hpp>
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Angle.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
 
 #include <QApplication>
 #include <QImage>
@@ -22,7 +22,7 @@
 
 namespace {
 
-using namespace opencad2d;
+using namespace microcad;
 
 constexpr std::size_t kEntityCount = 50'000;
 constexpr double kWorldSize = 5'000.0;

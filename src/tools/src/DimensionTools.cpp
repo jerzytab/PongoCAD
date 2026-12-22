@@ -3,10 +3,10 @@
 
 #include "BuiltinTools.hpp"
 
-#include <opencad2d/core/commands/Command.hpp>
-#include <opencad2d/core/geometry/Dimension.hpp>
-#include <opencad2d/core/geometry/Intersections.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Dimension.hpp>
+#include <microcad/core/geometry/Intersections.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <variant>
 
-namespace opencad2d::tools::detail {
+namespace microcad::tools::detail {
 
 namespace {
 
@@ -503,4 +503,4 @@ std::unique_ptr<Tool> makeDimensionTool(ToolKind kind) {
     return std::make_unique<DimensionTool>(kind);
 }
 
-} // namespace opencad2d::tools::detail
+} // namespace microcad::tools::detail

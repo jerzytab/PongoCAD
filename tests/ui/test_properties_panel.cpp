@@ -1,10 +1,10 @@
 // Stage 6: the WŁAŚCIWOŚCI palette and SZYBKIWYBÓR.
 
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/tools/EntityProperties.hpp>
-#include <opencad2d/ui/MainWindow.hpp>
-#include <opencad2d/ui/PropertiesPanel.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/tools/EntityProperties.hpp>
+#include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/PropertiesPanel.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -20,13 +20,13 @@
 
 namespace {
 
-namespace geo = opencad2d::core::geometry;
-namespace model = opencad2d::core::model;
-using opencad2d::tools::PropertyValue;
-using opencad2d::ui::PropertiesPanel;
+namespace geo = microcad::core::geometry;
+namespace model = microcad::core::model;
+using microcad::tools::PropertyValue;
+using microcad::ui::PropertiesPanel;
 
 /// Types a command as on the command line (the slot is private).
-void submit(opencad2d::ui::MainWindow& window, const QString& command) {
+void submit(microcad::ui::MainWindow& window, const QString& command) {
     QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, command));
 }
 
@@ -44,7 +44,7 @@ TEST_CASE("The palette shows a circle and reports a typed radius", "[ui][propert
     std::vector<Edit> edits;
     panel.setEditCallback([&](const std::string& key, const PropertyValue& value) { edits.push_back({key, value}); });
 
-    panel.showSheet(doc, opencad2d::tools::describeSelection(doc, ids));
+    panel.showSheet(doc, microcad::tools::describeSelection(doc, ids));
     CHECK(panel.title() == QStringLiteral("Okrąg"));
     auto* radius = qobject_cast<QLineEdit*>(panel.editorFor("radius"));
     REQUIRE(radius != nullptr);
@@ -60,7 +60,7 @@ TEST_CASE("The palette shows a circle and reports a typed radius", "[ui][propert
     CHECK(std::get<double>(edits[0].value) == 4.5);
 
     // Rebuilding from inside the callback must not delete the editor in use.
-    panel.showSheet(doc, opencad2d::tools::describeSelection(doc, {}));
+    panel.showSheet(doc, microcad::tools::describeSelection(doc, {}));
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     CHECK(panel.title() == QStringLiteral("Brak wyboru"));
     CHECK(panel.editorFor("radius") == nullptr);
@@ -68,7 +68,7 @@ TEST_CASE("The palette shows a circle and reports a typed radius", "[ui][propert
 
 TEST_CASE("PROPERTIES and QSELECT are working commands", "[ui][properties]") {
     QSettings{}.remove(QStringLiteral("files/recent"));
-    opencad2d::ui::MainWindow window;
+    microcad::ui::MainWindow window;
     CHECK(window.isCommandAvailable(QStringLiteral("WŁAŚCIWOŚCI")));
     CHECK(window.isCommandAvailable(QStringLiteral("PROPERTIES")));
     CHECK(window.isCommandAvailable(QStringLiteral("SZYBKIWYBÓR")));

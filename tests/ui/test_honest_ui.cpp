@@ -1,6 +1,6 @@
 // Stage 5: nothing visible in the main window pretends to work.
 
-#include <opencad2d/ui/MainWindow.hpp>
+#include <microcad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,7 +13,7 @@
 
 namespace {
 
-using opencad2d::ui::MainWindow;
+using microcad::ui::MainWindow;
 
 QString commandOf(const QObject* object) {
     return object->property("mcadCommand").toString();

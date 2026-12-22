@@ -1,19 +1,19 @@
-#include <opencad2d/core/geometry/Hatch.hpp>
-#include <opencad2d/core/geometry/Spline.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Document.hpp>
-#include <opencad2d/core/model/EditGeometry.hpp>
-#include <opencad2d/core/model/HatchBoundary.hpp>
-#include <opencad2d/core/snap/SnapEngine.hpp>
+#include <microcad/core/geometry/Hatch.hpp>
+#include <microcad/core/geometry/Spline.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
+#include <microcad/core/model/HatchBoundary.hpp>
+#include <microcad/core/snap/SnapEngine.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
 #include <vector>
 
-using namespace opencad2d::core::model;
-namespace geo = opencad2d::core::geometry;
-namespace snap = opencad2d::core::snap;
+using namespace microcad::core::model;
+namespace geo = microcad::core::geometry;
+namespace snap = microcad::core::snap;
 using geo::areClose;
 using geo::isClose;
 

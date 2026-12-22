@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(OpenCAD2D
+project(MicroCAD
     VERSION 0.1.0
     DESCRIPTION "Desktop 2D CAD Editor in C++23 and Qt 6 with DXF support"
     LANGUAGES CXX
@@ -11,25 +11,25 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(OPENCAD2D_BUILD_TESTS "Build unit and integration tests" ON)
-option(OPENCAD2D_BUILD_APP "Build GUI application (requires Qt 6)" ON)
-option(OPENCAD2D_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
-option(OPENCAD2D_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(MICROCAD_BUILD_TESTS "Build unit and integration tests" ON)
+option(MICROCAD_BUILD_APP "Build GUI application (requires Qt 6)" ON)
+option(MICROCAD_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
+option(MICROCAD_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
 # Common compiler warnings target
-add_library(opencad2d_warnings INTERFACE)
+add_library(microcad_warnings INTERFACE)
 if(MSVC)
-    target_compile_options(opencad2d_warnings INTERFACE
+    target_compile_options(microcad_warnings INTERFACE
         /W4
         /permissive-
         /Zc:__cplusplus
         /utf-8
     )
-    if(OPENCAD2D_WARNINGS_AS_ERRORS)
-        target_compile_options(opencad2d_warnings INTERFACE /WX)
+    if(MICROCAD_WARNINGS_AS_ERRORS)
+        target_compile_options(microcad_warnings INTERFACE /WX)
     endif()
 else()
-    target_compile_options(opencad2d_warnings INTERFACE
+    target_compile_options(microcad_warnings INTERFACE
         -Wall
         -Wextra
         -Wpedantic
@@ -39,19 +39,19 @@ else()
         -Wold-style-cast
         -Woverloaded-virtual
     )
-    if(OPENCAD2D_WARNINGS_AS_ERRORS)
-        target_compile_options(opencad2d_warnings INTERFACE -Werror)
+    if(MICROCAD_WARNINGS_AS_ERRORS)
+        target_compile_options(microcad_warnings INTERFACE -Werror)
     endif()
 endif()
 
 # Sanitizers target
-add_library(opencad2d_sanitizers INTERFACE)
-if(OPENCAD2D_ENABLE_SANITIZERS)
+add_library(microcad_sanitizers INTERFACE)
+if(MICROCAD_ENABLE_SANITIZERS)
     if(MSVC)
-        target_compile_options(opencad2d_sanitizers INTERFACE /fsanitize=address)
+        target_compile_options(microcad_sanitizers INTERFACE /fsanitize=address)
     else()
-        target_compile_options(opencad2d_sanitizers INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
-        target_link_options(opencad2d_sanitizers INTERFACE -fsanitize=address,undefined)
+        target_compile_options(microcad_sanitizers INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(microcad_sanitizers INTERFACE -fsanitize=address,undefined)
     endif()
 endif()
 
@@ -66,7 +66,7 @@ add_subdirectory(src/core/snap)
 add_subdirectory(src/tools)
 
 # IO & UI & App (Qt 6 dependent)
-if(OPENCAD2D_BUILD_APP)
+if(MICROCAD_BUILD_APP)
     find_package(Qt6 COMPONENTS Core Gui Widgets PrintSupport Svg REQUIRED)
     qt_standard_project_setup()
 
@@ -74,10 +74,11 @@ if(OPENCAD2D_BUILD_APP)
     add_subdirectory(src/io/dxf)
     add_subdirectory(src/ui)
     add_subdirectory(src/app)
+    include(cmake/Packaging.cmake)
 endif()
 
 # Tests
-if(OPENCAD2D_BUILD_TESTS)
+if(MICROCAD_BUILD_TESTS)
     enable_testing()
     find_package(Catch2 3 CONFIG QUIET)
     if(NOT Catch2_FOUND)

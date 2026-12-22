@@ -1,18 +1,18 @@
 // libdxfrw adapter. This is the only file that includes libdxfrw; the rest of
 // MicroCAD sees IDxfReader / IDxfWriter (see DxfFactory.hpp).
 
-#include <opencad2d/io/dxf/AciColors.hpp>
-#include <opencad2d/io/dxf/DxfFactory.hpp>
-#include <opencad2d/io/dxf/DxfText.hpp>
+#include <microcad/io/dxf/AciColors.hpp>
+#include <microcad/io/dxf/DxfFactory.hpp>
+#include <microcad/io/dxf/DxfText.hpp>
 
-#include <opencad2d/core/geometry/Dimension.hpp>
-#include <opencad2d/core/geometry/Ellipse.hpp>
-#include <opencad2d/core/geometry/Hatch.hpp>
-#include <opencad2d/core/geometry/Primitives.hpp>
-#include <opencad2d/core/geometry/Spline.hpp>
-#include <opencad2d/core/model/HatchBoundary.hpp>
-#include <opencad2d/core/geometry/Text.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Dimension.hpp>
+#include <microcad/core/geometry/Ellipse.hpp>
+#include <microcad/core/geometry/Hatch.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Spline.hpp>
+#include <microcad/core/model/HatchBoundary.hpp>
+#include <microcad/core/geometry/Text.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <drw_interface.h>
 #include <libdxfrw.h>
@@ -40,7 +40,7 @@
 #include <variant>
 #include <vector>
 
-namespace opencad2d::io::dxf {
+namespace microcad::io::dxf {
 
 namespace {
 
@@ -2351,4 +2351,4 @@ std::unique_ptr<IDxfWriter> makeDxfWriter() {
     return std::make_unique<LibDxfrwWriter>();
 }
 
-} // namespace opencad2d::io::dxf
+} // namespace microcad::io::dxf

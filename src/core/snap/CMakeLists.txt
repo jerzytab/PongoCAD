@@ -1,20 +1,20 @@
-add_library(opencad2d_core_snap STATIC
+add_library(microcad_core_snap STATIC
     src/SnapEngine.cpp
     src/Tracking.cpp
 )
-add_library(OpenCAD2D::core_snap ALIAS opencad2d_core_snap)
+add_library(MicroCAD::core_snap ALIAS microcad_core_snap)
 
-target_include_directories(opencad2d_core_snap
+target_include_directories(microcad_core_snap
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(opencad2d_core_snap
+target_link_libraries(microcad_core_snap
     PUBLIC
-        OpenCAD2D::core_model
-        OpenCAD2D::core_index
+        MicroCAD::core_model
+        MicroCAD::core_index
     PRIVATE
-        opencad2d_warnings
-        opencad2d_sanitizers
+        microcad_warnings
+        microcad_sanitizers
 )

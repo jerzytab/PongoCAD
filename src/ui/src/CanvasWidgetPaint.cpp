@@ -1,11 +1,11 @@
 // CanvasWidget painting: grid, entities, selection, tool previews, snap markers.
 
-#include <opencad2d/core/geometry/Dashes.hpp>
-#include <opencad2d/core/geometry/Tolerance.hpp>
-#include <opencad2d/core/model/Block.hpp>
-#include <opencad2d/ui/CadIcons.hpp>
-#include <opencad2d/ui/CanvasWidget.hpp>
-#include <opencad2d/ui/Theme.hpp>
+#include <microcad/core/geometry/Dashes.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Block.hpp>
+#include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QContextMenuEvent>
 #include <QCursor>
@@ -38,7 +38,7 @@
 #include <variant>
 #include <vector>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     // Every selection change ends in update(), so this one check reports them all.
@@ -672,9 +672,9 @@ void CanvasWidget::drawOsnapMarker(QPainter& painter) const {
     painter.restore();
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 void CanvasWidget::drawObjectTracking(QPainter& painter) const {
     if (!isPointAcquisitionActive() || trackingPoints_.empty()) {
@@ -726,4 +726,4 @@ void CanvasWidget::drawObjectTracking(QPainter& painter) const {
     painter.restore();
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui

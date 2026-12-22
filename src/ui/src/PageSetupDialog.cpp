@@ -1,6 +1,6 @@
-#include <opencad2d/ui/PageSetupDialog.hpp>
+#include <microcad/ui/PageSetupDialog.hpp>
 
-#include <opencad2d/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -17,7 +17,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace opencad2d::ui {
+namespace microcad::ui {
 
 SheetEditor::SheetEditor(const core::model::Layout& layout, QWidget* parent) : QWidget{parent}, layout_{layout} {
     auto* form = new QFormLayout{this};
@@ -166,4 +166,4 @@ core::model::Layout PageSetupDialog::layout() const {
     return result;
 }
 
-} // namespace opencad2d::ui
+} // namespace microcad::ui
