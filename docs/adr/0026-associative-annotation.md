@@ -33,5 +33,6 @@ starym miejscu i trzeba było rysować je od nowa.
 - Punkt wymiaru leżący gdzieś na linii, poza miejscami z punktu 1, nie jest wiązany.
 - AutoCAD nie widzi naszych wiązań. Z jego plików wiążemy kreskowania zespolone (grupa 71),
   a wymiarów (DIMASSOC) nie.
-- Podgląd w trakcie przeciągania nie pokazuje jeszcze poprawionych wymiarów i kreskowań.
+- Podgląd w trakcie przeciągania liczy wynik na małej kopii rysunku (`followersOf()`), dla najwyżej
+  200 wymiarów i kreskowań. Reszta poprawia się po zatwierdzeniu.
 - Linie odniesienia i zmiana definicji bloku nie są objęte.

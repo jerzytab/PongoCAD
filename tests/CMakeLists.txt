@@ -24,6 +24,7 @@ add_executable(microcad_tests
     core/commands/test_commands.cpp
     core/commands/test_paste.cpp
     core/commands/test_block_commands.cpp
+    core/commands/test_style_names.cpp
     core/snap/test_snap_engine.cpp
     core/snap/test_tracking.cpp
     core/index/test_spatial_index.cpp
@@ -64,6 +65,7 @@ if(TARGET MicroCAD::ui)
         ui/test_canvas_render.cpp
         ui/test_dimension_style.cpp
         ui/test_text_style.cpp
+        ui/test_style_names.cpp
         ui/test_about.cpp
         ui/test_block_ui.cpp
         ui/test_table_ui.cpp

@@ -792,7 +792,15 @@ int main(int argc, char* argv[]) {
         type({"87,30", "100,45"});
         okLinked = view.grab().save(out.filePath(QStringLiteral("linked_before.png")));
         view.startDrawTool(ToolKind::Stretch);
-        type({"30,-5", "110,62", "0,0", "30,0"});
+        type({"30,-5", "110,62", "0,0"});
+        view.zoomExtents();
+        settle();
+        const QPointF at = view.worldToScreen({30.0, 0.0});
+        QMouseEvent move{QEvent::MouseMove, at, view.mapToGlobal(at), Qt::NoButton, Qt::NoButton, Qt::NoModifier};
+        QApplication::sendEvent(&view, &move);
+        settle();
+        okLinked = view.grab().save(out.filePath(QStringLiteral("linked_drag.png"))) && okLinked;
+        type({"30,0"});
         view.zoomExtents();
         settle();
         okLinked = view.grab().save(out.filePath(QStringLiteral("linked_after.png"))) && okLinked;

@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/Dashes.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
@@ -372,11 +373,17 @@ void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
         if (const auto* entity = document_->findEntity(activeGrip_->entityId)) {
             painter.setRenderHint(QPainter::Antialiasing, true);
             const auto targetWorld = effectiveTargetWorldPoint();
-            const auto previewGeom = core::model::applyGripMove(
-                entity->geometry, activeGrip_->gripIndex, targetWorld
-            );
+            const auto moved = [&](const core::model::Entity& e) {
+                return core::model::applyGripMove(e.geometry, activeGrip_->gripIndex, targetWorld);
+            };
+            const auto followers = core::model::followersOf(*document_, std::array{entity->id}, moved);
             const QPen previewPen{QColor{0xff, 0xb4, 0x54}, 1.5};
-            entityPainter().drawShape(painter, previewGeom, previewPen);
+            if (std::ranges::find(followers, entity->id, &core::model::Entity::id) == followers.end()) {
+                entityPainter().drawShape(painter, moved(*entity), previewPen);
+            }
+            for (const auto& follower : followers) {
+                entityPainter().drawShape(painter, follower.geometry, previewPen);
+            }
 
             QPen dashPen{QColor{0xf0, 0x9a, 0x3e, 210}, 1.0, Qt::DashLine};
             dashPen.setDashPattern({5.0, 4.0});

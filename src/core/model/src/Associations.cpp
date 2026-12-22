@@ -837,4 +837,67 @@ std::vector<Entity> followers(const Document& document, const EntityChanges& cha
     return out;
 }
 
+std::vector<Entity> followersOf(
+    const Document& document,
+    std::span<const EntityId> moving,
+    const std::function<EntityGeometry(const Entity&)>& moved
+) {
+    std::vector<EntityId> moves{moving.begin(), moving.end()};
+    std::ranges::sort(moves);
+    const auto isMoving = [&](EntityId id) { return id.isValid() && std::ranges::binary_search(moves, id); };
+
+    // A drawing of just the objects concerned, made at every step of the
+    // mouse, so it has to stay small.
+    constexpr std::size_t kMostFollowers = 200;
+    std::size_t count = 0;
+    std::vector<EntityId> wanted;
+    for (const auto& entity : document.entities()) {
+        if (!entity.links) {
+            continue;
+        }
+        const auto& links = *entity.links;
+        if (!isMoving(entity.id) && std::ranges::none_of(links.boundary, isMoving)
+            && std::ranges::none_of(links.points, [&](const auto& a) {
+                   return a && (isMoving(a->object) || isMoving(a->other));
+               })) {
+            continue;
+        }
+        wanted.push_back(entity.id);
+        wanted.insert(wanted.end(), links.boundary.begin(), links.boundary.end());
+        for (const auto& anchor : links.points) {
+            if (anchor) {
+                wanted.push_back(anchor->object);
+                wanted.push_back(anchor->other);
+            }
+        }
+        if (++count == kMostFollowers) {
+            break;
+        }
+    }
+    if (wanted.empty()) {
+        return {};
+    }
+    std::ranges::sort(wanted);
+    const auto repeated = std::ranges::unique(wanted);
+    wanted.erase(repeated.begin(), repeated.end());
+
+    std::vector<Entity> few;
+    EntityChanges changes;
+    for (const auto id : wanted) {
+        if (const auto* entity = document.findEntity(id)) {
+            few.push_back(*entity);
+            if (isMoving(id)) {
+                few.back().geometry = moved(*entity);
+                changes.changed.push_back(id);
+            }
+        }
+    }
+    Document part;
+    part.setLayers(document.layers(), document.activeLayerId());
+    part.setTextStyles(document.textStyles());
+    part.setDimensionStyles(document.dimensionStyles());
+    part.restoreEntities(few);
+    return followers(part, changes);
+}
+
 } // namespace microcad::core::model

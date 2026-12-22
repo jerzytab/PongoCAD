@@ -87,14 +87,16 @@ public:
             return out;
         }
         const auto delta = target - points_.front();
+        std::vector<model::EntityId> ids;
         for (const auto* entity : affected(document)) {
-            if (out.shapes.size() >= kMaxGhosts) {
-                break;
-            }
-            if (auto geometry = model::stretchGeometry(entity->geometry, window_, delta)) {
-                out.shapes.push_back(PreviewShape{std::move(*geometry), PreviewStyle::Ghost});
-            }
+            ids.push_back(entity->id);
         }
+        if (ids.size() > kMaxGhosts) {
+            ids.resize(kMaxGhosts);
+        }
+        addChanged(out, document, ids, [&](const model::Entity& entity) {
+            return model::stretchGeometry(entity.geometry, window_, delta).value_or(entity.geometry);
+        });
         addGuide(out, points_.front(), target);
         out.labels.push_back(
             PreviewLabel{geo::midpoint(points_.front(), target), 10.0, -24.0, fixed(delta.length(), 4), true}

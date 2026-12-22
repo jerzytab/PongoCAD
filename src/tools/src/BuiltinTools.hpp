@@ -1,11 +1,14 @@
 #pragma once
 
 #include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/Document.hpp>
 #include <microcad/tools/Tool.hpp>
 
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -41,6 +44,15 @@ inline void addFrame(ToolPreview& preview, const core::geometry::BoundingBox& bo
     frame.vertices = {box.min, core::geometry::Vec2{box.max.x, box.min.y}, box.max, core::geometry::Vec2{box.min.x, box.max.y}};
     preview.shapes.push_back(PreviewShape{std::move(frame), PreviewStyle::Guide});
 }
+
+/// The objects `ids` as changed(object) would make them, and the dimensions and
+/// hatches that follow them.
+void addChanged(
+    ToolPreview& preview,
+    const core::model::Document& document,
+    std::span<const core::model::EntityId> ids,
+    const std::function<core::model::EntityGeometry(const core::model::Entity&)>& changed
+);
 
 inline void addGuide(ToolPreview& preview, const core::geometry::Vec2& a, const core::geometry::Vec2& b) {
     preview.shapes.push_back(PreviewShape{core::geometry::LineSegment{a, b}, PreviewStyle::Guide});

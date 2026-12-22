@@ -1,15 +1,14 @@
 #include <microcad/ui/TableStyleDialog.hpp>
 
+#include "StyleBar.hpp"
+
 #include <microcad/ui/GlyphPainter.hpp>
 
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
-#include <QHBoxLayout>
-#include <QInputDialog>
 #include <QLabel>
-#include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
 #include <QSpinBox>
@@ -70,20 +69,28 @@ private:
 
 } // namespace
 
-TableStyleDialog::TableStyleDialog(const core::model::Document& document, QWidget* parent)
-    : QDialog{parent}, styles_{document.tableStyles()} {
+TableStyleDialog::TableStyleDialog(const core::model::Document& document, QWidget* parent, StyleNames names)
+    : QDialog{parent}
+    , edit_{
+          document.tableStyles(),
+          [&](const std::string& name) { return document.isTableStyleUsed(name); }, names, QStringLiteral("Standard")
+      } {
     setWindowTitle(QStringLiteral("Style tabel"));
     auto* layout = new QVBoxLayout{this};
 
-    auto* top = new QHBoxLayout;
-    style_ = new QComboBox{this};
-    style_->setObjectName(QStringLiteral("tableStyleName"));
-    auto* add = new QPushButton{QStringLiteral("Nowy..."), this};
-    add->setAutoDefault(false);
-    top->addWidget(new QLabel{QStringLiteral("Styl:"), this});
-    top->addWidget(style_, 1);
-    top->addWidget(add);
-    layout->addLayout(top);
+    bar_ = new StyleBar{
+        QStringLiteral("tableStyleName"), QStringLiteral("tabeli"),
+        {.show =
+             [this](int index) {
+                 edit_.show(static_cast<std::size_t>(index));
+                 showStyle();
+             },
+         .add = [this](const QString& name) { return addStyle(name); },
+         .rename = [this](const QString& name) { return renameStyle(name); },
+         .remove = [this] { return removeStyle(); }},
+        this
+    };
+    layout->addWidget(bar_);
 
     auto* form = new QFormLayout;
     const auto addNumber = [&](const char* name, const QString& label, double minimum, double TableStyle::*member) {
@@ -161,20 +168,12 @@ TableStyleDialog::TableStyleDialog(const core::model::Document& document, QWidge
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
 
-    for (const auto& style : styles_.styles) {
-        style_->addItem(QString::fromStdString(style.name));
-    }
-    connect(style_, &QComboBox::currentIndexChanged, this, &TableStyleDialog::showStyle);
-    connect(add, &QPushButton::clicked, this, &TableStyleDialog::askForNewStyle);
-    style_->setCurrentIndex(static_cast<int>(styles_.current));
-    showStyle(style_->currentIndex());
+    refreshBar();
+    showStyle();
 }
 
-void TableStyleDialog::showStyle(int index) {
-    if (index < 0) {
-        return;
-    }
-    styles_.current = static_cast<std::size_t>(index);
+void TableStyleDialog::showStyle() {
+    bar_->setObstacles(edit_.whyNotRename(), edit_.whyNotRemove());
     // Boxes round what they show; only what the user edits is stored back.
     filling_ = true;
     const auto& style = shown();
@@ -192,32 +191,34 @@ void TableStyleDialog::showStyle(int index) {
 }
 
 bool TableStyleDialog::addStyle(const QString& name) {
-    const QString trimmed = name.trimmed();
-    const bool taken = std::ranges::any_of(styles_.styles, [&](const TableStyle& s) {
-        return QString::fromStdString(s.name).compare(trimmed, Qt::CaseInsensitive) == 0;
-    });
-    if (trimmed.isEmpty() || taken) {
+    if (!edit_.add(name)) {
         return false;
     }
-    auto copy = shown();
-    copy.name = trimmed.toStdString();
-    styles_.styles.push_back(std::move(copy));
-    style_->addItem(trimmed);
-    style_->setCurrentIndex(style_->count() - 1);
+    refreshBar();
+    showStyle();
     return true;
 }
 
-void TableStyleDialog::askForNewStyle() {
-    bool accepted = false;
-    const QString name = QInputDialog::getText(
-        this, QStringLiteral("Nowy styl tabeli"), QStringLiteral("Nazwa (kopia stylu „%1”):").arg(style_->currentText()),
-        QLineEdit::Normal, {}, &accepted
-    );
-    if (accepted && !addStyle(name)) {
-        QMessageBox::warning(
-            this, windowTitle(), QStringLiteral("Nazwa stylu nie może być pusta ani powtarzać istniejącej.")
-        );
+bool TableStyleDialog::renameStyle(const QString& name) {
+    if (!edit_.rename(name)) {
+        return false;
     }
+    refreshBar();
+    showStyle();
+    return true;
+}
+
+bool TableStyleDialog::removeStyle() {
+    if (!edit_.remove()) {
+        return false;
+    }
+    refreshBar();
+    showStyle();
+    return true;
+}
+
+void TableStyleDialog::refreshBar() {
+    bar_->setStyles(edit_.names(), static_cast<int>(edit_.table().current));
 }
 
 } // namespace microcad::ui

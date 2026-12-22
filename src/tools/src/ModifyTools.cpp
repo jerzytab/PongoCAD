@@ -60,8 +60,13 @@ void addGhosts(
     ToolPreview& out,
     const core::model::Document& document,
     std::span<const core::model::EntityId> selection,
-    const GeometryMap& map
+    const GeometryMap& map,
+    bool originalsStay = false
 ) {
+    if (!originalsStay) {
+        addChanged(out, document, selection, [&](const core::model::Entity& e) { return map(e.geometry); });
+        return;
+    }
     for (const auto id : selection) {
         if (const auto* entity = document.findEntity(id)) {
             out.shapes.push_back(PreviewShape{map(entity->geometry), PreviewStyle::Ghost});
@@ -132,7 +137,7 @@ public:
         const auto delta = target - base;
         addGhosts(out, document, selection, [&](const EntityGeometry& g) {
             return core::model::translateGeometry(g, delta);
-        });
+        }, kind() == ToolKind::Copy);
         addGuide(out, base, target);
         out.labels.push_back(PreviewLabel{geo::midpoint(base, target), 10.0, -24.0, fixed(base.distanceTo(target), 4), true});
         return out;
@@ -304,7 +309,7 @@ public:
         if (!geo::areClose(p1, target)) {
             addGhosts(out, document, selection, [&](const EntityGeometry& g) {
                 return core::model::mirrorGeometry(g, p1, target);
-            });
+            }, true);
         }
         addGuide(out, p1, target);
         return out;

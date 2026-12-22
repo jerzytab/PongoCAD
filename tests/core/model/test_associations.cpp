@@ -10,6 +10,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <memory>
 #include <numbers>
 #include <vector>
@@ -341,4 +342,40 @@ TEST_CASE("Copies follow the copies", "[model][links]") {
     // A dimension copied alone follows nothing.
     const auto alone = copyOfObjects(d.doc, std::vector{dim});
     CHECK_FALSE(alone.entities().front().links);
+}
+
+TEST_CASE("A preview shows followers as the change will leave them", "[associations][preview]") {
+    Drawing d;
+    const auto wall = d.add(geo::Polyline::makeRectangle({0, 0}, {100, 60}));
+    const auto lone = d.add(geo::LineSegment{{0, 200}, {50, 200}});
+    const auto width = d.add(measure(geo::DimensionKind::Linear, {0, 60}, {100, 60}, {50, 80}));
+    const auto fill = d.hatch({10, 10});
+    REQUIRE(d.linked(width));
+    REQUIRE(d.linked(fill));
+    const auto change = [](const Entity& e) { return scaleGeometry(e.geometry, {0, 0}, 1.5); };
+
+    CHECK(followersOf(d.doc, std::vector{lone}, change).empty());
+    CHECK(followersOf(d.doc, {}, change).empty());
+    const auto expected = followersOf(d.doc, std::vector{wall}, change);
+    REQUIRE(expected.size() == 2);
+    CHECK(d.dimension(width).value() == Approx(100.0)); // the drawing is as it was
+    d.change(wall, change(*d.doc.findEntity(wall)));
+    for (const auto& entity : expected) {
+        const auto& real = d.doc.findEntity(entity.id)->geometry;
+        if (const auto* shown = std::get_if<geo::Dimension>(&entity.geometry)) {
+            const auto& dimension = std::get<geo::Dimension>(real);
+            CHECK(geo::areClose(shown->first, dimension.first));
+            CHECK(geo::areClose(shown->second, dimension.second));
+            CHECK(geo::areClose(shown->linePoint, dimension.linePoint));
+        } else {
+            const auto& loops = std::get<geo::Hatch>(entity.geometry).loops;
+            const auto& realLoops = std::get<geo::Hatch>(real).loops;
+            REQUIRE(loops.size() == 1);
+            REQUIRE(realLoops.size() == 1);
+            CHECK(std::ranges::equal(loops[0].vertices, realLoops[0].vertices, [](const auto& a, const auto& b) {
+                return geo::areClose(a.position, b.position);
+            }));
+        }
+    }
+    CHECK(d.dimension(width).value() == Approx(150.0));
 }

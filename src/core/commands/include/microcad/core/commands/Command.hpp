@@ -216,7 +216,9 @@ private:
 /// a changed style follow it.
 class SetDimensionStylesCommand final : public Command {
 public:
-    explicit SetDimensionStylesCommand(model::DimensionStyles styles, std::string cmdDescription = "STYLWYM");
+    explicit SetDimensionStylesCommand(
+        model::DimensionStyles styles, std::string cmdDescription = "STYLWYM", model::StyleRenames renames = {}
+    );
 
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;
@@ -225,6 +227,7 @@ public:
 private:
     model::DimensionStyles newStyles_;
     model::DimensionStyles previousStyles_{};
+    model::StyleRenames renames_;
     std::string description_;
 };
 
@@ -232,7 +235,9 @@ private:
 /// dimensions of a changed style follow it.
 class SetTextStylesCommand final : public Command {
 public:
-    explicit SetTextStylesCommand(model::TextStyles styles, std::string cmdDescription = "STYL");
+    explicit SetTextStylesCommand(
+        model::TextStyles styles, std::string cmdDescription = "STYL", model::StyleRenames renames = {}
+    );
 
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;
@@ -241,12 +246,15 @@ public:
 private:
     model::TextStyles newStyles_;
     model::TextStyles previousStyles_{};
+    model::StyleRenames renames_;
     std::string description_;
 };
 
 class SetTableStylesCommand final : public Command {
 public:
-    explicit SetTableStylesCommand(model::TableStyles styles, std::string cmdDescription = "STYLTABELI");
+    explicit SetTableStylesCommand(
+        model::TableStyles styles, std::string cmdDescription = "STYLTABELI", model::StyleRenames renames = {}
+    );
 
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;
@@ -255,6 +263,7 @@ public:
 private:
     model::TableStyles newStyles_;
     model::TableStyles previousStyles_{};
+    model::StyleRenames renames_;
     std::string description_;
 };
 

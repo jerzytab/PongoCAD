@@ -18,6 +18,14 @@ std::vector<model::EntityId> idsOf(const std::vector<model::Entity>& entities) {
     return ids;
 }
 
+model::StyleRenames reversed(const model::StyleRenames& renames) {
+    model::StyleRenames back;
+    for (const auto& [from, to] : renames) {
+        back.emplace_back(to, from);
+    }
+    return back;
+}
+
 /// Objects with `keeps` take the id of one of `replaced`.
 std::vector<model::Entity> addAll(
     model::Document& document,
@@ -264,8 +272,11 @@ void SetLineSettingsCommand::undo(model::Document& document) {
     document.setLineSettings(previousSettings_);
 }
 
-SetDimensionStylesCommand::SetDimensionStylesCommand(model::DimensionStyles styles, std::string cmdDescription)
+SetDimensionStylesCommand::SetDimensionStylesCommand(
+    model::DimensionStyles styles, std::string cmdDescription, model::StyleRenames renames
+)
     : newStyles_{std::move(styles)}
+    , renames_{std::move(renames)}
     , description_{std::move(cmdDescription)} {}
 
 std::string_view SetDimensionStylesCommand::description() const noexcept {
@@ -274,15 +285,18 @@ std::string_view SetDimensionStylesCommand::description() const noexcept {
 
 void SetDimensionStylesCommand::execute(model::Document& document) {
     previousStyles_ = document.dimensionStyles();
-    document.setDimensionStyles(newStyles_);
+    document.setDimensionStyles(newStyles_, renames_);
 }
 
 void SetDimensionStylesCommand::undo(model::Document& document) {
-    document.setDimensionStyles(previousStyles_);
+    document.setDimensionStyles(previousStyles_, reversed(renames_));
 }
 
-SetTextStylesCommand::SetTextStylesCommand(model::TextStyles styles, std::string cmdDescription)
+SetTextStylesCommand::SetTextStylesCommand(
+    model::TextStyles styles, std::string cmdDescription, model::StyleRenames renames
+)
     : newStyles_{std::move(styles)}
+    , renames_{std::move(renames)}
     , description_{std::move(cmdDescription)} {}
 
 std::string_view SetTextStylesCommand::description() const noexcept {
@@ -291,15 +305,18 @@ std::string_view SetTextStylesCommand::description() const noexcept {
 
 void SetTextStylesCommand::execute(model::Document& document) {
     previousStyles_ = document.textStyles();
-    document.setTextStyles(newStyles_);
+    document.setTextStyles(newStyles_, renames_);
 }
 
 void SetTextStylesCommand::undo(model::Document& document) {
-    document.setTextStyles(previousStyles_);
+    document.setTextStyles(previousStyles_, reversed(renames_));
 }
 
-SetTableStylesCommand::SetTableStylesCommand(model::TableStyles styles, std::string cmdDescription)
+SetTableStylesCommand::SetTableStylesCommand(
+    model::TableStyles styles, std::string cmdDescription, model::StyleRenames renames
+)
     : newStyles_{std::move(styles)}
+    , renames_{std::move(renames)}
     , description_{std::move(cmdDescription)} {}
 
 std::string_view SetTableStylesCommand::description() const noexcept {
@@ -308,11 +325,11 @@ std::string_view SetTableStylesCommand::description() const noexcept {
 
 void SetTableStylesCommand::execute(model::Document& document) {
     previousStyles_ = document.tableStyles();
-    document.setTableStyles(newStyles_);
+    document.setTableStyles(newStyles_, renames_);
 }
 
 void SetTableStylesCommand::undo(model::Document& document) {
-    document.setTableStyles(previousStyles_);
+    document.setTableStyles(previousStyles_, reversed(renames_));
 }
 
 DefineBlockCommand::DefineBlockCommand(model::BlockPtr block, std::string cmdDescription)

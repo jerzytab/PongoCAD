@@ -3,6 +3,7 @@
 #include "fake_host.hpp"
 
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Associations.hpp>
 
 using namespace microcad::test;
 
@@ -221,4 +222,47 @@ TEST_CASE("Paste says when the clipboard is empty", "[tools][clipboard]") {
     FakeHost host;
     CHECK(started(host, ToolKind::Paste)->isFinished());
     CHECK(host.prompts.back().contains("nie ma obiektów"));
+}
+
+TEST_CASE("Previews show the dimensions and hatches that follow", "[tools][preview]") {
+    FakeHost host;
+    const auto wall = host.doc.addEntity(geo::LineSegment{{0, 0}, {100, 0}});
+    geo::Dimension d;
+    d.second = {100, 0};
+    d.linePoint = {50, 20};
+    const auto id = host.doc.addEntity(d);
+    host.doc.setLinks(id, model::linksOf(host.doc, *host.doc.findEntity(id)));
+    REQUIRE(host.doc.findEntity(id)->links);
+    const auto measured = [](const ToolPreview& preview) {
+        std::vector<double> out;
+        for (const auto& shape : preview.shapes) {
+            if (const auto* dimension = std::get_if<geo::Dimension>(&shape.geometry)) {
+                CHECK(shape.style == PreviewStyle::Ghost);
+                out.push_back(dimension->value());
+            }
+        }
+        return out;
+    };
+
+    host.selected = {wall};
+    const auto scale = makeTool(ToolKind::Scale);
+    scale->start(host);
+    scale->onPoint(host, {0, 0});
+    const auto scaled = measured(scale->preview(host.doc, host.selected, {100, 0})); // twice as long
+    REQUIRE(scaled.size() == 1);
+    CHECK(geo::isClose(scaled[0], 200.0));
+
+    const auto copy = makeTool(ToolKind::Copy);
+    copy->start(host);
+    copy->onPoint(host, {0, 0});
+    CHECK(measured(copy->preview(host.doc, host.selected, {0, 50})).empty()); // the original stays
+
+    const auto stretch = makeTool(ToolKind::Stretch);
+    stretch->start(host);
+    for (const auto p : {geo::Vec2{90, -5}, geo::Vec2{110, 5}, geo::Vec2{0, 0}}) {
+        stretch->onPoint(host, p);
+    }
+    const auto stretched = measured(stretch->preview(host.doc, {}, {30, 0}));
+    REQUIRE(stretched.size() == 1); // once, also when it is in the window itself
+    CHECK(geo::isClose(stretched[0], 130.0));
 }

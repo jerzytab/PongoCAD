@@ -260,3 +260,13 @@ TEST_CASE("Native format keeps what follows what", "[io][native][links]") {
     REQUIRE(odd.has_value());
     CHECK_FALSE(odd->findEntity(dimension)->links->points[0]);
 }
+
+TEST_CASE("Native file: a removed default dimension style stays removed", "[io][native][styles]") {
+    microcad::core::model::Document doc;
+    auto styles = doc.dimensionStyles();
+    styles.styles[0].name = "Plan";
+    doc.setDimensionStyles(styles, {{"ISO-25", "Plan"}});
+    const auto loaded = native::deserialize(native::serialize(doc));
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->dimensionStyles() == styles);
+}

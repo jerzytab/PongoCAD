@@ -371,10 +371,10 @@ void MainWindow::applyTextStyle(const QString& name) {
 }
 
 void MainWindow::openTextStyleDialog() {
-    TextStyleDialog dialog{document_, this};
+    TextStyleDialog dialog{document_, this, blockEdit_ ? StyleNames::Locked : StyleNames::Editable};
     if (dialog.exec() == QDialog::Accepted && dialog.styles() != document_.textStyles()) {
         undoStack_.executeAndPush(
-            std::make_unique<core::commands::SetTextStylesCommand>(dialog.styles()), document_
+            std::make_unique<core::commands::SetTextStylesCommand>(dialog.styles(), "STYL", dialog.renames()), document_
         );
     }
 }
@@ -420,10 +420,10 @@ void MainWindow::applyDimensionStyle(const QString& name) {
 }
 
 void MainWindow::openDimensionStyleDialog() {
-    DimensionStyleDialog dialog{document_, this};
+    DimensionStyleDialog dialog{document_, this, blockEdit_ ? StyleNames::Locked : StyleNames::Editable};
     if (dialog.exec() == QDialog::Accepted && dialog.styles() != document_.dimensionStyles()) {
         undoStack_.executeAndPush(
-            std::make_unique<core::commands::SetDimensionStylesCommand>(dialog.styles()), document_
+            std::make_unique<core::commands::SetDimensionStylesCommand>(dialog.styles(), "STYLWYM", dialog.renames()), document_
         );
     }
 }
@@ -469,10 +469,10 @@ void MainWindow::applyTableStyle(const QString& name) {
 }
 
 void MainWindow::openTableStyleDialog() {
-    TableStyleDialog dialog{document_, this};
+    TableStyleDialog dialog{document_, this, blockEdit_ ? StyleNames::Locked : StyleNames::Editable};
     if (dialog.exec() == QDialog::Accepted && dialog.styles() != document_.tableStyles()) {
         undoStack_.executeAndPush(
-            std::make_unique<core::commands::SetTableStylesCommand>(dialog.styles()), document_
+            std::make_unique<core::commands::SetTableStylesCommand>(dialog.styles(), "STYLTABELI", dialog.renames()), document_
         );
     }
 }

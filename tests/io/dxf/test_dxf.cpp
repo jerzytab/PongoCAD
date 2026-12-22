@@ -841,3 +841,23 @@ TEST_CASE("Dimensions and hatches still follow after DXF", "[io][dxf][links]") {
     CHECK(back[3].links->boundary == std::vector{back[0].id, back[1].id});
     CHECK_FALSE(back[4].links);
 }
+
+TEST_CASE("DXF keeps a dimension style that replaced the default one", "[io][dxf][styles]") {
+    const auto path = tempPath(u8"plan_style.dxf");
+    microcad::core::model::Document doc;
+    auto styles = doc.dimensionStyles();
+    styles.styles[0].name = "Plan";
+    doc.setDimensionStyles(styles, {{"ISO-25", "Plan"}});
+    microcad::core::geometry::Dimension dimension;
+    dimension.second = {40.0, 0.0};
+    dimension.linePoint = {20.0, 10.0};
+    dimension.style = styles.styles[0];
+    doc.addEntity(dimension);
+
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    REQUIRE(imported->document.dimensionStyles().styles.size() == 1);
+    CHECK(imported->document.dimensionStyles().styles[0].name == "Plan");
+}

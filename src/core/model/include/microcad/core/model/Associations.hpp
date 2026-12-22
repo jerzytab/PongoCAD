@@ -7,6 +7,7 @@
 #include <microcad/core/model/Ids.hpp>
 #include <microcad/core/model/Links.hpp>
 
+#include <functional>
 #include <memory>
 #include <span>
 #include <vector>
@@ -29,5 +30,13 @@ void relinkCopies(Document& document, std::span<const EntityId> copies);
 /// Dimensions and hatches as they should be after the changes. One that has
 /// been moved away, or has lost what it was linked to, is let go.
 [[nodiscard]] std::vector<Entity> followers(const Document& document, const EntityChanges& changes);
+
+/// What followers() would give if the objects `moving` became moved(object),
+/// for previews. Looks at a limited number of followers.
+[[nodiscard]] std::vector<Entity> followersOf(
+    const Document& document,
+    std::span<const EntityId> moving,
+    const std::function<EntityGeometry(const Entity&)>& moved
+);
 
 } // namespace microcad::core::model

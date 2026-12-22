@@ -15,9 +15,13 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace microcad::core::model {
+
+/// Old and new names of styles, all changed at once.
+using StyleRenames = std::vector<std::pair<std::string, std::string>>;
 
 struct TextStyles {
     std::vector<geometry::TextStyle> styles{geometry::TextStyle{}};
@@ -103,7 +107,10 @@ public:
     [[nodiscard]] const geometry::TableStyle& currentTableStyle() const noexcept;
     [[nodiscard]] const geometry::TableStyle* findTableStyle(std::string_view name) const noexcept;
     /// Tables of a style take its new values.
-    void setTableStyles(TableStyles styles);
+    /// Those listed in `renames` stay with their style under its new name.
+    void setTableStyles(TableStyles styles, const StyleRenames& renames = {});
+    /// By a table, in blocks too. An unused style may go.
+    [[nodiscard]] bool isTableStyleUsed(std::string_view name) const noexcept;
 
     [[nodiscard]] const TextStyles& textStyles() const noexcept;
     [[nodiscard]] const geometry::TextStyle& currentTextStyle() const noexcept;
@@ -111,7 +118,9 @@ public:
     [[nodiscard]] const geometry::TextStyle* findTextStyle(std::string_view name) const noexcept;
     /// Replaces the table and restyles texts, dimension styles and dimensions.
     /// An empty table or a current index outside it is ignored.
-    void setTextStyles(TextStyles styles);
+    void setTextStyles(TextStyles styles, const StyleRenames& renames = {});
+    /// By an object, in blocks too, or by a style of dimensions or tables.
+    [[nodiscard]] bool isTextStyleUsed(std::string_view name) const noexcept;
 
     // Dimension styles. Each dimension carries a copy of its style; the
     // document keeps those copies equal to the table, and adds a style that
@@ -122,7 +131,9 @@ public:
     [[nodiscard]] const geometry::DimensionStyle* findDimensionStyle(std::string_view name) const noexcept;
     /// Replaces the table and restyles the dimensions. An empty table or a
     /// current index outside it is ignored.
-    void setDimensionStyles(DimensionStyles styles);
+    void setDimensionStyles(DimensionStyles styles, const StyleRenames& renames = {});
+    /// By a dimension or a leader, in blocks too.
+    [[nodiscard]] bool isDimensionStyleUsed(std::string_view name) const noexcept;
 
     // Blocks. Inserts share the definitions of this table; it is ordered so
     // that a block comes after those it contains. A definition that arrives
@@ -223,6 +234,11 @@ private:
     [[nodiscard]] BlockPtr matched(const BlockDefinition& block);
     void restyleInserts();
     void matchTableStyle(geometry::TableStyle& style);
+    /// Calls visit(geometry) for every object, those in blocks included.
+    template <typename Visit>
+    void changeEveryGeometry(Visit visit);
+    template <typename Test>
+    [[nodiscard]] bool anyGeometry(Test test) const;
     void matchTextStyle(geometry::TextStyle& style);
     void matchDimensionStyle(geometry::DimensionStyle& style);
 

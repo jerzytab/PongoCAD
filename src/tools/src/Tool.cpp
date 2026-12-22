@@ -2,7 +2,30 @@
 
 #include "BuiltinTools.hpp"
 
+#include <microcad/core/model/Associations.hpp>
+
+#include <algorithm>
+
 namespace microcad::tools {
+
+void detail::addChanged(
+    ToolPreview& preview,
+    const core::model::Document& document,
+    std::span<const core::model::EntityId> ids,
+    const std::function<core::model::EntityGeometry(const core::model::Entity&)>& changed
+) {
+    // Comes in the order of the drawing, that is of the ids.
+    auto followers = core::model::followersOf(document, ids, changed);
+    for (const auto id : ids) {
+        const auto* entity = document.findEntity(id);
+        if (entity != nullptr && !std::ranges::binary_search(followers, id, {}, &core::model::Entity::id)) {
+            preview.shapes.push_back(PreviewShape{changed(*entity), PreviewStyle::Ghost});
+        }
+    }
+    for (auto& follower : followers) {
+        preview.shapes.push_back(PreviewShape{std::move(follower.geometry), PreviewStyle::Ghost});
+    }
+}
 
 bool Tool::requiresSelection() const noexcept {
     return false;

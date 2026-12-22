@@ -1,41 +1,45 @@
 #include <microcad/ui/DimensionStyleDialog.hpp>
 
+#include "StyleBar.hpp"
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QGroupBox>
-#include <QHBoxLayout>
-#include <QInputDialog>
 #include <QLabel>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
-
-#include <algorithm>
 
 namespace microcad::ui {
 
 using core::geometry::DimensionArrow;
 using core::geometry::DimensionStyle;
 
-DimensionStyleDialog::DimensionStyleDialog(const core::model::Document& document, QWidget* parent)
+DimensionStyleDialog::DimensionStyleDialog(const core::model::Document& document, QWidget* parent, StyleNames names)
     : QDialog{parent}
-    , styles_{document.dimensionStyles()} {
+    , edit_{
+          document.dimensionStyles(),
+          [&](const std::string& name) { return document.isDimensionStyleUsed(name); }, names
+      } {
     setWindowTitle(QStringLiteral("Style wymiarowania"));
     auto* layout = new QVBoxLayout{this};
 
-    auto* top = new QHBoxLayout;
-    style_ = new QComboBox{this};
-    style_->setObjectName(QStringLiteral("dimensionStyle"));
-    auto* add = new QPushButton{QStringLiteral("Nowy..."), this};
-    add->setAutoDefault(false);
-    top->addWidget(new QLabel{QStringLiteral("Styl:"), this});
-    top->addWidget(style_, 1);
-    top->addWidget(add);
-    layout->addLayout(top);
+    bar_ = new StyleBar{
+        QStringLiteral("dimensionStyle"), QStringLiteral("wymiarowania"),
+        {.show =
+             [this](int index) {
+                 edit_.show(static_cast<std::size_t>(index));
+                 showStyle();
+             },
+         .add = [this](const QString& name) { return addStyle(name); },
+         .rename = [this](const QString& name) { return renameStyle(name); },
+         .remove = [this] { return removeStyle(); }},
+        this
+    };
+    layout->addWidget(bar_);
 
     const auto addSize = [this](QFormLayout* form, const char* name, const QString& label, double minimum,
                                 double DimensionStyle::*size) {
@@ -136,28 +140,12 @@ DimensionStyleDialog::DimensionStyleDialog(const core::model::Document& document
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
 
-    for (const auto& style : styles_.styles) {
-        style_->addItem(QString::fromStdString(style.name));
-    }
-    connect(style_, &QComboBox::currentIndexChanged, this, &DimensionStyleDialog::showStyle);
-    connect(add, &QPushButton::clicked, this, &DimensionStyleDialog::askForNewStyle);
-    style_->setCurrentIndex(static_cast<int>(styles_.current));
-    showStyle(style_->currentIndex());
+    refreshBar();
+    showStyle();
 }
 
-core::model::DimensionStyles DimensionStyleDialog::styles() const {
-    return styles_;
-}
-
-DimensionStyle& DimensionStyleDialog::shown() {
-    return styles_.styles[styles_.current];
-}
-
-void DimensionStyleDialog::showStyle(int index) {
-    if (index < 0) {
-        return;
-    }
-    styles_.current = static_cast<std::size_t>(index);
+void DimensionStyleDialog::showStyle() {
+    bar_->setObstacles(edit_.whyNotRename(), edit_.whyNotRemove());
     // Boxes round what they show; only what the user edits is stored back.
     filling_ = true;
     const auto& style = shown();
@@ -174,32 +162,34 @@ void DimensionStyleDialog::showStyle(int index) {
 }
 
 bool DimensionStyleDialog::addStyle(const QString& name) {
-    const QString trimmed = name.trimmed();
-    const bool taken = std::ranges::any_of(styles_.styles, [&](const DimensionStyle& s) {
-        return QString::fromStdString(s.name).compare(trimmed, Qt::CaseInsensitive) == 0;
-    });
-    if (trimmed.isEmpty() || taken) {
+    if (!edit_.add(name)) {
         return false;
     }
-    auto copy = shown();
-    copy.name = trimmed.toStdString();
-    styles_.styles.push_back(std::move(copy));
-    style_->addItem(trimmed);
-    style_->setCurrentIndex(style_->count() - 1);
+    refreshBar();
+    showStyle();
     return true;
 }
 
-void DimensionStyleDialog::askForNewStyle() {
-    bool accepted = false;
-    const QString name = QInputDialog::getText(
-        this, QStringLiteral("Nowy styl wymiarowania"), QStringLiteral("Nazwa (kopia stylu „%1”):").arg(style_->currentText()),
-        QLineEdit::Normal, {}, &accepted
-    );
-    if (accepted && !addStyle(name)) {
-        QMessageBox::warning(
-            this, windowTitle(), QStringLiteral("Nazwa stylu nie może być pusta ani powtarzać istniejącej.")
-        );
+bool DimensionStyleDialog::renameStyle(const QString& name) {
+    if (!edit_.rename(name)) {
+        return false;
     }
+    refreshBar();
+    showStyle();
+    return true;
+}
+
+bool DimensionStyleDialog::removeStyle() {
+    if (!edit_.remove()) {
+        return false;
+    }
+    refreshBar();
+    showStyle();
+    return true;
+}
+
+void DimensionStyleDialog::refreshBar() {
+    bar_->setStyles(edit_.names(), static_cast<int>(edit_.table().current));
 }
 
 } // namespace microcad::ui
