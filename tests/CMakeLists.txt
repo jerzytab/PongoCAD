@@ -7,6 +7,7 @@ add_executable(microcad_tests
     core/geometry/test_spline.cpp
     core/model/test_annotation_geometry.cpp
     core/model/test_dimension_model.cpp
+    core/model/test_leader.cpp
     core/model/test_hatch_model.cpp
     core/model/test_spline_model.cpp
     core/model/test_stretch.cpp
@@ -27,6 +28,7 @@ add_executable(microcad_tests
     tools/test_tools.cpp
     tools/test_annotation_tools.cpp
     tools/test_dimension_tools.cpp
+    tools/test_leader_tool.cpp
     tools/test_block_tools.cpp
     tools/test_attributes.cpp
     tools/test_change_tools.cpp

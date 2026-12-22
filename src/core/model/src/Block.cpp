@@ -94,6 +94,10 @@ std::optional<EntityGeometry> stretchGeometry(const EntityGeometry& geom, double
                 out.origin = stretch(item.origin);
                 out.scale *= std::sqrt(sx * sy); // the pattern itself is not slanted
                 return out;
+            } else if constexpr (std::is_same_v<T, geo::Leader>) {
+                auto out = item.withPointsMoved(stretch);
+                out.rotation = stretch(geo::Vec2::fromPolar(1.0, item.rotation)).angle().normalizedTwoPi();
+                return out;
             } else if constexpr (std::is_same_v<T, geo::Dimension>) {
                 auto out = item;
                 for (auto* p : {&out.first, &out.second, &out.vertex, &out.linePoint}) {
@@ -161,10 +165,9 @@ std::optional<EntityGeometry> placed(const EntityGeometry& geom, const Insert& i
     return translateGeometry(out, insert.position);
 }
 
-/// A dimension as it looks: scaled with its block it still shows the size it
+/// A dimension or leader as it looks: scaled with its block it still shows the size it
 /// was drawn with, as in AutoCAD.
-std::vector<EntityGeometry> pictureOf(const geo::Dimension& dimension) {
-    auto drawn = dimension.parts();
+std::vector<EntityGeometry> pictureOf(geo::DimensionParts drawn) {
     std::vector<EntityGeometry> out;
     out.insert(out.end(), drawn.lines.begin(), drawn.lines.end());
     out.insert(out.end(), drawn.arcs.begin(), drawn.arcs.end());
@@ -177,7 +180,9 @@ std::vector<EntityGeometry> pictureOf(const geo::Dimension& dimension) {
         arrow.loops = {std::move(outline)};
         out.emplace_back(std::move(arrow));
     }
-    out.emplace_back(std::move(drawn.text));
+    if (!drawn.text.content.empty()) {
+        out.emplace_back(std::move(drawn.text));
+    }
     return out;
 }
 
@@ -298,8 +303,9 @@ std::vector<Entity> partsOf(const Entity& entity) {
             return;
         }
         const auto* dimension = std::get_if<geo::Dimension>(&part.geometry);
-        if (dimension != nullptr && scaled) {
-            for (const auto& piece : pictureOf(*dimension)) {
+        const auto* leader = std::get_if<geo::Leader>(&part.geometry);
+        if (scaled && (dimension != nullptr || leader != nullptr)) {
+            for (const auto& piece : pictureOf(dimension != nullptr ? dimension->parts() : leader->parts())) {
                 add(part, piece);
             }
         } else {

@@ -12,15 +12,10 @@ namespace microcad::core::geometry {
 
 namespace {
 
-/// A fixed height is meant for the drawing, so `scale` leaves it alone.
-double textHeightOf(const DimensionStyle& s) noexcept {
-    return s.textStyle.fixedHeight > 0.0 ? s.textStyle.fixedHeight : s.textHeight * s.scale;
-}
-
 /// The style's sizes in drawing units.
 struct Sizes {
     explicit Sizes(const DimensionStyle& s) noexcept
-        : text{textHeightOf(s)},
+        : text{s.shownTextHeight()},
           arrow{s.arrowSize * s.scale},
           offset{s.extensionOffset * s.scale},
           beyond{s.extensionBeyond * s.scale},
@@ -107,9 +102,7 @@ Layout fit(double length, double textWidth, std::optional<double> textAt, const 
 
 /// `towards` points from the tip into the body.
 void addArrow(DimensionParts& out, const Vec2& tip, const Vec2& towards, const Sizes& s) {
-    const auto base = tip + towards * s.arrow;
-    const auto half = towards.perpCcw() * (s.arrow / 6.0);
-    out.arrows.push_back({tip, base + half, base - half});
+    out.arrows.push_back(arrowTriangle(tip, towards, s.arrow));
 }
 
 void addTick(DimensionParts& out, const Vec2& at, const Vec2& along, const Sizes& s) {
@@ -270,6 +263,16 @@ std::string written(double value, int decimals, const DimensionStyle& style) {
 
 } // namespace
 
+double DimensionStyle::shownTextHeight() const noexcept {
+    return textStyle.fixedHeight > 0.0 ? textStyle.fixedHeight : textHeight * scale;
+}
+
+std::array<Vec2, 3> arrowTriangle(const Vec2& tip, const Vec2& towards, double size) noexcept {
+    const auto base = tip + towards * size;
+    const auto half = towards.perpCcw() * (size / 6.0);
+    return {tip, base + half, base - half};
+}
+
 bool DimensionStyle::operator==(const DimensionStyle& other) const noexcept {
     return name == other.name && isClose(textHeight, other.textHeight) && isClose(arrowSize, other.arrowSize)
         && isClose(extensionOffset, other.extensionOffset) && isClose(extensionBeyond, other.extensionBeyond)
@@ -408,7 +411,7 @@ void Dimension::placeLine(const Vec2& point) noexcept {
 
 void Dimension::placeText(const Vec2& point) {
     // Close to the middle it goes back to being placed automatically.
-    const double snap = 0.5 * textHeightOf(style);
+    const double snap = 0.5 * style.shownTextHeight();
     const auto shifted = [&](double shift) {
         return std::abs(shift) < snap ? std::optional<double>{} : std::optional{shift};
     };
@@ -475,15 +478,22 @@ Dimension Dimension::withGripMoved(std::size_t grip, const Vec2& to) const {
 }
 
 BoundingBox Dimension::boundingBox() const {
-    const auto drawn = parts();
-    auto box = drawn.text.boundingBox();
-    for (const auto& line : drawn.lines) {
+    return parts().boundingBox();
+}
+
+Vec2 Dimension::closestPoint(const Vec2& point) const {
+    return parts().closestPoint(point);
+}
+
+BoundingBox DimensionParts::boundingBox() const {
+    auto box = text.boundingBox();
+    for (const auto& line : lines) {
         box.expandToInclude(line.boundingBox());
     }
-    for (const auto& arc : drawn.arcs) {
+    for (const auto& arc : arcs) {
         box.expandToInclude(arc.boundingBox());
     }
-    for (const auto& arrow : drawn.arrows) {
+    for (const auto& arrow : arrows) {
         for (const auto& corner : arrow) {
             box.expandToInclude(corner);
         }
@@ -491,18 +501,17 @@ BoundingBox Dimension::boundingBox() const {
     return box;
 }
 
-Vec2 Dimension::closestPoint(const Vec2& point) const {
-    const auto drawn = parts();
-    auto best = drawn.text.closestPoint(point);
+Vec2 DimensionParts::closestPoint(const Vec2& point) const {
+    auto best = text.closestPoint(point);
     const auto consider = [&](const Vec2& candidate) {
         if (candidate.distanceSquaredTo(point) < best.distanceSquaredTo(point)) {
             best = candidate;
         }
     };
-    for (const auto& line : drawn.lines) {
+    for (const auto& line : lines) {
         consider(line.closestPoint(point));
     }
-    for (const auto& arc : drawn.arcs) {
+    for (const auto& arc : arcs) {
         consider(arc.closestPoint(point));
     }
     return best;

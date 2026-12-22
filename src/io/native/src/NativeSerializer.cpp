@@ -188,6 +188,18 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     object.insert("text_shift", *g.textShift);
                 }
                 return object;
+            } else if constexpr (std::is_same_v<T, geo::Leader>) {
+                QJsonArray points;
+                for (const auto& p : g.points) {
+                    points.append(point(p));
+                }
+                return QJsonObject{
+                    {"type", "leader"},
+                    {"points", points},
+                    {"text", qstr(g.text)},
+                    {"rotation_rad", g.rotation.radians()},
+                    {"style", qstr(g.style.name)},
+                };
             } else if constexpr (std::is_same_v<T, model::SheetView>) {
                 return QJsonObject{
                     {"type", "sheet_view"},
@@ -824,6 +836,29 @@ Result<geo::Dimension> readDimension(const QJsonObject& object, const model::Doc
     return d;
 }
 
+Result<geo::Leader> readLeader(const QJsonObject& object, const model::Document& document, const QString& where) {
+    auto rotation = number(object, "rotation_rad", where);
+    if (!rotation) return std::unexpected{rotation.error()};
+    geo::Leader leader;
+    for (const auto& item : object.value(QLatin1String{"points"}).toArray()) {
+        auto point = readPoint(QJsonObject{{"point", item}}, "point", where);
+        if (!point) return std::unexpected{point.error()};
+        leader.points.push_back(*point);
+    }
+    if (leader.points.size() < 2) {
+        return fail(QStringLiteral("%1: linia odniesienia musi mieć co najmniej dwa punkty").arg(where));
+    }
+    leader.text = object.value(QLatin1String{"text"}).toString().toStdString();
+    leader.rotation = geo::Angle::fromRadians(*rotation);
+    const QString styleName = object.value(QLatin1String{"style"}).toString();
+    const auto* style = document.findDimensionStyle(styleName.toStdString());
+    if (style == nullptr) {
+        return fail(QStringLiteral("%1: nieznany styl wymiarowania \"%2\"").arg(where, styleName));
+    }
+    leader.style = *style;
+    return leader;
+}
+
 Result<geo::DimensionStyle> readDimensionStyle(
     const QJsonObject& object, const model::Document& document, const QString& where
 ) {
@@ -1000,6 +1035,11 @@ Result<model::EntityGeometry> readGeometry(
         auto dimension = readDimension(object, document, where);
         if (!dimension) return std::unexpected{dimension.error()};
         return std::move(*dimension);
+    }
+    if (type == QStringLiteral("leader")) {
+        auto leader = readLeader(object, document, where);
+        if (!leader) return std::unexpected{leader.error()};
+        return std::move(*leader);
     }
     if (type == QStringLiteral("insert")) {
         auto position = readPoint(object, "position", where);

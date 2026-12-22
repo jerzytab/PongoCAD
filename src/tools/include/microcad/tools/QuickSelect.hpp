@@ -12,7 +12,7 @@
 
 namespace microcad::tools {
 
-enum class QuickSelectType { Any, Line, Circle, Arc, Polyline, Point, Ellipse, Spline, Text, Dimension, Hatch, Insert };
+enum class QuickSelectType { Any, Line, Circle, Arc, Polyline, Point, Ellipse, Spline, Text, Dimension, Leader, Hatch, Insert };
 
 struct QuickSelectQuery {
     QuickSelectType type{QuickSelectType::Any};

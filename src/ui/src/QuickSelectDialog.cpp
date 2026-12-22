@@ -56,6 +56,7 @@ QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool
     type_->addItem(QStringLiteral("Splajn"), static_cast<int>(tools::QuickSelectType::Spline));
     type_->addItem(QStringLiteral("Tekst"), static_cast<int>(tools::QuickSelectType::Text));
     type_->addItem(QStringLiteral("Wymiar"), static_cast<int>(tools::QuickSelectType::Dimension));
+    type_->addItem(QStringLiteral("Linia odniesienia"), static_cast<int>(tools::QuickSelectType::Leader));
     type_->addItem(QStringLiteral("Kreskowanie"), static_cast<int>(tools::QuickSelectType::Hatch));
     type_->addItem(QStringLiteral("Blok"), static_cast<int>(tools::QuickSelectType::Insert));
     form->addRow(QStringLiteral("Typ obiektu:"), type_);

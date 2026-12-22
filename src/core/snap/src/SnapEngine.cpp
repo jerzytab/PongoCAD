@@ -333,6 +333,12 @@ SnapResult SnapEngine::findBestSnap(
                         if (settings_.node) {
                             considerExact(SnapType::Node, item.position, cursorWorld.distanceTo(item.position));
                         }
+                    } else if constexpr (std::is_same_v<T, geometry::Leader>) {
+                        if (settings_.endpoint) {
+                            for (const auto& p : item.points) {
+                                considerExact(SnapType::Endpoint, p, cursorWorld.distanceTo(p));
+                            }
+                        }
                     } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                         if (settings_.node) {
                             for (const auto& p : item.definitionPoints()) {
@@ -456,6 +462,7 @@ SnapResult SnapEngine::findBestSnap(
                 && !std::holds_alternative<model::Insert>(entity->geometry)
                 && !std::holds_alternative<model::SheetView>(entity->geometry)
                 && !std::holds_alternative<geometry::Dimension>(entity->geometry)
+                && !std::holds_alternative<geometry::Leader>(entity->geometry)
                 && !std::holds_alternative<geometry::Hatch>(entity->geometry)) {
                 const auto cp = entity->closestPoint(cursorWorld);
                 const double d = cursorWorld.distanceTo(cp);

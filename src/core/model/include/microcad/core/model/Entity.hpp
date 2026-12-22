@@ -4,6 +4,7 @@
 #include <microcad/core/geometry/Dimension.hpp>
 #include <microcad/core/geometry/Ellipse.hpp>
 #include <microcad/core/geometry/Hatch.hpp>
+#include <microcad/core/geometry/Leader.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/geometry/Text.hpp>
@@ -66,6 +67,7 @@ using EntityGeometry = std::variant<
     geometry::Ellipse,
     geometry::Text,
     geometry::Dimension,
+    geometry::Leader,
     geometry::Hatch,
     geometry::Spline,
     Insert,

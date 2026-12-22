@@ -311,6 +311,36 @@ int main(int argc, char* argv[]) {
         && panel.grab().save(out.filePath(QStringLiteral("properties_dimension.png")));
     std::printf("dimensions: %s\n", okDims ? "ok" : "FAILED");
 
+    // Leaders: to both sides, with a bend, turned, and one being typed.
+    microcad::core::model::Document leaderDoc;
+    microcad::core::commands::UndoStack leaderUndo;
+    leaderDoc.addEntity(geo::Polyline::makeRectangle({0, 0}, {70, 40}));
+    leaderDoc.addEntity(geo::Circle{{20, 20}, 6});
+    geo::Leader note;
+    note.style = leaderDoc.currentDimensionStyle();
+    note.points = {{24.24, 24.24}, {38, 52}};
+    note.text = "Otwór Ø12\nfazować 1x45°";
+    const auto picked = leaderDoc.addEntity(note);
+    note.points = {{0, 10}, {-10, 22}, {-18, 22}};
+    note.text = "Krawędź\nzaokrąglić R2";
+    leaderDoc.addEntity(note);
+    note.points = {{70, 30}, {82, 34}};
+    note.text = "Spoina";
+    note.rotation = geo::Angle::fromDegrees(90.0);
+    leaderDoc.addEntity(note);
+    microcad::ui::CanvasWidget leaderView;
+    leaderView.setDocumentAndUndoStack(&leaderDoc, &leaderUndo);
+    leaderView.resize(1100, 700);
+    leaderView.show();
+    settle();
+    leaderView.zoomExtents();
+    leaderView.setSelection(std::array{picked});
+    panel.showSheet(leaderDoc, microcad::tools::describeSelection(leaderDoc, std::array{picked}));
+    settle();
+    const bool okLeaders = leaderView.grab().save(out.filePath(QStringLiteral("leaders.png")))
+        && panel.grab().save(out.filePath(QStringLiteral("properties_leader.png")));
+    std::printf("leaders: %s\n", okLeaders ? "ok" : "FAILED");
+
     // Stage 7d: a section with materials, islands, a text and a dimension.
     microcad::core::model::Document hatchDoc;
     microcad::core::commands::UndoStack hatchUndo;

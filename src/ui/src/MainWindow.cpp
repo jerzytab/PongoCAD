@@ -404,7 +404,7 @@ void MainWindow::applyDimensionStyle(const QString& name) {
         std::vector<core::model::EntityId> dimensions;
         for (const auto id : canvasWidget_->selectedEntityIds()) {
             const auto* entity = document_.findEntity(id);
-            if (entity != nullptr && std::holds_alternative<core::geometry::Dimension>(entity->geometry)) {
+            if (entity != nullptr && tools::takesDimensionStyle(entity->geometry)) {
                 dimensions.push_back(id);
             }
         }
@@ -986,6 +986,7 @@ void MainWindow::registerCommandHandlers() {
     on("WYMPROMIEŃ", tool(ActiveDrawTool::DimRadius));
     on("WYMŚREDNICA", tool(ActiveDrawTool::DimDiameter));
     on("WYMKĄT", tool(ActiveDrawTool::DimAngular));
+    on("WLODN", tool(ActiveDrawTool::Leader));
     on("WYMBAZA", tool(ActiveDrawTool::DimBaseline));
     on("WYMSZEREG", tool(ActiveDrawTool::DimContinue));
     on("O_PROGRAMIE", [this] { AboutDialog{this}.exec(); });

@@ -72,6 +72,10 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     && lhs.textShift.has_value() == rhs.textShift.has_value()
                     && samePoint(lhs.parts().text.position, rhs.parts().text.position, 1e-6)
                     && lhs.style == rhs.style;
+            } else if constexpr (std::is_same_v<T, core::geometry::Leader>) {
+                return std::ranges::equal(lhs.points, rhs.points, [eps](const Vec2& p, const Vec2& q) { return samePoint(p, q, eps); })
+                    && lhs.text == rhs.text && isClose(lhs.rotation.radians(), rhs.rotation.radians(), 1e-9)
+                    && lhs.style == rhs.style;
             } else if constexpr (std::is_same_v<T, core::geometry::Spline>) {
                 const auto samePoints = [eps](const std::vector<Vec2>& p, const std::vector<Vec2>& q) {
                     return std::ranges::equal(p, q, [eps](const Vec2& x, const Vec2& y) { return samePoint(x, y, eps); });
@@ -358,6 +362,21 @@ inline Document makeSampleDrawing() {
     d.linePoint = {-12.0, -14.0}; // the reflex side
     d.textShift = 6.0;
     doc.addEntity(d);
+
+    // Leaders: with a text to the right, turned and to the left, and only an arrow.
+    core::geometry::Leader leader;
+    leader.points = {{5.0, 5.0}, {12.0, 17.5}};
+    leader.text = "Stal S235 śr. 20%\nmalować {2x}";
+    leader.style = doc.currentDimensionStyle();
+    doc.addEntity(leader, axes);
+    leader.points = {{5.0, 5.0}, {-3.0, 9.0}, {-14.0, 2.0}};
+    leader.text = "Uwaga";
+    leader.rotation = Angle::fromDegrees(30.0);
+    leader.style = building;
+    doc.addEntity(leader);
+    leader.text.clear();
+    leader.rotation = {};
+    doc.addEntity(leader);
 
     Hatch hatch;
     hatch.loops = {Polyline::makeRectangle({0.0, 0.0}, {60.0, 40.0}), poly};

@@ -157,3 +157,33 @@ TEST_CASE("DXF text styles of other programs", "[io][dxf][text]") {
     CHECK(isClose(own.shownOblique().degrees(), 0.0));
     CHECK(std::get<Text>(doc.entities()[2].geometry).style.name == "Standard");
 }
+
+namespace {
+
+/// A LEADER of another program: the text stands `gap` away from its end.
+dxf::ImportResult importLeader(const char* textX, const char* hook) {
+    return importEntities("AC1021", {
+        "0", "LEADER", "5", "A1", "8", "0", "3", "Standard", "71", "1", "72", "0", "73", "0", "74", "1", "75", hook,
+        "40", "2.5", "41", "10.0", "76", "2", "10", "0.0", "20", "0.0", "30", "0.0",
+        "10", "10.0", "20", "10.0", "30", "0.0", "340", "A2",
+        "0", "MTEXT", "5", "A2", "8", "0", "10", textX, "20", "10.0", "30", "0.0", "40", "2.5", "71", "4", "1", "Opis",
+        "0", "MULTILEADER", "5", "A3", "8", "0", "10", "1.0", "20", "1.0", "30", "0.0",
+    });
+}
+
+} // namespace
+
+TEST_CASE("LEADER joins its MTEXT only when the drawing stays the same", "[io][dxf][leader]") {
+    const auto close = importLeader("13.125", "1"); // the arrow size and the gap past the end
+    REQUIRE(close.document.entityCount() == 1);
+    CHECK(std::get<microcad::core::geometry::Leader>(close.document.entities()[0].geometry).text == "Opis");
+    CHECK(close.report.skippedByType.at("MULTILEADER") == 1);
+
+    const auto apart = importLeader("40.0", "1");
+    REQUIRE(apart.document.entityCount() == 2);
+    CHECK(std::get<microcad::core::geometry::Leader>(apart.document.entities()[0].geometry).text.empty());
+    CHECK(samePoint(std::get<Text>(apart.document.entities()[1].geometry).position, Vec2{40.0, 10.0}, 1e-9));
+
+    // No line by the text in the file: it is not to appear.
+    CHECK(importLeader("13.125", "0").document.entityCount() == 2);
+}

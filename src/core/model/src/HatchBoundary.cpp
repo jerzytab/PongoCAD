@@ -182,6 +182,8 @@ std::optional<std::vector<geo::Polyline>> HatchBoundary::around(const geo::Vec2&
                     frames.push_back(frameOf(*text));
                 } else if (const auto* dimension = std::get_if<geo::Dimension>(&entity->geometry)) {
                     frames.push_back(frameOf(dimension->parts().text));
+                } else if (const auto* leader = std::get_if<geo::Leader>(&entity->geometry); leader != nullptr && !leader->text.empty()) {
+                    frames.push_back(frameOf(leader->parts().text));
                 }
             }
             part.emplace(Part{box, geo::RegionFinder{boundaryCurves(shown)}, std::move(frames)});

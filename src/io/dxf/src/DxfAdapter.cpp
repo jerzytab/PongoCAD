@@ -10,6 +10,7 @@
 #include <microcad/core/geometry/Dimension.hpp>
 #include <microcad/core/geometry/Ellipse.hpp>
 #include <microcad/core/geometry/Hatch.hpp>
+#include <microcad/core/geometry/Leader.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
@@ -235,6 +236,7 @@ struct RawLayout {
 
 struct RawFile {
     std::vector<RawHatch> hatches; ///< in file order
+    std::size_t multileaders{0};
     std::vector<RawViewport> viewports; ///< in file order
     std::vector<RawLayout> layouts;
     std::vector<std::pair<std::string, std::string>> blockRecords; ///< handle, name
@@ -669,6 +671,42 @@ public:
         add(*data, std::move(spline));
     }
 
+    void addLeader(const DRW_Leader* data) override {
+        geo::Leader leader;
+        for (const auto& vertex : data->vertexlist) {
+            if (leader.points.empty() || !geo::areClose(leader.points.back(), point(*vertex))) {
+                leader.points.push_back(point(*vertex));
+            }
+        }
+        if (leader.points.size() < 2) {
+            skip("LEADER");
+            return;
+        }
+        const auto style = std::ranges::find_if(dimensionStyles_, [&](const auto& s) { return sameName(s.name, data->style); });
+        if (style != dimensionStyles_.end()) {
+            leader.style = *style;
+        }
+        model::EntityGeometry geometry = leader;
+        if (data->arrow == 0) {
+            geo::Polyline line;
+            for (const auto& p : leader.points) {
+                line.vertices.emplace_back(p, 0.0);
+            }
+            geometry = std::move(line);
+        }
+        if (data->extrusionPoint.z < 0.0) {
+            geometry = model::mirrorGeometry(geometry, geo::Vec2{0.0, 0.0}, geo::Vec2{0.0, 1.0});
+        }
+        auto& target = collecting_ ? blocks_.back().entities : entities_;
+        const std::size_t before = target.size();
+        add(*data, std::move(geometry));
+        constexpr int kWithText = 0;
+        if (target.size() > before && data->flag == kWithText) { // else there is no handle
+            target.back().note = data->annotHandle;
+            target.back().hooked = data->hookflag != 0;
+        }
+    }
+
     // Not supported yet: counted so the import report can name them.
     void addRay(const DRW_Ray&) override { skip("RAY"); }
     void addXline(const DRW_Xline&) override { skip("XLINE"); }
@@ -676,7 +714,6 @@ public:
     void add3dFace(const DRW_3Dface&) override { skip("3DFACE"); }
     void addSolid(const DRW_Solid&) override { skip("SOLID"); }
     void addDimOrdinate(const DRW_DimOrdinate*) override { skip("DIMENSION (współrzędne)"); }
-    void addLeader(const DRW_Leader*) override { skip("LEADER"); }
     void addImage(const DRW_Image*) override { skip("IMAGE"); }
 
     // Tables and objects MicroCAD has no use for yet.
@@ -789,8 +826,16 @@ public:
         }
         doc.setTextStyles(std::move(textStyles_));
         setDimensionStyles(doc);
+        joinNotes(entities_);
+        for (auto& block : blocks_) {
+            joinNotes(block.entities);
+        }
         for (std::size_t i = 0; i < blocks_.size(); ++i) {
             defineBlock(doc, blocks_[i].name);
+        }
+        if (raw_.multileaders > 0) {
+            report_.skippedEntities += raw_.multileaders;
+            report_.skippedByType["MULTILEADER"] = raw_.multileaders;
         }
         const auto spaces = defineLayouts(doc);
         for (auto& pending : entities_) {
@@ -821,6 +866,9 @@ private:
         model::Lineweight lineweight;
         double linetypeScale{1.0};
         std::string sheet; ///< the block of its layout; empty in the model
+        std::uint64_t handle{0};
+        std::uint64_t note{0}; ///< handle of the text of a leader
+        bool hooked{false};    ///< a leader drawn with a line by its text
     };
 
     struct PendingBlock {
@@ -880,7 +928,7 @@ private:
         }
         PendingEntity pending{
             std::move(geometry), layerFor(e.layer), entityColor(e),
-            e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0, {}
+            e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0, {}, e.handle
         };
         if (!collecting_) {
             if (!sheet_.empty()) {
@@ -1020,7 +1068,9 @@ private:
         const auto usedBy = [](const std::vector<PendingEntity>& entities, const std::string& name) {
             return std::ranges::any_of(entities, [&](const PendingEntity& e) {
                 const auto* d = std::get_if<geo::Dimension>(&e.geometry);
-                return d != nullptr && sameName(d->style.name, name);
+                const auto* leader = std::get_if<geo::Leader>(&e.geometry);
+                return (d != nullptr && sameName(d->style.name, name))
+                    || (leader != nullptr && sameName(leader->style.name, name));
             });
         };
         const auto used = [&](const std::string& name) {
@@ -1177,6 +1227,61 @@ private:
             return;
         }
         add(e, std::move(polyline));
+    }
+
+    /// `leader` with `note` as its text; nullopt when the note would move or
+    /// look different, as it may in files of other programs.
+    static std::optional<geo::Leader> withNote(geo::Leader leader, const geo::Text& note, bool hooked) {
+        if (note.widthFactor || note.oblique) {
+            return std::nullopt;
+        }
+        leader.text = note.content;
+        leader.rotation = note.rotation;
+        const auto fits = [&](const geo::Leader& candidate) {
+            const auto shown = candidate.parts().text;
+            const bool sameSides = shown.alignH == note.alignH || note.content.find('\n') == std::string::npos;
+            return sameSides && shown.style.name == note.style.name
+                && std::abs(shown.height - note.height) <= 1e-6 * note.height
+                && distance(shown.frameCenter(), note.frameCenter()) <= 0.25 * note.height;
+        };
+        // Our files, and some others, end with the line by the text.
+        if (auto shorter = leader; shorter.points.size() > 2) {
+            const auto end = shorter.points.back();
+            shorter.points.pop_back();
+            if (distance(shorter.landingEnd(), end) <= 1e-6 * note.height && fits(shorter)) {
+                return shorter;
+            }
+        }
+        return hooked && fits(leader) ? std::optional{std::move(leader)} : std::nullopt;
+    }
+
+    /// Joins leaders with the MTEXT they point at.
+    static void joinNotes(std::vector<PendingEntity>& entities) {
+        std::unordered_map<std::uint64_t, std::size_t> texts;
+        for (std::size_t i = 0; i < entities.size(); ++i) {
+            if (entities[i].handle != 0 && std::holds_alternative<geo::Text>(entities[i].geometry)) {
+                texts.emplace(entities[i].handle, i);
+            }
+        }
+        std::vector<bool> joined(entities.size());
+        for (auto& e : entities) {
+            auto* leader = std::get_if<geo::Leader>(&e.geometry);
+            const auto it = leader != nullptr && e.note != 0 ? texts.find(e.note) : texts.end();
+            if (it == texts.end() || joined[it->second]) {
+                continue;
+            }
+            const auto& note = entities[it->second];
+            const auto& text = std::get<geo::Text>(note.geometry);
+            if (note.sheet != e.sheet || note.layer != e.layer || note.color != e.color || text.attribute) {
+                continue;
+            }
+            if (auto whole = withNote(*leader, text, e.hooked)) {
+                *leader = std::move(*whole);
+                joined[it->second] = true;
+            }
+        }
+        std::size_t i = 0;
+        std::erase_if(entities, [&](const PendingEntity&) { return joined[i++]; });
     }
 
     /// Values follow the INSERT they belong to.
@@ -1400,6 +1505,7 @@ RawFile rawFileOf(const std::string& dxf) {
             readRaw(file.layouts.back(), subclass, code, value);
         }
         if (code == "0") {
+            file.multileaders += value == "MULTILEADER" || value == "MLEADER" ? 1U : 0U;
             inHatch = value == "HATCH";
             inPattern = false;
             if (inHatch) {
@@ -1522,6 +1628,7 @@ public:
     /// Every hatch written, in file order.
     [[nodiscard]] const std::vector<const geo::Hatch*>& hatches() const noexcept { return hatches_; }
     [[nodiscard]] const std::vector<const geo::Spline*>& splines() const noexcept { return splines_; }
+    [[nodiscard]] const std::vector<const geo::Leader*>& leaders() const noexcept { return leaders_; }
     /// Height of the model shown by every viewport written, in file order.
     [[nodiscard]] const std::vector<double>& viewHeights() const noexcept { return viewHeights_; }
 
@@ -1936,6 +2043,34 @@ private:
         }
     }
 
+    /// The text goes as an MTEXT right after its leader; completeFile() ties
+    /// them together.
+    void write(const model::Entity& entity, const geo::Leader& g) {
+        const auto end = g.landingEnd();
+        const auto text = g.parts().text;
+        DRW_Leader out;
+        setCommon(out, entity);
+        out.style = g.style.name;
+        out.flag = g.text.empty() ? 3 : 0;
+        out.hookline = 1;
+        out.textheight = text.height;
+        out.textwidth = text.lineWidth(text.lines().front());
+        for (const auto& p : g.points) {
+            out.vertexlist.push_back(std::make_shared<DRW_Coord>(p.x, p.y, 0.0));
+        }
+        if (!geo::areClose(end, g.points.back())) {
+            out.vertexlist.push_back(std::make_shared<DRW_Coord>(end.x, end.y, 0.0));
+        }
+        writer_.writeLeader(&out);
+        leaders_.push_back(&g);
+        if (!g.text.empty()) {
+            DRW_MText note;
+            setCommon(note, entity);
+            fill(note, text);
+            writer_.writeMText(&note);
+        }
+    }
+
     void write(const model::Entity& entity, const model::Insert& g) {
         DRW_Insert out;
         setCommon(out, entity);
@@ -2089,6 +2224,7 @@ private:
     std::vector<double> linetypeScales_;
     std::vector<const geo::Hatch*> hatches_;
     std::vector<const geo::Spline*> splines_;
+    std::vector<const geo::Leader*> leaders_;
     int dimensionsWritten_{0};
     std::vector<double> viewHeights_;
     int viewportNumber_{0};
@@ -2233,6 +2369,7 @@ std::string viewportGroups(double viewHeight) {
 ///   never writes; `scales` are in file order;
 /// - fills in the outlines and pattern lines of hatches;
 /// - adds the fit points of splines;
+/// - ties leaders to their texts and writes the number of their points once;
 /// - adds what a VIEWPORT shows and the objects describing layouts;
 /// - corrects the next free handle ($HANDSEED), which it writes as a constant;
 /// - turns packed texts into block attributes;
@@ -2247,6 +2384,7 @@ void completeFile(
     const std::vector<double>& scales,
     const std::vector<const geo::Hatch*>& hatches,
     const std::vector<const geo::Spline*>& splines,
+    const std::vector<const geo::Leader*>& leaders,
     const std::vector<double>& viewHeights
 ) {
     std::string content;
@@ -2271,6 +2409,7 @@ void completeFile(
     std::string_view record;
     bool inEntities = false;
     bool threePoint = false;
+    bool pointsCounted = false;
     using NameAndHandle = std::pair<std::string_view, std::string_view>;
     std::vector<NameAndHandle> styleHandles; // of text styles
     std::string_view styleName;
@@ -2278,6 +2417,8 @@ void completeFile(
     std::size_t next = 0;
     std::size_t hatch = 0; // how many have begun
     std::size_t spline = 0;
+    std::size_t leader = 0;
+    std::uint64_t leaderHandle = 0;
     std::size_t viewport = 0;
     std::string_view section;
     std::string_view variable;
@@ -2307,6 +2448,14 @@ void completeFile(
                     out += group(11, p.x) + group(21, p.y) + group(31, 0.0);
                 }
             }
+            if (record == "LEADER" && leader > 0 && leader <= leaders.size()) {
+                const auto along = geo::Vec2::fromPolar(1.0, leaders[leader - 1]->parts().text.rotation);
+                if (!leaders[leader - 1]->text.empty()) {
+                    out += "340\n" + handleText(leaderHandle + 1) + '\n'; // the MTEXT that follows
+                }
+                out += group(210, 0.0) + group(220, 0.0) + group(230, 1.0);
+                out += group(211, along.x) + group(221, along.y) + group(231, 0.0);
+            }
             if (section == "OBJECTS" && value == "ENDSEC" && !layouts.empty()) {
                 out += layoutObjects(layouts, firstLayoutHandle, layoutRecords);
             }
@@ -2316,6 +2465,8 @@ void completeFile(
             inEntities = inEntities && value != "ENDSEC";
             hatch += value == "HATCH" ? 1U : 0U;
             spline += value == "SPLINE" ? 1U : 0U;
+            leader += value == "LEADER" ? 1U : 0U;
+            pointsCounted = false;
         } else if (record == "SECTION" && code == "9") {
             variable = value;
         } else if (record == "SECTION" && code == "5" && variable == "$HANDSEED") {
@@ -2366,6 +2517,14 @@ void completeFile(
         } else if (record == "SPLINE" && code == "74" && spline <= splines.size()) {
             out += group(74, splines[spline - 1]->fitPoints.size());
             continue;
+        } else if (record == "LEADER" && code == "5") {
+            std::from_chars(value.data(), value.data() + value.size(), leaderHandle, 16);
+        } else if (record == "LEADER" && code == "76") {
+            if (!std::exchange(pointsCounted, true)) {
+                continue; // libdxfrw writes it twice
+            }
+            out += group(76, static_cast<std::size_t>(std::atoi(std::string{value}.c_str())));
+            continue;
         } else if (record == "DIMENSION" && code == "70") {
             threePoint = (std::atoi(std::string{value}.c_str()) & 0x0f) == 5;
         } else if (threePoint && code == "13") {
@@ -2396,6 +2555,7 @@ public:
         std::vector<double> linetypeScales;
         std::vector<const geo::Hatch*> hatches;
         std::vector<const geo::Spline*> splines;
+        std::vector<const geo::Leader*> leaders;
         std::vector<double> viewHeights;
         {
             dxfRW writer{scratch.narrow().c_str()};
@@ -2407,6 +2567,7 @@ public:
             linetypeScales = emitter.linetypeScales();
             hatches = emitter.hatches();
             splines = emitter.splines();
+            leaders = emitter.leaders();
             viewHeights = emitter.viewHeights();
         }
         // dxfRW::write reports success even when it could not open the file.
@@ -2414,7 +2575,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), document, linetypeScales, hatches, splines, viewHeights);
+        completeFile(scratch.path(), document, linetypeScales, hatches, splines, leaders, viewHeights);
         std::filesystem::copy_file(scratch.path(), filePath, std::filesystem::copy_options::overwrite_existing, ec);
         if (ec) {
             return fail("Nie można zapisać pliku: " + ec.message());

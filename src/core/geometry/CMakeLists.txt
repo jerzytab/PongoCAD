@@ -6,6 +6,7 @@ add_library(microcad_core_geometry STATIC
     src/Text.cpp
     src/Dashes.cpp
     src/Dimension.cpp
+    src/Leader.cpp
     src/Hatch.cpp
     src/RegionFinder.cpp
     src/Spline.cpp

@@ -276,7 +276,7 @@ void EntityPainter::drawShape(
                 painter.drawPolyline(line);
             } else if constexpr (std::is_same_v<T, core::geometry::Hatch>) {
                 drawHatch(painter, item, pen);
-            } else if constexpr (std::is_same_v<T, core::geometry::Dimension>) {
+            } else if constexpr (std::is_same_v<T, core::geometry::Dimension> || std::is_same_v<T, core::geometry::Leader>) {
                 const auto parts = item.parts();
                 for (const auto& line : parts.lines) {
                     painter.drawLine(worldToScreen(line.start), worldToScreen(line.end));

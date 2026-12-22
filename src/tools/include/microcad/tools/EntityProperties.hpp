@@ -54,6 +54,9 @@ struct PropertySheet {
     std::vector<PropertyRow> rows;
 };
 
+/// Dimensions and leaders.
+[[nodiscard]] bool takesDimensionStyle(const core::model::EntityGeometry& geometry) noexcept;
+
 [[nodiscard]] PropertySheet describeSelection(
     const core::model::Document& document,
     std::span<const core::model::EntityId> selection

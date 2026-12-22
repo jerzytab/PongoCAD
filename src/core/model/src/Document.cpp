@@ -120,6 +120,23 @@ template <typename Move>
     return d;
 }
 
+/// What a dimension or a leader falls into.
+std::vector<EntityGeometry> piecesOf(geometry::DimensionParts drawn) {
+    std::vector<EntityGeometry> out;
+    out.insert(out.end(), drawn.lines.begin(), drawn.lines.end());
+    out.insert(out.end(), drawn.arcs.begin(), drawn.arcs.end());
+    for (const auto& [tip, left, right] : drawn.arrows) {
+        geometry::Polyline outline;
+        outline.vertices = {tip, left, right};
+        outline.closed = true;
+        out.emplace_back(std::move(outline));
+    }
+    if (!drawn.text.content.empty()) {
+        out.emplace_back(std::move(drawn.text));
+    }
+    return out;
+}
+
 [[nodiscard]] bool textCrossesBox(const geometry::Text& text, const geometry::BoundingBox& box) {
     const auto c = text.corners();
     return chainCrossesBox(std::array{c[0], c[1], c[2], c[3], c[0]}, box)
@@ -197,6 +214,8 @@ EntityGeometry translateGeometry(
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Hatch>) {
                 return withLoopsMoved(item, [&](const geometry::Vec2& p) { return p + delta; });
+            } else if constexpr (std::is_same_v<T, geometry::Leader>) {
+                return item.withPointsMoved([&](const geometry::Vec2& p) { return p + delta; });
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 return withPointsMoved(item, [&](const geometry::Vec2& p) { return p + delta; });
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
@@ -261,6 +280,10 @@ EntityGeometry rotateGeometry(
                 auto result = withLoopsMoved(item, [&](const geometry::Vec2& p) {
                     return p.rotatedAround(basePoint, deltaAngle);
                 });
+                result.rotation = (item.rotation + deltaAngle).normalizedTwoPi();
+                return result;
+            } else if constexpr (std::is_same_v<T, geometry::Leader>) {
+                auto result = item.withPointsMoved([&](const geometry::Vec2& p) { return p.rotatedAround(basePoint, deltaAngle); });
                 result.rotation = (item.rotation + deltaAngle).normalizedTwoPi();
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
@@ -332,6 +355,8 @@ EntityGeometry scaleGeometry(
                 auto result = withLoopsMoved(item, scalePt);
                 result.scale *= safeFactor;
                 return result;
+            } else if constexpr (std::is_same_v<T, geometry::Leader>) {
+                return item.withPointsMoved(scalePt); // like a dimension it keeps the sizes of the style
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 // The measure grows; arrows and text keep the size of the style.
                 auto result = withPointsMoved(item, scalePt);
@@ -427,13 +452,19 @@ EntityGeometry mirrorGeometry(
                     }
                 }
                 return result;
+            } else if constexpr (std::is_same_v<T, geometry::Leader>) {
+                const auto reflect = [&](const geometry::Vec2& p) { return reflectPointAcrossLine(p, axisP1, axisP2); };
+                auto result = item.withPointsMoved(reflect);
+                const auto along = reflect(geometry::Vec2::fromPolar(1.0, item.rotation)) - reflect({});
+                result.rotation = geometry::readableAngle(along.angle()).normalizedTwoPi();
+                return result;
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 const auto reflect = [&](const geometry::Vec2& p) {
                     return reflectPointAcrossLine(p, axisP1, axisP2);
                 };
                 auto result = withPointsMoved(item, reflect);
-                result.rotation = (reflect(geometry::Vec2::fromPolar(1.0, item.rotation)) - reflect({}))
-                                      .angle().normalizedTwoPi();
+                const auto along = reflect(geometry::Vec2::fromPolar(1.0, item.rotation)) - reflect({});
+                result.rotation = geometry::readableAngle(along.angle()).normalizedTwoPi();
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 return mirrorText(item, axisP1, axisP2);
@@ -504,6 +535,7 @@ std::optional<EntityGeometry> offsetGeometry(
                 return EntityGeometry{geometry::Arc{item.center, newRadius, item.startAngle, item.endAngle}};
             } else if constexpr (std::is_same_v<T, geometry::Point> || std::is_same_v<T, geometry::Text> ||
                                  std::is_same_v<T, geometry::Dimension> ||
+                                 std::is_same_v<T, geometry::Leader> ||
                                  std::is_same_v<T, geometry::Hatch> ||
                                  std::is_same_v<T, geometry::Spline> ||
                                  std::is_same_v<T, geometry::Ellipse> ||
@@ -594,17 +626,10 @@ std::vector<EntityGeometry> explodeGeometry(const EntityGeometry& geom) {
         return parts;
     }
     if (const auto* dimension = std::get_if<geometry::Dimension>(&geom)) {
-        auto drawn = dimension->parts();
-        parts.insert(parts.end(), drawn.lines.begin(), drawn.lines.end());
-        parts.insert(parts.end(), drawn.arcs.begin(), drawn.arcs.end());
-        for (const auto& [tip, left, right] : drawn.arrows) {
-            geometry::Polyline outline;
-            outline.vertices = {tip, left, right};
-            outline.closed = true;
-            parts.emplace_back(std::move(outline));
-        }
-        parts.emplace_back(std::move(drawn.text));
-        return parts;
+        return piecesOf(dimension->parts());
+    }
+    if (const auto* leader = std::get_if<geometry::Leader>(&geom)) {
+        return piecesOf(leader->parts());
     }
     if (const auto* poly = std::get_if<geometry::Polyline>(&geom)) {
         const std::size_t n = poly->vertices.size();
@@ -646,6 +671,8 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 return {item.center, ends[0], ends[1], ends[2], ends[3]};
             } else if constexpr (std::is_same_v<T, geometry::Hatch>) {
                 return item.gripPoints();
+            } else if constexpr (std::is_same_v<T, geometry::Leader>) {
+                return item.points;
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 return item.gripPoints();
             } else if constexpr (std::is_same_v<T, geometry::Text> || std::is_same_v<T, Insert>) {
@@ -732,6 +759,8 @@ EntityGeometry applyGripMove(
             } else if constexpr (std::is_same_v<T, geometry::Ellipse>) {
                 return moveEllipseGrip(item, gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Hatch>) {
+                return item.withGripMoved(gripIndex, newPos);
+            } else if constexpr (std::is_same_v<T, geometry::Leader>) {
                 return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 return item.withGripMoved(gripIndex, newPos);
@@ -836,7 +865,7 @@ bool doesGeometryCrossOrInsideBox(
                 return item.contains(box.center()) || std::ranges::any_of(item.loops, [&](const auto& loop) {
                     return doesGeometryCrossOrInsideBox(loop, box);
                 });
-            } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
+            } else if constexpr (std::is_same_v<T, geometry::Dimension> || std::is_same_v<T, geometry::Leader>) {
                 const auto parts = item.parts();
                 return textCrossesBox(parts.text, box)
                     || std::ranges::any_of(parts.lines, [&](const auto& l) { return segmentCrossesOrInsideBox(l, box); })
@@ -1134,7 +1163,8 @@ void Document::setDimensionStyles(DimensionStyles styles) {
         matchTextStyle(style.textStyle);
     }
     for (auto& entity : entities_) {
-        if (std::holds_alternative<geometry::Dimension>(entity.geometry)) {
+        if (std::holds_alternative<geometry::Dimension>(entity.geometry)
+            || std::holds_alternative<geometry::Leader>(entity.geometry)) {
             matchStyles(entity.geometry);
             indexEntity(entity);
         }
@@ -1166,7 +1196,8 @@ void Document::setTextStyles(TextStyles styles) {
     }
     for (auto& entity : entities_) {
         if (std::holds_alternative<geometry::Text>(entity.geometry)
-            || std::holds_alternative<geometry::Dimension>(entity.geometry)) {
+            || std::holds_alternative<geometry::Dimension>(entity.geometry)
+            || std::holds_alternative<geometry::Leader>(entity.geometry)) {
             matchStyles(entity.geometry);
             indexEntity(entity);
         }
@@ -1312,6 +1343,8 @@ void Document::matchStyles(EntityGeometry& geometry) {
         matchTextStyle(text->style);
     } else if (auto* dimension = std::get_if<geometry::Dimension>(&geometry)) {
         matchDimensionStyle(dimension->style);
+    } else if (auto* leader = std::get_if<geometry::Leader>(&geometry)) {
+        matchDimensionStyle(leader->style);
     } else if (auto* insert = std::get_if<Insert>(&geometry); insert != nullptr && insert->block) {
         if (!findBlock(insert->block->name)) {
             auto added = matched(*insert->block);

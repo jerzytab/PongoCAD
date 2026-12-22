@@ -35,11 +35,17 @@ struct DimensionStyle {
     DimensionArrow arrow{DimensionArrow::ClosedFilled};
     TextStyle textStyle{}; ///< its fixed height, if any, replaces textHeight
 
+    /// In the drawing. A fixed height is meant for it, so `scale` leaves it alone.
+    [[nodiscard]] double shownTextHeight() const noexcept;
+
     /// Sizes are compared with the geometric tolerance.
     [[nodiscard]] bool operator==(const DimensionStyle& other) const noexcept;
 };
 
 enum class DimensionKind { Linear, Aligned, Radius, Diameter, Angular };
+
+/// A filled arrow: the tip and two corners. `towards` leads into its body.
+[[nodiscard]] std::array<Vec2, 3> arrowTriangle(const Vec2& tip, const Vec2& towards, double size) noexcept;
 
 /// Everything there is to draw of a dimension.
 struct DimensionParts {
@@ -49,6 +55,9 @@ struct DimensionParts {
     Text text;
     /// The place on the dimension line the text sits above.
     Vec2 textAnchor;
+
+    [[nodiscard]] BoundingBox boundingBox() const;
+    [[nodiscard]] Vec2 closestPoint(const Vec2& point) const;
 };
 
 /// A dimension keeps the points it measures; its lines, arrows and text are

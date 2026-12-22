@@ -135,6 +135,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::DimBaseline:
         case ToolKind::DimContinue:
             return detail::makeDimensionTool(kind);
+        case ToolKind::Leader:
+            return detail::makeLeaderTool();
     }
     return nullptr;
 }

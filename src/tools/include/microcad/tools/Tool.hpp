@@ -44,6 +44,7 @@ enum class ToolKind {
     DimAngular,
     DimBaseline,
     DimContinue,
+    Leader,         ///< WLODN: an arrow with a note
     Move,
     Copy,
     Rotate,

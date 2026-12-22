@@ -95,6 +95,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"WYMKĄT", CadIconId::DimAngular},
         {"WYMBAZA", CadIconId::DimBaseline},
         {"WYMSZEREG", CadIconId::DimContinue},
+        {"WLODN", CadIconId::MLeaderStyle},
         {"STYLWYM", CadIconId::DimStyle},
         {"WARSTWA", CadIconId::LayerManager},
         {"WŁAŚCIWOŚCI", CadIconId::PropertiesPalette},
