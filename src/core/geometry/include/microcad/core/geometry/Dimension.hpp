@@ -81,6 +81,9 @@ struct Dimension {
     /// Linear, Aligned, Angular: text moved along the dimension line, from its
     /// middle towards `second`. nullopt: placed automatically.
     std::optional<double> textShift{};
+    /// On a sheet, measuring the model through a view: model units in a unit of
+    /// the sheet. Multiplies lengths on top of the style's factor.
+    double viewFactor{1.0};
     /// A copy of the entry in the document's style table, which keeps it
     /// up to date.
     DimensionStyle style{};
@@ -93,7 +96,7 @@ struct Dimension {
         const Vec2& at
     );
 
-    /// Length (times the style's factor) or angle in degrees.
+    /// Length (times the factors) or angle in degrees.
     [[nodiscard]] double value() const noexcept;
     /// The value written out: "Ø12,5", "R4", "45°".
     [[nodiscard]] std::string measuredText() const;

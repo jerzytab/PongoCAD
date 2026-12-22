@@ -291,6 +291,9 @@ constexpr std::string_view kLinkedMark = "LINKED";
 /// The same for a hatch that does not simply lie under everything else.
 constexpr std::string_view kOrderedMark = "ORDERED";
 
+/// The group of a dimension style with its length factor (DIMLFAC).
+constexpr int kLengthFactor = 144;
+
 bool isMarked(const DRW_Entity& e, std::string_view mark) {
     bool ours = false;
     for (const auto& item : e.extData) {
@@ -302,6 +305,28 @@ bool isMarked(const DRW_Entity& e, std::string_view mark) {
         }
     }
     return false;
+}
+
+/// The length factor a dimension has instead of that of its style. A negative
+/// one counts only on sheets: this is how AutoCAD measures the model through a view.
+std::optional<double> ownLengthFactor(const DRW_Entity& e) {
+    bool acad = false;
+    bool style = false;
+    bool next = false;
+    for (const auto& item : e.extData) {
+        if (item->type() == DRW_Variant::STRING) {
+            if (item->code() == 1001) {
+                acad = *item->content.s == "ACAD";
+                style = false;
+            } else if (acad && item->code() == 1000) {
+                style = *item->content.s == "DSTYLE";
+            }
+        } else if (style && next && item->type() == DRW_Variant::DOUBLE) {
+            return item->content.d;
+        }
+        next = item->type() == DRW_Variant::INTEGER && item->content.i == kLengthFactor;
+    }
+    return std::nullopt;
 }
 
 /// The block of the layout used last; its objects are among the entities.
@@ -1115,6 +1140,19 @@ public:
         for (auto& block : blocks_) {
             joinNotes(block.entities);
         }
+        const auto measureOwnWay = [&doc](std::vector<PendingEntity>& entities) {
+            for (auto& e : entities) {
+                if (auto* d = std::get_if<geo::Dimension>(&e.geometry);
+                    d != nullptr && e.lengthFactor && *e.lengthFactor != 0.0 && (*e.lengthFactor > 0.0 || !e.sheet.empty())) {
+                    const auto* style = doc.findDimensionStyle(d->style.name);
+                    d->viewFactor = std::abs(*e.lengthFactor) / (style != nullptr ? style->lengthFactor : 1.0);
+                }
+            }
+        };
+        measureOwnWay(entities_);
+        for (auto& block : blocks_) {
+            measureOwnWay(block.entities);
+        }
         for (std::size_t i = 0; i < blocks_.size(); ++i) {
             defineBlock(doc, blocks_[i].name);
         }
@@ -1162,6 +1200,7 @@ private:
         bool hooked{false};    ///< a leader drawn with a line by its text
         std::optional<PackedTable> table{}; ///< what an insert is the picture of
         bool linked{false};    ///< a dimension or hatch that follows what it is on
+        std::optional<double> lengthFactor{}; ///< of a dimension, instead of that of its style
         bool ordered{false};   ///< see model::Entity
     };
 
@@ -1260,6 +1299,9 @@ private:
         };
         pending.linked = linked || (model::canBeLinked(pending.geometry) && isMarked(e, kLinkedMark));
         pending.ordered = isMarked(e, kOrderedMark);
+        if (std::holds_alternative<geo::Dimension>(pending.geometry)) {
+            pending.lengthFactor = ownLengthFactor(e);
+        }
         if (!collecting_) {
             if (!sheet_.empty()) {
                 pending.sheet = sheet_;
@@ -2176,6 +2218,7 @@ std::string sheetBlock(std::size_t index) {
 struct Marks {
     bool linked{false};
     bool ordered{false};
+    double lengthFactor{0.0}; ///< of a dimension, when not that of its style
 };
 
 /// What a VIEWPORT shows, which libdxfrw does not write.
@@ -2853,7 +2896,7 @@ private:
         out.angle = g.rotation.degrees();
         out.scale = g.scale;
         writer_.writeHatch(&out);
-        marks_.push_back({entity.links != nullptr, entity.ordered});
+        marks_.push_back({entity.links != nullptr, entity.ordered, 0.0});
         hatches_.push_back(&g);
     }
 
@@ -2866,7 +2909,11 @@ private:
             out.setStyle(g.style.name);
             out.setText(mtextFromPlain(g.text));
             writer_.writeDimension(&out);
-            marks_.push_back({entity.links != nullptr, entity.ordered});
+            double factor = 0.0;
+            if (!geo::isClose(g.viewFactor, 1.0)) {
+                factor = g.style.lengthFactor * g.viewFactor * (entity.space.isModel() ? 1.0 : -1.0);
+            }
+            marks_.push_back({entity.links != nullptr, entity.ordered, factor});
         };
         switch (g.kind) {
             case geo::DimensionKind::Linear: {
@@ -3092,6 +3139,11 @@ std::string viewportGroups(double viewHeight, const std::vector<std::string_view
 
 std::string markGroups(const Marks& marks) {
     std::string out;
+    if (marks.lengthFactor != 0.0) {
+        out += std::format(
+            "1001\nACAD\n1000\nDSTYLE\n1002\n{{\n1070\n{}\n1040\n{}\n1002\n}}\n", kLengthFactor, marks.lengthFactor
+        );
+    }
     if (marks.linked || marks.ordered) {
         out += std::format("1001\n{}\n", kTableApplication);
     }

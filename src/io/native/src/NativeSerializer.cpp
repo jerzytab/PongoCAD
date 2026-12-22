@@ -209,6 +209,9 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 if (g.textShift) {
                     object.insert("text_shift", *g.textShift);
                 }
+                if (!geo::isClose(g.viewFactor, 1.0)) {
+                    object.insert("view_factor", g.viewFactor);
+                }
                 return object;
             } else if constexpr (std::is_same_v<T, geo::Leader>) {
                 QJsonArray points;
@@ -363,6 +366,13 @@ QJsonObject linksObject(const model::Links& links) {
             points.append(item);
         }
         object.insert("points", points);
+    }
+    if (links.through) {
+        const auto& as = links.through->as;
+        object.insert("through", QJsonObject{
+            {"view", idValue(links.through->view.value)}, {"center", point(as.center)},
+            {"view_center", point(as.viewCenter)}, {"scale", as.scale},
+        });
     }
     if (!links.boundary.empty()) {
         QJsonArray boundary;
@@ -978,6 +988,14 @@ Result<geo::Dimension> readDimension(const QJsonObject& object, const model::Doc
         if (!shift) return std::unexpected{shift.error()};
         d.textShift = *shift;
     }
+    if (object.contains(QLatin1String{"view_factor"})) {
+        auto factor = number(object, "view_factor", where);
+        if (!factor) return std::unexpected{factor.error()};
+        if (*factor <= 0.0) {
+            return fail(QStringLiteral("%1: mnożnik wymiaru musi być dodatni").arg(where));
+        }
+        d.viewFactor = *factor;
+    }
     const QString styleName = object.value(QLatin1String{"style"}).toString();
     const auto* style = document.findDimensionStyle(styleName.toStdString());
     if (style == nullptr) {
@@ -1415,6 +1433,21 @@ std::shared_ptr<const model::Links> readLinks(const QJsonObject& object) {
         };
         any = true;
     }
+    if (object.contains(QLatin1String{"through"})) {
+        const auto seen = object.value(QLatin1String{"through"}).toObject();
+        const auto center = readPoint(seen, "center", {});
+        const auto viewCenter = readPoint(seen, "view_center", {});
+        const double scale = seen.value(QLatin1String{"scale"}).toDouble();
+        const model::EntityId view{count(seen.value(QLatin1String{"view"}))};
+        if (!center || !viewCenter || !(scale > 0.0) || !view.isValid()) {
+            return nullptr;
+        }
+        auto& through = links->through.emplace();
+        through.view = view;
+        through.as.center = *center;
+        through.as.viewCenter = *viewCenter;
+        through.as.scale = scale;
+    }
     for (const auto& id : object.value(QLatin1String{"boundary"}).toArray()) {
         if (const auto value = count(id); value != 0) {
             links->boundary.push_back(model::EntityId{value});
@@ -1697,6 +1730,10 @@ std::uint32_t neededVersion(const model::Document& document) {
         for (const auto& entity : entities) {
             if (entity.drawKey != 0 || entity.ordered) {
                 needed = std::max(needed, 19U);
+            }
+            const auto* dimension = std::get_if<geo::Dimension>(&entity.geometry);
+            if ((dimension != nullptr && !geo::isClose(dimension->viewFactor, 1.0)) || (entity.links && entity.links->through)) {
+                needed = std::max(needed, 23U);
             }
             if (const auto* view = std::get_if<model::SheetView>(&entity.geometry); view != nullptr && !view->frozenLayers.empty()) {
                 needed = std::max(needed, 20U);

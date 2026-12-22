@@ -702,11 +702,20 @@ int main(int argc, char* argv[]) {
         blockDoc.addEntity(geo::Polyline::makeRectangle({10.0, 10.0}, {410.0, 287.0}));
         blockDoc.addEntity(geo::Text{{20.0, 25.0}, 8.0, {}, "Rzut parteru  1:10   ·   MicroCAD"});
         blockDoc.addEntity(geo::Text{{298.0, 135.0}, 5.0, {}, "Kołnierz DN50  1:2"});
+        // Measured through the view of the whole plan.
+        const auto seen = std::get<model::SheetView>(frame.geometry);
+        const auto box = blockDoc.computeExtents(model::SpaceId::model());
+        geo::Dimension wide;
+        wide.first = seen.toSheet(box.min);
+        wide.second = seen.toSheet({box.max.x, box.min.y});
+        wide.linePoint = wide.first - geo::Vec2{0.0, 12.0};
+        wide.viewFactor = 1.0 / seen.scale;
+        blockDoc.addEntity(wide);
     }
     plan.clearSelection();
     settle();
     bool okLayouts = plan.grab().save(out.filePath(QStringLiteral("layout.png")));
-    plan.enterSheetView(blockDoc.entities()[blockDoc.entityCount() - 4].id);
+    plan.enterSheetView(blockDoc.entities()[blockDoc.entityCount() - 5].id);
     settle();
     okLayouts = plan.grab().save(out.filePath(QStringLiteral("layout_view.png"))) && okLayouts;
     plan.leaveSheetView();
@@ -739,7 +748,7 @@ int main(int argc, char* argv[]) {
 
     // The dimensions and the axes frozen in the detail only, and the list then.
     {
-        auto detail = blockDoc.entities()[blockDoc.entityCount() - 4];
+        auto detail = blockDoc.entities()[blockDoc.entityCount() - 5];
         const auto pipes = blockDoc.addLayer("Rury", {0xe0, 0x50, 0x50});
         blockDoc.setCurrentSpace(model::SpaceId::model());
         blockDoc.addEntity(geo::LineSegment{{700.0, 330.0}, {1000.0, 330.0}}, pipes);

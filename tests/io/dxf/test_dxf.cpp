@@ -1124,3 +1124,59 @@ TEST_CASE("DXF keeps the layers that are not printed", "[io][dxf][layers]") {
         CHECK(layer.printed == (layer.name != "Pomocnicza" && layer.name != "Defpoints"));
     }
 }
+
+TEST_CASE("DXF dimensions measure the model from a sheet as in AutoCAD", "[io][dxf][dimension][layout]") {
+    namespace model = microcad::core::model;
+    namespace geo = microcad::core::geometry;
+    model::Document doc;
+    auto styles = doc.dimensionStyles();
+    styles.styles[0].lengthFactor = 0.1;
+    doc.setDimensionStyles(styles);
+    doc.addEntity(geo::LineSegment{{0, 0}, {1000, 0}});
+    const auto layout = doc.makeLayout();
+    doc.setLayouts({layout});
+    doc.setCurrentSpace(layout.id);
+    doc.addEntity(model::SheetView{{100, 100}, 100, 100, {500, 200}, 0.05});
+    geo::Dimension d;
+    d.style = styles.styles[0];
+    d.first = {75, 90};
+    d.second = {125, 90};
+    d.linePoint = {100, 80};
+    d.viewFactor = 20.0;
+    const auto id = doc.addEntity(d);
+    doc.setLinks(id, model::linksOf(doc, *doc.findEntity(id)));
+    REQUIRE(doc.findEntity(id)->links);
+
+    const auto path = tempPath(u8"wymiar_arkusza.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto text = contentOf(path);
+    CHECK(text.contains("DSTYLE\n1002\n{\n1070\n144\n1040\n-2\n1002\n}"));
+    const auto result = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(result.has_value());
+    const auto& back = result->document.entities();
+    REQUIRE(back.size() == 3);
+    CHECK(std::get<geo::Dimension>(back[2].geometry).measuredText() == "100");
+    REQUIRE(back[2].links);
+    REQUIRE(back[2].links->through);
+    const auto* through = result->document.findEntity(back[2].links->through->view);
+    REQUIRE(through != nullptr);
+    CHECK(std::holds_alternative<model::SheetView>(through->geometry));
+
+    // A negative factor counts on sheets only.
+    auto inModel = text;
+    for (std::size_t at = inModel.find("\nDIMENSION"); at != std::string::npos; at = inModel.find("\nDIMENSION", at + 1)) {
+        const auto flag = inModel.find(" 67\r\n", at);
+        REQUIRE(flag != std::string::npos);
+        inModel[inModel.find('1', flag + 4)] = '0';
+    }
+    const auto moved = readText(inModel);
+    bool found = false;
+    for (const auto& e : moved.document.entities()) {
+        if (const auto* measured = std::get_if<geo::Dimension>(&e.geometry)) {
+            found = true;
+            CHECK(measured->measuredText() == "5");
+        }
+    }
+    CHECK(found);
+}

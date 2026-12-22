@@ -1,5 +1,6 @@
 #include "../document_compare.hpp"
 
+#include <microcad/core/model/Associations.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -394,4 +395,35 @@ TEST_CASE("Layers that are not printed are kept", "[io][native][layers]") {
     layer.printed = true;
     doc.updateLayer(layer);
     CHECK(native::serialize(doc).contains("\"schema_version\": 22"));
+}
+
+TEST_CASE("Dimensions that measure the model from a sheet are kept", "[io][native][links][layout]") {
+    namespace model = microcad::core::model;
+    namespace geo = microcad::core::geometry;
+    model::Document doc;
+    doc.addEntity(geo::LineSegment{{0, 0}, {1000, 0}});
+    const auto layout = doc.makeLayout();
+    doc.setLayouts({layout});
+    doc.setCurrentSpace(layout.id);
+    const auto view = doc.addEntity(model::SheetView{{100, 100}, 100, 100, {500, 200}, 0.05});
+    geo::Dimension d;
+    d.first = {75, 90};
+    d.second = {125, 90};
+    d.linePoint = {100, 80};
+    CHECK_FALSE(native::serialize(doc).contains("\"schema_version\": 23"));
+    d.viewFactor = 20.0;
+    const auto id = doc.addEntity(d);
+    doc.setLinks(id, model::linksOf(doc, *doc.findEntity(id)));
+
+    const auto bytes = native::serialize(doc);
+    CHECK(bytes.contains("\"schema_version\": 23"));
+    const auto loaded = native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    const auto* back = loaded->findEntity(id);
+    CHECK(std::get<geo::Dimension>(back->geometry).measuredText() == "1000");
+    REQUIRE(back->links);
+    REQUIRE(back->links->through);
+    CHECK(back->links->through->view == view);
+    CHECK(isClose(back->links->through->as.scale, 0.05));
+    CHECK(geo::areClose(back->links->through->as.viewCenter, {500, 200}));
 }

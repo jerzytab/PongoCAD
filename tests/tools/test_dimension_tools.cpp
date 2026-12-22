@@ -203,3 +203,57 @@ TEST_CASE("Properties of a dimension: text, style and measurement", "[tools][pro
     CHECK(lastDimension(host).style.name == "Drugi");
     CHECK_FALSE(makePropertyChange(host.doc, ids, "dim_style", std::string{"Brak"}));
 }
+
+TEST_CASE("Dimension commands on a sheet measure the model", "[tools][dimension][layout]") {
+    /// Picks what the view shows, like the canvas.
+    struct SheetHost : FakeHost {
+        model::EntityId view;
+        std::optional<ViewPick> pickThroughView(const geo::Vec2& p) const override {
+            const auto at = std::get<model::SheetView>(doc.findEntity(view)->geometry).toModel(p);
+            for (const auto& e : doc.entities()) {
+                if (e.space.isModel() && e.distanceToPoint(at) < 5.0) {
+                    return ViewPick{view, e.id};
+                }
+            }
+            return std::nullopt;
+        }
+    } host;
+    host.doc.addEntity(geo::LineSegment{{0, 0}, {1000, 0}});
+    host.doc.addEntity(geo::Circle{{500, 300}, 100});
+    const auto layout = host.doc.makeLayout();
+    host.doc.setLayouts({layout});
+    host.doc.setCurrentSpace(layout.id);
+    host.view = host.doc.addEntity(model::SheetView{{100, 100}, 100, 100, {500, 200}, 0.05});
+
+    auto tool = started(ToolKind::DimLinear, host);
+    tool->onPoint(host, {75, 90});
+    tool->onPoint(host, {100, 90});
+    const auto shown = tool->preview(host.doc, {}, {90, 80});
+    CHECK(std::get<geo::Dimension>(shown.shapes[0].geometry).measuredText() == "500");
+    tool->onPoint(host, {90, 80});
+    CHECK(lastDimension(host).measuredText() == "500");
+
+    tool = started(ToolKind::DimContinue, host);
+    tool->onPoint(host, {125, 90});
+    CHECK(lastDimension(host).measuredText() == "500");
+    tool->finish(host);
+
+    tool = started(ToolKind::DimRadius, host);
+    tool->onPoint(host, {100, 110});
+    tool->onPoint(host, {110, 110});
+    CHECK(tool->isFinished());
+    CHECK(lastDimension(host).measuredText() == "R100");
+    CHECK(host.doc.entities().back().links);
+
+    tool = started(ToolKind::DimAligned, host);
+    tool->finish(host);
+    tool->onPoint(host, {80, 90});
+    tool->onPoint(host, {80, 85});
+    CHECK(lastDimension(host).measuredText() == "1000");
+
+    // The factor can be put right by hand.
+    const std::vector ids{host.doc.entities().back().id};
+    host.execute(makePropertyChange(host.doc, ids, "viewFactor", 2.0));
+    CHECK(lastDimension(host).measuredText() == "100");
+    CHECK_FALSE(makePropertyChange(host.doc, ids, "viewFactor", 0.0));
+}

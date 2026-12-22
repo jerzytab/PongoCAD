@@ -351,3 +351,22 @@ TEST_CASE("A layer that is not printed shows only on the screen", "[ui][layout][
     CHECK_FALSE(isPrinted());
     CHECK(isRed(s.pixelAt(on)));
 }
+
+TEST_CASE("Clicking near the model on a sheet dimensions it", "[ui][layout][dimension]") {
+    Sheet s;
+    s.canvas.setOsnapEnabled(true);
+    s.canvas.startDrawTool(microcad::tools::ToolKind::DimLinear);
+    const geo::Vec2 miss{0.5, 0.3};
+    const auto left = s.view().toSheet({0.0, 0.0});
+    const auto right = s.view().toSheet({1000.0, 0.0});
+    for (const auto& at : {left + miss, right + miss, left - geo::Vec2{0.0, 8.0}}) {
+        s.press(at, QEvent::MouseMove);
+        s.press(at);
+        s.press(at, QEvent::MouseButtonRelease);
+    }
+    const auto& last = s.doc.entities().back();
+    REQUIRE(std::holds_alternative<geo::Dimension>(last.geometry));
+    CHECK(last.space == s.space);
+    CHECK(std::get<geo::Dimension>(last.geometry).measuredText() == "1000");
+    CHECK(last.links);
+}

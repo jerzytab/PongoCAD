@@ -23,7 +23,7 @@ namespace geo = microcad::core::geometry;
 namespace model = microcad::core::model;
 using namespace microcad::tools;
 
-class FakeHost final : public ToolHost {
+class FakeHost : public ToolHost {
 public:
     model::Document doc;
     microcad::core::commands::UndoStack undo;

@@ -4,6 +4,7 @@
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/EditGeometry.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
+#include <microcad/core/model/SeenThrough.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -155,14 +156,18 @@ std::size_t verticesOf(const EntityGeometry& geometry) {
 /// Objects near a point, topmost first.
 class Neighbours {
 public:
-    Neighbours(const Document& document, SpaceId space, std::span<const EntityId> among)
-        : document_{document}, space_{space}, among_{among} {}
+    /// `seenIn`: only what this view shows.
+    Neighbours(
+        const Document& document, SpaceId space, std::span<const EntityId> among, const SheetView* seenIn = nullptr
+    )
+        : document_{document}, space_{space}, among_{among}, seenIn_{seenIn} {}
 
     [[nodiscard]] std::vector<const Entity*> at(const geo::Vec2& p) const {
         auto near = document_.queryEntities(geo::BoundingBox{p, p}.inflated(kReach), space_);
         std::erase_if(near, [&](const Entity* e) {
             const auto* layer = document_.findLayer(e->layerId);
             return (layer != nullptr && (!layer->visible || layer->frozen))
+                || (seenIn_ != nullptr && !isLayerSeen(document_, *seenIn_, e->layerId))
                 || (!among_.empty() && !std::ranges::binary_search(among_, e->id));
         });
         std::ranges::reverse(near);
@@ -173,6 +178,7 @@ private:
     const Document& document_;
     SpaceId space_;
     std::span<const EntityId> among_;
+    const SheetView* seenIn_;
 };
 
 std::optional<Anchor> anchorOn(const Entity& entity, const geo::Vec2& p) {
@@ -324,6 +330,57 @@ std::optional<Links> linksOfDimension(const Neighbours& neighbours, const geo::D
     }
     const bool any = std::ranges::any_of(links.points, [](const auto& a) { return a.has_value(); });
     return any ? std::optional{links} : std::nullopt;
+}
+
+geo::Dimension mapped(geo::Dimension d, const auto& place) {
+    for (auto* p : {&d.first, &d.second, &d.vertex, &d.linePoint}) {
+        *p = place(*p);
+    }
+    return d;
+}
+
+geo::Dimension inModel(const geo::Dimension& d, const SheetView& view) {
+    return mapped(d, [&](const geo::Vec2& p) { return view.toModel(p); });
+}
+
+geo::Dimension onSheet(const geo::Dimension& d, const SheetView& view) {
+    return mapped(d, [&](const geo::Vec2& p) { return view.toSheet(p); });
+}
+
+/// Views that show a point measured, topmost first.
+std::vector<const Entity*> viewsOf(const Document& document, const geo::Dimension& d, SpaceId space) {
+    geo::BoundingBox box;
+    const auto points = d.definitionPoints();
+    for (const auto& p : points) {
+        box.expandToInclude(p);
+    }
+    auto views = viewsAt(document, box.inflated(kReach), space);
+    std::erase_if(views, [&](const Entity* e) {
+        const auto frame = e->boundingBox().inflated(kReach);
+        return std::ranges::none_of(points, [&](const auto& p) { return frame.contains(p); });
+    });
+    return views;
+}
+
+/// Among the objects of the model that a view shows.
+std::optional<Links> linksThrough(
+    const Document& document, const geo::Dimension& d, SpaceId space, std::span<const EntityId> views
+) {
+    for (const auto* entity : viewsOf(document, d, space)) {
+        if (!views.empty() && !std::ranges::binary_search(views, entity->id)) {
+            continue;
+        }
+        const auto& view = std::get<SheetView>(entity->geometry);
+        if (auto links = linksOfDimension(Neighbours{document, SpaceId::model(), {}, &view}, inModel(d, view))) {
+            links->through = Through{entity->id, view};
+            return links;
+        }
+    }
+    return std::nullopt;
+}
+
+std::ptrdiff_t heldBy(const std::optional<Links>& links) {
+    return links ? std::ranges::count_if(links->points, [](const auto& a) { return a.has_value(); }) : 0;
 }
 
 // --- Dimensions following ---------------------------------------------------
@@ -573,6 +630,57 @@ private:
     bool moved_{false};
 };
 
+/// Whether both put the model in the same place of the sheet. Moving a corner
+/// of the frame changes the centres, but not that.
+bool sameMap(const SheetView& a, const SheetView& b) {
+    return geo::isClose(a.scale / b.scale, 1.0, 1e-12) && geo::areClose(a.toSheet(b.viewCenter), b.center);
+}
+
+/// The same for a dimension on a sheet that measures the model: it follows the
+/// objects as they are in the model, and then the view.
+bool followThrough(const Touched& touched, bool itself, geo::Dimension& d, Links& links) {
+    const auto* entity = touched.document.findEntity(links.through->view);
+    const auto* view = entity != nullptr ? std::get_if<SheetView>(&entity->geometry) : nullptr;
+    if (view == nullptr) {
+        links.points = {};
+        return true;
+    }
+    const bool viewMoved = !sameMap(links.through->as, *view);
+    // Moved together with the view, the dimension is where it should be.
+    const auto map = itself && viewMoved ? *view : links.through->as;
+    auto now = inModel(d, map);
+    const bool followed = DimensionFollower{touched, itself}.follow(now, links);
+    if (!followed && !viewMoved) {
+        return false;
+    }
+    if (followed) {
+        d = onSheet(now, map);
+    }
+    if (!sameMap(map, *view)) {
+        // The sizes on paper stay: the line keeps its distance.
+        const auto before = d;
+        const auto place = [&](const geo::Vec2& p) { return view->toSheet(map.toModel(p)); };
+        d.first = place(d.first);
+        d.second = place(d.second);
+        d.vertex = place(d.vertex);
+        if (d.kind == geo::DimensionKind::Linear) {
+            d.linePoint += d.first - before.first;
+        } else if (isRadial(d)) {
+            const auto was = roundMeasured(before);
+            const auto is = roundMeasured(d);
+            const auto text = before.linePoint - was.center;
+            const double off = text.length();
+            const double reach = off <= was.radius ? off * is.radius / was.radius : off + is.radius - was.radius;
+            d.linePoint = off > 0.0 ? is.center + text * (reach / off) : is.center;
+        } else {
+            carryLine(before, d);
+        }
+    }
+    d.viewFactor = 1.0 / view->scale;
+    links.through->as = *view;
+    return true;
+}
+
 // --- Hatches following ------------------------------------------------------
 
 geo::BoundingBox reachOf(const Document& document, std::span<const EntityId> ids) {
@@ -792,10 +900,39 @@ std::shared_ptr<const Links> linksOf(const Document& document, const Entity& ent
     std::optional<Links> links;
     if (const auto* d = std::get_if<geo::Dimension>(&entity.geometry)) {
         links = linksOfDimension(Neighbours{document, entity.space, among}, *d);
+        if (auto seen = linksThrough(document, *d, entity.space, among); seen && heldBy(seen) > heldBy(links)) {
+            links = std::move(seen);
+        }
     } else if (const auto* hatch = std::get_if<geo::Hatch>(&entity.geometry)) {
         links = linksOfHatch(document, *hatch, entity.space, among);
     }
     return links ? std::make_shared<const Links>(std::move(*links)) : nullptr;
+}
+
+double viewFactorOf(const Document& document, const geo::Dimension& d, SpaceId space) {
+    if (space.isModel() || d.kind == geo::DimensionKind::Angular) {
+        return 1.0;
+    }
+    const std::ptrdiff_t all = isRadial(d) ? 1 : 2;
+    if (heldBy(linksOfDimension(Neighbours{document, space, {}}, d)) == all) {
+        return 1.0;
+    }
+    for (const auto* entity : viewsOf(document, d, space)) {
+        const auto& view = std::get<SheetView>(entity->geometry);
+        const Neighbours seen{document, SpaceId::model(), {}, &view};
+        const auto real = inModel(d, view);
+        // A perpendicular or nearest point is on the object too, though the
+        // dimension cannot hold on to it.
+        const auto onObject = [&](const geo::Vec2& p) {
+            return std::ranges::any_of(seen.at(p), [&](const Entity* e) {
+                return e->distanceToPoint(p) <= kReach || anchorOn(*e, p).has_value();
+            });
+        };
+        if (isRadial(d) ? linksOfDimension(seen, real).has_value() : onObject(real.first) && onObject(real.second)) {
+            return 1.0 / view.scale;
+        }
+    }
+    return 1.0;
 }
 
 void relinkCopies(Document& document, std::span<const EntityId> copies) {
@@ -822,6 +959,7 @@ std::vector<Entity> followers(const Document& document, const EntityChanges& cha
         const bool itself = touched.isChanged(entity.id);
         const auto follows = [&](EntityId id) { return id.isValid() && touched.has(id); };
         if (!itself && std::ranges::none_of(entity.links->boundary, follows)
+            && !(entity.links->through && follows(entity.links->through->view))
             && std::ranges::none_of(entity.links->points, [&](const auto& a) {
                    return a && (follows(a->object) || follows(a->other));
                })) {
@@ -830,7 +968,7 @@ std::vector<Entity> followers(const Document& document, const EntityChanges& cha
         auto updated = entity;
         if (auto* d = std::get_if<geo::Dimension>(&updated.geometry)) {
             auto links = *entity.links;
-            if (DimensionFollower{touched, itself}.follow(*d, links)) {
+            if (links.through ? followThrough(touched, itself, *d, links) : DimensionFollower{touched, itself}.follow(*d, links)) {
                 const bool any = std::ranges::any_of(links.points, [](const auto& a) { return a.has_value(); });
                 updated.links = any ? std::make_shared<const Links>(std::move(links)) : nullptr;
                 out.push_back(std::move(updated));
@@ -864,6 +1002,7 @@ std::vector<Entity> followersOf(
         }
         const auto& links = *entity.links;
         if (!isMoving(entity.id) && std::ranges::none_of(links.boundary, isMoving)
+            && !(links.through && isMoving(links.through->view))
             && std::ranges::none_of(links.points, [&](const auto& a) {
                    return a && (isMoving(a->object) || isMoving(a->other));
                })) {
@@ -871,6 +1010,9 @@ std::vector<Entity> followersOf(
         }
         wanted.push_back(entity.id);
         wanted.insert(wanted.end(), links.boundary.begin(), links.boundary.end());
+        if (links.through) {
+            wanted.push_back(links.through->view);
+        }
         for (const auto& anchor : links.points) {
             if (anchor) {
                 wanted.push_back(anchor->object);

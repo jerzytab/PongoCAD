@@ -13,6 +13,7 @@ add_executable(microcad_tests
     core/model/test_leader.cpp
     core/model/test_table.cpp
     core/model/test_associations.cpp
+    core/model/test_seen_through.cpp
     core/model/test_curve_editing.cpp
     core/model/test_hatch_model.cpp
     core/model/test_spline_model.cpp

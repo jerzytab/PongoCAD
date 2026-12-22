@@ -313,10 +313,10 @@ double Dimension::value() const noexcept {
     switch (kind) {
         case DimensionKind::Linear:
         case DimensionKind::Aligned:
-            return linearSpan(*this).length * style.lengthFactor;
+            return linearSpan(*this).length * style.lengthFactor * viewFactor;
         case DimensionKind::Radius:
         case DimensionKind::Diameter:
-            return first.distanceTo(second) * style.lengthFactor;
+            return first.distanceTo(second) * style.lengthFactor * viewFactor;
         case DimensionKind::Angular:
             return Angle::fromRadians(sectorOf(*this).sweep).degrees();
     }

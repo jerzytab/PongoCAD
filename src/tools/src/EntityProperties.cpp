@@ -238,6 +238,16 @@ std::vector<GeometryProperty<geo::Leader>> leaderProperties() {
     };
 }
 
+std::vector<GeometryProperty<geo::Dimension>> dimensionProperties(const geo::Dimension& shown) {
+    if (shown.kind == geo::DimensionKind::Angular) {
+        return {};
+    }
+    return {
+        {"viewFactor", "Mnożnik pomiaru", PropertyKind::Number, [](const geo::Dimension& d) { return d.viewFactor; },
+         [](geo::Dimension& d, double v) { d.viewFactor = v; return positive(v); }},
+    };
+}
+
 std::vector<GeometryProperty<geo::Table>> tableProperties() {
     using T = geo::Table;
     return {
@@ -828,6 +838,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 }
                 sheet.rows.push_back(std::move(valueRow));
                 sheet.rows.push_back(linkedRow(entities, "Wymiar"));
+                appendGeometryRows(sheet, entities, dimensionProperties(d));
             },
             [&](const geo::Polyline&) {
                 const auto closed = common<bool>(
@@ -973,6 +984,9 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     e.links.reset();
                 } else if (!e.links) {
                     e.links = model::linksOf(document, e); // null when it is on nothing
+                    if (auto* d = std::get_if<geo::Dimension>(&e.geometry); d != nullptr && e.links && e.links->through) {
+                        d->viewFactor = 1.0 / e.links->through->as.scale;
+                    }
                 }
             });
         } else if (key == "title" || key == "header") {
@@ -1122,7 +1136,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     [&](const geo::Spline&) { return editGeometry(entities, splineProperties(), key, *number); },
                     [&](const geo::Text&) { return editGeometry(entities, textProperties(), key, *number); },
                     [&](const geo::Polyline&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
-                    [&](const geo::Dimension&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
+                    [&](const geo::Dimension& d) { return editGeometry(entities, dimensionProperties(d), key, *number); },
                     [&](const geo::Table&) { return editGeometry(entities, tableProperties(), key, *number); },
                     [&](const geo::Leader&) { return editGeometry(entities, leaderProperties(), key, *number); },
                     [&](const geo::Region&) { return editGeometry(entities, regionProperties(), key, *number); },
@@ -1193,7 +1207,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && g.attributes == h.attributes
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Dimension>) {
-                        return g.text == h.text && g.style == h.style;
+                        return g.text == h.text && g.style == h.style && geo::isClose(g.viewFactor, h.viewFactor, 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Table>) {
                         return g.title == h.title && g.header == h.header && g.style == h.style && geo::areClose(g.position, h.position, 1e-12)
                             && geo::isClose(g.scale, h.scale, 1e-12)

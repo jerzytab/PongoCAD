@@ -3,6 +3,7 @@
 #include <microcad/core/geometry/Intersections.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/SeenThrough.hpp>
 
 #include <algorithm>
 #include <array>
@@ -249,7 +250,13 @@ SnapResult SnapEngine::findBestSnap(
     SnapResult bestNearest{};
     bestNearest.distance = apertureRadiusWorld;
 
+    // What is outside the frame of a view cannot be seen, so only a centre may
+    // be there, as the curve around it is what the cursor is on.
+    const geometry::BoundingBox* frame = nullptr;
     auto considerExact = [&](SnapType type, const geometry::Vec2& pt, double triggerDist) {
+        if (frame != nullptr && type != SnapType::Center && type != SnapType::GeomCenter && !frame->contains(pt)) {
+            return;
+        }
         if (triggerDist <= bestExact.distance) {
             bestExact.type = type;
             bestExact.point = pt;
@@ -300,8 +307,27 @@ SnapResult SnapEngine::findBestSnap(
             }
         }
 
+        // On a sheet, also the objects of the model that a view shows here.
+        const std::size_t ownCount = visibleEntities.size();
+        geometry::BoundingBox seenFrame;
+        auto seen = model::seenThroughView(document, cursorWorld, aperture);
+        if (seen.view != nullptr) {
+            seenFrame = seen.view->boundingBox().inflated(geometry::kDefaultEps);
+            for (const auto& entity : seen.objects) {
+                visibleEntities.push_back(&entity);
+                for (auto& part : model::partsOf(entity)) {
+                    if (model::isLayerSeen(document, *seen.view, part.layerId)
+                        && model::searchBounds(part.geometry).intersects(aperture)) {
+                        visibleEntities.push_back(&blockParts.emplace_back(std::move(part)));
+                    }
+                }
+            }
+        }
+
         // 1. Single-entity OSNAP modes
-        for (const auto* entity : visibleEntities) {
+        for (std::size_t i = 0; i < visibleEntities.size(); ++i) {
+            const auto* entity = visibleEntities[i];
+            frame = i < ownCount ? nullptr : &seenFrame;
             const auto offer = [&](const auto& item) {
                 using T = std::decay_t<decltype(item)>;
 
@@ -561,13 +587,19 @@ SnapResult SnapEngine::findBestSnap(
         // 2. Pairwise Intersection OSNAP (only for entities whose inflated AABB contains cursorWorld)
         if (settings_.intersection) {
             std::vector<SimplePrimitive> nearbyPrimitives;
-            for (const auto* entity : visibleEntities) {
+            std::size_t ownPrimitives = 0;
+            for (std::size_t i = 0; i < visibleEntities.size(); ++i) {
+                const auto* entity = visibleEntities[i];
                 if (model::searchBounds(entity->geometry).inflated(apertureRadiusWorld).contains(cursorWorld)) {
                     decomposeToPrimitives(entity->geometry, nearbyPrimitives);
+                }
+                if (i + 1 == ownCount) {
+                    ownPrimitives = nearbyPrimitives.size();
                 }
             }
             for (std::size_t i = 0; i < nearbyPrimitives.size(); ++i) {
                 for (std::size_t j = i + 1; j < nearbyPrimitives.size(); ++j) {
+                    frame = j < ownPrimitives ? nullptr : &seenFrame;
                     const auto hits = intersectPrimitives(nearbyPrimitives[i], nearbyPrimitives[j]);
                     for (const auto& hit : hits) {
                         const double d = cursorWorld.distanceTo(hit);

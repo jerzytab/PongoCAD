@@ -18,10 +18,15 @@ namespace microcad::core::model {
 
 /// What the dimension or hatch lies on, found by its points and loops among
 /// the visible objects of its space, or among the listed ones (sorted) only.
-/// Null when there is nothing to follow.
+/// On a sheet also among those of the model, seen through its views; a list then
+/// says which views. Null when there is nothing to follow.
 [[nodiscard]] std::shared_ptr<const Links> linksOf(
     const Document& document, const Entity& entity, std::span<const EntityId> among = {}
 );
+
+/// How many model units there are in one of the sheet, for a dimension whose
+/// points lie on what a view shows; 1 for any other.
+[[nodiscard]] double viewFactorOf(const Document& document, const geometry::Dimension& dimension, SpaceId space);
 
 /// Links anew each of the listed objects that carries links, with the others on
 /// the list: copies follow the copies.

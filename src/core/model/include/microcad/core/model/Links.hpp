@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/model/Ids.hpp>
+#include <microcad/core/model/Layout.hpp>
 
 #include <array>
 #include <cstddef>
@@ -33,11 +34,19 @@ struct Anchor {
     [[nodiscard]] bool operator==(const Anchor&) const noexcept = default;
 };
 
+/// The sheet view through which a dimension measures the model.
+struct Through {
+    EntityId view{};
+    SheetView as{}; ///< when last looked at; its frame and layers do not matter
+};
+
 /// What a dimension or a hatch follows. Says nothing about other objects.
 struct Links {
     /// Of a dimension: `first`, `second`, `vertex`. A radius or diameter has
     /// only the first one: the centre of what is round.
     std::array<std::optional<Anchor>, 3> points{};
+    /// Set when `points` are on objects of the model, seen from a sheet.
+    std::optional<Through> through{};
     /// Of a hatch: the objects around it.
     std::vector<EntityId> boundary{};
     bool outlines{false};           ///< all that `boundary` encloses, not one area of it

@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/Intersections.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/SeenThrough.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -55,7 +56,12 @@ std::vector<Vec2> extensionDirectionsAt(const model::Document& document, const V
         }
     };
     const geo::BoundingBox box{endpoint - Vec2{tolerance, tolerance}, endpoint + Vec2{tolerance, tolerance}};
-    for (const auto* entity : document.queryEntities(box)) {
+    auto near = document.queryEntities(box);
+    const auto seen = model::seenThroughView(document, endpoint, box);
+    for (const auto& entity : seen.objects) {
+        near.push_back(&entity);
+    }
+    for (const auto* entity : near) {
         if (const auto* line = std::get_if<geo::LineSegment>(&entity->geometry)) {
             addIfEnd(line->start, line->end);
         } else if (const auto* poly = std::get_if<geo::Polyline>(&entity->geometry)) {

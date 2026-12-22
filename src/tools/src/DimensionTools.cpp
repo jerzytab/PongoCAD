@@ -7,6 +7,8 @@
 #include <microcad/core/geometry/Dimension.hpp>
 #include <microcad/core/geometry/Intersections.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Associations.hpp>
+#include <microcad/core/model/SeenThrough.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -189,8 +191,7 @@ public:
                 addGuide(out, shape_.vertex, shape_.first);
             }
         } else if (stage_ == Stage::Place || stage_ == Stage::Typing || stage_ == Stage::Direction) {
-            auto shown = placedAt(target);
-            shown.style = document.currentDimensionStyle();
+            auto shown = measured(document, placedAt(target));
             if (stage_ == Stage::Typing) {
                 shown.text = typed_ + "|";
             }
@@ -246,13 +247,28 @@ private:
         return {};
     }
 
-    void pickObject(ToolHost& host, const geo::Vec2& point) {
-        Measurable picked;
+    /// What is on the sheet itself comes before what a view shows there.
+    [[nodiscard]] static Measurable measurableUnder(const ToolHost& host, const geo::Vec2& point) {
+        const auto& document = host.document();
         if (const auto id = host.pickEntity(point)) {
-            if (const auto* entity = host.document().findEntity(*id)) {
-                picked = measurableAt(entity->geometry, point);
+            const auto* entity = document.findEntity(*id);
+            if (auto found = entity != nullptr ? measurableAt(entity->geometry, point) : Measurable{};
+                !std::holds_alternative<std::monostate>(found)) {
+                return found;
             }
         }
+        if (const auto seen = host.pickThroughView(point)) {
+            const auto* view = document.findEntity(seen->view);
+            const auto* object = document.findEntity(seen->object);
+            if (view != nullptr && object != nullptr) {
+                return measurableAt(model::geometryOnSheet(object->geometry, std::get<model::SheetView>(view->geometry)), point);
+            }
+        }
+        return {};
+    }
+
+    void pickObject(ToolHost& host, const geo::Vec2& point) {
+        const auto picked = measurableUnder(host, point);
         if (const auto* line = std::get_if<geo::LineSegment>(&picked)) {
             if (kind_ == ToolKind::DimAngular) {
                 firstLine_ = *line;
@@ -309,20 +325,16 @@ private:
     }
 
     void pickOtherLine(ToolHost& host, const geo::Vec2& point) {
-        if (const auto id = host.pickEntity(point)) {
-            if (const auto* entity = host.document().findEntity(*id)) {
-                const auto picked = measurableAt(entity->geometry, point);
-                if (const auto* line = std::get_if<geo::LineSegment>(&picked)) {
-                    if (geo::Dimension::betweenLines(firstLine_, *line, point)) {
-                        shape_.kind = geo::DimensionKind::Angular;
-                        otherLine_ = *line;
-                        ask(host, Stage::Place);
-                        return;
-                    }
-                    host.prompt("WYMKĄT Linie są równoległe. Wskaż drugą linię:");
-                    return;
-                }
+        const auto picked = measurableUnder(host, point);
+        if (const auto* line = std::get_if<geo::LineSegment>(&picked)) {
+            if (geo::Dimension::betweenLines(firstLine_, *line, point)) {
+                shape_.kind = geo::DimensionKind::Angular;
+                otherLine_ = *line;
+                ask(host, Stage::Place);
+                return;
             }
+            host.prompt("WYMKĄT Linie są równoległe. Wskaż drugą linię:");
+            return;
         }
         host.prompt("WYMKĄT Nie wskazano linii. Wskaż drugą linię:");
     }
@@ -349,8 +361,14 @@ private:
         return d;
     }
 
+    [[nodiscard]] static geo::Dimension measured(const model::Document& document, geo::Dimension d) {
+        d.style = document.currentDimensionStyle();
+        d.viewFactor = model::viewFactorOf(document, d, document.currentSpace());
+        return d;
+    }
+
     void add(ToolHost& host, geo::Dimension d) {
-        d.style = host.document().currentDimensionStyle();
+        d = measured(host.document(), std::move(d));
         host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(d), name()));
         Tool::finish(host);
     }
@@ -404,19 +422,19 @@ public:
             ask(host);
             return;
         }
-        previous_ = next(point);
+        previous_ = next(host.document(), point);
         host.execute(std::make_unique<core::commands::AddEntityCommand>(*previous_, name()));
         ask(host);
     }
 
     [[nodiscard]] ToolPreview preview(
-        const model::Document& /*document*/,
+        const model::Document& document,
         std::span<const model::EntityId> /*selection*/,
         const geo::Vec2& target
     ) const override {
         ToolPreview out;
         if (previous_) {
-            out.shapes.push_back(PreviewShape{next(target), PreviewStyle::Rubber});
+            out.shapes.push_back(PreviewShape{next(document, target), PreviewStyle::Rubber});
         }
         return out;
     }
@@ -446,7 +464,7 @@ private:
         return true;
     }
 
-    [[nodiscard]] geo::Dimension next(const geo::Vec2& point) const {
+    [[nodiscard]] geo::Dimension next(const model::Document& document, const geo::Vec2& point) const {
         auto d = *previous_;
         d.text.clear();
         d.textShift.reset();
@@ -463,6 +481,9 @@ private:
             d.first = previous_->second;
         }
         d.second = point;
+        if (const double factor = model::viewFactorOf(document, d, document.currentSpace()); !geo::isClose(factor, 1.0)) {
+            d.viewFactor = factor;
+        }
         return d;
     }
 
