@@ -7,6 +7,7 @@
 #include <microcad/ui/CommandLineDock.hpp>
 #include <microcad/ui/LayerCombo.hpp>
 #include <microcad/ui/LayerManagerDialog.hpp>
+#include <microcad/ui/LayerWalkDialog.hpp>
 #include <microcad/ui/DimensionStyleDialog.hpp>
 #include <microcad/ui/GradientDialog.hpp>
 #include <microcad/ui/HatchDialog.hpp>
@@ -1329,6 +1330,11 @@ void MainWindow::registerCommandHandlers() {
     on("ODIZOLUJWARSTWĘ", tool(ActiveDrawTool::LayerUnisolate));
     on("ZMIEŃNAWARSTWĘBIEŻ", tool(ActiveDrawTool::ToCurrentLayer));
     on("DOPASUJWARSTWĘ", tool(ActiveDrawTool::MatchLayer));
+    on("SCALWARSTWY", tool(ActiveDrawTool::MergeLayers));
+    on("USUŃWARSTWĘ", tool(ActiveDrawTool::DeleteLayers));
+    on("KOPIUJNAWARSTWĘ", tool(ActiveDrawTool::CopyToLayer));
+    on("IZOLUJWRZUTNI", tool(ActiveDrawTool::LayerIsolateInView));
+    on("SPACERWARSTW", [this] { openLayerWalk(); });
     on("WŁAŚCIWOŚCI", [this] { togglePropertiesPanel(); });
     on("JEDN", [this] { openUnitsDialog(); });
     on("RODZAJLINII", [this] { openLinetypeDialog(false); });
@@ -1465,6 +1471,38 @@ void MainWindow::refreshPropertiesPanel() {
         const auto selection = canvasWidget_->selectedEntityIds();
         propertiesPanel_->showSheet(document_, tools::describeSelection(document_, selection));
     }, Qt::QueuedConnection);
+}
+
+void MainWindow::openLayerWalk() {
+    if (!canvasWidget_) {
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    canvasWidget_->clearSelection();
+    LayerWalkDialog dialog{document_, [this](const auto& layers) { canvasWidget_->walkLayers(layers); }, this};
+    // Beside the drawing rather than over its middle.
+    const auto corner = canvasWidget_->mapToGlobal(QPoint{16, 40});
+    dialog.move(corner);
+    dialog.exec();
+    canvasWidget_->walkLayers(std::nullopt);
+    if (dialog.restores()) {
+        return;
+    }
+    const auto shown = dialog.selected();
+    auto layers = document_.layers();
+    const auto active = document_.activeLayerId();
+    for (auto& layer : layers) {
+        layer.visible = std::ranges::contains(shown, layer.id);
+        layer.frozen = layer.frozen && !layer.visible;
+    }
+    if (layers != document_.layers()) {
+        undoStack_.executeAndPush(
+            std::make_unique<core::commands::SetLayersCommand>(
+                document_.layers(), active, std::move(layers), active, "SPACERWARSTW"
+            ),
+            document_
+        );
+    }
 }
 
 void MainWindow::openQuickSelect() {

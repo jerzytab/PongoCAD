@@ -8,6 +8,7 @@
 
 #include <QPen>
 
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -35,6 +36,8 @@ public:
         const core::model::Document& document, const Viewport& view, GlyphPainter& glyphs, const DrawStyle& style = {}
     );
 
+    /// Only these layers, even if turned off or frozen. They must outlive the painter.
+    void showOnly(std::span<const core::model::LayerId> layers) noexcept { only_ = layers; }
     /// Colour, linetype and lineweight as set; blocks part by part.
     void draw(QPainter& painter, const core::model::Entity& entity) const;
     /// In its own linetype, but with another pen.
@@ -68,6 +71,7 @@ private:
     DrawStyle style_;
     core::geometry::BoundingBox visible_; ///< the part of the world worth drawing
     std::span<const core::model::LayerId> frozenHere_{}; ///< in the sheet view being drawn
+    std::optional<std::span<const core::model::LayerId>> only_{};
 };
 
 } // namespace microcad::ui

@@ -206,7 +206,11 @@ EntityPainter CanvasWidget::entityPainter() const {
         const auto* layout = document_->findLayout(space_);
         style.monochrome = layout != nullptr && layout->monochrome;
     }
-    return EntityPainter{*document_, viewport_, glyphs_, style};
+    EntityPainter painter{*document_, viewport_, glyphs_, style};
+    if (walkedLayers_) {
+        painter.showOnly(*walkedLayers_);
+    }
+    return painter;
 }
 
 QPixmap CanvasWidget::blockPreview(const core::model::BlockPtr& block, const QSize& size, qreal devicePixelRatio) {
@@ -302,7 +306,8 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         gripsShown(),
         lineweightsShown_,
         space_.value,
-        activeViewRevision_
+        activeViewRevision_,
+        walkRevision_
     };
     if (!sceneCacheKey_ || *sceneCacheKey_ != key) {
         const QSize pixelSize = (QSizeF{size()} * dpr).toSize();

@@ -345,13 +345,34 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.drawLine(QPointF{6.0, 13.0}, QPointF{11.0, 13.0});
             break;
         }
-        case CadIconId::LayerWalk:
+        case CadIconId::LayerWalk: {
+            drawLayerStackBase(p);
+            p.setPen(QPen{kAccentGold, 1.4, Qt::SolidLine, Qt::RoundCap});
+            p.setBrush(Qt::NoBrush);
+            p.drawEllipse(QPointF{13.5, 13.0}, 3.0, 3.0);
+            p.drawLine(QPointF{15.8, 15.3}, QPointF{18.0, 17.5});
+            break;
+        }
+        case CadIconId::LayerCopyObjects: {
+            drawLayerStackBase(p);
+            p.setPen(QPen{kAccentCyan, 1.2});
+            p.setBrush(kGeomShadow);
+            p.drawRect(QRectF{11.0, 10.5, 4.5, 4.5});
+            p.drawRect(QRectF{13.5, 13.0, 4.5, 4.5});
+            break;
+        }
+        case CadIconId::LayerMerge: {
+            drawLayerStackBase(p);
+            p.setPen(QPen{kAccentGold, 1.5, Qt::SolidLine, Qt::RoundCap});
+            p.drawLine(QPointF{14.5, 10.5}, QPointF{14.5, 17.5});
+            p.drawLine(QPointF{12.0, 15.0}, QPointF{14.5, 17.5});
+            p.drawLine(QPointF{17.0, 15.0}, QPointF{14.5, 17.5});
+            break;
+        }
         case CadIconId::LayerMatch:
         case CadIconId::LayerChangeToCurrent:
-        case CadIconId::LayerCopyObjects:
         case CadIconId::LayerIsolate:
-        case CadIconId::LayerUnisolate:
-        case CadIconId::LayerMerge: {
+        case CadIconId::LayerUnisolate: {
             drawLayerStackBase(p);
             drawVertex(p, 15.0, 14.0, kAccentGold);
             break;

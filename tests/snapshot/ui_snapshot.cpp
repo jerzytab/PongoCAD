@@ -8,6 +8,7 @@
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/LayerCombo.hpp>
+#include <microcad/ui/LayerWalkDialog.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
@@ -1124,6 +1125,12 @@ int main(int argc, char* argv[]) {
             painter.drawPixmap(QPointF{0.0, (before.height() + 10) / before.devicePixelRatio()}, after);
         }
         okLayers = both.save(out.filePath(QStringLiteral("layer_isolate.png"))) && okLayers;
+        view.clearSelection();
+        microcad::ui::LayerWalkDialog walk{doc, [&](const auto& layers) { view.walkLayers(layers); }};
+        walk.show();
+        settle();
+        okLayers = walk.grab().save(out.filePath(QStringLiteral("layer_walk.png"))) && okLayers;
+        view.walkLayers(std::nullopt);
 
         microcad::ui::MainWindow window;
         QMenu* menu = nullptr;

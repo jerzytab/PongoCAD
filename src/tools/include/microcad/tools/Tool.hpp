@@ -68,6 +68,10 @@ enum class ToolKind {
     LayerUnisolate,   ///< ODIZOLUJWARSTWĘ
     ToCurrentLayer,   ///< ZMIEŃNAWARSTWĘBIEŻ
     MatchLayer,       ///< DOPASUJWARSTWĘ
+    MergeLayers,      ///< SCALWARSTWY
+    DeleteLayers,     ///< USUŃWARSTWĘ
+    CopyToLayer,      ///< KOPIUJNAWARSTWĘ
+    LayerIsolateInView, ///< IZOLUJWRZUTNI
     Divide,           ///< PODZIEL: points at even distances, by their number
     Measure,          ///< ZMIERZ: the same, by the distance
     SheetView,      ///< RZUTNIA: a window in a layout that shows the model
@@ -147,6 +151,12 @@ struct ToolSettings {
     std::shared_ptr<const core::geometry::Table> table;
 };
 
+/// An object of the model pointed at through a sheet view.
+struct ViewPick {
+    core::model::EntityId view;
+    core::model::EntityId object;
+};
+
 /// What a tool may do to the outside world. Implemented by the canvas; tests
 /// use a fake. Keeps tools free of Qt and of any knowledge of the screen.
 class ToolHost {
@@ -164,6 +174,9 @@ public:
     /// The same, also on locked layers.
     [[nodiscard]] virtual std::optional<core::model::EntityId> pickEntityOnAnyLayer(const core::geometry::Vec2& world) const {
         return pickEntity(world);
+    }
+    [[nodiscard]] virtual std::optional<ViewPick> pickThroughView(const core::geometry::Vec2& /*sheetPoint*/) const {
+        return std::nullopt;
     }
     virtual void clearSelection() = 0;
     [[nodiscard]] virtual ToolSettings& settings() = 0;

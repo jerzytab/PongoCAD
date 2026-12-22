@@ -86,6 +86,8 @@ public:
     /// (double click). leaveSheetView() keeps the result as one undo step.
     bool enterSheetView(core::model::EntityId id);
     void leaveSheetView();
+    /// SPACERWARSTW: shows these layers alone, whatever their state; nullopt ends it.
+    void walkLayers(std::optional<std::vector<core::model::LayerId>> layers);
     [[nodiscard]] bool isInSheetView() const noexcept { return activeView_.has_value(); }
     /// The entered sheet view, or the only selected object if it is one.
     [[nodiscard]] std::optional<core::model::EntityId> currentSheetView() const;
@@ -225,6 +227,12 @@ private:
         const char* description
     );
 
+    [[nodiscard]] std::optional<core::model::EntityId> hitTest(
+        const core::geometry::Vec2& worldPt, double pickTolWorld, core::model::SpaceId space, bool lockedToo,
+        std::span<const core::model::LayerId> hiddenLayers
+    ) const;
+    /// What is under a point of a sheet, seen through the sheet view there.
+    [[nodiscard]] std::optional<tools::ViewPick> pickThroughView(const core::geometry::Vec2& sheetPoint) const;
     [[nodiscard]] std::optional<core::model::EntityId> hitTestEntityAtScreen(
         const QPointF& screenPos, bool lockedToo = false
     ) const;
@@ -251,6 +259,8 @@ private:
     std::unordered_map<std::uint64_t, Viewport> otherViews_{}; ///< of the spaces not shown now
     std::optional<core::model::Entity> activeView_{}; ///< the sheet view with the changes so far
     std::uint64_t activeViewRevision_{0};
+    std::optional<std::vector<core::model::LayerId>> walkedLayers_{};
+    std::uint64_t walkRevision_{0};
     bool isPanning_{false};
     bool cursorInside_{false};
     bool hoveringViewCube_{false};
@@ -277,6 +287,7 @@ private:
         bool lineweightsShown{true};
         std::uint64_t space{0};
         std::uint64_t activeViewRevision{0};
+        std::uint64_t walkRevision{0};
 
         bool operator==(const SceneCacheKey&) const = default;
     };

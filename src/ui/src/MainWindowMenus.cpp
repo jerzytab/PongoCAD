@@ -922,7 +922,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(obrobkaWarstwySub, QStringLiteral("&Kopiuj obiekty na nową warstwę"), QStringLiteral("KOPIUJNAWARSTWĘ"), CadIconId::LayerCopyObjects);
     obrobkaWarstwySub->addSeparator();
     addMenuItem(obrobkaWarstwySub, QStringLiteral("&Izolowanie warstwy"), QStringLiteral("IZOLUJWARSTWĘ"), CadIconId::LayerIsolate);
-    addMenuItem(obrobkaWarstwySub, QStringLiteral("Izo&luj warstwę w bieżącej rzutni"), QStringLiteral("ZABLOKUJWRZUTNI"), CadIconId::LayerVpFreeze);
+    addMenuItem(obrobkaWarstwySub, QStringLiteral("Izo&luj warstwę w bieżącej rzutni"), QStringLiteral("IZOLUJWRZUTNI"), CadIconId::LayerVpFreeze);
     addMenuItem(obrobkaWarstwySub, QStringLiteral("&Anuluj izolowanie warstwy"), QStringLiteral("ODIZOLUJWARSTWĘ"), CadIconId::LayerUnisolate);
     obrobkaWarstwySub->addSeparator();
     addMenuItem(obrobkaWarstwySub, QStringLiteral("&Wyłączenie warstwy"), QStringLiteral("WYŁĄCZWARSTWĘ"), CadIconId::LayerOff);

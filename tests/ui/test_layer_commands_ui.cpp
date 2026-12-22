@@ -4,6 +4,7 @@
 #include <microcad/io/native/NativeSerializer.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/LayerCombo.hpp>
+#include <microcad/ui/LayerWalkDialog.hpp>
 #include <microcad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -11,6 +12,8 @@
 #include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
+#include <QListWidget>
 #include <QMouseEvent>
 #include <QSettings>
 #include <QEventLoop>
@@ -108,7 +111,8 @@ TEST_CASE("The layer menu has its commands", "[ui][layers]") {
     const microcad::ui::MainWindow window;
     for (const char* name : {"WARSTWABIEŻ", "WARSTWAPOPRZ", "WYŁĄCZWARSTWĘ", "WŁĄCZWSZYSTKIE", "ZAMROŹWARSTWĘ",
                              "ROZMROŹWSZYSTKIE", "ZABLOKUJWARSTWĘ", "ODBLOKUJWARSTWĘ", "IZOLUJWARSTWĘ",
-                             "ODIZOLUJWARSTWĘ", "ZMIEŃNAWARSTWĘBIEŻ", "DOPASUJWARSTWĘ"}) {
+                             "ODIZOLUJWARSTWĘ", "ZMIEŃNAWARSTWĘBIEŻ", "DOPASUJWARSTWĘ", "SCALWARSTWY", "USUŃWARSTWĘ",
+                             "KOPIUJNAWARSTWĘ", "IZOLUJWRZUTNI", "SPACERWARSTW"}) {
         CAPTURE(name);
         bool found = false;
         for (const auto* action : window.findChildren<QAction*>()) {
@@ -276,4 +280,92 @@ TEST_CASE("The fourth icon freezes a layer in one sheet view only", "[ui][layers
     CHECK(combo->isFrozenInView(a) == false);
     run("COFNIJ");
     CHECK(frozenIn(left).empty());
+}
+
+TEST_CASE("A layer is isolated by clicking through a sheet view", "[ui][layers][layout]") {
+    model::Document doc;
+    microcad::core::commands::UndoStack undo;
+    const auto a = doc.addLayer("A", {255, 0, 0});
+    const auto b = doc.addLayer("B", {0, 255, 0});
+    doc.addEntity(geo::Circle{{0, 0}, 1000}, a);
+    doc.addEntity(geo::Circle{{0, 0}, 500}, b);
+    const auto layout = doc.makeLayout();
+    microcad::core::commands::addLayout(doc, layout)->execute(doc);
+    const auto whole = doc.entities().back().id;
+    doc.setCurrentSpace(layout.id);
+    const auto left = doc.addEntity(model::SheetView{{60, 100}, 80, 80, {0, 0}, 0.02});
+    const auto right = doc.addEntity(model::SheetView{{200, 100}, 80, 80, {0, 0}, 0.02, {b}});
+    microcad::ui::CanvasWidget canvas;
+    canvas.setDocumentAndUndoStack(&doc, &undo);
+    canvas.resize(800, 600);
+    canvas.show();
+    canvas.showSpace(layout.id);
+    canvas.zoomExtents();
+    const auto click = [&](const geo::Vec2& sheet) {
+        const QPointF at = canvas.worldToScreen(sheet);
+        for (const auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event{type, at, at, Qt::LeftButton,
+                              type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier};
+            QApplication::sendEvent(&canvas, &event);
+        }
+    };
+    const auto frozenIn = [&](model::EntityId id) { return std::get<model::SheetView>(doc.findEntity(id)->geometry).frozenLayers; };
+    canvas.startDrawTool(microcad::tools::ToolKind::LayerIsolateInView);
+    click({200 + 10, 100}); // "B" is frozen in the right view, so there is nothing
+    CHECK_FALSE(undo.canUndo());
+    click({60 + 10, 100});
+    CHECK(frozenIn(left).empty());
+    CHECK(frozenIn(right) == std::vector{b});
+    CHECK(frozenIn(whole) == std::vector{b});
+    click({200 + 20, 100});
+    CHECK(frozenIn(left) == std::vector{a});
+    CHECK(frozenIn(right) == std::vector{b});
+    CHECK(frozenIn(whole) == std::vector{a, b});
+    undo.undo(doc);
+    CHECK(frozenIn(left).empty());
+}
+
+TEST_CASE("The layer walk shows the chosen layers alone", "[ui][layers]") {
+    model::Document doc;
+    microcad::core::commands::UndoStack undo;
+    const auto zero = doc.layers().front();
+    doc.setLayers({zero}, zero.id);
+    const auto a = doc.addLayer("A", {255, 0, 0});
+    const auto b = doc.addLayer("B", {0, 255, 0});
+    for (const auto layer : {a, b}) { // filled, to find their pixels easily
+        geo::Hatch fill;
+        const double x = layer == a ? 0.0 : 100.0;
+        fill.loops.push_back(geo::Polyline::makeRectangle({x, 0}, {x + 50, 50}));
+        doc.addEntity(fill, layer);
+    }
+    auto off = *doc.findLayer(b);
+    off.frozen = true;
+    doc.updateLayer(off);
+    microcad::ui::CanvasWidget canvas;
+    canvas.setDocumentAndUndoStack(&doc, &undo);
+    canvas.resize(600, 300);
+    canvas.show();
+    canvas.setViewport([&] { auto v = canvas.viewport(); v.showAt({75, 25}, {300, 150}, 3.0); return v; }());
+    const auto shown = [&] {
+        const auto image = canvas.grab().toImage();
+        const auto at = [&](const geo::Vec2& world) {
+            return image.pixelColor((canvas.worldToScreen(world) * image.devicePixelRatio()).toPoint());
+        };
+        return std::string{at({30, 33}).red() > 200 ? "A" : ""} + (at({130, 33}).green() > 200 ? "B" : "");
+    };
+    REQUIRE(shown() == "A");
+    {
+        microcad::ui::LayerWalkDialog dialog{doc, [&](const auto& layers) { canvas.walkLayers(layers); }};
+        auto* list = dialog.findChild<QListWidget*>(QStringLiteral("walkLayers"));
+        CHECK(dialog.selected() == std::vector{zero.id, a});
+        CHECK(shown() == "A");
+        list->clearSelection();
+        list->item(2)->setSelected(true);
+        CHECK(dialog.selected() == std::vector{b});
+        CHECK(shown() == "B"); // though frozen
+        CHECK(dialog.restores());
+    }
+    canvas.walkLayers(std::nullopt);
+    CHECK(shown() == "A");
+    CHECK_FALSE(undo.canUndo());
 }

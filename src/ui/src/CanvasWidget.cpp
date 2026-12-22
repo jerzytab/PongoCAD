@@ -127,6 +127,11 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"ODIZOLUJWARSTWĘ", CadIconId::LayerUnisolate},
         {"ZMIEŃNAWARSTWĘBIEŻ", CadIconId::LayerChangeToCurrent},
         {"DOPASUJWARSTWĘ", CadIconId::LayerMatch},
+        {"SCALWARSTWY", CadIconId::LayerMerge},
+        {"USUŃWARSTWĘ", CadIconId::LayerDelete},
+        {"KOPIUJNAWARSTWĘ", CadIconId::LayerCopyObjects},
+        {"IZOLUJWRZUTNI", CadIconId::LayerVpFreeze},
+        {"SPACERWARSTW", CadIconId::LayerWalk},
         {"WŁAŚCIWOŚCI", CadIconId::PropertiesPalette},
         {"DOPASUJ", CadIconId::MatchProperties},
         {"WYTNIJ", CadIconId::Cut},
@@ -289,6 +294,12 @@ void CanvasWidget::syncWithDocument() {
     if (document_ && !space_.isModel() && document_->findLayout(space_) == nullptr) {
         showSpace(core::model::SpaceId::model());
     }
+    update();
+}
+
+void CanvasWidget::walkLayers(std::optional<std::vector<core::model::LayerId>> layers) {
+    walkedLayers_ = std::move(layers);
+    ++walkRevision_;
     update();
 }
 
@@ -679,6 +690,10 @@ public:
         return canvas_.hitTestEntityAtScreen(canvas_.worldToScreen(world), true);
     }
 
+    [[nodiscard]] std::optional<tools::ViewPick> pickThroughView(const core::geometry::Vec2& sheetPoint) const override {
+        return canvas_.pickThroughView(sheetPoint);
+    }
+
     void clearSelection() override {
         canvas_.clearSelection();
     }
@@ -1022,19 +1037,46 @@ std::optional<core::model::EntityId> CanvasWidget::hitTestEntityAtScreen(
     if (!document_ || viewport_.pixelsPerUnit() <= 0.0) {
         return std::nullopt;
     }
+    return hitTest(
+        screenToWorld(screenPos), viewport_.pixelsToWorld(7.0), document_->currentSpace(), lockedToo, {}
+    );
+}
 
-    const auto worldPt = screenToWorld(screenPos);
-    const double pickTolWorld = viewport_.pixelsToWorld(7.0);
+std::optional<tools::ViewPick> CanvasWidget::pickThroughView(const core::geometry::Vec2& sheetPoint) const {
+    if (!document_ || space_.isModel()) {
+        return std::nullopt;
+    }
+    const auto shown = entityPainter().inDrawOrder(space_);
+    for (auto it = shown.rbegin(); it != shown.rend(); ++it) {
+        const auto* view = std::get_if<core::model::SheetView>(&(*it)->geometry);
+        if (view != nullptr && view->boundingBox().contains(sheetPoint)) {
+            const auto object = hitTest(
+                view->toModel(sheetPoint), viewport_.pixelsToWorld(7.0) / view->scale, core::model::SpaceId::model(), true,
+                view->frozenLayers
+            );
+            return object ? std::optional{tools::ViewPick{(*it)->id, *object}} : std::nullopt;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<core::model::EntityId> CanvasWidget::hitTest(
+    const core::geometry::Vec2& worldPt, double pickTolWorld, core::model::SpaceId space, bool lockedToo,
+    std::span<const core::model::LayerId> hiddenLayers
+) const {
     double bestDist = pickTolWorld;
     std::optional<core::model::EntityId> bestId{};
     bool bestIsHatch = false;
 
     const core::geometry::Vec2 margin{pickTolWorld, pickTolWorld};
     auto candidates = document_->queryEntities(
-        core::geometry::BoundingBox{worldPt - margin, worldPt + margin}
+        core::geometry::BoundingBox{worldPt - margin, worldPt + margin}, space
     );
     core::model::sortForDrawing(candidates); // the one on top wins
     for (const auto* entity : candidates) {
+        if (std::ranges::contains(hiddenLayers, entity->layerId)) {
+            continue;
+        }
         if (const auto* layer = document_->findLayer(entity->layerId)) {
             if (!layer->visible || layer->frozen || (layer->locked && !lockedToo)) {
                 continue;

@@ -1,6 +1,7 @@
 add_library(microcad_core_commands STATIC
     src/Command.cpp
     src/BlockCommands.cpp
+    src/LayerCommands.cpp
     src/Paste.cpp
 )
 add_library(MicroCAD::core_commands ALIAS microcad_core_commands)

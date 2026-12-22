@@ -157,6 +157,11 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::ToCurrentLayer:
         case ToolKind::MatchLayer:
             return detail::makeLayerTool(kind);
+        case ToolKind::MergeLayers:
+        case ToolKind::DeleteLayers:
+        case ToolKind::CopyToLayer:
+        case ToolKind::LayerIsolateInView:
+            return detail::makeLayerContentTool(kind);
         case ToolKind::DrawOrder:
         case ToolKind::BringToFront:
         case ToolKind::SendToBack:

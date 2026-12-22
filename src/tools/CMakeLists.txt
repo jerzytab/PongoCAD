@@ -7,6 +7,7 @@ add_library(microcad_tools STATIC
     src/EditTools.cpp
     src/TextTools.cpp
     src/DimensionTools.cpp
+    src/LayerContentTools.cpp
     src/LayerTools.cpp
     src/LeaderTool.cpp
     src/TableTool.cpp

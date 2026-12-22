@@ -1,5 +1,7 @@
 #include <microcad/ui/LayerManagerDialog.hpp>
 
+#include <microcad/core/commands/LayerCommands.hpp>
+
 #include <microcad/ui/CadIcons.hpp>
 
 #include "LayerIcons.hpp"
@@ -174,17 +176,7 @@ LayerManagerDialog::LayerManagerDialog(
     , onApply_{std::move(onApply)}
     , layers_{document.layers()}
     , activeLayer_{document.activeLayerId()} {
-    for (const auto& l : layers_) {
-        nextLayerId_ = std::max(nextLayerId_, l.id.value + 1);
-    }
-    for (const auto& entity : document.entities()) { // may still name deleted layers
-        if (const auto* view = std::get_if<core::model::SheetView>(&entity.geometry)) {
-            for (const auto id : view->frozenLayers) {
-                nextLayerId_ = std::max(nextLayerId_, id.value + 1);
-            }
-        }
-    }
-
+    nextLayerId_ = core::commands::freeLayerId(document).value;
     setWindowTitle(QStringLiteral("Menedżer właściwości warstw"));
     setStyleSheet(dialogStyleSheet());
     resize(1080, 480);

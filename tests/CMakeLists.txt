@@ -49,6 +49,7 @@ add_executable(microcad_tests
     tools/test_region_tools.cpp
     tools/test_construction_lines.cpp
     tools/test_draw_order_tool.cpp
+    tools/test_layer_content_tools.cpp
     tools/test_layer_tools.cpp
     tools/test_boundary_tool.cpp
     tools/test_spline_tool.cpp

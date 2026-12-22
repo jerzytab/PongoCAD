@@ -445,9 +445,14 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity, c
 }
 
 bool EntityPainter::isLayerShown(const core::model::Entity& entity) const noexcept {
+    if (std::ranges::contains(frozenHere_, entity.layerId)) {
+        return false;
+    }
+    if (only_) {
+        return std::ranges::contains(*only_, entity.layerId);
+    }
     const auto* layer = document_.findLayer(entity.layerId);
-    return (layer == nullptr || (layer->visible && !layer->frozen))
-        && !std::ranges::contains(frozenHere_, entity.layerId);
+    return layer == nullptr || (layer->visible && !layer->frozen);
 }
 
 void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity) const {
@@ -477,6 +482,7 @@ void EntityPainter::drawModelIn(QPainter& painter, const core::model::SheetView&
 
     EntityPainter model{document_, inside, glyphs_, style_};
     model.frozenHere_ = view.frozenLayers;
+    model.only_ = only_;
     const auto shown = view.modelBox();
     if (!shown.intersects(model.visible_)) {
         return;
