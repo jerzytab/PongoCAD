@@ -1,0 +1,216 @@
+// Packages of symbols and scripts: the library panel, installing and making.
+
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/DocumentFile.hpp>
+#include <microcad/ui/LibraryPanel.hpp>
+#include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/MakePackageDialog.hpp>
+
+#include <microcad/core/commands/Paste.hpp>
+
+#include "MainWindowShared.hpp"
+
+#include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QSettings>
+#include <QStandardPaths>
+
+#include <array>
+#include <utility>
+
+namespace microcad::ui {
+
+namespace package = io::package;
+
+namespace {
+
+const QString kMapScaleKey = QStringLiteral("library/mapScale");
+const QString kUnitKey = QStringLiteral("library/unitMillimetres");
+const QString kFilter = QStringLiteral("Paczki MicroCAD-a (*.mcpack)");
+
+} // namespace
+
+void MainWindow::setupLibrary() {
+    library_ = std::make_unique<package::PackageLibrary>(
+        toPath(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/packages"))
+    );
+    libraryPanel_ = new LibraryPanel{this};
+    addDockWidget(Qt::RightDockWidgetArea, libraryPanel_);
+    libraryPanel_->hide();
+    libraryPanel_->setMapScale(QSettings{}.value(kMapScaleKey, 500).toInt());
+    libraryPanel_->setUnitMillimetres(QSettings{}.value(kUnitKey, 1000.0).toDouble());
+    connect(libraryPanel_, &LibraryPanel::placementChanged, this, [this] {
+        QSettings{}.setValue(kMapScaleKey, libraryPanel_->mapScale());
+        QSettings{}.setValue(kUnitKey, libraryPanel_->unitMillimetres());
+    });
+    connect(libraryPanel_, &LibraryPanel::symbolChosen, this, [this](const auto& from, qulonglong symbol) {
+        insertSymbol(*from, core::model::EntityId{symbol});
+    });
+    connect(libraryPanel_, &LibraryPanel::addClicked, this, [this] {
+        addPackages(QFileDialog::getOpenFileNames(this, QStringLiteral("Dodaj paczkę"), startFolder(), kFilter));
+    });
+    connect(libraryPanel_, &LibraryPanel::removeClicked, this, [this](const auto& chosen) {
+        QMessageBox box{
+            QMessageBox::Question, QStringLiteral("Biblioteka"),
+            QStringLiteral("Usunąć paczkę „%1” z biblioteki?").arg(QString::fromStdString(chosen->name)), QMessageBox::NoButton, this
+        };
+        box.setInformativeText(QStringLiteral(
+            "Symbole wstawione do rysunków zostaną. Zainstalowane skrypty z paczki też zostaną w folderze skryptów."
+        ));
+        const auto* remove = box.addButton(QStringLiteral("Usuń"), QMessageBox::DestructiveRole);
+        box.setDefaultButton(box.addButton(QStringLiteral("Anuluj"), QMessageBox::RejectRole));
+        box.exec();
+        if (box.clickedButton() != remove) {
+            return;
+        }
+        if (const auto removed = library_->remove(chosen->id); !removed) {
+            QMessageBox::warning(this, QStringLiteral("Biblioteka"), QString::fromStdString(removed.error().message));
+        }
+        refreshLibrary();
+    });
+}
+
+void MainWindow::toggleLibrary() {
+    if (libraryPanel_->isHidden()) {
+        showLibrary();
+    } else {
+        libraryPanel_->hide();
+    }
+}
+
+void MainWindow::showLibrary() {
+    if (!libraryLoaded_) {
+        libraryLoaded_ = true;
+        for (const auto& trouble : library_->load()) {
+            appendHistory(QStringLiteral("BIBLIOTEKA %1").arg(QString::fromStdString(trouble)));
+        }
+        refreshLibrary();
+    }
+    const bool first = !std::exchange(libraryWasShown_, true);
+    libraryPanel_->show();
+    libraryPanel_->raise();
+    if (first) {
+        resizeDocks({libraryPanel_}, {300}, Qt::Horizontal); // else as wide as its longest text
+    }
+}
+
+void MainWindow::refreshLibrary() {
+    libraryPanel_->showPackages(library_->packages(), [this](const auto& drawing, const auto& symbol, const QSize& size) {
+        return canvasWidget_->symbolPreview(drawing, symbol, size, devicePixelRatioF());
+    });
+}
+
+void MainWindow::addPackages(const QStringList& paths) {
+    QStringList added;
+    std::string last;
+    for (const QString& path : paths) {
+        auto loaded = package::loadFile(toPath(path));
+        const auto refuse = [&](const package::PackageError& error) {
+            QMessageBox::warning(
+                this, QStringLiteral("Biblioteka"),
+                QStringLiteral("%1: %2").arg(QFileInfo{path}.fileName(), QString::fromStdString(error.message))
+            );
+        };
+        if (!loaded) {
+            refuse(loaded.error());
+            continue;
+        }
+        if (!libraryLoaded_) {
+            libraryLoaded_ = true;
+            (void)library_->load();
+        }
+        const auto before = library_->find(loaded->id);
+        const QString name = QString::fromStdString(loaded->name);
+        const QString version = QString::fromStdString(loaded->version);
+        last = loaded->id;
+        if (const auto installed = library_->install(std::move(*loaded)); !installed) {
+            refuse(installed.error());
+            continue;
+        }
+        added.append(
+            before ? QStringLiteral("Paczka „%1”: wersja %2 zastąpiła %3.").arg(name, version, QString::fromStdString(before->version))
+                   : QStringLiteral("Dodano paczkę „%1” %2.").arg(name, version)
+        );
+        QStringList scripts;
+        for (const auto& file : library_->scriptFiles(last)) {
+            scripts.append(toQString(file));
+        }
+        if (!scripts.isEmpty()) {
+            loadScripts(scripts, QStringLiteral("Skrypt pochodzi z paczki „%1”.").arg(name));
+        }
+    }
+    if (added.isEmpty()) {
+        return;
+    }
+    refreshLibrary();
+    libraryPanel_->choosePackage(last);
+    for (const QString& line : added) {
+        appendHistory(QStringLiteral("BIBLIOTEKA %1").arg(line));
+    }
+    if (activeDocTabIndex_ >= 0) {
+        showLibrary();
+    } else {
+        libraryShown_ = true; // with the next drawing; the start page has no panels
+        added.append(QStringLiteral("Symbole znajdziesz w panelu Biblioteka po otwarciu rysunku."));
+        QMessageBox::information(this, QStringLiteral("Biblioteka"), added.join(u'\n'));
+    }
+}
+
+void MainWindow::insertSymbol(const package::Package& from, core::model::EntityId symbol) {
+    if (activeDocTabIndex_ < 0) {
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    auto& settings = canvasWidget_->toolSettings();
+    settings.insertSource = tools::InsertSource{
+        std::make_shared<const core::model::Document>(core::commands::copyOfObjects(from.drawing, std::array{symbol})),
+        package::symbolScale(from, document_.units(), {
+            .mapScale = libraryPanel_->mapScale(),
+            .unitMillimetres = libraryPanel_->unitMillimetres(),
+            .onSheet = document_.currentSpace() != core::model::SpaceId::model(),
+        }),
+    };
+    settings.insertScaleX = settings.insertScaleY = 1.0;
+    settings.insertRotation = 0.0;
+    canvasWidget_->startDrawTool(ActiveDrawTool::InsertBlock);
+    giveKeyboardToDrawing();
+}
+
+void MainWindow::makePackage() {
+    if (blockEdit_) {
+        appendHistory(QStringLiteral("PACZKA Najpierw zamknij edytor bloku."));
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    MakePackageDialog dialog{
+        document_,
+        [this](const core::model::BlockPtr& block, const QSize& size) {
+            return canvasWidget_->blockPreview(block, size, devicePixelRatioF());
+        },
+        this
+    };
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    const auto made = dialog.package();
+    const QString path = QFileDialog::getSaveFileName(
+        this, QStringLiteral("Zapisz paczkę"), QDir{startFolder()}.filePath(QString::fromStdString(made.id) + QStringLiteral(".mcpack")),
+        kFilter
+    );
+    if (path.isEmpty()) {
+        return;
+    }
+    if (const auto saved = package::saveFile(made, toPath(path)); !saved) {
+        QMessageBox::warning(this, QStringLiteral("Paczka"), QString::fromStdString(saved.error().message));
+        return;
+    }
+    appendHistory(QStringLiteral("PACZKA Zapisano: %1").arg(QDir::toNativeSeparators(path)));
+    if (dialog.installs()) {
+        addPackages({path});
+    }
+}
+
+} // namespace microcad::ui

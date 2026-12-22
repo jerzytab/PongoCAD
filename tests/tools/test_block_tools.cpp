@@ -132,3 +132,58 @@ TEST_CASE("Block properties show and edit the insert", "[tools][block][propertie
     query.type = QuickSelectType::Insert;
     CHECK(quickSelect(host.doc, query, {}).size() == 1);
 }
+
+TEST_CASE("WSTAW places a block from outside the drawing until Enter", "[tools][block]") {
+    model::Document symbol;
+    const auto water = symbol.addLayer("Woda", {0, 0, 255, false});
+    model::Entity circle;
+    circle.geometry = geo::Circle{{}, 1.0};
+    circle.layerId = model::LayerId{1};
+    symbol.addEntity(Insert{model::makeBlock("Hydrant", {}, {circle}), {}, 1.0, 1.0, {}}, water, model::Entity{}.color);
+
+    FakeHost host;
+    const auto layers = host.doc.layers();
+    host.toolSettings.insertSource = InsertSource{std::make_shared<const model::Document>(symbol), 0.5};
+    auto tool = started(ToolKind::InsertBlock, host);
+    CHECK_FALSE(tool->onKeyword(host, "N"));
+    tool->onPoint(host, {10.0, 20.0});
+    tool->onPoint(host, {30.0, 20.0});
+    CHECK_FALSE(tool->isFinished());
+    tool->finish(host);
+    CHECK(tool->isFinished());
+
+    REQUIRE(host.doc.entityCount() == 2);
+    CHECK(host.doc.blocks().size() == 1);
+    const auto& first = host.doc.entities()[0];
+    CHECK(geometryOf<Insert>(first).position.distanceTo({10.0, 20.0}) < 1e-12);
+    CHECK(geo::isClose(geometryOf<Insert>(first).scaleX, 0.5));
+    REQUIRE(host.doc.findLayerByName("Woda") != nullptr);
+    CHECK(first.layerId == host.doc.findLayerByName("Woda")->id);
+    CHECK(host.doc.findLayerByName("Woda")->color == model::ColorRgb{0, 0, 255, false});
+
+    host.undo.undo(host.doc);
+    CHECK(host.doc.entityCount() == 1);
+    host.undo.undo(host.doc);
+    CHECK(host.doc.entityCount() == 0);
+    CHECK(host.doc.blocks().empty());
+    CHECK(host.doc.layers() == layers);
+}
+
+TEST_CASE("WSTAW from outside uses the current layer for a block without its own", "[tools][block]") {
+    model::Document symbol;
+    symbol.addEntity(Insert{model::makeBlock("Znak", {}, {}), {}, 1.0, 1.0, {}}, model::LayerId{1});
+
+    FakeHost host;
+    // The block of the drawing goes first.
+    model::Entity line;
+    line.geometry = geo::LineSegment{{}, {1.0, 0.0}};
+    REQUIRE(host.doc.defineBlock(model::makeBlock("Znak", {}, {line})));
+    const auto current = host.doc.addLayer("Bieżąca", {9, 9, 9, false});
+    host.doc.setActiveLayerId(current);
+    host.toolSettings.insertSource = InsertSource{std::make_shared<const model::Document>(symbol)};
+    auto tool = started(ToolKind::InsertBlock, host);
+    tool->onPoint(host, {1.0, 1.0});
+    REQUIRE(host.doc.entityCount() == 1);
+    CHECK(host.doc.entities()[0].layerId == current);
+    CHECK(geometryOf<Insert>(host.doc.entities()[0]).block->entities.size() == 1);
+}

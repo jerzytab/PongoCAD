@@ -215,24 +215,30 @@ EntityPainter CanvasWidget::entityPainter() const {
 }
 
 QPixmap CanvasWidget::blockPreview(const core::model::BlockPtr& block, const QSize& size, qreal devicePixelRatio) {
+    core::model::Entity whole;
+    whole.geometry = core::model::Insert{block, {}, 1.0, 1.0, {}};
+    return symbolPreview(*document_, whole, size, devicePixelRatio);
+}
+
+QPixmap CanvasWidget::symbolPreview(
+    const core::model::Document& drawing, const core::model::Entity& insert, const QSize& size, qreal devicePixelRatio
+) {
     QPixmap pixmap{(QSizeF{size} * devicePixelRatio).toSize()};
     pixmap.setDevicePixelRatio(devicePixelRatio);
     pixmap.fill(CadPalette::kCanvasBg);
-    if (!document_ || !block) {
+    if (const auto* its = std::get_if<core::model::Insert>(&insert.geometry); its == nullptr || !its->block) {
         return pixmap;
     }
-    core::model::Entity whole;
-    whole.geometry = core::model::Insert{block, {}, 1.0, 1.0, {}};
     const auto shown = viewport_;
     viewport_.setScreenSize(QSizeF{size});
-    auto box = whole.boundingBox();
+    auto box = insert.boundingBox();
     if (box.width() + box.height() <= core::geometry::kDefaultEps) {
         box = box.inflated(50.0); // a point or a construction line
     }
     viewport_.fitBox(box, 6.0);
     QPainter painter{&pixmap};
     painter.setRenderHint(QPainter::Antialiasing, true);
-    EntityPainter{*document_, viewport_, glyphs_}.draw(painter, whole);
+    EntityPainter{drawing, viewport_, glyphs_}.draw(painter, insert);
     viewport_ = shown;
     return pixmap;
 }

@@ -143,6 +143,10 @@ public:
 
     /// A picture of the block alone, in the colours it has in this drawing.
     [[nodiscard]] QPixmap blockPreview(const core::model::BlockPtr& block, const QSize& size, qreal devicePixelRatio);
+    /// The same of an insert of another drawing.
+    [[nodiscard]] QPixmap symbolPreview(
+        const core::model::Document& drawing, const core::model::Entity& insert, const QSize& size, qreal devicePixelRatio
+    );
     [[nodiscard]] bool isEntitySelected(core::model::EntityId id) const noexcept;
     void clearSelection();
     void selectAll();

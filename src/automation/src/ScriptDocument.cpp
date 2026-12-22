@@ -1104,6 +1104,7 @@ ScriptDocument::Answer ScriptDocument::layers() const {
             {QStringLiteral("frozen"), layer.frozen},
             {QStringLiteral("locked"), layer.locked},
             {QStringLiteral("printed"), layer.printed},
+            {QStringLiteral("lineweight"), layer.lineweight.hundredths < 0 ? QJsonValue{} : QJsonValue{layer.lineweight.hundredths / 100.0}},
             {QStringLiteral("current"), layer.id == work_.activeLayerId()},
         });
     }
@@ -1133,6 +1134,15 @@ ScriptDocument::Answer ScriptDocument::setLayer(const QJsonObject& params) {
     layer.frozen = set.value(QStringLiteral("frozen")).toBool(layer.frozen);
     layer.locked = set.value(QStringLiteral("locked")).toBool(layer.locked);
     layer.printed = set.value(QStringLiteral("printed")).toBool(layer.printed);
+    if (const auto its = set.value(QStringLiteral("lineweight")); its.isNull()) {
+        layer.lineweight = model::Lineweight::standard();
+    } else if (!its.isUndefined()) {
+        const auto hundredths = qRound(its.toDouble(-1.0) * 100.0);
+        if (!std::ranges::contains(model::kLineweights, hundredths)) {
+            return std::unexpected{QStringLiteral("Nie ma takiej szerokości linii. Są na przykład 0.13, 0.18, 0.25, 0.35, 0.5 i 0.7 mm")};
+        }
+        layer.lineweight = model::Lineweight{hundredths};
+    }
     const auto active = set.value(QStringLiteral("current")).toBool() ? id : work_.activeLayerId();
     if (layer.frozen && active == id) {
         return std::unexpected{QStringLiteral("Warstwa bieżąca nie może być zamrożona")};

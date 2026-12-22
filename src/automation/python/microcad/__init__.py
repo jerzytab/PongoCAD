@@ -584,7 +584,8 @@ def define_block(name: str, objects: Iterable[Entity], base: Sequence[float] = (
 # --- Layers -----------------------------------------------------------------
 
 class Layer:
-    """Has `name`, `color`, `visible`, `frozen`, `locked`, `printed` and `current`."""
+    """Has `name`, `color`, `visible`, `frozen`, `locked`, `printed`, `current`
+    and `lineweight` in millimetres, None being the default one."""
 
     __slots__ = ("name",)
     name: str
@@ -603,7 +604,7 @@ class Layer:
         raise Error(f"Nie ma warstwy „{self.name}”")
 
     def __setattr__(self, name: str, value: object) -> None:
-        if name not in ("color", "visible", "frozen", "locked", "printed", "current"):
+        if name not in ("color", "visible", "frozen", "locked", "printed", "current", "lineweight"):
             raise AttributeError(f"Warstwa nie ma właściwości „{name}”, którą można ustawić")
         _host.call("set_layer", name=self.name, set={name: _color(value) if name == "color" else value})  # type: ignore[arg-type]
 

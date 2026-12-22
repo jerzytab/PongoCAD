@@ -228,6 +228,7 @@ enum class CadIconId {
     DrawEllipseArc,
     DrawInsertBlock,
     DrawMakeBlock,
+    Library,
     DrawPoint,
     DrawHatch,
     DrawGradient,

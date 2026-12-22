@@ -4,6 +4,7 @@
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/LayerHistory.hpp>
+#include <microcad/io/package/PackageLibrary.hpp>
 #include <microcad/tools/Tool.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/DocumentFile.hpp>
@@ -19,6 +20,7 @@
 #include <filesystem>
 #include <optional>
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -45,6 +47,7 @@ namespace microcad::ui {
 
 class LayerCombo;
 class CommandLineDock;
+class LibraryPanel;
 class PropertiesPanel;
 
 class MainWindow final : public QMainWindow {
@@ -68,7 +71,10 @@ public:
 
     /// Loads dropped or chosen scripts: a file with commands makes them work, one
     /// without runs at once. Asks first, unless the file is the user's own.
-    void loadScripts(const QStringList& paths);
+    /// `reason` is told along with the question.
+    void loadScripts(const QStringList& paths, const QString& reason = {});
+    /// Puts packages into the library. Their scripts need consent like any other.
+    void addPackages(const QStringList& paths);
     enum class ScriptConsent { Cancel, Once, Install };
     using AskScriptConsent = std::function<ScriptConsent(const automation::ScriptFile&, const QString& reason)>;
     /// In place of the question on the screen.
@@ -238,6 +244,14 @@ private:
     /// The answer to "folder", "files" or "save"; none when given up.
     [[nodiscard]] QStringList scriptPaths(const QJsonObject& question);
 
+    // Packages (MainWindowLibrary.cpp)
+    void setupLibrary();
+    void toggleLibrary();
+    void showLibrary();
+    void refreshLibrary();
+    void insertSymbol(const io::package::Package& from, core::model::EntityId symbol);
+    void makePackage();
+
     /// Maps canonical command names (tools::standardCommands) to actions.
     void registerCommandHandlers();
     void appendHistory(const QString& line);
@@ -356,6 +370,11 @@ private:
     CanvasWidget* canvasWidget_{nullptr};
     CommandLineDock* commandDock_{nullptr};
     PropertiesPanel* propertiesPanel_{nullptr};
+    std::unique_ptr<io::package::PackageLibrary> library_{};
+    LibraryPanel* libraryPanel_{nullptr};
+    bool libraryLoaded_{false}; ///< read when first needed
+    bool libraryWasShown_{false}; ///< later its width is the user's
+    bool libraryShown_{false};  ///< while the start page hides the panel
     automation::ScriptLibrary* scripts_{nullptr};
     AskScriptConsent askScriptConsent_{};
     AskScriptPaths askScriptPaths_{};

@@ -15,6 +15,7 @@
 #include <microcad/ui/InsertBlockDialog.hpp>
 #include <microcad/ui/LinetypeDialog.hpp>
 #include <microcad/ui/UnitsDialog.hpp>
+#include <microcad/ui/LibraryPanel.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
 #include <microcad/ui/QuickSelectDialog.hpp>
 #include <microcad/ui/TableDialog.hpp>
@@ -176,6 +177,7 @@ MainWindow::MainWindow(QWidget* parent)
     setupCentralWorkspace();
     setupCommandDock();
     setupPropertiesPanel();
+    setupLibrary();
     setupMenuBar();
     setupStatusBar();
 
@@ -640,6 +642,7 @@ void MainWindow::startInsertingBlock() {
     if (!canvasWidget_) {
         return;
     }
+    canvasWidget_->toolSettings().insertSource.reset();
     const bool any = std::ranges::any_of(document_.blocks(), [](const auto& b) { return !b->name.starts_with('*'); });
     if (any) {
         InsertBlockDialog dialog{
@@ -848,6 +851,15 @@ void MainWindow::showDrawingControls(bool shown) {
     }
     if (statusBar()) {
         statusBar()->setVisible(shown);
+    }
+    if (libraryPanel_ == nullptr) {
+        return;
+    }
+    if (shown && std::exchange(libraryShown_, false)) {
+        showLibrary();
+    } else if (!shown && !libraryPanel_->isHidden()) {
+        libraryShown_ = true;
+        libraryPanel_->hide();
     }
 }
 
@@ -1304,6 +1316,8 @@ void MainWindow::registerCommandHandlers() {
         );
     });
     on("WŁAŚCIWOŚCI", [this] { togglePropertiesPanel(); });
+    on("BIBLIOTEKA", [this] { toggleLibrary(); });
+    on("PACZKA", [this] { makePackage(); });
     on("JEDN", [this] { openUnitsDialog(); });
     on("RODZAJLINII", [this] { openLinetypeDialog(false); });
     on("SKALARL", [this] { openLinetypeDialog(true); });

@@ -38,15 +38,18 @@ using automation::ScriptLibrary;
 using automation::ScriptRun;
 using automation::ScriptTool;
 
-QStringList scriptsIn(const QMimeData* data) {
+QStringList filesIn(const QMimeData* data, const QString& extension) {
     QStringList out;
     for (const QUrl& url : data->urls()) {
-        if (url.isLocalFile() && url.toLocalFile().endsWith(QStringLiteral(".py"), Qt::CaseInsensitive)) {
+        if (url.isLocalFile() && url.toLocalFile().endsWith(extension, Qt::CaseInsensitive)) {
             out.append(url.toLocalFile());
         }
     }
     return out;
 }
+
+const QString kScript = QStringLiteral(".py");
+const QString kPackage = QStringLiteral(".mcpack");
 
 } // namespace
 
@@ -68,19 +71,23 @@ void MainWindow::setupScripts() {
 }
 
 void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
-    if (!scriptsIn(event->mimeData()).isEmpty()) {
+    if (!filesIn(event->mimeData(), kScript).isEmpty() || !filesIn(event->mimeData(), kPackage).isEmpty()) {
         event->setDropAction(Qt::CopyAction);
         event->accept();
     }
 }
 
 void MainWindow::dropEvent(QDropEvent* event) {
-    const QStringList paths = scriptsIn(event->mimeData());
+    const QStringList scripts = filesIn(event->mimeData(), kScript);
+    const QStringList packages = filesIn(event->mimeData(), kPackage);
     event->setDropAction(Qt::CopyAction);
     event->accept();
     activateWindow();
     // After the drop is over: the program it came from waits for its end.
-    QMetaObject::invokeMethod(this, [this, paths] { loadScripts(paths); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(this, [this, scripts, packages] {
+        addPackages(packages);
+        loadScripts(scripts);
+    }, Qt::QueuedConnection);
 }
 
 MainWindow::ScriptConsent MainWindow::scriptConsent(const ScriptFile& file, const QString& reason) {
@@ -124,7 +131,7 @@ MainWindow::ScriptConsent MainWindow::scriptConsent(const ScriptFile& file, cons
     return install != nullptr && box.clickedButton() == install ? ScriptConsent::Install : ScriptConsent::Cancel;
 }
 
-void MainWindow::loadScripts(const QStringList& paths) {
+void MainWindow::loadScripts(const QStringList& paths, const QString& reason) {
     // On the start page there is no console to say it in.
     const auto refuse = [this](const QString& path, const QString& why) {
         QMessageBox::warning(this, QStringLiteral("Skrypt"), QStringLiteral("%1: %2").arg(QFileInfo{path}.fileName(), why));
@@ -140,7 +147,7 @@ void MainWindow::loadScripts(const QStringList& paths) {
     if (sources.empty()) {
         return;
     }
-    scripts_->inspect(std::move(sources), [this, refuse](const std::vector<ScriptFile>& files) {
+    scripts_->inspect(std::move(sources), [this, refuse, reason](const std::vector<ScriptFile>& files) {
         for (const auto& file : files) {
             const QString& path = file.source.path;
             if (!file.error.isEmpty()) {
@@ -152,7 +159,7 @@ void MainWindow::loadScripts(const QStringList& paths) {
                     refuse(path, QStringLiteral("nie dodaje polecenia. Taki skrypt wczytaj osobno, bo od razu się wykona."));
                 } else if (activeDocTabIndex_ < 0) {
                     refuse(path, QStringLiteral("nie dodaje polecenia, tylko od razu się wykonuje. Otwórz najpierw rysunek."));
-                } else if (scripts_->isInstalled(path) || scriptConsent(file, {}) != ScriptConsent::Cancel) {
+                } else if (scripts_->isInstalled(path) || scriptConsent(file, reason) != ScriptConsent::Cancel) {
                     runScript(file.source, {});
                 }
                 continue;
@@ -162,7 +169,7 @@ void MainWindow::loadScripts(const QStringList& paths) {
                 refuse(path, scripts_->trouble(file, file.commands.front().name));
                 continue;
             }
-            const auto consent = scripts_->isInstalled(path) ? ScriptConsent::Once : scriptConsent(file, {});
+            const auto consent = scripts_->isInstalled(path) ? ScriptConsent::Once : scriptConsent(file, reason);
             if (consent == ScriptConsent::Once) {
                 scripts_->add(file);
             } else if (consent == ScriptConsent::Install && !scripts_->install(file)) {

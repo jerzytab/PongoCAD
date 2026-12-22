@@ -59,6 +59,8 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"BLOK", CadIconId::DrawMakeBlock},
         {"WSTAW", CadIconId::DrawInsertBlock},
         {"BLOKI", CadIconId::DrawInsertBlock},
+        {"BIBLIOTEKA", CadIconId::Library},
+        {"PACZKA", CadIconId::Library},
         {"EDYTORBLOKU", CadIconId::BlockEditor},
         {"ZAPISZBLOK", CadIconId::BlockEditor},
         {"ZAMKNIJBLOK", CadIconId::BlockEditor},

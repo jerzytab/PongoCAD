@@ -96,6 +96,7 @@ if(TARGET MicroCAD::ui)
         ui/test_block_editor.cpp
         ui/test_clipboard_ui.cpp
         ui/test_layout_ui.cpp
+        ui/test_library_ui.cpp
         ui/test_hatch_ui.cpp
         ui/test_document_file.cpp
         ui/test_honest_ui.cpp
@@ -109,6 +110,7 @@ if(TARGET MicroCAD::ui)
             microcad_warnings
             microcad_sanitizers
     )
+    target_compile_definitions(microcad_ui_tests PRIVATE MICROCAD_PACKAGES="${CMAKE_SOURCE_DIR}/docs/paczki")
     # Next to the app so the Qt DLLs it deploys are found on Windows.
     set_target_properties(microcad_ui_tests PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
@@ -194,6 +196,7 @@ if(TARGET MicroCAD::io_native)
         io/dxf/test_dxf.cpp
         io/dxf/test_dxf_text.cpp
         io/dxf/test_dxf_regions.cpp
+        io/package/test_package.cpp
     )
     target_compile_definitions(microcad_io_tests PRIVATE
         MICROCAD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/io/dxf/data"
@@ -202,6 +205,7 @@ if(TARGET MicroCAD::io_native)
         PRIVATE
             MicroCAD::io_native
             MicroCAD::io_dxf
+            MicroCAD::io_package
             Catch2::Catch2WithMain
             microcad_warnings
             microcad_sanitizers

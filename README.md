@@ -16,6 +16,7 @@ Rdzeń obliczeniowy i model dokumentu (`src/core/*`) są całkowicie niezależne
 - `core_index` — indeks przestrzenny do zapytań okienkowych i hit-testu
 - `core_snap` — silnik punktów charakterystycznych (OSNAP) i trybu Ortho
 - `io_native` — zapis i odczyt natywnego formatu JSON (`schema_version`)
+- `io_package` — paczki symboli i skryptów (`.mcpack`)
 - `io_dxf` — izolowany adapter nad biblioteką `libdxfrw` (`IDxfReader`, `IDxfWriter`)
 - `tools` — interaktywne narzędzia rysunkowe i edycyjne jako automaty stanów
 - `ui` — własny widget `Canvas`, dokowalne panele, wstążka/paski narzędzi, linia poleceń i okno główne (`QMainWindow`)

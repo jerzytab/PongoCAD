@@ -117,6 +117,13 @@ struct LayerIsolation {
     core::model::LayerId activeBefore{};
 };
 
+/// A block from outside the drawing, for WSTAW.
+struct InsertSource {
+    /// One insert, on the layer it belongs to; "0" stands for the current one.
+    std::shared_ptr<const core::model::Document> drawing;
+    double scale{1.0}; ///< on top of ToolSettings::insertScaleX and Y
+};
+
 struct ToolSettings {
     double offsetDistance{15.0};
     double filletRadius{0.0};
@@ -138,6 +145,7 @@ struct ToolSettings {
     double insertScaleX{1.0};
     double insertScaleY{1.0};
     double insertRotation{0.0}; ///< degrees
+    std::optional<InsertSource> insertSource; ///< in place of insertBlock
     std::optional<double> pickedDirection; ///< by PickDirection; radians
     std::string listing;       ///< what LISTA found last
     LayerIsolation layerIsolation{};

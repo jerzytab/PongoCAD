@@ -629,3 +629,28 @@ mc.drawing().save("z.mcad")
     CHECK(b.failure.contains(QStringLiteral("w wierszu 11: Podaj pełną ścieżkę")));
     CHECK(b.written.size() == 1);
 }
+
+TEST_CASE("Script sets the line width of a layer", "[scripts]") {
+    Bench bench;
+    bench.run(R"py(
+import microcad as mc
+layer = mc.layers.ensure("Cienka")
+print(layer.lineweight)
+layer.lineweight = 0.18
+print(layer.lineweight)
+try:
+    layer.lineweight = 0.19
+except mc.Error as error:
+    print("nie:", error)
+mc.layers.ensure("Zwykła").lineweight = 0.5
+mc.layers.ensure("Zwykła").lineweight = None
+)py");
+    REQUIRE(bench.finished);
+    REQUIRE(bench.printed.size() == 3);
+    CHECK(bench.printed[0] == "None");
+    CHECK(bench.printed[1] == "0.18");
+    CHECK(bench.printed[2].startsWith("nie: Nie ma takiej"));
+    REQUIRE(bench.drawing.findLayerByName("Cienka") != nullptr);
+    CHECK(bench.drawing.findLayerByName("Cienka")->lineweight == model::Lineweight{18});
+    CHECK(bench.drawing.findLayerByName("Zwykła")->lineweight == model::Lineweight::standard());
+}

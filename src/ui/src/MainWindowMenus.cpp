@@ -887,6 +887,7 @@ void MainWindow::setupMenuBar() {
     // 4. Wstaw
     auto* menuWstaw = mb->addMenu(QStringLiteral("W&staw"));
     addMenuItem(menuWstaw, QStringLiteral("&Blok..."), QStringLiteral("WSTAW"), CadIconId::DrawInsertBlock);
+    addMenuItem(menuWstaw, QStringLiteral("Z b&iblioteki"), QStringLiteral("BIBLIOTEKA"), CadIconId::Library);
     addMenuItem(menuWstaw, QStringLiteral("Od&niesienie do pliku DWG..."), QStringLiteral("XDOŁĄCZ"), CadIconId::DwgRef);
     addMenuItem(menuWstaw, QStringLiteral("Podkładanie DW&F..."), QStringLiteral("DOŁĄCZDWF"), CadIconId::DwfUnderlay);
     addMenuItem(menuWstaw, QStringLiteral("Podkładanie D&GN..."), QStringLiteral("DOŁĄCZDGN"), CadIconId::DgnUnderlay);
@@ -971,6 +972,7 @@ void MainWindow::setupMenuBar() {
 
     auto* paletySub = menuNarzedzia->addMenu(QStringLiteral("&Palety"));
     addMenuItem(paletySub, QStringLiteral("&Właściwości"), QStringLiteral("WŁAŚCIWOŚCI"), CadIconId::PropertiesPalette, QKeySequence{QStringLiteral("Ctrl+1")});
+    addMenuItem(paletySub, QStringLiteral("&Biblioteka"), QStringLiteral("BIBLIOTEKA"), CadIconId::Library);
     addMenuItem(paletySub, QStringLiteral("W&arstwy"), QStringLiteral("WARSTWA"), CadIconId::LayerManager);
     addMenuItem(paletySub, QStringLiteral("Palety &narzędzi"), QStringLiteral("PALETYNARZ"), CadIconId::ToolPalettes, QKeySequence{QStringLiteral("Ctrl+3")});
     addMenuItem(paletySub, QStringLiteral("&DesignCenter"), QStringLiteral("ADCENTER"), CadIconId::DesignCenter, QKeySequence{QStringLiteral("Ctrl+2")});
@@ -1121,6 +1123,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(blokSub, QStringLiteral("&Utwórz..."), QStringLiteral("BLOK"), CadIconId::DrawMakeBlock);
     addMenuItem(blokSub, QStringLiteral("&Edytuj zawartość"), QStringLiteral("EDYTORBLOKU"), CadIconId::BlockEditor);
     addMenuItem(blokSub, QStringLiteral("&Zarządzaj blokami..."), QStringLiteral("BLOKI"), CadIconId::DrawInsertBlock);
+    addMenuItem(blokSub, QStringLiteral("Zapisz &paczkę..."), QStringLiteral("PACZKA"), CadIconId::Library);
     addMenuItem(blokSub, QStringLiteral("&Baza"), QStringLiteral("BAZA"));
     addMenuItem(blokSub, QStringLiteral("&Definiuj atrybut"), QStringLiteral("DEFATR"));
 

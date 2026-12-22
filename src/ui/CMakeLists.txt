@@ -6,6 +6,8 @@ add_library(microcad_ui STATIC
     include/microcad/ui/CommandPrompt.hpp
     include/microcad/ui/DocumentFile.hpp
     include/microcad/ui/LayerCombo.hpp
+    include/microcad/ui/LibraryPanel.hpp
+    include/microcad/ui/MakePackageDialog.hpp
     include/microcad/ui/LayerManagerDialog.hpp
     include/microcad/ui/LayerStateDialog.hpp
     include/microcad/ui/LayerWalkDialog.hpp
@@ -42,6 +44,8 @@ add_library(microcad_ui STATIC
     src/DocumentFile.cpp
     src/LayerCombo.cpp
     src/LayerIcons.cpp
+    src/LibraryPanel.cpp
+    src/MakePackageDialog.cpp
     src/LayerIcons.hpp
     src/LayerManagerDialog.cpp
     src/LayerStateDialog.cpp
@@ -78,6 +82,7 @@ add_library(microcad_ui STATIC
     src/MainWindowDrawings.cpp
     src/MainWindowFile.cpp
     src/MainWindowLayouts.cpp
+    src/MainWindowLibrary.cpp
     src/MainWindowMenus.cpp
     src/MainWindowShared.hpp
     src/MainWindowScripts.cpp
@@ -108,6 +113,7 @@ target_link_libraries(microcad_ui
         MicroCAD::tools
         MicroCAD::io_native
         MicroCAD::io_dxf
+        MicroCAD::io_package
         MicroCAD::automation
         Qt6::Core
         Qt6::Gui

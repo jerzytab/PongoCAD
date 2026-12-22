@@ -3,6 +3,7 @@
 #include "BuiltinTools.hpp"
 
 #include <microcad/core/commands/Command.hpp>
+#include <microcad/core/commands/Paste.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
 
@@ -152,6 +153,10 @@ public:
     [[nodiscard]] bool acquiresPoints() const noexcept override { return stage_ == Stage::Point; }
 
     void start(ToolHost& host) override {
+        if (host.settings().insertSource) {
+            ask(host, Stage::Point);
+            return;
+        }
         if (host.document().blocks().empty()) {
             host.prompt("WSTAW Rysunek nie ma bloków. Utwórz blok poleceniem BLOK.");
             markFinished();
@@ -164,7 +169,7 @@ public:
         if (stage_ != Stage::Point) {
             return false;
         }
-        if (keyword == "N" || keyword == "NAZWA") {
+        if (!chosen_.insertSource && (keyword == "N" || keyword == "NAZWA")) {
             ask(host, Stage::Name);
         } else if (keyword == "S" || keyword == "SKALA") {
             ask(host, Stage::Scale);
@@ -233,7 +238,7 @@ public:
             answerValue(host, std::string{typed_});
             return;
         }
-        const bool known = host.document().findBlock(host.settings().insertBlock) != nullptr;
+        const bool known = host.settings().insertSource || host.document().findBlock(host.settings().insertBlock) != nullptr;
         if (stage_ != Stage::Point && known) {
             ask(host, Stage::Point); // keep the offered value
         } else {
@@ -277,8 +282,31 @@ private:
             ));
             return;
         }
+        if (chosen_.insertSource) {
+            host.execute(fromSource(host.document()));
+            ask(host, Stage::Point); // signs come in numbers; Enter ends
+            return;
+        }
         host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(*insert_), "WSTAW"));
         markFinished();
+    }
+
+    /// Brings the layers and line types of the block with it.
+    [[nodiscard]] std::unique_ptr<core::commands::Command> fromSource(const model::Document& document) {
+        auto objects = std::make_shared<model::Document>(*chosen_.insertSource->drawing);
+        auto entity = objects->entities().front();
+        entity.geometry = std::move(*insert_);
+        if (entity.layerId == model::LayerId{1}) {
+            // Tables are matched by name.
+            const auto* current = document.findLayer(document.activeLayerId());
+            const auto* same = objects->findLayerByName(current->name);
+            entity.layerId = same != nullptr ? same->id : objects->addLayer(current->name, current->color);
+            entity.color = document.activeColor();
+            entity.lineweight = document.lineSettings().lineweight;
+        }
+        objects->clearEntities();
+        objects->restoreEntity(entity);
+        return std::make_unique<core::commands::PasteCommand>(std::move(objects), geo::Vec2{}, "WSTAW");
     }
 
     /// The insert with a value for the attribute asked about; empty: the default.
@@ -309,6 +337,13 @@ private:
                 break;
             }
             case Stage::Point:
+                if (chosen_.insertSource) {
+                    host.prompt(std::format(
+                        "WSTAW \"{}\": określ punkt wstawienia lub [Skala (S)/Obrót (O)] <koniec>:",
+                        std::get<model::Insert>(chosen_.insertSource->drawing->entities().front().geometry).blockName()
+                    ));
+                    break;
+                }
                 host.prompt(std::format(
                     "WSTAW \"{}\": określ punkt wstawienia lub [Nazwa (N)/Skala (S)/Obrót (O)]:", chosen_.insertBlock
                 ));
@@ -328,12 +363,18 @@ private:
     }
 
     [[nodiscard]] std::optional<model::Insert> insertAt(const model::Document& document, const geo::Vec2& point) const {
-        auto block = document.findBlock(chosen_.insertBlock);
+        const auto& source = chosen_.insertSource;
+        const auto own = source ? std::get<model::Insert>(source->drawing->entities().front().geometry).block : nullptr;
+        auto block = document.findBlock(own ? own->name : chosen_.insertBlock);
+        if (!block) {
+            block = own; // the one in the drawing goes first, as when pasting
+        }
         if (!block) {
             return std::nullopt;
         }
+        const double scale = source ? source->scale : 1.0;
         return model::Insert{
-            std::move(block), point, chosen_.insertScaleX, chosen_.insertScaleY,
+            std::move(block), point, chosen_.insertScaleX * scale, chosen_.insertScaleY * scale,
             geo::Angle::fromDegrees(chosen_.insertRotation).normalizedTwoPi(), {}
         };
     }
