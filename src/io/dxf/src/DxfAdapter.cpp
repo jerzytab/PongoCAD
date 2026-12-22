@@ -417,6 +417,7 @@ public:
         layer.visible = data.color >= 0;
         layer.frozen = (data.flags & 0x01) != 0;
         layer.locked = (data.flags & 0x04) != 0;
+        layer.printed = data.plotF && !sameName(data.name, "DEFPOINTS"); // AutoCAD never prints that one
         layer.lineweight = data.lWeight == DRW_LW_Conv::widthByLayer ? model::Lineweight::standard()
                                                                      : fromDxfWeight(data.lWeight);
         layerLinetypes_[data.name] = data.lineType;
@@ -1208,6 +1209,7 @@ private:
                 layer.visible = (saved.flags & 1) == 0;
                 layer.frozen = (saved.flags & 2) != 0;
                 layer.locked = (saved.flags & 4) != 0;
+                layer.printed = (saved.flags & 8) != 0;
                 layer.color = saved.trueColor ? fromTrueColor(*saved.trueColor) : aciToRgb(saved.aci);
                 layer.lineweight = std::ranges::contains(model::kLineweights, saved.lineweight)
                     ? model::Lineweight{saved.lineweight}
@@ -2236,6 +2238,7 @@ public:
                 out.color = -out.color;
             }
             out.flags = (layer.frozen ? 0x01 : 0) | (layer.locked ? 0x04 : 0);
+            out.plotF = layer.printed;
             const auto* linetype = document_.findLinetype(layer.linetype);
             out.lineType = linetype != nullptr ? linetype->name : "Continuous";
             out.lWeight = DRW_LW_Conv::dxfInt2lineWidth(layer.lineweight.hundredths);

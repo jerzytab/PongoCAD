@@ -418,6 +418,9 @@ QJsonObject layerObject(const model::Document& document, const model::Layer& lay
         {"locked", layer.locked},
     };
     insertLineStyle(object, document, layer.linetype, layer.lineweight);
+    if (!layer.printed) {
+        object.insert("printed", false);
+    }
     return object;
 }
 
@@ -674,6 +677,7 @@ Result<model::Layer> readLayer(const QJsonObject& object, const model::Document&
     layer.locked = *locked;
     layer.linetype = style->linetype;
     layer.lineweight = style->lineweight;
+    layer.printed = object.value(QLatin1String{"printed"}).toBool(true);
     return layer;
 }
 
@@ -1712,6 +1716,11 @@ std::uint32_t neededVersion(const model::Document& document) {
     }
     if (!document.layerStates().empty()) {
         needed = std::max(needed, 21U);
+    }
+    const auto notPrinted = [](const auto& holder) { return !std::ranges::all_of(holder, &model::Layer::printed); };
+    if (notPrinted(document.layers())
+        || std::ranges::any_of(document.layerStates(), notPrinted, &model::LayerState::layers)) {
+        needed = std::max(needed, 22U);
     }
     if (document.units() != model::DrawingUnits{}) {
         needed = std::max(needed, 18U);

@@ -252,6 +252,9 @@ int main(int argc, char* argv[]) {
     styles.setSelection(std::array{box});
     settle();
     const bool okStyles = styles.grab().save(out.filePath(QStringLiteral("linestyles.png")));
+    auto helper = styleDoc.layers().back();
+    helper.printed = false;
+    styleDoc.updateLayer(helper);
     microcad::ui::LayerManagerDialog layerDialog{styleDoc, {}};
     layerDialog.show();
     microcad::ui::LinetypeDialog linetypeDialog{styleDoc};

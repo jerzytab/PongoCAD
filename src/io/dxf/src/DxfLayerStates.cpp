@@ -138,7 +138,7 @@ std::string layerStateObjects(
             if (known.empty()) {
                 continue; // deleted since
             }
-            const int flags = kPlotted | (saved.visible ? 0 : kOff) | (saved.frozen ? kFrozen : 0) | (saved.locked ? kLocked : 0);
+            const int flags = (saved.printed ? kPlotted : 0) | (saved.visible ? 0 : kOff) | (saved.frozen ? kFrozen : 0) | (saved.locked ? kLocked : 0);
             const auto aci = std::to_string(nearestAci(saved.color));
             out += group(330, known) + group(90, std::to_string(flags)) + group(62, aci);
             out += group(370, std::to_string(saved.lineweight.hundredths));

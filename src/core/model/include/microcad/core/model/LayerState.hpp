@@ -29,6 +29,7 @@ struct LayerStateParts {
     bool color{true};
     bool linetype{true};
     bool lineweight{true};
+    bool printed{true};
     bool othersOff{false}; ///< turns off the layers made after the state
 };
 

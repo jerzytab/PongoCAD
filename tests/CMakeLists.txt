@@ -112,7 +112,10 @@ if(TARGET MicroCAD::ui)
     endif()
     # There is one system clipboard for all of them.
     catch_discover_tests(microcad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "[clipboard]" PROPERTIES RESOURCE_LOCK clipboard)
-    catch_discover_tests(microcad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "~[clipboard]")
+    catch_discover_tests(microcad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "~[clipboard]~[popup]")
+    # An open list closes when a window of another test takes the focus, so these
+    # stay off the desktop.
+    catch_discover_tests(microcad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "[popup]" PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
     # Rendering benchmarks; run manually from a Release build.
     add_executable(microcad_ui_benchmarks

@@ -331,3 +331,23 @@ TEST_CASE("A layer frozen in a sheet view is missing there, on screen and on pap
     s.canvas.zoomExtents();
     CHECK(isRed(s.pixelAt({300.0, 250.0}))); // still in the model
 }
+
+TEST_CASE("A layer that is not printed shows only on the screen", "[ui][layout][layers]") {
+    Sheet s;
+    const auto red = s.doc.addLayer("Pomocnicza", {255, 0, 0});
+    auto line = s.doc.entities()[1];
+    line.layerId = red;
+    line.lineweight = model::Lineweight{211}; // several pixels
+    s.doc.updateEntity(line);
+    const auto on = s.view().toSheet({300.0, 250.0});
+    const auto isPrinted = [&] {
+        const auto paper = printed(s.doc, {s.doc.layouts().front(), std::nullopt}, 4.0);
+        return isRed(paper.pixelColor(qRound(on.x * 4.0), qRound((s.doc.layouts().front().height - on.y) * 4.0)));
+    };
+    REQUIRE(isPrinted());
+    auto layer = *s.doc.findLayer(red);
+    layer.printed = false;
+    s.doc.updateLayer(layer);
+    CHECK_FALSE(isPrinted());
+    CHECK(isRed(s.pixelAt(on)));
+}

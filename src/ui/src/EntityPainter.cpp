@@ -463,7 +463,7 @@ bool EntityPainter::isLayerShown(const core::model::Entity& entity) const noexce
         return std::ranges::contains(*only_, entity.layerId);
     }
     const auto* layer = document_.findLayer(entity.layerId);
-    return layer == nullptr || (layer->visible && !layer->frozen);
+    return layer == nullptr || (layer->visible && !layer->frozen && (layer->printed || !style_.printing));
 }
 
 void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity) const {

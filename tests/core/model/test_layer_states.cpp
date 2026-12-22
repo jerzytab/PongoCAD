@@ -36,7 +36,7 @@ struct Drawing {
             l.lineweight = Lineweight{50};
             l.linetype = doc.findLinetypeByName("HIDDEN")->id;
         });
-        change(b, [](Layer& l) { l.visible = false; l.locked = true; });
+        change(b, [](Layer& l) { l.visible = false; l.locked = true; l.printed = false; });
         state = captureLayerState(doc, "Druk", "na papier");
         change(a, [](Layer& l) {
             l.frozen = false;
@@ -44,7 +44,7 @@ struct Drawing {
             l.lineweight = Lineweight::standard();
             l.linetype = LinetypeId::continuous();
         });
-        change(b, [](Layer& l) { l.visible = true; l.locked = false; l.name = "Nowa nazwa"; });
+        change(b, [](Layer& l) { l.visible = true; l.locked = false; l.printed = true; l.name = "Nowa nazwa"; });
         c = doc.addLayer("C", {0, 0, 255});
         doc.setActiveLayerId(a);
     }
@@ -68,7 +68,7 @@ TEST_CASE("A layer state brings the settings back", "[core][layers]") {
     REQUIRE(table.layers.size() == 4);
     CHECK(Drawing::in(table, d.a) == d.state.layers[1]);
     const auto& b = Drawing::in(table, d.b);
-    CHECK((!b.visible && b.locked && b.name == "Nowa nazwa"));
+    CHECK((!b.visible && b.locked && !b.printed && b.name == "Nowa nazwa"));
     CHECK(Drawing::in(table, d.c) == *d.doc.findLayer(d.c)); // it did not exist then
     CHECK_FALSE(Drawing::in(layersOfState(d.doc, d.state, {.othersOff = true}), d.c).visible);
 }
@@ -77,7 +77,7 @@ TEST_CASE("Only the chosen settings of a layer state come back", "[core][layers]
     Drawing d;
     const auto table = layersOfState(
         d.doc, d.state,
-        {.visible = false, .frozen = false, .locked = true, .color = true, .linetype = false, .lineweight = false}
+        {.visible = false, .frozen = false, .locked = true, .color = true, .linetype = false, .lineweight = false, .printed = false}
     );
     const auto& a = Drawing::in(table, d.a);
     CHECK(a.color == ColorRgb{255, 0, 0});
@@ -85,7 +85,7 @@ TEST_CASE("Only the chosen settings of a layer state come back", "[core][layers]
     CHECK(a.lineweight == Lineweight::standard());
     CHECK(a.linetype == LinetypeId::continuous());
     const auto& b = Drawing::in(table, d.b);
-    CHECK((b.visible && b.locked));
+    CHECK((b.visible && b.locked && b.printed));
 }
 
 TEST_CASE("The current layer is not frozen by a state", "[core][layers]") {

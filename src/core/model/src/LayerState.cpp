@@ -27,6 +27,7 @@ LayerTable layersOfState(const Document& document, const LayerState& state, cons
             layer.locked = parts.locked ? saved->locked : layer.locked;
             layer.color = parts.color ? saved->color : layer.color;
             layer.lineweight = parts.lineweight ? saved->lineweight : layer.lineweight;
+            layer.printed = parts.printed ? saved->printed : layer.printed;
             if (parts.linetype) {
                 layer.linetype = document.findLinetype(saved->linetype) != nullptr ? saved->linetype : LinetypeId::continuous();
             }

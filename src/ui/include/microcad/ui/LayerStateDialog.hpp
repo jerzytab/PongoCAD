@@ -51,6 +51,7 @@ private:
     QCheckBox* color_{nullptr};
     QCheckBox* linetype_{nullptr};
     QCheckBox* lineweight_{nullptr};
+    QCheckBox* printed_{nullptr};
     QCheckBox* othersOff_{nullptr};
 };
 

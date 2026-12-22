@@ -38,8 +38,9 @@ constexpr int kColLock = 4;
 constexpr int kColColor = 5;
 constexpr int kColLinetype = 6;
 constexpr int kColLineweight = 7;
-constexpr int kColCount = 8;
-constexpr int kColumnTotal = 9;
+constexpr int kColPrint = 8;
+constexpr int kColCount = 9;
+constexpr int kColumnTotal = 10;
 
 struct AciColor {
     const char* name;
@@ -247,6 +248,7 @@ void LayerManagerDialog::buildUi() {
 
     // --- Layer table -----------------------------------------------------------------
     table_ = new QTableWidget{0, kColumnTotal, this};
+    table_->setObjectName(QStringLiteral("layers"));
     table_->setHorizontalHeaderLabels({
         QStringLiteral("Stan"),
         QStringLiteral("Nazwa"),
@@ -256,6 +258,7 @@ void LayerManagerDialog::buildUi() {
         QStringLiteral("Kolor"),
         QStringLiteral("Rodzaj linii"),
         QStringLiteral("Szerokość"),
+        QStringLiteral("Drukuj"),
         QStringLiteral("Obiekty")
     });
     table_->verticalHeader()->setVisible(false);
@@ -276,6 +279,7 @@ void LayerManagerDialog::buildUi() {
     header->setSectionResizeMode(kColColor, QHeaderView::Fixed);
     header->setSectionResizeMode(kColLinetype, QHeaderView::Fixed);
     header->setSectionResizeMode(kColLineweight, QHeaderView::Fixed);
+    header->setSectionResizeMode(kColPrint, QHeaderView::Fixed);
     header->setSectionResizeMode(kColCount, QHeaderView::Fixed);
     table_->setColumnWidth(kColStatus, 48);
     table_->setColumnWidth(kColOn, 46);
@@ -284,6 +288,7 @@ void LayerManagerDialog::buildUi() {
     table_->setColumnWidth(kColColor, 120);
     table_->setColumnWidth(kColLinetype, 160);
     table_->setColumnWidth(kColLineweight, 130);
+    table_->setColumnWidth(kColPrint, 60);
     table_->setColumnWidth(kColCount, 70);
 
     connect(table_, &QTableWidget::cellClicked, this, &LayerManagerDialog::onCellClicked);
@@ -378,6 +383,7 @@ void LayerManagerDialog::rebuildTable() {
         auto* weightItem = new QTableWidgetItem{lineweightIcon(layer.lineweight), lineweightName(layer.lineweight)};
         weightItem->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
         table_->setItem(row, kColLineweight, weightItem);
+        table_->setItem(row, kColPrint, makeItem(printerIcon(layer.printed), QString{}));
 
         const auto count = document_.entityCountOnLayer(layer.id);
         table_->setItem(row, kColCount, makeItem(QIcon{}, QString::number(count)));
@@ -594,6 +600,13 @@ void LayerManagerDialog::onCellClicked(int row, int column) {
             break;
         case kColLock:
             layer->locked = !layer->locked;
+            break;
+        case kColPrint:
+            layer->printed = !layer->printed;
+            showInfo(
+                layer->printed ? QStringLiteral("Warstwa będzie drukowana.")
+                               : QStringLiteral("Warstwa zostaje na ekranie, ale nie trafi na wydruk ani do pliku PDF.")
+            );
             break;
         case kColColor:
             showColorMenu(row);

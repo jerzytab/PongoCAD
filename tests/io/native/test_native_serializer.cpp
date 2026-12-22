@@ -375,3 +375,23 @@ TEST_CASE("Saved states of layers are kept", "[io][native][layers]") {
     REQUIRE(without.has_value());
     CHECK(without->layerStates().front().layers.size() == state.layers.size() - 1);
 }
+
+TEST_CASE("Layers that are not printed are kept", "[io][native][layers]") {
+    namespace model = microcad::core::model;
+    model::Document doc;
+    const auto a = doc.addLayer("Pomocnicza", {255, 0, 0});
+    CHECK_FALSE(native::serialize(doc).contains("\"printed\""));
+    auto layer = *doc.findLayer(a);
+    layer.printed = false;
+    doc.updateLayer(layer);
+    const auto bytes = native::serialize(doc);
+    CHECK(bytes.contains("\"schema_version\": 22"));
+    const auto loaded = native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->layers() == doc.layers());
+
+    doc.setLayerStates({model::captureLayerState(doc, "Stan")});
+    layer.printed = true;
+    doc.updateLayer(layer);
+    CHECK(native::serialize(doc).contains("\"schema_version\": 22"));
+}

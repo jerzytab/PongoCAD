@@ -1074,6 +1074,7 @@ TEST_CASE("DXF keeps the saved states of layers", "[io][dxf][layers]") {
     state.active = axes;
     for (auto& layer : state.layers) {
         layer.locked = layer.id == axes;
+        layer.printed = layer.name != "Szara";
         layer.frozen = layer.name == "Szara";
         layer.visible = layer.name != "Szara";
         layer.lineweight = model::Lineweight{layer.id == axes ? 50 : -3};
@@ -1098,11 +1099,28 @@ TEST_CASE("DXF keeps the saved states of layers", "[io][dxf][layers]") {
         CAPTURE(saved.name);
         const auto it = std::ranges::find(read.layers, saved.name, &model::Layer::name);
         REQUIRE(it != read.layers.end());
-        CHECK((it->visible == saved.visible && it->frozen == saved.frozen && it->locked == saved.locked));
+        CHECK((it->visible == saved.visible && it->frozen == saved.frozen && it->locked == saved.locked && it->printed == saved.printed));
         CHECK(it->lineweight == saved.lineweight);
         CHECK(back.findLinetype(it->linetype)->name == doc.findLinetype(saved.linetype)->name);
         if (saved.name == "Szara" || saved.id == axes) {
             CHECK(it->color == saved.color);
         }
+    }
+}
+
+TEST_CASE("DXF keeps the layers that are not printed", "[io][dxf][layers]") {
+    Document doc;
+    auto helper = *doc.findLayer(doc.addLayer("Pomocnicza", {255, 0, 0}));
+    helper.printed = false;
+    doc.updateLayer(helper);
+    doc.addLayer("Defpoints", {255, 255, 255});
+    const auto path = tempPath(u8"drukowanie.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    for (const auto& layer : imported->document.layers()) {
+        CAPTURE(layer.name);
+        CHECK(layer.printed == (layer.name != "Pomocnicza" && layer.name != "Defpoints"));
     }
 }

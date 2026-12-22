@@ -87,9 +87,10 @@ LayerStateDialog::LayerStateDialog(const model::Document& document, QWidget* par
     color_ = check("partColor", QStringLiteral("Kolor"), 1, 0);
     linetype_ = check("partLinetype", QStringLiteral("Rodzaj linii"), 1, 1);
     lineweight_ = check("partLineweight", QStringLiteral("Szerokość linii"), 1, 2);
+    printed_ = check("partPrinted", QStringLiteral("Drukowanie"), 2, 0);
     othersOff_ = new QCheckBox{QStringLiteral("Wyłącz warstwy, których nie ma w stanie"), box};
     othersOff_->setObjectName(QStringLiteral("othersOff"));
-    grid->addWidget(othersOff_, 2, 0, 1, 3);
+    grid->addWidget(othersOff_, 3, 0, 1, 3);
     layout->addWidget(box);
 
     auto* buttons = new QDialogButtonBox{this};
@@ -110,7 +111,7 @@ LayerStateDialog::LayerStateDialog(const model::Document& document, QWidget* par
 model::LayerStateParts LayerStateDialog::parts() const {
     return {
         visible_->isChecked(), frozen_->isChecked(), locked_->isChecked(), color_->isChecked(),
-        linetype_->isChecked(), lineweight_->isChecked(), othersOff_->isChecked()
+        linetype_->isChecked(), lineweight_->isChecked(), printed_->isChecked(), othersOff_->isChecked()
     };
 }
 

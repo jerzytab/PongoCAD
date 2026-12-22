@@ -77,6 +77,7 @@ void paintPage(
     style.onPaper = true;
     style.monochrome = layout.monochrome;
     style.viewFrames = false;
+    style.printing = true;
     GlyphPainter glyphs;
     const EntityPainter objects{document, sheet, glyphs, style};
 

@@ -11,5 +11,6 @@ namespace microcad::ui {
 /// Frozen in the current sheet view; grey without one (nullopt).
 [[nodiscard]] QIcon viewFreezeIcon(std::optional<bool> frozen);
 [[nodiscard]] QIcon lockIcon(bool locked);
+[[nodiscard]] QIcon printerIcon(bool printed);
 
 } // namespace microcad::ui

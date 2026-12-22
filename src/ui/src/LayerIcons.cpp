@@ -89,6 +89,25 @@ QIcon lockIcon(bool locked) {
     return QIcon{pix};
 }
 
+QIcon printerIcon(bool printed) {
+    QPixmap pix = makePixmap();
+    QPainter p{&pix};
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const QColor line = printed ? QColor{0xce, 0xd0, 0xd6} : QColor{0x7a, 0x7e, 0x85};
+    p.setPen(QPen{line, 1.1});
+    p.setBrush(Qt::NoBrush);
+    p.drawRect(QRectF{4.5, 1.5, 7.0, 4.5}); // the paper going in
+    p.setBrush(printed ? QColor{0x6f, 0x73, 0x7a} : QColor{0x43, 0x45, 0x4a});
+    p.drawRoundedRect(QRectF{1.5, 6.0, 13.0, 5.5}, 1.0, 1.0);
+    p.setBrush(printed ? QColor{Qt::white} : QColor{0x43, 0x45, 0x4a});
+    p.drawRect(QRectF{4.5, 9.5, 7.0, 5.0}); // and out
+    if (!printed) {
+        p.setPen(QPen{QColor{0xe0, 0x4f, 0x4f}, 1.6});
+        p.drawLine(QPointF{2.5, 13.5}, QPointF{13.5, 2.5});
+    }
+    return QIcon{pix};
+}
+
 QIcon viewFreezeIcon(std::optional<bool> frozen) {
     QPixmap pix = makePixmap();
     QPainter p{&pix};

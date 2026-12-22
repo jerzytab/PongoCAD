@@ -61,6 +61,7 @@ struct Layer {
     bool locked{false};
     LinetypeId linetype{LinetypeId::continuous()};
     Lineweight lineweight{Lineweight::standard()};
+    bool printed{true}; ///< otherwise only on the screen
 
     friend bool operator==(const Layer&, const Layer&) = default;
 };

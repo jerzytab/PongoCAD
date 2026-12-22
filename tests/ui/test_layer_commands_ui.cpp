@@ -4,6 +4,7 @@
 #include <microcad/io/native/NativeSerializer.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/LayerCombo.hpp>
+#include <microcad/ui/LayerManagerDialog.hpp>
 #include <microcad/ui/LayerStateDialog.hpp>
 #include <microcad/ui/LayerWalkDialog.hpp>
 #include <microcad/ui/MainWindow.hpp>
@@ -164,7 +165,7 @@ struct OpenList {
 
 } // namespace
 
-TEST_CASE("Clicks on the bulb, sun and padlock wait for the list to close", "[ui][layers]") {
+TEST_CASE("Clicks on the bulb, sun and padlock wait for the list to close", "[ui][popup][layers]") {
     using Cell = LayerCombo::Cell;
     OpenList list;
     auto& s = list.s;
@@ -188,7 +189,7 @@ TEST_CASE("Clicks on the bulb, sun and padlock wait for the list to close", "[ui
     CHECK(s.state() == "0:0AB#");
 }
 
-TEST_CASE("A layer chosen after the clicks joins them in one step", "[ui][layers]") {
+TEST_CASE("A layer chosen after the clicks joins them in one step", "[ui][popup][layers]") {
     using Cell = LayerCombo::Cell;
     OpenList list;
     auto& s = list.s;
@@ -210,7 +211,7 @@ TEST_CASE("A layer chosen after the clicks joins them in one step", "[ui][layers
     CHECK(list.combo->currentText() == QStringLiteral("0"));
 }
 
-TEST_CASE("Objects of a layer turned off are no longer selected", "[ui][layers]") {
+TEST_CASE("Objects of a layer turned off are no longer selected", "[ui][popup][layers]") {
     OpenList list;
     list.combo->hidePopup();
     list.s.click({120, 0});
@@ -221,7 +222,7 @@ TEST_CASE("Objects of a layer turned off are no longer selected", "[ui][layers]"
     CHECK(list.s.canvas->selectedEntityIds().empty());
 }
 
-TEST_CASE("The fourth icon freezes a layer in one sheet view only", "[ui][layers][layout]") {
+TEST_CASE("The fourth icon freezes a layer in one sheet view only", "[ui][popup][layers][layout]") {
     using Cell = LayerCombo::Cell;
     QTemporaryDir folder;
     const auto path = std::filesystem::path{folder.path().toStdU16String()} / "arkusz.mcad";
@@ -487,4 +488,32 @@ TEST_CASE("Objects on locked layers are paler on the screen", "[ui][layers]") {
     CHECK(isPale(redAt({130, 33})));
     canvas.setLockedFaded(false);
     CHECK(redAt({30, 33}) == 255);
+}
+
+TEST_CASE("The printer in the layer manager turns printing off", "[ui][layers]") {
+    model::Document doc;
+    const auto a = doc.addLayer("A", {255, 0, 0});
+    std::vector<model::Layer> given;
+    microcad::ui::LayerManagerDialog dialog{doc, [&](const auto& layers, auto) { given = layers; }};
+    auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("layers"));
+    REQUIRE(table != nullptr);
+    int column = 0;
+    while (column < table->columnCount() && table->horizontalHeaderItem(column)->text() != QStringLiteral("Drukuj")) {
+        ++column;
+    }
+    REQUIRE(column < table->columnCount());
+    int row = 0;
+    while (table->item(row, 1)->text() != QStringLiteral("A")) {
+        ++row;
+    }
+    emit table->cellClicked(row, column);
+    for (auto* button : dialog.findChildren<QPushButton*>()) {
+        if (button->text() == QStringLiteral("OK")) {
+            button->click();
+        }
+    }
+    REQUIRE(given.size() == doc.layers().size());
+    for (const auto& layer : given) {
+        CHECK(layer.printed == (layer.id != a));
+    }
 }
