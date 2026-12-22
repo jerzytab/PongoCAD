@@ -7,6 +7,7 @@
 #include <microcad/ui/CommandLineDock.hpp>
 #include <microcad/ui/LayerManagerDialog.hpp>
 #include <microcad/ui/DimensionStyleDialog.hpp>
+#include <microcad/ui/GradientDialog.hpp>
 #include <microcad/ui/HatchDialog.hpp>
 #include <microcad/ui/InsertBlockDialog.hpp>
 #include <microcad/ui/LinetypeDialog.hpp>
@@ -485,6 +486,17 @@ void MainWindow::startHatching() {
     if (dialog.exec() == QDialog::Accepted) {
         canvasWidget_->toolSettings() = dialog.settings();
         canvasWidget_->startDrawTool(ActiveDrawTool::Hatch);
+    }
+}
+
+void MainWindow::startGradient() {
+    if (!canvasWidget_) {
+        return;
+    }
+    GradientDialog dialog{canvasWidget_->toolSettings(), this};
+    if (dialog.exec() == QDialog::Accepted) {
+        canvasWidget_->toolSettings() = dialog.settings();
+        canvasWidget_->startDrawTool(ActiveDrawTool::Gradient);
     }
 }
 
@@ -1093,6 +1105,7 @@ void MainWindow::registerCommandHandlers() {
     on("WTEKST", tool(ActiveDrawTool::TextMultiline));
     on("DEFATR", tool(ActiveDrawTool::DefineAttribute));
     on("KRESKOWANIE", [this] { startHatching(); });
+    on("GRADIENT", [this] { startGradient(); });
     on("BLOK", tool(ActiveDrawTool::MakeBlock));
     on("WSTAW", [this] { startInsertingBlock(); });
     on("TABELA", [this] { startInsertingTable(); });

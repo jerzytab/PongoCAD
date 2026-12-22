@@ -31,6 +31,8 @@ enum class PropertyKind {
     DimensionStyle, ///< name of a dimension style
     TableStyle,     ///< name of a table style
     HatchPattern,   ///< name of a hatch pattern
+    GradientShape,  ///< name of the shape of a gradient
+    CustomColor,    ///< any colour, but neither ByLayer nor ByBlock
     Flag,
 };
 
@@ -54,6 +56,9 @@ struct PropertySheet {
     std::string title;
     std::vector<PropertyRow> rows;
 };
+
+/// Names shown for the values of geometry::GradientShape, in their order.
+[[nodiscard]] std::span<const std::string_view> gradientShapeNames() noexcept;
 
 /// Texts.
 [[nodiscard]] bool takesTextStyle(const core::model::EntityGeometry& geometry) noexcept;

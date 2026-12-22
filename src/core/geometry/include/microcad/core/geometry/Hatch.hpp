@@ -6,6 +6,7 @@
 #include <microcad/core/geometry/Vec2.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -38,6 +39,45 @@ struct HatchPattern {
 /// Ignores ASCII case; nullptr when there is none.
 [[nodiscard]] const HatchPattern* findHatchPattern(std::string_view name) noexcept;
 
+struct Rgb {
+    std::uint8_t r{0};
+    std::uint8_t g{0};
+    std::uint8_t b{0};
+
+    [[nodiscard]] constexpr bool operator==(const Rgb&) const noexcept = default;
+};
+
+enum class GradientShape {
+    Linear,        ///< from one side to the other
+    Cylinder,      ///< from both sides to the middle
+    Spherical,     ///< from the edge to the centre
+    Hemispherical, ///< from the edge to the middle of the base
+    Curved         ///< from the far corner to the near one
+};
+
+/// Two colours running into one another; the angle is that of the hatch.
+struct HatchGradient {
+    GradientShape shape{GradientShape::Linear};
+    Rgb first{0, 102, 204};
+    Rgb second{255, 255, 255};
+    /// Otherwise the light comes from the upper left.
+    bool centered{true};
+
+    [[nodiscard]] bool operator==(const HatchGradient&) const noexcept = default;
+};
+
+/// A gradient laid out over an area, ready to be drawn.
+struct GradientFill {
+    struct Stop {
+        double at{0.0}; ///< 0: at `from`, 1: at `to`
+        Rgb color{};
+    };
+    bool radial{false}; ///< circles around `from` that end at the distance of `to`
+    Vec2 from{};
+    Vec2 to{};
+    std::vector<Stop> stops{};
+};
+
 /// An area filled with a pattern. A point is inside when a ray from it
 /// crosses the loops an odd number of times, so a loop within a loop is a hole.
 struct Hatch {
@@ -47,6 +87,8 @@ struct Hatch {
     Angle rotation{};
     /// Where the pattern starts.
     Vec2 origin{};
+    /// Fills the area instead of a pattern, which is solid then.
+    std::optional<HatchGradient> gradient{};
 
     [[nodiscard]] bool contains(const Vec2& point) const;
     /// For each loop: does it bound a hole, being inside an odd number of others?
@@ -60,6 +102,8 @@ struct Hatch {
         std::size_t limit,
         const std::optional<BoundingBox>& window = std::nullopt
     ) const;
+    /// Where the colours of the gradient go; nullopt without one.
+    [[nodiscard]] std::optional<GradientFill> gradientFill() const;
     /// Distance between neighbouring lines, the smallest in the pattern.
     [[nodiscard]] double lineSpacing() const noexcept;
 

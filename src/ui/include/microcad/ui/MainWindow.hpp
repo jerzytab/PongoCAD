@@ -141,6 +141,7 @@ private:
     void applyTableStyle(const QString& name);
     void openTableStyleDialog();
     void startHatching();
+    void startGradient();
     void startInsertingBlock();
     void startInsertingTable();
     void editTable(core::model::EntityId id);

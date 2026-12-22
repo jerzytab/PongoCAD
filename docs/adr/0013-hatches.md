@@ -35,6 +35,6 @@ własne wzory, których nie wolno zgubić.
 - Kreskowanie nie jest skojarzone z konturem: po jego zmianie trzeba przesunąć
   uchwyty albo zakreskować od nowa.
 - Kontur musi się domykać z dokładnością do 0,000001; nie ma tolerancji przerw.
-- Przy imporcie DXF gradient staje się wypełnieniem jednolitym.
-- Nie ma wczytywania plików `.pat`, polecenia GRADIENT ani EDKRESK (wzór, skalę
+- Gradient doszedł później, w [ADR 0030](0030-gradients.md).
+- Nie ma wczytywania plików `.pat` ani polecenia EDKRESK (wzór, skalę
   i kąt zmienia panel Właściwości).

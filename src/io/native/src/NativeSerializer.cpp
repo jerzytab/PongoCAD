@@ -65,6 +65,7 @@ QJsonValue color(const model::ColorRgb& c) {
 constexpr std::array kAlignH{"left", "center", "right"};
 constexpr std::array kAlignV{"baseline", "bottom", "middle", "top"};
 constexpr std::array kDimensionKinds{"linear", "aligned", "radius", "diameter", "angular"};
+constexpr std::array kGradientShapes{"linear", "cylinder", "spherical", "hemispherical", "curved"};
 constexpr std::array kDimensionArrows{"closed_filled", "oblique"};
 constexpr std::array kTableBorders{"all", "frame", "none"};
 
@@ -95,7 +96,7 @@ QJsonObject hatchObject(const geo::Hatch& g) {
             {"dashes", dashes},
         });
     }
-    return {
+    QJsonObject object{
         {"type", "hatch"},
         {"loops", loops},
         {"pattern", qstr(g.pattern.name)},
@@ -104,6 +105,16 @@ QJsonObject hatchObject(const geo::Hatch& g) {
         {"rotation_rad", g.rotation.radians()},
         {"origin", point(g.origin)},
     };
+    if (g.gradient) {
+        const auto rgb = [](const geo::Rgb& c) { return color(model::ColorRgb{c.r, c.g, c.b}); };
+        object.insert("gradient", QJsonObject{
+            {"shape", kGradientShapes[static_cast<std::size_t>(g.gradient->shape)]},
+            {"first", QJsonObject{{"color", rgb(g.gradient->first)}}},
+            {"second", QJsonObject{{"color", rgb(g.gradient->second)}}},
+            {"centered", g.gradient->centered},
+        });
+    }
+    return object;
 }
 
 QJsonObject splineObject(const geo::Spline& g) {
@@ -884,6 +895,21 @@ Result<geo::Hatch> readHatch(const QJsonObject& object, const QString& where) {
             line.dashes.push_back(dash.toDouble());
         }
         hatch.pattern.lines.push_back(std::move(line));
+    }
+    if (object.contains(QLatin1String{"gradient"})) {
+        const QJsonObject source = object.value(QLatin1String{"gradient"}).toObject();
+        const QString gradientWhere = where + QStringLiteral(".gradient");
+        auto shape = oneOf(source, "shape", kGradientShapes, gradientWhere);
+        auto first = readColor(source.value(QLatin1String{"first"}).toObject(), gradientWhere + QStringLiteral(".first"));
+        auto second = readColor(source.value(QLatin1String{"second"}).toObject(), gradientWhere + QStringLiteral(".second"));
+        if (!shape) return std::unexpected{shape.error()};
+        if (!first) return std::unexpected{first.error()};
+        if (!second) return std::unexpected{second.error()};
+        hatch.gradient = geo::HatchGradient{
+            static_cast<geo::GradientShape>(*shape), {first->r, first->g, first->b}, {second->r, second->g, second->b},
+            source.value(QLatin1String{"centered"}).toBool(true)
+        };
+        hatch.pattern = {};
     }
     return hatch;
 }

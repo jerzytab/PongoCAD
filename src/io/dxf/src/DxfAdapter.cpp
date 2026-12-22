@@ -210,10 +210,78 @@ model::Lineweight fromDxfWeight(DRW_LW_Conv::lineWidth weight) {
 // Reading
 // ---------------------------------------------------------------------------
 
+/// Names of gradients in group 470, by geometry::GradientShape. With INV in
+/// front the colours change places.
+constexpr std::array<std::string_view, 5> kGradientNames{"LINEAR", "CYLINDER", "SPHERICAL", "HEMISPHERICAL", "CURVED"};
+
+/// Groups 450 to 470 of a HATCH.
+struct RawGradient {
+    bool present{false};
+    double angle{0.0}; ///< radians
+    double shift{0.0};
+    double tint{0.0};
+    bool oneColor{false};
+    std::vector<geo::Rgb> colors{};
+    std::string name{};
+
+    void read(std::string_view code, std::string_view value, double number) {
+        if (code == "450") {
+            present = number != 0.0;
+        } else if (code == "460") {
+            angle = number;
+        } else if (code == "461") {
+            shift = number;
+        } else if (code == "452") {
+            oneColor = number != 0.0;
+        } else if (code == "462") {
+            tint = number;
+        } else if (code == "463") {
+            colors.emplace_back(); // 63 and 421 follow
+        } else if (code == "63" && !colors.empty()) {
+            const auto rgb = aciToRgb(static_cast<int>(number));
+            colors.back() = {rgb.r, rgb.g, rgb.b};
+        } else if (code == "421" && !colors.empty()) {
+            const auto rgb = static_cast<std::uint32_t>(number);
+            colors.back() = {static_cast<std::uint8_t>(rgb >> 16U), static_cast<std::uint8_t>(rgb >> 8U),
+                             static_cast<std::uint8_t>(rgb)};
+        } else if (code == "470") {
+            name = value;
+        }
+    }
+
+    [[nodiscard]] std::optional<geo::HatchGradient> gradient() const {
+        if (!present || colors.empty()) {
+            return std::nullopt;
+        }
+        geo::HatchGradient out;
+        out.first = colors.front();
+        if (colors.size() > 1) {
+            out.second = colors[1];
+        } else if (oneColor) {
+            // From black at 0 to white at 1.
+            const double part = std::clamp(tint, 0.0, 1.0);
+            const auto level = static_cast<std::uint8_t>(std::lround(255.0 * part));
+            out.second = {level, level, level};
+        }
+        out.centered = shift < 0.5;
+        std::string_view shape = name;
+        if (shape.starts_with("INV")) {
+            shape.remove_prefix(3);
+            std::swap(out.first, out.second);
+        }
+        // An unknown one is shown as linear.
+        if (const auto known = std::ranges::find(kGradientNames, shape); known != kGradientNames.end()) {
+            out.shape = static_cast<geo::GradientShape>(known - kGradientNames.begin());
+        }
+        return out;
+    }
+};
+
 /// The parts of a HATCH that libdxfrw does not read.
 struct RawHatch {
     std::vector<geo::HatchLine> lines;
     std::vector<geo::Spline> splines;
+    RawGradient gradient{};
 };
 
 /// In the data we add to a dimension or hatch that follows what it is on.
@@ -738,7 +806,10 @@ public:
             skip("HATCH");
             return;
         }
-        if (data->solid == 0) {
+        if (const auto gradient = raw.gradient.gradient()) {
+            hatch.gradient = gradient;
+            hatch.rotation = geo::Angle::fromRadians(raw.gradient.angle).normalizedTwoPi();
+        } else if (data->solid == 0) {
             hatch.scale = data->scale > 0.0 ? data->scale : 1.0;
             hatch.rotation = geo::Angle::fromDegrees(data->angle);
             const auto* known = geo::findHatchPattern(data->name);
@@ -1831,6 +1902,7 @@ RawFile rawFileOf(const std::string& dxf) {
         const double number = std::strtod(std::string{value}.c_str(), nullptr);
         auto& lines = all.back().lines;
         auto& splines = all.back().splines;
+        all.back().gradient.read(code, value, number);
         if (code == "92") {
             polyline = (static_cast<int>(number) & 2) != 0;
             inSpline = false;
@@ -2672,6 +2744,21 @@ std::string hatchPatternGroups(const geo::Hatch& hatch) {
     return out;
 }
 
+/// Groups 450 to 470, which end a HATCH.
+std::string hatchGradientGroups(const geo::Hatch& hatch) {
+    const auto& gradient = *hatch.gradient;
+    std::string out = group(450, std::size_t{1}) + group(451, std::size_t{0}) + group(460, hatch.rotation.radians())
+        + group(461, gradient.centered ? 0.0 : 1.0) + group(452, std::size_t{0}) + group(462, 1.0)
+        + group(453, std::size_t{2});
+    double at = 0.0;
+    for (const auto& c : {gradient.first, gradient.second}) {
+        out += group(463, at) + group(63, static_cast<std::size_t>(nearestAci(model::ColorRgb{c.r, c.g, c.b})));
+        out += group(421, (std::size_t{c.r} << 16U) | (std::size_t{c.g} << 8U) | std::size_t{c.b});
+        at = 1.0;
+    }
+    return out + std::format("470\n{}\n", kGradientNames[static_cast<std::size_t>(gradient.shape)]);
+}
+
 std::string handleText(std::uint64_t handle) {
     return std::format("{:X}", handle);
 }
@@ -2766,7 +2853,7 @@ std::string viewportGroups(double viewHeight) {
 /// Finishes the file libdxfrw wrote:
 /// - adds the linetype scale of each entity (group 48), which it reads but
 ///   never writes; `scales` are in file order;
-/// - fills in the outlines and pattern lines of hatches;
+/// - fills in the outlines, pattern lines and gradients of hatches;
 /// - adds the fit points of splines;
 /// - marks the dimensions and hatches that follow what they are on;
 /// - ties leaders to their texts and writes the number of their points once;
@@ -2844,6 +2931,9 @@ void completeFile(
                     // 34: a proportional sans serif, as AutoCAD writes for Arial.
                     out += std::format("1001\nACAD\n1000\n{}\n1071\n34\n", style->font);
                 }
+            }
+            if (record == "HATCH" && hatch <= hatches.size() && hatches[hatch - 1]->gradient) {
+                out += hatchGradientGroups(*hatches[hatch - 1]);
             }
             if ((record == "HATCH" || record == "DIMENSION") && link < linked.size() && linked[link++]) {
                 out += std::format("1001\n{}\n1000\n{}\n", kTableApplication, kLinkedMark);

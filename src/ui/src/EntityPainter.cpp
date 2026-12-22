@@ -1,5 +1,7 @@
 #include <microcad/ui/EntityPainter.hpp>
 
+#include "GradientBrush.hpp"
+
 #include <microcad/core/geometry/Dashes.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
@@ -194,6 +196,13 @@ void EntityPainter::drawHatch(QPainter& painter, const core::geometry::Hatch& ha
         color.setAlpha(alpha);
         return color;
     };
+    if (const auto fill = hatch.gradientFill(); fill && !glow) {
+        // Selected: see-through, as below.
+        const int alpha = pen.style() == Qt::DashLine ? 120 : 255;
+        const auto place = [this](const core::geometry::Vec2& p) { return worldToScreen(p); };
+        painter.fillPath(area(), gradientBrush(*fill, place, alpha, style_.monochrome));
+        return;
+    }
     if (hatch.pattern.isSolid()) {
         if (glow) {
             painter.strokePath(area(), pen);

@@ -1,5 +1,5 @@
-// KRESKOWANIE: fills closed areas, found around picked points or bounded by
-// picked objects.
+// KRESKOWANIE and GRADIENT: fill closed areas, found around picked points or
+// bounded by picked objects.
 
 #include "BuiltinTools.hpp"
 
@@ -23,7 +23,9 @@ namespace model = core::model;
 
 class HatchTool final : public Tool {
 public:
-    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Hatch; }
+    explicit HatchTool(ToolKind kind) : kind_{kind} {}
+
+    [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
     [[nodiscard]] bool wantsText() const noexcept override { return stage_ == Stage::Pattern; }
     /// An inner point need not be precise, and snapping would move it onto
     /// the very edge it should stay away from.
@@ -50,9 +52,9 @@ public:
             ask(host, Stage::Objects);
         } else if (keyword == "P" || keyword == "PUNKT") {
             ask(host, Stage::Point);
-        } else if (keyword == "W" || keyword == "WZÓR") {
+        } else if (!isGradient() && (keyword == "W" || keyword == "WZÓR")) {
             ask(host, Stage::Pattern);
-        } else if (keyword == "S" || keyword == "SKALA") {
+        } else if (!isGradient() && (keyword == "S" || keyword == "SKALA")) {
             ask(host, Stage::Scale);
         } else if (keyword == "K" || keyword == "KĄT") {
             ask(host, Stage::Rotation);
@@ -66,7 +68,7 @@ public:
         if (stage_ == Stage::Point) {
             const auto* loops = regionAt(host.document(), point, kNoLimit);
             if (loops == nullptr) {
-                host.prompt("KRESKOWANIE Nie znaleziono zamkniętego obszaru wokół tego punktu.");
+                host.prompt(std::format("{} Nie znaleziono zamkniętego obszaru wokół tego punktu.", name()));
             } else {
                 fill(host, std::vector{*loops});
             }
@@ -89,7 +91,7 @@ public:
             }
             host.settings().hatchScale = value;
         } else if (stage_ == Stage::Rotation) {
-            host.settings().hatchRotation = value;
+            rotationSetting(host) = value;
         } else {
             return false;
         }
@@ -161,18 +163,26 @@ private:
     static constexpr std::size_t kHoverObjects = 2'000;
     static constexpr std::size_t kNoLimit = std::numeric_limits<std::size_t>::max();
 
+    [[nodiscard]] bool isGradient() const noexcept { return kind_ == ToolKind::Gradient; }
+    [[nodiscard]] const char* name() const noexcept { return isGradient() ? "GRADIENT" : "KRESKOWANIE"; }
+    [[nodiscard]] double& rotationSetting(ToolHost& host) const {
+        return isGradient() ? host.settings().gradientRotation : host.settings().hatchRotation;
+    }
+
     void ask(ToolHost& host, Stage stage) {
         stage_ = stage;
         switch (stage) {
             case Stage::Point:
                 asked_ = stage;
-                host.prompt("KRESKOWANIE Wskaż punkt wewnętrzny lub [Obiekty (O)/Wzór (W)/Skala (S)/Kąt (K)]:");
+                host.prompt(std::format(
+                    "{} Wskaż punkt wewnętrzny lub [Obiekty (O)/{}Kąt (K)]:", name(), isGradient() ? "" : "Wzór (W)/Skala (S)/"
+                ));
                 break;
             case Stage::Objects:
                 asked_ = stage;
                 host.prompt(std::format(
-                    "KRESKOWANIE Wybierz obiekty (wybrano {}, Enter kreskuje) lub [Punkt (P)/Wzór (W)/Skala (S)/Kąt (K)]:",
-                    objects_.size()
+                    "{} Wybierz obiekty (wybrano {}, Enter wypełnia) lub [Punkt (P)/{}Kąt (K)]:",
+                    name(), objects_.size(), isGradient() ? "" : "Wzór (W)/Skala (S)/"
                 ));
                 break;
             case Stage::Pattern: {
@@ -188,13 +198,18 @@ private:
                 host.prompt(std::format("KRESKOWANIE Określ skalę wzoru <{}>:", style_.scale));
                 break;
             case Stage::Rotation:
-                host.prompt(std::format("KRESKOWANIE Określ kąt wzoru <{}>:", host.settings().hatchRotation));
+                host.prompt(std::format("{} Określ kąt <{}>:", name(), rotationSetting(host)));
                 break;
         }
     }
 
     void readSettings(ToolHost& host) {
         const auto& settings = host.settings();
+        if (isGradient()) {
+            style_.gradient = settings.gradient;
+            style_.rotation = geo::Angle::fromDegrees(settings.gradientRotation).normalizedTwoPi();
+            return;
+        }
         if (const auto* pattern = geo::findHatchPattern(settings.hatchPattern)) {
             style_.pattern = *pattern;
         }
@@ -212,7 +227,7 @@ private:
     /// is nothing to fill or the scale does not suit the area.
     bool fill(ToolHost& host, std::vector<geo::Polyline> loops) {
         if (loops.empty()) {
-            host.prompt("KRESKOWANIE Wybrane obiekty nie zamykają żadnego obszaru.");
+            host.prompt(std::format("{} Wybrane obiekty nie zamykają żadnego obszaru.", name()));
             return false;
         }
         auto hatch = makeHatch(std::move(loops));
@@ -227,7 +242,7 @@ private:
             return false;
         }
         const bool current = boundaryRevision_ == host.document().revision();
-        host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(hatch), "KRESKOWANIE"));
+        host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(hatch), name()));
         if (current) {
             boundaryRevision_ = host.document().revision(); // a hatch bounds nothing
         }
@@ -249,9 +264,10 @@ private:
         return region_ ? &*region_ : nullptr;
     }
 
+    ToolKind kind_;
     Stage stage_{Stage::Point};
     Stage asked_{Stage::Point}; ///< where to return from the settings
-    geo::Hatch style_{};        ///< pattern, scale and angle; no loops
+    geo::Hatch style_{};        ///< pattern or gradient, scale and angle; no loops
     std::vector<model::EntityId> objects_;
 
     mutable std::optional<model::HatchBoundary> boundary_;
@@ -261,8 +277,8 @@ private:
 
 } // namespace
 
-std::unique_ptr<Tool> makeHatchTool() {
-    return std::make_unique<HatchTool>();
+std::unique_ptr<Tool> makeHatchTool(ToolKind kind) {
+    return std::make_unique<HatchTool>(kind);
 }
 
 } // namespace microcad::tools::detail

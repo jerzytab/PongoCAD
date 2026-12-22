@@ -1103,7 +1103,7 @@ void MainWindow::setupMenuBar() {
 
     addMenuItem(menuRysuj, QStringLiteral("&Kreskuj..."), QStringLiteral("KRESKUJ"), CadIconId::DrawHatch);
     menuRysuj->addSeparator();
-    addMenuItem(menuRysuj, QStringLiteral("Wypeł&nienie..."), QStringLiteral("GRADIENT"), CadIconId::DrawGradient);
+    addMenuItem(menuRysuj, QStringLiteral("Gradie&nt..."), QStringLiteral("GRADIENT"), CadIconId::DrawGradient);
     addMenuItem(menuRysuj, QStringLiteral("O&bwiednia..."), QStringLiteral("OBWIEDNIA"), CadIconId::DrawBoundary);
     addMenuItem(menuRysuj, QStringLiteral("&Region"), QStringLiteral("REGION"), CadIconId::DrawRegion);
     addMenuItem(menuRysuj, QStringLiteral("Pr&zykryj"), QStringLiteral("PRZYKRYJ"), CadIconId::DrawWipeout);

@@ -248,6 +248,74 @@ double Hatch::area() const {
     return total;
 }
 
+std::optional<GradientFill> Hatch::gradientFill() const {
+    if (!gradient) {
+        return std::nullopt;
+    }
+    // The area in a frame turned with the gradient.
+    const Angle back = Angle::fromRadians(-rotation.radians());
+    BoundingBox box;
+    for (auto loop : loops) {
+        for (auto& v : loop.vertices) {
+            v.position = v.position.rotated(back);
+        }
+        box.expandToInclude(loop.boundingBox());
+    }
+    if (!box.isValid()) {
+        return std::nullopt;
+    }
+    const Vec2 middle = box.center();
+    const Vec2 size = box.max - box.min;
+    // Off centre: a quarter of the way to the upper left.
+    const double shift = gradient->centered ? 0.0 : 0.25;
+    const auto& [shape, first, second, centered] = *gradient;
+
+    GradientFill fill;
+    const auto around = [&](const Vec2& centre) {
+        fill.radial = true;
+        fill.from = centre + Vec2{-shift * size.x, shift * size.y};
+        fill.stops = {{0.0, second}, {1.0, first}};
+    };
+    switch (shape) {
+        case GradientShape::Linear:
+        case GradientShape::Cylinder: {
+            fill.from = {box.min.x, middle.y};
+            fill.to = {box.max.x, middle.y};
+            if (shape == GradientShape::Cylinder) {
+                fill.stops = {{0.0, first}, {0.5 - shift, second}, {1.0, first}};
+                break;
+            }
+            fill.stops = {{0.0, first}, {1.0, second}};
+            if (!centered) {
+                const auto half = [](std::uint8_t a, std::uint8_t b) { return static_cast<std::uint8_t>((a + b) / 2); };
+                fill.stops.insert(
+                    fill.stops.begin() + 1,
+                    {0.5 - shift, {half(first.r, second.r), half(first.g, second.g), half(first.b, second.b)}}
+                );
+            }
+            break;
+        }
+        case GradientShape::Spherical:
+            around(middle);
+            break;
+        case GradientShape::Hemispherical:
+            around({middle.x, box.min.y});
+            break;
+        case GradientShape::Curved:
+            around(box.min);
+            break;
+    }
+    if (fill.radial) {
+        // Up to the farthest corner of the area.
+        const Vec2 off{std::max(fill.from.x - box.min.x, box.max.x - fill.from.x),
+                       std::max(fill.from.y - box.min.y, box.max.y - fill.from.y)};
+        fill.to = fill.from + off;
+    }
+    fill.from = fill.from.rotated(rotation);
+    fill.to = fill.to.rotated(rotation);
+    return fill;
+}
+
 double Hatch::lineSpacing() const noexcept {
     double spacing = std::numeric_limits<double>::infinity();
     for (const auto& line : pattern.lines) {

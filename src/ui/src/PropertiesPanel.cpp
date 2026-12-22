@@ -7,10 +7,12 @@
 #include "MainWindowShared.hpp"
 
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QVBoxLayout>
 
@@ -265,6 +267,44 @@ QWidget* PropertiesPanel::makeEditor(
                 emitEdit(chosen.toStdString());
             });
             return combo;
+        }
+        case tools::PropertyKind::GradientShape: {
+            auto* combo = new QComboBox{parent};
+            combo->setObjectName(name);
+            for (const auto shape : tools::gradientShapeNames()) {
+                combo->addItem(QString::fromUtf8(shape.data(), static_cast<qsizetype>(shape.size())));
+            }
+            if (row.value) {
+                combo->setCurrentText(QString::fromStdString(std::get<std::string>(*row.value)));
+            } else {
+                combo->setPlaceholderText(kVaries);
+                combo->setCurrentIndex(-1);
+            }
+            connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) {
+                emitEdit(chosen.toStdString());
+            });
+            return combo;
+        }
+        case tools::PropertyKind::CustomColor: {
+            auto* button = new QPushButton{kVaries, parent};
+            button->setObjectName(name);
+            QColor current{Qt::white};
+            if (row.value) {
+                const auto& color = std::get<core::model::ColorRgb>(*row.value);
+                current = QColor{color.r, color.g, color.b};
+                button->setIcon(CadIcons::colorSwatchIcon(current));
+                button->setText(QStringLiteral("%1, %2, %3").arg(color.r).arg(color.g).arg(color.b));
+            }
+            connect(button, &QPushButton::clicked, button, [button, current, emitEdit] {
+                const QColor chosen = QColorDialog::getColor(current, button->window(), QStringLiteral("Wybierz kolor"));
+                if (chosen.isValid()) {
+                    emitEdit(core::model::ColorRgb{
+                        static_cast<std::uint8_t>(chosen.red()), static_cast<std::uint8_t>(chosen.green()),
+                        static_cast<std::uint8_t>(chosen.blue())
+                    });
+                }
+            });
+            return button;
         }
         case tools::PropertyKind::Flag: {
             auto* box = new QCheckBox{parent};

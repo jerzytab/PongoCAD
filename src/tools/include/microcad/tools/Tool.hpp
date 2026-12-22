@@ -34,6 +34,7 @@ enum class ToolKind {
     TextMultiline,
     DefineAttribute, ///< DEFATR: a text that inserts of the block replace
     Hatch,
+    Gradient,       ///< GRADIENT: a hatch of two colours
     MakeBlock,      ///< BLOK: the selection becomes a block
     InsertBlock,    ///< WSTAW
     SheetView,      ///< RZUTNIA: a window in a layout that shows the model
@@ -80,6 +81,8 @@ struct ToolSettings {
     std::string hatchPattern{"ANSI31"};
     double hatchScale{1.0};
     double hatchRotation{0.0}; ///< degrees
+    core::geometry::HatchGradient gradient{};
+    double gradientRotation{0.0}; ///< degrees
     bool splineByFit{true};    ///< through the points, not pulled by them
     double cloudArcLength{0.0}; ///< 0: by the size of the cloud
     bool cloudInward{false};

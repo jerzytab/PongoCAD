@@ -284,6 +284,33 @@ TEST_CASE("DXF import of splines written by other programs", "[io][dxf][spline]"
     CHECK(isClose(std::get<Hatch>(doc.entities()[3].geometry).area(), 50.0 * kPi, 1e-3));
 }
 
+TEST_CASE("DXF import of gradients written by other programs", "[io][dxf][hatch][gradient]") {
+    using namespace microcad::core::geometry;
+    const auto path = tempPath(u8"obcy_gradient.dxf");
+    const std::string head = "0\nHATCH\n8\n0\n100\nAcDbHatch\n10\n0.0\n20\n0.0\n30\n0.0\n210\n0.0\n220\n0.0\n230\n1.0\n"
+        "2\nSOLID\n70\n1\n71\n0\n91\n1\n92\n3\n72\n0\n73\n1\n93\n3\n10\n0.0\n20\n0.0\n10\n9.0\n20\n0.0\n"
+        "10\n0.0\n20\n9.0\n97\n0\n75\n0\n76\n1\n98\n1\n10\n1.0\n20\n1.0\n";
+    writeText(path, "0\nSECTION\n2\nENTITIES\n"
+        + head + "450\n1\n451\n0\n460\n0.785398163397448\n461\n1.0\n452\n0\n462\n1.0\n453\n2\n"
+        "463\n0.0\n63\n5\n421\n255\n463\n1.0\n63\n2\n421\n16776960\n470\nINVCYLINDER\n"
+        // Only indexed colours, no true ones; a name nobody knows.
+        + head + "450\n1\n451\n0\n460\n0.0\n461\n0.0\n452\n0\n462\n0.0\n453\n2\n463\n0.0\n63\n1\n463\n1.0\n63\n3\n470\nWIR\n"
+        + head + "450\n0\n451\n0\n460\n0.0\n461\n0.0\n452\n0\n462\n0.0\n453\n0\n470\nLINEAR\n"
+        "0\nENDSEC\n0\nEOF\n");
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    const auto& doc = imported->document;
+    REQUIRE(doc.entityCount() == 3);
+    const auto& first = std::get<Hatch>(doc.entities()[0].geometry);
+    CHECK(first.gradient == HatchGradient{GradientShape::Cylinder, {255, 255, 0}, {0, 0, 255}, false});
+    CHECK(isClose(first.rotation.degrees(), 45.0, 1e-9));
+    CHECK(isClose(first.area(), 40.5));
+    CHECK(std::get<Hatch>(doc.entities()[1].geometry).gradient
+          == HatchGradient{GradientShape::Linear, {255, 0, 0}, {0, 255, 0}, true});
+    CHECK_FALSE(std::get<Hatch>(doc.entities()[2].geometry).gradient);
+}
+
 TEST_CASE("DXF import of hatches written by other programs", "[io][dxf][hatch]") {
     using microcad::core::geometry::Hatch;
     using microcad::core::geometry::kPi;

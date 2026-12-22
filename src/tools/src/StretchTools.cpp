@@ -175,6 +175,7 @@ model::Entity matched(const model::Entity& source, model::Entity target) {
             to->pattern = hatch->pattern;
             to->scale = hatch->scale;
             to->rotation = hatch->rotation;
+            to->gradient = hatch->gradient;
         }
     }
     return target;

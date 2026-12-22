@@ -96,7 +96,7 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     && samePoints(lhs.fitPoints, rhs.fitPoints) && sameNumbers(lhs.knots, rhs.knots)
                     && sameNumbers(lhs.weights, rhs.weights);
             } else if constexpr (std::is_same_v<T, core::geometry::Hatch>) {
-                if (lhs.loops.size() != rhs.loops.size() || lhs.pattern.name != rhs.pattern.name
+                if (lhs.gradient != rhs.gradient || lhs.loops.size() != rhs.loops.size() || lhs.pattern.name != rhs.pattern.name
                     || lhs.pattern.lines.size() != rhs.pattern.lines.size() || !isClose(lhs.scale, rhs.scale, eps)
                     || !isClose(lhs.rotation.radians(), rhs.rotation.radians(), eps)) {
                     return false;
@@ -438,6 +438,9 @@ inline Document makeSampleDrawing() {
     hatch.scale = 1.0;
     hatch.rotation = {};
     doc.addEntity(hatch, axes, ColorRgb{200, 100, 50});
+    hatch.gradient = HatchGradient{GradientShape::Hemispherical, {10, 20, 30}, {250, 200, 1}, false};
+    hatch.rotation = Angle::fromDegrees(75.0);
+    doc.addEntity(hatch);
 
     // Splines: through points, closed by control points, and a weighted one.
     const std::vector<Vec2> through{{0.0, 0.0}, {10.5, 8.0}, {22.0, 3.25}, {30.0, 12.0}};

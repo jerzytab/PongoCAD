@@ -204,3 +204,57 @@ TEST_CASE("Nothing closed gives no region", "[geometry][region]") {
     CHECK_FALSE(open.regionAt({8, 2}));
     CHECK(open.outlines().empty());
 }
+
+TEST_CASE("Where the colours of a gradient go", "[geometry][hatch][gradient]") {
+    using namespace microcad::core::geometry;
+    Hatch h;
+    h.loops = {Polyline::makeRectangle({10, 20}, {50, 40})};
+    CHECK_FALSE(h.gradientFill());
+    const Rgb a{200, 0, 0};
+    const Rgb b{0, 0, 100};
+    h.gradient = HatchGradient{GradientShape::Linear, a, b, true};
+    auto fill = h.gradientFill();
+    REQUIRE(fill);
+    CHECK_FALSE(fill->radial);
+    CHECK(areClose(fill->from, Vec2{10, 30}));
+    CHECK(areClose(fill->to, Vec2{50, 30}));
+    REQUIRE(fill->stops.size() == 2);
+    CHECK(fill->stops.front().color == a);
+    CHECK(fill->stops.back().color == b);
+
+    // Turned by 90 degrees it runs from the bottom to the top.
+    h.rotation = Angle::fromDegrees(90);
+    fill = h.gradientFill();
+    CHECK(areClose(fill->from, Vec2{30, 20}, 1e-9));
+    CHECK(areClose(fill->to, Vec2{30, 40}, 1e-9));
+
+    h.rotation = {};
+    h.gradient->centered = false;
+    fill = h.gradientFill();
+    REQUIRE(fill->stops.size() == 3);
+    CHECK(isClose(fill->stops[1].at, 0.25));
+    CHECK(fill->stops[1].color == Rgb{100, 0, 50});
+
+    h.gradient->shape = GradientShape::Spherical;
+    fill = h.gradientFill();
+    CHECK(fill->radial);
+    CHECK(areClose(fill->from, Vec2{20, 35}));
+    CHECK(isClose(fill->from.distanceTo(fill->to), Vec2{30, 15}.length()));
+    CHECK(fill->stops.front().color == b);
+
+    // Every shape is laid out, whatever the angle, and covers the area.
+    h.rotation = Angle::fromDegrees(33);
+    for (int shape = 0; shape < 5; ++shape) {
+        h.gradient->shape = static_cast<GradientShape>(shape);
+        fill = h.gradientFill();
+        REQUIRE(fill);
+        CHECK(fill->from.distanceTo(fill->to) > 1.0);
+        for (const auto& v : h.loops[0].vertices) {
+            if (fill->radial) {
+                CHECK(v.position.distanceTo(fill->from) <= fill->from.distanceTo(fill->to) + 1e-9);
+            }
+        }
+    }
+    h.loops.clear();
+    CHECK_FALSE(h.gradientFill());
+}

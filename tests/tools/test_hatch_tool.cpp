@@ -108,3 +108,61 @@ TEST_CASE("Properties of a hatch", "[tools][properties][hatch]") {
     CHECK_FALSE(makePropertyChange(host.doc, ids, "scale", -1.0));
     CHECK_FALSE(makePropertyChange(host.doc, ids, "pattern", std::string{"NET"}));
 }
+
+TEST_CASE("GRADIENT fills areas with two colours", "[tools][hatch][gradient]") {
+    FakeHost host;
+    host.doc.addEntity(geo::Polyline::makeRectangle({0, 0}, {100, 60}));
+    host.doc.addEntity(geo::Circle{{50, 30}, 10});
+    host.toolSettings.gradient.shape = geo::GradientShape::Cylinder;
+    host.toolSettings.hatchRotation = 10.0;
+    host.toolSettings.hatchScale = 1e-6; // has no say here
+    auto tool = started(ToolKind::Gradient, host);
+    CHECK(tool->kind() == ToolKind::Gradient);
+    CHECK_FALSE(tool->onKeyword(host, "W"));
+    CHECK_FALSE(tool->onKeyword(host, "S"));
+    REQUIRE(applyTypedInput(*tool, host, "K", {0, 0}));
+    REQUIRE(applyTypedInput(*tool, host, "45", {0, 0}));
+    tool->onPoint(host, {5, 5});
+    REQUIRE(host.doc.entityCount() == 3);
+    const auto& hatch = lastHatch(host);
+    CHECK(hatch.gradient == host.toolSettings.gradient);
+    CHECK(hatch.pattern.isSolid());
+    CHECK(geo::isClose(hatch.rotation.degrees(), 45.0));
+    CHECK(geo::isClose(hatch.area(), 6000.0 - 100.0 * geo::kPi));
+    CHECK(geo::isClose(host.toolSettings.hatchRotation, 10.0));
+
+    // A hatch after it is a hatch again.
+    host.toolSettings.hatchScale = 1.0;
+    started(ToolKind::Hatch, host)->onPoint(host, {5, 5});
+    CHECK_FALSE(lastHatch(host).gradient);
+}
+
+TEST_CASE("Properties of a gradient", "[tools][properties][gradient]") {
+    using microcad::core::model::ColorRgb;
+    FakeHost host;
+    geo::Hatch h;
+    h.loops = {geo::Polyline::makeRectangle({0, 0}, {10, 10})};
+    h.gradient.emplace();
+    const std::vector ids{host.doc.addEntity(h)};
+    const auto sheet = describeSelection(host.doc, ids);
+    CHECK(sheet.title == "Gradient");
+    CHECK(std::ranges::none_of(sheet.rows, [](const auto& r) { return r.key == "scale" || r.key == "pattern"; }));
+    host.execute(makePropertyChange(host.doc, ids, "gradient_shape", std::string{"Kulisty"}));
+    host.execute(makePropertyChange(host.doc, ids, "gradient_first", ColorRgb{1, 2, 3}));
+    host.execute(makePropertyChange(host.doc, ids, "gradient_second", ColorRgb{4, 5, 6}));
+    host.execute(makePropertyChange(host.doc, ids, "gradient_centered", false));
+    host.execute(makePropertyChange(host.doc, ids, "rotation", 30.0));
+    CHECK(lastHatch(host).gradient == geo::HatchGradient{geo::GradientShape::Spherical, {1, 2, 3}, {4, 5, 6}, false});
+    CHECK(geo::isClose(lastHatch(host).rotation.degrees(), 30.0));
+    CHECK_FALSE(makePropertyChange(host.doc, ids, "gradient_first", ColorRgb{1, 2, 3}));
+    CHECK_FALSE(makePropertyChange(host.doc, ids, "gradient_first", ColorRgb::fromByLayer()));
+    CHECK_FALSE(makePropertyChange(host.doc, ids, "gradient_shape", std::string{"Kwadratowy"}));
+
+    // Among hatches it is one of them; a pattern takes its place.
+    h.gradient.reset();
+    const auto other = host.doc.addEntity(h);
+    const std::vector both{ids[0], other};
+    CHECK_FALSE(makePropertyChange(host.doc, both, "gradient_centered", true));
+    host.execute(makePropertyChange(host.doc, both, "pattern", std::string{"SOLID"}));
+    CHECK_FALSE(std::get<geo::Hatch>(host.doc.findEntity(ids[0])->geometry).gradient);
+}

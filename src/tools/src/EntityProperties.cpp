@@ -6,6 +6,7 @@
 #include <microcad/core/model/Associations.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <functional>
@@ -265,12 +266,16 @@ std::vector<GeometryProperty<geo::Spline>> splineProperties() {
     };
 }
 
+std::string shownPattern(const geo::Hatch& hatch) {
+    return hatch.gradient ? "GRADIENT" : hatch.pattern.name;
+}
+
 std::vector<GeometryProperty<geo::Hatch>> hatchProperties() {
     using H = geo::Hatch;
     return {
         {"scale", "Skala wzoru", PropertyKind::Number, [](const H& h) { return h.scale; },
          [](H& h, double v) { h.scale = v; return positive(v); }},
-        {"rotation", "Kąt wzoru", PropertyKind::Angle,
+        {"rotation", "Kąt", PropertyKind::Angle,
          [](const H& h) { return h.rotation.normalizedTwoPi().degrees(); },
          [](H& h, double v) { h.rotation = geo::Angle::fromDegrees(v); return true; }},
         {"area", "Pole", PropertyKind::Number, [](const H& h) { return h.area(); }, {}},
@@ -467,6 +472,55 @@ std::vector<model::Entity> withEach(
     return after;
 }
 
+/// Rows of hatches that are all gradients.
+void appendGradientRows(PropertySheet& sheet, const std::vector<const model::Entity*>& entities) {
+    const auto add = [&]<typename T>(std::string key, std::string label, PropertyKind kind, T (*get)(const geo::HatchGradient&)) {
+        PropertyRow row{std::move(key), "Gradient", std::move(label), kind, std::nullopt, false};
+        if (const auto value = common<T>(
+                entities, [get](const model::Entity& e) { return get(*std::get<geo::Hatch>(e.geometry).gradient); },
+                std::equal_to<>{}
+            )) {
+            row.value = *value;
+        }
+        sheet.rows.push_back(std::move(row));
+    };
+    add("gradient_shape", "Kształt", PropertyKind::GradientShape, +[](const geo::HatchGradient& g) {
+        return std::string{gradientShapeNames()[static_cast<std::size_t>(g.shape)]};
+    });
+    add("gradient_first", "Kolor 1", PropertyKind::CustomColor, +[](const geo::HatchGradient& g) {
+        return model::ColorRgb{g.first.r, g.first.g, g.first.b};
+    });
+    add("gradient_second", "Kolor 2", PropertyKind::CustomColor, +[](const geo::HatchGradient& g) {
+        return model::ColorRgb{g.second.r, g.second.g, g.second.b};
+    });
+    add("gradient_centered", "Wyśrodkowany", PropertyKind::Flag, +[](const geo::HatchGradient& g) { return g.centered; });
+}
+
+/// Changes one value of a gradient; false when it is not a value for `key`.
+bool changeGradient(geo::HatchGradient& gradient, std::string_view key, const PropertyValue& value) {
+    if (key == "gradient_shape") {
+        const auto* name = std::get_if<std::string>(&value);
+        const auto names = gradientShapeNames();
+        const auto found = name != nullptr ? std::ranges::find(names, *name) : names.end();
+        if (found == names.end()) {
+            return false;
+        }
+        gradient.shape = static_cast<geo::GradientShape>(found - names.begin());
+        return true;
+    }
+    if (key == "gradient_centered") {
+        const auto* flag = std::get_if<bool>(&value);
+        gradient.centered = flag != nullptr ? *flag : gradient.centered;
+        return flag != nullptr;
+    }
+    const auto* color = std::get_if<model::ColorRgb>(&value);
+    if (color == nullptr || color->byLayer || color->byBlock || (key != "gradient_first" && key != "gradient_second")) {
+        return false;
+    }
+    (key == "gradient_first" ? gradient.first : gradient.second) = {color->r, color->g, color->b};
+    return true;
+}
+
 /// Does a dimension or hatch follow what it is on?
 PropertyRow linkedRow(const std::vector<const model::Entity*>& entities, const char* group) {
     PropertyRow row{"linked", group, "Zespolony", PropertyKind::Flag, std::nullopt, false};
@@ -493,13 +547,20 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Dimension& d) { return dimensionName(d.kind); },
             [](const geo::Table&) { return std::string_view{"Tabela"}; },
             [](const geo::Leader&) { return std::string_view{"Linia odniesienia"}; },
-            [](const geo::Hatch&) { return std::string_view{"Kreskowanie"}; },
+            [](const geo::Hatch& h) { return std::string_view{h.gradient ? "Gradient" : "Kreskowanie"}; },
             [](const geo::Spline&) { return std::string_view{"Splajn"}; },
             [](const model::Insert&) { return std::string_view{"Odniesienie do bloku"}; },
             [](const model::SheetView&) { return std::string_view{"Rzutnia"}; },
         },
         geometry
     );
+}
+
+std::span<const std::string_view> gradientShapeNames() noexcept {
+    static constexpr auto names = std::to_array<std::string_view>(
+        {"Liniowy", "Walcowy", "Kulisty", "Półkulisty", "Zakrzywiony"}
+    );
+    return names;
 }
 
 bool takesTextStyle(const model::EntityGeometry& geometry) noexcept {
@@ -685,9 +746,17 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 appendGeometryRows(sheet, entities, textProperties());
             },
             [&](const geo::Hatch&) {
+                if (std::ranges::all_of(entities, [](const auto* e) { return std::get<geo::Hatch>(e->geometry).gradient.has_value(); })) {
+                    appendGradientRows(sheet, entities);
+                    auto properties = hatchProperties();
+                    std::erase_if(properties, [](const auto& p) { return p.key == std::string_view{"scale"}; });
+                    sheet.rows.push_back(linkedRow(entities, "Gradient"));
+                    appendGeometryRows(sheet, entities, properties);
+                    return;
+                }
                 PropertyRow row{"pattern", "Wzór", "Wzór", PropertyKind::HatchPattern, std::nullopt, false};
                 if (const auto name = common<std::string>(
-                        entities, [](const model::Entity& e) { return std::get<geo::Hatch>(e.geometry).pattern.name; },
+                        entities, [](const model::Entity& e) { return shownPattern(std::get<geo::Hatch>(e.geometry)); },
                         std::equal_to<>{}
                     )) {
                     row.value = *name;
@@ -915,6 +984,21 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                 return nullptr;
             }
             after = withEach(entities, [&](model::Entity& e) { std::get<model::SheetView>(e.geometry).scale = *scale; });
+        } else if (key.starts_with("gradient_")) {
+            const auto isGradient = [](const model::Entity* e) {
+                const auto* hatch = std::get_if<geo::Hatch>(&e->geometry);
+                return hatch != nullptr && hatch->gradient.has_value();
+            };
+            bool valid = std::ranges::all_of(entities, isGradient);
+            if (!valid) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) {
+                valid = changeGradient(*std::get<geo::Hatch>(e.geometry).gradient, key, value) && valid;
+            });
+            if (!valid) {
+                return nullptr;
+            }
         } else if (key == "pattern") {
             const auto* name = std::get_if<std::string>(&value);
             const auto* pattern = name != nullptr ? geo::findHatchPattern(*name) : nullptr;
@@ -922,8 +1006,9 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                 return nullptr;
             }
             after = withEach(entities, [&](model::Entity& e) {
-                if (auto& hatch = std::get<geo::Hatch>(e.geometry); hatch.pattern.name != pattern->name) {
+                if (auto& hatch = std::get<geo::Hatch>(e.geometry); hatch.gradient || hatch.pattern.name != pattern->name) {
                     hatch.pattern = *pattern;
+                    hatch.gradient.reset();
                 }
             });
         } else if (key == "text_style") {
@@ -1027,7 +1112,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && geo::isClose(g.shownWidthFactor(), h.shownWidthFactor(), 1e-12)
                             && geo::isClose(g.shownOblique().radians(), h.shownOblique().radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Hatch>) {
-                        return g.pattern.name == h.pattern.name && geo::isClose(g.scale, h.scale, 1e-12)
+                        return g.gradient == h.gradient && g.pattern.name == h.pattern.name && geo::isClose(g.scale, h.scale, 1e-12)
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Spline>) {
                         return true; // nothing of a spline is edited here

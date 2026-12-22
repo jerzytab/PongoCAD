@@ -577,7 +577,7 @@ void MainWindow::setupLeftDrawToolbar() {
         drawToolbar_, static_cast<int>(CadIconId::DrawGradient),
         QStringLiteral("Gradient"),
         QStringLiteral("Wypełnia zamknięty obszar płynnym przejściem tonalnym"),
-        QStringLiteral("Tworzy jedno- lub dwukolorowe wypełnienie gradientowe wewnątrz wskazanej obwiedni."),
+        QStringLiteral("Tworzy dwukolorowe wypełnienie gradientowe wewnątrz wskazanej obwiedni."),
         QStringLiteral("GRADIENT")
     );
     registerToolAction(

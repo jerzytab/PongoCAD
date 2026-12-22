@@ -1,17 +1,20 @@
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Hatch.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/GradientDialog.hpp>
 #include <microcad/ui/HatchDialog.hpp>
 #include <microcad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QCheckBox>
 #include <QCoreApplication>
 #include <QDoubleSpinBox>
 #include <QImage>
 #include <QKeyEvent>
 #include <QListWidget>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QResizeEvent>
 #include <QString>
 
@@ -59,7 +62,7 @@ TEST_CASE("Hatch command and dialog", "[ui][hatch]") {
     const microcad::ui::MainWindow window;
     CHECK(window.isCommandAvailable(QStringLiteral("KRESKUJ")));
     CHECK(window.isCommandAvailable(QStringLiteral("H")));
-    CHECK_FALSE(window.isCommandAvailable(QStringLiteral("GRADIENT")));
+    CHECK(window.isCommandAvailable(QStringLiteral("GRADIENT")));
 
     microcad::tools::ToolSettings settings;
     settings.hatchPattern = "ANSI37";
@@ -98,4 +101,41 @@ TEST_CASE("Hatching through the real canvas", "[ui][hatch]") {
     v.canvas.selectAll();
     v.canvas.startDrawTool(ToolKind::Hatch); // the outlines of the selection
     CHECK(v.doc.entityCount() == 4);
+}
+
+TEST_CASE("Gradient dialog", "[ui][hatch][gradient]") {
+    microcad::tools::ToolSettings settings;
+    settings.gradient = {geo::GradientShape::Spherical, {1, 2, 3}, {4, 5, 6}, false};
+    settings.gradientRotation = 30.0;
+    settings.hatchRotation = 5.0;
+    microcad::ui::GradientDialog dialog{settings};
+    CHECK(dialog.settings().gradient == settings.gradient);
+    CHECK(dialog.settings().gradientRotation == 30.0);
+    dialog.findChild<QListWidget*>()->setCurrentRow(1);
+    dialog.findChild<QCheckBox*>()->setChecked(true);
+    dialog.findChild<QPushButton*>(QStringLiteral("gradientSwap"))->click();
+    CHECK(dialog.settings().gradient == geo::HatchGradient{geo::GradientShape::Cylinder, {4, 5, 6}, {1, 2, 3}, true});
+    CHECK(dialog.settings().hatchRotation == 5.0);
+}
+
+TEST_CASE("A gradient on the real canvas", "[ui][hatch][gradient]") {
+    View v;
+    v.doc.addEntity(geo::Polyline::makeRectangle({0, 0}, {100, 60}));
+    v.doc.addEntity(geo::Circle{{50, 30}, 15});
+    v.canvas.zoomExtents();
+    const QColor empty = v.pixelAt({52, 31});
+    v.canvas.toolSettings().gradient = {geo::GradientShape::Linear, {250, 0, 0}, {0, 0, 250}, true};
+    v.canvas.startDrawTool(ToolKind::Gradient);
+    CHECK(v.submit("10,10"));
+    QKeyEvent enter{QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier};
+    v.canvas.handleDynamicKeyPress(&enter);
+    REQUIRE(v.doc.entityCount() == 3);
+    const QColor left = v.pixelAt({6, 13});
+    const QColor right = v.pixelAt({94, 13});
+    CHECK(left.red() > 200);
+    CHECK(left.blue() < 50);
+    CHECK(right.blue() > 200);
+    CHECK(right.red() < 50);
+    CHECK(v.pixelAt({52, 31}) == empty); // the hole stays empty
+    CHECK(v.clicked({20, 30}) == std::vector{v.doc.entities()[2].id});
 }

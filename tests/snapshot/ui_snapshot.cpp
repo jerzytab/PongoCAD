@@ -14,6 +14,7 @@
 #include <microcad/ui/TableStyleDialog.hpp>
 #include <microcad/ui/LayerManagerDialog.hpp>
 #include <microcad/ui/DimensionStyleDialog.hpp>
+#include <microcad/ui/GradientDialog.hpp>
 #include <microcad/ui/HatchDialog.hpp>
 #include <microcad/ui/InsertBlockDialog.hpp>
 #include <microcad/ui/PageSetupDialog.hpp>
@@ -756,6 +757,59 @@ int main(int argc, char* argv[]) {
     }
     std::printf("change tools: %s\n", okChange ? "ok" : "FAILED");
 
+    // Gradients: the five shapes centred and off centre, one around an island,
+    // one selected; the dialog and the palette.
+    bool okGradient = true;
+    {
+        model::Document doc;
+        microcad::core::commands::UndoStack undo;
+        const auto add = [&](std::vector<geo::Polyline> loops, geo::HatchGradient gradient, double degrees) {
+            geo::Hatch h;
+            h.loops = std::move(loops);
+            h.gradient = gradient;
+            h.rotation = geo::Angle::fromDegrees(degrees);
+            doc.addEntity(h.loops[0]);
+            return doc.addEntity(h);
+        };
+        for (int i = 0; i < 5; ++i) {
+            for (const bool centered : {true, false}) {
+                const geo::Vec2 at{30.0 * i, centered ? 30.0 : 0.0};
+                add({geo::Polyline::makeRectangle(at, at + geo::Vec2{26.0, 26.0})},
+                    {static_cast<geo::GradientShape>(i), {0, 102, 204}, {255, 255, 255}, centered}, 0.0);
+            }
+        }
+        const auto ring = add(
+            {geo::Polyline::makeRectangle({0.0, 62.0}, {70.0, 90.0}), *model::boundaryCurve(geo::Circle{{35.0, 76.0}, 9.0})},
+            {geo::GradientShape::Linear, {190, 40, 30}, {250, 210, 60}, true}, 30.0
+        );
+        const auto chosen = add(
+            {*model::boundaryCurve(geo::Ellipse{{110.0, 76.0}, {34.0, 0.0}, 0.4})},
+            {geo::GradientShape::Cylinder, {60, 70, 80}, {225, 230, 235}, true}, 90.0
+        );
+        microcad::ui::CanvasWidget view;
+        view.setDocumentAndUndoStack(&doc, &undo);
+        view.resize(1000, 640);
+        view.show();
+        view.zoomExtents();
+        settle();
+        okGradient = view.grab().save(out.filePath(QStringLiteral("gradients.png")));
+        const QPointF inside = view.worldToScreen({95.0, 78.0});
+        for (const auto kind : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent click{kind, inside, inside, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+            QApplication::sendEvent(&view, &click);
+        }
+        okGradient = okGradient && std::ranges::equal(view.selectedEntityIds(), std::array{chosen});
+        settle();
+        okGradient = view.grab().save(out.filePath(QStringLiteral("gradient_selected.png"))) && okGradient;
+        microcad::ui::GradientDialog dialog{microcad::tools::ToolSettings{}};
+        dialog.show();
+        panel.showSheet(doc, microcad::tools::describeSelection(doc, std::array{ring}));
+        settle();
+        okGradient = dialog.grab().save(out.filePath(QStringLiteral("gradient_dialog.png")))
+            && panel.grab().save(out.filePath(QStringLiteral("properties_gradient.png"))) && okGradient;
+    }
+    std::printf("gradients: %s\n", okGradient ? "ok" : "FAILED");
+
     // Dimensions and hatches that follow: the same tools, then ROZCIĄGNIJ of
     // the right half of the plan and an edit of the window opening.
     bool okLinked = true;
@@ -877,5 +931,5 @@ int main(int argc, char* argv[]) {
     std::printf("main_window.png: %s\nstart_page.png: %s\nicons.png: %s\nproperties.png: %s\ntracking.png: %s\n",
                 okWindow ? "ok" : "FAILED", okStart ? "ok" : "FAILED", okIcons ? "ok" : "FAILED",
                 okPanel ? "ok" : "FAILED", okTracking ? "ok" : "FAILED");
-    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
+    return okWindow && okStart && okIcons && okPanel && okTracking && okSheet && okTyping && okStyles && okDialogs && okDims && okHatches && okGradient && okSplines && okTextStyles && okBlocks && okLayouts && okChange && okLinked && okCloud && okEditor ? 0 : 1;
 }

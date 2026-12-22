@@ -119,3 +119,18 @@ TEST_CASE("Hatch boundary looks as far as it has to", "[model][hatch]") {
     CHECK(isClose(areaOf(*between), 410.0 * 410.0 - 1600.0 * 36.0, 1e-5));
     CHECK_FALSE(boundary.around({-10, 0}));
 }
+
+TEST_CASE("A gradient moves, turns and scales with its area", "[model][hatch][gradient]") {
+    namespace geo = microcad::core::geometry;
+    namespace model = microcad::core::model;
+    geo::Hatch h;
+    h.loops = {geo::Polyline::makeRectangle({0, 0}, {40, 20})};
+    h.gradient.emplace();
+    const auto turned = std::get<geo::Hatch>(model::rotateGeometry(h, {0, 0}, geo::Angle::fromDegrees(90)));
+    CHECK(turned.gradient == h.gradient);
+    const auto fill = turned.gradientFill();
+    CHECK(geo::areClose(fill->from, geo::Vec2{-10, 0}, 1e-9));
+    CHECK(geo::areClose(fill->to, geo::Vec2{-10, 40}, 1e-9));
+    CHECK(std::get<geo::Hatch>(model::mirrorGeometry(h, {0, 0}, {0, 1})).gradient);
+    CHECK(model::explodeGeometry(h).empty());
+}

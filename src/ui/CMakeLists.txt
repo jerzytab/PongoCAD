@@ -12,6 +12,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/PageSetupDialog.hpp
     include/microcad/ui/Plot.hpp
     include/microcad/ui/PlotDialog.hpp
+    include/microcad/ui/GradientDialog.hpp
     include/microcad/ui/HatchDialog.hpp
     include/microcad/ui/InsertBlockDialog.hpp
     include/microcad/ui/TableDialog.hpp
@@ -40,6 +41,7 @@ add_library(microcad_ui STATIC
     src/PageSetupDialog.cpp
     src/Plot.cpp
     src/PlotDialog.cpp
+    src/GradientDialog.cpp
     src/HatchDialog.cpp
     src/InsertBlockDialog.cpp
     src/TableDialog.cpp

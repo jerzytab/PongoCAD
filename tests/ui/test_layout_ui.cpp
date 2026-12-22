@@ -277,3 +277,25 @@ TEST_CASE("Fitting to the sheet does not cut the lines at the edge", "[ui][layou
     CHECK(image.pixelColor(201, 2100).lightness() < 60);
     CHECK(image.pixelColor(190, 2100) == QColor{Qt::white});
 }
+
+TEST_CASE("Gradients print in colour, or in gray on a monochrome sheet", "[ui][layout][plot][gradient]") {
+    Sheet s;
+    const auto view = s.view(); // the last object now
+    s.doc.setCurrentSpace(model::SpaceId::model());
+    geo::Hatch hatch;
+    hatch.loops = {geo::Polyline::makeRectangle({400.0, 50.0}, {500.0, 150.0})};
+    hatch.gradient = geo::HatchGradient{geo::GradientShape::Linear, {255, 0, 0}, {255, 255, 255}, true};
+    s.doc.addEntity(hatch);
+    auto layout = s.doc.layouts().front();
+    const auto pixel = [&](double x) {
+        const auto at = view.toSheet({x, 100.0});
+        return printed(s.doc, {layout, std::nullopt}, 10.0)
+            .pixelColor(static_cast<int>(at.x * 10.0), static_cast<int>((layout.height - at.y) * 10.0));
+    };
+    CHECK(isRed(pixel(405.0)));
+    CHECK(pixel(495.0).lightness() > 230);
+    layout.monochrome = true;
+    const auto left = pixel(405.0);
+    CHECK(left.red() == left.blue());
+    CHECK(left.lightness() < pixel(495.0).lightness());
+}
