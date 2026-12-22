@@ -1,10 +1,12 @@
-// TEKST (each line its own object) and WTEKST (one object, many lines).
+// TEKST (each line its own object), WTEKST (one object, many lines) and DEFATR
+// (the place of a block attribute).
 
 #include "BuiltinTools.hpp"
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Text.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Block.hpp>
 
 #include <string>
 #include <utility>
@@ -17,21 +19,24 @@ namespace geo = core::geometry;
 
 class TextTool final : public Tool {
 public:
-    explicit TextTool(bool multiline) : multiline_{multiline} {
-        text_.alignV = multiline ? geo::TextAlignV::Top : geo::TextAlignV::Baseline;
+    explicit TextTool(ToolKind kind) : kind_{kind}, multiline_{kind == ToolKind::TextMultiline} {
+        text_.alignV = multiline_ ? geo::TextAlignV::Top : geo::TextAlignV::Baseline;
     }
 
-    [[nodiscard]] ToolKind kind() const noexcept override {
-        return multiline_ ? ToolKind::TextMultiline : ToolKind::TextSingle;
-    }
-    [[nodiscard]] bool wantsText() const noexcept override { return stage_ == Stage::Typing; }
-    [[nodiscard]] bool acquiresPoints() const noexcept override { return stage_ != Stage::Typing; }
+    [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
+    [[nodiscard]] bool wantsText() const noexcept override { return stage_ == Stage::Typing || asks(); }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return !wantsText(); }
     [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override { return lastPoint(); }
 
     void start(ToolHost& host) override {
         const auto& style = host.document().currentTextStyle();
         text_.style = style;
         text_.height = style.fixedHeight > 0.0 ? style.fixedHeight : host.settings().textHeight;
+        if (kind_ == ToolKind::DefineAttribute) {
+            text_.attribute.emplace();
+            ask(host, Stage::Tag);
+            return;
+        }
         askPosition(host);
     }
 
@@ -45,6 +50,8 @@ public:
             text_.alignH = geo::TextAlignH::Center;
         } else if (keyword == "P" || keyword == "PRAWO") {
             text_.alignH = geo::TextAlignH::Right;
+        } else if (text_.attribute && (keyword == "U" || keyword == "UKRYTY")) {
+            text_.attribute->hidden = !text_.attribute->hidden;
         } else {
             return false;
         }
@@ -70,6 +77,9 @@ public:
             case Stage::Rotation:
                 setRotation(host, (point - text_.position).angle());
                 break;
+            case Stage::Tag:
+            case Stage::Question:
+            case Stage::Default:
             case Stage::Typing:
                 break;
         }
@@ -89,6 +99,10 @@ public:
     void onTextChanged(std::string_view typed) override { typed_ = typed; }
 
     void onText(ToolHost& host, std::string_view line) override {
+        if (asks()) {
+            answer(host, line);
+            return;
+        }
         typed_.clear();
         if (line.find_first_not_of(' ') == std::string_view::npos) {
             complete(host);
@@ -108,6 +122,16 @@ public:
     /// Enter accepts the offered height and angle, then ends the text.
     void finish(ToolHost& host) override {
         switch (stage_) {
+            case Stage::Tag:
+                if (typed_.empty()) {
+                    Tool::finish(host);
+                    break;
+                }
+                [[fallthrough]];
+            case Stage::Question:
+            case Stage::Default:
+                answer(host, std::string{typed_});
+                break;
             case Stage::Position:
                 Tool::finish(host);
                 break;
@@ -134,7 +158,9 @@ public:
         const geo::Vec2& target
     ) const override {
         ToolPreview out;
-        if (stage_ == Stage::Height || stage_ == Stage::Rotation) {
+        if (asks()) {
+            out.labels.push_back(PreviewLabel{target, 18.0, -24.0, typed_ + "|", true});
+        } else if (stage_ == Stage::Height || stage_ == Stage::Rotation) {
             addGuide(out, text_.position, target);
             if (stage_ == Stage::Height) {
                 out.labels.push_back(PreviewLabel{
@@ -151,16 +177,62 @@ public:
     }
 
 private:
-    enum class Stage { Position, Height, Rotation, Typing };
+    enum class Stage { Tag, Question, Default, Position, Height, Rotation, Typing };
 
-    [[nodiscard]] const char* name() const noexcept { return multiline_ ? "WTEKST" : "TEKST"; }
+    /// One of the questions DEFATR begins with.
+    [[nodiscard]] bool asks() const noexcept {
+        return stage_ == Stage::Tag || stage_ == Stage::Question || stage_ == Stage::Default;
+    }
+
+    void ask(ToolHost& host, Stage stage) {
+        stage_ = stage;
+        if (stage == Stage::Tag) {
+            host.prompt("DEFATR Podaj nazwę atrybutu (bez spacji, np. NUMER):");
+        } else if (stage == Stage::Question) {
+            host.prompt(std::format("DEFATR Podaj pytanie zadawane przy wstawianiu <{}>:", text_.content));
+        } else {
+            host.prompt("DEFATR Podaj wartość domyślną <brak>:");
+        }
+    }
+
+    void answer(ToolHost& host, std::string_view line) {
+        typed_.clear();
+        const auto start = line.find_first_not_of(' ');
+        const std::string typed{
+            start == std::string_view::npos ? std::string_view{}
+                                            : line.substr(start, line.find_last_not_of(' ') - start + 1)
+        };
+        if (stage_ == Stage::Tag) {
+            if (typed.empty()) {
+                Tool::finish(host);
+            } else if (!core::model::isValidAttributeTag(typed)) {
+                host.prompt("DEFATR Nazwa atrybutu nie może mieć spacji.");
+                ask(host, Stage::Tag);
+            } else {
+                text_.content = typed;
+                ask(host, Stage::Question);
+            }
+        } else if (stage_ == Stage::Question) {
+            text_.attribute->prompt = typed;
+            ask(host, Stage::Default);
+        } else {
+            text_.attribute->defaultValue = typed;
+            stage_ = Stage::Position;
+            askPosition(host);
+        }
+    }
+
+    [[nodiscard]] const char* name() const noexcept {
+        return text_.attribute ? "DEFATR" : multiline_ ? "WTEKST" : "TEKST";
+    }
 
     void askPosition(ToolHost& host) {
         const char* side = text_.alignH == geo::TextAlignH::Left ? "lewo"
             : text_.alignH == geo::TextAlignH::Center            ? "środek"
                                                                  : "prawo";
         host.prompt(std::format(
-            "{} (wyrównanie: {}) Określ punkt wstawienia lub [Lewo (L)/Środek (S)/Prawo (P)]:", name(), side
+            "{} (wyrównanie: {}{}) Określ punkt wstawienia lub [Lewo (L)/Środek (S)/Prawo (P){}]:", name(), side,
+            text_.attribute && text_.attribute->hidden ? ", ukryty" : "", text_.attribute ? "/Ukryty (U)" : ""
         ));
     }
 
@@ -180,12 +252,18 @@ private:
             startTyping(host);
         } else {
             stage_ = Stage::Rotation;
-            host.prompt("TEKST Określ kąt obrotu <0>:");
+            host.prompt(std::format("{} Określ kąt obrotu <0>:", name()));
         }
     }
 
     void setRotation(ToolHost& host, geo::Angle rotation) {
         text_.rotation = rotation.normalizedTwoPi();
+        if (text_.attribute) {
+            add(host, text_);
+            host.prompt(std::format("DEFATR Dodano atrybut {}. Utwórz z niego blok poleceniem BLOK.", text_.content));
+            markFinished();
+            return;
+        }
         startTyping(host);
     }
 
@@ -206,6 +284,7 @@ private:
         markFinished();
     }
 
+    ToolKind kind_;
     bool multiline_;
     Stage stage_{Stage::Position};
     geo::Text text_{};
@@ -215,7 +294,7 @@ private:
 } // namespace
 
 std::unique_ptr<Tool> makeTextTool(ToolKind kind) {
-    return std::make_unique<TextTool>(kind == ToolKind::TextMultiline);
+    return std::make_unique<TextTool>(kind);
 }
 
 } // namespace microcad::tools::detail

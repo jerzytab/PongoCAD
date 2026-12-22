@@ -117,6 +117,7 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeClipboardTool(kind);
         case ToolKind::TextSingle:
         case ToolKind::TextMultiline:
+        case ToolKind::DefineAttribute:
             return detail::makeTextTool(kind);
         case ToolKind::Hatch:
             return detail::makeHatchTool();

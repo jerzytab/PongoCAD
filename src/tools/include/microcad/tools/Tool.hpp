@@ -31,6 +31,7 @@ enum class ToolKind {
     Spline,
     TextSingle,
     TextMultiline,
+    DefineAttribute, ///< DEFATR: a text that inserts of the block replace
     Hatch,
     MakeBlock,      ///< BLOK: the selection becomes a block
     InsertBlock,    ///< WSTAW

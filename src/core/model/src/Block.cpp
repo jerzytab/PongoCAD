@@ -192,6 +192,19 @@ void takeLook(Entity& part, const Entity& insert) {
     }
 }
 
+/// What stands in an insert for the text that defines an attribute; nullopt
+/// when nothing is to be seen.
+std::optional<geo::Text> shownAttribute(const Insert& insert, const geo::Text& definition) {
+    const auto& value = attributeValue(insert, definition);
+    if (definition.attribute->hidden || value.find_first_not_of(' ') == std::string::npos) {
+        return std::nullopt;
+    }
+    auto out = definition;
+    out.attribute.reset();
+    out.content = value;
+    return out;
+}
+
 template <typename Visit>
 void eachPart(const Insert& insert, Visit visit) {
     Entity whole;
@@ -205,6 +218,34 @@ void eachPart(const Insert& insert, Visit visit) {
 
 bool isValidBlockName(std::string_view name) noexcept {
     return !name.empty() && name.find_first_of("<>/\\\":;?*|,=`") == std::string_view::npos;
+}
+
+bool isValidAttributeTag(std::string_view tag) noexcept {
+    return !tag.empty() && std::ranges::none_of(tag, [](char c) { return static_cast<unsigned char>(c) <= ' '; });
+}
+
+std::vector<const geometry::Text*> attributesOf(const BlockDefinition& block) {
+    std::vector<const geo::Text*> out;
+    for (const auto& entity : block.entities) {
+        if (const auto* text = std::get_if<geo::Text>(&entity.geometry); text != nullptr && text->attribute) {
+            out.push_back(text);
+        }
+    }
+    return out;
+}
+
+const std::string& attributeValue(const Insert& insert, const geometry::Text& definition) noexcept {
+    const auto it = std::ranges::find_if(insert.attributes, [&](const auto& a) { return sameName(a.tag, definition.content); });
+    return it != insert.attributes.end() ? it->value : definition.attribute->defaultValue;
+}
+
+void setAttributeValue(Insert& insert, std::string_view tag, std::string value) {
+    const auto it = std::ranges::find_if(insert.attributes, [&](const auto& a) { return sameName(a.tag, tag); });
+    if (it != insert.attributes.end()) {
+        it->value = std::move(value);
+    } else {
+        insert.attributes.push_back(AttributeValue{std::string{tag}, std::move(value)});
+    }
 }
 
 BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Entity> entities) {
@@ -249,6 +290,13 @@ std::vector<Entity> partsOf(const Entity& entity) {
         out.push_back(std::move(copy));
     };
     const auto addPart = [&](const Entity& part) {
+        const auto* text = std::get_if<geo::Text>(&part.geometry);
+        if (text != nullptr && text->attribute) {
+            if (const auto shown = shownAttribute(*insert, *text)) {
+                add(part, *shown);
+            }
+            return;
+        }
         const auto* dimension = std::get_if<geo::Dimension>(&part.geometry);
         if (dimension != nullptr && scaled) {
             for (const auto& piece : pictureOf(*dimension)) {
@@ -267,6 +315,28 @@ std::vector<Entity> partsOf(const Entity& entity) {
         } else {
             addPart(part);
         }
+    }
+    return out;
+}
+
+std::vector<Entity> attributeTextsOf(const Entity& entity) {
+    std::vector<Entity> out;
+    const auto* insert = std::get_if<Insert>(&entity.geometry);
+    if (insert == nullptr || !insert->block) {
+        return out;
+    }
+    for (const auto& part : insert->block->entities) {
+        const auto* definition = std::get_if<geo::Text>(&part.geometry);
+        if (definition == nullptr || !definition->attribute) {
+            continue;
+        }
+        auto text = *definition;
+        text.content = attributeValue(*insert, *definition);
+        auto copy = part;
+        copy.geometry = *placed(text, *insert); // texts take any scale
+        copy.space = entity.space;
+        takeLook(copy, entity);
+        out.push_back(std::move(copy));
     }
     return out;
 }
@@ -293,6 +363,14 @@ std::vector<Entity> explodeEntity(const Entity& entity) {
         return false;
     };
     for (const auto& part : insert->block->entities) {
+        if (const auto* text = std::get_if<geo::Text>(&part.geometry); text != nullptr && text->attribute) {
+            if (const auto shown = shownAttribute(*insert, *text)) {
+                auto plain = part;
+                plain.geometry = *shown;
+                add(plain);
+            }
+            continue;
+        }
         if (!add(part)) {
             for (const auto& piece : partsOf(part)) {
                 add(piece);

@@ -113,13 +113,15 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
             } else if constexpr (std::is_same_v<T, core::model::Insert>) {
                 return lhs.blockName() == rhs.blockName()
                     && samePoint(lhs.position, rhs.position, eps) && isClose(lhs.scaleX, rhs.scaleX, eps)
-                    && isClose(lhs.scaleY, rhs.scaleY, eps) && isClose(lhs.rotation.radians(), rhs.rotation.radians(), eps);
+                    && isClose(lhs.scaleY, rhs.scaleY, eps) && isClose(lhs.rotation.radians(), rhs.rotation.radians(), eps)
+                    && lhs.attributes == rhs.attributes;
             } else if constexpr (std::is_same_v<T, core::geometry::Text>) {
                 return samePoint(lhs.position, rhs.position, eps) && isClose(lhs.height, rhs.height, eps)
                     && isClose(lhs.rotation.radians(), rhs.rotation.radians(), eps) && lhs.content == rhs.content
                     && lhs.alignH == rhs.alignH && lhs.alignV == rhs.alignV && lhs.style == rhs.style
                     && isClose(lhs.shownWidthFactor(), rhs.shownWidthFactor(), eps)
-                    && isClose(lhs.shownOblique().radians(), rhs.shownOblique().radians(), eps);
+                    && isClose(lhs.shownOblique().radians(), rhs.shownOblique().radians(), eps)
+                    && lhs.attribute == rhs.attribute;
             } else {
                 if (lhs.closed != rhs.closed || lhs.vertices.size() != rhs.vertices.size()) {
                     return false;
@@ -402,6 +404,32 @@ inline Document makeSampleDrawing() {
     doc.addEntity(core::model::Insert{doc.findBlock("PARA"), {-50.0, 20.0}, 2.0, -1.5, Angle::fromDegrees(30.0)}, axes);
     doc.addEntity(core::model::Insert{everything, {0.0, 0.0}, 1.0, 1.0, {}}, axes, ColorRgb{255, 0, 0});
 
+    // Attributes: shown, hidden, empty; in the model, in a block and on a sheet.
+    Text number{Vec2{0.0, 1.0}, 2.5, Angle::fromDegrees(10.0), "NUMER", TextAlignH::Center, TextAlignV::Middle};
+    number.attribute = AttributeDefinition{"Numer pomieszczenia, 100%%:", " domyślny ", false};
+    Text price{Vec2{3.0, -4.0}, 1.5, Angle{}, "CENA_zł"};
+    price.style = textStyles.styles[1];
+    price.attribute = AttributeDefinition{"", "", true};
+    std::vector<Entity> labelled(3);
+    labelled[0].geometry = Circle{Vec2{0.0, 0.0}, 5.0};
+    labelled[1].geometry = number;
+    labelled[2].geometry = price;
+    labelled[2].color = ColorRgb{255, 0, 0};
+    for (auto& e : labelled) {
+        e.layerId = axes;
+    }
+    const auto label = core::model::makeBlock("Metka", {1.0, 0.0}, labelled);
+    REQUIRE(doc.defineBlock(label));
+    const auto labelAt = [&](Vec2 at, const char* first, const char* second) {
+        return core::model::Insert{label, at, 2.0, -2.0, Angle::fromDegrees(90.0), {{"NUMER", first}, {"CENA_zł", second}}};
+    };
+    doc.addEntity(labelAt({70.0, 70.0}, "1.12 Kuchnia Ø5 %%", "15,50"), axes, ColorRgb{0, 0, 255});
+    doc.addEntity(LineSegment{Vec2{0.0, 70.0}, Vec2{1.0, 70.0}}, axes, std::nullopt, center, {}, 0.5);
+    Entity inside;
+    inside.geometry = labelAt({0.0, 0.0}, "", "x");
+    inside.layerId = axes;
+    REQUIRE(doc.defineBlock(core::model::makeBlock("Dwie metki", {}, {inside, line})));
+
     doc.setActiveLayerId(axes);
     doc.setActiveColor(ColorRgb{12, 34, 56});
     auto plan = doc.makeLayout();
@@ -418,8 +446,10 @@ inline Document makeSampleDrawing() {
     doc.setCurrentSpace(details.id);
     doc.addEntity(core::model::SheetView{Vec2{100.0, 150.0}, 180.0, 200.0, Vec2{50.0, 25.0}, 0.02}, axes);
     doc.addEntity(Text{Vec2{20.0, 20.0}, 5.0, Angle{}, "Szczegół A"});
+    doc.addEntity(labelAt({30.0, 40.0}, "na arkuszu", ""), axes);
     doc.setCurrentSpace(plan.id);
     doc.addEntity(LineSegment{Vec2{10.0, 10.0}, Vec2{410.0, 10.0}});
+    doc.addEntity(labelAt({35.0, 45.0}, "na pierwszym", "2"), axes);
     doc.addEntity(core::model::SheetView{Vec2{120.0, 150.0}, 200.0, 250.0, Vec2{-7.5, 3.0}, 2.0});
     doc.addEntity(core::model::SheetView{Vec2{320.0, 150.0}, 100.0, 90.0, Vec2{0.0, 40.0}, 1.0 / 3.0});
     doc.setCurrentSpace(core::model::SpaceId::model());

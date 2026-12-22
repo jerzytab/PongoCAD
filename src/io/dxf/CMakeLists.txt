@@ -48,6 +48,7 @@ target_include_directories(microcad_libdxfrw SYSTEM PUBLIC ${libdxfrw_SOURCE_DIR
 add_library(microcad_io_dxf STATIC
     src/AciColors.cpp
     src/DxfAdapter.cpp
+    src/DxfAttributes.cpp
     src/DxfText.cpp
 )
 add_library(MicroCAD::io_dxf ALIAS microcad_io_dxf)

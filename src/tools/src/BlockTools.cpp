@@ -101,7 +101,11 @@ public:
         host.execute(std::move(change));
         host.settings().insertBlock = name_;
         host.clearSelection();
-        host.prompt(std::format("BLOK Utworzono blok \"{}\" (obiektów: {}). WSTAW wstawia go ponownie.", name_, count));
+        const bool labelled = !model::attributesOf(*block).empty();
+        host.prompt(std::format(
+            "BLOK Utworzono blok \"{}\" (obiektów: {}). WSTAW wstawia go ponownie.{}", name_, count,
+            labelled ? " Wartości atrybutów zmienisz w panelu Właściwości." : ""
+        ));
         markFinished();
     }
 
@@ -144,7 +148,7 @@ private:
 class InsertBlockTool final : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::InsertBlock; }
-    [[nodiscard]] bool wantsText() const noexcept override { return stage_ == Stage::Name; }
+    [[nodiscard]] bool wantsText() const noexcept override { return stage_ == Stage::Name || stage_ == Stage::Value; }
     [[nodiscard]] bool acquiresPoints() const noexcept override { return stage_ == Stage::Point; }
 
     void start(ToolHost& host) override {
@@ -188,7 +192,13 @@ public:
         return true;
     }
 
+    void onTextChanged(std::string_view typed) override { typed_ = typed; }
+
     void onText(ToolHost& host, std::string_view line) override {
+        if (stage_ == Stage::Value) {
+            answerValue(host, line);
+            return;
+        }
         const auto name = trimmed(line);
         if (name.empty()) {
             finish(host);
@@ -205,13 +215,20 @@ public:
         if (stage_ != Stage::Point) {
             return;
         }
-        if (auto insert = insertAt(host.document(), point)) {
-            host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(*insert), "WSTAW"));
+        insert_ = insertAt(host.document(), point);
+        if (insert_) {
+            value_ = 0;
+            askValue(host);
+        } else {
+            markFinished();
         }
-        markFinished();
     }
 
     void finish(ToolHost& host) override {
+        if (stage_ == Stage::Value) {
+            answerValue(host, std::string{typed_});
+            return;
+        }
         const bool known = host.document().findBlock(host.settings().insertBlock) != nullptr;
         if (stage_ != Stage::Point && known) {
             ask(host, Stage::Point); // keep the offered value
@@ -231,11 +248,48 @@ public:
                 out.shapes.push_back(PreviewShape{std::move(*insert), PreviewStyle::Rubber});
             }
         }
+        if (stage_ == Stage::Value) {
+            auto insert = *insert_;
+            giveValue(insert, typed_);
+            out.labels.push_back(PreviewLabel{target, 18.0, -24.0, typed_ + "|", true});
+            out.shapes.push_back(PreviewShape{std::move(insert), PreviewStyle::Rubber});
+        }
         return out;
     }
 
 private:
-    enum class Stage { Name, Point, Scale, Rotation };
+    enum class Stage { Name, Point, Scale, Rotation, Value };
+
+    /// Asks for the next value, or adds the insert after the last one.
+    void askValue(ToolHost& host) {
+        const auto definitions = model::attributesOf(*insert_->block);
+        if (value_ < definitions.size()) {
+            stage_ = Stage::Value;
+            const auto& definition = *definitions[value_];
+            const auto& offered = definition.attribute->defaultValue;
+            host.prompt(std::format(
+                "WSTAW {} <{}>:", definition.attribute->prompt.empty() ? definition.content : definition.attribute->prompt,
+                offered.empty() ? "brak" : offered
+            ));
+            return;
+        }
+        host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(*insert_), "WSTAW"));
+        markFinished();
+    }
+
+    /// The insert with a value for the attribute asked about; empty: the default.
+    void giveValue(model::Insert& insert, std::string_view typed) const {
+        const auto& definition = *model::attributesOf(*insert.block)[value_];
+        auto value = trimmed(typed);
+        model::setAttributeValue(insert, definition.content, value.empty() ? definition.attribute->defaultValue : value);
+    }
+
+    void answerValue(ToolHost& host, std::string_view typed) {
+        giveValue(*insert_, typed);
+        typed_.clear();
+        ++value_;
+        askValue(host);
+    }
 
     void ask(ToolHost& host, Stage stage) {
         stage_ = stage;
@@ -261,6 +315,8 @@ private:
             case Stage::Rotation:
                 host.prompt(std::format("WSTAW Określ kąt obrotu <{}>:", chosen_.insertRotation));
                 break;
+            case Stage::Value:
+                break; // see askValue()
         }
     }
 
@@ -271,12 +327,15 @@ private:
         }
         return model::Insert{
             std::move(block), point, chosen_.insertScaleX, chosen_.insertScaleY,
-            geo::Angle::fromDegrees(chosen_.insertRotation).normalizedTwoPi()
+            geo::Angle::fromDegrees(chosen_.insertRotation).normalizedTwoPi(), {}
         };
     }
 
     Stage stage_{Stage::Point};
     ToolSettings chosen_; ///< as of the last question, for the preview
+    std::optional<model::Insert> insert_; ///< placed, waiting for its values
+    std::size_t value_{0};                ///< the attribute asked about
+    std::string typed_;
 };
 
 } // namespace

@@ -975,6 +975,7 @@ void MainWindow::registerCommandHandlers() {
     on("SPLAJN", tool(ActiveDrawTool::Spline));
     on("TEKST", tool(ActiveDrawTool::TextSingle));
     on("WTEKST", tool(ActiveDrawTool::TextMultiline));
+    on("DEFATR", tool(ActiveDrawTool::DefineAttribute));
     on("KRESKOWANIE", [this] { startHatching(); });
     on("BLOK", tool(ActiveDrawTool::MakeBlock));
     on("WSTAW", [this] { startInsertingBlock(); });

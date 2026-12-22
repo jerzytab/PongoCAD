@@ -1087,7 +1087,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(blokSub, QStringLiteral("&Edytuj zawartość"), QStringLiteral("EDYTORBLOKU"), CadIconId::BlockEditor);
     addMenuItem(blokSub, QStringLiteral("&Zarządzaj blokami..."), QStringLiteral("BLOKI"), CadIconId::DrawInsertBlock);
     addMenuItem(blokSub, QStringLiteral("&Baza"), QStringLiteral("BAZA"));
-    addMenuItem(blokSub, QStringLiteral("&Definiuj atrybuty..."), QStringLiteral("DEFATR"));
+    addMenuItem(blokSub, QStringLiteral("&Definiuj atrybut"), QStringLiteral("DEFATR"));
 
     menuRysuj->addSeparator();
     addMenuItem(menuRysuj, QStringLiteral("&Tabela..."), QStringLiteral("TABELA"), CadIconId::DrawTable);

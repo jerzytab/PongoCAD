@@ -6,10 +6,19 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace microcad::core::model {
 
 struct BlockDefinition;
+
+/// The value an insert gives to an attribute of its block.
+struct AttributeValue {
+    std::string tag;
+    std::string value;
+
+    [[nodiscard]] bool operator==(const AttributeValue& other) const = default;
+};
 
 /// A block placed in the drawing: its base point lies at `position`. The
 /// definition is shared and never changes; a redefined block is a new one,
@@ -20,6 +29,7 @@ struct Insert {
     double scaleX{1.0}; ///< negative: mirrored; never zero
     double scaleY{1.0};
     geometry::Angle rotation{}; ///< applied after the scale
+    std::vector<AttributeValue> attributes{}; ///< a tag without a value shows its default
 
     [[nodiscard]] const std::string& blockName() const noexcept;
 

@@ -312,7 +312,9 @@ QWidget* PropertiesPanel::makeEditor(
         case tools::PropertyKind::Content: {
             auto* edit = new QLineEdit{parent};
             edit->setObjectName(name);
-            edit->setToolTip(QStringLiteral("Nowy wiersz: \\P"));
+            if (row.key == "content") {
+                edit->setToolTip(QStringLiteral("Nowy wiersz: \\P"));
+            }
             if (row.value) {
                 edit->setText(QString::fromStdString(std::get<std::string>(*row.value)));
             } else {

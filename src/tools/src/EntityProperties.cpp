@@ -2,6 +2,7 @@
 #include <microcad/tools/QuickSelect.hpp>
 
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Block.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -378,6 +379,32 @@ std::optional<std::vector<model::Entity>> editGeometry(
     return after;
 }
 
+constexpr std::string_view kAttributeKey = "attribute:"; ///< followed by the tag
+
+/// The attribute rows of a definition, by key; nullptr for other keys.
+std::string geo::AttributeDefinition::* definitionField(std::string_view key) noexcept {
+    return key == "attribute_prompt"    ? &geo::AttributeDefinition::prompt
+        : key == "attribute_default" ? &geo::AttributeDefinition::defaultValue
+                                      : nullptr;
+}
+
+bool isDefinition(const model::Entity& entity) {
+    const auto* text = std::get_if<geo::Text>(&entity.geometry);
+    return text != nullptr && text->attribute.has_value();
+}
+
+/// The value `entity`, an insert, shows for `tag`; nullptr if its block has
+/// no such attribute.
+const std::string* valueOf(const model::Entity& entity, std::string_view tag) {
+    const auto& insert = std::get<model::Insert>(entity.geometry);
+    for (const auto* definition : model::attributesOf(*insert.block)) {
+        if (definition->content == tag) {
+            return &model::attributeValue(insert, *definition);
+        }
+    }
+    return nullptr;
+}
+
 /// Copies of the entities with `change` applied to each.
 std::vector<model::Entity> withEach(
     std::span<const model::Entity* const> entities,
@@ -403,7 +430,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Polyline&) { return std::string_view{"Polilinia"}; },
             [](const geo::Point&) { return std::string_view{"Punkt"}; },
             [](const geo::Ellipse& e) { return std::string_view{e.isFull() ? "Elipsa" : "Łuk eliptyczny"}; },
-            [](const geo::Text&) { return std::string_view{"Tekst"}; },
+            [](const geo::Text& t) { return std::string_view{t.attribute ? "Atrybut bloku" : "Tekst"}; },
             [](const geo::Dimension& d) { return dimensionName(d.kind); },
             [](const geo::Hatch&) { return std::string_view{"Kreskowanie"}; },
             [](const geo::Spline&) { return std::string_view{"Splajn"}; },
@@ -515,10 +542,53 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     row.value = *name;
                 }
                 sheet.rows.push_back(std::move(row));
+                // The attributes all of them have.
+                for (const auto* definition : model::attributesOf(*std::get<model::Insert>(entities.front()->geometry).block)) {
+                    const auto& tag = definition->content;
+                    const auto rowKey = std::string{kAttributeKey} + tag;
+                    if (std::ranges::contains(sheet.rows, rowKey, &PropertyRow::key)
+                        || std::ranges::any_of(entities, [&](const auto* e) { return valueOf(*e, tag) == nullptr; })) {
+                        continue;
+                    }
+                    PropertyRow value{rowKey, "Atrybuty", tag, PropertyKind::Content, std::nullopt, false};
+                    if (const auto text = common<std::string>(
+                            entities, [&](const model::Entity& e) { return *valueOf(e, tag); }, std::equal_to<>{}
+                        )) {
+                        value.value = *text;
+                    }
+                    sheet.rows.push_back(std::move(value));
+                }
                 appendGeometryRows(sheet, entities, insertProperties());
             },
             [&](const geo::Text&) {
-                sheet.rows.push_back(contentRow("Tekst", "Zawartość"));
+                if (std::ranges::all_of(entities, [](const auto* e) { return isDefinition(*e); })) {
+                    sheet.title = count == 1 ? "Atrybut bloku" : std::format("Atrybut bloku ({})", count);
+                    sheet.rows.push_back(contentRow("Atrybut", "Nazwa"));
+                    const auto field = [&](const char* key, const char* label) {
+                        PropertyRow row{key, "Atrybut", label, PropertyKind::Content, std::nullopt, false};
+                        const auto member = definitionField(key);
+                        if (const auto text = common<std::string>(
+                                entities,
+                                [&](const model::Entity& e) { return (*std::get<geo::Text>(e.geometry).attribute).*member; },
+                                std::equal_to<>{}
+                            )) {
+                            row.value = *text;
+                        }
+                        sheet.rows.push_back(std::move(row));
+                    };
+                    field("attribute_prompt", "Pytanie");
+                    field("attribute_default", "Domyślna wartość");
+                    PropertyRow hidden{"attribute_hidden", "Atrybut", "Ukryty", PropertyKind::Flag, std::nullopt, false};
+                    if (const auto flag = common<bool>(
+                            entities, [](const model::Entity& e) { return std::get<geo::Text>(e.geometry).attribute->hidden; },
+                            std::equal_to<>{}
+                        )) {
+                        hidden.value = *flag;
+                    }
+                    sheet.rows.push_back(std::move(hidden));
+                } else {
+                    sheet.rows.push_back(contentRow("Tekst", "Zawartość"));
+                }
                 PropertyRow styleRow{"text_style", "Tekst", "Styl", PropertyKind::TextStyle, std::nullopt, false};
                 if (const auto name = common<std::string>(
                         entities, [](const model::Entity& e) { return std::get<geo::Text>(e.geometry).style.name; },
@@ -669,11 +739,42 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                 return nullptr;
             }
             const auto content = replaceAll(*typed, "\\P", "\n");
+            if (std::ranges::any_of(entities, [](const auto* e) { return isDefinition(*e); })
+                && !model::isValidAttributeTag(content)) {
+                return nullptr;
+            }
             after = withEach(entities, [&](model::Entity& e) {
                 if (auto* d = std::get_if<geo::Dimension>(&e.geometry)) {
                     d->text = blank || content == "<>" ? std::string{} : content; // the measured value again
                 } else {
                     std::get<geo::Text>(e.geometry).content = content;
+                }
+            });
+        } else if (key.starts_with(kAttributeKey)) {
+            const auto tag = key.substr(kAttributeKey.size());
+            const auto* typed = std::get_if<std::string>(&value);
+            if (typed == nullptr || !std::holds_alternative<model::Insert>(entities.front()->geometry)
+                || std::ranges::any_of(entities, [&](const auto* e) { return valueOf(*e, tag) == nullptr; })) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) {
+                if (*valueOf(e, tag) != *typed) {
+                    model::setAttributeValue(std::get<model::Insert>(e.geometry), tag, *typed);
+                }
+            });
+        } else if (const auto field = definitionField(key); field != nullptr || key == "attribute_hidden") {
+            const auto* typed = std::get_if<std::string>(&value);
+            const auto* flag = std::get_if<bool>(&value);
+            if ((field != nullptr ? typed == nullptr : flag == nullptr)
+                || !std::ranges::all_of(entities, [](const auto* e) { return isDefinition(*e); })) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) {
+                auto& attribute = *std::get<geo::Text>(e.geometry).attribute;
+                if (field != nullptr) {
+                    attribute.*field = *typed;
+                } else {
+                    attribute.hidden = *flag;
                 }
             });
         } else if (key == "view_scale") {
@@ -775,6 +876,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                         return geo::areClose(g.position, h.position, 1e-12) && geo::isClose(g.height, h.height, 1e-12)
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12) && g.content == h.content
                             && g.style.name == h.style.name
+                            && g.attribute == h.attribute
                             && geo::isClose(g.shownWidthFactor(), h.shownWidthFactor(), 1e-12)
                             && geo::isClose(g.shownOblique().radians(), h.shownOblique().radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Hatch>) {
@@ -790,6 +892,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     } else if constexpr (std::is_same_v<G, model::Insert>) {
                         return geo::areClose(g.position, h.position, 1e-12) && geo::isClose(g.scaleX, h.scaleX, 1e-12)
                             && geo::isClose(g.scaleY, h.scaleY, 1e-12)
+                            && g.attributes == h.attributes
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Dimension>) {
                         return g.text == h.text && g.style == h.style;

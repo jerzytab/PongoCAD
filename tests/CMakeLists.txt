@@ -28,6 +28,7 @@ add_executable(microcad_tests
     tools/test_annotation_tools.cpp
     tools/test_dimension_tools.cpp
     tools/test_block_tools.cpp
+    tools/test_attributes.cpp
     tools/test_change_tools.cpp
     tools/test_layout_tools.cpp
     tools/test_hatch_tool.cpp

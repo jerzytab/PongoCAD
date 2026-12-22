@@ -9,6 +9,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
+#include <random>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -348,7 +349,8 @@ std::string blocksDxf(std::string_view blocks, std::string_view entities) {
 }
 
 dxf::ImportResult readText(const std::string& text) {
-    const auto path = tempPath(u8"blocks.dxf");
+    // Tests run at the same time, each in its own process.
+    const auto path = tempPath(u8"blocks_") += std::to_string(std::random_device{}()) + ".dxf";
     {
         std::ofstream file{path, std::ios::binary};
         file << text;
@@ -398,7 +400,7 @@ TEST_CASE("DXF insert arrays, mirrored planes and attributes", "[io][dxf][block]
     CHECK(samePoint(line.end, {8.0, 4.0}, 1e-9));
 
     CHECK(result.report.importedEntities == 7);
-    CHECK(result.report.skippedByType.at("ATTRIB (atrybuty bloków)") == 1);
+    CHECK(result.report.skippedByType.at("ATTRIB (bez definicji w bloku)") == 1);
 }
 
 TEST_CASE("DXF inserts without a usable block are reported", "[io][dxf][block]") {
@@ -519,4 +521,153 @@ TEST_CASE("DXF layouts written by other programs", "[io][dxf][layout]") {
     CHECK(samePoint(view.viewCenter, {110.0, 50.0}, 1e-9));
     CHECK(isClose(view.scale, 4 * 25.4 / 200.0));
     CHECK_FALSE(imported->report.skippedByType.empty()); // the 3D view
+}
+
+namespace {
+
+/// As AutoCAD writes it: in a definition group 73 is the length of the field
+/// and 74 the vertical alignment.
+constexpr std::string_view kLabel =
+    "0 BLOCK\n8 0\n2 METKA\n70 2\n10 0.0\n20 0.0\n"
+    "0 ATTDEF\n8 0\n100 AcDbText\n10 0.0\n20 0.0\n40 2.5\n1 %%c5\n72 1\n11 4.0\n21 1.0\n"
+    "100 AcDbAttributeDefinition\n3 Podaj otw\\U+00F3r:\n2 OTWOR\n70 8\n73 12\n74 2\n"
+    "0 ATTDEF\n8 0\n10 0.0\n20 -4.0\n40 1.0\n1 PN-EN\n3 \n2 NORMA\n70 2\n"
+    "0 ATTDEF\n8 0\n10 0.0\n20 -8.0\n40 1.0\n1 \n3 Cena\n2 CENA\n70 1\n"
+    "0 ENDBLK\n8 0\n";
+
+std::string contentOf(const std::filesystem::path& path) {
+    std::ifstream in{path, std::ios::binary};
+    return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+}
+
+/// Records of a DXF as "TYPE" and their groups as "code=value".
+std::vector<std::vector<std::string>> recordsOf(const std::string& dxf) {
+    std::istringstream in{dxf};
+    std::vector<std::vector<std::string>> out;
+    const auto trimmed = [](std::string s) {
+        s.erase(0, s.find_first_not_of(' '));
+        s.erase(s.find_last_not_of("\r") + 1);
+        return s;
+    };
+    for (std::string code, value; std::getline(in, code) && std::getline(in, value);) {
+        if (trimmed(code) == "0") {
+            out.push_back({trimmed(value)});
+        } else if (!out.empty()) { // the file may begin with a comment
+            out.back().push_back(trimmed(code) + "=" + trimmed(value));
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("DXF attributes of AutoCAD are read", "[io][dxf][block][attribute]") {
+    const auto result = readText(blocksDxf(
+        kLabel,
+        "0 INSERT\n8 0\n66 1\n2 METKA\n10 10.0\n20 0.0\n"
+        "0 ATTRIB\n8 0\n10 10.0\n20 0.0\n40 2.5\n1 %%c12\n2 OTWOR\n70 0\n100 AcDbXrecord\n1 nie to\n2 ani to\n"
+        "0 ATTRIB\n8 0\n10 10.0\n20 0.0\n40 2.5\n1 15 z\\U+0142\n2 CENA\n70 1\n0 SEQEND\n8 0\n"
+        "0 INSERT\n8 0\n66 1\n2 METKA\n10 20.0\n20 0.0\n70 2\n44 5.0\n"
+        "0 ATTRIB\n8 0\n10 10.0\n20 0.0\n40 2.5\n1 A\n2 otwor\n70 0\n0 SEQEND\n8 0\n"
+        "0 TEXT\n8 0\n10 0.0\n20 0.0\n40 2.5\n1 zwykly\n"
+    ));
+    using microcad::core::geometry::Text;
+    using microcad::core::model::Insert;
+    const auto& doc = result.document;
+    CHECK(result.report.skippedEntities == 0);
+    REQUIRE(doc.entityCount() == 4);
+
+    const auto& contents = doc.findBlock("METKA")->entities;
+    REQUIRE(contents.size() == 3);
+    const auto& hole = std::get<Text>(contents[0].geometry);
+    CHECK(hole.content == "OTWOR");
+    REQUIRE(hole.attribute.has_value());
+    CHECK(hole.attribute->prompt == "Podaj otwór:");
+    CHECK(hole.attribute->defaultValue == "Ø5");
+    CHECK_FALSE(hole.attribute->hidden);
+    CHECK(hole.alignV == microcad::core::geometry::TextAlignV::Middle);
+    CHECK(samePoint(hole.position, {4.0, 1.0}, 1e-9));
+    const auto& norm = std::get<Text>(contents[1].geometry); // constant: an ordinary text
+    CHECK(norm.content == "PN-EN");
+    CHECK_FALSE(norm.attribute.has_value());
+    CHECK(std::get<Text>(contents[2].geometry).attribute->hidden);
+
+    using Values = std::vector<microcad::core::model::AttributeValue>;
+    CHECK(std::get<Insert>(doc.entities()[0].geometry).attributes == Values{{"OTWOR", "Ø12"}, {"CENA", "15 zł"}});
+    CHECK(std::get<Insert>(doc.entities()[1].geometry).attributes == Values{{"otwor", "A"}});
+    CHECK(std::get<Insert>(doc.entities()[2].geometry).attributes == Values{{"otwor", "A"}}); // a whole array
+    CHECK(std::get<Text>(doc.entities()[3].geometry).content == "zwykly");
+}
+
+TEST_CASE("DXF attributes in the code page of an old file", "[io][dxf][block][attribute]") {
+    // "POKÓJ" and "Łazienka" in windows-1250.
+    const std::string file = "  0\r\nSECTION\r\n  2\r\nHEADER\r\n  9\r\n$ACADVER\r\n  1\r\nAC1015\r\n  9\r\n$DWGCODEPAGE\r\n"
+                             "  3\r\nANSI_1250\r\n  0\r\nENDSEC\r\n"
+        + blocksDxf(
+            "0 BLOCK\n8 0\n2 B\n70 2\n10 0.0\n20 0.0\n"
+            "0 ATTDEF\n8 0\n10 0.0\n20 0.0\n40 1.0\n1 \n3 Jaki?\n2 POK\xD3J\n70 0\n0 ENDBLK\n8 0\n",
+            "0 INSERT\n8 0\n66 1\n2 B\n10 0.0\n20 0.0\n"
+            "0 ATTRIB\n8 0\n10 0.0\n20 0.0\n40 1.0\n1 \xA3" "azienka\n2 POK\xD3J\n70 0\n0 SEQEND\n8 0\n"
+        );
+    const auto result = readText(file);
+    REQUIRE(result.document.entityCount() == 1);
+    const auto parts = microcad::core::model::partsOf(result.document.entities()[0]);
+    REQUIRE(parts.size() == 1);
+    CHECK(std::get<microcad::core::geometry::Text>(parts[0].geometry).content == "Łazienka");
+}
+
+TEST_CASE("DXF attributes are written the way AutoCAD wants them", "[io][dxf][block][attribute]") {
+    const auto path = tempPath(u8"attributes.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(makeSampleDrawing(), path).has_value());
+    const auto text = contentOf(path);
+    std::filesystem::remove(path);
+    CHECK(text.find('\x1e') == std::string::npos);
+    CHECK(text.find('\x1f') == std::string::npos);
+
+    const auto records = recordsOf(text);
+    const auto has = [](const std::vector<std::string>& record, std::string_view group) {
+        return std::ranges::contains(record, group);
+    };
+    const auto handleOf = [](const std::vector<std::string>& record) {
+        const auto it = std::ranges::find_if(record, [](const auto& g) { return g.starts_with("5="); });
+        return it != record.end() ? it->substr(2) : std::string{};
+    };
+    std::size_t definitions = 0;
+    std::size_t labelled = 0;
+    std::vector<std::string> handles;
+    for (std::size_t i = 0; i < records.size(); ++i) {
+        const auto& record = records[i];
+        if (record[0] == "ATTDEF" || record[0] == "ATTRIB" || record[0] == "SEQEND") {
+            handles.push_back(handleOf(record));
+            CHECK_FALSE(handles.back().empty());
+        }
+        if (record[0] == "BLOCK" && has(record, "2=Metka")) {
+            CHECK(has(record, "70=2"));
+        } else if (record[0] == "ATTDEF") {
+            ++definitions;
+            CHECK(has(record, "100=AcDbAttributeDefinition"));
+            CHECK(std::ranges::count(record, "100=AcDbText") == 1);
+        } else if (record[0] == "INSERT") {
+            CHECK(has(record, "66=1") == has(record, "2=Metka"));
+            if (!has(record, "2=Metka")) {
+                CHECK(records[i + 1][0] != "ATTRIB");
+                continue;
+            }
+            ++labelled;
+            REQUIRE(records[i + 1][0] == "ATTRIB");
+            REQUIRE(records[i + 2][0] == "ATTRIB");
+            CHECK(records[i + 3][0] == "SEQEND");
+            CHECK(has(records[i + 1], "2=NUMER"));
+            CHECK(has(records[i + 1], "70=0"));
+            CHECK(has(records[i + 1], "74=2")); // middle
+            CHECK(has(records[i + 2], "70=1")); // hidden
+            for (std::size_t k = 1; k <= 3; ++k) {
+                CHECK(has(records[i + k], "330=" + handleOf(record)));
+            }
+        }
+    }
+    CHECK(definitions == 2);
+    CHECK(labelled == 4); // model, two sheets, inside a block
+    std::ranges::sort(handles);
+    CHECK(std::ranges::adjacent_find(handles) == handles.end());
 }

@@ -36,10 +36,24 @@ using BlockPtr = std::shared_ptr<const BlockDefinition>;
 /// Whether `block` has the named one inside, at any depth.
 [[nodiscard]] bool usesBlock(const BlockDefinition& block, std::string_view name) noexcept;
 
+/// Tags are single words. Case does not tell them apart.
+[[nodiscard]] bool isValidAttributeTag(std::string_view tag) noexcept;
+
+/// The attributes defined in the block itself, in draw order.
+[[nodiscard]] std::vector<const geometry::Text*> attributesOf(const BlockDefinition& block);
+
+/// What `insert` shows in place of `definition`, one of attributesOf().
+[[nodiscard]] const std::string& attributeValue(const Insert& insert, const geometry::Text& definition) noexcept;
+void setAttributeValue(Insert& insert, std::string_view tag, std::string value);
+
 /// Everything an insert draws, in drawing coordinates and with the layer and
 /// colour taken from the insert where the contents ask for it. No inserts are
 /// left; each part has the id of the insert. Empty for other objects.
 [[nodiscard]] std::vector<Entity> partsOf(const Entity& insert);
+
+/// The texts of attributesOf() where `insert` puts them, with their values as
+/// contents; hidden and empty ones too. For files.
+[[nodiscard]] std::vector<Entity> attributeTextsOf(const Entity& insert);
 
 /// ROZBIJ: what an object falls into, or nothing. An insert gives the objects
 /// of its block with their own layers and colours, nested blocks whole.

@@ -1,6 +1,8 @@
 // libdxfrw adapter. This is the only file that includes libdxfrw; the rest of
 // MicroCAD sees IDxfReader / IDxfWriter (see DxfFactory.hpp).
 
+#include "DxfAttributes.hpp"
+
 #include <microcad/io/dxf/AciColors.hpp>
 #include <microcad/io/dxf/DxfFactory.hpp>
 #include <microcad/io/dxf/DxfText.hpp>
@@ -233,7 +235,6 @@ struct RawLayout {
 
 struct RawFile {
     std::vector<RawHatch> hatches; ///< in file order
-    std::size_t attributes{0};     ///< values shown next to inserts
     std::vector<RawViewport> viewports; ///< in file order
     std::vector<RawLayout> layouts;
     std::vector<std::pair<std::string, std::string>> blockRecords; ///< handle, name
@@ -242,7 +243,7 @@ struct RawFile {
 class Collector final : public DRW_Interface {
 public:
     /// `raw`: what libdxfrw does not tell about the file.
-    explicit Collector(RawFile raw) : attributes_{raw.attributes}, rawHatches_{raw.hatches}, raw_{std::move(raw)} {}
+    explicit Collector(RawFile raw) : rawHatches_{raw.hatches}, raw_{std::move(raw)} {}
 
     void addHeader(const DRW_Header* data) override {
         const auto it = data->vars.find("$CLAYER");
@@ -319,9 +320,12 @@ public:
         const int columns = std::max(data.colcount, 1);
         const int rows = std::max(data.rowcount, 1);
         if (columns > kMostCopies / rows) {
+            insertCopies_ = 0;
             skip("INSERT (zbyt duży szyk)");
             return;
         }
+        const auto& target = collecting_ ? blocks_.back().entities : entities_;
+        const std::size_t before = target.size();
         auto& named = namedBlocks_[data.name];
         if (!named) {
             named = model::makeBlock(data.name, {}, {});
@@ -341,6 +345,7 @@ public:
                 add(data, insert);
             }
         }
+        insertCopies_ = target.size() - before;
     }
 
     void addLine(const DRW_Line& data) override {
@@ -412,8 +417,23 @@ public:
     }
 
     void addText(const DRW_Text& data) override {
+        const auto attribute = unpackAttribute(data.text);
+        if (attribute && attribute->kind != PackedAttribute::Kind::Definition) {
+            addAttributeValue(*attribute);
+            return;
+        }
         geo::Text text;
         text.content = plainFromText(data.text);
+        if (attribute) {
+            if (attribute->constant) {
+                text.content = plainFromText(attribute->value); // the same in every insert
+            } else {
+                text.content = plainFromText(attribute->tag);
+                text.attribute = geo::AttributeDefinition{
+                    plainFromText(attribute->prompt), plainFromText(attribute->value), attribute->hidden
+                };
+            }
+        }
         text.style = textStyle(data.style);
         text.height = data.height;
         text.rotation = geo::Angle::fromDegrees(data.angle);
@@ -772,14 +792,10 @@ public:
         for (std::size_t i = 0; i < blocks_.size(); ++i) {
             defineBlock(doc, blocks_[i].name);
         }
-        if (attributes_ > 0) {
-            report_.skippedEntities += attributes_;
-            report_.skippedByType["ATTRIB (atrybuty bloków)"] = attributes_;
-        }
         const auto spaces = defineLayouts(doc);
         for (auto& pending : entities_) {
-            if (const auto* insert = std::get_if<model::Insert>(&pending.geometry);
-                insert != nullptr && !doc.findBlock(insert->blockName())) {
+            if (auto* insert = std::get_if<model::Insert>(&pending.geometry);
+                insert != nullptr && !resolveInsert(doc, *insert)) {
                 skip("INSERT (brak bloku)");
                 continue;
             }
@@ -954,8 +970,8 @@ private:
         it->used = true;
         std::vector<model::Entity> entities;
         for (auto& pending : it->entities) {
-            if (const auto* insert = std::get_if<model::Insert>(&pending.geometry);
-                insert != nullptr && !defineBlock(doc, insert->blockName(), depth + 1)) {
+            if (auto* insert = std::get_if<model::Insert>(&pending.geometry);
+                insert != nullptr && !(defineBlock(doc, insert->blockName(), depth + 1) && resolveInsert(doc, *insert))) {
                 skip("INSERT (brak bloku)");
                 continue;
             }
@@ -1163,6 +1179,38 @@ private:
         add(e, std::move(polyline));
     }
 
+    /// Values follow the INSERT they belong to.
+    void addAttributeValue(const PackedAttribute& attribute) {
+        auto& entities = collecting_ ? blocks_.back().entities : entities_;
+        const std::size_t copies = std::min(insertCopies_, entities.size());
+        for (std::size_t i = entities.size() - copies; i < entities.size(); ++i) {
+            if (auto* insert = std::get_if<model::Insert>(&entities[i].geometry)) {
+                model::setAttributeValue(*insert, plainFromText(attribute.tag), plainFromText(attribute.value));
+            }
+        }
+    }
+
+    /// Reports and drops the values that `block` has no place for.
+    void matchAttributes(model::Insert& insert, const model::BlockDefinition& block) {
+        const auto definitions = model::attributesOf(block);
+        std::erase_if(insert.attributes, [&](const model::AttributeValue& value) {
+            const bool known = std::ranges::any_of(definitions, [&](const auto* d) { return sameName(d->content, value.tag); });
+            if (!known) {
+                skip("ATTRIB (bez definicji w bloku)");
+            }
+            return !known;
+        });
+    }
+
+    /// Looks for the block and drops the values it has no place for.
+    bool resolveInsert(const model::Document& doc, model::Insert& insert) {
+        const auto block = doc.findBlock(insert.blockName());
+        if (block) {
+            matchAttributes(insert, *block);
+        }
+        return block != nullptr;
+    }
+
     void addTextEntity(const DRW_Entity& e, model::EntityGeometry geometry, const char* typeName) {
         const auto& text = std::get<geo::Text>(geometry);
         if (text.height <= 0.0 || text.content.find_first_not_of(" \n") == std::string::npos) {
@@ -1202,8 +1250,8 @@ private:
     std::unordered_map<std::string, model::BlockPtr> namedBlocks_; ///< empty stand-ins
     bool inBlock_{false};
     bool collecting_{false}; ///< the contents of this block are kept
-    std::size_t attributes_{0};
     std::vector<RawHatch> rawHatches_;
+    std::size_t insertCopies_{0}; ///< objects the last INSERT gave
     std::size_t hatchesSeen_{0};
     RawFile raw_;
     std::size_t viewportsSeen_{0};
@@ -1305,7 +1353,7 @@ void readRaw(RawLayout& layout, std::string_view subclass, std::string_view code
 }
 
 /// Pattern lines (as written: turned and scaled) and spline edges of every
-/// HATCH, in file order, and the number of ATTRIBs. libdxfrw skips them.
+/// HATCH, in file order. libdxfrw skips them.
 /// ASCII DXF only.
 RawFile rawFileOf(const std::string& dxf) {
     RawFile file;
@@ -1352,7 +1400,6 @@ RawFile rawFileOf(const std::string& dxf) {
             readRaw(file.layouts.back(), subclass, code, value);
         }
         if (code == "0") {
-            file.attributes += value == "ATTRIB" ? 1U : 0U;
             inHatch = value == "HATCH";
             inPattern = false;
             if (inHatch) {
@@ -1426,8 +1473,9 @@ RawFile prepareFile(const std::filesystem::path& path) {
     if (content.starts_with("AutoCAD Binary DXF")) {
         return {};
     }
-    if (content.find("Embedded Object") != std::string::npos) {
-        const std::string cleaned = withoutEmbeddedObjects(content);
+    auto cleaned = content.find("Embedded Object") != std::string::npos ? withoutEmbeddedObjects(content) : content;
+    cleaned = attributesAsTexts(cleaned);
+    if (cleaned != content) {
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
     }
@@ -1594,7 +1642,8 @@ public:
         for (const auto& block : document_.blocks()) {
             DRW_Block out;
             out.name = block->name;
-            out.flags = block->name.starts_with('*') ? 1 : 0; // anonymous
+            out.flags = (block->name.starts_with('*') ? 1 : 0) // anonymous
+                | (model::attributesOf(*block).empty() ? 0 : 2);
             out.basePoint = coord(block->base);
             writer_.writeBlock(&out);
             for (const auto& entity : block->entities) {
@@ -1855,7 +1904,25 @@ private:
         out.alignH = DRW_Text::HCenter; // group 72 = 1: left to right
     }
 
+    /// A text that textsAsAttributes() turns into an attribute.
+    void writeAttribute(const model::Entity& entity, const geo::Text& text, const PackedAttribute& attribute) {
+        DRW_Text out;
+        setCommon(out, entity);
+        fill(out, text);
+        out.text = packAttribute(attribute);
+        writer_.writeText(&out);
+    }
+
     void write(const model::Entity& entity, const geo::Text& g) {
+        if (g.attribute) {
+            auto shown = g;
+            shown.content = g.attribute->defaultValue; // its width gives the first point
+            writeAttribute(entity, shown, {
+                PackedAttribute::Kind::Definition, textFromPlain(g.content), textFromPlain(g.attribute->prompt),
+                textFromPlain(g.attribute->defaultValue), g.attribute->hidden
+            });
+            return;
+        }
         if (g.content.find('\n') != std::string::npos) {
             DRW_MText out;
             setCommon(out, entity);
@@ -1879,6 +1946,19 @@ private:
         out.zscale = 1.0;
         out.angle = g.rotation.radians();
         writer_.writeInsert(&out);
+        const auto attributes = model::attributesOf(*g.block);
+        if (attributes.empty()) {
+            return;
+        }
+        const auto texts = model::attributeTextsOf(entity);
+        for (std::size_t i = 0; i < texts.size(); ++i) {
+            const auto& text = std::get<geo::Text>(texts[i].geometry);
+            writeAttribute(texts[i], text, {
+                PackedAttribute::Kind::Value, textFromPlain(attributes[i]->content), {},
+                textFromPlain(text.content), text.attribute->hidden
+            });
+        }
+        writeAttribute(entity, {}, {.kind = PackedAttribute::Kind::End});
     }
 
     static std::string dimensionBlock(int index) { return "*D" + std::to_string(index); }
@@ -2155,6 +2235,7 @@ std::string viewportGroups(double viewHeight) {
 /// - adds the fit points of splines;
 /// - adds what a VIEWPORT shows and the objects describing layouts;
 /// - corrects the next free handle ($HANDSEED), which it writes as a constant;
+/// - turns packed texts into block attributes;
 /// - names the subclass of three-point angular dimensions, which it forgets;
 /// - names the font of TrueType text styles the way AutoCAD does;
 /// - puts the handle of the text style in group 340 of dimension styles and
@@ -2300,6 +2381,7 @@ void completeFile(
             }
         }
     }
+    out = textsAsAttributes(out);
     std::ofstream file{path, std::ios::binary | std::ios::trunc};
     file.write(out.data(), static_cast<std::streamsize>(out.size()));
 }

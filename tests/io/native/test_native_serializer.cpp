@@ -64,7 +64,7 @@ TEST_CASE("Native format names its format and schema version", "[io][native]") {
     const auto json = native::serialize(makeSampleDrawing());
 
     CHECK(json.find(R"("format": "microcad-drawing")") != std::string::npos);
-    CHECK(json.find(R"("schema_version": 9)") != std::string::npos);
+    CHECK(json.find(R"("schema_version": 10)") != std::string::npos);
 }
 
 TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
@@ -78,7 +78,7 @@ TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
     }
     SECTION("newer schema version") {
         const auto result = native::deserialize(
-            replaceFirst(valid, R"("schema_version": 9)", R"("schema_version": 99)")
+            replaceFirst(valid, R"("schema_version": 10)", R"("schema_version": 99)")
         );
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().message.find("99") != std::string::npos);
@@ -193,4 +193,16 @@ TEST_CASE("Layouts of a file must be complete", "[io][native][layout]") {
     CHECK_FALSE(native::deserialize(replaceFirst(valid, R"("width": 420)", R"("width": 0)")).has_value());
     // A sheet view cannot lie in the model.
     CHECK_FALSE(native::deserialize(replaceFirst(valid, R"("type": "circle")", R"("type": "sheet_view")")).has_value());
+}
+
+TEST_CASE("Native format: drawings of schema 9 have no attributes", "[io][native][attribute]") {
+    microcad::core::model::Document doc;
+    REQUIRE(doc.defineBlock(microcad::core::model::makeBlock("B", {}, {})));
+    doc.addEntity(microcad::core::model::Insert{doc.findBlock("B"), {}, 1.0, 1.0, {}, {}});
+    const auto bytes = native::serialize(doc);
+    CHECK(bytes.find("attribute") == std::string::npos);
+    const auto old = replaceFirst(bytes, "\"schema_version\": 10", "\"schema_version\": 9");
+    const auto loaded = native::deserialize(old);
+    REQUIRE(loaded.has_value());
+    CHECK(std::get<microcad::core::model::Insert>(loaded->entities()[0].geometry).attributes.empty());
 }

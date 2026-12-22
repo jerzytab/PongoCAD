@@ -20,6 +20,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"ŁUKELIPT", "ELA", "ELA", "ŁUKELIPT (ELA)"},
     {"BLOK", "B", "BLOCK", "BLOK (B)"},
     {"WSTAW", "I", "INSERT", "WSTAW (I)"},
+    {"DEFATR", "ATT", "ATTDEF", "DEFATR (ATT)"},
     {"BLOKI", "BL", "BLOCKS", "BLOKI (BL)"},
     {"EDYTORBLOKU", "BE", "BEDIT", "EDYTORBLOKU (BE)", {"EDYTUJODN"}},
     {"ZAPISZBLOK", "BS", "BSAVE", "ZAPISZBLOK (BS)"},

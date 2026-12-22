@@ -198,7 +198,7 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"scale", g.scale},
                 };
             } else if constexpr (std::is_same_v<T, model::Insert>) {
-                return QJsonObject{
+                QJsonObject object{
                     {"type", "insert"},
                     {"block", qstr(g.blockName())},
                     {"position", point(g.position)},
@@ -206,6 +206,14 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"scale_y", g.scaleY},
                     {"rotation_rad", g.rotation.radians()},
                 };
+                if (!g.attributes.empty()) {
+                    QJsonArray attributes;
+                    for (const auto& a : g.attributes) {
+                        attributes.append(QJsonObject{{"tag", qstr(a.tag)}, {"value", qstr(a.value)}});
+                    }
+                    object.insert(QStringLiteral("attributes"), attributes);
+                }
+                return object;
             } else {
                 static_assert(std::is_same_v<T, geo::Text>);
                 QJsonObject object{
@@ -223,6 +231,13 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 }
                 if (g.oblique) {
                     object.insert(QStringLiteral("oblique_rad"), g.oblique->radians());
+                }
+                if (g.attribute) {
+                    object.insert(QStringLiteral("attribute"), QJsonObject{
+                        {"prompt", qstr(g.attribute->prompt)},
+                        {"default", qstr(g.attribute->defaultValue)},
+                        {"hidden", g.attribute->hidden},
+                    });
                 }
                 return object;
             }
@@ -703,6 +718,18 @@ Result<geo::Text> readText(const QJsonObject& object, const model::Document& doc
         if (!oblique) return std::unexpected{oblique.error()};
         text.oblique = *oblique;
     }
+    // Files older than schema 10 have no attributes.
+    if (const auto attribute = object.value(QLatin1String{"attribute"}); !attribute.isUndefined()) {
+        if (!attribute.isObject() || text.content.empty()) {
+            return fail(QStringLiteral("%1: niepoprawny atrybut bloku").arg(where));
+        }
+        const auto fields = attribute.toObject();
+        text.attribute = geo::AttributeDefinition{
+            fields.value(QLatin1String{"prompt"}).toString().toStdString(),
+            fields.value(QLatin1String{"default"}).toString().toStdString(),
+            fields.value(QLatin1String{"hidden"}).toBool()
+        };
+    }
     return text;
 }
 
@@ -991,7 +1018,15 @@ Result<model::EntityGeometry> readGeometry(
         if (!block) {
             return fail(QStringLiteral("%1: blok \"%2\" nie istnieje").arg(where, name));
         }
-        return model::Insert{std::move(block), *position, *scaleX, *scaleY, geo::Angle::fromRadians(*rotation)};
+        model::Insert insert{std::move(block), *position, *scaleX, *scaleY, geo::Angle::fromRadians(*rotation)};
+        for (const auto& item : object.value(QStringLiteral("attributes")).toArray()) {
+            const auto tag = item[QStringLiteral("tag")].toString();
+            if (tag.isEmpty()) {
+                return fail(QStringLiteral("%1: atrybut bloku bez nazwy").arg(where));
+            }
+            model::setAttributeValue(insert, tag.toStdString(), item[QStringLiteral("value")].toString().toStdString());
+        }
+        return insert;
     }
     if (type == QStringLiteral("sheet_view")) {
         auto center = readPoint(object, "center", where);

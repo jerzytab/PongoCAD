@@ -33,6 +33,16 @@ struct TextStyle {
 /// A slant is kept within this many degrees of upright, as in AutoCAD.
 inline constexpr double kMaxObliqueDegrees = 85.0;
 
+/// What makes a text the place of a block attribute. The text itself reads the
+/// tag; in an insert of the block it reads the value (see model::Insert).
+struct AttributeDefinition {
+    std::string prompt{};       ///< asked when the block is inserted; empty: the tag
+    std::string defaultValue{};
+    bool hidden{false};         ///< inserts keep the value but do not show it
+
+    [[nodiscard]] bool operator==(const AttributeDefinition& other) const = default;
+};
+
 /// Single- or multi-line text (lines separated by '\n', UTF-8). `height` is
 /// the height of a capital letter, as in CAD. The width of a line comes from a
 /// width table of its font (see measuredFonts), so picking, extents and export do not depend on
@@ -47,6 +57,7 @@ struct Text {
     TextStyle style{};
     std::optional<double> widthFactor{}; ///< instead of the style's
     std::optional<Angle> oblique{};      ///< instead of the style's
+    std::optional<AttributeDefinition> attribute{};
 
     [[nodiscard]] double shownWidthFactor() const noexcept;
     [[nodiscard]] Angle shownOblique() const noexcept;

@@ -141,3 +141,37 @@ TEST_CASE("Parts of a block on a hidden layer are not drawn", "[ui][block]") {
     REQUIRE(v.doc.updateLayer(layer));
     CHECK(v.pixelAt({20, 22}) != drawn);
 }
+
+TEST_CASE("Attributes from the definition to a changed value", "[ui][block][attribute]") {
+    { // it takes the keys of the whole program while it exists
+        const microcad::ui::MainWindow window;
+        CHECK(window.isCommandAvailable(QStringLiteral("DEFATR")));
+        CHECK(window.isCommandAvailable(QStringLiteral("ATT")));
+    }
+
+    View view;
+    const auto type = [&](const char* text) {
+        for (const QChar c : QString::fromUtf8(text)) {
+            QKeyEvent key{QEvent::KeyPress, c == u'\n' ? Qt::Key_Return : 0, Qt::NoModifier, c == u'\n' ? QString{} : QString{c}};
+            QCoreApplication::sendEvent(&view.canvas, &key);
+        }
+    };
+    view.canvas.startDrawTool(ToolKind::DefineAttribute);
+    type("NUMER\nNumer pokoju\n\n");
+    REQUIRE(view.submit("0,0"));
+    REQUIRE(view.submit("10"));
+    REQUIRE(view.submit("0"));
+    REQUIRE(view.doc.entityCount() == 1);
+    CHECK(std::get<geo::Text>(view.doc.entities()[0].geometry).attribute->prompt == "Numer pokoju");
+
+    REQUIRE(view.doc.defineBlock(model::makeBlock("Pokój", {}, {view.doc.entities()[0]})));
+    view.canvas.toolSettings().insertBlock = "Pokój";
+    view.canvas.startDrawTool(ToolKind::InsertBlock);
+    REQUIRE(view.submit("50,0"));
+    CHECK(view.doc.entityCount() == 1); // waits for the value
+    type("12 ł\n");
+    REQUIRE(view.doc.entityCount() == 2);
+    const auto parts = model::partsOf(view.doc.entities()[1]);
+    REQUIRE(parts.size() == 1);
+    CHECK(std::get<geo::Text>(parts[0].geometry).content == "12 ł");
+}

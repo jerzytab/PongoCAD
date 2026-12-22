@@ -532,6 +532,52 @@ int main(int argc, char* argv[]) {
         && panel.grab().save(out.filePath(QStringLiteral("properties_block.png")));
     std::printf("blocks: %s\n", okBlocks ? "ok" : "FAILED");
 
+    // Block attributes: two labelled rooms and a third waiting for its number.
+    model::Document labelDoc;
+    microcad::core::commands::UndoStack labelUndo;
+    const auto attribute = [&](const char* tag, const char* prompt, const char* value, geo::Vec2 at, double height) {
+        geo::Text text{at, height, {}, tag, geo::TextAlignH::Center, geo::TextAlignV::Middle};
+        text.attribute = geo::AttributeDefinition{prompt, value, false};
+        return text;
+    };
+    labelDoc.defineBlock(model::makeBlock("Pokój", {}, {
+        part(geo::Circle{{0, 12}, 10}), part(attribute("NUMER", "Numer pomieszczenia", "", {0, 12}, 6)),
+        part(attribute("FUNKCJA", "Funkcja", "Biuro", {0, -6}, 5)), part(attribute("POLE", "Powierzchnia", "", {0, -15}, 4)),
+    }));
+    const auto labelBlock = labelDoc.findBlock("Pokój");
+    labelDoc.addEntity(geo::Polyline::makeRectangle({0, 0}, {240, 80}));
+    for (const double x : {80.0, 160.0}) {
+        labelDoc.addEntity(geo::LineSegment{{x, 0}, {x, 80}});
+    }
+    const auto roomLabel = labelDoc.addEntity(model::Insert{
+        labelBlock, {40, 40}, 1, 1, {}, {{"NUMER", "1.01"}, {"FUNKCJA", "Kuchnia"}, {"POLE", "12,4 m²"}}
+    });
+    labelDoc.addEntity(model::Insert{labelBlock, {120, 40}, 1, 1, {}, {{"NUMER", "1.02"}, {"POLE", "18,0 m²"}}});
+    double definitionX = 270; // what DEFATR draws, before BLOK
+    for (const auto* definition : model::attributesOf(*labelBlock)) {
+        auto text = *definition;
+        text.position += geo::Vec2{definitionX, 40};
+        labelDoc.addEntity(text);
+    }
+    microcad::ui::CanvasWidget labels;
+    labels.setDocumentAndUndoStack(&labelDoc, &labelUndo);
+    labels.resize(1200, 420);
+    labels.show();
+    settle();
+    labels.zoomExtents();
+    labels.toolSettings().insertBlock = "Pokój";
+    labels.startDrawTool(microcad::tools::ToolKind::InsertBlock);
+    labels.submitToolInput(QStringLiteral("200,40"));
+    for (const QChar c : QStringLiteral("1.03")) {
+        QKeyEvent key{QEvent::KeyPress, 0, Qt::NoModifier, QString{c}};
+        QCoreApplication::sendEvent(&labels, &key);
+    }
+    panel.showSheet(labelDoc, microcad::tools::describeSelection(labelDoc, std::array{roomLabel}));
+    settle();
+    const bool okLabels = labels.grab().save(out.filePath(QStringLiteral("attributes.png")))
+        && panel.grab().save(out.filePath(QStringLiteral("properties_attributes.png")));
+    std::printf("attributes: %s\n", okLabels ? "ok" : "FAILED");
+
     // Stage 8b: the same plan on an A3 sheet with a detail, a title and a dimension.
     auto planLayout = blockDoc.makeLayout();
     planLayout.name = "Rzut parteru";
