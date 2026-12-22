@@ -517,7 +517,7 @@ TEST_CASE("Texts and symbols of linetypes are kept", "[io][native][linestyle]") 
     CHECK_FALSE(native::deserialize(replaceFirst(bytes, "\"height\": 1.5", "\"height\": 0")).has_value());
 }
 
-TEST_CASE("Only a sign of a slope needs schema 28", "[io][native][slope]") {
+TEST_CASE("Signs of slopes and gates need newer schemas", "[io][native][slope]") {
     namespace native = microcad::io::native;
     namespace model = microcad::core::model;
     model::Document document;
@@ -532,4 +532,14 @@ TEST_CASE("Only a sign of a slope needs schema 28", "[io][native][slope]") {
     const auto loaded = native::deserialize(bytes);
     REQUIRE(loaded.has_value());
     CHECK(loaded->findBlock("Skarpa")->traits == traits);
+    traits.sign = model::SignKind::Opening;
+    REQUIRE(document.defineBlock(model::makeBlock("Brama", {}, {}, traits)));
+    traits.sign = model::SignKind::AreaCorners;
+    REQUIRE(document.defineBlock(model::makeBlock("Wiata", {}, {}, traits)));
+    const auto newer = native::serialize(document);
+    CHECK(newer.contains("\"schema_version\": 29"));
+    const auto again = native::deserialize(newer);
+    REQUIRE(again.has_value());
+    CHECK(again->findBlock("Brama")->traits.sign == model::SignKind::Opening);
+    CHECK(again->findBlock("Wiata")->traits == traits);
 }

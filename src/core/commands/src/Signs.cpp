@@ -78,6 +78,58 @@ std::vector<geo::Polyline> beside(const geo::Polyline& path, double distance) {
     return {};
 }
 
+/// A small part at the first corner of the sample as it stands in the corner of
+/// `path` between two sides; it leans with them when they are not square.
+geo::Polyline inCorner(const geo::Polyline& part, const geo::Vec2& from, const geo::Vec2& corner, const geo::Vec2& u, const geo::Vec2& v) {
+    auto out = part;
+    for (auto& vertex : out.vertices) {
+        const auto at = vertex.position - from;
+        vertex.position = corner + u * at.x + v * at.y;
+    }
+    return out;
+}
+
+/// The parts of the sample that stand at its first corner, in every corner.
+void addCorners(
+    const model::BlockDefinition& block, const model::Entity& outline, const geo::Polyline& path, double scale, detail::SignObjects& out
+) {
+    const auto& sample = std::get<geo::Polyline>(outline.geometry).vertices;
+    std::vector<geo::Vec2> corners;
+    for (const auto& vertex : path.vertices) {
+        if (corners.empty() || !geo::areClose(corners.back(), vertex.position)) {
+            corners.push_back(vertex.position);
+        }
+    }
+    if (corners.size() > 1 && geo::areClose(corners.front(), corners.back())) {
+        corners.pop_back();
+    }
+    const double turn = geo::signedArea(path) > 0.0 ? 1.0 : -1.0;
+    for (const auto& part : block.entities) {
+        const auto* shape = std::get_if<geo::Polyline>(&part.geometry);
+        const auto box = part.boundingBox();
+        const auto nearest = std::ranges::min_element(sample, {}, [&](const auto& v) {
+            return v.position.distanceTo((box.min + box.max) / 2.0);
+        });
+        if (shape == nullptr || part.id == outline.id || nearest != sample.begin()) {
+            continue; // in the other corners only for the picture
+        }
+        for (std::size_t i = 0; i < corners.size(); ++i) {
+            auto u = (corners[(i + 1) % corners.size()] - corners[i]).normalized();
+            auto v = (corners[(i + corners.size() - 1) % corners.size()] - corners[i]).normalized();
+            const double bend = (u.x * v.y - u.y * v.x) * turn;
+            constexpr double kStraight = 0.26; // sine of 15 degrees
+            if (std::abs(bend) < kStraight) {
+                continue;
+            }
+            if (bend < 0.0) { // the outline goes around it: inside is on the other side
+                u = u * -1.0;
+                v = v * -1.0;
+            }
+            out.add(part, inCorner(*shape, sample.front().position, corners[i], u * scale, v * scale));
+        }
+    }
+}
+
 } // namespace
 
 model::BlockPtr signBlock(const model::Document& sign) {
@@ -117,6 +169,10 @@ std::expected<model::Document, std::string> signAlong(
     line.closed = path.closed || outline;
     // A line sign may have no polyline on the line itself, only at its sides.
     const auto main = outline ? add(*first, line) : model::EntityId{};
+    if (block->traits.sign == model::SignKind::AreaCorners) {
+        addCorners(*block, *first, line, scale, made);
+        return std::move(out);
+    }
     for (const auto& part : block->entities) {
         if (outline && part.id == first->id) {
             continue;

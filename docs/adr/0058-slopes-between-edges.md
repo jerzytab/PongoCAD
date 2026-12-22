@@ -34,4 +34,3 @@ rodzajem linii, bo długość i rozstaw kresek zależą od dwóch krawędzi nara
 - Kreski nie idą za krawędzią po jej zmianie. Trzeba usunąć blok i użyć polecenia jeszcze raz.
 - Bloki „Skarpa N” są widoczne na liście bloków.
 - Jedno zbocze może mieć najwyżej 5000 kresek. Dłuższe trzeba podzielić.
-- W paczce brakuje jeszcze bramy, furtki i wiaty.

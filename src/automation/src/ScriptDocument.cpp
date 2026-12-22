@@ -176,7 +176,8 @@ geo::HatchPattern hatchPattern(const QJsonValue& value) {
 constexpr std::array kSigns{
     std::pair{model::SignKind::Symbol, "symbol"}, std::pair{model::SignKind::Line, "line"},
     std::pair{model::SignKind::Area, "area"}, std::pair{model::SignKind::AreaAlong, "area_along"},
-    std::pair{model::SignKind::Slope, "slope"},
+    std::pair{model::SignKind::Slope, "slope"}, std::pair{model::SignKind::Opening, "opening"},
+    std::pair{model::SignKind::AreaCorners, "area_corners"},
 };
 
 struct TypeName {

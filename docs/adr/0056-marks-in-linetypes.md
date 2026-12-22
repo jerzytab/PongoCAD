@@ -39,8 +39,8 @@ Rodzaj linii był dotąd samą listą kresek i odstępów, a Biblioteka umiała 
   [ADR 0057](0057-own-text-in-line.md).
 - Rodzaj znaku ustawia tylko skrypt, nie okno „Definicja bloku”.
 - Skarpy, wał i grobla, które potrzebują dwóch różnych krawędzi, doszły w
-  [ADR 0058](0058-slopes-between-edges.md). Poza paczką zostały znaki, które zależą od sąsiednich
-  obiektów (brama, furtka), i wiata, bo ma kwadraty w narożnikach.
+  [ADR 0058](0058-slopes-between-edges.md), a brama, furtka i wiata w
+  [ADR 0059](0059-gates-and-shelters.md).
 - Równoległe krawędzie, na przykład ekranu akustycznego, są osobnymi obiektami i po zmianie linii
   trzeba je poprawić razem z nią.
 - W innym programie po wydłużeniu linii z DXF symbole się nie dorysują.

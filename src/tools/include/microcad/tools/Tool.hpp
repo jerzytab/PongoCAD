@@ -44,6 +44,7 @@ enum class ToolKind {
     IntersectRegions, ///< ILOCZYN
     InsertBlock,    ///< WSTAW
     DrawSign,       ///< a line or an outline that looks like InsertSource
+    Opening,        ///< a gate that looks like InsertSource, in a fence
     Slope,          ///< SKARPA: strokes between two edges; may look like InsertSource
     PickDirection,  ///< two points for the zero direction of JEDN
     PickPoint,      ///< a point for a dialog

@@ -19,7 +19,9 @@ enum class SignKind {
     Line,     ///< its polylines, drawn along X, follow a drawn line
     Area,     ///< its first polyline, closed, shows how to draw an outline; the hatches fill it
     AreaAlong, ///< the same, with the hatches turned like the first side
-    Slope     ///< its first two polylines show a top and a foot, its first line the strokes between
+    Slope,    ///< its first two polylines show a top and a foot, its first line the strokes between
+    Opening,  ///< its first polyline is stretched between two posts, the rest keeps its size
+    AreaCorners ///< an outline like Area; what is at its first corner stands in every corner
 };
 
 /// What is said about a block besides its contents.

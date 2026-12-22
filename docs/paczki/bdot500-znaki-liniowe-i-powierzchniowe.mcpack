@@ -2608,6 +2608,206 @@
                         "color": "bylayer",
                         "id": 1,
                         "layer": 1,
+                        "linetype": "BDOT 2-1",
+                        "type": "polyline",
+                        "vertices": [
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    0,
+                                    0
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    24,
+                                    0
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    24,
+                                    16
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    0,
+                                    16
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "closed": true,
+                        "color": "bylayer",
+                        "id": 2,
+                        "layer": 1,
+                        "type": "polyline",
+                        "vertices": [
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    0,
+                                    0
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    1,
+                                    0
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    1,
+                                    1
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    0,
+                                    1
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "closed": true,
+                        "color": "bylayer",
+                        "id": 3,
+                        "layer": 1,
+                        "type": "polyline",
+                        "vertices": [
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    23,
+                                    0
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    24,
+                                    0
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    24,
+                                    1
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    23,
+                                    1
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "closed": true,
+                        "color": "bylayer",
+                        "id": 4,
+                        "layer": 1,
+                        "type": "polyline",
+                        "vertices": [
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    23,
+                                    15
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    24,
+                                    15
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    24,
+                                    16
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    23,
+                                    16
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "closed": true,
+                        "color": "bylayer",
+                        "id": 5,
+                        "layer": 1,
+                        "type": "polyline",
+                        "vertices": [
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    0,
+                                    15
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    1,
+                                    15
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    1,
+                                    16
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    0,
+                                    16
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "explodable": true,
+                "name": "OTDA wiata",
+                "sign": "area_corners",
+                "uniform_scale": false,
+                "unit": 0
+            },
+            {
+                "base": [
+                    0,
+                    0
+                ],
+                "description": "",
+                "entities": [
+                    {
+                        "closed": true,
+                        "color": "bylayer",
+                        "id": 1,
+                        "layer": 1,
                         "type": "polyline",
                         "vertices": [
                             {
@@ -2897,7 +3097,7 @@
                         "closed": true,
                         "color": "bylayer",
                         "id": 1,
-                        "layer": 50,
+                        "layer": 51,
                         "type": "polyline",
                         "vertices": [
                             {
@@ -3254,7 +3454,7 @@
                             6.5
                         ],
                         "id": 2,
-                        "layer": 55,
+                        "layer": 56,
                         "start": [
                             10.5,
                             6.5
@@ -3268,7 +3468,7 @@
                             8.75
                         ],
                         "id": 3,
-                        "layer": 55,
+                        "layer": 56,
                         "start": [
                             11.25,
                             6.5
@@ -3282,7 +3482,7 @@
                             8.75
                         ],
                         "id": 4,
-                        "layer": 55,
+                        "layer": 56,
                         "start": [
                             12.75,
                             6.5
@@ -3297,7 +3497,7 @@
                         "color": "bylayer",
                         "end_angle_rad": 3.141592653589793,
                         "id": 5,
-                        "layer": 55,
+                        "layer": 56,
                         "radius": 0.75,
                         "start_angle_rad": 0,
                         "type": "arc"
@@ -3496,7 +3696,7 @@
                         "color": "bylayer",
                         "end_angle_rad": 3.141592653589793,
                         "id": 2,
-                        "layer": 59,
+                        "layer": 60,
                         "radius": 1,
                         "start_angle_rad": 0.7227342478134157,
                         "type": "arc"
@@ -3509,7 +3709,7 @@
                         "color": "bylayer",
                         "end_angle_rad": 2.4188584057763776,
                         "id": 3,
-                        "layer": 59,
+                        "layer": 60,
                         "radius": 1,
                         "start_angle_rad": 0,
                         "type": "arc"
@@ -4811,6 +5011,263 @@
                 "explodable": true,
                 "name": "OTKZ przepust (obszar)",
                 "sign": "area",
+                "uniform_scale": false,
+                "unit": 0
+            },
+            {
+                "base": [
+                    0,
+                    0
+                ],
+                "description": "",
+                "entities": [
+                    {
+                        "color": "bylayer",
+                        "id": 1,
+                        "layer": 1,
+                        "loops": [
+                            {
+                                "closed": true,
+                                "vertices": [
+                                    {
+                                        "bulge": -0.9999999999999999,
+                                        "position": [
+                                            -0.35,
+                                            0
+                                        ]
+                                    },
+                                    {
+                                        "bulge": -0.9999999999999999,
+                                        "position": [
+                                            0.35,
+                                            0
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "origin": [
+                            0,
+                            0
+                        ],
+                        "pattern": "SOLID",
+                        "pattern_lines": [
+                        ],
+                        "rotation_rad": 0,
+                        "scale": 1,
+                        "type": "hatch"
+                    },
+                    {
+                        "color": "bylayer",
+                        "id": 2,
+                        "layer": 1,
+                        "loops": [
+                            {
+                                "closed": true,
+                                "vertices": [
+                                    {
+                                        "bulge": -0.9999999999999999,
+                                        "position": [
+                                            15.65,
+                                            0
+                                        ]
+                                    },
+                                    {
+                                        "bulge": -0.9999999999999999,
+                                        "position": [
+                                            16.35,
+                                            0
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "origin": [
+                            0,
+                            0
+                        ],
+                        "pattern": "SOLID",
+                        "pattern_lines": [
+                        ],
+                        "rotation_rad": 0,
+                        "scale": 1,
+                        "type": "hatch"
+                    },
+                    {
+                        "closed": false,
+                        "color": "bylayer",
+                        "id": 3,
+                        "layer": 1,
+                        "type": "polyline",
+                        "vertices": [
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    0,
+                                    0
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    16,
+                                    0
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "center": [
+                            5,
+                            0
+                        ],
+                        "color": "bylayer",
+                        "end_angle_rad": 1.5707963267948966,
+                        "id": 4,
+                        "layer": 1,
+                        "radius": 3,
+                        "start_angle_rad": 0,
+                        "type": "arc"
+                    },
+                    {
+                        "center": [
+                            11,
+                            0
+                        ],
+                        "color": "bylayer",
+                        "end_angle_rad": 3.141592653589793,
+                        "id": 5,
+                        "layer": 1,
+                        "radius": 3,
+                        "start_angle_rad": 1.5707963267948966,
+                        "type": "arc"
+                    }
+                ],
+                "explodable": true,
+                "name": "OTOB brama",
+                "sign": "opening",
+                "uniform_scale": false,
+                "unit": 0
+            },
+            {
+                "base": [
+                    0,
+                    0
+                ],
+                "description": "",
+                "entities": [
+                    {
+                        "color": "bylayer",
+                        "id": 1,
+                        "layer": 1,
+                        "loops": [
+                            {
+                                "closed": true,
+                                "vertices": [
+                                    {
+                                        "bulge": -0.9999999999999999,
+                                        "position": [
+                                            -0.35,
+                                            0
+                                        ]
+                                    },
+                                    {
+                                        "bulge": -0.9999999999999999,
+                                        "position": [
+                                            0.35,
+                                            0
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "origin": [
+                            0,
+                            0
+                        ],
+                        "pattern": "SOLID",
+                        "pattern_lines": [
+                        ],
+                        "rotation_rad": 0,
+                        "scale": 1,
+                        "type": "hatch"
+                    },
+                    {
+                        "color": "bylayer",
+                        "id": 2,
+                        "layer": 1,
+                        "loops": [
+                            {
+                                "closed": true,
+                                "vertices": [
+                                    {
+                                        "bulge": -0.9999999999999999,
+                                        "position": [
+                                            15.65,
+                                            0
+                                        ]
+                                    },
+                                    {
+                                        "bulge": -0.9999999999999999,
+                                        "position": [
+                                            16.35,
+                                            0
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "origin": [
+                            0,
+                            0
+                        ],
+                        "pattern": "SOLID",
+                        "pattern_lines": [
+                        ],
+                        "rotation_rad": 0,
+                        "scale": 1,
+                        "type": "hatch"
+                    },
+                    {
+                        "closed": false,
+                        "color": "bylayer",
+                        "id": 3,
+                        "layer": 1,
+                        "type": "polyline",
+                        "vertices": [
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    0,
+                                    0
+                                ]
+                            },
+                            {
+                                "bulge": 0,
+                                "position": [
+                                    16,
+                                    0
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "center": [
+                            3,
+                            0
+                        ],
+                        "color": "bylayer",
+                        "end_angle_rad": 3.141592653589793,
+                        "id": 4,
+                        "layer": 1,
+                        "radius": 3,
+                        "start_angle_rad": 1.5707963267948966,
+                        "type": "arc"
+                    }
+                ],
+                "explodable": true,
+                "name": "OTOF furtka",
+                "sign": "opening",
                 "uniform_scale": false,
                 "unit": 0
             },
@@ -11580,7 +12037,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTDB zbiornik lub silos",
+                "block": "OTDA wiata",
                 "color": "bylayer",
                 "id": 41,
                 "layer": 45,
@@ -11594,7 +12051,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTDC wieża ciśnień",
+                "block": "OTDB zbiornik lub silos",
                 "color": "bylayer",
                 "id": 42,
                 "layer": 46,
@@ -11608,7 +12065,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTDD podpora",
+                "block": "OTDC wieża ciśnień",
                 "color": "bylayer",
                 "id": 43,
                 "layer": 47,
@@ -11622,7 +12079,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTDI inna budowla (linia)",
+                "block": "OTDD podpora",
                 "color": "bylayer",
                 "id": 44,
                 "layer": 48,
@@ -11636,10 +12093,10 @@
                 "type": "insert"
             },
             {
-                "block": "OTDI inna budowla (obszar)",
+                "block": "OTDI inna budowla (linia)",
                 "color": "bylayer",
                 "id": 45,
-                "layer": 48,
+                "layer": 49,
                 "position": [
                     0,
                     0
@@ -11650,7 +12107,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTDK chłodnia kominowa",
+                "block": "OTDI inna budowla (obszar)",
                 "color": "bylayer",
                 "id": 46,
                 "layer": 49,
@@ -11664,10 +12121,10 @@
                 "type": "insert"
             },
             {
-                "block": "OTDM śmietnik",
+                "block": "OTDK chłodnia kominowa",
                 "color": "bylayer",
                 "id": 47,
-                "layer": 51,
+                "layer": 50,
                 "position": [
                     0,
                     0
@@ -11678,7 +12135,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTDN ściana oporowa",
+                "block": "OTDM śmietnik",
                 "color": "bylayer",
                 "id": 48,
                 "layer": 52,
@@ -11692,7 +12149,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTDO komin przemysłowy",
+                "block": "OTDN ściana oporowa",
                 "color": "bylayer",
                 "id": 49,
                 "layer": 53,
@@ -11706,7 +12163,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTDP pomnik",
+                "block": "OTDO komin przemysłowy",
                 "color": "bylayer",
                 "id": 50,
                 "layer": 54,
@@ -11720,10 +12177,10 @@
                 "type": "insert"
             },
             {
-                "block": "OTDR ruina zabytkowa",
+                "block": "OTDP pomnik",
                 "color": "bylayer",
                 "id": 51,
-                "layer": 56,
+                "layer": 55,
                 "position": [
                     0,
                     0
@@ -11734,7 +12191,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTDS wieża szybu kopalnianego",
+                "block": "OTDR ruina zabytkowa",
                 "color": "bylayer",
                 "id": 52,
                 "layer": 57,
@@ -11748,7 +12205,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTDT fontanna",
+                "block": "OTDS wieża szybu kopalnianego",
                 "color": "bylayer",
                 "id": 53,
                 "layer": 58,
@@ -11762,10 +12219,10 @@
                 "type": "insert"
             },
             {
-                "block": "OTDW wieża widokowa",
+                "block": "OTDT fontanna",
                 "color": "bylayer",
                 "id": 54,
-                "layer": 60,
+                "layer": 59,
                 "position": [
                     0,
                     0
@@ -11776,7 +12233,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTDZ wieża przeciwpożarowa",
+                "block": "OTDW wieża widokowa",
                 "color": "bylayer",
                 "id": 55,
                 "layer": 61,
@@ -11790,7 +12247,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKA rampa",
+                "block": "OTDZ wieża przeciwpożarowa",
                 "color": "bylayer",
                 "id": 56,
                 "layer": 62,
@@ -11804,7 +12261,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKB bariera ochronna",
+                "block": "OTKA rampa",
                 "color": "bylayer",
                 "id": 57,
                 "layer": 63,
@@ -11818,7 +12275,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKC chodnik",
+                "block": "OTKB bariera ochronna",
                 "color": "bylayer",
                 "id": 58,
                 "layer": 64,
@@ -11832,7 +12289,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKE estakada",
+                "block": "OTKC chodnik",
                 "color": "bylayer",
                 "id": 59,
                 "layer": 65,
@@ -11846,7 +12303,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKG droga dla rowerów",
+                "block": "OTKE estakada",
                 "color": "bylayer",
                 "id": 60,
                 "layer": 66,
@@ -11860,7 +12317,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKI inny obiekt komunikacyjny (linia)",
+                "block": "OTKG droga dla rowerów",
                 "color": "bylayer",
                 "id": 61,
                 "layer": 67,
@@ -11874,10 +12331,10 @@
                 "type": "insert"
             },
             {
-                "block": "OTKI inny obiekt komunikacyjny (obszar)",
+                "block": "OTKI inny obiekt komunikacyjny (linia)",
                 "color": "bylayer",
                 "id": 62,
-                "layer": 67,
+                "layer": 68,
                 "position": [
                     0,
                     0
@@ -11888,7 +12345,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKJ jezdnia",
+                "block": "OTKI inny obiekt komunikacyjny (obszar)",
                 "color": "bylayer",
                 "id": 63,
                 "layer": 68,
@@ -11902,7 +12359,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKK krawężnik",
+                "block": "OTKJ jezdnia",
                 "color": "bylayer",
                 "id": 64,
                 "layer": 69,
@@ -11916,7 +12373,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKL kolej linowa",
+                "block": "OTKK krawężnik",
                 "color": "bylayer",
                 "id": 65,
                 "layer": 70,
@@ -11930,7 +12387,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKM most",
+                "block": "OTKL kolej linowa",
                 "color": "bylayer",
                 "id": 66,
                 "layer": 71,
@@ -11944,7 +12401,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKN peron",
+                "block": "OTKM most",
                 "color": "bylayer",
                 "id": 67,
                 "layer": 72,
@@ -11958,7 +12415,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKR rów przydrożny (linia)",
+                "block": "OTKN peron",
                 "color": "bylayer",
                 "id": 68,
                 "layer": 73,
@@ -11972,10 +12429,10 @@
                 "type": "insert"
             },
             {
-                "block": "OTKR rów przydrożny (obszar)",
+                "block": "OTKR rów przydrożny (linia)",
                 "color": "bylayer",
                 "id": 69,
-                "layer": 73,
+                "layer": 74,
                 "position": [
                     0,
                     0
@@ -11986,7 +12443,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKS schody w ciągu komunikacyjnym",
+                "block": "OTKR rów przydrożny (obszar)",
                 "color": "bylayer",
                 "id": 70,
                 "layer": 74,
@@ -12000,7 +12457,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKT tor",
+                "block": "OTKS schody w ciągu komunikacyjnym",
                 "color": "bylayer",
                 "id": 71,
                 "layer": 75,
@@ -12014,7 +12471,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKU obszar utwardzony",
+                "block": "OTKT tor",
                 "color": "bylayer",
                 "id": 72,
                 "layer": 76,
@@ -12028,7 +12485,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKW wiadukt",
+                "block": "OTKU obszar utwardzony",
                 "color": "bylayer",
                 "id": 73,
                 "layer": 77,
@@ -12042,7 +12499,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKY ekran akustyczny",
+                "block": "OTKW wiadukt",
                 "color": "bylayer",
                 "id": 74,
                 "layer": 78,
@@ -12056,7 +12513,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTKZ przepust (linia)",
+                "block": "OTKY ekran akustyczny",
                 "color": "bylayer",
                 "id": 75,
                 "layer": 79,
@@ -12070,10 +12527,10 @@
                 "type": "insert"
             },
             {
-                "block": "OTKZ przepust (obszar)",
+                "block": "OTKZ przepust (linia)",
                 "color": "bylayer",
                 "id": 76,
-                "layer": 79,
+                "layer": 80,
                 "position": [
                     0,
                     0
@@ -12084,7 +12541,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTOO ogrodzenie trwałe",
+                "block": "OTKZ przepust (obszar)",
                 "color": "bylayer",
                 "id": 77,
                 "layer": 80,
@@ -12098,7 +12555,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTRK skarpa nieumocniona",
+                "block": "OTOB brama",
                 "color": "bylayer",
                 "id": 78,
                 "layer": 81,
@@ -12112,7 +12569,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTRU skarpa umocniona",
+                "block": "OTOF furtka",
                 "color": "bylayer",
                 "id": 79,
                 "layer": 82,
@@ -12126,7 +12583,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTSB basen odkryty",
+                "block": "OTOO ogrodzenie trwałe",
                 "color": "bylayer",
                 "id": 80,
                 "layer": 83,
@@ -12140,7 +12597,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTSI inny obiekt sportowy",
+                "block": "OTRK skarpa nieumocniona",
                 "color": "bylayer",
                 "id": 81,
                 "layer": 84,
@@ -12154,7 +12611,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTSP plac sportowy",
+                "block": "OTRU skarpa umocniona",
                 "color": "bylayer",
                 "id": 82,
                 "layer": 85,
@@ -12168,7 +12625,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTSW wyciąg narciarski",
+                "block": "OTSB basen odkryty",
                 "color": "bylayer",
                 "id": 83,
                 "layer": 86,
@@ -12182,7 +12639,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTSZ plac gier i zabaw",
+                "block": "OTSI inny obiekt sportowy",
                 "color": "bylayer",
                 "id": 84,
                 "layer": 87,
@@ -12196,7 +12653,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTWG grobla",
+                "block": "OTSP plac sportowy",
                 "color": "bylayer",
                 "id": 85,
                 "layer": 88,
@@ -12210,7 +12667,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTWI inny obiekt związany z wodą (linia)",
+                "block": "OTSW wyciąg narciarski",
                 "color": "bylayer",
                 "id": 86,
                 "layer": 89,
@@ -12224,23 +12681,9 @@
                 "type": "insert"
             },
             {
-                "block": "OTWI inny obiekt związany z wodą (obszar)",
+                "block": "OTSZ plac gier i zabaw",
                 "color": "bylayer",
                 "id": 87,
-                "layer": 89,
-                "position": [
-                    0,
-                    0
-                ],
-                "rotation_rad": 0,
-                "scale_x": 1,
-                "scale_y": 1,
-                "type": "insert"
-            },
-            {
-                "block": "OTWJ jaz",
-                "color": "bylayer",
-                "id": 88,
                 "layer": 90,
                 "position": [
                     0,
@@ -12252,9 +12695,9 @@
                 "type": "insert"
             },
             {
-                "block": "OTWL śluza",
+                "block": "OTWG grobla",
                 "color": "bylayer",
-                "id": 89,
+                "id": 88,
                 "layer": 91,
                 "position": [
                     0,
@@ -12266,7 +12709,21 @@
                 "type": "insert"
             },
             {
-                "block": "OTWM rów melioracyjny (linia)",
+                "block": "OTWI inny obiekt związany z wodą (linia)",
+                "color": "bylayer",
+                "id": 89,
+                "layer": 92,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "OTWI inny obiekt związany z wodą (obszar)",
                 "color": "bylayer",
                 "id": 90,
                 "layer": 92,
@@ -12280,23 +12737,9 @@
                 "type": "insert"
             },
             {
-                "block": "OTWM rów melioracyjny (obszar)",
+                "block": "OTWJ jaz",
                 "color": "bylayer",
                 "id": 91,
-                "layer": 92,
-                "position": [
-                    0,
-                    0
-                ],
-                "rotation_rad": 0,
-                "scale_x": 1,
-                "scale_y": 1,
-                "type": "insert"
-            },
-            {
-                "block": "OTWO pomost lub molo",
-                "color": "bylayer",
-                "id": 92,
                 "layer": 93,
                 "position": [
                     0,
@@ -12308,9 +12751,9 @@
                 "type": "insert"
             },
             {
-                "block": "OTWP woda płynąca",
+                "block": "OTWL śluza",
                 "color": "bylayer",
-                "id": 93,
+                "id": 92,
                 "layer": 94,
                 "position": [
                     0,
@@ -12322,7 +12765,21 @@
                 "type": "insert"
             },
             {
-                "block": "OTWS woda stojąca",
+                "block": "OTWM rów melioracyjny (linia)",
+                "color": "bylayer",
+                "id": 93,
+                "layer": 95,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "OTWM rów melioracyjny (obszar)",
                 "color": "bylayer",
                 "id": 94,
                 "layer": 95,
@@ -12336,7 +12793,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTWT ostroga",
+                "block": "OTWO pomost lub molo",
                 "color": "bylayer",
                 "id": 95,
                 "layer": 96,
@@ -12350,7 +12807,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTWW wał przeciwpowodziowy",
+                "block": "OTWP woda płynąca",
                 "color": "bylayer",
                 "id": 96,
                 "layer": 97,
@@ -12364,7 +12821,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTWZ zapora",
+                "block": "OTWS woda stojąca",
                 "color": "bylayer",
                 "id": 97,
                 "layer": 98,
@@ -12378,7 +12835,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTZC cmentarz",
+                "block": "OTWT ostroga",
                 "color": "bylayer",
                 "id": 98,
                 "layer": 99,
@@ -12392,7 +12849,7 @@
                 "type": "insert"
             },
             {
-                "block": "OTZI inny obiekt zagospodarowania terenu (linia)",
+                "block": "OTWW wał przeciwpowodziowy",
                 "color": "bylayer",
                 "id": 99,
                 "layer": 100,
@@ -12406,23 +12863,9 @@
                 "type": "insert"
             },
             {
-                "block": "OTZI inny obiekt zagospodarowania terenu (obszar)",
+                "block": "OTWZ zapora",
                 "color": "bylayer",
                 "id": 100,
-                "layer": 100,
-                "position": [
-                    0,
-                    0
-                ],
-                "rotation_rad": 0,
-                "scale_x": 1,
-                "scale_y": 1,
-                "type": "insert"
-            },
-            {
-                "block": "OTZK zadrzewienie lub zakrzewienie",
-                "color": "bylayer",
-                "id": 101,
                 "layer": 101,
                 "position": [
                     0,
@@ -12434,9 +12877,9 @@
                 "type": "insert"
             },
             {
-                "block": "OTZT trawnik",
+                "block": "OTZC cmentarz",
                 "color": "bylayer",
-                "id": 102,
+                "id": 101,
                 "layer": 102,
                 "position": [
                     0,
@@ -12448,7 +12891,21 @@
                 "type": "insert"
             },
             {
-                "block": "OTZZ teren zalesiony",
+                "block": "OTZI inny obiekt zagospodarowania terenu (linia)",
+                "color": "bylayer",
+                "id": 102,
+                "layer": 103,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "OTZI inny obiekt zagospodarowania terenu (obszar)",
                 "color": "bylayer",
                 "id": 103,
                 "layer": 103,
@@ -12462,7 +12919,7 @@
                 "type": "insert"
             },
             {
-                "block": "SUCP przewód ciepłowniczy cn",
+                "block": "OTZK zadrzewienie lub zakrzewienie",
                 "color": "bylayer",
                 "id": 104,
                 "layer": 104,
@@ -12476,10 +12933,52 @@
                 "type": "insert"
             },
             {
-                "block": "SUCP przewód ciepłowniczy cw",
+                "block": "OTZT trawnik",
                 "color": "bylayer",
                 "id": 105,
-                "layer": 104,
+                "layer": 105,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "OTZZ teren zalesiony",
+                "color": "bylayer",
+                "id": 106,
+                "layer": 106,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "SUCP przewód ciepłowniczy cn",
+                "color": "bylayer",
+                "id": 107,
+                "layer": 107,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "SUCP przewód ciepłowniczy cw",
+                "color": "bylayer",
+                "id": 108,
+                "layer": 107,
                 "position": [
                     0,
                     0
@@ -12492,8 +12991,8 @@
             {
                 "block": "SUCP przewód ciepłowniczy projektowany",
                 "color": "bylayer",
-                "id": 106,
-                "layer": 104,
+                "id": 109,
+                "layer": 107,
                 "position": [
                     0,
                     0
@@ -12506,8 +13005,8 @@
             {
                 "block": "SUCU ciepłownicze urządzenie techniczne (linia)",
                 "color": "bylayer",
-                "id": 107,
-                "layer": 105,
+                "id": 110,
+                "layer": 108,
                 "position": [
                     0,
                     0
@@ -12520,8 +13019,8 @@
             {
                 "block": "SUCU ciepłownicze urządzenie techniczne (obszar)",
                 "color": "bylayer",
-                "id": 108,
-                "layer": 105,
+                "id": 111,
+                "layer": 108,
                 "position": [
                     0,
                     0
@@ -12534,8 +13033,8 @@
             {
                 "block": "SUEA turbina wiatrowa",
                 "color": "bylayer",
-                "id": 109,
-                "layer": 106,
+                "id": 112,
+                "layer": 109,
                 "position": [
                     0,
                     0
@@ -12548,8 +13047,8 @@
             {
                 "block": "SUEP linia napowietrzna najwyższego napięcia",
                 "color": "bylayer",
-                "id": 110,
-                "layer": 107,
+                "id": 113,
+                "layer": 110,
                 "position": [
                     0,
                     0
@@ -12562,8 +13061,8 @@
             {
                 "block": "SUEP linia napowietrzna niskiego napięcia",
                 "color": "bylayer",
-                "id": 111,
-                "layer": 107,
+                "id": 114,
+                "layer": 110,
                 "position": [
                     0,
                     0
@@ -12576,8 +13075,8 @@
             {
                 "block": "SUEP linia napowietrzna średniego napięcia",
                 "color": "bylayer",
-                "id": 112,
-                "layer": 107,
+                "id": 115,
+                "layer": 110,
                 "position": [
                     0,
                     0
@@ -12590,8 +13089,8 @@
             {
                 "block": "SUEP linia napowietrzna wysokiego napięcia",
                 "color": "bylayer",
-                "id": 113,
-                "layer": 107,
+                "id": 116,
+                "layer": 110,
                 "position": [
                     0,
                     0
@@ -12604,8 +13103,8 @@
             {
                 "block": "SUEP przewód elektroenergetyczny podziemny eN",
                 "color": "bylayer",
-                "id": 114,
-                "layer": 107,
+                "id": 117,
+                "layer": 110,
                 "position": [
                     0,
                     0
@@ -12618,8 +13117,8 @@
             {
                 "block": "SUEP przewód elektroenergetyczny podziemny eS",
                 "color": "bylayer",
-                "id": 115,
-                "layer": 107,
+                "id": 118,
+                "layer": 110,
                 "position": [
                     0,
                     0
@@ -12632,8 +13131,8 @@
             {
                 "block": "SUEP przewód elektroenergetyczny podziemny eW",
                 "color": "bylayer",
-                "id": 116,
-                "layer": 107,
+                "id": 119,
+                "layer": 110,
                 "position": [
                     0,
                     0
@@ -12646,8 +13145,8 @@
             {
                 "block": "SUEP przewód elektroenergetyczny podziemny projektowany",
                 "color": "bylayer",
-                "id": 117,
-                "layer": 107,
+                "id": 120,
+                "layer": 110,
                 "position": [
                     0,
                     0
@@ -12660,8 +13159,8 @@
             {
                 "block": "SUES szafa elektroenergetyczna lub kontener",
                 "color": "bylayer",
-                "id": 118,
-                "layer": 108,
+                "id": 121,
+                "layer": 111,
                 "position": [
                     0,
                     0
@@ -12674,8 +13173,8 @@
             {
                 "block": "SUEU elektroenergetyczne urządzenie techniczne (linia)",
                 "color": "bylayer",
-                "id": 119,
-                "layer": 109,
+                "id": 122,
+                "layer": 112,
                 "position": [
                     0,
                     0
@@ -12688,8 +13187,8 @@
             {
                 "block": "SUEU elektroenergetyczne urządzenie techniczne (obszar)",
                 "color": "bylayer",
-                "id": 120,
-                "layer": 109,
+                "id": 123,
+                "layer": 112,
                 "position": [
                     0,
                     0
@@ -12702,8 +13201,8 @@
             {
                 "block": "SUGN stacja gazowa",
                 "color": "bylayer",
-                "id": 121,
-                "layer": 110,
+                "id": 124,
+                "layer": 113,
                 "position": [
                     0,
                     0
@@ -12716,8 +13215,8 @@
             {
                 "block": "SUGP przewód gazowy gn",
                 "color": "bylayer",
-                "id": 122,
-                "layer": 111,
+                "id": 125,
+                "layer": 114,
                 "position": [
                     0,
                     0
@@ -12730,8 +13229,8 @@
             {
                 "block": "SUGP przewód gazowy gs",
                 "color": "bylayer",
-                "id": 123,
-                "layer": 111,
+                "id": 126,
+                "layer": 114,
                 "position": [
                     0,
                     0
@@ -12744,8 +13243,8 @@
             {
                 "block": "SUGP przewód gazowy gw",
                 "color": "bylayer",
-                "id": 124,
-                "layer": 111,
+                "id": 127,
+                "layer": 114,
                 "position": [
                     0,
                     0
@@ -12758,8 +13257,8 @@
             {
                 "block": "SUGP przewód gazowy projektowany",
                 "color": "bylayer",
-                "id": 125,
-                "layer": 111,
+                "id": 128,
+                "layer": 114,
                 "position": [
                     0,
                     0
@@ -12772,8 +13271,8 @@
             {
                 "block": "SUGS szafa gazowa lub kontener",
                 "color": "bylayer",
-                "id": 126,
-                "layer": 112,
+                "id": 129,
+                "layer": 115,
                 "position": [
                     0,
                     0
@@ -12786,8 +13285,8 @@
             {
                 "block": "SUGU gazowe urządzenie techniczne (linia)",
                 "color": "bylayer",
-                "id": 127,
-                "layer": 113,
+                "id": 130,
+                "layer": 116,
                 "position": [
                     0,
                     0
@@ -12799,48 +13298,6 @@
             },
             {
                 "block": "SUGU gazowe urządzenie techniczne (obszar)",
-                "color": "bylayer",
-                "id": 128,
-                "layer": 113,
-                "position": [
-                    0,
-                    0
-                ],
-                "rotation_rad": 0,
-                "scale_x": 1,
-                "scale_y": 1,
-                "type": "insert"
-            },
-            {
-                "block": "SUGV zbiornik gazu",
-                "color": "bylayer",
-                "id": 129,
-                "layer": 114,
-                "position": [
-                    0,
-                    0
-                ],
-                "rotation_rad": 0,
-                "scale_x": 1,
-                "scale_y": 1,
-                "type": "insert"
-            },
-            {
-                "block": "SUKD przydomowa oczyszczalnia ścieków",
-                "color": "bylayer",
-                "id": 130,
-                "layer": 115,
-                "position": [
-                    0,
-                    0
-                ],
-                "rotation_rad": 0,
-                "scale_x": 1,
-                "scale_y": 1,
-                "type": "insert"
-            },
-            {
-                "block": "SUKK kratka ściekowa",
                 "color": "bylayer",
                 "id": 131,
                 "layer": 116,
@@ -12854,7 +13311,7 @@
                 "type": "insert"
             },
             {
-                "block": "SUKL odwodnienie liniowe",
+                "block": "SUGV zbiornik gazu",
                 "color": "bylayer",
                 "id": 132,
                 "layer": 117,
@@ -12868,7 +13325,7 @@
                 "type": "insert"
             },
             {
-                "block": "SUKM osadnik lub szambo",
+                "block": "SUKD przydomowa oczyszczalnia ścieków",
                 "color": "bylayer",
                 "id": 133,
                 "layer": 118,
@@ -12882,7 +13339,7 @@
                 "type": "insert"
             },
             {
-                "block": "SUKN przepompownia",
+                "block": "SUKK kratka ściekowa",
                 "color": "bylayer",
                 "id": 134,
                 "layer": 119,
@@ -12896,7 +13353,7 @@
                 "type": "insert"
             },
             {
-                "block": "SUKP przewód kanalizacyjny kd",
+                "block": "SUKL odwodnienie liniowe",
                 "color": "bylayer",
                 "id": 135,
                 "layer": 120,
@@ -12910,10 +13367,52 @@
                 "type": "insert"
             },
             {
-                "block": "SUKP przewód kanalizacyjny ko",
+                "block": "SUKM osadnik lub szambo",
                 "color": "bylayer",
                 "id": 136,
-                "layer": 120,
+                "layer": 121,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "SUKN przepompownia",
+                "color": "bylayer",
+                "id": 137,
+                "layer": 122,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "SUKP przewód kanalizacyjny kd",
+                "color": "bylayer",
+                "id": 138,
+                "layer": 123,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "SUKP przewód kanalizacyjny ko",
+                "color": "bylayer",
+                "id": 139,
+                "layer": 123,
                 "position": [
                     0,
                     0
@@ -12926,8 +13425,8 @@
             {
                 "block": "SUKP przewód kanalizacyjny ks",
                 "color": "bylayer",
-                "id": 137,
-                "layer": 120,
+                "id": 140,
+                "layer": 123,
                 "position": [
                     0,
                     0
@@ -12940,8 +13439,8 @@
             {
                 "block": "SUKP przewód kanalizacyjny projektowany",
                 "color": "bylayer",
-                "id": 138,
-                "layer": 120,
+                "id": 141,
+                "layer": 123,
                 "position": [
                     0,
                     0
@@ -12954,8 +13453,8 @@
             {
                 "block": "SUKS studnia kanalizacyjna",
                 "color": "bylayer",
-                "id": 139,
-                "layer": 121,
+                "id": 142,
+                "layer": 124,
                 "position": [
                     0,
                     0
@@ -12968,8 +13467,8 @@
             {
                 "block": "SUKU kanalizacyjne urządzenie techniczne (linia)",
                 "color": "bylayer",
-                "id": 140,
-                "layer": 122,
+                "id": 143,
+                "layer": 125,
                 "position": [
                     0,
                     0
@@ -12981,48 +13480,6 @@
             },
             {
                 "block": "SUKU kanalizacyjne urządzenie techniczne (obszar)",
-                "color": "bylayer",
-                "id": 141,
-                "layer": 122,
-                "position": [
-                    0,
-                    0
-                ],
-                "rotation_rad": 0,
-                "scale_x": 1,
-                "scale_y": 1,
-                "type": "insert"
-            },
-            {
-                "block": "SULL kanał technologiczny",
-                "color": "bylayer",
-                "id": 142,
-                "layer": 123,
-                "position": [
-                    0,
-                    0
-                ],
-                "rotation_rad": 0,
-                "scale_x": 1,
-                "scale_y": 1,
-                "type": "insert"
-            },
-            {
-                "block": "SULO obudowa ochronna przewodu",
-                "color": "bylayer",
-                "id": 143,
-                "layer": 124,
-                "position": [
-                    0,
-                    0
-                ],
-                "rotation_rad": 0,
-                "scale_x": 1,
-                "scale_y": 1,
-                "type": "insert"
-            },
-            {
-                "block": "SUNP przewód niezidentyfikowany x",
                 "color": "bylayer",
                 "id": 144,
                 "layer": 125,
@@ -13036,7 +13493,7 @@
                 "type": "insert"
             },
             {
-                "block": "SUNU urządzenie techniczne sieci niezidentyfikowanej (linia)",
+                "block": "SULL kanał technologiczny",
                 "color": "bylayer",
                 "id": 145,
                 "layer": 126,
@@ -13050,10 +13507,52 @@
                 "type": "insert"
             },
             {
-                "block": "SUNU urządzenie techniczne sieci niezidentyfikowanej (obszar)",
+                "block": "SULO obudowa ochronna przewodu",
                 "color": "bylayer",
                 "id": 146,
-                "layer": 126,
+                "layer": 127,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "SUNP przewód niezidentyfikowany x",
+                "color": "bylayer",
+                "id": 147,
+                "layer": 128,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "SUNU urządzenie techniczne sieci niezidentyfikowanej (linia)",
+                "color": "bylayer",
+                "id": 148,
+                "layer": 129,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "SUNU urządzenie techniczne sieci niezidentyfikowanej (obszar)",
+                "color": "bylayer",
+                "id": 149,
+                "layer": 129,
                 "position": [
                     0,
                     0
@@ -13066,8 +13565,8 @@
             {
                 "block": "SUPB budowla podziemna",
                 "color": "bylayer",
-                "id": 147,
-                "layer": 127,
+                "id": 150,
+                "layer": 130,
                 "position": [
                     0,
                     0
@@ -13080,8 +13579,8 @@
             {
                 "block": "SUSP przewód specjalny projektowany",
                 "color": "bylayer",
-                "id": 148,
-                "layer": 128,
+                "id": 151,
+                "layer": 131,
                 "position": [
                     0,
                     0
@@ -13094,8 +13593,8 @@
             {
                 "block": "SUSP przewód specjalny s",
                 "color": "bylayer",
-                "id": 149,
-                "layer": 128,
+                "id": 152,
+                "layer": 131,
                 "position": [
                     0,
                     0
@@ -13108,8 +13607,8 @@
             {
                 "block": "SUSU urządzenie techniczne sieci specjalnej (linia)",
                 "color": "bylayer",
-                "id": 150,
-                "layer": 129,
+                "id": 153,
+                "layer": 132,
                 "position": [
                     0,
                     0
@@ -13122,8 +13621,8 @@
             {
                 "block": "SUSU urządzenie techniczne sieci specjalnej (obszar)",
                 "color": "bylayer",
-                "id": 151,
-                "layer": 129,
+                "id": 154,
+                "layer": 132,
                 "position": [
                     0,
                     0
@@ -13136,8 +13635,8 @@
             {
                 "block": "SUTP przewód telekomunikacyjny projektowany",
                 "color": "bylayer",
-                "id": 152,
-                "layer": 130,
+                "id": 155,
+                "layer": 133,
                 "position": [
                     0,
                     0
@@ -13150,8 +13649,8 @@
             {
                 "block": "SUTP przewód telekomunikacyjny t",
                 "color": "bylayer",
-                "id": 153,
-                "layer": 130,
+                "id": 156,
+                "layer": 133,
                 "position": [
                     0,
                     0
@@ -13164,8 +13663,8 @@
             {
                 "block": "SUTP przewód telekomunikacyjny tA",
                 "color": "bylayer",
-                "id": 154,
-                "layer": 130,
+                "id": 157,
+                "layer": 133,
                 "position": [
                     0,
                     0
@@ -13178,8 +13677,8 @@
             {
                 "block": "SUTP telekomunikacyjna linia napowietrzna",
                 "color": "bylayer",
-                "id": 155,
-                "layer": 130,
+                "id": 158,
+                "layer": 133,
                 "position": [
                     0,
                     0
@@ -13192,8 +13691,8 @@
             {
                 "block": "SUTS szafa telekomunikacyjna lub kontener",
                 "color": "bylayer",
-                "id": 156,
-                "layer": 131,
+                "id": 159,
+                "layer": 134,
                 "position": [
                     0,
                     0
@@ -13206,8 +13705,8 @@
             {
                 "block": "SUTU telekomunikacyjne urządzenie techniczne (linia)",
                 "color": "bylayer",
-                "id": 157,
-                "layer": 132,
+                "id": 160,
+                "layer": 135,
                 "position": [
                     0,
                     0
@@ -13220,8 +13719,8 @@
             {
                 "block": "SUTU telekomunikacyjne urządzenie techniczne (obszar)",
                 "color": "bylayer",
-                "id": 158,
-                "layer": 132,
+                "id": 161,
+                "layer": 135,
                 "position": [
                     0,
                     0
@@ -13234,8 +13733,8 @@
             {
                 "block": "SUTW wieża telekomunikacyjna",
                 "color": "bylayer",
-                "id": 159,
-                "layer": 133,
+                "id": 162,
+                "layer": 136,
                 "position": [
                     0,
                     0
@@ -13248,8 +13747,8 @@
             {
                 "block": "SUWP przewód wodociągowy projektowany",
                 "color": "bylayer",
-                "id": 160,
-                "layer": 134,
+                "id": 163,
+                "layer": 137,
                 "position": [
                     0,
                     0
@@ -13262,8 +13761,8 @@
             {
                 "block": "SUWP przewód wodociągowy w",
                 "color": "bylayer",
-                "id": 161,
-                "layer": 134,
+                "id": 164,
+                "layer": 137,
                 "position": [
                     0,
                     0
@@ -13276,8 +13775,8 @@
             {
                 "block": "SUWR hydrofornia",
                 "color": "bylayer",
-                "id": 162,
-                "layer": 135,
+                "id": 165,
+                "layer": 138,
                 "position": [
                     0,
                     0
@@ -13290,8 +13789,8 @@
             {
                 "block": "SUWU wodociągowe urządzenie techniczne (linia)",
                 "color": "bylayer",
-                "id": 163,
-                "layer": 136,
+                "id": 166,
+                "layer": 139,
                 "position": [
                     0,
                     0
@@ -13304,8 +13803,8 @@
             {
                 "block": "SUWU wodociągowe urządzenie techniczne (obszar)",
                 "color": "bylayer",
-                "id": 164,
-                "layer": 136,
+                "id": 167,
+                "layer": 139,
                 "position": [
                     0,
                     0
@@ -13889,7 +14388,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTDB",
+                "name": "OTDA",
                 "visible": true
             },
             {
@@ -13900,6 +14399,20 @@
                 },
                 "frozen": false,
                 "id": 46,
+                "linetype": "Continuous",
+                "lineweight": 18,
+                "locked": false,
+                "name": "OTDB",
+                "visible": true
+            },
+            {
+                "color": {
+                    "b": 255,
+                    "g": 255,
+                    "r": 255
+                },
+                "frozen": false,
+                "id": 47,
                 "linetype": "Continuous",
                 "lineweight": 25,
                 "locked": false,
@@ -13913,7 +14426,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 47,
+                "id": 48,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -13927,7 +14440,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 48,
+                "id": 49,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -13941,7 +14454,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 49,
+                "id": 50,
                 "linetype": "Continuous",
                 "lineweight": 35,
                 "locked": false,
@@ -13955,7 +14468,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 50,
+                "id": 51,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -13969,7 +14482,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 51,
+                "id": 52,
                 "linetype": "Continuous",
                 "lineweight": 25,
                 "locked": false,
@@ -13983,7 +14496,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 52,
+                "id": 53,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -13997,7 +14510,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 53,
+                "id": 54,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14011,7 +14524,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 54,
+                "id": 55,
                 "linetype": "Continuous",
                 "lineweight": 25,
                 "locked": false,
@@ -14025,7 +14538,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 55,
+                "id": 56,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14039,7 +14552,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 56,
+                "id": 57,
                 "linetype": "Continuous",
                 "lineweight": 50,
                 "locked": false,
@@ -14053,7 +14566,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 57,
+                "id": 58,
                 "linetype": "Continuous",
                 "lineweight": 25,
                 "locked": false,
@@ -14067,7 +14580,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 58,
+                "id": 59,
                 "linetype": "Continuous",
                 "lineweight": 25,
                 "locked": false,
@@ -14081,7 +14594,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 59,
+                "id": 60,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14095,7 +14608,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 60,
+                "id": 61,
                 "linetype": "Continuous",
                 "lineweight": 25,
                 "locked": false,
@@ -14109,7 +14622,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 61,
+                "id": 62,
                 "linetype": "Continuous",
                 "lineweight": 25,
                 "locked": false,
@@ -14123,7 +14636,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 62,
+                "id": 63,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14137,7 +14650,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 63,
+                "id": 64,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14151,7 +14664,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 64,
+                "id": 65,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14165,7 +14678,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 65,
+                "id": 66,
                 "linetype": "Continuous",
                 "lineweight": 35,
                 "locked": false,
@@ -14179,7 +14692,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 66,
+                "id": 67,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14193,7 +14706,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 67,
+                "id": 68,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14207,7 +14720,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 68,
+                "id": 69,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14221,7 +14734,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 69,
+                "id": 70,
                 "linetype": "Continuous",
                 "lineweight": 25,
                 "locked": false,
@@ -14235,7 +14748,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 70,
+                "id": 71,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14249,7 +14762,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 71,
+                "id": 72,
                 "linetype": "Continuous",
                 "lineweight": 35,
                 "locked": false,
@@ -14263,7 +14776,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 72,
+                "id": 73,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14277,7 +14790,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 73,
+                "id": 74,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14291,7 +14804,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 74,
+                "id": 75,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14305,7 +14818,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 75,
+                "id": 76,
                 "linetype": "Continuous",
                 "lineweight": 35,
                 "locked": false,
@@ -14319,7 +14832,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 76,
+                "id": 77,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14333,7 +14846,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 77,
+                "id": 78,
                 "linetype": "Continuous",
                 "lineweight": 35,
                 "locked": false,
@@ -14347,7 +14860,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 78,
+                "id": 79,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14361,7 +14874,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 79,
+                "id": 80,
                 "linetype": "Continuous",
                 "lineweight": 35,
                 "locked": false,
@@ -14375,25 +14888,11 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 80,
-                "linetype": "Continuous",
-                "lineweight": 35,
-                "locked": false,
-                "name": "OTOO",
-                "visible": true
-            },
-            {
-                "color": {
-                    "b": 255,
-                    "g": 255,
-                    "r": 255
-                },
-                "frozen": false,
                 "id": 81,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTRK",
+                "name": "OTOB",
                 "visible": true
             },
             {
@@ -14407,7 +14906,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTRU",
+                "name": "OTOF",
                 "visible": true
             },
             {
@@ -14419,9 +14918,9 @@
                 "frozen": false,
                 "id": 83,
                 "linetype": "Continuous",
-                "lineweight": 18,
+                "lineweight": 35,
                 "locked": false,
-                "name": "OTSB",
+                "name": "OTOO",
                 "visible": true
             },
             {
@@ -14435,7 +14934,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTSI",
+                "name": "OTRK",
                 "visible": true
             },
             {
@@ -14449,7 +14948,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTSP",
+                "name": "OTRU",
                 "visible": true
             },
             {
@@ -14463,7 +14962,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTSW",
+                "name": "OTSB",
                 "visible": true
             },
             {
@@ -14477,7 +14976,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTSZ",
+                "name": "OTSI",
                 "visible": true
             },
             {
@@ -14491,7 +14990,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTWG",
+                "name": "OTSP",
                 "visible": true
             },
             {
@@ -14505,7 +15004,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTWI",
+                "name": "OTSW",
                 "visible": true
             },
             {
@@ -14517,9 +15016,9 @@
                 "frozen": false,
                 "id": 90,
                 "linetype": "Continuous",
-                "lineweight": 35,
+                "lineweight": 18,
                 "locked": false,
-                "name": "OTWJ",
+                "name": "OTSZ",
                 "visible": true
             },
             {
@@ -14531,9 +15030,9 @@
                 "frozen": false,
                 "id": 91,
                 "linetype": "Continuous",
-                "lineweight": 35,
+                "lineweight": 18,
                 "locked": false,
-                "name": "OTWL",
+                "name": "OTWG",
                 "visible": true
             },
             {
@@ -14547,7 +15046,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTWM",
+                "name": "OTWI",
                 "visible": true
             },
             {
@@ -14559,37 +15058,37 @@
                 "frozen": false,
                 "id": 93,
                 "linetype": "Continuous",
-                "lineweight": 18,
+                "lineweight": 35,
                 "locked": false,
-                "name": "OTWO",
+                "name": "OTWJ",
                 "visible": true
             },
             {
                 "color": {
                     "b": 255,
-                    "g": 217,
-                    "r": 89
+                    "g": 255,
+                    "r": 255
                 },
                 "frozen": false,
                 "id": 94,
                 "linetype": "Continuous",
-                "lineweight": 18,
+                "lineweight": 35,
                 "locked": false,
-                "name": "OTWP",
+                "name": "OTWL",
                 "visible": true
             },
             {
                 "color": {
                     "b": 255,
-                    "g": 217,
-                    "r": 89
+                    "g": 255,
+                    "r": 255
                 },
                 "frozen": false,
                 "id": 95,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTWS",
+                "name": "OTWM",
                 "visible": true
             },
             {
@@ -14603,35 +15102,35 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTWT",
+                "name": "OTWO",
                 "visible": true
             },
             {
                 "color": {
                     "b": 255,
-                    "g": 255,
-                    "r": 255
+                    "g": 217,
+                    "r": 89
                 },
                 "frozen": false,
                 "id": 97,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTWW",
+                "name": "OTWP",
                 "visible": true
             },
             {
                 "color": {
                     "b": 255,
-                    "g": 255,
-                    "r": 255
+                    "g": 217,
+                    "r": 89
                 },
                 "frozen": false,
                 "id": 98,
                 "linetype": "Continuous",
-                "lineweight": 35,
+                "lineweight": 18,
                 "locked": false,
-                "name": "OTWZ",
+                "name": "OTWS",
                 "visible": true
             },
             {
@@ -14645,7 +15144,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTZC",
+                "name": "OTWT",
                 "visible": true
             },
             {
@@ -14659,7 +15158,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTZI",
+                "name": "OTWW",
                 "visible": true
             },
             {
@@ -14671,9 +15170,9 @@
                 "frozen": false,
                 "id": 101,
                 "linetype": "Continuous",
-                "lineweight": 18,
+                "lineweight": 35,
                 "locked": false,
-                "name": "OTZK",
+                "name": "OTWZ",
                 "visible": true
             },
             {
@@ -14687,7 +15186,7 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTZT",
+                "name": "OTZC",
                 "visible": true
             },
             {
@@ -14701,35 +15200,35 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "OTZZ",
+                "name": "OTZI",
                 "visible": true
             },
             {
                 "color": {
-                    "b": 210,
-                    "g": 0,
-                    "r": 210
+                    "b": 255,
+                    "g": 255,
+                    "r": 255
                 },
                 "frozen": false,
                 "id": 104,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "SUCP",
+                "name": "OTZK",
                 "visible": true
             },
             {
                 "color": {
-                    "b": 210,
-                    "g": 0,
-                    "r": 210
+                    "b": 255,
+                    "g": 255,
+                    "r": 255
                 },
                 "frozen": false,
                 "id": 105,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
-                "name": "SUCU",
+                "name": "OTZT",
                 "visible": true
             },
             {
@@ -14743,6 +15242,48 @@
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
+                "name": "OTZZ",
+                "visible": true
+            },
+            {
+                "color": {
+                    "b": 210,
+                    "g": 0,
+                    "r": 210
+                },
+                "frozen": false,
+                "id": 107,
+                "linetype": "Continuous",
+                "lineweight": 18,
+                "locked": false,
+                "name": "SUCP",
+                "visible": true
+            },
+            {
+                "color": {
+                    "b": 210,
+                    "g": 0,
+                    "r": 210
+                },
+                "frozen": false,
+                "id": 108,
+                "linetype": "Continuous",
+                "lineweight": 18,
+                "locked": false,
+                "name": "SUCU",
+                "visible": true
+            },
+            {
+                "color": {
+                    "b": 255,
+                    "g": 255,
+                    "r": 255
+                },
+                "frozen": false,
+                "id": 109,
+                "linetype": "Continuous",
+                "lineweight": 18,
+                "locked": false,
                 "name": "SUEA",
                 "visible": true
             },
@@ -14753,7 +15294,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 107,
+                "id": 110,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14767,7 +15308,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 108,
+                "id": 111,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14781,7 +15322,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 109,
+                "id": 112,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14795,7 +15336,7 @@
                     "r": 191
                 },
                 "frozen": false,
-                "id": 110,
+                "id": 113,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14809,7 +15350,7 @@
                     "r": 191
                 },
                 "frozen": false,
-                "id": 111,
+                "id": 114,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14823,7 +15364,7 @@
                     "r": 191
                 },
                 "frozen": false,
-                "id": 112,
+                "id": 115,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14837,7 +15378,7 @@
                     "r": 191
                 },
                 "frozen": false,
-                "id": 113,
+                "id": 116,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14851,7 +15392,7 @@
                     "r": 191
                 },
                 "frozen": false,
-                "id": 114,
+                "id": 117,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14865,7 +15406,7 @@
                     "r": 128
                 },
                 "frozen": false,
-                "id": 115,
+                "id": 118,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14879,7 +15420,7 @@
                     "r": 128
                 },
                 "frozen": false,
-                "id": 116,
+                "id": 119,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14893,7 +15434,7 @@
                     "r": 128
                 },
                 "frozen": false,
-                "id": 117,
+                "id": 120,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14907,7 +15448,7 @@
                     "r": 128
                 },
                 "frozen": false,
-                "id": 118,
+                "id": 121,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14921,7 +15462,7 @@
                     "r": 128
                 },
                 "frozen": false,
-                "id": 119,
+                "id": 122,
                 "linetype": "Continuous",
                 "lineweight": 25,
                 "locked": false,
@@ -14935,7 +15476,7 @@
                     "r": 128
                 },
                 "frozen": false,
-                "id": 120,
+                "id": 123,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14949,7 +15490,7 @@
                     "r": 128
                 },
                 "frozen": false,
-                "id": 121,
+                "id": 124,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14963,7 +15504,7 @@
                     "r": 128
                 },
                 "frozen": false,
-                "id": 122,
+                "id": 125,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14977,7 +15518,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 123,
+                "id": 126,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -14991,7 +15532,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 124,
+                "id": 127,
                 "linetype": "Continuous",
                 "lineweight": 35,
                 "locked": false,
@@ -15005,7 +15546,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 125,
+                "id": 128,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -15019,7 +15560,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 126,
+                "id": 129,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -15033,7 +15574,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 127,
+                "id": 130,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -15047,7 +15588,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 128,
+                "id": 131,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -15061,7 +15602,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 129,
+                "id": 132,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -15075,7 +15616,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 130,
+                "id": 133,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -15089,7 +15630,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 131,
+                "id": 134,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -15103,7 +15644,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 132,
+                "id": 135,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -15117,7 +15658,7 @@
                     "r": 255
                 },
                 "frozen": false,
-                "id": 133,
+                "id": 136,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -15131,7 +15672,7 @@
                     "r": 0
                 },
                 "frozen": false,
-                "id": 134,
+                "id": 137,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -15145,7 +15686,7 @@
                     "r": 0
                 },
                 "frozen": false,
-                "id": 135,
+                "id": 138,
                 "linetype": "Continuous",
                 "lineweight": 25,
                 "locked": false,
@@ -15159,7 +15700,7 @@
                     "r": 0
                 },
                 "frozen": false,
-                "id": 136,
+                "id": 139,
                 "linetype": "Continuous",
                 "lineweight": 18,
                 "locked": false,
@@ -16894,7 +17435,7 @@
             }
         ],
         "name": "Rysunek1",
-        "schema_version": 28,
+        "schema_version": 29,
         "table_styles": [
             {
                 "align_h": "left",
@@ -16927,6 +17468,6 @@
         "scale": 500
     },
     "name": "BDOT500 znaki liniowe i powierzchniowe",
-    "packageVersion": "0.2.0",
+    "packageVersion": "0.3.0",
     "version": 1
 }

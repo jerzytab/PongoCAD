@@ -287,6 +287,31 @@ def slope(kind=None, both_sides=False):
     return draw
 
 
+def filled_ring(diameter, center):
+    circle = mc.add_circle(center, diameter / 2, layer="0")
+    fill = mc.add_hatch(circle, "SOLID", layer="0")
+    circle.delete()
+    return fill
+
+
+def opening(*arcs):
+    """Pierwsza polilinia to linia między słupkami, reszta ma stałą wielkość."""
+    def draw():
+        parts = [side(None, 0, 16), filled_ring(0.7, (0, 0)), filled_ring(0.7, (16, 0))]
+        for x, first in arcs:
+            parts.append(mc.add_arc((x, 0), 3, first, first + 90, layer="0"))
+        return "opening", parts
+    return draw
+
+
+def shelter():
+    """Kwadraty w pozostałych narożnikach są tylko dla obrazka."""
+    parts = [outline(dashed(2, 1))]
+    for x, y in ((0, 0), (WIDTH - 1, 0), (WIDTH - 1, HEIGHT - 1), (0, HEIGHT - 1)):
+        parts.append(mc.add_rectangle((x, y), 1, 1, layer="0"))
+    return "area_corners", parts
+
+
 CONIFER = [((2, 2), (3, 2 + 5 / 3)), ((4, 2), (3, 2 + 5 / 3))]
 FOREST = chequered("BDOT LAS", 10, round_sides((3, 3), 2), CONIFER)
 BUSHES = chequered("BDOT KRZEWY", 6, round_sides((3, 3), 2), round_sides((3, 3), 2, -41.4, 221.4))
@@ -427,6 +452,7 @@ SIGNS = [
     ("OTDS", "wieża szybu kopalnianego", BLACK, area(text="sk")),
     ("OTDW", "wieża widokowa", BLACK, area(text="wid")),
     ("OTDB", "zbiornik lub silos", BLACK, area(text="zb")),
+    ("OTDA", "wiata", BLACK, shelter),
     ("OTDM", "śmietnik", BLACK, area(text="sm")),
     ("OTDT", "fontanna", BLACK, FOUNTAIN),
     ("OTDP", "pomnik", BLACK, MONUMENT),
@@ -437,6 +463,8 @@ SIGNS = [
     ("OTDI", "inna budowla (linia)", BLACK, one(lambda: captioned("ib"))),
     ("OTDI", "inna budowla (obszar)", BLACK, area(text="ib")),
     ("OTOO", "ogrodzenie trwałe", BLACK, one(fence, 30)),
+    ("OTOB", "brama", BLACK, opening((5, 0), (11, 90))),
+    ("OTOF", "furtka", BLACK, opening((3, 90))),
     ("OTKJ", "jezdnia", BLACK, area(lambda: dashed(3, 1))),
     ("OTKK", "krawężnik", BLACK, one(None)),
     ("OTKC", "chodnik", BLACK, area(lambda: dashed(2, 1))),

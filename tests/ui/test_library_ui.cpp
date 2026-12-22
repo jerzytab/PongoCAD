@@ -332,3 +332,32 @@ TEST_CASE("Slope sign from the library asks for two edges, the command picks the
     REQUIRE(desk.canvas->activeDrawTool() == ToolKind::Slope);
     CHECK_FALSE(desk.canvas->toolSettings().insertSource.has_value());
 }
+
+TEST_CASE("Gate sign from the library is placed in a fence", "[ui][library][opening]") {
+    Desk desk;
+    model::Document made;
+    const auto layer = made.addLayer("OTOB", {255, 255, 255, false});
+    model::Entity line;
+    line.geometry = geo::Polyline{{{{0, 0}, 0.0}, {{16, 0}, 0.0}}, false};
+    line.layerId = model::LayerId{1};
+    model::BlockTraits traits;
+    traits.sign = model::SignKind::Opening;
+    made.addEntity(model::Insert{model::makeBlock("OTOB brama", {}, {line}, traits), {}, 1.0, 1.0, {}}, layer);
+    auto packed = sample();
+    packed.drawing = package::drawingOfBlocks(made, std::array<std::string, 1>{"OTOB brama"});
+    desk.add(packed);
+    desk.run("LINIA");
+    for (const char* point : {"0,0", "50,0"}) {
+        CHECK(desk.canvas->submitToolInput(QString::fromLatin1(point)));
+    }
+    desk.canvas->finishActiveTool();
+    desk.click(0);
+    REQUIRE(desk.canvas->activeDrawTool() == ToolKind::Opening);
+    for (const char* point : {"20,0", "26,0", "23,5"}) {
+        CHECK(desk.canvas->submitToolInput(QString::fromLatin1(point)));
+    }
+    const auto drawing = desk.saved();
+    REQUIRE(drawing.entityCount() == 3);
+    REQUIRE(drawing.blocks().size() == 1);
+    CHECK(drawing.blocks()[0]->name == "OTOB brama 1");
+}
