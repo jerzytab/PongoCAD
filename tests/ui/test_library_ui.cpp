@@ -185,6 +185,8 @@ TEST_CASE("Line sign from the library is drawn, not inserted", "[ui][library][si
     desk.add(packed);
     desk.click(0);
     REQUIRE(desk.canvas->activeDrawTool() == ToolKind::DrawSign);
+    CHECK(desk.canvas->submitToolInput(QStringLiteral("o")));
+    CHECK(desk.canvas->submitToolInput(QStringLiteral("w100 PE")));
     for (const char* point : {"0,0", "100,0", "100,50"}) {
         CHECK(desk.canvas->submitToolInput(QString::fromLatin1(point)));
     }
@@ -195,7 +197,8 @@ TEST_CASE("Line sign from the library is drawn, not inserted", "[ui][library][si
     const auto& drawn = drawing.entities()[0];
     CHECK(std::get<geo::Polyline>(drawn.geometry).vertices.size() == 3);
     CHECK(drawing.findLayer(drawn.layerId)->name == "SUWP");
-    CHECK(drawing.resolveEntityLinetype(drawn).pattern.marks.size() == 1);
+    REQUIRE(drawing.resolveEntityLinetype(drawn).pattern.marks.size() == 1);
+    CHECK(drawing.resolveEntityLinetype(drawn).pattern.marks[0].text == "w100 PE");
     CHECK(geo::isClose(drawn.linetypeScale, 0.5)); // 1:500, in metres
 }
 

@@ -204,3 +204,27 @@ TEST_CASE("A dimension can be let go and tied again", "[tools][properties][links
     CHECK_FALSE(linked());
     CHECK(makePropertyChange(doc, dimension, "linked", false) == nullptr);
 }
+
+TEST_CASE("The text of a line is a property", "[tools][properties][linetext]") {
+    model::Document doc;
+    microcad::core::commands::UndoStack undo;
+    const auto water = doc.defineLinetype("w", "", geo::LinePattern{.dashes = {46.0, -4.0}, .marks = {{.at = 48.0, .text = "w", .height = 1.5}}});
+    const auto a = doc.addEntity(geo::LineSegment{{0, 0}, {100, 0}}, std::nullopt, std::nullopt, water);
+    const auto b = doc.addEntity(geo::Circle{{0, 0}, 50}, std::nullopt, std::nullopt, water);
+    const auto plain = doc.addEntity(geo::Circle{{0, 0}, 60});
+    const auto shown = [&](std::vector<model::EntityId> chosen) -> std::optional<PropertyRow> {
+        const auto sheet = describeSelection(doc, chosen);
+        const auto row = std::ranges::find(sheet.rows, "line_text", &PropertyRow::key);
+        return row != sheet.rows.end() ? std::optional{*row} : std::nullopt;
+    };
+    CHECK_FALSE(shown({plain}));
+    CHECK_FALSE(shown({a, plain}));
+    REQUIRE(shown({a, b}));
+    CHECK(std::get<std::string>(shown({a, b})->value.value()) == "w");
+    CHECK(makePropertyChange(doc, std::vector{a}, "line_text", std::string{"w"}) == nullptr);
+    CHECK(makePropertyChange(doc, std::vector{a}, "line_text", std::string{""}) == nullptr);
+    CHECK(makePropertyChange(doc, std::vector{plain}, "line_text", std::string{"x"}) == nullptr);
+    undo.executeAndPush(makePropertyChange(doc, std::vector{a}, "line_text", std::string{"w100"}), doc);
+    CHECK(std::get<std::string>(shown({a})->value.value()) == "w100");
+    CHECK_FALSE(shown({a, b})->value.has_value()); // they differ
+}

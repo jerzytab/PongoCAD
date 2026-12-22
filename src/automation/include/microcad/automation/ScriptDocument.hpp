@@ -44,6 +44,8 @@ private:
     [[nodiscard]] Answer entities(const QJsonObject& params) const;
     [[nodiscard]] Answer add(const QJsonObject& params);
     [[nodiscard]] Answer update(const QJsonObject& params);
+    /// The linetype of the object, with another text in the line.
+    [[nodiscard]] core::model::LinetypeId linetypeWithText(const core::model::Entity& entity, const QString& words);
     [[nodiscard]] Answer remove(const QJsonObject& params);
     [[nodiscard]] Answer transform(const QJsonObject& params);
     [[nodiscard]] Answer measure(const QJsonObject& params) const;

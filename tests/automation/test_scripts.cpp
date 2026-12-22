@@ -715,3 +715,25 @@ for wrong in (
     CHECK(block->traits.sign == model::SignKind::Area);
     CHECK(block->entities.size() == 2);
 }
+
+TEST_CASE("A script changes the text of a line", "[automation][linetext]") {
+    Bench b;
+    b.run(R"(
+import microcad as mc
+mc.define_linetype("WODA w", [46, -4], [mc.LineMark(48, "w", 1.5)])
+pipes = [mc.add_line((0, i), (100, i)) for i in range(3)]
+for pipe, size in zip(pipes, (100, 200, 100)):
+    pipe.linetype = "WODA w"
+    pipe.line_text = f"w{size}"
+print([(pipe.line_text, pipe.linetype) for pipe in pipes])
+try:
+    mc.add_line((0, 0), (1, 1)).update(line_text="x")
+except mc.Error as error:
+    print(error)
+)");
+    CHECK(b.failure.toStdString() == "");
+    CHECK(b.printed == QStringList{
+        QStringLiteral("[('w100', 'WODA w100'), ('w200', 'WODA w200'), ('w100', 'WODA w100')]"),
+        QStringLiteral("Rodzaj linii „Continuous” nie przyjmie opisu „x”"),
+    });
+}

@@ -35,8 +35,8 @@ Rodzaj linii był dotąd samą listą kresek i odstępów, a Biblioteka umiała 
 
 ## Konsekwencje
 
-- Opis w linii jest stały. Przewód „w” z paczki nie pokaże średnicy; „w100” wymaga osobnego
-  rodzaju linii, który na razie można zrobić tylko skryptem.
+- Opis w linii jest stały dla rodzaju linii. Własny, na przykład „w100”, daje
+  [ADR 0057](0057-own-text-in-line.md).
 - Rodzaj znaku ustawia tylko skrypt, nie okno „Definicja bloku”.
 - Poza paczką zostały znaki, które potrzebują dwóch różnych krawędzi (skarpy, wał, grobla) albo
   zależą od sąsiednich obiektów (brama, furtka). Wiata też, bo ma kwadraty w narożnikach.

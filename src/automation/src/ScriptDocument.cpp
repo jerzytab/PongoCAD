@@ -1,4 +1,5 @@
 #include <microcad/automation/ScriptDocument.hpp>
+#include <microcad/core/commands/LineText.hpp>
 
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
@@ -920,6 +921,9 @@ ScriptDocument::Answer ScriptDocument::entities(const QJsonObject& params) const
         object.insert(QStringLiteral("color"), entity.color.byLayer || entity.color.byBlock ? QJsonValue{} : hex(entity.color));
         object.insert(QStringLiteral("linetype"), linetypeName(work_, entity.linetype));
         object.insert(QStringLiteral("linetype_scale"), entity.linetypeScale);
+        if (const auto words = core::commands::lineTextOf(work_.resolveEntityLinetype(entity))) {
+            object.insert(QStringLiteral("line_text"), text(*words));
+        }
         out.append(object);
     }
     return out;
@@ -979,6 +983,21 @@ std::expected<std::vector<model::Entity>, QString> ScriptDocument::changeable(co
     return out;
 }
 
+model::LinetypeId ScriptDocument::linetypeWithText(const model::Entity& entity, const QString& words) {
+    const auto linetype = work_.resolveEntityLinetype(entity);
+    const auto wanted = words.toStdString();
+    if (!core::commands::lineTextOf(linetype) || !core::commands::isValidLineText(wanted)) {
+        refuse(QStringLiteral("Rodzaj linii „%1” nie przyjmie opisu „%2”").arg(text(linetype.name), words));
+    }
+    auto changed = core::commands::withLineText(work_, linetype, wanted);
+    if (changed.id == model::LinetypeId{}) {
+        const auto name = changed.name;
+        apply(std::make_unique<core::commands::DefineLinetypeCommand>(std::move(changed)));
+        return work_.findLinetypeByName(name)->id;
+    }
+    return changed.id;
+}
+
 ScriptDocument::Answer ScriptDocument::update(const QJsonObject& params) {
     auto before = changeable(params);
     if (!before) {
@@ -1002,6 +1021,9 @@ ScriptDocument::Answer ScriptDocument::update(const QJsonObject& params) {
         }
         if (set.contains(QStringLiteral("linetype_scale"))) {
             entity.linetypeScale = positive(set.take(QStringLiteral("linetype_scale")), QStringLiteral("linetype_scale"));
+        }
+        if (const auto words = set.take(QStringLiteral("line_text")); !words.isUndefined()) {
+            entity.linetype = linetypeWithText(entity, words.toVariant().toString());
         }
         entity.geometry = withFields(std::move(entity.geometry), set);
     }

@@ -1,4 +1,5 @@
 #include <microcad/tools/EntityProperties.hpp>
+#include <microcad/core/commands/LineText.hpp>
 #include <microcad/tools/QuickSelect.hpp>
 
 #include <microcad/core/geometry/Tolerance.hpp>
@@ -402,6 +403,15 @@ std::string contentOf(const model::Entity& entity) {
 
 // --- Gathering --------------------------------------------------------------
 
+/// Is it drawn with its linetype?
+bool takesLineText(const model::EntityGeometry& geometry) {
+    return std::visit([]<typename T>(const T&) {
+        return std::is_same_v<T, geo::LineSegment> || std::is_same_v<T, geo::Circle> || std::is_same_v<T, geo::Arc>
+            || std::is_same_v<T, geo::Ellipse> || std::is_same_v<T, geo::Spline> || std::is_same_v<T, geo::Polyline>
+            || std::is_same_v<T, geo::ConstructionLine> || std::is_same_v<T, geo::Region>;
+    }, geometry);
+}
+
 std::vector<const model::Entity*> entitiesOf(const model::Document& doc, std::span<const model::EntityId> ids) {
     std::vector<const model::Entity*> out;
     for (const auto id : ids) {
@@ -678,6 +688,14 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
         lineweightRow.value = *lineweight;
     }
     sheet.rows.push_back(std::move(linetypeRow));
+    const auto lineText = [&](const model::Entity& e) { return core::commands::lineTextOf(document.resolveEntityLinetype(e)); };
+    if (std::ranges::all_of(entities, [&](const auto* e) { return takesLineText(e->geometry) && lineText(*e).has_value(); })) {
+        PropertyRow row{"line_text", "Ogólne", "Opis w linii", PropertyKind::Content, std::nullopt, false};
+        if (auto text = common<std::string>(entities, [&](const model::Entity& e) { return *lineText(e); }, std::equal_to<>{})) {
+            row.value = std::move(*text);
+        }
+        sheet.rows.push_back(std::move(row));
+    }
     sheet.rows.push_back(std::move(scaleRow));
     sheet.rows.push_back(std::move(lineweightRow));
 
@@ -958,6 +976,15 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
             return nullptr;
         }
         after = withEach(entities, [&](model::Entity& e) { e.linetype = *linetype; });
+    } else if (key == "line_text") {
+        const auto* text = std::get_if<std::string>(&value);
+        const auto differs = [&](const auto* e) {
+            return core::commands::lineTextOf(document.resolveEntityLinetype(*e)).value_or(*text) != *text;
+        };
+        if (text == nullptr || !core::commands::isValidLineText(*text) || std::ranges::none_of(entities, differs)) {
+            return nullptr;
+        }
+        return std::make_unique<core::commands::SetLineTextCommand>(std::vector(selection.begin(), selection.end()), *text);
     } else if (key == "lineweight") {
         const auto* weight = std::get_if<model::Lineweight>(&value);
         if (weight == nullptr) {

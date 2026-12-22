@@ -138,3 +138,56 @@ TEST_CASE("An area sign closes the outline, fills it and marks its middle", "[to
     CHECK(tool->isFinished());
     CHECK(host.doc.entityCount() == 4);
 }
+
+TEST_CASE("A sign takes a text of one's own", "[tools][signs][linetext]") {
+    FakeHost host;
+    model::Document library;
+    const auto water = library.defineLinetype("w", "", geo::LinePattern{.dashes = {46.0, -4.0}, .marks = {{.at = 48.0, .text = "w", .height = 1.5}}});
+    host.toolSettings.insertSource = sign(model::SignKind::Line, {part(polyline({{0, 0}, {60, 0}}, false), water)}, library);
+    auto tool = makeTool(ToolKind::DrawSign);
+    tool->start(host);
+    CHECK(host.prompts.back().contains("[Opis (O)]"));
+    REQUIRE(tool->onKeyword(host, "O"));
+    CHECK(tool->wantsText());
+    CHECK(host.prompts.back().contains("<w>"));
+    tool->onText(host, "w100");
+    CHECK_FALSE(tool->wantsText());
+    for (int i = 0; i < 2; ++i) { // the next one too
+        tool->onPoint(host, {0, 10.0 * i});
+        tool->onPoint(host, {90, 10.0 * i});
+        tool->finish(host);
+    }
+    // Enter keeps the text.
+    REQUIRE(tool->onKeyword(host, "O"));
+    CHECK(host.prompts.back().contains("<w100>"));
+    tool->finish(host);
+    CHECK_FALSE(tool->isFinished());
+    tool->onPoint(host, {0, 30});
+    CHECK_FALSE(tool->onKeyword(host, "O")); // only between signs
+    tool->cancel(host);
+    REQUIRE(host.doc.entityCount() == 2);
+    CHECK(host.doc.resolveEntityLinetype(host.doc.entities()[0]).name == "w100");
+    CHECK(host.doc.entities()[0].linetype == host.doc.entities()[1].linetype);
+}
+
+TEST_CASE("The text in the middle of an area sign stays there", "[tools][signs][linetext]") {
+    FakeHost host;
+    model::Document library;
+    const geo::Text letter{{9, 4}, 2.0, geo::Angle{}, "m"};
+    host.toolSettings.insertSource = sign(
+        model::SignKind::Area, {part(polyline({{0, 0}, {20, 0}, {20, 10}, {0, 10}}, true)), part(letter)}, library
+    );
+    auto tool = makeTool(ToolKind::DrawSign);
+    tool->start(host);
+    REQUIRE(tool->onKeyword(host, "O"));
+    tool->onText(host, "m12");
+    for (const auto& p : std::to_array<geo::Vec2>({{0, 0}, {40, 0}, {40, 30}, {0, 30}})) {
+        tool->onPoint(host, p);
+    }
+    tool->finish(host);
+    REQUIRE(host.doc.entityCount() == 2);
+    const auto text = std::get<geo::Text>(host.doc.entities()[1].geometry);
+    CHECK(text.content == "m12");
+    const auto was = (letter.boundingBox().min + letter.boundingBox().max) / 2.0 - geo::Vec2{10, 5};
+    CHECK(geo::areClose((text.boundingBox().min + text.boundingBox().max) / 2.0, geo::Vec2{20, 15} + was * 0.5, 1e-6));
+}

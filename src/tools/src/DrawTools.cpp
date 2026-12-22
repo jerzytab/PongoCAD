@@ -4,12 +4,14 @@
 #include "BuiltinTools.hpp"
 
 #include <microcad/core/commands/Command.hpp>
+#include <microcad/core/commands/LineText.hpp>
 #include <microcad/core/commands/Paste.hpp>
 #include <microcad/core/commands/Signs.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <memory>
@@ -219,6 +221,8 @@ protected:
 class SignTool final : public PolylineTool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::DrawSign; }
+    [[nodiscard]] bool wantsText() const noexcept override { return typing_; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return !typing_; }
 
     void start(ToolHost& host) override {
         source_ = host.settings().insertSource;
@@ -231,8 +235,40 @@ public:
         ask(host, *block);
     }
 
+    void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (!typing_) {
+            PolylineTool::onPoint(host, point);
+        }
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        const auto text = core::commands::signTextOf(*source_->drawing);
+        if (points_.empty() && text && (keyword == "O" || keyword == "OPIS")) {
+            typing_ = true;
+            host.prompt(std::format("ZNAK Wpisz opis <{}>:", *text));
+            return true;
+        }
+        return PolylineTool::onKeyword(host, keyword);
+    }
+
+    /// The signs that follow get this text as well.
+    void onText(ToolHost& host, std::string_view line) override {
+        const std::string text{line.substr(std::min(line.find_first_not_of(' '), line.size()))};
+        if (!text.empty() && !core::commands::isValidLineText(text)) {
+            host.prompt("ZNAK Opis może mieć najwyżej 100 znaków. Wpisz opis:");
+            return;
+        }
+        if (!text.empty()) {
+            source_->drawing = std::make_shared<const core::model::Document>(core::commands::signWithText(*source_->drawing, text));
+        }
+        typing_ = false;
+        ask(host, *core::commands::signBlock(*source_->drawing));
+    }
+
     void finish(ToolHost& host) override {
-        if (outline_ && points_.size() == 2) {
+        if (typing_) {
+            onText(host, {}); // keep the text
+        } else if (outline_ && points_.size() == 2) {
             host.prompt("ZNAK Obrys potrzebuje co najmniej trzech punktów. Określ następny punkt:");
         } else if (outline_ && points_.size() > 2) {
             place(host, polylineThrough(points_, true));
@@ -242,6 +278,7 @@ public:
     }
 
     void cancel(ToolHost& host) override {
+        typing_ = false;
         if (outline_ && points_.size() == 2) {
             points_.clear();
         }
@@ -277,12 +314,14 @@ private:
 
     void ask(ToolHost& host, const core::model::BlockDefinition& block) const {
         host.prompt(std::format(
-            "ZNAK \"{}\": określ punkt początkowy {} <koniec>:", block.name, outline_ ? "obrysu (Enter go zamknie)" : "linii"
+            "ZNAK \"{}\": określ punkt początkowy {}{} <koniec>:", block.name, outline_ ? "obrysu (Enter go zamknie)" : "linii",
+            core::commands::signTextOf(*source_->drawing) ? " lub [Opis (O)]" : ""
         ));
     }
 
     std::optional<InsertSource> source_;
     bool outline_{false};
+    bool typing_{false}; ///< the text of the sign
 };
 
 class SplineTool final : public Tool {

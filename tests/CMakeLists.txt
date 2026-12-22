@@ -30,6 +30,7 @@ add_executable(microcad_tests
     core/model/test_line_style.cpp
     core/model/test_selection_set.cpp
     core/commands/test_commands.cpp
+    core/commands/test_line_text.cpp
     core/commands/test_paste.cpp
     core/commands/test_block_commands.cpp
     core/commands/test_style_names.cpp
