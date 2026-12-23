@@ -46,6 +46,8 @@ public:
     void showMessage(const assistant::ChatMessage& message, const QString& modelName);
 
 private:
+    void showPictures(const std::vector<assistant::ChatPicture>& pictures);
+
     assistant::Author author_;
     QString shown_{};
     ChatText* text_{nullptr};

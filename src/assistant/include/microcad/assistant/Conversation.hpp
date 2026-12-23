@@ -7,6 +7,7 @@
 #include <QString>
 
 #include <optional>
+#include <functional>
 #include <vector>
 
 namespace microcad::assistant {
@@ -50,6 +51,14 @@ struct ToolResult {
     bool operator==(const ToolResult&) const = default;
 };
 
+/// Given by the user along with a question.
+struct ChatPicture {
+    QByteArray data{}; ///< a file
+    QString type{};    ///< image/png or image/jpeg
+
+    bool operator==(const ChatPicture&) const = default;
+};
+
 struct ChatMessage {
     Author author{Author::User};
     QString text{};
@@ -65,6 +74,7 @@ struct ChatMessage {
     std::vector<ToolCall> calls{};
     std::vector<ToolResult> results{}; ///< the program answers, not the user
     QString context{}; ///< sent with a question, but not shown
+    std::vector<ChatPicture> pictures{};
 
     bool operator==(const ChatMessage&) const = default;
 };
@@ -92,8 +102,11 @@ struct Conversation {
 /// The question with its context.
 [[nodiscard]] QString sentText(const ChatMessage& message);
 
-[[nodiscard]] QJsonObject toJson(const Conversation& conversation);
+/// How pictures are written; without one they go into the JSON itself.
+using WritePicture = std::function<QString(const QByteArray& picture)>;
+using ReadPicture = std::function<QByteArray(const QString& written)>;
+[[nodiscard]] QJsonObject toJson(const Conversation& conversation, const WritePicture& write = {});
 /// Nothing when it is not a chat this program can read.
-[[nodiscard]] std::optional<Conversation> conversationFromJson(const QJsonObject& json);
+[[nodiscard]] std::optional<Conversation> conversationFromJson(const QJsonObject& json, const ReadPicture& read = {});
 
 } // namespace microcad::assistant

@@ -72,26 +72,50 @@ std::vector<ToolCall> callsFrom(const QJsonArray& json) {
     return out;
 }
 
-QJsonArray resultsToJson(const std::vector<ToolResult>& results) {
+QString inBase64(const QByteArray& picture) { return QString::fromLatin1(picture.toBase64()); }
+QByteArray fromBase64(const QString& written) { return QByteArray::fromBase64(written.toLatin1()); }
+
+const QString kType = QStringLiteral("type");
+const QString kData = QStringLiteral("data");
+
+QJsonArray picturesToJson(const std::vector<ChatPicture>& pictures, const WritePicture& write) {
+    QJsonArray out;
+    for (const auto& picture : pictures) {
+        out.append(QJsonObject{{kType, picture.type}, {kData, write(picture.data)}});
+    }
+    return out;
+}
+
+std::vector<ChatPicture> picturesFrom(const QJsonArray& json, const ReadPicture& read) {
+    std::vector<ChatPicture> out;
+    for (const auto& picture : json) {
+        if (auto data = read(picture[kData].toString()); !data.isEmpty()) { // the file may have been deleted
+            out.push_back({std::move(data), picture[kType].toString()});
+        }
+    }
+    return out;
+}
+
+QJsonArray resultsToJson(const std::vector<ToolResult>& results, const WritePicture& write) {
     QJsonArray out;
     for (const auto& result : results) {
         QJsonObject json{
             {kId, result.id}, {kName, result.name}, {QStringLiteral("text"), result.text}, {QStringLiteral("failed"), result.failed}
         };
         if (!result.picture.isEmpty()) {
-            json.insert(QStringLiteral("picture"), QString::fromLatin1(result.picture.toBase64()));
+            json.insert(QStringLiteral("picture"), write(result.picture));
         }
         out.append(json);
     }
     return out;
 }
 
-std::vector<ToolResult> resultsFrom(const QJsonArray& json) {
+std::vector<ToolResult> resultsFrom(const QJsonArray& json, const ReadPicture& read) {
     std::vector<ToolResult> out;
     for (const auto& result : json) {
         out.push_back({
             result[kId].toString(), result[kName].toString(), result[QStringLiteral("text")].toString(),
-            result[QStringLiteral("failed")].toBool(), QByteArray::fromBase64(result[QStringLiteral("picture")].toString().toLatin1())
+            result[QStringLiteral("failed")].toBool(), read(result[QStringLiteral("picture")].toString())
         });
     }
     return out;
@@ -133,7 +157,8 @@ QString sentText(const ChatMessage& message) {
     return message.context.isEmpty() ? message.text : message.text + QStringLiteral("\n\n") + message.context;
 }
 
-QJsonObject toJson(const Conversation& conversation) {
+QJsonObject toJson(const Conversation& conversation, const WritePicture& write) {
+    const auto writes = write ? write : WritePicture{&inBase64};
     QJsonArray messages;
     for (const auto& message : conversation.messages) {
         QJsonObject json{
@@ -150,7 +175,10 @@ QJsonObject toJson(const Conversation& conversation) {
             json.insert(QStringLiteral("calls"), callsToJson(message.calls));
         }
         if (!message.results.empty()) {
-            json.insert(QStringLiteral("results"), resultsToJson(message.results));
+            json.insert(QStringLiteral("results"), resultsToJson(message.results, writes));
+        }
+        if (!message.pictures.empty()) {
+            json.insert(QStringLiteral("pictures"), picturesToJson(message.pictures, writes));
         }
         if (!message.context.isEmpty()) {
             json.insert(QStringLiteral("context"), message.context);
@@ -171,7 +199,8 @@ QJsonObject toJson(const Conversation& conversation) {
     };
 }
 
-std::optional<Conversation> conversationFromJson(const QJsonObject& json) {
+std::optional<Conversation> conversationFromJson(const QJsonObject& json, const ReadPicture& read) {
+    const auto reads = read ? read : ReadPicture{&fromBase64};
     if (json.value(QStringLiteral("version")).toInt() != kVersion || !json.value(QStringLiteral("messages")).isArray()) {
         return std::nullopt;
     }
@@ -195,8 +224,9 @@ std::optional<Conversation> conversationFromJson(const QJsonObject& json) {
             endingNamed(message.value(QStringLiteral("ending")).toString()),
             message.value(QStringLiteral("leftOut")).toBool(),
             callsFrom(message.value(QStringLiteral("calls")).toArray()),
-            resultsFrom(message.value(QStringLiteral("results")).toArray()),
+            resultsFrom(message.value(QStringLiteral("results")).toArray(), reads),
             message.value(QStringLiteral("context")).toString(),
+            picturesFrom(message.value(QStringLiteral("pictures")).toArray(), reads),
         });
     }
     if (out.id.isEmpty() || !out.changed.isValid()) {

@@ -29,6 +29,7 @@ namespace microcad::ui {
 class ChatDraftBar;
 class ChatInput;
 class ChatMessageView;
+class ChatPictureStrip;
 
 /// What the chat and its settings work with.
 struct ChatServices {
@@ -72,6 +73,8 @@ signals:
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
 
 private:
     QWidget* createHeader();
@@ -110,6 +113,10 @@ private:
     void showProblem(const QString& problem);
 
     void send();
+    [[nodiscard]] bool canSend() const;
+    void choosePictures();
+    /// `problem`: with the pictures just added; empty: none.
+    void showPictures(const QString& problem);
     void ask();
     /// The same model goes on with what the chat has now.
     void request();
@@ -154,6 +161,8 @@ private:
     QLabel* problemText_{nullptr};
     ChatDraftBar* draft_{nullptr};
     QFrame* inputBox_{nullptr};
+    ChatPictureStrip* pictures_{nullptr};
+    QLabel* pictureNote_{nullptr};
     ChatInput* input_{nullptr};
     QToolButton* model_{nullptr};
     QToolButton* effort_{nullptr};

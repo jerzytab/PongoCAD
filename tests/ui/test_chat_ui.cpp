@@ -16,6 +16,11 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QImage>
+#include <QMimeData>
+#include <QPainter>
+#include <QClipboard>
+#include <QDropEvent>
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -68,6 +73,7 @@ public:
         answering = true;
         soFar.clear();
     }
+    [[nodiscard]] bool seesPictures(const QString&) const override { return sees; }
     void stop() override {
         if (answering) {
             finish(Ending::Stopped);
@@ -101,6 +107,7 @@ public:
     QString lastKey;
     QString keyProblem;
     bool empty{false}; ///< no models
+    bool sees{true};
 
 private:
     ProviderInfo info_;
@@ -543,4 +550,110 @@ TEST_CASE("A model that never ends is stopped", "[ui][chat][draft]") {
     CHECK(chat.part<QFrame>("chatProblem")->isVisible());
     chat.part<QPushButton>("chatAgain")->click();
     CHECK(chat.provider->isAnswering());
+}
+
+namespace {
+
+QImage photo(int width, int height) {
+    QImage out{width, height, QImage::Format_ARGB32};
+    out.fill(Qt::transparent);
+    QPainter painter{&out};
+    painter.fillRect(0, 0, width / 2, height / 2, Qt::red);
+    return out;
+}
+
+void paste(QPlainTextEdit* input, QMimeData* data) {
+    QApplication::clipboard()->setMimeData(data);
+    input->paste();
+}
+
+void drop(QWidget& onto, const QMimeData& data) {
+    QDragEnterEvent enter{QPointF{10.0, 10.0}, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier};
+    QApplication::sendEvent(&onto, &enter);
+    REQUIRE(enter.isAccepted());
+    QDropEvent event{{10.0, 10.0}, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier};
+    QApplication::sendEvent(&onto, &event);
+}
+
+} // namespace
+
+TEST_CASE("A pasted picture goes with the question", "[ui][chat][pictures]") {
+    Chat chat;
+    auto* input = chat.part<QPlainTextEdit>("chatInput");
+    auto* send = chat.part<QToolButton>("chatSend");
+    auto* data = new QMimeData;
+    data->setImageData(photo(4000, 1000));
+    paste(input, data);
+    CHECK(input->toPlainText().isEmpty());
+    REQUIRE(send->isEnabled()); // a picture may be all there is to say
+    send->click();
+    const auto& asked = chat.provider->asked.back().messages.back();
+    REQUIRE(asked.pictures.size() == 1);
+    CHECK(asked.pictures[0].type == QStringLiteral("image/png"));
+    const auto sent = QImage::fromData(asked.pictures[0].data);
+    CHECK(sent.size() == QSize{2000, 500});
+    CHECK(sent.pixelColor(1900, 450) == QColor{Qt::white}); // not black where nothing was
+    CHECK_FALSE(chat.provider->asked.back().title.isEmpty());
+    CHECK(chat.part<QLabel>("chatPicture") != nullptr);
+    chat.provider->finish();
+    CHECK_FALSE(send->isEnabled()); // it is gone from the field
+}
+
+TEST_CASE("Text copied along with its picture stays text", "[ui][chat][pictures]") {
+    Chat chat;
+    auto* input = chat.part<QPlainTextEdit>("chatInput");
+    auto* data = new QMimeData;
+    data->setText(QStringLiteral("120 mm"));
+    data->setImageData(photo(20, 20));
+    paste(input, data);
+    CHECK(input->toPlainText() == QStringLiteral("120 mm"));
+    CHECK_FALSE(chat.part<QWidget>("chatPictures")->isVisible());
+}
+
+TEST_CASE("Files dropped on the chat are added and can be taken away", "[ui][chat][pictures]") {
+    Chat chat;
+    const QTemporaryDir folder;
+    QMimeData data;
+    QList<QUrl> urls;
+    for (int i = 0; i < 6; ++i) {
+        const auto path = folder.filePath(QStringLiteral("%1.png").arg(i));
+        REQUIRE(photo(20 + i, 20).save(path));
+        urls.append(QUrl::fromLocalFile(path));
+    }
+    const auto count = [&] {
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        return chat.part<QWidget>("chatPictures")->findChildren<QToolButton*>().size();
+    };
+    data.setUrls(urls.first(1));
+    drop(chat.panel, data);
+    CHECK(count() == 1);
+    drop(*chat.part<QPlainTextEdit>("chatInput")->viewport(), data); // the same one again
+    CHECK(count() == 1);
+    CHECK(chat.part<QPlainTextEdit>("chatInput")->toPlainText().isEmpty());
+    data.setUrls(urls);
+    drop(chat.panel, data);
+    CHECK(count() == 5);
+    CHECK(chat.part<QLabel>("chatPictureNote")->isVisible());
+    chat.part<QWidget>("chatPictures")->findChild<QToolButton*>()->click();
+    CHECK(count() == 4);
+
+    QMimeData other;
+    other.setUrls({QUrl::fromLocalFile(folder.filePath(QStringLiteral("a.dxf")))});
+    QDragEnterEvent enter{QPointF{10.0, 10.0}, Qt::CopyAction, &other, Qt::LeftButton, Qt::NoModifier};
+    enter.ignore();
+    QApplication::sendEvent(&chat.panel, &enter);
+    CHECK_FALSE(enter.isAccepted());
+}
+
+TEST_CASE("A picture is not sent to a model that would not see it", "[ui][chat][pictures]") {
+    Chat chat;
+    chat.provider->sees = false;
+    auto* input = chat.part<QPlainTextEdit>("chatInput");
+    auto* data = new QMimeData;
+    data->setImageData(photo(20, 20));
+    paste(input, data);
+    CHECK(chat.part<QLabel>("chatPictureNote")->isVisible());
+    chat.ask(QStringLiteral("Draw it"));
+    CHECK(chat.provider->asked.empty());
+    CHECK(input->toPlainText() == QStringLiteral("Draw it"));
 }

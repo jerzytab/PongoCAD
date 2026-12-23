@@ -1,8 +1,10 @@
 #include <microcad/ui/ChatPanel.hpp>
+#include <microcad/ui/ImageStore.hpp>
 
 #include "ChatDraftBar.hpp"
 #include "ChatInput.hpp"
 #include "ChatMessageView.hpp"
+#include "ChatPictures.hpp"
 #include "DockPlace.hpp"
 #include "Translated.hpp"
 
@@ -10,10 +12,14 @@
 
 #include <QAction>
 #include <QEvent>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFileDialog>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QMenu>
+#include <QMimeData>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -116,6 +122,7 @@ ChatPanel::ChatPanel(ChatServices services, std::function<QString()> instruction
     layout->addWidget(createInputBox());
     setWidget(body);
     setMinimumWidth(300);
+    setAcceptDrops(true);
     for (const auto& each : services_.providers) {
         const auto* provider = each.get();
         connect(provider, &assistant::ChatProvider::modelsChanged, this, &ChatPanel::refresh);
@@ -292,14 +299,22 @@ QWidget* ChatPanel::createInputBox() {
     auto* layout = new QVBoxLayout{inputBox_};
     layout->setContentsMargins(6, 6, 6, 4);
     layout->setSpacing(2);
+    pictures_ = new ChatPictureStrip{inputBox_};
+    connect(pictures_, &ChatPictureStrip::changed, this, [this] { showPictures({}); });
+    layout->addWidget(pictures_);
+    pictureNote_ = wrapped("chatPictureNote", inputBox_);
+    pictureNote_->setStyleSheet(QStringLiteral("color: #d6ae58;"));
+    pictureNote_->hide();
+    layout->addWidget(pictureNote_);
     input_ = new ChatInput{inputBox_};
+    connect(input_, &ChatInput::picturesGiven, this, [this](const QMimeData& data) { showPictures(pictures_->add(data)); });
     input_->setObjectName(QStringLiteral("chatInput"));
     input_->setPlaceholderText(tl("Ask, or say what to draw. Enter sends it, Shift+Enter begins a new line."));
     input_->setStyleSheet(QStringLiteral("QPlainTextEdit { background: transparent; border: none; padding: 0; }"));
     input_->installEventFilter(this);
     connect(input_, &ChatInput::sent, this, &ChatPanel::send);
     connect(input_, &ChatInput::textChanged, this, [this] {
-        send_->setEnabled(isAnswering() || !input_->toPlainText().trimmed().isEmpty());
+        send_->setEnabled(isAnswering() || canSend());
     });
     connect(input_, &ChatInput::escaped, this, [this] {
         if (isAnswering()) {
@@ -332,6 +347,11 @@ QWidget* ChatPanel::createInputBox() {
             send();
         }
     });
+    auto* attach = flatButton("chatAttach", inputBox_);
+    attach->setIcon(CadIcons::icon(CadIconId::RasterImage, 16));
+    attach->setToolTip(tl("Add a photo or a sketch with dimensions. You can also paste it or drag it here."));
+    connect(attach, &QToolButton::clicked, this, &ChatPanel::choosePictures);
+    row->addWidget(attach);
     row->addWidget(model_);
     row->addWidget(effort_);
     row->addStretch();
@@ -480,7 +500,7 @@ void ChatPanel::showState() {
     inputBox_->setVisible(ready);
     send_->setIcon(CadIcons::icon(answering ? CadIconId::ChatStop : CadIconId::ChatSend, 20));
     send_->setToolTip(answering ? tl("Stop (Esc)") : tl("Send (Enter)"));
-    send_->setEnabled(answering || !input_->toPlainText().trimmed().isEmpty());
+    showPictures({});
     waiting_->setVisible(answering && arrived_.isEmpty());
     showDraft();
 }
@@ -586,9 +606,44 @@ void ChatPanel::showProblem(const QString& problem) {
     problem_->setVisible(!problem.isEmpty());
 }
 
+bool ChatPanel::canSend() const {
+    if (pictures_->isEmpty()) {
+        return !input_->toPlainText().trimmed().isEmpty();
+    }
+    return services_.provider(choice_.provider).seesPictures(choice_.model);
+}
+
+void ChatPanel::choosePictures() {
+    const auto files = QFileDialog::getOpenFileNames(this, tl("Add Pictures"), {}, imageFilter());
+    showPictures(pictures_->add(files));
+    focusInput();
+}
+
+void ChatPanel::showPictures(const QString& problem) {
+    const bool blind = !pictures_->isEmpty() && !services_.provider(choice_.provider).seesPictures(choice_.model);
+    const auto note = problem.isEmpty() && blind ? tl("This model does not see pictures. Choose another one.") : problem;
+    pictureNote_->setText(note);
+    pictureNote_->setVisible(!note.isEmpty());
+    send_->setEnabled(isAnswering() || canSend());
+}
+
+void ChatPanel::dragEnterEvent(QDragEnterEvent* event) {
+    if (isReady() && hasPictures(*event->mimeData())) {
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
+    }
+}
+
+void ChatPanel::dropEvent(QDropEvent* event) {
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
+    showPictures(pictures_->add(*event->mimeData()));
+    focusInput();
+}
+
 void ChatPanel::send() {
     const auto question = input_->toPlainText().trimmed();
-    if (question.isEmpty() || isAnswering() || !isReady()) {
+    if (!canSend() || isAnswering() || !isReady()) {
         return;
     }
     if (chat_.messages.empty()) {
@@ -598,7 +653,10 @@ void ChatPanel::send() {
         }
     }
     const bool draws = services_.tools && !chat_.tools.empty();
-    chat_.add({.text = question, .context = draws ? services_.tools->beginTurn() : QString{}});
+    chat_.add({.text = question, .context = draws ? services_.tools->beginTurn() : QString{}, .pictures = pictures_->take()});
+    if (chat_.title.isEmpty()) {
+        chat_.title = tl("Picture");
+    }
     addView(chat_.messages.back());
     input_->clear();
     ask();

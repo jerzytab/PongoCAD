@@ -108,10 +108,27 @@ void addResults(QJsonArray& messages, const ChatMessage& message, bool pictures)
         messages.append(one);
         if (pictures && !result.picture.isEmpty()) {
             auto seen = messageOf(QStringLiteral("user"), QStringLiteral("(The picture asked for, from the program.)"));
-            seen.insert(QStringLiteral("images"), QJsonArray{pictureText(result)});
+            seen.insert(QStringLiteral("images"), QJsonArray{pictureText(result.picture)});
             messages.append(seen);
         }
     }
+}
+
+QJsonObject questionMessage(const ChatMessage& question, bool draws, bool pictures) {
+    auto out = messageOf(QStringLiteral("user"), draws ? sentText(question) : question.text);
+    if (question.pictures.empty()) {
+        return out;
+    }
+    if (!pictures) { // it was asked with another model
+        out.insert(QStringLiteral("content"), out.value(QStringLiteral("content")).toString() + QStringLiteral("\n(There was a picture here, which you cannot see.)"));
+        return out;
+    }
+    QJsonArray images;
+    for (const auto& picture : question.pictures) {
+        images.append(pictureText(picture.data));
+    }
+    out.insert(QStringLiteral("images"), images);
+    return out;
 }
 
 QJsonArray toolsOf(const Conversation& conversation) {
@@ -207,8 +224,8 @@ QJsonObject OllamaClient::requestBody(const Conversation& conversation, const Ch
         }
         if (one.author == Author::Assistant && (!one.text.isEmpty() || (draws && !one.calls.empty()))) {
             messages.append(answerMessage(one, draws));
-        } else if (one.author == Author::User && !one.text.isEmpty()) {
-            messages.append(messageOf(QStringLiteral("user"), draws ? sentText(one) : one.text));
+        } else if (one.author == Author::User && (!one.text.isEmpty() || !one.pictures.empty())) {
+            messages.append(questionMessage(one, draws, skills.pictures));
         }
     }
     QJsonObject body{

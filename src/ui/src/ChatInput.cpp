@@ -1,5 +1,7 @@
 #include "ChatInput.hpp"
 
+#include "ChatPictures.hpp"
+
 #include <QKeyEvent>
 #include <QMimeData>
 #include <QTextBlock>
@@ -53,8 +55,21 @@ void ChatInput::resizeEvent(QResizeEvent* event) {
     fitHeight(); // the lines are broken elsewhere now
 }
 
+namespace {
+
+/// Office programs give a picture of the text along with it. Files have a text too: their addresses.
+bool isPicture(const QMimeData& data) { return hasPictures(data) && (data.hasUrls() || !data.hasText()); }
+
+} // namespace
+
+bool ChatInput::canInsertFromMimeData(const QMimeData* source) const {
+    return isPicture(*source) || QPlainTextEdit::canInsertFromMimeData(source);
+}
+
 void ChatInput::insertFromMimeData(const QMimeData* source) {
-    if (source->hasText()) {
+    if (isPicture(*source)) {
+        emit picturesGiven(*source);
+    } else if (source->hasText()) {
         insertPlainText(source->text());
     }
 }

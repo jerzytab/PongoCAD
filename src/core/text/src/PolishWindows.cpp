@@ -1970,7 +1970,7 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"It works.", "Działa."},
     {"Language Model", "Model językowy"},
     {"Model:", "Model:"},
-    {"The questions and the whole chat are sent over the internet to the provider you choose, which may charge your account for the answers. With each question goes a short description of the open drawing, with the names of its layers and blocks, and while the model draws it also reads objects and gets pictures of the drawing. It cannot read files. Do not use the chat with a drawing that must stay secret.", "Pytania i cały czat są wysyłane przez internet do wybranego dostawcy, który może obciążyć Twoje konto za odpowiedzi. Z każdym pytaniem idzie krótki opis otwartego rysunku z nazwami warstw i bloków, a gdy model rysuje, czyta też obiekty i dostaje obrazy rysunku. Plików nie czyta. Nie używaj czatu przy rysunku, który musi pozostać tajny."},
+    {"The questions and the whole chat are sent over the internet to the provider you choose, which may charge your account for the answers. With each question goes a short description of the open drawing, with the names of its layers and blocks, and while the model draws it also reads objects and gets pictures of the drawing. Pictures you add are sent as well, without the data on where and when they were taken. It cannot read other files. Do not use the chat with a drawing that must stay secret.", "Pytania i cały czat są wysyłane przez internet do wybranego dostawcy, który może obciążyć Twoje konto za odpowiedzi. Z każdym pytaniem idzie krótki opis otwartego rysunku z nazwami warstw i bloków, a gdy model rysuje, czyta też obiekty i dostaje obrazy rysunku. Wysyłane są też dodane przez Ciebie zdjęcia, ale bez danych o miejscu i czasie ich zrobienia. Innych plików nie czyta. Nie używaj czatu przy rysunku, który musi pozostać tajny."},
     {"Provider", "Dostawca"},
     {"API Key", "Klucz API"},
     {"Open %1", "Otwórz %1"},
@@ -2014,6 +2014,13 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Calculates", "Liczy"},
     {"Works on this computer, cannot draw", "Działa na tym komputerze, nie umie rysować"},
     {"Works on the servers of Ollama, cannot draw", "Działa na serwerach Ollamy, nie umie rysować"},
+    {"This picture cannot be read.", "Nie można odczytać tego zdjęcia."},
+    {"One question can have at most %1 pictures.", "Jedno pytanie może mieć najwyżej %1 zdjęć."},
+    {"Click to take the picture away", "Kliknij, aby usunąć zdjęcie z pytania"},
+    {"Add a photo or a sketch with dimensions. You can also paste it or drag it here.", "Dodaj zdjęcie albo szkic z wymiarami. Możesz też je wkleić lub tu przeciągnąć."},
+    {"Add Pictures", "Dodaj zdjęcia"},
+    {"Picture", "Zdjęcie"},
+    {"This model does not see pictures. Choose another one.", "Ten model nie widzi zdjęć. Wybierz inny."},
 });
 
 } // namespace

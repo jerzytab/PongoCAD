@@ -9,6 +9,7 @@
 #include <QDesktopServices>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QImage>
 #include <QLabel>
 #include <QTextBlock>
 #include <QTextDocument>
@@ -28,6 +29,7 @@ namespace {
 
 const QColor kCodeColor{0x1e, 0x1f, 0x22};
 const QColor kLineColor{0x4e, 0x51, 0x57};
+constexpr QSize kPictureRoom{240, 180};
 constexpr int kParagraphSpace = 8;
 constexpr int kLineSpace = 2;
 constexpr int kListIndent = 20;
@@ -202,6 +204,21 @@ void ChatMessageView::showText(const QString& text) {
     }
 }
 
+void ChatMessageView::showPictures(const std::vector<assistant::ChatPicture>& pictures) {
+    auto* layout = qobject_cast<QVBoxLayout*>(this->layout());
+    for (int i = 0; const auto& picture : pictures) {
+        const auto image = QImage::fromData(picture.data);
+        auto* label = new QLabel{this};
+        label->setObjectName(QStringLiteral("chatPicture"));
+        const double ratio = devicePixelRatioF();
+        const auto size = image.size().scaled(kPictureRoom * ratio, Qt::KeepAspectRatio).boundedTo(image.size());
+        auto shown = QPixmap::fromImage(image.scaled(size, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        shown.setDevicePixelRatio(ratio);
+        label->setPixmap(shown);
+        layout->insertWidget(i++, label);
+    }
+}
+
 void ChatMessageView::showSteps(const QString& steps) {
     text_->hide();
     note_->setStyleSheet(QStringLiteral("color: #868a91;"));
@@ -213,6 +230,7 @@ void ChatMessageView::showMessage(const assistant::ChatMessage& message, const Q
     showText(message.text);
     text_->setVisible(!message.text.isEmpty());
     if (author_ == assistant::Author::User) {
+        showPictures(message.pictures);
         return;
     }
     note_->setText(noteFor(message.ending));

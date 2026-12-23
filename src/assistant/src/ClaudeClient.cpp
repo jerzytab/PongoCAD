@@ -40,15 +40,17 @@ QString idFor(QString id) {
     return id.replace(kOther, QStringLiteral("_"));
 }
 
+QJsonObject imageBlock(const QByteArray& picture, const QString& type) {
+    const QJsonObject source{
+        {QStringLiteral("type"), QStringLiteral("base64")}, {QStringLiteral("media_type"), type}, {QStringLiteral("data"), pictureText(picture)}
+    };
+    return {{QStringLiteral("type"), QStringLiteral("image")}, {QStringLiteral("source"), source}};
+}
+
 QJsonObject resultBlock(const ToolResult& result) {
     QJsonArray content{textBlock(result.text)};
     if (!result.picture.isEmpty()) {
-        const QJsonObject source{
-            {QStringLiteral("type"), QStringLiteral("base64")},
-            {QStringLiteral("media_type"), QStringLiteral("image/png")},
-            {QStringLiteral("data"), pictureText(result)},
-        };
-        content.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("image")}, {QStringLiteral("source"), source}});
+        content.append(imageBlock(result.picture, QStringLiteral("image/png")));
     }
     return {
         {QStringLiteral("type"), QStringLiteral("tool_result")},
@@ -65,6 +67,9 @@ QJsonArray contentOf(const ChatMessage& message) {
     QJsonArray out;
     for (const auto& result : message.results) {
         out.append(resultBlock(result));
+    }
+    for (const auto& picture : message.pictures) {
+        out.append(imageBlock(picture.data, picture.type));
     }
     if (const auto text = sentText(message); !text.trimmed().isEmpty()) {
         out.append(textBlock(text));

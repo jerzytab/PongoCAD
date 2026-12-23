@@ -33,6 +33,8 @@ public:
     bool removeAll() const;
 
 private:
+    /// Of a chat, beside its file: the list of chats must not read them.
+    [[nodiscard]] QString pictureFolder(const QString& id) const;
     [[nodiscard]] QString fileOf(const QString& id) const;
 
     QString folder_;

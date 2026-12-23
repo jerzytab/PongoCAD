@@ -157,9 +157,24 @@ QJsonValue outputOf(const ToolResult& result) {
         QJsonObject{{QStringLiteral("type"), QStringLiteral("input_text")}, {QStringLiteral("text"), text}},
         QJsonObject{
             {QStringLiteral("type"), QStringLiteral("input_image")},
-            {QStringLiteral("image_url"), QStringLiteral("data:image/png;base64,") + pictureText(result)},
+            {QStringLiteral("image_url"), QStringLiteral("data:image/png;base64,") + pictureText(result.picture)},
         },
     };
+}
+
+QJsonArray contentWithPictures(const ChatMessage& message) {
+    QJsonArray out;
+    for (const auto& picture : message.pictures) {
+        out.append(QJsonObject{
+            {QStringLiteral("type"), QStringLiteral("input_image")},
+            {QStringLiteral("image_url"), QStringLiteral("data:%1;base64,").arg(picture.type) + pictureText(picture.data)},
+            {QStringLiteral("detail"), QStringLiteral("high")}, // dimensions are written small
+        });
+    }
+    if (const auto text = sentText(message); !text.trimmed().isEmpty()) {
+        out.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("input_text")}, {QStringLiteral("text"), text}});
+    }
+    return out;
 }
 
 void addResults(QJsonArray& input, const ChatMessage& message) {
@@ -192,7 +207,9 @@ void addMessage(QJsonArray& input, const ChatMessage& message) {
         }
         return;
     }
-    if (const auto text = sentText(message); !text.isEmpty()) {
+    if (!message.pictures.empty()) {
+        input.append(QJsonObject{{QStringLiteral("role"), QStringLiteral("user")}, {QStringLiteral("content"), contentWithPictures(message)}});
+    } else if (const auto text = sentText(message); !text.isEmpty()) {
         input.append(QJsonObject{
             {QStringLiteral("role"), message.author == Author::User ? QStringLiteral("user") : QStringLiteral("assistant")},
             {QStringLiteral("content"), text},

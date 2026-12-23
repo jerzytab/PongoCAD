@@ -93,3 +93,20 @@ TEST_CASE("The system keeps a key until it is removed", "[assistant][keys]") {
     CHECK(keys->read(provider).isEmpty());
     CHECK(keys->remove(provider)); // there is none already
 }
+
+TEST_CASE("Pictures are kept beside the chat and go with it", "[assistant][history][pictures]") {
+    const QTemporaryDir folder;
+    const ChatHistory history{folder.path()};
+    auto chat = Conversation::begin(QStringLiteral("i"));
+    chat.add({.text = QStringLiteral("Draw this"), .pictures = {{QByteArrayLiteral("jpeg"), QStringLiteral("image/jpeg")}}});
+    ChatMessage seen;
+    seen.results = {{QStringLiteral("1"), QStringLiteral("look"), {}, false, QByteArrayLiteral("png")}};
+    chat.add(seen);
+    REQUIRE(history.save(chat));
+    REQUIRE(history.save(chat));
+    CHECK(QDir{folder.filePath(chat.id)}.entryList(QDir::Files).size() == 2);
+    CHECK(history.load(chat.id) == chat);
+    CHECK(history.entries().size() == 1);
+    CHECK(history.remove(chat.id));
+    CHECK(QDir{folder.path()}.isEmpty());
+}

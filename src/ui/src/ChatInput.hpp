@@ -15,10 +15,13 @@ public:
 signals:
     void sent();
     void escaped();
+    /// Pasted or dropped here; see hasPictures().
+    void picturesGiven(const QMimeData& data);
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    [[nodiscard]] bool canInsertFromMimeData(const QMimeData* source) const override;
     /// Pasted as plain text only.
     void insertFromMimeData(const QMimeData* source) override;
 

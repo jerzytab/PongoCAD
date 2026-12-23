@@ -2,6 +2,7 @@
 
 #include "Service.hpp"
 
+#include <microcad/assistant/ClaudeClient.hpp>
 #include <microcad/assistant/GeminiClient.hpp>
 #include <microcad/assistant/OllamaClient.hpp>
 #include <microcad/assistant/OpenAiClient.hpp>
@@ -325,4 +326,23 @@ TEST_CASE("Every model has the usual effort", "[assistant]") {
             CHECK(std::ranges::contains(efforts, choice.effort, &ChatEffort::id));
         }
     }
+}
+
+TEST_CASE("Every provider gets the pictures of a question", "[assistant][pictures]") {
+    auto chat = Conversation::begin(QStringLiteral("i"));
+    chat.add({.text = QStringLiteral("Draw this"), .pictures = {{QByteArrayLiteral("png"), QStringLiteral("image/jpeg")}}});
+    const auto claude = ClaudeClient::requestBody(chat, {{}, QStringLiteral("claude-opus-5-6"), QStringLiteral("low")})
+                            .value(QStringLiteral("messages"))[0][QStringLiteral("content")];
+    CHECK(claude[0][QStringLiteral("source")][QStringLiteral("media_type")].toString() == QStringLiteral("image/jpeg"));
+    CHECK(claude[1][QStringLiteral("text")].toString() == QStringLiteral("Draw this"));
+    const auto gemini = GeminiClient::requestBody(chat, {{}, QStringLiteral("gemini-helium"), {}}).value(QStringLiteral("contents"))[0][QStringLiteral("parts")];
+    CHECK(gemini[0][QStringLiteral("inlineData")][QStringLiteral("data")].toString() == QStringLiteral("cG5n"));
+    CHECK(gemini[1][QStringLiteral("text")].toString() == QStringLiteral("Draw this"));
+    const auto openAi = OpenAiClient::requestBody(chat, {}).value(QStringLiteral("input"))[0][QStringLiteral("content")];
+    CHECK(openAi[0][QStringLiteral("image_url")].toString() == QStringLiteral("data:image/jpeg;base64,cG5n"));
+    CHECK(openAi[1][QStringLiteral("text")].toString() == QStringLiteral("Draw this"));
+    const auto ollama = [&](bool sees) { return OllamaClient::requestBody(chat, {}, {false, sees}).value(QStringLiteral("messages"))[1]; };
+    CHECK(ollama(true)[QStringLiteral("images")][0].toString() == QStringLiteral("cG5n"));
+    CHECK(ollama(false)[QStringLiteral("images")].isUndefined());
+    CHECK(ollama(false)[QStringLiteral("content")].toString().contains(QStringLiteral("cannot see")));
 }

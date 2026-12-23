@@ -166,7 +166,7 @@ QJsonObject resultPart(const ToolResult& result) {
         const auto name = QStringLiteral("drawing.png");
         response.insert(QStringLiteral("picture"), QJsonObject{{QStringLiteral("$ref"), name}});
         const QJsonObject data{
-            {QStringLiteral("mimeType"), QStringLiteral("image/png")}, {QStringLiteral("displayName"), name}, {QStringLiteral("data"), pictureText(result)}
+            {QStringLiteral("mimeType"), QStringLiteral("image/png")}, {QStringLiteral("displayName"), name}, {QStringLiteral("data"), pictureText(result.picture)}
         };
         out.insert(QStringLiteral("parts"), QJsonArray{QJsonObject{{QStringLiteral("inlineData"), data}}});
     }
@@ -192,6 +192,10 @@ QJsonArray partsOf(const ChatMessage& message, const QString& model) {
     QJsonArray out;
     for (const auto& result : message.results) {
         out.append(resultPart(result));
+    }
+    for (const auto& picture : message.pictures) {
+        const QJsonObject data{{QStringLiteral("mimeType"), picture.type}, {QStringLiteral("data"), pictureText(picture.data)}};
+        out.append(QJsonObject{{QStringLiteral("inlineData"), data}});
     }
     if (const auto text = sentText(message); !text.isEmpty()) {
         out.append(QJsonObject{{kText, text}});
