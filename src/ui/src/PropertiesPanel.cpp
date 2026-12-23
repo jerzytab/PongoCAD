@@ -3,6 +3,7 @@
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/Theme.hpp>
 
+#include "DockTitle.hpp"
 #include "LineStyleWidgets.hpp"
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
@@ -81,6 +82,7 @@ void addColorItems(QComboBox* combo) {
 
 PropertiesPanel::PropertiesPanel(QWidget* parent) : QDockWidget{tl("Properties"), parent} {
     setObjectName(QStringLiteral("PropertiesPanel"));
+    setTitleBarWidget(new DockTitle{*this});
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
 
     auto* body = new QWidget{this};

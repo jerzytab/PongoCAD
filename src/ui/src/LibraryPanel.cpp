@@ -1,5 +1,6 @@
 #include <microcad/ui/LibraryPanel.hpp>
 
+#include "DockTitle.hpp"
 #include "Translated.hpp"
 
 #include <microcad/core/geometry/Tolerance.hpp>
@@ -28,6 +29,7 @@ constexpr int kSymbolRole = Qt::UserRole + 1;  ///< entity id
 
 LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{tl("Library"), parent} {
     setObjectName(QStringLiteral("LibraryPanel"));
+    setTitleBarWidget(new DockTitle{*this});
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     auto* body = new QWidget{this};
     auto* layout = new QVBoxLayout{body};

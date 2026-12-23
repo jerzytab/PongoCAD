@@ -18,6 +18,7 @@
 #include <QPainter>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <span>
@@ -241,6 +242,29 @@ QString describe(const model::Document& drawing) {
     return lines.join(QLatin1Char{'\n'});
 }
 
+/// "2 x line, circle", in the order in which they came.
+QString kindsOf(const QJsonArray& objects) {
+    static constexpr std::array<std::pair<const char*, const char*>, 11> kNames{{
+        std::pair{"line", "Line"},           std::pair{"circle", "Circle"}, std::pair{"arc", "Arc"},
+        std::pair{"polyline", "Polyline"},   std::pair{"ellipse", "Ellipse"}, std::pair{"point", "Point"},
+        std::pair{"text", "Text"},           std::pair{"dimension", "Dimension"}, std::pair{"insert", "Block"},
+        std::pair{"hatch", "Hatch"},         std::pair{"table", "Table"},
+    }};
+    std::vector<std::pair<QString, int>> counts;
+    for (const auto& object : objects) {
+        const auto type = object[QStringLiteral("type")].toString();
+        const auto found = std::ranges::find(counts, type, &std::pair<QString, int>::first);
+        found != counts.end() ? void(++found->second) : void(counts.emplace_back(type, 1));
+    }
+    QStringList out;
+    for (const auto& [type, count] : counts) {
+        const auto known = std::ranges::find_if(kNames, [&](const auto& pair) { return type == QLatin1String{pair.first}; });
+        const auto name = known != kNames.end() ? tl(known->second).toLower() : type;
+        out.append(count == 1 ? name : QStringLiteral("%1 \u00d7 %2").arg(count).arg(name));
+    }
+    return out.join(QStringLiteral(", "));
+}
+
 } // namespace
 
 DrawingDraft::DrawingDraft(Drawing drawing, QObject* parent) : ChatTools{parent}, drawing_{std::move(drawing)} {}
@@ -253,11 +277,42 @@ QString DrawingDraft::title(const QString& tool) const {
     static const std::map<QString, const char*> kTitles{
         {QStringLiteral("read_drawing"), "Reads the drawing"},     {QStringLiteral("look_at_drawing"), "Looks at the drawing"},
         {QStringLiteral("add_objects"), "Draws"},                  {QStringLiteral("change_objects"), "Changes objects"},
-        {QStringLiteral("transform_objects"), "Moves objects"},    {QStringLiteral("remove_objects"), "Removes objects"},
+        {QStringLiteral("transform_objects"), "Transforms objects"},    {QStringLiteral("remove_objects"), "Removes objects"},
         {QStringLiteral("set_layer"), "Sets a layer"},             {QStringLiteral("calculate"), "Calculates"},
     };
     const auto found = kTitles.find(tool);
     return found != kTitles.end() ? tl(found->second) : tool;
+}
+
+QString DrawingDraft::detail(const assistant::ToolCall& call, const assistant::ToolResult& result) const {
+    const auto& given = call.arguments;
+    const auto count = [](qsizetype objects) { return tl("objects: %1").arg(objects); };
+    if (call.name == QStringLiteral("add_objects")) {
+        return kindsOf(given.value(kObjects).toArray());
+    }
+    if (call.name == QStringLiteral("read_drawing")) {
+        return count(QJsonDocument::fromJson(result.text.toUtf8()).object().value(QStringLiteral("found")).toInteger());
+    }
+    if (call.name == QStringLiteral("transform_objects")) {
+        const auto kind = given.value(QStringLiteral("kind")).toString();
+        const auto* name = kind == QStringLiteral("rotate") ? "rotation" : kind == QStringLiteral("scale") ? "scaling" : kind == QStringLiteral("mirror") ? "mirroring" : "moving";
+        return tl(name) + QStringLiteral(", ") + count(given.value(kIds).toArray().size());
+    }
+    if (call.name == QStringLiteral("change_objects") || call.name == QStringLiteral("remove_objects")) {
+        return count(given.value(kIds).toArray().size());
+    }
+    if (call.name == QStringLiteral("set_layer")) {
+        return given.value(QStringLiteral("name")).toString();
+    }
+    if (call.name == QStringLiteral("calculate")) {
+        const auto values = QJsonDocument::fromJson(result.text.toUtf8()).object();
+        QStringList out;
+        for (auto it = values.begin(); it != values.end(); ++it) {
+            out.append(it.key() + QStringLiteral(" = ") + it.value().toString());
+        }
+        return out.join(QLatin1Char{'\n'});
+    }
+    return {};
 }
 
 QString DrawingDraft::beginTurn() {

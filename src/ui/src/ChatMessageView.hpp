@@ -40,7 +40,7 @@ public:
 
     /// The answer while it is still coming.
     void showText(const QString& text);
-    /// Instead of a text: what the program has done for the model.
+    /// Instead of a text: what the program has done for the model, as HTML.
     void showSteps(const QString& steps);
     /// `foot`: who answered and what it took, for the user.
     void showMessage(const assistant::ChatMessage& message, const QString& foot);

@@ -103,7 +103,11 @@ private:
     void openChat(const QString& id);
     /// Does what the model has asked for and gives it the results.
     void runTools(const assistant::ChatMessage& answer);
+    /// What was done, as HTML: a coloured dot, the name and below it what came of it.
     [[nodiscard]] QString stepsOf(const assistant::ChatMessage& message) const;
+    [[nodiscard]] QString detailOf(const assistant::ToolResult& result) const;
+    /// The line that lives as long as the model works.
+    void showWorking();
     void showDraft();
     /// Views of all the messages, made anew.
     void showMessages();
@@ -144,7 +148,8 @@ private:
     bool followsEnd_{true};     ///< until the user scrolls up
     QString arrived_{};         ///< of the answer that is coming
     ChatMessageView* coming_{nullptr};
-    QElapsedTimer askedAt_{};
+    QElapsedTimer askedAt_{}; ///< the question, not each step
+    std::size_t tick_{0};
     QTimer* drawTimer_{nullptr}; ///< not every piece is drawn on its own
     QTimer* waitTimer_{nullptr};
 

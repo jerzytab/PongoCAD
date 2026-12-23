@@ -12,6 +12,8 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
+#include <QDockWidget>
 #include <QDeadlineTimer>
 #include <QKeyEvent>
 #include <QLabel>
@@ -124,6 +126,7 @@ class FakeTools final : public ui::ChatTools {
 public:
     [[nodiscard]] std::vector<ToolSpec> specs() const override { return {{QStringLiteral("draw"), QStringLiteral("Draws."), {}}}; }
     [[nodiscard]] QString title(const QString& tool) const override { return tool.toUpper(); }
+    [[nodiscard]] QString detail(const ToolCall& call, const ToolResult&) const override { return call.arguments.value(QStringLiteral("what")).toString(); }
     [[nodiscard]] QString beginTurn() override { return QStringLiteral("[state]"); }
     [[nodiscard]] ToolResult run(const ToolCall& call, bool) override {
         done.append(call.name);
@@ -226,7 +229,8 @@ TEST_CASE("A question gets an answer that is shown as it comes", "[ui][chat]") {
     chat.provider->say(QStringLiteral("ery**."));
     REQUIRE(eventually([&] { return chat.shown().size() == 2; }));
     CHECK(chat.shown().last() == QStringLiteral("To cztery."));
-    CHECK_FALSE(chat.part<QLabel>("chatWaiting")->isVisible());
+    CHECK(chat.part<QLabel>("chatWaiting")->isVisible()); // until the end
+    CHECK(eventually([&] { return chat.part<QLabel>("chatWaiting")->text().contains(QStringLiteral("Pisz")); }));
     // Enter does not send another question before the end.
     chat.ask(QStringLiteral("A 3+3?"));
     CHECK(chat.provider->asked.size() == 1);
@@ -510,7 +514,14 @@ TEST_CASE("The model draws in steps and the user decides at the end", "[ui][chat
     CHECK(chat.provider->asked.back().messages.back().context == QStringLiteral("[state]"));
 
     chat.provider->say(QStringLiteral("I am drawing."));
-    chat.provider->call({{QStringLiteral("1"), QStringLiteral("draw"), {}}, {QStringLiteral("2"), QStringLiteral("bad"), {}}});
+    chat.provider->call({
+        {QStringLiteral("1"), QStringLiteral("draw"), {{QStringLiteral("what"), QStringLiteral("a <b>line</b>")}}}, {QStringLiteral("2"), QStringLiteral("bad"), {}}
+    });
+    const auto steps = chat.part<QLabel>("chatSteps")->text();
+    CHECK(steps.contains(QStringLiteral("DRAW")));
+    CHECK(steps.contains(QStringLiteral("a &lt;b&gt;line"))); // it comes from the model
+    CHECK(steps.contains(QStringLiteral("nie uda\u0142o si\u0119")));
+    CHECK(chat.part<QLabel>("chatWaiting")->isVisible());
     CHECK(chat.tools->done == QStringList{QStringLiteral("draw"), QStringLiteral("bad")});
     REQUIRE(chat.provider->asked.size() == 2); // it goes on by itself
     const auto& messages = chat.provider->asked.back().messages;
@@ -599,7 +610,7 @@ TEST_CASE("A pasted picture goes with the question", "[ui][chat][pictures]") {
     CHECK(sent.size() == QSize{2000, 500});
     CHECK(sent.pixelColor(1900, 450) == QColor{Qt::white}); // not black where nothing was
     CHECK_FALSE(chat.provider->asked.back().title.isEmpty());
-    CHECK(chat.part<QLabel>("chatPicture") != nullptr);
+    CHECK(chat.part<QToolButton>("chatPicture") != nullptr);
     chat.provider->finish();
     CHECK_FALSE(send->isEnabled()); // it is gone from the field
 }
@@ -627,7 +638,7 @@ TEST_CASE("Files dropped on the chat are added and can be taken away", "[ui][cha
     }
     const auto count = [&] {
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        return chat.part<QWidget>("chatPictures")->findChildren<QToolButton*>().size();
+        return chat.part<QWidget>("chatPictures")->findChildren<QToolButton*>(QStringLiteral("chatPictureRemove")).size();
     };
     data.setUrls(urls.first(1));
     drop(chat.panel, data);
@@ -639,8 +650,19 @@ TEST_CASE("Files dropped on the chat are added and can be taken away", "[ui][cha
     drop(chat.panel, data);
     CHECK(count() == 5);
     CHECK(chat.part<QLabel>("chatPictureNote")->isVisible());
-    chat.part<QWidget>("chatPictures")->findChild<QToolButton*>()->click();
+    chat.part<QWidget>("chatPictures")->findChild<QToolButton*>(QStringLiteral("chatPictureRemove"))->click();
     CHECK(count() == 4);
+
+    // A click beside the cross shows the picture bigger.
+    auto* small = qobject_cast<QToolButton*>(chat.part<QWidget>("chatPictures")->findChild<QToolButton*>(QStringLiteral("chatPictureRemove"))->parentWidget());
+    REQUIRE(small != nullptr);
+    small->click();
+    CHECK(count() == 4);
+    auto* bigger = chat.panel.window()->findChild<QDialog*>(QStringLiteral("chatPictureWindow"));
+    REQUIRE(bigger != nullptr);
+    CHECK(bigger->isVisible());
+    press(bigger, Qt::Key_Escape);
+    CHECK_FALSE(bigger->isVisible());
 
     QMimeData other;
     other.setUrls({QUrl::fromLocalFile(folder.filePath(QStringLiteral("a.dxf")))});
@@ -704,4 +726,29 @@ TEST_CASE("A new chat begins with the user's own instructions", "[ui][chat][sett
     CHECK(ui::MainWindow::chatRules(program).endsWith(QStringLiteral("\nDraw in metres.")));
     program.chatInstructions = QStringLiteral(" \n");
     CHECK_FALSE(ui::MainWindow::chatRules(program).contains(QStringLiteral("own instructions")));
+}
+
+TEST_CASE("A panel that floats can be docked again from its title bar", "[ui][chat][docks]") {
+    ui::MainWindow window;
+    window.show();
+    for (const auto* name : {"ChatPanel", "CalculatorPanel", "PropertiesPanel", "LibraryPanel"}) {
+        CAPTURE(name);
+        auto* panel = window.findChild<QDockWidget*>(QString::fromLatin1(name));
+        REQUIRE(panel != nullptr);
+        panel->show();
+        panel->setFloating(false);
+        const auto area = window.dockWidgetArea(panel);
+        auto* place = panel->titleBarWidget()->findChild<QToolButton*>(QStringLiteral("panelPlace"));
+        const auto undock = place->toolTip();
+        place->click();
+        CHECK(panel->isFloating());
+        CHECK(place->toolTip() != undock);
+        CHECK(place->isVisible());
+        place->click();
+        CHECK_FALSE(panel->isFloating());
+        CHECK(window.dockWidgetArea(panel) == area);
+        CHECK(place->toolTip() == undock);
+        panel->titleBarWidget()->findChild<QToolButton*>(QStringLiteral("panelClose"))->click();
+        CHECK(panel->isHidden());
+    }
 }

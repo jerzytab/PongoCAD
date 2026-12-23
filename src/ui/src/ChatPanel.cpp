@@ -1,6 +1,7 @@
 #include <microcad/ui/ChatPanel.hpp>
 #include <microcad/ui/ImageStore.hpp>
 
+#include "DockTitle.hpp"
 #include "ChatDraftBar.hpp"
 #include "ChatInput.hpp"
 #include "ChatMessageView.hpp"
@@ -31,6 +32,8 @@
 
 #include <algorithm>
 #include <utility>
+#include <array>
+#include <ranges>
 
 namespace microcad::ui {
 
@@ -41,6 +44,8 @@ constexpr int kFewChats = 6;
 constexpr int kDrawEveryMs = 50;
 constexpr int kIdRole = Qt::UserRole;
 const QString kArrow = QStringLiteral(" \u25be"); ///< of a button with a list
+constexpr int kTickMs = 200;
+constexpr int kStepSpace = 8;
 const QString kDot = QStringLiteral(" \u00b7 ");
 
 /// How long ago, as short as possible.
@@ -104,16 +109,15 @@ ChatPanel::ChatPanel(ChatServices services, std::function<QString()> instruction
     : QDockWidget{tl("AI Chat"), parent}, services_{std::move(services)}, instructions_{std::move(instructions)},
       chat_{assistant::Conversation::begin({})} {
     setObjectName(QStringLiteral("ChatPanel"));
+    setTitleBarWidget(new DockTitle{*this});
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     drawTimer_ = new QTimer{this};
     drawTimer_->setSingleShot(true);
     drawTimer_->setInterval(kDrawEveryMs);
     connect(drawTimer_, &QTimer::timeout, this, &ChatPanel::showArrived);
     waitTimer_ = new QTimer{this};
-    waitTimer_->setInterval(1000);
-    connect(waitTimer_, &QTimer::timeout, this, [this] {
-        waiting_->setText(tl("Thinking... %1 s").arg(askedAt_.elapsed() / 1000));
-    });
+    waitTimer_->setInterval(kTickMs);
+    connect(waitTimer_, &QTimer::timeout, this, &ChatPanel::showWorking);
 
     auto* body = new QWidget{this};
     auto* layout = new QVBoxLayout{body};
@@ -275,6 +279,7 @@ QWidget* ChatPanel::createChatPage() {
     views_->setSpacing(12);
     waiting_ = wrapped("chatWaiting", content);
     waiting_->setStyleSheet(QStringLiteral("color: #868a91;"));
+    waiting_->setTextFormat(Qt::RichText);
     waiting_->hide();
     views_->addWidget(waiting_);
 
@@ -516,7 +521,7 @@ void ChatPanel::showState() {
     send_->setToolTip(answering ? tl("Stop (Esc)") : tl("Send (Enter)"));
     showPictures({});
     showUsage();
-    waiting_->setVisible(answering && arrived_.isEmpty());
+    waiting_->setVisible(answering);
     showDraft();
 }
 
@@ -701,6 +706,7 @@ void ChatPanel::askAgain() {
 
 void ChatPanel::ask() {
     rounds_ = 0;
+    askedAt_.start();
     asked_ = &services_.provider(choice_.provider);
     askedChoice_ = choice_;
     recentShown_ = false;
@@ -713,23 +719,54 @@ void ChatPanel::request() {
     showProblem({});
     arrived_.clear();
     coming_ = nullptr;
-    askedAt_.start();
-    waiting_->setText(tl("Thinking..."));
+    showWorking();
     waitTimer_->start();
     asked_->ask(chat_, askedChoice_, services_.keys->read(askedChoice_.provider));
     showState();
 }
 
-QString ChatPanel::stepsOf(const assistant::ChatMessage& message) const {
-    QStringList out;
-    for (const auto& result : message.results) {
-        const auto title = services_.tools ? services_.tools->title(result.name) : result.name;
-        const auto step = result.failed ? tl("%1 (did not work)").arg(title) : title;
-        if (out.isEmpty() || out.back() != step) {
-            out.append(step);
+void ChatPanel::showWorking() {
+    static const std::array kStars{QChar{0x00b7}, QChar{0x2722}, QChar{0x2733}, QChar{0x2736}, QChar{0x273b}, QChar{0x273d}, QChar{0x273b}, QChar{0x2736}, QChar{0x2733}, QChar{0x2722}};
+    const auto seconds = askedAt_.elapsed() / 1000;
+    QStringList parts{(arrived_.isEmpty() ? tl("Thinking... %1 s") : tl("Writing... %1 s")).arg(seconds)};
+    if (const auto usage = chat_.messages.empty() ? assistant::ChatUsage{} : chat_.usageSinceQuestion(chat_.messages.size() - 1); usage.tokens() > 0) {
+        parts.append(tl("tokens: %1").arg(programLocale().toString(usage.tokens())));
+    }
+    parts.append(tl("Esc stops"));
+    waiting_->setText(QStringLiteral("<span style='color:#d97757'>%1</span>&nbsp; ").arg(kStars[tick_++ % kStars.size()]) + parts.join(kDot).toHtmlEscaped());
+}
+
+QString ChatPanel::detailOf(const assistant::ToolResult& result) const {
+    if (result.failed) {
+        return tl("did not work");
+    }
+    for (const auto& message : std::views::reverse(chat_.messages)) {
+        const auto call = std::ranges::find(message.calls, result.id, &assistant::ToolCall::id);
+        if (call != message.calls.end()) {
+            return services_.tools ? services_.tools->detail(*call, result) : QString{};
         }
     }
-    return out.join(kDot);
+    return {};
+}
+
+QString ChatPanel::stepsOf(const assistant::ChatMessage& message) const {
+    QString rows;
+    QString last;
+    for (const auto& result : message.results) {
+        const auto title = services_.tools ? services_.tools->title(result.name) : result.name;
+        auto row = QStringLiteral("<tr><td style='color:%1; padding-top:%2px'>\u25cf&nbsp;&nbsp;</td><td style='padding-top:%2px'>%3</td></tr>")
+                       .arg(result.failed ? QStringLiteral("#db5c5c") : QStringLiteral("#5fad65"), QString::number(rows.isEmpty() ? 0 : kStepSpace), title.toHtmlEscaped());
+        const auto detail = detailOf(result);
+        if (!detail.isEmpty()) {
+            const auto lines = detail.toHtmlEscaped().replace(QLatin1Char{'\n'}, QStringLiteral("<br>"));
+            row += QStringLiteral("<tr><td align='right' style='color:#6f737a'>\u2514&nbsp;</td><td style='color:#868a91'>%1</td></tr>").arg(lines);
+        }
+        if (title + detail != last) { // the same thing many times is told once
+            rows += row;
+        }
+        last = title + detail;
+    }
+    return QStringLiteral("<table cellspacing='0' cellpadding='0'>%1</table>").arg(rows);
 }
 
 void ChatPanel::runTools(const assistant::ChatMessage& answer) {
@@ -756,8 +793,6 @@ void ChatPanel::showArrived() {
     if (arrived_.isEmpty()) {
         return;
     }
-    waitTimer_->stop();
-    waiting_->hide();
     if (coming_ == nullptr) {
         coming_ = addView({.author = assistant::Author::Assistant});
     }

@@ -4,6 +4,7 @@
 
 #include <QImage>
 #include <QString>
+#include <QToolButton>
 #include <QWidget>
 
 #include <expected>
@@ -22,7 +23,21 @@ namespace microcad::ui {
 /// Files with pictures or, when there are none, a picture itself.
 [[nodiscard]] bool hasPictures(const QMimeData& data);
 
-/// The pictures that go with the next question; a click takes one away.
+/// A small picture; a click shows it in a window of its own.
+class ChatPictureButton final : public QToolButton {
+    Q_OBJECT
+
+public:
+    /// `shown`: the small one, sharp on this screen.
+    ChatPictureButton(QByteArray picture, const QPixmap& shown, QWidget* parent);
+
+private:
+    void enlarge();
+
+    QByteArray picture_;
+};
+
+/// The pictures that go with the next question, each with a cross that takes it away.
 class ChatPictureStrip final : public QWidget {
     Q_OBJECT
 

@@ -36,6 +36,7 @@ public:
 
     [[nodiscard]] std::vector<assistant::ToolSpec> specs() const override;
     [[nodiscard]] QString title(const QString& tool) const override;
+    [[nodiscard]] QString detail(const assistant::ToolCall& call, const assistant::ToolResult& result) const override;
     [[nodiscard]] QString beginTurn() override;
     [[nodiscard]] assistant::ToolResult run(const assistant::ToolCall& call, bool pictures) override;
     void endTurn() override;

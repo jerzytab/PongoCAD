@@ -20,6 +20,8 @@ public:
     [[nodiscard]] virtual std::vector<assistant::ToolSpec> specs() const = 0;
     /// What it does, for the user.
     [[nodiscard]] virtual QString title(const QString& tool) const = 0;
+    /// What came of a call, in a few words for the user; often nothing.
+    [[nodiscard]] virtual QString detail(const assistant::ToolCall& call, const assistant::ToolResult& result) const = 0;
 
     /// The state of the drawing, sent with a question that is being asked now.
     [[nodiscard]] virtual QString beginTurn() = 0;

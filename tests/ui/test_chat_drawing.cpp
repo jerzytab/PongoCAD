@@ -137,6 +137,20 @@ TEST_CASE("Mistakes are told to the model and change nothing", "[ui][chat][draft
     CHECK(desk.done("calculate", R"({"expressions":["sqrt(16)*2"]})").value(QStringLiteral("sqrt(16)*2")).toString() == QStringLiteral("8"));
 }
 
+TEST_CASE("The user is told what came of each step", "[ui][chat][draft]") {
+    Desk desk;
+    const auto told = [&](const char* tool, const char* arguments) {
+        const auto call = callOf(tool, arguments);
+        return desk.draft.detail(call, desk.draft.run(call, true));
+    };
+    CHECK(told("add_objects", R"({"objects":[{"type":"line","start":[0,0],"end":[1,0]},{"type":"circle","center":[0,0],"radius":1},{"type":"line","start":[0,0],"end":[0,1]}]})")
+          == QStringLiteral("2 \u00d7 linia, okr\u0105g"));
+    CHECK(told("read_drawing", "{}") == QStringLiteral("obiekty: 4"));
+    CHECK(told("calculate", R"({"expressions":["2+3"]})") == QStringLiteral("2+3 = 5"));
+    CHECK(told("set_layer", R"({"name":"Osie"})") == QStringLiteral("Osie"));
+    CHECK(told("look_at_drawing", "{}").isEmpty());
+}
+
 TEST_CASE("The model sees what it has drawn", "[ui][chat][draft]") {
     Desk desk;
     desk.done("add_objects", R"({"objects":[{"type":"circle","center":[1000,1000],"radius":50}]})");

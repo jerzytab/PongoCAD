@@ -76,6 +76,8 @@ add_library(microcad_ui STATIC
     src/DrawingDraft.cpp
     src/DockPlace.hpp
     src/DockPlace.cpp
+    src/DockTitle.hpp
+    src/DockTitle.cpp
     src/LibraryPanel.cpp
     src/MakePackageDialog.cpp
     src/MarketClient.cpp

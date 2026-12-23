@@ -1,5 +1,6 @@
 #include "ChatMessageView.hpp"
 
+#include "ChatPictures.hpp"
 #include "Translated.hpp"
 
 #include <microcad/ui/CadIcons.hpp>
@@ -209,20 +210,21 @@ void ChatMessageView::showPictures(const std::vector<assistant::ChatPicture>& pi
     auto* layout = qobject_cast<QVBoxLayout*>(this->layout());
     for (int i = 0; const auto& picture : pictures) {
         const auto image = QImage::fromData(picture.data);
-        auto* label = new QLabel{this};
-        label->setObjectName(QStringLiteral("chatPicture"));
         const double ratio = devicePixelRatioF();
         const auto size = image.size().scaled(kPictureRoom * ratio, Qt::KeepAspectRatio).boundedTo(image.size());
         auto shown = QPixmap::fromImage(image.scaled(size, Qt::KeepAspectRatio, Qt::SmoothTransformation));
         shown.setDevicePixelRatio(ratio);
-        label->setPixmap(shown);
-        layout->insertWidget(i++, label);
+        auto* button = new ChatPictureButton{picture.data, shown, this};
+        button->setObjectName(QStringLiteral("chatPicture"));
+        layout->insertWidget(i++, button, 0, Qt::AlignLeft);
     }
 }
 
 void ChatMessageView::showSteps(const QString& steps) {
     text_->hide();
-    note_->setStyleSheet(QStringLiteral("color: #868a91;"));
+    note_->setObjectName(QStringLiteral("chatSteps"));
+    note_->setStyleSheet({});
+    note_->setTextFormat(Qt::RichText);
     note_->setText(steps);
     note_->show();
 }

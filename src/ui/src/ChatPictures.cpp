@@ -2,20 +2,27 @@
 
 #include "Translated.hpp"
 
+#include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/ImageStore.hpp>
 
 #include <QBuffer>
+#include <QDialog>
 #include <QFileInfo>
+#include <QGraphicsPixmapItem>
+#include <QGraphicsView>
 #include <QHBoxLayout>
 #include <QImageReader>
 #include <QMimeData>
 #include <QPainter>
 #include <QPainterPath>
-#include <QToolButton>
+#include <QScreen>
 #include <QUrl>
+#include <QVBoxLayout>
+#include <QWheelEvent>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <utility>
 
 namespace microcad::ui {
@@ -25,7 +32,8 @@ namespace {
 constexpr int kLongestSide = 2000; ///< the models see no more, and Claude refuses more when there are many
 constexpr qsizetype kMostPngBytes = 1'000'000;
 constexpr std::size_t kMostPictures = 5;
-constexpr int kThumbnail = 52;
+constexpr int kThumbnail = 64;
+constexpr int kCross = 18;
 
 QByteArray encoded(const QImage& image, const char* format, int quality) {
     QByteArray out;
@@ -53,7 +61,7 @@ QStringList pictureFiles(const QMimeData& data) {
     return out;
 }
 
-QIcon thumbnail(const assistant::ChatPicture& picture, qreal ratio) {
+QPixmap thumbnail(const assistant::ChatPicture& picture, qreal ratio) {
     const int side = qRound(kThumbnail * ratio);
     const auto whole = QImage::fromData(picture.data).scaled(side, side, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
     QPixmap out{side, side};
@@ -64,22 +72,77 @@ QIcon thumbnail(const assistant::ChatPicture& picture, qreal ratio) {
     frame.addRoundedRect(QRectF{0.0, 0.0, 1.0 * side, 1.0 * side}, 6.0 * ratio, 6.0 * ratio);
     painter.setClipPath(frame);
     painter.drawImage((side - whole.width()) / 2, (side - whole.height()) / 2, whole);
-    // A cross in the corner tells what a click does.
-    painter.scale(ratio, ratio);
-    const QRectF corner{kThumbnail - 18.0, 3.0, 15.0, 15.0};
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor{0x1e, 0x1f, 0x22, 210});
-    painter.drawEllipse(corner);
-    painter.setPen(QPen{Qt::white, 1.4});
-    const auto cross = corner.adjusted(4.5, 4.5, -4.5, -4.5);
-    painter.drawLine(cross.topLeft(), cross.bottomRight());
-    painter.drawLine(cross.topRight(), cross.bottomLeft());
     painter.end();
     out.setDevicePixelRatio(ratio);
     return out;
 }
 
+/// The wheel makes the picture bigger where the mouse is; it is moved by dragging.
+class PictureView final : public QGraphicsView {
+public:
+    PictureView(const QPixmap& picture, QWidget* parent) : QGraphicsView{parent}, scene_{this} {
+        scene_.addPixmap(picture)->setTransformationMode(Qt::SmoothTransformation);
+        setScene(&scene_);
+        setFrameShape(QFrame::NoFrame);
+        setDragMode(QGraphicsView::ScrollHandDrag);
+        setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
+    }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        QGraphicsView::resizeEvent(event);
+        if (!zoomed_) {
+            fitInView(sceneRect(), Qt::KeepAspectRatio);
+        }
+    }
+
+    void wheelEvent(QWheelEvent* event) override {
+        const double factor = std::pow(1.0015, event->angleDelta().y());
+        const double scale = transform().m11() * factor;
+        if (scale > kSmallestScale && scale < kBiggestScale) {
+            zoomed_ = true;
+            this->scale(factor, factor);
+        }
+        event->accept();
+    }
+
+private:
+    static constexpr double kSmallestScale = 0.05;
+    static constexpr double kBiggestScale = 20.0;
+    QGraphicsScene scene_;
+    bool zoomed_{false};
+};
+
 } // namespace
+
+ChatPictureButton::ChatPictureButton(QByteArray picture, const QPixmap& shown, QWidget* parent)
+    : QToolButton{parent}, picture_{std::move(picture)} {
+    setAutoRaise(true);
+    setFocusPolicy(Qt::NoFocus);
+    setCursor(Qt::PointingHandCursor);
+    setStyleSheet(QStringLiteral("ChatPictureButton, microcad--ui--ChatPictureButton { border: none; padding: 0; background: transparent; }"));
+    const auto size = shown.deviceIndependentSize().toSize();
+    setIconSize(size);
+    setFixedSize(size);
+    setIcon(shown);
+    setToolTip(tl("Click to enlarge"));
+    connect(this, &QToolButton::clicked, this, &ChatPictureButton::enlarge);
+}
+
+void ChatPictureButton::enlarge() {
+    const auto picture = QPixmap::fromImage(QImage::fromData(picture_));
+    auto* dialog = new QDialog{window()};
+    dialog->setObjectName(QStringLiteral("chatPictureWindow"));
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(tl("Picture (the wheel zooms, Esc closes)"));
+    auto* layout = new QVBoxLayout{dialog};
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(new PictureView{picture, dialog});
+    const auto room = screen()->availableSize() * 0.85;
+    dialog->resize((picture.width() > room.width() || picture.height() > room.height() ? picture.size().scaled(room, Qt::KeepAspectRatio) : picture.size())
+                       .expandedTo({480, 360}));
+    dialog->show();
+}
 
 assistant::ChatPicture chatPicture(const QImage& image) {
     const auto size = image.size().scaled(kLongestSide, kLongestSide, Qt::KeepAspectRatio);
@@ -161,19 +224,25 @@ std::vector<assistant::ChatPicture> ChatPictureStrip::take() {
 }
 
 void ChatPictureStrip::showPictures() {
-    for (auto* button : findChildren<QToolButton*>()) {
+    for (auto* button : findChildren<ChatPictureButton*>()) {
         button->hide();
-        button->deleteLater(); // perhaps the one being clicked
+        button->deleteLater(); // perhaps the one with the cross being clicked
     }
     for (std::size_t i = 0; i < pictures_.size(); ++i) {
-        auto* button = new QToolButton{this};
-        button->setAutoRaise(true);
-        button->setFocusPolicy(Qt::NoFocus);
-        button->setStyleSheet(QStringLiteral("QToolButton { border: none; padding: 0; background: transparent; }"));
-        button->setIconSize({kThumbnail, kThumbnail});
-        button->setIcon(thumbnail(pictures_[i], devicePixelRatioF()));
-        button->setToolTip(tl("Click to take the picture away"));
-        connect(button, &QToolButton::clicked, this, [this, i] {
+        auto* button = new ChatPictureButton{pictures_[i].data, thumbnail(pictures_[i], devicePixelRatioF()), this};
+        auto* cross = new QToolButton{button};
+        cross->setObjectName(QStringLiteral("chatPictureRemove"));
+        cross->setFocusPolicy(Qt::NoFocus);
+        cross->setCursor(Qt::ArrowCursor);
+        cross->setIcon(CadIcons::icon(CadIconId::PanelClose, 16));
+        cross->setIconSize({12, 12});
+        cross->setStyleSheet(QStringLiteral(
+            "QToolButton { background-color: #1e1f22; border: 1px solid #6f737a; border-radius: 9px; padding: 0; }"
+            "QToolButton:hover { background-color: #c94f4f; border-color: #c94f4f; }"
+        ));
+        cross->setToolTip(tl("Remove the picture"));
+        cross->setGeometry(kThumbnail - kCross - 2, 2, kCross, kCross);
+        connect(cross, &QToolButton::clicked, this, [this, i] {
             pictures_.erase(pictures_.begin() + static_cast<std::ptrdiff_t>(i));
             showPictures();
         });

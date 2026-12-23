@@ -1,5 +1,6 @@
 #include <microcad/ui/CalculatorPanel.hpp>
 
+#include "DockTitle.hpp"
 #include "DockPlace.hpp"
 #include "Translated.hpp"
 
@@ -43,6 +44,7 @@ bool goesOn(const QString& text) {
 
 CalculatorPanel::CalculatorPanel(QWidget* parent) : QDockWidget{tl("Calculator"), parent} {
     setObjectName(QStringLiteral("CalculatorPanel"));
+    setTitleBarWidget(new DockTitle{*this});
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     auto* body = new QWidget{this};
     auto* layout = new QVBoxLayout{body};
