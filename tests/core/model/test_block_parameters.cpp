@@ -162,6 +162,38 @@ TEST_CASE("A row of a list sets the lengths", "[model][blocks][parameters]") {
     CHECK(behavior.choices.empty()); // nothing left that it could set
 }
 
+TEST_CASE("A row of a table sets angles, sides and the look", "[model][blocks][parameters]") {
+    model::BlockTraits traits;
+    model::BlockParameter width{"Width", {0, 0}, {100, 0}};
+    model::BlockParameter turn{"Turn", {0, 0}, {0, 100}};
+    turn.kind = model::BlockParameterKind::Turn;
+    model::BlockParameter side{"Side", {0, 0}, {0, 100}};
+    side.kind = model::BlockParameterKind::Flip;
+    traits.behavior.parameters = {width, turn, side};
+    traits.behavior.looks = {"Look", {}, {{"Plan", 1}, {"Front", 2}}};
+    model::BlockChoice table{"Type", {}, {"Width", "Turn", "Side"}};
+    table.texts = {"Part number"};
+    table.rows = {{"A", {80, 0.5, 0}, {"100-A"}}, {"B", {120, -0.5, 1}, {"100-B"}, 2}};
+    traits.behavior.choices = {table};
+    CHECK(traits.behavior.has("Part number"));
+    const auto block = model::makeBlock("Valve", {}, {}, traits);
+    CHECK_FALSE(model::chosenRow(*block, table).has_value());
+
+    const auto second = model::withRow(block, table, 1);
+    CHECK(second->look == 1);
+    CHECK(std::sin(model::parameterValue(*second, 1).x) == Approx(std::sin(-0.5)));
+    CHECK(model::parameterValue(*second, 2).x == 1.0);
+    CHECK(model::chosenRow(*second, table) == 1);
+    CHECK_FALSE(model::chosenRow(*model::withLook(second, 0), table).has_value());
+    const auto first = model::withRow(second, table, 0);
+    CHECK(first->look == 1); // the first row leaves the look alone
+    CHECK(model::chosenRow(*first, table) == 0);
+
+    auto behavior = traits.behavior;
+    behavior.changeLooks(1, 0, 0); // the other look is deleted
+    CHECK(behavior.choices[0].rows[1].look == 0);
+}
+
 TEST_CASE("Values are found from where the points are", "[model][blocks][parameters]") {
     const auto behavior = door()->traits.behavior;
     const std::vector<model::BlockValue> values{{110}, {-1.0}, {1}};

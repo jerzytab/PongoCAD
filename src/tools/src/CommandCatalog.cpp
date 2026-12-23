@@ -41,7 +41,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"BPARAMETER", "PARAM", "PARAMETRBLOKU", "PAB", {"BPARAMETR", "DŁUGOŚĆBLOKU"}},
     {"BACTION", "AC", "DZIAŁANIEBLOKU", "DZB", {"BDZIAŁANIE", "ROZCIĄGANIEBLOKU"}},
     {"BLOCKPARAMETERS", "", "PARAMETRYBLOKU", "", {"DŁUGOŚCIBLOKU"}},
-    {"BLOOKUPTABLE", "", "LISTAROZMIARÓW", "", {"BTABELA"}},
+    {"BLOOKUPTABLE", "BTABLE", "LISTAROZMIARÓW", "BTABELA"},
     {"BVSTATE", "BVS", "WYGLĄDYBLOKU", "WYB", {"BWSTAN"}},
     {"BVSHOW", "", "POKAŻWWYGLĄDZIE", "", {"BWPOKAŻ"}},
     {"BVHIDE", "", "UKRYJWWYGLĄDZIE", "", {"BWUKRYJ"}},

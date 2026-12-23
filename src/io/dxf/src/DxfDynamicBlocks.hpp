@@ -46,6 +46,7 @@ struct RawDynamicBlocks {
         std::string block;
         std::vector<core::model::ShownParameter> shown{};
         std::string look{}; ///< empty: the first one
+        std::vector<std::string> rows{}; ///< names of the chosen ones, by lists; empty: not known
     };
     std::map<std::string, Definition, std::less<>> blocks; ///< by names
     std::unordered_map<std::uint64_t, Own> inserts;        ///< by handles

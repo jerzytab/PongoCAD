@@ -621,7 +621,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"“{}” added. Choose with BACTION what it stretches.", "Dodano „{}”. Poleceniem DZIAŁANIEBLOKU wskaż, co się z nią rozciąga."},
     {"“{}” added.", "Dodano „{}”."},
     {"The block has no parameter yet: add one with BPARAMETER.", "Blok nie ma jeszcze parametru: dodaj go poleceniem PARAMETRBLOKU."},
-    {"The block has no length yet: add one with BPARAMETER.", "Blok nie ma jeszcze długości: dodaj ją poleceniem PARAMETRBLOKU."},
+    {"The block has nothing a table could set yet: add a parameter with BPARAMETER.", "Blok nie ma jeszcze nic, co mogłaby ustawić tabela: dodaj parametr poleceniem PARAMETRBLOKU."},
     {"Click the parameter that causes the change:", "Kliknij parametr, który powoduje zmianę:"},
     {"There is no point of an object in the frame.", "W ramce nie ma punktu żadnego obiektu."},
     {"Specify the distance between the copies <{}>:", "Podaj odległość między kopiami <{}>:"},

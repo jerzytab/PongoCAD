@@ -16,10 +16,14 @@
 #include <QApplication>
 #include <QMenu>
 #include <QCheckBox>
+#include <QClipboard>
+#include <QComboBox>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QSettings>
+#include <QShortcut>
 #include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -275,6 +279,48 @@ TEST_CASE("The window of a list checks the sizes", "[ui][block][lengths]") {
     const auto& list = dialog.behavior().choices.at(0);
     CHECK(list.rows.at(0).name == "90 × 50");
     CHECK(list.position.distanceTo({50, 0}) < 1e-9);
+}
+
+TEST_CASE("The window of a table has angles, sides, looks and descriptions", "[ui][block][lengths]") {
+    const model::BlockParameter width{"Width", {0, 0}, {100, 0}};
+    model::BlockParameter turn{"Turn", {0, 0}, {0, 100}};
+    turn.kind = model::BlockParameterKind::Turn;
+    model::BlockParameter side{"Side", {0, 0}, {0, 100}};
+    side.kind = model::BlockParameterKind::Flip;
+    model::BlockBehavior behavior{{width, turn, side}, {}, {"Look", {}, {{"Plan", 1}, {"Front", 2}}}};
+    microcad::ui::BlockChoiceDialog dialog{behavior};
+    auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("choiceRows"));
+    CHECK(table->isColumnHidden(2)); // only lengths at first
+    for (auto* box : dialog.findChildren<QCheckBox*>()) {
+        box->setChecked(true);
+    }
+    auto* texts = dialog.findChild<QLineEdit*>(QStringLiteral("choiceTexts"));
+    texts->setText(QStringLiteral("Part number, Weight"));
+    emit texts->editingFinished();
+    REQUIRE(table->columnCount() == 7);
+    table->setCurrentCell(0, 0);
+    const auto yes = qobject_cast<QComboBox*>(table->cellWidget(0, 3))->itemText(1);
+    QApplication::clipboard()->setText(QStringLiteral("A\t80\t30\t\t\t100-A\t5\nB\t120,5\t-45\t%1\tFront\t100-B\t7\n").arg(yes));
+    for (auto* shortcut : table->findChildren<QShortcut*>()) {
+        emit shortcut->activated();
+    }
+    REQUIRE(table->rowCount() == 2);
+    texts->setText(QStringLiteral("Weight")); // the other column goes
+    dialog.accept();
+    REQUIRE(dialog.result() == QDialog::Accepted);
+    const auto& made = dialog.behavior().choices.at(0);
+    CHECK(made.texts == std::vector<std::string>{"Weight"});
+    REQUIRE(made.rows.size() == 2);
+    CHECK(made.rows[0].look == 0);
+    CHECK(made.rows[1].look == 2);
+    CHECK(made.rows[1].texts == std::vector<std::string>{"7"});
+    CHECK(made.rows[1].values[0] == Approx(120.5));
+    CHECK(made.rows[1].values[1] == Approx(-0.7853982));
+    CHECK(made.rows[1].values[2] == 1.0);
+
+    microcad::ui::BlockChoiceDialog again{dialog.behavior()};
+    again.accept();
+    CHECK(again.behavior() == dialog.behavior());
 }
 
 TEST_CASE("A block aligned in the editor turns to a line by its grip", "[ui][block][lengths]") {

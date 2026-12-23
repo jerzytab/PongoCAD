@@ -94,6 +94,9 @@ QJsonObject parametersOf(const model::BlockDefinition& block) {
     for (const auto& choice : behavior.choices) {
         const auto row = model::chosenRow(block, choice);
         out.insert(QString::fromStdString(choice.name), row ? QJsonValue{QString::fromStdString(choice.rows[*row].name)} : QJsonValue{QJsonValue::Null});
+        for (std::size_t i = 0; i < choice.texts.size(); ++i) {
+            out.insert(QString::fromStdString(choice.texts[i]), row ? QJsonValue{QString::fromStdString(choice.rows[*row].texts[i])} : QJsonValue{QJsonValue::Null});
+        }
     }
     if (const auto& looks = behavior.looks; !looks.empty()) {
         out.insert(QString::fromStdString(looks.name), QString::fromStdString(looks.all[block.look].name));
@@ -424,6 +427,11 @@ void setParameters(model::Insert& insert, const QJsonObject& wanted) {
         insert.block = model::withLook(insert.block, static_cast<std::size_t>(look - looks.all.begin()));
     }
     for (const auto& choice : behavior.choices) {
+        for (const auto& name : choice.texts) {
+            if (changes(name)) {
+                refuse(said("“%1” only describes the rows of “%2”: change that one").arg(text(name), text(choice.name)));
+            }
+        }
         if (!changes(choice.name)) {
             continue;
         }

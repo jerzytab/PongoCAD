@@ -406,8 +406,13 @@ void BlockParameter::settle() noexcept {
     }
 }
 
+bool BlockChoice::setsLook() const noexcept {
+    return std::ranges::any_of(rows, [](const Row& row) { return row.look != 0; });
+}
+
 bool BlockBehavior::has(std::string_view name) const noexcept {
     return std::ranges::contains(parameters, name, &BlockParameter::name) || std::ranges::contains(choices, name, &BlockChoice::name)
+        || std::ranges::any_of(choices, [&](const auto& choice) { return std::ranges::contains(choice.texts, name); })
         || (!looks.empty() && looks.name == name);
 }
 
@@ -452,7 +457,7 @@ void BlockBehavior::tidy() {
     for (auto& choice : choices) {
         for (std::size_t i = choice.parameters.size(); i-- > 0;) {
             const auto it = std::ranges::find(parameters, choice.parameters[i], &BlockParameter::name);
-            if (it != parameters.end() && it->kind == BlockParameterKind::Length) {
+            if (it != parameters.end() && it->kind != BlockParameterKind::Place) {
                 continue;
             }
             const auto place = static_cast<std::ptrdiff_t>(i);
@@ -464,8 +469,12 @@ void BlockBehavior::tidy() {
             }
         }
         std::erase_if(choice.rows, [&](const auto& row) { return row.values.size() != choice.parameters.size(); });
+        for (auto& row : choice.rows) {
+            row.texts.resize(choice.texts.size());
+            row.look &= looks.bits();
+        }
     }
-    std::erase_if(choices, [](const BlockChoice& choice) { return choice.parameters.empty() || choice.rows.empty(); });
+    std::erase_if(choices, [](const BlockChoice& choice) { return (choice.parameters.empty() && !choice.setsLook()) || choice.rows.empty(); });
 }
 
 BlockBehavior BlockBehavior::workingIn(std::uint32_t look) const {
@@ -486,7 +495,11 @@ void BlockBehavior::changeLooks(std::uint32_t kept, std::uint32_t added, std::ui
     }
     for (auto& choice : choices) {
         change(choice.offIn);
+        for (auto& row : choice.rows) {
+            row.look &= kept;
+        }
     }
+    std::erase_if(choices, [](const BlockChoice& choice) { return choice.parameters.empty() && !choice.setsLook(); });
     if (alignment) {
         change(alignment->offIn);
     }
@@ -613,11 +626,16 @@ BlockPtr withValuesOf(const BlockPtr& block, const BlockDefinition& before) {
 std::optional<std::size_t> chosenRow(const BlockDefinition& block, const BlockChoice& choice) noexcept {
     const auto& known = block.traits.behavior.parameters;
     for (std::size_t r = 0; r < choice.rows.size(); ++r) {
-        bool same = !choice.parameters.empty();
+        const auto look = choice.rows[r].look;
+        bool same = (!choice.parameters.empty() || look != 0) && (look == 0 || look == lookBit(block));
         for (std::size_t i = 0; same && i < choice.parameters.size(); ++i) {
             const auto it = std::ranges::find(known, choice.parameters[i], &BlockParameter::name);
-            same = it != known.end() && i < choice.rows[r].values.size()
-                && std::abs(lengthOf(block, static_cast<std::size_t>(it - known.begin())) - choice.rows[r].values[i]) < 1e-6;
+            if (it == known.end() || i >= choice.rows[r].values.size()) {
+                same = false;
+                break;
+            }
+            const double off = parameterValue(block, static_cast<std::size_t>(it - known.begin())).x - choice.rows[r].values[i];
+            same = std::abs(it->kind == Kind::Turn ? std::remainder(off, 2.0 * std::numbers::pi) : off) < 1e-6;
         }
         if (same) {
             return r;
@@ -638,7 +656,9 @@ BlockPtr withRow(const BlockPtr& block, const BlockChoice& choice, std::size_t r
             values[static_cast<std::size_t>(it - known.begin())] = {choice.rows[row].values[i], 0.0};
         }
     }
-    return withValues(block, std::move(values));
+    const auto& looks = block->traits.behavior.looks.all;
+    const auto look = std::ranges::find(looks, choice.rows[row].look, &BlockLooks::Look::bit);
+    return variantOf(block, std::move(values), look != looks.end() ? static_cast<std::size_t>(look - looks.begin()) : block->look);
 }
 
 namespace {
@@ -733,7 +753,10 @@ std::optional<std::vector<BlockValue>> valuesShownAs(const BlockBehavior& behavi
     const auto check = shownParameters(behavior, values);
     for (std::size_t i = 0; i < all.size(); ++i) {
         const double slack = 1e-6 * std::max(1.0, all[i].drawn());
-        if (check[i].start.distanceTo(shown[i].start) > slack || check[i].end.distanceTo(shown[i].end) > slack) {
+        const auto off = shown[i].start - check[i].start;
+        // Something else may leave a length in place that it takes along here.
+        const bool moved = off.length() > slack && (all[i].kind != Kind::Length || behavior.partnerOf(i) || (i > 0 && behavior.partnerOf(i - 1)));
+        if (moved || (check[i].end + off).distanceTo(shown[i].end) > slack) {
             return std::nullopt;
         }
     }

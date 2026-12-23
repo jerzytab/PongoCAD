@@ -416,3 +416,24 @@ TEST_CASE("BACTION changes things with a length and an angle", "[tools][block][l
     REQUIRE(all[1].actions.size() == 1);
     CHECK(all[1].actions[0].kind == model::BlockActionKind::Move);
 }
+
+TEST_CASE("Properties show the descriptions of the chosen row", "[tools][block][lengths][properties]") {
+    FakeHost host;
+    model::BlockTraits traits;
+    traits.behavior.parameters = {{"Width", {0, 0}, {100, 0}}};
+    model::BlockChoice table{"Type", {}, {"Width"}, {{"A", {100}, {"100-A"}}, {"B", {200}, {"100-B"}}}};
+    table.texts = {"Part number"};
+    traits.behavior.choices = {table};
+    REQUIRE(host.doc.defineBlock(model::makeBlock("Valve", {}, {}, traits)));
+    const std::vector ids{host.doc.addEntity(Insert{host.doc.findBlock("Valve"), {}, 1, 1, {}})};
+    const auto part = [&] {
+        const auto sheet = microcad::tools::describeSelection(host.doc, ids);
+        const auto it = std::ranges::find(sheet.rows, "Part number", &microcad::tools::PropertyRow::label);
+        REQUIRE(it != sheet.rows.end());
+        CHECK(it->readOnly);
+        return std::get<std::string>(it->value.value());
+    };
+    CHECK(part() == "100-A");
+    host.execute(makePropertyChange(host.doc, ids, "choice:Type", std::string{"B"}));
+    CHECK(part() == "100-B");
+}

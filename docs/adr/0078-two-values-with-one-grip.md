@@ -25,5 +25,5 @@ Both have two values with names, limits and sizes of their own.
 
 - The width and the height cannot scale objects: AutoCAD scales them unevenly, and its DXF does not say along which axis.
 - That an action follows only the width is group 280 = 1, only the height 2. This comes from the description of the format in LibreDWG; no sample of AutoCAD has it.
-- Blocks with constraints or tables of properties are still read as ordinary ones. So are polar parameters with a plain stretch.
+- Blocks with constraints are still read as ordinary ones ([ADR 0079](0079-tables-of-blocks.md) added tables of properties). So are polar parameters with a plain stretch.
 - XY parameters of AutoCAD can have grips at all four corners; here only the one that is pulled.

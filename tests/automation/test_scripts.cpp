@@ -467,7 +467,8 @@ TEST_CASE("A script sets every kind of parameter", "[automation][lengths]") {
         p.actions = {{model::BlockAction::everything(), 1.0, false, model::BlockActionKind::Move}};
         traits.behavior.parameters.push_back(p);
     }
-    traits.behavior.choices = {{"Size", {}, {"Width"}, {{"S", {100}}, {"L", {250}}}}};
+    traits.behavior.choices = {{"Size", {}, {"Width"}, {{"S", {100}, {"P-1"}}, {"L", {250}, {"P-2"}}}}};
+    traits.behavior.choices[0].texts = {"Part"};
     REQUIRE(b.drawing.defineBlock(model::makeBlock("Bar", {}, {line}, traits)));
     b.run(R"(
 import microcad as mc
@@ -477,17 +478,23 @@ own["Size"] = "L"
 own["Side"] = True
 own["Label"] = (5, 7)
 bar.parameters = own
-print(bar.parameters["Width"], bar.parameters["Size"], bar.parameters["Side"], bar.parameters["Label"])
+print(bar.parameters["Width"], bar.parameters["Size"], bar.parameters["Side"], bar.parameters["Label"], bar.parameters["Part"])
 bar.parameters = {"Turn": 90, "Width": 40}
 print(round(bar.parameters["Turn"]), bar.parameters["Size"])
 try:
     bar.parameters = {"Size": "XL"}
 except mc.Error as error:
     print(error)
+try:
+    bar.parameters = {"Part": "P-1"}
+except mc.Error as error:
+    print(error)
 )");
     CHECK(b.failure.toStdString() == "");
-    REQUIRE(b.printed.size() == 3);
+    REQUIRE(b.printed.size() == 4);
     CHECK(b.printed[0].startsWith(QStringLiteral("250")));
+    CHECK(b.printed[0].contains(QStringLiteral("P-2")));
+    CHECK(b.printed[3].contains(QStringLiteral("Part")));
     CHECK(b.printed[0].contains(QStringLiteral("L True")));
     CHECK(b.printed[1].startsWith(QStringLiteral("90 None")));
     CHECK(b.printed[2].contains(QStringLiteral("XL")));

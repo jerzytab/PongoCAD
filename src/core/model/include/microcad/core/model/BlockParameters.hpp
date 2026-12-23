@@ -100,23 +100,30 @@ struct BlockParameter {
     }
 };
 
-/// A list to choose from: each row sets several lengths at once ("lookup").
+/// A table to choose a row from: each sets several values at once ("lookup"),
+/// and can tell more about itself, e.g. the number of a part.
 struct BlockChoice {
     struct Row {
         std::string name;
-        std::vector<double> values; ///< as many as there are parameters
+        std::vector<double> values; ///< as many as there are parameters; like BlockValue::x
+        std::vector<std::string> texts{}; ///< as many as the choice has
+        std::uint32_t look{0}; ///< the bit of the look it shows; 0: leaves the look as it is
 
         [[nodiscard]] bool operator==(const Row&) const noexcept = default;
     };
     std::string name;
     geometry::Vec2 position{};           ///< of its grip
-    std::vector<std::string> parameters{}; ///< names of lengths
+    std::vector<std::string> parameters{}; ///< names of lengths, turns and flips
     std::vector<Row> rows{};
     std::uint32_t offIn{0}; ///< bits of the looks without this list
+    std::vector<std::string> texts{}; ///< names of the descriptions; they change nothing in the block
+
+    /// Whether some row sets the look.
+    [[nodiscard]] bool setsLook() const noexcept;
 
     [[nodiscard]] bool operator==(const BlockChoice& other) const noexcept {
         return name == other.name && position.x == other.position.x && position.y == other.position.y
-            && parameters == other.parameters && rows == other.rows && offIn == other.offIn;
+            && parameters == other.parameters && rows == other.rows && offIn == other.offIn && texts == other.texts;
     }
 };
 
@@ -166,7 +173,7 @@ struct BlockBehavior {
     std::optional<BlockAlignment> alignment{};
 
     [[nodiscard]] bool empty() const noexcept { return parameters.empty() && choices.empty() && looks.empty() && !alignment; }
-    /// Whether the name is taken by a parameter, a list or the looks.
+    /// Whether the name is taken by a parameter, a list, one of its descriptions or the looks.
     [[nodiscard]] bool has(std::string_view name) const noexcept;
     /// The parameter that is changed by the same grip as the length number `at`:
     /// a length across it, for a width and a height, or a turn around its
@@ -176,7 +183,7 @@ struct BlockBehavior {
     [[nodiscard]] std::optional<std::size_t> turnOf(std::size_t at) const noexcept;
     /// Where the end that is pulled was drawn: of a pair the grip of both.
     [[nodiscard]] geometry::Vec2 gripOf(std::size_t at) const noexcept;
-    /// Drops from the lists what names no length, and lists left empty.
+    /// Drops from the lists what names nothing they can set, and lists left empty.
     void tidy();
     /// The same with only the actions that work in the look with that bit; 0: all of them.
     [[nodiscard]] BlockBehavior workingIn(std::uint32_t look) const;
@@ -219,7 +226,7 @@ struct BlockBehavior {
     const std::shared_ptr<const BlockDefinition>& block, const BlockDefinition& before
 );
 
-/// The row of a list that `block` is drawn with; nullopt for sizes that are not in it.
+/// The row of a list that `block` is drawn with; nullopt for values that are not in it.
 [[nodiscard]] std::optional<std::size_t> chosenRow(const BlockDefinition& block, const BlockChoice& choice) noexcept;
 [[nodiscard]] std::shared_ptr<const BlockDefinition> withRow(
     const std::shared_ptr<const BlockDefinition>& block, const BlockChoice& choice, std::size_t row

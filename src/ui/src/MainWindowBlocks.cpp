@@ -111,7 +111,7 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     action(tl("Array"), tl("Adds copies when the length grows, e.g. balusters"), "addArray", tools::ToolKind::BlockArray);
     action(tl("Scaling"), tl("Whole objects grow with the length, e.g. the arc of a door"), "addScale", tools::ToolKind::BlockScale);
     command(tl("Parameters..."), tl("Names, limits, steps and sizes of the parameters"), "BLOCKPARAMETERS");
-    command(tl("List of Sizes..."), tl("Ready sets of lengths to choose from, e.g. 90 × 200"), "BLOOKUPTABLE");
+    command(tl("Table of Properties..."), tl("Ready sets of values to choose from, e.g. 90 × 200, with descriptions"), "BLOOKUPTABLE");
     addBlockLookControls(*row);
     row->addSpacing(16);
     auto* save = new QPushButton{tl("Save and Close"), blockEditBar_};
@@ -340,10 +340,9 @@ void MainWindow::editBlockParameters() {
 
 void MainWindow::editBlockChoice() {
     const auto* behavior = document_.blockBehavior();
-    const auto isLength = [](const auto& p) { return p.kind == core::model::BlockParameterKind::Length; };
-    if (behavior == nullptr || std::ranges::none_of(behavior->parameters, isLength)) {
+    if (behavior == nullptr || !BlockChoiceDialog::canSet(*behavior)) {
         appendHistory(behavior == nullptr ? tl("BLOOKUPTABLE Works while a block is edited: open one with BEDIT.")
-                                          : tl("BLOOKUPTABLE The block has no length yet: add one with BPARAMETER."));
+                                          : tl("BLOOKUPTABLE The block has nothing a table could set yet: add a parameter with BPARAMETER."));
         return;
     }
     canvasWidget_->cancelActiveTool();

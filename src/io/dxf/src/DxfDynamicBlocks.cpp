@@ -148,13 +148,16 @@ struct ReadGraph {
     RawDynamicBlocks::Definition definition;
     std::vector<std::string> nodes; ///< the numbers of the parameters
     std::string looks;              ///< the number of the one with the looks
+    std::vector<std::string> rows{}; ///< the numbers of those with the names of the rows, by lists; empty: none
 };
 
 /// How many frames of an action a file has, and whether MicroCAD does the same.
 struct GraphReader {
     std::vector<const Kept*> nodes;
     const std::vector<Shape>& shapes;
+    const std::unordered_map<std::uint64_t, std::string>& variables; ///< names, by handles
     ReadGraph out{};
+    std::vector<double> drawnAs{}; ///< what the file calls the angle that is drawn, by parameters
     bool failed{false};
     std::string visibilityNode{}; ///< the number of the parameter with the looks
     std::string alignmentNode{};
@@ -176,13 +179,14 @@ struct GraphReader {
         }
         for (const auto* node : nodes) {
             const auto kind = kindOf(*node);
-            if (kind == "BLOCKLOOKUPACTION" ? !choice(*node) : kind.ends_with("ACTION") && !action(*node)) {
+            if (kind == "BLOCKLOOKUPACTION" ? !choice(*node) : kind == "BLOCKPROPERTIESTABLE" ? !table(*node) : kind.ends_with("ACTION") && !action(*node)) {
                 return false;
             }
-            static constexpr std::array<std::string_view, 13> kPassive{
+            static constexpr std::array<std::string_view, 17> kPassive{
                 "BLOCKLINEARGRIP", "BLOCKROTATIONGRIP", "BLOCKFLIPGRIP", "BLOCKXYGRIP", "BLOCKLOOKUPGRIP", "BLOCKGRIPLOCATIONCOMPONENT",
                 "BLOCKLOOKUPPARAMETER", "BLOCKVISIBILITYPARAMETER", "BLOCKVISIBILITYGRIP", "BLOCKBASEPOINTPARAMETER",
-                "BLOCKALIGNMENTPARAMETER", "BLOCKALIGNMENTGRIP", "BLOCKPOLARGRIP"
+                "BLOCKALIGNMENTPARAMETER", "BLOCKALIGNMENTGRIP", "BLOCKPOLARGRIP",
+                "BLOCKPROPERTIESTABLE", "BLOCKPROPERTIESTABLEGRIP", "BLOCKUSERPARAMETER", "ACDB_DYNAMICBLOCKPROXYNODE"
             };
             if (!kind.ends_with("ACTION") && !std::ranges::contains(out.nodes, firstOf(*node, "90")) && !std::ranges::contains(kPassive, kind)) {
                 return false;
@@ -196,6 +200,9 @@ struct GraphReader {
         if (kindOf(node) == "BLOCKALIGNMENTPARAMETER") {
             failed = failed || !alignment(node);
             return true;
+        }
+        if (kindOf(node) == "BLOCKUSERPARAMETER") {
+            return true; // for a table
         }
         const bool looks = kindOf(node) == "BLOCKVISIBILITYPARAMETER";
         if (!looks && kindOf(node) != "BLOCKBASEPOINTPARAMETER") {
@@ -269,6 +276,7 @@ struct GraphReader {
     bool parameter(const Kept& node) {
         const auto kind = kindOf(node);
         model::BlockParameter p;
+        double drawn = 0.0;
         if (kind == "BLOCKPOINTPARAMETER") {
             const auto at = pointsOf(partOf(node, "AcDbBlock1PtParameter"), "1010");
             if (at.empty()) {
@@ -300,23 +308,26 @@ struct GraphReader {
                 p.kind = turn ? Kind::Turn : Kind::Length;
                 p.bothWays = !turn && firstOf(ends, "177") == "1";
                 const auto zero = pointsOf(part, "1011");
-                const bool drawn = zero.empty() || zero[0].distanceTo(p.start) <= geo::kDefaultEps;
-                if (!limits(p, part, "96", 141, turn && !drawn ? (zero[0] - p.start).angle() : (p.end - p.start).angle())) {
+                const bool asDrawn = zero.empty() || zero[0].distanceTo(p.start) <= geo::kDefaultEps;
+                const auto counted = turn && !asDrawn ? (zero[0] - p.start).angle() : (p.end - p.start).angle();
+                if (!limits(p, part, "96", 141, counted)) {
                     return false;
                 }
+                drawn = turn ? ((p.end - p.start).angle() - counted).radians() : 0.0;
             } else {
                 return false;
             }
         }
-        return add(node, std::move(p));
+        return add(node, std::move(p), drawn);
     }
 
-    bool add(const Kept& node, model::BlockParameter p) {
+    bool add(const Kept& node, model::BlockParameter p, double drawn = 0.0) {
         if (p.name.empty() || out.definition.behavior.has(p.name)) {
             return false;
         }
         out.definition.behavior.parameters.push_back(std::move(p));
         out.nodes.emplace_back(firstOf(node, "90"));
+        drawnAs.push_back(drawn);
         return true;
     }
 
@@ -341,8 +352,9 @@ struct GraphReader {
             one.bothWays = other.bothWays = bothWays;
         }
         // Here angles are counted from the X axis.
+        const double drawn = polar ? (other.end - other.start).angle().radians() : 0.0;
         return !(polar && bothWays) && limits(one, part, "96", polar ? 141 : 142, {}) && limits(other, part, "97", polar ? 145 : 146, {})
-            && add(node, std::move(one)) && add(node, std::move(other));
+            && add(node, std::move(one)) && add(node, std::move(other), drawn);
     }
 
     /// The groups of the limits start with `first`; `flags` says which there are.
@@ -612,71 +624,205 @@ struct GraphReader {
         });
     }
 
+    /// The parameter whose value is called `taken` in the node of that number.
+    [[nodiscard]] std::optional<std::size_t> valueOf(std::string_view number, std::string_view taken) const {
+        const auto at = owner(number);
+        if (!at) {
+            return std::nullopt;
+        }
+        const auto& behavior = out.definition.behavior;
+        const auto turned = behavior.turnOf(*at);
+        if (const auto height = !turned ? behavior.partnerOf(*at) : std::nullopt) {
+            return taken == "UpdatedDistanceX" ? at : taken == "UpdatedDistanceY" ? height : std::nullopt;
+        }
+        if (taken == "UpdatedAngle") {
+            return turned ? turned : behavior.parameters[*at].kind == Kind::Turn ? at : std::nullopt;
+        }
+        const auto kind = behavior.parameters[*at].kind;
+        return (kind == Kind::Length && taken == "UpdatedDistance") || (kind == Kind::Flip && taken == "UpdatedFlip") ? at : std::nullopt;
+    }
+
+    struct Column {
+        std::string number;               ///< of the node
+        std::string taken{};              ///< which of its values
+        bool chosen{false};               ///< rows can be chosen by it
+        std::optional<std::size_t> at{};  ///< the parameter; none: a text or the look
+        bool look{false};
+    };
+
+    /// Adds a cell to the row. Lookups have numbers as texts.
+    bool cell(model::BlockChoice::Row& row, const Column& column, const std::string& text) const {
+        if (column.at) {
+            const bool flip = out.definition.behavior.parameters[*column.at].kind == Kind::Flip;
+            const auto flipped = flip ? firstOf(partOf(*numbered(column.number), "AcDbBlockFlipParameter"), "308") : std::string_view{};
+            row.values.push_back(flip ? (text == "1" || (!text.empty() && text == flipped) ? 1.0 : 0.0) : number(text) - drawnAs[*column.at]);
+            return !text.empty();
+        }
+        if (column.look) {
+            const auto& all = out.definition.behavior.looks.all;
+            const auto it = std::ranges::find(all, text, &model::BlockLooks::Look::name);
+            row.look = it != all.end() ? it->bit : 0U;
+            return it != all.end() || text.empty();
+        }
+        row.texts.push_back(text);
+        return true;
+    }
+
+    /// Adds the table when its names are free. The texts of its rows have the
+    /// name of the row too, at `named`; without it the values name the row.
+    bool addChoice(model::BlockChoice made, std::optional<std::size_t> named, const std::string& number) {
+        auto& behavior = out.definition.behavior;
+        for (auto& row : made.rows) {
+            if (named) {
+                row.name = row.texts[*named];
+                row.texts.erase(row.texts.begin() + static_cast<std::ptrdiff_t>(*named));
+            }
+            for (std::size_t i = 0; row.name.empty() || (!named && i < row.values.size()); ++i) {
+                if (i >= row.values.size()) {
+                    return false; // nothing to call it by
+                }
+                row.name += std::format("{}{:.6g}", row.name.empty() ? "" : " × ", row.values[i]);
+            }
+        }
+        const auto taken = [&](const std::string& text) {
+            return text.empty() || text == made.name || behavior.has(text) || std::ranges::count(made.texts, text) > 1;
+        };
+        if (made.name.empty() || made.rows.empty() || behavior.has(made.name) || std::ranges::any_of(made.texts, taken)) {
+            return false;
+        }
+        behavior.choices.push_back(std::move(made));
+        out.rows.push_back(number);
+        return true;
+    }
+
     bool choice(const Kept& node) {
         const auto part = partOf(node, "AcDbBlockLookupAction");
         const auto rows = static_cast<std::size_t>(std::max(std::atoi(std::string{firstOf(part, "92")}.c_str()), 0));
         std::vector<std::string> cells;
-        std::vector<std::string> columns; // the numbers of the parameters
-        std::vector<std::string> taken;   // what is taken from each
-        std::size_t named = 0;            // the column with the names of the rows
+        std::vector<Column> columns;
         for (const auto& [code, value] : part) {
             if (code == "302") {
                 cells.push_back(value);
             } else if (code == "94") {
-                columns.push_back(value);
-            } else if (code == "304") {
-                taken.push_back(value);
-            } else if (code == "282" && value == "1") {
-                named = columns.size();
+                columns.push_back({value});
+            } else if (code == "304" && !columns.empty()) {
+                columns.back().taken = value;
+            } else if (code == "281" && !columns.empty()) {
+                columns.back().chosen = value == "1";
             }
         }
-        if (named == 0 || columns.size() < 2 || taken.size() != columns.size() || cells.size() != rows * columns.size()) {
-            return false;
+        const auto isText = [](const Column& c) { return c.taken == "lookupString"; };
+        auto main = std::ranges::find_if(columns, [&](const Column& c) { return isText(c) && c.chosen; });
+        main = main != columns.end() ? main : std::ranges::find_if(columns, isText);
+        if (main == columns.end()) {
+            return true; // no grip opens it
         }
-        const auto* list = numbered(columns[named - 1]);
+        const auto* list = numbered(main->number);
         const auto place = list != nullptr ? pointsOf(partOf(*list, "AcDbBlock1PtParameter"), "1010") : std::vector<geo::Vec2>{};
-        if (place.empty()) {
+        if (place.empty() || columns.size() < 2 || cells.size() != rows * columns.size()) {
             return false;
         }
         model::BlockChoice made{std::string{firstOf(partOf(*list, "AcDbBlockLookUpParameter"), "303")}, place[0]};
         made.offIn = offIn(node) | offIn(*list);
-        auto& behavior = out.definition.behavior;
-        for (std::size_t c = 0; c < columns.size(); ++c) {
-            auto at = c + 1 != named ? owner(columns[c]) : std::nullopt;
-            if (at && behavior.partnerOf(*at)) {
-                const bool height = taken[c] == "UpdatedDistanceY";
-                if (behavior.turnOf(*at) ? taken[c] != "UpdatedDistance" : !height && taken[c] != "UpdatedDistanceX") {
-                    return false;
-                }
-                at = height ? behavior.partnerOf(*at) : at;
-            }
-            if (c + 1 != named && (!at || behavior.parameters[*at].kind != Kind::Length)) {
+        std::size_t named = 0; // which of the texts
+        for (auto& column : columns) {
+            column.at = valueOf(column.number, column.taken);
+            column.look = column.taken == "VisibilityState" && column.number == visibilityNode;
+            if (column.at) {
+                made.parameters.push_back(out.definition.behavior.parameters[*column.at].name);
+            } else if (&column == &*main) {
+                named = made.texts.size();
+            } else if (isText(column) && numbered(column.number) != nullptr) {
+                made.texts.emplace_back(firstOf(partOf(*numbered(column.number), "AcDbBlockLookUpParameter"), "303"));
+            } else if (!column.look) {
                 return false;
-            }
-            if (at) {
-                made.parameters.push_back(behavior.parameters[*at].name);
             }
         }
         for (std::size_t r = 0; r < rows; ++r) {
             model::BlockChoice::Row row;
             for (std::size_t c = 0; c < columns.size(); ++c) {
-                const auto& cell = cells[r * columns.size() + c];
-                if (cell.empty()) {
+                if (!cell(row, columns[c], cells[r * columns.size() + c])) {
                     return false;
-                }
-                if (c + 1 == named) {
-                    row.name = cell;
-                } else {
-                    row.values.push_back(number(cell));
                 }
             }
             made.rows.push_back(std::move(row));
         }
-        if (made.name.empty() || made.rows.empty() || behavior.has(made.name)) {
+        return addChoice(std::move(made), named, main->number);
+    }
+
+    /// A table of properties: the same as a lookup, but with typed values.
+    bool table(const Kept& node) {
+        const auto place = pointsOf(partOf(node, "AcDbBlock1PtParameter"), "1010");
+        const auto part = partOf(node, "AcDbBlockPropertiesTable");
+        std::vector<Column> columns;
+        std::vector<std::vector<std::string>> rows;
+        bool inRows = false;
+        std::string type; // of the value that comes next
+        for (const auto& [code, value] : part) {
+            if (!inRows) {
+                if (code == "340" && value != "0") {
+                    columns.emplace_back();
+                } else if (code == "90" && !columns.empty()) {
+                    columns.back().number = value;
+                } else if (code == "301" && !columns.empty()) {
+                    columns.back().taken = value;
+                }
+                inRows = code == "92";
+            } else if (code == "93") {
+                break;
+            } else if (!type.empty() && code != "90") {
+                rows.back().push_back(value);
+                type.clear();
+            } else if (code == "90") {
+                rows.emplace_back();
+            } else if (code == "170" && !rows.empty()) {
+                if (value == "-9999") {
+                    rows.back().emplace_back();
+                } else {
+                    type = value;
+                }
+            }
+        }
+        if (place.empty()) {
             return false;
         }
-        behavior.choices.push_back(std::move(made));
-        return true;
+        model::BlockChoice made{std::string{firstOf(part, "300")}, place[0]};
+        made.offIn = offIn(node);
+        std::optional<std::size_t> named;
+        std::string nameNode;
+        for (auto& column : columns) {
+            column.at = valueOf(column.number, column.taken);
+            if (column.at) {
+                made.parameters.push_back(out.definition.behavior.parameters[*column.at].name);
+                continue;
+            }
+            const auto* user = column.taken == "UserVariable" ? numbered(column.number) : nullptr;
+            const auto variable = user != nullptr ? variables.find(handleOf(firstOf(partOf(*user, "AcDbBlockUserParameter"), "330"))) : variables.end();
+            if (variable == variables.end()) {
+                return false;
+            }
+            if (!named) { // the first one names the rows
+                named = 0;
+                made.name = variable->second;
+                nameNode = column.number;
+            } else {
+                made.texts.push_back(variable->second);
+            }
+        }
+        for (const auto& cells : rows) {
+            model::BlockChoice::Row row;
+            if (cells.size() != columns.size()) {
+                return false;
+            }
+            for (std::size_t c = 0; c < columns.size(); ++c) {
+                const bool isNumber = !columns[c].at && !cells[c].empty() && cells[c].find_first_not_of("0123456789.") == std::string::npos;
+                if (!cell(row, columns[c], isNumber ? std::format("{:.6g}", number(cells[c])) : cells[c])) {
+                    return false;
+                }
+            }
+            made.rows.push_back(std::move(row));
+        }
+        return made.parameters.empty() || addChoice(std::move(made), named, nameNode);
     }
 };
 
@@ -696,6 +842,7 @@ RawDynamicBlocks dynamicBlocksIn(const std::string& dxf) {
     std::vector<std::pair<std::string, std::pair<std::uint64_t, std::uint64_t>>> records; // names, handles, dictionaries
     std::unordered_map<std::uint64_t, std::map<std::string, std::uint64_t, std::less<>>> dictionaries;
     std::unordered_map<std::uint64_t, Kept> objects;
+    std::unordered_map<std::uint64_t, std::string> variables;
     Shapes shapes;
     eachRecord(dxf, [&](const std::vector<Group>& record) {
         shapes.see(record);
@@ -718,6 +865,8 @@ RawDynamicBlocks dynamicBlocksIn(const std::string& dxf) {
                     name = {};
                 }
             }
+        } else if (kind == "ACDBASSOCVARIABLE") {
+            variables.emplace(handleIn(record), trimmed(first(record, "1")));
         } else if (kind == "ACAD_EVALUATION_GRAPH" || kind == "ACDB_BLOCKREPRESENTATION_DATA" || kind == "XRECORD"
                    || (kind.starts_with("BLOCK") && kind != "BLOCK") || kind == "ACDB_DYNAMICBLOCKPROXYNODE") {
             auto& kept = objects[handleIn(record)];
@@ -753,7 +902,7 @@ RawDynamicBlocks dynamicBlocksIn(const std::string& dxf) {
                 whole = whole && nodes.back() != nullptr;
             }
         }
-        GraphReader reader{nodes, shapes.of(name)};
+        GraphReader reader{nodes, shapes.of(name), variables};
         if (whole && reader.read()) {
             reader.out.looks = reader.visibilityNode;
             out.blocks.emplace(name, reader.out.definition);
@@ -803,9 +952,12 @@ RawDynamicBlocks dynamicBlocksIn(const std::string& dxf) {
             }
         }
         const auto* look = !read.looks.empty() ? object(entry(values, read.looks)) : nullptr;
-        out.inserts.emplace(
-            insert.handle, RawDynamicBlocks::Own{name, std::move(shown), look != nullptr ? std::string{firstOf(*look, "1")} : std::string{}}
-        );
+        RawDynamicBlocks::Own own{name, std::move(shown), look != nullptr ? std::string{firstOf(*look, "1")} : std::string{}, {}};
+        for (const auto& number : read.rows) {
+            const auto* row = !number.empty() ? object(entry(values, number)) : nullptr;
+            own.rows.push_back(row != nullptr ? std::string{firstOf(*row, "1")} : std::string{});
+        }
+        out.inserts.emplace(insert.handle, std::move(own));
         out.copies.insert(insert.name);
     }
     for (const auto& name : others) {
@@ -975,6 +1127,7 @@ struct ParameterNodes {
 struct ChoiceNodes {
     int parameter{0};
     int grip{0};
+    std::vector<int> texts; ///< parameters without grips
     int action{0};
 };
 struct Numbers {
@@ -1043,8 +1196,9 @@ Numbers numbersOf(const model::BlockBehavior& behavior) {
         ChoiceNodes nodes;
         nodes.parameter = next();
         nodes.grip = next(2);
+        std::ranges::for_each(behavior.choices[i].texts, [&](const auto&) { nodes.texts.push_back(next()); });
         nodes.action = next();
-        out.choices.push_back(nodes);
+        out.choices.push_back(std::move(nodes));
     }
     if (!behavior.looks.empty()) {
         out.looks = next();
@@ -1172,6 +1326,7 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
     for (const auto& own : numbers.choices) {
         reserve(own.parameter);
         reserve(own.grip, 2);
+        std::ranges::for_each(own.texts, [&](int number) { reserve(number); });
         reserve(own.action);
     }
     if (numbers.looks != 0) {
@@ -1443,34 +1598,66 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
     for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
         const auto& choice = behavior.choices[i];
         const auto& own = numbers.choices[i];
-        objects += node("BLOCKLOOKUPPARAMETER", place(own.parameter), handle, own.parameter, std::format("Lookup{}", i + 1))
-            + group(100, "AcDbBlockParameter") + group(280, "1") + group(281, "0") + group(100, "AcDbBlock1PtParameter")
-            + point(1010, choice.position) + group(93, id(own.grip)) + group(170, "0") + group(171, "0")
-            + group(100, "AcDbBlockLookUpParameter") + group(303, choice.name) + group(304, "") + group(94, id(own.action));
+        const auto text = [&](int number, int itsGrip, const std::string& called, const std::string& name) {
+            objects += node("BLOCKLOOKUPPARAMETER", place(number), handle, number, called) + group(100, "AcDbBlockParameter") + group(280, "1")
+                + group(281, "0") + group(100, "AcDbBlock1PtParameter") + point(1010, choice.position) + group(93, id(itsGrip)) + group(170, "0")
+                + group(171, "0") + group(100, "AcDbBlockLookUpParameter") + group(303, name) + group(304, "") + group(94, id(own.action));
+        };
+        text(own.parameter, own.grip, std::format("Lookup{}", i + 1), choice.name);
         grip("BLOCKLOOKUPGRIP", own.grip, own.parameter, choice.position, "UpdatedX", "UpdatedY", group(100, "AcDbBlockLookUpGrip"));
         objects += node("BLOCKLOOKUPACTION", place(own.action), handle, own.action, std::format("LookupTable{}", i + 1))
             + group(100, "AcDbBlockAction") + group(70, "0") + group(71, "0") + point(1010, choice.position)
             + group(100, "AcDbBlockLookupAction") + group(92, std::to_string(choice.rows.size()))
-            + group(93, std::to_string(choice.parameters.size() + 1)) + group(301, "");
+            + group(93, std::to_string(choice.parameters.size() + (choice.setsLook() ? 1 : 0) + 1 + choice.texts.size())) + group(301, "");
+        const auto indexOf = [&](const std::string& name) {
+            return static_cast<std::size_t>(std::ranges::find(behavior.parameters, name, &model::BlockParameter::name) - behavior.parameters.begin());
+        };
         for (const auto& row : choice.rows) {
-            for (const double value : row.values) {
-                objects += group(302, std::format("{}", value));
+            for (std::size_t n = 0; n < row.values.size(); ++n) {
+                const auto which = indexOf(choice.parameters[n]);
+                const auto& p = behavior.parameters[which];
+                const bool ofPair = p.kind == Kind::Turn && isSecond(behavior, which); // counted from the X axis
+                objects += group(302, std::format("{}", row.values[n] + (ofPair ? (p.end - p.start).angle().radians() : 0.0)));
+            }
+            if (choice.setsLook()) {
+                const auto look = std::ranges::find(behavior.looks.all, row.look, &model::BlockLooks::Look::bit);
+                objects += group(302, look != behavior.looks.all.end() ? look->name : std::string{});
             }
             objects += group(302, row.name);
+            std::ranges::for_each(row.texts, [&](const auto& its) { objects += group(302, its); });
         }
+        const auto column = [&](int number, std::string_view type, std::string_view unit, bool isText, bool chosen, std::string_view taken) {
+            objects += group(303, "") + group(94, id(number)) + group(95, type) + group(96, unit) + group(282, isText ? "1" : "0")
+                + group(305, "Custom") + group(281, chosen ? "1" : "0") + group(304, taken);
+        };
         for (const auto& name : choice.parameters) {
-            const auto it = std::ranges::find(behavior.parameters, name, &model::BlockParameter::name);
-            const auto which = static_cast<std::size_t>(it - behavior.parameters.begin());
-            const int length = numbers.parameters[which].parameter;
+            const auto which = indexOf(name);
+            const auto kind = behavior.parameters[which].kind;
+            const int number = numbers.parameters[which].parameter;
             const bool height = isSecond(behavior, which);
-            const std::string_view taken = height ? "UpdatedDistanceY" : isSize(behavior, which) ? "UpdatedDistanceX" : "UpdatedDistance";
-            objects += group(303, "") + group(94, id(length)) + group(95, "40") + group(96, "2") + group(282, "0") + group(305, "Custom")
-                + group(281, "0") + group(304, taken);
-            together(length, own.action);
+            if (kind == Kind::Turn) {
+                column(number, "40", "1", false, false, "UpdatedAngle");
+            } else if (kind == Kind::Flip) {
+                column(number, "70", "0", false, false, "UpdatedFlip");
+            } else {
+                column(number, "40", "2", false, false, height ? "UpdatedDistanceY" : isSize(behavior, which) ? "UpdatedDistanceX" : "UpdatedDistance");
+            }
+            together(number, own.action);
         }
-        objects += group(303, "") + group(94, id(own.parameter)) + group(95, "1") + group(96, "0") + group(282, "1") + group(305, "Custom")
-            + group(281, "1") + group(304, "lookupString") + group(280, "1");
+        if (choice.setsLook()) {
+            column(numbers.looks, "1", "0", false, false, "VisibilityState");
+            together(numbers.looks, own.action);
+        }
+        column(own.parameter, "1", "0", true, true, "lookupString");
         together(own.action, own.parameter);
+        for (const int number : own.texts) {
+            column(number, "1", "0", true, false, "lookupString");
+            together(own.action, number);
+        }
+        objects += group(280, "1");
+        for (std::size_t n = 0; n < own.texts.size(); ++n) {
+            text(own.texts[n], 0, std::format("Lookup{}_{}", i + 1, n + 1), choice.texts[n]);
+        }
     }
     if (const auto& line = behavior.alignment) {
         // Long enough to be seen in the block editor.
@@ -1692,10 +1879,16 @@ std::string DynamicWriter::insert(const std::vector<Group>& record, const Change
     }
     auto drawn = *block; // to ask which rows are chosen
     drawn.values = copy.values;
+    drawn.look = copy.look;
     for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
         const auto row = model::chosenRow(drawn, behavior.choices[i]);
-        const auto text = group(1, row ? std::string_view{behavior.choices[i].rows[*row].name} : std::string_view{"Custom"});
-        state(numbers.choices[i].parameter, point(10, behavior.choices[i].position) + text, mark("18605567", "25317787"));
+        const auto text = [&](int number, const std::string& its) {
+            state(number, point(10, behavior.choices[i].position) + group(1, row ? its : "Custom"), mark("18605567", "25317787"));
+        };
+        text(numbers.choices[i].parameter, row ? behavior.choices[i].rows[*row].name : std::string{});
+        for (std::size_t n = 0; n < numbers.choices[i].texts.size(); ++n) {
+            text(numbers.choices[i].texts[n], row ? behavior.choices[i].rows[*row].texts[n] : std::string{});
+        }
     }
     if (const auto& looks = behavior.looks; !looks.empty()) {
         const auto name = group(1, looks.all[copy.look].name);

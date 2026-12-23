@@ -1530,6 +1530,20 @@ private:
         return doc.defineBlock(model::makeBlock(it->name, it->base, std::move(entities), std::move(traits)));
     }
 
+    /// The number of the look that one of the rows with these names shows.
+    static std::optional<std::size_t> lookOfRow(const model::BlockBehavior& behavior, const std::vector<std::string>& names) {
+        for (std::size_t i = 0; i < std::min(names.size(), behavior.choices.size()); ++i) {
+            const auto& rows = behavior.choices[i].rows;
+            const auto row = std::ranges::find(rows, names[i], &model::BlockChoice::Row::name);
+            const auto look = row != rows.end() ? std::ranges::find(behavior.looks.all, row->look, &model::BlockLooks::Look::bit)
+                                                : behavior.looks.all.end();
+            if (look != behavior.looks.all.end()) {
+                return static_cast<std::size_t>(look - behavior.looks.all.begin());
+            }
+        }
+        return std::nullopt;
+    }
+
     /// Makes an insert of a changed copy one of the dynamic block again, as long
     /// as it looks the same that way.
     void showOwnValues(model::Document& doc, PendingEntity& pending, int depth = 0) {
@@ -1542,13 +1556,20 @@ private:
         const auto& behavior = block->traits.behavior;
         const auto& known = behavior.looks.all;
         const auto found = std::ranges::find(known, own->second.look, &model::BlockLooks::Look::name);
-        const auto look = found != known.end() ? static_cast<std::size_t>(found - known.begin()) : 0;
-        const auto values = model::valuesShownAs(behavior.workingIn(known.empty() ? 0U : known[look].bit), own->second.shown);
         const auto copy = std::ranges::find_if(blocks_, [&](const PendingBlock& b) { return sameName(b.name, insert->blockName()); });
-        if (!values || behavior.empty() || copy == blocks_.end() || copy->used) {
+        if (behavior.empty() || copy == blocks_.end() || copy->used) {
             return;
         }
-        const auto made = model::withLook(model::withValues(block, *values), look);
+        auto look = found != known.end() ? static_cast<std::size_t>(found - known.begin()) : 0;
+        if (!known.empty() && !own->second.look.empty() && found == known.end()) {
+            // A look renamed since: the row of a table may tell which it was.
+            look = lookOfRow(behavior, own->second.rows).value_or(0);
+        }
+        const auto values = model::valuesShownAs(behavior.workingIn(known.empty() ? 0U : known[look].bit), own->second.shown);
+        const auto made = values ? model::withLook(model::withValues(block, *values), look) : nullptr;
+        if (!made) {
+            return;
+        }
         const auto boxOf = [](const auto& entities) {
             geo::BoundingBox box;
             for (const auto& e : entities) {

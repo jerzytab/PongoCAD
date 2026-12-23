@@ -529,6 +529,7 @@ constexpr std::string_view kAttributeKey = "attribute:"; ///< followed by the ta
 constexpr std::string_view kParameterKey = "parameter:";
 constexpr std::string_view kAlongYKey = "parameter_y:"; ///< the other coordinate of a displacement
 constexpr std::string_view kChoiceKey = "choice:";
+constexpr std::string_view kTextKey = "choicetext:";
 constexpr std::string_view kLookKey = "look:"; ///< followed by the name of the list of looks
 
 const model::BlockDefinition& blockOf(const model::Entity& entity) {
@@ -583,6 +584,17 @@ std::vector<PropertyRow> parameterRows(const std::vector<const model::Entity*>& 
             row.value = *shared;
         }
         out.push_back(std::move(row));
+        for (std::size_t i = 0; i < choice.texts.size(); ++i) {
+            PropertyRow told{std::string{kTextKey} + choice.texts[i], "Block parameters", choice.texts[i], PropertyKind::Text, std::nullopt, true};
+            const auto text = [&](const model::Entity& e) {
+                const auto at = model::chosenRow(blockOf(e), choice);
+                return at ? choice.rows[*at].texts[i] : std::string{};
+            };
+            if (const auto shared = common<std::string>(entities, text, std::equal_to<>{})) {
+                told.value = *shared;
+            }
+            out.push_back(std::move(told));
+        }
     }
     for (const auto& parameter : behavior.parameters) {
         const auto same = [&](const auto* e) {

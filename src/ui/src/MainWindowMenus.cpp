@@ -1112,7 +1112,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(blokSub, tl("Block Para&meter"), QStringLiteral("BPARAMETER"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Block &Action"), QStringLiteral("BACTION"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Block Parame&ters..."), QStringLiteral("BLOCKPARAMETERS"), CadIconId::BlockEditor);
-    addMenuItem(blokSub, tl("List of Si&zes..."), QStringLiteral("BLOOKUPTABLE"), CadIconId::BlockEditor);
+    addMenuItem(blokSub, tl("Table of Pr&operties..."), QStringLiteral("BLOOKUPTABLE"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Looks of the Bloc&k..."), QStringLiteral("BVSTATE"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Manage &Blocks..."), QStringLiteral("BLOCKS"), CadIconId::DrawInsertBlock);
     addMenuItem(blokSub, tl("Save &Package..."), QStringLiteral("PACKAGE"), CadIconId::Library);

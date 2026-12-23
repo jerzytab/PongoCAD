@@ -665,6 +665,14 @@ QJsonArray parametersArray(const std::vector<model::BlockParameter>& parameters)
     return out;
 }
 
+QJsonArray textsArray(const std::vector<std::string>& texts) {
+    QJsonArray out;
+    for (const auto& text : texts) {
+        out.append(qstr(text));
+    }
+    return out;
+}
+
 QJsonArray choicesArray(const std::vector<model::BlockChoice>& choices) {
     QJsonArray out;
     for (const auto& choice : choices) {
@@ -678,9 +686,19 @@ QJsonArray choicesArray(const std::vector<model::BlockChoice>& choices) {
             for (const double value : row.values) {
                 values.append(value);
             }
-            rows.append(QJsonObject{{"name", qstr(row.name)}, {"values", values}});
+            QJsonObject line{{"name", qstr(row.name)}, {"values", values}};
+            if (!choice.texts.empty()) {
+                line.insert("texts", textsArray(row.texts));
+            }
+            if (row.look != 0) {
+                line.insert("look", static_cast<qint64>(row.look));
+            }
+            rows.append(line);
         }
         QJsonObject object{{"name", qstr(choice.name)}, {"position", point(choice.position)}, {"parameters", names}, {"rows", rows}};
+        if (!choice.texts.empty()) {
+            object.insert("texts", textsArray(choice.texts));
+        }
         insertOff(object, choice.offIn);
         out.append(object);
     }
@@ -1839,14 +1857,25 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
         for (const auto& name : object.value(QLatin1String{"parameters"}).toArray()) {
             choice.parameters.push_back(name.toString().toStdString());
         }
+        const auto textsOf = [](const QJsonValue& array) {
+            std::vector<std::string> texts;
+            for (const auto& text : array.toArray()) {
+                texts.push_back(text.toString().toStdString());
+            }
+            return texts;
+        };
+        choice.texts = textsOf(object.value(QLatin1String{"texts"}));
         for (const auto& line : object.value(QLatin1String{"rows"}).toArray()) {
             model::BlockChoice::Row row{line[QLatin1String{"name"}].toString().toStdString(), {}};
             for (const auto& value : line[QLatin1String{"values"}].toArray()) {
                 row.values.push_back(value.toDouble());
             }
+            row.texts = textsOf(line[QLatin1String{"texts"}]);
+            row.look = static_cast<std::uint32_t>(line[QLatin1String{"look"}].toInteger());
             choice.rows.push_back(std::move(row));
         }
-        if (choice.name.empty() || out.has(choice.name)) {
+        const auto taken = [&](const std::string& text) { return text.empty() || text == choice.name || out.has(text) || std::ranges::count(choice.texts, text) > 1; };
+        if (choice.name.empty() || out.has(choice.name) || std::ranges::any_of(choice.texts, taken)) {
             return fail(said("%1: invalid parameter of a block").arg(where));
         }
         out.choices.push_back(std::move(choice));
@@ -2575,7 +2604,13 @@ std::uint32_t neededVersion(const model::Document& document) {
             return std::ranges::any_of(p.actions, [](const auto& a) { return a.kind == model::BlockActionKind::Scale || a.angle != 0.0 || !a.spared.empty(); });
         });
         const bool joined = std::ranges::any_of(behavior.parameters, &model::BlockParameter::joined);
-        needed = std::max(needed, joined ? 41U : newer || behavior.alignment ? 40U : someOff ? 39U : !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
+        const bool wider = std::ranges::any_of(behavior.choices, [&](const auto& choice) {
+            return !choice.texts.empty() || choice.setsLook() || std::ranges::any_of(choice.parameters, [&](const auto& name) {
+                const auto it = std::ranges::find(behavior.parameters, name, &model::BlockParameter::name);
+                return it != behavior.parameters.end() && it->kind != model::BlockParameterKind::Length;
+            });
+        });
+        needed = std::max(needed, wider ? 42U : joined ? 41U : newer || behavior.alignment ? 40U : someOff ? 39U : !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
     }
     if (std::ranges::any_of(document.linetypes(), [](const model::Linetype& l) { return !l.pattern.marks.empty(); })) {
         needed = std::max(needed, 27U);

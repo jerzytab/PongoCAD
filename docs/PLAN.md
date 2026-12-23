@@ -119,3 +119,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - several looks in one block, chosen for every insert ([ADR 0075](adr/0075-looks-of-blocks.md)), with parameters turned off in some of them ([ADR 0076](adr/0076-parameters-off-in-looks.md))
   - objects that grow with a length and blocks that turn to the line they are put on ([ADR 0077](adr/0077-scaling-and-alignment-of-blocks.md))
   - a width and a height, or a length and an angle, with one grip ([ADR 0078](adr/0078-two-values-with-one-grip.md))
+  - tables whose rows set lengths, angles, sides and looks, with descriptions ([ADR 0079](adr/0079-tables-of-blocks.md))

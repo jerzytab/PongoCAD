@@ -193,7 +193,8 @@ bool BlockParametersDialog::read() {
         const auto name = text(Name).toStdString();
         const auto taken = [&](const auto& other) { return other.name == name; };
         const auto before = read.parameters.begin() + row;
-        if (name.empty() || std::find_if(read.parameters.begin(), before, taken) != before || std::ranges::any_of(read.choices, taken)) {
+        if (name.empty() || std::find_if(read.parameters.begin(), before, taken) != before || std::ranges::any_of(read.choices, taken)
+            || std::ranges::any_of(read.choices, [&](const auto& choice) { return std::ranges::contains(choice.texts, name); })) {
             return wrong(row, Name, tl("Every parameter needs a name of its own."));
         }
         p.offIn = static_cast<const LooksButton*>(table_->cellWidget(row, Looks))->offIn();

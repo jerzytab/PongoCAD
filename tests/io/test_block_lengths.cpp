@@ -527,3 +527,91 @@ TEST_CASE("Files keep two values with one grip", "[io][native][dxf][lengths]") {
     REQUIRE(read->document.findBlock("Table")->traits.behavior.partnerOf(0) == 1U);
     requireSame(doc, read->document);
 }
+
+TEST_CASE("Files keep tables with angles, looks and descriptions", "[io][native][dxf][lengths][looks]") {
+    model::Document doc;
+    model::BlockTraits valve;
+    model::BlockParameter length{"Length", {0, 0}, {100, 100}};
+    length.joined = true;
+    model::BlockParameter angle{"Angle", {0, 0}, {100, 100}};
+    angle.kind = model::BlockParameterKind::Turn;
+    model::BlockParameter turn{"Turn", {0, 0}, {0, 50}};
+    turn.kind = model::BlockParameterKind::Turn;
+    model::BlockParameter side{"Side", {0, 0}, {0, 100}};
+    side.kind = model::BlockParameterKind::Flip;
+    valve.behavior.parameters = {length, angle, turn, side};
+    valve.behavior.looks = {"Look", {0, -40}, {{"Plan", 1}, {"Front", 2}}};
+    model::BlockChoice table{"Type", {50, -20}, {"Length", "Angle", "Turn", "Side"}};
+    table.texts = {"Part number", "Weight"};
+    table.rows = {{"A", {80, 0.5, 0.25, 0}, {"100-A", ""}}, {"B", {120, -0.5, -0.25, 1}, {"100-B", "7 kg"}, 2}};
+    valve.behavior.choices = {table};
+    REQUIRE(doc.defineBlock(model::makeBlock("Valve", {}, {part(geo::Circle{{0, 0}, 10})}, valve)));
+    const auto block = doc.findBlock("Valve");
+    doc.addEntity(model::Insert{block, {0, 0}, 1, 1, {}}, model::LayerId{1});
+    doc.addEntity(model::Insert{model::withRow(block, table, 1), {500, 0}, 1, 1, {}}, model::LayerId{1});
+
+    const auto text = native::serialize(doc);
+    CHECK(text.contains("\"schema_version\": 42"));
+    const auto back = native::deserialize(text);
+    REQUIRE(back.has_value());
+    requireSame(doc, *back);
+
+    const auto path = std::filesystem::temp_directory_path() / "microcad_block_table.dxf";
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    // A look the insert calls otherwise than the block is found by the row.
+    auto content = contentOf(path);
+    const auto state = content.find("Front", content.find("135625452"));
+    REQUIRE(state != std::string::npos);
+    std::ofstream{path, std::ios::binary | std::ios::trunc} << content.replace(state, 5, "Elevation");
+    const auto read = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(read.has_value());
+    const auto same = read->document.findBlock("Valve");
+    REQUIRE(same->traits.behavior.choices.size() == 1);
+    const auto& its = same->traits.behavior.choices[0];
+    CHECK(its.parameters == table.parameters);
+    CHECK(its.texts == table.texts);
+    REQUIRE(its.rows.size() == 2);
+    for (std::size_t r = 0; r < 2; ++r) {
+        CHECK(its.rows[r].name == table.rows[r].name);
+        CHECK(its.rows[r].texts == table.rows[r].texts);
+        CHECK(its.rows[r].look == table.rows[r].look);
+        for (std::size_t i = 0; i < table.parameters.size(); ++i) {
+            CHECK(its.rows[r].values[i] == Approx(table.rows[r].values[i]));
+        }
+    }
+    const auto& second = std::get<model::Insert>(read->document.entities()[1].geometry);
+    CHECK(model::chosenRow(*second.block, its) == 1);
+}
+
+TEST_CASE("A table of properties of AutoCAD becomes a table of the block", "[io][dxf][lengths]") {
+    model::Document doc;
+    model::BlockTraits traits;
+    traits.behavior.parameters = {{"Width", {0, 0}, {100, 0}}};
+    REQUIRE(doc.defineBlock(model::makeBlock("Park", {}, {part(geo::LineSegment{{0, 0}, {100, 0}})}, traits)));
+    doc.addEntity(model::Insert{doc.findBlock("Park"), {0, 0}, 1, 1, {}}, model::LayerId{1});
+    const auto path = std::filesystem::temp_directory_path() / "microcad_property_table.dxf";
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    auto text = contentOf(path);
+    // Adds two nodes to the graph, and the variable that names the rows.
+    const auto graph = text.find("ACAD_EVALUATION_GRAPH\n", text.find("OBJECTS\n"));
+    REQUIRE(graph != std::string::npos);
+    const auto end = text.find("  0\n", graph);
+    const std::string nodes = "360\nF0001\n360\nF0002\n";
+    const std::string objects =
+        "  0\nBLOCKPROPERTIESTABLE\n  5\nF0001\n100\nAcDbEvalExpr\n 90\n90\n100\nAcDbBlock1PtParameter\n1010\n50.0\n1020\n-20.0\n1030\n0.0\n"
+        "100\nAcDbBlockPropertiesTable\n 90\n2\n300\nBlock Table1\n301\n\n 91\n2\n"
+        "340\nF0002\n300\n\n301\nUserVariable\n 90\n91\n170\n-9999\n170\n1\n300\nCustom\n340\n0\n"
+        "340\nF0009\n300\n\n301\nUpdatedDistance\n 90\n1\n170\n-9999\n170\n-9999\n340\n0\n"
+        " 92\n2\n 90\n0\n170\n1\n300\n1 Space\n170\n40\n140\n100.0\n 90\n1\n170\n1\n300\n2 Spaces\n170\n40\n140\n200.0\n 93\n2\n"
+        "  0\nBLOCKUSERPARAMETER\n  5\nF0002\n100\nAcDbEvalExpr\n 90\n91\n100\nAcDbBlockUserParameter\n330\nF0003\n"
+        "  0\nACDBASSOCVARIABLE\n  5\nF0003\n100\nAcDbAssocVariable\n 90\n2\n  1\nSpaces\n  1\n\n";
+    text.insert(end, nodes + objects);
+    std::ofstream{path, std::ios::binary | std::ios::trunc} << text;
+    const auto read = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(read.has_value());
+    const auto& behavior = read->document.findBlock("Park")->traits.behavior;
+    REQUIRE(behavior.choices.size() == 1);
+    CHECK(behavior.choices[0] == model::BlockChoice{"Spaces", {50, -20}, {"Width"}, {{"1 Space", {100}}, {"2 Spaces", {200}}}});
+}

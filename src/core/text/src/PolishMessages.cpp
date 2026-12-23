@@ -252,6 +252,7 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"Invalid JSON (byte %1): %2", "Niepoprawny JSON (bajt %1): %2"},
     {"%1: invalid parameter of a block", "%1: nieprawidłowy parametr bloku"},
     {"Block “%1” has no parameter “%2”", "Blok „%1” nie ma parametru „%2”"},
+    {"“%1” only describes the rows of “%2”: change that one", "„%1” tylko opisuje wiersze tabeli „%2”: zmień ją"},
     {"The list “%1” has no row “%2”", "Lista „%1” nie ma wiersza „%2”"},
     {"%1: invalid look of a block", "%1: nieprawidłowy wygląd bloku"},
     {"Block “%1” has no look “%2”", "Blok „%1” nie ma wyglądu „%2”"},
