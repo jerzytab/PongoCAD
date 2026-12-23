@@ -1,5 +1,6 @@
 // DWGPROPS: colours of the canvas and the description of the project.
 
+#include <microcad/core/commands/Command.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
 #include <microcad/ui/CanvasColors.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
@@ -18,7 +19,10 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
+#include <cstdint>
+#include <cstdlib>
 #include <memory>
+#include <optional>
 
 namespace {
 
@@ -80,6 +84,30 @@ TEST_CASE("Colours of the canvas come from the project, then from the program", 
     CHECK(own.gridMajor != QColor{Qt::red});
     CHECK(ui::isLight(Qt::white));
     CHECK_FALSE(ui::isLight(ui::CadPalette::kCanvasBg));
+}
+
+TEST_CASE("The block editor has a background of its own", "[ui][project][block]") {
+    for (const int gray : {0, 0x1e, 90, 130, 139, 140, 200, 255}) {
+        CAPTURE(gray);
+        const auto level = static_cast<std::uint8_t>(gray);
+        const model::ProjectSettings project{.background = geo::Rgb{level, level, level}};
+        const auto editor = ui::CanvasColors::ofBlockEditor(project, {}).background;
+        CHECK(std::abs(qGray(editor.rgb()) - gray) >= 25);
+        CHECK(ui::isLight(editor) == (gray >= 140)); // lines keep their colours
+    }
+    const ui::DefaultCanvasColors chosen{.blockEditor = geo::Rgb{255, 0, 0}};
+    CHECK(ui::CanvasColors::ofBlockEditor({}, chosen).background == QColor{Qt::red});
+    CHECK(ui::CanvasColors::of({}, chosen).background == ui::CadPalette::kCanvasBg);
+
+    model::Document document;
+    ui::CanvasWidget canvas;
+    microcad::core::commands::UndoStack undo;
+    canvas.setDocumentAndUndoStack(&document, &undo);
+    const auto usual = canvas.colors().background;
+    document.setBlockBehavior(model::BlockBehavior{});
+    CHECK(canvas.colors().background != usual);
+    document.setBlockBehavior(std::nullopt);
+    CHECK(canvas.colors().background == usual);
 }
 
 TEST_CASE("Choosing colours in the project window", "[ui][project]") {

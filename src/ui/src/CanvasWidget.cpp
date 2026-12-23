@@ -285,7 +285,11 @@ void CanvasWidget::preferenceSet() {
 }
 
 CanvasColors CanvasWidget::colors() const {
-    return CanvasColors::of(document_ != nullptr ? document_->project() : core::model::ProjectSettings{}, prefs_.colors);
+    if (document_ == nullptr) {
+        return CanvasColors::of({}, prefs_.colors);
+    }
+    return document_->blockBehavior() != nullptr ? CanvasColors::ofBlockEditor(document_->project(), prefs_.colors)
+                                                 : CanvasColors::of(document_->project(), prefs_.colors);
 }
 
 bool CanvasWidget::isOnLight() const {

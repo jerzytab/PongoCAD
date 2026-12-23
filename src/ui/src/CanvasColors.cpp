@@ -14,10 +14,20 @@ namespace geo = core::geometry;
 
 const QString kBackgroundKey = QStringLiteral("canvas/background");
 const QString kGridKey = QStringLiteral("canvas/grid");
+const QString kBlockEditorKey = QStringLiteral("canvas/blockEditor");
 
 QColor mixed(const QColor& from, const QColor& to, double part) {
     const auto mix = [part](int a, int b) { return qRound(a + (b - a) * part); };
     return {mix(from.red(), to.red()), mix(from.green(), to.green()), mix(from.blue(), to.blue())};
+}
+
+CanvasColors withMatchedGrid(const QColor& background) {
+    if (background == CadPalette::kCanvasBg) {
+        return {background, CadPalette::kGridMinor, CadPalette::kGridMajor};
+    }
+    return isLight(background)
+        ? CanvasColors{background, mixed(background, Qt::black, 0.07), mixed(background, Qt::black, 0.16)}
+        : CanvasColors{background, mixed(background, Qt::white, 0.05), mixed(background, Qt::white, 0.11)};
 }
 
 } // namespace
@@ -38,7 +48,7 @@ DefaultCanvasColors DefaultCanvasColors::load() {
         const QColor color{QSettings{}.value(key).toString()};
         return color.isValid() ? std::optional{toRgb(color)} : std::nullopt;
     };
-    return {read(kBackgroundKey), read(kGridKey)};
+    return {read(kBackgroundKey), read(kGridKey), read(kBlockEditorKey)};
 }
 
 void DefaultCanvasColors::save() const {
@@ -47,6 +57,7 @@ void DefaultCanvasColors::save() const {
     };
     write(kBackgroundKey, background);
     write(kGridKey, grid);
+    write(kBlockEditorKey, blockEditor);
 }
 
 bool isLight(const QColor& background) {
@@ -62,12 +73,18 @@ CanvasColors CanvasColors::of(const core::model::ProjectSettings& project, const
         const QColor major = toQColor(*grid);
         return {background, mixed(background, major, 0.45), major};
     }
-    if (background == CadPalette::kCanvasBg) {
-        return {background, CadPalette::kGridMinor, CadPalette::kGridMajor};
+    return withMatchedGrid(background);
+}
+
+CanvasColors CanvasColors::ofBlockEditor(const core::model::ProjectSettings& project, const DefaultCanvasColors& defaults) {
+    if (defaults.blockEditor) {
+        return withMatchedGrid(toQColor(*defaults.blockEditor));
     }
-    return isLight(background)
-        ? CanvasColors{background, mixed(background, Qt::black, 0.07), mixed(background, Qt::black, 0.16)}
-        : CanvasColors{background, mixed(background, Qt::white, 0.05), mixed(background, Qt::white, 0.11)};
+    const QColor drawing = of(project, defaults).background;
+    const bool light = isLight(drawing);
+    const QColor nearer = mixed(drawing, light ? Qt::black : Qt::white, 0.25);
+    // A middling gray would turn white lines to black ones, so it goes the other way.
+    return withMatchedGrid(isLight(nearer) == light ? nearer : mixed(drawing, light ? Qt::white : Qt::black, 0.35));
 }
 
 QPixmap canvasSample(const CanvasColors& colors, const QSize& size, qreal devicePixelRatio) {

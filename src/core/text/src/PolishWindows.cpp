@@ -1232,6 +1232,8 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Restore Defaults...", "Przywróć domyślne..."},
     {"The drawing area. Sheets and prints do not change.", "Obszar rysowania. Arkusze i wydruk się nie zmieniają."},
     {"Background color:", "Kolor tła:"},
+    {"Block editor background:", "Tło edycji bloku:"},
+    {"Matched to the drawing", "Dobrane do rysunku"},
     {"Grid color:", "Kolor siatki:"},
     {"These colors apply to drawings without colors of their own. Set those in File → Drawing Properties.", "Kolory dotyczą rysunków, które nie mają własnych. Własne ustawisz w oknie Plik → Właściwości projektu."},
     {"Show", "Pokazuj"},

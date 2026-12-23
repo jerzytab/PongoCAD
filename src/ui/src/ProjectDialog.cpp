@@ -111,7 +111,7 @@ std::optional<DefaultCanvasColors> ProjectDialog::newDefaults() const {
     if (!remember_->isEnabled() || !remember_->isChecked()) {
         return std::nullopt;
     }
-    return DefaultCanvasColors{background_->color(), grid_->color()};
+    return DefaultCanvasColors{background_->color(), grid_->color(), defaults_.blockEditor};
 }
 
 } // namespace microcad::ui

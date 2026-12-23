@@ -220,8 +220,8 @@ void SettingsPage::addLookPage() {
             preferences_.colors.*member = combo->color();
             edited();
         };
-        combo->suggested = [this, isGrid = member == &DefaultCanvasColors::grid] {
-            const auto now = CanvasColors::of({}, preferences_.colors);
+        combo->suggested = [this, isGrid = member == &DefaultCanvasColors::grid, isEditor = member == &DefaultCanvasColors::blockEditor] {
+            const auto now = isEditor ? CanvasColors::ofBlockEditor({}, preferences_.colors) : CanvasColors::of({}, preferences_.colors);
             return isGrid ? now.gridMajor : now.background;
         };
         form->addRow(text, combo);
@@ -231,6 +231,8 @@ void SettingsPage::addLookPage() {
     addColors("settingsBackground", tl("Background color:"), tl("Program default"), &DefaultCanvasColors::background)
         ->addBackgrounds();
     addColors("settingsGrid", tl("Grid color:"), tl("Matched to background"), &DefaultCanvasColors::grid);
+    addColors("settingsBlockEditor", tl("Block editor background:"), tl("Matched to the drawing"), &DefaultCanvasColors::blockEditor)
+        ->addBackgrounds();
     page->addWidget(note(tl(
         "These colors apply to drawings without colors of their own. Set those in File → Drawing Properties."
     )));

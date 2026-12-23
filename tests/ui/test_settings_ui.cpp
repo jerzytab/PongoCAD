@@ -97,6 +97,7 @@ TEST_CASE("Settings work at once and are remembered", "[ui][settings]") {
         desk.find<QSlider>("pickBox")->setValue(20);
         desk.find<QComboBox>("polarStep")->setCurrentText(QStringLiteral("co 45°"));
         desk.find<QComboBox>("settingsBackground")->setCurrentText(QStringLiteral("Biały"));
+        desk.find<QComboBox>("settingsBlockEditor")->setCurrentText(QStringLiteral("Kremowy"));
         CHECK_FALSE(desk.canvas->isGridVisible());
         CHECK(desk.canvas->isOrthoEnabled());
         CHECK(desk.canvas->snapSettings().quadrant);
@@ -111,6 +112,7 @@ TEST_CASE("Settings work at once and are remembered", "[ui][settings]") {
     CHECK(next.canvas->isOrthoEnabled());
     CHECK(next.canvas->snapSettings().quadrant);
     CHECK(next.canvas->colors().background == QColor{Qt::white});
+    CHECK(ui::DefaultCanvasColors::load().blockEditor == core::geometry::Rgb{0xfb, 0xf6, 0xe6});
     CHECK(ui::ProgramSettings::load() == ui::ProgramSettings{.autosaveMinutes = 15, .saveAsDxf = true});
 
     next.run("OPCJE");

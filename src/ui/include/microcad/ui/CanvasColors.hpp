@@ -17,6 +17,7 @@ namespace microcad::ui {
 struct DefaultCanvasColors {
     std::optional<core::geometry::Rgb> background{};
     std::optional<core::geometry::Rgb> grid{};
+    std::optional<core::geometry::Rgb> blockEditor{}; ///< the background there; none: from the one of the drawing
 
     bool operator==(const DefaultCanvasColors&) const = default;
 
@@ -31,6 +32,8 @@ struct CanvasColors {
     QColor gridMajor;
 
     [[nodiscard]] static CanvasColors of(const core::model::ProjectSettings& project, const DefaultCanvasColors& defaults);
+    /// While a block is edited: plainly another place, but as light or dark as the drawing.
+    [[nodiscard]] static CanvasColors ofBlockEditor(const core::model::ProjectSettings& project, const DefaultCanvasColors& defaults);
 };
 
 /// White lines and the cursor have to be dark on it.

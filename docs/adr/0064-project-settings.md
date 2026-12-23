@@ -18,6 +18,9 @@ background colour is a setting of the program.
 4. **On a light background** nearly white lines are black, as on a sheet. The cursor, the coordinate system icon and labels are dark too. The data of objects do not change.
 5. **The `.mcad` file** has schema 32, but only when the project has some properties.
 
+6. **The block editor** has another background, so that it is seen at once that this is not the drawing. It is matched to the one of the drawing: a dark one gets lighter, a light one
+   darker, and never so much that lines would change their colours. Settings → Appearance can give it a fixed colour.
+
 ## Consequences
 
 - Sheets and plots stay white.
