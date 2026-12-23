@@ -1,4 +1,4 @@
-// PODZIEL and ZMIERZ: points or blocks at even distances along a curve.
+// DIVIDE and MEASURE: points or blocks at even distances along a curve.
 
 #include "BuiltinTools.hpp"
 
@@ -28,7 +28,7 @@ public:
     explicit DivideTool(ToolKind kind) : kind_{kind} {}
 
     [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
-    /// The distance for ZMIERZ can be shown with two points.
+    /// The distance for MEASURE can be shown with two points.
     [[nodiscard]] bool acquiresPoints() const noexcept override { return stage_ == Stage::Value && !divides(); }
     [[nodiscard]] bool wantsText() const noexcept override { return stage_ == Stage::Block; }
     [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override { return lastPoint(); }
@@ -88,10 +88,10 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (stage_ == Stage::Value && (keyword == "B" || keyword == "BLOK")) {
+        if (stage_ == Stage::Value && keyword == "B") {
             ask(host, Stage::Block);
-        } else if (stage_ == Stage::Align && (keyword == "T" || keyword == "TAK" || keyword == "N" || keyword == "NIE")) {
-            align_ = keyword.front() == 'T';
+        } else if (stage_ == Stage::Align && (keyword == "Y" || keyword == "N")) {
+            align_ = keyword == "Y";
             ask(host, Stage::Value);
         } else {
             return false;
@@ -136,7 +136,7 @@ private:
     enum class Stage { Object, Value, Block, Align };
 
     [[nodiscard]] bool divides() const noexcept { return kind_ == ToolKind::Divide; }
-    [[nodiscard]] const char* name() const noexcept { return divides() ? "PODZIEL" : "ZMIERZ"; }
+    [[nodiscard]] const char* name() const noexcept { return divides() ? "DIVIDE" : "MEASURE"; }
 
     void place(ToolHost& host, const model::Entity& entity, double value) {
         const auto places = divides() ? model::dividedAt(entity.geometry, static_cast<int>(std::lround(value)))

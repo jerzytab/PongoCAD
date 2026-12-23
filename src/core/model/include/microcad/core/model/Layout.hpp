@@ -31,7 +31,7 @@ struct Layout {
     [[nodiscard]] bool operator==(const Layout&) const noexcept = default;
 };
 
-/// A window in a sheet that shows a part of the model at a scale (RZUTNIA).
+/// A window in a sheet that shows a part of the model at a scale (MVIEW).
 /// Always upright: turning one only moves it.
 struct SheetView {
     geometry::Vec2 center{};      ///< on the sheet

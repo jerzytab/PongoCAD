@@ -18,7 +18,7 @@ namespace microcad::ui {
     const core::geometry::HatchPattern& pattern, const QSize& size, qreal devicePixelRatio, const QColor& color
 );
 
-/// KRESKOWANIE: pattern, scale and angle, before the areas are picked.
+/// HATCH: pattern, scale and angle, before the areas are picked.
 class HatchDialog final : public QDialog {
     Q_OBJECT
 

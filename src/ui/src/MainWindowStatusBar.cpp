@@ -184,9 +184,9 @@ void MainWindow::showIsoDraftMenu(QWidget* anchor) {
         const char* cmd;
     };
     constexpr IsoItem kIsoItems[] = {
-        {CadIconId::StatusIsoplaneLeft, "isoplane, left", "IZOPŁASZCZYZNA_LEWO"},
-        {CadIconId::StatusIsoplaneTop, "isoplane, top", "IZOPŁASZCZYZNA_GÓRA"},
-        {CadIconId::StatusIsoplaneRight, "isoplane, right", "IZOPŁASZCZYZNA_PRAWO"},
+        {CadIconId::StatusIsoplaneLeft, "isoplane, left", "ISOPLANELEFT"},
+        {CadIconId::StatusIsoplaneTop, "isoplane, top", "ISOPLANETOP"},
+        {CadIconId::StatusIsoplaneRight, "isoplane, right", "ISOPLANERIGHT"},
     };
 
     for (int i = 0; i < 3; ++i) {
@@ -293,7 +293,7 @@ void MainWindow::showAnnoScaleMenu(QWidget* anchor) {
         150,
         [this, &menu](QLabel*) {
             menu.close();
-            recordCommand(QStringLiteral("EDYTUJLISTĘSKAL"));
+            recordCommand(QStringLiteral("SCALELISTEDIT"));
         }
     );
 
@@ -321,7 +321,7 @@ void MainWindow::showStatusWorkspaceMenu(QWidget* anchor) {
             230,
             [this, &menu](QLabel*) {
                 menu.close();
-                recordCommand(QStringLiteral("OBSZARROBOCZY"));
+                recordCommand(QStringLiteral("WORKSPACE"));
             }
         );
     }
@@ -336,7 +336,7 @@ void MainWindow::showStatusWorkspaceMenu(QWidget* anchor) {
         230,
         [this, &menu](QLabel*) {
             menu.close();
-            recordCommand(QStringLiteral("ZAPISZOBSZAR"));
+            recordCommand(QStringLiteral("WSSAVE"));
         }
     );
     addDarkStatusMenuRow(
@@ -349,7 +349,7 @@ void MainWindow::showStatusWorkspaceMenu(QWidget* anchor) {
         230,
         [this, &menu](QLabel*) {
             menu.close();
-            recordCommand(QStringLiteral("USTOBSZARU"));
+            recordCommand(QStringLiteral("WSSETTINGS"));
         }
     );
     addDarkStatusMenuRow(
@@ -459,7 +459,7 @@ void MainWindow::setupStatusBar() {
         "QToolButton { background-color: transparent; color: #ced0d6; border: none; padding: 0 8px; font-size: 11px; }"
         "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
     ));
-    connect(addTab, &QToolButton::clicked, this, [this] { recordCommand(QStringLiteral("NOWYUKŁAD")); });
+    connect(addTab, &QToolButton::clicked, this, [this] { recordCommand(QStringLiteral("LAYOUT")); });
     ltLayout->addWidget(addTab);
 
     sb->addWidget(layoutTabsWidget);
@@ -597,7 +597,7 @@ void MainWindow::setupStatusBar() {
     ));
     connect(modelBtn, &QToolButton::clicked, this, [this]() {
         if (activeLayoutTabIndex_ == 0 && document_.layouts().empty()) {
-            recordCommand(QStringLiteral("NOWYUKŁAD"));
+            recordCommand(QStringLiteral("LAYOUT"));
         } else {
             switchToLayoutTab(activeLayoutTabIndex_ == 0 ? 1 : 0);
         }

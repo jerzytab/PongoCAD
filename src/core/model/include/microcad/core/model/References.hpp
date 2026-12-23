@@ -9,7 +9,7 @@
 
 namespace microcad::core::model {
 
-// External references (ODNOŚNIKI): a block whose contents are the model of
+// External references (EXTERNALREFERENCES): a block whose contents are the model of
 // another drawing. The contents bring their own styles and nested blocks,
 // which stay out of the tables of the drawing. Their layers are in its table,
 // as "mapa|DROGI", so that they can be switched off, and keep what is set for

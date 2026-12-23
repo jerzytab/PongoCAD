@@ -148,7 +148,7 @@ TEST_CASE("A sign takes a text of one's own", "[tools][signs][linetext]") {
     auto tool = makeTool(ToolKind::DrawSign);
     tool->start(host);
     CHECK(host.prompts.back().contains("[Opis (O)]"));
-    REQUIRE(tool->onKeyword(host, "O"));
+    REQUIRE(tool->onKeyword(host, "L"));
     CHECK(tool->wantsText());
     CHECK(host.prompts.back().contains("<w>"));
     tool->onText(host, "w100");
@@ -159,12 +159,12 @@ TEST_CASE("A sign takes a text of one's own", "[tools][signs][linetext]") {
         tool->finish(host);
     }
     // Enter keeps the text.
-    REQUIRE(tool->onKeyword(host, "O"));
+    REQUIRE(tool->onKeyword(host, "L"));
     CHECK(host.prompts.back().contains("<w100>"));
     tool->finish(host);
     CHECK_FALSE(tool->isFinished());
     tool->onPoint(host, {0, 30});
-    CHECK_FALSE(tool->onKeyword(host, "O")); // only between signs
+    CHECK_FALSE(tool->onKeyword(host, "L")); // only between signs
     tool->cancel(host);
     REQUIRE(host.doc.entityCount() == 2);
     CHECK(host.doc.resolveEntityLinetype(host.doc.entities()[0]).name == "w100");
@@ -180,7 +180,7 @@ TEST_CASE("The text in the middle of an area sign stays there", "[tools][signs][
     );
     auto tool = makeTool(ToolKind::DrawSign);
     tool->start(host);
-    REQUIRE(tool->onKeyword(host, "O"));
+    REQUIRE(tool->onKeyword(host, "L"));
     tool->onText(host, "m12");
     for (const auto& p : std::to_array<geo::Vec2>({{0, 0}, {40, 0}, {40, 30}, {0, 30}})) {
         tool->onPoint(host, p);
@@ -218,7 +218,7 @@ TEST_CASE("A wide pipe is drawn by its edges", "[tools][signs][pipes]") {
     auto tool = makeTool(ToolKind::DrawSign);
     tool->start(host);
     CHECK(host.prompts.back().contains("Średnica (S)"));
-    REQUIRE(tool->onKeyword(host, "S"));
+    REQUIRE(tool->onKeyword(host, "D"));
     CHECK(tool->wantsText());
     tool->onText(host, "metr");
     CHECK(tool->wantsText()); // once more
@@ -229,7 +229,7 @@ TEST_CASE("A wide pipe is drawn by its edges", "[tools][signs][pipes]") {
     REQUIRE(host.doc.entityCount() == 1);
     CHECK(host.doc.resolveEntityLinetype(host.doc.entities()[0]).name == "w749");
 
-    REQUIRE(tool->onKeyword(host, "SREDNICA"));
+    REQUIRE(tool->onKeyword(host, "D"));
     tool->onText(host, "1000");
     tool->onPoint(host, {0, 10});
     tool->onPoint(host, {90, 10});

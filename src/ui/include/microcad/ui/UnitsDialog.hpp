@@ -16,7 +16,7 @@ class QPushButton;
 
 namespace microcad::ui {
 
-/// JEDN: how the drawing shows and reads lengths and angles.
+/// UNITS: how the drawing shows and reads lengths and angles.
 class UnitsDialog final : public QDialog {
     Q_OBJECT
 

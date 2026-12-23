@@ -203,7 +203,7 @@ TEST_CASE("The language is chosen in the settings and used by the console", "[ui
         CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::None);
         CHECK(dock->history().contains(QStringLiteral("Type TRIM.")));
         const auto actions = desk.window.findChildren<QAction*>(); // these know the names in the code
-        const auto line = std::ranges::find_if(actions, [](const auto* a) { return a->property("mcadCommand") == QStringLiteral("LINIA"); });
+        const auto line = std::ranges::find_if(actions, [](const auto* a) { return a->property("mcadCommand") == QStringLiteral("LINE"); });
         REQUIRE((line != actions.end()));
         (*line)->trigger();
         CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::Line);

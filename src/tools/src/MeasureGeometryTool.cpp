@@ -1,4 +1,4 @@
-// ZMIERZGEOM: the measuring commands under one name, one after another until
+// MEASUREGEOM: the measuring commands under one name, one after another until
 // told to stop. Starts with the sizes around the cursor (QuickMeasureTool).
 
 #include "BuiltinTools.hpp"
@@ -78,12 +78,12 @@ public:
             settle(host);
             return true;
         }
-        if (keyword == "I" || keyword == "KONIEC" || keyword == "X") {
+        if (keyword == "X") {
             Tool::finish(host);
             return true;
         }
         for (const auto& option : kOptions) {
-            if (keyword == option.key || keyword == option.name) {
+            if (keyword == option.key) {
                 open(host, &option);
                 return true;
             }
@@ -123,7 +123,6 @@ public:
 private:
     struct Option {
         std::string_view key;
-        std::string_view name;
         const char* shown;
         const char* choice;
         ToolKind kind; ///< MeasureGeometry: the quick one
@@ -131,11 +130,11 @@ private:
     };
     /// Letters as in AutoCAD.
     static constexpr Option kOptions[] = {
-        {"O", "ODLEGŁOŚĆ", "Distance", "Distance (D)/", ToolKind::Distance, true},
-        {"P", "PROMIEŃ", "Radius", "Radius (R)/", ToolKind::MeasureRadius, false},
-        {"K", "KĄT", "Angle", "Angle (A)/", ToolKind::MeasureAngle, false},
-        {"E", "POLE", "Area", "Area (E)/", ToolKind::Area, true},
-        {"S", "SZYBKI", "Quick", "Quick (Q)/", ToolKind::MeasureGeometry, false},
+        {"D", "Distance", "Distance (D)/", ToolKind::Distance, true},
+        {"R", "Radius", "Radius (R)/", ToolKind::MeasureRadius, false},
+        {"A", "Angle", "Angle (A)/", ToolKind::MeasureAngle, false},
+        {"E", "Area", "Area (E)/", ToolKind::Area, true},
+        {"Q", "Quick", "Quick (Q)/", ToolKind::MeasureGeometry, false},
     };
 
     void open(ToolHost& host, const Option* option) {

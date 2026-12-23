@@ -1,4 +1,4 @@
-// RZUTNIA: a window in a layout that shows the model at a scale.
+// MVIEW: a window in a layout that shows the model at a scale.
 
 #include "BuiltinTools.hpp"
 
@@ -30,7 +30,7 @@ public:
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         const auto* layout = host.document().findLayout(host.document().currentSpace());
-        if (!points_.empty() || layout == nullptr || (keyword != "C" && keyword != "CAŁY")) {
+        if (!points_.empty() || layout == nullptr || keyword != "F") {
             return false;
         }
         add(host, layout->printable());
@@ -70,7 +70,7 @@ private:
         view.width = frame.width();
         view.height = frame.height();
         view = view.showing(host.document().computeExtents(model::SpaceId::model()));
-        host.execute(std::make_unique<core::commands::AddEntityCommand>(view, "RZUTNIA"));
+        host.execute(std::make_unique<core::commands::AddEntityCommand>(view, "MVIEW"));
         host.prompt(msg(
             "MVIEW Scale {}. Double-click in the viewport to pan or zoom the view.",
             model::scaleText(view.scale)

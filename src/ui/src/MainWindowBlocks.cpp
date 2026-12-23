@@ -29,16 +29,16 @@ void MainWindow::registerBlockCommands() {
     const auto on = [this](std::string_view name, std::function<void()> handler) {
         commandHandlers_.insert_or_assign(std::string{name}, std::move(handler));
     };
-    on("BLOKI", [this] { openBlockManager(); });
-    on("EDYTORBLOKU", [this] { editSelectedBlock(); });
-    on("ZAPISZBLOK", [this] {
+    on("BLOCKS", [this] { openBlockManager(); });
+    on("BEDIT", [this] { editSelectedBlock(); });
+    on("BSAVE", [this] {
         if (!blockEdit_) {
             appendHistory(tl("BSAVE No block is being edited."));
         } else if (applyBlockEdit()) {
             appendHistory(tl("BSAVE Block “%1” saved in the drawing.").arg(QString::fromStdString(blockEdit_->name)));
         }
     });
-    on("ZAMKNIJBLOK", [this] {
+    on("BCLOSE", [this] {
         if (!blockEdit_) {
             appendHistory(tl("BCLOSE No block is being edited."));
         } else {

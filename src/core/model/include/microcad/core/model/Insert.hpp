@@ -20,7 +20,7 @@ struct AttributeValue {
     [[nodiscard]] bool operator==(const AttributeValue& other) const = default;
 };
 
-/// The part of a block that an insert shows (PRZYTNIJODNOŚNIK).
+/// The part of a block that an insert shows (XCLIP).
 struct InsertClip {
     std::vector<geometry::Vec2> outline{}; ///< in the coordinates of the block, so that it follows the insert
     bool on{true};                         ///< else the whole block is seen and the outline waits

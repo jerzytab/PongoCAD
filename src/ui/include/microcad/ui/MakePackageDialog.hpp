@@ -19,7 +19,7 @@ class QPushButton;
 
 namespace microcad::ui {
 
-/// PACZKA: which blocks of the drawing and which scripts go into a package,
+/// PACKAGE: which blocks of the drawing and which scripts go into a package,
 /// and how it is described.
 class MakePackageDialog final : public QDialog {
     Q_OBJECT

@@ -42,7 +42,7 @@ private:
     QCheckBox* monochrome_{nullptr};
 };
 
-/// USTAWIENIASTRONY: the name and the sheet of a layout.
+/// PAGESETUP: the name and the sheet of a layout.
 class PageSetupDialog final : public QDialog {
     Q_OBJECT
 

@@ -43,7 +43,7 @@ TEST_CASE("The only underlay is clipped with two points", "[tools][clip]") {
     attach(host);
     auto tool = started(ToolKind::ClipInsert, host);
     CHECK(tool->acquiresPoints());
-    CHECK_FALSE(tool->onKeyword(host, "U")); // nothing to remove yet
+    CHECK_FALSE(tool->onKeyword(host, "D")); // nothing to remove yet
     tool->onPoint(host, {150.0, 15.0});
     CHECK(tool->preview(host.doc, {}, {200.0, 65.0}).shapes.size() == 1);
     tool->onPoint(host, {150.0, 65.0}); // no width
@@ -64,12 +64,12 @@ TEST_CASE("Clip is turned off, on and removed", "[tools][clip]") {
     auto tool = started(ToolKind::ClipInsert, host);
     tool->onPoint(host, {150.0, 15.0});
     tool->onPoint(host, {200.0, 65.0});
-    CHECK_FALSE(started(ToolKind::ClipInsert, host)->onKeyword(host, "T"));
+    CHECK_FALSE(started(ToolKind::ClipInsert, host)->onKeyword(host, "Y"));
     CHECK(started(ToolKind::ClipInsert, host)->onKeyword(host, "N"));
     CHECK(shown(host) == 10);
-    CHECK(started(ToolKind::ClipInsert, host)->onKeyword(host, "TAK"));
+    CHECK(started(ToolKind::ClipInsert, host)->onKeyword(host, "Y"));
     CHECK(shown(host) == 3);
-    CHECK(started(ToolKind::ClipInsert, host)->onKeyword(host, "U"));
+    CHECK(started(ToolKind::ClipInsert, host)->onKeyword(host, "D"));
     CHECK_FALSE(underlay(host).clip.isSet());
 }
 
@@ -77,13 +77,13 @@ TEST_CASE("Polygon or a drawn shape makes the outline", "[tools][clip]") {
     FakeHost host;
     attach(host);
     auto tool = started(ToolKind::ClipInsert, host);
-    REQUIRE(tool->onKeyword(host, "WIELOBOK"));
+    REQUIRE(tool->onKeyword(host, "P"));
     tool->onPoint(host, {150.0, 15.0});
     tool->onPoint(host, {250.0, 15.0});
     tool->finish(host); // two corners are too few
     CHECK_FALSE(tool->isFinished());
     tool->onPoint(host, {0.0, 0.0});
-    CHECK(tool->onKeyword(host, "C"));
+    CHECK(tool->onKeyword(host, "U"));
     tool->onPoint(host, {200.0, 65.0});
     tool->finish(host);
     CHECK(tool->isFinished());

@@ -13,7 +13,7 @@ class QPainter;
 
 namespace microcad::ui {
 
-/// Draws the sizes ZMIERZGEOM shows, in the manner of AutoCAD: dotted
+/// Draws the sizes MEASUREGEOM shows, in the manner of AutoCAD: dotted
 /// dimensions with dots at the ends, and numbers in gaps of the lines. Numbers
 /// keep to the part of a line that is in `view` and do not cover one another.
 void drawMeasures(

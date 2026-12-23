@@ -1,4 +1,4 @@
-// SZYK: copies of the selection in rows and columns, or around a point.
+// ARRAY: copies of the selection in rows and columns, or around a point.
 
 #include "BuiltinTools.hpp"
 
@@ -136,9 +136,9 @@ public:
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         if (stage_ == Stage::Kind) {
-            if (keyword == "P" || keyword == "PROSTOKĄTNY") {
+            if (keyword == "R") {
                 ask(host, Stage::Columns);
-            } else if (keyword == "K" || keyword == "KOŁOWY") {
+            } else if (keyword == "P") {
                 ask(host, Stage::Centre);
             } else {
                 return false;
@@ -146,9 +146,9 @@ public:
             return true;
         }
         if (stage_ == Stage::Turn) {
-            if (keyword == "T" || keyword == "TAK") {
+            if (keyword == "Y") {
                 turnItems_ = true;
-            } else if (keyword == "N" || keyword == "NIE") {
+            } else if (keyword == "N") {
                 turnItems_ = false;
             } else {
                 return false;
@@ -164,7 +164,7 @@ public:
         const auto& settings = host.settings();
         switch (stage_) {
             case Stage::Kind:
-                onKeyword(host, "P");
+                onKeyword(host, "R");
                 break;
             case Stage::Columns:
                 onNumber(host, settings.arrayColumns, {});
@@ -179,7 +179,7 @@ public:
                 onNumber(host, settings.arrayAngle, {});
                 break;
             case Stage::Turn:
-                onKeyword(host, "T");
+                onKeyword(host, "Y");
                 break;
             case Stage::Spacing:
                 setSpacing(host, usualSpacing());
@@ -369,7 +369,7 @@ private:
         }
         const auto count = specs.size();
         if (count > 0) {
-            host.execute(std::make_unique<AddEntitiesCommand>(std::move(specs), "SZYK"));
+            host.execute(std::make_unique<AddEntitiesCommand>(std::move(specs), "ARRAY"));
         }
         host.prompt(msg("ARRAY Objects added: {}", count));
         markFinished();

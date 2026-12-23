@@ -1,6 +1,6 @@
 #pragma once
 
-// What the WŁAŚCIWOŚCI palette shows for a selection, and how an edit in it
+// What the PROPERTIES palette shows for a selection, and how an edit in it
 // becomes an undoable command. No Qt: the palette only draws these rows.
 
 #include <microcad/core/commands/Command.hpp>
@@ -75,7 +75,7 @@ struct PropertySheet {
     std::span<const core::model::EntityId> selection
 );
 
-/// The value of a row as text in the units of the drawing, for LISTA.
+/// The value of a row as text in the units of the drawing, for LIST.
 [[nodiscard]] std::string valueText(const core::model::Document& document, const PropertyRow& row);
 
 /// The command that sets `key` to `value` on every selected object, or
@@ -88,7 +88,7 @@ struct PropertySheet {
     const PropertyValue& value
 );
 
-/// Polish name of the object type, as the palette and SZYBWYB show it.
+/// Polish name of the object type, as the palette and QSELECT show it.
 [[nodiscard]] std::string_view entityTypeName(const core::model::EntityGeometry& geometry) noexcept;
 
 } // namespace microcad::tools

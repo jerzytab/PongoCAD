@@ -56,7 +56,7 @@ TEST_CASE("XLINE draws lines through a point until Enter", "[tools][xline]") {
 TEST_CASE("RAY has no options and goes one way", "[tools][xline]") {
     FakeHost host;
     const auto tool = started(ToolKind::Ray, host);
-    CHECK_FALSE(tool->onKeyword(host, "P"));
+    CHECK_FALSE(tool->onKeyword(host, "H"));
     tool->onPoint(host, {1, 2});
     tool->onPoint(host, {4, 6});
     CHECK(isLine(lastLine(host), {1, 2}, {0.6, 0.8}, true));
@@ -69,23 +69,23 @@ TEST_CASE("XLINE options", "[tools][xline]") {
     auto tool = started(ToolKind::ConstructionLine, host);
 
     SECTION("level and upright") {
-        REQUIRE(tool->onKeyword(host, "P"));
+        REQUIRE(tool->onKeyword(host, "H"));
         tool->onPoint(host, {3, 4});
         tool->onPoint(host, {3, 9});
         CHECK(host.doc.entityCount() == 2);
         CHECK(isLine(lastLine(host), {3, 9}, {1, 0}));
         tool = started(ToolKind::ConstructionLine, host);
-        REQUIRE(tool->onKeyword(host, "I"));
+        REQUIRE(tool->onKeyword(host, "V"));
         tool->onPoint(host, {3, 4});
         CHECK(isLine(lastLine(host), {3, 4}, {0, 1}));
     }
     SECTION("at an angle, typed or shown") {
-        REQUIRE(tool->onKeyword(host, "K"));
+        REQUIRE(tool->onKeyword(host, "A"));
         REQUIRE(tool->onNumber(host, 45.0, {}));
         tool->onPoint(host, {3, 4});
         CHECK(isLine(lastLine(host), {3, 4}, {kHalf, kHalf}));
         tool = started(ToolKind::ConstructionLine, host);
-        REQUIRE(tool->onKeyword(host, "K"));
+        REQUIRE(tool->onKeyword(host, "A"));
         tool->onPoint(host, {100, 100});
         tool->onPoint(host, {130, 140});
         tool->onPoint(host, {3, 4});
@@ -93,8 +93,8 @@ TEST_CASE("XLINE options", "[tools][xline]") {
     }
     SECTION("at an angle to a line") {
         host.doc.addEntity(geo::LineSegment{{0, 0}, {10, 10}});
-        REQUIRE(tool->onKeyword(host, "K"));
-        REQUIRE(tool->onKeyword(host, "O"));
+        REQUIRE(tool->onKeyword(host, "A"));
+        REQUIRE(tool->onKeyword(host, "R"));
         CHECK_FALSE(tool->acquiresPoints());
         tool->onPoint(host, {5, 5});
         REQUIRE(tool->onNumber(host, 45.0, {}));
@@ -102,7 +102,7 @@ TEST_CASE("XLINE options", "[tools][xline]") {
         CHECK(isLine(lastLine(host), {3, 4}, {0, 1}));
     }
     SECTION("halving an angle") {
-        REQUIRE(tool->onKeyword(host, "D"));
+        REQUIRE(tool->onKeyword(host, "B"));
         tool->onPoint(host, {10, 10});
         tool->onPoint(host, {50, 10});
         tool->onPoint(host, {10, 12}); // the length of an arm means nothing
@@ -127,7 +127,7 @@ TEST_CASE("XLINE options", "[tools][xline]") {
     SECTION("beside a line, through a point") {
         host.doc.addEntity(geo::LineSegment{{0, 0}, {10, 0}});
         REQUIRE(tool->onKeyword(host, "O"));
-        REQUIRE(tool->onKeyword(host, "P"));
+        REQUIRE(tool->onKeyword(host, "T"));
         tool->onPoint(host, {5, 0});
         tool->onPoint(host, {80, -33});
         CHECK(isLine(lastLine(host), {0, -33}, {1, 0}));

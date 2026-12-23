@@ -1,4 +1,4 @@
-// CHMURKA: a revision cloud round a rectangle, a polygon or an object.
+// REVCLOUD: a revision cloud round a rectangle, a polygon or an object.
 
 #include "BuiltinTools.hpp"
 
@@ -77,20 +77,17 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (keyword == "D") {
+        if (keyword == "A") {
             awaitingLength_ = true;
             host.prompt(msg("REVCLOUD Enter the arc length (0 = fit to the size) <{}>:", lengthName(host)));
             return true;
         }
         if (keyword == "S") {
             inward_ = host.settings().cloudInward = !inward_;
-        } else if (keyword == "C" && polygon_ && !points_.empty()) {
+        } else if (keyword == "U" && polygon_ && !points_.empty()) {
             points_.pop_back();
-        } else if (keyword == "Z" && polygon_ && points_.size() >= 3) {
-            finish(host);
-            return true;
-        } else if (points_.empty() && (keyword == "P" || keyword == "W")) {
-            polygon_ = host.settings().cloudPolygon = keyword == "W";
+        } else if (points_.empty() && (keyword == "R" || keyword == "P")) {
+            polygon_ = host.settings().cloudPolygon = keyword == "P";
             byObject_ = false;
         } else if (points_.empty() && keyword == "O") {
             byObject_ = true;
@@ -148,7 +145,7 @@ private:
     void add(ToolHost& host, const geo::Polyline& outline) {
         auto cloud = geo::makeRevisionCloud(outline, arcLength_, inward_);
         if (!cloud.vertices.empty()) {
-            host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(cloud), "CHMURKA"));
+            host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(cloud), "REVCLOUD"));
         }
         host.prompt("Command:");
         markFinished();
@@ -169,7 +166,7 @@ private:
         };
         specs.front().keeps = entity->id;
         host.execute(std::make_unique<core::commands::ReplaceEntitiesCommand>(
-            std::vector{entity->id}, std::move(specs), "CHMURKA"
+            std::vector{entity->id}, std::move(specs), "REVCLOUD"
         ));
         host.prompt("Command:");
         markFinished();

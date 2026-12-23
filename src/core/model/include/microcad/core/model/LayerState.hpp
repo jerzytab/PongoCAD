@@ -10,7 +10,7 @@ namespace microcad::core::model {
 class Document;
 struct LayerTable;
 
-/// STANWARSTW: how the layers of a drawing were set at some moment.
+/// LAYERSTATE: how the layers of a drawing were set at some moment.
 struct LayerState {
     std::string name;
     std::string description{};

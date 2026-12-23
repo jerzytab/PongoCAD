@@ -1,5 +1,5 @@
-// Tools that change existing objects: PRZESUŃ, KOPIUJ, OBRÓĆ, SKALA, LUSTRO,
-// ODSUNIĘCIE, WYMAŻ.
+// Tools that change existing objects: MOVE, COPY, ROTATE, SCALE, MIRROR,
+// OFFSET, ERASE.
 
 #include "BuiltinTools.hpp"
 
@@ -110,7 +110,7 @@ protected:
     }
 };
 
-/// PRZESUŃ and KOPIUJ: displacement from the base point.
+/// MOVE and COPY: displacement from the base point.
 class DisplaceTool : public SelectionTool {
 public:
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
@@ -157,7 +157,7 @@ protected:
 
     void apply(ToolHost& host, const geo::Vec2& base, const geo::Vec2& point) override {
         const auto delta = point - base;
-        modifySelection(host, "PRZESUŃ", [&](const EntityGeometry& g) {
+        modifySelection(host, "MOVE", [&](const EntityGeometry& g) {
             return core::model::translateGeometry(g, delta);
         });
         done(host);
@@ -177,7 +177,7 @@ protected:
 
     void apply(ToolHost& host, const geo::Vec2& base, const geo::Vec2& point) override {
         const auto delta = point - base;
-        copySelection(host, "KOPIUJ", [&](const EntityGeometry& g) {
+        copySelection(host, "COPY", [&](const EntityGeometry& g) {
             return core::model::translateGeometry(g, delta);
         });
         host.prompt("COPY Specify the next insertion point [or Enter/Esc to finish]:");
@@ -235,7 +235,7 @@ protected:
 
 private:
     static void rotate(ToolHost& host, const geo::Vec2& base, geo::Angle angle) {
-        modifySelection(host, "OBRÓĆ", [&](const EntityGeometry& g) {
+        modifySelection(host, "ROTATE", [&](const EntityGeometry& g) {
             return core::model::rotateGeometry(g, base, angle);
         });
     }
@@ -288,7 +288,7 @@ protected:
 
 private:
     static void scale(ToolHost& host, const geo::Vec2& base, double factor) {
-        modifySelection(host, "SKALA", [&](const EntityGeometry& g) {
+        modifySelection(host, "SCALE", [&](const EntityGeometry& g) {
             return core::model::scaleGeometry(g, base, factor);
         });
     }
@@ -330,7 +330,7 @@ protected:
 
     void apply(ToolHost& host, const geo::Vec2& p1, const geo::Vec2& p2) override {
         if (!geo::areClose(p1, p2)) {
-            copySelection(host, "LUSTRO", [&](const EntityGeometry& g) {
+            copySelection(host, "MIRROR", [&](const EntityGeometry& g) {
                 return core::model::mirrorGeometry(g, p1, p2);
             });
         }
@@ -379,7 +379,7 @@ public:
                 specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*entity, std::move(offset)));
             }
             if (!specs.empty()) {
-                host.execute(std::make_unique<AddEntitiesCommand>(std::move(specs), "ODSUNIĘCIE"));
+                host.execute(std::make_unique<AddEntitiesCommand>(std::move(specs), "OFFSET"));
             }
         }
         target_.reset();
@@ -467,7 +467,7 @@ public:
         const auto selection = host.selection();
         std::vector<core::model::EntityId> ids(selection.begin(), selection.end());
         const auto count = ids.size();
-        host.execute(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(ids), "WYMAŻ"));
+        host.execute(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(ids), "ERASE"));
         host.clearSelection();
         host.prompt(msg("ERASE Objects erased: {}", count));
         markFinished();

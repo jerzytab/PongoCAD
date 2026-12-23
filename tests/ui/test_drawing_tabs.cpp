@@ -210,15 +210,15 @@ TEST_CASE("Without drawings there is the start page", "[ui][tabs]") {
         }
         return false;
     };
-    CHECK_FALSE(enabled("ZAPISZ"));
-    CHECK_FALSE(enabled("ZAMKNIJ"));
-    CHECK(enabled("NOWY"));
+    CHECK_FALSE(enabled("QSAVE"));
+    CHECK_FALSE(enabled("CLOSE"));
+    CHECK(enabled("NEW"));
     desk.run(QStringLiteral("LINIA"));
     CHECK(desk.canvas->activeDrawTool() == ToolKind::None);
 
     desk.run(QStringLiteral("NOWY"));
     CHECK(desk.names() == list({"Początek", "Rysunek3"}));
-    CHECK(enabled("ZAPISZ"));
+    CHECK(enabled("QSAVE"));
     desk.line("5,5");
     CHECK(desk.objects() == 1);
 }

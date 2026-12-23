@@ -13,7 +13,7 @@ namespace microcad::ui {
 
 class SheetEditor;
 
-/// DRUKUJ: where to print, with a preview. For the model also the sheet and
+/// PRINT: where to print, with a preview. For the model also the sheet and
 /// the scale, which a layout already has.
 class PlotDialog final : public QDialog {
     Q_OBJECT

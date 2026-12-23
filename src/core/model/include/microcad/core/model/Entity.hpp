@@ -110,7 +110,7 @@ using EntityGeometry = std::variant<
     const geometry::Vec2& axisP2
 ) noexcept;
 
-/// ROZCIĄGNIJ: moves the points of an object that lie in `window`. An object
+/// STRETCH: moves the points of an object that lie in `window`. An object
 /// wholly inside moves as it is; circles, texts and inserts move with their
 /// centre or insertion point. nullopt when nothing of it moves.
 [[nodiscard]] std::optional<EntityGeometry> stretchGeometry(

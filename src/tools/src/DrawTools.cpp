@@ -1,5 +1,5 @@
-// Tools that create new geometry: LINIA, PLINIA, PROSTOKĄT, WIELOBOK, OKRĄG,
-// ŁUK, PUNKT, ELIPSA, ŁUKELIPT, SPLAJN.
+// Tools that create new geometry: LINE, PLINE, RECTANG, POLYGON, CIRCLE,
+// ARC, POINT, ELLIPSE, ELA, SPLINE.
 
 #include "BuiltinTools.hpp"
 
@@ -79,7 +79,7 @@ public:
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         std::optional<core::model::EntityId> segment;
         if (const auto last = lastPoint(); last && !geo::areClose(*last, point)) {
-            addEntity(host, geo::LineSegment{*last, point}, "LINIA");
+            addEntity(host, geo::LineSegment{*last, point}, "LINE");
             segment = host.document().entities().back().id;
         }
         points_.push_back(point);
@@ -88,12 +88,12 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if ((keyword == "Z" || keyword == "ZAMKNIJ") && points_.size() >= 3) {
+        if (keyword == "C" && points_.size() >= 3) {
             onPoint(host, points_.front());
             finish(host);
             return true;
         }
-        if ((keyword != "C" && keyword != "COFAJ") || points_.empty()) {
+        if (keyword != "U" || points_.empty()) {
             return false;
         }
         // Gone already when the user took it back with Ctrl+Z.
@@ -165,7 +165,7 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if ((keyword != "Z" && keyword != "C") || points_.size() < 3) {
+        if (keyword != "C" || points_.size() < 3) {
             return false;
         }
         place(host, polylineThrough(points_, true));
@@ -212,7 +212,7 @@ public:
 protected:
     virtual void place(ToolHost& host, geo::Polyline line) {
         const bool closed = line.closed;
-        addEntity(host, std::move(line), "PLINIA");
+        addEntity(host, std::move(line), "PLINE");
         host.prompt(closed ? "Command: <PLINE closed>" : "Command: <PLINE finished>");
         markFinished();
     }
@@ -244,12 +244,12 @@ public:
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         const auto text = core::commands::signTextOf(*source_->drawing);
-        if (points_.empty() && text && (keyword == "O" || keyword == "OPIS")) {
+        if (points_.empty() && text && keyword == "L") {
             typing_ = Typing::Text;
             host.prompt(msg("SIGN Type the label <{}>:", *text));
             return true;
         }
-        if (points_.empty() && takesSize() && (keyword == "S" || keyword == "SREDNICA" || keyword == "ŚREDNICA")) {
+        if (points_.empty() && takesSize() && keyword == "D") {
             typing_ = Typing::Size;
             host.prompt("SIGN Type the diameter in millimetres or the height/width of the channel, 0 removes it <no change>:");
             return true;
@@ -404,18 +404,18 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (keyword == "D" || keyword == "W") {
-            byFit_ = keyword == "D";
+        if (keyword == "F" || keyword == "V") {
+            byFit_ = keyword == "F";
             host.settings().splineByFit = byFit_;
             ask(host);
             return true;
         }
-        if (keyword == "C" && !points_.empty()) {
+        if (keyword == "U" && !points_.empty()) {
             points_.pop_back();
             ask(host);
             return true;
         }
-        if (keyword == "Z") {
+        if (keyword == "C") {
             if (auto spline = through(points_, true)) {
                 add(host, std::move(*spline));
                 return true;
@@ -469,7 +469,7 @@ private:
     }
 
     void add(ToolHost& host, geo::Spline spline) {
-        addEntity(host, std::move(spline), "SPLAJN");
+        addEntity(host, std::move(spline), "SPLINE");
         host.prompt("Command:");
         markFinished();
     }
@@ -501,7 +501,7 @@ public:
         }
         const auto cornerA = points_.front();
         if (!geo::areClose(cornerA, point)) {
-            addEntity(host, geo::Polyline::makeRectangle(cornerA, point), "PROSTOKĄT");
+            addEntity(host, geo::Polyline::makeRectangle(cornerA, point), "RECTANG");
         }
         done(host);
     }
@@ -588,7 +588,7 @@ public:
 
 private:
     static void commit(ToolHost& host, const geo::Vec2& center, double radius, geo::Angle rotation) {
-        addEntity(host, geo::Polyline::makeRegularPolygon(center, radius, kPolygonSides, rotation, true), "WIELOBOK");
+        addEntity(host, geo::Polyline::makeRegularPolygon(center, radius, kPolygonSides, rotation, true), "POLYGON");
     }
 };
 
@@ -605,7 +605,7 @@ public:
         const auto center = points_.front();
         const double radius = center.distanceTo(point);
         if (radius > geo::kDefaultEps) {
-            addEntity(host, geo::Circle{center, radius}, "OKRĄG");
+            addEntity(host, geo::Circle{center, radius}, "CIRCLE");
         }
         done(host);
     }
@@ -614,7 +614,7 @@ public:
         if (points_.empty() || value <= geo::kDefaultEps) {
             return false;
         }
-        addEntity(host, geo::Circle{points_.front(), value}, "OKRĄG");
+        addEntity(host, geo::Circle{points_.front(), value}, "CIRCLE");
         done(host);
         return true;
     }
@@ -655,7 +655,7 @@ public:
             host.prompt("Specify the end point of the arc:");
         } else {
             if (auto arc = geo::Arc::fromThreePoints(points_[0], points_[1], points_[2])) {
-                addEntity(host, *arc, "ŁUK");
+                addEntity(host, *arc, "ARC");
             }
             done(host);
         }
@@ -692,7 +692,7 @@ public:
     void start(ToolHost& host) override { host.prompt(prompt()); }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        addEntity(host, geo::Point{point}, "PUNKT");
+        addEntity(host, geo::Point{point}, "POINT");
         points_.push_back(point);
         if (multiple_) {
             host.prompt(prompt());
@@ -709,8 +709,8 @@ private:
     bool multiple_;
 };
 
-/// ELIPSA: the two ends of one axis (or the centre and one end), then the
-/// other half-axis. ŁUKELIPT goes on to ask for the start and end angle.
+/// ELLIPSE: the two ends of one axis (or the centre and one end), then the
+/// other half-axis. ELA goes on to ask for the start and end angle.
 class EllipseTool final : public SingleShotTool {
 public:
     explicit EllipseTool(ToolKind kind) : kind_{kind}, byCenter_{kind == ToolKind::EllipseCenter} {}
@@ -723,7 +723,7 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (byCenter_ || !points_.empty() || (keyword != "S" && keyword != "ŚRODEK" && keyword != "C")) {
+        if (byCenter_ || !points_.empty() || keyword != "C") {
             return false;
         }
         byCenter_ = true;
@@ -842,7 +842,7 @@ private:
         ellipse_.ratio = radius / ellipse_.majorRadius();
         ellipse_ = ellipse_.normalized();
         if (kind_ != ToolKind::EllipseArc) {
-            addEntity(host, ellipse_, "ELIPSA");
+            addEntity(host, ellipse_, "ELLIPSE");
             done(host);
             return;
         }
@@ -858,7 +858,7 @@ private:
             return;
         }
         ellipse_.endParam = param;
-        addEntity(host, ellipse_, "ŁUKELIPT");
+        addEntity(host, ellipse_, "ELA");
         done(host);
     }
 

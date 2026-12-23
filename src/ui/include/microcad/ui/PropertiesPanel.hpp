@@ -13,7 +13,7 @@ class QScrollArea;
 
 namespace microcad::ui {
 
-/// The WŁAŚCIWOŚCI palette (Ctrl+1): shows tools::describeSelection() rows
+/// The PROPERTIES palette (Ctrl+1): shows tools::describeSelection() rows
 /// and reports edits through the callback. It never changes the document
 /// itself: the owner turns an edit into an undoable command.
 class PropertiesPanel final : public QDockWidget {

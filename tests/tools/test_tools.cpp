@@ -338,7 +338,7 @@ TEST_CASE("FILLET (ZAOKRAGL) uses the radius typed after the P option", "[tools]
     addLine(host, 2, 0, 10, 0);
     addLine(host, 0, 3, 0, 10);
     auto tool = started(ToolKind::Fillet, host);
-    CHECK(tool->onKeyword(host, "P"));
+    CHECK(tool->onKeyword(host, "R"));
     CHECK(tool->onNumber(host, 2.0, {}));
     CHECK(geo::isClose(host.toolSettings.filletRadius, 2.0));
 
@@ -381,7 +381,7 @@ TEST_CASE("FILLET (ZAOKRAGL) option L rounds all corners of a polyline", "[tools
     host.doc.addEntity(geo::Polyline::makeRectangle(geo::Vec2{0.0, 0.0}, geo::Vec2{10.0, 5.0}));
     host.toolSettings.filletRadius = 1.0;
     auto tool = started(ToolKind::Fillet, host);
-    CHECK(tool->onKeyword(host, "L"));
+    CHECK(tool->onKeyword(host, "P"));
     tool->onPoint(host, {5.0, 0.0});
     CHECK(tool->isFinished());
     REQUIRE(host.doc.entityCount() == 1);
@@ -396,7 +396,7 @@ TEST_CASE("FAZUJ takes two distances after the O option", "[tools][edit]") {
     addLine(host, 0, 0, 10, 0);
     addLine(host, 0, 0, 0, 10);
     auto tool = started(ToolKind::Chamfer, host);
-    CHECK(tool->onKeyword(host, "O"));
+    CHECK(tool->onKeyword(host, "D"));
     CHECK(tool->onNumber(host, 2.0, {}));
     CHECK(tool->onNumber(host, 3.0, {}));
     tool->onPoint(host, {8.0, 0.0});
@@ -445,17 +445,17 @@ TEST_CASE("JOIN (POLACZ) joins the selected lines that meet", "[tools][edit]") {
 TEST_CASE("LINIA takes back its last segment and closes", "[tools][line]") {
     FakeHost host;
     auto tool = started(ToolKind::Line, host);
-    CHECK_FALSE(tool->onKeyword(host, "C")); // nothing to take back
+    CHECK_FALSE(tool->onKeyword(host, "U")); // nothing to take back
     tool->onPoint(host, {0.0, 0.0});
     tool->onPoint(host, {10.0, 0.0});
-    CHECK_FALSE(tool->onKeyword(host, "Z")); // one line cannot be closed
+    CHECK_FALSE(tool->onKeyword(host, "C")); // one line cannot be closed
     tool->onPoint(host, {10.0, 10.0});
     CHECK(host.prompts.back() == "LINIA Określ następny punkt lub [Zamknij (Z)/Cofaj (C)]:");
-    REQUIRE(tool->onKeyword(host, "C"));
+    REQUIRE(tool->onKeyword(host, "U"));
     CHECK(host.doc.entityCount() == 1);
     CHECK(geo::areClose(*tool->lastPoint(), {10.0, 0.0}));
     tool->onPoint(host, {5.0, 5.0});
-    REQUIRE(tool->onKeyword(host, "Z"));
+    REQUIRE(tool->onKeyword(host, "C"));
     CHECK(tool->isFinished());
     REQUIRE(host.doc.entityCount() == 3);
     CHECK(geo::areClose(geometryOf<geo::LineSegment>(host.doc.entities().back()).end, {0.0, 0.0}));

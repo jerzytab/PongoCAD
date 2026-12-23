@@ -45,7 +45,7 @@ TEST_CASE("RZUTNIA fills the sheet on request and needs a layout", "[tools][layo
     FakeHost host;
     openSheet(host);
     const auto tool = started(ToolKind::SheetView, host);
-    CHECK(tool->onKeyword(host, "C"));
+    CHECK(tool->onKeyword(host, "F"));
     CHECK(tool->isFinished());
     CHECK(geo::isClose(geometryOf<model::SheetView>(host.doc.entities().back()).width, 277.0));
 

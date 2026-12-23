@@ -30,7 +30,7 @@ TEST_CASE("PORZADEKRYS asks where to put the objects", "[tools][draworder]") {
     CHECK_FALSE(tool->wantsMoreObjects());
 
     SECTION("front") {
-        REQUIRE(tool->onKeyword(host, "W"));
+        REQUIRE(tool->onKeyword(host, "F"));
         CHECK(order(host) == Ids{b, c, a});
         CHECK(host.prompts.back() == "PORZĄDEKRYS Przesunięto obiektów: 1");
         CHECK(host.selected.empty());
@@ -44,9 +44,9 @@ TEST_CASE("PORZADEKRYS asks where to put the objects", "[tools][draworder]") {
         CHECK_FALSE(host.undo.canUndo());
     }
     SECTION("above another one") {
-        REQUIRE(tool->onKeyword(host, "N"));
+        REQUIRE(tool->onKeyword(host, "A"));
         CHECK(tool->wantsMoreObjects());
-        CHECK_FALSE(tool->onKeyword(host, "W")); // the choice is made
+        CHECK_FALSE(tool->onKeyword(host, "F")); // the choice is made
         host.selected = {a};
         tool->start(host);
         CHECK(tool->wantsMoreObjects()); // not above itself

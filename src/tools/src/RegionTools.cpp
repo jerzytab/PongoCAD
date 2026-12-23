@@ -1,4 +1,4 @@
-// REGION makes regions of outlines; SUMA, RÓŻNICA and ILOCZYN join them, take
+// REGION makes regions of outlines; UNION, SUBTRACT and INTERSECT join them, take
 // one from another and leave the common part.
 
 #include "BuiltinTools.hpp"
@@ -94,7 +94,7 @@ public:
 
 private:
     [[nodiscard]] const char* name() const noexcept {
-        return kind_ == ToolKind::UniteRegions ? "SUMA" : kind_ == ToolKind::SubtractRegions ? "RÓŻNICA" : "ILOCZYN";
+        return kind_ == ToolKind::UniteRegions ? "UNION" : kind_ == ToolKind::SubtractRegions ? "SUBTRACT" : "INTERSECT";
     }
 
     void refuse(ToolHost& host, const Message& why) {

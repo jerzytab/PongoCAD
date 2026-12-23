@@ -21,7 +21,7 @@ const model::RasterImage* imageOf(const model::Entity& entity, std::string_view 
 } // namespace
 
 std::unique_ptr<Command> attachImage(const model::Document& document, model::RasterImage image, bool locked) {
-    auto change = std::make_unique<CompositeCommand>("DOŁĄCZOBRAZ");
+    auto change = std::make_unique<CompositeCommand>("IMAGEATTACH");
     auto layer = document.activeLayerId();
     if (locked) {
         if (const auto* known = document.findLayerByName(kUnderlayLayer)) {
@@ -84,7 +84,7 @@ std::unique_ptr<Command> setImageFile(
         its.v = its.v * (static_cast<double>(pixelsHigh) / pixelsWide / was);
         return after;
     };
-    auto change = std::make_unique<CompositeCommand>("ODNOŚNIKI");
+    auto change = std::make_unique<CompositeCommand>("EXTERNALREFERENCES");
     bool any = false;
     std::vector<model::Entity> before;
     std::vector<model::Entity> after;
@@ -95,7 +95,7 @@ std::unique_ptr<Command> setImageFile(
         }
     }
     if (!after.empty()) {
-        change->add(std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after), "ODNOŚNIKI"));
+        change->add(std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after), "EXTERNALREFERENCES"));
         any = true;
     }
     auto blocks = document.blocks();

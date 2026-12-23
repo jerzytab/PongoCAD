@@ -31,7 +31,7 @@ struct BlockTraits {
     std::string description;
     int insertUnit{0};        ///< index into insertUnits(); 0: placed without converting
     bool uniformScale{false}; ///< inserts keep X and Y scales of one size
-    bool explodable{true};    ///< ROZBIJ may take inserts apart
+    bool explodable{true};    ///< EXPLODE may take inserts apart
     SignKind sign{SignKind::Symbol};
     std::string file{};       ///< of a reference: the drawing its contents come from; see References.hpp
     bool fileMissing{false};  ///< the contents say so instead
@@ -68,7 +68,7 @@ using BlockPtr = std::shared_ptr<const BlockDefinition>;
     std::string name, const geometry::Vec2& base, std::vector<Entity> entities, BlockTraits traits = {}
 );
 
-/// By what WSTAW multiplies the scale of a block with a unit of its own.
+/// By what INSERT multiplies the scale of a block with a unit of its own.
 [[nodiscard]] double insertScale(const BlockDefinition& block, const DrawingUnits& drawing) noexcept;
 
 /// Whether `block` has the named one inside, at any depth.
@@ -113,7 +113,7 @@ struct ClippedParts {
 /// contents; hidden and empty ones too. For files.
 [[nodiscard]] std::vector<Entity> attributeTextsOf(const Entity& insert);
 
-/// ROZBIJ: what an object falls into, or nothing. An insert gives the objects
+/// EXPLODE: what an object falls into, or nothing. An insert gives the objects
 /// of its block with their own layers and colours, nested blocks whole.
 [[nodiscard]] std::vector<Entity> explodeEntity(const Entity& entity);
 

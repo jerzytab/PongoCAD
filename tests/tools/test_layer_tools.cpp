@@ -53,7 +53,7 @@ TEST_CASE("Layers are turned off and frozen by pointing at objects", "[tools][la
         tool->onPoint(p.host, {100, 0});
         tool->onPoint(p.host, {200, 0});
         CHECK(p.shown() == "0");
-        REQUIRE(tool->onKeyword(p.host, "C"));
+        REQUIRE(tool->onKeyword(p.host, "U"));
         CHECK(p.shown() == "0B");
         // The current layer only when the user insists.
         tool->onPoint(p.host, {0, 0});
@@ -62,7 +62,7 @@ TEST_CASE("Layers are turned off and frozen by pointing at objects", "[tools][la
         CHECK_FALSE(tool->isFinished());
         CHECK(p.shown() == "0B");
         tool->onPoint(p.host, {0, 0});
-        REQUIRE(tool->onKeyword(p.host, "T"));
+        REQUIRE(tool->onKeyword(p.host, "Y"));
         CHECK(p.shown() == "B");
         tool->finish(p.host);
         CHECK(tool->isFinished());

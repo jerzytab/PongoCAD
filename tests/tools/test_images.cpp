@@ -136,7 +136,7 @@ TEST_CASE("Picture is clipped, also by the command for underlays", "[images][too
         CHECK(geo::areClose(shown(host).boundingBox().max, {20.0, 15.0}));
         CHECK(started(kind, host)->onKeyword(host, "N"));
         CHECK(geo::areClose(shown(host).boundingBox().max, {30.0, 20.0}));
-        CHECK(started(kind, host)->onKeyword(host, "U"));
+        CHECK(started(kind, host)->onKeyword(host, "D"));
         CHECK_FALSE(shown(host).clip.isSet());
     }
 }

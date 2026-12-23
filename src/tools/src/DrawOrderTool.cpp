@@ -1,5 +1,5 @@
-// PORZĄDEKRYS: which objects cover which. NAWIERZCH, NASPÓD, NADOBIEKT and
-// PODOBIEKT are the same with the option already chosen.
+// DRAWORDER: which objects cover which. BRINGTOFRONT, SENDTOBACK, BRINGABOVE and
+// SENDUNDER are the same with the option already chosen.
 
 #include "BuiltinTools.hpp"
 
@@ -66,13 +66,13 @@ public:
         if (asked_) {
             return false;
         }
-        if (keyword == "N" || keyword == "NAD") {
+        if (keyword == "A") {
             choose(host, DrawMove::Above);
-        } else if (keyword == "P" || keyword == "POD") {
+        } else if (keyword == "U") {
             choose(host, DrawMove::Below);
-        } else if (keyword == "W" || keyword == "WIERZCH") {
+        } else if (keyword == "F") {
             choose(host, DrawMove::Front);
-        } else if (keyword == "S" || keyword == "SPÓD") {
+        } else if (keyword == "B") {
             choose(host, DrawMove::Back);
         } else {
             return false;

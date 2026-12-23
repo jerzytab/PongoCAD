@@ -1,4 +1,4 @@
-// TABELA: places the table put together in its window.
+// TABLE: places the table put together in its window.
 
 #include "BuiltinTools.hpp"
 
@@ -27,7 +27,7 @@ public:
 
     void onPoint(ToolHost& host, const core::geometry::Vec2& point) override {
         table_.position = point;
-        host.execute(std::make_unique<core::commands::AddEntityCommand>(table_, "TABELA"));
+        host.execute(std::make_unique<core::commands::AddEntityCommand>(table_, "TABLE"));
         markFinished();
     }
 

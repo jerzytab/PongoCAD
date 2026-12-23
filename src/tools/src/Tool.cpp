@@ -36,8 +36,9 @@ bool Tool::requiresSelection() const noexcept {
 }
 
 void ToolHost::prompt(const Message& message) {
-    if (message.polish().ends_with(':') || message.polish() == message.english()) { // the latter from a script
-        settings().choices = PromptChoices{message};
+    const bool ofScript = message.polish() == message.english();
+    if (PromptChoices choices{message}; ofScript || !choices.empty() || message.english().starts_with("Command:")) {
+        settings().choices = std::move(choices); // else a remark, or a question for which the tool still knows the last ones
     }
     show(message.shown());
 }

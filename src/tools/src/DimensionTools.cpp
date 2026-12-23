@@ -79,18 +79,18 @@ public:
         if (stage_ != Stage::Place) {
             return false;
         }
-        if (keyword == "T" || keyword == "TEKST") {
+        if (keyword == "T") {
             ask(host, Stage::Typing);
             return true;
         }
         if (shape_.kind != geo::DimensionKind::Linear) {
             return false;
         }
-        if (keyword == "PO" || keyword == "POZIOMO") {
+        if (keyword == "H") {
             direction_ = geo::Angle{};
-        } else if (keyword == "PI" || keyword == "PIONOWO") {
+        } else if (keyword == "V") {
             direction_ = geo::Angle::fromDegrees(90.0);
-        } else if (keyword == "O" || keyword == "OBRÓCONY") {
+        } else if (keyword == "R") {
             ask(host, Stage::Direction);
             return true;
         } else {
@@ -205,12 +205,12 @@ private:
 
     [[nodiscard]] const char* name() const noexcept {
         switch (kind_) {
-            case ToolKind::DimLinear: return "WYMLINIOWY";
-            case ToolKind::DimAligned: return "WYMNORMALNY";
-            case ToolKind::DimRadius: return "WYMPROMIEŃ";
-            case ToolKind::DimDiameter: return "WYMŚREDNICA";
-            case ToolKind::DimAngular: return "WYMKĄT";
-            default: return "WYMIAR";
+            case ToolKind::DimLinear: return "DIMLINEAR";
+            case ToolKind::DimAligned: return "DIMALIGNED";
+            case ToolKind::DimRadius: return "DIMRADIUS";
+            case ToolKind::DimDiameter: return "DIMDIAMETER";
+            case ToolKind::DimAngular: return "DIMANGULAR";
+            default: return "DIM";
         }
     }
 
@@ -301,7 +301,7 @@ private:
         host.prompt(msg("{} This cannot be dimensioned that way. {}", name(), question()));
     }
 
-    /// WYMIAR takes the diameter of a circle, the radius of an arc and the
+    /// DIM takes the diameter of a circle, the radius of an arc and the
     /// true length of a slanted line.
     void measureRound(ToolHost& host, const geo::Vec2& center, double radius, bool whole) {
         if (kind_ == ToolKind::DimLinear || kind_ == ToolKind::DimAligned) {
@@ -383,8 +383,8 @@ private:
     std::string typed_;
 };
 
-/// WYMSZEREG: each dimension starts where the last one ended, on one line.
-/// WYMBAZA: all start at the same point, each line further out.
+/// DIMCONTINUE: each dimension starts where the last one ended, on one line.
+/// DIMBASELINE: all start at the same point, each line further out.
 class DimensionChainTool final : public Tool {
 public:
     explicit DimensionChainTool(bool baseline) : baseline_{baseline} {}
@@ -404,7 +404,7 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (keyword != "W" && keyword != "WYBIERZ") {
+        if (keyword != "S") {
             return false;
         }
         previous_.reset();
@@ -440,7 +440,7 @@ public:
     }
 
 private:
-    [[nodiscard]] const char* name() const noexcept { return baseline_ ? "WYMBAZA" : "WYMSZEREG"; }
+    [[nodiscard]] const char* name() const noexcept { return baseline_ ? "DIMBASELINE" : "DIMCONTINUE"; }
 
     void ask(ToolHost& host) {
         host.prompt(msg(

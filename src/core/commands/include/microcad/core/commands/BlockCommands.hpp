@@ -32,7 +32,7 @@ private:
 /// so only unused ones can be left out.
 class SetBlocksCommand final : public Command {
 public:
-    explicit SetBlocksCommand(std::vector<model::BlockPtr> blocks, std::string cmdDescription = "BLOKI");
+    explicit SetBlocksCommand(std::vector<model::BlockPtr> blocks, std::string cmdDescription = "BLOCKS");
 
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;
@@ -57,7 +57,7 @@ struct BlockUse {
 /// gone; nullptr when there are none.
 [[nodiscard]] std::unique_ptr<Command> removeBlocks(const model::Document& document, std::vector<std::string> names);
 
-/// What BLOK was asked for.
+/// What BLOCK was asked for.
 struct BlockRequest {
     enum class Objects { Keep, Convert, Delete };
 

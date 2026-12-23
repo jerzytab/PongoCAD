@@ -19,7 +19,7 @@ class QPushButton;
 
 namespace microcad::ui {
 
-/// BLOKI: the blocks of the drawing, to rename, remove, edit or insert.
+/// BLOCKS: the blocks of the drawing, to rename, remove, edit or insert.
 /// Changes are made at once, each as one undo step.
 class BlockManagerDialog final : public QDialog {
     Q_OBJECT

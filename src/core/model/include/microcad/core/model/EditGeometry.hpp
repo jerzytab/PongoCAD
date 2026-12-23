@@ -35,7 +35,7 @@ struct EditError {
     const geometry::Vec2& pick
 );
 
-/// ODSUNIĘCIE: the objects at a distance on the side of `sidePoint`. Polylines
+/// OFFSET: the objects at a distance on the side of `sidePoint`. Polylines
 /// may fall into parts: see geometry::offsetPolyline(). Splines
 /// and ellipses give splines, more than one when the curve falls apart. A region
 /// grows or shrinks, holes too, and may join up or fall into parts.

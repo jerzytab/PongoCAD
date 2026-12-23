@@ -83,12 +83,12 @@ bool isSentence(const std::string& text) {
     return text.contains(' ') && std::regex_search(text, word);
 }
 
-/// By its letters; names of commands, all in capitals, do not count.
-bool isPolish(const std::string& text) {
+bool hasPolishLetter(const std::string& text) {
     return std::ranges::any_of(
-               std::to_array<std::string_view>({"ą", "ć", "ę", "ł", "ń", "ó", "ś", "ź", "ż", "Ł", "Ś", "Ż"}),
+               std::to_array<std::string_view>({"ą", "ć", "ę", "ł", "ń", "ó", "ś", "ź", "ż", "Ą", "Ć", "Ę", "Ł",
+                                                "Ń", "Ó", "Ś", "Ź", "Ż"}),
                [&](std::string_view letter) { return text.contains(letter); }
-           ) && std::ranges::any_of(text, [](char c) { return c >= 'a' && c <= 'z'; });
+           );
 }
 
 } // namespace
@@ -106,8 +106,8 @@ TEST_CASE("Typed names of commands are in the language of the program", "[langua
     CHECK(findTypedCommand(commands, "TR") == nullptr);
     CHECK(findTypedCommand(commands, "_TR") == trim);
     CHECK(findTypedCommand(commands, "_UT") == nullptr);
-    CHECK(findTypedCommand(commands, "E")->name == "ELIPSA");
-    CHECK(findTypedCommand(commands, "_E")->name == "WYMAŻ");
+    CHECK(findTypedCommand(commands, "E")->name == "ELLIPSE");
+    CHECK(findTypedCommand(commands, "_E")->name == "ERASE");
     CHECK(findTypedCommand(commands, "_TRIM") == trim);
     CHECK(findTypedCommand(commands, "TRIM") == nullptr);
     CHECK(findTypedCommand(commands, "XREF") == nullptr);
@@ -123,10 +123,10 @@ TEST_CASE("Typed names of commands are in the language of the program", "[langua
     CHECK(shownTitle(*trim) == "TRIM (TR)");
     CHECK(shownTitle(*findCommand(commands, "RZUTNIA")) == "MVIEW (MV)");
     CHECK(shownTitle(*findCommand(commands, "NOWY")) == "NEW (Ctrl+N)");
-    CHECK(findCommand(commands, "UTNIJ") == trim); // in the code
+    CHECK(findCommand(commands, "UTNIJ") == trim); // to tell that it is taken
     CHECK(findTypedCommand(commands, "UTNIJ") == nullptr);
     CHECK(findTypedCommand(commands, "UT") == nullptr);
-    CHECK(findTypedCommand(commands, "E")->name == "WYMAŻ");
+    CHECK(findTypedCommand(commands, "E")->name == "ERASE");
     for (const char* name : {"TRIM", "_TRIM", "TR"}) {
         CHECK(findTypedCommand(commands, name) == trim);
     }
@@ -138,7 +138,7 @@ TEST_CASE("No name means two commands in one language", "[language]") {
     for (const bool inEnglish : {false, true}) {
         std::set<std::string_view> seen;
         for (const auto& info : standardCommands()) {
-            std::set<std::string_view> own{inEnglish ? info.englishName : info.name, inEnglish ? info.englishShort : info.shortAlias};
+            std::set<std::string_view> own{inEnglish ? info.name : info.polishName, inEnglish ? info.shortName : info.polishShort};
             for (const auto name : info.extraAliases) {
                 if (name.starts_with('_') == inEnglish) {
                     own.insert(name.substr(inEnglish ? 1 : 0));
@@ -156,16 +156,22 @@ TEST_CASE("Choices are matched by their place", "[language]") {
     const Message close{"LINE Specify the next point or [Close (C)/Undo (U)]:"};
     CHECK(close.polish() == "LINIA Określ następny punkt lub [Zamknij (Z)/Cofaj (C)]:");
     const PromptChoices choices{close};
-    CHECK(choices.keyword("C") == "C");
-    CHECK(choices.keyword("Z") == "Z");
-    CHECK(choices.keyword("_C") == "Z");
-    CHECK(choices.keyword("_UNDO") == "C");
+    CHECK(choices.keyword("Z") == "C");
+    CHECK(choices.keyword("ZAMKNIJ") == "C");
+    CHECK(choices.keyword("C") == "U");
+    CHECK(choices.keyword("_C") == "C");
+    CHECK(choices.keyword("_UNDO") == "U");
     CHECK(choices.keyword("_Z").empty());
+    CHECK(choices.keyword("U").empty());
+    const PromptChoices kinds{Message{"ELLIPSE Specify the axis endpoint of the ellipse or [Center (C)]:"}};
+    for (const char* typed : {"S", "ŚRODEK", "SRODEK", "_CENTER"}) {
+        CHECK(kinds.keyword(typed) == "C");
+    }
     const InEnglish english;
-    CHECK(choices.keyword("C") == "Z");
-    CHECK(choices.keyword("CLOSE") == "Z");
-    CHECK(choices.keyword("_C") == "Z");
-    CHECK(choices.keyword("U") == "C");
+    CHECK(choices.keyword("C") == "C");
+    CHECK(choices.keyword("CLOSE") == "C");
+    CHECK(choices.keyword("_C") == "C");
+    CHECK(choices.keyword("U") == "U");
     CHECK(choices.keyword("Z").empty());
     // The author of a script wrote these.
     CHECK(PromptChoices{Message::verbatim("Rodzaj [Dom (D)/Garaż (G)]:")}.keyword("G") == "G");
@@ -188,11 +194,25 @@ TEST_CASE("Lines are closed with C in English", "[language]") {
     CHECK(tool->isFinished());
 }
 
+TEST_CASE("Choices still work after a remark without them", "[language]") {
+    for (const bool inEnglish : {false, true}) {
+        core::text::setLanguage(inEnglish ? core::text::Language::English : core::text::Language::Polish);
+        FakeHost host;
+        const auto tool = makeTool(ToolKind::Fillet);
+        tool->start(host);
+        tool->onPoint(host, {50, 50}); // nothing there
+        CHECK_FALSE(host.prompts.back().contains('['));
+        CHECK(applyTypedInput(*tool, host, inEnglish ? "R" : "P", {}));
+        CHECK_FALSE(applyTypedInput(*tool, host, "BZDURA", {}));
+    }
+    core::text::setLanguage(core::text::Language::Polish);
+}
+
 TEST_CASE("Names from the drawing are not translated", "[language]") {
     const InEnglish english;
     const std::string layer = "region"; // also a word of the program
-    CHECK(msg("{} Layer “{}” selected.", "SCALWARSTWY", std::string{"polilinia"}).shown() == "LAYMRG Layer “polilinia” selected.");
-    CHECK(msg("{} Enter the block name <{}>:", "WSTAW", layer).shown() == "INSERT Enter the block name <region>:");
+    CHECK(msg("{} Layer “{}” selected.", "LAYMRG", std::string{"polilinia"}).shown() == "LAYMRG Layer “polilinia” selected.");
+    CHECK(msg("{} Enter the block name <{}>:", "INSERT", layer).shown() == "INSERT Enter the block name <region>:");
 }
 
 TEST_CASE("Translations have the same values and choices", "[language]") {
@@ -342,9 +362,31 @@ TEST_CASE("Names kept by the core are translated", "[language]") {
     }
 }
 
+TEST_CASE("The code knows commands by their English names", "[language]") {
+    std::set<std::string> polish;
+    for (const auto& info : standardCommands()) {
+        if (info.polishName != info.name) {
+            polish.emplace(info.polishName);
+        }
+    }
+    for (const auto& file : std::filesystem::recursive_directory_iterator{MICROCAD_SOURCE}) {
+        const auto name = file.path().filename().string();
+        if (file.path().extension() != ".cpp" || name == "CommandCatalog.cpp" || name == "TableFormula.cpp") {
+            continue;
+        }
+        for (const auto& text : literalsOf(readFile(file.path()))) {
+            INFO(name << ": " << text);
+            CHECK_FALSE(polish.contains(text));
+        }
+    }
+}
+
 TEST_CASE("Texts in the code are in English", "[language]") {
     static const std::set<std::string_view> kKept{
         "Układ", "stóp²",     // next to the English ones
+        "Ą", "Ć", "Ę", "Ł", "Ń", "Ó", "Ś", "Ź", "Ż", // typed with or without the marks
+        "ą", "ć", "ę", "ł", "ń", "ó", "ś", "ź", "ż",
+        "ŚREDNIA",            // a formula of a table
         "Podkład",            // a layer name that is the same in every language
         "AaBb Żółć Ø20 ±0,1", // the sample of a font
     };
@@ -352,11 +394,11 @@ TEST_CASE("Texts in the code are in English", "[language]") {
         const auto extension = file.path().extension();
         const auto name = file.path().filename().string();
         // The dictionary, and the letters whose widths are known.
-        if ((extension != ".cpp" && extension != ".hpp") || name.starts_with("Polish") || name == "FontWidths.hpp") {
+        if ((extension != ".cpp" && extension != ".hpp") || name.starts_with("Polish") || name == "FontWidths.hpp" || name == "CommandCatalog.cpp") {
             continue;
         }
         for (const auto& text : literalsOf(readFile(file.path()))) {
-            if (isPolish(text) && !text.contains("“Podkład”")) {
+            if (hasPolishLetter(text) && !text.contains("“Podkład”")) {
                 INFO(name << ": " << text);
                 CHECK(kKept.contains(text));
             }

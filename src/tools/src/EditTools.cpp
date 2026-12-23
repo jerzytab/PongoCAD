@@ -1,5 +1,5 @@
-// Everyday editing: PRZETNIJ, WYDŁUŻ, ZAOKRĄGL, FAZUJ, PRZERWIJ,
-// PRZERWIJPUNKT, POŁĄCZ. The geometry is in core_model (EditGeometry.hpp);
+// Everyday editing: TRIM, EXTEND, FILLET, CHAMFER, BREAK,
+// BREAKATPOINT, JOIN. The geometry is in core_model (EditGeometry.hpp);
 // these tools pick objects, ask for values and make the undoable command.
 
 #include "BuiltinTools.hpp"
@@ -92,11 +92,7 @@ const model::Entity* pickOrExplain(ToolHost& host, const geo::Vec2& point, std::
     return nullptr;
 }
 
-bool isKeyword(std::string_view typed, std::string_view shortForm, std::string_view longForm) {
-    return typed == shortForm || typed == longForm;
-}
-
-// --- PRZETNIJ / WYDŁUŻ ------------------------------------------------------
+// --- TRIM / EXTEND ------------------------------------------------------
 
 /// Both work in AutoCAD's quick mode: every visible object is an edge, and
 /// each click edits one more piece until Enter.
@@ -110,7 +106,7 @@ public:
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        const auto* entity = pickOrExplain(host, point, "PRZETNIJ");
+        const auto* entity = pickOrExplain(host, point, "TRIM");
         if (entity == nullptr) {
             return;
         }
@@ -121,7 +117,7 @@ public:
             host.prompt(msg("TRIM {} Select another part:", Message::ofProgram(result.error().message)));
             return;
         }
-        replace(host, {entity->id}, std::move(*result), *entity, "PRZETNIJ");
+        replace(host, {entity->id}, std::move(*result), *entity, "TRIM");
         host.prompt("TRIM Select the next part to remove [Enter = done]:");
     }
 };
@@ -136,7 +132,7 @@ public:
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        const auto* entity = pickOrExplain(host, point, "WYDŁUŻ");
+        const auto* entity = pickOrExplain(host, point, "EXTEND");
         if (entity == nullptr) {
             return;
         }
@@ -146,12 +142,12 @@ public:
             host.prompt(msg("EXTEND {} Select another object:", Message::ofProgram(result.error().message)));
             return;
         }
-        replace(host, {entity->id}, {std::move(*result)}, *entity, "WYDŁUŻ");
+        replace(host, {entity->id}, {std::move(*result)}, *entity, "EXTEND");
         host.prompt("EXTEND Select the next object to extend [Enter = done]:");
     }
 };
 
-// --- ZAOKRĄGL / FAZUJ -------------------------------------------------------
+// --- FILLET / CHAMFER -------------------------------------------------------
 
 /// Picks two objects and joins their corner, or with [Polilinia] every corner
 /// of one polyline. The subclass makes the corner.
@@ -237,9 +233,9 @@ protected:
         const geo::Polyline& polyline
     ) const = 0;
 
-    /// The [Polilinia] keyword: the next pick is a polyline.
+    /// The [Polyline] keyword: the next pick is a polyline.
     bool startPolylineMode(ToolHost& host, std::string_view keyword) {
-        if (!isKeyword(keyword, "L", "POLILINIA")) {
+        if (keyword != "P") {
             return false;
         }
         polylineMode_ = true;
@@ -269,7 +265,7 @@ private:
                 "{} No corner had room for the change (too short: {}).", name(), result->skipped
             ));
         } else {
-            replace(host, {entity.id}, {result->polyline}, entity, name() == "FAZUJ" ? "FAZUJ" : "ZAOKRĄGL");
+            replace(host, {entity.id}, {result->polyline}, entity, name() == "CHAMFER" ? "CHAMFER" : "FILLET");
             host.prompt(result->skipped == 0
                     ? msg("{} Corners changed: {}.", name(), result->corners)
                     : msg("{} Corners changed: {}, too short: {}.", name(), result->corners, result->skipped));
@@ -291,7 +287,7 @@ public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Fillet; }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (isKeyword(keyword, "P", "PROMIEŃ") || isKeyword(keyword, "R", "RADIUS")) {
+        if (keyword == "R") {
             host.prompt(msg(
                 "FILLET Enter the fillet radius <{}>:", shownLength(host.document(), host.settings().filletRadius)
             ));
@@ -311,7 +307,7 @@ public:
     }
 
 private:
-    [[nodiscard]] std::string_view name() const noexcept override { return "ZAOKRĄGL"; }
+    [[nodiscard]] std::string_view name() const noexcept override { return "FILLET"; }
     [[nodiscard]] std::string_view whatItTakes() const noexcept override {
         return "works on lines, arcs, circles, ellipses and splines (polylines: the option Polyline).";
     }
@@ -352,7 +348,7 @@ public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Chamfer; }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (isKeyword(keyword, "O", "ODLEGŁOŚĆ") || isKeyword(keyword, "D", "DISTANCE")) {
+        if (keyword == "D") {
             awaiting_ = Awaiting::FirstDistance;
             host.prompt(msg(
                 "CHAMFER Enter the first chamfer distance <{}>:", shownLength(host.document(), host.settings().chamferFirstDistance)
@@ -396,7 +392,7 @@ public:
 private:
     enum class Awaiting { Nothing, FirstDistance, SecondDistance };
 
-    [[nodiscard]] std::string_view name() const noexcept override { return "FAZUJ"; }
+    [[nodiscard]] std::string_view name() const noexcept override { return "CHAMFER"; }
     [[nodiscard]] std::string_view whatItTakes() const noexcept override {
         return "works on lines and arcs (polylines: the option Polyline).";
     }
@@ -437,11 +433,11 @@ private:
     Awaiting awaiting_{Awaiting::Nothing};
 };
 
-// --- PRZERWIJ / PRZERWIJPUNKT -----------------------------------------------
+// --- BREAK / BREAKATPOINT -----------------------------------------------
 
-/// PRZERWIJ: the pick is the first break point (as in AutoCAD), then the
+/// BREAK: the pick is the first break point (as in AutoCAD), then the
 /// second point; [Pierwszy] asks for the first point again.
-/// PRZERWIJPUNKT: pick the object, then the one point to split it at.
+/// BREAKATPOINT: pick the object, then the one point to split it at.
 class BreakTool final : public Tool {
 public:
     explicit BreakTool(bool atPoint) : atPoint_{atPoint} {}
@@ -489,13 +485,13 @@ public:
             markFinished();
             return;
         }
-        replace(host, {entity->id}, std::move(*result), *entity, atPoint_ ? "PRZERWIJPUNKT" : "PRZERWIJ");
+        replace(host, {entity->id}, std::move(*result), *entity, atPoint_ ? "BREAKATPOINT" : "BREAK");
         host.prompt("Command:");
         markFinished();
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (!atPoint_ && target_ && (isKeyword(keyword, "P", "PIERWSZY") || isKeyword(keyword, "F", "FIRST"))) {
+        if (!atPoint_ && target_ && keyword == "F") {
             first_.reset();
             host.prompt("BREAK Specify the first break point:");
             return true;
@@ -504,14 +500,14 @@ public:
     }
 
 private:
-    [[nodiscard]] std::string_view name() const noexcept { return atPoint_ ? "PRZERWIJPUNKT" : "PRZERWIJ"; }
+    [[nodiscard]] std::string_view name() const noexcept { return atPoint_ ? "BREAKATPOINT" : "BREAK"; }
 
     bool atPoint_;
     std::optional<model::EntityId> target_;
     std::optional<geo::Vec2> first_;
 };
 
-// --- POŁĄCZ -----------------------------------------------------------------
+// --- JOIN -----------------------------------------------------------------
 
 class JoinTool final : public Tool {
 public:
@@ -547,7 +543,7 @@ public:
             added.push_back(AddEntitiesCommand::NewEntitySpec::like(style, chain.geometry));
             added.back().keeps = style.id;
         }
-        host.execute(std::make_unique<ReplaceEntitiesCommand>(std::move(removed), std::move(added), "POŁĄCZ"));
+        host.execute(std::make_unique<ReplaceEntitiesCommand>(std::move(removed), std::move(added), "JOIN"));
         host.clearSelection();
         host.prompt(msg(
             "JOIN Objects joined: {} into {}.", joined, chains.size()

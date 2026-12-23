@@ -125,7 +125,7 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
         tl("New Drawing"), tl("Starts an empty drawing in a new tab (Ctrl+N)."), {}
     ));
     plus->setFixedSize(24, 22);
-    connect(plus, &QToolButton::clicked, this, [this] { recordCommand(QStringLiteral("NOWY")); });
+    connect(plus, &QToolButton::clicked, this, [this] { recordCommand(QStringLiteral("NEW")); });
     row->addWidget(plus);
     row->addStretch();
 
@@ -437,8 +437,8 @@ bool MainWindow::isCommandUsable(const QString& commandName) const {
         return true;
     }
     const auto* info = tools::findCommand(tools::standardCommands(), commandName.trimmed().toUpper().toStdString());
-    return info != nullptr && (info->name == "NOWY" || info->name == "OTWÓRZ" || info->name == "O_PROGRAMIE" || info->name == "SKRYPT"
-                               || info->name == "MARKETPLACE" || info->name == "OPCJE");
+    return info != nullptr && (info->name == "NEW" || info->name == "OPEN" || info->name == "ABOUT" || info->name == "SCRIPT"
+                               || info->name == "MARKETPLACE" || info->name == "OPTIONS");
 }
 
 } // namespace microcad::ui

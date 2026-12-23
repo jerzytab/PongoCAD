@@ -148,7 +148,7 @@ TEST_CASE("WYMSZEREG and WYMBAZA go on from the last dimension", "[tools][dimens
     CHECK(geo::isClose(lastDimension(host).lineEnds()[0].y, 20.0));
 
     auto base = started(ToolKind::DimBaseline, host);
-    base->onKeyword(host, "W");
+    base->onKeyword(host, "S");
     base->onPoint(host, {5, 20});
     base->onPoint(host, {25, 0});
     CHECK(lastDimension(host).measuredText() == "25");

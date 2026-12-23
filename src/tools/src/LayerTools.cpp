@@ -117,10 +117,10 @@ public:
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         if (asked_) {
             const auto layer = *asked_;
-            if (keyword == "T" || keyword == "TAK") {
+            if (keyword == "Y") {
                 asked_.reset();
                 change(host, layer);
-            } else if (keyword == "N" || keyword == "NIE") {
+            } else if (keyword == "N") {
                 asked_.reset();
             } else {
                 return false;
@@ -128,7 +128,7 @@ public:
             next(host);
             return true;
         }
-        if ((keyword == "C" || keyword == "COFAJ") && !changed_.empty()) {
+        if (keyword == "U" && !changed_.empty()) {
             const auto layer = changed_.back();
             changed_.pop_back();
             set(host, layer, false);
@@ -151,11 +151,11 @@ public:
 private:
     [[nodiscard]] const char* name() const noexcept {
         switch (kind_) {
-            case ToolKind::LayerOff: return "WYŁĄCZWARSTWĘ";
-            case ToolKind::LayerFreeze: return "ZAMROŹWARSTWĘ";
-            case ToolKind::LayerLock: return "ZABLOKUJWARSTWĘ";
-            case ToolKind::LayerUnlock: return "ODBLOKUJWARSTWĘ";
-            default: return "WARSTWABIEŻ";
+            case ToolKind::LayerOff: return "LAYOFF";
+            case ToolKind::LayerFreeze: return "LAYFRZ";
+            case ToolKind::LayerLock: return "LAYLCK";
+            case ToolKind::LayerUnlock: return "LAYULK";
+            default: return "LAYMCUR";
         }
     }
 
@@ -258,7 +258,7 @@ public:
     void start(ToolHost& host) override {
         markFinished();
         const bool turnOn = kind_ == ToolKind::LayersOn;
-        const char* name = turnOn ? "WŁĄCZWSZYSTKIE" : "ROZMROŹWSZYSTKIE";
+        const char* name = turnOn ? "LAYON" : "LAYTHW";
         auto layers = host.document().layers();
         std::size_t count = 0;
         for (auto& layer : layers) {
@@ -321,7 +321,7 @@ public:
         for (const auto id : kept) {
             names += std::format("{}„{}”", names.empty() ? "" : ", ", nameOf(document, id));
         }
-        setLayers(host, std::move(layers), active, "IZOLUJWARSTWĘ");
+        setLayers(host, std::move(layers), active, "LAYISO");
         host.prompt(msg("LAYISO Still visible: {}. LAYUNISO brings back the rest.", names));
     }
 
@@ -352,7 +352,7 @@ public:
         if (active == isolation.active && document.findLayer(isolation.activeBefore) != nullptr) {
             active = isolation.activeBefore;
         }
-        setLayers(host, std::move(layers), active, "ODIZOLUJWARSTWĘ");
+        setLayers(host, std::move(layers), active, "LAYUNISO");
         host.prompt(msg("LAYUNISO Layers brought back: {}", count));
     }
 
@@ -369,7 +369,7 @@ public:
     void start(ToolHost& host) override {
         markFinished();
         const auto layer = host.document().activeLayerId();
-        const auto count = moveToLayer(host, {host.selection().begin(), host.selection().end()}, layer, "ZMIEŃNAWARSTWĘBIEŻ");
+        const auto count = moveToLayer(host, {host.selection().begin(), host.selection().end()}, layer, "LAYCUR");
         host.prompt(msg(
             "LAYCUR Objects moved to layer “{}”: {}", nameOf(host.document(), layer), count
         ));
@@ -397,7 +397,7 @@ public:
             return;
         }
         const auto layer = entity->layerId;
-        const auto count = moveToLayer(host, ids_, layer, "DOPASUJWARSTWĘ");
+        const auto count = moveToLayer(host, ids_, layer, "LAYMCH");
         host.prompt(msg(
             "LAYMCH Objects moved to layer “{}”: {}", nameOf(host.document(), layer), count
         ));

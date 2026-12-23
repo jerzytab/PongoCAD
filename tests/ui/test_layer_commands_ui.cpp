@@ -116,10 +116,10 @@ TEST_CASE("The layer menu has its commands", "[ui][layers]") {
     microcad::ui::MainWindow window;
     // Without a drawing they are greyed out.
     QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("NOWY")));
-    for (const char* name : {"WARSTWABIEŻ", "WARSTWAPOPRZ", "WYŁĄCZWARSTWĘ", "WŁĄCZWSZYSTKIE", "ZAMROŹWARSTWĘ",
-                             "ROZMROŹWSZYSTKIE", "ZABLOKUJWARSTWĘ", "ODBLOKUJWARSTWĘ", "IZOLUJWARSTWĘ",
-                             "ODIZOLUJWARSTWĘ", "ZMIEŃNAWARSTWĘBIEŻ", "DOPASUJWARSTWĘ", "SCALWARSTWY", "USUŃWARSTWĘ",
-                             "KOPIUJNAWARSTWĘ", "IZOLUJWRZUTNI", "SPACERWARSTW", "STANWARSTW", "PRZYGASZANIE"}) {
+    for (const char* name : {"LAYMCUR", "LAYERP", "LAYOFF", "LAYON", "LAYFRZ",
+                             "LAYTHW", "LAYLCK", "LAYULK", "LAYISO",
+                             "LAYUNISO", "LAYCUR", "LAYMCH", "LAYMRG", "LAYDEL",
+                             "COPYTOLAYER", "LAYVPI", "LAYWALK", "LAYERSTATE", "LAYLOCKFADECTL"}) {
         CAPTURE(name);
         bool found = false;
         for (const auto* action : window.findChildren<QAction*>()) {

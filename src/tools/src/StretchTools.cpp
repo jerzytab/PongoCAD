@@ -1,4 +1,4 @@
-// ROZCIĄGNIJ and DOPASUJ.
+// STRETCH and MATCHPROP.
 
 #include "BuiltinTools.hpp"
 
@@ -128,7 +128,7 @@ private:
         const auto count = after.size();
         if (count > 0) {
             host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(
-                std::move(before), std::move(after), "ROZCIĄGNIJ"
+                std::move(before), std::move(after), "STRETCH"
             ));
         }
         host.prompt(msg("STRETCH Objects stretched: {}", count));
@@ -244,7 +244,7 @@ private:
         const auto count = after.size();
         if (count > 0) {
             host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(
-                std::move(before), std::move(after), "DOPASUJ"
+                std::move(before), std::move(after), "MATCHPROP"
             ));
         }
         return count;

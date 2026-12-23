@@ -14,7 +14,7 @@ namespace microcad::ui {
 
 class StyleBar;
 
-/// STYLWYM: edits the dimension styles. The style shown when the dialog is
+/// DIMSTYLE: edits the dimension styles. The style shown when the dialog is
 /// accepted becomes the current one.
 class DimensionStyleDialog final : public QDialog {
     Q_OBJECT

@@ -71,12 +71,12 @@ void MainWindow::registerFileCommands() {
     const auto on = [this](std::string_view name, std::function<void()> handler) {
         commandHandlers_.insert_or_assign(std::string{name}, std::move(handler));
     };
-    on("NOWY", [this] { newDrawing(); });
-    on("OTWÓRZ", [this] { openDrawing(); });
-    on("ZAPISZ", [this] { (void)saveDrawing(); });
-    on("ZAPISZJAKO", [this] { (void)saveDrawingAs(); });
-    on("ZAMKNIJ", [this] { isSettingsShown() ? closeSettings() : void(closeDrawing(activeDocTabIndex_)); });
-    on("ZAMKNIJWSZYSTKO", [this] { closeDrawingsExcept(-1); });
+    on("NEW", [this] { newDrawing(); });
+    on("OPEN", [this] { openDrawing(); });
+    on("QSAVE", [this] { (void)saveDrawing(); });
+    on("SAVEAS", [this] { (void)saveDrawingAs(); });
+    on("CLOSE", [this] { isSettingsShown() ? closeSettings() : void(closeDrawing(activeDocTabIndex_)); });
+    on("CLOSEALL", [this] { closeDrawingsExcept(-1); });
 
     recentFiles_ = RecentFiles{QSettings{}.value(kRecentFilesKey).toStringList()};
     savedRevision_ = drawing().revision();

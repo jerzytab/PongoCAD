@@ -1,6 +1,6 @@
 #pragma once
 
-// How a drawing shows and reads numbers (JEDN), after AutoCAD. The numbers
+// How a drawing shows and reads numbers (UNITS), after AutoCAD. The numbers
 // themselves never change: objects keep plain units and angles in radians,
 // counterclockwise from the X axis.
 

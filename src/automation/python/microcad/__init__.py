@@ -2,9 +2,9 @@
 
     import microcad as mc
 
-    @mc.command("OTWORY", title="Rząd otworów")
+    @mc.command("HOLES", title="Row of holes")
     def holes(count: int = 5, spacing: float = 20.0, diameter: float = 8.0):
-        start = mc.ask_point("Pierwszy otwór")
+        start = mc.ask_point("First hole")
         for i in range(count):
             mc.add_circle(start + (i * spacing, 0), diameter / 2)
 

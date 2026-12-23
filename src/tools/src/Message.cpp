@@ -35,14 +35,34 @@ std::string capitalsFrom(std::string_view s, std::size_t at) {
     return out;
 }
 
+/// "Średnica" gives "SREDNICA".
+std::string withoutMarks(std::string_view s) {
+    static constexpr std::pair<std::string_view, char> kLetters[] = {
+        {"Ą", 'A'}, {"Ć", 'C'}, {"Ę", 'E'}, {"Ł", 'L'}, {"Ń", 'N'}, {"Ó", 'O'}, {"Ś", 'S'}, {"Ź", 'Z'}, {"Ż", 'Z'},
+        {"ą", 'A'}, {"ć", 'C'}, {"ę", 'E'}, {"ł", 'L'}, {"ń", 'N'}, {"ó", 'O'}, {"ś", 'S'}, {"ź", 'Z'}, {"ż", 'Z'},
+    };
+    std::string out;
+    while (!s.empty()) {
+        const auto marked = std::ranges::find_if(kLetters, [&](const auto& each) { return s.starts_with(each.first); });
+        if (marked != std::end(kLetters)) {
+            out += marked->second;
+            s.remove_prefix(marked->first.size());
+        } else {
+            out += s.front() >= 'a' && s.front() <= 'z' ? static_cast<char>(s.front() - 'a' + 'A') : s.front();
+            s.remove_prefix(1);
+        }
+    }
+    return out;
+}
+
 /// The Polish name of a command that is written as in the catalog.
 std::string_view polishCommand(std::string_view name) {
     if (name == "SIGN") { // from the library, not a command
         return "ZNAK";
     }
     const auto commands = standardCommands();
-    const auto info = std::ranges::find(commands, name, &CommandInfo::englishName);
-    return info != commands.end() ? info->name : std::string_view{};
+    const auto info = std::ranges::find(commands, name, &CommandInfo::name);
+    return info != commands.end() ? info->polishName : std::string_view{};
 }
 
 bool hasWords(std::string_view text) {
@@ -79,8 +99,7 @@ Message Message::ofProgram(std::string_view text) {
     if (const auto english = text::english(text)) {
         return {std::string{text}, std::string{*english}};
     }
-    const auto* command = findCommand(standardCommands(), text); // named in the code
-    return {std::string{text}, std::string{command != nullptr && command->name == text ? command->englishName : text}};
+    return verbatim(std::string{text});
 }
 
 Message Message::verbatim(std::string text) {
@@ -137,17 +156,20 @@ std::vector<PromptChoices::Choice> PromptChoices::parse(std::string_view prompt)
 }
 
 std::string PromptChoices::keyword(std::string_view typed) const {
-    const bool inEnglish = typed.size() > 1 && typed.starts_with('_');
-    if (inEnglish) {
+    const bool underscore = typed.size() > 1 && typed.starts_with('_');
+    if (underscore) {
         typed.remove_prefix(1);
     }
-    if (!translated_ || (!inEnglish && text::language() == text::Language::Polish)) {
+    if (!translated_) {
         return std::string{typed};
     }
+    const bool inEnglish = underscore || text::language() == text::Language::English;
+    const auto& offered = inEnglish ? english_ : polish_;
+    const auto wanted = withoutMarks(typed);
     for (std::size_t i = 0; i < std::min(english_.size(), polish_.size()); ++i) {
-        const auto& [key, name] = english_[i];
-        if (typed == key || typed == name || typed == name.substr(0, name.find(' '))) {
-            return polish_[i].key;
+        const auto name = withoutMarks(offered[i].name);
+        if (wanted == withoutMarks(offered[i].key) || wanted == name || wanted == name.substr(0, name.find(' '))) {
+            return english_[i].key;
         }
     }
     return {};

@@ -1,4 +1,4 @@
-// DOPASUJOBRAZ: two places known both on a picture and in the drawing put the
+// FITIMAGE: two places known both on a picture and in the drawing put the
 // picture where it belongs, with its scale and rotation.
 
 #include "BuiltinTools.hpp"
@@ -94,7 +94,7 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if ((keyword != "C" && keyword != "COFNIJ") || points_.empty()) {
+        if (keyword != "U" || points_.empty()) {
             return false;
         }
         points_.pop_back();
@@ -142,7 +142,7 @@ private:
         const auto before = std::get<model::RasterImage>(entity->geometry);
         const auto image = aligned(before, points_);
         after.geometry = image;
-        host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(std::vector{*entity}, std::vector{std::move(after)}, "DOPASUJOBRAZ"));
+        host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(std::vector{*entity}, std::vector{std::move(after)}, "FITIMAGE"));
         if (points_.size() == 4) {
             const auto turn = image.rotation() - before.rotation();
             host.prompt(msg(

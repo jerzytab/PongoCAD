@@ -24,7 +24,7 @@ QString shownCommand(const tools::CommandInfo& command) {
 
 QString shownCommand(const QString& name) {
     const auto* info = tools::findCommand(tools::standardCommands(), name.toStdString());
-    return info != nullptr && core::text::language() == core::text::Language::English ? shownCommand(*info) : name;
+    return info != nullptr ? shownCommand(*info) : name;
 }
 
 QLocale programLocale() {

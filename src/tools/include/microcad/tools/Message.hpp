@@ -92,16 +92,19 @@ template <typename... Args>
 }
 
 /// The choices in the brackets of a prompt, e.g. "[Close (C)/Undo (U)]" or
-/// "[Hor/Ver]". The tools know the Polish letters; what is typed in English
-/// is matched by the place in the brackets.
+/// "[Hor/Ver]". The tools know the English letters; what is typed in
+/// another language is matched by the place in the brackets.
 class PromptChoices {
 public:
     PromptChoices() = default;
     explicit PromptChoices(const Message& prompt);
 
-    /// The Polish letter for a typed one (upper case); empty if there is no such choice.
+    /// The English letter for a typed one or for its word (upper case, the Polish
+    /// letters may lack their marks); empty if there is no such choice.
     /// "_C" is always English, others are of the language of the program.
     [[nodiscard]] std::string keyword(std::string_view typed) const;
+
+    [[nodiscard]] bool empty() const noexcept { return english_.empty(); }
 
     struct Choice {
         std::string key;  ///< e.g. "C"

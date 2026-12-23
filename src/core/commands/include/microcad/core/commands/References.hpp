@@ -21,7 +21,7 @@ inline constexpr std::string_view kUnderlayLayer = "Podkład";
 class SetReferenceCommand final : public Command {
 public:
     SetReferenceCommand(
-        std::string name, std::string file, std::shared_ptr<const model::Document> source, std::string cmdDescription = "ODNOŚNIKI"
+        std::string name, std::string file, std::shared_ptr<const model::Document> source, std::string cmdDescription = "EXTERNALREFERENCES"
     );
 
     [[nodiscard]] std::string_view description() const noexcept override;

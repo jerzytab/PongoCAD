@@ -235,7 +235,7 @@ void MainWindow::restorePreviousLayers() {
     }
     undoStack_.executeAndPush(
         std::make_unique<core::commands::SetLayersCommand>(
-            document_.layers(), document_.activeLayerId(), std::move(before->layers), before->active, "WARSTWAPOPRZ"
+            document_.layers(), document_.activeLayerId(), std::move(before->layers), before->active, "LAYERP"
         ),
         document_
     );
@@ -524,7 +524,7 @@ void MainWindow::openTextStyleDialog() {
     TextStyleDialog dialog{document_, this, blockEdit_ ? StyleNames::Locked : StyleNames::Editable};
     if (dialog.exec() == QDialog::Accepted && dialog.styles() != document_.textStyles()) {
         undoStack_.executeAndPush(
-            std::make_unique<core::commands::SetTextStylesCommand>(dialog.styles(), "STYL", dialog.renames()), document_
+            std::make_unique<core::commands::SetTextStylesCommand>(dialog.styles(), "STYLE", dialog.renames()), document_
         );
     }
 }
@@ -573,7 +573,7 @@ void MainWindow::openDimensionStyleDialog() {
     DimensionStyleDialog dialog{document_, this, blockEdit_ ? StyleNames::Locked : StyleNames::Editable};
     if (dialog.exec() == QDialog::Accepted && dialog.styles() != document_.dimensionStyles()) {
         undoStack_.executeAndPush(
-            std::make_unique<core::commands::SetDimensionStylesCommand>(dialog.styles(), "STYLWYM", dialog.renames()), document_
+            std::make_unique<core::commands::SetDimensionStylesCommand>(dialog.styles(), "DIMSTYLE", dialog.renames()), document_
         );
     }
 }
@@ -622,7 +622,7 @@ void MainWindow::openTableStyleDialog() {
     TableStyleDialog dialog{document_, this, blockEdit_ ? StyleNames::Locked : StyleNames::Editable};
     if (dialog.exec() == QDialog::Accepted && dialog.styles() != document_.tableStyles()) {
         undoStack_.executeAndPush(
-            std::make_unique<core::commands::SetTableStylesCommand>(dialog.styles(), "STYLTABELI", dialog.renames()), document_
+            std::make_unique<core::commands::SetTableStylesCommand>(dialog.styles(), "TABLESTYLE", dialog.renames()), document_
         );
     }
 }
@@ -715,7 +715,7 @@ void MainWindow::editTable(core::model::EntityId id) {
     after.geometry = dialog.table();
     undoStack_.executeAndPush(
         std::make_unique<core::commands::ModifyEntitiesCommand>(
-            std::vector{*entity}, std::vector{std::move(after)}, "TABEDYCJA"
+            std::vector{*entity}, std::vector{std::move(after)}, "TABLEDIT"
         ),
         document_
     );
@@ -1222,87 +1222,87 @@ void MainWindow::registerCommandHandlers() {
         commandHandlers_.emplace(std::string{name}, std::move(handler));
     };
 
-    on("SKRYPT", [this] {
+    on("SCRIPT", [this] {
         loadScripts(QFileDialog::getOpenFileNames(this, tl("Load Script"), {}, tl("Python scripts (*.py)")));
     });
-    on("LINIA", tool(ActiveDrawTool::Line, tl("LINE Specify the first point:")));
-    on("OKRĄG", tool(ActiveDrawTool::Circle, tl("CIRCLE Specify the center of the circle:")));
-    on("PLINIA", tool(ActiveDrawTool::Polyline, tl("PLINE Specify the start point:")));
-    on("PROSTA", tool(ActiveDrawTool::ConstructionLine));
-    on("PÓŁPROSTA", tool(ActiveDrawTool::Ray));
-    on("WIELOBOK", tool(ActiveDrawTool::Polygon, tl("POLYGON Specify the center of the polygon:")));
-    on("PROSTOKĄT", tool(ActiveDrawTool::Rectangle, tl("RECTANG Specify the first corner:")));
-    on("ŁUK", tool(ActiveDrawTool::Arc, tl("ARC Specify the start point of the arc:")));
-    on("PUNKT", tool(ActiveDrawTool::Point));
-    on("PUNKTYWIELE", tool(ActiveDrawTool::PointMultiple));
-    on("ELIPSA", tool(ActiveDrawTool::Ellipse));
-    on("ELIPSAŚRODEK", tool(ActiveDrawTool::EllipseCenter));
-    on("ŁUKELIPT", tool(ActiveDrawTool::EllipseArc));
-    on("SPLAJN", tool(ActiveDrawTool::Spline));
-    on("CHMURKA", tool(ActiveDrawTool::RevisionCloud));
-    on("TEKST", tool(ActiveDrawTool::TextSingle));
-    on("WTEKST", tool(ActiveDrawTool::TextMultiline));
-    on("DEFATR", tool(ActiveDrawTool::DefineAttribute));
-    on("KRESKOWANIE", [this] { startHatching(); });
+    on("LINE", tool(ActiveDrawTool::Line, tl("LINE Specify the first point:")));
+    on("CIRCLE", tool(ActiveDrawTool::Circle, tl("CIRCLE Specify the center of the circle:")));
+    on("PLINE", tool(ActiveDrawTool::Polyline, tl("PLINE Specify the start point:")));
+    on("XLINE", tool(ActiveDrawTool::ConstructionLine));
+    on("RAY", tool(ActiveDrawTool::Ray));
+    on("POLYGON", tool(ActiveDrawTool::Polygon, tl("POLYGON Specify the center of the polygon:")));
+    on("RECTANG", tool(ActiveDrawTool::Rectangle, tl("RECTANG Specify the first corner:")));
+    on("ARC", tool(ActiveDrawTool::Arc, tl("ARC Specify the start point of the arc:")));
+    on("POINT", tool(ActiveDrawTool::Point));
+    on("MULTIPLE", tool(ActiveDrawTool::PointMultiple));
+    on("ELLIPSE", tool(ActiveDrawTool::Ellipse));
+    on("ELC", tool(ActiveDrawTool::EllipseCenter));
+    on("ELA", tool(ActiveDrawTool::EllipseArc));
+    on("SPLINE", tool(ActiveDrawTool::Spline));
+    on("REVCLOUD", tool(ActiveDrawTool::RevisionCloud));
+    on("TEXT", tool(ActiveDrawTool::TextSingle));
+    on("MTEXT", tool(ActiveDrawTool::TextMultiline));
+    on("ATTDEF", tool(ActiveDrawTool::DefineAttribute));
+    on("HATCH", [this] { startHatching(); });
     on("GRADIENT", [this] { startGradient(); });
-    on("OBWIEDNIA", tool(ActiveDrawTool::Boundary));
-    on("SKARPA", [this] {
+    on("BOUNDARY", tool(ActiveDrawTool::Boundary));
+    on("SLOPE", [this] {
         canvasWidget_->toolSettings().insertSource.reset(); // the Library may have left a sign there
         canvasWidget_->startDrawTool(ActiveDrawTool::Slope);
     });
-    on("PODZIEL", tool(ActiveDrawTool::Divide));
-    on("ZMIERZ", tool(ActiveDrawTool::Measure));
-    on("ZMIERZGEOM", tool(ActiveDrawTool::MeasureGeometry));
-    on("ODLEG", tool(ActiveDrawTool::Distance));
-    on("POLE", tool(ActiveDrawTool::Area));
-    on("ZMIERZPROMIEŃ", tool(ActiveDrawTool::MeasureRadius));
-    on("ZMIERZKĄT", tool(ActiveDrawTool::MeasureAngle));
+    on("DIVIDE", tool(ActiveDrawTool::Divide));
+    on("MEASURE", tool(ActiveDrawTool::Measure));
+    on("MEASUREGEOM", tool(ActiveDrawTool::MeasureGeometry));
+    on("DIST", tool(ActiveDrawTool::Distance));
+    on("AREA", tool(ActiveDrawTool::Area));
+    on("MEASURERADIUS", tool(ActiveDrawTool::MeasureRadius));
+    on("MEASUREANGLE", tool(ActiveDrawTool::MeasureAngle));
     on("ID", tool(ActiveDrawTool::PointCoordinates));
-    on("LISTA", tool(ActiveDrawTool::List));
-    on("PORZĄDEKRYS", tool(ActiveDrawTool::DrawOrder));
-    on("NAWIERZCH", tool(ActiveDrawTool::BringToFront));
-    on("NASPÓD", tool(ActiveDrawTool::SendToBack));
-    on("NADOBIEKT", tool(ActiveDrawTool::BringAbove));
-    on("PODOBIEKT", tool(ActiveDrawTool::SendBelow));
+    on("LIST", tool(ActiveDrawTool::List));
+    on("DRAWORDER", tool(ActiveDrawTool::DrawOrder));
+    on("BRINGTOFRONT", tool(ActiveDrawTool::BringToFront));
+    on("SENDTOBACK", tool(ActiveDrawTool::SendToBack));
+    on("BRINGABOVE", tool(ActiveDrawTool::BringAbove));
+    on("SENDUNDER", tool(ActiveDrawTool::SendBelow));
     on("REGION", tool(ActiveDrawTool::MakeRegion));
-    on("SUMA", tool(ActiveDrawTool::UniteRegions));
-    on("RÓŻNICA", tool(ActiveDrawTool::SubtractRegions));
-    on("ILOCZYN", tool(ActiveDrawTool::IntersectRegions));
-    on("BLOK", [this] { openMakeBlockDialog(); });
-    on("WSTAW", [this] { startInsertingBlock(); });
-    on("TABELA", [this] { startInsertingTable(); });
-    on("TABEDYCJA", [this] { editSelectedTable(); });
-    on("TEKSTEDYCJA", [this] { editSelectedText(); });
-    on("RZUTNIA", tool(ActiveDrawTool::SheetView));
-    on("WYMIAR", tool(ActiveDrawTool::Dimension));
-    on("WYMLINIOWY", tool(ActiveDrawTool::DimLinear));
-    on("WYMNORMALNY", tool(ActiveDrawTool::DimAligned));
-    on("WYMPROMIEŃ", tool(ActiveDrawTool::DimRadius));
-    on("WYMŚREDNICA", tool(ActiveDrawTool::DimDiameter));
-    on("WYMKĄT", tool(ActiveDrawTool::DimAngular));
-    on("WLODN", tool(ActiveDrawTool::Leader));
-    on("WYMBAZA", tool(ActiveDrawTool::DimBaseline));
-    on("WYMSZEREG", tool(ActiveDrawTool::DimContinue));
-    on("O_PROGRAMIE", [this] { AboutDialog{this}.exec(); });
-    on("STYL", [this] { openTextStyleDialog(); });
-    on("STYLTABELI", [this] { openTableStyleDialog(); });
-    on("STYLWYM", [this] { openDimensionStyleDialog(); });
-    on("PRZESUŃ", tool(ActiveDrawTool::Move));
-    on("KOPIUJ", tool(ActiveDrawTool::Copy));
-    on("OBRÓĆ", tool(ActiveDrawTool::Rotate));
-    on("SKALA", tool(ActiveDrawTool::Scale));
-    on("ODSUNIĘCIE", tool(ActiveDrawTool::Offset));
-    on("LUSTRO", tool(ActiveDrawTool::Mirror));
-    on("PRZETNIJ", tool(ActiveDrawTool::Trim));
-    on("WYDŁUŻ", tool(ActiveDrawTool::Extend));
-    on("ZAOKRĄGL", tool(ActiveDrawTool::Fillet));
-    on("FAZUJ", tool(ActiveDrawTool::Chamfer));
-    on("PRZERWIJ", tool(ActiveDrawTool::Break));
-    on("PRZERWIJPUNKT", tool(ActiveDrawTool::BreakAtPoint));
-    on("POŁĄCZ", tool(ActiveDrawTool::Join));
-    on("ROZCIĄGNIJ", tool(ActiveDrawTool::Stretch));
-    on("DOPASUJ", tool(ActiveDrawTool::MatchProperties));
-    on("SZYK", tool(ActiveDrawTool::Array));
+    on("UNION", tool(ActiveDrawTool::UniteRegions));
+    on("SUBTRACT", tool(ActiveDrawTool::SubtractRegions));
+    on("INTERSECT", tool(ActiveDrawTool::IntersectRegions));
+    on("BLOCK", [this] { openMakeBlockDialog(); });
+    on("INSERT", [this] { startInsertingBlock(); });
+    on("TABLE", [this] { startInsertingTable(); });
+    on("TABLEDIT", [this] { editSelectedTable(); });
+    on("TEXTEDIT", [this] { editSelectedText(); });
+    on("MVIEW", tool(ActiveDrawTool::SheetView));
+    on("DIM", tool(ActiveDrawTool::Dimension));
+    on("DIMLINEAR", tool(ActiveDrawTool::DimLinear));
+    on("DIMALIGNED", tool(ActiveDrawTool::DimAligned));
+    on("DIMRADIUS", tool(ActiveDrawTool::DimRadius));
+    on("DIMDIAMETER", tool(ActiveDrawTool::DimDiameter));
+    on("DIMANGULAR", tool(ActiveDrawTool::DimAngular));
+    on("MLEADER", tool(ActiveDrawTool::Leader));
+    on("DIMBASELINE", tool(ActiveDrawTool::DimBaseline));
+    on("DIMCONTINUE", tool(ActiveDrawTool::DimContinue));
+    on("ABOUT", [this] { AboutDialog{this}.exec(); });
+    on("STYLE", [this] { openTextStyleDialog(); });
+    on("TABLESTYLE", [this] { openTableStyleDialog(); });
+    on("DIMSTYLE", [this] { openDimensionStyleDialog(); });
+    on("MOVE", tool(ActiveDrawTool::Move));
+    on("COPY", tool(ActiveDrawTool::Copy));
+    on("ROTATE", tool(ActiveDrawTool::Rotate));
+    on("SCALE", tool(ActiveDrawTool::Scale));
+    on("OFFSET", tool(ActiveDrawTool::Offset));
+    on("MIRROR", tool(ActiveDrawTool::Mirror));
+    on("TRIM", tool(ActiveDrawTool::Trim));
+    on("EXTEND", tool(ActiveDrawTool::Extend));
+    on("FILLET", tool(ActiveDrawTool::Fillet));
+    on("CHAMFER", tool(ActiveDrawTool::Chamfer));
+    on("BREAK", tool(ActiveDrawTool::Break));
+    on("BREAKATPOINT", tool(ActiveDrawTool::BreakAtPoint));
+    on("JOIN", tool(ActiveDrawTool::Join));
+    on("STRETCH", tool(ActiveDrawTool::Stretch));
+    on("MATCHPROP", tool(ActiveDrawTool::MatchProperties));
+    on("ARRAY", tool(ActiveDrawTool::Array));
     // While a text is typed there is nothing of the drawing to copy.
     const auto clip = [this](ActiveDrawTool kind) {
         return [this, kind] {
@@ -1318,58 +1318,58 @@ void MainWindow::registerCommandHandlers() {
             }
         };
     };
-    on("KOPIUJSCHOWEK", clip(ActiveDrawTool::CopyClip));
-    on("WYTNIJ", clip(ActiveDrawTool::CutClip));
-    on("KOPIUJBAZ", clip(ActiveDrawTool::CopyBase));
-    on("WKLEJ", paste(CanvasWidget::PasteMode::AtPoint));
-    on("WKLEJBLOK", paste(CanvasWidget::PasteMode::AsBlock));
-    on("WKLEJORYG", paste(CanvasWidget::PasteMode::InPlace));
+    on("COPYCLIP", clip(ActiveDrawTool::CopyClip));
+    on("CUTCLIP", clip(ActiveDrawTool::CutClip));
+    on("COPYBASE", clip(ActiveDrawTool::CopyBase));
+    on("PASTECLIP", paste(CanvasWidget::PasteMode::AtPoint));
+    on("PASTEBLOCK", paste(CanvasWidget::PasteMode::AsBlock));
+    on("PASTEORIG", paste(CanvasWidget::PasteMode::InPlace));
 
     on("PAN", [this] { appendHistory(tl("PAN Drag with the middle mouse button (wheel) to pan the view.")); });
-    on("WARSTWA", [this] { openLayerManager(); });
-    on("WARSTWAPOPRZ", [this] { restorePreviousLayers(); });
-    on("WARSTWABIEŻ", tool(ActiveDrawTool::LayerMakeCurrent));
-    on("WYŁĄCZWARSTWĘ", tool(ActiveDrawTool::LayerOff));
-    on("WŁĄCZWSZYSTKIE", tool(ActiveDrawTool::LayersOn));
-    on("ZAMROŹWARSTWĘ", tool(ActiveDrawTool::LayerFreeze));
-    on("ROZMROŹWSZYSTKIE", tool(ActiveDrawTool::LayersThaw));
-    on("ZABLOKUJWARSTWĘ", tool(ActiveDrawTool::LayerLock));
-    on("ODBLOKUJWARSTWĘ", tool(ActiveDrawTool::LayerUnlock));
-    on("IZOLUJWARSTWĘ", tool(ActiveDrawTool::LayerIsolate));
-    on("ODIZOLUJWARSTWĘ", tool(ActiveDrawTool::LayerUnisolate));
-    on("ZMIEŃNAWARSTWĘBIEŻ", tool(ActiveDrawTool::ToCurrentLayer));
-    on("DOPASUJWARSTWĘ", tool(ActiveDrawTool::MatchLayer));
-    on("SCALWARSTWY", tool(ActiveDrawTool::MergeLayers));
-    on("USUŃWARSTWĘ", tool(ActiveDrawTool::DeleteLayers));
-    on("KOPIUJNAWARSTWĘ", tool(ActiveDrawTool::CopyToLayer));
-    on("IZOLUJWRZUTNI", tool(ActiveDrawTool::LayerIsolateInView));
-    on("SPACERWARSTW", [this] { openLayerWalk(); });
-    on("STANWARSTW", [this] { openLayerStates(); });
-    on("PRZYGASZANIE", [this] {
+    on("LAYER", [this] { openLayerManager(); });
+    on("LAYERP", [this] { restorePreviousLayers(); });
+    on("LAYMCUR", tool(ActiveDrawTool::LayerMakeCurrent));
+    on("LAYOFF", tool(ActiveDrawTool::LayerOff));
+    on("LAYON", tool(ActiveDrawTool::LayersOn));
+    on("LAYFRZ", tool(ActiveDrawTool::LayerFreeze));
+    on("LAYTHW", tool(ActiveDrawTool::LayersThaw));
+    on("LAYLCK", tool(ActiveDrawTool::LayerLock));
+    on("LAYULK", tool(ActiveDrawTool::LayerUnlock));
+    on("LAYISO", tool(ActiveDrawTool::LayerIsolate));
+    on("LAYUNISO", tool(ActiveDrawTool::LayerUnisolate));
+    on("LAYCUR", tool(ActiveDrawTool::ToCurrentLayer));
+    on("LAYMCH", tool(ActiveDrawTool::MatchLayer));
+    on("LAYMRG", tool(ActiveDrawTool::MergeLayers));
+    on("LAYDEL", tool(ActiveDrawTool::DeleteLayers));
+    on("COPYTOLAYER", tool(ActiveDrawTool::CopyToLayer));
+    on("LAYVPI", tool(ActiveDrawTool::LayerIsolateInView));
+    on("LAYWALK", [this] { openLayerWalk(); });
+    on("LAYERSTATE", [this] { openLayerStates(); });
+    on("LAYLOCKFADECTL", [this] {
         canvasWidget_->setLockedFaded(!canvasWidget_->isLockedFaded());
         appendHistory(
             canvasWidget_->isLockedFaded() ? tl("LAYLOCKFADECTL Objects on locked layers: FADED")
                                            : tl("LAYLOCKFADECTL Objects on locked layers: NORMAL")
         );
     });
-    on("WŁAŚCIWOŚCI", [this] { togglePropertiesPanel(); });
-    on("BIBLIOTEKA", [this] { toggleLibrary(); });
-    on("PACZKA", [this] { makePackage(); });
+    on("PROPERTIES", [this] { togglePropertiesPanel(); });
+    on("LIBRARY", [this] { toggleLibrary(); });
+    on("PACKAGE", [this] { makePackage(); });
     on("MARKETPLACE", [this] { openMarketplace(); });
-    on("JEDN", [this] { openUnitsDialog(); });
-    on("WŁAŚCIWOŚCIRYS", [this] { openProjectDialog(); });
-    on("RODZAJLINII", [this] { openLinetypeDialog(false); });
-    on("SKALARL", [this] { openLinetypeDialog(true); });
-    on("SZERLINII", [this] {
+    on("UNITS", [this] { openUnitsDialog(); });
+    on("DWGPROPS", [this] { openProjectDialog(); });
+    on("LINETYPE", [this] { openLinetypeDialog(false); });
+    on("LTSCALE", [this] { openLinetypeDialog(true); });
+    on("LWEIGHT", [this] {
         if (lineweightButton_) {
             lineweightButton_->toggle();
             appendHistory(lineweightButton_->isChecked() ? tl("LWEIGHT Lineweights: SHOWN")
                                                          : tl("LWEIGHT Lineweights: HIDDEN"));
         }
     });
-    on("SZYBKIWYBÓR", [this] { openQuickSelect(); });
+    on("QSELECT", [this] { openQuickSelect(); });
 
-    on("COFNIJ", [this] {
+    on("UNDO", [this] {
         canvasWidget_->leaveSheetView();
         if (!undoStack_.canUndo()) {
             appendHistory(tl("There is nothing to undo."));
@@ -1379,7 +1379,7 @@ void MainWindow::registerCommandHandlers() {
         undoStack_.undo(document_);
         appendHistory(tl("Undone: %1").arg(desc.isEmpty() ? tl("operation") : tl(desc)));
     });
-    on("PONÓW", [this] {
+    on("REDO", [this] {
         if (!undoStack_.canRedo()) {
             appendHistory(tl("There is nothing to redo."));
             return;
@@ -1388,22 +1388,22 @@ void MainWindow::registerCommandHandlers() {
         undoStack_.redo(document_);
         appendHistory(tl("Redone: %1").arg(desc.isEmpty() ? tl("operation") : tl(desc)));
     });
-    on("WYMAŻ", [this] {
+    on("ERASE", [this] {
         if (canvasWidget_) {
             canvasWidget_->eraseSelection();
         }
     });
-    on("ROZBIJ", [this] {
+    on("EXPLODE", [this] {
         if (canvasWidget_) {
             canvasWidget_->explodeSelection();
         }
     });
-    on("WYBIERZWSZYSTKO", [this] {
+    on("SELECTALL", [this] {
         if (canvasWidget_) {
             canvasWidget_->selectAll();
         }
     });
-    on("SIATKA", [this] {
+    on("GRID", [this] {
         if (canvasWidget_) {
             const bool next = !canvasWidget_->isGridVisible();
             canvasWidget_->setGridVisible(next);
@@ -1420,7 +1420,7 @@ void MainWindow::registerCommandHandlers() {
 
 } // namespace microcad::ui
 
-// --- WŁAŚCIWOŚCI / SZYBKIWYBÓR (stage 6) -------------------------------------
+// --- PROPERTIES / QSELECT (stage 6) -------------------------------------
 
 namespace microcad::ui {
 
@@ -1504,7 +1504,7 @@ void MainWindow::openLayerStates() {
     }
     LayerStateDialog dialog{document_, this};
     dialog.exec();
-    auto change = std::make_unique<core::commands::CompositeCommand>("STANWARSTW");
+    auto change = std::make_unique<core::commands::CompositeCommand>("LAYERSTATE");
     if (dialog.states() != document_.layerStates()) {
         change->add(std::make_unique<core::commands::SetLayerStatesCommand>(dialog.states()));
     }
@@ -1513,7 +1513,7 @@ void MainWindow::openLayerStates() {
         auto table = core::model::layersOfState(document_, *state, dialog.parts());
         if (table.active != active || table.layers != document_.layers()) {
             change->add(std::make_unique<core::commands::SetLayersCommand>(
-                document_.layers(), active, std::move(table.layers), table.active, "STANWARSTW"
+                document_.layers(), active, std::move(table.layers), table.active, "LAYERSTATE"
             ));
         }
         appendHistory(tl("LAYERSTATE State “%1” restored.").arg(QString::fromStdString(state->name)));
@@ -1548,7 +1548,7 @@ void MainWindow::openLayerWalk() {
     if (layers != document_.layers()) {
         undoStack_.executeAndPush(
             std::make_unique<core::commands::SetLayersCommand>(
-                document_.layers(), active, std::move(layers), active, "SPACERWARSTW"
+                document_.layers(), active, std::move(layers), active, "LAYWALK"
             ),
             document_
         );

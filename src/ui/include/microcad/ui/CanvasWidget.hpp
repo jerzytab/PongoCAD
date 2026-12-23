@@ -110,7 +110,7 @@ public:
     /// (double click). leaveSheetView() keeps the result as one undo step.
     bool enterSheetView(core::model::EntityId id);
     void leaveSheetView();
-    /// SPACERWARSTW: shows these layers alone, whatever their state; nullopt ends it.
+    /// LAYWALK: shows these layers alone, whatever their state; nullopt ends it.
     void walkLayers(std::optional<std::vector<core::model::LayerId>> layers);
     [[nodiscard]] bool isInSheetView() const noexcept { return activeView_.has_value(); }
     /// The entered sheet view, or the only selected object if it is one.
@@ -138,10 +138,10 @@ public:
     /// Keeps the text being edited on the drawing, if there is one.
     void finishTextEditing();
     [[nodiscard]] TextEditor* textEditor() const noexcept { return textEditor_; }
-    /// The text of TEKST and the like is being typed.
+    /// The text of TEXT and the like is being typed.
     [[nodiscard]] bool isTypingText() const noexcept;
     enum class PasteMode { AtPoint, AsBlock, InPlace };
-    /// WKLEJ: asks for a point, except InPlace, which keeps the coordinates.
+    /// PASTECLIP: asks for a point, except InPlace, which keeps the coordinates.
     void pasteFromClipboard(PasteMode mode);
 
     // Selection & Modify operations (Stage 4)
@@ -158,7 +158,7 @@ public:
     [[nodiscard]] bool isEntitySelected(core::model::EntityId id) const noexcept;
     void clearSelection();
     void selectAll();
-    /// Replaces the selection (SZYBWYB); objects that no longer exist are skipped.
+    /// Replaces the selection (QSELECT); objects that no longer exist are skipped.
     void setSelection(std::span<const core::model::EntityId> ids);
     void eraseSelection();
     void explodeSelection();
@@ -285,7 +285,7 @@ private:
     void clearFields();
     bool openFields();
     bool handleToolTypedInput(const QString& input);
-    /// Keys while the active tool takes free text (TEKST, WTEKST).
+    /// Keys while the active tool takes free text (TEXT, MTEXT).
     bool handleTextKeyPress(const QKeyEvent& event);
     void setTypedText(const QString& text);
     /// Runs `action` on the active tool and drops the tool once it finishes.

@@ -9,7 +9,7 @@ class QTableWidget;
 
 namespace microcad::ui {
 
-/// RODZAJLINII / SKALARL: the drawing's linetypes, the current one and the
+/// LINETYPE / LTSCALE: the drawing's linetypes, the current one and the
 /// global pattern scale.
 class LinetypeDialog final : public QDialog {
     Q_OBJECT
@@ -19,7 +19,7 @@ public:
 
     /// The document's settings with the choices made here.
     [[nodiscard]] core::model::LineSettings settings() const;
-    /// SKALARL opens the same dialog on the scale.
+    /// LTSCALE opens the same dialog on the scale.
     void focusScale();
 
 private:

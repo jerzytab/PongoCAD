@@ -44,10 +44,10 @@ TEST_CASE("Distance between two points and along many", "[tools][inquiry]") {
 
     tool = started(ToolKind::Distance, host);
     tool->onPoint(host, {0, 0});
-    REQUIRE(tool->onKeyword(host, "W"));
+    REQUIRE(tool->onKeyword(host, "M"));
     tool->onPoint(host, {10, 0});
     tool->onPoint(host, {10, 99});
-    REQUIRE(tool->onKeyword(host, "C"));
+    REQUIRE(tool->onKeyword(host, "U"));
     tool->onPoint(host, {10, 10});
     tool->finish(host);
     CHECK(tool->isFinished());
@@ -84,11 +84,11 @@ TEST_CASE("Area by corners, object and inner point", "[tools][inquiry]") {
 
     // The rectangle less the circle, both by a point inside.
     tool = started(ToolKind::Area, host);
-    REQUIRE(tool->onKeyword(host, "D"));
-    REQUIRE(tool->onKeyword(host, "W"));
+    REQUIRE(tool->onKeyword(host, "A"));
+    REQUIRE(tool->onKeyword(host, "I"));
     tool->onPoint(host, {5, 55});
     CHECK(said(host, "Pole całkowite = 200.0000"));
-    REQUIRE(tool->onKeyword(host, "OD"));
+    REQUIRE(tool->onKeyword(host, "S"));
     tool->onPoint(host, {50, 0});
     CHECK(said(host, "Pole całkowite = -114.1593"));
     tool->onPoint(host, {500, 500});
@@ -232,7 +232,7 @@ TEST_CASE("One command measures again and again", "[tools][inquiry][measuregeom]
     host.doc.addEntity(geo::Circle{{50, 0}, 10});
     const auto tool = started(ToolKind::MeasureGeometry, host);
     CHECK_FALSE(tool->acquiresPoints()); // sizes around the cursor come first
-    REQUIRE(tool->onKeyword(host, "O"));
+    REQUIRE(tool->onKeyword(host, "D"));
     CHECK(tool->acquiresPoints());
 
     // "@" counts from the last point.
@@ -243,7 +243,7 @@ TEST_CASE("One command measures again and again", "[tools][inquiry][measuregeom]
     CHECK_FALSE(tool->lastPoint().has_value());
     CHECK(host.prompts.back().contains("Podaj opcję"));
 
-    REQUIRE(tool->onKeyword(host, "P"));
+    REQUIRE(tool->onKeyword(host, "R"));
     CHECK_FALSE(tool->acquiresPoints());
     tool->onPoint(host, {60, 0});
     CHECK(said(host, "Promień = 10.0000"));
@@ -254,20 +254,20 @@ TEST_CASE("One command measures again and again", "[tools][inquiry][measuregeom]
     tool->onPoint(host, {60, 0});
     CHECK(said(host, "Pole = 314.1593"));
 
-    REQUIRE(tool->onKeyword(host, "K"));
+    REQUIRE(tool->onKeyword(host, "A"));
     tool->finish(host); // by a vertex
     for (const Vec2 p : {Vec2{0, 0}, Vec2{5, 0}, Vec2{0, 5}}) {
         tool->onPoint(host, p);
     }
     CHECK(said(host, "Kąt = 90.00°"));
 
-    REQUIRE(tool->onKeyword(host, "O"));
+    REQUIRE(tool->onKeyword(host, "D"));
     tool->finish(host); // nothing measured: back to the options
     CHECK_FALSE(tool->isFinished());
     CHECK_FALSE(tool->onKeyword(host, "BZDURA"));
     CHECK_FALSE(tool->onNumber(host, 5, {}));
     CHECK_FALSE(said(host, "Polecenie:"));
-    REQUIRE(tool->onKeyword(host, "I"));
+    REQUIRE(tool->onKeyword(host, "X"));
     CHECK(tool->isFinished());
     CHECK(host.doc.entityCount() == 1);
 }

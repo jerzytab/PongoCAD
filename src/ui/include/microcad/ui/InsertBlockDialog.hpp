@@ -16,7 +16,7 @@ class QListWidget;
 
 namespace microcad::ui {
 
-/// WSTAW: the block, its scale and rotation, before the point is picked.
+/// INSERT: the block, its scale and rotation, before the point is picked.
 class InsertBlockDialog final : public QDialog {
     Q_OBJECT
 

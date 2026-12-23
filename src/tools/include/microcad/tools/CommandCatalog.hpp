@@ -12,31 +12,14 @@ namespace microcad::tools {
 /// One command-line command and every name it can be typed as.
 /// All names are upper case UTF-8; callers upper-case user input first.
 struct CommandInfo {
-    std::string_view name;         ///< canonical Polish name, e.g. "LINIA"
-    std::string_view shortAlias;   ///< Polish, as in the Polish AutoCAD, e.g. "UT" of UTNIJ
-    std::string_view englishName;  ///< e.g. "LINE"
-    std::string_view englishShort; ///< as in AutoCAD, e.g. "TR" of TRIM
-    std::string_view displayTitle; ///< shown in suggestions, e.g. "LINE (L)"
+    std::string_view name;        ///< the English one, by which the code knows the command, e.g. "TRIM"
+    std::string_view shortName;   ///< as in AutoCAD, e.g. "TR"
+    std::string_view polishName;  ///< e.g. "PRZETNIJ"
+    std::string_view polishShort; ///< as in the Polish AutoCAD, e.g. "UT"
     /// Polish ones, or English when written with "_".
     std::array<std::string_view, 3> extraAliases{};
-    bool suggested{true};          ///< listed by suggestCommands()
-
-    constexpr CommandInfo(
-        std::string_view canonical,
-        std::string_view shortName,
-        std::string_view english,
-        std::string_view englishShortName,
-        std::string_view title,
-        std::array<std::string_view, 3> extra = {},
-        bool showInSuggestions = true
-    ) noexcept
-        : name{canonical}
-        , shortAlias{shortName}
-        , englishName{english}
-        , englishShort{englishShortName}
-        , displayTitle{title}
-        , extraAliases{extra}
-        , suggested{showInSuggestions} {}
+    std::string_view keys{};      ///< shown instead of the short name, e.g. "Ctrl+N"
+    bool suggested{true};         ///< listed by suggestCommands()
 };
 
 /// The built-in command table, shared by the command line, the dynamic input

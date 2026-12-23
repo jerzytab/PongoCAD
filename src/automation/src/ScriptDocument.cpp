@@ -340,7 +340,7 @@ void setSheet(model::Layout& layout, const QJsonObject& set) {
     if (const auto black = set.value(QStringLiteral("monochrome")); black.isBool()) {
         layout.monochrome = black.toBool();
     }
-    constexpr double kSmallest = 10.0; // as in USTAWIENIASTRONY
+    constexpr double kSmallest = 10.0; // as in PAGESETUP
     constexpr double kLargest = 5000.0;
     if (std::min(layout.width, layout.height) < kSmallest || std::max(layout.width, layout.height) > kLargest) {
         refuse(said("The side of a sheet has to be from 10 to 5000 mm"));
@@ -539,7 +539,7 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         }
         with("pattern_scale", positive, hatch->scale);
         with("rotation", angle, hatch->rotation);
-        constexpr std::size_t kMostLines = 100'000; // as in KRESKOWANIE
+        constexpr std::size_t kMostLines = 100'000; // as in HATCH
         const auto lines = hatch->patternLines(kMostLines);
         if (!lines) {
             refuse(said("The hatch pattern is too dense for this area: increase the scale"));

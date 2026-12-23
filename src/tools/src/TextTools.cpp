@@ -1,5 +1,5 @@
-// TEKST (each line its own object), WTEKST (one object, typed in a frame on the
-// drawing) and DEFATR (the place of a block attribute).
+// TEXT (each line its own object), MTEXT (one object, typed in a frame on the
+// drawing) and ATTDEF (the place of a block attribute).
 
 #include "BuiltinTools.hpp"
 
@@ -45,13 +45,13 @@ public:
         if (stage_ != Stage::Position) {
             return false;
         }
-        if (keyword == "L" || keyword == "LEWO") {
+        if (keyword == "L") {
             text_.alignH = geo::TextAlignH::Left;
-        } else if (keyword == "S" || keyword == "ŚRODEK") {
+        } else if (keyword == "C") {
             text_.alignH = geo::TextAlignH::Center;
-        } else if (keyword == "P" || keyword == "PRAWO") {
+        } else if (keyword == "R") {
             text_.alignH = geo::TextAlignH::Right;
-        } else if (text_.attribute && (keyword == "U" || keyword == "UKRYTY")) {
+        } else if (text_.attribute && keyword == "I") {
             text_.attribute->hidden = !text_.attribute->hidden;
         } else {
             return false;
@@ -178,7 +178,7 @@ public:
 private:
     enum class Stage { Tag, Question, Default, Position, Height, Rotation, Typing };
 
-    /// One of the questions DEFATR begins with.
+    /// One of the questions ATTDEF begins with.
     [[nodiscard]] bool asks() const noexcept {
         return stage_ == Stage::Tag || stage_ == Stage::Question || stage_ == Stage::Default;
     }
@@ -222,7 +222,7 @@ private:
     }
 
     [[nodiscard]] const char* name() const noexcept {
-        return text_.attribute ? "DEFATR" : "TEKST";
+        return text_.attribute ? "ATTDEF" : "TEXT";
     }
 
     void askPosition(ToolHost& host) {
@@ -284,7 +284,7 @@ private:
     std::string typed_;
 };
 
-/// WTEKST: two corners of the frame, then the text is typed on the drawing.
+/// MTEXT: two corners of the frame, then the text is typed on the drawing.
 class MultilineTextTool final : public Tool {
 public:
     MultilineTextTool() { text_.alignV = geo::TextAlignV::Top; }
@@ -339,19 +339,19 @@ public:
         if (stage_ != Stage::Corner) {
             return false;
         }
-        if (keyword == "W" || keyword == "WYSOKOŚĆ") {
+        if (keyword == "H") {
             stage_ = Stage::Height;
             host.prompt(msg("MTEXT Specify the height <{}>:", shownLength(host.document(), text_.height)));
-        } else if (keyword == "U" || keyword == "USTAW") {
+        } else if (keyword == "J") {
             stage_ = Stage::Justify;
             host.prompt("MTEXT Alignment [TL/TC/TR/ML/MC/MR/BL/BC/BR] (top, middle, bottom; left, center, right):");
-        } else if (keyword == "O" || keyword == "OBRÓT") {
+        } else if (keyword == "R") {
             stage_ = Stage::Rotation;
             host.prompt(msg(
                 "MTEXT Specify the rotation angle <{}>:",
                 core::model::formatDirection(host.document().units(), text_.rotation.degrees())
             ));
-        } else if (keyword == "E" || keyword == "SZEROKOŚĆ") {
+        } else if (keyword == "W") {
             stage_ = Stage::Width;
             host.prompt("MTEXT Specify the frame width (0: no word wrap):");
         } else {
@@ -431,7 +431,7 @@ public:
 private:
     enum class Stage { First, Corner, Height, Justify, Rotation, Width };
 
-    static constexpr std::array<std::string_view, 9> kPlaces{"GL", "GS", "GP", "SL", "SS", "SP", "DL", "DS", "DP"};
+    static constexpr std::array<std::string_view, 9> kPlaces{"TL", "TC", "TR", "ML", "MC", "MR", "BL", "BC", "BR"};
 
     struct Frame {
         double left;

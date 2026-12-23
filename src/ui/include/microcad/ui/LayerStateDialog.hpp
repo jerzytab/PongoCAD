@@ -13,7 +13,7 @@ class QTableWidget;
 
 namespace microcad::ui {
 
-/// STANWARSTW (LAYERSTATE): saves the settings of the layers under a name and
+/// LAYERSTATE: saves the settings of the layers under a name and
 /// brings them back. It edits a copy; the caller puts states() in the drawing
 /// however the dialog is closed, and then restores toRestore().
 class LayerStateDialog final : public QDialog {

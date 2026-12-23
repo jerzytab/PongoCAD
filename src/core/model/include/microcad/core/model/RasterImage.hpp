@@ -12,7 +12,7 @@
 
 namespace microcad::core::model {
 
-/// A picture from a file (DOŁĄCZOBRAZ), only pointed at: the file is not a part
+/// A picture from a file (IMAGEATTACH), only pointed at: the file is not a part
 /// of the drawing. Places in it are measured by its sides: 0,0 is the lower
 /// left corner and 1,1 the upper right one.
 struct RasterImage {

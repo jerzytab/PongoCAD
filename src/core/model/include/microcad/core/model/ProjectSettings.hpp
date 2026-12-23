@@ -7,7 +7,7 @@
 
 namespace microcad::core::model {
 
-/// WŁAŚCIWOŚCIRYS: what a drawing says about itself and how it wants to be shown.
+/// DWGPROPS: what a drawing says about itself and how it wants to be shown.
 struct ProjectSettings {
     std::string title{};
     std::string author{};

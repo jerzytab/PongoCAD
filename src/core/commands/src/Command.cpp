@@ -342,7 +342,7 @@ SetLayerStatesCommand::SetLayerStatesCommand(std::vector<model::LayerState> stat
     : newStates_{std::move(states)} {}
 
 std::string_view SetLayerStatesCommand::description() const noexcept {
-    return "STANWARSTW";
+    return "LAYERSTATE";
 }
 
 void SetLayerStatesCommand::execute(model::Document& document) {
@@ -357,7 +357,7 @@ void SetLayerStatesCommand::undo(model::Document& document) {
 SetUnitsCommand::SetUnitsCommand(const model::DrawingUnits& units) noexcept : newUnits_{units} {}
 
 std::string_view SetUnitsCommand::description() const noexcept {
-    return "JEDN";
+    return "UNITS";
 }
 
 void SetUnitsCommand::execute(model::Document& document) {
@@ -372,7 +372,7 @@ void SetUnitsCommand::undo(model::Document& document) {
 SetProjectCommand::SetProjectCommand(model::ProjectSettings project) noexcept : newProject_{std::move(project)} {}
 
 std::string_view SetProjectCommand::description() const noexcept {
-    return "WŁAŚCIWOŚCIRYS";
+    return "DWGPROPS";
 }
 
 void SetProjectCommand::execute(model::Document& document) {
@@ -387,7 +387,7 @@ void SetProjectCommand::undo(model::Document& document) {
 SetDrawOrderCommand::SetDrawOrderCommand(std::vector<model::DrawPlace> places) noexcept : newPlaces_{std::move(places)} {}
 
 std::string_view SetDrawOrderCommand::description() const noexcept {
-    return "PORZĄDEKRYS";
+    return "DRAWORDER";
 }
 
 void SetDrawOrderCommand::execute(model::Document& document) {
@@ -510,9 +510,9 @@ std::unique_ptr<Command> addLayout(const model::Document& document, model::Layou
 
     auto layouts = document.layouts();
     layouts.push_back(std::move(layout));
-    auto command = std::make_unique<CompositeCommand>("NOWYUKŁAD");
+    auto command = std::make_unique<CompositeCommand>("LAYOUT");
     command->add(std::make_unique<SetLayoutsCommand>(std::move(layouts)));
-    command->add(std::make_unique<AddEntityCommand>(view, "RZUTNIA", id));
+    command->add(std::make_unique<AddEntityCommand>(view, "MVIEW", id));
     return command;
 }
 

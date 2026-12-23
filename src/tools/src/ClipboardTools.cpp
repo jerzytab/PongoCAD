@@ -1,4 +1,4 @@
-// KOPIUJSCHOWEK, WYTNIJ, KOPIUJBAZ and WKLEJ. The clipboard itself belongs to
+// COPYCLIP, CUTCLIP, COPYBASE and PASTECLIP. The clipboard itself belongs to
 // the host.
 
 #include "BuiltinTools.hpp"
@@ -45,7 +45,7 @@ private:
             }
         }
         const auto count = ids.size();
-        const std::string_view name = kind_ == ToolKind::CutClip ? "WYTNIJ" : "KOPIUJ";
+        const std::string_view name = kind_ == ToolKind::CutClip ? "CUTCLIP" : "COPY";
         if (count == 0) {
             host.prompt(msg("{} Viewports cannot be copied to the clipboard.", name));
             return;
@@ -57,7 +57,7 @@ private:
             return;
         }
         if (kind_ == ToolKind::CutClip) {
-            host.execute(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(ids), "WYTNIJ"));
+            host.execute(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(ids), "CUTCLIP"));
             host.clearSelection();
         }
         host.prompt(msg("{} Objects on the clipboard: {}", name, count));

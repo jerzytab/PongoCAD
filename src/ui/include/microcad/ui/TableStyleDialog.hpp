@@ -13,7 +13,7 @@ namespace microcad::ui {
 
 class StyleBar;
 
-/// STYLTABELI: edits the table styles. The style shown when the dialog is
+/// TABLESTYLE: edits the table styles. The style shown when the dialog is
 /// accepted becomes the current one.
 class TableStyleDialog final : public QDialog {
     Q_OBJECT

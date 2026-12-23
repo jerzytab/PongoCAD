@@ -1,4 +1,4 @@
-// MainWindow: drawings attached to this one (ODNOŚNIKI, DOŁĄCZODNOŚNIK).
+// MainWindow: drawings attached to this one (EXTERNALREFERENCES, XATTACH).
 
 #include <microcad/ui/MainWindow.hpp>
 
@@ -20,9 +20,9 @@
 namespace microcad::ui {
 
 void MainWindow::registerReferenceCommands() {
-    commandHandlers_.insert_or_assign("ODNOŚNIKI", [this] { openReferences(); });
-    commandHandlers_.insert_or_assign("DOŁĄCZODNOŚNIK", [this] { askForReference(); });
-    commandHandlers_.insert_or_assign("PRZYTNIJODNOŚNIK", [this] { canvasWidget_->startDrawTool(tools::ToolKind::ClipInsert); });
+    commandHandlers_.insert_or_assign("EXTERNALREFERENCES", [this] { openReferences(); });
+    commandHandlers_.insert_or_assign("XATTACH", [this] { askForReference(); });
+    commandHandlers_.insert_or_assign("XCLIP", [this] { canvasWidget_->startDrawTool(tools::ToolKind::ClipInsert); });
 }
 
 void MainWindow::openReferences() {

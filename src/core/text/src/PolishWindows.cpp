@@ -1620,6 +1620,9 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"All ({})", "Wszystkie ({})"},
     {"Block attribute ({})", "Atrybut bloku ({})"},
     {"Closed", "Zamknięta"},
+    {"UCS", "LUW"},
+    {"PAPER", "PAPIER"},
+    {"PASTED", "WKLEJONY"},
 });
 
 } // namespace

@@ -1,4 +1,4 @@
-// PROSTA and PÓŁPROSTA: lines without an end.
+// XLINE and RAY: lines without an end.
 
 #include "BuiltinTools.hpp"
 
@@ -139,20 +139,17 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        const auto is = [&](std::string_view shortForm, std::string_view longForm) {
-            return keyword == shortForm || keyword == longForm;
-        };
         if (stage_ == Stage::Base && !ray_) {
-            if (is("P", "POZIOM") || is("H", "HOR")) {
+            if (keyword == "H") {
                 fix(host, {1.0, 0.0});
-            } else if (is("I", "PION") || is("V", "VER")) {
+            } else if (keyword == "V") {
                 fix(host, {0.0, 1.0});
-            } else if (is("K", "KĄT") || is("A", "ANG")) {
+            } else if (keyword == "A") {
                 ask(host, Stage::Angle);
-            } else if (is("D", "DWUSIECZNA") || is("B", "BISECT")) {
+            } else if (keyword == "B") {
                 bisects_ = true;
                 ask(host, Stage::Vertex);
-            } else if (is("O", "ODSUŃ") || is("OFFSET", "ODSUN")) {
+            } else if (keyword == "O") {
                 distance_ = host.settings().offsetDistance;
                 ask(host, Stage::Distance);
             } else {
@@ -160,11 +157,11 @@ public:
             }
             return true;
         }
-        if (stage_ == Stage::Angle && (is("O", "ODNIESIENIE") || is("R", "REFERENCE"))) {
+        if (stage_ == Stage::Angle && keyword == "R") {
             ask(host, Stage::PickReference);
             return true;
         }
-        if (stage_ == Stage::Distance && (is("P", "PRZEZ") || is("T", "THROUGH"))) {
+        if (stage_ == Stage::Distance && keyword == "T") {
             distance_.reset();
             ask(host, Stage::PickParallel);
             return true;
@@ -272,7 +269,7 @@ private:
         }
     }
 
-    [[nodiscard]] std::string_view name() const noexcept { return ray_ ? "PÓŁPROSTA" : "PROSTA"; }
+    [[nodiscard]] std::string_view name() const noexcept { return ray_ ? "RAY" : "XLINE"; }
 
     void fix(ToolHost& host, const geo::Vec2& direction) {
         direction_ = direction.normalized();
@@ -316,7 +313,7 @@ private:
     }
 
     void add(ToolHost& host, const geo::ConstructionLine& line) {
-        host.execute(std::make_unique<core::commands::AddEntityCommand>(line, ray_ ? "PÓŁPROSTA" : "PROSTA"));
+        host.execute(std::make_unique<core::commands::AddEntityCommand>(line, ray_ ? "RAY" : "XLINE"));
     }
 
     bool ray_;

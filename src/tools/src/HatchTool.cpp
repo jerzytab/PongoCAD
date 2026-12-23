@@ -1,4 +1,4 @@
-// KRESKOWANIE and GRADIENT: fill closed areas, found around picked points or
+// HATCH and GRADIENT: fill closed areas, found around picked points or
 // bounded by picked objects.
 
 #include "BuiltinTools.hpp"
@@ -48,15 +48,15 @@ public:
         if (stage_ != Stage::Point && stage_ != Stage::Objects) {
             return false;
         }
-        if (keyword == "O" || keyword == "OBIEKTY") {
+        if (keyword == "O") {
             ask(host, Stage::Objects);
-        } else if (keyword == "P" || keyword == "PUNKT") {
+        } else if (keyword == "I") {
             ask(host, Stage::Point);
-        } else if (!isGradient() && (keyword == "W" || keyword == "WZÓR")) {
+        } else if (!isGradient() && keyword == "P") {
             ask(host, Stage::Pattern);
-        } else if (!isGradient() && (keyword == "S" || keyword == "SKALA")) {
+        } else if (!isGradient() && keyword == "S") {
             ask(host, Stage::Scale);
-        } else if (keyword == "K" || keyword == "KĄT") {
+        } else if (keyword == "A") {
             ask(host, Stage::Rotation);
         } else {
             return false;
@@ -168,7 +168,7 @@ private:
     static constexpr std::size_t kNoLimit = std::numeric_limits<std::size_t>::max();
 
     [[nodiscard]] bool isGradient() const noexcept { return kind_ == ToolKind::Gradient; }
-    [[nodiscard]] const char* name() const noexcept { return isGradient() ? "GRADIENT" : "KRESKOWANIE"; }
+    [[nodiscard]] const char* name() const noexcept { return isGradient() ? "GRADIENT" : "HATCH"; }
     [[nodiscard]] double& rotationSetting(ToolHost& host) const {
         return isGradient() ? host.settings().gradientRotation : host.settings().hatchRotation;
     }

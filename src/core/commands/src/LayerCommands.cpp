@@ -73,7 +73,7 @@ std::unique_ptr<Command> mergeLayers(
     if (from.empty() || document.findLayer(into) == nullptr || model::isReferenceLayer(document, into)) {
         return nullptr;
     }
-    constexpr const char* kName = "SCALWARSTWY";
+    constexpr const char* kName = "LAYMRG";
     const auto isMoved = [&](const model::Entity& entity) { return std::ranges::contains(from, entity.layerId); };
     auto change = std::make_unique<CompositeCommand>(kName);
     auto blocks = editBlocks(document, [&](std::vector<model::Entity>& contents) {
@@ -114,7 +114,7 @@ std::unique_ptr<Command> deleteLayers(const model::Document& document, std::vect
     if (layers.empty()) {
         return nullptr;
     }
-    constexpr const char* kName = "USUŃWARSTWĘ";
+    constexpr const char* kName = "LAYDEL";
     const auto isGone = [&](const model::Entity& entity) { return std::ranges::contains(layers, entity.layerId); };
     auto change = std::make_unique<CompositeCommand>(kName);
     std::vector<model::EntityId> ids;

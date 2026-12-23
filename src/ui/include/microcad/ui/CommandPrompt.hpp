@@ -20,7 +20,7 @@ struct CommandPrompt {
         QString key{};
         qsizetype keyAt{-1}; ///< where the key is in the text; -1: nowhere
     };
-    QString command{}; ///< "LINIA", or empty
+    QString command{}; ///< "LINE", or empty
     std::vector<Part> parts{};
 
     [[nodiscard]] static CommandPrompt parse(const QString& message);

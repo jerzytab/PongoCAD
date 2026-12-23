@@ -19,8 +19,8 @@ namespace microcad::tools {
 enum class ToolKind {
     None,
     Line,
-    ConstructionLine, ///< PROSTA
-    Ray,              ///< PÓŁPROSTA
+    ConstructionLine, ///< XLINE
+    Ray,              ///< RAY
     Polyline,
     Rectangle,
     Polygon,
@@ -32,57 +32,57 @@ enum class ToolKind {
     EllipseCenter,  ///< by the centre
     EllipseArc,
     Spline,
-    RevisionCloud,  ///< CHMURKA
+    RevisionCloud,  ///< REVCLOUD
     TextSingle,
     TextMultiline,
-    DefineAttribute, ///< DEFATR: a text that inserts of the block replace
+    DefineAttribute, ///< ATTDEF: a text that inserts of the block replace
     Hatch,
     Gradient,       ///< GRADIENT: a hatch of two colours
-    Boundary,       ///< OBWIEDNIA
+    Boundary,       ///< BOUNDARY
     MakeRegion,       ///< REGION
-    UniteRegions,     ///< SUMA
-    SubtractRegions,  ///< RÓŻNICA
-    IntersectRegions, ///< ILOCZYN
-    InsertBlock,    ///< WSTAW
+    UniteRegions,     ///< UNION
+    SubtractRegions,  ///< SUBTRACT
+    IntersectRegions, ///< INTERSECT
+    InsertBlock,    ///< INSERT
     DrawSign,       ///< a line or an outline that looks like InsertSource
     Opening,        ///< a gate that looks like InsertSource, in a fence
-    Slope,          ///< SKARPA: strokes between two edges; may look like InsertSource
-    PickDirection,  ///< two points for the zero direction of JEDN
+    Slope,          ///< SLOPE: strokes between two edges; may look like InsertSource
+    PickDirection,  ///< two points for the zero direction of UNITS
     PickPoint,      ///< a point for a dialog
     PickObjects,    ///< a selection for a dialog
-    Distance,         ///< ODLEG
-    Area,             ///< POLE
-    MeasureRadius,    ///< ZMIERZPROMIEŃ
-    MeasureAngle,     ///< ZMIERZKĄT
+    Distance,         ///< DIST
+    Area,             ///< AREA
+    MeasureRadius,    ///< MEASURERADIUS
+    MeasureAngle,     ///< MEASUREANGLE
     PointCoordinates, ///< ID
-    List,             ///< LISTA
-    MeasureGeometry,  ///< ZMIERZGEOM: the measuring ones above together
-    DrawOrder,        ///< PORZĄDEKRYS
-    BringToFront,     ///< NAWIERZCH
-    SendToBack,       ///< NASPÓD
-    BringAbove,       ///< NADOBIEKT
-    SendBelow,        ///< PODOBIEKT
-    LayerMakeCurrent, ///< WARSTWABIEŻ
-    LayerOff,         ///< WYŁĄCZWARSTWĘ
-    LayerFreeze,      ///< ZAMROŹWARSTWĘ
-    LayerLock,        ///< ZABLOKUJWARSTWĘ
-    LayerUnlock,      ///< ODBLOKUJWARSTWĘ
-    LayersOn,         ///< WŁĄCZWSZYSTKIE
-    LayersThaw,       ///< ROZMROŹWSZYSTKIE
-    LayerIsolate,     ///< IZOLUJWARSTWĘ
-    LayerUnisolate,   ///< ODIZOLUJWARSTWĘ
-    ToCurrentLayer,   ///< ZMIEŃNAWARSTWĘBIEŻ
-    MatchLayer,       ///< DOPASUJWARSTWĘ
-    MergeLayers,      ///< SCALWARSTWY
-    DeleteLayers,     ///< USUŃWARSTWĘ
-    CopyToLayer,      ///< KOPIUJNAWARSTWĘ
-    LayerIsolateInView, ///< IZOLUJWRZUTNI
-    Divide,           ///< PODZIEL: points at even distances, by their number
-    Measure,          ///< ZMIERZ: the same, by the distance
-    ClipInsert,       ///< PRZYTNIJODNOŚNIK: hides a part of an underlay, a block or a picture
-    ClipImage,        ///< PRZYTNIJOBRAZ: the same for pictures only
-    AlignImage,       ///< DOPASUJOBRAZ: fits a picture to two known points
-    SheetView,      ///< RZUTNIA: a window in a layout that shows the model
+    List,             ///< LIST
+    MeasureGeometry,  ///< MEASUREGEOM: the measuring ones above together
+    DrawOrder,        ///< DRAWORDER
+    BringToFront,     ///< BRINGTOFRONT
+    SendToBack,       ///< SENDTOBACK
+    BringAbove,       ///< BRINGABOVE
+    SendBelow,        ///< SENDUNDER
+    LayerMakeCurrent, ///< LAYMCUR
+    LayerOff,         ///< LAYOFF
+    LayerFreeze,      ///< LAYFRZ
+    LayerLock,        ///< LAYLCK
+    LayerUnlock,      ///< LAYULK
+    LayersOn,         ///< LAYON
+    LayersThaw,       ///< LAYTHW
+    LayerIsolate,     ///< LAYISO
+    LayerUnisolate,   ///< LAYUNISO
+    ToCurrentLayer,   ///< LAYCUR
+    MatchLayer,       ///< LAYMCH
+    MergeLayers,      ///< LAYMRG
+    DeleteLayers,     ///< LAYDEL
+    CopyToLayer,      ///< COPYTOLAYER
+    LayerIsolateInView, ///< LAYVPI
+    Divide,           ///< DIVIDE: points at even distances, by their number
+    Measure,          ///< MEASURE: the same, by the distance
+    ClipInsert,       ///< XCLIP: hides a part of an underlay, a block or a picture
+    ClipImage,        ///< IMAGECLIP: the same for pictures only
+    AlignImage,       ///< FITIMAGE: fits a picture to two known points
+    SheetView,      ///< MVIEW: a window in a layout that shows the model
     Dimension,      ///< kind chosen by the picked object
     DimLinear,
     DimAligned,
@@ -91,8 +91,8 @@ enum class ToolKind {
     DimAngular,
     DimBaseline,
     DimContinue,
-    Leader,         ///< WLODN: an arrow with a note
-    Table,          ///< TABELA: places ToolSettings::table
+    Leader,         ///< MLEADER: an arrow with a note
+    Table,          ///< TABLE: places ToolSettings::table
     Move,
     Copy,
     Rotate,
@@ -118,14 +118,14 @@ enum class ToolKind {
 };
 
 /// Values remembered between tool runs (like AutoCAD's OFFSETDIST).
-/// What IZOLUJWARSTWĘ did, for ODIZOLUJWARSTWĘ.
+/// What LAYISO did, for LAYUNISO.
 struct LayerIsolation {
     std::vector<core::model::LayerId> hidden{};
     core::model::LayerId active{};       ///< while isolated
     core::model::LayerId activeBefore{};
 };
 
-/// A block from outside the drawing, for WSTAW and DrawSign.
+/// A block from outside the drawing, for INSERT and DrawSign.
 struct InsertSource {
     /// One insert, on the layer it belongs to; "0" stands for the current one.
     std::shared_ptr<const core::model::Document> drawing;
@@ -160,17 +160,17 @@ struct ToolSettings {
     Message pickPrompt;                    ///< what PickPoint asks
     std::optional<core::geometry::Vec2> pickedPoint; ///< by PickPoint
     bool objectsPicked{false};             ///< PickObjects was not given up
-    std::string listing;       ///< what LISTA found last
+    std::string listing;       ///< what LIST found last
     PromptChoices choices{};   ///< of the last question
     LayerIsolation layerIsolation{};
     int arrayColumns{4};
     int arrayRows{3};
     int arrayCount{6};        ///< with the original
     double arrayAngle{360.0}; ///< degrees
-    /// What WKLEJ places, taken from the clipboard just before.
+    /// What PASTECLIP places, taken from the clipboard just before.
     std::shared_ptr<const core::model::Document> pasted;
     core::geometry::Vec2 pastedBase{};
-    /// What TABELA places; its size and style are offered the next time.
+    /// What TABLE places; its size and style are offered the next time.
     std::shared_ptr<const core::geometry::Table> table;
 };
 
@@ -208,7 +208,7 @@ public:
     virtual void editText(const core::geometry::Text& text) = 0;
     virtual void clearSelection() = 0;
     [[nodiscard]] virtual ToolSettings& settings() = 0;
-    /// `base` is the point of the objects that WKLEJ puts under the cursor.
+    /// `base` is the point of the objects that PASTECLIP puts under the cursor.
     /// False when the clipboard cannot be written.
     virtual bool copyToClipboard(const core::model::Document& objects, const core::geometry::Vec2& base) = 0;
 
@@ -248,7 +248,7 @@ struct PreviewLabel {
     PreviewField field{PreviewField::None}; ///< either Length and Angle or Width and Height
 };
 
-/// A size shown by ZMIERZGEOM, with everything but its points in pixels.
+/// A size shown by MEASUREGEOM, with everything but its points in pixels.
 struct PreviewMeasure {
     enum class Kind {
         Distance,  ///< a line from `a` to `b`, across the place pointed at

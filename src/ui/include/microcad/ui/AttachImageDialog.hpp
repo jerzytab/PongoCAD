@@ -18,7 +18,7 @@ class QSpinBox;
 
 namespace microcad::ui {
 
-/// DOŁĄCZOBRAZ: how a chosen picture is placed in the drawing.
+/// IMAGEATTACH: how a chosen picture is placed in the drawing.
 class AttachImageDialog final : public QDialog {
     Q_OBJECT
 

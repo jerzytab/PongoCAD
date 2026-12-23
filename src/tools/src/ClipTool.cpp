@@ -1,4 +1,4 @@
-// PRZYTNIJODNOŚNIK, PRZYTNIJOBRAZ: shows only a part of an underlay, of another
+// XCLIP, IMAGECLIP: shows only a part of an underlay, of another
 // block or of a picture.
 
 #include "BuiltinTools.hpp"
@@ -154,8 +154,7 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        const auto is = [&](std::string_view letter, std::string_view word) { return keyword == letter || keyword == word; };
-        if (stage_ == Stage::Polygon && is("C", "COFNIJ")) {
+        if (stage_ == Stage::Polygon && keyword == "U") {
             if (!points_.empty()) {
                 points_.pop_back();
             }
@@ -168,15 +167,15 @@ public:
         }
         const auto clip = object.clip();
         const bool has = clip.isSet();
-        if (is("W", "WIELOBOK")) {
+        if (keyword == "P") {
             ask(host, Stage::Polygon);
-        } else if (is("O", "OBIEKT")) {
+        } else if (keyword == "O") {
             ask(host, Stage::Outline);
-        } else if (has && is("U", "USUŃ")) {
+        } else if (has && keyword == "D") {
             change(host, {}, "Boundary removed, everything is visible.");
-        } else if (has && clip.on && is("N", "NIE")) {
+        } else if (has && clip.on && keyword == "N") {
             change(host, {clip.outline, false}, "Everything is visible. The boundary is kept: the option Yes turns it on again.");
-        } else if (has && !clip.on && is("T", "TAK")) {
+        } else if (has && !clip.on && keyword == "Y") {
             change(host, {clip.outline, true}, "The boundary works again.");
         } else {
             return false;
@@ -214,7 +213,7 @@ private:
     [[nodiscard]] bool takes(const Clipped& object) const { return object && (kind_ == ToolKind::ClipInsert || object.isImage()); }
 
     void say(ToolHost& host, const Message& text) const {
-        host.prompt(msg("{} {}", kind_ == ToolKind::ClipImage ? "PRZYTNIJOBRAZ" : "PRZYTNIJODNOŚNIK", text));
+        host.prompt(msg("{} {}", kind_ == ToolKind::ClipImage ? "IMAGECLIP" : "XCLIP", text));
     }
 
     void take(ToolHost& host, model::EntityId id) {
@@ -246,7 +245,7 @@ private:
             std::get<model::Insert>(after.geometry).clip = std::move(clip);
         }
         host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(
-            std::vector{before}, std::vector{std::move(after)}, "PRZYTNIJODNOŚNIK"
+            std::vector{before}, std::vector{std::move(after)}, "XCLIP"
         ));
         say(host, done);
         markFinished();

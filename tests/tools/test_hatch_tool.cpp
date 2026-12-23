@@ -118,7 +118,7 @@ TEST_CASE("GRADIENT fills areas with two colours", "[tools][hatch][gradient]") {
     host.toolSettings.hatchScale = 1e-6; // has no say here
     auto tool = started(ToolKind::Gradient, host);
     CHECK(tool->kind() == ToolKind::Gradient);
-    CHECK_FALSE(tool->onKeyword(host, "W"));
+    CHECK_FALSE(tool->onKeyword(host, "P"));
     CHECK_FALSE(tool->onKeyword(host, "S"));
     REQUIRE(applyTypedInput(*tool, host, "K", {0, 0}));
     REQUIRE(applyTypedInput(*tool, host, "45", {0, 0}));

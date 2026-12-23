@@ -12,7 +12,7 @@ namespace microcad::ui {
 
 class StyleBar;
 
-/// STYL: edits the text styles. The style shown when the dialog is accepted
+/// STYLE: edits the text styles. The style shown when the dialog is accepted
 /// becomes the current one.
 class TextStyleDialog final : public QDialog {
     Q_OBJECT

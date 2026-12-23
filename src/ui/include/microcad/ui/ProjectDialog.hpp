@@ -19,7 +19,7 @@ namespace microcad::ui {
 
 class ColorCombo;
 
-/// WŁAŚCIWOŚCIRYS: colours of the canvas, the description and facts about the file.
+/// DWGPROPS: colours of the canvas, the description and facts about the file.
 class ProjectDialog final : public QDialog {
     Q_OBJECT
 

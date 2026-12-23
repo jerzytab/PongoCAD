@@ -15,7 +15,7 @@ class QTableWidget;
 
 namespace microcad::ui {
 
-/// TABELA before the place is picked, and TABEDYCJA: the cells in a grid with
+/// TABLE before the place is picked, and TABLEDIT: the cells in a grid with
 /// everything that shapes the table. "\P" in a cell begins a new line.
 class TableDialog final : public QDialog {
     Q_OBJECT

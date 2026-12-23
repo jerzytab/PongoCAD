@@ -135,7 +135,7 @@ TEST_CASE("One column asks only for the distance of rows", "[tools][array]") {
     FakeHost host;
     host.selected = {host.doc.addEntity(geo::LineSegment{{0, 0}, {4, 2}})};
     auto tool = started(host, ToolKind::Array);
-    REQUIRE(tool->onKeyword(host, "P"));
+    REQUIRE(tool->onKeyword(host, "R"));
     REQUIRE(tool->onNumber(host, 1, {}));
     REQUIRE(tool->onNumber(host, 3, {}));
     REQUIRE(tool->onNumber(host, 6, {}));
@@ -147,7 +147,7 @@ TEST_CASE("Polar array", "[tools][array]") {
     FakeHost host;
     host.selected = {host.doc.addEntity(geo::LineSegment{{10, 0}, {12, 0}})};
     auto tool = started(host, ToolKind::Array);
-    REQUIRE(tool->onKeyword(host, "K"));
+    REQUIRE(tool->onKeyword(host, "P"));
     tool->onPoint(host, {0, 0});
 
     SECTION("a full circle") {
@@ -162,7 +162,7 @@ TEST_CASE("Polar array", "[tools][array]") {
     SECTION("part of a circle ends at the angle, clockwise when negative") {
         REQUIRE(tool->onNumber(host, 3, {}));
         REQUIRE(tool->onNumber(host, -90, {}));
-        REQUIRE(tool->onKeyword(host, "T"));
+        REQUIRE(tool->onKeyword(host, "Y"));
         CHECK(geo::areClose(lineAt(host, 2).end, {0, -12}));
     }
     SECTION("items that keep their direction") {
@@ -178,7 +178,7 @@ TEST_CASE("Array refuses wrong and huge counts", "[tools][array]") {
     FakeHost host;
     host.selected = {host.doc.addEntity(geo::LineSegment{{0, 0}, {4, 2}})};
     auto tool = started(host, ToolKind::Array);
-    REQUIRE(tool->onKeyword(host, "P"));
+    REQUIRE(tool->onKeyword(host, "R"));
     REQUIRE(tool->onNumber(host, 2.5, {}));
     CHECK(host.prompts.back().contains("liczbę kolumn"));
     REQUIRE(tool->onNumber(host, 100000, {}));

@@ -73,18 +73,18 @@ TEST_CASE("Layers are merged with everything on them", "[tools][layers]") {
     tool->onPoint(p.host, {0, 0});
     CHECK(p.host.prompts[p.host.prompts.size() - 2].contains("nie można usunąć")); // layer 0
     tool->onPoint(p.host, {200, 0});
-    REQUIRE(tool->onKeyword(p.host, "C"));
+    REQUIRE(tool->onKeyword(p.host, "U"));
     tool->onPoint(p.host, {100, 0});
     tool->finish(p.host);
     tool->onPoint(p.host, {100, 0}); // into itself
-    CHECK_FALSE(tool->onKeyword(p.host, "T"));
+    CHECK_FALSE(tool->onKeyword(p.host, "Y"));
     REQUIRE(tool->onKeyword(p.host, "N"));
     REQUIRE(tool->wantsText());
     tool->onText(p.host, " B ");
     CHECK(p.host.prompts.back().contains("obiektów: 2"));
 
     SECTION("yes") {
-        REQUIRE(tool->onKeyword(p.host, "T"));
+        REQUIRE(tool->onKeyword(p.host, "Y"));
         CHECK(tool->isFinished());
         CHECK(p.counts() == "0:5 B:3");
         CHECK(p.drawn() == 4);
@@ -123,7 +123,7 @@ TEST_CASE("Layers are deleted with everything on them", "[tools][layers]") {
     CHECK(p.host.prompts[1].contains("jest bieżąca"));
     tool->finish(p.host);
     CHECK(p.host.prompts.back().contains("Warstwy „A” zostaną usunięte"));
-    REQUIRE(tool->onKeyword(p.host, "T"));
+    REQUIRE(tool->onKeyword(p.host, "Y"));
     CHECK(p.counts() == "0:5 B:1");
     CHECK(p.drawn() == 2);
     CHECK(p.host.doc.findEntity(p.circles[1]) == nullptr);

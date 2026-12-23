@@ -9,8 +9,8 @@
 
 namespace microcad::core::geometry {
 
-/// A line without an end: both ways from `base` (PROSTA), or only along
-/// `direction` (PÓŁPROSTA).
+/// A line without an end: both ways from `base` (XLINE), or only along
+/// `direction` (RAY).
 struct ConstructionLine {
     Vec2 base{};
     Vec2 direction{1.0, 0.0}; ///< unit

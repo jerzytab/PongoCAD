@@ -168,7 +168,7 @@ private:
 };
 
 /// Replaces the whole layer table (and the active layer) in one undoable step.
-/// Used by the Layer Properties Manager (WARSTWA / LAYER).
+/// Used by the Layer Properties Manager (LAYER).
 class SetLayersCommand final : public Command {
 public:
     SetLayersCommand(
@@ -251,7 +251,7 @@ private:
     std::string description_;
 };
 
-/// How the drawing shows and reads numbers (JEDN).
+/// How the drawing shows and reads numbers (UNITS).
 class SetUnitsCommand final : public Command {
 public:
     explicit SetUnitsCommand(const model::DrawingUnits& units) noexcept;
@@ -265,7 +265,7 @@ private:
     model::DrawingUnits previousUnits_{};
 };
 
-/// WŁAŚCIWOŚCIRYS: replaces the description and the colours of the drawing.
+/// DWGPROPS: replaces the description and the colours of the drawing.
 class SetProjectCommand final : public Command {
 public:
     explicit SetProjectCommand(model::ProjectSettings project) noexcept;
@@ -279,7 +279,7 @@ private:
     model::ProjectSettings previousProject_{};
 };
 
-/// STANWARSTW: replaces the saved states of layers.
+/// LAYERSTATE: replaces the saved states of layers.
 class SetLayerStatesCommand final : public Command {
 public:
     explicit SetLayerStatesCommand(std::vector<model::LayerState> states) noexcept;
@@ -293,7 +293,7 @@ private:
     std::vector<model::LayerState> previousStates_{};
 };
 
-/// PORZĄDEKRYS: gives objects the places found by model::placesAfterMove().
+/// DRAWORDER: gives objects the places found by model::placesAfterMove().
 class SetDrawOrderCommand final : public Command {
 public:
     explicit SetDrawOrderCommand(std::vector<model::DrawPlace> places) noexcept;
@@ -312,7 +312,7 @@ private:
 class SetDimensionStylesCommand final : public Command {
 public:
     explicit SetDimensionStylesCommand(
-        model::DimensionStyles styles, std::string cmdDescription = "STYLWYM", model::StyleRenames renames = {}
+        model::DimensionStyles styles, std::string cmdDescription = "DIMSTYLE", model::StyleRenames renames = {}
     );
 
     [[nodiscard]] std::string_view description() const noexcept override;
@@ -331,7 +331,7 @@ private:
 class SetTextStylesCommand final : public Command {
 public:
     explicit SetTextStylesCommand(
-        model::TextStyles styles, std::string cmdDescription = "STYL", model::StyleRenames renames = {}
+        model::TextStyles styles, std::string cmdDescription = "STYLE", model::StyleRenames renames = {}
     );
 
     [[nodiscard]] std::string_view description() const noexcept override;
@@ -348,7 +348,7 @@ private:
 class SetTableStylesCommand final : public Command {
 public:
     explicit SetTableStylesCommand(
-        model::TableStyles styles, std::string cmdDescription = "STYLTABELI", model::StyleRenames renames = {}
+        model::TableStyles styles, std::string cmdDescription = "TABLESTYLE", model::StyleRenames renames = {}
     );
 
     [[nodiscard]] std::string_view description() const noexcept override;
@@ -362,10 +362,10 @@ private:
     std::string description_;
 };
 
-/// BLOK: adds a block definition or replaces the one with that name.
+/// BLOCK: adds a block definition or replaces the one with that name.
 class DefineBlockCommand final : public Command {
 public:
-    explicit DefineBlockCommand(model::BlockPtr block, std::string cmdDescription = "BLOK");
+    explicit DefineBlockCommand(model::BlockPtr block, std::string cmdDescription = "BLOCK");
 
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;
@@ -381,7 +381,7 @@ private:
 /// need a command of their own (removeLayout).
 class SetLayoutsCommand final : public Command {
 public:
-    explicit SetLayoutsCommand(std::vector<model::Layout> layouts, std::string cmdDescription = "UKŁAD");
+    explicit SetLayoutsCommand(std::vector<model::Layout> layouts, std::string cmdDescription = "LAYOUT");
 
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;

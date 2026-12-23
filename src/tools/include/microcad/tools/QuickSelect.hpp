@@ -1,6 +1,6 @@
 #pragma once
 
-// SZYBWYB (QSELECT): pick objects by type, layer and colour.
+// QSELECT: pick objects by type, layer and colour.
 
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/Entity.hpp>

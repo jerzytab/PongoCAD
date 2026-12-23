@@ -57,7 +57,7 @@ AttachReferenceCommand::AttachReferenceCommand(
 }
 
 std::string_view AttachReferenceCommand::description() const noexcept {
-    return "DOŁĄCZODNOŚNIK";
+    return "XATTACH";
 }
 
 void AttachReferenceCommand::execute(model::Document& document) {
@@ -105,7 +105,7 @@ std::unique_ptr<Command> detachReference(const model::Document& document, std::s
     if (!block || !model::isReference(*block) || blockUse(document, name).inBlocks > 0) {
         return nullptr;
     }
-    auto change = std::make_unique<CompositeCommand>("ODNOŚNIKI");
+    auto change = std::make_unique<CompositeCommand>("EXTERNALREFERENCES");
     std::vector<model::EntityId> inserts;
     for (const auto& entity : document.entities()) {
         const auto* insert = std::get_if<model::Insert>(&entity.geometry);

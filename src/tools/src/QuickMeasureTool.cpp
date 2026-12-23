@@ -1,4 +1,4 @@
-// ZMIERZGEOM Szybki: the sizes of what surrounds the cursor, as AutoCAD shows
+// MEASUREGEOM Szybki: the sizes of what surrounds the cursor, as AutoCAD shows
 // them: how far it is across and up between the nearest lines, how long those
 // lines are and at what angles they meet.
 

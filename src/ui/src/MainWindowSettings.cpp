@@ -1,4 +1,4 @@
-// MainWindow: the tab with the settings (OPCJE) and what they change.
+// MainWindow: the tab with the settings (OPTIONS) and what they change.
 
 #include <microcad/ui/MainWindow.hpp>
 
@@ -20,8 +20,8 @@
 namespace microcad::ui {
 
 void MainWindow::setupSettings() {
-    commandHandlers_.insert_or_assign("OPCJE", [this] { openSettings(); });
-    commandHandlers_.insert_or_assign("ORTO", [this] {
+    commandHandlers_.insert_or_assign("OPTIONS", [this] { openSettings(); });
+    commandHandlers_.insert_or_assign("ORTHO", [this] {
         canvasWidget_->setOrthoEnabled(!canvasWidget_->isOrthoEnabled());
         appendHistory(canvasWidget_->isOrthoEnabled() ? tl("ORTHO Enabled") : tl("ORTHO Off"));
     });

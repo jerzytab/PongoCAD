@@ -1,5 +1,5 @@
-// Commands that move whole layers or objects between them: SCALWARSTWY,
-// USUŃWARSTWĘ, KOPIUJNAWARSTWĘ and IZOLUJWRZUTNI.
+// Commands that move whole layers or objects between them: LAYMRG,
+// LAYDEL, COPYTOLAYER and LAYVPI.
 
 #include "BuiltinTools.hpp"
 
@@ -72,7 +72,7 @@ protected:
         ask(host);
     }
     bool startNaming(ToolHost& host, std::string_view keyword) {
-        if (keyword != "N" && keyword != "NAZWA") {
+        if (keyword != "N") {
             return false;
         }
         naming_ = true;
@@ -84,7 +84,7 @@ private:
     bool naming_{false};
 };
 
-// --- SCALWARSTWY and USUŃWARSTWĘ ------------------------------------------------
+// --- LAYMRG and LAYDEL ------------------------------------------------
 
 class RemoveLayersTool final : public LayerAskingTool {
 public:
@@ -117,16 +117,16 @@ public:
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         if (stage_ == Stage::Confirm) {
-            if (keyword == "T" || keyword == "TAK") {
+            if (keyword == "Y") {
                 apply(host);
-            } else if (keyword == "N" || keyword == "NIE") {
+            } else if (keyword == "N") {
                 giveUp(host);
             } else {
                 return false;
             }
             return true;
         }
-        if (stage_ == Stage::Layers && !layers_.empty() && (keyword == "C" || keyword == "COFAJ")) {
+        if (stage_ == Stage::Layers && !layers_.empty() && keyword == "U") {
             host.prompt(msg("{} Layer “{}” dropped.", name(), nameOf(host.document(), layers_.back())));
             layers_.pop_back();
             ask(host);
@@ -150,7 +150,7 @@ private:
     enum class Stage { Layers, Target, Confirm };
 
     [[nodiscard]] bool isMerge() const noexcept { return kind_ == ToolKind::MergeLayers; }
-    [[nodiscard]] const char* name() const noexcept override { return isMerge() ? "SCALWARSTWY" : "USUŃWARSTWĘ"; }
+    [[nodiscard]] const char* name() const noexcept override { return isMerge() ? "LAYMRG" : "LAYDEL"; }
 
     void ask(ToolHost& host) override {
         const auto& document = host.document();
@@ -230,7 +230,7 @@ private:
     model::LayerId target_{};
 };
 
-// --- KOPIUJNAWARSTWĘ --------------------------------------------------------------
+// --- COPYTOLAYER --------------------------------------------------------------
 
 class CopyToLayerTool final : public LayerAskingTool {
 public:
@@ -284,7 +284,7 @@ public:
 
 private:
     [[nodiscard]] bool hasLayer() const noexcept { return layer_.has_value() || !newName_.empty(); }
-    [[nodiscard]] const char* name() const noexcept override { return "KOPIUJNAWARSTWĘ"; }
+    [[nodiscard]] const char* name() const noexcept override { return "COPYTOLAYER"; }
 
     void ask(ToolHost& host) override {
         host.prompt(
@@ -342,7 +342,7 @@ private:
     std::string newName_{};
 };
 
-// --- IZOLUJWRZUTNI -----------------------------------------------------------------
+// --- LAYVPI -----------------------------------------------------------------
 
 class IsolateInViewTool final : public Tool {
 public:
@@ -381,7 +381,7 @@ public:
         }
         const auto count = after.size();
         if (count > 0) {
-            host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(std::move(before), std::move(after), "IZOLUJWRZUTNI"));
+            host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(std::move(before), std::move(after), "LAYVPI"));
         }
         host.prompt(msg("LAYVPI Layer “{}” frozen in other viewports: {}", nameOf(host.document(), layer), count));
         ask(host);

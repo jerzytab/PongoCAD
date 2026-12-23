@@ -10,7 +10,7 @@ using namespace microcad::test;
 TEST_CASE("CHMURKA draws a rectangle of arcs", "[tools][cloud]") {
     FakeHost host;
     auto tool = started(ToolKind::RevisionCloud, host);
-    CHECK(tool->onKeyword(host, "D"));
+    CHECK(tool->onKeyword(host, "A"));
     CHECK(tool->onNumber(host, 10.0, {}));
     CHECK_FALSE(tool->onNumber(host, 10.0, {}));
     tool->onPoint(host, {0, 0});
@@ -29,13 +29,13 @@ TEST_CASE("CHMURKA draws a rectangle of arcs", "[tools][cloud]") {
 TEST_CASE("CHMURKA goes round a polygon", "[tools][cloud]") {
     FakeHost host;
     auto tool = started(ToolKind::RevisionCloud, host);
-    CHECK(tool->onKeyword(host, "W"));
+    CHECK(tool->onKeyword(host, "P"));
     CHECK(tool->onKeyword(host, "S"));
     tool->onPoint(host, {0, 0});
     tool->onPoint(host, {30, 0});
     tool->onPoint(host, {99, 99});
     CHECK_FALSE(tool->onKeyword(host, "O")); // too late for another shape
-    CHECK(tool->onKeyword(host, "C"));
+    CHECK(tool->onKeyword(host, "U"));
     tool->onPoint(host, {30, 30});
     tool->onPoint(host, {0, 30});
     tool->finish(host);

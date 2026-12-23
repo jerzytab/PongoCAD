@@ -80,7 +80,7 @@ TEST_CASE("WSTAW places a block with the scale and rotation asked for", "[tools]
     CHECK(tool->onKeyword(host, "S"));
     CHECK_FALSE(tool->onNumber(host, 0.0, {}));
     CHECK(tool->onNumber(host, 2.0, {}));
-    CHECK(tool->onKeyword(host, "O"));
+    CHECK(tool->onKeyword(host, "R"));
     CHECK(tool->onNumber(host, 90.0, {}));
     const auto preview = tool->preview(host.doc, {}, {50.0, 50.0});
     REQUIRE(preview.shapes.size() == 1);

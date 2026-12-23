@@ -64,7 +64,7 @@ TEST_CASE("A typed rotation follows the way round only", "[tools][units]") {
 TEST_CASE("A construction line at a typed angle", "[tools][units]") {
     auto host = geodeticHost();
     const auto tool = started(ToolKind::ConstructionLine, host);
-    REQUIRE(tool->onKeyword(host, "K"));
+    REQUIRE(tool->onKeyword(host, "A"));
     CHECK(host.prompts.back().contains("<100.00g>"));
     REQUIRE(typed(*tool, host, "50"));
     tool->onPoint(host, {1, 1});
@@ -126,7 +126,7 @@ TEST_CASE("Text, inserts and arrays read angles as AutoCAD does", "[tools][units
         host.doc.setBlocks({model::makeBlock("Znak", {}, {part})});
         host.toolSettings.insertBlock = "Znak";
         const auto tool = started(ToolKind::InsertBlock, host);
-        REQUIRE(tool->onKeyword(host, "O"));
+        REQUIRE(tool->onKeyword(host, "R"));
         CHECK(tool->numberKind() == NumberKind::Turn);
         REQUIRE(typed(*tool, host, "20"));
         tool->onPoint(host, {0, 0});

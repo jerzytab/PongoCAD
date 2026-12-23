@@ -1,4 +1,4 @@
-// WSTAW (places a block).
+// INSERT (places a block).
 
 #include "BuiltinTools.hpp"
 
@@ -48,11 +48,11 @@ public:
         if (stage_ != Stage::Point) {
             return false;
         }
-        if (!chosen_.insertSource && (keyword == "N" || keyword == "NAZWA")) {
+        if (!chosen_.insertSource && keyword == "N") {
             ask(host, Stage::Name);
-        } else if (keyword == "S" || keyword == "SKALA") {
+        } else if (keyword == "S") {
             ask(host, Stage::Scale);
-        } else if (keyword == "O" || keyword == "OBRÓT") {
+        } else if (keyword == "R") {
             ask(host, Stage::Rotation);
         } else {
             return false;
@@ -166,7 +166,7 @@ private:
             ask(host, Stage::Point); // signs come in numbers; Enter ends
             return;
         }
-        host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(*insert_), "WSTAW"));
+        host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(*insert_), "INSERT"));
         markFinished();
     }
 
@@ -185,7 +185,7 @@ private:
         }
         objects->clearEntities();
         objects->restoreEntity(entity);
-        return std::make_unique<core::commands::PasteCommand>(std::move(objects), geo::Vec2{}, "WSTAW");
+        return std::make_unique<core::commands::PasteCommand>(std::move(objects), geo::Vec2{}, "INSERT");
     }
 
     /// The insert with a value for the attribute asked about; empty: the default.

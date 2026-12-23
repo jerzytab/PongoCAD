@@ -80,7 +80,7 @@ void BlockManagerDialog::fill(const std::string& chosen) {
     blocks_->clear();
     for (const auto& block : document_.blocks()) {
         if (core::model::isReference(*block)) {
-            continue; // those are in ODNOŚNIKI
+            continue; // those are in EXTERNALREFERENCES
         }
         const auto name = QString::fromStdString(block->name);
         auto* item = new QListWidgetItem{QIcon{preview_(block, blocks_->iconSize())}, name, blocks_};

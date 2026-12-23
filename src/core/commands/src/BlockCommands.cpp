@@ -113,7 +113,7 @@ std::vector<std::string> unusedBlocks(const model::Document& document) {
     visit(document.entities());
     std::vector<std::string> names;
     for (const auto& block : document.blocks()) {
-        if (std::ranges::find(used, block) == used.end() && !model::isReference(*block)) { // ODNOŚNIKI removes those
+        if (std::ranges::find(used, block) == used.end() && !model::isReference(*block)) { // EXTERNALREFERENCES removes those
             names.push_back(block->name);
         }
     }
@@ -169,14 +169,14 @@ std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const mode
     if (!document.canDefineBlock(block)) {
         return std::unexpected{text::shown("Block “%1” cannot contain itself or have that many objects.", request.name)};
     }
-    auto change = std::make_unique<CompositeCommand>("BLOK");
+    auto change = std::make_unique<CompositeCommand>("BLOCK");
     change->add(std::make_unique<DefineBlockCommand>(block));
     if (request.afterwards == BlockRequest::Objects::Convert) {
         std::vector<AddEntitiesCommand::NewEntitySpec> insert(1);
         insert.front().geometry = model::Insert{std::move(block), request.base, 1.0, 1.0, {}};
-        change->add(std::make_unique<ReplaceEntitiesCommand>(ids, std::move(insert), "BLOK"));
+        change->add(std::make_unique<ReplaceEntitiesCommand>(ids, std::move(insert), "BLOCK"));
     } else if (request.afterwards == BlockRequest::Objects::Delete) {
-        change->add(std::make_unique<RemoveEntitiesCommand>(ids, "BLOK"));
+        change->add(std::make_unique<RemoveEntitiesCommand>(ids, "BLOCK"));
     }
     return change;
 }

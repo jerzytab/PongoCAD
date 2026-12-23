@@ -17,7 +17,7 @@ class QPushButton;
 
 namespace microcad::ui {
 
-/// What the window of BLOK is filled in with.
+/// What the window of BLOCK is filled in with.
 struct BlockForm {
     core::commands::BlockRequest request;
     bool pickBase{false};    ///< asked for in the drawing after OK

@@ -128,7 +128,7 @@ TEST_CASE("DEFATR ends on Enter without a name", "[tools][attribute]") {
 TEST_CASE("TEKST knows nothing of the attribute option", "[tools][attribute]") {
     FakeHost host;
     auto tool = started(ToolKind::TextSingle, host);
-    CHECK_FALSE(tool->onKeyword(host, "U"));
+    CHECK_FALSE(tool->onKeyword(host, "I"));
 }
 
 TEST_CASE("WSTAW asks for every value and adds the insert after the last", "[tools][attribute]") {

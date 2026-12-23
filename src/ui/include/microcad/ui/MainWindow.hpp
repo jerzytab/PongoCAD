@@ -209,10 +209,10 @@ private:
     void refreshLineControls();
     void applyCurrentLinetype(core::model::LinetypeId linetype);
     void applyCurrentLineweight(core::model::Lineweight weight);
-    /// RODZAJLINII, or SKALARL with the scale ready to type.
+    /// LINETYPE, or LTSCALE with the scale ready to type.
     void openLinetypeDialog(bool editScale);
-    /// JEDN; `draft` has the choices made before a direction was picked.
-    /// The findings of LISTA in a window of their own: the command line is short.
+    /// UNITS; `draft` has the choices made before a direction was picked.
+    /// The findings of LIST in a window of their own: the command line is short.
     void showListing(const QString& text);
     void openProjectDialog();
     void openUnitsDialog(const std::optional<core::model::DrawingUnits>& draft = std::nullopt);
@@ -257,7 +257,7 @@ private:
     void editSelectedBlock();
     /// Opens the contents of a block in place of the drawing.
     void editBlock(std::string name);
-    /// BLOK. A draft brings the dialog back after picking in the drawing.
+    /// BLOCK. A draft brings the dialog back after picking in the drawing.
     void openMakeBlockDialog(const std::optional<BlockForm>& draft = std::nullopt);
     /// Asks in the drawing for what the form leaves to it, then makes the block.
     void makeBlock(BlockForm form);
@@ -314,7 +314,7 @@ private:
     void openLayerStates();
     void openQuickSelect();
     void togglePropertiesPanel();
-    /// Shows the current selection in WŁAŚCIWOŚCI on the next event-loop turn
+    /// Shows the current selection in PROPERTIES on the next event-loop turn
     /// (one rebuild for a burst of changes; never inside an editor callback).
     void refreshPropertiesPanel();
 
@@ -483,9 +483,9 @@ private:
     QString lastCommand_{QStringLiteral("HELP")};
     QStringList recentCommands_{
         QStringLiteral("HELP"),
-        QStringLiteral("LINIA"),
-        QStringLiteral("OKRĄG"),
-        QStringLiteral("PLINIA"),
+        QStringLiteral("LINE"),
+        QStringLiteral("CIRCLE"),
+        QStringLiteral("PLINE"),
         QStringLiteral("ZOOM")
     };
 

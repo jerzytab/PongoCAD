@@ -10,7 +10,7 @@ class QComboBox;
 
 namespace microcad::ui {
 
-/// SZYBKIWYBÓR (QSELECT): type, layer and colour filters for a new selection.
+/// QSELECT: type, layer and colour filters for a new selection.
 class QuickSelectDialog final : public QDialog {
     Q_OBJECT
 

@@ -27,11 +27,11 @@ void MainWindow::registerLayoutCommands() {
     const auto on = [this](std::string_view name, std::function<void()> handler) {
         commandHandlers_.insert_or_assign(std::string{name}, std::move(handler));
     };
-    on("NOWYUKŁAD", [this] { addLayout(); });
-    on("USTAWIENIASTRONY", [this] { openPageSetup(); });
-    on("DRUKUJ", [this] { plot(false); });
-    on("PODGLĄD", [this] { plot(false); }); // the dialog is the preview
-    on("EKSPORTPDF", [this] { plot(true); });
+    on("LAYOUT", [this] { addLayout(); });
+    on("PAGESETUP", [this] { openPageSetup(); });
+    on("PRINT", [this] { plot(false); });
+    on("PREVIEW", [this] { plot(false); }); // the dialog is the preview
+    on("EXPORTPDF", [this] { plot(true); });
 }
 
 const core::model::Layout* MainWindow::currentLayout() const {
@@ -88,7 +88,7 @@ void MainWindow::refreshLayoutTabs() {
 
     const bool onSheet = current > 0;
     if (statusModelOrPaperBtn_ != nullptr) {
-        statusModelOrPaperBtn_->setText(onSheet ? QStringLiteral("PAPIER") : QStringLiteral("MODEL"));
+        statusModelOrPaperBtn_->setText(onSheet ? tl("PAPER") : QStringLiteral("MODEL"));
     }
     if (statusGridGroup_ != nullptr) {
         statusGridGroup_->setVisible(!onSheet && sbShowGrid_);

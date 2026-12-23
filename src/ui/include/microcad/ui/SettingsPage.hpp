@@ -18,7 +18,7 @@ namespace microcad::ui {
 
 class ColorCombo;
 
-/// OPCJE: the settings of the program in a tab. Every change works at once.
+/// OPTIONS: the settings of the program in a tab. Every change works at once.
 class SettingsPage final : public QWidget {
     Q_OBJECT
 

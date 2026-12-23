@@ -34,7 +34,7 @@ public:
     PasteCommand(
         std::shared_ptr<const model::Document> objects,
         const geometry::Vec2& offset,
-        std::string cmdDescription = "WKLEJ"
+        std::string cmdDescription = "PASTECLIP"
     );
 
     [[nodiscard]] std::string_view description() const noexcept override;

@@ -1,4 +1,4 @@
-// WLODN: an arrow, any number of bends, then the lines of its text.
+// MLEADER: an arrow, any number of bends, then the lines of its text.
 
 #include "BuiltinTools.hpp"
 
@@ -38,7 +38,7 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (typing_ || points_.empty() || (keyword != "C" && keyword != "COFNIJ")) {
+        if (typing_ || points_.empty() || keyword != "U") {
             return false;
         }
         points_.pop_back();
@@ -116,7 +116,7 @@ private:
     }
 
     void complete(ToolHost& host) {
-        host.execute(std::make_unique<core::commands::AddEntityCommand>(leader(host.document()), "WLODN"));
+        host.execute(std::make_unique<core::commands::AddEntityCommand>(leader(host.document()), "MLEADER"));
         markFinished();
     }
 

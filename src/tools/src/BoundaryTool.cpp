@@ -1,4 +1,4 @@
-// OBWIEDNIA: draws the outline of a closed area found around a picked point.
+// BOUNDARY: draws the outline of a closed area found around a picked point.
 
 #include "BuiltinTools.hpp"
 
@@ -35,9 +35,9 @@ public:
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         auto& settings = host.settings();
-        if (keyword == "T" || keyword == "TYP") {
+        if (keyword == "T") {
             settings.boundaryAsRegion = !settings.boundaryAsRegion;
-        } else if (keyword == "W" || keyword == "WYSPY") {
+        } else if (keyword == "I") {
             settings.boundaryIslands = !settings.boundaryIslands;
         } else {
             return false;
@@ -60,7 +60,7 @@ public:
                 specs.push_back({.geometry = shape});
             }
             const auto count = specs.size();
-            host.execute(std::make_unique<core::commands::AddEntitiesCommand>(std::move(specs), "OBWIEDNIA"));
+            host.execute(std::make_unique<core::commands::AddEntitiesCommand>(std::move(specs), "BOUNDARY"));
             host.prompt(asRegion_ ? Message{"BOUNDARY Region created."}
                                   : msg("BOUNDARY Polylines created: {}", count));
         }

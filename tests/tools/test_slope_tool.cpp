@@ -53,14 +53,14 @@ TEST_CASE("SKARPA draws the edges it is asked to", "[tools][slope]") {
     auto tool = makeTool(ToolKind::Slope);
     tool->start(host);
     tool->onPoint(host, {20, 0});
-    REQUIRE(tool->onKeyword(host, "R"));
+    REQUIRE(tool->onKeyword(host, "D"));
     CHECK(tool->acquiresPoints());
     for (const auto& p : std::to_array<geo::Vec2>({{-30, -30}, {30, -30}, {30, 30}})) {
         tool->onPoint(host, p);
     }
     CHECK_FALSE(tool->preview(host.doc, {}, {-30, 30}).shapes.empty());
     tool->onPoint(host, {-30, 30});
-    REQUIRE(tool->onKeyword(host, "Z"));
+    REQUIRE(tool->onKeyword(host, "C"));
     REQUIRE(host.doc.entityCount() == 3); // with the foot
     CHECK(host.doc.findEntity(circle) != nullptr);
     CHECK(std::get<geo::Polyline>(host.doc.entities()[1].geometry).closed);
@@ -80,7 +80,7 @@ TEST_CASE("Edges without room between them can be shown again", "[tools][slope]"
     tool->onPoint(host, {0, 20}); // a point is no edge
     CHECK(host.prompts.back().contains("górną"));
     tool->onPoint(host, {40, 0});
-    REQUIRE(tool->onKeyword(host, "R"));
+    REQUIRE(tool->onKeyword(host, "D"));
     tool->onPoint(host, {0, 0});
     tool->finish(host); // one point is no edge
     CHECK_FALSE(tool->isFinished());

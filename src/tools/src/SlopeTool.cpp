@@ -1,4 +1,4 @@
-// SKARPA: strokes between the top and the foot of a slope. A dike or a
+// SLOPE: strokes between the top and the foot of a slope. A dike or a
 // causeway is two slopes, one on each side.
 
 #include "BuiltinTools.hpp"
@@ -75,12 +75,12 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (draws_ && points_.size() > 2 && (keyword == "Z" || keyword == "ZAMKNIJ")) {
+        if (draws_ && points_.size() > 2 && keyword == "C") {
             takeDrawn(host, true);
-        } else if (!draws_ && (keyword == "R" || keyword == "RYSUJ")) {
+        } else if (!draws_ && keyword == "D") {
             draws_ = true;
             ask(host);
-        } else if (draws_ && points_.empty() && (keyword == "O" || keyword == "OBIEKT")) {
+        } else if (draws_ && points_.empty() && keyword == "O") {
             draws_ = false;
             ask(host);
         } else {
@@ -150,7 +150,7 @@ private:
             return;
         }
         host.execute(std::make_unique<core::commands::PasteCommand>(
-            std::make_shared<const model::Document>(std::move(*objects)), geo::Vec2{}, "SKARPA"
+            std::make_shared<const model::Document>(std::move(*objects)), geo::Vec2{}, "SLOPE"
         ));
         top_.reset(); // the other side of a dike, or the next slope
         ask(host);
@@ -172,7 +172,7 @@ private:
         }
     }
 
-    Message name_{"SKARPA"};
+    Message name_{"SLOPE"};
     std::optional<InsertSource> source_;
     std::optional<SlopeSide> top_;
     model::EntityId topId_{};

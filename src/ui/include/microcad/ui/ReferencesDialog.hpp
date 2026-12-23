@@ -20,7 +20,7 @@ class QTreeWidget;
 
 namespace microcad::ui {
 
-/// ODNOŚNIKI: the drawings and pictures attached to this one. Changes are made at once,
+/// EXTERNALREFERENCES: the drawings and pictures attached to this one. Changes are made at once,
 /// each as one undo step.
 class ReferencesDialog final : public QDialog {
     Q_OBJECT

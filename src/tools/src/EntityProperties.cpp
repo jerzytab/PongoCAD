@@ -1337,11 +1337,11 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
         return nullptr;
     }
     return std::make_unique<core::commands::ModifyEntitiesCommand>(
-        std::move(before), std::move(changed), "WŁAŚCIWOŚCI"
+        std::move(before), std::move(changed), "PROPERTIES"
     );
 }
 
-// --- SZYBWYB ----------------------------------------------------------------
+// --- QSELECT ----------------------------------------------------------------
 
 std::vector<model::EntityId> quickSelect(
     const model::Document& document,

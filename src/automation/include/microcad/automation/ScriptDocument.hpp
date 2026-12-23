@@ -51,7 +51,7 @@ private:
     [[nodiscard]] Answer measure(const QJsonObject& params) const;
     [[nodiscard]] Answer layers() const;
     [[nodiscard]] Answer blocks() const;
-    /// The objects go into the block, as with BLOK, but none is inserted.
+    /// The objects go into the block, as with BLOCK, but none is inserted.
     [[nodiscard]] Answer defineBlock(const QJsonObject& params);
     [[nodiscard]] Answer linetypes() const;
     [[nodiscard]] Answer defineLinetype(const QJsonObject& params);

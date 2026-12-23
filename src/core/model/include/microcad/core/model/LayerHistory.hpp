@@ -13,7 +13,7 @@ struct LayerTable {
     LayerId active{};
 };
 
-/// Earlier states of the layers, for WARSTWAPOPRZ: goes back in the layers
+/// Earlier states of the layers, for LAYERP: goes back in the layers
 /// without touching what was drawn since.
 class LayerHistory {
 public:

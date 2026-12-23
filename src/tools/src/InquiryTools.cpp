@@ -1,4 +1,4 @@
-// ODLEG, POLE, ZMIERZPROMIEŃ, ZMIERZKĄT, ID and LISTA: they tell about the
+// DIST, AREA, MEASURERADIUS, MEASUREANGLE, ID and LIST: they tell about the
 // drawing and change nothing in it.
 
 #include "BuiltinTools.hpp"
@@ -29,7 +29,7 @@ std::string direction(const model::Document& document, const geo::Vec2& from, co
     return model::formatDirection(document.units(), (to - from).angle().radians());
 }
 
-/// ODLEG: between two points, or along many.
+/// DIST: between two points, or along many.
 class DistanceTool final : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Distance; }
@@ -56,10 +56,10 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (!many_ && points_.size() == 1 && (keyword == "W" || keyword == "WIELE")) {
+        if (!many_ && points_.size() == 1 && keyword == "M") {
             many_ = true;
             askNext(host);
-        } else if (many_ && points_.size() > 1 && (keyword == "C" || keyword == "COFAJ")) {
+        } else if (many_ && points_.size() > 1 && keyword == "U") {
             points_.pop_back();
             askNext(host);
         } else {
@@ -117,7 +117,7 @@ private:
     bool many_{false};
 };
 
-/// POLE: of an area given by its corners, by an object or by a point in it;
+/// AREA: of an area given by its corners, by an object or by a point in it;
 /// several can be added up and taken away.
 class AreaTool final : public Tool {
 public:
@@ -127,22 +127,19 @@ public:
     void start(ToolHost& host) override { ask(host); }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        const auto is = [&](std::string_view shortForm, std::string_view longForm) {
-            return keyword == shortForm || keyword == longForm;
-        };
-        if (is("C", "COFAJ") && !points_.empty()) {
+        if (keyword == "U" && !points_.empty()) {
             points_.pop_back();
         } else if (!points_.empty()) {
             return false;
-        } else if (is("N", "NAROŻNIKI")) {
+        } else if (keyword == "C") {
             by_ = By::Corners;
-        } else if (is("O", "OBIEKT")) {
+        } else if (keyword == "O") {
             by_ = By::Object;
-        } else if (is("W", "WNĘTRZE")) {
+        } else if (keyword == "I") {
             by_ = By::Inside;
-        } else if (is("D", "DODAJ")) {
+        } else if (keyword == "A") {
             sign_ = 1.0;
-        } else if (is("OD", "ODEJMIJ")) {
+        } else if (keyword == "S") {
             sign_ = -1.0;
         } else {
             return false;
@@ -261,7 +258,7 @@ private:
     double total_{0.0};
 };
 
-/// ZMIERZPROMIEŃ
+/// MEASURERADIUS
 class RadiusTool final : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::MeasureRadius; }
@@ -289,7 +286,7 @@ public:
     }
 };
 
-/// ZMIERZKĄT: of an arc, between two lines, or at a vertex.
+/// MEASUREANGLE: of an arc, between two lines, or at a vertex.
 class AngleTool final : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::MeasureAngle; }
@@ -434,7 +431,7 @@ public:
     }
 };
 
-/// LISTA: all that is known about the selected objects.
+/// LIST: all that is known about the selected objects.
 class ListTool final : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::List; }

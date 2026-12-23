@@ -12,7 +12,7 @@ class QListWidget;
 
 namespace microcad::ui {
 
-/// SPACERWARSTW (LAYWALK): the drawing shows only the layers selected in the list.
+/// LAYWALK: the drawing shows only the layers selected in the list.
 class LayerWalkDialog final : public QDialog {
     Q_OBJECT
 
