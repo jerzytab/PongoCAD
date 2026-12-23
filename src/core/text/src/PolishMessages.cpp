@@ -253,6 +253,8 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"%1: invalid parameter of a block", "%1: nieprawidłowy parametr bloku"},
     {"Block “%1” has no parameter “%2”", "Blok „%1” nie ma parametru „%2”"},
     {"The list “%1” has no row “%2”", "Lista „%1” nie ma wiersza „%2”"},
+    {"%1: invalid look of a block", "%1: nieprawidłowy wygląd bloku"},
+    {"Block “%1” has no look “%2”", "Blok „%1” nie ma wyglądu „%2”"},
 });
 
 } // namespace

@@ -46,6 +46,10 @@ void MainWindow::registerBlockCommands() {
     on("BACTION", [this] { canvasWidget_->startDrawTool(tools::ToolKind::BlockStretch); });
     on("BLOCKPARAMETERS", [this] { editBlockParameters(); });
     on("BLOOKUPTABLE", [this] { editBlockChoice(); });
+    on("BVSTATE", [this] { editBlockLooks(); });
+    on("BVSHOW", [this] { showSelectedInLook(true); });
+    on("BVHIDE", [this] { showSelectedInLook(false); });
+    on("BVMODE", [this] { toggleOtherLooks(); });
     on("BCLOSE", [this] {
         if (!blockEdit_) {
             appendHistory(tl("BCLOSE No block is being edited."));
@@ -66,6 +70,7 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     row->setContentsMargins(12, 5, 8, 5);
     blockEditLabel_ = new QLabel{blockEditBar_};
     blockEditLabel_->setTextFormat(Qt::PlainText);
+    blockEditLabel_->setToolTip(tl("The base point is at 0,0."));
     row->addWidget(blockEditLabel_, 1);
     const auto command = [&](const QString& text, const QString& hint, const char* name) {
         auto* button = new QPushButton{text, blockEditBar_};
@@ -102,6 +107,7 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     action(tl("Array"), tl("Adds copies when the length grows, e.g. balusters"), "addArray", tools::ToolKind::BlockArray);
     command(tl("Parameters..."), tl("Names, limits, steps and sizes of the parameters"), "BLOCKPARAMETERS");
     command(tl("List of Sizes..."), tl("Ready sets of lengths to choose from, e.g. 90 × 200"), "BLOOKUPTABLE");
+    addBlockLookControls(*row);
     row->addSpacing(16);
     auto* save = new QPushButton{tl("Save and Close"), blockEditBar_};
     save->setObjectName(QStringLiteral("saveBlockEdit"));
@@ -170,9 +176,10 @@ void MainWindow::showBlockEditBar() {
     blockEditBar_->setVisible(blockEdit_.has_value());
     if (blockEdit_) {
         blockEditLabel_->setText(
-            tl("You are editing block “%1”. The base point is at 0,0.").arg(QString::fromStdString(blockEdit_->name))
+            tl("You are editing block “%1”.").arg(QString::fromStdString(blockEdit_->name))
         );
     }
+    refreshBlockLooks();
 }
 
 void MainWindow::openMakeBlockDialog(const std::optional<BlockForm>& draft) {

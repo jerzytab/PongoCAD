@@ -1490,7 +1490,12 @@ private:
         it->used = true;
         std::vector<model::Entity> entities;
         std::vector<std::uint64_t> handles;
+        const auto dynamic = raw_.dynamics.blocks.find(it->name);
+        const auto* looks = dynamic != raw_.dynamics.blocks.end() && !dynamic->second.behavior.looks.empty() ? &dynamic->second : nullptr;
         for (auto& pending : it->entities) {
+            if (looks == nullptr && raw_.dynamics.hidden.contains(pending.handle)) {
+                continue;
+            }
             showOwnValues(doc, pending, depth + 1);
             if (auto* insert = std::get_if<model::Insert>(&pending.geometry);
                 insert != nullptr && !(defineBlock(doc, insert->blockName(), depth + 1) && resolveInsert(doc, *insert))) {
@@ -1502,10 +1507,13 @@ private:
                 linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale, {}
             });
             entities.back().ordered = pending.ordered;
+            if (looks != nullptr) {
+                entities.back().hiddenIn = looks->hiddenIn(pending.handle);
+            }
             handles.push_back(pending.handle);
         }
         auto traits = traitsOf(it->name);
-        if (const auto dynamic = raw_.dynamics.blocks.find(it->name); dynamic != raw_.dynamics.blocks.end()) {
+        if (dynamic != raw_.dynamics.blocks.end()) {
             traits.behavior = withFrames(dynamic->second, entities, handles).value_or(model::BlockBehavior{});
         }
         return doc.defineBlock(model::makeBlock(it->name, it->base, std::move(entities), std::move(traits)));
@@ -1525,7 +1533,9 @@ private:
         if (!values || block->traits.behavior.empty() || copy == blocks_.end() || copy->used) {
             return;
         }
-        const auto made = model::withValues(block, *values);
+        const auto& known = block->traits.behavior.looks.all;
+        const auto look = std::ranges::find(known, own->second.look, &model::BlockLooks::Look::name);
+        const auto made = model::withLook(model::withValues(block, *values), look != known.end() ? static_cast<std::size_t>(look - known.begin()) : 0);
         const auto boxOf = [](const auto& entities) {
             geo::BoundingBox box;
             for (const auto& e : entities) {
@@ -1539,8 +1549,12 @@ private:
             }
             return box;
         };
-        const auto here = boxOf(made->entities);
-        const auto there = boxOf(copy->entities);
+        auto seen = made->entities;
+        std::erase_if(seen, [&](const model::Entity& e) { return made->hides(e); });
+        const auto here = boxOf(seen);
+        auto shown = copy->entities;
+        std::erase_if(shown, [&](const PendingEntity& e) { return raw_.dynamics.hidden.contains(e.handle); });
+        const auto there = boxOf(shown);
         const double slack = 1e-4 * std::max({1.0, there.width(), there.height()});
         if (here.isValid() == there.isValid()
             && (!here.isValid() || (here.min.distanceTo(there.min) < slack && here.max.distanceTo(there.max) < slack))) {
@@ -2457,6 +2471,8 @@ public:
 
     /// Scale of every entity written, in file order.
     [[nodiscard]] const std::vector<double>& linetypeScales() const noexcept { return linetypeScales_; }
+    /// The same for the looks that leave the entity out.
+    [[nodiscard]] const std::vector<std::uint32_t>& hiddenIn() const noexcept { return hiddenIn_; }
     /// The same for the numbers of annotative objects.
     [[nodiscard]] const std::vector<std::optional<std::size_t>>& annotated() const noexcept { return annotated_; }
     [[nodiscard]] const std::vector<WrittenAnnotation>& annotations() const noexcept { return annotations_; }
@@ -2777,6 +2793,7 @@ private:
         }
         out.lWeight = DRW_LW_Conv::dxfInt2lineWidth(entity.lineweight.hundredths);
         linetypeScales_.push_back(entity.linetypeScale);
+        hiddenIn_.push_back(entity.space.isModel() ? entity.hiddenIn : 0U);
         annotated_.emplace_back();
     }
 
@@ -3143,6 +3160,7 @@ private:
         out.lineType = "BYBLOCK";
         out.lWeight = DRW_LW_Conv::widthByBlock;
         linetypeScales_.push_back(1.0);
+        hiddenIn_.push_back(0);
         annotated_.emplace_back();
     }
 
@@ -3291,6 +3309,7 @@ private:
     std::vector<WrittenAnnotation> annotations_;
     std::vector<const geo::Hatch*> hatches_;
     std::vector<Marks> marks_;
+    std::vector<std::uint32_t> hiddenIn_;
     std::vector<const geo::Region*> regions_;
     std::vector<const geo::Spline*> splines_;
     std::vector<const geo::Leader*> leaders_;
@@ -3524,6 +3543,7 @@ void completeFile(
     const std::filesystem::path& path,
     const model::Document& document,
     const std::vector<double>& scales,
+    const std::vector<std::uint32_t>& hiddenIn,
     const std::vector<std::optional<std::size_t>>& annotated,
     const std::vector<WrittenAnnotation>& annotations,
     const std::vector<const geo::Hatch*>& hatches,
@@ -3855,6 +3875,9 @@ void completeFile(
         // Group 6, the linetype, appears once in every entity.
         if (inEntities && code == "6" && next < scales.size()) {
             const double scale = scales[next];
+            if (hiddenIn[next] != 0) {
+                out += std::format("{}\n{}\n", kLooksGroup, hiddenIn[next]); // until withDynamicBlocks()
+            }
             if (annotated[next]) {
                 out += annotationMark(*annotated[next]);
             }
@@ -3885,6 +3908,7 @@ public:
         const ScratchFile scratch;
         const auto entities = model::copiesInDrawOrder(document);
         std::vector<double> linetypeScales;
+        std::vector<std::uint32_t> hiddenIn;
         std::vector<std::optional<std::size_t>> annotated;
         std::vector<WrittenAnnotation> annotations;
         std::vector<const geo::Hatch*> hatches;
@@ -3903,6 +3927,7 @@ public:
                 return fail(std::string{shown("The DXF file cannot be saved")});
             }
             linetypeScales = emitter.linetypeScales();
+            hiddenIn = emitter.hiddenIn();
             annotated = emitter.annotated();
             annotations = emitter.annotations();
             hatches = emitter.hatches();
@@ -3919,7 +3944,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail(std::string{shown("A temporary DXF file cannot be created")});
         }
-        completeFile(scratch.path(), document, linetypeScales, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, views, copies);
+        completeFile(scratch.path(), document, linetypeScales, hiddenIn, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, views, copies);
         // Next to the old file, then in its place: it stays whole if this fails.
         // (copy_file() of the runtime that comes with Qt cannot overwrite.)
         auto fresh = filePath;

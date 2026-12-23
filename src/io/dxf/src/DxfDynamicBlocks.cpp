@@ -35,6 +35,7 @@ struct Shape {
     std::string handle;
     std::vector<geo::Vec2> points;
     bool exact{false}; ///< surely those AutoCAD numbers
+    std::uint32_t hiddenIn{0}; ///< see kLooksGroup
 };
 
 std::vector<geo::Vec2> pointsOf(const std::vector<Group>& record, std::string_view code) {
@@ -48,7 +49,7 @@ std::vector<geo::Vec2> pointsOf(const std::vector<Group>& record, std::string_vi
 }
 
 Shape shapeOf(const std::vector<Group>& record) {
-    Shape out{std::string{first(record, "5")}, pointsOf(record, "10"), false};
+    Shape out{std::string{first(record, "5")}, pointsOf(record, "10")};
     if (isRecord(record, "LINE")) {
         std::ranges::copy(pointsOf(record, "11"), std::back_inserter(out.points));
         out.exact = true;
@@ -88,8 +89,10 @@ public:
             current_ = nullptr;
         } else if (inBlocks_ && current_ != nullptr && !isPartOfAnother(record)) {
             current_->push_back(shapeOf(record));
+            current_->back().hiddenIn = static_cast<std::uint32_t>(std::strtoul(std::string{first(record, "60")}.c_str(), nullptr, 10));
         }
     }
+    [[nodiscard]] const auto& all() const noexcept { return blocks_; }
     [[nodiscard]] const std::vector<Shape>& of(std::string_view block) const {
         static const std::vector<Shape> kNone;
         const auto it = blocks_.find(block);
@@ -135,6 +138,7 @@ std::vector<geo::Vec2> pointsOf(const Kept& record, std::string_view x) {
 struct ReadGraph {
     RawDynamicBlocks::Definition definition;
     std::vector<std::string> nodes; ///< the numbers of the parameters
+    std::string looks;              ///< the number of the one with the looks
 };
 
 /// How many frames of an action a file has, and whether MicroCAD does the same.
@@ -142,12 +146,15 @@ struct GraphReader {
     std::vector<const Kept*> nodes;
     const std::vector<Shape>& shapes;
     ReadGraph out{};
+    bool failed{false};
+    std::string visibilityNode{}; ///< the number of the parameter with the looks
+    std::vector<std::set<std::uint64_t>> active{}; ///< handles of what works in every look
 
     [[nodiscard]] static std::string_view kindOf(const Kept& node) { return node.front().second; }
 
     bool read() {
         for (const auto* node : nodes) {
-            if (kindOf(*node).ends_with("PARAMETER") && kindOf(*node) != "BLOCKLOOKUPPARAMETER" && !parameter(*node)) {
+            if (kindOf(*node).ends_with("PARAMETER") && kindOf(*node) != "BLOCKLOOKUPPARAMETER" && !own(*node) && !parameter(*node)) {
                 return false;
             }
         }
@@ -156,15 +163,68 @@ struct GraphReader {
             if (kind == "BLOCKLOOKUPACTION" ? !choice(*node) : kind.ends_with("ACTION") && !action(*node)) {
                 return false;
             }
-            static constexpr std::array<std::string_view, 7> kPassive{
+            static constexpr std::array<std::string_view, 10> kPassive{
                 "BLOCKLINEARGRIP", "BLOCKROTATIONGRIP", "BLOCKFLIPGRIP", "BLOCKXYGRIP", "BLOCKLOOKUPGRIP", "BLOCKGRIPLOCATIONCOMPONENT",
-                "BLOCKLOOKUPPARAMETER"
+                "BLOCKLOOKUPPARAMETER", "BLOCKVISIBILITYPARAMETER", "BLOCKVISIBILITYGRIP", "BLOCKBASEPOINTPARAMETER"
             };
             if (!kind.ends_with("ACTION") && !std::ranges::contains(out.nodes, firstOf(*node, "90")) && !std::ranges::contains(kPassive, kind)) {
                 return false;
             }
         }
-        return !out.definition.behavior.empty();
+        return !failed && looksHoldEverywhere() && !out.definition.behavior.empty();
+    }
+
+    /// Reads the looks, or a base point that changes nothing.
+    bool own(const Kept& node) {
+        const bool looks = kindOf(node) == "BLOCKVISIBILITYPARAMETER";
+        if (!looks && kindOf(node) != "BLOCKBASEPOINTPARAMETER") {
+            return false;
+        }
+        const auto at = pointsOf(partOf(node, "AcDbBlock1PtParameter"), "1010");
+        if (at.empty() || (looks ? !visibility(partOf(node, "AcDbBlockVisibilityParameter"), at[0]) : at[0].length() > geo::kDefaultEps)) {
+            failed = true;
+        } else if (looks) {
+            visibilityNode = firstOf(node, "90");
+        }
+        return true;
+    }
+
+    bool visibility(const Kept& part, const geo::Vec2& position) {
+        auto& looks = out.definition.behavior.looks;
+        if (!looks.empty()) {
+            return false;
+        }
+        looks.name = firstOf(part, "301");
+        looks.position = position;
+        for (const auto& [code, value] : part) {
+            if (code == "331") {
+                out.definition.sorted.insert(handleOf(value));
+            } else if (code == "303") {
+                const auto bit = looks.freeBit();
+                if (bit == 0 || value.empty() || std::ranges::contains(looks.all, value, &model::BlockLooks::Look::name)) {
+                    return false;
+                }
+                looks.all.push_back({value, bit});
+                out.definition.seen.emplace_back();
+                active.emplace_back();
+            } else if (code == "332" && !looks.empty()) {
+                out.definition.seen.back().insert(handleOf(value));
+            } else if (code == "333" && !looks.empty()) {
+                active.back().insert(handleOf(value));
+            }
+        }
+        return !looks.empty() && !looks.name.empty();
+    }
+
+    /// AutoCAD can turn parameters and actions off in some looks. Here they
+    /// work in all of them.
+    [[nodiscard]] bool looksHoldEverywhere() const {
+        return std::ranges::all_of(nodes, [&](const Kept* node) {
+            const auto kind = kindOf(*node);
+            const bool works = kind.ends_with("ACTION")
+                || (kind.ends_with("PARAMETER") && kind != "BLOCKVISIBILITYPARAMETER" && kind != "BLOCKBASEPOINTPARAMETER");
+            return !works || std::ranges::all_of(active, [&](const auto& on) { return on.contains(handleOf(firstOf(*node, "5"))); });
+        });
     }
 
     bool parameter(const Kept& node) {
@@ -483,8 +543,17 @@ RawDynamicBlocks dynamicBlocksIn(const std::string& dxf) {
         }
         GraphReader reader{nodes, shapes.of(name)};
         if (whole && reader.read()) {
+            reader.out.looks = reader.visibilityNode;
             out.blocks.emplace(name, reader.out.definition);
             graphs.emplace(handles.first, std::pair{name, std::move(reader.out)});
+        }
+    }
+
+    for (const auto& [name, objectsOfIt] : shapes.all()) {
+        for (const auto& shape : objectsOfIt) {
+            if (shape.hiddenIn != 0) {
+                out.hidden.insert(handleOf(shape.handle));
+            }
         }
     }
 
@@ -521,11 +590,24 @@ RawDynamicBlocks dynamicBlocksIn(const std::string& dxf) {
                 shown[i].flipped = last != state->rend() && last->second == "1";
             }
         }
-        out.inserts.emplace(insert.handle, RawDynamicBlocks::Own{name, std::move(shown)});
+        const auto* look = !read.looks.empty() ? object(entry(values, read.looks)) : nullptr;
+        out.inserts.emplace(
+            insert.handle, RawDynamicBlocks::Own{name, std::move(shown), look != nullptr ? std::string{firstOf(*look, "1")} : std::string{}}
+        );
         out.copies.insert(insert.name);
     }
     for (const auto& name : others) {
         out.copies.erase(name);
+    }
+    return out;
+}
+
+std::uint32_t RawDynamicBlocks::Definition::hiddenIn(std::uint64_t handle) const {
+    std::uint32_t out = 0;
+    if (sorted.contains(handle)) {
+        for (std::size_t i = 0; i < seen.size(); ++i) {
+            out |= seen[i].contains(handle) ? 0U : behavior.looks.all[i].bit;
+        }
     }
     return out;
 }
@@ -589,7 +671,7 @@ std::optional<model::Document> withChangedCopies(const model::Document& document
             }
             any = true;
             const auto& shown = *insert->block;
-            const auto same = std::ranges::find_if(copies, [&](const auto& c) { return c.of == shown.name && c.values == shown.values; });
+            const auto same = std::ranges::find_if(copies, [&](const auto& c) { return c.of == shown.name && c.values == shown.values && c.look == shown.look; });
             const auto at = static_cast<std::size_t>(same - copies.begin());
             if (same == copies.end()) {
                 std::string name;
@@ -598,7 +680,7 @@ std::optional<model::Document> withChangedCopies(const model::Document& document
                 } while (document.findBlock(name));
                 auto traits = shown.traits;
                 traits.behavior = {};
-                copies.push_back({name, shown.name, shown.values});
+                copies.push_back({name, shown.name, shown.values, shown.look});
                 made.push_back(model::makeBlock(std::move(name), shown.base, shown.entities, std::move(traits)));
             }
             insert->block = made[at];
@@ -653,6 +735,8 @@ struct ChoiceNodes {
 struct Numbers {
     std::vector<ParameterNodes> parameters;
     std::vector<ChoiceNodes> choices;
+    int looks{0}; ///< 0: none
+    int looksGrip{0};
 };
 
 Numbers numbersOf(const model::BlockBehavior& behavior) {
@@ -679,6 +763,10 @@ Numbers numbersOf(const model::BlockBehavior& behavior) {
         nodes.grip = next(2);
         nodes.action = next();
         out.choices.push_back(nodes);
+    }
+    if (!behavior.looks.empty()) {
+        out.looks = next();
+        out.looksGrip = next(2);
     }
     return out;
 }
@@ -788,6 +876,10 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         reserve(own.grip, 2);
         reserve(own.action);
     }
+    if (numbers.looks != 0) {
+        reserve(numbers.looks);
+        reserve(numbers.looksGrip, 2);
+    }
     const auto place = [&](int number) {
         nodes.emplace_back(number, handles.at(number));
         return nodes.back().second;
@@ -811,7 +903,7 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         if (state != 0) {
             location(state, "UpdatedFlip");
         }
-        const bool simple = kind == "BLOCKFLIPGRIP" || kind == "BLOCKLOOKUPGRIP";
+        const bool simple = kind == "BLOCKFLIPGRIP" || kind == "BLOCKLOOKUPGRIP" || kind == "BLOCKVISIBILITYGRIP";
         edges.push_back({number, parameter, simple ? 1 : 2});
     };
     const auto& shapes = shapes_.of(block.name);
@@ -944,6 +1036,9 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
                         take(numbers.choices[n].parameter, {numbers.choices[n].grip}, 1);
                     }
                 }
+                if (numbers.looks != 0 && action.frame.contains(behavior.looks.position)) {
+                    take(numbers.looks, {numbers.looksGrip}, 1);
+                }
             }
             const auto middle = action.takesEverything() ? p.start : action.frame.center();
             const auto begin = [&](std::string_view kind, std::string_view what) {
@@ -1013,6 +1108,35 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         objects += group(303, "") + group(94, id(own.parameter)) + group(95, "1") + group(96, "0") + group(282, "1") + group(305, "Custom")
             + group(281, "1") + group(304, "lookupString") + group(280, "1");
         together(own.action, own.parameter);
+    }
+    if (const auto& looks = behavior.looks; !looks.empty()) {
+        const auto& objectsOfIt = shapes_.of(block.name);
+        const auto listed = [&](int code, std::uint32_t bit) {
+            std::string its;
+            int count = 0;
+            for (const auto& shape : objectsOfIt) {
+                if ((shape.hiddenIn & bit) == 0) {
+                    its += group(code, shape.handle);
+                    ++count;
+                }
+            }
+            return std::pair{count, its};
+        };
+        const auto [all, everything] = listed(331, 0);
+        std::string working; // in every look
+        for (const auto& [number, its] : handles) {
+            working += group(333, its);
+        }
+        objects += node("BLOCKVISIBILITYPARAMETER", place(numbers.looks), handle, numbers.looks, "Visibility") + group(100, "AcDbBlockParameter")
+            + group(280, "1") + group(281, "0") + group(100, "AcDbBlock1PtParameter") + point(1010, looks.position)
+            + group(93, id(numbers.looksGrip)) + group(170, "0") + group(171, "0") + group(100, "AcDbBlockVisibilityParameter")
+            + group(281, "1") + group(301, looks.name) + group(302, "") + group(91, "0") + group(93, id(all)) + everything
+            + group(92, std::to_string(looks.all.size()));
+        for (const auto& look : looks.all) {
+            const auto [count, seen] = listed(332, look.bit);
+            objects += group(303, look.name) + group(94, id(count)) + seen + group(95, std::to_string(handles.size())) + working;
+        }
+        grip("BLOCKVISIBILITYGRIP", numbers.looksGrip, numbers.looks, looks.position, "UpdatedX", "UpdatedY", group(100, "AcDbBlockVisibilityGrip"));
     }
 
     const auto at = [&](int number) {
@@ -1148,6 +1272,11 @@ std::string DynamicWriter::insert(const std::vector<Group>& record, const Change
         const auto text = group(1, row ? std::string_view{behavior.choices[i].rows[*row].name} : std::string_view{"Custom"});
         state(numbers.choices[i].parameter, point(10, behavior.choices[i].position) + text, mark("18605567", "25317787"));
     }
+    if (const auto& looks = behavior.looks; !looks.empty()) {
+        const auto name = group(1, looks.all[copy.look].name);
+        state(numbers.looks, point(10, looks.position) + name, mark("135625452", "184556386"));
+        past += group(1071, id(numbers.looks)) + group(300, looks.name) + name;
+    }
     objects_ += states + past;
     return withLink(record, link);
 }
@@ -1172,6 +1301,8 @@ std::string DynamicWriter::classes() const {
         {"BLOCKLOOKUPPARAMETER", "AcDbBlockLookupParameter"},
         {"BLOCKLOOKUPGRIP", "AcDbBlockLookupGrip"},
         {"BLOCKLOOKUPACTION", "AcDbBlockLookupAction"},
+        {"BLOCKVISIBILITYPARAMETER", "AcDbBlockVisibilityParameter"},
+        {"BLOCKVISIBILITYGRIP", "AcDbBlockVisibilityGrip"},
         {"ACDB_DYNAMICBLOCKPURGEPREVENTER_VERSION", "AcDbDynamicBlockPurgePreventer"},
         {"ACDB_BLOCKREPRESENTATION_DATA", "AcDbBlockRepresentationData"},
     };
@@ -1199,6 +1330,7 @@ std::string DynamicWriter::write(const std::string& dxf) {
     std::string_view tableHandle;
     const std::vector<Shape>* originals = nullptr; // of the block being written
     std::size_t object = 0;
+    std::uint32_t firstLook = 0; // its bit, of the block being written
     eachRecord(dxf, [&](const std::vector<Group>& record) {
         const auto name = trimmed(first(record, "2"));
         if (isRecord(record, "SECTION")) {
@@ -1233,6 +1365,8 @@ std::string DynamicWriter::write(const std::string& dxf) {
             return;
         } else if (isRecord(record, "BLOCK")) {
             const auto* copy = copyNamed(name);
+            const auto own = dynamicBlock(name);
+            firstLook = own && !own->traits.behavior.looks.empty() ? own->traits.behavior.looks.all.front().bit : 0U;
             originals = copy != nullptr ? &shapes_.of(copy->of) : dynamicBlock(name) ? &shapes_.of(name) : nullptr;
             if (copy != nullptr && shapes_.of(name).size() != originals->size()) {
                 originals = nullptr; // repeated objects have none
@@ -1248,7 +1382,17 @@ std::string DynamicWriter::write(const std::string& dxf) {
             return;
         }
         const auto* copy = isRecord(record, "INSERT") ? copyNamed(name) : nullptr;
+        // Only the objects of blocks with looks have the group so far.
+        const auto at = out.size();
         out += copy != nullptr ? insert(record, *copy) : withLink(record, {});
+        if (originals != nullptr && object < originals->size() && (*originals)[object].hiddenIn != 0 && !isRecord(record, "BLOCK")
+            && !isPartOfAnother(record)) {
+            const auto written = std::format("{}\n{}\n", kLooksGroup, (*originals)[object].hiddenIn);
+            if (const auto its = out.find(written, at); its != std::string::npos) {
+                const bool hides = ((*originals)[object].hiddenIn & firstLook) != 0;
+                out.replace(its, written.size(), hides ? group(kLooksGroup, "1") : std::string{});
+            }
+        }
         if (originals != nullptr && !isRecord(record, "BLOCK") && !isPartOfAnother(record)) {
             if (object < originals->size()) { // the object it was made of
                 out += group(1001, kObjectTag) + group(1070, "1") + group(1071, std::to_string(object)) + group(1005, (*originals)[object].handle);

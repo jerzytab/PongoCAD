@@ -52,6 +52,9 @@ model::BlockBehavior movedBehavior(model::BlockBehavior behavior, const geometry
     for (auto& choice : behavior.choices) {
         choice.position += by;
     }
+    if (!behavior.looks.empty()) {
+        behavior.looks.position += by;
+    }
     return behavior;
 }
 
@@ -228,6 +231,53 @@ std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const mode
     return change;
 }
 
+std::unique_ptr<Command> changeBlockLooks(const model::Document& contents, model::BlockLooks looks, std::uint32_t like) {
+    auto behavior = contents.blockBehavior() != nullptr ? *contents.blockBehavior() : model::BlockBehavior{};
+    const auto known = behavior.looks.bits();
+    const auto added = looks.bits() & ~known;
+    const auto kept = looks.bits() & known;
+    behavior.looks = std::move(looks);
+    auto change = std::make_unique<CompositeCommand>("BVSTATE");
+    change->add(std::make_unique<SetBlockBehaviorCommand>(std::move(behavior), "BVSTATE"));
+    std::vector<model::Entity> before;
+    std::vector<model::Entity> after;
+    for (const auto& entity : contents.entities()) {
+        const auto hidden = (entity.hiddenIn & kept) | ((entity.hiddenIn & like) != 0 ? added : 0U);
+        if (hidden != entity.hiddenIn) {
+            before.push_back(entity);
+            after.push_back(entity);
+            after.back().hiddenIn = hidden;
+        }
+    }
+    if (!after.empty()) {
+        change->add(std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after), "BVSTATE"));
+    }
+    return change;
+}
+
+std::unique_ptr<Command> showInLooks(
+    const model::Document& contents, std::span<const model::EntityId> ids, std::uint32_t looks, bool shown
+) {
+    std::vector<model::Entity> before;
+    std::vector<model::Entity> after;
+    for (const auto id : ids) {
+        const auto* entity = contents.findEntity(id);
+        if (entity == nullptr) {
+            continue;
+        }
+        const auto hidden = shown ? entity->hiddenIn & ~looks : entity->hiddenIn | looks;
+        if (hidden != entity->hiddenIn) {
+            before.push_back(*entity);
+            after.push_back(*entity);
+            after.back().hiddenIn = hidden;
+        }
+    }
+    if (after.empty()) {
+        return nullptr;
+    }
+    return std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after), shown ? "BVSHOW" : "BVHIDE");
+}
+
 model::Document blockContents(const model::Document& drawing, const model::BlockDefinition& block) {
     auto result = drawing;
     result.clearEntities();
@@ -244,6 +294,9 @@ model::Document blockContents(const model::Document& drawing, const model::Block
     }
     result.restoreEntities(entities);
     result.setBlockBehavior(movedBehavior(block.traits.behavior, geometry::Vec2{} - block.base));
+    if (const auto& looks = block.traits.behavior.looks; !looks.empty()) {
+        result.setShownLook(looks.all.front().bit);
+    }
     return result;
 }
 

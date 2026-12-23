@@ -11,6 +11,7 @@
 #include <span>
 
 class QCheckBox;
+class QComboBox;
 class QDoubleSpinBox;
 class QListWidget;
 
@@ -38,6 +39,7 @@ public:
 private:
     tools::ToolSettings settings_;
     QListWidget* blocks_{nullptr};
+    QComboBox* look_{nullptr}; ///< hidden for blocks with just one
     QDoubleSpinBox* scaleX_{nullptr};
     QDoubleSpinBox* scaleY_{nullptr};
     QCheckBox* uniform_{nullptr};

@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -396,7 +397,12 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                         }
                         values.append(own);
                     }
-                    object.insert(QStringLiteral("lengths"), values);
+                    if (!values.isEmpty()) {
+                        object.insert(QStringLiteral("lengths"), values);
+                    }
+                    if (g.block->look != 0) {
+                        object.insert(QStringLiteral("look"), qstr(g.block->traits.behavior.looks.all[g.block->look].name));
+                    }
                 }
                 insertClip(object, g.clip);
                 return object;
@@ -584,6 +590,9 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
     if (entity.ordered) {
         object.insert("ordered", true);
     }
+    if (entity.hiddenIn != 0) {
+        object.insert("hidden_in", static_cast<qint64>(entity.hiddenIn));
+    }
     if (!entity.space.isModel()) {
         object.insert("space", idValue(entity.space.value));
     }
@@ -681,6 +690,13 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
         }
         if (!traits.behavior.choices.empty()) {
             object.insert("choices", choicesArray(traits.behavior.choices));
+        }
+        if (const auto& looks = traits.behavior.looks; !looks.empty()) { // since schema 38
+            QJsonArray all;
+            for (const auto& look : looks.all) {
+                all.append(QJsonObject{{"name", qstr(look.name)}, {"bit", static_cast<qint64>(look.bit)}});
+            }
+            object.insert("looks", QJsonObject{{"name", qstr(looks.name)}, {"position", point(looks.position)}, {"all", all}});
         }
     }
     return object;
@@ -1784,6 +1800,26 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
         }
         out.choices.push_back(std::move(choice));
     }
+    if (block.contains(QLatin1String{"looks"})) {
+        const auto object = block.value(QLatin1String{"looks"}).toObject();
+        auto position = readPoint(object, "position", where);
+        if (!position) return std::unexpected{position.error()};
+        model::BlockLooks looks{object.value(QLatin1String{"name"}).toString().toStdString(), *position};
+        for (const auto& item : object.value(QLatin1String{"all"}).toArray()) {
+            model::BlockLooks::Look look{
+                item[QLatin1String{"name"}].toString().toStdString(), static_cast<std::uint32_t>(item[QLatin1String{"bit"}].toInteger())
+            };
+            if (look.name.empty() || !std::has_single_bit(look.bit) || (looks.bits() & look.bit) != 0
+                || std::ranges::contains(looks.all, look.name, &model::BlockLooks::Look::name)) {
+                return fail(said("%1: invalid look of a block").arg(where));
+            }
+            looks.all.push_back(std::move(look));
+        }
+        if (looks.empty() || looks.name.empty() || out.has(looks.name)) {
+            return fail(said("%1: invalid look of a block").arg(where));
+        }
+        out.looks = std::move(looks);
+    }
     out.tidy();
     return out;
 }
@@ -1923,6 +1959,11 @@ Result<model::EntityGeometry> readGeometry(
                 }
             }
             block = model::withValues(block, std::move(values));
+        }
+        if (const auto look = object.value(QStringLiteral("look")).toString().toStdString(); !look.empty()) {
+            const auto& known = block->traits.behavior.looks.all;
+            const auto it = std::ranges::find(known, look, &model::BlockLooks::Look::name);
+            block = model::withLook(block, it != known.end() ? static_cast<std::size_t>(it - known.begin()) : 0);
         }
         model::Insert insert{std::move(block), *position, *scaleX, *scaleY, geo::Angle::fromRadians(*rotation)};
         for (const auto& item : object.value(QStringLiteral("attributes")).toArray()) {
@@ -2106,6 +2147,7 @@ Result<model::Entity> readEntity(const QJsonObject& object, const model::Documen
     entity.linetype = style->linetype;
     entity.lineweight = style->lineweight;
     entity.linetypeScale = *scale;
+    entity.hiddenIn = static_cast<std::uint32_t>(object.value(QLatin1String{"hidden_in"}).toInteger()); // since schema 38
     if (object.contains(QLatin1String{"draw_key"})) {
         auto key = id(object, "draw_key", where);
         if (!key) return std::unexpected{key.error()};
@@ -2463,7 +2505,7 @@ std::uint32_t neededVersion(const model::Document& document) {
             return p.kind == model::BlockParameterKind::Length
                 && std::ranges::all_of(p.actions, [](const auto& a) { return a.kind == model::BlockActionKind::Stretch; });
         });
-        needed = std::max(needed, stretchesOnly ? 36U : 37U);
+        needed = std::max(needed, !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
     }
     if (std::ranges::any_of(document.linetypes(), [](const model::Linetype& l) { return !l.pattern.marks.empty(); })) {
         needed = std::max(needed, 27U);

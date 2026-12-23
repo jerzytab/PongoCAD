@@ -1280,6 +1280,14 @@ void Document::setBlockBehavior(std::optional<BlockBehavior> behavior) {
     }
 }
 
+std::uint32_t Document::shownLook() const noexcept {
+    return blockBehavior_ ? shownLook_ & blockBehavior_->looks.bits() : 0U; // it may be gone by an undo
+}
+
+bool Document::isHiddenByLook(const Entity& entity) const noexcept {
+    return (entity.hiddenIn & shownLook()) != 0;
+}
+
 void Document::setAnnotation(const AnnotationSettings& settings) noexcept {
     if (settings.scale > 0.0) {
         ++revision_;
@@ -1794,7 +1802,8 @@ std::vector<const Entity*> Document::queryEntities(
     result.reserve(keys.size());
     // Keys come back ascending.
     for (const auto key : keys) {
-        if (const Entity* entity = findEntity(EntityId{key}); entity != nullptr && entity->space == wanted && !isHiddenByScale(*entity)) {
+        if (const Entity* entity = findEntity(EntityId{key}); entity != nullptr && entity->space == wanted && !isHiddenByScale(*entity)
+            && !isOutOfReach(*entity)) {
             result.push_back(entity);
         }
     }
@@ -1828,6 +1837,9 @@ EntityId Document::addEntity(
         currentSpace_,
         {}
     });
+    if (const auto look = shownLook(); look != 0) {
+        entities_.back().hiddenIn = blockBehavior_->looks.bits() & ~look;
+    }
     indexEntity(entities_.back());
     return id;
 }
@@ -1984,7 +1996,7 @@ geometry::BoundingBox Document::computeExtents(std::optional<SpaceId> space) con
     const auto wanted = space.value_or(currentSpace_);
     geometry::BoundingBox box;
     for (const auto& entity : entities_) {
-        if (entity.space != wanted || isHiddenByScale(entity)) {
+        if (entity.space != wanted || isHiddenByScale(entity) || isHiddenByLook(entity)) {
             continue;
         }
         if (const Layer* layer = findLayer(entity.layerId)) {

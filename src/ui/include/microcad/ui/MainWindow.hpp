@@ -39,6 +39,7 @@ class QComboBox;
 class QDialog;
 class QFrame;
 class QHBoxLayout;
+class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QMenu;
@@ -312,6 +313,13 @@ private:
     void leaveBlockEditor();
     void editBlockParameters();
     void editBlockChoice();
+    // Its looks (MainWindowBlockLooks.cpp)
+    void addBlockLookControls(QHBoxLayout& row);
+    void refreshBlockLooks();
+    void showBlockLook(std::uint32_t bit);
+    void editBlockLooks();
+    void showSelectedInLook(bool shown);
+    void toggleOtherLooks();
     void setBlockBehavior(const core::model::BlockBehavior& behavior, const char* command);
     /// Asks about changes; false when the user cancels. True without an editor.
     [[nodiscard]] bool closeBlockEditor();
@@ -462,6 +470,7 @@ private:
     std::optional<BlockEdit> blockEdit_{};
     QFrame* blockEditBar_{nullptr};
     QLabel* blockEditLabel_{nullptr};
+    QComboBox* blockLook_{nullptr};
     /// Where the drawing is saved; empty for a new, never saved drawing.
     std::optional<std::filesystem::path> filePath_{};
     std::uint64_t savedRevision_{0};

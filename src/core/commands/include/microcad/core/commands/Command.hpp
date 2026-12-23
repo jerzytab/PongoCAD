@@ -76,13 +76,16 @@ public:
         /// goes on doing so (ReplaceEntitiesCommand only).
         std::optional<model::EntityId> keeps{};
         bool ordered{false}; ///< see model::Entity
+        /// Of an object that takes the place of another, or when no single look
+        /// is shown; otherwise new objects belong to the look shown.
+        std::optional<std::uint32_t> hiddenIn{};
 
         /// New geometry that looks like an existing object: same layer,
         /// colour and line style.
         [[nodiscard]] static NewEntitySpec like(const model::Entity& style, model::EntityGeometry geometry) {
             return NewEntitySpec{
                 std::move(geometry), style.layerId, style.color, style.linetype, style.lineweight, style.linetypeScale,
-                style.links, std::nullopt, style.ordered
+                style.links, std::nullopt, style.ordered, style.hiddenIn
             };
         }
     };

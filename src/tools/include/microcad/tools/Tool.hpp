@@ -158,6 +158,7 @@ struct ToolSettings {
     bool cloudInward{false};
     bool cloudPolygon{false};  ///< not a rectangle
     std::string insertBlock;   ///< name; empty until one is made or chosen
+    std::string insertLook;    ///< of that block; the first one when it has none such
     double insertScaleX{1.0};
     double insertScaleY{1.0};
     double insertRotation{0.0}; ///< degrees

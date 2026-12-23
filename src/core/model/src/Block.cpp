@@ -242,7 +242,7 @@ bool isValidAttributeTag(std::string_view tag) noexcept {
 std::vector<const geometry::Text*> attributesOf(const BlockDefinition& block) {
     std::vector<const geo::Text*> out;
     for (const auto& entity : block.entities) {
-        if (const auto* text = std::get_if<geo::Text>(&entity.geometry); text != nullptr && text->attribute) {
+        if (const auto* text = std::get_if<geo::Text>(&entity.geometry); text != nullptr && text->attribute && !block.hides(entity)) {
             out.push_back(text);
         }
     }
@@ -289,6 +289,9 @@ void addIndex(BlockDefinition& block) {
             continue;
         }
         bounds.push_back(searchBounds(entity.geometry));
+        if (block.hides(entity)) {
+            continue;
+        }
         all.expandToInclude(entity.boundingBox());
     }
     const double side = std::max(all.width(), all.height()) / std::sqrt(static_cast<double>(bounds.size()));
@@ -310,8 +313,10 @@ BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Ent
     block->base = base;
     block->traits = std::move(traits);
     block->entities = std::move(entities);
+    const auto looks = block->traits.behavior.looks.bits();
     std::uint64_t id = 1;
     for (auto& entity : block->entities) {
+        entity.hiddenIn &= looks;
         entity.id = EntityId{id++};
         entity.space = {};
         entity.links.reset(); // the ids have changed
@@ -412,6 +417,9 @@ ClippedParts collectParts(const Entity& entity, const geo::BoundingBox* area) {
         area = &inside;
     }
     const auto addAny = [&](const Entity& part) {
+        if (insert->block->hides(part)) {
+            return;
+        }
         if (std::holds_alternative<Insert>(part.geometry)) {
             const auto nested = collectParts(part, area != nullptr ? &inside : nullptr);
             const auto own = clip;
@@ -512,7 +520,7 @@ std::vector<Entity> attributeTextsOf(const Entity& entity) {
     }
     for (const auto& part : insert->block->entities) {
         const auto* definition = std::get_if<geo::Text>(&part.geometry);
-        if (definition == nullptr || !definition->attribute) {
+        if (definition == nullptr || !definition->attribute || insert->block->hides(part)) {
             continue;
         }
         auto text = *definition;
@@ -521,6 +529,7 @@ std::vector<Entity> attributeTextsOf(const Entity& entity) {
         copy.geometry = *placed(text, *insert); // texts take any scale
         copy.space = entity.space;
         copy.ordered = part.ordered;
+        copy.hiddenIn = 0;
         takeLook(copy, entity);
         out.push_back(std::move(copy));
     }
@@ -544,11 +553,15 @@ std::vector<Entity> explodeEntity(const Entity& entity) {
         if (auto geometry = placed(part.geometry, *insert)) {
             out.push_back(part);
             out.back().geometry = std::move(*geometry);
+            out.back().hiddenIn = 0;
             return true;
         }
         return false;
     };
     for (const auto& part : insert->block->entities) {
+        if (insert->block->hides(part)) {
+            continue;
+        }
         if (const auto* text = std::get_if<geo::Text>(&part.geometry); text != nullptr && text->attribute) {
             if (const auto shown = shownAttribute(*insert, *text)) {
                 auto plain = part;

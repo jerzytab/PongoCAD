@@ -493,6 +493,34 @@ except mc.Error as error:
     CHECK(b.printed[2].contains(QStringLiteral("XL")));
 }
 
+TEST_CASE("A script chooses the look of an insert", "[automation][lengths][looks]") {
+    Bench b;
+    model::Entity line;
+    line.geometry = geo::LineSegment{{0, 0}, {100, 0}};
+    auto front = line;
+    front.geometry = geo::LineSegment{{0, 0}, {0, 200}};
+    front.hiddenIn = 1;
+    model::BlockTraits traits;
+    traits.behavior.looks = {"View", {}, {{"Top", 1}, {"Front", 2}}};
+    REQUIRE(b.drawing.defineBlock(model::makeBlock("Door", {}, {line, front}, traits)));
+    b.run(R"(
+import microcad as mc
+door = mc.insert_block("Door", (0, 0))
+print(door.parameters["View"])
+door.parameters = {"View": "Front"}
+print(door.parameters["View"])
+try:
+    door.parameters = {"View": "Back"}
+except mc.Error as error:
+    print(error)
+)");
+    CHECK(b.failure.toStdString() == "");
+    REQUIRE(b.printed.size() == 3);
+    CHECK(b.printed[0].startsWith(QStringLiteral("Top")));
+    CHECK(b.printed[1].startsWith(QStringLiteral("Front")));
+    CHECK(b.printed[2].contains(QStringLiteral("Back")));
+}
+
 TEST_CASE("A script defines a block and inserts it with attributes", "[automation]") {
     Bench b;
     b.run(R"(

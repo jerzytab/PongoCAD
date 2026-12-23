@@ -95,6 +95,9 @@ QJsonObject parametersOf(const model::BlockDefinition& block) {
         const auto row = model::chosenRow(block, choice);
         out.insert(QString::fromStdString(choice.name), row ? QJsonValue{QString::fromStdString(choice.rows[*row].name)} : QJsonValue{QJsonValue::Null});
     }
+    if (const auto& looks = behavior.looks; !looks.empty()) {
+        out.insert(QString::fromStdString(looks.name), QString::fromStdString(looks.all[block.look].name));
+    }
     return out;
 }
 
@@ -412,6 +415,14 @@ void setParameters(model::Insert& insert, const QJsonObject& wanted) {
         const auto key = text(name);
         return wanted.contains(key) && wanted.value(key) != before.value(key);
     };
+    if (const auto& looks = behavior.looks; !looks.empty() && changes(looks.name)) {
+        const auto name = wanted.value(text(looks.name)).toVariant().toString();
+        const auto look = std::ranges::find(looks.all, name.toStdString(), &model::BlockLooks::Look::name);
+        if (look == looks.all.end()) {
+            refuse(said("Block “%1” has no look “%2”").arg(text(insert.blockName()), name));
+        }
+        insert.block = model::withLook(insert.block, static_cast<std::size_t>(look - looks.all.begin()));
+    }
     for (const auto& choice : behavior.choices) {
         if (!changes(choice.name)) {
             continue;

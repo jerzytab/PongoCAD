@@ -474,6 +474,9 @@ void EntityPainter::drawMissing(QPainter& painter, const core::model::RasterImag
 }
 
 bool EntityPainter::isFaded(const core::model::Entity& entity) const noexcept {
+    if (document_.isHiddenByLook(entity)) {
+        return true;
+    }
     const auto* layer = style_.lockedFade > 0.0 ? document_.findLayer(entity.layerId) : nullptr;
     return layer != nullptr && layer->locked;
 }
@@ -486,7 +489,9 @@ QColor EntityPainter::shownColor(const core::geometry::Rgb& rgb, bool faded) con
         color = Qt::black;
     }
     if (faded) {
-        const auto mixed = [&](int own, int other) { return qRound(own + (other - own) * style_.lockedFade); };
+        constexpr double kOtherLook = 0.6;
+        const double fade = style_.lockedFade > 0.0 ? style_.lockedFade : kOtherLook;
+        const auto mixed = [&](int own, int other) { return qRound(own + (other - own) * fade); };
         color = {mixed(color.red(), back.red()), mixed(color.green(), back.green()), mixed(color.blue(), back.blue())};
     }
     return color;

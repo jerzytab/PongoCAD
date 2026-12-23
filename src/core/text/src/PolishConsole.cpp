@@ -633,6 +633,14 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"What is in the frame changes with “{}”.", "To, co jest w ramce, zmienia się razem z „{}”."},
     {"** TURN ** Specify the direction [or Esc to cancel]:", "** OBRÓT ** Określ kierunek [lub Esc aby anulować]:"},
     {"** MOVE ** Specify the new location [or Esc to cancel]:", "** PRZESUNIĘCIE ** Określ nowe położenie [lub Esc aby anulować]:"},
+    {"A parameter or list named “%1” is there already.", "Jest już parametr lub lista o nazwie „%1”."},
+    {"The block has no looks yet: add them with BVSTATE.", "Blok nie ma jeszcze wyglądów: dodaj je poleceniem WYGLĄDYBLOKU."},
+    {"Select the objects first. Those of other looks can be seen with BVMODE.", "Najpierw zaznacz obiekty. Obiekty z innych wyglądów pokaże polecenie INNEWYGLĄDY."},
+    {"Choose the look first: here all of them are shown.", "Najpierw wybierz wygląd: teraz pokazane są wszystkie."},
+    {"Objects shown in the look: %1.", "Obiekty pokazane w wyglądzie: %1."},
+    {"Objects hidden in the look: %1.", "Obiekty ukryte w wyglądzie: %1."},
+    {"Objects of other looks are shown faded.", "Obiekty z innych wyglądów są pokazane jako wyblakłe."},
+    {"Objects of other looks are not shown.", "Obiekty z innych wyglądów nie są pokazane."},
 });
 
 } // namespace

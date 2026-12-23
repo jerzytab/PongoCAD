@@ -529,6 +529,7 @@ constexpr std::string_view kAttributeKey = "attribute:"; ///< followed by the ta
 constexpr std::string_view kParameterKey = "parameter:";
 constexpr std::string_view kAlongYKey = "parameter_y:"; ///< the other coordinate of a displacement
 constexpr std::string_view kChoiceKey = "choice:";
+constexpr std::string_view kLookKey = "look:"; ///< followed by the name of the list of looks
 
 const model::BlockDefinition& blockOf(const model::Entity& entity) {
     return *std::get<model::Insert>(entity.geometry).block;
@@ -552,6 +553,16 @@ const model::BlockChoice* choiceAt(const model::Entity& entity, std::string_view
 std::vector<PropertyRow> parameterRows(const std::vector<const model::Entity*>& entities) {
     std::vector<PropertyRow> out;
     const auto& behavior = blockOf(*entities.front()).traits.behavior;
+    if (const auto& looks = behavior.looks;
+        !looks.empty() && std::ranges::all_of(entities, [&](const auto* e) { return blockOf(*e).traits.behavior.looks == looks; })) {
+        PropertyRow row{std::string{kLookKey} + looks.name, "Block parameters", looks.name, PropertyKind::Choice, std::nullopt, false};
+        std::ranges::transform(looks.all, std::back_inserter(row.options), &model::BlockLooks::Look::name);
+        const auto shown = [&](const model::Entity& e) { return looks.all[blockOf(e).look].name; };
+        if (const auto shared = common<std::string>(entities, shown, std::equal_to<>{})) {
+            row.value = *shared;
+        }
+        out.push_back(std::move(row));
+    }
     for (const auto& choice : behavior.choices) {
         const auto same = [&](const auto* e) {
             const auto* its = choiceAt(*e, choice.name);
@@ -617,6 +628,12 @@ model::BlockPtr withParameter(const model::Entity& entity, std::string_view key,
     const auto* insert = std::get_if<model::Insert>(&entity.geometry);
     if (insert == nullptr || !insert->block) {
         return nullptr;
+    }
+    if (key.starts_with(kLookKey)) {
+        const auto& all = insert->block->traits.behavior.looks.all;
+        const auto* typed = std::get_if<std::string>(&value);
+        const auto look = typed != nullptr ? std::ranges::find(all, *typed, &model::BlockLooks::Look::name) : all.end();
+        return look != all.end() ? model::withLook(insert->block, static_cast<std::size_t>(look - all.begin())) : nullptr;
     }
     if (key.starts_with(kChoiceKey)) {
         const auto* choice = choiceAt(entity, key.substr(kChoiceKey.size()));
@@ -1340,7 +1357,8 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     std::get<geo::Text>(e.geometry).setContent(content);
                 }
             });
-        } else if (key.starts_with(kParameterKey) || key.starts_with(kAlongYKey) || key.starts_with(kChoiceKey)) {
+        } else if (key.starts_with(kParameterKey) || key.starts_with(kAlongYKey) || key.starts_with(kChoiceKey)
+                   || key.starts_with(kLookKey)) {
             if (std::ranges::any_of(entities, [&](const auto* e) { return withParameter(*e, key, value) == nullptr; })) {
                 return nullptr;
             }
@@ -1615,7 +1633,7 @@ std::vector<model::EntityId> quickSelect(
     };
     std::vector<model::EntityId> out;
     for (const auto& entity : document.entities()) {
-        if (entity.space != document.currentSpace()) {
+        if (entity.space != document.currentSpace() || document.isOutOfReach(entity)) {
             continue;
         }
         if (query.withinSelection && std::ranges::find(currentSelection, entity.id) == currentSelection.end()) {

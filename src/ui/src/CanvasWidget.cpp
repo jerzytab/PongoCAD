@@ -81,6 +81,10 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"BACTION", CadIconId::BlockEditor},
         {"BLOCKPARAMETERS", CadIconId::BlockEditor},
         {"BLOOKUPTABLE", CadIconId::BlockEditor},
+        {"BVSTATE", CadIconId::BlockEditor},
+        {"BVSHOW", CadIconId::BlockEditor},
+        {"BVHIDE", CadIconId::BlockEditor},
+        {"BVMODE", CadIconId::BlockEditor},
         {"POINT", CadIconId::DrawPoint},
         {"MULTIPLE", CadIconId::DrawPoint},
         {"ELC", CadIconId::DrawEllipse},
@@ -511,7 +515,7 @@ void CanvasWidget::selectAll() {
         return;
     }
     for (const auto& entity : document_->entities()) {
-        if (entity.space != space_) {
+        if (entity.space != space_ || document_->isOutOfReach(entity)) {
             continue;
         }
         if (const auto* layer = document_->findLayer(entity.layerId)) {
@@ -1611,28 +1615,37 @@ void CanvasWidget::changeGeometry(const core::model::Entity& entity, core::model
 }
 
 void CanvasWidget::showBlockChoice(const GripHandle& grip, const QPoint& at) {
-    const auto* insert = std::get_if<core::model::Insert>(&document_->findEntity(grip.entityId)->geometry);
-    const auto& choice = insert->block->traits.behavior.choices.at(grip.block->at);
-    const auto current = core::model::chosenRow(*insert->block, choice);
+    const auto held = std::get<core::model::Insert>(document_->findEntity(grip.entityId)->geometry).block;
+    const auto& behavior = held->traits.behavior;
+    const bool looks = grip.block->kind == core::model::BlockGrip::Kind::Look;
+    std::vector<std::string> names;
+    std::optional<std::size_t> current;
+    if (looks) {
+        std::ranges::transform(behavior.looks.all, std::back_inserter(names), &core::model::BlockLooks::Look::name);
+        current = held->look;
+    } else {
+        const auto& choice = behavior.choices.at(grip.block->at);
+        std::ranges::transform(choice.rows, std::back_inserter(names), &core::model::BlockChoice::Row::name);
+        current = core::model::chosenRow(*held, choice);
+    }
     auto* menu = new QMenu{this};
     menu->setObjectName(QStringLiteral("blockChoice"));
     menu->setAttribute(Qt::WA_DeleteOnClose);
-    for (std::size_t row = 0; row < choice.rows.size(); ++row) {
+    for (std::size_t row = 0; row < names.size(); ++row) {
         // The drawing may change while the menu is open.
-        const auto choose = [this, id = grip.entityId, list = grip.block->at, row] {
+        const auto choose = [this, held, looks, id = grip.entityId, list = grip.block->at, row] {
             const auto* entity = document_ != nullptr ? document_->findEntity(id) : nullptr;
             const auto* shown = entity != nullptr ? std::get_if<core::model::Insert>(&entity->geometry) : nullptr;
-            if (shown == nullptr || !shown->block || list >= shown->block->traits.behavior.choices.size()) {
+            if (shown == nullptr || shown->block != held) {
                 return;
             }
-            const auto& its = shown->block->traits.behavior.choices[list];
-            if (row < its.rows.size() && core::model::chosenRow(*shown->block, its) != row) {
-                auto changed = *shown;
-                changed.block = core::model::withRow(shown->block, its, row);
+            auto changed = *shown;
+            changed.block = looks ? core::model::withLook(held, row) : core::model::withRow(held, held->traits.behavior.choices[list], row);
+            if (changed.block != held) {
                 changeGeometry(*entity, std::move(changed));
             }
         };
-        auto name = QString::fromStdString(choice.rows[row].name);
+        auto name = QString::fromStdString(names[row]);
         auto* action = menu->addAction(name.replace(QLatin1Char{'&'}, QStringLiteral("&&")), this, choose);
         action->setCheckable(true);
         action->setChecked(current == row);
@@ -1845,7 +1858,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         event->accept();
                         return;
                     }
-                    if (kind == Kind::Choice) {
+                    if (kind == Kind::Choice || kind == Kind::Look) {
                         showBlockChoice(*gripHit, event->globalPosition().toPoint());
                         event->accept();
                         return;

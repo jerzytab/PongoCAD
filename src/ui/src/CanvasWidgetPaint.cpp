@@ -333,7 +333,9 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         space_.value,
         activeViewRevision_,
         walkRevision_,
-        editedText_ ? editedText_->value : 0
+        editedText_ ? editedText_->value : 0,
+        document_ ? document_->shownLook() : 0,
+        document_ && document_->othersShown()
     };
     if (!sceneCacheKey_ || *sceneCacheKey_ != key) {
         const QSize pixelSize = (QSizeF{size()} * dpr).toSize();
@@ -443,12 +445,18 @@ void CanvasWidget::drawBlockParameters(QPainter& painter) const {
             false
         );
     }
-    for (const auto& choice : behavior->choices) {
-        const QPointF at = worldToScreen(choice.position);
+    const auto drawList = [&](const core::geometry::Vec2& position, const std::string& name) {
+        const QPointF at = worldToScreen(position);
         painter.setPen(QPen{colour, 1.5});
         painter.setBrush(colour);
         painter.drawPolygon(QPolygonF{{at + QPointF{-5.0, -3.0}, at + QPointF{5.0, -3.0}, at + QPointF{0.0, 5.0}}});
-        drawDimensionBadge(painter, at + QPointF{8.0, -24.0}, QString::fromStdString(choice.name), false);
+        drawDimensionBadge(painter, at + QPointF{8.0, -24.0}, QString::fromStdString(name), false);
+    };
+    for (const auto& choice : behavior->choices) {
+        drawList(choice.position, choice.name);
+    }
+    if (!behavior->looks.empty()) {
+        drawList(behavior->looks.position, behavior->looks.name);
     }
     painter.restore();
 }
@@ -490,6 +498,7 @@ void CanvasWidget::drawGrip(QPainter& painter, const GripHandle& grip, bool hot)
             }
             break;
         case Kind::Choice:
+        case Kind::Look:
             painter.drawPolygon(QPolygonF{{gs + QPointF{-reach, -reach * 0.6}, gs + QPointF{reach, -reach * 0.6}, gs + QPointF{0.0, reach}}});
             break;
         case Kind::Length:

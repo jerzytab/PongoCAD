@@ -124,6 +124,57 @@ model::Document dynamic() {
     return doc;
 }
 
+/// A door seen from above and from the front, alone and inside another block.
+model::Document looks() {
+    model::BlockTraits traits;
+    model::BlockParameter width{"Width", {0, 0}, {90, 0}};
+    width.actions = {{{{80, -10}, {100, 300}}, 1.0, false}};
+    traits.behavior.parameters = {width};
+    traits.behavior.looks = {"Widok", {45, 250}, {{"Z góry", 1}, {"Front", 4}, {"Plain", 2}}};
+    const auto seen = [](model::EntityGeometry geometry, std::uint32_t hiddenIn) {
+        auto out = part(std::move(geometry));
+        out.hiddenIn = hiddenIn;
+        return out;
+    };
+    model::Document doc;
+    REQUIRE(doc.defineBlock(model::makeBlock("Door", {}, {
+        seen(geo::LineSegment{{0, 0}, {0, 90}}, 4 | 2), seen(geo::LineSegment{{0, 0}, {90, 0}}, 0),
+        seen(geo::Polyline{{{{0, 0}}, {{90, 0}}, {{90, 200}}, {{0, 200}}}, true}, 1 | 2), seen(geo::Circle{{45, 30}, 7}, 1),
+    }, traits)));
+    model::BlockTraits plain;
+    plain.behavior.looks = {"Look", {0, 20}, {{"On", 1}, {"Off", 2}}};
+    REQUIRE(doc.defineBlock(model::makeBlock("Lamp", {}, {
+        seen(geo::Circle{{0, 0}, 5}, 0), seen(geo::LineSegment{{-9, 0}, {9, 0}}, 1),
+    }, plain)));
+    REQUIRE(doc.defineBlock(model::makeBlock("Wall", {}, {part(model::Insert{model::withLook(doc.findBlock("Door"), 1), {10, 0}, 1, 1, {}})})));
+    const auto add = [&](const char* name, std::vector<double> lengths, std::size_t look, const geo::Vec2& at) {
+        const auto block = model::withLook(model::withLengths(doc.findBlock(name), std::move(lengths)), look);
+        doc.addEntity(model::Insert{block, at, 1, 1, {}}, model::LayerId{1});
+    };
+    add("Door", {}, 0, {0, 0});
+    add("Door", {}, 1, {200, 0});
+    add("Door", {120}, 1, {400, 0});
+    add("Door", {120}, 2, {600, 0});
+    add("Lamp", {}, 0, {0, 400});
+    add("Lamp", {}, 1, {100, 400});
+    add("Wall", {}, 0, {800, 0});
+    return doc;
+}
+
+/// The names of the looks that show each object of a block.
+std::vector<std::vector<std::string>> seenIn(const model::BlockDefinition& block) {
+    std::vector<std::vector<std::string>> out;
+    for (const auto& entity : block.entities) {
+        out.emplace_back();
+        for (const auto& look : block.traits.behavior.looks.all) {
+            if ((entity.hiddenIn & look.bit) == 0) {
+                out.back().push_back(look.name);
+            }
+        }
+    }
+    return out;
+}
+
 void requireSame(const model::Document& a, const model::Document& b) {
     REQUIRE(a.blocks().size() == b.blocks().size());
     for (const auto& block : a.blocks()) {
@@ -157,13 +208,18 @@ void requireSame(const model::Document& a, const model::Document& b) {
         }
     }
     for (const auto& block : a.blocks()) {
-        CHECK(b.findBlock(block->name)->traits.behavior.choices == block->traits.behavior.choices);
+        const auto same = b.findBlock(block->name);
+        CHECK(same->traits.behavior.choices == block->traits.behavior.choices);
+        CHECK(same->traits.behavior.looks.name == block->traits.behavior.looks.name);
+        CHECK(same->traits.behavior.looks.position.distanceTo(block->traits.behavior.looks.position) < 1e-9);
+        CHECK(seenIn(*same) == seenIn(*block));
     }
     REQUIRE(a.entityCount() == b.entityCount());
     for (std::size_t i = 0; i < a.entityCount(); ++i) {
         const auto& x = std::get<model::Insert>(a.entities()[i].geometry);
         const auto& y = std::get<model::Insert>(b.entities()[i].geometry);
         CHECK(x.blockName() == y.blockName());
+        CHECK(x.block->look == y.block->look);
         CHECK(model::definitionOf(y.block) == b.findBlock(y.blockName()));
         for (std::size_t k = 0; k < x.block->traits.behavior.parameters.size(); ++k) {
             const auto value = model::parameterValue(*x.block, k);
@@ -249,4 +305,31 @@ TEST_CASE("DXF keeps the lengths of blocks as AutoCAD does", "[io][dxf][lengths]
     CHECK(insert.blockName().starts_with("*U"));
     CHECK(insert.block->traits.behavior.parameters.empty());
     CHECK(plain->document.entities()[1].boundingBox().width() == Approx(doc.entities()[1].boundingBox().width()));
+}
+
+TEST_CASE("A drawing file keeps the looks of blocks", "[io][native][lengths][looks]") {
+    const auto doc = looks();
+    const auto text = native::serialize(doc);
+    CHECK(text.contains("38"));
+    const auto back = native::deserialize(text);
+    REQUIRE(back.has_value());
+    requireSame(doc, *back);
+    CHECK_FALSE(native::serialize(dynamic()).contains("hidden_in"));
+}
+
+TEST_CASE("DXF keeps the looks of blocks", "[io][dxf][lengths][looks]") {
+    const auto doc = looks();
+    const auto path = std::filesystem::temp_directory_path() / "microcad_block_looks.dxf";
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto text = contentOf(path);
+    const auto back = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(back.has_value());
+    CHECK(text.contains("BLOCKVISIBILITYPARAMETER"));
+    // Which looks leave an object out is told by the parameter alone.
+    CHECK(text.contains("\n 60\n1\n"));
+    CHECK_FALSE(text.contains("\n60\n6\n"));
+    CHECK_FALSE(text.contains("\n60\n3\n"));
+    CHECK(back->document.blocks().size() == doc.blocks().size()); // no "*U1" is left
+    requireSame(doc, back->document);
 }

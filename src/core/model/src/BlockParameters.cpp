@@ -149,6 +149,7 @@ bool movesThings(const BlockParameter& p) noexcept {
 struct Carries {
     std::vector<Carry> parameters;
     std::vector<Carry> choices;
+    Carry looks;
     /// The ends of turns and mirror axes at the time each has its effect;
     /// a later one takes them further.
     std::vector<std::pair<Vec2, Vec2>> pivots;
@@ -156,7 +157,7 @@ struct Carries {
 
 Carries carriesOf(const BlockBehavior& behavior, const std::vector<BlockValue>& values) {
     const auto& all = behavior.parameters;
-    Carries out{std::vector<Carry>(all.size()), std::vector<Carry>(behavior.choices.size()), std::vector<std::pair<Vec2, Vec2>>(all.size())};
+    Carries out{std::vector<Carry>(all.size()), std::vector<Carry>(behavior.choices.size()), {}, std::vector<std::pair<Vec2, Vec2>>(all.size())};
     const auto pass = [&](std::size_t from, const auto& effect) {
         const auto taken = [&](const BlockAction& action, const auto&... points) { return (action.frame.contains(points) && ...); };
         for (const auto& action : all[from].actions) {
@@ -173,6 +174,9 @@ Carries carriesOf(const BlockBehavior& behavior, const std::vector<BlockValue>& 
                 if (taken(action, behavior.choices[i].position)) {
                     out.choices[i] = out.choices[i].then(effect(action));
                 }
+            }
+            if (taken(action, behavior.looks.position)) {
+                out.looks = out.looks.then(effect(action));
             }
         }
     };
@@ -303,7 +307,21 @@ void BlockParameter::settle() noexcept {
 }
 
 bool BlockBehavior::has(std::string_view name) const noexcept {
-    return std::ranges::contains(parameters, name, &BlockParameter::name) || std::ranges::contains(choices, name, &BlockChoice::name);
+    return std::ranges::contains(parameters, name, &BlockParameter::name) || std::ranges::contains(choices, name, &BlockChoice::name)
+        || (!looks.empty() && looks.name == name);
+}
+
+std::uint32_t BlockLooks::bits() const noexcept {
+    std::uint32_t out = 0;
+    for (const auto& look : all) {
+        out |= look.bit;
+    }
+    return out;
+}
+
+std::uint32_t BlockLooks::freeBit() const noexcept {
+    const auto taken = ~bits();
+    return taken & (~taken + 1U); // the lowest one
 }
 
 void BlockBehavior::tidy() {
@@ -347,14 +365,17 @@ std::vector<BlockValue> parameterValues(const BlockDefinition& block) {
     return out;
 }
 
-BlockPtr withValues(const BlockPtr& block, std::vector<BlockValue> values) {
+namespace {
+
+BlockPtr variantOf(const BlockPtr& block, std::vector<BlockValue> values, std::size_t look) {
     const auto definition = definitionOf(block);
     if (!definition) {
         return definition;
     }
     const auto& behavior = definition->traits.behavior;
     const auto& known = behavior.parameters;
-    bool changed = false;
+    look = look < behavior.looks.all.size() ? look : 0;
+    bool changed = look != 0;
     for (std::size_t i = 0; i < known.size(); ++i) {
         const auto own = known[i].drawnValue();
         if (i >= values.size()) {
@@ -371,18 +392,34 @@ BlockPtr withValues(const BlockPtr& block, std::vector<BlockValue> values) {
     if (!changed) {
         return definition;
     }
-    if (definition != block && block->values == values) {
+    if (definition != block && block->values == values && block->look == look) {
         return block;
     }
     const Worker work{behavior, values};
     std::vector<Entity> entities;
+    const auto bit = behavior.looks.empty() ? 0U : behavior.looks.all[look].bit;
     for (const auto& entity : definition->entities) {
-        std::ranges::move(work(entity), std::back_inserter(entities));
+        if ((entity.hiddenIn & bit) == 0) {
+            auto seen = entity;
+            seen.hiddenIn = 0;
+            std::ranges::move(work(seen), std::back_inserter(entities));
+        }
     }
     auto made = std::make_shared<BlockDefinition>(*makeBlock(definition->name, definition->base, std::move(entities), definition->traits));
     made->original = definition;
     made->values = std::move(values);
+    made->look = look;
     return made;
+}
+
+} // namespace
+
+BlockPtr withValues(const BlockPtr& block, std::vector<BlockValue> values) {
+    return variantOf(block, std::move(values), block ? block->look : 0);
+}
+
+BlockPtr withLook(const BlockPtr& block, std::size_t look) {
+    return variantOf(block, block ? parameterValues(*block) : std::vector<BlockValue>{}, look);
 }
 
 BlockPtr withLengths(const BlockPtr& block, const std::vector<double>& lengths) {
@@ -399,7 +436,7 @@ BlockPtr withLengths(const BlockPtr& block, const std::vector<double>& lengths) 
 }
 
 BlockPtr withValuesOf(const BlockPtr& block, const BlockDefinition& before) {
-    if (!block || before.values.empty()) {
+    if (!block || !before.original) {
         return block;
     }
     const auto definition = definitionOf(block);
@@ -412,7 +449,11 @@ BlockPtr withValuesOf(const BlockPtr& block, const BlockDefinition& before) {
         const bool own = same != names.end() && same->kind == parameter.kind && isActive(*same, parameterValue(before, at));
         values.push_back(own ? parameterValue(before, at) : parameter.drawnValue());
     }
-    return withValues(definition, std::move(values));
+    const auto& looks = definition->traits.behavior.looks.all;
+    const auto& known = before.traits.behavior.looks.all;
+    const auto look = before.look < known.size() ? std::ranges::find(looks, known[before.look].name, &BlockLooks::Look::name) : looks.end();
+    // The first look is that of the drawing, whichever it is.
+    return variantOf(definition, std::move(values), look != looks.end() && before.look != 0 ? static_cast<std::size_t>(look - looks.begin()) : 0);
 }
 
 std::optional<std::size_t> chosenRow(const BlockDefinition& block, const BlockChoice& choice) noexcept {
@@ -551,12 +592,15 @@ std::vector<BlockGrip> blockGrips(const Insert& insert) {
     for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
         add(BlockGrip::Kind::Choice, i, false, carries.choices[i], behavior.choices[i].position, {0.0, -1.0});
     }
+    if (!behavior.looks.empty()) {
+        add(BlockGrip::Kind::Look, 0, false, carries.looks, behavior.looks.position, {0.0, -1.0});
+    }
     return out;
 }
 
 Insert withGripPulled(const Insert& insert, std::size_t grip, const Vec2& to) {
     const auto grips = blockGrips(insert);
-    if (grip >= grips.size() || grips[grip].kind == BlockGrip::Kind::Choice) {
+    if (grip >= grips.size() || grips[grip].kind == BlockGrip::Kind::Choice || grips[grip].kind == BlockGrip::Kind::Look) {
         return insert;
     }
     const auto at = grips[grip].at;

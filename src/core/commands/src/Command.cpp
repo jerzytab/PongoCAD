@@ -47,6 +47,11 @@ std::vector<model::Entity> addAll(
         const auto id = document.addEntity(
             spec.geometry, spec.layerId, spec.color, spec.linetype, spec.lineweight, spec.linetypeScale
         );
+        if (spec.hiddenIn && (!replaced.empty() || document.shownLook() == 0)) {
+            auto own = *document.findEntity(id);
+            own.hiddenIn = *spec.hiddenIn;
+            document.updateEntity(own);
+        }
         if (spec.ordered) {
             document.setDrawPlaces(std::vector{model::DrawPlace{id, id.value, true}});
         }

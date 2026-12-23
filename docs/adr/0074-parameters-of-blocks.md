@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Extends [ADR 0073](0073-lengths-of-blocks.md), whose names it changes. Visibility states come later.
+Accepted. Extends [ADR 0073](0073-lengths-of-blocks.md), whose names it changes. [ADR 0075](0075-looks-of-blocks.md) adds several looks.
 
 ## Context
 
@@ -30,7 +30,7 @@ A rail gets more balusters when it grows.
 
 ## Consequences
 
-- Blocks with visibility states, alignment, scaling, polar parameters or constraints are read as ordinary ones.
+- Blocks with alignment, scaling, polar parameters or constraints are read as ordinary ones.
 - The window edits one list; a block from AutoCAD may have several, and all of them work and are kept.
 - A list sets lengths only, not angles or sides.
 - An array goes along its length only, in one row.

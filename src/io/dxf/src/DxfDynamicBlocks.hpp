@@ -12,9 +12,14 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace microcad::io::dxf {
+
+/// The group an object says with that it is not seen. Before withDynamicBlocks()
+/// it has model::Entity::hiddenIn.
+inline constexpr int kLooksGroup = 60;
 
 /// What a file says of dynamic blocks. Blocks with other parameters or actions
 /// too are left out: their inserts stay ordinary ones that look as they should.
@@ -29,15 +34,21 @@ struct RawDynamicBlocks {
     struct Definition {
         core::model::BlockBehavior behavior{};
         std::vector<Selection> selections{};
+        std::vector<std::set<std::uint64_t>> seen{}; ///< handles of the objects of every look
+        std::set<std::uint64_t> sorted{};            ///< the objects the looks tell apart
+
+        [[nodiscard]] std::uint32_t hiddenIn(std::uint64_t handle) const;
     };
     /// An insert that shows a changed copy of a block.
     struct Own {
         std::string block;
         std::vector<core::model::ShownParameter> shown{};
+        std::string look{}; ///< empty: the first one
     };
     std::map<std::string, Definition, std::less<>> blocks; ///< by names
     std::unordered_map<std::uint64_t, Own> inserts;        ///< by handles
     std::set<std::string, std::less<>> copies;             ///< blocks only such inserts show, if any
+    std::unordered_set<std::uint64_t> hidden;              ///< handles of objects of blocks that are not to be seen
 };
 [[nodiscard]] RawDynamicBlocks dynamicBlocksIn(const std::string& dxf);
 
@@ -53,6 +64,7 @@ struct ChangedCopy {
     std::string name; ///< "*U1", "*U2"...
     std::string of;
     std::vector<core::model::BlockValue> values;
+    std::size_t look{0}; ///< its number
 };
 /// The drawing with such blocks, and with inserts that show them; nullopt when
 /// there is nothing to change.

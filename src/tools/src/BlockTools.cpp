@@ -248,6 +248,12 @@ private:
         if (!block) {
             block = own; // the one in the drawing goes first, as when pasting
         }
+        if (block && !source) {
+            const auto& looks = block->traits.behavior.looks.all;
+            if (const auto look = std::ranges::find(looks, chosen_.insertLook, &model::BlockLooks::Look::name); look != looks.end()) {
+                block = model::withLook(block, static_cast<std::size_t>(look - looks.begin()));
+            }
+        }
         if (!block) {
             return std::nullopt;
         }

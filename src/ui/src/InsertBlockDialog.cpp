@@ -5,6 +5,7 @@
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -14,6 +15,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 #include "AngleSpinBox.hpp"
 #include "Translated.hpp"
 
@@ -22,6 +25,7 @@ namespace microcad::ui {
 namespace {
 
 constexpr int kUniform = Qt::UserRole + 1; ///< the block keeps X and Y scales alike
+constexpr int kLooks = Qt::UserRole + 2;   ///< the names of its looks
 
 } // namespace
 
@@ -53,6 +57,11 @@ InsertBlockDialog::InsertBlockDialog(
         auto* item = new QListWidgetItem{QIcon{preview(block, kPicture)}, name, blocks_};
         item->setData(Qt::UserRole, name);
         item->setData(kUniform, block->traits.uniformScale);
+        QStringList looks;
+        for (const auto& look : block->traits.behavior.looks.all) {
+            looks << QString::fromStdString(look.name);
+        }
+        item->setData(kLooks, looks);
         auto about = tl("%1\nObjects: %2").arg(name).arg(block->entities.size());
         if (!block->traits.description.empty()) {
             about += u'\n' + QString::fromStdString(block->traits.description);
@@ -69,6 +78,19 @@ InsertBlockDialog::InsertBlockDialog(
     layout->addWidget(blocks_, 1);
 
     auto* form = new QFormLayout;
+    look_ = new QComboBox{this};
+    look_->setObjectName(QStringLiteral("insertLook"));
+    form->addRow(tl("Look:"), look_);
+    const auto offerLooks = [this, form] {
+        const auto* item = blocks_->currentItem();
+        const auto looks = item != nullptr ? item->data(kLooks).toStringList() : QStringList{};
+        look_->clear();
+        look_->addItems(looks);
+        look_->setCurrentIndex(std::max(look_->findText(QString::fromStdString(settings_.insertLook), Qt::MatchExactly), looks.isEmpty() ? -1 : 0));
+        form->setRowVisible(look_, !looks.isEmpty());
+    };
+    connect(blocks_, &QListWidget::currentItemChanged, this, offerLooks);
+    offerLooks();
     const auto makeScale = [&](const char* name, double value) {
         auto* box = new QDoubleSpinBox{this};
         box->setObjectName(QString::fromLatin1(name));
@@ -129,6 +151,7 @@ tools::ToolSettings InsertBlockDialog::settings() const {
     if (const auto* item = blocks_->currentItem()) {
         result.insertBlock = item->data(Qt::UserRole).toString().toStdString();
     }
+    result.insertLook = look_->currentText().toStdString();
     result.insertScaleX = scaleX_->value();
     result.insertScaleY = scaleY_->value();
     result.insertRotation = rotation_->value();

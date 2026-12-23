@@ -60,6 +60,16 @@ private:
     std::string description_;
 };
 
+/// Puts other looks into the block being edited. An object is seen in a new one
+/// when it is in the look with the bit `like`; 0: everything is.
+[[nodiscard]] std::unique_ptr<Command> changeBlockLooks(const model::Document& contents, model::BlockLooks looks, std::uint32_t like = 0);
+
+/// Shows the objects in the looks with the bits `looks`, or leaves them out;
+/// nullptr when nothing changes.
+[[nodiscard]] std::unique_ptr<Command> showInLooks(
+    const model::Document& contents, std::span<const model::EntityId> ids, std::uint32_t looks, bool shown
+);
+
 struct BlockUse {
     std::size_t inserts{0}; ///< in the drawing, all spaces
     std::size_t inBlocks{0}; ///< other blocks that contain it directly

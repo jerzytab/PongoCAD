@@ -61,6 +61,13 @@ struct BlockDefinition {
     /// values of the parameters by their places.
     std::shared_ptr<const BlockDefinition> original{};
     std::vector<BlockValue> values{};
+    std::size_t look{0}; ///< the number of the look it shows; other objects are left out
+
+    /// Whether inserts of this very block leave the object out. Only the one in
+    /// the table still has the objects of the other looks.
+    [[nodiscard]] bool hides(const Entity& entity) const noexcept {
+        return !traits.behavior.looks.empty() && (entity.hiddenIn & traits.behavior.looks.all.front().bit) != 0;
+    }
 
     /// Files may nest blocks so that a few lines draw billions of objects.
     [[nodiscard]] bool isTooLarge() const noexcept { return partCount > 1'000'000 || depth > 64; }
@@ -84,7 +91,7 @@ using BlockPtr = std::shared_ptr<const BlockDefinition>;
 /// Tags are single words. Case does not tell them apart.
 [[nodiscard]] bool isValidAttributeTag(std::string_view tag) noexcept;
 
-/// The attributes defined in the block itself, in draw order.
+/// The attributes defined in the block itself, in draw order; those its look shows.
 [[nodiscard]] std::vector<const geometry::Text*> attributesOf(const BlockDefinition& block);
 
 /// What `insert` shows in place of `definition`, one of attributesOf().

@@ -5,6 +5,7 @@
 #include <microcad/core/model/Insert.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -105,13 +106,40 @@ struct BlockChoice {
     }
 };
 
+/// Several looks in one block, of which an insert shows one ("visibility
+/// states"). The objects say themselves which looks leave them out.
+struct BlockLooks {
+    struct Look {
+        std::string name;
+        std::uint32_t bit{1}; ///< one of Entity::hiddenIn, kept when the order changes
+
+        [[nodiscard]] bool operator==(const Look&) const noexcept = default;
+    };
+    static constexpr std::size_t kMost = 32;
+
+    std::string name;          ///< of the list
+    geometry::Vec2 position{}; ///< of its grip
+    std::vector<Look> all{};   ///< the first one is that of new inserts; empty: the block has just one look
+
+    [[nodiscard]] bool empty() const noexcept { return all.empty(); }
+    /// Those of all the looks.
+    [[nodiscard]] std::uint32_t bits() const noexcept;
+    /// One that no look has; 0 when there are as many as there can be.
+    [[nodiscard]] std::uint32_t freeBit() const noexcept;
+
+    [[nodiscard]] bool operator==(const BlockLooks& other) const noexcept {
+        return name == other.name && position.x == other.position.x && position.y == other.position.y && all == other.all;
+    }
+};
+
 /// What makes a block dynamic.
 struct BlockBehavior {
     std::vector<BlockParameter> parameters{};
     std::vector<BlockChoice> choices{};
+    BlockLooks looks{};
 
-    [[nodiscard]] bool empty() const noexcept { return parameters.empty() && choices.empty(); }
-    /// Whether the name is taken by a parameter or a list.
+    [[nodiscard]] bool empty() const noexcept { return parameters.empty() && choices.empty() && looks.empty(); }
+    /// Whether the name is taken by a parameter, a list or the looks.
     [[nodiscard]] bool has(std::string_view name) const noexcept;
     /// Drops from the lists what names no length, and lists left empty.
     void tidy();
@@ -130,6 +158,9 @@ struct BlockBehavior {
 /// All of them.
 [[nodiscard]] std::vector<BlockValue> parameterValues(const BlockDefinition& block);
 
+/// `block` in the look number `look`, with the same values.
+[[nodiscard]] std::shared_ptr<const BlockDefinition> withLook(const std::shared_ptr<const BlockDefinition>& block, std::size_t look);
+
 /// `block` drawn with other values, by the places of the parameters; missing
 /// ones stay as drawn. The definition itself when nothing differs.
 [[nodiscard]] std::shared_ptr<const BlockDefinition> withValues(
@@ -140,7 +171,7 @@ struct BlockBehavior {
     const std::shared_ptr<const BlockDefinition>& block, const std::vector<double>& lengths
 );
 
-/// `block`, new in the table, with the values of the same names that `before` had.
+/// `block`, new in the table, with the values and the look of the same names that `before` had.
 [[nodiscard]] std::shared_ptr<const BlockDefinition> withValuesOf(
     const std::shared_ptr<const BlockDefinition>& block, const BlockDefinition& before
 );
@@ -166,7 +197,7 @@ struct ShownParameter {
 
 /// The points an insert can be changed by, in the drawing.
 struct BlockGrip {
-    enum class Kind { Length, Turn, Flip, Place, Choice };
+    enum class Kind { Length, Turn, Flip, Place, Choice, Look };
     Kind kind{Kind::Length};
     std::size_t at{0};    ///< the number of the parameter or the list
     bool atStart{false};
@@ -175,7 +206,7 @@ struct BlockGrip {
 };
 [[nodiscard]] std::vector<BlockGrip> blockGrips(const Insert& insert);
 /// With the grip of that number pulled to `to`, as near as the parameter
-/// allows. A flip changes to the other side; a list stays as it is.
+/// allows. A flip changes to the other side; lists and looks stay as they are.
 [[nodiscard]] Insert withGripPulled(const Insert& insert, std::size_t grip, const geometry::Vec2& to);
 
 } // namespace microcad::core::model

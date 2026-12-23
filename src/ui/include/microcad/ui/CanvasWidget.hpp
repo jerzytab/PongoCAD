@@ -386,6 +386,8 @@ private:
         std::uint64_t activeViewRevision{0};
         std::uint64_t walkRevision{0};
         std::uint64_t editedText{0};
+        std::uint32_t shownLook{0};
+        bool othersShown{false};
 
         bool operator==(const SceneCacheKey&) const = default;
     };

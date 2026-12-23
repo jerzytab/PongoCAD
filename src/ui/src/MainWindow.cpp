@@ -229,6 +229,7 @@ void MainWindow::onDocumentChanged() {
         canvasWidget_->syncWithDocument();
     }
     refreshLayoutTabs();
+    refreshBlockLooks();
     onCursorWorldPositionChanged(cursorWorld_.x, cursorWorld_.y); // perhaps in other units
 }
 

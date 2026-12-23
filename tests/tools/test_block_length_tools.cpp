@@ -216,3 +216,27 @@ TEST_CASE("Properties show every kind of parameter", "[tools][block][lengths][pr
     CHECK(std::get<double>(valueOf("parameter:Label")) == Approx(0));
     CHECK(std::get<double>(valueOf("parameter_y:Label")) == Approx(-7));
 }
+
+TEST_CASE("INSERT and Properties choose the look of a block", "[tools][block][looks][properties]") {
+    FakeHost host;
+    auto traits = shelf()->traits;
+    traits.behavior.looks = {"View", {0, 20}, {{"Top", 1}, {"Front", 2}}};
+    auto entities = shelf()->entities;
+    entities.push_back(entities.front());
+    entities.back().geometry = geo::LineSegment{{0, 0}, {0, 40}};
+    entities.back().hiddenIn = 1;
+    REQUIRE(host.doc.defineBlock(model::makeBlock("Shelf", {}, entities, traits)));
+    host.toolSettings.insertBlock = "Shelf";
+    host.toolSettings.insertLook = "Front";
+    started(ToolKind::InsertBlock, host)->onPoint(host, {0, 0});
+    const std::array ids{host.doc.entities().back().id};
+    CHECK(host.doc.entities().back().boundingBox().height() == Approx(40));
+    const auto sheet = microcad::tools::describeSelection(host.doc, ids);
+    const auto row = std::ranges::find(sheet.rows, "look:View", &microcad::tools::PropertyRow::key);
+    REQUIRE(row != sheet.rows.end());
+    CHECK(row->options == std::vector<std::string>{"Top", "Front"});
+    CHECK(row->value == microcad::tools::PropertyValue{std::string{"Front"}});
+    host.execute(makePropertyChange(host.doc, ids, "look:View", std::string{"Top"}));
+    CHECK(host.doc.findEntity(ids[0])->boundingBox().height() == Approx(0));
+    CHECK(makePropertyChange(host.doc, ids, "look:View", std::string{"Back"}) == nullptr);
+}

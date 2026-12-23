@@ -149,6 +149,8 @@ struct Entity {
     std::uint64_t drawKey{0};
     /// Pictures, sheet views and hatches lie under everything else until this is set.
     bool ordered{false};
+    /// Bits of the looks of its block that do not show it; see BlockLooks.
+    std::uint32_t hiddenIn{0};
 
     [[nodiscard]] geometry::BoundingBox boundingBox() const noexcept {
         return std::visit(

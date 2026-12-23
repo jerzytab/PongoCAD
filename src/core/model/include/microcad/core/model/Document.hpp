@@ -122,11 +122,22 @@ public:
     void setAnnotation(const AnnotationSettings& settings) noexcept;
     /// In the model, not shown at the current scale because it does not have it.
     [[nodiscard]] bool isHiddenByScale(const Entity& entity) const noexcept;
+    /// Of a block being edited: whether the look shown leaves the object out.
+    [[nodiscard]] bool isHiddenByLook(const Entity& entity) const noexcept;
 
     /// What is dynamic in the block whose contents this drawing holds while it is
     /// edited; nullptr in other drawings. Files do not keep them.
     [[nodiscard]] const BlockBehavior* blockBehavior() const noexcept;
     void setBlockBehavior(std::optional<BlockBehavior> behavior);
+    /// Whether the object cannot be chosen now, being of another look.
+    [[nodiscard]] bool isOutOfReach(const Entity& entity) const noexcept { return !othersShown_ && isHiddenByLook(entity); }
+    /// The bit of the look of that block that is shown, and which new objects
+    /// belong to; 0: all objects are shown. A way of looking, not a change.
+    [[nodiscard]] std::uint32_t shownLook() const noexcept;
+    void setShownLook(std::uint32_t bit) noexcept { shownLook_ = bit; }
+    /// Whether the objects of the other looks can be seen and chosen too.
+    [[nodiscard]] bool othersShown() const noexcept { return othersShown_; }
+    void setOthersShown(bool shown) noexcept { othersShown_ = shown; }
 
     [[nodiscard]] const ProjectSettings& project() const noexcept;
     void setProject(ProjectSettings project) noexcept;
@@ -284,6 +295,8 @@ private:
     DrawingUnits units_{};
     AnnotationSettings annotation_{};
     std::optional<BlockBehavior> blockBehavior_{};
+    std::uint32_t shownLook_{0};
+    bool othersShown_{false};
     ProjectSettings project_{};
     TextStyles textStyles_{};
     TableStyles tableStyles_{};
