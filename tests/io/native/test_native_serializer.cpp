@@ -9,6 +9,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 
@@ -139,6 +140,42 @@ TEST_CASE("Saving replaces an existing file", "[io][native]") {
     REQUIRE(native::saveFile(makeSampleDrawing(), path).has_value());
 
     CHECK(native::loadFile(path).has_value());
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("Files are compressed, and older plain ones still open", "[io][native]") {
+    const auto path = tempPath("compressed.mcad");
+    const auto write = [&](const std::string& content) { std::ofstream{path, std::ios::binary | std::ios::trunc} << content; };
+    const auto original = makeSampleDrawing();
+    REQUIRE(native::saveFile(original, path).has_value());
+    std::string content;
+    {
+        std::ifstream file{path, std::ios::binary};
+        content.assign(std::istreambuf_iterator<char>{file}, {});
+    }
+    const auto plain = native::serialize(original);
+    CHECK(content.starts_with("MCAD"));
+    CHECK(content.size() * 3 < plain.size());
+    CHECK_FALSE(content.contains("schema_version"));
+
+    write(plain);
+    const auto older = native::loadFile(path);
+    REQUIRE(older.has_value());
+    requireSameDrawing(original, *older, true, kExact);
+
+    const auto refused = [&](const std::string& damaged) {
+        write(damaged);
+        const auto result = native::loadFile(path);
+        return !result && result.error().message.contains("uszkodzony");
+    };
+    CHECK(refused(content.substr(0, content.size() / 2)));
+    CHECK(refused(content.substr(0, 8)));
+    auto changed = content;
+    changed[content.size() / 2] = static_cast<char>(changed[content.size() / 2] ^ 0x55);
+    CHECK(refused(changed));
+    auto huge = content;
+    huge[8] = '\xff'; // the length: 4 GB
+    CHECK(refused(huge));
     std::filesystem::remove(path);
 }
 

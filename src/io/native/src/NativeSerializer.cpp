@@ -17,6 +17,7 @@
 #include <QJsonValue>
 #include <QSaveFile>
 #include <QString>
+#include <QtEndian>
 
 #include <algorithm>
 #include <array>
@@ -2712,9 +2713,7 @@ std::uint32_t neededVersion(const model::Document& document) {
     return needed;
 }
 
-} // namespace
-
-std::string serialize(const model::Document& document, const std::filesystem::path& folder) {
+QJsonObject drawingObject(const model::Document& document, const std::filesystem::path& folder) {
     QJsonArray layers;
     for (const auto& layer : document.layers()) {
         layers.append(layerObject(document, layer));
@@ -2823,7 +2822,40 @@ std::string serialize(const model::Document& document, const std::filesystem::pa
         }
         root.insert("project", object);
     }
-    return QJsonDocument{root}.toJson(QJsonDocument::Indented).toStdString();
+    return root;
+}
+
+// ---------------------------------------------------------------------------
+// Files
+// ---------------------------------------------------------------------------
+
+/// Before a compressed drawing; older files are plain JSON. The line ends show
+/// when something has sent the file as text, as in PNG.
+constexpr std::string_view kCompressed{"MCAD\r\n\x1a\n"};
+constexpr qsizetype kLengthBytes = 4; ///< qCompress writes the length first
+constexpr quint64 kMostTimes = 1032;  ///< zlib cannot make anything smaller than this
+
+QByteArray packed(const QByteArray& json) {
+    return QByteArray{kCompressed.data(), static_cast<qsizetype>(kCompressed.size())} + qCompress(json);
+}
+
+/// Empty when it is damaged; zlib keeps a checksum.
+QByteArray unpacked(const QByteArray& content) {
+    const auto body = content.sliced(static_cast<qsizetype>(kCompressed.size()));
+    if (body.size() <= kLengthBytes) {
+        return {};
+    }
+    const auto length = qFromBigEndian<quint32>(body.constData());
+    if (length > static_cast<quint64>(body.size()) * kMostTimes) {
+        return {}; // or a damaged length would take gigabytes of memory
+    }
+    return qUncompress(body);
+}
+
+} // namespace
+
+std::string serialize(const model::Document& document, const std::filesystem::path& folder) {
+    return QJsonDocument{drawingObject(document, folder)}.toJson(QJsonDocument::Indented).toStdString();
 }
 
 std::expected<model::Document, NativeError> deserialize(std::string_view json, const std::filesystem::path& folder) {
@@ -2848,8 +2880,9 @@ std::expected<void, NativeError> saveFile(const model::Document& document, const
     if (!file.open(QIODevice::WriteOnly)) {
         return fail(said("The file cannot be saved: %1").arg(file.errorString()));
     }
-    const std::string json = serialize(document, std::filesystem::absolute(filePath).parent_path());
-    if (file.write(json.data(), static_cast<qint64>(json.size())) != static_cast<qint64>(json.size())) {
+    const QJsonDocument json{drawingObject(document, std::filesystem::absolute(filePath).parent_path())};
+    const auto content = packed(json.toJson(QJsonDocument::Compact));
+    if (file.write(content) != content.size()) {
         file.cancelWriting();
         return fail(said("Error while saving the file: %1").arg(file.errorString()));
     }
@@ -2864,7 +2897,13 @@ std::expected<model::Document, NativeError> loadFile(const std::filesystem::path
     if (!file.open(QIODevice::ReadOnly)) {
         return fail(said("The file cannot be opened: %1").arg(file.errorString()));
     }
-    const QByteArray content = file.readAll();
+    QByteArray content = file.readAll();
+    if (content.startsWith(kCompressed)) {
+        content = unpacked(content);
+        if (content.isEmpty()) {
+            return fail(said("The file is damaged and cannot be read"));
+        }
+    }
     return deserialize(
         std::string_view{content.constData(), static_cast<std::size_t>(content.size())},
         std::filesystem::absolute(filePath).parent_path()

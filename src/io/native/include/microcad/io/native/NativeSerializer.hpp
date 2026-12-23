@@ -34,11 +34,13 @@ struct NativeError {
 
 /// Writes atomically: an existing file is replaced only after the new content
 /// has been written completely.
+/// Compressed JSON.
 [[nodiscard]] std::expected<void, NativeError> saveFile(
     const core::model::Document& document,
     const std::filesystem::path& filePath
 );
 
+/// Also reads the plain JSON of older files.
 [[nodiscard]] std::expected<core::model::Document, NativeError> loadFile(
     const std::filesystem::path& filePath
 );

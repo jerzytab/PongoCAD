@@ -208,6 +208,7 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"file", "plik"},
     {"%1: invalid layout", "%1: niepoprawny układ"},
     {"%1: a layer state needs a name of its own", "%1: stan warstw musi mieć własną nazwę"},
+    {"The file is damaged and cannot be read", "Plik jest uszkodzony i nie da się go odczytać"},
     {"This is not a MicroCAD drawing", "To nie jest rysunek MicroCAD"},
     {"The file was saved by a newer version of MicroCAD (format %1, supported %2)", "Plik zapisano nowszą wersją MicroCAD (format %1, obsługiwany %2)"},
     {"A drawing needs at least one layer", "Rysunek musi mieć co najmniej jedną warstwę"},

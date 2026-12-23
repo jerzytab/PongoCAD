@@ -114,7 +114,7 @@ TEST_CASE("Native file keeps pictures and finds them after a move", "[io][native
     touch(folder.path / "a" / u8"mapy żółte" / "skan.png");
     touch(folder.path / "a" / "skan.png");
     REQUIRE(io::native::saveFile(original, folder.path / "a" / "plan.mcad"));
-    const auto text = contents(folder.path / "a" / "plan.mcad");
+    const auto text = io::native::serialize(original, folder.path / "a");
     CHECK(text.contains("\"schema_version\": 33"));
     const auto loaded = io::native::loadFile(folder.path / "a" / "plan.mcad");
     REQUIRE(loaded);

@@ -42,7 +42,7 @@ None of the `core_*` modules nor `tools` depends on Qt, which keeps unit tests f
    - Only objects from `Viewport::visibleWorldBounds()` are drawn. Objects use a cosmetic 1 px pen (the fast path of QPainter).
    - `microcad_ui_benchmarks "[!benchmark]"` (a Release build with the GUI) measures the time of a frame with 50 thousand objects.
 8. **Files** (ADR 0006):
-   - `.mcad` (JSON) saves a drawing without losses. DXF is for exchange with AutoCAD.
+   - `.mcad` (compressed JSON, [ADR 0089](adr/0089-compressed-drawings.md)) saves a drawing without losses. DXF is for exchange with AutoCAD.
    - The interface chooses the format by the extension with `ui::loadDrawing` / `ui::saveDrawing` (`DocumentFile.hpp`). The main window knows neither libdxfrw nor JSON.
    - A loaded document replaces the current one in `MainWindow::replaceDocument`: this clears the undo history, and the canvas forgets the selection and the active tool.
    - "Modified" means that the revision of the document differs from the one of the last save.
