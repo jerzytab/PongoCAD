@@ -108,11 +108,12 @@ public:
     QString keyProblem;
     bool empty{false}; ///< no models
     bool sees{true};
+    ChatUsage usage{}; ///< of every answer
 
 private:
     ProviderInfo info_;
     [[nodiscard]] ChatMessage message(Ending ending) const {
-        return {.author = Author::Assistant, .text = soFar, .provider = id(), .model = QStringLiteral("a"), .ending = ending};
+        return {.author = Author::Assistant, .text = soFar, .provider = id(), .model = QStringLiteral("a"), .ending = ending, .usage = usage};
     }
     bool answering{false};
     QString soFar;
@@ -451,6 +452,9 @@ TEST_CASE("The settings of the chat", "[ui][chat][settings]") {
     CHECK(edited.back().chat);
     page.findChild<QComboBox*>(QStringLiteral("chatModelDefault"))->setCurrentIndex(1);
     CHECK(edited.back().chatChoice.model == QStringLiteral("b"));
+    page.findChild<QPlainTextEdit*>(QStringLiteral("chatInstructions"))->setPlainText(QStringLiteral("In metres"));
+    CHECK(edited.back().chatInstructions == QStringLiteral("In metres"));
+    CHECK(edited.back().chatChoice.model == QStringLiteral("b"));
 
     auto* key = page.findChild<QLineEdit*>(QStringLiteral("chatKey"));
     CHECK(key->echoMode() == QLineEdit::Password);
@@ -469,6 +473,7 @@ TEST_CASE("The choices of the chat are kept, but not the key", "[ui][chat][setti
     ui::ProgramSettings program;
     program.chat = true;
     program.chatChoice = {QStringLiteral("claude"), QStringLiteral("claude-haiku-5-5"), QStringLiteral("low")};
+    program.chatInstructions = QStringLiteral("Rysuję w metrach.\nWarstwa Wymiary");
     program.save();
     CHECK(ui::ProgramSettings::load() == program);
 }
@@ -656,4 +661,47 @@ TEST_CASE("A picture is not sent to a model that would not see it", "[ui][chat][
     chat.ask(QStringLiteral("Draw it"));
     CHECK(chat.provider->asked.empty());
     CHECK(input->toPlainText() == QStringLiteral("Draw it"));
+}
+
+TEST_CASE("The chat shows what the answers took", "[ui][chat][usage]") {
+    Chat chat;
+    const auto foot = [&] {
+        const auto all = chat.panel.findChildren<QLabel*>(QStringLiteral("chatFoot"));
+        return all.empty() ? QString{} : all.back()->text();
+    };
+    auto* total = chat.part<QLabel>("chatUsage");
+    CHECK_FALSE(total->isVisible());
+    chat.provider->usage = {1000, 234, 0.02};
+    chat.ask(QStringLiteral("One"));
+    chat.provider->say(QStringLiteral("1"));
+    chat.provider->finish();
+    CHECK(foot().contains(QStringLiteral("Model A")));
+    CHECK(foot().contains(QStringLiteral("0,02")));
+    CHECK(total->isVisible());
+
+    chat.ask(QStringLiteral("Two"));
+    chat.provider->finish(Ending::Stopped); // before a word came, but it was sent
+    chat.ask(QStringLiteral("Three"));
+    chat.provider->say(QStringLiteral("3"));
+    chat.provider->finish();
+    CHECK(foot().contains(QStringLiteral("0,02")));
+    CHECK(total->text().contains(QStringLiteral("0,06")));
+
+    chat.provider->usage = {10, 5, {}}; // a model of this computer
+    chat.part<QToolButton>("chatNew")->click();
+    CHECK_FALSE(total->isVisible());
+    chat.ask(QStringLiteral("Four"));
+    chat.provider->say(QStringLiteral("4"));
+    chat.provider->finish();
+    CHECK(total->text().contains(QStringLiteral("15")));
+    CHECK_FALSE(total->text().contains(QLatin1Char{'$'}));
+}
+
+TEST_CASE("A new chat begins with the user's own instructions", "[ui][chat][settings]") {
+    ui::ProgramSettings program;
+    program.chat = true;
+    program.chatInstructions = QStringLiteral("  Draw in metres.\n");
+    CHECK(ui::MainWindow::chatRules(program).endsWith(QStringLiteral("\nDraw in metres.")));
+    program.chatInstructions = QStringLiteral(" \n");
+    CHECK_FALSE(ui::MainWindow::chatRules(program).contains(QStringLiteral("own instructions")));
 }

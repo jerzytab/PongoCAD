@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPointer>
 #include <QPushButton>
 #include <QUrl>
@@ -21,6 +22,7 @@ namespace microcad::ui {
 
 namespace {
 
+constexpr int kInstructionsHeight = 90;
 constexpr int kLongestKey = 1000; ///< far more than any; the store has a limit too
 
 QLabel* note(const QString& text) {
@@ -55,6 +57,7 @@ ChatPage::ChatPage(ChatServices services, QWidget* parent) : QWidget{parent}, se
     addProviderPart(*layout);
     addKeyPart(*layout);
     addModelPart(*layout);
+    addInstructionsPart(*layout);
     addHistoryPart(*layout);
 }
 
@@ -159,6 +162,18 @@ void ChatPage::addModelPart(QVBoxLayout& layout) {
     layout.addWidget(note(tl("More thinking takes longer and costs more. The model can also be changed under the question in the chat.")));
 }
 
+void ChatPage::addInstructionsPart(QVBoxLayout& layout) {
+    layout.addWidget(heading(tl("Your Instructions")));
+    instructions_ = new QPlainTextEdit;
+    instructions_->setObjectName(QStringLiteral("chatInstructions"));
+    instructions_->setPlaceholderText(tl("For example: I draw in metres. Always put dimensions on the layer Dimensions."));
+    instructions_->setTabChangesFocus(true);
+    instructions_->setFixedHeight(kInstructionsHeight);
+    connect(instructions_, &QPlainTextEdit::textChanged, this, &ChatPage::emitEdited);
+    layout.addWidget(instructions_);
+    layout.addWidget(note(tl("The model gets them at the beginning of every new chat. Chats that have already begun keep the earlier ones.")));
+}
+
 void ChatPage::addHistoryPart(QVBoxLayout& layout) {
     layout.addWidget(heading(tl("Chat History")));
     layout.addWidget(note(tl("Chats are saved only on this computer, never in drawings.")));
@@ -183,6 +198,9 @@ void ChatPage::setValue(const ProgramSettings& program) {
     const bool wasFilling = std::exchange(filling_, true);
     chosen_ = services_.valid(program.chatChoice);
     on_->setChecked(program.chat);
+    if (instructions_->toPlainText() != program.chatInstructions) { // otherwise the cursor would jump while typing
+        instructions_->setPlainText(program.chatInstructions);
+    }
     const bool same = provider_->currentData().toString() == chosen_.provider && !about_->text().isEmpty();
     provider_->setCurrentIndex(provider_->findData(chosen_.provider));
     showProvider();
@@ -230,7 +248,7 @@ void ChatPage::fillEfforts() {
 
 void ChatPage::emitEdited() {
     if (!filling_) {
-        emit edited(on_->isChecked(), chosen_);
+        emit edited(on_->isChecked(), chosen_, instructions_->toPlainText());
     }
 }
 

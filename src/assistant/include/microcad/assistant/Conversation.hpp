@@ -1,5 +1,7 @@
 #pragma once
 
+#include <microcad/assistant/Usage.hpp>
+
 #include <QByteArray>
 #include <QDateTime>
 #include <QJsonArray>
@@ -75,6 +77,8 @@ struct ChatMessage {
     std::vector<ToolResult> results{}; ///< the program answers, not the user
     QString context{}; ///< sent with a question, but not shown
     std::vector<ChatPicture> pictures{};
+    /// Of the answer; with a question: of answers to it that brought nothing.
+    ChatUsage usage{};
 
     bool operator==(const ChatMessage&) const = default;
 };
@@ -97,6 +101,10 @@ struct Conversation {
     /// The last question and what was answered to it will not be sent again.
     void leaveOutLastQuestion();
     [[nodiscard]] bool endsWithQuestion() const;
+    /// Of the whole chat, also of what is not sent any more.
+    [[nodiscard]] ChatUsage usage() const;
+    /// From the last question before this message up to it: one answer often takes many steps.
+    [[nodiscard]] ChatUsage usageSinceQuestion(std::size_t message) const;
 };
 
 /// The question with its context.

@@ -16,6 +16,7 @@ const QString kChatKey = QStringLiteral("chat/on");
 const QString kChatProviderKey = QStringLiteral("chat/provider");
 const QString kChatModelKey = QStringLiteral("chat/model");
 const QString kChatEffortKey = QStringLiteral("chat/effort");
+const QString kChatInstructionsKey = QStringLiteral("chat/instructions");
 const QString kEnglish = QStringLiteral("en");
 
 } // namespace
@@ -30,6 +31,7 @@ ProgramSettings ProgramSettings::load() {
         settings.value(kLanguageKey).toString() == kEnglish ? core::text::Language::English : core::text::Language::Polish,
         settings.value(kChatKey, usual.chat).toBool(),
         {settings.value(kChatProviderKey).toString(), settings.value(kChatModelKey).toString(), settings.value(kChatEffortKey).toString()},
+        settings.value(kChatInstructionsKey).toString(),
         Shortcuts::load(),
     };
 }
@@ -44,6 +46,7 @@ void ProgramSettings::save() const {
     settings.setValue(kChatProviderKey, chatChoice.provider);
     settings.setValue(kChatModelKey, chatChoice.model);
     settings.setValue(kChatEffortKey, chatChoice.effort);
+    settings.setValue(kChatInstructionsKey, chatInstructions);
     shortcuts.save();
 }
 

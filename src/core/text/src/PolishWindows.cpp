@@ -2021,6 +2021,14 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Add Pictures", "Dodaj zdjęcia"},
     {"Picture", "Zdjęcie"},
     {"This model does not see pictures. Choose another one.", "Ten model nie widzi zdjęć. Wybierz inny."},
+    {"tokens: %1", "tokeny: %1"},
+    {"less than $0.01", "poniżej 0,01 $"},
+    {"about $%1", "ok. %1 $"},
+    {"Whole chat", "Cały czat"},
+    {"Counted by the price lists of the providers from December 2026, without tax. A free limit is not taken into account, and an answer that was stopped may be counted too low. What you really pay is on the page of the provider.", "Policzone według cenników dostawców z grudnia 2026, bez podatku. Darmowy limit nie jest uwzględniony, a przerwana odpowiedź może być policzona za nisko. Ile naprawdę płacisz, sprawdzisz na stronie dostawcy."},
+    {"Your Instructions", "Własne instrukcje"},
+    {"For example: I draw in metres. Always put dimensions on the layer Dimensions.", "Na przykład: Rysuję w metrach. Wymiary zawsze dawaj na warstwę Wymiary."},
+    {"The model gets them at the beginning of every new chat. Chats that have already begun keep the earlier ones.", "Model dostaje je na początku każdego nowego czatu. Rozpoczęte czaty zachowują wcześniejsze."},
 });
 
 } // namespace

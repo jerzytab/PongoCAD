@@ -26,7 +26,8 @@ const QString kAreaKey = QStringLiteral("chat/area");
 constexpr int kUsualWidth = 380;
 
 /// The names of the commands are given, or the model would make them up.
-QString chatInstructions() {
+/// `own`: what the user has written in the settings.
+QString chatInstructions(const QString& own) {
     QStringList commands;
     for (const auto& command : tools::standardCommands()) {
         if (command.suggested) {
@@ -34,7 +35,7 @@ QString chatInstructions() {
         }
     }
     const bool polish = core::text::language() == core::text::Language::Polish;
-    return QStringLiteral(
+    const auto rules = QStringLiteral(
                "You are the assistant of MicroCAD, a 2D CAD program for Windows whose commands work much like those of AutoCAD. "
                "The user is drawing and asks you in a narrow panel beside the drawing, so keep answers short and to the point.\n\n"
                "You read and draw with your tools. What you change is a proposal: the user sees it over the drawing and then takes it "
@@ -62,9 +63,15 @@ QString chatInstructions() {
                "MicroCAD is not AutoCAD and lacks many of its functions.\n\n"
                "Answer in the language of the question. Do not use LaTeX: write formulas as plain text."
     ).arg(polish ? QStringLiteral("Polish") : QStringLiteral("English"), commands.join(QStringLiteral(", ")));
+    if (own.trimmed().isEmpty()) {
+        return rules;
+    }
+    return rules + QStringLiteral("\n\nThe user's own instructions for every chat. Follow them unless the user asks for something else in the chat:\n") + own.trimmed();
 }
 
 } // namespace
+
+QString MainWindow::chatRules(const ProgramSettings& program) { return chatInstructions(program.chatInstructions); }
 
 void MainWindow::setupChat() {
     std::vector<std::shared_ptr<assistant::ChatProvider>> providers{
@@ -78,7 +85,7 @@ void MainWindow::setupChat() {
         DrawingDraft::Drawing{document_, undoStack_, *canvasWidget_, [this] { return activeDocTabIndex_ >= 0; }}
     );
     chatServices_->tools = chatDraft_;
-    chatPanel_ = new ChatPanel{*chatServices_, &chatInstructions, this};
+    chatPanel_ = new ChatPanel{*chatServices_, [this] { return chatRules(program_); }, this};
     const bool left = QSettings{}.value(kAreaKey).toInt() == Qt::LeftDockWidgetArea;
     addDockWidget(left ? Qt::LeftDockWidgetArea : Qt::RightDockWidgetArea, chatPanel_);
     chatPanel_->hide();

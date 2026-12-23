@@ -238,6 +238,7 @@ if(TARGET MicroCAD::io_native)
         assistant/Service.hpp
         assistant/test_claude.cpp
         assistant/test_history.cpp
+        assistant/test_usage.cpp
         assistant/test_providers.cpp
     )
     target_link_libraries(microcad_assistant_tests

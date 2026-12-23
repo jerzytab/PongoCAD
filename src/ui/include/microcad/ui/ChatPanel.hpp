@@ -108,7 +108,10 @@ private:
     /// Views of all the messages, made anew.
     void showMessages();
     /// None for a message that has nothing to show.
-    ChatMessageView* addView(const assistant::ChatMessage& message);
+    ChatMessageView* addView(const assistant::ChatMessage& message, const QString& foot = {});
+    /// Below a message of the chat: the model and what its answer took.
+    [[nodiscard]] QString footOf(std::size_t message) const;
+    void showUsage();
     /// `problem`: what to say above the button that asks again; none: hidden.
     void showProblem(const QString& problem);
 
@@ -159,6 +162,7 @@ private:
     QLabel* waiting_{nullptr};
     QFrame* problem_{nullptr};
     QLabel* problemText_{nullptr};
+    QLabel* usage_{nullptr}; ///< of the whole chat
     ChatDraftBar* draft_{nullptr};
     QFrame* inputBox_{nullptr};
     ChatPictureStrip* pictures_{nullptr};

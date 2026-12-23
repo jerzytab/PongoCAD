@@ -92,4 +92,14 @@ inline Conversation asking(const QString& question) {
     return out;
 }
 
+inline ChatMessage answerOf(ChatProvider& client, const Conversation& chat, const ChatChoice& choice = {}) {
+    Listener listener{client};
+    client.ask(chat, choice, QStringLiteral("made-up-key"));
+    REQUIRE(eventually([&] { return listener.answer.has_value(); }));
+    client.disconnect(&client);
+    CHECK(listener.problem.isEmpty());
+    CHECK(listener.answer->text == listener.text);
+    return *listener.answer;
+}
+
 } // namespace microcad::assistant::testing

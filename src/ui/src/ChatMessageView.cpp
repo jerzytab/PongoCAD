@@ -178,9 +178,11 @@ ChatMessageView::ChatMessageView(assistant::Author author, QWidget* parent) : QF
     foot_ = new QWidget{this};
     auto* row = new QHBoxLayout{foot_};
     row->setContentsMargins(0, 0, 0, 0);
-    model_ = new QLabel{foot_};
-    model_->setTextFormat(Qt::PlainText);
-    model_->setStyleSheet(QStringLiteral("color: #868a91;"));
+    footText_ = new QLabel{foot_};
+    footText_->setObjectName(QStringLiteral("chatFoot"));
+    footText_->setTextFormat(Qt::PlainText);
+    footText_->setWordWrap(true);
+    footText_->setStyleSheet(QStringLiteral("color: #868a91;"));
     copy_ = new QToolButton{foot_};
     copy_->setObjectName(QStringLiteral("chatCopy"));
     copy_->setIcon(CadIcons::icon(CadIconId::CopyClip, 16));
@@ -188,9 +190,8 @@ ChatMessageView::ChatMessageView(assistant::Author author, QWidget* parent) : QF
     copy_->setFocusPolicy(Qt::NoFocus);
     copy_->setAutoRaise(true);
     connect(copy_, &QToolButton::clicked, this, [this] { QGuiApplication::clipboard()->setText(shown_); });
-    row->addWidget(model_);
-    row->addStretch();
-    row->addWidget(copy_);
+    row->addWidget(footText_, 1);
+    row->addWidget(copy_, 0, Qt::AlignTop);
     foot_->hide();
     layout->addWidget(foot_);
 }
@@ -226,7 +227,7 @@ void ChatMessageView::showSteps(const QString& steps) {
     note_->show();
 }
 
-void ChatMessageView::showMessage(const assistant::ChatMessage& message, const QString& modelName) {
+void ChatMessageView::showMessage(const assistant::ChatMessage& message, const QString& foot) {
     showText(message.text);
     text_->setVisible(!message.text.isEmpty());
     if (author_ == assistant::Author::User) {
@@ -235,7 +236,7 @@ void ChatMessageView::showMessage(const assistant::ChatMessage& message, const Q
     }
     note_->setText(noteFor(message.ending));
     note_->setVisible(!note_->text().isEmpty());
-    model_->setText(modelName);
+    footText_->setText(foot);
     foot_->setVisible(!message.text.isEmpty() && message.calls.empty()); // otherwise more is coming
 }
 

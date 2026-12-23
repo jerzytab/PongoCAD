@@ -9,6 +9,7 @@ class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
+class QPlainTextEdit;
 class QPushButton;
 class QVBoxLayout;
 
@@ -25,7 +26,7 @@ public:
     void setValue(const ProgramSettings& program);
 
 signals:
-    void edited(bool on, const microcad::assistant::ChatChoice& choice);
+    void edited(bool on, const microcad::assistant::ChatChoice& choice, const QString& instructions);
     void keyChanged();
     void forgetChatsRequested();
 
@@ -33,6 +34,7 @@ private:
     void addProviderPart(QVBoxLayout& layout);
     void addKeyPart(QVBoxLayout& layout);
     void addModelPart(QVBoxLayout& layout);
+    void addInstructionsPart(QVBoxLayout& layout);
     void addHistoryPart(QVBoxLayout& layout);
     [[nodiscard]] assistant::ChatProvider& provider() const;
     /// The key and the models of the provider in the list.
@@ -61,6 +63,7 @@ private:
     QLabel* noModels_{nullptr};
     QLabel* effortTitle_{nullptr};
     QComboBox* effort_{nullptr};
+    QPlainTextEdit* instructions_{nullptr};
 };
 
 } // namespace microcad::ui

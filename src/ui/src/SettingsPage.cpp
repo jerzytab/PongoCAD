@@ -413,9 +413,10 @@ void SettingsPage::addChatPage(const ChatServices& chat) {
     auto* settings = new ChatPage{chat};
     page->addWidget(settings);
     page->addStretch(1);
-    connect(settings, &ChatPage::edited, this, [this](bool on, const assistant::ChatChoice& choice) {
+    connect(settings, &ChatPage::edited, this, [this](bool on, const assistant::ChatChoice& choice, const QString& instructions) {
         program_.chat = on;
         program_.chatChoice = choice;
+        program_.chatInstructions = instructions;
         edited();
     });
     connect(settings, &ChatPage::keyChanged, this, &SettingsPage::chatKeyChanged);
@@ -528,7 +529,8 @@ void SettingsPage::restoreDefaults() {
     box.button(QMessageBox::No)->setText(tl("Cancel"));
     if (box.exec() == QMessageBox::Yes) {
         preferences_ = {};
-        program_ = {.python = {}, .language = program_.language}; // to be still understood
+        // To be still understood, and not to lose what the user has written.
+        program_ = {.python = {}, .language = program_.language, .chatChoice = {}, .chatInstructions = program_.chatInstructions};
         edited();
     }
 }

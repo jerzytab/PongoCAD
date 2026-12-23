@@ -42,6 +42,7 @@ public:
             }
             if (piece.value(QStringLiteral("done")).toBool()) {
                 finished_ = true;
+                usage_ = {piece.value(QStringLiteral("prompt_eval_count")).toInteger(), piece.value(QStringLiteral("eval_count")).toInteger(), {}};
                 cut_ = piece.value(QStringLiteral("done_reason")).toString() == QStringLiteral("length");
             }
         }
@@ -55,6 +56,7 @@ public:
     [[nodiscard]] ChatMessage answer(Ending unfinished) const override {
         ChatMessage out{.author = Author::Assistant, .text = text_, .model = model_};
         out.ending = !finished_ ? unfinished : cut_ ? Ending::TooLong : Ending::Complete;
+        out.usage = usage_;
         if (out.ending == Ending::Complete && !calls_.empty()) {
             out.calls = calls_;
             out.blocks = {QJsonObject{{QStringLiteral("thinking"), thinking_}}};
@@ -69,6 +71,7 @@ private:
     QString thinking_{};
     std::vector<ToolCall> calls_{};
     QString problem_{};
+    ChatUsage usage_{}; ///< the computer of the user costs nothing here
     bool finished_{false};
     bool cut_{false};
 };

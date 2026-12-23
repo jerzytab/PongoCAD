@@ -29,16 +29,6 @@ struct InEnglish {
     ~InEnglish() { microcad::core::text::setLanguage(microcad::core::text::Language::Polish); }
 };
 
-ChatMessage answerOf(ChatProvider& client, const Conversation& chat, const ChatChoice& choice = {}) {
-    Listener listener{client};
-    client.ask(chat, choice, kKey);
-    REQUIRE(eventually([&] { return listener.answer.has_value(); }));
-    client.disconnect(&client);
-    CHECK(listener.problem.isEmpty());
-    CHECK(listener.answer->text == listener.text);
-    return *listener.answer;
-}
-
 QString problemOf(ChatProvider& client) {
     Listener listener{client};
     client.ask(asking(QStringLiteral("?")), {}, kKey);

@@ -41,6 +41,7 @@ constexpr int kFewChats = 6;
 constexpr int kDrawEveryMs = 50;
 constexpr int kIdRole = Qt::UserRole;
 const QString kArrow = QStringLiteral(" \u25be"); ///< of a button with a list
+const QString kDot = QStringLiteral(" \u00b7 ");
 
 /// How long ago, as short as possible.
 QString ageOf(const QDateTime& when) {
@@ -59,6 +60,15 @@ QString ageOf(const QDateTime& when) {
         return tl("1 day");
     }
     return days < 7 ? tl("%1 days").arg(days) : programLocale().toString(when.toLocalTime().date(), QLocale::ShortFormat);
+}
+
+QString usageText(const assistant::ChatUsage& usage) {
+    const auto tokens = tl("tokens: %1").arg(programLocale().toString(usage.tokens()));
+    if (!usage.dollars) {
+        return tokens;
+    }
+    const auto cost = *usage.dollars < 0.01 ? tl("less than $0.01") : tl("about $%1").arg(programLocale().toString(*usage.dollars, 'f', 2));
+    return tokens + kDot + cost;
 }
 
 QToolButton* flatButton(const char* name, QWidget* parent) {
@@ -115,6 +125,10 @@ ChatPanel::ChatPanel(ChatServices services, std::function<QString()> instruction
     pages_->addWidget(recentPage_ = createRecentPage());
     pages_->addWidget(createChatPage());
     layout->addWidget(pages_, 1);
+    usage_ = wrapped("chatUsage", body);
+    usage_->setStyleSheet(QStringLiteral("color: #868a91;"));
+    usage_->setToolTip(tl("Counted by the price lists of the providers from December 2026, without tax. A free limit is not taken into account, and an answer that was stopped may be counted too low. What you really pay is on the page of the provider."));
+    layout->addWidget(usage_);
     if (services_.tools) {
         layout->addWidget(draft_ = new ChatDraftBar{*services_.tools, body});
         connect(services_.tools.get(), &ChatTools::changed, this, &ChatPanel::showDraft);
@@ -501,8 +515,21 @@ void ChatPanel::showState() {
     send_->setIcon(CadIcons::icon(answering ? CadIconId::ChatStop : CadIconId::ChatSend, 20));
     send_->setToolTip(answering ? tl("Stop (Esc)") : tl("Send (Enter)"));
     showPictures({});
+    showUsage();
     waiting_->setVisible(answering && arrived_.isEmpty());
     showDraft();
+}
+
+void ChatPanel::showUsage() {
+    const auto usage = chat_.usage();
+    usage_->setText(tl("Whole chat") + kDot + usageText(usage));
+    usage_->setVisible(pages_->currentWidget() == chatPage_ && usage.tokens() > 0);
+}
+
+QString ChatPanel::footOf(std::size_t message) const {
+    const auto name = nameOfModel(chat_.messages[message].model);
+    const auto usage = chat_.usageSinceQuestion(message);
+    return usage.tokens() == 0 ? name : name + kDot + usageText(usage);
 }
 
 void ChatPanel::showDraft() {
@@ -578,14 +605,14 @@ void ChatPanel::showMessages() {
         view->deleteLater();
     }
     coming_ = nullptr;
-    for (const auto& message : chat_.messages) {
-        addView(message);
+    for (std::size_t i = 0; i < chat_.messages.size(); ++i) {
+        addView(chat_.messages[i], footOf(i));
     }
     followsEnd_ = true;
     showProblem(chat_.endsWithQuestion() ? tl("This question has no answer.") : QString{});
 }
 
-ChatMessageView* ChatPanel::addView(const assistant::ChatMessage& message) {
+ChatMessageView* ChatPanel::addView(const assistant::ChatMessage& message, const QString& foot) {
     if (message.text.isEmpty() && !message.calls.empty()) {
         return nullptr; // the results tell what it was
     }
@@ -594,7 +621,7 @@ ChatMessageView* ChatPanel::addView(const assistant::ChatMessage& message) {
     if (steps) {
         view->showSteps(stepsOf(message));
     } else {
-        view->showMessage(message, nameOfModel(message.model));
+        view->showMessage(message, foot);
     }
     views_->insertWidget(views_->indexOf(waiting_), view);
     view->show();
@@ -702,7 +729,7 @@ QString ChatPanel::stepsOf(const assistant::ChatMessage& message) const {
             out.append(step);
         }
     }
-    return out.join(QStringLiteral(" \u00b7 "));
+    return out.join(kDot);
 }
 
 void ChatPanel::runTools(const assistant::ChatMessage& answer) {
@@ -752,8 +779,11 @@ void ChatPanel::finishAnswer(const assistant::ChatMessage& answer, const QString
             coming_ = addView(answer);
         }
         if (coming_ != nullptr) {
-            coming_->showMessage(answer, nameOfModel(answer.model));
+            coming_->showMessage(answer, footOf(chat_.messages.size() - 1));
         }
+        save();
+    } else if (!chat_.messages.empty() && answer.usage.tokens() > 0) {
+        chat_.messages.back().usage += answer.usage; // paid for all the same
         save();
     }
     coming_ = nullptr;

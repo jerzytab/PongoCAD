@@ -121,6 +121,25 @@ std::vector<ToolResult> resultsFrom(const QJsonArray& json, const ReadPicture& r
     return out;
 }
 
+QJsonObject usageToJson(const ChatUsage& usage) {
+    QJsonObject out{{QStringLiteral("sent"), usage.sent}, {QStringLiteral("received"), usage.received}};
+    if (usage.dollars) {
+        out.insert(QStringLiteral("dollars"), *usage.dollars);
+    }
+    return out;
+}
+
+ChatUsage usageFrom(const QJsonObject& json) {
+    const auto dollars = json.value(QStringLiteral("dollars"));
+    return {
+        json.value(QStringLiteral("sent")).toInteger(), json.value(QStringLiteral("received")).toInteger(),
+        dollars.isDouble() ? std::optional{dollars.toDouble()} : std::nullopt
+    };
+}
+
+/// Not the results of the tools.
+bool isQuestion(const ChatMessage& message) { return message.author == Author::User && message.results.empty(); }
+
 QString titleFrom(const QString& text) {
     const QString line = text.trimmed().section(QLatin1Char{'\n'}, 0, 0).simplified();
     return line.size() <= kTitleLength ? line : line.first(kTitleLength - 1).trimmed() + QChar{0x2026};
@@ -143,7 +162,7 @@ void Conversation::add(ChatMessage message) {
 void Conversation::leaveOutLastQuestion() {
     for (auto& message : std::views::reverse(messages)) {
         message.leftOut = true;
-        if (message.author == Author::User && message.results.empty()) {
+        if (isQuestion(message)) {
             return;
         }
     }
@@ -151,6 +170,25 @@ void Conversation::leaveOutLastQuestion() {
 
 bool Conversation::endsWithQuestion() const {
     return !messages.empty() && messages.back().author == Author::User && !messages.back().leftOut;
+}
+
+ChatUsage Conversation::usage() const {
+    ChatUsage out;
+    for (const auto& message : messages) {
+        out += message.usage;
+    }
+    return out;
+}
+
+ChatUsage Conversation::usageSinceQuestion(std::size_t message) const {
+    ChatUsage out;
+    for (std::size_t i = message + 1; i-- > 0;) {
+        out += messages[i].usage;
+        if (isQuestion(messages[i])) {
+            break;
+        }
+    }
+    return out;
 }
 
 QString sentText(const ChatMessage& message) {
@@ -182,6 +220,9 @@ QJsonObject toJson(const Conversation& conversation, const WritePicture& write) 
         }
         if (!message.context.isEmpty()) {
             json.insert(QStringLiteral("context"), message.context);
+        }
+        if (message.usage.tokens() > 0) {
+            json.insert(QStringLiteral("usage"), usageToJson(message.usage));
         }
         if (message.leftOut) {
             json.insert(QStringLiteral("leftOut"), true);
@@ -227,6 +268,7 @@ std::optional<Conversation> conversationFromJson(const QJsonObject& json, const 
             resultsFrom(message.value(QStringLiteral("results")).toArray(), reads),
             message.value(QStringLiteral("context")).toString(),
             picturesFrom(message.value(QStringLiteral("pictures")).toArray(), reads),
+            usageFrom(message.value(QStringLiteral("usage")).toObject()),
         });
     }
     if (out.id.isEmpty() || !out.changed.isValid()) {

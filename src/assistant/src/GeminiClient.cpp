@@ -78,6 +78,7 @@ public:
     [[nodiscard]] ChatMessage answer(Ending unfinished) const override {
         ChatMessage out{.author = Author::Assistant, .text = text_, .model = model_};
         out.ending = isFinished() && problem_.isEmpty() ? ending() : unfinished;
+        out.usage = usageOf(model_, count_);
         if (out.ending == Ending::Complete) {
             out.blocks = parts_; // a part of an answer goes back as plain text
             out.calls = calls_;
@@ -101,6 +102,15 @@ private:
         return std::ranges::none_of(kKnown, [&](const char* known) { return reason == QLatin1String{known}; });
     }
 
+    [[nodiscard]] static TokenCount countOf(const QJsonObject& usage) {
+        const auto number = [&](const char* name) { return usage.value(QLatin1String{name}).toInteger(); };
+        const auto cached = number("cachedContentTokenCount");
+        return {
+            number("promptTokenCount") + number("toolUsePromptTokenCount") - cached, cached, 0,
+            number("candidatesTokenCount") + number("thoughtsTokenCount")
+        };
+    }
+
     QString readChunk(const QJsonObject& chunk) {
         if (chunk.contains(QStringLiteral("error"))) {
             problem_ = explainError(200, chunk);
@@ -108,6 +118,9 @@ private:
         }
         if (chunk.value(QStringLiteral("promptFeedback")).toObject().contains(QStringLiteral("blockReason"))) {
             reason_ = QStringLiteral("SAFETY"); // the question itself was refused
+        }
+        if (const auto usage = chunk.value(QStringLiteral("usageMetadata")).toObject(); !usage.isEmpty()) {
+            count_ = countOf(usage); // so far, not only of this chunk
         }
         const auto candidate = chunk.value(QStringLiteral("candidates")).toArray().first().toObject();
         QString added;
@@ -148,6 +161,7 @@ private:
     std::vector<ToolCall> calls_{};
     QString text_{};
     QString reason_{};
+    TokenCount count_{};
     QString problem_{};
 };
 

@@ -102,6 +102,9 @@ public:
     /// Tooltip for features that are not there yet.
     [[nodiscard]] static QString comingSoonToolTip(const QString& title);
 
+    /// What the AI chat is told when a chat begins, with what the user has added.
+    [[nodiscard]] static QString chatRules(const ProgramSettings& program);
+
 protected:
     void closeEvent(QCloseEvent* event) override;
     void dragEnterEvent(QDragEnterEvent* event) override;

@@ -90,6 +90,7 @@ public:
     [[nodiscard]] ChatMessage answer(Ending unfinished) const override {
         ChatMessage out{.author = Author::Assistant, .text = text_, .model = model_};
         out.ending = finished_ ? ending_ : unfinished;
+        out.usage = usageOf(model_, count_);
         if (out.ending == Ending::Complete) {
             out.blocks = items_; // a part of an answer goes back as plain text
             out.calls = calls_;
@@ -98,9 +99,20 @@ public:
     }
 
 private:
+    [[nodiscard]] static TokenCount countOf(const QJsonObject& usage) {
+        const auto details = usage.value(QStringLiteral("input_tokens_details")).toObject();
+        const auto cached = details.value(QStringLiteral("cached_tokens")).toInteger();
+        const auto written = details.value(QStringLiteral("cache_write_tokens")).toInteger();
+        const auto all = usage.value(QStringLiteral("input_tokens")).toInteger();
+        return {all - cached - written, cached, written, usage.value(QStringLiteral("output_tokens")).toInteger()};
+    }
+
     QString readEvent(const QJsonObject& event) {
         const auto type = typeOf(event);
         const auto response = event.value(QStringLiteral("response")).toObject();
+        if (const auto usage = response.value(QStringLiteral("usage")).toObject(); !usage.isEmpty()) {
+            count_ = countOf(usage);
+        }
         if (type == QStringLiteral("response.output_text.delta") || type == QStringLiteral("response.refusal.delta")) {
             return event.value(QStringLiteral("delta")).toString(); // a refusal is in words here
         }
@@ -144,6 +156,7 @@ private:
     std::vector<ToolCall> calls_{};
     QString text_{};
     QString problem_{};
+    TokenCount count_{};
     Ending ending_{Ending::Complete};
     bool finished_{false};
 };

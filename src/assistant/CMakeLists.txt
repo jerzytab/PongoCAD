@@ -9,6 +9,7 @@ add_library(microcad_assistant STATIC
     include/microcad/assistant/KeyStore.hpp
     include/microcad/assistant/OllamaClient.hpp
     include/microcad/assistant/OpenAiClient.hpp
+    include/microcad/assistant/Usage.hpp
     include/microcad/assistant/WebProvider.hpp
     src/AnswerReader.cpp
     src/Calls.hpp
@@ -24,6 +25,7 @@ add_library(microcad_assistant STATIC
     src/OllamaClient.cpp
     src/OpenAiClient.cpp
     src/Said.hpp
+    src/Usage.cpp
     src/WebProvider.cpp
 )
 add_library(MicroCAD::assistant ALIAS microcad_assistant)

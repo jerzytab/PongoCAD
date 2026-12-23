@@ -42,8 +42,8 @@ public:
     void showText(const QString& text);
     /// Instead of a text: what the program has done for the model.
     void showSteps(const QString& steps);
-    /// `modelName`: who answered, as the user knows it.
-    void showMessage(const assistant::ChatMessage& message, const QString& modelName);
+    /// `foot`: who answered and what it took, for the user.
+    void showMessage(const assistant::ChatMessage& message, const QString& foot);
 
 private:
     void showPictures(const std::vector<assistant::ChatPicture>& pictures);
@@ -53,7 +53,7 @@ private:
     ChatText* text_{nullptr};
     QLabel* note_{nullptr};
     QWidget* foot_{nullptr};
-    QLabel* model_{nullptr};
+    QLabel* footText_{nullptr};
     QToolButton* copy_{nullptr};
 };
 

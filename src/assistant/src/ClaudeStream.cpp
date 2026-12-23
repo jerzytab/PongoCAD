@@ -44,6 +44,13 @@ QJsonArray replayable(const QJsonArray& blocks, bool finished, bool wantsTools) 
     return out;
 }
 
+TokenCount countOf(const QJsonObject& usage) {
+    return {
+        usage.value(QStringLiteral("input_tokens")).toInteger(), usage.value(QStringLiteral("cache_read_input_tokens")).toInteger(),
+        usage.value(QStringLiteral("cache_creation_input_tokens")).toInteger(), usage.value(QStringLiteral("output_tokens")).toInteger()
+    };
+}
+
 Ending endingFor(const QString& stopReason) {
     if (stopReason == QStringLiteral("refusal")) {
         return Ending::Refused;
@@ -90,7 +97,9 @@ QString ClaudeStream::readEvent(const QByteArray& data) {
     const auto type = event.value(QStringLiteral("type")).toString();
     const int index = event.value(QStringLiteral("index")).toInt(-1);
     if (type == QStringLiteral("message_start")) {
-        model_ = event.value(QStringLiteral("message")).toObject().value(QStringLiteral("model")).toString();
+        const auto message = event.value(QStringLiteral("message")).toObject();
+        model_ = message.value(QStringLiteral("model")).toString();
+        addUsage(message.value(QStringLiteral("usage")).toObject());
     } else if (type == QStringLiteral("content_block_start")) {
         const auto block = event.value(QStringLiteral("content_block")).toObject();
         if (typeOf(block) == QStringLiteral("fallback")) {
@@ -123,6 +132,7 @@ QString ClaudeStream::readEvent(const QByteArray& data) {
         blocks_.replace(index, block);
         input_.clear();
     } else if (type == QStringLiteral("message_delta")) {
+        addUsage(event.value(QStringLiteral("usage")).toObject());
         stopReason_ = event.value(QStringLiteral("delta")).toObject().value(QStringLiteral("stop_reason")).toString(stopReason_);
     } else if (type == QStringLiteral("message_stop")) {
         finished_ = true;
@@ -130,6 +140,30 @@ QString ClaudeStream::readEvent(const QByteArray& data) {
         problem_ = explainClaudeError(event);
     }
     return {}; // others are new and may be passed over
+}
+
+/// The later numbers are totals too, but not all of them come again.
+void ClaudeStream::addUsage(const QJsonObject& usage) {
+    for (auto it = usage.begin(); it != usage.end(); ++it) {
+        if (!it.value().isNull()) {
+            usage_.insert(it.key(), it.value());
+        }
+    }
+}
+
+ChatUsage ClaudeStream::usage() const {
+    const auto iterations = usage_.value(QStringLiteral("iterations")).toArray();
+    if (iterations.size() < 2) {
+        return usageOf(model_, countOf(usage_));
+    }
+    ChatUsage out;
+    for (const auto& one : iterations) { // each by the prices of its own model
+        const auto count = countOf(one.toObject());
+        if (count.output > 0) { // a refusal before the first word is usually free
+            out += usageOf(one[QStringLiteral("model")].toString(model_), count);
+        }
+    }
+    return out;
 }
 
 void ClaudeStream::setBlock(int index, const QJsonObject& block) {
@@ -143,6 +177,7 @@ void ClaudeStream::setBlock(int index, const QJsonObject& block) {
 ChatMessage ClaudeStream::answer(Ending unfinished) const {
     ChatMessage out{.author = Author::Assistant, .model = model_};
     out.ending = finished_ ? endingFor(stopReason_) : unfinished;
+    out.usage = usage();
     out.blocks = replayable(blocks_, finished_, stopReason_ == QStringLiteral("tool_use"));
     for (const auto& block : out.blocks) {
         if (typeOf(block) == QStringLiteral("text")) {
