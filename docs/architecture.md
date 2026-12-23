@@ -7,6 +7,7 @@ app
  └─► ui (Qt 6 Widgets)
       ├─► tools (C++23)
       ├─► io_package (.mcpack packages) ─► io_native (Qt 6 Core JSON, the .mcad format)
+      ├─► io_patterns (.lin, .pat and .shx files, no Qt)
       └─► io_dxf (libdxfrw adapter, ADR 0006)
            └─► core_snap / core_commands
                 └─► core_model

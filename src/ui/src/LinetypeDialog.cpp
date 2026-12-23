@@ -32,23 +32,15 @@ LinetypeDialog::LinetypeDialog(const core::model::Document& document, QWidget* p
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table_->setIconSize(QSize{44, 14});
-    const auto addRow = [this](const core::model::Linetype& linetype, const QString& name, const QString& description) {
-        const int row = table_->rowCount();
-        table_->insertRow(row);
-        auto* item = new QTableWidgetItem{linetypeIcon(linetype), name};
-        item->setData(Qt::UserRole, linetype.id.value);
-        table_->setItem(row, 0, item);
-        table_->setItem(row, 1, new QTableWidgetItem{description});
-        if (linetype.id == initial_.linetype) {
-            table_->setCurrentCell(row, 0);
-        }
-    };
-    addRow({}, tl("ByLayer"), tl("The one of the layer of the object"));
-    for (const auto& linetype : document.linetypes()) {
-        addRow(linetype, QString::fromStdString(linetype.name), QString::fromStdString(linetype.description));
-    }
     connect(table_, &QTableWidget::cellDoubleClicked, this, &QDialog::accept);
     layout->addWidget(table_, 1);
+    fill(document, initial_.linetype);
+    auto* load = new QPushButton{tl("Load from File...")};
+    load->setObjectName(QStringLiteral("linetypeLoad"));
+    load->setToolTip(tl("Adds linetypes from an AutoCAD .lin file to this drawing"));
+    load->setAutoDefault(false);
+    connect(load, &QPushButton::clicked, this, &LinetypeDialog::loadRequested);
+    layout->addWidget(load, 0, Qt::AlignLeft);
 
     auto* form = new QFormLayout;
     scale_ = new QDoubleSpinBox{this};
@@ -65,6 +57,30 @@ LinetypeDialog::LinetypeDialog(const core::model::Document& document, QWidget* p
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
+}
+
+void LinetypeDialog::fill(const core::model::Document& document, core::model::LinetypeId choose) {
+    table_->setRowCount(0);
+    const auto addRow = [this, choose](const core::model::Linetype& linetype, const QString& name, const QString& description) {
+        const int row = table_->rowCount();
+        table_->insertRow(row);
+        auto* item = new QTableWidgetItem{linetypeIcon(linetype), name};
+        item->setData(Qt::UserRole, linetype.id.value);
+        table_->setItem(row, 0, item);
+        table_->setItem(row, 1, new QTableWidgetItem{description});
+        if (linetype.id == choose) {
+            table_->setCurrentCell(row, 0);
+        }
+    };
+    addRow({}, tl("ByLayer"), tl("The one of the layer of the object"));
+    for (const auto& linetype : document.linetypes()) {
+        addRow(linetype, QString::fromStdString(linetype.name), QString::fromStdString(linetype.description));
+    }
+}
+
+void LinetypeDialog::refresh(const core::model::Document& document, const std::string& choose) {
+    const auto* chosen = document.findLinetypeByName(choose);
+    fill(document, chosen != nullptr ? chosen->id : settings().linetype);
 }
 
 core::model::LineSettings LinetypeDialog::settings() const {

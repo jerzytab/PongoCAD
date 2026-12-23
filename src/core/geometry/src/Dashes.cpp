@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <utility>
 
 namespace microcad::core::geometry {
 
@@ -69,6 +70,34 @@ Gap gapAround(const LinePattern& pattern, const LineMark& mark) {
         }
     }
     return {mark.at, mark.at, false};
+}
+
+/// How far a symbol drawn to one side of its place reaches back and ahead along
+/// the line, if it stands in a gap in place of the line, as a zigzag of
+/// AutoCAD does. Nothing for others, e.g. a post, which may stand at the end.
+std::pair<double, double> sideOf(const LinePattern& pattern, const LineMark& mark) {
+    double back = 0.0;
+    double ahead = 0.0;
+    for (const auto& stroke : mark.strokes) {
+        for (const auto& p : stroke) {
+            back = std::max(back, -p.x);
+            ahead = std::max(ahead, p.x);
+        }
+    }
+    const double least = 1e-6 * (back + ahead); // rounding of a turned shape
+    if (back > least && ahead > least) {
+        return {};
+    }
+    const double period = patternLength(pattern.dashes);
+    double middle = mark.at + (ahead - back) / 2.0;
+    middle -= std::floor(middle / period) * period;
+    for (std::size_t i = 0; i < pattern.dashes.size(); ++i) {
+        const auto gap = gapOf(pattern, i);
+        if (pattern.dashes[i] < 0.0 && middle >= gap.from && middle <= gap.to) {
+            return {back, ahead};
+        }
+    }
+    return {};
 }
 
 /// How far from its place on the line a mark reaches.
@@ -264,6 +293,10 @@ std::vector<PlacedMark> marksAlong(
                     const auto gap = gapAround(pattern, mark);
                     low = (mark.at - gap.from) * scale - slack;
                     high = length - (gap.to - mark.at) * scale + slack;
+                    // It does not stick out past the ends.
+                    const auto [back, ahead] = sideOf(pattern, mark);
+                    low = std::max(low, back * scale - slack);
+                    high = std::min(high, length - ahead * scale + slack);
                 }
                 put(repeats.origin + mark.at * scale * repeats.stretch, repeats.step, low, high, false);
             }

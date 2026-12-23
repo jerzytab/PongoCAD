@@ -225,6 +225,9 @@ QString Theme::styleSheet() {
             color: #6f737a;
             border-color: #393b40;
         }
+        QPushButton:default:disabled {
+            background-color: #2b2d30;
+        }
 
         QLineEdit, QSpinBox, QDoubleSpinBox, QPlainTextEdit, QTextEdit {
             background-color: #2b2d30;

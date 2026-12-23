@@ -4,6 +4,8 @@
 
 #include <QDialog>
 
+#include <string>
+
 class QDoubleSpinBox;
 class QTableWidget;
 
@@ -21,8 +23,15 @@ public:
     [[nodiscard]] core::model::LineSettings settings() const;
     /// LTSCALE opens the same dialog on the scale.
     void focusScale();
+    /// Lists what the document has now and chooses the linetype with this name.
+    void refresh(const core::model::Document& document, const std::string& choose);
+
+signals:
+    void loadRequested();
 
 private:
+    void fill(const core::model::Document& document, core::model::LinetypeId choose);
+
     core::model::LineSettings initial_;
     QTableWidget* table_{nullptr};
     QDoubleSpinBox* scale_{nullptr};

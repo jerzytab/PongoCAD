@@ -3030,7 +3030,7 @@ private:
         out.solid = g.pattern.isSolid() ? 1 : 0;
         out.associative = 0;
         out.hstyle = 0; // even-odd
-        out.hpattern = g.pattern.isSolid() || geo::findHatchPattern(g.pattern.name) != nullptr ? 1 : 2;
+        out.hpattern = g.pattern.isSolid() || geo::isStandardHatchPattern(g.pattern.name) ? 1 : 2;
         out.angle = g.rotation.degrees();
         out.scale = g.scale;
         writer_.writeHatch(&out);

@@ -35,8 +35,15 @@ struct HatchPattern {
     [[nodiscard]] bool isSolid() const noexcept { return lines.empty(); }
 };
 
-/// The patterns MicroCAD offers; sizes in millimetres, as in acadiso.pat.
+/// The patterns to choose from: those of MicroCAD, with sizes in millimetres as
+/// in acadiso.pat, and those of the user, which go before others of the same name.
 [[nodiscard]] const std::vector<HatchPattern>& hatchPatterns();
+/// Sets those of the user, e.g. from .pat files. References to patterns given
+/// before are no longer good.
+void setOwnHatchPatterns(std::vector<HatchPattern> patterns);
+[[nodiscard]] const std::vector<HatchPattern>& ownHatchPatterns() noexcept;
+/// Does MicroCAD come with a pattern of that name? AutoCAD knows it too.
+[[nodiscard]] bool isStandardHatchPattern(std::string_view name) noexcept;
 /// Ignores ASCII case; nullptr when there is none.
 [[nodiscard]] const HatchPattern* findHatchPattern(std::string_view name) noexcept;
 
@@ -99,6 +106,9 @@ struct Hatch {
     [[nodiscard]] std::optional<GradientFill> gradientFill() const;
     /// Distance between neighbouring lines, the smallest in the pattern.
     [[nodiscard]] double lineSpacing() const noexcept;
+    /// The same for the eye: lines that are mostly gaps, as in GRAVEL, may lie
+    /// close together and still leave the area empty.
+    [[nodiscard]] double visibleSpacing() const noexcept;
 
     /// The middle, then every corner of every loop.
     [[nodiscard]] std::vector<Vec2> gripPoints() const;

@@ -78,6 +78,9 @@ add_library(microcad_ui STATIC
     src/SettingsPage.cpp
     src/MainWindowSettings.cpp
     src/MainWindowShortcuts.cpp
+    src/MainWindowPatterns.cpp
+    src/PatternChooser.hpp
+    src/PatternChooser.cpp
     src/ColorCombo.hpp
     src/ColorCombo.cpp
     src/Translated.hpp
@@ -152,6 +155,7 @@ target_link_libraries(microcad_ui
         MicroCAD::io_native
         MicroCAD::io_dxf
         MicroCAD::io_package
+        MicroCAD::io_patterns
         MicroCAD::automation
         Qt6::Core
         Qt6::Gui

@@ -179,19 +179,57 @@ std::vector<HatchPattern> makePatterns() {
     };
 }
 
-} // namespace
-
-const std::vector<HatchPattern>& hatchPatterns() {
+const std::vector<HatchPattern>& standardPatterns() {
     static const std::vector<HatchPattern> patterns = makePatterns();
     return patterns;
 }
 
-const HatchPattern* findHatchPattern(std::string_view name) noexcept {
+struct Patterns {
+    std::vector<HatchPattern> own{};
+    std::vector<HatchPattern> all{standardPatterns()};
+};
+
+Patterns& patterns() {
+    static Patterns kept;
+    return kept;
+}
+
+const HatchPattern* findIn(const std::vector<HatchPattern>& patterns, std::string_view name) noexcept {
     const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
-    const auto found = std::ranges::find_if(hatchPatterns(), [&](const HatchPattern& p) {
+    const auto found = std::ranges::find_if(patterns, [&](const HatchPattern& p) {
         return std::ranges::equal(p.name, name, {}, lower, lower);
     });
-    return found == hatchPatterns().end() ? nullptr : &*found;
+    return found == patterns.end() ? nullptr : &*found;
+}
+
+} // namespace
+
+const std::vector<HatchPattern>& hatchPatterns() {
+    return patterns().all;
+}
+
+void setOwnHatchPatterns(std::vector<HatchPattern> own) {
+    auto all = standardPatterns();
+    for (const auto& pattern : own) {
+        if (const auto* same = findIn(all, pattern.name)) {
+            all[static_cast<std::size_t>(same - all.data())] = pattern;
+        } else {
+            all.push_back(pattern);
+        }
+    }
+    patterns() = {std::move(own), std::move(all)};
+}
+
+const std::vector<HatchPattern>& ownHatchPatterns() noexcept {
+    return patterns().own;
+}
+
+bool isStandardHatchPattern(std::string_view name) noexcept {
+    return findIn(standardPatterns(), name) != nullptr;
+}
+
+const HatchPattern* findHatchPattern(std::string_view name) noexcept {
+    return findIn(hatchPatterns(), name);
 }
 
 bool isInsideLoops(std::span<const Polyline> loops, const Vec2& point) {
@@ -321,6 +359,27 @@ double Hatch::lineSpacing() const noexcept {
     for (const auto& line : pattern.lines) {
         if (std::abs(line.offset.y) > kDefaultEps) {
             spacing = std::min(spacing, std::abs(line.offset.y) * scale);
+        }
+    }
+    return spacing;
+}
+
+double Hatch::visibleSpacing() const noexcept {
+    double spacing = std::numeric_limits<double>::infinity();
+    for (const auto& line : pattern.lines) {
+        const double apart = std::abs(line.offset.y);
+        if (apart <= kDefaultEps) {
+            continue;
+        }
+        double drawn = 1.0; // which part of the line
+        if (const double period = dashPeriod(line); period > 0.0) {
+            drawn = 0.0;
+            for (const double dash : line.dashes) {
+                drawn += dash < 0.0 ? 0.0 : std::max(dash, apart) / period; // a dot takes some room too
+            }
+        }
+        if (drawn > 0.0) {
+            spacing = std::min(spacing, apart / std::min(drawn, 1.0) * scale);
         }
     }
     return spacing;

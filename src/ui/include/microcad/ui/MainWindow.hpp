@@ -150,6 +150,14 @@ private:
     [[nodiscard]] bool isSettingsShown() const;
     void applyProgramSettings(const ProgramSettings& program);
     void startAutosave();
+    // Linetypes and hatch patterns from files (MainWindowPatterns.cpp)
+    /// Puts chosen linetypes into the drawing; the name of the first one, or
+    /// nothing when none was loaded.
+    std::string loadLinetypes(QWidget* parent);
+    /// The same for hatch patterns, which stay with the program.
+    std::string loadHatchPatterns(QWidget* parent);
+    void removeHatchPattern(const QString& name, QWidget* parent);
+    void readOwnHatchPatterns();
     // Shortcuts (MainWindowShortcuts.cpp)
     void setupShortcuts();
     /// Brings the keys, the menus and the tooltips in step with program_.shortcuts.

@@ -18,6 +18,7 @@ The computational core and the document model (`src/core/*`) do not depend on Qt
 - `core_text` — the language of the program and the dictionary of Polish texts
 - `io_native` — writing and reading the native JSON format (`schema_version`)
 - `io_package` — packages of symbols and scripts (`.mcpack`)
+- `io_patterns` — linetypes and hatch patterns of AutoCAD (`.lin`, `.pat`, shapes in `.shx`)
 - `io_dxf` — an isolated adapter over the `libdxfrw` library (`IDxfReader`, `IDxfWriter`)
 - `tools` — interactive drawing and editing tools as state machines
 - `automation` — Python scripts

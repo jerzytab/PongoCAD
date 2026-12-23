@@ -121,6 +121,17 @@ TEST_CASE("Dashes and dots keep their phase", "[geometry][hatch]") {
     }
 }
 
+TEST_CASE("Rare dashes on dense lines leave a hatch empty", "[geometry][hatch]") {
+    auto h = hatched({Polyline::makeRectangle({0, 0}, {10, 10})}, "ANSI31");
+    CHECK(isClose(h.visibleSpacing(), h.lineSpacing()));
+    h.pattern = {"T", "", {HatchLine{Angle{}, {}, {50, 0.5}, {2.0, -98.0}}}};
+    h.scale = 2.0;
+    CHECK(isClose(h.lineSpacing(), 1.0));
+    CHECK(isClose(h.visibleSpacing(), 50.0));
+    h.pattern.lines[0].dashes = {0.0, -1.0}; // dots
+    CHECK(isClose(h.visibleSpacing(), 2.0));
+}
+
 TEST_CASE("Hatch grips move the whole or one corner", "[geometry][hatch]") {
     const auto h = hatched({Polyline::makeRectangle({0, 0}, {10, 10})}, "ANSI31");
     REQUIRE(h.gripPoints().size() == 5);

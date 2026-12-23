@@ -36,5 +36,5 @@ not be lost.
   grips or hatch again.
 - The boundary must close within 0.000001; there is no gap tolerance.
 - The gradient came later, in [ADR 0030](0030-gradients.md).
-- There is no loading of `.pat` files and no HATCHEDIT command (the pattern, scale and
-  angle are changed in the Properties panel).
+- There is no HATCHEDIT command (the pattern, scale and angle are changed in the
+  Properties panel). `.pat` files came later, in [ADR 0069](0069-lin-and-pat-files.md).

@@ -174,6 +174,7 @@ MainWindow::MainWindow(QWidget* parent)
     registerReferenceCommands();
     registerImageCommands();
     setupSettings();
+    readOwnHatchPatterns();
 
     setupTopToolbarsRow1();
     addToolBarBreak(Qt::TopToolBarArea);
@@ -429,6 +430,12 @@ void MainWindow::applyCurrentLineweight(core::model::Lineweight weight) {
 
 void MainWindow::openLinetypeDialog(bool editScale) {
     LinetypeDialog dialog{document_, this};
+    connect(&dialog, &LinetypeDialog::loadRequested, this, [this, &dialog] {
+        const auto loaded = loadLinetypes(&dialog);
+        if (!loaded.empty()) {
+            dialog.refresh(document_, loaded);
+        }
+    });
     if (editScale) {
         dialog.focusScale();
     }
@@ -633,6 +640,16 @@ void MainWindow::startHatching() {
         return;
     }
     HatchDialog dialog{canvasWidget_->toolSettings(), this, document_.units()};
+    connect(&dialog, &HatchDialog::loadRequested, this, [this, &dialog] {
+        const auto loaded = loadHatchPatterns(&dialog);
+        if (!loaded.empty()) {
+            dialog.refresh(loaded);
+        }
+    });
+    connect(&dialog, &HatchDialog::removeRequested, this, [this, &dialog](const QString& name) {
+        removeHatchPattern(name, &dialog);
+        dialog.refresh(core::geometry::hatchPatterns().front().name);
+    });
     if (dialog.exec() == QDialog::Accepted) {
         canvasWidget_->toolSettings() = dialog.settings();
         canvasWidget_->startDrawTool(ActiveDrawTool::Hatch);

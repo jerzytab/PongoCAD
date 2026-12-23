@@ -153,7 +153,7 @@ geo::HatchPattern hatchPattern(const QJsonValue& value) {
     geo::HatchPattern made;
     made.name = value[QStringLiteral("name")].toString().trimmed().toStdString();
     made.description = value[QStringLiteral("description")].toString().toStdString();
-    if (made.name.empty() || geo::findHatchPattern(made.name) != nullptr) {
+    if (made.name.empty() || geo::isStandardHatchPattern(made.name)) {
         refuse(said("A hatch pattern of your own needs a name of its own"));
     }
     for (const auto& item : value[QStringLiteral("lines")].toArray()) {

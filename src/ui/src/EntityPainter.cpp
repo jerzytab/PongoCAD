@@ -176,7 +176,7 @@ void EntityPainter::drawHatch(QPainter& painter, const core::geometry::Hatch& ha
     constexpr double kMinSpacingPx = 2.0;
     constexpr std::size_t kMostLines = 60'000;
     const auto visible = visible_.inflated(view_.pixelsToWorld(4.0));
-    const auto lines = hatch.lineSpacing() * view_.pixelsPerUnit() >= kMinSpacingPx
+    const auto lines = hatch.visibleSpacing() * view_.pixelsPerUnit() >= kMinSpacingPx
         ? hatch.patternLines(kMostLines, visible)
         : std::nullopt;
     if (!lines) {

@@ -32,7 +32,8 @@ when saving.
 
 ## Consequences
 - Of linetypes with letters and symbols (e.g. `—GAZ—`) only the dashes remain.
-- `.lin` files cannot be loaded and unused linetypes cannot be removed.
+- Unused linetypes cannot be removed. `.lin` files came later, in
+  [ADR 0069](0069-lin-and-pat-files.md).
 - "ByBlock" in DXF is read as a continuous line of default lineweight until blocks come
   (stage 8).
 - The layers for axes and hidden edges in a new drawing have CENTER and HIDDEN at once.

@@ -168,3 +168,24 @@ TEST_CASE("Marks counted from both ends look to the middle", "[geometry][dashes]
     CHECK(marksAlong(std::array{Vec2{0.0, 0.0}, Vec2{25.0, 0.0}}, arrows, 1.0).size() == 2);
     CHECK(marksAlong(std::array{Vec2{0.0, 0.0}, Vec2{15.0, 0.0}}, arrows, 1.0).empty());
 }
+
+TEST_CASE("One-sided symbols do not stick out of the line", "[geometry][dashes][marks]") {
+    // A zigzag of two shapes, one drawn ahead of its place, one back.
+    const LinePattern zigzag{
+        .dashes = {0.01, -9.99},
+        .marks = {
+            {.at = 0.01, .strokes = {{{0.0, 0.0}, {2.5, 2.5}, {5.0, 0.0}}}},
+            {.at = 0.01, .strokes = {{{0.0, 0.0}, {-2.5, -2.5}, {-5.0, 0.0}}}},
+        }
+    };
+    const auto drawn = marksAlong(std::array{Vec2{0.0, 0.0}, Vec2{42.0, 0.0}}, zigzag, 1.0);
+    REQUIRE(drawn.size() == 8);
+    for (const auto& mark : drawn) {
+        for (const auto& stroke : mark.strokes()) {
+            for (const auto& p : stroke) {
+                CHECK(p.x > -1e-6);
+                CHECK(p.x < 42.0 + 1e-6);
+            }
+        }
+    }
+}

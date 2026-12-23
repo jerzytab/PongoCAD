@@ -7,13 +7,17 @@
 #include <QDialog>
 #include <QPixmap>
 #include <QSize>
+#include <QString>
+
+#include <string>
 
 class QDoubleSpinBox;
 class QListWidget;
+class QPushButton;
 
 namespace microcad::ui {
 
-/// A sample of the pattern as it comes out at scale 1.
+/// A sample of the pattern at scale 1; one too large or too dense for it is fitted.
 [[nodiscard]] QPixmap hatchSwatch(
     const core::geometry::HatchPattern& pattern, const QSize& size, qreal devicePixelRatio, const QColor& color
 );
@@ -29,10 +33,17 @@ public:
 
     /// The settings given, with the values chosen here.
     [[nodiscard]] tools::ToolSettings settings() const;
+    /// Lists the patterns there are now and chooses the one with this name.
+    void refresh(const std::string& choose);
+
+signals:
+    void loadRequested();
+    void removeRequested(const QString& name);
 
 private:
     tools::ToolSettings settings_;
     QListWidget* patterns_{nullptr};
+    QPushButton* remove_{nullptr};
     QDoubleSpinBox* scale_{nullptr};
     QDoubleSpinBox* rotation_{nullptr};
 };
