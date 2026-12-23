@@ -79,7 +79,7 @@ TEST_CASE("PROPERTIES and QSELECT are working commands", "[ui][properties]") {
     window.show();
     submit(window, QStringLiteral("NOWY"));
     CHECK_FALSE(panel->isVisible());
-    submit(window, QStringLiteral("PR"));
+    submit(window, QStringLiteral("CE"));
     CHECK(panel->isVisible());
     submit(window, QStringLiteral("WŁAŚCIWOŚCI"));
     CHECK_FALSE(panel->isVisible());

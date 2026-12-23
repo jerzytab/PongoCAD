@@ -132,7 +132,7 @@ bool MainWindow::attachReference(const QString& file, const core::commands::Refe
     if (wasEmpty) {
         canvasWidget_->zoomExtents(); // maps lie far from 0,0
     }
-    appendHistory(tl("DOŁĄCZODNOŚNIK Dołączono „%1” (obiektów: %2). Lista podkładów: ODNOŚNIKI (XR).%3")
+    appendHistory(tl("DOŁĄCZODNOŚNIK Dołączono „%1” (obiektów: %2). Lista podkładów: ODNOŚNIKI (ODN).%3")
                       .arg(QString::fromStdString(name))
                       .arg(objects)
                       .arg(place.locked ? tl(" Aby go przesunąć, odblokuj warstwę „Podkład”.") : QString{}));

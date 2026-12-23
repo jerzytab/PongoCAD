@@ -193,6 +193,11 @@ TEST_CASE("The language is chosen in the settings and used by the console", "[ui
         desk.run("_TRIM");
         CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::Trim);
         desk.canvas->cancelActiveTool();
+        desk.canvas->selectAll();
+        desk.run("E"); // ERASE, and again
+        desk.run("");
+        CHECK_FALSE(dock->history().contains(QStringLiteral("ELLIPSE")));
+        desk.canvas->cancelActiveTool();
         desk.run("PRZETNIJ");
         CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::None);
         CHECK(dock->history().contains(QStringLiteral("Type TRIM.")));

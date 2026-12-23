@@ -9,166 +9,166 @@ namespace microcad::tools {
 namespace {
 
 constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
-    {"LINIA", "L", "LINE", "LINIA (L)"},
-    {"PLINIA", "PL", "PLINE", "PLINIA (PL)", {"_POLYLINE"}},
-    {"PROSTA", "XL", "XLINE", "PROSTA (XL)"},
-    {"PÓŁPROSTA", "", "RAY", "PÓŁPROSTA", {"PROMIEŃ"}},
-    {"WIELOBOK", "POL", "POLYGON", "WIELOBOK (POL)"},
-    {"PROSTOKĄT", "REC", "RECTANG", "PROSTOKĄT (REC)"},
-    {"ŁUK", "A", "ARC", "ŁUK (A)"},
-    {"OKRĄG", "C", "CIRCLE", "OKRĄG (C)"},
-    {"CHMURKA", "", "REVCLOUD", "CHMURKA"},
-    {"SPLAJN", "SPL", "SPLINE", "SPLAJN (SPL)"},
-    {"ELIPSA", "EL", "ELLIPSE", "ELIPSA (EL)"},
-    {"ELIPSAŚRODEK", "ELC", "ELC", "ELIPSAŚRODEK (ELC)"},
-    {"ŁUKELIPT", "ELA", "ELA", "ŁUKELIPT (ELA)"},
-    {"BLOK", "B", "BLOCK", "BLOK (B)"},
-    {"WSTAW", "I", "INSERT", "WSTAW (I)"},
-    {"DEFATR", "ATT", "ATTDEF", "DEFATR (ATT)"},
-    {"BLOKI", "BL", "BLOCKS", "BLOKI (BL)"},
-    {"ODNOŚNIKI", "XR", "EXTERNALREFERENCES", "ODNOŚNIKI (XR)", {"_XREF", "ODNOŚNIK"}},
-    {"DOŁĄCZODNOŚNIK", "XA", "XATTACH", "DOŁĄCZODNOŚNIK (XA)"},
-    {"PRZYTNIJODNOŚNIK", "XC", "XCLIP", "PRZYTNIJODNOŚNIK (XC)"},
-    {"DOŁĄCZOBRAZ", "IAT", "IMAGEATTACH", "DOŁĄCZOBRAZ (IAT)", {"OBRAZ", "_IMAGE"}},
-    {"DOPASUJOBRAZ", "DOP", "FITIMAGE", "DOPASUJOBRAZ (DOP)", {"KALIBRUJOBRAZ"}},
-    {"PRZYTNIJOBRAZ", "ICL", "IMAGECLIP", "PRZYTNIJOBRAZ (ICL)"},
-    {"BIBLIOTEKA", "BIB", "LIBRARY", "BIBLIOTEKA (BIB)"},
-    {"PACZKA", "PCK", "PACKAGE", "PACZKA (PCK)"},
-    {"MARKETPLACE", "MKT", "MARKETPLACE", "MARKETPLACE (MKT)"},
-    {"EDYTORBLOKU", "BE", "BEDIT", "EDYTORBLOKU (BE)", {"EDYTUJODN"}},
-    {"ZAPISZBLOK", "BS", "BSAVE", "ZAPISZBLOK (BS)"},
-    {"ZAMKNIJBLOK", "BC", "BCLOSE", "ZAMKNIJBLOK (BC)"},
-    {"RZUTNIA", "RZ", "MVIEW", "RZUTNIA (RZ)", {"MV", "RZUTNIE1"}},
-    {"NOWYUKŁAD", "", "LAYOUT", "NOWYUKŁAD", {"UKŁAD"}},
-    {"USTAWIENIASTRONY", "", "PAGESETUP", "USTAWIENIASTRONY", {"STRONA"}},
-    {"DRUKUJ", "", "PRINT", "DRUKUJ (Ctrl+P)", {"_PLOT"}},
-    {"PODGLĄD", "", "PREVIEW", "PODGLĄD"},
-    {"EKSPORTPDF", "PDF", "EXPORTPDF", "EKSPORTPDF (PDF)", {"EKSPORTUJ"}},
-    {"PUNKT", "PO", "POINT", "PUNKT (PO)"},
-    {"PUNKTYWIELE", "POM", "MULTIPLE", "PUNKTYWIELE (POM)"},
-    {"KRESKOWANIE", "H", "HATCH", "KRESKOWANIE (H)", {"KRESKUJ"}},
-    {"GRADIENT", "GD", "GRADIENT", "GRADIENT (GD)"},
-    {"SKARPA", "SKP", "SLOPE", "SKARPA (SKP)", {"WAŁ", "GROBLA"}},
-    {"PODZIEL", "DIV", "DIVIDE", "PODZIEL (DIV)"},
-    {"ZMIERZ", "ME", "MEASURE", "ZMIERZ (ME)"},
-    {"ZMIERZGEOM", "ZMG", "MEASUREGEOM", "ZMIERZGEOM (ZMG)", {"MEA"}},
-    {"ODLEG", "DI", "DIST", "ODLEG (DI)", {"ODLEGŁOŚĆ"}},
-    {"POLE", "AA", "AREA", "POLE (AA)", {"POLEPOW"}},
-    {"ZMIERZPROMIEŃ", "MRA", "MEASURERADIUS", "ZMIERZPROMIEŃ (MRA)", {"ZAPYTANIEPROMIEŃ"}},
-    {"ZMIERZKĄT", "MAN", "MEASUREANGLE", "ZMIERZKĄT (MAN)", {"ZAPYTANIEKĄT"}},
-    {"ID", "ID", "ID", "ID"},
-    {"LISTA", "LI", "LIST", "LISTA (LI)", {"LS"}},
-    {"OBWIEDNIA", "BO", "BOUNDARY", "OBWIEDNIA (BO)"},
-    {"PORZĄDEKRYS", "DR", "DRAWORDER", "PORZĄDEKRYS (DR)"},
-    {"NAWIERZCH", "", "BRINGTOFRONT", "NAWIERZCH"},
-    {"NASPÓD", "", "SENDTOBACK", "NASPÓD"},
-    {"NADOBIEKT", "", "BRINGABOVE", "NADOBIEKT"},
-    {"PODOBIEKT", "", "SENDUNDER", "PODOBIEKT"},
-    {"REGION", "REG", "REGION", "REGION (REG)"},
-    {"SUMA", "UNI", "UNION", "SUMA (UNI)"},
-    {"RÓŻNICA", "SU", "SUBTRACT", "RÓŻNICA (SU)"},
-    {"ILOCZYN", "IN", "INTERSECT", "ILOCZYN (IN)"},
-    {"TABELA", "TB", "TABLE", "TABELA (TB)"},
-    {"TABEDYCJA", "", "TABLEDIT", "TABEDYCJA", {"_TABEDIT"}},
-    {"WTEKST", "T", "MTEXT", "WTEKST (T)"},
-    {"TEKSTEDYCJA", "TED", "TEXTEDIT", "TEKSTEDYCJA (TED)", {"ODREDAGUJ", "_DDEDIT"}},
-    {"TEKST", "DT", "TEXT", "TEKST (DT)"},
-    {"WYMAŻ", "E", "ERASE", "WYMAŻ (E)", {"USUŃ"}},
-    {"KOPIUJ", "CO", "COPY", "KOPIUJ (CO)"},
-    {"LUSTRO", "MI", "MIRROR", "LUSTRO (MI)"},
-    {"ODSUNIĘCIE", "O", "OFFSET", "ODSUNIĘCIE (O)", {"ODSUŃ"}},
-    {"SZYK", "AR", "ARRAY", "SZYK (AR)"},
-    {"PRZESUŃ", "M", "MOVE", "PRZESUŃ (M)"},
-    {"OBRÓĆ", "RO", "ROTATE", "OBRÓĆ (RO)"},
-    {"SKALA", "SC", "SCALE", "SKALA (SC)"},
-    {"ROZCIĄGNIJ", "S", "STRETCH", "ROZCIĄGNIJ (S)"},
-    {"WYTNIJ", "", "CUTCLIP", "WYTNIJ (Ctrl+X)"},
-    {"KOPIUJSCHOWEK", "", "COPYCLIP", "KOPIUJSCHOWEK (Ctrl+C)"},
-    {"KOPIUJBAZ", "", "COPYBASE", "KOPIUJBAZ (Ctrl+Shift+C)"},
-    {"WKLEJ", "", "PASTECLIP", "WKLEJ (Ctrl+V)"},
-    {"WKLEJBLOK", "", "PASTEBLOCK", "WKLEJBLOK (Ctrl+Shift+V)"},
-    {"WKLEJORYG", "", "PASTEORIG", "WKLEJORYG"},
-    {"PRZETNIJ", "TR", "TRIM", "PRZETNIJ (TR)", {"UTNIJ"}},
-    {"WYDŁUŻ", "EX", "EXTEND", "WYDŁUŻ (EX)", {"PRZEDŁUŻ"}},
-    {"PRZERWIJ", "BR", "BREAK", "PRZERWIJ (BR)"},
-    {"PRZERWIJPUNKT", "BRP", "BREAKATPOINT", "PRZERWIJPUNKT (BRP)"},
-    {"POŁĄCZ", "J", "JOIN", "POŁĄCZ (J)"},
-    {"FAZUJ", "CHA", "CHAMFER", "FAZUJ (CHA)"},
-    {"ZAOKRĄGL", "F", "FILLET", "ZAOKRĄGL (F)", {"ZAOKRĄGLIJ"}},
-    {"ROZBIJ", "X", "EXPLODE", "ROZBIJ (X)"},
-    {"WYMIAR", "", "DIM", "WYMIAR"},
-    {"WYMLINIOWY", "DLI", "DIMLINEAR", "WYMLINIOWY (DLI)", {"WYMLIN", "WYMZESP"}},
-    {"WYMNORMALNY", "DAL", "DIMALIGNED", "WYMNORMALNY (DAL)", {"WYMNORM"}},
-    {"WYMPROMIEŃ", "DRA", "DIMRADIUS", "WYMPROMIEŃ (DRA)", {"WYMPROM"}},
-    {"WYMŚREDNICA", "DDI", "DIMDIAMETER", "WYMŚREDNICA (DDI)", {"WYMŚRED"}},
-    {"WYMKĄT", "DAN", "DIMANGULAR", "WYMKĄT (DAN)"},
-    {"WYMBAZA", "DBA", "DIMBASELINE", "WYMBAZA (DBA)"},
-    {"WYMSZEREG", "DCO", "DIMCONTINUE", "WYMSZEREG (DCO)", {"WYMKONT"}},
-    {"WLODN", "MLD", "MLEADER", "WLODN (MLD)", {"_LEADER", "LE"}},
-    {"STYL", "ST", "STYLE", "STYL (ST)"},
-    {"O_PROGRAMIE", "", "ABOUT", "O_PROGRAMIE", {"INFORMACJE"}},
-    {"STYLWYM", "D", "DIMSTYLE", "STYLWYM (D)", {"_DDIM"}},
-    {"STYLTABELI", "TS", "TABLESTYLE", "STYLTABELI (TS)"},
-    {"WARSTWA", "LA", "LAYER", "WARSTWA (LA)"},
-    {"WARSTWABIEŻ", "", "LAYMCUR", "WARSTWABIEŻ"},
-    {"SKRYPT", "SCR", "SCRIPT", "SKRYPT (SCR)"},
-    {"WARSTWAPOPRZ", "", "LAYERP", "WARSTWAPOPRZ"},
-    {"WYŁĄCZWARSTWĘ", "", "LAYOFF", "WYŁĄCZWARSTWĘ"},
-    {"WŁĄCZWSZYSTKIE", "", "LAYON", "WŁĄCZWSZYSTKIE"},
-    {"ZAMROŹWARSTWĘ", "", "LAYFRZ", "ZAMROŹWARSTWĘ"},
-    {"ROZMROŹWSZYSTKIE", "", "LAYTHW", "ROZMROŹWSZYSTKIE"},
-    {"ZABLOKUJWARSTWĘ", "", "LAYLCK", "ZABLOKUJWARSTWĘ"},
-    {"ODBLOKUJWARSTWĘ", "", "LAYULK", "ODBLOKUJWARSTWĘ"},
-    {"IZOLUJWARSTWĘ", "", "LAYISO", "IZOLUJWARSTWĘ", {"WARIZO"}},
-    {"ODIZOLUJWARSTWĘ", "", "LAYUNISO", "ODIZOLUJWARSTWĘ"},
-    {"ZMIEŃNAWARSTWĘBIEŻ", "", "LAYCUR", "ZMIEŃNAWARSTWĘBIEŻ"},
-    {"DOPASUJWARSTWĘ", "", "LAYMCH", "DOPASUJWARSTWĘ"},
-    {"SCALWARSTWY", "", "LAYMRG", "SCALWARSTWY"},
-    {"USUŃWARSTWĘ", "", "LAYDEL", "USUŃWARSTWĘ"},
-    {"KOPIUJNAWARSTWĘ", "", "COPYTOLAYER", "KOPIUJNAWARSTWĘ"},
-    {"IZOLUJWRZUTNI", "", "LAYVPI", "IZOLUJWRZUTNI"},
-    {"SPACERWARSTW", "", "LAYWALK", "SPACERWARSTW"},
-    {"STANWARSTW", "", "LAYERSTATE", "STANWARSTW"},
-    {"PRZYGASZANIE", "", "LAYLOCKFADECTL", "PRZYGASZANIE"},
-    {"JEDN", "JED", "UNITS", "JEDN (JED)", {"JEDNOSTKI", "UN"}},
-    {"WŁAŚCIWOŚCIRYS", "", "DWGPROPS", "WŁAŚCIWOŚCIRYS", {"WŁAŚCIWOŚCIPROJEKTU", "TŁO"}},
-    {"RODZAJLINII", "LT", "LINETYPE", "RODZAJLINII (LT)", {"RODZLIN"}},
-    {"SKALARL", "LTS", "LTSCALE", "SKALARL (LTS)"},
-    {"SZERLINII", "LW", "LWEIGHT", "SZERLINII (LW)", {"_LWDISPLAY"}},
-    {"WŁAŚCIWOŚCI", "PR", "PROPERTIES", "WŁAŚCIWOŚCI (PR)", {"WŁ"}},
-    {"SZYBKIWYBÓR", "", "QSELECT", "SZYBKIWYBÓR", {"SZYBWYB"}},
-    {"DOPASUJ", "MA", "MATCHPROP", "DOPASUJ (MA)", {"UZGODNIJ"}},
-    {"ZOOM", "Z", "ZOOM", "ZOOM (Z)", {"ZE", "ZOOMZAKRES"}},
-    {"PAN", "P", "PAN", "PAN (P)"},
-    {"SIATKA", "", "GRID", "SIATKA"},
-    {"OSNAP", "OS", "OSNAP", "OSNAP (OS)"},
-    {"ORTO", "", "ORTHO", "ORTO (F8)"},
-    {"KALKULATOR", "QC", "QUICKCALC", "KALKULATOR (QC)"},
-    {"OPCJE", "OP", "OPTIONS", "OPCJE (OP)", {"USTAWIENIA", "_SETTINGS"}},
-    {"NOWY", "", "NEW", "NOWY (Ctrl+N)"},
-    {"OTWÓRZ", "", "OPEN", "OTWÓRZ (Ctrl+O)"},
-    {"ZAPISZ", "", "QSAVE", "ZAPISZ (Ctrl+S)", {"_SAVE"}},
-    {"ZAPISZJAKO", "", "SAVEAS", "ZAPISZJAKO (Ctrl+Shift+S)"},
-    {"ZAMKNIJ", "", "CLOSE", "ZAMKNIJ (Ctrl+F4)"},
-    {"ZAMKNIJWSZYSTKO", "", "CLOSEALL", "ZAMKNIJWSZYSTKO"},
+    {"LINIA", "L", "LINE", "L", "LINIA (L)"},
+    {"PLINIA", "PL", "PLINE", "PL", "PLINIA (PL)", {"_POLYLINE"}},
+    {"PROSTA", "PRT", "XLINE", "XL", "PROSTA (PRT)"},
+    {"PÓŁPROSTA", "", "RAY", "", "PÓŁPROSTA", {"PROMIEŃ"}},
+    {"WIELOBOK", "WBO", "POLYGON", "POL", "WIELOBOK (WBO)"},
+    {"PROSTOKĄT", "PRO", "RECTANG", "REC", "PROSTOKĄT (PRO)"},
+    {"ŁUK", "U", "ARC", "A", "ŁUK (U)"},
+    {"OKRĄG", "O", "CIRCLE", "C", "OKRĄG (O)"},
+    {"CHMURKA", "", "REVCLOUD", "", "CHMURKA"},
+    {"SPLAJN", "SPL", "SPLINE", "SPL", "SPLAJN (SPL)"},
+    {"ELIPSA", "E", "ELLIPSE", "EL", "ELIPSA (E)"},
+    {"ELIPSAŚRODEK", "ELS", "ELC", "", "ELIPSAŚRODEK (ELS)"},
+    {"ŁUKELIPT", "ELU", "ELA", "", "ŁUKELIPT (ELU)"},
+    {"BLOK", "B", "BLOCK", "B", "BLOK (B)"},
+    {"WSTAW", "W", "INSERT", "I", "WSTAW (W)"},
+    {"DEFATR", "ATR", "ATTDEF", "ATT", "DEFATR (ATR)"},
+    {"BLOKI", "BL", "BLOCKS", "BL", "BLOKI (BL)"},
+    {"ODNOŚNIKI", "ODN", "EXTERNALREFERENCES", "XR", "ODNOŚNIKI (ODN)", {"_XREF", "ODNOŚNIK"}},
+    {"DOŁĄCZODNOŚNIK", "XD", "XATTACH", "XA", "DOŁĄCZODNOŚNIK (XD)"},
+    {"PRZYTNIJODNOŚNIK", "PODN", "XCLIP", "XC", "PRZYTNIJODNOŚNIK (PODN)"},
+    {"DOŁĄCZOBRAZ", "DOŁO", "IMAGEATTACH", "IAT", "DOŁĄCZOBRAZ (DOŁO)", {"OBRAZ", "_IMAGE"}},
+    {"DOPASUJOBRAZ", "DOP", "FITIMAGE", "", "DOPASUJOBRAZ (DOP)", {"KALIBRUJOBRAZ"}},
+    {"PRZYTNIJOBRAZ", "PRZO", "IMAGECLIP", "ICL", "PRZYTNIJOBRAZ (PRZO)"},
+    {"BIBLIOTEKA", "BIB", "LIBRARY", "LIB", "BIBLIOTEKA (BIB)"},
+    {"PACZKA", "PCK", "PACKAGE", "PCK", "PACZKA (PCK)"},
+    {"MARKETPLACE", "MKT", "MARKETPLACE", "MKT", "MARKETPLACE (MKT)"},
+    {"EDYTORBLOKU", "BE", "BEDIT", "BE", "EDYTORBLOKU (BE)", {"EDYTUJODN"}},
+    {"ZAPISZBLOK", "BZP", "BSAVE", "BS", "ZAPISZBLOK (BZP)"},
+    {"ZAMKNIJBLOK", "BZM", "BCLOSE", "BC", "ZAMKNIJBLOK (BZM)"},
+    {"RZUTNIA", "RZ", "MVIEW", "MV", "RZUTNIA (RZ)", {"RZUTNIE1"}},
+    {"NOWYUKŁAD", "", "LAYOUT", "", "NOWYUKŁAD", {"UKŁAD"}},
+    {"USTAWIENIASTRONY", "", "PAGESETUP", "", "USTAWIENIASTRONY", {"STRONA"}},
+    {"DRUKUJ", "KR", "PRINT", "", "DRUKUJ (Ctrl+P)", {"_PLOT"}},
+    {"PODGLĄD", "", "PREVIEW", "", "PODGLĄD"},
+    {"EKSPORTPDF", "PDF", "EXPORTPDF", "PDF", "EKSPORTPDF (PDF)", {"EKSPORTUJ"}},
+    {"PUNKT", "PU", "POINT", "PO", "PUNKT (PU)"},
+    {"PUNKTYWIELE", "PUW", "MULTIPLE", "", "PUNKTYWIELE (PUW)"},
+    {"KRESKOWANIE", "KRE", "HATCH", "H", "KRESKOWANIE (KRE)", {"KRESKUJ"}},
+    {"GRADIENT", "GD", "GRADIENT", "GD", "GRADIENT (GD)"},
+    {"SKARPA", "SKP", "SLOPE", "", "SKARPA (SKP)", {"WAŁ", "GROBLA"}},
+    {"PODZIEL", "POD", "DIVIDE", "DIV", "PODZIEL (POD)"},
+    {"ZMIERZ", "ZMI", "MEASURE", "ME", "ZMIERZ (ZMI)"},
+    {"ZMIERZGEOM", "ZMG", "MEASUREGEOM", "MEA", "ZMIERZGEOM (ZMG)"},
+    {"ODLEG", "ODL", "DIST", "DI", "ODLEG (ODL)", {"ODLEGŁOŚĆ"}},
+    {"POLE", "POL", "AREA", "AA", "POLE (POL)", {"POLEPOW"}},
+    {"ZMIERZPROMIEŃ", "ZMP", "MEASURERADIUS", "MRA", "ZMIERZPROMIEŃ (ZMP)", {"ZAPYTANIEPROMIEŃ"}},
+    {"ZMIERZKĄT", "ZMK", "MEASUREANGLE", "MAN", "ZMIERZKĄT (ZMK)", {"ZAPYTANIEKĄT"}},
+    {"ID", "", "ID", "", "ID"},
+    {"LISTA", "LI", "LIST", "LI", "LISTA (LI)", {"LS", "_LS"}},
+    {"OBWIEDNIA", "OBW", "BOUNDARY", "BO", "OBWIEDNIA (OBW)"},
+    {"PORZĄDEKRYS", "PW", "DRAWORDER", "DR", "PORZĄDEKRYS (PW)"},
+    {"NAWIERZCH", "", "BRINGTOFRONT", "", "NAWIERZCH"},
+    {"NASPÓD", "", "SENDTOBACK", "", "NASPÓD"},
+    {"NADOBIEKT", "", "BRINGABOVE", "", "NADOBIEKT"},
+    {"PODOBIEKT", "", "SENDUNDER", "", "PODOBIEKT"},
+    {"REGION", "REG", "REGION", "REG", "REGION (REG)"},
+    {"SUMA", "SUM", "UNION", "UNI", "SUMA (SUM)"},
+    {"RÓŻNICA", "ROZ", "SUBTRACT", "SU", "RÓŻNICA (ROZ)"},
+    {"ILOCZYN", "IL", "INTERSECT", "IN", "ILOCZYN (IL)"},
+    {"TABELA", "TB", "TABLE", "TB", "TABELA (TB)"},
+    {"TABEDYCJA", "", "TABLEDIT", "", "TABEDYCJA", {"_TABEDIT"}},
+    {"WTEKST", "WT", "MTEXT", "T", "WTEKST (WT)", {"T"}},
+    {"TEKSTEDYCJA", "EDT", "TEXTEDIT", "TED", "TEKSTEDYCJA (EDT)", {"ODREDAGUJ", "_DDEDIT"}},
+    {"TEKST", "DT", "TEXT", "DT", "TEKST (DT)"},
+    {"WYMAŻ", "WY", "ERASE", "E", "WYMAŻ (WY)", {"USUŃ"}},
+    {"KOPIUJ", "K", "COPY", "CO", "KOPIUJ (K)"},
+    {"LUSTRO", "LUS", "MIRROR", "MI", "LUSTRO (LUS)"},
+    {"ODSUNIĘCIE", "OD", "OFFSET", "O", "ODSUNIĘCIE (OD)", {"ODSUŃ"}},
+    {"SZYK", "SZ", "ARRAY", "AR", "SZYK (SZ)"},
+    {"PRZESUŃ", "PRS", "MOVE", "M", "PRZESUŃ (PRS)"},
+    {"OBRÓĆ", "OB", "ROTATE", "RO", "OBRÓĆ (OB)"},
+    {"SKALA", "S", "SCALE", "SC", "SKALA (S)"},
+    {"ROZCIĄGNIJ", "ROZC", "STRETCH", "S", "ROZCIĄGNIJ (ROZC)"},
+    {"WYTNIJ", "", "CUTCLIP", "", "WYTNIJ (Ctrl+X)"},
+    {"KOPIUJSCHOWEK", "", "COPYCLIP", "", "KOPIUJSCHOWEK (Ctrl+C)"},
+    {"KOPIUJBAZ", "", "COPYBASE", "", "KOPIUJBAZ (Ctrl+Shift+C)"},
+    {"WKLEJ", "", "PASTECLIP", "", "WKLEJ (Ctrl+V)"},
+    {"WKLEJBLOK", "", "PASTEBLOCK", "", "WKLEJBLOK (Ctrl+Shift+V)"},
+    {"WKLEJORYG", "", "PASTEORIG", "", "WKLEJORYG"},
+    {"PRZETNIJ", "UT", "TRIM", "TR", "PRZETNIJ (UT)", {"UTNIJ"}},
+    {"WYDŁUŻ", "WYD", "EXTEND", "EX", "WYDŁUŻ (WYD)", {"PRZEDŁUŻ", "PRZE"}},
+    {"PRZERWIJ", "PRZ", "BREAK", "BR", "PRZERWIJ (PRZ)"},
+    {"PRZERWIJPUNKT", "PRP", "BREAKATPOINT", "BRP", "PRZERWIJPUNKT (PRP)"},
+    {"POŁĄCZ", "PO", "JOIN", "J", "POŁĄCZ (PO)", {"DO", "DOŁĄCZ"}},
+    {"FAZUJ", "FA", "CHAMFER", "CHA", "FAZUJ (FA)"},
+    {"ZAOKRĄGL", "ZA", "FILLET", "F", "ZAOKRĄGL (ZA)", {"ZAOKRĄGLIJ"}},
+    {"ROZBIJ", "R", "EXPLODE", "X", "ROZBIJ (R)"},
+    {"WYMIAR", "WYM", "DIM", "", "WYMIAR (WYM)"},
+    {"WYMLINIOWY", "WL", "DIMLINEAR", "DLI", "WYMLINIOWY (WL)", {"WYMLIN", "WYMZESP"}},
+    {"WYMNORMALNY", "WN", "DIMALIGNED", "DAL", "WYMNORMALNY (WN)", {"WYMNORM"}},
+    {"WYMPROMIEŃ", "WR", "DIMRADIUS", "DRA", "WYMPROMIEŃ (WR)", {"WYMPROM"}},
+    {"WYMŚREDNICA", "WD", "DIMDIAMETER", "DDI", "WYMŚREDNICA (WD)", {"WYMŚRED"}},
+    {"WYMKĄT", "WK", "DIMANGULAR", "DAN", "WYMKĄT (WK)"},
+    {"WYMBAZA", "WB", "DIMBASELINE", "DBA", "WYMBAZA (WB)"},
+    {"WYMSZEREG", "WS", "DIMCONTINUE", "DCO", "WYMSZEREG (WS)", {"WYMKONT"}},
+    {"WLODN", "WODN", "MLEADER", "MLD", "WLODN (WODN)", {"_LEADER", "_LE"}},
+    {"STYL", "ST", "STYLE", "ST", "STYL (ST)"},
+    {"O_PROGRAMIE", "", "ABOUT", "", "O_PROGRAMIE", {"INFORMACJE"}},
+    {"STYLWYM", "WST", "DIMSTYLE", "D", "STYLWYM (WST)", {"_DDIM"}},
+    {"STYLTABELI", "STT", "TABLESTYLE", "TS", "STYLTABELI (STT)"},
+    {"WARSTWA", "WA", "LAYER", "LA", "WARSTWA (WA)"},
+    {"WARSTWABIEŻ", "", "LAYMCUR", "", "WARSTWABIEŻ"},
+    {"SKRYPT", "SKR", "SCRIPT", "SCR", "SKRYPT (SKR)"},
+    {"WARSTWAPOPRZ", "", "LAYERP", "", "WARSTWAPOPRZ"},
+    {"WYŁĄCZWARSTWĘ", "", "LAYOFF", "", "WYŁĄCZWARSTWĘ"},
+    {"WŁĄCZWSZYSTKIE", "", "LAYON", "", "WŁĄCZWSZYSTKIE"},
+    {"ZAMROŹWARSTWĘ", "", "LAYFRZ", "", "ZAMROŹWARSTWĘ"},
+    {"ROZMROŹWSZYSTKIE", "", "LAYTHW", "", "ROZMROŹWSZYSTKIE"},
+    {"ZABLOKUJWARSTWĘ", "", "LAYLCK", "", "ZABLOKUJWARSTWĘ"},
+    {"ODBLOKUJWARSTWĘ", "", "LAYULK", "", "ODBLOKUJWARSTWĘ"},
+    {"IZOLUJWARSTWĘ", "", "LAYISO", "", "IZOLUJWARSTWĘ", {"WARIZO"}},
+    {"ODIZOLUJWARSTWĘ", "", "LAYUNISO", "", "ODIZOLUJWARSTWĘ"},
+    {"ZMIEŃNAWARSTWĘBIEŻ", "", "LAYCUR", "", "ZMIEŃNAWARSTWĘBIEŻ"},
+    {"DOPASUJWARSTWĘ", "", "LAYMCH", "", "DOPASUJWARSTWĘ"},
+    {"SCALWARSTWY", "", "LAYMRG", "", "SCALWARSTWY"},
+    {"USUŃWARSTWĘ", "", "LAYDEL", "", "USUŃWARSTWĘ"},
+    {"KOPIUJNAWARSTWĘ", "", "COPYTOLAYER", "", "KOPIUJNAWARSTWĘ"},
+    {"IZOLUJWRZUTNI", "", "LAYVPI", "", "IZOLUJWRZUTNI"},
+    {"SPACERWARSTW", "", "LAYWALK", "", "SPACERWARSTW"},
+    {"STANWARSTW", "WAST", "LAYERSTATE", "", "STANWARSTW (WAST)"},
+    {"PRZYGASZANIE", "", "LAYLOCKFADECTL", "", "PRZYGASZANIE"},
+    {"JEDN", "JED", "UNITS", "UN", "JEDN (JED)", {"JEDNOSTKI"}},
+    {"WŁAŚCIWOŚCIRYS", "", "DWGPROPS", "", "WŁAŚCIWOŚCIRYS", {"WŁAŚCIWOŚCIPROJEKTU", "TŁO"}},
+    {"RODZAJLINII", "RL", "LINETYPE", "LT", "RODZAJLINII (RL)", {"RODZLIN"}},
+    {"SKALARL", "RLS", "LTSCALE", "LTS", "SKALARL (RLS)"},
+    {"SZERLINII", "SL", "LWEIGHT", "LW", "SZERLINII (SL)", {"_LWDISPLAY"}},
+    {"WŁAŚCIWOŚCI", "CE", "PROPERTIES", "PR", "WŁAŚCIWOŚCI (CE)", {"WŁ"}},
+    {"SZYBKIWYBÓR", "", "QSELECT", "", "SZYBKIWYBÓR", {"SZYBWYB"}},
+    {"DOPASUJ", "UZG", "MATCHPROP", "MA", "DOPASUJ (UZG)", {"UZGODNIJ"}},
+    {"ZOOM", "Z", "ZOOM", "Z", "ZOOM (Z)", {"ZE", "_ZE", "ZOOMZAKRES"}},
+    {"PAN", "P", "PAN", "P", "PAN (P)"},
+    {"SIATKA", "", "GRID", "", "SIATKA"},
+    {"OSNAP", "OS", "OSNAP", "OS", "OSNAP (OS)"},
+    {"ORTO", "", "ORTHO", "", "ORTO (F8)"},
+    {"KALKULATOR", "QC", "QUICKCALC", "QC", "KALKULATOR (QC)"},
+    {"OPCJE", "OP", "OPTIONS", "OP", "OPCJE (OP)", {"USTAWIENIA", "_SETTINGS"}},
+    {"NOWY", "", "NEW", "", "NOWY (Ctrl+N)"},
+    {"OTWÓRZ", "", "OPEN", "", "OTWÓRZ (Ctrl+O)"},
+    {"ZAPISZ", "", "QSAVE", "", "ZAPISZ (Ctrl+S)", {"_SAVE"}},
+    {"ZAPISZJAKO", "", "SAVEAS", "", "ZAPISZJAKO (Ctrl+Shift+S)"},
+    {"ZAMKNIJ", "", "CLOSE", "", "ZAMKNIJ (Ctrl+F4)"},
+    {"ZAMKNIJWSZYSTKO", "", "CLOSEALL", "", "ZAMKNIJWSZYSTKO"},
     // Typed but not offered as suggestions.
-    {"COFNIJ", "U", "UNDO", "COFNIJ (U)", {}, false},
-    {"PONÓW", "", "REDO", "PONÓW", {}, false},
-    {"WYBIERZWSZYSTKO", "", "SELECTALL", "WYBIERZWSZYSTKO", {}, false},
+    {"COFNIJ", "COF", "UNDO", "U", "COFNIJ (COF)", {}, false},
+    {"PONÓW", "", "REDO", "", "PONÓW", {}, false},
+    {"WYBIERZWSZYSTKO", "", "SELECTALL", "", "WYBIERZWSZYSTKO", {}, false},
 });
 
-/// `text` without the "_" of a typed name; other names have it when they are English.
+/// `text` is without the "_" of a typed name; English names of the table have it.
 bool isOtherName(const CommandInfo& info, std::string_view text, bool inEnglish) noexcept {
     return std::ranges::any_of(info.extraAliases, [&](std::string_view alias) {
-        constexpr std::size_t kLongestShort = 3; // such as MV, the same in both languages
         const bool isEnglish = alias.starts_with('_');
-        return !alias.empty() && alias.substr(isEnglish ? 1 : 0) == text && (isEnglish == inEnglish || alias.size() <= kLongestShort);
+        return isEnglish == inEnglish && alias.substr(isEnglish ? 1 : 0) == text;
     });
 }
 
 bool hasName(const CommandInfo& info, std::string_view text, bool inEnglish) noexcept {
     return !text.empty()
-        && (text == (inEnglish ? info.englishName : info.name) || text == info.shortAlias || isOtherName(info, text, inEnglish));
+        && (text == (inEnglish ? info.englishName : info.name) || text == (inEnglish ? info.englishShort : info.shortAlias)
+            || isOtherName(info, text, inEnglish));
 }
 
 bool isEnglishProgram() noexcept {
@@ -178,18 +178,6 @@ bool isEnglishProgram() noexcept {
 const CommandInfo* findNamed(std::span<const CommandInfo> commands, std::string_view text, bool inEnglish) noexcept {
     const auto found = std::ranges::find_if(commands, [&](const auto& info) { return hasName(info, text, inEnglish); });
     return found != commands.end() ? &*found : nullptr;
-}
-
-/// Short names made of the Polish one, e.g. RZ of RZUTNIA, are not.
-bool isShortOfEnglish(const CommandInfo& info) noexcept {
-    if (info.shortAlias.empty() || info.shortAlias == info.englishName) {
-        return false;
-    }
-    std::size_t at = 0;
-    for (const char c : info.englishName) {
-        at += at < info.shortAlias.size() && info.shortAlias[at] == c ? 1U : 0U;
-    }
-    return at == info.shortAlias.size();
 }
 
 } // namespace
@@ -203,8 +191,8 @@ std::string shownTitle(const CommandInfo& command) {
         return std::string{command.displayTitle};
     }
     std::string out{command.englishName};
-    if (isShortOfEnglish(command)) {
-        out += " (" + std::string{command.shortAlias} + ")";
+    if (!command.englishShort.empty()) {
+        out += " (" + std::string{command.englishShort} + ")";
     } else if (const auto keys = command.displayTitle.find("(Ctrl+"); keys != std::string_view::npos) {
         out += ' ';
         out += command.displayTitle.substr(keys);
@@ -243,17 +231,18 @@ std::vector<const CommandInfo*> suggestCommands(
         return {};
     }
 
-    std::vector<const CommandInfo*> wholeMatches; // so that Enter after M starts MOVE
+    std::vector<const CommandInfo*> wholeMatches; // so that Enter after K starts KOPIUJ
     std::vector<const CommandInfo*> prefixMatches;
     std::vector<const CommandInfo*> substringMatches;
     for (const auto& info : commands) {
         const auto name = inEnglish ? info.englishName : info.name;
+        const auto shortName = inEnglish ? info.englishShort : info.shortAlias;
         if (!info.suggested) {
             continue;
         }
         if (hasName(info, upperQuery, inEnglish)) {
             wholeMatches.push_back(&info);
-        } else if (name.starts_with(upperQuery) || info.shortAlias.starts_with(upperQuery)) {
+        } else if (name.starts_with(upperQuery) || shortName.starts_with(upperQuery)) {
             prefixMatches.push_back(&info);
         } else if (name.contains(upperQuery)) {
             substringMatches.push_back(&info);

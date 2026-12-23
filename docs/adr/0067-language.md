@@ -14,9 +14,12 @@ a polska wersja przyjmuje angielskie nazwy tylko z podkreślnikiem.
 1. **Język to ustawienie** (Ustawienia → Język), działa od następnego uruchomienia. Oba języki
    są w programie od razu.
 2. **Komendę wpisuje się w języku programu**, jak w AutoCAD-zie: po polsku `UTNIJ` albo `_TRIM`,
-   po angielsku `TRIM` albo `_TRIM`. Skróty (`TR`, `L`) są wspólne. Nazwa z drugiego języka
-   nie uruchamia komendy, ale konsola podpowiada właściwą. Żadna nazwa nie oznacza dwóch poleceń;
-   pilnuje tego test. Kod programu zna komendy pod polskimi nazwami: `findCommand()` szuka
+   po angielsku `TRIM` albo `_TRIM`. Skróty też należą do języka: `UT` albo `_TR`. Polskie są
+   takie jak w polskim AutoCAD-zie, a gdzie ich tam nie ma, własne. Nazwa z drugiego języka
+   nie uruchamia komendy, ale konsola podpowiada właściwą. W jednym języku żadna nazwa
+   nie oznacza dwóch poleceń; pilnuje tego test. Między językami skróty się powtarzają (`E` to
+   ELIPSA albo ERASE), więc powtarzana komenda jest pamiętana pod pełną nazwą. Kod programu zna
+   komendy pod polskimi nazwami: `findCommand()` szuka
    w obu językach, a `findTypedCommand()` tylko tak, jak wolno wpisać.
 3. **Litery opcji należą do języka**, bo się powtarzają: `C` to Cofaj albo Close. `_C` jest
    zawsze angielskie. Narzędzia znają tylko polskie litery. `PromptChoices` przekłada angielską

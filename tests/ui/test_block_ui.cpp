@@ -73,7 +73,7 @@ struct View {
 TEST_CASE("Block commands and the insert dialog", "[ui][block]") {
     const microcad::ui::MainWindow window;
     CHECK(window.isCommandAvailable(QStringLiteral("BLOK")));
-    CHECK(window.isCommandAvailable(QStringLiteral("I")));
+    CHECK(window.isCommandAvailable(QStringLiteral("W")));
 
     const std::array blocks{model::makeBlock("Zawór", {}, {}), model::makeBlock("*U1", {}, {}), model::makeBlock("Drzwi", {}, {})};
     microcad::tools::ToolSettings settings;
@@ -162,7 +162,7 @@ TEST_CASE("Attributes from the definition to a changed value", "[ui][block][attr
     { // it takes the keys of the whole program while it exists
         const microcad::ui::MainWindow window;
         CHECK(window.isCommandAvailable(QStringLiteral("DEFATR")));
-        CHECK(window.isCommandAvailable(QStringLiteral("ATT")));
+        CHECK(window.isCommandAvailable(QStringLiteral("ATR")));
     }
 
     View view;

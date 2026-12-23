@@ -61,7 +61,7 @@ struct View {
 TEST_CASE("Hatch command and dialog", "[ui][hatch]") {
     const microcad::ui::MainWindow window;
     CHECK(window.isCommandAvailable(QStringLiteral("KRESKUJ")));
-    CHECK(window.isCommandAvailable(QStringLiteral("H")));
+    CHECK(window.isCommandAvailable(QStringLiteral("KRE")));
     CHECK(window.isCommandAvailable(QStringLiteral("GRADIENT")));
 
     microcad::tools::ToolSettings settings;

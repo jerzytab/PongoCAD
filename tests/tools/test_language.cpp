@@ -102,25 +102,31 @@ TEST_CASE("Typed names of commands are in the language of the program", "[langua
     CHECK(findCommand(commands, "_TRIM") == trim);
     CHECK(findTypedCommand(commands, "PRZETNIJ") == trim);
     CHECK(findTypedCommand(commands, "UTNIJ") == trim);
-    CHECK(findTypedCommand(commands, "TR") == trim);
+    CHECK(findTypedCommand(commands, "UT") == trim);
+    CHECK(findTypedCommand(commands, "TR") == nullptr);
+    CHECK(findTypedCommand(commands, "_TR") == trim);
+    CHECK(findTypedCommand(commands, "_UT") == nullptr);
+    CHECK(findTypedCommand(commands, "E")->name == "ELIPSA");
+    CHECK(findTypedCommand(commands, "_E")->name == "WYMAŻ");
     CHECK(findTypedCommand(commands, "_TRIM") == trim);
     CHECK(findTypedCommand(commands, "TRIM") == nullptr);
     CHECK(findTypedCommand(commands, "XREF") == nullptr);
     CHECK(findTypedCommand(commands, "_XREF") != nullptr);
-    CHECK(findTypedCommand(commands, "MV") != nullptr);
     CHECK(findTypedCommand(commands, "") == nullptr);
     CHECK(findCommand(commands, "_TR") == trim);
     CHECK(findCommand(commands, "_PRZETNIJ") == nullptr);
     CHECK(findCommand(commands, "_") == nullptr);
     CHECK(shownName(*trim) == "PRZETNIJ");
-    CHECK(shownTitle(*trim) == "PRZETNIJ (TR)");
+    CHECK(shownTitle(*trim) == "PRZETNIJ (UT)");
     const InEnglish english;
     CHECK(shownName(*trim) == "TRIM");
     CHECK(shownTitle(*trim) == "TRIM (TR)");
-    CHECK(shownTitle(*findCommand(commands, "RZUTNIA")) == "MVIEW"); // RZ is of the Polish name
+    CHECK(shownTitle(*findCommand(commands, "RZUTNIA")) == "MVIEW (MV)");
     CHECK(shownTitle(*findCommand(commands, "NOWY")) == "NEW (Ctrl+N)");
     CHECK(findCommand(commands, "UTNIJ") == trim); // in the code
     CHECK(findTypedCommand(commands, "UTNIJ") == nullptr);
+    CHECK(findTypedCommand(commands, "UT") == nullptr);
+    CHECK(findTypedCommand(commands, "E")->name == "WYMAŻ");
     for (const char* name : {"TRIM", "_TRIM", "TR"}) {
         CHECK(findTypedCommand(commands, name) == trim);
     }
@@ -128,12 +134,20 @@ TEST_CASE("Typed names of commands are in the language of the program", "[langua
     CHECK(findTypedCommand(commands, "XREF") != nullptr);
 }
 
-TEST_CASE("No name means two commands", "[language]") {
-    std::set<std::string_view> seen;
-    for (const auto& info : standardCommands()) {
-        for (const auto name : std::set<std::string_view>{info.name, info.shortAlias, info.englishName, info.extraAliases[0], info.extraAliases[1]}) {
-            INFO(name);
-            CHECK((name.empty() || seen.insert(name.substr(name.starts_with('_') ? 1 : 0)).second));
+TEST_CASE("No name means two commands in one language", "[language]") {
+    for (const bool inEnglish : {false, true}) {
+        std::set<std::string_view> seen;
+        for (const auto& info : standardCommands()) {
+            std::set<std::string_view> own{inEnglish ? info.englishName : info.name, inEnglish ? info.englishShort : info.shortAlias};
+            for (const auto name : info.extraAliases) {
+                if (name.starts_with('_') == inEnglish) {
+                    own.insert(name.substr(inEnglish ? 1 : 0));
+                }
+            }
+            for (const auto name : own) {
+                INFO(name);
+                CHECK((name.empty() || seen.insert(name).second));
+            }
         }
     }
 }

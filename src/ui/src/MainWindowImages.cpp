@@ -90,7 +90,7 @@ void MainWindow::attachImage(const core::model::RasterImage& image, bool locked)
     if (wasEmpty || !canvasWidget_->viewport().visibleWorldBounds().intersects(image.boundingBox())) {
         canvasWidget_->zoomExtents(); // maps lie far from 0,0
     }
-    appendHistory(tl("DOŁĄCZOBRAZ Dołączono „%1”. Dopasowanie dwoma punktami: DOPASUJOBRAZ, lista: ODNOŚNIKI (XR).%2")
+    appendHistory(tl("DOŁĄCZOBRAZ Dołączono „%1”. Dopasowanie dwoma punktami: DOPASUJOBRAZ, lista: ODNOŚNIKI (ODN).%2")
                       .arg(name, locked ? tl(" Aby go przesunąć, odblokuj warstwę „Podkład”.") : QString{}));
 }
 

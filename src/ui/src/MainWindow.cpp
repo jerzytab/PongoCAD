@@ -1080,7 +1080,9 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
     } else {
         const auto commands = tools::standardCommands();
         const auto name = upper.toStdString();
-        if (const auto* known = tools::findCommand(commands, name); known != nullptr && tools::findTypedCommand(commands, name) == nullptr) {
+        if (const auto* typed = tools::findTypedCommand(commands, name)) {
+            upper = QString::fromUtf8(typed->name.data(), static_cast<qsizetype>(typed->name.size())); // E is not the same in both languages
+        } else if (const auto* known = tools::findCommand(commands, name)) {
             appendHistory(
                 (core::text::language() == core::text::Language::English
                      ? tl("„%1” to polska nazwa polecenia. Wpisz %2.")

@@ -234,7 +234,7 @@ TEST_CASE("Window attaches, saves and opens a drawing with an underlay", "[ui][r
     auto* canvas = window.findChild<ui::CanvasWidget*>();
     canvas->selectAll();
     CHECK(canvas->selectedEntityIds().size() == 1); // not the locked one
-    run("XC");
+    run("PODN");
     CHECK(canvas->activeDrawTool() == tools::ToolKind::ClipInsert);
     REQUIRE(canvas->submitToolInput(QStringLiteral("0,-1")));
     REQUIRE(canvas->submitToolInput(QStringLiteral("5,1.5")));

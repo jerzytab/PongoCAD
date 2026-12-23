@@ -154,15 +154,15 @@ TEST_CASE("Closing the editor asks about changes", "[ui][block]") {
     s.doubleClick({10, 0});
     s.addLine();
     answerNext(QStringLiteral("Anuluj"));
-    s.run("BC");
+    s.run("BZM");
     CHECK(s.isEditing());
     answerNext(QStringLiteral("Nie zapisuj"));
-    s.run("BC");
+    s.run("BZM");
     CHECK_FALSE(s.isEditing());
     s.doubleClick({10, 0});
     s.addLine();
     answerNext(QStringLiteral("Zapisz"));
-    s.run("BC");
+    s.run("BZM");
     CHECK_FALSE(s.isEditing());
     s.run("ZAPISZ");
     CHECK(s.saved().findBlock("Okno")->entities.size() == 2);

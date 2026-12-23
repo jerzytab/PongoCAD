@@ -19,7 +19,7 @@ TEST_CASE("Command catalog resolves every kind of name to the canonical command"
     CHECK(findCommand(commands, "POLYLINE")->name == "PLINIA");
     CHECK(findCommand(commands, "USUŃ")->name == "WYMAŻ");
     CHECK(findCommand(commands, "ZE")->name == "ZOOM");
-    CHECK(findCommand(commands, "U")->name == "COFNIJ");
+    CHECK(findCommand(commands, "_U")->name == "COFNIJ");
     CHECK(findCommand(commands, "SELECTALL")->name == "WYBIERZWSZYSTKO");
 
     CHECK(findCommand(commands, "") == nullptr);
@@ -27,13 +27,10 @@ TEST_CASE("Command catalog resolves every kind of name to the canonical command"
     CHECK(findCommand(commands, "l") == nullptr); // callers upper-case input
 }
 
-TEST_CASE("Command catalog has no alias shared by two commands", "[tools][commands]") {
+TEST_CASE("Command catalog has no full name shared by two commands", "[tools][commands]") {
     std::set<std::string_view> seen;
     for (const auto& info : standardCommands()) {
         std::set<std::string_view> own{info.name, info.englishName};
-        if (!info.shortAlias.empty()) {
-            own.insert(info.shortAlias);
-        }
         for (const auto alias : info.extraAliases) {
             if (!alias.empty()) {
                 own.insert(alias.substr(alias.starts_with('_') ? 1 : 0));
@@ -48,9 +45,11 @@ TEST_CASE("Command catalog has no alias shared by two commands", "[tools][comman
 
 TEST_CASE("A command typed whole is suggested first", "[tools][commands]") {
     const auto commands = standardCommands();
-    CHECK(suggestCommands(commands, "M", 7).front()->name == "PRZESUŃ");
+    CHECK(suggestCommands(commands, "E", 7).front()->name == "ELIPSA");
     CHECK(suggestCommands(commands, "USUŃ", 7).front()->name == "WYMAŻ");
     CHECK(suggestCommands(commands, "_SAVE", 7).front()->name == "ZAPISZ");
+    CHECK(suggestCommands(commands, "_E", 7).front()->name == "WYMAŻ");
+    CHECK(suggestCommands(commands, "_M", 7).front()->name == "PRZESUŃ");
     CHECK(suggestCommands(commands, "TRIM", 7).empty());
     CHECK(suggestCommands(commands, "_TRI", 7).front()->name == "PRZETNIJ");
     CHECK(suggestCommands(commands, "_PRZET", 7).empty());

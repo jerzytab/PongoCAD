@@ -245,7 +245,7 @@ void MainWindow::editBlock(std::string name) {
         return;
     }
     if (core::model::isReference(*block)) {
-        appendHistory(tl("EDYTORBLOKU „%1” to podkład z pliku. Otwórz ten plik w oknie ODNOŚNIKI (XR).").arg(QString::fromStdString(name)));
+        appendHistory(tl("EDYTORBLOKU „%1” to podkład z pliku. Otwórz ten plik w oknie ODNOŚNIKI (ODN).").arg(QString::fromStdString(name)));
         return;
     }
     canvasWidget_->leaveSheetView();
@@ -264,7 +264,7 @@ void MainWindow::editBlock(std::string name) {
     layerHistory_.clear(); // that of the drawing
     switchToDrawingTab(activeDocTabIndex_);
     onDocumentChanged();
-    appendHistory(tl("EDYTORBLOKU Zmień zawartość, potem ZAPISZBLOK (BS) i ZAMKNIJBLOK (BC)."));
+    appendHistory(tl("EDYTORBLOKU Zmień zawartość, potem ZAPISZBLOK (BZP) i ZAMKNIJBLOK (BZM)."));
 }
 
 bool MainWindow::isBlockEditModified() const noexcept {

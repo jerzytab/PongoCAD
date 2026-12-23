@@ -13,24 +13,27 @@ namespace microcad::tools {
 /// All names are upper case UTF-8; callers upper-case user input first.
 struct CommandInfo {
     std::string_view name;         ///< canonical Polish name, e.g. "LINIA"
-    std::string_view shortAlias;   ///< e.g. "L"; the same in every language
+    std::string_view shortAlias;   ///< Polish, as in the Polish AutoCAD, e.g. "UT" of UTNIJ
     std::string_view englishName;  ///< e.g. "LINE"
+    std::string_view englishShort; ///< as in AutoCAD, e.g. "TR" of TRIM
     std::string_view displayTitle; ///< shown in suggestions, e.g. "LINIA (L)"
-    /// Polish ones, or English when written with "_"; up to three letters in both.
-    std::array<std::string_view, 2> extraAliases{};
+    /// Polish ones, or English when written with "_".
+    std::array<std::string_view, 3> extraAliases{};
     bool suggested{true};          ///< listed by suggestCommands()
 
     constexpr CommandInfo(
         std::string_view canonical,
         std::string_view shortName,
         std::string_view english,
+        std::string_view englishShortName,
         std::string_view title,
-        std::array<std::string_view, 2> extra = {},
+        std::array<std::string_view, 3> extra = {},
         bool showInSuggestions = true
     ) noexcept
         : name{canonical}
         , shortAlias{shortName}
         , englishName{english}
+        , englishShort{englishShortName}
         , displayTitle{title}
         , extraAliases{extra}
         , suggested{showInSuggestions} {}
