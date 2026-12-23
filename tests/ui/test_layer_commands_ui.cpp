@@ -20,6 +20,7 @@
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QSettings>
+#include <QMenu>
 #include <QTableWidget>
 #include <QEventLoop>
 #include <QTemporaryDir>
@@ -490,6 +491,69 @@ TEST_CASE("Objects on locked layers are paler on the screen", "[ui][layers]") {
     CHECK(isPale(redAt({130, 33})));
     canvas.setLockedFaded(false);
     CHECK(redAt({30, 33}) == 255);
+}
+
+TEST_CASE("The layer manager changes a layer in one sheet view", "[ui][layers]") {
+    model::Document doc;
+    const auto a = doc.addLayer("A", {255, 0, 0});
+    const auto columnOf = [](const QTableWidget* table, const char* name) {
+        for (int i = 0; i < table->columnCount(); ++i) {
+            if (table->horizontalHeaderItem(i)->text() == QString::fromUtf8(name)) {
+                return i;
+            }
+        }
+        return -1;
+    };
+    {
+        microcad::ui::LayerManagerDialog plain{doc, {}};
+        const auto* table = plain.findChild<QTableWidget*>(QStringLiteral("layers"));
+        CHECK(table->isColumnHidden(columnOf(table, "W rzutni: kolor")));
+        CHECK_FALSE(plain.view());
+    }
+    model::SheetView view;
+    view.setLook({a, model::ColorRgb{0, 0, 255}, {}, {}});
+    int applied = 0;
+    microcad::ui::LayerManagerDialog dialog{doc, [&](const auto&, auto) { ++applied; }, nullptr, view};
+    auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("layers"));
+    int row = 0;
+    while (table->item(row, 1)->text() != QStringLiteral("A")) {
+        ++row;
+    }
+    // Chooses from the menu that opens after a click on the cell.
+    const auto choose = [&](int column, const QString& text) {
+        QTimer::singleShot(0, &dialog, [text] {
+            auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+            REQUIRE(menu != nullptr);
+            for (auto* action : menu->actions()) {
+                if (action->text().contains(text) && action->isEnabled()) {
+                    action->trigger();
+                    break;
+                }
+            }
+            menu->close();
+        });
+        emit table->cellClicked(row, column);
+    };
+    const int color = columnOf(table, "W rzutni: kolor");
+    const int weight = columnOf(table, "W rzutni: grubość");
+    CHECK_FALSE(table->isColumnHidden(color));
+    CHECK(table->item(row, color)->text() != table->item(row, 5)->text());
+    choose(color, QStringLiteral("Jak w warstwie"));
+    CHECK(dialog.view()->looks.empty());
+    CHECK(table->item(row, color)->text() == table->item(row, 5)->text());
+    choose(color, QStringLiteral("8  "));
+    choose(weight, QStringLiteral("0.50"));
+    REQUIRE(dialog.view()->looks.size() == 1);
+    CHECK(dialog.view()->looks[0] == model::LayerLook{a, model::ColorRgb{128, 128, 128}, {}, model::Lineweight{50}});
+    emit table->cellClicked(row, columnOf(table, "W rzutni: zamróź"));
+    CHECK(dialog.view()->frozenLayers == std::vector{a});
+    CHECK(doc.findLayer(a)->color == model::ColorRgb{255, 0, 0});
+    for (auto* button : dialog.findChildren<QPushButton*>()) {
+        if (button->text() == QStringLiteral("OK")) {
+            button->click();
+        }
+    }
+    CHECK(applied == 1);
 }
 
 TEST_CASE("The printer in the layer manager turns printing off", "[ui][layers]") {

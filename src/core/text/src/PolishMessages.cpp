@@ -187,6 +187,7 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"%1: the scale of a block cannot be zero", "%1: skala bloku nie może być zerem"},
     {"%1: a block attribute without a name", "%1: atrybut bloku bez nazwy"},
     {"%1: the sizes and the scale of a viewport have to be positive", "%1: wymiary i skala rzutni muszą być dodatnie"},
+    {"%1: invalid look of a layer in a viewport", "%1: niepoprawny wygląd warstwy w rzutni"},
     {"%1: invalid list of layers frozen in a viewport", "%1: niepoprawna lista warstw zamrożonych w rzutni"},
     {"%1: unknown object type \"%2\"", "%1: nieznany typ obiektu \"%2\""},
     {"file: \"%1\" is not a list", "plik: \"%1\" nie jest listą"},

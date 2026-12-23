@@ -1063,6 +1063,63 @@ TEST_CASE("DXF keeps the layers frozen in a sheet view", "[io][dxf][layout]") {
     }
 }
 
+TEST_CASE("DXF keeps the looks of layers in sheet views", "[io][dxf][layout][layers]") {
+    namespace model = microcad::core::model;
+    const bool withStates = GENERATE(false, true);
+    model::Document doc;
+    const auto axes = doc.addLayer("Osie główne", {});
+    const auto notes = doc.addLayer("Opisy", {});
+    if (withStates) {
+        doc.setLayerStates({model::captureLayerState(doc, "Stan", "")});
+    }
+    // Two views on the first sheet, one on the second.
+    std::vector layouts{doc.makeLayout()};
+    doc.setLayouts(layouts);
+    layouts.push_back(doc.makeLayout());
+    doc.setLayouts(layouts);
+    const auto line = doc.defineLinetype("Moja", "", {5.0, -1.0});
+    const auto add = [&](std::size_t sheet, double x, const std::vector<model::LayerLook>& looks) {
+        doc.setCurrentSpace(layouts[sheet].id);
+        model::SheetView view{{x, 100}, 80, 60, {0, 0}, 1.0};
+        for (const auto& look : looks) {
+            view.setLook(look);
+        }
+        doc.addEntity(view);
+    };
+    add(0, 100, {{axes, model::ColorRgb{255, 0, 0}, {}, {}}, {notes, {}, line, {}}});
+    add(0, 200, {});
+    add(1, 300, {{axes, model::ColorRgb{12, 34, 56}, doc.findLinetypeByName("HIDDEN")->id, model::Lineweight{70}}});
+
+    const auto path = tempPath(u8"looks.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    const auto& back = imported->document;
+    REQUIRE(back.entityCount() == 3);
+    CHECK(back.layerStates().size() == (withStates ? 1U : 0U));
+    for (const auto& entity : back.entities()) {
+        const auto& view = std::get<model::SheetView>(entity.geometry);
+        const auto* its = model::findLook(view.looks, back.findLayerByName("Osie główne")->id);
+        const auto* other = model::findLook(view.looks, back.findLayerByName("Opisy")->id);
+        if (view.center.x < 150) {
+            REQUIRE(view.looks.size() == 2);
+            CHECK(its->color == model::ColorRgb{255, 0, 0});
+            CHECK_FALSE(its->linetype);
+            CHECK_FALSE(its->lineweight);
+            REQUIRE(other->linetype);
+            CHECK(back.findLinetype(*other->linetype)->name == "Moja");
+        } else if (view.center.x < 250) {
+            CHECK(view.looks.empty());
+        } else {
+            REQUIRE(view.looks.size() == 1);
+            CHECK(its->color == model::ColorRgb{12, 34, 56});
+            CHECK(back.findLinetype(*its->linetype)->name == "HIDDEN");
+            CHECK(its->lineweight == model::Lineweight{70});
+        }
+    }
+}
+
 TEST_CASE("DXF keeps the saved states of layers", "[io][dxf][layers]") {
     namespace model = microcad::core::model;
     const bool withSheet = GENERATE(false, true);

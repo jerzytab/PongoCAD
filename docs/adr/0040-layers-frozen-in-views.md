@@ -27,5 +27,6 @@ layer only in the current viewport.
 
 - In AutoCAD a layer can also be frozen on the sheet itself. We do not have this, so this information is lost when
   reading DXF.
-- The colour, linetype and lineweight of a layer cannot differ in every viewport.
+- The colour, linetype and lineweight of a layer in single viewports came later, in
+  [ADR 0070](0070-layers-in-viewports.md).
 - LAYERP does not take back freezing in a viewport; UNDO does.

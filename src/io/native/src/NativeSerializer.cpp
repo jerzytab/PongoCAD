@@ -450,6 +450,19 @@ void insertLineStyle(
     }
 }
 
+QJsonArray layerLooksArray(const model::Document& document, const std::vector<model::LayerLook>& looks) {
+    QJsonArray out;
+    for (const auto& look : looks) {
+        QJsonObject object{{"layer", idValue(look.layer.value)}};
+        if (look.color) {
+            object.insert("color", color(*look.color));
+        }
+        insertLineStyle(object, document, look.linetype.value_or(model::LinetypeId::byLayer()), look.lineweight.value_or(model::Lineweight::byLayer()));
+        out.append(object);
+    }
+    return out;
+}
+
 /// In the order of model::AnchorSpot.
 constexpr std::array kSpots{"start", "end", "middle", "center", "vertex", "side", "quadrant", "place", "part", "crossing", "segment"};
 
@@ -530,6 +543,9 @@ std::string readFile(const QJsonObject& object, const std::filesystem::path& fol
 
 QJsonObject entityObject(const model::Document& document, const model::Entity& entity, const std::filesystem::path& folder) {
     QJsonObject object = geometryObject(entity.geometry);
+    if (const auto* view = std::get_if<model::SheetView>(&entity.geometry); view != nullptr && !view->looks.empty()) {
+        object.insert("layer_looks", layerLooksArray(document, view->looks));
+    }
     if (const auto* image = std::get_if<model::RasterImage>(&entity.geometry)) {
         insertFile(object, image->file, folder);
     }
@@ -1766,6 +1782,32 @@ Result<model::EntityGeometry> readGeometry(
             view.frozenLayers.push_back(model::LayerId{static_cast<std::uint64_t>(value)});
         }
         std::ranges::sort(view.frozenLayers, {}, &model::LayerId::value);
+        for (const auto& item : object.value(QStringLiteral("layer_looks")).toArray()) {
+            const auto source = item.toObject();
+            const auto lookWhere = where + QStringLiteral(".layer_looks");
+            const auto layer = source.value(QStringLiteral("layer")).toInteger(0);
+            auto style = readLineStyle(source, document, {}, lookWhere);
+            if (!style) return std::unexpected{style.error()};
+            if (layer <= 0) {
+                return fail(said("%1: invalid look of a layer in a viewport").arg(where));
+            }
+            model::LayerLook look{model::LayerId{static_cast<std::uint64_t>(layer)}, {}, {}, {}};
+            if (source.contains(QStringLiteral("color"))) {
+                auto its = readColor(source, lookWhere);
+                if (!its) return std::unexpected{its.error()};
+                if (its->byLayer || its->byBlock) {
+                    return fail(said("%1: invalid look of a layer in a viewport").arg(where));
+                }
+                look.color = *its;
+            }
+            if (!style->linetype.isByLayer()) {
+                look.linetype = style->linetype;
+            }
+            if (!style->lineweight.isByLayer()) {
+                look.lineweight = style->lineweight;
+            }
+            view.setLook(look);
+        }
         return view;
     }
     return fail(said("%1: unknown object type \"%2\"").arg(where, type));
@@ -2083,6 +2125,7 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         const bool onSheet = !entity.space.isModel();
         if (auto* view = std::get_if<model::SheetView>(&entity.geometry)) { // of layers deleted since
             std::erase_if(view->frozenLayers, [&](auto layer) { return document.findLayer(layer) == nullptr; });
+            std::erase_if(view->looks, [&](const auto& look) { return document.findLayer(look.layer) == nullptr; });
         }
         if (onSheet && document.findLayout(entity.space) == nullptr) {
             return fail(said("object %1: the layout does not exist").arg(entity.id.value));
@@ -2159,6 +2202,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             }
             if (const auto* view = std::get_if<model::SheetView>(&entity.geometry); view != nullptr && !view->frozenLayers.empty()) {
                 needed = std::max(needed, 20U);
+            }
+            if (const auto* view = std::get_if<model::SheetView>(&entity.geometry); view != nullptr && !view->looks.empty()) {
+                needed = std::max(needed, 34U);
             }
             if (const auto* insert = std::get_if<model::Insert>(&entity.geometry); insert != nullptr && insert->clip.isSet()) {
                 needed = std::max(needed, 31U);

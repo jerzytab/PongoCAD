@@ -1187,9 +1187,12 @@ void Document::setActiveColor(ColorRgb color) noexcept {
     activeColor_ = color;
 }
 
-ColorRgb Document::resolveEntityColor(const Entity& entity) const noexcept {
+ColorRgb Document::resolveEntityColor(const Entity& entity, std::span<const LayerLook> looks) const noexcept {
     if (!entity.color.byLayer) {
         return entity.color;
+    }
+    if (const auto* look = findLook(looks, entity.layerId); look != nullptr && look->color) {
+        return *look->color;
     }
     if (const Layer* layer = findLayer(entity.layerId)) {
         return layer->color;
@@ -1682,21 +1685,23 @@ void Document::setCurrentSpace(SpaceId space) noexcept {
     }
 }
 
-const Linetype& Document::resolveEntityLinetype(const Entity& entity) const noexcept {
+const Linetype& Document::resolveEntityLinetype(const Entity& entity, std::span<const LayerLook> looks) const noexcept {
     auto id = entity.linetype;
     if (id.isByLayer()) {
         const Layer* layer = findLayer(entity.layerId);
-        id = layer != nullptr ? layer->linetype : LinetypeId::continuous();
+        const auto* look = findLook(looks, entity.layerId);
+        id = look != nullptr && look->linetype ? *look->linetype : layer != nullptr ? layer->linetype : LinetypeId::continuous();
     }
     const auto* linetype = findLinetype(id);
     return linetype != nullptr ? *linetype : linetypes_.front();
 }
 
-int Document::resolveEntityLineweight(const Entity& entity) const noexcept {
+int Document::resolveEntityLineweight(const Entity& entity, std::span<const LayerLook> looks) const noexcept {
     auto weight = entity.lineweight;
     if (weight.isByLayer()) {
         const Layer* layer = findLayer(entity.layerId);
-        weight = layer != nullptr ? layer->lineweight : Lineweight::standard();
+        const auto* look = findLook(looks, entity.layerId);
+        weight = look != nullptr && look->lineweight ? *look->lineweight : layer != nullptr ? layer->lineweight : Lineweight::standard();
     }
     return weight.hundredths >= 0 ? weight.hundredths : Lineweight::kDefaultHundredths;
 }

@@ -8,6 +8,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QTimer>
+#include <QTableWidget>
+#include <QApplication>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
@@ -411,6 +414,96 @@ TEST_CASE("A layer frozen in a sheet view is missing there, on screen and on pap
     s.canvas.showSpace(model::SpaceId::model());
     s.canvas.zoomExtents();
     CHECK(isRed(s.pixelAt({300.0, 250.0}))); // still in the model
+}
+
+TEST_CASE("A layer looks different in one sheet view only", "[ui][layout][layers]") {
+    Sheet s;
+    const auto red = s.doc.addLayer("Czerwona", {255, 0, 0});
+    auto line = s.doc.entities()[1];
+    line.layerId = red;
+    line.color = model::ColorRgb::fromByLayer();
+    line.lineweight = model::Lineweight{211}; // several pixels
+    s.doc.updateEntity(line);
+    const auto on = s.view().toSheet({300.0, 250.0});
+    const auto isBlue = [](const QColor& c) { return c.blue() > 150 && c.red() < 100; };
+    const auto printedAt = [&] {
+        const auto paper = printed(s.doc, {s.doc.layouts().front(), std::nullopt}, 4.0);
+        return paper.pixelColor(qRound(on.x * 4.0), qRound((s.doc.layouts().front().height - on.y) * 4.0));
+    };
+    CHECK(isRed(s.pixelAt(on)));
+
+    auto frame = s.doc.entities().back();
+    std::get<model::SheetView>(frame.geometry).setLook({red, model::ColorRgb{0, 0, 255}, {}, {}});
+    s.doc.updateEntity(frame);
+    CHECK(isBlue(s.pixelAt(on)));
+    CHECK(isBlue(printedAt()));
+    s.canvas.showSpace(model::SpaceId::model());
+    s.canvas.zoomExtents();
+    CHECK(isRed(s.pixelAt({300.0, 250.0}))); // still in the model
+
+    line.color = {255, 0, 0}; // its own colour goes first
+    s.doc.updateEntity(line);
+    CHECK(isRed(printedAt()));
+}
+
+TEST_CASE("Layers changed in the window for a sheet view are one undo step", "[ui][layout][layers]") {
+    MainWindow window;
+    const auto submit = [&](const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+    };
+    submit("NOWY");
+    window.resize(1200, 700);
+    window.show();
+    window.findChild<QToolButton*>(QStringLiteral("addLayoutTab"))->click();
+    QCoreApplication::processEvents();
+    auto* canvas = window.findChild<CanvasWidget*>();
+    REQUIRE(canvas != nullptr);
+    // Presses in the columns of the window: freezes in the view, and hides the layer itself.
+    int hiddenColumns = -1;
+    bool frozen = false;
+    bool changedLayer = false;
+    QImage bulb;
+    const auto inWindow = [&](bool change) {
+        QTimer::singleShot(0, &window, [&, change] {
+            auto* dialog = QApplication::activeModalWidget();
+            REQUIRE(dialog != nullptr);
+            auto* table = dialog->findChild<QTableWidget*>(QStringLiteral("layers"));
+            hiddenColumns = 0;
+            for (int i = 0; i < table->columnCount(); ++i) {
+                hiddenColumns += table->isColumnHidden(i) ? 1 : 0;
+            }
+            frozen = table->item(1, 10)->toolTip() == QStringLiteral("Niewidoczna w tej rzutni");
+            const auto now = table->item(1, 2)->icon().pixmap(16, 16).toImage();
+            if (bulb.isNull()) {
+                bulb = now;
+            }
+            changedLayer = now != bulb;
+            if (change) {
+                emit table->cellClicked(1, 10);
+                emit table->cellClicked(1, 2);
+            }
+            for (auto* button : dialog->findChildren<QPushButton*>()) {
+                if (button->text() == QStringLiteral("OK")) {
+                    button->click();
+                }
+            }
+        });
+        submit("WARSTWA");
+    };
+    const auto at = canvas->rect().center();
+    QMouseEvent open{QEvent::MouseButtonDblClick, QPointF{at}, QPointF{at}, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+    QCoreApplication::sendEvent(canvas, &open);
+    REQUIRE(canvas->isInSheetView());
+    inWindow(true);
+    CHECK(hiddenColumns == 0);
+    CHECK_FALSE(frozen);
+    inWindow(false);
+    CHECK(frozen);
+    CHECK(changedLayer);
+    submit("COFNIJ");
+    inWindow(false);
+    CHECK_FALSE(frozen);
+    CHECK_FALSE(changedLayer); // both in one step
 }
 
 TEST_CASE("A layer that is not printed shows only on the screen", "[ui][layout][layers]") {

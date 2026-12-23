@@ -254,10 +254,27 @@ void MainWindow::refreshLayerControls() {
 }
 
 std::optional<std::vector<core::model::LayerId>> MainWindow::layersFrozenInView() const {
+    const auto* view = currentSheetView();
+    return view != nullptr ? std::optional{view->frozenLayers} : std::nullopt;
+}
+
+const core::model::SheetView* MainWindow::currentSheetView() const {
     const auto id = canvasWidget_ != nullptr ? canvasWidget_->currentSheetView() : std::nullopt;
     const auto* entity = id ? document_.findEntity(*id) : nullptr;
-    const auto* view = entity != nullptr ? std::get_if<core::model::SheetView>(&entity->geometry) : nullptr;
-    return view != nullptr ? std::optional{view->frozenLayers} : std::nullopt;
+    return entity != nullptr ? std::get_if<core::model::SheetView>(&entity->geometry) : nullptr;
+}
+
+void MainWindow::addViewLayers(core::commands::CompositeCommand& change, const core::model::SheetView& edited) const {
+    const auto* now = currentSheetView();
+    if (now == nullptr || (now->frozenLayers == edited.frozenLayers && now->looks == edited.looks)) {
+        return;
+    }
+    const auto before = *document_.findEntity(*canvasWidget_->currentSheetView());
+    auto after = before;
+    auto& view = std::get<core::model::SheetView>(after.geometry);
+    view.frozenLayers = edited.frozenLayers;
+    view.looks = edited.looks;
+    change.add(std::make_unique<core::commands::ModifyEntitiesCommand>(std::vector{before}, std::vector{std::move(after)}, "Layers in viewport"));
 }
 
 void MainWindow::addLayerListChanges(core::commands::CompositeCommand& change) {
@@ -271,16 +288,10 @@ void MainWindow::addLayerListChanges(core::commands::CompositeCommand& change) {
             document_.layers(), active, std::move(edited->layers), active
         ));
     }
-    if (edited->frozenInView && edited->frozenInView != layersFrozenInView()) {
-        const auto id = canvasWidget_->currentSheetView();
-        const auto* before = id ? document_.findEntity(*id) : nullptr;
-        if (before != nullptr) {
-            auto after = *before;
-            std::get<core::model::SheetView>(after.geometry).frozenLayers = std::move(*edited->frozenInView);
-            change.add(std::make_unique<core::commands::ModifyEntitiesCommand>(
-                std::vector{*before}, std::vector{std::move(after)}, "Layers in viewport"
-            ));
-        }
+    if (const auto* now = currentSheetView(); now != nullptr && edited->frozenInView) {
+        auto view = *now;
+        view.frozenLayers = std::move(*edited->frozenInView);
+        addViewLayers(change, view);
     }
 }
 
@@ -1195,21 +1206,26 @@ void MainWindow::bindCommand(QAbstractButton* button, const QString& commandName
 }
 
 void MainWindow::openLayerManager() {
+    const LayerManagerDialog* opened = nullptr;
+    const auto* current = currentSheetView();
     LayerManagerDialog dialog{
         document_,
-        [this](const std::vector<core::model::Layer>& layers, core::model::LayerId active) {
-            undoStack_.executeAndPush(
-                std::make_unique<core::commands::SetLayersCommand>(
-                    document_.layers(),
-                    document_.activeLayerId(),
-                    layers,
-                    active
-                ),
-                document_
-            );
+        [this, &opened](const std::vector<core::model::Layer>& layers, core::model::LayerId active) {
+            auto change = std::make_unique<core::commands::CompositeCommand>("Layers");
+            if (layers != document_.layers() || active != document_.activeLayerId()) {
+                change->add(std::make_unique<core::commands::SetLayersCommand>(document_.layers(), document_.activeLayerId(), layers, active));
+            }
+            if (opened->view()) {
+                addViewLayers(*change, *opened->view());
+            }
+            if (!change->empty()) {
+                undoStack_.executeAndPush(std::move(change), document_);
+            }
         },
         this,
+        current != nullptr ? std::optional{*current} : std::nullopt,
     };
+    opened = &dialog;
     dialog.exec();
 }
 

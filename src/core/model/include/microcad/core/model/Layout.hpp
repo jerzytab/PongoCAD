@@ -3,7 +3,9 @@
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/Color.hpp>
 #include <microcad/core/model/Ids.hpp>
+#include <microcad/core/model/LineStyle.hpp>
 
 #include <array>
 #include <optional>
@@ -31,6 +33,20 @@ struct Layout {
     [[nodiscard]] bool operator==(const Layout&) const noexcept = default;
 };
 
+/// How a layer looks in one sheet view, where it differs from the layer itself.
+struct LayerLook {
+    LayerId layer{};
+    std::optional<ColorRgb> color{};
+    std::optional<LinetypeId> linetype{};
+    std::optional<Lineweight> lineweight{};
+
+    [[nodiscard]] bool isSet() const noexcept { return color || linetype || lineweight; }
+    [[nodiscard]] bool operator==(const LayerLook&) const noexcept = default;
+};
+
+/// The one of the layer among those sorted by layers; nullptr if there is none.
+[[nodiscard]] const LayerLook* findLook(std::span<const LayerLook> looks, LayerId layer) noexcept;
+
 /// A window in a sheet that shows a part of the model at a scale (MVIEW).
 /// Always upright: turning one only moves it.
 struct SheetView {
@@ -40,6 +56,10 @@ struct SheetView {
     geometry::Vec2 viewCenter{};  ///< the model point in the middle
     double scale{1.0};            ///< millimetres of paper per model unit
     std::vector<LayerId> frozenLayers{}; ///< not shown here, though in the model; sorted
+    std::vector<LayerLook> looks{};      ///< sorted by layers, all of them set
+
+    /// Puts it in place of the one of that layer; one that sets nothing only takes that away.
+    void setLook(LayerLook look);
 
     [[nodiscard]] geometry::Vec2 toModel(const geometry::Vec2& sheet) const noexcept;
     [[nodiscard]] geometry::Vec2 toSheet(const geometry::Vec2& model) const noexcept;

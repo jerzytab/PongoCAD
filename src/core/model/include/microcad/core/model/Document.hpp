@@ -93,7 +93,8 @@ public:
     [[nodiscard]] ColorRgb activeColor() const noexcept;
     void setActiveColor(ColorRgb color) noexcept;
 
-    [[nodiscard]] ColorRgb resolveEntityColor(const Entity& entity) const noexcept;
+    /// `looks`: of the layers in the sheet view through which the entity is seen.
+    [[nodiscard]] ColorRgb resolveEntityColor(const Entity& entity, std::span<const LayerLook> looks = {}) const noexcept;
 
     // Linetypes. The table only grows, so it needs no undo: an unused entry
     // changes nothing in the drawing.
@@ -183,9 +184,9 @@ public:
     void setCurrentSpace(SpaceId space) noexcept;
 
     /// The entity's own linetype or its layer's; never null.
-    [[nodiscard]] const Linetype& resolveEntityLinetype(const Entity& entity) const noexcept;
+    [[nodiscard]] const Linetype& resolveEntityLinetype(const Entity& entity, std::span<const LayerLook> looks = {}) const noexcept;
     /// In hundredths of a millimetre, with "ByLayer" and "Default" resolved.
-    [[nodiscard]] int resolveEntityLineweight(const Entity& entity) const noexcept;
+    [[nodiscard]] int resolveEntityLineweight(const Entity& entity, std::span<const LayerLook> looks = {}) const noexcept;
 
     // Entity management
     //

@@ -493,7 +493,7 @@ QColor EntityPainter::shownColor(const core::geometry::Rgb& rgb, bool faded) con
 }
 
 QPen EntityPainter::entityPen(const core::model::Entity& entity) const {
-    const auto rgb = document_.resolveEntityColor(entity);
+    const auto rgb = document_.resolveEntityColor(entity, looksHere_);
     const QColor color = shownColor({rgb.r, rgb.g, rgb.b}, isFaded(entity));
     // Cosmetic 1 px: QPainter's fast stroker; wider pens take the slow path.
     QPen pen{color, style_.thinnestPen};
@@ -506,7 +506,7 @@ QPen EntityPainter::entityPen(const core::model::Entity& entity) const {
         // In AutoCAD's model space: a width in pixels, whatever the zoom.
         // The default 0.25 mm and thinner stay at one pixel.
         constexpr double kPixelsPerHundredth = 0.04;
-        const double width = document_.resolveEntityLineweight(entity)
+        const double width = document_.resolveEntityLineweight(entity, looksHere_)
             * (toScale ? style_.pixelsPerMm / 100.0 : kPixelsPerHundredth);
         if (width > style_.thinnestPen) {
             pen.setWidthF(width);
@@ -519,7 +519,7 @@ QPen EntityPainter::entityPen(const core::model::Entity& entity) const {
 
 void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity, const QPen& pen) const {
     namespace geo = core::geometry;
-    const auto& linetype = document_.resolveEntityLinetype(entity);
+    const auto& linetype = document_.resolveEntityLinetype(entity, looksHere_);
     const double scale = entity.linetypeScale * document_.lineSettings().linetypeScale;
     const double ppu = view_.pixelsPerUnit();
     // Denser than this, dashes only blur into a line that is slow to draw.
@@ -633,6 +633,7 @@ void EntityPainter::drawModelIn(QPainter& painter, const core::model::SheetView&
 
     EntityPainter model{document_, inside, glyphs_, style_};
     model.frozenHere_ = view.frozenLayers;
+    model.looksHere_ = view.looks;
     model.only_ = only_;
     const auto shown = view.modelBox();
     if (!shown.intersects(model.visible_)) {

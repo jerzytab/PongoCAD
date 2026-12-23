@@ -111,3 +111,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - keyboard shortcuts and their changes ([ADR 0068](adr/0068-keyboard-shortcuts.md))
   - dragging layout tabs to another place ([ADR 0017](adr/0017-layouts.md))
   - linetypes and hatch patterns from `.lin` and `.pat` files ([ADR 0069](adr/0069-lin-and-pat-files.md))
+  - colour, linetype and lineweight of layers in single viewports ([ADR 0070](adr/0070-layers-in-viewports.md))

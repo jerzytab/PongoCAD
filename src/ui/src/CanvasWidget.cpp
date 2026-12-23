@@ -377,6 +377,7 @@ void CanvasWidget::syncWithDocument() {
             view.width = frame.width;
             view.height = frame.height;
             view.frozenLayers = frame.frozenLayers;
+            view.looks = frame.looks;
             ++activeViewRevision_;
         }
     }

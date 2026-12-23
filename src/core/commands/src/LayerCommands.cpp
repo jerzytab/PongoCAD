@@ -54,6 +54,9 @@ model::LayerId freeLayerId(const model::Document& document) {
             for (const auto id : view->frozenLayers) {
                 last = std::max(last, id.value);
             }
+            for (const auto& look : view->looks) {
+                last = std::max(last, look.layer.value);
+            }
         }
     }
     for (const auto& state : document.layerStates()) {

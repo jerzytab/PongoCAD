@@ -5,10 +5,12 @@
 
 #include <QDialog>
 #include <functional>
+#include <optional>
 #include <vector>
 
 class QLabel;
 class QLineEdit;
+class QMenu;
 class QPushButton;
 class QTableWidget;
 
@@ -18,7 +20,8 @@ namespace microcad::ui {
 ///
 /// The dialog edits a working copy of the layer table. Changes are pushed to the
 /// document only through the apply callback (OK / Zastosuj), so the whole edit
-/// session is a single undoable step (SetLayersCommand).
+/// session is a single undoable step (SetLayersCommand). With a sheet view it
+/// has columns with the look of layers in that view only.
 class LayerManagerDialog final : public QDialog {
     Q_OBJECT
 
@@ -31,12 +34,24 @@ public:
     LayerManagerDialog(
         const core::model::Document& document,
         ApplyCallback onApply,
-        QWidget* parent = nullptr
+        QWidget* parent = nullptr,
+        std::optional<core::model::SheetView> view = std::nullopt
     );
     ~LayerManagerDialog() override = default;
 
+    /// The one given, with the changes made so far.
+    [[nodiscard]] const std::optional<core::model::SheetView>& view() const noexcept { return view_; }
+
 private:
     void buildUi();
+    /// The columns of the view; one with nothing of its own shows the layer.
+    void fillViewColumns(int row, const core::model::Layer& layer);
+    /// Changes the look of the layer in the view.
+    template <typename Change>
+    void changeLook(core::model::LayerId layer, int column, Change change);
+    /// Colours to choose from, then `other`; `current` is offered in the window of colours.
+    void addColorActions(QMenu& menu, const core::model::ColorRgb& current, const std::function<void(core::model::ColorRgb)>& choose);
+    void showViewMenu(int row, int column);
     void rebuildTable();
     void applyFilter();
     void updateHeaderAndStatus();
@@ -59,6 +74,7 @@ private:
 
     const core::model::Document& document_;
     ApplyCallback onApply_;
+    std::optional<core::model::SheetView> view_;
 
     std::vector<core::model::Layer> layers_{};
     core::model::LayerId activeLayer_{};

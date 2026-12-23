@@ -56,6 +56,7 @@ add_library(microcad_io_dxf STATIC
     src/DxfRegions.cpp
     src/DxfTables.cpp
     src/DxfText.cpp
+    src/DxfViewLayers.cpp
     src/DxfImages.cpp
     src/DxfImages.hpp
     src/ReferencePath.cpp

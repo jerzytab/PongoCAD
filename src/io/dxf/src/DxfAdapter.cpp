@@ -3,6 +3,7 @@
 
 #include "DxfAttributes.hpp"
 #include "DxfLayerStates.hpp"
+#include "DxfViewLayers.hpp"
 #include "DxfLineMarks.hpp"
 #include "DxfMultileaders.hpp"
 #include "DxfImages.hpp"
@@ -341,6 +342,7 @@ struct RawFile {
     std::vector<RawBlockRecord> blockRecords;
     std::vector<std::pair<std::string, std::string>> blockDescriptions; ///< name, text
     std::vector<RawLayerState> layerStates;
+    std::vector<RawLayerLook> layerLooks; ///< in viewports
     std::vector<std::pair<std::string, std::string>> references; ///< name, file
     std::unordered_map<std::uint64_t, model::InsertClip> clips;  ///< by insert
     std::unordered_map<std::uint64_t, model::InsertClip> imageClips; ///< by image
@@ -1040,6 +1042,9 @@ public:
             }
         }
         std::ranges::sort(view.frozenLayers, {}, &model::LayerId::value);
+        if (!raw_.layerLooks.empty()) {
+            setLooks(view, handleOf(data));
+        }
         add(data, std::move(view));
     }
     void addVport(const DRW_Vport&) override {}
@@ -1096,6 +1101,47 @@ public:
     void writeDimstyles() override {}
     void writeObjects() override {}
     void writeAppId() override {}
+
+    /// Linetypes and layers come before viewports in a file. The linetypes get
+    /// their numbers later, so they are set in finish().
+    void setLooks(model::SheetView& view, std::uint64_t handle) {
+        for (const auto& raw : raw_.layerLooks) {
+            const auto layer = layerHandles_.find(raw.layer);
+            if (raw.viewport != handle || layer == layerHandles_.end()) {
+                continue;
+            }
+            const auto* known = model::findLook(view.looks, layer->second);
+            auto look = known != nullptr ? *known : model::LayerLook{layer->second, {}, {}, {}};
+            if (raw.color) {
+                constexpr std::uint32_t kIndexColor = 0xC3;
+                const auto value = static_cast<int>(*raw.color & 0xFFFFFFU);
+                look.color = *raw.color >> 24U == kIndexColor ? aciToRgb(value & 0xFF) : fromTrueColor(value);
+            }
+            if (raw.lineweight) {
+                look.lineweight = std::ranges::contains(model::kLineweights, *raw.lineweight) ? model::Lineweight{*raw.lineweight}
+                                                                                             : model::Lineweight::standard();
+            }
+            if (raw.linetype) {
+                look.linetype = lookLinetype(*raw.linetype);
+            }
+            view.setLook(look);
+        }
+    }
+
+    /// The number the linetype will have: finish() defines them in this order.
+    [[nodiscard]] model::LinetypeId lookLinetype(std::uint64_t handle) {
+        const auto name = linetypeHandles_.find(handle);
+        if (name == linetypeHandles_.end()) {
+            return model::LinetypeId::continuous();
+        }
+        if (lookTable_.findLinetypeByName(name->second) == nullptr) {
+            for (const auto& linetype : linetypes_) {
+                lookTable_.defineLinetype(linetype.name, linetype.description, linetype.pattern);
+            }
+        }
+        const auto* linetype = lookTable_.findLinetypeByName(name->second);
+        return linetype != nullptr ? linetype->id : model::LinetypeId::continuous();
+    }
 
     [[nodiscard]] ImportResult finish(std::string documentName) {
         ImportResult result;
@@ -1959,6 +2005,7 @@ private:
     std::unordered_map<std::string, std::size_t> layerIndex_;
     std::unordered_map<std::uint64_t, model::LayerId> layerHandles_;
     std::unordered_map<std::uint64_t, std::string> linetypeHandles_;
+    model::Document lookTable_; ///< only for the numbers of linetypes
     std::uint64_t nextLayerId_{2};
     std::string activeLayerName_;
     std::vector<model::Linetype> linetypes_;
@@ -2258,6 +2305,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.multileaders = std::move(multileaders);
     file.regions = std::move(regions);
     file.layerStates = layerStatesIn(content);
+    file.layerLooks = layerLooksIn(content);
     file.references = referencesIn(content);
     if (!file.references.empty()) {
         const auto variable = [&](std::string_view name) {
@@ -2332,6 +2380,7 @@ struct Marks {
 struct ViewContents {
     double height; ///< of the model
     std::vector<model::LayerId> frozenLayers;
+    std::vector<model::LayerLook> looks;
 };
 
 class Emitter final : public DRW_Interface {
@@ -2434,7 +2483,7 @@ public:
         out.centerPY = g.viewCenter.y;
         out.vpstatus = out.vpID = ++viewportNumber_;
         writer_.writeViewport(&out);
-        views_.push_back({g.height / g.scale, g.frozenLayers}); // completeFile() adds them
+        views_.push_back({g.height / g.scale, g.frozenLayers, g.looks}); // completeFile() adds them
     }
 
     void writeLTypes() override {
@@ -3323,7 +3372,7 @@ std::string_view handleOfTextStyle(std::string_view dxf, std::string_view name) 
 /// - marks the outlines of regions;
 /// - ties leaders to their texts and writes the number of their points once;
 /// - adds what a VIEWPORT shows and the objects describing layouts;
-/// - adds the saved states of layers;
+/// - adds the saved states of layers and their looks in viewports;
 /// - corrects the next free handle ($HANDSEED), which it writes as a constant;
 /// - turns packed texts into block attributes;
 /// - puts the texts and symbols into linetypes;
@@ -3412,6 +3461,14 @@ void completeFile(
     const std::uint64_t firstClipHandle = firstStateHandle + layerStateHandles(document) + 1;
     std::uint64_t nextClipHandle = firstClipHandle;
     std::string clips; // for the OBJECTS section
+    std::vector<std::vector<model::LayerLook>> viewLooks;
+    std::ranges::transform(views, std::back_inserter(viewLooks), &ViewContents::looks);
+    LayerLookWriter looks{content, document, std::move(viewLooks)};
+    looks.setFirstHandle(firstClipHandle + clipCount * kClipHandles);
+    const auto handleOfLinetype = [&](std::string_view name) {
+        const auto known = std::ranges::find_if(linetypeHandles, [&](const auto& l) { return sameName(l.first, name); });
+        return known != linetypeHandles.end() ? known->second : std::string_view{};
+    };
     while (at < content.size()) {
         const auto codeLine = nextLine();
         const auto valueLine = at < content.size() ? nextLine() : std::string_view{};
@@ -3485,11 +3542,9 @@ void completeFile(
                         const auto known = layerHandles.find(name);
                         return known != layerHandles.end() ? known->second : std::string_view{};
                     },
-                    [&](std::string_view name) {
-                        const auto known = std::ranges::find_if(linetypeHandles, [&](const auto& l) { return sameName(l.first, name); });
-                        return known != linetypeHandles.end() ? known->second : std::string_view{};
-                    }
+                    handleOfLinetype
                 );
+                out += looks.objects(handleOfLinetype);
             }
             if (value == "LWPOLYLINE" && outline < regions.size()) {
                 region = regions[outline++];
@@ -3515,7 +3570,7 @@ void completeFile(
             variable = value;
         } else if (record == "SECTION" && code == "5" && variable == "$HANDSEED") {
             out += codeLine;
-            out += handleText(firstClipHandle + clipCount * kClipHandles) + '\n';
+            out += handleText(firstClipHandle + clipCount * kClipHandles + looks.handleCount()) + '\n';
             variable = {};
             continue;
         } else if (record == "TABLE" && code == "2") {
@@ -3540,9 +3595,14 @@ void completeFile(
         } else if (record == "LAYER" && (code == "5" || code == "2")) {
             if (code == "5") {
                 recordHandle = value;
-            } else {
-                layerHandles[value] = recordHandle;
+                out += codeLine;
+                out += valueLine;
+                out += looks.layerLink(value);
+                continue;
             }
+            layerHandles[value] = recordHandle;
+        } else if (record == "VIEWPORT" && code == "5" && viewport > 0) {
+            looks.addViewport(viewport - 1, value);
         } else if (record == "INSERT" && code == "5" && insert <= inserts.size() && hasClip(inserts[insert - 1])) {
             out += codeLine;
             out += valueLine;

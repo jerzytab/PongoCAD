@@ -90,6 +90,7 @@ private:
     DrawStyle style_;
     core::geometry::BoundingBox visible_; ///< the part of the world worth drawing
     std::span<const core::model::LayerId> frozenHere_{}; ///< in the sheet view being drawn
+    std::span<const core::model::LayerLook> looksHere_{};
     std::optional<std::span<const core::model::LayerId>> only_{};
 };
 

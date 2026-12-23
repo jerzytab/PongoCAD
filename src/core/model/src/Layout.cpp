@@ -20,6 +20,18 @@ geo::BoundingBox Layout::printable() const noexcept {
     return {{inset, inset}, {width - inset, height - inset}};
 }
 
+const LayerLook* findLook(std::span<const LayerLook> looks, LayerId layer) noexcept {
+    const auto it = std::ranges::lower_bound(looks, layer, {}, &LayerLook::layer);
+    return it != looks.end() && it->layer == layer ? &*it : nullptr;
+}
+
+void SheetView::setLook(LayerLook look) {
+    std::erase_if(looks, [&](const LayerLook& other) { return other.layer == look.layer; });
+    if (look.isSet()) {
+        looks.insert(std::ranges::lower_bound(looks, look.layer, {}, &LayerLook::layer), look);
+    }
+}
+
 geo::Vec2 SheetView::toModel(const geo::Vec2& sheet) const noexcept {
     return viewCenter + (sheet - center) / scale;
 }

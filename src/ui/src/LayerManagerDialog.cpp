@@ -21,6 +21,7 @@
 #include <QPainterPath>
 #include <QPixmap>
 #include <QPushButton>
+#include <QScreen>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QVBoxLayout>
@@ -43,7 +44,12 @@ constexpr int kColLinetype = 6;
 constexpr int kColLineweight = 7;
 constexpr int kColPrint = 8;
 constexpr int kColCount = 9;
-constexpr int kColumnTotal = 10;
+// Only for a sheet view; in the order of the columns of the layer.
+constexpr int kColViewFreeze = 10;
+constexpr int kColViewColor = 11;
+constexpr int kColViewLinetype = 12;
+constexpr int kColViewLineweight = 13;
+constexpr int kColumnTotal = 14;
 
 struct AciColor {
     const char* name;
@@ -112,6 +118,14 @@ constexpr std::array<AciColor, 9> kAciPalette{{
     return QIcon{pix};
 }
 
+QString colorMenuStyleSheet() {
+    return QStringLiteral(
+        "QMenu { background-color: #393b40; color: #dfe1e5; border: 1px solid #5a5d63; }"
+        "QMenu::item { padding: 4px 18px 4px 8px; }"
+        "QMenu::item:selected { background-color: #2e436e; }"
+    );
+}
+
 QString dialogStyleSheet() {
     return QStringLiteral(R"(
         QDialog {
@@ -173,17 +187,19 @@ QString dialogStyleSheet() {
 LayerManagerDialog::LayerManagerDialog(
     const core::model::Document& document,
     ApplyCallback onApply,
-    QWidget* parent
+    QWidget* parent,
+    std::optional<core::model::SheetView> view
 )
     : QDialog{parent}
     , document_{document}
     , onApply_{std::move(onApply)}
+    , view_{std::move(view)}
     , layers_{document.layers()}
     , activeLayer_{document.activeLayerId()} {
     nextLayerId_ = core::commands::freeLayerId(document).value;
     setWindowTitle(tl("Layer Properties Manager"));
     setStyleSheet(dialogStyleSheet());
-    resize(1080, 480);
+    resize(view_ ? std::min(1500, screen()->availableGeometry().width() - 40) : 1080, 480);
     buildUi();
     rebuildTable();
 }
@@ -247,6 +263,16 @@ void LayerManagerDialog::buildUi() {
     connect(curBtn, &QPushButton::clicked, this, &LayerManagerDialog::onSetCurrent);
 
     toolRow->addStretch();
+    if (!document_.currentSpace().isModel()) {
+        auto* hint = new QLabel{
+            view_ ? tl("The columns \"In viewport\" change only the current viewport.")
+                  : tl("To change layers in one viewport only, select it or open it with a double-click first."),
+            this
+        };
+        hint->setObjectName(QStringLiteral("viewHint"));
+        hint->setStyleSheet(QStringLiteral("color: #9da0a8;"));
+        toolRow->addWidget(hint);
+    }
     root->addLayout(toolRow);
 
     // --- Layer table -----------------------------------------------------------------
@@ -262,7 +288,11 @@ void LayerManagerDialog::buildUi() {
         tl("Linetype"),
         tl("Lnwt."),
         tl("Plot"),
-        tl("Objects")
+        tl("Objects"),
+        tl("In viewport: freeze"),
+        tl("In viewport: color"),
+        tl("In viewport: linetype"),
+        tl("In viewport: lnwt.")
     });
     table_->verticalHeader()->setVisible(false);
     table_->verticalHeader()->setDefaultSectionSize(24);
@@ -293,6 +323,17 @@ void LayerManagerDialog::buildUi() {
     table_->setColumnWidth(kColLineweight, 130);
     table_->setColumnWidth(kColPrint, 60);
     table_->setColumnWidth(kColCount, 70);
+    for (const auto& [column, width] : {std::pair{kColViewFreeze, 130}, std::pair{kColViewColor, 130}, std::pair{kColViewLinetype, 160},
+                                       std::pair{kColViewLineweight, 140}}) {
+        header->setSectionResizeMode(column, QHeaderView::Fixed);
+        table_->setColumnWidth(column, width);
+        table_->setColumnHidden(column, !view_);
+    }
+    if (view_) { // the table is wider than the window may be
+        header->setSectionResizeMode(kColName, QHeaderView::Interactive);
+        table_->setColumnWidth(kColName, 150);
+        table_->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+    }
 
     connect(table_, &QTableWidget::cellClicked, this, &LayerManagerDialog::onCellClicked);
     connect(table_, &QTableWidget::cellDoubleClicked, this, &LayerManagerDialog::onCellDoubleClicked);
@@ -390,11 +431,43 @@ void LayerManagerDialog::rebuildTable() {
 
         const auto count = document_.entityCountOnLayer(layer.id);
         table_->setItem(row, kColCount, makeItem(QIcon{}, QString::number(count)));
+        if (view_) {
+            fillViewColumns(row, layer);
+        }
     }
 
     rebuilding_ = false;
     applyFilter();
     updateHeaderAndStatus();
+}
+
+void LayerManagerDialog::fillViewColumns(int row, const core::model::Layer& layer) {
+    const auto put = [&](int column, const QIcon& icon, const QString& text, bool own) {
+        auto* item = new QTableWidgetItem{icon, text};
+        item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+        if (own) {
+            item->setBackground(QColor{0x35, 0x48, 0x6e});
+            item->setToolTip(tl("Different from the layer, only in this viewport"));
+        } else {
+            item->setForeground(QColor{0x86, 0x8a, 0x91});
+            item->setToolTip(tl("As in the layer"));
+        }
+        table_->setItem(row, column, item);
+        return item;
+    };
+    const auto* look = core::model::findLook(view_->looks, layer.id);
+    const bool frozen = std::ranges::contains(view_->frozenLayers, layer.id);
+    put(kColViewFreeze, viewFreezeIcon(frozen), {}, frozen)->setToolTip(frozen ? tl("Not shown in this viewport") : tl("Shown in this viewport"));
+    const bool ownColor = look != nullptr && look->color;
+    const auto color = ownColor ? *look->color : layer.color;
+    put(kColViewColor, CadIcons::colorSwatchIcon(toQColor(color)), colorDisplayName(color), ownColor);
+    const bool ownLinetype = look != nullptr && look->linetype;
+    const auto linetype = ownLinetype ? *look->linetype : layer.linetype;
+    const auto* definition = document_.findLinetype(linetype);
+    put(kColViewLinetype, linetypeIcon(definition != nullptr ? *definition : core::model::Linetype{}), linetypeName(document_, linetype), ownLinetype);
+    const bool ownWeight = look != nullptr && look->lineweight;
+    const auto weight = ownWeight ? *look->lineweight : layer.lineweight;
+    put(kColViewLineweight, lineweightIcon(weight), lineweightName(weight), ownWeight);
 }
 
 void LayerManagerDialog::applyFilter() {
@@ -550,6 +623,12 @@ void LayerManagerDialog::onDeleteLayer() {
     });
 
     if (!toDelete.empty()) {
+        if (view_) {
+            for (const auto id : toDelete) {
+                std::erase(view_->frozenLayers, id);
+                view_->setLook({id, {}, {}, {}});
+            }
+        }
         dirty_ = true;
         rebuildTable();
     }
@@ -618,6 +697,16 @@ void LayerManagerDialog::onCellClicked(int row, int column) {
             break;
         case kColColor:
             showColorMenu(row);
+            return;
+        case kColViewFreeze:
+            if (std::erase(view_->frozenLayers, layer->id) == 0) {
+                view_->frozenLayers.insert(std::ranges::lower_bound(view_->frozenLayers, layer->id), layer->id);
+            }
+            break;
+        case kColViewColor:
+        case kColViewLinetype:
+        case kColViewLineweight:
+            showViewMenu(row, column);
             return;
         case kColLinetype:
         case kColLineweight:
@@ -691,47 +780,12 @@ void LayerManagerDialog::showColorMenu(int row) {
     const auto id = layer->id;
 
     QMenu menu{this};
-    menu.setStyleSheet(QStringLiteral(
-        "QMenu { background-color: #393b40; color: #dfe1e5; border: 1px solid #5a5d63; }"
-        "QMenu::item { padding: 4px 18px 4px 8px; }"
-        "QMenu::item:selected { background-color: #2e436e; }"
-    ));
+    menu.setStyleSheet(colorMenuStyleSheet());
 
-    for (std::size_t i = 0; i < kAciPalette.size(); ++i) {
-        const auto& aci = kAciPalette[i];
-        const QColor qc{aci.r, aci.g, aci.b};
-        auto* act = menu.addAction(
-            CadIcons::colorSwatchIcon(qc),
-            QStringLiteral("%1  %2").arg(i + 1).arg(tl(aci.name))
-        );
-        connect(act, &QAction::triggered, this, [this, id, qc]() {
-            const auto it = std::find_if(layers_.begin(), layers_.end(), [id](const auto& l) {
-                return l.id == id;
-            });
-            if (it != layers_.end()) {
-                it->color = fromQColor(qc);
-                dirty_ = true;
-                rebuildTable();
-                table_->setCurrentCell(rowOfLayer(id), kColColor);
-            }
-        });
-    }
-    menu.addSeparator();
-    auto* customAct = menu.addAction(tl("Select Color..."));
-    connect(customAct, &QAction::triggered, this, [this, id]() {
-        const auto it = std::find_if(layers_.begin(), layers_.end(), [id](const auto& l) {
-            return l.id == id;
-        });
-        if (it == layers_.end()) {
-            return;
-        }
-        const QColor chosen = QColorDialog::getColor(
-            toQColor(it->color),
-            this,
-            tl("Select Layer Color")
-        );
-        if (chosen.isValid()) {
-            it->color = fromQColor(chosen);
+    addColorActions(menu, layer->color, [this, id](core::model::ColorRgb color) {
+        const auto it = std::ranges::find(layers_, id, &core::model::Layer::id);
+        if (it != layers_.end()) {
+            it->color = color;
             dirty_ = true;
             rebuildTable();
             table_->setCurrentCell(rowOfLayer(id), kColColor);
@@ -764,6 +818,71 @@ void LayerManagerDialog::showLineStyleMenu(int row, int column) {
     } else {
         addLineweightActions(menu, [change](core::model::Lineweight weight) {
             change([weight](core::model::Layer& layer) { layer.lineweight = weight; });
+        });
+    }
+    const QRect cell = table_->visualItemRect(table_->item(row, column));
+    menu.exec(table_->viewport()->mapToGlobal(cell.bottomLeft()));
+}
+
+void LayerManagerDialog::addColorActions(
+    QMenu& menu, const core::model::ColorRgb& current, const std::function<void(core::model::ColorRgb)>& choose
+) {
+    for (std::size_t i = 0; i < kAciPalette.size(); ++i) {
+        const auto& aci = kAciPalette[i];
+        const QColor color{aci.r, aci.g, aci.b};
+        auto* action = menu.addAction(CadIcons::colorSwatchIcon(color), QStringLiteral("%1  %2").arg(i + 1).arg(tl(aci.name)));
+        connect(action, &QAction::triggered, this, [choose, color] { choose(fromQColor(color)); });
+    }
+    menu.addSeparator();
+    connect(menu.addAction(tl("Select Color...")), &QAction::triggered, this, [this, choose, current] {
+        const QColor chosen = QColorDialog::getColor(toQColor(current), this, tl("Select Layer Color"));
+        if (chosen.isValid()) {
+            choose(fromQColor(chosen));
+        }
+    });
+}
+
+template <typename Change>
+void LayerManagerDialog::changeLook(core::model::LayerId layer, int column, Change change) {
+    const auto* known = core::model::findLook(view_->looks, layer);
+    auto look = known != nullptr ? *known : core::model::LayerLook{layer, {}, {}, {}};
+    change(look);
+    view_->setLook(look);
+    dirty_ = true;
+    rebuildTable();
+    table_->setCurrentCell(rowOfLayer(layer), column);
+}
+
+void LayerManagerDialog::showViewMenu(int row, int column) {
+    using core::model::LayerLook;
+    const auto* layer = layerAtRow(row);
+    if (layer == nullptr) {
+        return;
+    }
+    const auto id = layer->id;
+    const auto* look = core::model::findLook(view_->looks, id);
+    QMenu menu{this};
+    menu.setObjectName(QStringLiteral("viewMenu"));
+    auto* same = menu.addAction(tl("As in the layer"));
+    menu.addSeparator();
+    if (column == kColViewColor) {
+        menu.setStyleSheet(colorMenuStyleSheet());
+        same->setEnabled(look != nullptr && look->color);
+        connect(same, &QAction::triggered, this, [this, id, column] { changeLook(id, column, [](LayerLook& its) { its.color.reset(); }); });
+        addColorActions(menu, look != nullptr && look->color ? *look->color : layer->color, [this, id, column](core::model::ColorRgb color) {
+            changeLook(id, column, [color](LayerLook& its) { its.color = color; });
+        });
+    } else if (column == kColViewLinetype) {
+        same->setEnabled(look != nullptr && look->linetype);
+        connect(same, &QAction::triggered, this, [this, id, column] { changeLook(id, column, [](LayerLook& its) { its.linetype.reset(); }); });
+        addLinetypeActions(menu, document_, [this, id, column](core::model::LinetypeId linetype) {
+            changeLook(id, column, [linetype](LayerLook& its) { its.linetype = linetype; });
+        });
+    } else {
+        same->setEnabled(look != nullptr && look->lineweight);
+        connect(same, &QAction::triggered, this, [this, id, column] { changeLook(id, column, [](LayerLook& its) { its.lineweight.reset(); }); });
+        addLineweightActions(menu, [this, id, column](core::model::Lineweight weight) {
+            changeLook(id, column, [weight](LayerLook& its) { its.lineweight = weight; });
         });
     }
     const QRect cell = table_->visualItemRect(table_->item(row, column));

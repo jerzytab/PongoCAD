@@ -381,6 +381,32 @@ TEST_CASE("Native format keeps the layers frozen in a sheet view", "[io][native]
     CHECK_FALSE(native::deserialize(replaceFirst(bytes, "777", "-7")).has_value());
 }
 
+TEST_CASE("Native format keeps the looks of layers in a sheet view", "[io][native][layout]") {
+    namespace model = microcad::core::model;
+    model::Document doc;
+    const auto a = doc.addLayer("A", {});
+    const auto b = doc.addLayer("B", {});
+    const auto layout = doc.makeLayout();
+    doc.setLayouts({layout});
+    doc.setCurrentSpace(layout.id);
+    model::SheetView view;
+    const auto dashed = doc.findLinetypeByName("DASHED")->id;
+    view.setLook({model::LayerId{777}, {}, {}, model::Lineweight{50}}); // deleted since
+    view.setLook({b, {}, dashed, model::Lineweight::standard()});
+    view.setLook({a, model::ColorRgb{10, 20, 30}, {}, {}});
+    REQUIRE(view.looks.size() == 3);
+    CHECK(view.looks.front().layer == a); // sorted
+    const auto id = doc.addEntity(view);
+    const auto bytes = native::serialize(doc);
+    CHECK(bytes.contains("\"schema_version\": 34"));
+    const auto loaded = native::deserialize(bytes);
+    REQUIRE(loaded.has_value());
+    const auto& back = std::get<model::SheetView>(loaded->findEntity(id)->geometry);
+    view.setLook({model::LayerId{777}, {}, {}, {}}); // takes it away
+    CHECK(back.looks == view.looks);
+    CHECK_FALSE(native::deserialize(replaceFirst(bytes, "777", "-7")).has_value());
+}
+
 TEST_CASE("Saved states of layers are kept", "[io][native][layers]") {
     namespace model = microcad::core::model;
     model::Document doc;

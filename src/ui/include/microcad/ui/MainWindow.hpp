@@ -232,6 +232,10 @@ private:
     void addLayerListChanges(core::commands::CompositeCommand& change);
     /// Of the current sheet view; nullopt without one.
     [[nodiscard]] std::optional<std::vector<core::model::LayerId>> layersFrozenInView() const;
+    /// The sheet view open or selected; nullptr if there is none.
+    [[nodiscard]] const core::model::SheetView* currentSheetView() const;
+    /// Adds a change of what layers look like in the current sheet view.
+    void addViewLayers(core::commands::CompositeCommand& change, const core::model::SheetView& edited) const;
     void chooseLayerColor(core::model::LayerId layerId);
     void refreshColorControl();
     void applyCurrentLayer(core::model::LayerId layerId);
