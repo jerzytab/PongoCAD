@@ -1843,6 +1843,12 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"%1 of %2", "%1 z %2"},
     {"Move Grip of a List", "Przesuń uchwyt listy"},
     {"Where inserts have the grip that opens the list; its mark can be clicked too", "Miejsce uchwytu, który otwiera listę we wstawieniach; można też kliknąć jego znak"},
+    {"Alignment", "Wyrównanie"},
+    {"The block turns to the line it is put on, e.g. a door to a wall", "Blok obraca się do linii, na której się go stawia, np. drzwi do ściany"},
+    {"Scaling", "Skalowanie"},
+    {"Whole objects grow with the length, e.g. the arc of a door", "Całe obiekty rosną razem z długością, np. łuk drzwi"},
+    {"Inserts turn to the line they are put on", "Wstawienia obracają się do linii, na której stoją"},
+    {"Uncheck it to remove the alignment", "Odznacz, aby usunąć wyrównanie"},
 });
 
 } // namespace

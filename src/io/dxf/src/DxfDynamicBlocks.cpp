@@ -155,6 +155,7 @@ struct GraphReader {
     ReadGraph out{};
     bool failed{false};
     std::string visibilityNode{}; ///< the number of the parameter with the looks
+    std::string alignmentNode{};
     std::vector<std::set<std::uint64_t>> active{}; ///< handles of the parameters and actions that work, by looks
 
     [[nodiscard]] static std::string_view kindOf(const Kept& node) { return node.front().second; }
@@ -168,14 +169,18 @@ struct GraphReader {
         for (std::size_t i = 0; i < out.nodes.size(); ++i) {
             out.definition.behavior.parameters[i].offIn = offIn(*numbered(out.nodes[i]));
         }
+        if (auto& line = out.definition.behavior.alignment) {
+            line->offIn = offIn(*numbered(alignmentNode));
+        }
         for (const auto* node : nodes) {
             const auto kind = kindOf(*node);
             if (kind == "BLOCKLOOKUPACTION" ? !choice(*node) : kind.ends_with("ACTION") && !action(*node)) {
                 return false;
             }
-            static constexpr std::array<std::string_view, 10> kPassive{
+            static constexpr std::array<std::string_view, 12> kPassive{
                 "BLOCKLINEARGRIP", "BLOCKROTATIONGRIP", "BLOCKFLIPGRIP", "BLOCKXYGRIP", "BLOCKLOOKUPGRIP", "BLOCKGRIPLOCATIONCOMPONENT",
-                "BLOCKLOOKUPPARAMETER", "BLOCKVISIBILITYPARAMETER", "BLOCKVISIBILITYGRIP", "BLOCKBASEPOINTPARAMETER"
+                "BLOCKLOOKUPPARAMETER", "BLOCKVISIBILITYPARAMETER", "BLOCKVISIBILITYGRIP", "BLOCKBASEPOINTPARAMETER",
+                "BLOCKALIGNMENTPARAMETER", "BLOCKALIGNMENTGRIP"
             };
             if (!kind.ends_with("ACTION") && !std::ranges::contains(out.nodes, firstOf(*node, "90")) && !std::ranges::contains(kPassive, kind)) {
                 return false;
@@ -184,8 +189,12 @@ struct GraphReader {
         return !failed && !out.definition.behavior.empty();
     }
 
-    /// Reads the looks, or a base point that changes nothing.
+    /// Reads the looks, the alignment, or a base point that changes nothing.
     bool own(const Kept& node) {
+        if (kindOf(node) == "BLOCKALIGNMENTPARAMETER") {
+            failed = failed || !alignment(node);
+            return true;
+        }
         const bool looks = kindOf(node) == "BLOCKVISIBILITYPARAMETER";
         if (!looks && kindOf(node) != "BLOCKBASEPOINTPARAMETER") {
             return false;
@@ -196,6 +205,21 @@ struct GraphReader {
         } else if (looks) {
             visibilityNode = firstOf(node, "90");
         }
+        return true;
+    }
+
+    /// One that puts the block across its line has 0 at the end.
+    bool alignment(const Kept& node) {
+        const auto ends = partOf(node, "AcDbBlock2PtParameter");
+        const auto from = pointsOf(ends, "1010");
+        const auto to = pointsOf(ends, "1011");
+        auto& line = out.definition.behavior.alignment;
+        if (line || from.empty() || to.empty() || from[0].distanceTo(to[0]) <= geo::kDefaultEps
+            || firstOf(partOf(node, "AcDbBlockAlignmentParameter"), "280") != "1") {
+            return false;
+        }
+        line = model::BlockAlignment{from[0], (to[0] - from[0]).normalized()};
+        alignmentNode = firstOf(node, "90");
         return true;
     }
 
@@ -328,7 +352,8 @@ struct GraphReader {
         const bool array = kind == "BLOCKARRAYACTION";
         const bool turn = kind == "BLOCKROTATEACTION";
         const bool flip = kind == "BLOCKFLIPACTION";
-        if (!stretch && !array && !turn && !flip && kind != "BLOCKMOVEACTION") {
+        const bool scale = kind == "BLOCKSCALEACTION";
+        if (!stretch && !array && !turn && !flip && !scale && kind != "BLOCKMOVEACTION") {
             return false;
         }
         const auto part = partOf(
@@ -336,45 +361,62 @@ struct GraphReader {
                 : array   ? "AcDbBlockArrayAction"
                 : turn    ? "AcDbBlockRotationAction"
                 : flip    ? "AcDbBlockFlipAction"
+                : scale   ? "AcDbBlockScaleAction"
                           : "AcDbBlockMoveAction"
         );
-        const auto at = owner(firstOf(part, turn ? "94" : "92"));
+        const auto at = owner(firstOf(part, turn || scale ? "94" : "92"));
         if (!at) {
             return false;
         }
         auto& p = out.definition.behavior.parameters[*at];
         const auto wanted = turn ? Kind::Turn : flip ? Kind::Flip : p.kind;
-        if (p.kind != wanted || ((p.kind == Kind::Turn) != turn) || ((p.kind == Kind::Flip) != flip) || (array && p.kind != Kind::Length)) {
+        if (p.kind != wanted || ((p.kind == Kind::Turn) != turn) || ((p.kind == Kind::Flip) != flip) || ((array || scale) && p.kind != Kind::Length)) {
             return false;
         }
         model::BlockAction made;
         made.offIn = offIn(node);
-        made.kind = stretch ? Action::Stretch : array ? Action::Array : Action::Move;
+        made.kind = stretch ? Action::Stretch : array ? Action::Array : scale ? Action::Scale : Action::Move;
+        if (turn || scale) {
+            // What stays in place: a point, or the start of the parameter and so far from it.
+            const auto base = partOf(node, "AcDbBlockActionWithBasePt");
+            const auto point = pointsOf(base, "1011");
+            const bool follows = firstOf(base, "280") != "0";
+            if (point.empty() || (follows ? point[0].length() : turn ? point[0].distanceTo(p.start) : 0.0) > 1e-6) {
+                return false;
+            }
+            if (!follows && scale) {
+                made.base = point[0];
+            }
+        }
         if (array) {
             made.spacing = number(firstOf(part, "141"));
             if (made.spacing <= geo::kDefaultEps) {
                 return false;
             }
-        } else if (!turn && !flip) {
+        } else if (!turn && !flip && !scale) {
             const auto by = firstOf(part, "301");
             made.atStart = by == "BaseXDelta";
             if (by != "EndXDelta" && by != "XDelta" && !(made.atStart && p.bothWays)) {
                 return false; // the start of a length can be pulled alone
             }
             made.factor = number(firstOf(part, "140"));
-            const double angle = std::abs(number(firstOf(part, "141")));
-            if (std::abs(angle - std::numbers::pi) < 1e-6) {
+            const double angle = std::remainder(number(firstOf(part, "141")), 2.0 * std::numbers::pi);
+            if (std::abs(std::abs(angle) - std::numbers::pi) < 1e-6) {
                 made.factor = -made.factor;
-            } else if (angle > 1e-6) {
-                return false;
+            } else if (std::abs(angle) > 1e-6) {
+                made.angle = angle;
             }
         }
         if (stretch) {
-            if (!stretchFrame(part, made, p.offIn | made.offIn)) {
+            RawDynamicBlocks::Selection left{*at, p.actions.size(), {}, {}, true};
+            if (!stretchFrame(part, made, p.offIn | made.offIn, scaledBy(out.nodes[*at], made.offIn), left.objects)) {
                 return false;
             }
+            if (!left.objects.empty()) {
+                out.definition.selections.push_back(std::move(left));
+            }
         } else {
-            RawDynamicBlocks::Selection selection{*at, p.actions.size(), {}, {}};
+            RawDynamicBlocks::Selection selection{*at, p.actions.size(), {}, {}, false};
             for (const auto& [code, value] : partOf(node, "AcDbBlockAction")) {
                 if (code == "330") {
                     const auto handle = handleOf(value);
@@ -394,8 +436,28 @@ struct GraphReader {
         return true;
     }
 
-    /// AutoCAD lists the points, here the frame alone decides.
-    [[nodiscard]] bool stretchFrame(const Kept& part, model::BlockAction& made, std::uint32_t off) const {
+    /// Handles of the objects a parameter scales wherever an action that is off in `off` works.
+    [[nodiscard]] std::set<std::uint64_t> scaledBy(std::string_view parameter, std::uint32_t off) const {
+        std::set<std::uint64_t> scaled;
+        for (const auto* node : nodes) {
+            if (kindOf(*node) == "BLOCKSCALEACTION" && firstOf(partOf(*node, "AcDbBlockScaleAction"), "94") == parameter
+                && (offIn(*node) & ~off) == 0) {
+                for (const auto& [code, value] : partOf(*node, "AcDbBlockAction")) {
+                    if (code == "330") {
+                        scaled.insert(handleOf(value));
+                    }
+                }
+            }
+        }
+        return scaled;
+    }
+
+    /// AutoCAD lists the points. Here the frame decides, except for what the same
+    /// length scales and for objects that are not listed at all: those go to `left`.
+    [[nodiscard]] bool stretchFrame(
+        const Kept& part, model::BlockAction& made, std::uint32_t off, const std::set<std::uint64_t>& scaled,
+        std::set<std::uint64_t>& left
+    ) const {
         const auto corners = pointsOf(part, "1011");
         if (corners.size() != 2) {
             return false;
@@ -424,7 +486,16 @@ struct GraphReader {
                 }
             }
             const auto it = listed.find(handleOf(shape.handle));
-            return it == listed.end() ? inside.empty() : !shape.exact || it->second == inside;
+            if (scaled.contains(handleOf(shape.handle))) {
+                return it == listed.end();
+            }
+            if (it == listed.end()) {
+                if (!inside.empty()) {
+                    left.insert(handleOf(shape.handle));
+                }
+                return true;
+            }
+            return !shape.exact || it->second == inside;
         });
     }
 
@@ -638,7 +709,29 @@ std::optional<model::BlockBehavior> withFrames(
         const auto& p = out.parameters[selection.parameter];
         const auto off = p.offIn | p.actions[selection.action].offIn;
         const auto counts = [&](std::size_t i) { return meets(out, off, entities[i].hiddenIn); };
-        auto& frame = out.parameters[selection.parameter].actions[selection.action].frame;
+        auto& action = out.parameters[selection.parameter].actions[selection.action];
+        auto& frame = action.frame;
+        // Tells the objects apart by their boxes.
+        const auto spare = [&](const auto& isLeft) {
+            for (std::size_t i = 0; i < entities.size(); ++i) {
+                if (counts(i) && isLeft(i)) {
+                    action.spared.push_back(entities[i].boundingBox());
+                }
+            }
+            for (std::size_t i = 0; i < entities.size(); ++i) {
+                if (counts(i) && action.spares(entities[i].boundingBox()) != isLeft(i)) {
+                    action.spared.clear();
+                    return false;
+                }
+            }
+            return true;
+        };
+        if (selection.isLeft) {
+            if (!spare([&](std::size_t i) { return selection.objects.contains(handles[i]); })) {
+                return std::nullopt;
+            }
+            continue;
+        }
         geo::BoundingBox box;
         std::size_t taken = 0;
         std::size_t all = 0;
@@ -658,15 +751,17 @@ std::optional<model::BlockBehavior> withFrames(
             frame = model::BlockAction::everything();
             continue;
         }
-        const auto fits = [&](geo::BoundingBox tried) {
+        const auto fits = [&](geo::BoundingBox tried, bool sparing) {
             const double slack = 1e-6 * std::max({1.0, tried.width(), tried.height()});
             frame = {tried.min - geo::Vec2{slack, slack}, tried.max + geo::Vec2{slack, slack}};
+            const auto isInside = [&](std::size_t i) { return model::isGeometryInsideWindow(entities[i].geometry, frame); };
             for (std::size_t i = 0; i < entities.size(); ++i) {
-                if (counts(i) && model::isGeometryInsideWindow(entities[i].geometry, frame) != selection.objects.contains(handles[i])) {
+                const bool wanted = selection.objects.contains(handles[i]);
+                if (counts(i) && isInside(i) != wanted && (wanted || !sparing)) {
                     return false;
                 }
             }
-            return true;
+            return !sparing || spare([&](std::size_t i) { return isInside(i) && !selection.objects.contains(handles[i]); });
         };
         auto wide = box; // with the parameters it takes along
         for (const auto& other : selection.others) {
@@ -675,7 +770,8 @@ std::optional<model::BlockBehavior> withFrames(
         if (!wide.isValid()) {
             continue; // an action of nothing
         }
-        if (!fits(wide) && (!box.isValid() || !fits(box))) {
+        const bool alone = box.isValid();
+        if (!fits(wide, false) && !(alone && fits(box, false)) && !fits(wide, true) && !(alone && fits(box, true))) {
             return std::nullopt;
         }
     }
@@ -763,6 +859,8 @@ struct Numbers {
     std::vector<ChoiceNodes> choices;
     int looks{0}; ///< 0: none
     int looksGrip{0};
+    int alignment{0}; ///< 0: none
+    int alignmentGrip{0};
 };
 
 Numbers numbersOf(const model::BlockBehavior& behavior) {
@@ -794,7 +892,17 @@ Numbers numbersOf(const model::BlockBehavior& behavior) {
         out.looks = next();
         out.looksGrip = next(2);
     }
+    if (behavior.alignment) {
+        out.alignment = next();
+        out.alignmentGrip = next(2);
+    }
     return out;
+}
+
+/// AutoCAD has no negative shares.
+double angleOf(const model::BlockAction& action) {
+    const double angle = action.angle + (action.factor < 0.0 ? std::numbers::pi : 0.0);
+    return angle < 0.0 ? angle + 2.0 * std::numbers::pi : angle;
 }
 
 std::string id(int number) {
@@ -906,6 +1014,10 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         reserve(numbers.looks);
         reserve(numbers.looksGrip, 2);
     }
+    if (numbers.alignment != 0) {
+        reserve(numbers.alignment);
+        reserve(numbers.alignmentGrip, 2);
+    }
     const auto place = [&](int number) {
         nodes.emplace_back(number, handles.at(number));
         return nodes.back().second;
@@ -929,7 +1041,8 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         if (state != 0) {
             location(state, "UpdatedFlip");
         }
-        const bool simple = kind == "BLOCKFLIPGRIP" || kind == "BLOCKLOOKUPGRIP" || kind == "BLOCKVISIBILITYGRIP";
+        const bool simple = kind == "BLOCKFLIPGRIP" || kind == "BLOCKLOOKUPGRIP" || kind == "BLOCKVISIBILITYGRIP"
+            || kind == "BLOCKALIGNMENTGRIP";
         edges.push_back({number, parameter, simple ? 1 : 2});
     };
     const auto& shapes = shapes_.of(block.name);
@@ -1023,9 +1136,14 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
                         ++points;
                     }
                 }
-                const bool whole = matched ? model::isGeometryInsideWindow(block.entities[n].geometry, action.frame)
-                                           : points > 0 && points == shape.points.size();
-                if (stretch ? points > 0 : whole) {
+                const auto isWhole = [&](const model::BlockAction& its) {
+                    return matched ? model::isGeometryInsideWindow(block.entities[n].geometry, its.frame) && !its.spares(block.entities[n].boundingBox())
+                                   : !shape.points.empty() && std::ranges::all_of(shape.points, [&](const auto& at) { return its.frame.contains(at); });
+                };
+                const bool grows = p.kind == Kind::Length
+                    && std::ranges::any_of(p.actions, [&](const auto& its) { return its.kind == Action::Scale && isWhole(its); });
+                const bool spared = matched && action.spares(block.entities[n].boundingBox());
+                if (stretch ? points > 0 && !grows && !spared : isWhole(action)) {
                     listed += group(330, shape.handle);
                     moved += group(331, shape.handle) + group(74, std::to_string(points)) + inside;
                     ++count;
@@ -1065,6 +1183,9 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
                 if (numbers.looks != 0 && action.frame.contains(behavior.looks.position)) {
                     take(numbers.looks, {numbers.looksGrip}, 1);
                 }
+                if (numbers.alignment != 0 && action.frame.contains(behavior.alignment->point)) {
+                    take(numbers.alignment, {numbers.alignmentGrip}, 2);
+                }
             }
             const auto middle = action.takesEverything() ? p.start : action.frame.center();
             const auto begin = [&](std::string_view kind, std::string_view what) {
@@ -1075,7 +1196,7 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
             const std::string_view which = action.atStart ? "Base" : "End";
             const auto deltas = group(92, by) + group(301, p.kind == Kind::Place ? "XDelta" : std::format("{}XDelta", which)) + group(93, by)
                 + group(302, p.kind == Kind::Place ? "YDelta" : std::format("{}YDelta", which));
-            const auto share = group(140, std::abs(action.factor)) + group(141, action.factor < 0.0 ? std::numbers::pi : 0.0) + group(280, "0");
+            const auto share = group(140, std::abs(action.factor)) + group(141, angleOf(action)) + group(280, "0");
             int values = 2;
             if (stretch) {
                 auto frame = action.frame;
@@ -1091,6 +1212,12 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
                 objects += begin("BLOCKARRAYACTION", "Array") + group(100, "AcDbBlockArrayAction") + group(92, by) + group(93, by) + group(94, by)
                     + group(95, by) + group(301, "Base") + group(302, "End") + group(303, "UpdatedBase") + group(304, "UpdatedEnd")
                     + group(140, action.spacing) + group(141, action.spacing);
+            } else if (action.kind == Action::Scale && p.kind == Kind::Length) {
+                values = 5;
+                objects += begin("BLOCKSCALEACTION", "Scale") + group(100, "AcDbBlockActionWithBasePt") + group(92, by) + group(93, by)
+                    + group(301, "UpdatedBaseX") + group(302, "UpdatedBaseY") + point(1011, action.base.value_or(geo::Vec2{}))
+                    + group(280, action.base ? "0" : "1") + point(1012, {}) + group(100, "AcDbBlockScaleAction") + group(94, by) + group(95, by)
+                    + group(96, by) + group(303, "Scale") + group(304, "XScale") + group(305, "YScale");
             } else if (p.kind == Kind::Turn) {
                 values = 3;
                 objects += begin("BLOCKROTATEACTION", "Rotate") + group(100, "AcDbBlockActionWithBasePt") + group(92, by) + group(93, by)
@@ -1135,6 +1262,24 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
             + group(281, "1") + group(304, "lookupString") + group(280, "1");
         together(own.action, own.parameter);
     }
+    if (const auto& line = behavior.alignment) {
+        // Long enough to be seen in the block editor.
+        geo::BoundingBox box{line->point, line->point};
+        for (const auto& entity : block.entities) {
+            const auto own = entity.boundingBox();
+            box.expandToInclude(own.min);
+            box.expandToInclude(own.max);
+        }
+        const auto arm = line->direction * std::max({box.width(), box.height(), 1.0}) * 0.5;
+        objects += node("BLOCKALIGNMENTPARAMETER", place(numbers.alignment), handle, numbers.alignment, "Alignment") + group(100, "AcDbBlockParameter")
+            + group(280, "1") + group(281, "0") + group(100, "AcDbBlock2PtParameter") + point(1010, line->point) + point(1011, line->point + arm)
+            + group(170, "4") + group(91, id(numbers.alignmentGrip)) + group(91, "0") + group(91, "0") + group(91, "0") + group(171, "0")
+            + group(172, "0") + group(173, "0") + group(174, "0") + group(177, "0") + group(100, "AcDbBlockAlignmentParameter") + group(280, "1");
+        grip(
+            "BLOCKALIGNMENTGRIP", numbers.alignmentGrip, numbers.alignment, line->point, "UpdatedBaseX", "UpdatedBaseY",
+            group(100, "AcDbBlockAlignmentGrip") + group(140, arm.x) + group(141, arm.y) + group(142, 0.0)
+        );
+    }
     if (const auto& looks = behavior.looks; !looks.empty()) {
         const auto& objectsOfIt = shapes_.of(block.name);
         const auto listed = [&](int code, std::uint32_t bit) {
@@ -1167,6 +1312,9 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         }
         for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
             turnOff(numbers.choices[i].parameter, numbers.choices[i].action, behavior.choices[i].offIn);
+        }
+        if (behavior.alignment) {
+            turnOff(numbers.alignment, numbers.alignmentGrip + 2, behavior.alignment->offIn);
         }
         const auto workingIn = [&](std::uint32_t bit) {
             std::string its;
@@ -1308,10 +1456,10 @@ std::string DynamicWriter::insert(const std::vector<Group>& record, const Change
         }
         for (std::size_t k = 0; k < own.actions.size(); ++k) {
             const auto& action = p.actions[k];
-            const auto angle = group(40, action.factor < 0.0 ? std::numbers::pi : 0.0);
+            const auto angle = group(40, angleOf(action));
             if (p.kind == Kind::Turn) {
                 state(own.actions[k], point(10, shown[i].start), mark("4195796", "5656503"));
-            } else if (p.kind == Kind::Flip || action.kind == Action::Array) {
+            } else if (p.kind == Kind::Flip || action.kind == Action::Array || action.kind == Action::Scale) {
                 continue; // nothing is kept
             } else if (action.kind == Action::Stretch) {
                 state(own.actions[k], angle, mark("6895636", "9291323"));
@@ -1353,6 +1501,9 @@ std::string DynamicWriter::classes() const {
         {"BLOCKXYGRIP", "AcDbBlockXYGrip"},
         {"BLOCKMOVEACTION", "AcDbBlockMoveAction"},
         {"BLOCKARRAYACTION", "AcDbBlockArrayAction"},
+        {"BLOCKSCALEACTION", "AcDbBlockScaleAction"},
+        {"BLOCKALIGNMENTPARAMETER", "AcDbBlockAlignmentParameter"},
+        {"BLOCKALIGNMENTGRIP", "AcDbBlockAlignmentGrip"},
         {"BLOCKLOOKUPPARAMETER", "AcDbBlockLookupParameter"},
         {"BLOCKLOOKUPGRIP", "AcDbBlockLookupGrip"},
         {"BLOCKLOOKUPACTION", "AcDbBlockLookupAction"},

@@ -468,6 +468,18 @@ void CanvasWidget::drawBlockParameters(QPainter& painter) const {
             drawList(choice.position, choice.name);
         }
     }
+    if (const auto& line = behavior->alignment; line && isSeen(line->offIn)) {
+        const QPointF at = worldToScreen(line->point);
+        const QLineF way{at, worldToScreen(line->point + line->direction)};
+        const QPointF along{way.dx() / way.length(), way.dy() / way.length()};
+        const QPointF across{-along.y(), along.x()};
+        painter.setPen(QPen{colour, 1.5});
+        painter.drawLine(at - along * 40.0, at + along * 40.0);
+        for (double i = -36.0; i <= 36.0; i += 8.0) { // hatched like the edge of a wall
+            painter.drawLine(at + along * i, at + along * (i - 5.0) + across * 6.0);
+        }
+        drawDimensionBadge(painter, at + QPointF{8.0, 14.0}, tl("Alignment"), false);
+    }
     painter.setOpacity(1.0);
     if (!behavior->looks.empty()) {
         drawList(behavior->looks.position, behavior->looks.name);
@@ -515,6 +527,14 @@ void CanvasWidget::drawGrip(QPainter& painter, const GripHandle& grip, bool hot)
         case Kind::Look:
             painter.drawPolygon(QPolygonF{{gs + QPointF{-reach, -reach * 0.6}, gs + QPointF{reach, -reach * 0.6}, gs + QPointF{0.0, reach}}});
             break;
+        case Kind::Align: { // a house, whose floor lies on the line
+            const auto up = across * reach;
+            painter.drawPolygon(
+                QPolygonF{{gs - along * reach + up * 0.8, gs + along * reach + up * 0.8, gs + along * reach - up * 0.3, gs - up * 1.3,
+                           gs - along * reach - up * 0.3}}
+            );
+            break;
+        }
         case Kind::Length:
         case Kind::Place:
             painter.drawPolygon(
@@ -558,7 +578,7 @@ void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
             painter.setRenderHint(QPainter::Antialiasing, true);
             const auto targetWorld = effectiveTargetWorldPoint();
             const auto moved = [&](const core::model::Entity& e) {
-                return core::model::applyGripMove(e.geometry, activeGrip_->gripIndex, targetWorld);
+                return withActiveGripAt(e, targetWorld);
             };
             const auto followers = core::model::followersOf(*document_, std::array{entity->id}, moved);
             const QPen previewPen{QColor{0xff, 0xb4, 0x54}, 1.5};
@@ -578,7 +598,7 @@ void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
 
             QString size = tl("%1").arg(activeGrip_->worldPos.distanceTo(targetWorld), 0, 'f', 4);
             using Kind = core::model::BlockGrip::Kind;
-            if (activeGrip_->block && activeGrip_->block->kind != Kind::Place) { // the value it would have
+            if (activeGrip_->block && activeGrip_->block->kind != Kind::Place && activeGrip_->block->kind != Kind::Align) { // the value it would have
                 const auto changed = std::get<core::model::Insert>(moved(*entity));
                 const auto at = activeGrip_->block->at;
                 const double value = core::model::parameterValue(*changed.block, at).x;
@@ -718,6 +738,7 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
     if (!tool_ || awaitingToolSelection_ || !document_ || request_) {
         return;
     }
+    tool_->setPickReach(viewport_.pixelsToWorld(pickReach()));
     const auto preview = tool_->preview(*document_, selection_.ids(), effectiveTargetWorldPoint());
     if (preview.shapes.empty() && preview.labels.empty() && preview.measures.empty()) {
         return;

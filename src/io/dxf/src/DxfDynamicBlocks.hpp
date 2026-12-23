@@ -24,12 +24,14 @@ inline constexpr int kLooksGroup = 60;
 /// What a file says of dynamic blocks. Blocks with other parameters or actions
 /// too are left out: their inserts stay ordinary ones that look as they should.
 struct RawDynamicBlocks {
-    /// The objects AutoCAD has listed for an action that takes whole ones.
+    /// The objects AutoCAD has listed for an action that takes whole ones, or
+    /// those in the frame of a stretch that it has not.
     struct Selection {
         std::size_t parameter{0};
         std::size_t action{0};
         std::set<std::uint64_t> objects{};       ///< handles
         std::vector<core::geometry::Vec2> others{}; ///< points of the parameters and lists it takes
+        bool isLeft{false};
     };
     struct Definition {
         core::model::BlockBehavior behavior{};

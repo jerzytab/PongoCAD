@@ -1514,7 +1514,18 @@ private:
         }
         auto traits = traitsOf(it->name);
         if (dynamic != raw_.dynamics.blocks.end()) {
-            traits.behavior = withFrames(dynamic->second, entities, handles).value_or(model::BlockBehavior{});
+            if (auto behavior = withFrames(dynamic->second, entities, handles)) {
+                traits.behavior = std::move(*behavior);
+            } else { // an ordinary block has just the look shown
+                std::vector<model::Entity> seen;
+                for (std::size_t i = 0; i < entities.size(); ++i) {
+                    if (!raw_.dynamics.hidden.contains(handles[i])) {
+                        seen.push_back(std::move(entities[i]));
+                        seen.back().hiddenIn = 0;
+                    }
+                }
+                entities = std::move(seen);
+            }
         }
         return doc.defineBlock(model::makeBlock(it->name, it->base, std::move(entities), std::move(traits)));
     }

@@ -4,6 +4,7 @@
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 
+#include <microcad/core/model/BlockAlignment.hpp>
 #include <microcad/core/text/Language.hpp>
 #include <microcad/ui/ImageStore.hpp>
 #include <microcad/ui/TextEditor.hpp>
@@ -849,6 +850,7 @@ void CanvasWidget::withActiveTool(const std::function<void(tools::Tool&, tools::
     }
     pruneInvalidSelections();
     clearFields(); // they are of one point
+    tool_->setPickReach(viewport_.pixelsToWorld(pickReach()));
     ToolHostAdapter host{*this};
     action(*tool_, host);
     if (tool_ && tool_->isFinished()) {
@@ -1508,6 +1510,17 @@ QRectF CanvasWidget::rollRightButtonRect() const noexcept {
     return QRectF{centerX + 34.0, centerY - outerRadius - 6.0, 24.0, 22.0};
 }
 
+core::model::EntityGeometry CanvasWidget::withActiveGripAt(const core::model::Entity& entity, const core::geometry::Vec2& target) const {
+    auto moved = core::model::applyGripMove(entity.geometry, activeGrip_->gripIndex, target);
+    if (activeGrip_->block && activeGrip_->block->kind == core::model::BlockGrip::Kind::Align) {
+        const double reach = viewport_.pixelsToWorld(pickReach());
+        if (auto turned = core::model::alignedInDrawing(*document_, std::get<core::model::Insert>(moved), target, reach, entity.id)) {
+            return std::move(*turned);
+        }
+    }
+    return moved;
+}
+
 std::optional<core::model::EntityId> CanvasWidget::hitTestEntityAtScreen(
     const QPointF& screenPos, bool lockedToo
 ) const {
@@ -1836,7 +1849,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             // 1. If currently dragging a grip, commit the grip modification!
             if (activeGrip_.has_value() && document_ && undoStack_) {
                 if (const auto* entity = document_->findEntity(activeGrip_->entityId)) {
-                    changeGeometry(*entity, core::model::applyGripMove(entity->geometry, activeGrip_->gripIndex, effectiveTargetWorldPoint()));
+                    changeGeometry(*entity, withActiveGripAt(*entity, effectiveTargetWorldPoint()));
                 }
                 activeGrip_.reset();
                 emit consoleMessageRequested(tl("Command:"));
@@ -1891,6 +1904,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     emit consoleMessageRequested(
                         kind == Kind::Length  ? tl("** LENGTH ** Specify how far the end goes [or Esc to cancel]:")
                         : kind == Kind::Turn  ? tl("** TURN ** Specify the direction [or Esc to cancel]:")
+                        : kind == Kind::Align ? tl("** ALIGN ** Specify the new location, on a line the block turns to it [or Esc to cancel]:")
                         : kind == Kind::Place ? tl("** MOVE ** Specify the new location [or Esc to cancel]:")
                                               : tl("** GRIP STRETCH ** Specify the new location [or Esc to cancel]:")
                     );

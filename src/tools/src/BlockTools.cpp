@@ -6,6 +6,7 @@
 #include <microcad/core/commands/Paste.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/BlockAlignment.hpp>
 
 #include <cmath>
 #include <string>
@@ -266,7 +267,8 @@ private:
             geo::Angle::fromDegrees(chosen_.insertRotation).normalizedTwoPi(), {}
         };
         insert.annotation = annotation;
-        return insert;
+        const auto turned = model::alignedInDrawing(document, insert, point, pickReach());
+        return turned ? turned : insert;
     }
 
     Stage stage_{Stage::Point};

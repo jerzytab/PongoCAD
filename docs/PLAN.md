@@ -117,3 +117,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - lengths of blocks that every insert can have of its own ([ADR 0073](adr/0073-lengths-of-blocks.md))
   - parts of blocks that turn, are mirrored, move and are repeated, and lists of sizes ([ADR 0074](adr/0074-parameters-of-blocks.md))
   - several looks in one block, chosen for every insert ([ADR 0075](adr/0075-looks-of-blocks.md)), with parameters turned off in some of them ([ADR 0076](adr/0076-parameters-off-in-looks.md))
+  - objects that grow with a length and blocks that turn to the line they are put on ([ADR 0077](adr/0077-scaling-and-alignment-of-blocks.md))

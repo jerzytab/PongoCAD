@@ -25,4 +25,4 @@ AutoCAD can turn parameters and actions off in a visibility state, and many of i
 ## Consequences
 
 - To compute anything with the parameters of an insert, pass `workingIn(lookBit(block))`, not the behavior itself.
-- Blocks with parameters MicroCAD does not have (alignment, scaling, polar, XY) are still read as ordinary ones.
+- Blocks with parameters MicroCAD does not have (polar, XY) are still read as ordinary ones. [ADR 0077](0077-scaling-and-alignment-of-blocks.md) added scaling and alignment.

@@ -137,6 +137,14 @@ std::optional<AreaMeasure> measureArea(const EntityGeometry& geometry) {
     return out;
 }
 
+std::optional<CurvePoint> nearestOn(const EntityGeometry& geometry, const geo::Vec2& point) {
+    if (const auto* line = std::get_if<geo::ConstructionLine>(&geometry)) {
+        const double along = line->along(point);
+        return CurvePoint{line->pointAt(line->ray ? std::max(along, 0.0) : along), line->direction};
+    }
+    return Chain::of(geometry).transform([&](const Chain& chain) { return ontoCurve(geometry, chain.at(chain.alongOf(point))); });
+}
+
 std::vector<CurvePoint> dividedAt(const EntityGeometry& geometry, int parts) {
     std::vector<CurvePoint> out;
     const auto chain = Chain::of(geometry);

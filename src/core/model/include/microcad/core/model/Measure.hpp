@@ -27,6 +27,9 @@ struct CurvePoint {
     geometry::Vec2 direction; ///< unit; the way the curve runs
 };
 
+/// The point of the curve nearest to `point`; nullopt when it is no curve.
+[[nodiscard]] std::optional<CurvePoint> nearestOn(const EntityGeometry& geometry, const geometry::Vec2& point);
+
 /// The points that divide the curve into `parts` of the same length; for a
 /// closed curve the first is where it starts, for an open one its ends are
 /// left out. Empty when it is no curve.

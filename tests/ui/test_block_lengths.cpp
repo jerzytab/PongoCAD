@@ -276,3 +276,36 @@ TEST_CASE("The window of a list checks the sizes", "[ui][block][lengths]") {
     CHECK(list.rows.at(0).name == "90 × 50");
     CHECK(list.position.distanceTo({50, 0}) < 1e-9);
 }
+
+TEST_CASE("A block aligned in the editor turns to a line by its grip", "[ui][block][lengths]") {
+    Session s;
+    s.canvas->setSelection(std::vector{model::EntityId{1}});
+    s.run("EDYTORBLOKU");
+    s.choose("addAlignment");
+    s.type({"0,0", "50,0"});
+    s.press("saveBlockEdit");
+    REQUIRE(s.saved().findBlock("Okno")->traits.behavior.alignment);
+
+    s.run("LINIA");
+    s.type({"300,0", "@0,300"});
+    s.canvas->finishActiveTool();
+    s.canvas->zoomExtents();
+    s.canvas->setSelection(std::vector{model::EntityId{1}});
+    s.click({0, 0});
+    s.click({302, 100});
+    const auto doc = s.saved();
+    const auto& insert = std::get<model::Insert>(doc.entities()[0].geometry);
+    CHECK(insert.position.distanceTo({300, 100}) < 3.0);
+    CHECK(insert.position.x == Approx(300));
+    CHECK(insert.toDrawing({100, 0}).x == Approx(300));
+}
+
+TEST_CASE("The window of parameters removes the alignment", "[ui][block][lengths]") {
+    model::BlockBehavior behavior;
+    behavior.alignment = model::BlockAlignment{};
+    BlockParametersDialog dialog{behavior};
+    dialog.findChild<QCheckBox*>(QStringLiteral("aligns"))->setChecked(false);
+    dialog.accept();
+    REQUIRE(dialog.result() == QDialog::Accepted);
+    CHECK(dialog.behavior().empty());
+}

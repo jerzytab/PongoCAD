@@ -4,6 +4,7 @@
 #include <microcad/core/geometry/Vec2.hpp>
 #include <microcad/core/model/Insert.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -24,7 +25,8 @@ enum class BlockParameterKind {
 enum class BlockActionKind {
     Stretch, ///< the points in the frame move, as if by STRETCH
     Move,    ///< objects wholly in the frame move, turn or are mirrored
-    Array    ///< objects wholly in the frame are repeated along a length
+    Array,   ///< objects wholly in the frame are repeated along a length
+    Scale    ///< objects wholly in the frame grow as much as a length does, which then does not stretch them
 };
 
 /// What a parameter does to the contents of the block.
@@ -35,15 +37,22 @@ struct BlockAction {
     BlockActionKind kind{BlockActionKind::Stretch};
     double spacing{0.0}; ///< of an array
     std::uint32_t offIn{0}; ///< bits of the looks in which it does nothing
+    std::optional<geometry::Vec2> base{}; ///< what a scale leaves in place; none: the start of the length
+    double angle{0.0}; ///< in radians, between the change and the way things move; the leaf of a door goes across its width
+    std::vector<geometry::BoundingBox> spared{}; ///< boxes of objects it leaves alone though they are in the frame
 
     /// The frame that has all there is, also what is added later.
     [[nodiscard]] static geometry::BoundingBox everything() noexcept;
     [[nodiscard]] bool takesEverything() const noexcept;
+    /// Whether an object with that box is left alone.
+    [[nodiscard]] bool spares(const geometry::BoundingBox& box) const noexcept;
 
     [[nodiscard]] bool operator==(const BlockAction& other) const noexcept {
         const auto same = [](const geometry::Vec2& a, const geometry::Vec2& b) { return a.x == b.x && a.y == b.y; };
-        return same(frame.min, other.frame.min) && same(frame.max, other.frame.max) && factor == other.factor
-            && atStart == other.atStart && kind == other.kind && spacing == other.spacing && offIn == other.offIn;
+        const auto sameBox = [&](const geometry::BoundingBox& a, const geometry::BoundingBox& b) { return same(a.min, b.min) && same(a.max, b.max); };
+        return sameBox(frame, other.frame) && std::ranges::equal(spared, other.spared, sameBox) && factor == other.factor
+            && atStart == other.atStart && kind == other.kind && spacing == other.spacing && offIn == other.offIn
+            && angle == other.angle && base.has_value() == other.base.has_value() && (!base || same(*base, *other.base));
     }
 };
 
@@ -135,13 +144,26 @@ struct BlockLooks {
     }
 };
 
+/// The line of the block that is laid along the object the insert is put on.
+struct BlockAlignment {
+    geometry::Vec2 point{};             ///< of its grip, which gets onto the object
+    geometry::Vec2 direction{1.0, 0.0}; ///< of length 1
+    std::uint32_t offIn{0};             ///< bits of the looks that do not turn
+
+    [[nodiscard]] bool operator==(const BlockAlignment& other) const noexcept {
+        return point.x == other.point.x && point.y == other.point.y && direction.x == other.direction.x
+            && direction.y == other.direction.y && offIn == other.offIn;
+    }
+};
+
 /// What makes a block dynamic.
 struct BlockBehavior {
     std::vector<BlockParameter> parameters{};
     std::vector<BlockChoice> choices{};
     BlockLooks looks{};
+    std::optional<BlockAlignment> alignment{};
 
-    [[nodiscard]] bool empty() const noexcept { return parameters.empty() && choices.empty() && looks.empty(); }
+    [[nodiscard]] bool empty() const noexcept { return parameters.empty() && choices.empty() && looks.empty() && !alignment; }
     /// Whether the name is taken by a parameter, a list or the looks.
     [[nodiscard]] bool has(std::string_view name) const noexcept;
     /// Drops from the lists what names no length, and lists left empty.
@@ -208,7 +230,7 @@ struct ShownParameter {
 
 /// The points an insert can be changed by, in the drawing.
 struct BlockGrip {
-    enum class Kind { Length, Turn, Flip, Place, Choice, Look };
+    enum class Kind { Length, Turn, Flip, Place, Choice, Look, Align };
     Kind kind{Kind::Length};
     std::size_t at{0};    ///< the number of the parameter or the list
     bool atStart{false};
@@ -218,6 +240,7 @@ struct BlockGrip {
 [[nodiscard]] std::vector<BlockGrip> blockGrips(const Insert& insert);
 /// With the grip of that number pulled to `to`, as near as the parameter
 /// allows. A flip changes to the other side; lists and looks stay as they are.
+/// The grip of the alignment takes the whole insert along; see alignedInDrawing().
 [[nodiscard]] Insert withGripPulled(const Insert& insert, std::size_t grip, const geometry::Vec2& to);
 
 } // namespace microcad::core::model

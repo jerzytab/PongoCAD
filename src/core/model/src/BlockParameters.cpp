@@ -134,10 +134,25 @@ bool isActive(const BlockParameter& p, const BlockValue& value) noexcept {
 
 /// How far an action of a length or a place takes things.
 Vec2 deltaOf(const BlockParameter& p, const BlockAction& action, const BlockValue& value) noexcept {
-    if (p.kind == Kind::Place) {
-        return Vec2{value.x, value.y} * action.factor;
-    }
-    return (action.atStart ? p.startAt(value.x) - p.start : p.endAt(value.x) - p.end) * action.factor;
+    const auto change = p.kind == Kind::Place ? Vec2{value.x, value.y}
+        : action.atStart                      ? p.startAt(value.x) - p.start
+                                              : p.endAt(value.x) - p.end;
+    return (action.angle != 0.0 ? change.rotated(geometry::Angle::fromRadians(action.angle)) : change) * action.factor;
+}
+
+/// How a scale changes things: `from` gets to `to`, distances from it grow.
+struct Growth {
+    Vec2 from{};
+    Vec2 to{};
+    double factor{1.0};
+
+    [[nodiscard]] Vec2 operator()(const Vec2& p) const noexcept { return to + (p - from) * factor; }
+};
+
+Growth growthOf(const BlockParameter& p, const BlockAction& action, const BlockValue& value) noexcept {
+    const double drawn = p.drawn();
+    const double factor = drawn > geometry::kDefaultEps ? value.x / drawn : 1.0;
+    return action.base ? Growth{*action.base, *action.base, factor} : Growth{p.start, p.startAt(value.x), factor};
 }
 
 bool movesThings(const BlockParameter& p) noexcept {
@@ -150,6 +165,7 @@ struct Carries {
     std::vector<Carry> parameters;
     std::vector<Carry> choices;
     Carry looks;
+    Carry alignment;
     /// The ends of turns and mirror axes at the time each has its effect;
     /// a later one takes them further.
     std::vector<std::pair<Vec2, Vec2>> pivots;
@@ -157,7 +173,7 @@ struct Carries {
 
 Carries carriesOf(const BlockBehavior& behavior, const std::vector<BlockValue>& values) {
     const auto& all = behavior.parameters;
-    Carries out{std::vector<Carry>(all.size()), std::vector<Carry>(behavior.choices.size()), {}, std::vector<std::pair<Vec2, Vec2>>(all.size())};
+    Carries out{std::vector<Carry>(all.size()), std::vector<Carry>(behavior.choices.size()), {}, {}, std::vector<std::pair<Vec2, Vec2>>(all.size())};
     const auto pass = [&](std::size_t from, const auto& effect) {
         const auto taken = [&](const BlockAction& action, const auto&... points) { return (action.frame.contains(points) && ...); };
         for (const auto& action : all[from].actions) {
@@ -167,22 +183,29 @@ Carries carriesOf(const BlockBehavior& behavior, const std::vector<BlockValue>& 
             for (std::size_t i = 0; i < all.size(); ++i) {
                 const auto& other = all[i];
                 if (i != from && (other.kind == Kind::Place ? taken(action, other.start) : taken(action, other.start, other.end))) {
-                    out.parameters[i] = out.parameters[i].then(effect(action));
+                    out.parameters[i] = out.parameters[i].then(effect(action, other.start));
                 }
             }
             for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
                 if (taken(action, behavior.choices[i].position)) {
-                    out.choices[i] = out.choices[i].then(effect(action));
+                    out.choices[i] = out.choices[i].then(effect(action, behavior.choices[i].position));
                 }
             }
             if (taken(action, behavior.looks.position)) {
-                out.looks = out.looks.then(effect(action));
+                out.looks = out.looks.then(effect(action, behavior.looks.position));
+            }
+            if (behavior.alignment && taken(action, behavior.alignment->point)) {
+                out.alignment = out.alignment.then(effect(action, behavior.alignment->point));
             }
         }
     };
     for (std::size_t i = 0; i < all.size(); ++i) {
         if (movesThings(all[i]) && isActive(all[i], values[i])) {
-            pass(i, [&](const BlockAction& action) { return Carry{{1.0, 0.0}, {0.0, 1.0}, deltaOf(all[i], action, values[i])}; });
+            pass(i, [&](const BlockAction& action, const Vec2& at) {
+                // Only the place of a parameter is scaled, its own length is not.
+                const bool scales = action.kind == BlockActionKind::Scale;
+                return Carry{{1.0, 0.0}, {0.0, 1.0}, scales ? growthOf(all[i], action, values[i])(at) - at : deltaOf(all[i], action, values[i])};
+            });
         }
     }
     for (const auto kind : {Kind::Turn, Kind::Flip}) {
@@ -192,7 +215,7 @@ Carries carriesOf(const BlockBehavior& behavior, const std::vector<BlockValue>& 
                 const auto end = out.parameters[i](all[i].end);
                 const auto carry = kind == Kind::Turn ? Carry::turn(start, values[i].x) : Carry::flip(start, end);
                 out.pivots[i] = {start, end};
-                pass(i, [&](const BlockAction&) { return carry; });
+                pass(i, [&](const BlockAction&, const Vec2&) { return carry; });
             }
         }
     }
@@ -207,21 +230,33 @@ public:
 
     [[nodiscard]] std::vector<Entity> operator()(const Entity& drawn) const {
         std::vector<StretchMove> stretches;
+        std::vector<Growth> growths;
         Vec2 moved{};
         std::size_t copies = 1;
         Vec2 spacing{};
-        const auto takes = [&](const BlockAction& action) { return isGeometryInsideWindow(drawn.geometry, action.frame); };
+        const auto box = drawn.boundingBox();
+        const auto takes = [&](const BlockAction& action) {
+            return isGeometryInsideWindow(drawn.geometry, action.frame) && !action.spares(box);
+        };
         for (std::size_t i = 0; i < all_.size(); ++i) {
             if (!movesThings(all_[i]) || !isActive(all_[i], values_[i])) {
                 continue;
             }
+            // The arc of a door ends where the frame is stretched, but it only grows.
+            const bool grows = std::ranges::any_of(all_[i].actions, [&](const auto& a) { return a.kind == BlockActionKind::Scale && takes(a); });
             for (const auto& action : all_[i].actions) {
                 if (action.kind == BlockActionKind::Stretch) {
-                    stretches.push_back({action.frame, deltaOf(all_[i], action, values_[i])});
+                    if (!grows && !action.spares(box)) {
+                        stretches.push_back({action.frame, deltaOf(all_[i], action, values_[i])});
+                    }
                 } else if (!takes(action)) {
                     continue;
                 } else if (action.kind == BlockActionKind::Move) {
                     moved += deltaOf(all_[i], action, values_[i]);
+                } else if (action.kind == BlockActionKind::Scale) {
+                    if (all_[i].kind == Kind::Length) {
+                        growths.push_back(growthOf(all_[i], action, values_[i]));
+                    }
                 } else if (all_[i].kind == Kind::Length && action.spacing > geometry::kDefaultEps) {
                     constexpr double kMostCopies = 10'000.0;
                     copies = static_cast<std::size_t>(std::clamp(std::floor(values_[i].x / action.spacing + 1e-9), 1.0, kMostCopies));
@@ -232,6 +267,9 @@ public:
         auto first = drawn;
         if (auto stretched = stretchGeometry(first.geometry, std::span<const StretchMove>{stretches})) {
             first.geometry = std::move(*stretched);
+        }
+        for (const auto& growth : growths) {
+            first.geometry = translateGeometry(scaleGeometry(first.geometry, growth.from, growth.factor), growth.to - growth.from);
         }
         if (!geometry::areClose(moved, {})) {
             first.geometry = translateGeometry(first.geometry, moved);
@@ -271,6 +309,13 @@ geometry::BoundingBox BlockAction::everything() noexcept {
 
 bool BlockAction::takesEverything() const noexcept {
     return std::isinf(frame.min.x) && frame.min.x < 0.0;
+}
+
+bool BlockAction::spares(const geometry::BoundingBox& box) const noexcept {
+    constexpr double kSame = 1e-6;
+    return std::ranges::any_of(spared, [&](const auto& own) {
+        return own.min.distanceTo(box.min) < kSame && own.max.distanceTo(box.max) < kSame;
+    });
 }
 
 BlockValue BlockParameter::drawnValue() const noexcept {
@@ -362,6 +407,9 @@ void BlockBehavior::changeLooks(std::uint32_t kept, std::uint32_t added, std::ui
     }
     for (auto& choice : choices) {
         change(choice.offIn);
+    }
+    if (alignment) {
+        change(alignment->offIn);
     }
 }
 
@@ -592,6 +640,10 @@ std::vector<BlockGrip> blockGrips(const Insert& insert) {
         const auto place = insert.toDrawing(carry(position));
         out.push_back({kind, at, atStart, place, (insert.toDrawing(carry(position + towards)) - place).normalized()});
     };
+    // Of grips in one place the last is taken, and the block moves by its position too.
+    if (const auto& line = behavior.alignment; line && (line->offIn & look) == 0) {
+        add(BlockGrip::Kind::Align, 0, false, carries.alignment, line->point, line->direction);
+    }
     for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {
         const auto& p = behavior.parameters[i];
         const auto& carry = carries.parameters[i];
@@ -635,6 +687,11 @@ Insert withGripPulled(const Insert& insert, std::size_t grip, const Vec2& to) {
     const auto grips = blockGrips(insert);
     if (grip >= grips.size() || grips[grip].kind == BlockGrip::Kind::Choice || grips[grip].kind == BlockGrip::Kind::Look) {
         return insert;
+    }
+    if (grips[grip].kind == BlockGrip::Kind::Align) {
+        auto out = insert;
+        out.position += to - grips[grip].position;
+        return out;
     }
     const auto at = grips[grip].at;
     const auto& p = insert.block->traits.behavior.parameters[at];

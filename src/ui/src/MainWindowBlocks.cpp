@@ -102,10 +102,12 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     parameter(tl("Rotation"), tl("Objects that turn around a point, e.g. the leaf of a door"), "addTurn", tools::ToolKind::BlockTurn);
     parameter(tl("Mirror image"), tl("One click makes a left door a right one"), "addFlip", tools::ToolKind::BlockFlip);
     parameter(tl("Displacement"), tl("Objects that can be put elsewhere, e.g. a label by its symbol"), "addPlace", tools::ToolKind::BlockPlace);
+    parameter(tl("Alignment"), tl("The block turns to the line it is put on, e.g. a door to a wall"), "addAlignment", tools::ToolKind::BlockAlign);
     const auto action = tools(tl("Add Action"), tl("What changes with a parameter"), "addBlockAction");
     action(tl("Stretch"), tl("Moves the points in a frame when the length changes"), "addStretch", tools::ToolKind::BlockStretch);
     action(tl("Move"), tl("Moves whole objects when the length changes"), "addMove", tools::ToolKind::BlockMove);
     action(tl("Array"), tl("Adds copies when the length grows, e.g. balusters"), "addArray", tools::ToolKind::BlockArray);
+    action(tl("Scaling"), tl("Whole objects grow with the length, e.g. the arc of a door"), "addScale", tools::ToolKind::BlockScale);
     command(tl("Parameters..."), tl("Names, limits, steps and sizes of the parameters"), "BLOCKPARAMETERS");
     command(tl("List of Sizes..."), tl("Ready sets of lengths to choose from, e.g. 90 × 200"), "BLOOKUPTABLE");
     addBlockLookControls(*row);
@@ -322,7 +324,7 @@ void MainWindow::editBlock(std::string name) {
 
 void MainWindow::editBlockParameters() {
     const auto* behavior = document_.blockBehavior();
-    if (behavior == nullptr || behavior->parameters.empty()) {
+    if (behavior == nullptr || (behavior->parameters.empty() && !behavior->alignment)) {
         appendHistory(behavior == nullptr ? tl("BLOCKPARAMETERS Works while a block is edited: open one with BEDIT.")
                                           : tl("BLOCKPARAMETERS The block has no parameter yet: add one with BPARAMETER."));
         return;

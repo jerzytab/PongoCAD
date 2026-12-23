@@ -48,9 +48,11 @@ enum class ToolKind {
     BlockTurn,      ///< the same with an angle
     BlockFlip,      ///< the same with a mirror axis
     BlockPlace,     ///< the same with a displacement
+    BlockAlign,     ///< the same with the line that is laid along other objects
     BlockStretch,   ///< BACTION: what such a length stretches
     BlockMove,      ///< the same for whole objects that move
     BlockArray,     ///< the same for whole objects that are repeated
+    BlockScale,     ///< the same for whole objects that grow with it
     BlockListGrip,  ///< BLISTGRIP: where inserts have the grip of a list
     DrawSign,       ///< a line or an outline that looks like InsertSource
     Opening,        ///< a gate that looks like InsertSource, in a fence
@@ -338,15 +340,19 @@ public:
     ) const;
 
     [[nodiscard]] std::optional<core::geometry::Vec2> lastPoint() const noexcept;
+    /// How far from the cursor an object still counts as pointed at; changes with the view.
+    void setPickReach(double world) noexcept { pickReach_ = world; }
     [[nodiscard]] bool isFinished() const noexcept;
 
 protected:
     void markFinished() noexcept;
+    [[nodiscard]] double pickReach() const noexcept { return pickReach_; }
 
     std::vector<core::geometry::Vec2> points_;
 
 private:
     bool finished_{false};
+    double pickReach_{0.0};
 };
 
 [[nodiscard]] std::unique_ptr<Tool> makeTool(ToolKind kind);

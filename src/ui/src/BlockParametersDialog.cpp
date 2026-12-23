@@ -82,6 +82,22 @@ BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior
     table_->setColumnHidden(Looks, behavior_.looks.empty());
     layout->addWidget(table_);
 
+    if (behavior_.alignment) {
+        auto* line = new QHBoxLayout;
+        aligns_ = new QCheckBox{tl("Inserts turn to the line they are put on"), this};
+        aligns_->setObjectName(QStringLiteral("aligns"));
+        aligns_->setToolTip(tl("Uncheck it to remove the alignment"));
+        aligns_->setChecked(true);
+        line->addWidget(aligns_);
+        if (!behavior_.looks.empty()) {
+            alignsIn_ = new LooksButton{behavior_.looks, behavior_.alignment->offIn, this};
+            line->addWidget(alignsIn_);
+            connect(aligns_, &QCheckBox::toggled, alignsIn_, &QWidget::setEnabled);
+        }
+        line->addStretch(1);
+        layout->addLayout(line);
+    }
+
     error_ = new QLabel{this};
     error_->setObjectName(QStringLiteral("blockParametersError"));
     error_->setStyleSheet(QStringLiteral("color: #ff6b68;"));
@@ -230,6 +246,11 @@ bool BlockParametersDialog::read() {
 
 void BlockParametersDialog::accept() {
     if (read()) {
+        if (aligns_ != nullptr && !aligns_->isChecked()) {
+            behavior_.alignment.reset();
+        } else if (alignsIn_ != nullptr) {
+            behavior_.alignment->offIn = alignsIn_->offIn();
+        }
         QDialog::accept();
     }
 }

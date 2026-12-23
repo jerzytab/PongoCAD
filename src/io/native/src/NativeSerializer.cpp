@@ -600,7 +600,7 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
 }
 
 constexpr std::array kParameterNames{"length", "turn", "flip", "place"};
-constexpr std::array kActionNames{"stretch", "move", "array"};
+constexpr std::array kActionNames{"stretch", "move", "array", "scale"};
 
 /// What is said only of other things than lengths and stretches came with
 /// schema 37.
@@ -637,6 +637,19 @@ QJsonArray parametersArray(const std::vector<model::BlockParameter>& parameters)
             }
             if (a.kind == model::BlockActionKind::Array) {
                 action.insert("spacing", a.spacing);
+            }
+            if (a.base) { // since schema 40, as are scales
+                action.insert("base", point(*a.base));
+            }
+            if (a.angle != 0.0) { // since schema 40
+                action.insert("angle", a.angle);
+            }
+            if (!a.spared.empty()) { // since schema 40
+                QJsonArray boxes;
+                for (const auto& box : a.spared) {
+                    boxes.append(QJsonObject{{"min", point(box.min)}, {"max", point(box.max)}});
+                }
+                action.insert("spared", boxes);
             }
             insertOff(action, a.offIn);
             actions.append(action);
@@ -708,6 +721,11 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
                 all.append(QJsonObject{{"name", qstr(look.name)}, {"bit", static_cast<qint64>(look.bit)}});
             }
             object.insert("looks", QJsonObject{{"name", qstr(looks.name)}, {"position", point(looks.position)}, {"all", all}});
+        }
+        if (const auto& line = traits.behavior.alignment) { // since schema 40
+            QJsonObject its{{"point", point(line->point)}, {"direction", point(line->direction)}};
+            insertOff(its, line->offIn);
+            object.insert("alignment", its);
         }
     }
     return object;
@@ -1788,6 +1806,19 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
                 static_cast<model::BlockActionKind>(placeOf(own.value(QLatin1String{"kind"}), kActionNames)),
                 own.value(QLatin1String{"spacing"}).toDouble(), offIn(own)
             });
+            p.actions.back().angle = own.value(QLatin1String{"angle"}).toDouble();
+            for (const auto& item : own.value(QLatin1String{"spared"}).toArray()) {
+                auto low = readPoint(item.toObject(), "min", where);
+                auto high = readPoint(item.toObject(), "max", where);
+                if (!low) return std::unexpected{low.error()};
+                if (!high) return std::unexpected{high.error()};
+                p.actions.back().spared.push_back(geo::BoundingBox::fromTwoPoints(*low, *high));
+            }
+            if (own.contains(QLatin1String{"base"})) {
+                auto base = readPoint(own, "base", where);
+                if (!base) return std::unexpected{base.error()};
+                p.actions.back().base = *base;
+            }
         }
         const bool needsBoth = p.kind != model::BlockParameterKind::Place;
         if (p.name.empty() || (needsBoth && p.drawn() <= geo::kDefaultEps) || out.has(p.name)) {
@@ -1835,6 +1866,17 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
             return fail(said("%1: invalid look of a block").arg(where));
         }
         out.looks = std::move(looks);
+    }
+    if (block.contains(QLatin1String{"alignment"})) {
+        const auto object = block.value(QLatin1String{"alignment"}).toObject();
+        auto position = readPoint(object, "point", where);
+        auto direction = readPoint(object, "direction", where);
+        if (!position) return std::unexpected{position.error()};
+        if (!direction) return std::unexpected{direction.error()};
+        if (direction->length() <= geo::kDefaultEps) {
+            return fail(said("%1: invalid parameter of a block").arg(where));
+        }
+        out.alignment = model::BlockAlignment{*position, direction->normalized(), offIn(object)};
     }
     out.tidy();
     return out;
@@ -2525,7 +2567,10 @@ std::uint32_t neededVersion(const model::Document& document) {
         const bool someOff = std::ranges::any_of(behavior.choices, off) || std::ranges::any_of(behavior.parameters, [&](const auto& p) {
             return off(p) || std::ranges::any_of(p.actions, off);
         });
-        needed = std::max(needed, someOff ? 39U : !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
+        const bool newer = std::ranges::any_of(behavior.parameters, [](const auto& p) {
+            return std::ranges::any_of(p.actions, [](const auto& a) { return a.kind == model::BlockActionKind::Scale || a.angle != 0.0 || !a.spared.empty(); });
+        });
+        needed = std::max(needed, newer || behavior.alignment ? 40U : someOff ? 39U : !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
     }
     if (std::ranges::any_of(document.linetypes(), [](const model::Linetype& l) { return !l.pattern.marks.empty(); })) {
         needed = std::max(needed, 27U);

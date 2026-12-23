@@ -47,6 +47,12 @@ model::BlockBehavior movedBehavior(model::BlockBehavior behavior, const geometry
         parameter.end += by;
         for (auto& action : parameter.actions) {
             action.frame = {action.frame.min + by, action.frame.max + by};
+            for (auto& box : action.spared) {
+                box = {box.min + by, box.max + by};
+            }
+            if (action.base) {
+                *action.base += by;
+            }
         }
     }
     for (auto& choice : behavior.choices) {
@@ -54,6 +60,9 @@ model::BlockBehavior movedBehavior(model::BlockBehavior behavior, const geometry
     }
     if (!behavior.looks.empty()) {
         behavior.looks.position += by;
+    }
+    if (behavior.alignment) {
+        behavior.alignment->point += by;
     }
     return behavior;
 }

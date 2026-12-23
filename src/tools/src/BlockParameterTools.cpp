@@ -57,9 +57,13 @@ bool takesAny(const model::Document& document, const geo::BoundingBox& frame, Ac
 /// BPARAMETER: one or two points, what it takes, then the name.
 class BlockParameterTool final : public Tool {
 public:
-    explicit BlockParameterTool(Kind what) : what_{what} {}
+    /// nullopt: the alignment of the block, which has no name.
+    explicit BlockParameterTool(std::optional<Kind> what) : what_{what.value_or(Kind::Turn)}, aligns_{!what} {}
 
     [[nodiscard]] ToolKind kind() const noexcept override {
+        if (aligns_) {
+            return ToolKind::BlockAlign;
+        }
         switch (what_) {
             case Kind::Turn: return ToolKind::BlockTurn;
             case Kind::Flip: return ToolKind::BlockFlip;
@@ -81,9 +85,13 @@ public:
             markFinished();
             return;
         }
+        if (aligns_) {
+            host.prompt("BPARAMETER Specify the point of the block that gets onto the line:");
+            return;
+        }
         switch (what_) {
             case Kind::Length:
-                host.prompt("BPARAMETER Specify the point the length starts from or [Turn (T)/Flip (F)/Move (M)]:");
+                host.prompt("BPARAMETER Specify the point the length starts from or [Turn (T)/Flip (F)/Move (M)/aLign (L)]:");
                 break;
             case Kind::Turn: host.prompt("BPARAMETER Specify the centre of the turn:"); break;
             case Kind::Flip: host.prompt("BPARAMETER Specify the first point of the mirror axis:"); break;
@@ -101,6 +109,9 @@ public:
             what_ = Kind::Flip;
         } else if (keyword == "M") {
             what_ = Kind::Place;
+        } else if (keyword == "L") {
+            what_ = Kind::Turn;
+            aligns_ = true;
         } else {
             return false;
         }
@@ -127,7 +138,9 @@ public:
                     return;
                 }
                 points_.push_back(point);
-                if (what_ == Kind::Length) {
+                if (aligns_) {
+                    addAlignment(host);
+                } else if (what_ == Kind::Length) {
                     askForName(host);
                 } else {
                     askForFrame(host);
@@ -214,9 +227,18 @@ public:
 private:
     enum class Stage { Start, End, FirstCorner, SecondCorner, Name };
 
+    void addAlignment(ToolHost& host) {
+        auto behavior = *host.document().blockBehavior();
+        behavior.alignment = model::BlockAlignment{points_[0], (points_[1] - points_[0]).normalized()};
+        host.execute(std::make_unique<core::commands::SetBlockBehaviorCommand>(std::move(behavior), "BPARAMETER"));
+        host.prompt("BPARAMETER Inserts of the block will turn to the line they are put on.");
+        markFinished();
+    }
+
     void askForEnd(ToolHost& host) const {
         host.prompt(
-            what_ == Kind::Length ? "BPARAMETER Specify the end that will be pulled:"
+            aligns_ ? "BPARAMETER Specify the direction that will run along the line:"
+            : what_ == Kind::Length ? "BPARAMETER Specify the end that will be pulled:"
             : what_ == Kind::Turn ? "BPARAMETER Specify the point it will be turned by:"
                                   : "BPARAMETER Specify the second point of the mirror axis:"
         );
@@ -231,6 +253,7 @@ private:
     }
 
     Kind what_;
+    bool aligns_;
     Stage stage_{Stage::Start};
     geo::Vec2 corner_{};
     geo::BoundingBox frame_{model::BlockAction::everything()};
@@ -242,9 +265,15 @@ public:
     explicit BlockActionTool(Action what) : what_{what} {}
 
     [[nodiscard]] ToolKind kind() const noexcept override {
-        return what_ == Action::Stretch ? ToolKind::BlockStretch : what_ == Action::Move ? ToolKind::BlockMove : ToolKind::BlockArray;
+        switch (what_) {
+            case Action::Stretch: break;
+            case Action::Move: return ToolKind::BlockMove;
+            case Action::Array: return ToolKind::BlockArray;
+            case Action::Scale: return ToolKind::BlockScale;
+        }
+        return ToolKind::BlockStretch;
     }
-    [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return stage_ == Stage::Base; }
 
     void start(ToolHost& host) override {
         const auto* behavior = host.document().blockBehavior();
@@ -271,6 +300,8 @@ public:
             what_ = Action::Move;
         } else if (keyword == "A") {
             what_ = Action::Array;
+        } else if (keyword == "C") {
+            what_ = Action::Scale;
         } else {
             return false;
         }
@@ -301,6 +332,9 @@ public:
                 }
                 if (parameter(host.document()).kind != Kind::Length) {
                     add(host, 1.0);
+                } else if (what_ == Action::Scale) {
+                    stage_ = Stage::Base;
+                    host.prompt("BACTION Specify the point that stays in place [Enter = the start of the length]:");
                 } else if (what_ == Action::Array) {
                     stage_ = Stage::Amount;
                     host.prompt(msg("BACTION Specify the distance between the copies <{}>:", shownLength(host.document(), parameter(host.document()).drawn())));
@@ -308,6 +342,10 @@ public:
                     stage_ = Stage::Amount;
                     host.prompt("BACTION Specify the share of the change they move by, 0.5 keeps the middle <1>:");
                 }
+                break;
+            case Stage::Base:
+                base_ = point;
+                add(host, 1.0);
                 break;
             case Stage::Amount:
                 break;
@@ -329,7 +367,9 @@ public:
     [[nodiscard]] NumberKind numberKind() const noexcept override { return NumberKind::Length; }
 
     void finish(ToolHost& host) override {
-        if (stage_ == Stage::Amount) {
+        if (stage_ == Stage::Base) {
+            add(host, 1.0);
+        } else if (stage_ == Stage::Amount) {
             add(host, what_ == Action::Array ? parameter(host.document()).drawn() : 1.0);
         } else {
             Tool::finish(host);
@@ -351,14 +391,14 @@ public:
         }
         if (stage_ == Stage::SecondCorner) {
             addFrame(out, geo::BoundingBox::fromTwoPoints(points_.front(), target));
-        } else if (stage_ == Stage::Amount) {
+        } else if (stage_ == Stage::Amount || stage_ == Stage::Base) {
             addFrame(out, frame_);
         }
         return out;
     }
 
 private:
-    enum class Stage { Parameter, FirstCorner, SecondCorner, Amount };
+    enum class Stage { Parameter, FirstCorner, SecondCorner, Base, Amount };
 
     static std::size_t nearest(const model::Document& document, const geo::Vec2& point) {
         const auto& all = document.blockBehavior()->parameters;
@@ -387,7 +427,7 @@ private:
     void choose(ToolHost& host, std::size_t at) {
         at_ = at;
         const auto kind = parameter(host.document()).kind;
-        if (kind == Kind::Turn || kind == Kind::Flip || (kind == Kind::Place && what_ == Action::Array)) {
+        if (kind == Kind::Turn || kind == Kind::Flip || (kind == Kind::Place && (what_ == Action::Array || what_ == Action::Scale))) {
             what_ = Action::Move;
         }
         askForFrame(host);
@@ -400,16 +440,20 @@ private:
             host.prompt(msg("BACTION “{}”: specify the first corner of a frame around the objects it takes:", chosen.name));
         } else if (what_ == Action::Stretch) {
             host.prompt(msg(
-                "BACTION “{}”: specify the first corner of a frame around the points that move or [Move (M)/Array (A)] whole objects:",
+                "BACTION “{}”: specify the first corner of a frame around the points that move or [Move (M)/Array (A)/sCale (C)] whole objects:",
                 chosen.name
             ));
         } else if (what_ == Action::Move) {
             host.prompt(msg(
-                "BACTION “{}”: specify the first corner of a frame around the objects that move or [Stretch (S)/Array (A)]:", chosen.name
+                "BACTION “{}”: specify the first corner of a frame around the objects that move or [Stretch (S)/Array (A)/sCale (C)]:", chosen.name
+            ));
+        } else if (what_ == Action::Scale) {
+            host.prompt(msg(
+                "BACTION “{}”: specify the first corner of a frame around the objects that grow or [Stretch (S)/Move (M)/Array (A)]:", chosen.name
             ));
         } else {
             host.prompt(msg(
-                "BACTION “{}”: specify the first corner of a frame around the objects to repeat or [Stretch (S)/Move (M)]:", chosen.name
+                "BACTION “{}”: specify the first corner of a frame around the objects to repeat or [Stretch (S)/Move (M)/sCale (C)]:", chosen.name
             ));
         }
     }
@@ -423,6 +467,7 @@ private:
         auto& chosen = behavior.parameters[at_];
         const bool array = what_ == Action::Array;
         chosen.actions.push_back({frame_, array ? 1.0 : amount, false, what_, array ? amount : 0.0});
+        chosen.actions.back().base = base_;
         chosen.settle();
         const auto name = chosen.name;
         host.execute(std::make_unique<core::commands::SetBlockBehaviorCommand>(std::move(behavior), "BACTION"));
@@ -434,6 +479,7 @@ private:
     Stage stage_{Stage::Parameter};
     std::size_t at_{0};
     geo::BoundingBox frame_{};
+    std::optional<geo::Vec2> base_; ///< of a scale
 };
 
 /// BLISTGRIP: a list, unless there is just one, and the new place of its grip.
@@ -530,7 +576,7 @@ private:
 
 } // namespace
 
-std::unique_ptr<Tool> makeBlockParameterTool(Kind kind) {
+std::unique_ptr<Tool> makeBlockParameterTool(std::optional<Kind> kind) {
     return std::make_unique<BlockParameterTool>(kind);
 }
 

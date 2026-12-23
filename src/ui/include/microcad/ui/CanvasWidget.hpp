@@ -317,6 +317,8 @@ private:
         const core::geometry::Vec2& worldPt, double pickTolWorld, core::model::SpaceId space, bool lockedToo,
         std::span<const core::model::LayerId> hiddenLayers
     ) const;
+    /// The object with the grip being dragged at `target`.
+    [[nodiscard]] core::model::EntityGeometry withActiveGripAt(const core::model::Entity& entity, const core::geometry::Vec2& target) const;
     /// What is under a point of a sheet, seen through the sheet view there.
     [[nodiscard]] std::optional<tools::ViewPick> pickThroughView(const core::geometry::Vec2& sheetPoint) const;
     [[nodiscard]] std::optional<core::model::EntityId> hitTestEntityAtScreen(

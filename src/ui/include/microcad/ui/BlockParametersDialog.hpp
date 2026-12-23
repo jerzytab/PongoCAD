@@ -4,11 +4,14 @@
 
 #include <QDialog>
 
+class QCheckBox;
 class QLabel;
 class QPushButton;
 class QTableWidget;
 
 namespace microcad::ui {
+
+class LooksButton;
 
 /// BLOCKPARAMETERS: names, limits and sizes of the parameters of the block
 /// being edited. Angles are in degrees.
@@ -36,6 +39,8 @@ private:
     QLabel* error_{nullptr};
     QPushButton* remove_{nullptr};
     QPushButton* clear_{nullptr};
+    QCheckBox* aligns_{nullptr};      ///< null when the block has no alignment
+    LooksButton* alignsIn_{nullptr};
 };
 
 } // namespace microcad::ui

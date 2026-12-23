@@ -1,7 +1,9 @@
 // Parts of blocks that turn, are mirrored, move and are repeated, and lists of
 // sizes.
 
+#include <microcad/core/commands/BlockCommands.hpp>
 #include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/BlockAlignment.hpp>
 #include <microcad/core/model/BlockParameters.hpp>
 
 #include <catch2/catch_approx.hpp>
@@ -171,4 +173,135 @@ TEST_CASE("Values are found from where the points are", "[model][blocks][paramet
     auto shown = model::shownParameters(behavior, values);
     shown[1].start = {500, 500};
     CHECK_FALSE(model::valuesShownAs(behavior, shown).has_value());
+}
+
+TEST_CASE("Objects grow with a length", "[model][blocks][parameters]") {
+    // A hole of 10 with a ring around, and a label beside it.
+    auto size = parameter(Kind::Length, "Size", {0, 0}, {10, 0}, {});
+    size.actions = {{{{-6, -6}, {6, 6}}, 1.0, false, Action::Scale}, {{{8, -2}, {12, 2}}, 1.0, false}};
+    model::BlockTraits traits;
+    traits.behavior.parameters = {size, parameter(Kind::Place, "Label", {4, 4}, {4, 4}, {{50, 50}, {60, 60}})};
+    const auto block = model::makeBlock(
+        "Nut", {}, {part(geometry::Circle{{0, 0}, 5}), part(geometry::LineSegment{{0, 0}, {10, 0}}), part(geometry::Circle{{3, 0}, 2})}, traits
+    );
+    const auto large = model::withValues(block, {{30}});
+    CHECK(std::get<geometry::Circle>(large->entities[0].geometry).radius == Approx(15));
+    CHECK(near(lineOf(*large, 1).end, {30, 0})); // stretched, not scaled: it reaches out of the frame
+    CHECK(near(std::get<geometry::Circle>(large->entities[2].geometry).center, {9, 0}));
+    CHECK(std::get<geometry::Circle>(large->entities[2].geometry).radius == Approx(6));
+    // The other parameter goes with the objects around it.
+    const auto shown = model::shownParameters(block->traits.behavior, model::parameterValues(*large));
+    CHECK(near(shown[1].start, {12, 12}));
+    CHECK(model::withValues(large, {{10}}) == block);
+
+    SECTION("from the start of a length that grows both ways") {
+        traits.behavior.parameters[0].bothWays = true;
+        const auto both = model::withValues(model::makeBlock("Nut", {}, block->entities, traits), {{30}});
+        CHECK(near(std::get<geometry::Circle>(both->entities[0].geometry).center, {-10, 0}));
+    }
+    SECTION("from a point of their own") {
+        traits.behavior.parameters[0].actions[0].base = Vec2{5, 0};
+        const auto fixed = model::withValues(model::makeBlock("Nut", {}, block->entities, traits), {{30}});
+        CHECK(near(std::get<geometry::Circle>(fixed->entities[0].geometry).center, {-10, 0}));
+
+        model::Document drawing;
+        const auto contents = microcad::core::commands::blockContents(drawing, *model::makeBlock("Nut", {5, 0}, block->entities, traits));
+        CHECK(near(*contents.blockBehavior()->parameters[0].actions[0].base, {0, 0}));
+    }
+}
+
+TEST_CASE("A block turns to the line it is put on", "[model][blocks][parameters]") {
+    model::BlockTraits traits;
+    traits.behavior.alignment = model::BlockAlignment{{10, 0}, {1, 0}};
+    CHECK_FALSE(traits.behavior.empty());
+    const auto block = model::makeBlock("Door", {}, {part(geometry::Polyline::makeRectangle({0, 0}, {20, 30}))}, traits);
+    const auto way = [](const model::Insert& insert) { return insert.toDrawing({1, 0}) - insert.toDrawing({0, 0}); };
+
+    model::Document doc;
+    doc.addEntity(geometry::LineSegment{{0, 0}, {0, 100}});
+    const auto put = [&](const Vec2& cursor, double reach = 5.0) {
+        return model::alignedInDrawing(doc, model::Insert{block, cursor, 1, 1, {}}, cursor, reach);
+    };
+    const auto right = put({2, 50});
+    REQUIRE(right);
+    CHECK(near(right->toDrawing({10, 0}), {0, 50}));
+    CHECK(near(way(*right), {0, -1})); // the body is where the cursor is
+    CHECK(right->boundingBox().min.x == Approx(0).margin(1e-9));
+    const auto left = put({-2, 50});
+    REQUIRE(left);
+    CHECK(near(way(*left), {0, 1}));
+    CHECK_FALSE(put({20, 50}));
+
+    // Right on the line it turns as little as it can.
+    const auto turned = model::alignedInDrawing(
+        doc, model::Insert{block, {}, 1, 1, geometry::Angle::fromDegrees(80)}, {0, 50}, 5
+    );
+    REQUIRE(turned);
+    CHECK(near(way(*turned), {0, 1}));
+
+    SECTION("to round objects and lines without an end") {
+        doc.addEntity(geometry::Circle{{200, 0}, 50});
+        const auto on = put({200, 52});
+        REQUIRE(on);
+        CHECK(near(on->toDrawing({10, 0}), {200, 50}));
+        CHECK(near(way(*on), {1, 0}));
+        doc.addEntity(geometry::ConstructionLine{{0, 500}, {1, 0}});
+        CHECK(put({900, 502}));
+    }
+    SECTION("but not to what cannot be seen") {
+        auto layer = *doc.findLayer(doc.activeLayerId());
+        layer.visible = false;
+        doc.updateLayer(layer);
+        CHECK_FALSE(put({2, 50}));
+    }
+    SECTION("also mirrored, by its grip") {
+        const model::Insert mirrored{block, {300, 0}, -1, 1, {}};
+        const auto grips = model::blockGrips(mirrored);
+        REQUIRE(grips.size() == 1);
+        CHECK(near(grips[0].position, {290, 0}));
+        const auto moved = model::withGripPulled(mirrored, 0, {2, 50});
+        CHECK(near(moved.toDrawing({10, 0}), {2, 50}));
+        const auto aligned = model::alignedInDrawing(doc, moved, {2, 50}, 5);
+        REQUIRE(aligned);
+        CHECK(near(aligned->toDrawing({10, 0}), {0, 50}));
+        CHECK(aligned->boundingBox().min.x == Approx(0).margin(1e-9));
+    }
+    SECTION("not in a look where that is off") {
+        traits.behavior.looks = {"Look", {}, {{"Plan", 1}, {"Front", 2}}};
+        traits.behavior.alignment->offIn = 2;
+        const auto two = model::makeBlock("Door", {}, block->entities, traits);
+        CHECK(model::alignedInDrawing(doc, model::Insert{two, {}, 1, 1, {}}, {2, 50}, 5));
+        CHECK_FALSE(model::alignedInDrawing(doc, model::Insert{model::withLook(two, 1), {}, 1, 1, {}}, {2, 50}, 5));
+    }
+}
+
+TEST_CASE("What a length scales it does not stretch too", "[model][blocks][parameters]") {
+    auto width = parameter(Kind::Length, "Width", {0, 0}, {90, 0}, {});
+    width.actions = {{{{80, -10}, {100, 10}}, 1.0, false}, {{{-5, -1}, {95, 95}}, 1.0, false, Action::Scale}};
+    model::BlockTraits traits;
+    traits.behavior.parameters = {width};
+    const auto block = model::makeBlock("Door", {}, {
+        part(geometry::Arc{{0, 0}, 90, {}, geometry::Angle::fromDegrees(90)}), part(geometry::LineSegment{{0, -5}, {90, -5}})
+    }, traits);
+    const auto wide = model::withValues(block, {{120}});
+    const auto& arc = std::get<geometry::Arc>(wide->entities[0].geometry);
+    CHECK(arc.radius == Approx(120));
+    CHECK(near(arc.endPoint(), {0, 120}));
+    CHECK(near(lineOf(*wide, 1).end, {120, -5}));
+
+    // The end of the leaf goes across the width.
+    traits.behavior.parameters[0].actions = {{{{-5, 80}, {5, 95}}, 1.0, false}};
+    traits.behavior.parameters[0].actions[0].angle = kRight;
+    const auto leaf = model::withValues(model::makeBlock("Door", {}, {part(geometry::LineSegment{{0, 0}, {0, 90}})}, traits), {{120}});
+    CHECK(near(lineOf(*leaf, 0).end, {0, 120}));
+
+    // Objects can be left alone though they are in the frame.
+    traits.behavior.parameters[0].actions = {{{{-5, -10}, {95, 95}}, 1.0, false, Action::Scale}};
+    traits.behavior.parameters[0].actions[0].spared = {{{0, -5}, {90, -5}}};
+    const auto apart = model::withValues(model::makeBlock("Door", {}, block->entities, traits), {{120}});
+    CHECK(std::get<geometry::Arc>(apart->entities[0].geometry).radius == Approx(120));
+    CHECK(near(lineOf(*apart, 1).end, {90, -5}));
+    model::Document drawing;
+    const auto contents = microcad::core::commands::blockContents(drawing, *model::makeBlock("Door", {5, 0}, block->entities, traits));
+    CHECK(near(contents.blockBehavior()->parameters[0].actions[0].spared[0].min, {-5, -5}));
 }

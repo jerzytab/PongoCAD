@@ -331,7 +331,7 @@ TEST_CASE("DXF keeps the lengths of blocks as AutoCAD does", "[io][dxf][lengths]
     auto other = text;
     const std::string_view action = "BLOCKSTRETCHACTION\n  5\n";
     for (auto at = other.find(action); at != std::string::npos; at = other.find(action, at)) {
-        other.replace(at, action.size(), "BLOCKSCALEACTION\n  5\n");
+        other.replace(at, action.size(), "BLOCKPOLARSTRETCHACTION\n  5\n");
     }
     std::ofstream{path, std::ios::binary | std::ios::trunc} << other;
     const auto plain = dxf::makeDxfReader()->readFile(path);
@@ -387,4 +387,83 @@ TEST_CASE("Files keep what is turned off in some looks", "[io][native][dxf][leng
     REQUIRE(read.has_value());
     CHECK(read->document.blocks().size() == 1);
     requireSame(doc, read->document);
+}
+
+TEST_CASE("Files keep what scales and what turns to a line", "[io][native][dxf][lengths]") {
+    model::BlockParameter width{"Width", {0, 0}, {90, 0}};
+    width.actions = {
+        {{{-5, -5}, {95, 95}}, 1.0, false, model::BlockActionKind::Scale}, {{{100, 0}, {120, 20}}, 1.0, false, model::BlockActionKind::Scale}
+    };
+    width.actions[1].base = geo::Vec2{110, 10};
+    width.actions.push_back({{{80, -20}, {100, 5}}, 1.0, false}); // the end of the arc is not stretched
+    width.actions.push_back({{{-1, 200}, {1, 250}}, 0.5, false});
+    width.actions.back().angle = 1.5;
+    width.actions[2].spared = {{{85, -15}, {95, -15}}};
+    width.actions[0].spared = {{{20, 30}, {30, 30}}};
+    model::BlockTraits traits;
+    traits.behavior.parameters = {width};
+    traits.behavior.alignment = model::BlockAlignment{{45, 0}, {1, 0}};
+    model::Document doc;
+    REQUIRE(doc.defineBlock(model::makeBlock(
+        "Door", {}, {part(geo::Arc{{0, 0}, 90, {}, geo::Angle::fromDegrees(90)}), part(geo::Circle{{110, 10}, 3}),
+                    part(geo::LineSegment{{0, -10}, {90, -10}}),
+                    part(geo::LineSegment{{0, 190}, {0, 240}}),
+                    part(geo::LineSegment{{85, -15}, {95, -15}}), part(geo::LineSegment{{20, 30}, {30, 30}})}, traits
+    )));
+    doc.addEntity(model::Insert{doc.findBlock("Door"), {0, 0}, 1, 1, {}}, model::LayerId{1});
+    doc.addEntity(model::Insert{model::withLengths(doc.findBlock("Door"), {120}), {300, 0}, 1, 1, geo::Angle::fromDegrees(30)}, model::LayerId{1});
+
+    const auto text = native::serialize(doc);
+    CHECK(text.contains("\"schema_version\": 40"));
+    const auto back = native::deserialize(text);
+    REQUIRE(back.has_value());
+    requireSame(doc, *back);
+
+    const auto path = std::filesystem::temp_directory_path() / "microcad_block_scale.dxf";
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto read = dxf::makeDxfReader()->readFile(path);
+    REQUIRE(read.has_value());
+    requireSame(doc, read->document);
+
+    // Laid across the line, it stays an ordinary block.
+    auto across = contentOf(path);
+    const std::string_view kind = "AcDbBlockAlignmentParameter\n280\n1\n";
+    REQUIRE(across.contains(kind));
+    across.replace(across.find(kind), kind.size(), "AcDbBlockAlignmentParameter\n280\n0\n");
+    std::ofstream{path, std::ios::binary | std::ios::trunc} << across;
+    const auto plain = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(plain.has_value());
+    CHECK(plain->document.findBlock("Door")->traits.behavior.empty());
+}
+
+TEST_CASE("A DXF block with objects MicroCAD cannot tell apart shows one look", "[io][dxf][lengths][looks]") {
+    model::BlockParameter place{"Place", {0, 0}, {0, 0}};
+    place.kind = model::BlockParameterKind::Place;
+    place.actions = {{{{-5, -5}, {5, 5}}, 1.0, false, model::BlockActionKind::Move}};
+    model::BlockTraits traits;
+    traits.behavior.parameters = {place};
+    traits.behavior.looks = {"Look", {0, 20}, {{"One", 1}, {"Two", 2}}};
+    auto other = part(geo::Circle{{50, 0}, 5});
+    other.hiddenIn = 1;
+    model::Document doc;
+    REQUIRE(doc.defineBlock(model::makeBlock("Lamp", {}, {part(geo::Circle{{0, 0}, 2}), part(geo::Circle{{0, 0}, 2}), other}, traits)));
+    doc.addEntity(model::Insert{doc.findBlock("Lamp"), {0, 0}, 1, 1, {}}, model::LayerId{1});
+    const auto path = std::filesystem::temp_directory_path() / "microcad_block_same.dxf";
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+
+    // The action takes only one of two circles in the same place.
+    auto text = contentOf(path);
+    const auto action = text.find("AcDbBlockAction\n", text.find("BLOCKMOVEACTION\n  5\n"));
+    REQUIRE(action != std::string::npos);
+    const auto listed = text.find("330\n", action);
+    text.erase(listed, text.find('\n', listed + 4) + 1 - listed);
+    std::ofstream{path, std::ios::binary | std::ios::trunc} << text;
+    const auto read = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(read.has_value());
+    const auto block = read->document.findBlock("Lamp");
+    CHECK(block->traits.behavior.empty());
+    CHECK(block->entities.size() == 2);
+    CHECK(read->document.entities()[0].boundingBox().width() == Approx(4));
 }

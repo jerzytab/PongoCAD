@@ -283,3 +283,59 @@ TEST_CASE("BLISTGRIP moves the grip of a list", "[tools][block][looks]") {
     host.doc.setShownLook(1); // the list is off, so just one is left
     CHECK(started(ToolKind::BlockListGrip, host)->acquiresPoints());
 }
+
+TEST_CASE("BACTION makes objects grow with a length", "[tools][block][lengths]") {
+    FakeHost host;
+    host.doc.addEntity(geo::Circle{{50, 50}, 5});
+    host.doc.setBlockBehavior(model::BlockBehavior{{{"Size", {0, 0}, {100, 0}}}});
+    auto tool = started(ToolKind::BlockStretch, host);
+    CHECK(tool->onKeyword(host, "C"));
+    tool->onPoint(host, {40, 40});
+    tool->onPoint(host, {60, 60});
+    CHECK(tool->acquiresPoints()); // the point that stays
+    tool->finish(host);
+    CHECK(tool->isFinished());
+    tool = started(ToolKind::BlockScale, host);
+    tool->onPoint(host, {40, 40});
+    tool->onPoint(host, {60, 60});
+    tool->onPoint(host, {50, 50});
+    CHECK(tool->isFinished());
+    const auto& actions = host.doc.blockBehavior()->parameters.front().actions;
+    REQUIRE(actions.size() == 2);
+    CHECK(actions[0].kind == model::BlockActionKind::Scale);
+    CHECK_FALSE(actions[0].base);
+    REQUIRE(actions[1].base);
+    CHECK(actions[1].base->distanceTo({50, 50}) < 1e-9);
+}
+
+TEST_CASE("INSERT turns a block to the line under the cursor", "[tools][block][lengths]") {
+    FakeHost host;
+    host.doc.setBlockBehavior(model::BlockBehavior{});
+    auto tool = started(ToolKind::BlockLength, host);
+    CHECK(tool->onKeyword(host, "L"));
+    CHECK(tool->kind() == ToolKind::BlockAlign);
+    tool->onPoint(host, {0, 0});
+    tool->onPoint(host, {5, 0});
+    CHECK(tool->isFinished());
+    const auto behavior = *host.doc.blockBehavior();
+    REQUIRE(behavior.alignment);
+    CHECK(behavior.alignment->direction.distanceTo({1, 0}) < 1e-9);
+
+    FakeHost drawing;
+    auto door = shelf();
+    model::BlockTraits traits;
+    traits.behavior = behavior;
+    REQUIRE(drawing.doc.defineBlock(model::makeBlock("Shelf", {}, door->entities, traits)));
+    drawing.doc.addEntity(geo::LineSegment{{0, 0}, {0, 500}});
+    drawing.toolSettings.insertBlock = "Shelf";
+    tool = started(ToolKind::InsertBlock, drawing);
+    tool->setPickReach(4.0);
+    const auto preview = tool->preview(drawing.doc, {}, {3, 100});
+    REQUIRE(preview.shapes.size() == 1);
+    tool->onPoint(drawing, {3, 100});
+    REQUIRE(tool->isFinished());
+    const auto& insert = geometryOf<Insert>(drawing.doc.entities().back());
+    CHECK(insert.position.distanceTo({0, 100}) < 1e-9);
+    CHECK(std::abs(insert.toDrawing({100, 0}).x) < 1e-9);
+    CHECK(std::get<Insert>(preview.shapes[0].geometry).toDrawing({100, 0}).distanceTo(insert.toDrawing({100, 0})) < 1e-9);
+}
