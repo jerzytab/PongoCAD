@@ -1,0 +1,153 @@
+#include "fake_host.hpp"
+
+#include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/BlockTies.hpp>
+
+#include <catch2/catch_approx.hpp>
+
+#include <algorithm>
+#include <numbers>
+
+using namespace microcad::test;
+using Catch::Approx;
+using Tie = model::ConstraintKind;
+using Measure = model::MeasureKind;
+
+namespace {
+
+std::unique_ptr<microcad::tools::Tool> begun(FakeHost& host, std::unique_ptr<microcad::tools::Tool> tool) {
+    tool->start(host);
+    return tool;
+}
+
+model::EntityId add(FakeHost& host, model::EntityGeometry geometry) {
+    return host.doc.addEntity(std::move(geometry), model::LayerId{1});
+}
+
+geo::LineSegment lineIn(const FakeHost& host, model::EntityId id) {
+    return std::get<geo::LineSegment>(host.doc.findEntity(id)->geometry);
+}
+
+} // namespace
+
+TEST_CASE("GEOMCONSTRAINT ties objects of the block being edited", "[tools][constraints]") {
+    FakeHost host;
+    CHECK(started(ToolKind::Constraint, host)->isFinished()); // no block is edited
+    CHECK(started(ToolKind::DimensionalConstraint, host)->isFinished());
+
+    host.doc.setBlockBehavior(model::BlockBehavior{});
+    const auto base = add(host, geo::LineSegment{{0, 0}, {100, 0}});
+    const auto slanted = add(host, geo::LineSegment{{10, 30}, {90, 50}});
+    auto tool = started(ToolKind::Constraint, host);
+    CHECK_FALSE(tool->acquiresPoints());
+    CHECK_FALSE(tool->onKeyword(host, "X"));
+    CHECK(tool->onKeyword(host, "A"));
+    tool->onPoint(host, {50, 200}); // nothing there
+    tool->onPoint(host, {50, 0});
+    tool->onPoint(host, {50, 40});
+    REQUIRE(host.doc.blockBehavior()->constraints.size() == 1);
+    CHECK(lineIn(host, slanted).start.y == Approx(lineIn(host, slanted).end.y)); // the second line has turned
+    CHECK(lineIn(host, base).end.y == 0.0);
+
+    // The same again is not added; the tool goes on until Enter.
+    const auto middle = geo::midpoint(lineIn(host, slanted).start, lineIn(host, slanted).end);
+    tool->onPoint(host, {50, 0});
+    tool->onPoint(host, middle);
+    CHECK(host.doc.blockBehavior()->constraints.size() == 1);
+    tool->finish(host);
+    CHECK(tool->isFinished());
+
+    // Joined ends: the second object comes to the first.
+    tool = begun(host, microcad::tools::makeConstraintTool(Tie::Coincident));
+    tool->onPoint(host, {99.5, 0});
+    tool->onPoint(host, lineIn(host, slanted).end);
+    CHECK(lineIn(host, slanted).end.distanceTo({100, 0}) < 1e-9);
+
+    // A point on a line, clicked away from its ends.
+    const auto circle = add(host, geo::Circle{{40, 60}, 5});
+    tool = begun(host, microcad::tools::makeConstraintTool(Tie::Coincident));
+    tool->onPoint(host, {45, 60}); // the only point of a circle is its centre
+    tool->onPoint(host, {0, 0});
+    CHECK(std::get<geo::Circle>(host.doc.findEntity(circle)->geometry).center.distanceTo(lineIn(host, base).start) < 1e-6);
+}
+
+TEST_CASE("Horizontal takes a line or two points", "[tools][constraints]") {
+    FakeHost host;
+    host.doc.setBlockBehavior(model::BlockBehavior{});
+    const auto line = add(host, geo::LineSegment{{0, 0}, {100, 10}});
+    auto tool = begun(host, microcad::tools::makeConstraintTool(Tie::Horizontal));
+    tool->onPoint(host, {50, 5});
+    CHECK(lineIn(host, line).start.y == Approx(lineIn(host, line).end.y));
+    const auto one = add(host, geo::Circle{{0, 100}, 5});
+    const auto other = add(host, geo::Circle{{50, 120}, 5});
+    CHECK(tool->onKeyword(host, "P"));
+    tool->onPoint(host, {5, 100});
+    tool->onPoint(host, {55, 120});
+    CHECK(std::get<geo::Circle>(host.doc.findEntity(one)->geometry).center.y == 100.0);
+    CHECK(std::get<geo::Circle>(host.doc.findEntity(other)->geometry).center.y == Approx(100.0));
+}
+
+TEST_CASE("DIMCONSTRAINT adds a dimension that objects fit themselves to", "[tools][constraints]") {
+    FakeHost host;
+    host.doc.setBlockBehavior(model::BlockBehavior{});
+    const auto base = add(host, geo::LineSegment{{0, 0}, {100, 0}});
+    const auto side = add(host, geo::LineSegment{{0, 0}, {30, 40}});
+
+    auto tool = started(ToolKind::DimensionalConstraint, host);
+    tool->onPoint(host, {60, 0}); // the whole line
+    CHECK_FALSE(tool->wantsText());
+    CHECK(tool->onNumber(host, -5, {})); // asks again
+    CHECK(tool->onNumber(host, 150, {}));
+    REQUIRE(tool->wantsText());
+    tool->onText(host, " Width ");
+    CHECK(tool->isFinished());
+    CHECK(lineIn(host, base).end.distanceTo({150, 0}) < 1e-9);
+    REQUIRE(host.doc.blockBehavior()->parameters.size() == 1);
+    CHECK(host.doc.blockBehavior()->parameters[0].name == "Width");
+    CHECK(host.doc.blockBehavior()->parameters[0].drawn() == Approx(150.0));
+
+    // The same length for the second time says nothing new.
+    tool = begun(host, microcad::tools::makeMeasureTool(Measure::Distance));
+    tool->onPoint(host, {60, 0});
+    CHECK_FALSE(tool->onNumber(host, 100, {}));
+    tool->cancel(host);
+
+    tool = begun(host, microcad::tools::makeMeasureTool(std::nullopt));
+    CHECK(tool->onKeyword(host, "N"));
+    tool->onPoint(host, {60, 0});
+    tool->onPoint(host, {15, 20});
+    CHECK(tool->numberKind() == microcad::tools::NumberKind::Turn);
+    CHECK(tool->onNumber(host, 90, {}));
+    tool->finish(host); // a name of its own
+    CHECK(tool->isFinished());
+    REQUIRE(host.doc.blockBehavior()->parameters.size() == 2);
+    CHECK(host.doc.blockBehavior()->parameters[1].drawnValue().x == Approx(std::numbers::pi / 2));
+    const auto a = lineIn(host, base);
+    const auto b = lineIn(host, side);
+    CHECK(std::abs((a.end - a.start).dot(b.end - b.start)) < 1e-6);
+
+    const auto hole = add(host, geo::Circle{{300, 300}, 12});
+    tool = begun(host, microcad::tools::makeMeasureTool(Measure::Diameter));
+    tool->onPoint(host, {60, 0}); // not a circle
+    tool->onPoint(host, {312, 300});
+    CHECK(tool->onNumber(host, 40, {}));
+    tool->onText(host, "Hole");
+    CHECK(std::get<geo::Circle>(host.doc.findEntity(hole)->geometry).radius == Approx(20.0));
+}
+
+TEST_CASE("AUTOCONSTRAIN finds and DELCONSTRAINT removes", "[tools][constraints]") {
+    FakeHost host;
+    host.doc.setBlockBehavior(model::BlockBehavior{});
+    host.selected = {
+        add(host, geo::LineSegment{{0, 0}, {100, 0}}), add(host, geo::LineSegment{{100, 0}, {100, 50}}),
+        add(host, geo::LineSegment{{100, 50}, {0, 0}})
+    };
+    CHECK(started(ToolKind::AutoConstrain, host)->isFinished());
+    CHECK(host.doc.blockBehavior()->constraints.size() == 5);
+    CHECK(started(ToolKind::AutoConstrain, host)->isFinished()); // nothing new
+    CHECK(host.doc.blockBehavior()->constraints.size() == 5);
+
+    host.selected = {host.selected.front()};
+    CHECK(started(ToolKind::RemoveConstraints, host)->isFinished());
+    CHECK(host.doc.blockBehavior()->constraints.size() == 2);
+}

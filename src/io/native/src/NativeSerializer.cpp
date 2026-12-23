@@ -611,6 +611,25 @@ void insertOff(QJsonObject& object, std::uint32_t looks) {
     }
 }
 
+// Constraints and measures of blocks; since schema 43.
+constexpr std::array kSpotNames{"curve", "start", "end", "middle", "centre"};
+constexpr std::array kConstraintNames{
+    "coincident", "collinear", "parallel", "perpendicular", "horizontal", "vertical", "tangent", "concentric", "equal", "fixed"
+};
+constexpr std::array kMeasureNames{"distance", "horizontal", "vertical", "radius", "diameter", "angle"};
+
+QJsonArray placesArray(const std::vector<model::ConstraintPlace>& places) {
+    QJsonArray out;
+    for (const auto& place : places) {
+        QJsonObject object{{"object", idValue(place.object.value)}, {"spot", kSpotNames[static_cast<std::size_t>(place.spot)]}};
+        if (place.part != 0) {
+            object.insert("side", static_cast<qint64>(place.part));
+        }
+        out.append(object);
+    }
+    return out;
+}
+
 QJsonArray parametersArray(const std::vector<model::BlockParameter>& parameters) {
     QJsonArray out;
     for (const auto& p : parameters) {
@@ -623,6 +642,10 @@ QJsonArray parametersArray(const std::vector<model::BlockParameter>& parameters)
         }
         if (p.joined) {
             object.insert("joined", true);
+        }
+        if (p.measure) {
+            object.insert("measure", kMeasureNames[static_cast<std::size_t>(p.measure->kind)]);
+            object.insert("places", placesArray(p.measure->places));
         }
         QJsonArray sizes;
         for (const double size : p.sizes) {
@@ -747,6 +770,13 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
             QJsonObject its{{"point", point(line->point)}, {"direction", point(line->direction)}};
             insertOff(its, line->offIn);
             object.insert("alignment", its);
+        }
+        if (!traits.behavior.constraints.empty()) {
+            QJsonArray all;
+            for (const auto& c : traits.behavior.constraints) {
+                all.append(QJsonObject{{"kind", kConstraintNames[static_cast<std::size_t>(c.kind)]}, {"places", placesArray(c.places)}});
+            }
+            object.insert("constraints", all);
         }
     }
     return object;
@@ -1789,6 +1819,20 @@ std::size_t placeOf(const QJsonValue& value, std::span<const char* const> names)
     return it != names.end() ? static_cast<std::size_t>(it - names.begin()) : 0;
 }
 
+/// makeBlock() drops what does not suit the objects.
+std::vector<model::ConstraintPlace> readPlaces(const QJsonObject& object) {
+    std::vector<model::ConstraintPlace> out;
+    for (const auto& item : object.value(QLatin1String{"places"}).toArray()) {
+        const auto its = item.toObject();
+        out.push_back({
+            model::EntityId{static_cast<std::uint64_t>(std::max<qint64>(its.value(QLatin1String{"object"}).toInteger(), 0))},
+            static_cast<std::uint32_t>(std::clamp<qint64>(its.value(QLatin1String{"side"}).toInteger(), 0, 1'000'000)),
+            static_cast<model::ConstraintSpot>(placeOf(its.value(QLatin1String{"spot"}), kSpotNames))
+        });
+    }
+    return out;
+}
+
 /// Files older than schema 36 have no dynamic blocks.
 Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QString& where) {
     model::BlockBehavior out;
@@ -1810,6 +1854,12 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
         p.bothWays = object.value(QLatin1String{"both_ways"}).toBool();
         p.joined = object.value(QLatin1String{"joined"}).toBool();
         p.offIn = offIn(object);
+        if (const auto measure = object.value(QLatin1String{"measure"}); !measure.isUndefined()) {
+            p.measure = model::BlockMeasure{static_cast<model::MeasureKind>(placeOf(measure, kMeasureNames)), readPlaces(object)};
+            const bool isAngle = p.measure->kind == model::MeasureKind::Angle;
+            p.kind = isAngle ? model::BlockParameterKind::Turn : model::BlockParameterKind::Length;
+            p.joined = p.bothWays = false;
+        }
         for (const auto& size : object.value(QLatin1String{"sizes"}).toArray()) {
             p.sizes.push_back(size.toDouble());
         }
@@ -1910,6 +1960,12 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
             return fail(said("%1: invalid parameter of a block").arg(where));
         }
         out.alignment = model::BlockAlignment{*position, direction->normalized(), offIn(object)};
+    }
+    for (const auto& item : block.value(QLatin1String{"constraints"}).toArray()) {
+        const auto object = item.toObject();
+        out.constraints.push_back(
+            {static_cast<model::ConstraintKind>(placeOf(object.value(QLatin1String{"kind"}), kConstraintNames)), readPlaces(object)}
+        );
     }
     out.tidy();
     return out;
@@ -2610,7 +2666,7 @@ std::uint32_t neededVersion(const model::Document& document) {
                 return it != behavior.parameters.end() && it->kind != model::BlockParameterKind::Length;
             });
         });
-        needed = std::max(needed, wider ? 42U : joined ? 41U : newer || behavior.alignment ? 40U : someOff ? 39U : !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
+        needed = std::max(needed, behavior.ties() ? 43U : wider ? 42U : joined ? 41U : newer || behavior.alignment ? 40U : someOff ? 39U : !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
     }
     if (std::ranges::any_of(document.linetypes(), [](const model::Linetype& l) { return !l.pattern.marks.empty(); })) {
         needed = std::max(needed, 27U);

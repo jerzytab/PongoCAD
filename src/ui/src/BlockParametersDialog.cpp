@@ -39,8 +39,19 @@ double unitOf(const core::model::BlockParameter& p) {
     return p.kind == BlockParameterKind::Turn ? std::numbers::pi / 180.0 : 1.0;
 }
 
-QString nameOf(BlockParameterKind kind) {
-    switch (kind) {
+QString nameOf(const core::model::BlockParameter& p) {
+    using core::model::MeasureKind;
+    if (p.measure) {
+        switch (p.measure->kind) {
+            case MeasureKind::Distance: return tl("Dimension");
+            case MeasureKind::Horizontal: return tl("Horizontal dimension");
+            case MeasureKind::Vertical: return tl("Vertical dimension");
+            case MeasureKind::Radius: return tl("Radius");
+            case MeasureKind::Diameter: return tl("Diameter");
+            case MeasureKind::Angle: return tl("Angle");
+        }
+    }
+    switch (p.kind) {
         case BlockParameterKind::Length: return tl("Length");
         case BlockParameterKind::Turn: return tl("Rotation");
         case BlockParameterKind::Flip: return tl("Mirror image");
@@ -147,8 +158,11 @@ void BlockParametersDialog::fill() {
         const auto value = [&](int column, double number, bool is) { put(column, is ? shown(number / unit) : QString{}, turn || length); };
         const bool limited = turn && p.most > p.least;
         put(Name, QString::fromStdString(p.name), true);
-        put(Kind, nameOf(p.kind), false);
-        put(Drawn, length ? shown(p.drawn()) : QString{}, false);
+        put(Kind, nameOf(p), false);
+        put(Drawn, length || p.measure ? shown(p.drawnValue().x / unit) : QString{}, p.measure.has_value());
+        if (p.measure) {
+            table_->item(row, Drawn)->setToolTip(tl("Another value changes the objects of the block"));
+        }
         value(Least, p.least, limited || p.least > 0.0);
         value(Most, p.most, limited || p.most > 0.0);
         value(Step, p.step, p.step > 0.0);
@@ -162,7 +176,7 @@ void BlockParametersDialog::fill() {
         put(Looks, {}, false);
         table_->setCellWidget(row, Looks, new LooksButton{behavior_.looks, p.offIn, table_});
         table_->removeCellWidget(row, BothWays);
-        if (length && !behavior_.turnOf(static_cast<std::size_t>(row))) {
+        if (length && !p.measure && !behavior_.turnOf(static_cast<std::size_t>(row))) {
             auto* both = new QCheckBox{table_};
             both->setChecked(p.bothWays);
             both->setToolTip(tl("Grows from its middle, with a grip at each end"));
@@ -186,6 +200,8 @@ bool BlockParametersDialog::read() {
         return false;
     };
     auto read = behavior_;
+    std::vector<core::model::BlockValue> values;
+    bool anyValue = false;
     std::map<std::string, std::string> renamed;
     for (int row = 0; row < table_->rowCount(); ++row) {
         auto& p = read.parameters[static_cast<std::size_t>(row)];
@@ -201,6 +217,15 @@ bool BlockParametersDialog::read() {
         renamed[p.name] = name;
         p.name = name;
         const bool turn = p.kind == BlockParameterKind::Turn;
+        values.push_back(p.drawnValue());
+        if (p.measure && text(Drawn) != shown(p.drawnValue().x / unitOf(p))) {
+            const auto wanted = typed(text(Drawn));
+            if (!wanted || *wanted <= core::geometry::kDefaultEps || (turn && *wanted >= 180.0)) {
+                return wrong(row, Drawn, turn ? tl("Type an angle between 0 and 180 degrees.") : tl("Type a number greater than zero."));
+            }
+            values.back().x = *wanted * unitOf(p);
+            anyValue = true;
+        }
         if (!turn && p.kind != BlockParameterKind::Length) {
             continue;
         }
@@ -255,6 +280,7 @@ bool BlockParametersDialog::read() {
         }
     }
     behavior_ = std::move(read);
+    values_ = anyValue ? std::move(values) : std::vector<core::model::BlockValue>{};
     error_->hide();
     return true;
 }

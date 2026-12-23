@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace microcad::core::model {
@@ -61,6 +62,8 @@ struct BlockDefinition {
     /// values of the parameters by their places.
     std::shared_ptr<const BlockDefinition> original{};
     std::vector<BlockValue> values{};
+    /// Where the start and the end of each parameter with a measure are in it.
+    std::vector<std::pair<geometry::Vec2, geometry::Vec2>> measured{};
     std::size_t look{0}; ///< the number of the look it shows; other objects are left out
 
     /// Whether inserts of this very block leave the object out. Only the one in

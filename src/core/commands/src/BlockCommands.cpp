@@ -1,5 +1,6 @@
 #include <microcad/core/commands/BlockCommands.hpp>
 
+#include <microcad/core/model/BlockTies.hpp>
 #include <microcad/core/model/References.hpp>
 
 #include <microcad/core/text/Language.hpp>
@@ -64,6 +65,9 @@ model::BlockBehavior movedBehavior(model::BlockBehavior behavior, const geometry
     if (behavior.alignment) {
         behavior.alignment->point += by;
     }
+    for (auto& constraint : behavior.constraints) {
+        constraint.at += by;
+    }
     return behavior;
 }
 
@@ -120,6 +124,38 @@ void SetBlockBehaviorCommand::execute(model::Document& document) {
 
 void SetBlockBehaviorCommand::undo(model::Document& document) {
     execute(document);
+}
+
+std::unique_ptr<Command> changeBlock(
+    const model::Document& contents, std::vector<model::Entity> objects, model::BlockBehavior behavior, std::string description
+) {
+    auto change = std::make_unique<CompositeCommand>(description);
+    std::vector<model::Entity> before;
+    for (const auto& entity : objects) {
+        before.push_back(*contents.findEntity(entity.id));
+    }
+    if (!objects.empty()) {
+        change->add(std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(objects), description));
+    }
+    change->add(std::make_unique<SetBlockBehaviorCommand>(std::move(behavior), std::move(description)));
+    return change;
+}
+
+std::expected<std::unique_ptr<Command>, std::string> tieBlock(
+    const model::Document& contents, model::BlockBehavior behavior, std::vector<model::BlockValue> values,
+    std::vector<model::EntityId> steady, std::string description
+) {
+    const auto find = model::lookupIn(contents);
+    model::measureAll(behavior, find);
+    auto moved = model::solveConstraints(behavior, find, {std::move(values), std::move(steady)});
+    if (!moved) {
+        return std::unexpected{"The objects cannot meet all the constraints and dimensions at once. Nothing has been changed."};
+    }
+    model::measureAll(behavior, [&](model::EntityId id) -> const model::Entity* {
+        const auto it = std::ranges::find(*moved, id, &model::Entity::id);
+        return it != moved->end() ? &*it : find(id);
+    });
+    return changeBlock(contents, std::move(*moved), std::move(behavior), std::move(description));
 }
 
 BlockUse blockUse(const model::Document& document, std::string_view name) {

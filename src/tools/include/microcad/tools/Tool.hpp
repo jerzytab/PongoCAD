@@ -2,6 +2,7 @@
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/BlockConstraints.hpp>
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/Entity.hpp>
 #include <microcad/core/model/Ids.hpp>
@@ -55,6 +56,10 @@ enum class ToolKind {
     BlockMove,      ///< the same for whole objects that move
     BlockArray,     ///< the same for whole objects that are repeated
     BlockScale,     ///< the same for whole objects that grow with it
+    Constraint,            ///< GEOMCONSTRAINT: what always holds between objects of the block
+    DimensionalConstraint, ///< DIMCONSTRAINT: a dimension they fit themselves to
+    AutoConstrain,         ///< AUTOCONSTRAIN
+    RemoveConstraints,     ///< DELCONSTRAINT
     BlockListGrip,  ///< BLISTGRIP: where inserts have the grip of a list
     DrawSign,       ///< a line or an outline that looks like InsertSource
     Opening,        ///< a gate that looks like InsertSource, in a fence
@@ -358,5 +363,8 @@ private:
 };
 
 [[nodiscard]] std::unique_ptr<Tool> makeTool(ToolKind kind);
+/// GEOMCONSTRAINT and DIMCONSTRAINT; nullopt: ask for the kind.
+[[nodiscard]] std::unique_ptr<Tool> makeConstraintTool(std::optional<core::model::ConstraintKind> what);
+[[nodiscard]] std::unique_ptr<Tool> makeMeasureTool(std::optional<core::model::MeasureKind> what);
 
 } // namespace microcad::tools

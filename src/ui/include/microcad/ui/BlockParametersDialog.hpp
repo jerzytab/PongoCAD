@@ -23,6 +23,10 @@ public:
 
     [[nodiscard]] const core::model::BlockBehavior& behavior() const noexcept { return behavior_; }
 
+    /// The values the block should be drawn with now; empty when the drawn
+    /// values of measured parameters have not been changed.
+    [[nodiscard]] const std::vector<core::model::BlockValue>& values() const noexcept { return values_; }
+
     void accept() override;
 
 private:
@@ -35,6 +39,7 @@ private:
     void removeActions();
 
     core::model::BlockBehavior behavior_;
+    std::vector<core::model::BlockValue> values_{};
     QTableWidget* table_{nullptr};
     QLabel* error_{nullptr};
     QPushButton* remove_{nullptr};

@@ -4,6 +4,8 @@ add_library(microcad_core_model STATIC
     src/Block.cpp
     src/BlockAlignment.cpp
     src/BlockParameters.cpp
+    src/BlockTies.cpp
+    src/ConstraintSolver.cpp
     src/Calculator.cpp
     src/Document.cpp
     src/DrawOrder.cpp

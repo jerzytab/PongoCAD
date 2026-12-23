@@ -49,6 +49,7 @@ add_library(microcad_ui STATIC
     src/CanvasWidget.cpp
     src/CanvasWidgetOverlays.cpp
     src/CanvasWidgetPaint.cpp
+    src/CanvasWidgetTies.cpp
     src/Clipboard.cpp
     src/CommandLineDock.cpp
     src/CommandPrompt.cpp

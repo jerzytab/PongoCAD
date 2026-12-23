@@ -615,3 +615,53 @@ TEST_CASE("A table of properties of AutoCAD becomes a table of the block", "[io]
     REQUIRE(behavior.choices.size() == 1);
     CHECK(behavior.choices[0] == model::BlockChoice{"Spaces", {50, -20}, {"Width"}, {{"1 Space", {100}}, {"2 Spaces", {200}}}});
 }
+
+TEST_CASE("Files keep constraints and measured parameters", "[io][native][dxf][lengths][constraints]") {
+    using Spot = model::ConstraintSpot;
+    const auto at = [](std::uint64_t id, Spot spot, std::uint32_t side = 0) { return model::ConstraintPlace{model::EntityId{id}, side, spot}; };
+    model::Document doc;
+    auto outline = part(geo::Polyline::makeRectangle({0, 0}, {100, 50}));
+    outline.id = model::EntityId{1};
+    auto hole = part(geo::Circle{{50, 25}, 5});
+    hole.id = model::EntityId{2};
+    model::BlockTraits traits;
+    auto& behavior = traits.behavior;
+    for (const std::uint32_t side : {0U, 2U}) {
+        behavior.constraints.push_back({model::ConstraintKind::Horizontal, {at(1, Spot::Curve, side)}});
+        behavior.constraints.push_back({model::ConstraintKind::Vertical, {at(1, Spot::Curve, side + 1)}});
+    }
+    behavior.constraints.push_back({model::ConstraintKind::Vertical, {at(1, Spot::Middle), at(2, Spot::Centre)}});
+    behavior.constraints.push_back({model::ConstraintKind::Fixed, {at(1, Spot::Start)}});
+    model::BlockParameter width;
+    width.name = "Width";
+    width.sizes = {100, 250};
+    width.measure = model::BlockMeasure{model::MeasureKind::Distance, {at(1, Spot::Start), at(1, Spot::End)}};
+    model::BlockParameter diameter;
+    diameter.name = "Hole";
+    diameter.measure = model::BlockMeasure{model::MeasureKind::Diameter, {at(2, Spot::Curve)}};
+    behavior.parameters = {width, diameter};
+    const auto plate = model::makeBlock("Plate", {}, {outline, hole}, traits);
+    REQUIRE(plate->traits.behavior.constraints.size() == 6);
+    REQUIRE(doc.defineBlock(plate));
+    doc.addEntity(model::Insert{model::withLengths(plate, {250, 12}), {10, 0}}, model::LayerId{1});
+
+    const auto text = native::serialize(doc);
+    CHECK(text.contains("\"schema_version\": 43"));
+    const auto back = native::deserialize(text);
+    REQUIRE(back);
+    CHECK(back->findBlock("Plate")->traits == plate->traits);
+    const auto& insert = std::get<model::Insert>(back->entities().front().geometry);
+    CHECK(model::lengthOf(*insert.block, 0) == Approx(250));
+    CHECK(std::get<geo::Circle>(insert.block->entities[1].geometry).center.x == Approx(125));
+
+    // DXF has the shape only, until it can tell the constraints too.
+    const auto path = std::filesystem::temp_directory_path() / "microcad_block_constraints.dxf";
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto read = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(read.has_value());
+    const auto& reopened = read->document;
+    CHECK(reopened.findBlock("Plate")->traits.behavior.empty());
+    const auto& plain = std::get<model::Insert>(reopened.entities().front().geometry);
+    CHECK(plain.boundingBox().max.x == Approx(260));
+}

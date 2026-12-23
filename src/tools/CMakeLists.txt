@@ -12,6 +12,7 @@ add_library(microcad_tools STATIC
     src/LeaderTool.cpp
     src/TableTool.cpp
     src/BlockParameterTools.cpp
+    src/ConstraintTools.cpp
     src/BlockTools.cpp
     src/BoundaryTool.cpp
     src/ArrayTool.cpp

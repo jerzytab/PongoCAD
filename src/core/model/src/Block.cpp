@@ -2,10 +2,12 @@
 
 #include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/ConstraintSolver.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <optional>
 #include <utility>
 
@@ -315,6 +317,24 @@ BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Ent
     block->entities = std::move(entities);
     const auto looks = block->traits.behavior.looks.bits();
     block->traits.behavior.changeLooks(looks, 0, 0);
+    if (auto& behavior = block->traits.behavior; behavior.ties()) {
+        std::map<EntityId, EntityId> renumbered;
+        for (const auto& entity : block->entities) {
+            renumbered.try_emplace(entity.id, EntityId{renumbered.size() + 1});
+        }
+        const auto rename = [&](std::vector<ConstraintPlace>& places) {
+            for (auto& place : places) {
+                const auto it = renumbered.find(place.object);
+                place.object = it != renumbered.end() ? it->second : EntityId{};
+            }
+        };
+        std::ranges::for_each(behavior.constraints, rename, &BlockConstraint::places);
+        for (auto& p : behavior.parameters) {
+            if (p.measure) {
+                rename(p.measure->places);
+            }
+        }
+    }
     std::uint64_t id = 1;
     for (auto& entity : block->entities) {
         entity.hiddenIn &= looks;
@@ -331,6 +351,13 @@ BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Ent
         }
         constexpr auto kMost = std::numeric_limits<std::size_t>::max();
         block->partCount = parts > kMost - block->partCount ? kMost : block->partCount + parts;
+    }
+    if (auto& behavior = block->traits.behavior; behavior.ties()) {
+        const EntityLookup find = [&](EntityId wanted) -> const Entity* {
+            return wanted.value >= 1 && wanted.value < id ? &block->entities[wanted.value - 1] : nullptr;
+        };
+        dropBroken(behavior, find);
+        measureAll(behavior, find);
     }
     addIndex(*block);
     return block;

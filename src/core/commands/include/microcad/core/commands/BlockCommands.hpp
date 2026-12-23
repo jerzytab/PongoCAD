@@ -60,6 +60,18 @@ private:
     std::string description_;
 };
 
+/// Both at once: some of the objects and what is dynamic.
+[[nodiscard]] std::unique_ptr<Command> changeBlock(
+    const model::Document& contents, std::vector<model::Entity> objects, model::BlockBehavior behavior, std::string description
+);
+/// Puts `behavior` into the block being edited with its constraints and
+/// measured values holding: missing `values` as they are drawn. The objects
+/// `steady` stay if they can. The error is a message for the user.
+[[nodiscard]] std::expected<std::unique_ptr<Command>, std::string> tieBlock(
+    const model::Document& contents, model::BlockBehavior behavior, std::vector<model::BlockValue> values,
+    std::vector<model::EntityId> steady, std::string description
+);
+
 /// Puts other looks into the block being edited. An object is seen in a new one
 /// when it is in the look with the bit `like`; 0: everything is.
 [[nodiscard]] std::unique_ptr<Command> changeBlockLooks(const model::Document& contents, model::BlockLooks looks, std::uint32_t like = 0);

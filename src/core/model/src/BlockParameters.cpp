@@ -2,12 +2,15 @@
 
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/ConstraintSolver.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <ranges>
 #include <span>
+#include <tuple>
 #include <utility>
 
 namespace microcad::core::model {
@@ -60,11 +63,12 @@ double allowedLength(const BlockParameter& p, double wanted) noexcept {
 }
 
 double allowedAngle(const BlockParameter& p, double wanted) noexcept {
+    const double own = p.drawnValue().x;
     if (!std::isfinite(wanted)) {
-        return 0.0;
+        return own;
     }
     if (!p.sizes.empty()) {
-        double best = 0.0;
+        double best = own;
         for (const double size : p.sizes) {
             if (std::abs(near(wanted - size, 0.0)) < std::abs(near(wanted - best, 0.0))) {
                 best = size;
@@ -95,6 +99,13 @@ double allowedAngle(const BlockParameter& p, double wanted) noexcept {
         }
     }
     return std::abs(angle) < 1e-12 ? 0.0 : angle;
+}
+
+/// Lines with an angle of nothing or of half a turn would tell no side any more.
+double allowedMeasure(const BlockParameter& p, double wanted) noexcept {
+    const double angle = allowedAngle(p, wanted);
+    constexpr double kLeast = 1e-4;
+    return angle < kLeast || angle > std::numbers::pi - kLeast ? p.drawnValue().x : angle;
 }
 
 /// Where a part of the block is taken: a turn or a mirroring, and a shift.
@@ -261,9 +272,22 @@ Carries carriesOf(const BlockBehavior& behavior, const std::vector<BlockValue>& 
 class Worker {
 public:
     Worker(const BlockBehavior& behavior, const std::vector<BlockValue>& values)
-        : behavior_{behavior}, all_{behavior.parameters}, values_{values}, carries_{carriesOf(behavior, values)} {}
+        : behavior_{behavior}, all_{behavior.parameters}, values_{values}, carries_{carriesOf(behavior, values)} {
+        const auto take = [&](const std::vector<ConstraintPlace>& places) {
+            for (const auto& place : places) {
+                tied_.push_back(place.object);
+            }
+        };
+        std::ranges::for_each(behavior.constraints, take, &BlockConstraint::places);
+        for (const auto& p : all_) {
+            if (p.measure) {
+                take(p.measure->places);
+            }
+        }
+    }
 
     [[nodiscard]] std::vector<Entity> operator()(const Entity& drawn) const {
+        const bool isTied = std::ranges::contains(tied_, drawn.id); // the constraints have moved it already
         std::vector<StretchMove> stretches;
         std::vector<Growth> growths;
         Vec2 moved{};
@@ -277,7 +301,7 @@ public:
         };
         for (std::size_t i = 0; i < all_.size(); ++i) {
             double swing = swingOf(behavior_, values_, i);
-            if (!movesThings(all_[i]) || (!isActive(all_[i], values_[i]) && swing == 0.0)) {
+            if (!movesThings(all_[i]) || (isTied && all_[i].measure) || (!isActive(all_[i], values_[i]) && swing == 0.0)) {
                 continue;
             }
             if (swing != 0.0 && turns(behavior_, *behavior_.turnOf(i), takes, reaches)) {
@@ -353,6 +377,7 @@ private:
     const std::vector<BlockParameter>& all_;
     const std::vector<BlockValue>& values_;
     Carries carries_;
+    std::vector<EntityId> tied_{};
 };
 
 } // namespace
@@ -374,11 +399,13 @@ bool BlockAction::spares(const geometry::BoundingBox& box) const noexcept {
 }
 
 BlockValue BlockParameter::drawnValue() const noexcept {
-    return {kind == BlockParameterKind::Length ? drawn() : 0.0, 0.0};
+    return {kind == BlockParameterKind::Length ? drawn() : measure ? std::abs(measure->angle) : 0.0, 0.0};
 }
 
 double BlockParameter::allowed(double wanted) const noexcept {
-    return kind == BlockParameterKind::Turn ? allowedAngle(*this, wanted) : allowedLength(*this, wanted);
+    return kind != BlockParameterKind::Turn ? allowedLength(*this, wanted)
+        : measure                           ? allowedMeasure(*this, wanted)
+                                            : allowedAngle(*this, wanted);
 }
 
 BlockValue BlockParameter::allowed(const BlockValue& wanted) const noexcept {
@@ -410,6 +437,10 @@ bool BlockChoice::setsLook() const noexcept {
     return std::ranges::any_of(rows, [](const Row& row) { return row.look != 0; });
 }
 
+bool BlockBehavior::ties() const noexcept {
+    return !constraints.empty() || std::ranges::any_of(parameters, [](const auto& p) { return p.measure.has_value(); });
+}
+
 bool BlockBehavior::has(std::string_view name) const noexcept {
     return std::ranges::contains(parameters, name, &BlockParameter::name) || std::ranges::contains(choices, name, &BlockChoice::name)
         || std::ranges::any_of(choices, [&](const auto& choice) { return std::ranges::contains(choice.texts, name); })
@@ -417,7 +448,8 @@ bool BlockBehavior::has(std::string_view name) const noexcept {
 }
 
 std::optional<std::size_t> BlockBehavior::partnerOf(std::size_t at) const noexcept {
-    if (at + 1 >= parameters.size() || !parameters[at].joined || parameters[at].kind != Kind::Length) {
+    if (at + 1 >= parameters.size() || !parameters[at].joined || parameters[at].kind != Kind::Length || parameters[at].measure
+        || parameters[at + 1].measure) {
         return std::nullopt;
     }
     const auto& p = parameters[at];
@@ -533,6 +565,44 @@ std::vector<BlockValue> parameterValues(const BlockDefinition& block) {
 
 namespace {
 
+/// The objects of the definition as the measured values want them. Values that
+/// cannot be are put back to those `before` had, or to the drawn ones. Those
+/// that are off in the look with the bit `look` do nothing.
+std::vector<Entity> tiedTogether(
+    const BlockDefinition& definition, const BlockDefinition& before, std::vector<BlockValue>& values, std::uint32_t look
+) {
+    const auto& behavior = definition.traits.behavior;
+    auto entities = definition.entities;
+    const EntityLookup find = [&](EntityId id) -> const Entity* {
+        return id.value >= 1 && id.value <= definition.entities.size() ? &definition.entities[id.value - 1] : nullptr;
+    };
+    const auto isMeasured = [&](std::size_t i) { return behavior.parameters[i].measure && (behavior.parameters[i].offIn & look) == 0; };
+    for (const auto* from : {static_cast<const BlockDefinition*>(nullptr), &before, &definition}) {
+        bool any = false;
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            if (isMeasured(i)) {
+                values[i] = from != nullptr ? parameterValue(*from, i) : values[i];
+                any = any || isActive(behavior.parameters[i], values[i]);
+            }
+        }
+        if (!any) {
+            break;
+        }
+        auto wanted = values;
+        for (std::size_t i = 0; i < wanted.size(); ++i) {
+            wanted[i] = isMeasured(i) ? wanted[i] : behavior.parameters[i].drawnValue();
+        }
+        if (auto changed = solveConstraints(behavior, find, {std::move(wanted)})) {
+            for (auto& entity : *changed) {
+                const auto at = entity.id.value - 1;
+                entities[at] = std::move(entity);
+            }
+            break;
+        }
+    }
+    return entities;
+}
+
 BlockPtr variantOf(const BlockPtr& block, std::vector<BlockValue> values, std::size_t look) {
     const auto definition = definitionOf(block);
     if (!definition) {
@@ -561,18 +631,30 @@ BlockPtr variantOf(const BlockPtr& block, std::vector<BlockValue> values, std::s
     if (definition != block && block->values == values && block->look == look) {
         return block;
     }
-    std::vector<Entity> entities;
     const auto bit = behavior.looks.empty() ? 0U : behavior.looks.all[look].bit;
+    const auto tied = behavior.ties() ? tiedTogether(*definition, *block, values, bit) : definition->entities;
+    if (look == 0 && std::ranges::none_of(std::views::iota(std::size_t{0}, known.size()), [&](auto i) { return isActive(known[i], values[i]); })) {
+        return definition; // what was wanted cannot be
+    }
+    std::vector<Entity> entities;
     const auto working = behavior.workingIn(bit);
     const Worker work{working, values};
-    for (const auto& entity : definition->entities) {
+    for (const auto& entity : tied) {
         if ((entity.hiddenIn & bit) == 0) {
             auto seen = entity;
             seen.hiddenIn = 0;
             std::ranges::move(work(seen), std::back_inserter(entities));
         }
     }
-    auto made = std::make_shared<BlockDefinition>(*makeBlock(definition->name, definition->base, std::move(entities), definition->traits));
+    auto made = std::make_shared<BlockDefinition>(*makeBlock(definition->name, definition->base, std::move(entities)));
+    made->traits = definition->traits; // what is there speaks of the objects of the definition
+    if (behavior.ties()) {
+        auto now = behavior;
+        measureAll(now, [&](EntityId id) -> const Entity* { return id.value >= 1 && id.value <= tied.size() ? &tied[id.value - 1] : nullptr; });
+        for (const auto& p : now.parameters) {
+            made->measured.emplace_back(p.start, p.end);
+        }
+    }
     made->original = definition;
     made->values = std::move(values);
     made->look = look;
@@ -662,6 +744,16 @@ BlockPtr withRow(const BlockPtr& block, const BlockChoice& choice, std::size_t r
 }
 
 namespace {
+
+/// The parameters with a measure where they are in `block`, not in its definition.
+BlockBehavior putWhereMeasured(BlockBehavior behavior, const BlockDefinition& block) {
+    for (std::size_t i = 0; i < behavior.parameters.size() && i < block.measured.size(); ++i) {
+        if (behavior.parameters[i].measure) {
+            std::tie(behavior.parameters[i].start, behavior.parameters[i].end) = block.measured[i];
+        }
+    }
+    return behavior;
+}
 
 /// The corner that a width and a height reach, or the end of a length that is turned.
 Vec2 cornerAt(const BlockBehavior& behavior, const std::vector<BlockValue>& values, std::size_t at, Vec2 (BlockParameter::*end)(double) const noexcept) {
@@ -769,9 +861,10 @@ std::vector<BlockGrip> blockGrips(const Insert& insert) {
         return out;
     }
     const auto look = lookBit(*insert.block);
-    const auto behavior = insert.block->traits.behavior.workingIn(look);
+    const auto working = insert.block->traits.behavior.workingIn(look);
     const auto values = parameterValues(*insert.block);
-    const auto carries = carriesOf(behavior, values);
+    const auto carries = carriesOf(working, values);
+    const auto behavior = putWhereMeasured(working, *insert.block);
     const auto add = [&](BlockGrip::Kind kind, std::size_t at, bool atStart, const Carry& carry, const Vec2& position, const Vec2& towards) {
         const auto place = insert.toDrawing(carry(position));
         out.push_back({kind, at, atStart, place, (insert.toDrawing(carry(position + towards)) - place).normalized()});
@@ -800,7 +893,7 @@ std::vector<BlockGrip> blockGrips(const Insert& insert) {
                 }
                 break;
             case Kind::Turn: {
-                const auto arm = (p.end - p.start).rotated(geometry::Angle::fromRadians(values[i].x));
+                const auto arm = (p.end - p.start).rotated(geometry::Angle::fromRadians(p.measure ? 0.0 : values[i].x));
                 add(BlockGrip::Kind::Turn, i, false, carry, p.start + arm, arm.normalized());
                 break;
             }
@@ -836,10 +929,10 @@ Insert withGripPulled(const Insert& insert, std::size_t grip, const Vec2& to) {
         return out;
     }
     const auto at = grips[grip].at;
-    const auto& behavior = insert.block->traits.behavior;
+    const auto behavior = putWhereMeasured(insert.block->traits.behavior, *insert.block);
     const auto& p = behavior.parameters[at];
     auto values = parameterValues(*insert.block);
-    const auto carries = carriesOf(behavior.workingIn(lookBit(*insert.block)), values);
+    const auto carries = carriesOf(insert.block->traits.behavior.workingIn(lookBit(*insert.block)), values);
     const auto turn = behavior.turnOf(at);
     // The turn takes the length along, so it says what turns both of them.
     const auto reached = carries.parameters[turn.value_or(at)].back(insert.toBlock(to));
@@ -873,6 +966,11 @@ Insert withGripPulled(const Insert& insert, std::size_t grip, const Vec2& to) {
         case Kind::Turn:
             if (geometry::areClose(reached, p.start)) {
                 return insert;
+            }
+            if (p.measure) {
+                const double by = near(((reached - p.start).angle() - (p.end - p.start).angle()).radians(), 0.0);
+                values[at].x += p.measure->angle < 0.0 ? -by : by;
+                break;
             }
             values[at] = {((reached - p.start).angle() - (p.end - p.start).angle()).radians(), 0.0};
             break;

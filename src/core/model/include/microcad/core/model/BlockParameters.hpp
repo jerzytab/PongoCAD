@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/BlockConstraints.hpp>
 #include <microcad/core/model/Insert.hpp>
 
 #include <algorithm>
@@ -57,7 +58,8 @@ struct BlockAction {
 };
 
 /// The value of a parameter: a length, an angle in radians counted from the
-/// drawing, 1 for mirrored, or both coordinates of a displacement.
+/// drawing (one with a measure: the angle between its lines), 1 for mirrored,
+/// or both coordinates of a displacement.
 struct BlockValue {
     double x{0.0};
     double y{0.0};
@@ -79,6 +81,9 @@ struct BlockParameter {
     BlockParameterKind kind{BlockParameterKind::Length};
     std::uint32_t offIn{0}; ///< bits of the looks in which it cannot be changed and does nothing
     bool joined{false};     ///< shares its grip with the next one; see BlockBehavior::partnerOf()
+    /// What the length or the turn measures: the objects fit themselves to the
+    /// value. The start and the end are where measureAll() put them.
+    std::optional<BlockMeasure> measure{};
 
     /// The length as drawn.
     [[nodiscard]] double drawn() const noexcept { return start.distanceTo(end); }
@@ -96,7 +101,7 @@ struct BlockParameter {
         return name == other.name && start.x == other.start.x && start.y == other.start.y && end.x == other.end.x
             && end.y == other.end.y && least == other.least && most == other.most && step == other.step && sizes == other.sizes
             && bothWays == other.bothWays && actions == other.actions && kind == other.kind && offIn == other.offIn
-            && joined == other.joined;
+            && joined == other.joined && measure == other.measure;
     }
 };
 
@@ -171,8 +176,13 @@ struct BlockBehavior {
     std::vector<BlockChoice> choices{};
     BlockLooks looks{};
     std::optional<BlockAlignment> alignment{};
+    std::vector<BlockConstraint> constraints{};
 
-    [[nodiscard]] bool empty() const noexcept { return parameters.empty() && choices.empty() && looks.empty() && !alignment; }
+    [[nodiscard]] bool empty() const noexcept {
+        return parameters.empty() && choices.empty() && looks.empty() && !alignment && constraints.empty();
+    }
+    /// Whether objects are tied together by constraints or measures.
+    [[nodiscard]] bool ties() const noexcept;
     /// Whether the name is taken by a parameter, a list, one of its descriptions or the looks.
     [[nodiscard]] bool has(std::string_view name) const noexcept;
     /// The parameter that is changed by the same grip as the length number `at`:

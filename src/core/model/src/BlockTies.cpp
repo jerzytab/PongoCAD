@@ -1,0 +1,254 @@
+#include <microcad/core/model/BlockTies.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <numeric>
+
+namespace microcad::core::model {
+
+namespace {
+
+using geometry::Vec2;
+using Spot = ConstraintSpot;
+
+template <typename Behavior, typename Call>
+void eachPlaces(Behavior& behavior, const Call& call) {
+    for (auto& constraint : behavior.constraints) {
+        call(constraint.places);
+    }
+    for (auto& p : behavior.parameters) {
+        if (p.measure) {
+            call(p.measure->places);
+        }
+    }
+}
+
+} // namespace
+
+EntityLookup lookupIn(const Document& document) {
+    return [&document](EntityId id) { return document.findEntity(id); };
+}
+
+TiedPolylines tiedPolylines(const Document& contents) {
+    TiedPolylines out;
+    if (const auto* behavior = contents.blockBehavior()) {
+        eachPlaces(*behavior, [&](const auto& places) {
+            for (const auto& place : places) {
+                const auto* entity = contents.findEntity(place.object);
+                const auto* polyline = entity != nullptr ? std::get_if<geometry::Polyline>(&entity->geometry) : nullptr;
+                if (polyline != nullptr && !std::ranges::contains(out, place.object, &TiedPolylines::value_type::first)) {
+                    out.emplace_back(place.object, polyline->vertices.size());
+                }
+            }
+        });
+    }
+    return out;
+}
+
+std::optional<KeptTies> keepTies(const Document& contents, const EntityChanges& changes, const TiedPolylines& before) {
+    const auto* known = contents.blockBehavior();
+    if (known == nullptr || !known->ties() || changes.empty()) {
+        return std::nullopt;
+    }
+    KeptTies out;
+    out.behavior = *known;
+    for (const auto& [id, vertices] : before) {
+        const auto* entity = contents.findEntity(id);
+        const auto* polyline = entity != nullptr ? std::get_if<geometry::Polyline>(&entity->geometry) : nullptr;
+        if (polyline == nullptr || polyline->vertices.size() != vertices) {
+            eachPlaces(out.behavior, [&](auto& places) {
+                for (auto& place : places) {
+                    place.object = place.object == id ? EntityId{} : place.object;
+                }
+            });
+        }
+    }
+    const auto find = lookupIn(contents);
+    dropBroken(out.behavior, find);
+    ConstraintRequest request;
+    for (const auto& p : out.behavior.parameters) {
+        request.values.push_back(p.drawnValue());
+    }
+    request.steady = changes.changed;
+    auto followers = solveConstraints(out.behavior, find, request);
+    if (!followers) {
+        request.measures = false;
+        followers = solveConstraints(out.behavior, find, request);
+    }
+    if (followers) {
+        out.entities = std::move(*followers);
+    }
+    measureAll(out.behavior, [&](EntityId id) -> const Entity* {
+        const auto it = std::ranges::find(out.entities, id, &Entity::id);
+        return it != out.entities.end() ? &*it : find(id);
+    });
+    return out.entities.empty() && out.behavior == *known ? std::nullopt : std::optional{std::move(out)};
+}
+
+// ---------------------------------------------------------------- AUTOCONSTRAIN
+
+namespace {
+
+/// Things that are told to be the same, one after another.
+class Groups {
+public:
+    explicit Groups(std::size_t count) : parent_(count) { std::iota(parent_.begin(), parent_.end(), std::size_t{0}); }
+
+    /// False when they are together already.
+    bool join(std::size_t a, std::size_t b) {
+        const auto from = rootOf(a);
+        const auto to = rootOf(b);
+        parent_[from] = to;
+        return from != to;
+    }
+
+private:
+    std::size_t rootOf(std::size_t i) const {
+        while (parent_[i] != i) {
+            i = parent_[i];
+        }
+        return i;
+    }
+    std::vector<std::size_t> parent_;
+};
+
+struct Side {
+    ConstraintPlace place{};
+    Vec2 from{};
+    Vec2 to{};
+    [[nodiscard]] Vec2 way() const noexcept { return (to - from).normalized(); }
+};
+
+struct Curve {
+    ConstraintPlace place{};
+    Vec2 centre{};
+    double radius{0.0};
+};
+
+} // namespace
+
+std::vector<BlockConstraint> constraintsFound(std::span<const Entity> entities, const std::vector<BlockConstraint>& known) {
+    std::vector<ConstraintPlace> points;
+    std::vector<Vec2> where;
+    std::vector<Side> sides;
+    std::vector<Curve> curves;
+    geometry::BoundingBox box;
+    for (const auto& entity : entities) {
+        box.expandToInclude(entity.boundingBox());
+        for (const auto& place : placesOf(entity)) {
+            if (place.spot == Spot::Start || place.spot == Spot::End) {
+                points.push_back(place);
+                where.push_back(*pointAt(entity, place));
+            } else if (isLine(entity, place)) {
+                const Side side{place, *pointAt(entity, {entity.id, place.part, Spot::Start}), *pointAt(entity, {entity.id, place.part, Spot::End})};
+                if (!geometry::areClose(side.from, side.to)) {
+                    sides.push_back(side);
+                }
+            } else if (place.spot == Spot::Curve) {
+                const auto* circle = std::get_if<geometry::Circle>(&entity.geometry);
+                const auto* arc = std::get_if<geometry::Arc>(&entity.geometry);
+                curves.push_back({place, circle != nullptr ? circle->center : arc->center, circle != nullptr ? circle->radius : arc->radius});
+            }
+        }
+    }
+    const double same = 1e-7 * std::max({1e-3, box.max.x - box.min.x, box.max.y - box.min.y});
+    constexpr double kSameWay = 1e-7;
+    std::vector<BlockConstraint> out;
+    const auto isKnown = [&](ConstraintKind kind, const std::vector<ConstraintPlace>& places) {
+        return std::ranges::any_of(known, [&](const auto& c) { return c.kind == kind && std::ranges::is_permutation(c.places, places); });
+    };
+    const auto add = [&](ConstraintKind kind, std::vector<ConstraintPlace> places) {
+        if (!isKnown(kind, places)) {
+            out.push_back({kind, std::move(places)});
+        }
+    };
+
+    // Ends in one place, each said once; the sides of a polyline are joined by themselves.
+    Groups joints{points.size()};
+    std::vector<std::size_t> order(points.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::ranges::stable_sort(order, {}, [&](std::size_t i) { return where[i].x; });
+    std::vector<std::pair<std::size_t, std::size_t>> together;
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        for (std::size_t j = i + 1; j < order.size() && where[order[j]].x - where[order[i]].x <= same; ++j) {
+            if (where[order[i]].distanceTo(where[order[j]]) <= same) {
+                together.emplace_back(std::min(order[i], order[j]), std::max(order[i], order[j]));
+            }
+        }
+    }
+    for (const auto& [a, b] : together) {
+        if (points[a].object == points[b].object || isKnown(ConstraintKind::Coincident, {points[a], points[b]})) {
+            joints.join(a, b);
+        }
+    }
+    for (const auto& [a, b] : together) {
+        if (points[a].object != points[b].object && joints.join(a, b)) {
+            add(ConstraintKind::Coincident, {points[a], points[b]});
+        }
+    }
+
+    // Each direction is told once: from the axes, or from the first line that goes there.
+    std::vector<const Side*> leaders;
+    for (const auto& side : sides) {
+        const auto way = side.way();
+        if (std::abs(way.y) < kSameWay) {
+            add(ConstraintKind::Horizontal, {side.place});
+        } else if (std::abs(way.x) < kSameWay) {
+            add(ConstraintKind::Vertical, {side.place});
+        } else if (const auto it = std::ranges::find_if(leaders, [&](const auto* l) { return std::abs(l->way().cross(way)) < kSameWay; });
+                   it != leaders.end()) {
+            add(ConstraintKind::Parallel, {(*it)->place, side.place});
+        } else {
+            if (const auto across = std::ranges::find_if(leaders, [&](const auto* l) { return std::abs(l->way().dot(way)) < kSameWay; });
+                across != leaders.end()) {
+                add(ConstraintKind::Perpendicular, {(*across)->place, side.place});
+            }
+            leaders.push_back(&side);
+        }
+    }
+
+    Groups centres{curves.size()};
+    for (std::size_t i = 0; i < curves.size(); ++i) {
+        for (std::size_t j = i + 1; j < curves.size(); ++j) {
+            if (curves[i].centre.distanceTo(curves[j].centre) <= same && centres.join(i, j)) {
+                add(ConstraintKind::Concentric, {curves[i].place, curves[j].place});
+            }
+        }
+    }
+    // Curves that touch a line or another curve where an end of one of them is.
+    const auto endsAt = [&](EntityId id, const Vec2& at) {
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            if (points[i].object == id && where[i].distanceTo(at) <= same) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (std::size_t i = 0; i < curves.size(); ++i) {
+        const auto& curve = curves[i];
+        for (const auto& side : sides) {
+            const auto foot = side.from + side.way() * (curve.centre - side.from).dot(side.way());
+            if (std::abs(foot.distanceTo(curve.centre) - curve.radius) <= same
+                && geometry::LineSegment{side.from, side.to}.distanceToPoint(foot) <= same
+                && (endsAt(curve.place.object, foot) || std::holds_alternative<geometry::Circle>(std::ranges::find(entities, curve.place.object, &Entity::id)->geometry))) {
+                add(ConstraintKind::Tangent, {side.place, curve.place});
+            }
+        }
+        for (std::size_t j = i + 1; j < curves.size(); ++j) {
+            const auto& other = curves[j];
+            const double apart = curve.centre.distanceTo(other.centre);
+            const bool outside = std::abs(apart - curve.radius - other.radius) <= same;
+            if (apart <= same || (!outside && std::abs(apart - std::abs(curve.radius - other.radius)) > same)) {
+                continue;
+            }
+            const auto towards = (other.centre - curve.centre) * ((outside || curve.radius > other.radius ? curve.radius : -curve.radius) / apart);
+            const auto touch = curve.centre + towards;
+            if (endsAt(curve.place.object, touch) && endsAt(other.place.object, touch)) {
+                add(ConstraintKind::Tangent, {curve.place, other.place});
+            }
+        }
+    }
+    return out;
+}
+
+} // namespace microcad::core::model

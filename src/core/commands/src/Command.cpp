@@ -1,6 +1,8 @@
 #include <microcad/core/commands/Command.hpp>
 
+#include <microcad/core/commands/BlockCommands.hpp>
 #include <microcad/core/model/Associations.hpp>
+#include <microcad/core/model/BlockTies.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -642,15 +644,22 @@ void UndoStack::executeAndPush(std::unique_ptr<Command> command, model::Document
             history_.end()
         );
     }
+    const auto polylines = model::tiedPolylines(document);
     document.watchChanges();
     command->execute(document);
-    if (auto after = model::followers(document, document.takeChanges()); !after.empty()) {
-        auto follow = std::make_unique<FollowCommand>(document, std::move(after));
+    const auto changes = document.takeChanges();
+    const auto afterwards = [&](std::unique_ptr<Command> follow) {
         follow->execute(document);
         auto both = std::make_unique<CompositeCommand>(std::string{command->description()});
         both->add(std::move(command));
         both->add(std::move(follow));
         command = std::move(both);
+    };
+    if (auto after = model::followers(document, changes); !after.empty()) {
+        afterwards(std::make_unique<FollowCommand>(document, std::move(after)));
+    }
+    if (auto kept = model::keepTies(document, changes, polylines)) {
+        afterwards(changeBlock(document, std::move(kept->entities), std::move(kept->behavior), "BPARAMETER"));
     }
     history_.push_back(std::move(command));
     currentIndex_ = history_.size();

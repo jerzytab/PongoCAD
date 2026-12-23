@@ -1111,6 +1111,8 @@ void MainWindow::setupMenuBar() {
     addMenuItem(blokSub, tl("&Edit Content"), QStringLiteral("BEDIT"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Block Para&meter"), QStringLiteral("BPARAMETER"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Block &Action"), QStringLiteral("BACTION"), CadIconId::BlockEditor);
+    addMenuItem(blokSub, tl("&Constraint"), QStringLiteral("GEOMCONSTRAINT"), CadIconId::BlockEditor);
+    addMenuItem(blokSub, tl("&Dimension That Sets the Shape"), QStringLiteral("DIMCONSTRAINT"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Block Parame&ters..."), QStringLiteral("BLOCKPARAMETERS"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Table of Pr&operties..."), QStringLiteral("BLOOKUPTABLE"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Looks of the Bloc&k..."), QStringLiteral("BVSTATE"), CadIconId::BlockEditor);

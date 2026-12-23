@@ -392,3 +392,60 @@ TEST_CASE("The window of parameters keeps two values with one grip alike", "[ui]
     CHECK(dialog.behavior().parameters[1].bothWays);
     CHECK(dialog.behavior().partnerOf(0) == 1U);
 }
+
+TEST_CASE("Constraints added in the block editor shape each insert", "[ui][block][lengths][constraints]") {
+    Session s;
+    s.canvas->setSelection(std::vector{model::EntityId{1}});
+    s.run("EDYTORBLOKU");
+    s.canvas->setSelection(std::vector{model::EntityId{1}});
+    s.choose("tieAll");
+    s.canvas->setSelection(std::vector<model::EntityId>{});
+    s.choose("sizeAligned");
+    s.click({40, 0}); // the lower side
+    s.type({"120", "Szer"});
+    s.choose("sizeAligned");
+    s.click({0, 11});
+    s.canvas->finishActiveTool(); // as drawn
+    s.type({"Wys"});
+    CHECK_FALSE(s.canvas->grab().isNull()); // with the signs and the dimensions
+    s.press("saveBlockEdit");
+
+    const auto doc = s.saved();
+    const auto block = doc.findBlock("Okno");
+    REQUIRE(block->traits.behavior.parameters.size() == 2);
+    CHECK(block->traits.behavior.constraints.size() == 4);
+    CHECK(model::lengthOf(*block, 0) == Approx(120));
+    CHECK(s.widthOf(0) == Approx(120));
+
+    s.canvas->zoomExtents();
+    s.canvas->setSelection(std::vector{model::EntityId{1}});
+    s.run("ORTO");
+    s.click({120, 0});
+    s.click({60, 0});
+    CHECK(s.widthOf(0) == Approx(60).margin(1.0));
+    CHECK(s.widthOf(1) == Approx(120));
+}
+
+TEST_CASE("The window of parameters changes a measured value", "[ui][block][lengths][constraints]") {
+    model::BlockParameter width{"Szer", {0, 0}, {100, 0}};
+    width.measure = model::BlockMeasure{model::MeasureKind::Distance, {{model::EntityId{1}, 0, model::ConstraintSpot::Start}, {model::EntityId{1}, 0, model::ConstraintSpot::End}}};
+    model::BlockParameter slope{"Skos", {0, 0}, {100, 0}};
+    slope.kind = model::BlockParameterKind::Turn;
+    slope.measure = model::BlockMeasure{model::MeasureKind::Angle, {{model::EntityId{1}}, {model::EntityId{2}}}, 0.5};
+    BlockParametersDialog same{{{width, slope}}};
+    same.accept();
+    CHECK(same.values().empty());
+
+    BlockParametersDialog dialog{{{width, slope}}};
+    auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("blockParameters"));
+    CHECK(table->cellWidget(0, 7) == nullptr); // it does not grow both ways
+    table->item(1, 2)->setText(QStringLiteral("200"));
+    dialog.accept();
+    CHECK(dialog.result() != QDialog::Accepted);
+    table->item(1, 2)->setText(QStringLiteral("30"));
+    dialog.accept();
+    REQUIRE(dialog.result() == QDialog::Accepted);
+    REQUIRE(dialog.values().size() == 2);
+    CHECK(dialog.values()[0].x == Approx(100));
+    CHECK(dialog.values()[1].x == Approx(0.5235987756));
+}

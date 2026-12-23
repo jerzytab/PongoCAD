@@ -262,6 +262,8 @@ private:
     [[nodiscard]] static std::vector<GripHandle> gripsOf(const core::model::Entity& entity);
     /// The parameters of the block being edited, with the frames of their actions.
     void drawBlockParameters(QPainter& painter) const;
+    void drawBlockConstraints(QPainter& painter, const core::model::BlockBehavior& behavior) const;
+    void drawBlockMeasure(QPainter& painter, const core::model::BlockParameter& parameter) const;
     void changeGeometry(const core::model::Entity& entity, core::model::EntityGeometry geometry);
     /// The menu of a list of sizes; the chosen row changes the insert.
     void showBlockChoice(const GripHandle& grip, const QPoint& at);

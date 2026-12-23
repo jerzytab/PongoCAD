@@ -392,6 +392,7 @@ void CanvasWidget::drawBlockParameters(QPainter& painter) const {
         painter.setOpacity(off ? kFaded : 1.0);
         return !off || document_->othersShown();
     };
+    drawBlockConstraints(painter, *behavior);
     for (std::size_t i = 0; i < behavior->parameters.size(); ++i) {
         const auto& parameter = behavior->parameters[i];
         if (!isSeen(parameter.offIn)) {
@@ -412,6 +413,10 @@ void CanvasWidget::drawBlockParameters(QPainter& painter) const {
             }
         }
         (void)isSeen(parameter.offIn);
+        if (parameter.measure) {
+            drawBlockMeasure(painter, parameter);
+            continue;
+        }
         const auto name = QString::fromStdString(parameter.name);
         const QPointF from = worldToScreen(parameter.start);
         const QPointF to = worldToScreen(parameter.end);

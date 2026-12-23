@@ -1221,6 +1221,12 @@ std::string id(int number) {
     return std::to_string(number);
 }
 
+/// Blocks with constraints are written as plain ones: each insert keeps its
+/// shape, but AutoCAD cannot change it.
+bool isDynamic(const model::BlockDefinition& block) {
+    return !block.traits.behavior.empty() && !block.traits.behavior.ties();
+}
+
 class DynamicWriter {
 public:
     DynamicWriter(const model::Document& document, const std::vector<ChangedCopy>& copies) : document_{document}, copies_{copies} {}
@@ -1232,7 +1238,7 @@ private:
 
     [[nodiscard]] model::BlockPtr dynamicBlock(std::string_view name) const {
         auto block = document_.findBlock(name);
-        return block && !block->traits.behavior.empty() ? block : nullptr;
+        return block && isDynamic(*block) ? block : nullptr;
     }
     [[nodiscard]] const ChangedCopy* copyNamed(std::string_view name) const {
         const auto it = std::ranges::find(copies_, name, &ChangedCopy::name);
@@ -2033,10 +2039,15 @@ std::string DynamicWriter::write(const std::string& dxf) {
 } // namespace
 
 std::string withDynamicBlocks(const std::string& dxf, const model::Document& document, const std::vector<ChangedCopy>& copies) {
-    if (std::ranges::all_of(document.blocks(), [](const auto& block) { return block->traits.behavior.empty(); })) {
+    if (std::ranges::none_of(document.blocks(), [](const auto& block) { return isDynamic(*block); })) {
         return dxf;
     }
-    return DynamicWriter{document, copies}.write(dxf);
+    auto dynamic = copies;
+    std::erase_if(dynamic, [&](const ChangedCopy& copy) {
+        const auto block = document.findBlock(copy.of);
+        return !block || !isDynamic(*block);
+    });
+    return DynamicWriter{document, dynamic}.write(dxf);
 }
 
 } // namespace microcad::io::dxf

@@ -32,6 +32,7 @@ enum class BlockPair { None, Size, Polar };
 );
 [[nodiscard]] std::unique_ptr<Tool> makeBlockActionTool(core::model::BlockActionKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeBlockListGripTool();
+[[nodiscard]] std::unique_ptr<Tool> makeSelectedTiesTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeSheetViewTool();
 [[nodiscard]] std::unique_ptr<Tool> makeRegionTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeRevisionCloudTool();

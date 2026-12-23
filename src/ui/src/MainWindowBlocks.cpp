@@ -23,6 +23,7 @@
 #include <QPushButton>
 
 #include <algorithm>
+#include <type_traits>
 #include <utility>
 
 #include "Translated.hpp"
@@ -44,6 +45,10 @@ void MainWindow::registerBlockCommands() {
     });
     on("BPARAMETER", [this] { canvasWidget_->startDrawTool(tools::ToolKind::BlockLength); });
     on("BACTION", [this] { canvasWidget_->startDrawTool(tools::ToolKind::BlockStretch); });
+    on("GEOMCONSTRAINT", [this] { canvasWidget_->startDrawTool(tools::ToolKind::Constraint); });
+    on("DIMCONSTRAINT", [this] { canvasWidget_->startDrawTool(tools::ToolKind::DimensionalConstraint); });
+    on("AUTOCONSTRAIN", [this] { canvasWidget_->startDrawTool(tools::ToolKind::AutoConstrain); });
+    on("DELCONSTRAINT", [this] { canvasWidget_->startDrawTool(tools::ToolKind::RemoveConstraints); });
     on("BLOCKPARAMETERS", [this] { editBlockParameters(); });
     on("BLOOKUPTABLE", [this] { editBlockChoice(); });
     on("BVSTATE", [this] { editBlockLooks(); });
@@ -91,8 +96,16 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
         menu->setToolTipsVisible(true);
         button->setMenu(menu);
         row->addWidget(button);
-        return [this, menu](const QString& item, const QString& what, const char* its, tools::ToolKind kind) {
-            auto* action = menu->addAction(item, this, [this, kind] { canvasWidget_->startDrawTool(kind); });
+        return [this, menu](const QString& item, const QString& what, const char* its, auto kind) {
+            auto* action = menu->addAction(item, this, [this, kind] {
+                if constexpr (std::is_same_v<std::remove_const_t<decltype(kind)>, core::model::ConstraintKind>) {
+                    canvasWidget_->startTool(tools::makeConstraintTool(kind));
+                } else if constexpr (std::is_same_v<std::remove_const_t<decltype(kind)>, core::model::MeasureKind>) {
+                    canvasWidget_->startTool(tools::makeMeasureTool(kind));
+                } else {
+                    canvasWidget_->startDrawTool(kind);
+                }
+            });
             action->setObjectName(QLatin1String{its});
             action->setToolTip(what);
         };
@@ -110,6 +123,28 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     action(tl("Move"), tl("Moves whole objects when the length changes"), "addMove", tools::ToolKind::BlockMove);
     action(tl("Array"), tl("Adds copies when the length grows, e.g. balusters"), "addArray", tools::ToolKind::BlockArray);
     action(tl("Scaling"), tl("Whole objects grow with the length, e.g. the arc of a door"), "addScale", tools::ToolKind::BlockScale);
+    using Tie = core::model::ConstraintKind;
+    const auto tie = tools(tl("Add Constraint"), tl("What always holds between the objects, whatever their dimensions"), "addConstraint");
+    tie(tl("Automatic"), tl("Finds joined ends, level lines, right angles and tangents of the selected objects"), "tieAll", tools::ToolKind::AutoConstrain);
+    tie(tl("Coincident"), tl("A point lies on another point or on a line"), "tieCoincident", Tie::Coincident);
+    tie(tl("Horizontal"), tl("A line stays level"), "tieHorizontal", Tie::Horizontal);
+    tie(tl("Vertical"), tl("A line stays upright"), "tieVertical", Tie::Vertical);
+    tie(tl("Parallel"), tl("Two lines go the same way"), "tieParallel", Tie::Parallel);
+    tie(tl("Perpendicular"), tl("Two lines meet at a right angle"), "tiePerpendicular", Tie::Perpendicular);
+    tie(tl("Collinear"), tl("Two lines lie on one straight line"), "tieCollinear", Tie::Collinear);
+    tie(tl("Tangent"), tl("A line or a curve touches a curve"), "tieTangent", Tie::Tangent);
+    tie(tl("Concentric"), tl("Circles and arcs have one centre"), "tieConcentric", Tie::Concentric);
+    tie(tl("Equal"), tl("Lines of one length, or circles of one radius"), "tieEqual", Tie::Equal);
+    tie(tl("Fixed Point"), tl("A point that never moves; the rest goes away from it"), "tieFixed", Tie::Fixed);
+    tie(tl("Remove from Selected"), tl("Removes the constraints and dimensions of the selected objects"), "untie", tools::ToolKind::RemoveConstraints);
+    using Measure = core::model::MeasureKind;
+    const auto size = tools(tl("Add Dimension"), tl("A value of each insert that the objects fit themselves to"), "addDimension");
+    size(tl("Aligned"), tl("The length of a line, or a distance of two points or of a point from a line"), "sizeAligned", Measure::Distance);
+    size(tl("Horizontal"), tl("A distance measured level"), "sizeHorizontal", Measure::Horizontal);
+    size(tl("Vertical"), tl("A distance measured upright"), "sizeVertical", Measure::Vertical);
+    size(tl("Angle"), tl("Between two lines"), "sizeAngle", Measure::Angle);
+    size(tl("Radius"), tl("Of a circle or an arc"), "sizeRadius", Measure::Radius);
+    size(tl("Diameter"), tl("Of a circle or an arc"), "sizeDiameter", Measure::Diameter);
     command(tl("Parameters..."), tl("Names, limits, steps and sizes of the parameters"), "BLOCKPARAMETERS");
     command(tl("Table of Properties..."), tl("Ready sets of values to choose from, e.g. 90 × 200, with descriptions"), "BLOOKUPTABLE");
     addBlockLookControls(*row);
@@ -333,8 +368,15 @@ void MainWindow::editBlockParameters() {
     }
     canvasWidget_->cancelActiveTool();
     BlockParametersDialog dialog{*behavior, this};
-    if (dialog.exec() == QDialog::Accepted) {
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    if (dialog.values().empty()) {
         setBlockBehavior(dialog.behavior(), "BLOCKPARAMETERS");
+    } else if (auto change = core::commands::tieBlock(document_, dialog.behavior(), dialog.values(), {}, "BLOCKPARAMETERS")) {
+        undoStack_.executeAndPush(std::move(*change), document_);
+    } else {
+        appendHistory(QStringLiteral("BLOCKPARAMETERS ") + tl(change.error().c_str()));
     }
 }
 

@@ -250,6 +250,13 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeBlockActionTool(core::model::BlockActionKind::Array);
         case ToolKind::BlockScale:
             return detail::makeBlockActionTool(core::model::BlockActionKind::Scale);
+        case ToolKind::Constraint:
+            return makeConstraintTool(std::nullopt);
+        case ToolKind::DimensionalConstraint:
+            return makeMeasureTool(std::nullopt);
+        case ToolKind::AutoConstrain:
+        case ToolKind::RemoveConstraints:
+            return detail::makeSelectedTiesTool(kind);
         case ToolKind::BlockListGrip:
             return detail::makeBlockListGripTool();
         case ToolKind::SheetView:
