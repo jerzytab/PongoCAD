@@ -21,6 +21,8 @@
 
 #include <utility>
 
+#include "Translated.hpp"
+
 namespace microcad::ui {
 
 void MainWindow::registerBlockCommands() {
@@ -31,14 +33,14 @@ void MainWindow::registerBlockCommands() {
     on("EDYTORBLOKU", [this] { editSelectedBlock(); });
     on("ZAPISZBLOK", [this] {
         if (!blockEdit_) {
-            appendHistory(QStringLiteral("ZAPISZBLOK Żaden blok nie jest teraz edytowany."));
+            appendHistory(tl("ZAPISZBLOK Żaden blok nie jest teraz edytowany."));
         } else if (applyBlockEdit()) {
-            appendHistory(QStringLiteral("ZAPISZBLOK Zapisano blok „%1” w rysunku.").arg(QString::fromStdString(blockEdit_->name)));
+            appendHistory(tl("ZAPISZBLOK Zapisano blok „%1” w rysunku.").arg(QString::fromStdString(blockEdit_->name)));
         }
     });
     on("ZAMKNIJBLOK", [this] {
         if (!blockEdit_) {
-            appendHistory(QStringLiteral("ZAMKNIJBLOK Żaden blok nie jest teraz edytowany."));
+            appendHistory(tl("ZAMKNIJBLOK Żaden blok nie jest teraz edytowany."));
         } else {
             (void)closeBlockEditor();
         }
@@ -80,7 +82,7 @@ void MainWindow::openBlockManager() {
         return;
     }
     if (blockEdit_) {
-        appendHistory(QStringLiteral("BLOKI Najpierw zamknij edytor bloku."));
+        appendHistory(tl("BLOKI Najpierw zamknij edytor bloku."));
         return;
     }
     canvasWidget_->cancelActiveTool();
@@ -195,7 +197,7 @@ void MainWindow::blockPickEnded(tools::ToolKind kind) {
         form.pickObjects = form.pickObjects && !accepted;
     }
     if (accepted && !picked) {
-        appendHistory(QStringLiteral("BLOK Przerwano, blok nie powstał."));
+        appendHistory(tl("BLOK Przerwano, blok nie powstał."));
         return;
     }
     // Not from within the click that ended the tool.
@@ -215,19 +217,19 @@ void MainWindow::makeBlock(BlockForm form) {
     }
     auto change = core::commands::makeBlockCommand(document_, form.request);
     if (!change) {
-        appendHistory(QStringLiteral("BLOK %1").arg(QString::fromStdString(change.error())));
+        appendHistory(tl("BLOK %1").arg(QString::fromStdString(change.error())));
         return;
     }
     undoStack_.executeAndPush(std::move(*change), document_);
     canvasWidget_->toolSettings().insertBlock = form.request.name;
     canvasWidget_->clearSelection();
     const auto block = document_.findBlock(form.request.name);
-    appendHistory(QStringLiteral("BLOK Utworzono blok „%1” (obiektów: %2). WSTAW wstawia go ponownie.%3")
+    appendHistory(tl("BLOK Utworzono blok „%1” (obiektów: %2). WSTAW wstawia go ponownie.%3")
                       .arg(QString::fromStdString(form.request.name))
                       .arg(block->entities.size())
                       .arg(core::model::attributesOf(*block).empty()
                                ? QString{}
-                               : QStringLiteral(" Wartości atrybutów zmienisz w panelu Właściwości.")));
+                               : tl(" Wartości atrybutów zmienisz w panelu Właściwości.")));
     if (form.openEditor) {
         editBlock(form.request.name);
     }
@@ -235,7 +237,7 @@ void MainWindow::makeBlock(BlockForm form) {
 
 void MainWindow::editBlock(std::string name) {
     if (blockEdit_) {
-        appendHistory(QStringLiteral("EDYTORBLOKU Najpierw zamknij edycję bloku „%1”.").arg(QString::fromStdString(blockEdit_->name)));
+        appendHistory(tl("EDYTORBLOKU Najpierw zamknij edycję bloku „%1”.").arg(QString::fromStdString(blockEdit_->name)));
         return;
     }
     const auto block = document_.findBlock(name);
@@ -243,7 +245,7 @@ void MainWindow::editBlock(std::string name) {
         return;
     }
     if (core::model::isReference(*block)) {
-        appendHistory(QStringLiteral("EDYTORBLOKU „%1” to podkład z pliku. Otwórz ten plik w oknie ODNOŚNIKI (XR).").arg(QString::fromStdString(name)));
+        appendHistory(tl("EDYTORBLOKU „%1” to podkład z pliku. Otwórz ten plik w oknie ODNOŚNIKI (XR).").arg(QString::fromStdString(name)));
         return;
     }
     canvasWidget_->leaveSheetView();
@@ -262,7 +264,7 @@ void MainWindow::editBlock(std::string name) {
     layerHistory_.clear(); // that of the drawing
     switchToDrawingTab(activeDocTabIndex_);
     onDocumentChanged();
-    appendHistory(QStringLiteral("EDYTORBLOKU Zmień zawartość, potem ZAPISZBLOK (BS) i ZAMKNIJBLOK (BC)."));
+    appendHistory(tl("EDYTORBLOKU Zmień zawartość, potem ZAPISZBLOK (BS) i ZAMKNIJBLOK (BC)."));
 }
 
 bool MainWindow::isBlockEditModified() const noexcept {
@@ -301,7 +303,7 @@ void MainWindow::leaveBlockEditor() {
     canvasWidget_->setViewport(viewport);
     layerHistory_.clear();
     onDocumentChanged();
-    appendHistory(QStringLiteral("Zamknięto edytor bloku „%1”.").arg(name));
+    appendHistory(tl("Zamknięto edytor bloku „%1”.").arg(name));
 }
 
 bool MainWindow::closeBlockEditor() {

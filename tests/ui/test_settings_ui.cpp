@@ -1,6 +1,7 @@
 // OPCJE: the tab with the settings, what it changes and what is remembered.
 
 #include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/CommandLineDock.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/SettingsPage.hpp>
 
@@ -9,6 +10,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRadioButton>
@@ -103,7 +105,7 @@ TEST_CASE("Settings work at once and are remembered", "[ui][settings]") {
     CHECK(next.canvas->isOrthoEnabled());
     CHECK(next.canvas->snapSettings().quadrant);
     CHECK(next.canvas->colors().background == QColor{Qt::white});
-    CHECK(ui::ProgramSettings::load() == ui::ProgramSettings{15, true, {}});
+    CHECK(ui::ProgramSettings::load() == ui::ProgramSettings{.autosaveMinutes = 15, .saveAsDxf = true});
 
     next.run("OPCJE");
     CHECK(next.find<QSlider>("pickBox")->value() == 20);
@@ -145,6 +147,41 @@ TEST_CASE("Status bar, keys, commands and settings agree", "[ui][settings]") {
     desk.tabs->setCurrentIndex(1);
     press(Qt::Key_F8); // the button on the status bar knew
     CHECK(desk.canvas->isOrthoEnabled());
+}
+
+TEST_CASE("The language is chosen in the settings and used by the console", "[ui][settings][language]") {
+    using core::text::Language;
+    {
+        Desk desk;
+        desk.run("OPCJE");
+        auto* restart = desk.find<QLabel>("languageRestart");
+        CHECK(restart->isHidden());
+        desk.find<QComboBox>("language")->setCurrentIndex(1);
+        CHECK_FALSE(restart->isHidden());
+        CHECK(core::text::language() == Language::Polish); // until the next start
+    }
+    CHECK(ui::ProgramSettings::load().language == Language::English);
+    core::text::setLanguage(Language::English);
+    {
+        Desk desk;
+        desk.run("NEW");
+        auto* dock = desk.window.findChild<ui::CommandLineDock*>();
+        REQUIRE(dock != nullptr);
+        for (const char* line : {"LINE", "0,0", "10,0", "10,10", "C"}) {
+            emit dock->commandSubmitted(QString::fromLatin1(line));
+        }
+        CHECK(dock->history().contains(QStringLiteral("Command: LINE")));
+        CHECK(dock->history().contains(QStringLiteral("Specify the next point or [Close/Undo]: ")));
+        INFO(dock->history().toStdString());
+        CHECK_FALSE(dock->history().contains(QStringLiteral("Określ")));
+        desk.canvas->setTypedInput(QStringLiteral("TRI"));
+        CHECK(desk.canvas->suggestedCommands().value(0) == QStringLiteral("TRIM"));
+        desk.canvas->setTypedInput(QStringLiteral("_TRI"));
+        CHECK(desk.canvas->suggestedCommands().value(0) == QStringLiteral("_TRIM"));
+        desk.run("_TRIM");
+        CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::Trim);
+    }
+    core::text::setLanguage(Language::Polish);
 }
 
 TEST_CASE("Stored sizes out of range are not used", "[ui][settings]") {

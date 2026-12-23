@@ -12,6 +12,7 @@
 #include <microcad/core/commands/Signs.hpp>
 
 #include "MainWindowShared.hpp"
+#include "Translated.hpp"
 
 #include <QDir>
 #include <QFileDialog>
@@ -67,7 +68,7 @@ void MainWindow::loadLibrary() {
         return;
     }
     for (const auto& trouble : library_->load()) {
-        appendHistory(QStringLiteral("BIBLIOTEKA %1").arg(QString::fromStdString(trouble)));
+        appendHistory(tl("BIBLIOTEKA %1").arg(QString::fromStdString(trouble)));
     }
     refreshLibrary();
 }
@@ -143,7 +144,7 @@ void MainWindow::showAdded(QStringList added, const std::string& last) {
     refreshLibrary();
     libraryPanel_->choosePackage(last);
     for (const QString& line : added) {
-        appendHistory(QStringLiteral("BIBLIOTEKA %1").arg(line));
+        appendHistory(tl("BIBLIOTEKA %1").arg(line));
     }
     if (activeDocTabIndex_ >= 0) {
         showLibrary();
@@ -174,7 +175,7 @@ void MainWindow::openMarketplace() {
             const auto package = library_->find(id);
             auto removed = library_->remove(id);
             if (removed) {
-                appendHistory(QStringLiteral("MARKETPLACE Odinstalowano paczkę „%1”.").arg(QString::fromStdString(package->name)));
+                appendHistory(tl("MARKETPLACE Odinstalowano paczkę „%1”.").arg(QString::fromStdString(package->name)));
             }
             refreshLibrary();
             return removed;
@@ -217,7 +218,7 @@ void MainWindow::insertSymbol(const package::Package& from, core::model::EntityI
 
 void MainWindow::makePackage() {
     if (blockEdit_) {
-        appendHistory(QStringLiteral("PACZKA Najpierw zamknij edytor bloku."));
+        appendHistory(tl("PACZKA Najpierw zamknij edytor bloku."));
         return;
     }
     canvasWidget_->cancelActiveTool();
@@ -243,7 +244,7 @@ void MainWindow::makePackage() {
         QMessageBox::warning(this, QStringLiteral("Paczka"), QString::fromStdString(saved.error().message));
         return;
     }
-    appendHistory(QStringLiteral("PACZKA Zapisano: %1").arg(QDir::toNativeSeparators(path)));
+    appendHistory(tl("PACZKA Zapisano: %1").arg(QDir::toNativeSeparators(path)));
     if (dialog.installs()) {
         addPackages({path});
     }

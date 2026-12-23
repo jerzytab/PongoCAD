@@ -198,7 +198,7 @@ public:
         rotate(host, points_.front(), geo::Angle::fromDegrees(value));
         const auto& units = host.document().units();
         const double turned = core::model::turnSign(units) * geo::Angle::fromDegrees(value).radians();
-        host.prompt(std::format("OBRÓĆ Obrócono o {}.", core::model::formatSpan(units, turned)));
+        host.prompt(msg("OBRÓĆ Obrócono o {}.", core::model::formatSpan(units, turned)));
         markFinished();
         return true;
     }
@@ -251,7 +251,7 @@ public:
             return false;
         }
         scale(host, points_.front(), value);
-        host.prompt(std::format("SKALA Przeskalowano ze współczynnikiem {}.", fixed(value, 3)));
+        host.prompt(msg("SKALA Przeskalowano ze współczynnikiem {}.", fixed(value, 3)));
         markFinished();
         return true;
     }
@@ -349,12 +349,12 @@ public:
         const auto selection = host.selection();
         if (selection.size() == 1) {
             target_ = selection.front();
-            host.prompt(std::format(
+            host.prompt(msg(
                 "ODSUNIĘCIE (d = {}) Określ punkt po stronie odsunięcia lub wpisz nową odległość:",
                 shownLength(host.document(), distance_)
             ));
         } else {
-            host.prompt(std::format(
+            host.prompt(msg(
                 "ODSUNIĘCIE (d = {}) Wybierz obiekt do odsunięcia lub wpisz odległość:", shownLength(host.document(), distance_)
             ));
         }
@@ -364,7 +364,7 @@ public:
         if (!target_) {
             target_ = host.pickEntity(point);
             if (target_) {
-                host.prompt(std::format(
+                host.prompt(msg(
                     "ODSUNIĘCIE (d = {}) Określ punkt po stronie odsunięcia lub wpisz odległość:",
                     shownLength(host.document(), distance_)
                 ));
@@ -383,7 +383,7 @@ public:
             }
         }
         target_.reset();
-        host.prompt(std::format(
+        host.prompt(msg(
             "ODSUNIĘCIE (d = {}) Wybierz kolejny obiekt do odsunięcia [lub Enter/Esc]:", shownLength(host.document(), distance_)
         ));
     }
@@ -397,7 +397,7 @@ public:
         if (target_) {
             onPoint(host, cursor);
         } else {
-            host.prompt(std::format(
+            host.prompt(msg(
                 "ODSUNIĘCIE Ustawiono d = {}. Wybierz obiekt do odsunięcia:", shownLength(host.document(), distance_)
             ));
         }
@@ -469,7 +469,7 @@ public:
         const auto count = ids.size();
         host.execute(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(ids), "WYMAŻ"));
         host.clearSelection();
-        host.prompt(std::format("WYMAŻ Usunięto obiektów: {}", count));
+        host.prompt(msg("WYMAŻ Usunięto obiektów: {}", count));
         markFinished();
     }
 

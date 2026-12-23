@@ -110,7 +110,7 @@ private:
         points_.clear();
         auto objects = core::commands::openingAt(*source_->drawing, opening, source_->scale, host.document());
         if (!objects) {
-            host.prompt(std::format("ZNAK {}", objects.error()));
+            host.prompt(msg("ZNAK {}", Message::ofProgram(objects.error())));
             ask(host);
             return;
         }
@@ -138,7 +138,7 @@ private:
 
     void ask(ToolHost& host) const {
         host.prompt(
-            points_.empty()       ? std::format("ZNAK \"{}\": wskaż na ogrodzeniu pierwszy słupek <koniec>:", sign_->name)
+            points_.empty()       ? msg("ZNAK \"{}\": wskaż na ogrodzeniu pierwszy słupek <koniec>:", sign_->name)
             : points_.size() == 1 ? "ZNAK Wskaż drugi słupek lub podaj szerokość:"
                                   : "ZNAK Wskaż stronę, na którą się otwiera:"
         );

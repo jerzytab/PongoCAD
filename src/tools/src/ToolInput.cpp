@@ -95,7 +95,8 @@ bool applyTypedInput(Tool& tool, ToolHost& host, std::string_view text, const co
         return tool.onNumber(host, number->value, cursorTarget);
     }
     if (const auto* keyword = std::get_if<KeywordInput>(&parsed)) {
-        return tool.onKeyword(host, keyword->keyword);
+        const auto known = host.settings().choices.keyword(keyword->keyword);
+        return !known.empty() && tool.onKeyword(host, known);
     }
     return false;
 }

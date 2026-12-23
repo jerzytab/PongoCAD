@@ -71,6 +71,7 @@
 #include <utility>
 
 #include "LineStyleWidgets.hpp"
+#include "Translated.hpp"
 #include "MainWindowShared.hpp"
 
 namespace microcad::ui {
@@ -229,7 +230,7 @@ void MainWindow::onDocumentChanged() {
 void MainWindow::restorePreviousLayers() {
     auto before = layerHistory_.takePrevious(document_);
     if (!before) {
-        appendHistory(QStringLiteral("WARSTWAPOPRZ Nie ma wcześniejszego stanu warstw."));
+        appendHistory(tl("WARSTWAPOPRZ Nie ma wcześniejszego stanu warstw."));
         return;
     }
     undoStack_.executeAndPush(
@@ -238,7 +239,7 @@ void MainWindow::restorePreviousLayers() {
         ),
         document_
     );
-    appendHistory(QStringLiteral("WARSTWAPOPRZ Przywrócono poprzedni stan warstw."));
+    appendHistory(tl("WARSTWAPOPRZ Przywrócono poprzedni stan warstw."));
 }
 
 void MainWindow::refreshLayerControls() {
@@ -290,7 +291,7 @@ void MainWindow::applyLayerListChanges() {
     undoStack_.executeAndPush(std::move(change), document_);
     const auto active = document_.activeLayerId();
     if (const auto* layer = document_.findLayer(active); layer != nullptr && !layer->visible) {
-        appendHistory(QStringLiteral("Bieżąca warstwa „%1” jest wyłączona: nowych obiektów nie będzie widać.")
+        appendHistory(tl("Bieżąca warstwa „%1” jest wyłączona: nowych obiektów nie będzie widać.")
                           .arg(QString::fromStdString(layer->name)));
     }
 }
@@ -337,12 +338,12 @@ void MainWindow::applyCurrentLayer(core::model::LayerId layerId) {
     const bool frozen = isFrozen(layerCombo_ != nullptr ? layerCombo_->layers() : document_.layers());
     if (frozen) {
         const auto* layer = document_.findLayer(layerId);
-        appendHistory(QStringLiteral("Warstwa „%1” jest zamrożona, więc nie może być bieżąca.")
+        appendHistory(tl("Warstwa „%1” jest zamrożona, więc nie może być bieżąca.")
                           .arg(QString::fromStdString(layer != nullptr ? layer->name : std::string{})));
     }
     const bool foreign = core::model::isReferenceLayer(document_, layerId);
     if (foreign) {
-        appendHistory(QStringLiteral("Ta warstwa należy do podkładu, więc nie może być bieżąca."));
+        appendHistory(tl("Ta warstwa należy do podkładu, więc nie może być bieżąca."));
     }
     const bool usable = !frozen && !foreign;
     addLayerListChanges(*change);
@@ -466,7 +467,7 @@ void MainWindow::showListing(const QString& text) {
 
 void MainWindow::openUnitsDialog(const std::optional<core::model::DrawingUnits>& draft) {
     if (blockEdit_) {
-        appendHistory(QStringLiteral("JEDN Najpierw zamknij edycję bloku: jednostki ma cały rysunek."));
+        appendHistory(tl("JEDN Najpierw zamknij edycję bloku: jednostki ma cały rysunek."));
         return;
     }
     UnitsDialog dialog{draft.value_or(document_.units()), this};
@@ -727,7 +728,7 @@ void MainWindow::editSelectedText() {
             return;
         }
     }
-    appendHistory(QStringLiteral("TEKSTEDYCJA Zaznacz tekst albo kliknij go dwukrotnie."));
+    appendHistory(tl("TEKSTEDYCJA Zaznacz tekst albo kliknij go dwukrotnie."));
 }
 
 void MainWindow::editSelectedTable() {
@@ -740,7 +741,7 @@ void MainWindow::editSelectedTable() {
             }
         }
     }
-    appendHistory(QStringLiteral("TABEDYCJA Zaznacz tabelę albo kliknij ją dwukrotnie."));
+    appendHistory(tl("TABEDYCJA Zaznacz tabelę albo kliknij ją dwukrotnie."));
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
@@ -913,7 +914,7 @@ void MainWindow::setupCentralWorkspace() {
         [this](const QString& cmd) {
             if (commandDock_ && !cmd.isEmpty()) {
                 commandDock_->clearPrompt();
-                commandDock_->appendHistory(QStringLiteral("Polecenie: %1").arg(cmd));
+                commandDock_->appendHistory(tl("Polecenie: %1").arg(cmd));
             }
             onCommandSubmitted(cmd);
         }
@@ -989,7 +990,7 @@ void MainWindow::setupCommandDock() {
         if (canvasWidget_ == nullptr || !canvasWidget_->submitToolInput(text)) {
             if (!text.isEmpty()) {
                 commandDock_->clearPrompt();
-                commandDock_->appendHistory(QStringLiteral("Polecenie: %1").arg(text));
+                commandDock_->appendHistory(tl("Polecenie: %1").arg(text));
             }
             onCommandSubmitted(text);
         }
@@ -1087,7 +1088,7 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
                 return; // no drawing, and no console to say so
             }
             if (commandDock_) {
-                commandDock_->setCommand(QString::fromUtf8(info->name.data(), static_cast<qsizetype>(info->name.size())));
+                commandDock_->setCommand(shownCommand(*info));
             }
             handler->second();
             return;
@@ -1097,10 +1098,10 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
         return;
     }
     if (info == nullptr) {
-        appendHistory(QStringLiteral("Nieznane polecenie „%1”. Wpisz nazwę polecenia, np. LINIA lub L.").arg(upper));
+        appendHistory(tl("Nieznane polecenie „%1”. Wpisz nazwę polecenia, np. LINIA lub L.").arg(upper));
     } else {
-        appendHistory(QStringLiteral("%1: tego polecenia nie ma jeszcze w MicroCAD (wkrótce).")
-                          .arg(QString::fromUtf8(info->name.data(), static_cast<qsizetype>(info->name.size()))));
+        appendHistory(tl("%1: tego polecenia nie ma jeszcze w MicroCAD (wkrótce).")
+                          .arg(shownCommand(*info)));
     }
 }
 
@@ -1205,14 +1206,14 @@ void MainWindow::registerCommandHandlers() {
     on("SKRYPT", [this] {
         loadScripts(QFileDialog::getOpenFileNames(this, QStringLiteral("Wczytaj skrypt"), {}, QStringLiteral("Skrypty Pythona (*.py)")));
     });
-    on("LINIA", tool(ActiveDrawTool::Line, QStringLiteral("LINIA Określ pierwszy punkt:")));
-    on("OKRĄG", tool(ActiveDrawTool::Circle, QStringLiteral("OKRĄG Określ środek okręgu:")));
-    on("PLINIA", tool(ActiveDrawTool::Polyline, QStringLiteral("PLINIA Określ punkt początkowy:")));
+    on("LINIA", tool(ActiveDrawTool::Line, tl("LINIA Określ pierwszy punkt:")));
+    on("OKRĄG", tool(ActiveDrawTool::Circle, tl("OKRĄG Określ środek okręgu:")));
+    on("PLINIA", tool(ActiveDrawTool::Polyline, tl("PLINIA Określ punkt początkowy:")));
     on("PROSTA", tool(ActiveDrawTool::ConstructionLine));
     on("PÓŁPROSTA", tool(ActiveDrawTool::Ray));
-    on("WIELOBOK", tool(ActiveDrawTool::Polygon, QStringLiteral("WIELOBOK Określ środek wieloboku:")));
-    on("PROSTOKĄT", tool(ActiveDrawTool::Rectangle, QStringLiteral("PROSTOKĄT Określ pierwszy narożnik:")));
-    on("ŁUK", tool(ActiveDrawTool::Arc, QStringLiteral("ŁUK Określ punkt początkowy łuku:")));
+    on("WIELOBOK", tool(ActiveDrawTool::Polygon, tl("WIELOBOK Określ środek wieloboku:")));
+    on("PROSTOKĄT", tool(ActiveDrawTool::Rectangle, tl("PROSTOKĄT Określ pierwszy narożnik:")));
+    on("ŁUK", tool(ActiveDrawTool::Arc, tl("ŁUK Określ punkt początkowy łuku:")));
     on("PUNKT", tool(ActiveDrawTool::Point));
     on("PUNKTYWIELE", tool(ActiveDrawTool::PointMultiple));
     on("ELIPSA", tool(ActiveDrawTool::Ellipse));
@@ -1305,7 +1306,7 @@ void MainWindow::registerCommandHandlers() {
     on("WKLEJBLOK", paste(CanvasWidget::PasteMode::AsBlock));
     on("WKLEJORYG", paste(CanvasWidget::PasteMode::InPlace));
 
-    on("PAN", [this] { appendHistory(QStringLiteral("PAN Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok.")); });
+    on("PAN", [this] { appendHistory(tl("PAN Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok.")); });
     on("WARSTWA", [this] { openLayerManager(); });
     on("WARSTWAPOPRZ", [this] { restorePreviousLayers(); });
     on("WARSTWABIEŻ", tool(ActiveDrawTool::LayerMakeCurrent));
@@ -1328,8 +1329,8 @@ void MainWindow::registerCommandHandlers() {
     on("PRZYGASZANIE", [this] {
         canvasWidget_->setLockedFaded(!canvasWidget_->isLockedFaded());
         appendHistory(
-            canvasWidget_->isLockedFaded() ? QStringLiteral("PRZYGASZANIE Obiekty na zablokowanych warstwach: PRZYGASZONE")
-                                           : QStringLiteral("PRZYGASZANIE Obiekty na zablokowanych warstwach: ZWYKŁE")
+            canvasWidget_->isLockedFaded() ? tl("PRZYGASZANIE Obiekty na zablokowanych warstwach: PRZYGASZONE")
+                                           : tl("PRZYGASZANIE Obiekty na zablokowanych warstwach: ZWYKŁE")
         );
     });
     on("WŁAŚCIWOŚCI", [this] { togglePropertiesPanel(); });
@@ -1343,8 +1344,8 @@ void MainWindow::registerCommandHandlers() {
     on("SZERLINII", [this] {
         if (lineweightButton_) {
             lineweightButton_->toggle();
-            appendHistory(lineweightButton_->isChecked() ? QStringLiteral("SZERLINII Szerokości linii: WIDOCZNE")
-                                                         : QStringLiteral("SZERLINII Szerokości linii: UKRYTE"));
+            appendHistory(lineweightButton_->isChecked() ? tl("SZERLINII Szerokości linii: WIDOCZNE")
+                                                         : tl("SZERLINII Szerokości linii: UKRYTE"));
         }
     });
     on("SZYBKIWYBÓR", [this] { openQuickSelect(); });
@@ -1352,21 +1353,21 @@ void MainWindow::registerCommandHandlers() {
     on("COFNIJ", [this] {
         canvasWidget_->leaveSheetView();
         if (!undoStack_.canUndo()) {
-            appendHistory(QStringLiteral("Brak operacji do cofnięcia."));
+            appendHistory(tl("Brak operacji do cofnięcia."));
             return;
         }
         const QString desc = QString::fromUtf8(undoStack_.undoDescription());
         undoStack_.undo(document_);
-        appendHistory(QStringLiteral("Cofnięto: %1").arg(desc.isEmpty() ? QStringLiteral("operację") : desc));
+        appendHistory(tl("Cofnięto: %1").arg(desc.isEmpty() ? tl("operację") : tl(desc)));
     });
     on("PONÓW", [this] {
         if (!undoStack_.canRedo()) {
-            appendHistory(QStringLiteral("Brak operacji do ponowienia."));
+            appendHistory(tl("Brak operacji do ponowienia."));
             return;
         }
         const QString desc = QString::fromUtf8(undoStack_.redoDescription());
         undoStack_.redo(document_);
-        appendHistory(QStringLiteral("Ponowiono: %1").arg(desc.isEmpty() ? QStringLiteral("operację") : desc));
+        appendHistory(tl("Ponowiono: %1").arg(desc.isEmpty() ? tl("operację") : tl(desc)));
     });
     on("WYMAŻ", [this] {
         if (canvasWidget_) {
@@ -1387,13 +1388,13 @@ void MainWindow::registerCommandHandlers() {
         if (canvasWidget_) {
             const bool next = !canvasWidget_->isGridVisible();
             canvasWidget_->setGridVisible(next);
-            appendHistory(next ? QStringLiteral("Siatka: WŁĄCZONA") : QStringLiteral("Siatka: WYŁĄCZONA"));
+            appendHistory(next ? tl("Siatka: WŁĄCZONA") : tl("Siatka: WYŁĄCZONA"));
         }
     });
     on("ZOOM", [this] {
         if (canvasWidget_) {
             canvasWidget_->zoomExtents();
-            appendHistory(QStringLiteral("Zoom Zakres wykonany."));
+            appendHistory(tl("Zoom Zakres wykonany."));
         }
     });
 }
@@ -1415,7 +1416,7 @@ void MainWindow::setupPropertiesPanel() {
         auto command = tools::makePropertyChange(document_, canvasWidget_->selectedEntityIds(), key, value);
         if (!command) {
             // Invalid value (e.g. negative radius): show the real values again.
-            appendHistory(QStringLiteral("WŁAŚCIWOŚCI Nieprawidłowa wartość — nic nie zmieniono."));
+            appendHistory(tl("WŁAŚCIWOŚCI Nieprawidłowa wartość — nic nie zmieniono."));
             refreshPropertiesPanel();
             return;
         }
@@ -1479,7 +1480,7 @@ void MainWindow::refreshPropertiesPanel() {
 
 void MainWindow::openLayerStates() {
     if (blockEdit_) {
-        appendHistory(QStringLiteral("STANWARSTW Najpierw zamknij edycję bloku: stany warstw ma cały rysunek."));
+        appendHistory(tl("STANWARSTW Najpierw zamknij edycję bloku: stany warstw ma cały rysunek."));
         return;
     }
     LayerStateDialog dialog{document_, this};
@@ -1496,7 +1497,7 @@ void MainWindow::openLayerStates() {
                 document_.layers(), active, std::move(table.layers), table.active, "STANWARSTW"
             ));
         }
-        appendHistory(QStringLiteral("STANWARSTW Przywrócono stan „%1”.").arg(QString::fromStdString(state->name)));
+        appendHistory(tl("STANWARSTW Przywrócono stan „%1”.").arg(QString::fromStdString(state->name)));
     }
     if (!change->empty()) {
         undoStack_.executeAndPush(std::move(change), document_);
@@ -1547,7 +1548,7 @@ void MainWindow::openQuickSelect() {
     }
     const auto found = tools::quickSelect(document_, dialog.query(), before);
     canvasWidget_->setSelection(found);
-    appendHistory(QStringLiteral("SZYBKIWYBÓR Wybrano obiektów: %1").arg(found.size()));
+    appendHistory(tl("SZYBKIWYBÓR Wybrano obiektów: %1").arg(found.size()));
 }
 
 } // namespace microcad::ui

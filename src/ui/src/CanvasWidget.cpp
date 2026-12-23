@@ -1,7 +1,10 @@
 #include "Clipboard.hpp"
+#include "Translated.hpp"
 
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
+
+#include <microcad/core/text/Language.hpp>
 #include <microcad/ui/ImageStore.hpp>
 #include <microcad/ui/TextEditor.hpp>
 #include <microcad/ui/Theme.hpp>
@@ -396,14 +399,14 @@ bool CanvasWidget::enterSheetView(core::model::EntityId id) {
     }
     const auto* layer = document_->findLayer(entity->layerId);
     if (layer != nullptr && layer->locked) {
-        emit consoleMessageRequested(QStringLiteral("Rzutnia leży na zablokowanej warstwie."));
+        emit consoleMessageRequested(tl("Rzutnia leży na zablokowanej warstwie."));
         return false;
     }
     leaveSheetView();
     activeView_ = *entity;
     ++activeViewRevision_;
     setSelection(std::span{&id, 1});
-    emit consoleMessageRequested(QStringLiteral(
+    emit consoleMessageRequested(tl(
         "Rzutnia: kółko zmienia skalę, środkowy przycisk przesuwa widok. Esc lub kliknięcie poza rzutnią kończy."
     ));
     update();
@@ -449,7 +452,7 @@ void CanvasWidget::leaveSheetView() {
         }
     }
     emit selectionChanged(); // the current sheet view may be another
-    emit consoleMessageRequested(QStringLiteral("Polecenie:"));
+    emit consoleMessageRequested(tl("Polecenie:"));
     update();
 }
 
@@ -511,7 +514,7 @@ void CanvasWidget::selectAll() {
         selection_.add(entity.id);
     }
     emit consoleMessageRequested(
-        QStringLiteral("Zaznaczono wszystkie obiekty (%1).").arg(selection_.size())
+        tl("Zaznaczono wszystkie obiekty (%1).").arg(selection_.size())
     );
     update();
 }
@@ -527,7 +530,7 @@ void CanvasWidget::explodeSelection() {
     }
     if (selection_.empty()) {
         emit consoleMessageRequested(
-            QStringLiteral("ROZBIJ Najpierw zaznacz bloki, polilinie, regiony, wymiary lub kreskowania do rozbicia.")
+            tl("ROZBIJ Najpierw zaznacz bloki, polilinie, regiony, wymiary lub kreskowania do rozbicia.")
         );
         return;
     }
@@ -555,11 +558,11 @@ void CanvasWidget::explodeSelection() {
     }
 
     for (const auto& name : whole) {
-        emit consoleMessageRequested(QStringLiteral("ROZBIJ Blok „%1” nie pozwala na rozbicie.").arg(QString::fromStdString(name)));
+        emit consoleMessageRequested(tl("ROZBIJ Blok „%1” nie pozwala na rozbicie.").arg(QString::fromStdString(name)));
     }
     if (toRemove.empty()) {
         emit consoleMessageRequested(
-            QStringLiteral("ROZBIJ Żaden z wybranych obiektów nie może zostać rozbity.")
+            tl("ROZBIJ Żaden z wybranych obiektów nie może zostać rozbity.")
         );
         return;
     }
@@ -576,7 +579,7 @@ void CanvasWidget::explodeSelection() {
     );
     clearSelection();
     emit consoleMessageRequested(
-        QStringLiteral("ROZBIJ Rozbito obiektów: %1 (utworzono %2).")
+        tl("ROZBIJ Rozbito obiektów: %1 (utworzono %2).")
             .arg(explodedCount)
             .arg(createdCount)
     );
@@ -779,7 +782,7 @@ public:
         canvas_.undoStack_->undo(*canvas_.document_);
     }
 
-    void prompt(std::string_view message) override {
+    void show(std::string_view message) override {
         emit canvas_.consoleMessageRequested(
             QString::fromUtf8(message.data(), static_cast<qsizetype>(message.size()))
         );
@@ -876,7 +879,7 @@ void CanvasWidget::startTool(std::unique_ptr<tools::Tool> tool) {
     if (tool_->requiresSelection() && selection_.empty()) {
         awaitingToolSelection_ = true;
         emit consoleMessageRequested(
-            QStringLiteral("Wybierz obiekty (kliknij lub zaznacz oknem, po czym naciśnij Enter/Prawoklik):")
+            tl("Wybierz obiekty (kliknij lub zaznacz oknem, po czym naciśnij Enter/Prawoklik):")
         );
         update();
         return;
@@ -922,7 +925,7 @@ void CanvasWidget::openTextEditor(const core::geometry::Text& text, std::optiona
     connect(textEditor_, &TextEditor::accepted, this, &CanvasWidget::finishTextEditing);
     connect(textEditor_, &TextEditor::cancelled, this, [this] {
         closeTextEditor();
-        emit consoleMessageRequested(QStringLiteral("Polecenie: *Anulowano*"));
+        emit consoleMessageRequested(tl("Polecenie: *Anulowano*"));
     });
     setCursor(Qt::ArrowCursor);
     placeTextEditor();
@@ -980,7 +983,7 @@ void CanvasWidget::finishTextEditing() {
     if (command) {
         undoStack_->executeAndPush(std::move(command), *document_);
     }
-    emit consoleMessageRequested(QStringLiteral("Polecenie:"));
+    emit consoleMessageRequested(tl("Polecenie:"));
     update();
 }
 
@@ -1028,7 +1031,7 @@ void CanvasWidget::finishActiveTool() {
         awaitingToolSelection_ = false;
         if (selection_.empty()) {
             tool_.reset();
-            emit consoleMessageRequested(QStringLiteral("Polecenie: <Brak wybranych obiektów>"));
+            emit consoleMessageRequested(tl("Polecenie: <Brak wybranych obiektów>"));
             update();
             return;
         }
@@ -1041,7 +1044,7 @@ void CanvasWidget::finishActiveTool() {
 void CanvasWidget::cancelActiveTool() {
     if (activeGrip_.has_value()) {
         activeGrip_.reset();
-        emit consoleMessageRequested(QStringLiteral("Polecenie: *Edycja uchwytu anulowana*"));
+        emit consoleMessageRequested(tl("Polecenie: *Edycja uchwytu anulowana*"));
         update();
         return;
     }
@@ -1057,7 +1060,7 @@ void CanvasWidget::cancelActiveTool() {
     }
     if (!selection_.empty()) {
         clearSelection();
-        emit consoleMessageRequested(QStringLiteral("Polecenie: *Odznaczono obiekty*"));
+        emit consoleMessageRequested(tl("Polecenie: *Odznaczono obiekty*"));
     }
 }
 
@@ -1567,8 +1570,8 @@ void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shi
     selection_.removeAll(deselected);
 
     emit consoleMessageRequested(
-        QStringLiteral("%1: znaleziono %2, łącznie zaznaczonych: %3")
-            .arg(isWindowMode ? QStringLiteral("Okno (Window)") : QStringLiteral("Przecinające (Crossing)"))
+        tl("%1: znaleziono %2, łącznie zaznaczonych: %3")
+            .arg(isWindowMode ? tl("Okno (Window)") : tl("Przecinające (Crossing)"))
             .arg(newlyMatched)
             .arg(selection_.size())
     );
@@ -1702,7 +1705,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     );
                 }
                 activeGrip_.reset();
-                emit consoleMessageRequested(QStringLiteral("Polecenie:"));
+                emit consoleMessageRequested(tl("Polecenie:"));
                 update();
                 event->accept();
                 return;
@@ -1730,7 +1733,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 if (auto gripHit = hitTestGripAtScreen(clickPos)) {
                     activeGrip_ = *gripHit;
                     emit consoleMessageRequested(
-                        QStringLiteral("** ROZCIĄGNIJ UCHWYT ** Określ nowy punkt docelowy [lub Esc aby anulować]:")
+                        tl("** ROZCIĄGNIJ UCHWYT ** Określ nowy punkt docelowy [lub Esc aby anulować]:")
                     );
                     update();
                     event->accept();
@@ -1747,7 +1750,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     selection_.add(*hitId);
                 }
                 emit consoleMessageRequested(
-                    QStringLiteral("Zaznaczono obiektów: %1").arg(selection_.size())
+                    tl("Zaznaczono obiektów: %1").arg(selection_.size())
                 );
                 update();
                 event->accept();
@@ -2040,8 +2043,10 @@ void CanvasWidget::updateDynamicSuggestions() {
             return QString::fromUtf8(s.data(), static_cast<qsizetype>(s.size()));
         };
         dynamicSuggestions_.push_back(DynamicSuggestion{
-            toQString(info->name),
-            QStringLiteral("%1   [%2]").arg(toQString(info->displayTitle), toQString(info->englishName)),
+            query.startsWith(QLatin1Char{'_'}) ? QLatin1Char{'_'} + toQString(info->englishName) : shownCommand(*info),
+            core::text::language() == core::text::Language::English
+                ? QString::fromStdString(tools::shownTitle(*info))
+                : QStringLiteral("%1   [%2]").arg(toQString(info->displayTitle), toQString(info->englishName)),
             static_cast<int>(commandIcon(info->name)),
             QRectF{}
         });

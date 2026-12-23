@@ -61,8 +61,8 @@ public:
             }
             const auto count = specs.size();
             host.execute(std::make_unique<core::commands::AddEntitiesCommand>(std::move(specs), "OBWIEDNIA"));
-            host.prompt(asRegion_ ? std::string{"OBWIEDNIA Utworzono region."}
-                                  : std::format("OBWIEDNIA Utworzono polilinii: {}", count));
+            host.prompt(asRegion_ ? Message{"OBWIEDNIA Utworzono region."}
+                                  : msg("OBWIEDNIA Utworzono polilinii: {}", count));
         }
         ask(host);
     }
@@ -98,7 +98,7 @@ private:
     }
 
     void ask(ToolHost& host) const {
-        host.prompt(std::format(
+        host.prompt(msg(
             "OBWIEDNIA Wskaż punkt wewnętrzny lub [Typ (T): {}/Wyspy (W): {}, Enter = koniec]:",
             asRegion_ ? "region" : "polilinia", islands_ ? "tak" : "nie"
         ));

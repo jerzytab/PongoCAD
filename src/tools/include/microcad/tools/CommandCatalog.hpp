@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -38,7 +39,13 @@ struct CommandInfo {
 /// suggestions and the command dispatcher.
 [[nodiscard]] std::span<const CommandInfo> standardCommands() noexcept;
 
-/// Finds the command whose name or any alias equals `upperText` exactly.
+/// In the language of the program, e.g. "PRZETNIJ" or "TRIM".
+[[nodiscard]] std::string_view shownName(const CommandInfo& command) noexcept;
+/// The same with the short name, e.g. "TRIM (TR)".
+[[nodiscard]] std::string shownTitle(const CommandInfo& command);
+
+/// Finds the command whose name or any alias equals `upperText` exactly. All
+/// names work in every language; after "_" only the English ones.
 [[nodiscard]] const CommandInfo* findCommand(
     std::span<const CommandInfo> commands,
     std::string_view upperText

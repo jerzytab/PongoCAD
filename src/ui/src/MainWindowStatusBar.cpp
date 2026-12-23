@@ -44,6 +44,7 @@
 #include <utility>
 
 #include "MainWindowShared.hpp"
+#include "Translated.hpp"
 #include "OsnapModes.hpp"
 
 namespace microcad::ui {
@@ -163,7 +164,7 @@ void MainWindow::showPolarTrackingMenu(QWidget* anchor) {
             [this, &menu, step, lead](QLabel*) {
                 canvasWidget_->setPolarStepDegrees(step);
                 menu.close();
-                appendHistory(QStringLiteral("Śledzenie biegunowe: co %1°").arg(lead));
+                appendHistory(tl("Śledzenie biegunowe: co %1°").arg(lead));
             }
         );
     }

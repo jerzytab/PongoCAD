@@ -79,7 +79,7 @@ public:
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         if (keyword == "D") {
             awaitingLength_ = true;
-            host.prompt("CHMURKA Podaj długość łuku (0 = dobierz do wielkości) <" + lengthName(host) + ">:");
+            host.prompt(msg("CHMURKA Podaj długość łuku (0 = dobierz do wielkości) <{}>:", lengthName(host)));
             return true;
         }
         if (keyword == "S") {
@@ -175,24 +175,26 @@ private:
         markFinished();
     }
 
-    [[nodiscard]] std::string lengthName(const ToolHost& host) const {
-        return arcLength_ > geo::kDefaultEps ? shownLength(host.document(), arcLength_) : std::string{"auto"};
+    [[nodiscard]] Message lengthName(const ToolHost& host) const {
+        return arcLength_ > geo::kDefaultEps ? Message::verbatim(shownLength(host.document(), arcLength_)) : Message{"auto"};
     }
 
     void ask(ToolHost& host) const {
-        const std::string common = "Długość łuku (D)/Strona łuków (S)";
-        const std::string state = "CHMURKA (łuk = " + lengthName(host) + (inward_ ? ", do środka) " : ") ");
+        const char* common = "Długość łuku (D)/Strona łuków (S)";
+        const auto say = [&](const Message& question) {
+            host.prompt(msg("CHMURKA (łuk = {}{}) {}", lengthName(host), inward_ ? ", do środka" : "", question));
+        };
         if (byObject_) {
-            host.prompt(state + "Wskaż obiekt lub [Prostokątna (P)/Wielokątna (W)/" + common + "]:");
+            say(msg("Wskaż obiekt lub [Prostokątna (P)/Wielokątna (W)/{}]:", common));
         } else if (points_.empty()) {
-            host.prompt(
-                state + (polygon_ ? "Określ pierwszy punkt" : "Określ pierwszy narożnik") + " lub [Obiekt (O)/"
-                + (polygon_ ? "Prostokątna (P)/" : "Wielokątna (W)/") + common + "]:"
-            );
+            say(msg(
+                "{} lub [Obiekt (O)/{}{}]:", polygon_ ? "Określ pierwszy punkt" : "Określ pierwszy narożnik",
+                polygon_ ? "Prostokątna (P)/" : "Wielokątna (W)/", common
+            ));
         } else if (polygon_) {
-            host.prompt(state + "Określ następny punkt lub [Cofnij (C)/" + common + "] [Enter = zamknij]:");
+            say(msg("Określ następny punkt lub [Cofnij (C)/{}] [Enter = zamknij]:", common));
         } else {
-            host.prompt(state + "Określ drugi narożnik lub wpisz [szerokość,wysokość]:");
+            say("Określ drugi narożnik lub wpisz [szerokość,wysokość]:");
         }
     }
 

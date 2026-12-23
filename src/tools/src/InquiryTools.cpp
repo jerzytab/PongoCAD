@@ -48,7 +48,7 @@ public:
         }
         const auto& document = host.document();
         const auto delta = point - points_.front();
-        host.prompt(std::format(
+        host.prompt(msg(
             "Odległość = {}, kąt = {}, przyrost X = {}, przyrost Y = {}", shownLength(document, delta.length()),
             direction(document, points_.front(), point), shownLength(document, delta.x), shownLength(document, delta.y)
         ));
@@ -70,7 +70,7 @@ public:
 
     void finish(ToolHost& host) override {
         if (many_ && points_.size() > 1) {
-            host.prompt(std::format("Odległość = {}", shownLength(host.document(), total())));
+            host.prompt(msg("Odległość = {}", shownLength(host.document(), total())));
         }
         Tool::finish(host);
     }
@@ -94,7 +94,7 @@ public:
         out.labels.push_back({target, 18.0, -24.0, direction(document, last, target), false, PreviewField::Angle});
         out.fieldBase = last;
         if (many_) {
-            out.labels.push_back({target, 18.0, 4.0, "Razem: " + shownLength(document, total() + length), false});
+            out.labels.push_back({target, 18.0, 4.0, msg("Razem: {}", shownLength(document, total() + length)).shown(), false});
         }
         return out;
     }
@@ -109,7 +109,7 @@ private:
     }
 
     void askNext(ToolHost& host) const {
-        host.prompt(std::format(
+        host.prompt(msg(
             "ODLEG Razem = {}. Określ następny punkt lub [Cofaj (C), Enter = koniec]:", shownLength(host.document(), total())
         ));
     }
@@ -206,7 +206,7 @@ public:
         auto outline = outlineWith(target);
         if (points_.size() > 1) {
             const auto area = model::formatArea(document.units(), std::abs(geo::signedArea(outline)));
-            out.labels.push_back({target, 18.0, -24.0, "Pole = " + area, true});
+            out.labels.push_back({target, 18.0, -24.0, msg("Pole = {}", area).shown(), true});
         }
         out.shapes.push_back({std::move(outline), PreviewStyle::Rubber});
         return out;
@@ -228,7 +228,7 @@ private:
     void take(ToolHost& host, const model::AreaMeasure& found) {
         const auto& document = host.document();
         const auto shown = [&](double area) { return model::formatArea(document.units(), area); };
-        host.prompt(std::format(
+        host.prompt(msg(
             "Pole = {}, {} = {}", shown(found.area), found.closed ? "obwód" : "długość", shownLength(document, found.length)
         ));
         if (sign_ == 0.0) {
@@ -236,28 +236,23 @@ private:
             return;
         }
         total_ += sign_ * found.area;
-        host.prompt("Pole całkowite = " + shown(total_));
+        host.prompt(msg("Pole całkowite = {}", shown(total_)));
     }
 
     void ask(ToolHost& host) const {
-        const std::string mode = sign_ > 0.0 ? "POLE (dodawanie) " : sign_ < 0.0 ? "POLE (odejmowanie) " : "POLE ";
+        const char* mode = sign_ > 0.0 ? "(dodawanie) " : sign_ < 0.0 ? "(odejmowanie) " : "";
+        const auto say = [&](const Message& question) { host.prompt(msg("POLE {}{}", mode, question)); };
         if (!points_.empty()) {
-            host.prompt(mode + "Określ następny punkt narożny lub [Cofaj (C), Enter = koniec]:");
+            say("Określ następny punkt narożny lub [Cofaj (C), Enter = koniec]:");
             return;
         }
-        const std::string sums = sign_ > 0.0   ? "Odejmij (OD), Enter = koniec"
-                                 : sign_ < 0.0 ? "Dodaj (D), Enter = koniec"
-                                               : "Dodaj (D)/Odejmij (OD)";
+        const char* sums = sign_ > 0.0   ? "Odejmij (OD), Enter = koniec"
+                           : sign_ < 0.0 ? "Dodaj (D), Enter = koniec"
+                                         : "Dodaj (D)/Odejmij (OD)";
         switch (by_) {
-            case By::Corners:
-                host.prompt(mode + "Określ pierwszy punkt narożny lub [Obiekt (O)/Wnętrze (W)/" + sums + "]:");
-                break;
-            case By::Object:
-                host.prompt(mode + "Wybierz obiekt lub [Narożniki (N)/Wnętrze (W)/" + sums + "]:");
-                break;
-            case By::Inside:
-                host.prompt(mode + "Wskaż punkt wewnątrz obszaru lub [Narożniki (N)/Obiekt (O)/" + sums + "]:");
-                break;
+            case By::Corners: say(msg("Określ pierwszy punkt narożny lub [Obiekt (O)/Wnętrze (W)/{}]:", sums)); break;
+            case By::Object: say(msg("Wybierz obiekt lub [Narożniki (N)/Wnętrze (W)/{}]:", sums)); break;
+            case By::Inside: say(msg("Wskaż punkt wewnątrz obszaru lub [Narożniki (N)/Obiekt (O)/{}]:", sums)); break;
         }
     }
 
@@ -285,7 +280,7 @@ public:
         }
         const auto& document = host.document();
         const double radius = circle != nullptr ? circle->radius : arc->radius;
-        host.prompt(std::format(
+        host.prompt(msg(
             "Promień = {}, średnica = {}, {} = {}", shownLength(document, radius), shownLength(document, 2.0 * radius),
             circle != nullptr ? "obwód" : "długość łuku",
             shownLength(document, circle != nullptr ? circle->circumference() : arc->length())
@@ -337,7 +332,7 @@ public:
         } else if (side) {
             between(host, *side);
         } else if (const auto* arc = std::get_if<geo::Arc>(&found); arc != nullptr && stage_ == Stage::Object) {
-            host.prompt("Kąt = " + model::formatSpan(host.document().units(), arc->sweepAngle().radians()));
+            host.prompt(msg("Kąt = {}", model::formatSpan(host.document().units(), arc->sweepAngle().radians())));
             markFinished();
         } else if (const auto* circle = std::get_if<geo::Circle>(&found); circle != nullptr && stage_ == Stage::Object) {
             points_ = {circle->center, circle->closestPoint(point)};
@@ -404,7 +399,7 @@ private:
     }
 
     void report(ToolHost& host, const geo::Vec2& a, const geo::Vec2& b) {
-        host.prompt("Kąt = " + model::formatSpan(host.document().units(), angleBetween(a, b)));
+        host.prompt(msg("Kąt = {}", model::formatSpan(host.document().units(), angleBetween(a, b))));
         markFinished();
     }
 
@@ -434,7 +429,7 @@ public:
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         const auto& document = host.document();
-        host.prompt(std::format("X = {}, Y = {}", shownLength(document, point.x), shownLength(document, point.y)));
+        host.prompt(msg("X = {}, Y = {}", shownLength(document, point.x), shownLength(document, point.y)));
         markFinished();
     }
 };
@@ -453,11 +448,11 @@ public:
         for (const auto id : ids.first(std::min(ids.size(), kMost))) {
             const auto text = listing(host.document(), id);
             all += (all.empty() ? "" : "\n\n") + text;
-            host.prompt(text);
+            host.prompt(Message::verbatim(text));
         }
         if (ids.size() > kMost) {
-            const auto note = std::format("LISTA Pokazano {} z {} obiektów.", kMost, ids.size());
-            all += "\n\n" + note;
+            const auto note = msg("LISTA Pokazano {} z {} obiektów.", kMost, ids.size());
+            all += "\n\n" + note.shown();
             host.prompt(note);
         }
         host.settings().listing = std::move(all);
@@ -470,13 +465,13 @@ private:
     static std::string listing(const model::Document& document, model::EntityId id) {
         const auto& entity = *document.findEntity(id);
         const auto sheet = describeSelection(document, std::array{id});
-        std::string out = std::format("{} (nr {})", sheet.title, id.value);
-        const auto add = [&](std::string_view label, std::string_view value) {
-            out += std::format("\n    {}: {}", label, value);
+        std::string out = msg("{} (nr {})", Message::ofProgram(sheet.title), id.value).shown();
+        const auto add = [&](const Message& label, const std::string& value) {
+            out += std::format("\n    {}: {}", label.shown(), value);
         };
         const auto has = [&](std::string_view key) { return std::ranges::contains(sheet.rows, key, &PropertyRow::key); };
         for (const auto& row : sheet.rows) {
-            add(row.label, valueText(document, row));
+            add(Message::ofProgram(row.label), valueText(document, row));
         }
         // What the palette leaves out.
         if (const auto length = model::curveLength(entity.geometry);
@@ -494,9 +489,9 @@ private:
                 const auto next = line->vertices[(i + 1) % line->vertices.size()].position;
                 const bool hasNext = line->closed || i + 1 < line->vertices.size();
                 if (const auto arc = hasNext ? geo::bulgeToArc(vertex.position, next, vertex.bulge) : std::nullopt) {
-                    text += std::format(", dalej łuk o promieniu {}", shownLength(document, arc->radius));
+                    text += msg(", dalej łuk o promieniu {}", shownLength(document, arc->radius)).shown();
                 }
-                add(std::format("Punkt {}", i + 1), text);
+                add(msg("Punkt {}", i + 1), text);
             }
             if (line->vertices.size() > kMostVertices) {
                 out += "\n    ...";

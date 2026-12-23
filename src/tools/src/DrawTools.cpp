@@ -246,7 +246,7 @@ public:
         const auto text = core::commands::signTextOf(*source_->drawing);
         if (points_.empty() && text && (keyword == "O" || keyword == "OPIS")) {
             typing_ = Typing::Text;
-            host.prompt(std::format("ZNAK Wpisz opis <{}>:", *text));
+            host.prompt(msg("ZNAK Wpisz opis <{}>:", *text));
             return true;
         }
         if (points_.empty() && takesSize() && (keyword == "S" || keyword == "SREDNICA" || keyword == "ŚREDNICA")) {
@@ -321,7 +321,7 @@ private:
             ? core::commands::widePipeAlong(*source_->drawing, line, width_, source_->scale, host.document())
             : core::commands::signAlong(*source_->drawing, line, source_->scale, host.document());
         if (!objects) {
-            host.prompt(std::format("ZNAK {}", objects.error()));
+            host.prompt(msg("ZNAK {}", Message::ofProgram(objects.error())));
         } else {
             host.execute(std::make_unique<core::commands::PasteCommand>(
                 std::make_shared<const core::model::Document>(std::move(*objects)), geo::Vec2{}, "ZNAK"
@@ -364,7 +364,7 @@ private:
     }
 
     void ask(ToolHost& host, const core::model::BlockDefinition& block) const {
-        host.prompt(std::format(
+        host.prompt(msg(
             "ZNAK \"{}\": określ punkt początkowy {}{} <koniec>:", block.name, outline_ ? "obrysu (Enter go zamknie)" : "linii",
             takesSize() ? " lub [Opis (O)/Średnica (S)]" : core::commands::signTextOf(*source_->drawing) ? " lub [Opis (O)]" : ""
         ));
@@ -474,15 +474,14 @@ private:
     }
 
     void ask(ToolHost& host) const {
-        const std::string which = byFit_ ? "punkt dopasowania" : "wierzchołek sterujący";
-        const std::string method = byFit_ ? "Wierzchołki sterujące (W)" : "Dopasowanie (D)";
+        const char* which = byFit_ ? "punkt dopasowania" : "wierzchołek sterujący";
+        const char* method = byFit_ ? "Wierzchołki sterujące (W)" : "Dopasowanie (D)";
         if (points_.empty()) {
-            host.prompt("SPLAJN Określ pierwszy " + which + " lub [" + method + "]:");
+            host.prompt(msg("SPLAJN Określ pierwszy {} lub [{}]:", which, method));
         } else {
-            host.prompt(
-                "SPLAJN Określ następny " + which + " lub [" + (points_.size() >= 3 ? "Zamknij (Z)/" : "") + "Cofnij (C)/"
-                + method + "] [Enter = koniec]:"
-            );
+            host.prompt(msg(
+                "SPLAJN Określ następny {} lub [{}Cofnij (C)/{}] [Enter = koniec]:", which, points_.size() >= 3 ? "Zamknij (Z)/" : "", method
+            ));
         }
     }
 

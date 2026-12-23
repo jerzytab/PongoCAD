@@ -135,7 +135,7 @@ public:
                 break;
             case Stage::Second:
                 if (geo::areClose(shape_.first, point)) {
-                    host.prompt(std::format("{} Punkty muszą być różne. Określ drugi punkt:", name()));
+                    host.prompt(msg("{} Punkty muszą być różne. Określ drugi punkt:", name()));
                     return;
                 }
                 shape_.second = point;
@@ -216,10 +216,10 @@ private:
 
     void ask(ToolHost& host, Stage stage) {
         stage_ = stage;
-        host.prompt(std::format("{} {}", name(), question()));
+        host.prompt(msg("{} {}", name(), question()));
     }
 
-    [[nodiscard]] std::string question() const {
+    [[nodiscard]] Message question() const {
         switch (stage_) {
             case Stage::First:
                 return kind_ == ToolKind::Dimension ? "Określ pierwszy punkt:"
@@ -298,7 +298,7 @@ private:
             }
             return;
         }
-        host.prompt(std::format("{} Tego nie da się tak zwymiarować. {}", name(), question()));
+        host.prompt(msg("{} Tego nie da się tak zwymiarować. {}", name(), question()));
     }
 
     /// WYMIAR takes the diameter of a circle, the radius of an arc and the
@@ -443,7 +443,7 @@ private:
     [[nodiscard]] const char* name() const noexcept { return baseline_ ? "WYMBAZA" : "WYMSZEREG"; }
 
     void ask(ToolHost& host) {
-        host.prompt(std::format(
+        host.prompt(msg(
             "{} {}", name(),
             previous_ ? "Określ następny punkt lub [Wybierz (W)] inny wymiar [Enter = koniec]:"
                       : "Wskaż wymiar liniowy lub normalny, od którego zacząć:"

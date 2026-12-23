@@ -10,6 +10,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 
 #include "MainWindowShared.hpp"
+#include "Translated.hpp"
 
 #include <QAbstractButton>
 #include <QAction>
@@ -403,7 +404,7 @@ bool MainWindow::closeDrawing(int docIndex) {
     } else if (onSettings) {
         switchToSettingsTab();
     }
-    appendHistory(QStringLiteral("Zamknięto rysunek: %1").arg(name));
+    appendHistory(tl("Zamknięto rysunek: %1").arg(name));
     return true;
 }
 

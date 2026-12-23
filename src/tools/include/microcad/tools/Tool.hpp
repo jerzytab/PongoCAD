@@ -5,6 +5,7 @@
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/Entity.hpp>
 #include <microcad/core/model/Ids.hpp>
+#include <microcad/tools/Message.hpp>
 
 #include <memory>
 #include <optional>
@@ -156,10 +157,11 @@ struct ToolSettings {
     std::optional<InsertSource> insertSource; ///< in place of insertBlock
     std::string clipReference; ///< name, or file of a picture; the next clipping takes it without asking
     std::optional<double> pickedDirection; ///< by PickDirection; radians
-    std::string pickPrompt;                ///< what PickPoint asks
+    Message pickPrompt;                    ///< what PickPoint asks
     std::optional<core::geometry::Vec2> pickedPoint; ///< by PickPoint
     bool objectsPicked{false};             ///< PickObjects was not given up
     std::string listing;       ///< what LISTA found last
+    PromptChoices choices{};   ///< of the last question
     LayerIsolation layerIsolation{};
     int arrayColumns{4};
     int arrayRows{3};
@@ -190,8 +192,9 @@ public:
     virtual void execute(std::unique_ptr<core::commands::Command> command) = 0;
     /// Takes back the last executed command.
     virtual void undoLast() = 0;
-    /// Shows a line on the command line (UTF-8).
-    virtual void prompt(std::string_view message) = 0;
+    /// Shows a line on the command line. A question (with ':' at the end) also
+    /// tells which choices can be typed now.
+    virtual void prompt(const Message& message);
     /// The visible, unlocked entity under a world point, if any.
     [[nodiscard]] virtual std::optional<core::model::EntityId> pickEntity(const core::geometry::Vec2& world) const = 0;
     /// The same, also on locked layers.
@@ -208,6 +211,10 @@ public:
     /// `base` is the point of the objects that WKLEJ puts under the cursor.
     /// False when the clipboard cannot be written.
     virtual bool copyToClipboard(const core::model::Document& objects, const core::geometry::Vec2& base) = 0;
+
+protected:
+    /// `line` is in the language of the program (UTF-8).
+    virtual void show(std::string_view line) = 0;
 };
 
 /// onNumber() always gets degrees counterclockwise for the last two.

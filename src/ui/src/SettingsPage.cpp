@@ -2,6 +2,7 @@
 
 #include "ColorCombo.hpp"
 #include "OsnapModes.hpp"
+#include "Translated.hpp"
 
 #include <microcad/automation/PythonFinder.hpp>
 #include <microcad/ui/Theme.hpp>
@@ -133,6 +134,7 @@ SettingsPage::SettingsPage(QWidget* parent) : QWidget{parent} {
     addPrecisionPage();
     addFilesPage();
     addScriptsPage();
+    addLanguagePage();
     connect(list_, &QListWidget::currentRowChanged, pages_, &QStackedWidget::setCurrentIndex);
     list_->setCurrentRow(0);
     refresh();
@@ -392,6 +394,37 @@ void SettingsPage::addScriptsPage() {
     page->addStretch(1);
 }
 
+void SettingsPage::addLanguagePage() {
+    using core::text::Language;
+    // Both names, to be found by those who do not know the language set now.
+    auto* page = addPage(QStringLiteral("Język / Language"), tl("Komendy, opcje i konsola w wybranym języku."));
+    auto* form = addForm(page);
+    auto* combo = new QComboBox;
+    combo->setObjectName(QStringLiteral("language"));
+    combo->setMinimumWidth(200);
+    combo->addItem(QStringLiteral("Polski"));
+    combo->addItem(QStringLiteral("English"));
+    form->addRow(tl("Język programu:"), combo);
+    auto* restart = new QLabel{QStringLiteral(
+        "Zamknij i uruchom MicroCAD ponownie, aby zmienić język.\nClose and start MicroCAD again to change the language."
+    )};
+    restart->setObjectName(QStringLiteral("languageRestart"));
+    page->addWidget(restart);
+    connect(combo, &QComboBox::currentIndexChanged, this, [this](int index) {
+        program_.language = index == 1 ? Language::English : Language::Polish;
+        edited();
+    });
+    refreshers_.emplace_back([this, combo, restart] {
+        combo->setCurrentIndex(program_.language == Language::English ? 1 : 0);
+        restart->setVisible(program_.language != core::text::language());
+    });
+    page->addWidget(note(tl(
+        "Angielskie nazwy komend działają zawsze, np. TRIM albo _TRIM. Angielską opcję wpiszesz po podkreślniku, np. _C."
+    )));
+    page->addWidget(note(tl("Menu i okna są na razie tylko po polsku.")));
+    page->addStretch(1);
+}
+
 void SettingsPage::choosePython() {
     const auto now = automation::findPython();
 #ifdef Q_OS_WIN
@@ -445,7 +478,7 @@ void SettingsPage::restoreDefaults() {
     box.button(QMessageBox::No)->setText(QStringLiteral("Anuluj"));
     if (box.exec() == QMessageBox::Yes) {
         preferences_ = {};
-        program_ = {};
+        program_ = {.python = {}, .language = program_.language}; // to be still understood
         edited();
     }
 }

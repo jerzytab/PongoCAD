@@ -45,7 +45,7 @@ public:
         host.execute(std::make_unique<core::commands::ReplaceEntitiesCommand>(
             std::move(found.used), std::move(specs), "REGION"
         ));
-        host.prompt(std::format("REGION Utworzono regionów: {}", count));
+        host.prompt(msg("REGION Utworzono regionów: {}", count));
     }
 
     void onPoint(ToolHost& /*host*/, const geo::Vec2& /*point*/) override {}
@@ -77,7 +77,7 @@ public:
         } else if (first_.empty()) {
             refuse(host, "Wybierz regiony lub zamknięte krzywe, od których chcesz odjąć inne.");
         } else if (second_.empty()) {
-            host.prompt(std::format(
+            host.prompt(msg(
                 "RÓŻNICA {} [Enter odejmuje]:",
                 std::exchange(asked_, true) ? "Wśród wybranych nic nie da się odjąć. Wybierz inne regiony lub zamknięte krzywe"
                                             : "Wybierz regiony lub zamknięte krzywe do odjęcia (kliknij lub zaznacz oknem)"
@@ -97,8 +97,8 @@ private:
         return kind_ == ToolKind::UniteRegions ? "SUMA" : kind_ == ToolKind::SubtractRegions ? "RÓŻNICA" : "ILOCZYN";
     }
 
-    void refuse(ToolHost& host, std::string_view why) {
-        host.prompt(std::format("{} {}", name(), why));
+    void refuse(ToolHost& host, const Message& why) {
+        host.prompt(msg("{} {}", name(), why));
         markFinished();
     }
 
@@ -132,7 +132,7 @@ private:
         used.insert(used.end(), second_.begin(), second_.end());
         host.clearSelection();
         host.execute(std::make_unique<core::commands::ReplaceEntitiesCommand>(std::move(used), std::move(specs), name()));
-        host.prompt(std::format("{} Pole wynikowego regionu: {}", name(), fixed(area, 4)));
+        host.prompt(msg("{} Pole wynikowego regionu: {}", name(), fixed(area, 4)));
         markFinished();
     }
 

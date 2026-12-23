@@ -15,6 +15,8 @@
 #include <utility>
 #include <vector>
 
+#include "Translated.hpp"
+
 namespace microcad::ui {
 
 namespace {
@@ -190,7 +192,7 @@ QString describeSkipped(const io::dxf::ImportReport& report) {
     for (const auto& [type, count] : report.skippedByType) {
         parts << QStringLiteral("%1 %2").arg(QString::fromStdString(type)).arg(count);
     }
-    return QStringLiteral("Pominięto obiekty nieobsługiwane jeszcze przez MicroCAD (%1): %2")
+    return tl("Pominięto obiekty nieobsługiwane jeszcze przez MicroCAD (%1): %2")
         .arg(report.skippedEntities)
         .arg(parts.join(QStringLiteral(", ")));
 }

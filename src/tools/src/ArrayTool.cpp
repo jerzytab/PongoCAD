@@ -234,20 +234,20 @@ private:
                 host.prompt("SZYK Podaj rodzaj [Prostokątny (P)/Kołowy (K)] <P>:");
                 break;
             case Stage::Columns:
-                host.prompt(std::format("SZYK Podaj liczbę kolumn <{}>:", settings.arrayColumns));
+                host.prompt(msg("SZYK Podaj liczbę kolumn <{}>:", settings.arrayColumns));
                 break;
             case Stage::Rows:
-                host.prompt(std::format("SZYK Podaj liczbę wierszy <{}>:", settings.arrayRows));
+                host.prompt(msg("SZYK Podaj liczbę wierszy <{}>:", settings.arrayRows));
                 break;
             case Stage::Spacing: {
                 const auto usual = usualSpacing();
                 if (columns_ == 1 || rows_ == 1) {
-                    host.prompt(std::format(
+                    host.prompt(msg(
                         "SZYK Wskaż lub wpisz odstęp między {} <{}>:", columns_ == 1 ? "wierszami" : "kolumnami",
                         shownLength(host.document(), columns_ == 1 ? usual.y : usual.x)
                     ));
                 } else {
-                    host.prompt(std::format(
+                    host.prompt(msg(
                         "SZYK Wskaż odstępy kursorem lub wpisz odstęp między kolumnami <{} × {}>:", shownLength(host.document(), usual.x),
                         shownLength(host.document(), usual.y)
                     ));
@@ -255,16 +255,16 @@ private:
                 break;
             }
             case Stage::RowSpacing:
-                host.prompt(std::format("SZYK Podaj odstęp między wierszami <{}>:", shownLength(host.document(), usualSpacing().y)));
+                host.prompt(msg("SZYK Podaj odstęp między wierszami <{}>:", shownLength(host.document(), usualSpacing().y)));
                 break;
             case Stage::Centre:
                 host.prompt("SZYK Określ środek szyku kołowego:");
                 break;
             case Stage::Count:
-                host.prompt(std::format("SZYK Podaj liczbę elementów razem z oryginałem <{}>:", settings.arrayCount));
+                host.prompt(msg("SZYK Podaj liczbę elementów razem z oryginałem <{}>:", settings.arrayCount));
                 break;
             case Stage::Angle:
-                host.prompt(std::format(
+                host.prompt(msg(
                     "SZYK Podaj kąt wypełnienia <{}>:",
                     model::formatSpan(host.document().units(), model::turnSign(host.document().units()) * geo::Angle::fromDegrees(settings.arrayAngle).radians())
                 ));
@@ -282,7 +282,7 @@ private:
             return false;
         }
         if ((items - 1) * host.selection().size() > kMaxNewObjects) {
-            host.prompt(std::format("SZYK Za dużo obiektów (najwyżej {}).", kMaxNewObjects));
+            host.prompt(msg("SZYK Za dużo obiektów (najwyżej {}).", kMaxNewObjects));
             return false;
         }
         return true;
@@ -371,7 +371,7 @@ private:
         if (count > 0) {
             host.execute(std::make_unique<AddEntitiesCommand>(std::move(specs), "SZYK"));
         }
-        host.prompt(std::format("SZYK Dodano obiektów: {}", count));
+        host.prompt(msg("SZYK Dodano obiektów: {}", count));
         markFinished();
     }
 

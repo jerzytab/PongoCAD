@@ -1,3 +1,4 @@
+#include <microcad/core/text/Language.hpp>
 #include <microcad/tools/CommandCatalog.hpp>
 
 namespace microcad::tools {
@@ -165,7 +166,41 @@ bool matchesAnyName(const CommandInfo& info, std::string_view text) noexcept {
     return false;
 }
 
+/// Short names made of the Polish one, e.g. RZ of RZUTNIA, are not.
+bool isShortOfEnglish(const CommandInfo& info) noexcept {
+    if (info.shortAlias.empty() || info.shortAlias == info.englishName) {
+        return false;
+    }
+    std::size_t at = 0;
+    for (const char c : info.englishName) {
+        at += at < info.shortAlias.size() && info.shortAlias[at] == c ? 1U : 0U;
+    }
+    return at == info.shortAlias.size();
+}
+
+bool isEnglishName(const CommandInfo& info, std::string_view text) noexcept {
+    return !text.empty() && (text == info.englishName || (text == info.shortAlias && text != info.name));
+}
+
 } // namespace
+
+std::string_view shownName(const CommandInfo& command) noexcept {
+    return core::text::language() == core::text::Language::English ? command.englishName : command.name;
+}
+
+std::string shownTitle(const CommandInfo& command) {
+    if (core::text::language() == core::text::Language::Polish) {
+        return std::string{command.displayTitle};
+    }
+    std::string out{command.englishName};
+    if (isShortOfEnglish(command)) {
+        out += " (" + std::string{command.shortAlias} + ")";
+    } else if (const auto keys = command.displayTitle.find("(Ctrl+"); keys != std::string_view::npos) {
+        out += ' ';
+        out += command.displayTitle.substr(keys);
+    }
+    return out;
+}
 
 std::span<const CommandInfo> standardCommands() noexcept {
     return kStandardCommands;
@@ -175,8 +210,12 @@ const CommandInfo* findCommand(std::span<const CommandInfo> commands, std::strin
     if (upperText.empty()) {
         return nullptr;
     }
+    const bool inEnglish = upperText.starts_with('_');
+    if (inEnglish) {
+        upperText.remove_prefix(1);
+    }
     for (const auto& info : commands) {
-        if (matchesAnyName(info, upperText)) {
+        if (inEnglish ? isEnglishName(info, upperText) : matchesAnyName(info, upperText)) {
             return &info;
         }
     }
@@ -190,6 +229,9 @@ std::vector<const CommandInfo*> suggestCommands(
 ) {
     std::vector<const CommandInfo*> prefixMatches;
     std::vector<const CommandInfo*> substringMatches;
+    if (upperQuery.starts_with('_')) {
+        upperQuery.remove_prefix(1);
+    }
     if (upperQuery.empty()) {
         return prefixMatches;
     }

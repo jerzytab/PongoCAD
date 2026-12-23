@@ -213,8 +213,8 @@ private:
 
     [[nodiscard]] bool takes(const Clipped& object) const { return object && (kind_ == ToolKind::ClipInsert || object.isImage()); }
 
-    void say(ToolHost& host, const std::string& text) const {
-        host.prompt((kind_ == ToolKind::ClipImage ? "PRZYTNIJOBRAZ " : "PRZYTNIJODNOŚNIK ") + text);
+    void say(ToolHost& host, const Message& text) const {
+        host.prompt(msg("{} {}", kind_ == ToolKind::ClipImage ? "PRZYTNIJOBRAZ" : "PRZYTNIJODNOŚNIK", text));
     }
 
     void take(ToolHost& host, model::EntityId id) {
@@ -233,11 +233,11 @@ private:
         if (!geo::isSimpleOutline(corners)) {
             return false;
         }
-        change(host, {std::move(corners), true}, std::format("Przycięto „{}”.", object.name()));
+        change(host, {std::move(corners), true}, msg("Przycięto „{}”.", object.name()));
         return true;
     }
 
-    void change(ToolHost& host, model::InsertClip clip, const std::string& done) {
+    void change(ToolHost& host, model::InsertClip clip, const Message& done) {
         const auto before = *host.document().findEntity(object_);
         auto after = before;
         if (auto* image = std::get_if<model::RasterImage>(&after.geometry)) {
@@ -272,7 +272,7 @@ private:
         } else {
             const Clipped object{host.document(), object_};
             const auto& clip = object.clip();
-            say(host, std::format(
+            say(host, msg(
                 "„{}”: wskaż pierwszy narożnik widocznej części lub [Wielobok (W)/Obiekt (O){}]:", object.name(),
                 !clip.isSet() ? "" : clip.on ? "/Nie przycinaj (N)/Usuń granicę (U)" : "/Tak, przycinaj (T)/Usuń granicę (U)"
             ));

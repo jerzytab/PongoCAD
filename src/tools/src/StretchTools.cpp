@@ -50,7 +50,7 @@ public:
                     return;
                 }
                 stage_ = Stage::Base;
-                host.prompt(std::format("ROZCIĄGNIJ Obiektów: {}. Określ punkt bazowy:", count));
+                host.prompt(msg("ROZCIĄGNIJ Obiektów: {}. Określ punkt bazowy:", count));
                 break;
             }
             case Stage::Base:
@@ -131,7 +131,7 @@ private:
                 std::move(before), std::move(after), "ROZCIĄGNIJ"
             ));
         }
-        host.prompt(std::format("ROZCIĄGNIJ Rozciągnięto obiektów: {}", count));
+        host.prompt(msg("ROZCIĄGNIJ Rozciągnięto obiektów: {}", count));
         markFinished();
     }
 
@@ -194,8 +194,8 @@ public:
         }
         targets_.assign(selection.begin(), selection.end());
         host.prompt(
-            targets_.empty() ? std::string{"DOPASUJ Wskaż obiekt wzorcowy:"}
-                             : std::format("DOPASUJ Zaznaczonych: {}. Wskaż dla nich obiekt wzorcowy:", targets_.size())
+            targets_.empty() ? Message{"DOPASUJ Wskaż obiekt wzorcowy:"}
+                             : msg("DOPASUJ Zaznaczonych: {}. Wskaż dla nich obiekt wzorcowy:", targets_.size())
         );
     }
 
@@ -216,7 +216,7 @@ public:
         }
         source_ = *picked;
         const auto count = apply(host, targets_);
-        host.prompt(std::format("DOPASUJ Zmieniono obiektów: {}", count));
+        host.prompt(msg("DOPASUJ Zmieniono obiektów: {}", count));
         markFinished();
     }
 

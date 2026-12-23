@@ -8,6 +8,7 @@
 #include <microcad/ui/PlotDialog.hpp>
 
 #include "MainWindowShared.hpp"
+#include "Translated.hpp"
 
 #include <QDir>
 #include <QFileDialog>
@@ -106,12 +107,12 @@ void MainWindow::switchToLayoutTab(int layoutIndex) {
     canvasWidget_->showSpace(space);
     refreshLayoutTabs();
     refreshPropertiesPanel();
-    appendHistory(QStringLiteral("Polecenie:  <Przełączanie na: %1>").arg(name));
+    appendHistory(tl("Polecenie:  <Przełączanie na: %1>").arg(name));
 }
 
 void MainWindow::addLayout() {
     if (blockEdit_) {
-        appendHistory(QStringLiteral("NOWYUKŁAD Najpierw zamknij edytor bloku."));
+        appendHistory(tl("NOWYUKŁAD Najpierw zamknij edytor bloku."));
         return;
     }
     canvasWidget_->leaveSheetView();
@@ -131,7 +132,7 @@ void MainWindow::openPageSetup() {
     canvasWidget_->leaveSheetView();
     const auto* layout = currentLayout();
     if (layout == nullptr) {
-        appendHistory(QStringLiteral("USTAWIENIASTRONY Otwórz zakładkę układu lub dodaj nowy układ przyciskiem +."));
+        appendHistory(tl("USTAWIENIASTRONY Otwórz zakładkę układu lub dodaj nowy układ przyciskiem +."));
         return;
     }
     QStringList others;

@@ -31,6 +31,7 @@ add_library(microcad_tools STATIC
     src/HatchTool.cpp
     src/MeasureGeometryTool.cpp
     src/ModifyTools.cpp
+    src/Message.cpp
     src/Tool.cpp
     src/ToolInput.cpp
 )
@@ -48,6 +49,7 @@ target_link_libraries(microcad_tools
         MicroCAD::core_model
         MicroCAD::core_commands
         MicroCAD::core_snap
+        MicroCAD::core_text
     PRIVATE
         microcad_warnings
         microcad_sanitizers

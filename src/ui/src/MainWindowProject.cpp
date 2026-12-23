@@ -15,6 +15,8 @@
 
 #include <algorithm>
 
+#include "Translated.hpp"
+
 namespace microcad::ui {
 
 namespace {
@@ -51,7 +53,7 @@ ProjectDialog::Facts factsAbout(const core::model::Document& drawing, const std:
 
 void MainWindow::openProjectDialog() {
     if (blockEdit_) {
-        appendHistory(QStringLiteral("WŁAŚCIWOŚCIRYS Najpierw zamknij edycję bloku: właściwości ma cały rysunek."));
+        appendHistory(tl("WŁAŚCIWOŚCIRYS Najpierw zamknij edycję bloku: właściwości ma cały rysunek."));
         return;
     }
     canvasWidget_->finishTextEditing();

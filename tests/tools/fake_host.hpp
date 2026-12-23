@@ -37,7 +37,7 @@ public:
         undo.executeAndPush(std::move(command), doc);
     }
     void undoLast() override { undo.undo(doc); }
-    void prompt(std::string_view message) override { prompts.emplace_back(message); }
+    void show(std::string_view line) override { prompts.emplace_back(line); }
     [[nodiscard]] std::optional<model::EntityId> pickEntity(const geo::Vec2& world) const override {
         auto hits = doc.queryEntities(geo::BoundingBox{world - geo::Vec2{1.0, 1.0}, world + geo::Vec2{1.0, 1.0}});
         std::erase_if(hits, [&](const auto* e) {

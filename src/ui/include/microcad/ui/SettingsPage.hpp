@@ -35,6 +35,7 @@ signals:
 private:
     /// A page of the list on the left.
     QVBoxLayout* addPage(const QString& name, const QString& about);
+    void addLanguagePage();
     void addLookPage();
     void addCursorPage();
     void addPrecisionPage();

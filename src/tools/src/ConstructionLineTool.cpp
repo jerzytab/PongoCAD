@@ -232,7 +232,7 @@ private:
                 break;
             case Stage::Through:
                 host.prompt(bisects_ ? "PROSTA Określ punkt na drugim ramieniu kąta [Enter = koniec]:"
-                                     : std::format("{} Określ punkt przechodni [Enter = koniec]:", name()));
+                                     : msg("{} Określ punkt przechodni [Enter = koniec]:", name()));
                 break;
             case Stage::Fixed:
                 host.prompt("PROSTA Określ punkt przechodni [Enter = koniec]:");
@@ -240,10 +240,10 @@ private:
             case Stage::Angle: {
                 const bool shown = !points_.empty();
 
-                host.prompt(shown ? std::string{"PROSTA Określ drugi punkt kąta:"}
-                            : relative_ ? "PROSTA Podaj kąt względem wskazanej linii <0>:"
-                                       : "PROSTA Podaj kąt prostej lub [Odniesienie] <"
-                                             + core::model::formatDirection(host.document().units(), 0.0) + ">:");
+                host.prompt(shown ? Message{"PROSTA Określ drugi punkt kąta:"}
+                            : relative_ ? Message{"PROSTA Podaj kąt względem wskazanej linii <0>:"}
+                                       : msg("PROSTA Podaj kąt prostej lub [Odniesienie] <{}>:",
+                                             core::model::formatDirection(host.document().units(), 0.0)));
                 break;
             }
             case Stage::PickReference:
@@ -257,7 +257,7 @@ private:
                 break;
             case Stage::Distance:
                 points_.clear();
-                host.prompt(std::format(
+                host.prompt(msg(
                     "PROSTA Określ odległość odsunięcia lub [Przez punkt] <{}>:", shownLength(host.document(), *distance_)
                 ));
                 break;

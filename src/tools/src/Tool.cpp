@@ -35,6 +35,13 @@ bool Tool::requiresSelection() const noexcept {
     return false;
 }
 
+void ToolHost::prompt(const Message& message) {
+    if (message.polish().ends_with(':') || message.polish() == message.english()) { // the latter from a script
+        settings().choices = PromptChoices{message};
+    }
+    show(message.shown());
+}
+
 void Tool::start(ToolHost& /*host*/) {}
 
 bool Tool::onNumber(ToolHost& /*host*/, double /*value*/, const core::geometry::Vec2& /*cursor*/) {

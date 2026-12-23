@@ -60,6 +60,7 @@ add_executable(microcad_tests
     tools/test_construction_lines.cpp
     tools/test_clip_tool.cpp
     tools/test_images.cpp
+    tools/test_language.cpp
     tools/test_draw_order_tool.cpp
     tools/test_layer_content_tools.cpp
     tools/test_layer_tools.cpp
@@ -81,6 +82,11 @@ target_link_libraries(microcad_tests
         Catch2::Catch2WithMain
         microcad_warnings
         microcad_sanitizers
+)
+
+target_compile_definitions(microcad_tests PRIVATE
+    MICROCAD_TOOLS_SOURCE="${CMAKE_SOURCE_DIR}/src/tools/src"
+    MICROCAD_UI_SOURCE="${CMAKE_SOURCE_DIR}/src/ui/src"
 )
 
 catch_discover_tests(microcad_tests)

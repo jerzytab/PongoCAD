@@ -94,7 +94,7 @@ public:
             host.settings().insertBlock = block->name;
             ask(host, Stage::Point);
         } else {
-            host.prompt(std::format("WSTAW Nie ma bloku \"{}\".", name));
+            host.prompt(msg("WSTAW Nie ma bloku \"{}\".", name));
             ask(host, Stage::Name);
         }
     }
@@ -155,7 +155,7 @@ private:
             stage_ = Stage::Value;
             const auto& definition = *definitions[value_];
             const auto& offered = definition.attribute->defaultValue;
-            host.prompt(std::format(
+            host.prompt(msg(
                 "WSTAW {} <{}>:", definition.attribute->prompt.empty() ? definition.content : definition.attribute->prompt,
                 offered.empty() ? "brak" : offered
             ));
@@ -211,27 +211,27 @@ private:
                 for (const auto& block : host.document().blocks()) {
                     names += (names.empty() ? "" : ", ") + block->name;
                 }
-                host.prompt(std::format("Bloki: {}", names));
-                host.prompt(std::format("WSTAW Podaj nazwę bloku <{}>:", chosen_.insertBlock));
+                host.prompt(msg("Bloki: {}", names));
+                host.prompt(msg("WSTAW Podaj nazwę bloku <{}>:", chosen_.insertBlock));
                 break;
             }
             case Stage::Point:
                 if (chosen_.insertSource) {
-                    host.prompt(std::format(
+                    host.prompt(msg(
                         "WSTAW \"{}\": określ punkt wstawienia lub [Skala (S)/Obrót (O)] <koniec>:",
                         std::get<model::Insert>(chosen_.insertSource->drawing->entities().front().geometry).blockName()
                     ));
                     break;
                 }
-                host.prompt(std::format(
+                host.prompt(msg(
                     "WSTAW \"{}\": określ punkt wstawienia lub [Nazwa (N)/Skala (S)/Obrót (O)]:", chosen_.insertBlock
                 ));
                 break;
             case Stage::Scale:
-                host.prompt(std::format("WSTAW Określ skalę <{}>:", chosen_.insertScaleX));
+                host.prompt(msg("WSTAW Określ skalę <{}>:", chosen_.insertScaleX));
                 break;
             case Stage::Rotation:
-                host.prompt(std::format(
+                host.prompt(msg(
                     "WSTAW Określ kąt obrotu <{}>:",
                     model::formatTurn(host.document().units(), geo::Angle::fromDegrees(chosen_.insertRotation).radians())
                 ));

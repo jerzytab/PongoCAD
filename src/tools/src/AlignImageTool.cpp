@@ -145,7 +145,7 @@ private:
         host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(std::vector{*entity}, std::vector{std::move(after)}, "DOPASUJOBRAZ"));
         if (points_.size() == 4) {
             const auto turn = image.rotation() - before.rotation();
-            host.prompt(std::format(
+            host.prompt(msg(
                 "DOPASUJOBRAZ Obraz dopasowany: skala {:.6g}, obrót {:.4f}°, szerokość {}.", image.width() / before.width(),
                 geo::Angle::fromRadians(std::remainder(turn.radians(), geo::kTwoPi)).degrees(), shownLength(host.document(), image.width())
             ));

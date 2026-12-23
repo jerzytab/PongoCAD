@@ -33,7 +33,7 @@ public:
     void start(ToolHost& host) override {
         source_ = host.settings().insertSource;
         if (source_) {
-            name_ = std::format("SKARPA \"{}\":", core::commands::signBlock(*source_->drawing)->name);
+            name_ = msg("SKARPA \"{}\":", core::commands::signBlock(*source_->drawing)->name);
         }
         draws_ = source_.has_value(); // signs of the Library are drawn; the command joins what there is
         ask(host);
@@ -50,11 +50,11 @@ public:
         const auto id = host.pickEntity(point);
         const auto* entity = id ? host.document().findEntity(*id) : nullptr;
         if (entity == nullptr) {
-            host.prompt(std::format("{} Nie wskazano obiektu.", name_));
+            host.prompt(msg("{} Nie wskazano obiektu.", name_));
         } else if (!model::slopeEdgeOf(entity->geometry)) {
-            host.prompt(std::format("{} Ten obiekt nie może być krawędzią skarpy.", name_));
+            host.prompt(msg("{} Ten obiekt nie może być krawędzią skarpy.", name_));
         } else if (top_ && *id == topId_) {
-            host.prompt(std::format("{} To jest już górna krawędź.", name_));
+            host.prompt(msg("{} To jest już górna krawędź.", name_));
         } else {
             if (!top_) {
                 topId_ = *id;
@@ -145,7 +145,7 @@ private:
         const auto* sign = source_ ? source_->drawing.get() : nullptr;
         auto objects = core::commands::slopeBetween(*top_, side, sign, source_ ? source_->scale : 1.0, host.document());
         if (!objects) {
-            host.prompt(std::format("{} {}", name_, objects.error())); // the foot may be shown again
+            host.prompt(msg("{} {}", name_, Message::ofProgram(objects.error()))); // the foot may be shown again
             ask(host);
             return;
         }
@@ -159,20 +159,20 @@ private:
     void ask(ToolHost& host) const {
         const char* edge = top_ ? "dolną" : "górną";
         if (!draws_) {
-            host.prompt(std::format("{} Wybierz {} krawędź lub [Rysuj (R)]{}:", name_, edge, top_ ? "" : " <koniec>"));
+            host.prompt(msg("{} Wybierz {} krawędź lub [Rysuj (R)]{}:", name_, edge, top_ ? "" : " <koniec>"));
         } else if (points_.empty()) {
-            host.prompt(std::format(
+            host.prompt(msg(
                 "{} Określ punkt początkowy {} krawędzi lub [Obiekt (O)]{}:", name_, top_ ? "dolnej" : "górnej", top_ ? "" : " <koniec>"
             ));
         } else {
-            host.prompt(std::format(
+            host.prompt(msg(
                 "{} Określ następny punkt{}{}:", name_, points_.size() > 2 ? " lub [Zamknij (Z)]" : "",
                 points_.size() > 1 ? " <koniec krawędzi>" : ""
             ));
         }
     }
 
-    std::string name_{"SKARPA"};
+    Message name_{"SKARPA"};
     std::optional<InsertSource> source_;
     std::optional<SlopeSide> top_;
     model::EntityId topId_{};

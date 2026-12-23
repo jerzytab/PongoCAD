@@ -26,8 +26,8 @@ public:
     [[nodiscard]] const model::Document& document() const override { return outer_.document(); }
     [[nodiscard]] std::span<const model::EntityId> selection() const override { return outer_.selection(); }
     void execute(std::unique_ptr<core::commands::Command> command) override { outer_.execute(std::move(command)); }
-    void prompt(std::string_view message) override {
-        if (message != "Polecenie:") {
+    void prompt(const Message& message) override {
+        if (message.polish() != "Polecenie:") {
             outer_.prompt(message);
         }
     }
@@ -41,6 +41,9 @@ public:
     bool copyToClipboard(const model::Document& objects, const geo::Vec2& base) override {
         return outer_.copyToClipboard(objects, base);
     }
+
+protected:
+    void show(std::string_view /*line*/) override {}
 
 private:
     ToolHost& outer_;
@@ -121,17 +124,18 @@ private:
     struct Option {
         std::string_view key;
         std::string_view name;
-        std::string_view shown;
+        const char* shown;
+        const char* choice;
         ToolKind kind; ///< MeasureGeometry: the quick one
         bool takesPoints;
     };
     /// Letters as in AutoCAD.
     static constexpr Option kOptions[] = {
-        {"O", "ODLEGŁOŚĆ", "Odległość", ToolKind::Distance, true},
-        {"P", "PROMIEŃ", "Promień", ToolKind::MeasureRadius, false},
-        {"K", "KĄT", "Kąt", ToolKind::MeasureAngle, false},
-        {"E", "POLE", "Pole", ToolKind::Area, true},
-        {"S", "SZYBKI", "Szybki", ToolKind::MeasureGeometry, false},
+        {"O", "ODLEGŁOŚĆ", "Odległość", "Odległość (O)/", ToolKind::Distance, true},
+        {"P", "PROMIEŃ", "Promień", "Promień (P)/", ToolKind::MeasureRadius, false},
+        {"K", "KĄT", "Kąt", "Kąt (K)/", ToolKind::MeasureAngle, false},
+        {"E", "POLE", "Pole", "Pole (E)/", ToolKind::Area, true},
+        {"S", "SZYBKI", "Szybki", "Szybki (S)/", ToolKind::MeasureGeometry, false},
     };
 
     void open(ToolHost& host, const Option* option) {
@@ -158,11 +162,11 @@ private:
     }
 
     void ask(ToolHost& host) const {
-        std::string options;
+        Message options;
         for (const auto& option : kOptions) {
-            options += std::format("{} ({})/", option.shown, option.key);
+            options = options + option.choice;
         }
-        host.prompt(std::format("ZMIERZGEOM Podaj opcję [{}Koniec (I)] <{}>:", options, option_->shown));
+        host.prompt(msg("ZMIERZGEOM Podaj opcję [{}Koniec (I)] <{}>:", options, option_->shown));
     }
 
     std::unique_ptr<Tool> inner_; ///< null while an option is asked for

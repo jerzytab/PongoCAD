@@ -15,13 +15,15 @@
 #include <chrono>
 #include <utility>
 
+#include "Translated.hpp"
+
 namespace microcad::ui {
 
 void MainWindow::setupSettings() {
     commandHandlers_.insert_or_assign("OPCJE", [this] { openSettings(); });
     commandHandlers_.insert_or_assign("ORTO", [this] {
         canvasWidget_->setOrthoEnabled(!canvasWidget_->isOrthoEnabled());
-        appendHistory(canvasWidget_->isOrthoEnabled() ? QStringLiteral("ORTO Włączone") : QStringLiteral("ORTO Wyłączone"));
+        appendHistory(canvasWidget_->isOrthoEnabled() ? tl("ORTO Włączone") : tl("ORTO Wyłączone"));
     });
 }
 

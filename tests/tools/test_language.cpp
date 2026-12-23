@@ -1,0 +1,214 @@
+// The console in English: names, choices and that nothing was left in Polish.
+
+#include "fake_host.hpp"
+
+#include <microcad/core/text/Language.hpp>
+#include <microcad/tools/CommandCatalog.hpp>
+#include <microcad/tools/Message.hpp>
+#include <microcad/tools/ToolInput.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <regex>
+#include <set>
+#include <sstream>
+
+using namespace microcad;
+using namespace microcad::test;
+using core::text::Language;
+
+namespace {
+
+struct InEnglish {
+    InEnglish() { core::text::setLanguage(Language::English); }
+    ~InEnglish() { core::text::setLanguage(Language::Polish); }
+    InEnglish(const InEnglish&) = delete;
+    InEnglish& operator=(const InEnglish&) = delete;
+};
+
+std::vector<std::string> placeholders(std::string_view text) {
+    static const std::regex pattern{R"(\{[^}]*\}|%\d)"};
+    const std::string s{text};
+    std::vector<std::string> out;
+    for (std::sregex_iterator it{s.begin(), s.end(), pattern}, end; it != end; ++it) {
+        out.push_back(it->str());
+    }
+    return out;
+}
+
+std::string readFile(const std::filesystem::path& path) {
+    std::ifstream file{path, std::ios::binary};
+    std::stringstream read;
+    read << file.rdbuf();
+    return read.str();
+}
+
+/// Literals of a source, neighbours joined, with escapes resolved.
+std::vector<std::string> literalsOf(const std::string& code) {
+    std::vector<std::string> out;
+    bool joins = false;
+    for (std::size_t i = 0; i < code.size(); ++i) {
+        if (code.compare(i, 2, "//") == 0) {
+            i = std::min(code.find('\n', i), code.size());
+        } else if (code[i] == '\'' && i + 2 < code.size() && (code[i + 2] == '\'' || code[i + 1] == '\\')) {
+            i = std::min(code.find('\'', i + 2), code.size());
+            joins = false;
+        } else if (code[i] == '"') {
+            std::string text;
+            for (++i; i < code.size() && code[i] != '"'; ++i) {
+                if (code[i] == '\\' && i + 1 < code.size()) {
+                    ++i;
+                    text += code[i] == 'n' ? '\n' : code[i];
+                } else {
+                    text += code[i];
+                }
+            }
+            joins ? void(out.back() += text) : out.push_back(std::move(text));
+            joins = true;
+        } else if (std::string_view{" \t\r\n"}.find(code[i]) == std::string_view::npos) {
+            joins = false;
+        }
+    }
+    return out;
+}
+
+bool isSentence(const std::string& text) {
+    static const std::regex word{"[a-z]{3}"};
+    return text.contains(' ') && std::regex_search(text, word);
+}
+
+} // namespace
+
+TEST_CASE("Command names work in every language", "[language]") {
+    const auto commands = standardCommands();
+    const auto* trim = findCommand(commands, "PRZETNIJ");
+    REQUIRE(trim != nullptr);
+    CHECK(findCommand(commands, "TRIM") == trim);
+    CHECK(findCommand(commands, "UTNIJ") == trim);
+    CHECK(findCommand(commands, "_TRIM") == trim);
+    CHECK(findCommand(commands, "_TR") == trim);
+    CHECK(findCommand(commands, "_PRZETNIJ") == nullptr);
+    CHECK(findCommand(commands, "_") == nullptr);
+    CHECK(shownName(*trim) == "PRZETNIJ");
+    CHECK(shownTitle(*trim) == "PRZETNIJ (TR)");
+    const InEnglish english;
+    CHECK(shownName(*trim) == "TRIM");
+    CHECK(shownTitle(*trim) == "TRIM (TR)");
+    CHECK(shownTitle(*findCommand(commands, "RZUTNIA")) == "MVIEW"); // RZ is of the Polish name
+    CHECK(shownTitle(*findCommand(commands, "NOWY")) == "NEW (Ctrl+N)");
+    CHECK(findCommand(commands, "UTNIJ") == trim);
+}
+
+TEST_CASE("No name means two commands", "[language]") {
+    std::set<std::string_view> seen;
+    for (const auto& info : standardCommands()) {
+        for (const auto name : std::set<std::string_view>{info.name, info.shortAlias, info.englishName, info.extraAliases[0], info.extraAliases[1]}) {
+            INFO(name);
+            CHECK((name.empty() || seen.insert(name).second));
+        }
+    }
+}
+
+TEST_CASE("Choices are matched by their place", "[language]") {
+    const Message close{"LINIA Określ następny punkt lub [Zamknij (Z)/Cofaj (C)]:"};
+    CHECK(close.english() == "LINE Specify the next point or [Close (C)/Undo (U)]:");
+    const PromptChoices choices{close};
+    CHECK(choices.keyword("C") == "C");
+    CHECK(choices.keyword("Z") == "Z");
+    CHECK(choices.keyword("_C") == "Z");
+    CHECK(choices.keyword("_UNDO") == "C");
+    CHECK(choices.keyword("_Z").empty());
+    const InEnglish english;
+    CHECK(choices.keyword("C") == "Z");
+    CHECK(choices.keyword("CLOSE") == "Z");
+    CHECK(choices.keyword("_C") == "Z");
+    CHECK(choices.keyword("U") == "C");
+    CHECK(choices.keyword("Z").empty());
+    // The author of a script wrote these.
+    CHECK(PromptChoices{Message::verbatim("Rodzaj [Dom (D)/Garaż (G)]:")}.keyword("G") == "G");
+}
+
+TEST_CASE("Lines are closed with C in English", "[language]") {
+    const InEnglish english;
+    FakeHost host;
+    const auto tool = makeTool(ToolKind::Line);
+    tool->start(host);
+    for (const char* point : {"0,0", "10,0", "10,10", "20,20"}) {
+        REQUIRE(applyTypedInput(*tool, host, point, {}));
+    }
+    CHECK(host.prompts.back() == "LINE Specify the next point or [Close (C)/Undo (U)]:");
+    REQUIRE(applyTypedInput(*tool, host, "U", {}));
+    CHECK(host.doc.entityCount() == 2);
+    CHECK_FALSE(applyTypedInput(*tool, host, "Z", {}));
+    REQUIRE(applyTypedInput(*tool, host, "C", {}));
+    CHECK(host.doc.entityCount() == 3);
+    CHECK(tool->isFinished());
+}
+
+TEST_CASE("Names from the drawing are not translated", "[language]") {
+    const InEnglish english;
+    const std::string layer = "region"; // also a word of the program
+    CHECK(msg("{} Wybrano warstwę „{}”.", "SCALWARSTWY", std::string{"polilinia"}).shown() == "LAYMRG Layer “polilinia” selected.");
+    CHECK(msg("{} Podaj nazwę bloku <{}>:", "WSTAW", layer).shown() == "INSERT Enter the block name <region>:");
+}
+
+TEST_CASE("Translations have the same values and choices", "[language]") {
+    std::set<std::string_view> seen;
+    for (const auto& [polish, english] : core::text::consoleTranslations()) {
+        INFO(polish);
+        CHECK(seen.insert(polish).second);
+        CHECK(placeholders(polish) == placeholders(english));
+        CHECK(polish.ends_with(':') == english.ends_with(':'));
+        // Fragments such as "/Ukryty (U)" have no brackets of their own.
+        const auto choices = [](std::string_view text) {
+            return PromptChoices::parse(text.contains('[') ? std::string{text} : "[" + std::string{text} + "]");
+        };
+        if (!polish.contains('[') && (!polish.contains(" (") || polish.ends_with(':') || polish.ends_with('.'))) {
+            continue;
+        }
+        const auto before = choices(polish);
+        const auto after = choices(english);
+        CHECK(before.size() == after.size());
+        std::set<std::string> keys;
+        for (const auto& choice : after) {
+            CHECK(keys.insert(choice.key).second);
+        }
+    }
+}
+
+TEST_CASE("Everything the tools say is translated", "[language]") {
+    int sentences = 0;
+    for (const auto& file : std::filesystem::directory_iterator{MICROCAD_TOOLS_SOURCE}) {
+        const auto name = file.path().filename().string();
+        // The properties panel is a window; the catalog has the English names.
+        if (!name.ends_with(".cpp") || name == "EntityProperties.cpp" || name == "CommandCatalog.cpp" || name == "Message.cpp") {
+            continue;
+        }
+        for (const auto& text : literalsOf(readFile(file.path()))) {
+            if (isSentence(text)) {
+                INFO(name << ": " << text);
+                CHECK(!englishText(text).empty());
+                ++sentences;
+            }
+        }
+    }
+    CHECK(sentences > 400);
+}
+
+TEST_CASE("Everything the window says in the console is translated", "[language]") {
+    static const std::string kCall = "tl(\"";
+    int found = 0;
+    for (const auto& file : std::filesystem::directory_iterator{MICROCAD_UI_SOURCE}) {
+        const auto code = readFile(file.path());
+        for (auto at = code.find(kCall); at != std::string::npos; at = code.find(kCall, at + 1)) {
+            const auto text = literalsOf(code.substr(at, 1000)).front();
+            INFO(file.path().filename().string() << ": " << text);
+            CHECK(!englishText(text).empty());
+            ++found;
+        }
+    }
+    CHECK(found > 90);
+}

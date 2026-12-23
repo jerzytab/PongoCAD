@@ -3,6 +3,7 @@
 #include <microcad/ui/MainWindow.hpp>
 
 #include "MainWindowShared.hpp"
+#include "Translated.hpp"
 
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/DocumentFile.hpp>
@@ -26,7 +27,7 @@ void MainWindow::registerReferenceCommands() {
 
 void MainWindow::openReferences() {
     if (blockEdit_) {
-        appendHistory(QStringLiteral("ODNOŚNIKI Najpierw zamknij edytor bloku."));
+        appendHistory(tl("ODNOŚNIKI Najpierw zamknij edytor bloku."));
         return;
     }
     canvasWidget_->cancelActiveTool();
@@ -57,7 +58,7 @@ void MainWindow::openReferences() {
 
 void MainWindow::askForReference() {
     if (blockEdit_) {
-        appendHistory(QStringLiteral("DOŁĄCZODNOŚNIK Najpierw zamknij edytor bloku."));
+        appendHistory(tl("DOŁĄCZODNOŚNIK Najpierw zamknij edytor bloku."));
         return;
     }
     canvasWidget_->cancelActiveTool();
@@ -94,7 +95,7 @@ void MainWindow::referencePickEnded(tools::ToolKind kind) {
     auto draft = *std::exchange(referenceDraft_, std::nullopt);
     const auto point = canvasWidget_->toolSettings().pickedPoint;
     if (!point) {
-        appendHistory(QStringLiteral("DOŁĄCZODNOŚNIK Przerwano, nic nie dołączono."));
+        appendHistory(tl("DOŁĄCZODNOŚNIK Przerwano, nic nie dołączono."));
         return;
     }
     draft.place.position = *point;
@@ -106,7 +107,7 @@ bool MainWindow::attachReference(const QString& file, const core::commands::Refe
     const QString path = QDir::cleanPath(QFileInfo{file}.absoluteFilePath());
     auto loaded = loadUnderlay(toPath(path), filePath_.value_or(std::filesystem::path{}));
     if (!loaded) {
-        appendHistory(QStringLiteral("DOŁĄCZODNOŚNIK %1").arg(loaded.error()));
+        appendHistory(tl("DOŁĄCZODNOŚNIK %1").arg(loaded.error()));
         return false;
     }
     const bool wasEmpty = document_.entityCount() == 0;
@@ -125,21 +126,21 @@ bool MainWindow::attachReference(const QString& file, const core::commands::Refe
         document_
     );
     if (!document_.findBlock(name)) {
-        appendHistory(QStringLiteral("DOŁĄCZODNOŚNIK Ten rysunek ma za dużo obiektów."));
+        appendHistory(tl("DOŁĄCZODNOŚNIK Ten rysunek ma za dużo obiektów."));
         return false;
     }
     if (wasEmpty) {
         canvasWidget_->zoomExtents(); // maps lie far from 0,0
     }
-    appendHistory(QStringLiteral("DOŁĄCZODNOŚNIK Dołączono „%1” (obiektów: %2). Lista podkładów: ODNOŚNIKI (XR).%3")
+    appendHistory(tl("DOŁĄCZODNOŚNIK Dołączono „%1” (obiektów: %2). Lista podkładów: ODNOŚNIKI (XR).%3")
                       .arg(QString::fromStdString(name))
                       .arg(objects)
-                      .arg(place.locked ? QStringLiteral(" Aby go przesunąć, odblokuj warstwę „Podkład”.") : QString{}));
+                      .arg(place.locked ? tl(" Aby go przesunąć, odblokuj warstwę „Podkład”.") : QString{}));
     if (!skipped.isEmpty()) {
         appendHistory(skipped);
     }
     for (const auto& missing : loaded->missingReferences) {
-        appendHistory(QStringLiteral("Podkład w podkładzie: %1").arg(missing));
+        appendHistory(tl("Podkład w podkładzie: %1").arg(missing));
     }
     return true;
 }
@@ -149,7 +150,7 @@ void MainWindow::showMissingReferences(const QStringList& missing) {
         return;
     }
     for (const auto& one : missing) {
-        appendHistory(QStringLiteral("Nie wczytano podkładu %1").arg(one));
+        appendHistory(tl("Nie wczytano podkładu %1").arg(one));
     }
     QMessageBox box{
         QMessageBox::Warning, QStringLiteral("Odnośniki"),

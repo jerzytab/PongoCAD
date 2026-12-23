@@ -222,7 +222,7 @@ public:
         area_ = boundary.around(point);
         if (area_) {
             const geo::Region region{*area_};
-            areaText_ = std::format(
+            areaText_ = msg(
                 "Pole = {}, obwód = {}", model::formatArea(document.units(), region.area()),
                 shownLength(document, region.perimeter())
             );
@@ -245,7 +245,7 @@ public:
             for (const auto& loop : *area_) {
                 out.shapes.push_back({loop, PreviewStyle::Ghost});
             }
-            out.labels.push_back({target, 18.0, 22.0, areaText_, true});
+            out.labels.push_back({target, 18.0, 22.0, areaText_.shown(), true});
         }
 
         const auto length = [&](double value) { return model::formatLength(document.units(), value, model::Zeros::Trim); };
@@ -351,7 +351,7 @@ private:
 
     mutable std::optional<std::vector<geo::Polyline>> area_;
     std::uint64_t areaRevision_{0};
-    std::string areaText_;
+    Message areaText_;
 };
 
 } // namespace

@@ -56,6 +56,7 @@ if(MICROCAD_ENABLE_SANITIZERS)
 endif()
 
 # Core modules (pure C++23 STL, no Qt dependency)
+add_subdirectory(src/core/text)
 add_subdirectory(src/core/geometry)
 add_subdirectory(src/core/model)
 add_subdirectory(src/core/commands)

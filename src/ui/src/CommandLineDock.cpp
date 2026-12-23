@@ -15,6 +15,8 @@
 #include <QWidget>
 #include <algorithm>
 
+#include "Translated.hpp"
+
 namespace microcad::ui {
 
 namespace {
@@ -229,7 +231,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     inputEdit_->setFocusPolicy(Qt::ClickFocus); // the keyboard belongs to the drawing
     inputEdit_->setMinimumWidth(80);
     inputEdit_->setAcceptDrops(false); // files go to the window
-    inputEdit_->setPlaceholderText(QStringLiteral("Wpisz polecenie"));
+    inputEdit_->setPlaceholderText(tl("Wpisz polecenie"));
     inputEdit_->setFrame(false);
     inputEdit_->setStyleSheet(QStringLiteral(
         "QLineEdit {"
@@ -257,9 +259,9 @@ CommandLineDock::CommandLineDock(QWidget* parent)
 }
 
 void CommandLineDock::showMessage(const QString& message) {
-    if (message.startsWith(QStringLiteral("Polecenie:"))) {
+    if (message.startsWith(tl("Polecenie:"))) {
         clearPrompt();
-        if (message.trimmed() != QStringLiteral("Polecenie:")) {
+        if (message.trimmed() != tl("Polecenie:")) {
             appendHistory(message);
         }
         return;
@@ -322,7 +324,7 @@ void CommandLineDock::showPrompt() {
     }
     promptLabel_->setText(html);
     promptLabel_->setVisible(!html.isEmpty());
-    inputEdit_->setPlaceholderText(html.isEmpty() ? QStringLiteral("Wpisz polecenie") : QString{});
+    inputEdit_->setPlaceholderText(html.isEmpty() ? tl("Wpisz polecenie") : QString{});
 }
 
 void CommandLineDock::appendHistory(const QString& line) {
@@ -334,7 +336,8 @@ void CommandLineDock::appendHistory(const QString& line) {
 
 void CommandLineDock::triggerCommand(const QString& commandName) {
     clearPrompt();
-    appendHistory(QStringLiteral("Polecenie: _%1").arg(commandName));
+    const auto* info = tools::findCommand(tools::standardCommands(), commandName.toStdString());
+    appendHistory(tl("Polecenie: %1").arg(info != nullptr ? shownCommand(*info) : commandName));
 }
 
 QString CommandLineDock::history() const {

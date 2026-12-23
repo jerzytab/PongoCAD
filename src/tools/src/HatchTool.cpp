@@ -68,7 +68,7 @@ public:
         if (stage_ == Stage::Point) {
             const auto* loops = regionAt(host.document(), point, kNoLimit);
             if (loops == nullptr) {
-                host.prompt(std::format("{} Nie znaleziono zamkniętego obszaru wokół tego punktu.", name()));
+                host.prompt(msg("{} Nie znaleziono zamkniętego obszaru wokół tego punktu.", name()));
             } else {
                 fill(host, std::vector{*loops});
             }
@@ -109,7 +109,7 @@ public:
             host.settings().hatchPattern = pattern->name;
             readSettings(host);
         } else if (!line.empty()) {
-            host.prompt(std::format("KRESKOWANIE Nie ma wzoru \"{}\".", line));
+            host.prompt(msg("KRESKOWANIE Nie ma wzoru \"{}\".", line));
             ask(host, Stage::Pattern);
             return;
         }
@@ -178,13 +178,13 @@ private:
         switch (stage) {
             case Stage::Point:
                 asked_ = stage;
-                host.prompt(std::format(
+                host.prompt(msg(
                     "{} Wskaż punkt wewnętrzny lub [Obiekty (O)/{}Kąt (K)]:", name(), isGradient() ? "" : "Wzór (W)/Skala (S)/"
                 ));
                 break;
             case Stage::Objects:
                 asked_ = stage;
-                host.prompt(std::format(
+                host.prompt(msg(
                     "{} Wybierz obiekty (wybrano {}, Enter wypełnia) lub [Punkt (P)/{}Kąt (K)]:",
                     name(), objects_.size(), isGradient() ? "" : "Wzór (W)/Skala (S)/"
                 ));
@@ -194,15 +194,15 @@ private:
                 for (const auto& pattern : geo::hatchPatterns()) {
                     names += (names.empty() ? "" : ", ") + pattern.name;
                 }
-                host.prompt(std::format("Wzory: {}", names));
-                host.prompt(std::format("KRESKOWANIE Podaj nazwę wzoru <{}>:", style_.pattern.name));
+                host.prompt(msg("Wzory: {}", names));
+                host.prompt(msg("KRESKOWANIE Podaj nazwę wzoru <{}>:", style_.pattern.name));
                 break;
             }
             case Stage::Scale:
-                host.prompt(std::format("KRESKOWANIE Określ skalę wzoru <{}>:", style_.scale));
+                host.prompt(msg("KRESKOWANIE Określ skalę wzoru <{}>:", style_.scale));
                 break;
             case Stage::Rotation:
-                host.prompt(std::format(
+                host.prompt(msg(
                     "{} Określ kąt <{}>:", name(),
                     model::formatDirection(host.document().units(), geo::Angle::fromDegrees(rotationSetting(host)).radians())
                 ));
@@ -234,7 +234,7 @@ private:
     /// is nothing to fill or the scale does not suit the area.
     bool fill(ToolHost& host, std::vector<geo::Polyline> loops) {
         if (loops.empty()) {
-            host.prompt(std::format("{} Wybrane obiekty nie zamykają żadnego obszaru.", name()));
+            host.prompt(msg("{} Wybrane obiekty nie zamykają żadnego obszaru.", name()));
             return false;
         }
         auto hatch = makeHatch(std::move(loops));

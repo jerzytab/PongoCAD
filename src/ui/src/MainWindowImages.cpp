@@ -3,6 +3,7 @@
 #include <microcad/ui/MainWindow.hpp>
 
 #include "MainWindowShared.hpp"
+#include "Translated.hpp"
 
 #include <microcad/core/commands/Images.hpp>
 #include <microcad/ui/AttachImageDialog.hpp>
@@ -74,7 +75,7 @@ void MainWindow::imagePickEnded(tools::ToolKind kind) {
     auto draft = *std::exchange(imageDraft_, std::nullopt);
     const auto point = canvasWidget_->toolSettings().pickedPoint;
     if (!point) {
-        appendHistory(QStringLiteral("DOŁĄCZOBRAZ Przerwano, nic nie dołączono."));
+        appendHistory(tl("DOŁĄCZOBRAZ Przerwano, nic nie dołączono."));
         return;
     }
     draft.image.position = *point;
@@ -89,8 +90,8 @@ void MainWindow::attachImage(const core::model::RasterImage& image, bool locked)
     if (wasEmpty || !canvasWidget_->viewport().visibleWorldBounds().intersects(image.boundingBox())) {
         canvasWidget_->zoomExtents(); // maps lie far from 0,0
     }
-    appendHistory(QStringLiteral("DOŁĄCZOBRAZ Dołączono „%1”. Dopasowanie dwoma punktami: DOPASUJOBRAZ, lista: ODNOŚNIKI (XR).%2")
-                      .arg(name, locked ? QStringLiteral(" Aby go przesunąć, odblokuj warstwę „Podkład”.") : QString{}));
+    appendHistory(tl("DOŁĄCZOBRAZ Dołączono „%1”. Dopasowanie dwoma punktami: DOPASUJOBRAZ, lista: ODNOŚNIKI (XR).%2")
+                      .arg(name, locked ? tl(" Aby go przesunąć, odblokuj warstwę „Podkład”.") : QString{}));
 }
 
 } // namespace microcad::ui

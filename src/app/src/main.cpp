@@ -1,5 +1,6 @@
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/ProgramSettings.hpp>
 #include <microcad/ui/Theme.hpp>
 
 #include <QApplication>
@@ -16,6 +17,7 @@ int main(int argc, char* argv[]) {
     QApplication::setWindowIcon(microcad::ui::CadIcons::icon(microcad::ui::CadIconId::AppLogoA));
 
     microcad::ui::Theme::apply(app);
+    microcad::core::text::setLanguage(microcad::ui::ProgramSettings::load().language);
 
     microcad::ui::MainWindow window;
     window.show();

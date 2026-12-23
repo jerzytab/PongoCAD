@@ -11,6 +11,7 @@
 #include <microcad/ui/Plot.hpp>
 
 #include "MainWindowShared.hpp"
+#include "Translated.hpp"
 
 #include <QDir>
 #include <QDragEnterEvent>
@@ -189,7 +190,7 @@ bool MainWindow::runScriptCommand(const QString& name) {
     }
     const auto source = ScriptLibrary::readSource(found->source.path);
     if (!source) {
-        appendHistory(QStringLiteral("%1: nie ma już pliku %2.").arg(name, found->source.path));
+        appendHistory(tl("%1: nie ma już pliku %2.").arg(name, found->source.path));
         return true;
     }
     if (source->text == found->source.text || scripts_->isInstalled(source->path)) {
@@ -209,7 +210,7 @@ bool MainWindow::runScriptCommand(const QString& name) {
         }
         if (consent == ScriptConsent::Install) {
             if (!scripts_->install(file)) {
-                appendHistory(QStringLiteral("Nie udało się skopiować pliku do folderu skryptów."));
+                appendHistory(tl("Nie udało się skopiować pliku do folderu skryptów."));
             }
         } else {
             scripts_->add(file);
@@ -269,7 +270,7 @@ QStringList MainWindow::scriptPaths(const QJsonObject& question) {
 void MainWindow::runScript(const automation::ScriptSource& source, const QString& command) {
     const auto python = automation::findPython();
     if (!python) {
-        appendHistory(QStringLiteral("Do skryptów potrzebny jest Python 3.%1 lub nowszy (python.org).").arg(automation::kOldestPythonMinor));
+        appendHistory(tl("Do skryptów potrzebny jest Python 3.%1 lub nowszy (python.org).").arg(automation::kOldestPythonMinor));
         return;
     }
     const QString name = command.isEmpty() ? QFileInfo{source.path}.fileName() : command;
@@ -304,13 +305,13 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
     });
     connect(run, &ScriptRun::finished, this, [this, run, revision = document_.revision()] { finishScript(*run, revision); });
     const auto keptFiles = [](const ScriptRun& ending) {
-        return QStringLiteral("Pliki zapisane wcześniej przez skrypt zostały (%1).").arg(ending.written().size());
+        return tl("Pliki zapisane wcześniej przez skrypt zostały (%1).").arg(ending.written().size());
     };
     connect(run, &ScriptRun::failed, this, [this, run, keptFiles](const QString& why) {
         const QString kept = run->written().isEmpty() ? QString{} : keptFiles(*run);
         canvasWidget_->updateTool([](tools::Tool& tool, tools::ToolHost&) { static_cast<ScriptTool&>(tool).done(); });
         appendHistory(why);
-        appendHistory(QStringLiteral("Rysunek został bez zmian."));
+        appendHistory(tl("Rysunek został bez zmian."));
         if (!kept.isEmpty()) {
             appendHistory(kept);
         }
@@ -355,7 +356,7 @@ void MainWindow::finishScript(ScriptRun& run, std::uint64_t revision) {
         return;
     }
     if (!same) {
-        appendHistory(QStringLiteral("Rysunek zmienił się w trakcie działania skryptu, więc zmian ze skryptu nie wprowadzono. Uruchom go jeszcze raz."));
+        appendHistory(tl("Rysunek zmienił się w trakcie działania skryptu, więc zmian ze skryptu nie wprowadzono. Uruchom go jeszcze raz."));
         return;
     }
     undoStack_.executeAndPush(std::move(changes), document_);

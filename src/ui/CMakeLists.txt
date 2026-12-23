@@ -75,6 +75,8 @@ add_library(microcad_ui STATIC
     src/MainWindowSettings.cpp
     src/ColorCombo.hpp
     src/ColorCombo.cpp
+    src/Translated.hpp
+    src/Translated.cpp
     src/GradientDialog.cpp
     src/MainWindowProject.cpp
     src/ProjectDialog.cpp
@@ -140,6 +142,7 @@ target_link_libraries(microcad_ui
         MicroCAD::core_model
         MicroCAD::core_commands
         MicroCAD::core_snap
+        MicroCAD::core_text
         MicroCAD::tools
         MicroCAD::io_native
         MicroCAD::io_dxf

@@ -43,7 +43,7 @@ public:
                 picked_ = point;
                 ask(host, Stage::Value);
             } else {
-                host.prompt(std::format("{} {}", name(), id ? "Tego obiektu nie można podzielić." : "Nie wskazano obiektu."));
+                host.prompt(msg("{} {}", name(), id ? "Tego obiektu nie można podzielić." : "Nie wskazano obiektu."));
                 ask(host, Stage::Object);
             }
         } else if (acquiresPoints()) {
@@ -70,17 +70,17 @@ public:
         }
         if (divides()) {
             if (value < 2.0 || value > kMostParts || !geo::isClose(value, std::round(value))) {
-                host.prompt(std::format("PODZIEL Podaj liczbę całkowitą od 2 do {}:", kMostParts));
+                host.prompt(msg("PODZIEL Podaj liczbę całkowitą od 2 do {}:", kMostParts));
                 return false;
             }
         } else if (value <= geo::kDefaultEps || value > *length * (1.0 + 1e-9)) {
-            host.prompt(std::format(
+            host.prompt(msg(
                 "ZMIERZ Podaj odległość większą od zera i nie większą niż długość obiektu ({}):",
                 shownLength(host.document(), *length)
             ));
             return false;
         } else if (*length / value > kMostParts) {
-            host.prompt(std::format("ZMIERZ Wyszłoby ponad {} punktów. Podaj większą odległość:", kMostParts));
+            host.prompt(msg("ZMIERZ Wyszłoby ponad {} punktów. Podaj większą odległość:", kMostParts));
             return false;
         }
         place(host, *entity, value);
@@ -105,7 +105,7 @@ public:
             block_ = std::move(block);
             ask(host, Stage::Align);
         } else {
-            host.prompt(std::format("{} Nie ma bloku \"{}\".", name(), wanted));
+            host.prompt(msg("{} Nie ma bloku \"{}\".", name(), wanted));
             ask(host, Stage::Block);
         }
     }
@@ -152,7 +152,7 @@ private:
         }
         const auto count = specs.size();
         host.execute(std::make_unique<core::commands::AddEntitiesCommand>(std::move(specs), name()));
-        host.prompt(std::format("{} Wstawiono {}: {}", name(), block_ ? "bloków" : "punktów", count));
+        host.prompt(msg("{} Wstawiono {}: {}", name(), block_ ? "bloków" : "punktów", count));
         markFinished();
     }
 
@@ -163,20 +163,20 @@ private:
                 host.prompt(divides() ? "PODZIEL Wybierz obiekt do podziału:" : "ZMIERZ Wybierz obiekt do odmierzenia:");
                 break;
             case Stage::Value:
-                host.prompt(std::format(
+                host.prompt(msg(
                     "{} {}{}:", name(), divides() ? "Podaj liczbę części" : "Podaj długość odcinka lub wskaż ją dwoma punktami",
                     block_ ? "" : " lub [Blok (B)]"
                 ));
                 break;
             case Stage::Block: {
                 const auto& offered = host.settings().insertBlock;
-                host.prompt(std::format(
+                host.prompt(msg(
                     "{} Podaj nazwę bloku{}:", name(), offered.empty() ? std::string{} : " <" + offered + ">"
                 ));
                 break;
             }
             case Stage::Align:
-                host.prompt(std::format("{} Czy obrócić blok zgodnie z obiektem? [Tak (T)/Nie (N)] <Tak>:", name()));
+                host.prompt(msg("{} Czy obrócić blok zgodnie z obiektem? [Tak (T)/Nie (N)] <Tak>:", name()));
                 break;
         }
     }

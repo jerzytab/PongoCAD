@@ -105,7 +105,7 @@ public:
         const auto picked = host.pickEntityOnAnyLayer(point);
         const auto* entity = picked ? host.document().findEntity(*picked) : nullptr;
         if (entity == nullptr) {
-            host.prompt(std::format("{} Nie wskazano obiektu. Kliknij bezpośrednio w obiekt:", name()));
+            host.prompt(msg("{} Nie wskazano obiektu. Kliknij bezpośrednio w obiekt:", name()));
             return;
         }
         apply(host, entity->layerId);
@@ -132,7 +132,7 @@ public:
             const auto layer = changed_.back();
             changed_.pop_back();
             set(host, layer, false);
-            host.prompt(std::format("{} Cofnięto dla warstwy „{}”.", name(), nameOf(host.document(), layer)));
+            host.prompt(msg("{} Cofnięto dla warstwy „{}”.", name(), nameOf(host.document(), layer)));
             ask(host);
             return true;
         }
@@ -174,7 +174,7 @@ private:
             : kind_ == ToolKind::LayerLock             ? "zablokować"
             : kind_ == ToolKind::LayerUnlock           ? "odblokować"
                                                        : "ustawić jako bieżącą";
-        host.prompt(std::format(
+        host.prompt(msg(
             "{} Wskaż obiekt, którego warstwę chcesz {}{}:", name(), what,
             !many ? "" : changed_.empty() ? " [Enter = koniec]" : " lub [Cofaj (C), Enter = koniec]"
         ));
@@ -186,19 +186,19 @@ private:
         const auto layer = nameOf(document, id);
         if (kind_ == ToolKind::LayerMakeCurrent) {
             if (model::isReferenceLayer(document, id)) {
-                host.prompt(std::format("WARSTWABIEŻ Warstwa „{}” należy do podkładu, więc nie może być bieżąca.", layer));
+                host.prompt(msg("WARSTWABIEŻ Warstwa „{}” należy do podkładu, więc nie może być bieżąca.", layer));
             } else if (current) {
-                host.prompt(std::format("WARSTWABIEŻ Warstwa „{}” już jest bieżąca.", layer));
+                host.prompt(msg("WARSTWABIEŻ Warstwa „{}” już jest bieżąca.", layer));
             } else {
                 host.execute(std::make_unique<core::commands::SetActiveLayerCommand>(id));
-                host.prompt(std::format("WARSTWABIEŻ Bieżącą warstwą jest teraz „{}”.", layer));
+                host.prompt(msg("WARSTWABIEŻ Bieżącą warstwą jest teraz „{}”.", layer));
             }
             markFinished();
         } else if (kind_ == ToolKind::LayerFreeze && current) {
-            host.prompt(std::format("ZAMROŹWARSTWĘ Nie można zamrozić bieżącej warstwy „{}”.", layer));
+            host.prompt(msg("ZAMROŹWARSTWĘ Nie można zamrozić bieżącej warstwy „{}”.", layer));
         } else if (kind_ == ToolKind::LayerOff && current) {
             asked_ = id;
-            host.prompt(std::format(
+            host.prompt(msg(
                 "WYŁĄCZWARSTWĘ Warstwa „{}” jest bieżąca. Czy ją wyłączyć? [Tak (T)/Nie (N)] <Nie>:", layer
             ));
         } else {
@@ -214,9 +214,9 @@ private:
                                                        : "odblokowana";
         if (set(host, id, true)) {
             changed_.push_back(id);
-            host.prompt(std::format("{} Warstwa „{}” została {}.", name(), layer, done));
+            host.prompt(msg("{} Warstwa „{}” została {}.", name(), layer, done));
         } else {
-            host.prompt(std::format("{} Warstwa „{}” już jest {}.", name(), layer, done));
+            host.prompt(msg("{} Warstwa „{}” już jest {}.", name(), layer, done));
         }
         if (kind_ == ToolKind::LayerLock || kind_ == ToolKind::LayerUnlock) {
             markFinished();
@@ -268,7 +268,7 @@ public:
         if (count > 0) {
             setLayers(host, std::move(layers), host.document().activeLayerId(), name);
         }
-        host.prompt(std::format("{} {} warstw: {}", name, turnOn ? "Włączono" : "Rozmrożono", count));
+        host.prompt(msg("{} {} warstw: {}", name, turnOn ? "Włączono" : "Rozmrożono", count));
     }
 
     void onPoint(ToolHost& /*host*/, const geo::Vec2& /*point*/) override {}
@@ -322,7 +322,7 @@ public:
             names += std::format("{}„{}”", names.empty() ? "" : ", ", nameOf(document, id));
         }
         setLayers(host, std::move(layers), active, "IZOLUJWARSTWĘ");
-        host.prompt(std::format("IZOLUJWARSTWĘ Widoczne pozostały: {}. ODIZOLUJWARSTWĘ przywraca resztę.", names));
+        host.prompt(msg("IZOLUJWARSTWĘ Widoczne pozostały: {}. ODIZOLUJWARSTWĘ przywraca resztę.", names));
     }
 
     void onPoint(ToolHost& /*host*/, const geo::Vec2& /*point*/) override {}
@@ -353,7 +353,7 @@ public:
             active = isolation.activeBefore;
         }
         setLayers(host, std::move(layers), active, "ODIZOLUJWARSTWĘ");
-        host.prompt(std::format("ODIZOLUJWARSTWĘ Przywrócono warstw: {}", count));
+        host.prompt(msg("ODIZOLUJWARSTWĘ Przywrócono warstw: {}", count));
     }
 
     void onPoint(ToolHost& /*host*/, const geo::Vec2& /*point*/) override {}
@@ -370,7 +370,7 @@ public:
         markFinished();
         const auto layer = host.document().activeLayerId();
         const auto count = moveToLayer(host, {host.selection().begin(), host.selection().end()}, layer, "ZMIEŃNAWARSTWĘBIEŻ");
-        host.prompt(std::format(
+        host.prompt(msg(
             "ZMIEŃNAWARSTWĘBIEŻ Przeniesiono na warstwę „{}” obiektów: {}", nameOf(host.document(), layer), count
         ));
     }
@@ -398,7 +398,7 @@ public:
         }
         const auto layer = entity->layerId;
         const auto count = moveToLayer(host, ids_, layer, "DOPASUJWARSTWĘ");
-        host.prompt(std::format(
+        host.prompt(msg(
             "DOPASUJWARSTWĘ Przeniesiono na warstwę „{}” obiektów: {}", nameOf(host.document(), layer), count
         ));
         markFinished();

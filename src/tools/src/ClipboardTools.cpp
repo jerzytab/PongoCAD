@@ -47,20 +47,20 @@ private:
         const auto count = ids.size();
         const std::string_view name = kind_ == ToolKind::CutClip ? "WYTNIJ" : "KOPIUJ";
         if (count == 0) {
-            host.prompt(std::format("{} Rzutni nie można skopiować do schowka.", name));
+            host.prompt(msg("{} Rzutni nie można skopiować do schowka.", name));
             return;
         }
         auto objects = core::commands::copyOfObjects(host.document(), ids);
         const auto from = base.value_or(core::commands::objectBounds(objects).min);
         if (!host.copyToClipboard(objects, from)) {
-            host.prompt(std::format("{} Nie udało się zapisać obiektów w schowku.", name));
+            host.prompt(msg("{} Nie udało się zapisać obiektów w schowku.", name));
             return;
         }
         if (kind_ == ToolKind::CutClip) {
             host.execute(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(ids), "WYTNIJ"));
             host.clearSelection();
         }
-        host.prompt(std::format("{} Obiektów w schowku: {}", name, count));
+        host.prompt(msg("{} Obiektów w schowku: {}", name, count));
     }
 
     ToolKind kind_;
@@ -85,7 +85,7 @@ public:
             const auto unit = [](const model::Document& d) {
                 return model::insertUnits()[static_cast<std::size_t>(d.units().insertUnit)].name;
             };
-            host.prompt(std::format("WKLEJ Przeliczono jednostki: {} na {} (× {:.6g})", unit(*objects_), unit(host.document()), factor));
+            host.prompt(msg("WKLEJ Przeliczono jednostki: {} na {} (× {:.6g})", unit(*objects_), unit(host.document()), factor));
             objects_ = std::make_shared<const model::Document>(core::commands::scaledObjects(*objects_, factor));
             base_ = base_ * factor;
         }
@@ -94,7 +94,7 @@ public:
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         host.execute(std::make_unique<core::commands::PasteCommand>(objects_, point - base_));
-        host.prompt(std::format("WKLEJ Wklejono obiektów: {}", objects_->entityCount()));
+        host.prompt(msg("WKLEJ Wklejono obiektów: {}", objects_->entityCount()));
         markFinished();
     }
 

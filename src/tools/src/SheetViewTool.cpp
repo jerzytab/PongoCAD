@@ -71,7 +71,7 @@ private:
         view.height = frame.height();
         view = view.showing(host.document().computeExtents(model::SpaceId::model()));
         host.execute(std::make_unique<core::commands::AddEntityCommand>(view, "RZUTNIA"));
-        host.prompt(std::format(
+        host.prompt(msg(
             "RZUTNIA Skala {}. Kliknij dwukrotnie w rzutni, aby przesunąć lub powiększyć widok.",
             model::scaleText(view.scale)
         ));

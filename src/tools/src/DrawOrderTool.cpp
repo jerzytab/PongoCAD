@@ -97,7 +97,7 @@ private:
         }
         asked_ = true;
         host.clearSelection();
-        host.prompt(std::format(
+        host.prompt(msg(
             "PORZĄDEKRYS Wybierz obiekty odniesienia, {} którymi mają się znaleźć [Enter = gotowe]:",
             move == DrawMove::Above ? "nad" : "pod"
         ));
@@ -112,7 +112,7 @@ private:
             return;
         }
         host.execute(std::make_unique<core::commands::SetDrawOrderCommand>(std::move(places)));
-        host.prompt(std::format("PORZĄDEKRYS Przesunięto obiektów: {}", ids_.size()));
+        host.prompt(msg("PORZĄDEKRYS Przesunięto obiektów: {}", ids_.size()));
     }
 
     ToolKind kind_;

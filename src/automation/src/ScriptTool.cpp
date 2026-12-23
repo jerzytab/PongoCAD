@@ -52,7 +52,7 @@ void ScriptTool::ask(tools::ToolHost& host, const QJsonObject& question) {
         }
         host.clearSelection();
     }
-    host.prompt(question.value(QStringLiteral("prompt")).toString().toStdString());
+    host.prompt(tools::Message::verbatim(question.value(QStringLiteral("prompt")).toString().toStdString()));
 }
 
 void ScriptTool::reply(const QJsonValue& value) {
