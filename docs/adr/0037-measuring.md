@@ -1,32 +1,29 @@
-# ADR 0037: Pomiary, LISTA, PODZIEL i ZMIERZ
+# ADR 0037: Measuring, LIST, DIVIDE and MEASURE
 
-- Status: przyjęte
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Decyzja
+## Decision
 
-1. ODLEG, POLE, ZMIERZPROMIEŃ, ZMIERZKĄT, ID i LISTA niczego nie zmieniają
-   w rysunku. Wynik trafia do okna poleceń, w jednostkach z JEDN.
-   LISTA pokazuje go też w osobnym oknie, bo w oknie poleceń się nie mieści.
-2. Długości i pola liczy `core/model/Measure`. Krzywa jest zamieniana na łańcuch
-   odcinków i łuków z dokładnością `Fine` (elipsa i splajn różnią się od niego
-   o mniej niż 1e-7 ich rozmiaru), a punkty podziału trafiają z powrotem na krzywą.
-3. Zasady podziału są takie jak w AutoCAD-zie 2027 i sprawdzone z nim na liczbach:
-   krzywa zamknięta dostaje też punkt w miejscu, gdzie się zaczyna; ZMIERZ liczy
-   od końca bliższego kliknięciu i stawia punkt na drugim końcu, gdy wypada równo;
-   okrąg i elipsa zawsze liczą się od początku; blok obraca się zgodnie z biegiem
-   krzywej.
-4. POLE bierze narożniki, obiekt albo punkt wewnątrz obszaru (tak jak OBWIEDNIA)
-   i umie dodawać i odejmować. Otwarta krzywa jest domykana odcinkiem, którego
-   nie wlicza się do długości. W odróżnieniu od AutoCAD-a działa też na łuku.
+1. DIST, AREA, MEASURERADIUS, MEASUREANGLE, ID and LIST change nothing in the drawing. The result goes to the
+   command window, in the units of UNITS. LIST also shows it in a separate window, because it does not fit in
+   the command window.
+2. Lengths and areas are computed by `core/model/Measure`. A curve is turned into a chain of segments and arcs
+   with the accuracy `Fine` (an ellipse and a spline differ from it by less than 1e-7 of their size), and the
+   division points go back onto the curve.
+3. The rules of division are those of AutoCAD 2027 and were checked with it on numbers: a closed curve also gets
+   a point where it starts; MEASURE counts from the end closer to the click and puts a point at the other end
+   when it comes out even; a circle and an ellipse are always counted from the start; a block turns with the
+   run of the curve.
+4. AREA takes corners, an object or a point inside an area (like BOUNDARY) and can add and subtract. An open
+   curve is closed with a segment that is not counted in the length. Unlike in AutoCAD it also works on an arc.
 
-## Konsekwencje
+## Consequences
 
-- Pozycja menu Wstaw → Pole (pole tekstowe) nazywa się teraz WSTAWPOLE i nadal
-  nie działa, bo POLE to w polskim AutoCAD-zie pomiar powierzchni.
-- ZMIERZGEOM uruchamia te same narzędzia jedno po drugim, aż do opcji Koniec.
-  Zaczyna od opcji Szybki, jak AutoCAD: odległości w pionie i poziomie między
-  najbliższymi liniami, długości tych linii, promienie i kąty między nimi
-  (`QuickMeasureTool`, rysuje `MeasurePainter`). Obszar nie musi być zamknięty.
-  Kliknięcie w zamkniętym obszarze podaje pole i obwód. Nie ma opcji Objętość i Tryb.
-- Punkty z podziału nie podążają za obiektem, tak jak w AutoCAD-zie.
+- The menu item Insert → Field (a text field) is now FIELD (WSTAWPOLE in Polish) and still does not work,
+  because POLE in the Polish AutoCAD measures an area.
+- MEASUREGEOM runs the same tools one after another, until the Exit option. It starts with Quick, like AutoCAD:
+  horizontal and vertical distances between the nearest lines, lengths of these lines, radii and angles between
+  them (`QuickMeasureTool`, drawn by `MeasurePainter`). The area does not have to be closed. A click in a
+  closed area gives its area and perimeter. There are no Volume and Mode options.
+- Points of a division do not follow the object, as in AutoCAD.

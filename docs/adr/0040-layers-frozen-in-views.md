@@ -1,33 +1,31 @@
-# ADR 0040: Warstwy zamrożone w rzutni
+# ADR 0040: Layers frozen in a viewport
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-Rzutnie na arkuszu pokazywały zawsze te same warstwy. Na liście warstw brakowało
-ikony, którą AutoCAD zamraża warstwę tylko w bieżącej rzutni.
+Viewports on a sheet always showed the same layers. The layer list lacked the icon with which AutoCAD freezes a
+layer only in the current viewport.
 
-## Decyzja
+## Decision
 
-1. **Lista w rzutni.** `SheetView::frozenLayers` to posortowane numery warstw. Zmienia
-   się razem z rzutnią zwykłym poleceniem, więc cofanie, kopiowanie i usuwanie rzutni
-   działają bez osobnego kodu.
-2. **Rysowanie.** `EntityPainter` pomija te warstwy wewnątrz rzutni. Ekran, podgląd,
-   PDF i drukarka używają tego samego kodu. Model i inne rzutnie się nie zmieniają.
-3. **Bieżąca rzutnia** to ta otwarta dwukrotnym kliknięciem albo jedyny zaznaczony
-   obiekt, jeśli jest rzutnią. Bez niej ikona na liście jest szara, a kliknięcie
-   wyjaśnia w linii poleceń, co zrobić.
-4. **Lista warstw** dostała czwartą ikonę. Zmiany wchodzą po zamknięciu listy, tak jak
-   pozostałe (ADR 0039). Wybór nazwy warstwy wewnątrz otwartej rzutni zmienia tylko
-   warstwę bieżącą i nie przenosi samej rzutni.
-5. **MCAD**: pole `frozen_layers`, schemat 20 tylko wtedy, gdy jest potrzebne. Numery
-   usuniętych warstw są pomijane przy odczycie, a nowa warstwa ich nie dostaje.
-6. **DXF**: grupy 331 obiektu VIEWPORT z uchwytami warstw, przed grupą 90.
+1. **A list in the viewport.** `SheetView::frozenLayers` is sorted numbers of layers. It changes together with the
+   viewport by an ordinary command, so undo, copying and deleting a viewport work without separate code.
+2. **Drawing.** `EntityPainter` skips these layers inside the viewport. The screen, the preview, PDF and the printer
+   use the same code. The model and other viewports do not change.
+3. **The current viewport** is the one opened with a double click, or the only selected object if it is a viewport.
+   Without it the icon on the list is grey, and a click explains in the command line what to do.
+4. **The layer list** got a fourth icon. Changes come in after the list is closed, like the others (ADR 0039).
+   Choosing a layer name inside an open viewport changes only the current layer and does not move the viewport
+   itself.
+5. **MCAD**: the field `frozen_layers`, schema 20 only when needed. Numbers of deleted layers are skipped when
+   reading, and a new layer does not get them.
+6. **DXF**: groups 331 of the VIEWPORT object with handles of layers, before group 90.
 
-## Konsekwencje
+## Consequences
 
-- W AutoCAD-zie można też zamrozić warstwę na samym arkuszu. Tego nie mamy, więc
-  przy odczycie DXF taka informacja przepada.
-- Kolor, rodzaj i szerokość linii warstwy nie mogą być inne w każdej rzutni.
-- WARSTWAPOPRZ nie cofa zamrożenia w rzutni; robi to COFNIJ.
+- In AutoCAD a layer can also be frozen on the sheet itself. We do not have this, so this information is lost when
+  reading DXF.
+- The colour, linetype and lineweight of a layer cannot differ in every viewport.
+- LAYERP does not take back freezing in a viewport; UNDO does.

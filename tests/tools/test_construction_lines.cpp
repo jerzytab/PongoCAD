@@ -1,4 +1,4 @@
-// PROSTA and PÓŁPROSTA from drawing to editing.
+// XLINE and RAY from drawing to editing.
 
 #include "fake_host.hpp"
 

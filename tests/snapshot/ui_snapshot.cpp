@@ -151,7 +151,7 @@ int main(int argc, char* argv[]) {
     const bool okIcons = iconSheet().save(out.filePath(QStringLiteral("icons.png")))
         && iconSheetZoomed().save(out.filePath(QStringLiteral("icons_x4.png")));
 
-    // Stage 6: the WŁAŚCIWOŚCI palette for a circle, and OTRACK on a canvas.
+    // Stage 6: the PROPERTIES palette for a circle, and OTRACK on a canvas.
     namespace geo = microcad::core::geometry;
     microcad::core::model::Document doc;
     microcad::core::commands::UndoStack undo;
@@ -265,7 +265,7 @@ int main(int argc, char* argv[]) {
         && linetypeDialog.grab().save(out.filePath(QStringLiteral("linetypes.png")))
         && panel.grab().save(out.filePath(QStringLiteral("properties_line.png")));
     std::printf("linestyles.png: %s\ndialogs: %s\n", okStyles ? "ok" : "FAILED", okDialogs ? "ok" : "FAILED");
-    // JEDN set up as geodesists use it: grads, clockwise, from the North, metres.
+    // UNITS set up as geodesists use it: grads, clockwise, from the North, metres.
     const microcad::core::model::DrawingUnits geodetic{
         .angle = microcad::core::model::AngleFormat::Grads, .anglePrecision = 0, .clockwise = true,
         .zeroDirection = 90.0, .insertUnit = 6
@@ -652,7 +652,7 @@ int main(int argc, char* argv[]) {
         labelBlock, {40, 40}, 1, 1, {}, {{"NUMER", "1.01"}, {"FUNKCJA", "Kuchnia"}, {"POLE", "12,4 m²"}}
     });
     labelDoc.addEntity(model::Insert{labelBlock, {120, 40}, 1, 1, {}, {{"NUMER", "1.02"}, {"POLE", "18,0 m²"}}});
-    double definitionX = 270; // what DEFATR draws, before BLOK
+    double definitionX = 270; // what ATTDEF draws, before BLOCK
     for (const auto* definition : model::attributesOf(*labelBlock)) {
         auto text = *definition;
         text.position += geo::Vec2{definitionX, 40};
@@ -770,7 +770,7 @@ int main(int argc, char* argv[]) {
     }
     std::printf("layouts: %s\n", okLayouts ? "ok" : "FAILED");
 
-    // Changing objects: previews of SZYK (around a point, in a grid) and ROZCIĄGNIJ.
+    // Changing objects: previews of ARRAY (around a point, in a grid) and STRETCH.
     bool okChange = true;
     {
         model::Document doc;
@@ -868,7 +868,7 @@ int main(int argc, char* argv[]) {
     }
     std::printf("gradients: %s\n", okGradient ? "ok" : "FAILED");
 
-    // ODSUNIĘCIE of polylines with arcs, both ways and more than once.
+    // OFFSET of polylines with arcs, both ways and more than once.
     bool okOffset = true;
     {
         namespace geo = microcad::core::geometry;
@@ -954,7 +954,7 @@ int main(int argc, char* argv[]) {
     }
     std::printf("construction lines: %s\n", okEndless ? "ok" : "FAILED");
 
-    // Measuring: points along a curve, LISTA on the command line and the area of a shape being pointed out.
+    // Measuring: points along a curve, LIST on the command line and the area of a shape being pointed out.
     bool okMeasure = true;
     {
         namespace geo = microcad::core::geometry;
@@ -1026,7 +1026,7 @@ int main(int argc, char* argv[]) {
     }
     std::printf("measure: %s\n", okMeasure ? "ok" : "FAILED");
 
-    // OBWIEDNIA: the area under the cursor, one taken as polylines before.
+    // BOUNDARY: the area under the cursor, one taken as polylines before.
     bool okBoundary = true;
     {
         namespace geo = microcad::core::geometry;
@@ -1259,7 +1259,7 @@ int main(int argc, char* argv[]) {
     }
     std::printf("regions: %s\n", okRegions ? "ok" : "FAILED");
 
-    // Dimensions and hatches that follow: the same tools, then ROZCIĄGNIJ of
+    // Dimensions and hatches that follow: the same tools, then STRETCH of
     // the right half of the plan and an edit of the window opening.
     bool okLinked = true;
     {

@@ -1,40 +1,40 @@
-# ADR 0013: Kreskowanie
+# ADR 0013: Hatches
 
 ## Status
-Przyjęta — etap 7, część czwarta (7d).
+Accepted — stage 7, part four (7d).
 
-## Kontekst
-Przekrój ma być zakreskowany po jednym kliknięciu w jego wnętrze, także gdy
-kontur tworzą osobne, przecinające się linie i łuki. Pliki z AutoCAD-a mają
-własne wzory, których nie wolno zgubić.
+## Context
+A section should be hatched with one click inside it, also when its outline is made of
+separate, crossing lines and arcs. Files from AutoCAD have their own patterns, which must
+not be lost.
 
-## Decyzja
-1. **`Hatch` to pętle, wzór, skala, kąt i początek.** Pętle są zamkniętymi
-   poliliniami z łukami, a wnętrze wyznacza reguła parzystości: pętla w pętli to
-   otwór. Elipsę w konturze zastępuje łańcuch łuków.
-2. **Wzór to rodziny linii jak w pliku `.pat`** i jest zapisany w obiekcie, nie
-   tylko z nazwy. Brak linii oznacza wypełnienie jednolite. Program ma 16 wzorów
-   w milimetrach.
-3. **Linie wzoru liczy `patternLines()`** z podanego okna i z limitem. Korzystają
-   z niej rysowanie, wskazywanie i rozbicie. Gdy linie są gęściej niż co 2 piksele,
-   rysujemy równy odcień.
-4. **Kontur znajduje `RegionFinder`**: tnie krzywe w miejscach styku, buduje graf
-   i obchodzi jego ściany. Zwisające końce i mostki nie przeszkadzają.
-   `HatchBoundary` szuka najpierw blisko punktu i poszerza okolicę tylko wtedy,
-   gdy obszar z niej wychodzi; wynik jest taki sam jak dla całego rysunku.
-5. **KRESKOWANIE** wypełnia obszar wokół punktu bez obiektów w środku (jak
-   HPISLANDDETECTION = 1) i omija teksty. Kreskowania, punkty i wymiary nie
-   są granicami. Wzór zbyt gęsty lub zbyt rzadki jest odrzucany z podpowiedzią.
-6. Kreskowania są rysowane pod resztą rysunku, a przy wskazywaniu ustępują
-   innym obiektom. Lustro odbija kontur, ale nie wzór (jak MIRRHATCH = 0).
-7. `.mcad` ma `schema_version` 5. Starsze pliki czytają się bez zmian.
-8. **DXF**: libdxfrw nie czyta linii wzoru i nie zapisuje ich ani konturów
-   z polilinii. Adapter czyta je wprost z pliku i dopisuje po zapisie.
+## Decision
+1. **`Hatch` is loops, a pattern, a scale, an angle and an origin.** Loops are closed
+   polylines with arcs, and the inside is given by the even-odd rule: a loop in a loop is
+   a hole. An ellipse in the boundary is replaced by a chain of arcs.
+2. **A pattern is families of lines as in a `.pat` file** and is stored in the object, not
+   only by name. No lines means a solid fill. The program has 16 patterns in millimetres.
+3. **Lines of a pattern are computed by `patternLines()`** from a given window and with a
+   limit. Drawing, picking and exploding use it. When lines are denser than every 2 pixels,
+   we draw an even shade.
+4. **`RegionFinder` finds the boundary**: it cuts curves where they meet, builds a graph and
+   walks around its faces. Dangling ends and bridges do no harm. `HatchBoundary` first
+   searches near the point and widens the neighbourhood only when the area leaves it;
+   the result is the same as for the whole drawing.
+5. **HATCH** fills the area around a point without the objects inside (like
+   HPISLANDDETECTION = 1) and avoids texts. Hatches, points and dimensions are not
+   boundaries. A pattern too dense or too sparse is refused with a hint.
+6. Hatches are drawn under the rest of the drawing and give way to other objects when
+   picking. MIRROR reflects the boundary but not the pattern (like MIRRHATCH = 0).
+7. `.mcad` has `schema_version` 5. Older files read without changes.
+8. **DXF**: libdxfrw does not read the lines of a pattern and writes neither them nor
+   boundaries of polylines. The adapter reads them straight from the file and adds them
+   after writing.
 
-## Konsekwencje
-- Kreskowanie nie jest skojarzone z konturem: po jego zmianie trzeba przesunąć
-  uchwyty albo zakreskować od nowa.
-- Kontur musi się domykać z dokładnością do 0,000001; nie ma tolerancji przerw.
-- Gradient doszedł później, w [ADR 0030](0030-gradients.md).
-- Nie ma wczytywania plików `.pat` ani polecenia EDKRESK (wzór, skalę
-  i kąt zmienia panel Właściwości).
+## Consequences
+- A hatch is not associated with its boundary: after a change of it one has to move the
+  grips or hatch again.
+- The boundary must close within 0.000001; there is no gap tolerance.
+- The gradient came later, in [ADR 0030](0030-gradients.md).
+- There is no loading of `.pat` files and no HATCHEDIT command (the pattern, scale and
+  angle are changed in the Properties panel).

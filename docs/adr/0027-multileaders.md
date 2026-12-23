@@ -1,21 +1,20 @@
-# ADR 0027: Odczyt MULTILEADER
+# ADR 0027: Reading MULTILEADER
 
 ## Status
-Przyjęta. Uzupełnia [ADR 0022](0022-leaders.md).
+Accepted. Adds to [ADR 0022](0022-leaders.md).
 
-## Decyzja
-1. **`DxfMultileaders` podstawia za MULTILEADER tekst z numerem**, zanim plik trafi do
-   libdxfrw, tak jak `DxfAttributes` i `DxfTables`. Warstwa, kolor, układ i kolejność
-   rysowania zostają.
-2. **Każda strzałka staje się `geo::Leader`.** Pierwsza dostaje tekst, jeśli rysunek się
-   przez to nie zmieni. W przeciwnym razie tekst zostaje osobnym obiektem w swoim miejscu.
-3. **Opis blokiem** staje się wstawieniem bloku z atrybutami.
-4. **Rozmiary trafiają do stylu wymiarowego „Wielolinia <nazwa stylu>”**, z numerem, gdy
-   obiekt ma własne rozmiary.
+## Decision
+1. **`DxfMultileaders` puts a text with a number in place of a MULTILEADER** before the file goes to
+   libdxfrw, like `DxfAttributes` and `DxfTables`. The layer, colour, layout and draw order stay.
+2. **Every arrow becomes a `geo::Leader`.** The first one gets the text if the drawing does not change
+   by that. Otherwise the text stays a separate object in its place.
+3. **A block label** becomes an insert of a block with attributes.
+4. **Sizes go to a dimension style "Wielolinia <name of the style>"**, with a number when the object has
+   sizes of its own.
 
-## Konsekwencje
-- Po zapisie do DXF powstają LEADER i MTEXT, a nie MULTILEADER.
-- Kilka strzałek jednego opisu to osobne obiekty.
-- Linia w kształcie splajnu staje się łamaną. Własne groty i kolory linii przepadają.
-- Odczyt sprawdzono na plikach napisanych w testach według opisu formatu, nie na pliku
-  z AutoCAD-a.
+## Consequences
+- Saving to DXF makes LEADER and MTEXT, not MULTILEADER.
+- Several arrows of one label are separate objects.
+- A spline-shaped line becomes a polyline path. Own arrowheads and colours of lines are lost.
+- Reading was checked on files written in the tests from the description of the format, not on a file
+  from AutoCAD.

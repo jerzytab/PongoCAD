@@ -1,27 +1,27 @@
-# ADR 0029: Chmurka rewizji i fazowanie łuków
+# ADR 0029: Revision cloud and chamfering arcs
 
 ## Status
-Przyjęta.
+Accepted.
 
-## Kontekst
-CHMURKA była w menu, ale nie działała. FAZUJ przyjmował tylko linie i proste odcinki
-polilinii.
+## Context
+REVCLOUD was in the menu but did not work. CHAMFER accepted only lines and straight segments of
+polylines.
 
-## Decyzja
-1. **Chmurka to zwykła polilinia z łukami** (`makeRevisionCloud()`), bez nowego rodzaju
-   obiektu. Działają na niej wszystkie polecenia edycji, zapis i DXF.
-2. **Łuki są równe i kończą się w narożnikach obrysu.** Skręt poniżej 20° nie jest narożnikiem,
-   więc polilinia udająca krzywą nie dostaje łuku na każdym odcinku.
-3. **Długość łuku 0 znaczy „dobierz”**: około 24 łuków na chmurkę, niezależnie od skali rysunku.
-4. **Kształty**: prostokąt, wielokąt i obiekt. Obiekt zamienia się w chmurkę i zachowuje
-   warstwę oraz identyfikator.
-5. **Odległość fazy na łuku liczy się wzdłuż łuku** od narożnika. Łuk, który nie sięga
-   narożnika, jest najpierw przedłużany po swoim okręgu.
-6. **FAZUJ z opcją „Polilinia” ścina też narożniki przy łukach.** Gładkie przejście
-   łuku w linię nie jest narożnikiem.
+## Decision
+1. **A cloud is an ordinary polyline with arcs** (`makeRevisionCloud()`), without a new kind of
+   object. All editing commands, saving and DXF work on it.
+2. **The arcs are equal and end at the corners of the outline.** A turn under 20° is not a corner, so a
+   polyline that imitates a curve does not get an arc on every segment.
+3. **Arc length 0 means "choose"**: about 24 arcs per cloud, whatever the scale of the drawing.
+4. **Shapes**: rectangle, polygon and object. An object turns into a cloud and keeps its layer and
+   identifier.
+5. **A chamfer distance on an arc is counted along the arc** from the corner. An arc that does not
+   reach the corner is first extended along its circle.
+6. **CHAMFER with the "Polyline" option also cuts corners at arcs.** A smooth transition of an arc into
+   a line is not a corner.
 
-## Konsekwencje
-- Program nie pamięta, że polilinia jest chmurką, więc długości łuku nie da się zmienić później.
-- Nie ma rysowania chmurki z wolnej ręki.
-- FAZUJ nie przyjmuje okręgów, elips ani splajnów. ZAOKRĄGL z opcją „Polilinia” nadal
-  zmienia tylko narożniki między odcinkami prostymi.
+## Consequences
+- The program does not remember that a polyline is a cloud, so the arc length cannot be changed later.
+- There is no freehand drawing of a cloud.
+- CHAMFER does not accept circles, ellipses or splines. FILLET with the "Polyline" option still changes
+  only corners between straight segments.

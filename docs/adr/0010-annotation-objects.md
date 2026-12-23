@@ -1,36 +1,35 @@
-# ADR 0010: Punkt, elipsa i tekst
+# ADR 0010: Point, ellipse and text
 
 ## Status
-Przyjęta — etap 7, część pierwsza (7a).
+Accepted — stage 7, part one (7a).
 
-## Kontekst
-Rysunek techniczny wymaga opisów, a `core` nie zna Qt, więc nie może zapytać
-o czcionki. Bez szerokości tekstu nie działa jednak wybór, zoom ani wyrównanie.
+## Context
+A technical drawing needs labels, and `core` does not know Qt, so it cannot ask about
+fonts. Yet without the width of a text neither selection, zoom nor alignment works.
 
-## Decyzja
-1. Nowe typy w `EntityGeometry` (na końcu wariantu): `Point`, `Ellipse`, `Text`.
-2. **Elipsa** jak w DXF: środek, wektor osi wielkiej, stosunek osi (0, 1],
-   parametry początku i końca; równe parametry = cała elipsa. Gdy druga oś jest
-   dłuższa, `normalized()` zamienia osie.
-3. **Tekst**: jeden typ dla TEKST i WTEKST, wiersze rozdziela `\n`. Wysokość to
-   wysokość wielkiej litery. Szerokości znaków Arial są tabelą w `core`; kanwa
-   dopasowuje do nich kontur czcionki, więc brak Arial nie zmienia rysunku.
-   Tekst wybiera się w całej jego ramce. LUSTRO zostawia go czytelnym
-   (jak MIRRTEXT = 0).
-4. **Wpisywanie**: narzędzie zgłasza `wantsText()`, a kanwa oddaje mu wszystkie
-   drukowalne klawisze (także AltGr). Linia poleceń przekazuje współrzędne,
-   opcje i tekst do trwającego polecenia, zanim uzna je za nazwę polecenia.
-5. **DXF**: jeden wiersz → TEXT, wiele → MTEXT. Przy imporcie formatowanie
-   MTEXT jest usuwane, a tekst łamany do szerokości kolumny. „Embedded Object”
-   z AutoCAD 2018+ jest wycinany, bo libdxfrw nadpisałby nim położenie.
-6. Format `.mcad` ma `schema_version` 2. Wersja 1 nadal się otwiera.
-7. OSNAP: „Punkt” i „Punkt wstawienia”. Środek łapany przez obwód ustępuje
-   teraz kwadrantom, przecięciom i końcom na tym obwodzie.
+## Decision
+1. New types in `EntityGeometry` (at the end of the variant): `Point`, `Ellipse`, `Text`.
+2. **Ellipse** as in DXF: centre, vector of the major axis, ratio of the axes (0, 1],
+   start and end parameters; equal parameters = a full ellipse. When the other axis is
+   longer, `normalized()` swaps the axes.
+3. **Text**: one type for TEXT and MTEXT, lines are separated by `\n`. The height is
+   the height of a capital letter. The widths of Arial characters are a table in `core`;
+   the canvas fits the outline of the font to them, so a missing Arial does not change
+   the drawing. A text is selected anywhere in its frame. MIRROR leaves it readable
+   (like MIRRTEXT = 0).
+4. **Typing**: a tool reports `wantsText()` and the canvas gives it all printable keys
+   (also AltGr). The command line passes coordinates, options and text to the running
+   command before it takes them for the name of a command.
+5. **DXF**: one line → TEXT, many → MTEXT. On import the formatting of MTEXT is removed
+   and the text is wrapped to the width of the column. The "Embedded Object" of
+   AutoCAD 2018+ is cut out, because libdxfrw would overwrite the position with it.
+6. The `.mcad` format has `schema_version` 2. Version 1 still opens.
+7. OSNAP: "Node" and "Insertion". A centre caught through the circumference now gives
+   way to quadrants, intersections and ends on that circumference.
 
-## Konsekwencje
-- Elipsa może być krawędzią dla PRZETNIJ/WYDŁUŻ, ale sama nie jest cięta.
-  ODSUNIĘCIE jej nie obsługuje: krzywa równoległa do elipsy nie jest elipsą.
-- Przecięć elipsy z łukami szuka się numerycznie; sama styczność nie jest
-  zgłaszana.
-- Dalej w etapie 7: style tekstu, rodzaje i grubości linii, splajn, wymiary,
-  kreskowanie.
+## Consequences
+- An ellipse can be an edge for TRIM/EXTEND, but is not cut itself. OFFSET does not
+  support it: a curve parallel to an ellipse is not an ellipse.
+- Intersections of an ellipse with arcs are found numerically; tangency alone is not
+  reported.
+- Next in stage 7: text styles, linetypes and lineweights, spline, dimensions, hatches.

@@ -1,28 +1,27 @@
-# ADR 0028: Zmiana nazw i usuwanie stylów
+# ADR 0028: Renaming and deleting styles
 
 ## Status
-Przyjęta.
+Accepted.
 
-## Kontekst
-Obiekt trzyma kopię swojego stylu i jest z tabelą stylów połączony nazwą. Styl
-nieznany tabeli jest do niej dopisywany. Sama zmiana nazwy w tabeli odczepiałaby więc
-obiekty i przywracała stary styl, a usunięty styl wracałby z pierwszym obiektem, który go ma.
+## Context
+An object keeps a copy of its style and is connected to the table of styles by name. A style the
+table does not know is added to it. So changing only the name in the table would detach objects and
+bring the old style back, and a deleted style would return with the first object that has it.
 
-## Decyzja
-1. **Zmiana tabeli niesie listę nazw** (`StyleRenames`: stara, nowa). `Document::set…Styles`
-   najpierw przemianowuje kopie w obiektach, blokach i stylach wymiarów i tabel, potem
-   dopasowuje je do tabeli. Wszystkie nazwy zmieniają się naraz, więc dwa style mogą się
-   zamienić. Cofnięcie używa listy odwróconej.
-2. **Usunąć można tylko styl nieużywany.** `Document::is…StyleUsed` sprawdza obiekty,
-   definicje bloków i style, które korzystają ze stylu tekstu. Nie da się usunąć ostatniego.
-3. **Style tekstu i tabel „Standard” są stałe**, tak jak w AutoCAD-zie: wymaga ich DXF.
-   „ISO-25” można przemianować i usunąć.
-4. **Okna stylów mają wspólny pasek** (`StyleBar`) i wspólną logikę (`StyleTableEdit`).
-   Zmiany z okna to jeden krok cofania.
-5. **W edytorze bloku nazwy są zablokowane**: jest tam tylko część rysunku.
+## Decision
+1. **A change of the table carries a list of names** (`StyleRenames`: old, new). `Document::set…Styles`
+   first renames the copies in objects, blocks and in dimension and table styles, then matches them to
+   the table. All names change at once, so two styles can swap. Undo uses the reversed list.
+2. **Only an unused style can be deleted.** `Document::is…StyleUsed` checks objects, block definitions
+   and styles that use a text style. The last one cannot be deleted.
+3. **The text and table styles "Standard" are fixed**, as in AutoCAD: DXF requires them. "ISO-25" can
+   be renamed and deleted.
+4. **The style windows share a bar** (`StyleBar`) and logic (`StyleTableEdit`). Changes from a window
+   are one undo step.
+5. **In the block editor names are locked**: only a part of the drawing is there.
 
-## Konsekwencje
-- Wklejenie obiektu skopiowanego przed zmianą nazwy dopisze styl pod starą nazwą.
-- Styl używany tylko w nieużywanym bloku da się usunąć po usunięciu tego bloku.
-- Nie ma zastępowania stylu innym przy usuwaniu. Obiekty przepina się wcześniej
-  w panelu właściwości.
+## Consequences
+- Pasting an object copied before a rename adds the style under the old name.
+- A style used only in an unused block can be deleted after that block is deleted.
+- A style cannot be replaced by another when deleting. Objects are switched beforehand in the
+  Properties panel.

@@ -1,34 +1,33 @@
-# ADR 0031: Regiony
+# ADR 0031: Regions
 
 ## Status
-Przyjęta. Częściowo zmieniona przez [ADR 0032](0032-regions-in-editing-and-autocad.md).
+Accepted. Partly changed by [ADR 0032](0032-regions-in-editing-and-autocad.md).
 
-## Kontekst
-REGION, SUMA, RÓŻNICA i ILOCZYN były w menu, ale nie działały. Pole części
-z otworami dało się poznać tylko przez kreskowanie.
+## Context
+REGION, UNION, SUBTRACT and INTERSECT were in the menu but did not work. The area of a part with holes
+could be learned only through a hatch.
 
-## Decyzja
-1. **`Region` to zamknięte polilinie z łukami, które się nie przecinają.** Kontur
-   biegnie w jedną stronę, a otwór w drugą, więc pole i środek ciężkości wychodzą ze
-   zwykłej sumy. Elipsy i splajny zastępuje łańcuch łuków, jak w kreskowaniu.
-2. **Działania liczy `combined()`** na tym samym grafie co szukanie obszaru do
-   kreskowania. Dla każdej ściany grafu wiadomo, w których zbiorach leży: przejście
-   przez krawędź zmienia przynależność do jej zbioru. Wynik ogranicza to, po czego
-   obu stronach odpowiedź jest inna. Wspólne krawędzie i styki nie wymagają wyjątków.
-3. **REGION robi osobny region z każdej zamkniętej krzywej**, także leżącej w innej (jak
-   AutoCAD); otwór powstaje przez RÓŻNICĘ. Otwarte krzywe łączą się w obszary, które
-   zamykają. Region zastępuje obiekty, z których powstał.
-4. **SUMA, RÓŻNICA i ILOCZYN przyjmują też zamknięte krzywe**, bez wcześniejszego REGION.
-   Wynik wygląda jak pierwszy obiekt i przejmuje jego identyfikator, więc
-   wymiary i kreskowania dalej go śledzą. Pusty wynik niczego nie zmienia.
-5. **Region nie ma uchwytów wierzchołków**, tylko środek ciężkości do przesuwania.
-   ROZBIJ zamienia go w zamknięte polilinie.
-6. `.mcad` ma `schema_version` 16. Starsze pliki czytają się bez zmian.
-7. **DXF**: AutoCAD trzyma regiony w zamkniętym formacie ACIS, więc zapisujemy zamknięte
-   polilinie ze znacznikiem. MicroCAD składa z nich region z powrotem.
+## Decision
+1. **A `Region` is closed polylines with arcs that do not cross.** The outline runs one way and a hole the
+   other, so the area and the centroid come from an ordinary sum. Ellipses and splines are replaced by a
+   chain of arcs, as in a hatch.
+2. **Operations are computed by `combined()`** on the same graph that finds the area of a hatch. For every
+   face of the graph it is known in which sets it lies: crossing an edge changes membership in its set.
+   The result is bounded by whatever has a different answer on its two sides. Shared edges and touches
+   need no exceptions.
+3. **REGION makes a separate region of every closed curve**, also one lying in another (as AutoCAD does);
+   a hole is made with SUBTRACT. Open curves join into the areas they close. A region replaces the
+   objects it was made of.
+4. **UNION, SUBTRACT and INTERSECT also accept closed curves**, without REGION first. The result looks like
+   the first object and takes over its identifier, so dimensions and hatches keep following it. An empty
+   result changes nothing.
+5. **A region has no vertex grips**, only the centroid for moving. EXPLODE turns it into closed polylines.
+6. `.mcad` has `schema_version` 16. Older files read without changes.
+7. **DXF**: AutoCAD keeps regions in the closed ACIS format, so we write closed polylines with a mark.
+   MicroCAD puts a region together from them again.
 
-## Konsekwencje
-- W innych programach region z naszego DXF jest zwykłymi poliliniami.
-- Regionów z plików AutoCAD-a nie czytamy.
-- Region nie jest krawędzią dla PRZETNIJ i WYDŁUŻ i nie działa na nim ODSUNIĘCIE.
-- Panel Właściwości podaje pole, obwód i środek ciężkości, bez momentów bezwładności.
+## Consequences
+- In other programs a region from our DXF is ordinary polylines.
+- Regions from AutoCAD files are not read.
+- A region is not an edge for TRIM and EXTEND, and OFFSET does not work on it.
+- The Properties panel gives the area, perimeter and centroid, without moments of inertia.

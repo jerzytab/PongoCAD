@@ -1,30 +1,31 @@
-# ADR 0019: Schowek, szyk, rozciąganie i dopasowanie
+# ADR 0019: Clipboard, array, stretching and matching
 
 ## Status
-Przyjęta.
+Accepted.
 
-## Kontekst
-Obiekty trzeba przenosić między rysunkami, a te mają własne tabele warstw,
-rodzajów linii, stylów i bloków. Id z jednego rysunku nic nie znaczą w drugim.
+## Context
+Objects have to be carried between drawings, and these have their own tables of layers,
+linetypes, styles and blocks. IDs of one drawing mean nothing in another.
 
-## Decyzja
-1. **Zawartość schowka to mały `Document`** z kopiami obiektów i tylko tymi tabelami,
-   których używają (`copyOfObjects`). Do schowka systemowego trafia jako JSON formatu
-   `.mcad`, więc działa między oknami programu i przechodzi te same kontrole co plik.
-2. **`PasteCommand` dopasowuje tabele po nazwie.** Definicja z rysunku docelowego
-   wygrywa; brakujące są dodawane i znikają przy cofnięciu. Wyjątkiem są rodzaje
-   linii, których tabela tylko rośnie. Dodana warstwa jest widoczna i odblokowana.
-3. **Narzędzia nie znają Qt.** Kopiowanie idzie przez `ToolHost::copyToClipboard`,
-   a wklejane obiekty czekają w `ToolSettings::pasted`.
-4. **Szyk to zwykłe kopie**, bez związku z oryginałem. Najwyżej 100 000 nowych obiektów.
-5. **ROZCIĄGNIJ** zawsze pyta o okno. Przesuwa punkty w oknie; okręgi, elipsy, teksty
-   i bloki całe, według środka lub punktu wstawienia. Łuk zachowuje strzałkę.
-6. **DOPASUJ** przenosi warstwę, kolor i linię, a między obiektami tego samego rodzaju
-   także styl tekstu, wymiaru lub kreskowania. Gdy zaznaczono kilka obiektów, to one
-   są celem, a wskazuje się wzorzec.
+## Decision
+1. **The contents of the clipboard are a small `Document`** with copies of the objects and only
+   the tables they use (`copyOfObjects`). It goes to the system clipboard as JSON of the
+   `.mcad` format, so it works between windows of the program and passes the same checks as
+   a file.
+2. **`PasteCommand` matches the tables by name.** The definition of the target drawing wins;
+   missing ones are added and disappear with undo. Linetypes are an exception, their table only
+   grows. An added layer is visible and unlocked.
+3. **Tools do not know Qt.** Copying goes through `ToolHost::copyToClipboard`, and the objects
+   to paste wait in `ToolSettings::pasted`.
+4. **An array is ordinary copies**, with no link to the original. At most 100,000 new objects.
+5. **STRETCH** always asks for a window. It moves the points in the window; circles, ellipses,
+   texts and blocks whole, by their centre or insertion point. An arc keeps its sagitta.
+6. **MATCHPROP** carries over the layer, the colour and the line, and between objects of the same
+   kind also the style of a text, dimension or hatch. When several objects are selected,
+   they are the target and the source is picked.
 
-## Konsekwencje
-- Rzutni nie da się skopiować do schowka.
-- Inne programy nie odczytają obiektów ze schowka.
-- Po zmianie oryginału szyk trzeba zrobić od nowa.
-- Podgląd pokazuje najwyżej 2000 kształtów.
+## Consequences
+- A viewport cannot be copied to the clipboard.
+- Other programs cannot read the objects from the clipboard.
+- After a change of the original the array has to be made again.
+- The preview shows at most 2000 shapes.

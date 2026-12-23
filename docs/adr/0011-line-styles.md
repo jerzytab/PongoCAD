@@ -1,38 +1,38 @@
-# ADR 0011: Rodzaje i szerokości linii
+# ADR 0011: Linetypes and lineweights
 
 ## Status
-Przyjęta — etap 7, część druga (7b).
+Accepted — stage 7, part two (7b).
 
-## Kontekst
-Osie, krawędzie ukryte i kontury różnią się na rysunku technicznym rodzajem
-i szerokością linii. Pliki z AutoCAD-a mają też własne rodzaje linii, których
-nie wolno zgubić przy zapisie.
+## Context
+Axes, hidden edges and outlines differ on a technical drawing in linetype and
+lineweight. Files from AutoCAD also have their own linetypes, which must not be lost
+when saving.
 
-## Decyzja
-1. **Rodzaje linii są tabelą w `Document`** (nazwa, opis, wzór jak w DXF:
-   kreska > 0, przerwa < 0, kropka 0). Nowy rysunek ma wzory metryczne
-   z `acadiso.lin`. Import dodaje swoje, a przy tej samej nazwie wzór z pliku
-   zastępuje nasz. Tabela tylko rośnie, więc nie wymaga cofania.
-2. **Obiekt i warstwa** mają rodzaj i szerokość linii; obiekt także własną
-   skalę wzoru. Szerokości to setne części milimetra, tylko wartości z DXF.
-   Ustawienia bieżące i skala globalna to `LineSettings`, zmieniane jednym
-   poleceniem `SetLineSettingsCommand`.
-3. Kopie, odsunięcia, części po rozbiciu itd. dostają wygląd oryginału przez
-   `NewEntitySpec::like()`, żeby nowa cecha nie wymagała zmian w narzędziach.
-4. **Podział na kreski** liczy `dashSpans()` w `core` (przyda się do wydruku).
-   Jak w AutoCAD-zie linia zaczyna się i kończy kreską, za krótka jest ciągła,
-   a wzór polilinii zaczyna się od nowa w każdym wierzchołku. Liczone są tylko
-   kreski widoczne na ekranie. Wzór krótszy niż 4 piksele rysujemy ciągle.
-5. **Szerokość na ekranie** nie zależy od powiększenia: do 0,25 mm jeden
-   piksel, dalej 4 piksele na milimetr. Widoczność przełącza SZERLINII; domyślnie
-   jest włączona (inaczej niż w AutoCAD-zie), żeby wybór od razu było widać.
-6. `.mcad` ma `schema_version` 3. Starsze pliki czytamy z liniami ciągłymi.
-7. libdxfrw nie zapisuje skali wzoru obiektu (grupa 48), więc adapter dopisuje
-   ją do gotowego pliku.
+## Decision
+1. **Linetypes are a table in `Document`** (name, description, pattern as in DXF:
+   dash > 0, gap < 0, dot 0). A new drawing has the metric patterns of `acadiso.lin`.
+   An import adds its own, and with the same name the pattern of the file replaces ours.
+   The table only grows, so it needs no undo.
+2. **An object and a layer** have a linetype and a lineweight; an object also has its own
+   pattern scale. Lineweights are hundredths of a millimetre, only values of DXF.
+   The current settings and the global scale are `LineSettings`, changed by one command,
+   `SetLineSettingsCommand`.
+3. Copies, offsets, pieces of an exploded object etc. get the look of the original by
+   `NewEntitySpec::like()`, so a new attribute needs no changes in the tools.
+4. **Division into dashes** is computed by `dashSpans()` in `core` (useful for plotting).
+   As in AutoCAD a line starts and ends with a dash, a too short one is continuous, and
+   the pattern of a polyline starts again at every vertex. Only the dashes visible on
+   the screen are computed. A pattern shorter than 4 pixels is drawn continuous.
+5. **The width on the screen** does not depend on the zoom: up to 0.25 mm one pixel, then
+   4 pixels per millimetre. LWEIGHT toggles it; it is on by default
+   (unlike in AutoCAD), so that a choice is visible at once.
+6. `.mcad` has `schema_version` 3. Older files are read with continuous lines.
+7. libdxfrw does not write the pattern scale of an object (group 48), so the adapter adds
+   it to the finished file.
 
-## Konsekwencje
-- Z rodzajów linii z literami i symbolami (np. `—GAZ—`) zostają same kreski.
-- Nie ma wczytywania plików `.lin` ani usuwania nieużywanych rodzajów.
-- „JakBlok” w DXF jest czytany jak linia ciągła o domyślnej szerokości do czasu
-  bloków (etap 8).
-- Warstwy „Osie” i „Ukryte” w nowym rysunku mają od razu CENTER i HIDDEN.
+## Consequences
+- Of linetypes with letters and symbols (e.g. `—GAZ—`) only the dashes remain.
+- `.lin` files cannot be loaded and unused linetypes cannot be removed.
+- "ByBlock" in DXF is read as a continuous line of default lineweight until blocks come
+  (stage 8).
+- The layers for axes and hidden edges in a new drawing have CENTER and HIDDEN at once.

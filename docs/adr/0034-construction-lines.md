@@ -1,42 +1,35 @@
-# ADR 0034: Linie konstrukcyjne (PROSTA i PÓŁPROSTA)
+# ADR 0034: Construction lines (XLINE and RAY)
 
-- Status: przyjęte
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-PROSTA i PÓŁPROSTA były w menu bez działania, a z plików DXF znikały.
-Takie linie nie mają końca, a reszta programu zakłada, że każdy obiekt
-mieści się w skończonym prostokącie: szukanie obiektów, przyciąganie,
-„Pokaż wszystko”, wydruk, kreskowanie i rysowanie na ekranie.
+XLINE and RAY were in the menu without an effect, and disappeared from DXF files. Such lines have no
+end, while the rest of the program assumes that every object fits in a finite rectangle: finding objects,
+snapping, Zoom Extents, plotting, hatching and drawing on the screen.
 
-## Decyzja
+## Decision
 
-1. Jeden typ `geometry::ConstructionLine`: punkt bazowy, kierunek o długości 1
-   i znacznik półprostej. Kierunek zerowy nie powstaje (`through` go odrzuca,
-   czytniki plików też).
-2. Dwa osobne prostokąty. `boundingBox()` jest pusty, więc linie nie wpływają
-   na „Pokaż wszystko” ani na zakres wydruku, tak jak w AutoCAD-zie.
-   `searchBounds()` jest nieskończony i służy do wyszukiwania. Blok z taką linią
-   ma znacznik `endless` i też jest wyszukiwany wszędzie.
-3. Do przecięć linia jest skracana do odcinka w pobliżu drugiego obiektu
-   (`near`), więc wynik nie zależy od tego, jak daleko leży punkt bazowy.
-   Do rysowania jest skracana do widoku (`within`), a wzór linii przerywanej
-   liczy się od punktu bazowego i nie pływa przy przesuwaniu widoku.
-4. PRZETNIJ i PRZERWIJ zostawiają półproste lub odcinki. WYDŁUŻ przedłuża
-   półprostą do tyłu, dla prostej podaje powód odmowy. ZAOKRĄGL i FAZUJ
-   liczą narożnik na odpowiednio długim odcinku i oddają półprostą.
-5. Kreskowanie przyjmuje linie konstrukcyjne jako granicę. REGION je pomija,
-   bo same nie tworzą zamkniętego obrysu.
-6. `.mcad`: typy `xline` i `ray`, schemat 17 zapisywany tylko wtedy, gdy
-   rysunek je zawiera. DXF: prawdziwe `XLINE` i `RAY`.
-7. Polecenie nazywa się PÓŁPROSTA jak w polskim AutoCAD-zie. PROMIEŃ zostaje
-   jako alias.
+1. One type `geometry::ConstructionLine`: a base point, a direction of length 1 and the mark of a ray. A
+   zero direction cannot be made (`through` refuses it, and so do the file readers).
+2. Two separate rectangles. `boundingBox()` is empty, so the lines affect neither Zoom Extents nor the
+   plotted area, as in AutoCAD. `searchBounds()` is infinite and serves for searching. A block with such a
+   line has the mark `endless` and is also searched for everywhere.
+3. For intersections the line is cut to a segment near the other object (`near`), so the result does not
+   depend on how far the base point lies. For drawing it is cut to the view (`within`), and the pattern of a
+   dashed line is counted from the base point, so it does not float when the view is panned.
+4. TRIM and BREAK leave rays or segments. EXTEND lengthens a ray backwards, and for an xline gives the reason
+   of the refusal. FILLET and CHAMFER compute the corner on a long enough segment and give back a ray.
+5. Hatches accept construction lines as a boundary. REGION skips them, because alone they do not make a
+   closed outline.
+6. `.mcad`: the types `xline` and `ray`, schema 17, written only when the drawing contains them. DXF: real
+   `XLINE` and `RAY`.
+7. The Polish name of RAY is PÓŁPROSTA as in the Polish AutoCAD. PROMIEŃ stays as an alias.
 
-## Konsekwencje
+## Consequences
 
-- Rysunku z linią konstrukcyjną nie otworzy starsza wersja MicroCAD-a.
-- Linia widziana w DXF wzdłuż osi Z nie ma kierunku na płaszczyźnie; jest
-  pomijana i wymieniona w raporcie importu.
-- Okno zaznaczenia nigdy nie obejmuje linii w całości; zaznacza ją okno
-  przecinające albo kliknięcie.
+- An older version of MicroCAD cannot open a drawing with a construction line.
+- A line in DXF that runs along the Z axis has no direction in the plane; it is skipped and listed in the
+  import report.
+- A selection window never contains the whole line; a crossing window or a click selects it.

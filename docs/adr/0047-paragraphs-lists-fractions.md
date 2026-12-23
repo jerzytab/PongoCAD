@@ -1,30 +1,28 @@
-# ADR 0047: Akapity, listy i ułamki w tekście
+# ADR 0047: Paragraphs, lists and fractions in text
 
-- Status: przyjęty
-- Data: 2026-12-22
-- Uzupełnia: [ADR 0046](0046-text-editor.md)
+- Status: accepted
+- Date: 2026-12-22
+- Adds to: [ADR 0046](0046-text-editor.md)
 
-## Decyzja
+## Decision
 
-1. **Akapity**: `Text::paragraphs` ma po kolei formaty akapitów (`ParagraphFormat`): stronę
-   ramki, listę i wcięcie. Brakujące na końcu są zwykłe, więc stare teksty się nie zmieniają.
-   Bez własnej strony akapit stoi tak jak cały tekst.
-2. **Listy**: numer nie jest częścią treści, tylko wynika z miejsca akapitu. Numeracja
-   zaczyna się od nowa po każdym akapicie spoza listy.
-3. **Justowanie** rozsuwa słowa; ostatni wiersz akapitu zostaje bez zmian.
-4. **Ułamek** to fragment z `TextScript::Stack`, w treści czytelny jako `1/2` (kreska),
-   `1#2` (ukośnik) lub `+0,1^-0,2` (jedno nad drugim). Szukanie i inne programy widzą
-   zwykłe litery. Wymiary układu zmierzono w AutoCAD-zie 2027.
-5. **Edytor**: ułamek jest jednym znakiem (`FractionObject`), rysowanym tak jak na rysunku.
-   Przycisk ½ składa go i rozkłada. Format akapitu jest we własności bloku Qt.
-6. **DXF**: `\p` ze stroną i wcięciem, numer listy jako litery z tabulatorem, tak jak
-   w AutoCAD-zie. Przy odczycie akapit staje się listą tylko wtedy, gdy ma wiszące wcięcie
-   i kolejny numer; inaczej litery zostają w treści.
-7. **Format własny**: schemat 25, tylko gdy tekst ma formaty akapitów lub ułamki.
+1. **Paragraphs**: `Text::paragraphs` holds, in order, the formats of paragraphs (`ParagraphFormat`): the side of the frame, the
+   list and the indent. Those missing at the end are plain, so old texts do not change. Without a side of its own a paragraph
+   stands like the whole text.
+2. **Lists**: the number is not a part of the contents but follows from the place of the paragraph. Numbering starts again after
+   every paragraph outside the list.
+3. **Justifying** spreads the words; the last line of a paragraph stays as it is.
+4. **A fraction** is a part with `TextScript::Stack`, readable in the contents as `1/2` (a bar), `1#2` (a slash) or `+0,1^-0,2` (one
+   over the other). Searching and other programs see ordinary letters. The dimensions of the layout were measured in AutoCAD 2027.
+5. **Editor**: a fraction is one character (`FractionObject`), drawn as on the drawing. The ½ button puts it together and takes it
+   apart. The format of a paragraph is in a property of the Qt block.
+6. **DXF**: `\p` with the side and the indent, and the list number as letters with a tab, as in AutoCAD. When reading, a paragraph
+   becomes a list only if it has a hanging indent and the next number; otherwise the letters stay in the contents.
+7. **Native format**: schema 25, only when a text has paragraph formats or fractions.
 
-## Ograniczenia
+## Limits
 
-- Lista ma jeden poziom i zawsze zaczyna się od 1.
-- Rozstrzelenie (`qd`) jest czytane jako justowanie.
-- Dwa ułamki stojące tuż obok siebie dostają między siebie spację.
-- Pędzel formatu przenosi wygląd liter, a nie akapitu.
+- A list has one level and always starts from 1.
+- Distributed text (`qd`) is read as justified.
+- Two fractions right next to each other get a space between them.
+- The format painter carries over the look of letters, not of the paragraph.

@@ -1,44 +1,46 @@
 # MicroCAD
 
-Desktopowy edytor CAD 2D napisany w **C++23** oraz **Qt 6 Widgets** z obsługą formatu **DXF**.
+A desktop 2D CAD editor written in **C++23** and **Qt 6 Widgets**, with support for the **DXF** format.
 
-## Cel projektu
+## Goal
 
-Projekt edukacyjno-portfoliowy wzorowany na klasycznym przepływie pracy z AutoCAD (interfejs z ciemnym motywem, linia poleceń z aliasami, warstwy, precyzyjne przyciąganie obiektów OSNAP, operacje z pełną historią Undo/Redo w oparciu o wzorzec `Command`).
+An educational and portfolio project modelled on the classic AutoCAD workflow: a dark interface, a command line with aliases, layers, precise object snapping (OSNAP), and a full undo/redo history based on the `Command` pattern. The program speaks Polish and English; the code and these documents are in English.
 
-## Architektura
+## Architecture
 
-Rdzeń obliczeniowy i model dokumentu (`src/core/*`) są całkowicie niezależne od biblioteki Qt (używają wyłącznie standardowej biblioteki C++23) i pokryte testami jednostkowymi w **Catch2**.
+The computational core and the document model (`src/core/*`) do not depend on Qt at all (they use only the C++23 standard library) and are covered by unit tests in **Catch2**.
 
-- `core_geometry` — prymitywy geometryczne (`Vec2`, `Angle`, `Line`, `Circle`, `Arc`), tolerancje (`EPS`, `isClose`) i przecięcia
-- `core_model` — `Document`, `Layer`, hierarchia encji (`Entity`), silne identyfikatory (`EntityId`, `LayerId`)
-- `core_commands` — wzorzec `Command` oraz `UndoStack`
-- `core_index` — indeks przestrzenny do zapytań okienkowych i hit-testu
-- `core_snap` — silnik punktów charakterystycznych (OSNAP) i trybu Ortho
-- `io_native` — zapis i odczyt natywnego formatu JSON (`schema_version`)
-- `io_package` — paczki symboli i skryptów (`.mcpack`)
-- `io_dxf` — izolowany adapter nad biblioteką `libdxfrw` (`IDxfReader`, `IDxfWriter`)
-- `tools` — interaktywne narzędzia rysunkowe i edycyjne jako automaty stanów
-- `ui` — własny widget `Canvas`, dokowalne panele, wstążka/paski narzędzi, linia poleceń i okno główne (`QMainWindow`)
-- `app` — punkt wejścia aplikacji (`main.cpp`)
+- `core_geometry` — geometric primitives (`Vec2`, `Angle`, `Line`, `Circle`, `Arc`), tolerances (`EPS`, `isClose`) and intersections
+- `core_model` — `Document`, `Layer`, the entity hierarchy (`Entity`), strong identifiers (`EntityId`, `LayerId`)
+- `core_commands` — the `Command` pattern and `UndoStack`
+- `core_index` — a spatial index for window queries and hit tests
+- `core_snap` — the engine of object snaps (OSNAP) and of Ortho mode
+- `core_text` — the language of the program and the dictionary of Polish texts
+- `io_native` — writing and reading the native JSON format (`schema_version`)
+- `io_package` — packages of symbols and scripts (`.mcpack`)
+- `io_dxf` — an isolated adapter over the `libdxfrw` library (`IDxfReader`, `IDxfWriter`)
+- `tools` — interactive drawing and editing tools as state machines
+- `automation` — Python scripts
+- `ui` — the `Canvas` widget, dockable panels, toolbars, the command line and the main window (`QMainWindow`)
+- `app` — the entry point of the application (`main.cpp`)
 
-Szczegółowa specyfikacja i roadmapa znajdują się w pliku [docs/PLAN.md](docs/PLAN.md), a opis architektury w [docs/architecture.md](docs/architecture.md).
+The detailed specification and roadmap are in [docs/PLAN.md](docs/PLAN.md), the architecture is described in [docs/architecture.md](docs/architecture.md), and the reasons behind decisions in [docs/adr](docs/adr).
 
-## Budowanie projektu (CLion / CMake)
+## Building (CLion / CMake)
 
-### Wymagania
-- Kompilator wspierający **C++23** (GCC 13+, Clang 17+, MSVC 19.38+)
+### Requirements
+- A compiler that supports **C++23** (GCC 13+, Clang 17+, MSVC 19.38+)
 - **CMake 3.25+**
 - **Qt 6** (`Core`, `Gui`, `Network`, `Widgets`, `PrintSupport`, `Svg`)
-- **Catch2 v3** (pobierane automatycznie przez `FetchContent` lub z `vcpkg`)
+- **Catch2 v3** (downloaded by `FetchContent` or taken from `vcpkg`)
 
-### Szybki start w CLion
-1. Otwórz folder `microcad` w CLion.
-2. CLion automatycznie wykryje profile z `CMakePresets.json` (`debug`, `release`, `asan-ubsan`).
-3. Jeśli używasz zewnętrznej instalacji Qt 6 (np. `C:/Qt/6.x.x/mingw_64` lub `msvc2022_64`), ustaw `CMAKE_PREFIX_PATH` w ustawieniach CMake w CLion lub aktywuj integrację `vcpkg`.
-4. Zbuduj cel `microcad_app` (uruchomienie aplikacji) lub `microcad_tests` (testy jednostkowe).
+### Quick start in CLion
+1. Open the `microcad` folder in CLion.
+2. CLion finds the profiles of `CMakePresets.json` by itself (`debug`, `release`, `asan-ubsan`).
+3. If you use an external installation of Qt 6 (e.g. `C:/Qt/6.x.x/mingw_64` or `msvc2022_64`), set `CMAKE_PREFIX_PATH` in the CMake settings of CLion or turn on the `vcpkg` integration.
+4. Build the target `microcad_app` (to run the program) or `microcad_tests` (unit tests).
 
-## Paczka do uruchomienia
+## A package to run
 
 ```
 cmake --preset package -DCMAKE_PREFIX_PATH=C:/Qt/6.12.0/mingw_64
@@ -47,10 +49,10 @@ cpack --preset package
 cpack --preset package-source
 ```
 
-Pliki powstają w `build/package/packages`: `MicroCAD-<wersja>-win64.zip` (rozpakuj i uruchom
-`MicroCAD.exe`) i kod źródłowy wymagany przez GPL. Instalatora na razie nie ma.
-Numer wersji ustawia `project(... VERSION ...)` w głównym `CMakeLists.txt`.
+The files are made in `build/package/packages`: `MicroCAD-<version>-win64.zip` (unpack it and run
+`MicroCAD.exe`) and the source code that the GPL requires. There is no installer for now.
+The version number is set by `project(... VERSION ...)` in the main `CMakeLists.txt`.
 
-## Licencja
+## License
 
-Projekt udostępniany na licencji **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). Szczegóły w pliku [LICENSE](LICENSE), a licencje użytych bibliotek w [licenses/README.md](licenses/README.md).
+The project is available under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE); the licenses of the libraries used are in [licenses/README.md](licenses/README.md).

@@ -1,4 +1,4 @@
-// PORZĄDEKRYS and its four short forms.
+// DRAWORDER and its four short forms.
 
 #include "fake_host.hpp"
 

@@ -1,25 +1,24 @@
-# ADR 0018: Paczki programu
+# ADR 0018: Packages of the program
 
 ## Status
-Przyjęta. Wersja 0.1.0; instalator i wydanie 1.0 odłożone do czasu uzupełnienia funkcji.
+Accepted. Version 0.1.0; the installer and release 1.0 are postponed until the missing features are added.
 
-## Kontekst
-Program ma działać na komputerze bez Qt i kompilatora. libdxfrw (GPL) i Qt (LGPL)
-wymagają dołączenia tekstów licencji i udostępnienia kodu źródłowego.
+## Context
+The program should work on a computer without Qt and a compiler. libdxfrw (GPL) and Qt (LGPL)
+require including the texts of the licenses and making the source code available.
 
-## Decyzja
-1. **CPack** z presetu `package` (Release, bez testów) tworzy archiwum ZIP.
-2. **Wszystko leży obok `MicroCAD.exe`**, więc jest jeden oczywisty plik do uruchomienia,
-   a wtyczki Qt znajdują się bez `qt.conf`. Biblioteki GCC bierzemy z kompilatora,
-   którym budujemy, a nie z Qt, zbudowanego starszą wersją.
-3. **Osobna paczka źródłowa** zawiera też libdxfrw w `third_party/`, z którego CMake
-   korzysta, gdy folder istnieje. Buduje się więc bez pobierania (testy pobierają Catch2).
-4. **Teksty licencji** są w `LICENSE` i `licenses/`, a okno „Informacje” (`O_PROGRAMIE`)
-   podaje wersję, licencję i brak gwarancji.
-5. Numer wersji ma jedno źródło: `project(VERSION)` w głównym `CMakeLists.txt`.
+## Decision
+1. **CPack** with the `package` preset (Release, without tests) makes a ZIP archive.
+2. **Everything lies next to `MicroCAD.exe`**, so there is one obvious file to run, and Qt
+   plugins are found without `qt.conf`. The GCC libraries are taken from the compiler that
+   builds the program, not from Qt, which was built with an older version.
+3. **A separate source package** also contains libdxfrw in `third_party/`, which CMake uses when
+   the folder exists. So it builds without downloading (the tests download Catch2).
+4. **The texts of licenses** are in `LICENSE` and `licenses/`, and the "About" window (`ABOUT`)
+   gives the version, the license and the lack of warranty.
+5. The version number has one source: `project(VERSION)` in the main `CMakeLists.txt`.
 
-## Konsekwencje
-- Pliki nie są podpisane cyfrowo, więc Windows SmartScreen może ostrzegać przy
-  pierwszym uruchomieniu.
-- Paczki powstają tylko dla Windows (64 bity). Linux i macOS nie są przygotowane.
-- Wydając paczkę, trzeba udostępnić obok niej paczkę źródłową tej samej wersji.
+## Consequences
+- The files are not digitally signed, so Windows SmartScreen may warn at the first run.
+- Packages are made only for Windows (64 bit). Linux and macOS are not prepared.
+- When publishing a package, one must provide the source package of the same version next to it.

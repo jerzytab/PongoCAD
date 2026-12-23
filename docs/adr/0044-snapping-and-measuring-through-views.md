@@ -1,28 +1,25 @@
-# ADR 0044: Przyciąganie i wymiarowanie przez rzutnie
+# ADR 0044: Snapping and dimensioning through viewports
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Decyzja
+## Decision
 
-1. Na arkuszu `SnapEngine` bierze też obiekty modelu z najwyższej rzutni pod kursorem,
-   przeliczone na położenie na arkuszu (`seenThroughView`). Pomija warstwy ukryte
-   i zamrożone w tej rzutni oraz punkty poza jej ramką (oprócz środków okręgów).
-   Przecięcia liczą się także między modelem a obiektami arkusza.
-2. Wymiar ma `viewFactor`: ile jednostek modelu mieści się w jednostce arkusza. Polecenia
-   ustawiają go, gdy wszystkie mierzone punkty leżą na obiektach widocznych w jednej
-   rzutni. Obiekty samego arkusza mają pierwszeństwo i mierzy się je na papierze.
-3. Powiązanie takiego wymiaru (`Links::through`) pamięta rzutnię i jej ostatnie położenie.
-   Wymiar podąża za obiektem w modelu, a potem za rzutnią; po zmianie skali linia
-   wymiarowa zostaje w tej samej odległości na papierze.
-4. Po usunięciu rzutni lub obiektu wymiar zostaje, z ostatnim mnożnikiem. Można go
-   poprawić we właściwościach („Mnożnik pomiaru”).
-5. DXF zapisuje to jak AutoCAD: własny DIMLFAC wymiaru w danych DSTYLE, ujemny na
-   arkuszu. Tak samo czytamy wymiary AutoCAD-a.
-6. Format natywny ma wersję 23, używaną tylko wtedy, gdy jest taki wymiar.
+1. On a sheet `SnapEngine` also takes objects of the model from the topmost viewport under the cursor, converted to their
+   position on the sheet (`seenThroughView`). It skips layers hidden and frozen in this viewport and points outside its frame
+   (except centres of circles). Intersections are also computed between the model and objects of the sheet.
+2. A dimension has a `viewFactor`: how many units of the model fit in a unit of the sheet. The commands set it when all
+   measured points lie on objects seen in one viewport. Objects of the sheet itself go first and are measured on paper.
+3. The link of such a dimension (`Links::through`) remembers the viewport and its last position. The dimension follows the
+   object in the model, and then the viewport; after a change of scale the dimension line stays at the same distance on paper.
+4. After the viewport or the object is deleted, the dimension stays, with the last factor. It can be corrected in the
+   properties ("Measurement factor").
+5. DXF stores this like AutoCAD: an own DIMLFAC of the dimension in the DSTYLE data, negative on a sheet. We read dimensions of
+   AutoCAD the same way.
+6. The native format has version 23, used only when there is such a dimension.
 
-## Ograniczenia
+## Limits
 
-- Wymiar trzyma się jednej rzutni; punkty w dwóch różnych mierzy się na papierze.
-- ODLEG i ZMIERZGEOM na arkuszu podają długości na papierze.
-- Wymiary z plików AutoCAD-a mają dobrą wartość, ale nie podążają za obiektami.
+- A dimension keeps to one viewport; points in two different ones are measured on paper.
+- DIST and MEASUREGEOM on a sheet give lengths on paper.
+- Dimensions from AutoCAD files have the right value but do not follow objects.

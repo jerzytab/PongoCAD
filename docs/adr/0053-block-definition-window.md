@@ -1,33 +1,30 @@
-# ADR 0053: Okno „Definicja bloku”
+# ADR 0053: The "Block Definition" window
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-BLOK pytał w wierszu poleceń kolejno o nazwę i punkt bazowy. W AutoCAD wszystkie ustawienia
-bloku są w jednym oknie i widać je przed zatwierdzeniem.
+BLOCK asked in the command line for the name and then the base point. In AutoCAD all settings of a block are in one window and visible before
+confirming.
 
-## Decyzja
+## Decision
 
-1. **BLOK otwiera okno** z podziałem jak w AutoCAD: nazwa z podglądem, punkt bazowy, obiekty,
-   zachowanie, jednostki, opis. Pytań w wierszu poleceń już nie ma.
-2. **Blok ma cechy** (`BlockTraits`): opis, jednostkę, skalowanie proporcjonalne i zgodę na
-   rozbicie. Przechodzą przez zmianę nazwy, edytor bloku i wklejanie.
-   - Skalowanie proporcjonalne pilnuje skali w WSTAW i w panelu Właściwości.
-   - ROZBIJ zostawia w całości blok, który na to nie pozwala, i mówi o tym.
-   - WSTAW przelicza rozmiar z jednostki bloku na jednostkę z JEDN. Bloki bez jednostki, w tym
-     wszystkie z dawnych rysunków, wstawiają się bez przeliczania.
-3. **Wskazywanie na rysunku** działa jak w JEDN: okno się zamyka, narzędzie `PickPoint` albo
-   `PickObjects` pyta, a okno wraca z tym, co było wpisane. „Określ na ekranie” pyta dopiero po OK.
-4. **Tworzenie bloku jest w `core`** (`makeBlockCommand`), a okno tylko zbiera dane. Całość to
-   jedno COFNIJ. Rzutnie nie wchodzą do bloku.
-5. **Zapis.** Cechy trafiają do `.mcad` w wersji 26, zapisywanej tylko wtedy, gdy jakiś blok je
-   ma. W DXF są to pola rekordu bloku (70, 280, 281) i opis (4), tak jak w AutoCAD.
+1. **BLOCK opens a window** divided as in AutoCAD: name with a preview, base point, objects, behaviour, units, description. There are no questions in the
+   command line any more.
+2. **A block has traits** (`BlockTraits`): a description, a unit, uniform scaling and the consent to explode. They pass through renaming, the block editor
+   and pasting.
+   - Uniform scaling guards the scale in INSERT and in the Properties panel.
+   - EXPLODE leaves whole a block that does not allow it, and says so.
+   - INSERT converts the size from the unit of the block to the unit of UNITS. Blocks without a unit, including all those of old drawings, are inserted
+     without conversion.
+3. **Picking on the drawing** works as in UNITS: the window closes, the tool `PickPoint` or `PickObjects` asks, and the window comes back with what was
+   typed. "Specify On-screen" asks only after OK.
+4. **Making a block is in `core`** (`makeBlockCommand`), and the window only collects data. The whole is one UNDO. Viewports do not go into a block.
+5. **Saving.** Traits go to `.mcad` in version 26, written only when a block has them. In DXF they are fields of the block record (70, 280, 281) and the
+   description (4), as in AutoCAD.
 
-## Konsekwencje
+## Consequences
 
-- W oknie nie ma tego, czego MicroCAD nie obsługuje: „Opisowy” z orientacją do arkusza,
-  „Hiperłącze…”, współrzędnej Z i przycisku „Pomoc”.
-- Nowy blok ma domyślnie jednostkę rysunku, więc rysunek z takim blokiem zapisuje się w wersji 26,
-  chyba że rysunek nie ma jednostki.
+- The window lacks what MicroCAD does not support: "Annotative" with orientation to the layout, "Hyperlink...", the Z coordinate and the "Help" button.
+- A new block has the unit of the drawing by default, so a drawing with such a block is saved in version 26, unless the drawing is unitless.

@@ -1,38 +1,36 @@
-# ADR 0009: Paleta WŁAŚCIWOŚCI, SZYBKIWYBÓR i śledzenie względem obiektów
+# ADR 0009: PROPERTIES palette, QSELECT and object tracking
 
 ## Status
-Przyjęta — domknięcie etapu 6.
+Accepted — closes stage 6.
 
-## Kontekst
-Do codziennej pracy brakowało: podglądu i edycji wartości obiektu, wyboru
-obiektów po typie/warstwie/kolorze oraz prowadzenia kursora z istniejących
-punktów (OTRACK, przedłużenie).
+## Context
+Everyday work lacked: seeing and editing the values of an object, selecting objects by
+type/layer/colour, and guiding the cursor from existing points (OTRACK, extension).
 
-## Decyzja
-1. **WŁAŚCIWOŚCI** — logika w `tools` (`EntityProperties.hpp`), bez Qt:
-   `describeSelection()` daje wiersze (klucz, grupa, etykieta, wartość albo
-   *RÓŻNE*), `makePropertyChange()` zamienia edycję w `ModifyEntitiesCommand`
-   (jeden krok cofania, nic nie zmienia → brak polecenia).
-   `PropertiesPanel` (dok po prawej, Ctrl+1 / PR) tylko rysuje wiersze;
-   przebudowa po zmianie zaznaczenia lub dokumentu idzie przez kolejkę
-   zdarzeń, by nie usuwać edytora, z którego przyszła zmiana.
-2. Kanwa zgłasza `selectionChanged()` przy najbliższym malowaniu, gdy zmienił
-   się numer rewizji `SelectionSet` — każda zmiana wyboru i tak kończy się
-   `update()`, więc jeden punkt kontroli łapie wszystkie.
-3. **SZYBKIWYBÓR** (QSELECT) — `tools::quickSelect()` z filtrami typ /
-   warstwa (=, ≠) / kolor (=, ≠), w rysunku albo w bieżącym wyborze; obiekty
-   na warstwach ukrytych, zamrożonych i zablokowanych są pomijane.
-4. **Śledzenie** — `core/snap/Tracking.hpp`, bez Qt. Punkt łapie się po
-   0,5 s postoju na punkcie OSNAP (ponownie — zwalnia), maks. 7 punktów,
-   czyszczone przy starcie polecenia. Promienie: 0/90/180/270° albo kąty
-   biegunowe (gdy F10 włączone); przedłużenie tylko z wolnych końców odcinków
-   prostych. Przecięcie dwóch promieni ma pierwszeństwo przed jednym.
-   Kolejność: dokładny OSNAP → śledzenie → siatka/orto/biegunowe.
-5. ZAOKRĄGL działa też na łukach i okręgach (okrąg zostaje cały);
-   ZAOKRĄGL/FAZUJ mają opcję „poLilinia” dla wszystkich narożników między
-   odcinkami prostymi.
+## Decision
+1. **PROPERTIES** — the logic is in `tools` (`EntityProperties.hpp`), without Qt:
+   `describeSelection()` gives rows (key, group, label, value or *VARIES*),
+   `makePropertyChange()` turns an edit into a `ModifyEntitiesCommand`
+   (one undo step; nothing changes → no command).
+   `PropertiesPanel` (a dock on the right, Ctrl+1 / PR) only draws the rows;
+   rebuilding after a change of the selection or the document goes through the event
+   queue, so as not to delete the editor from which the change came.
+2. The canvas reports `selectionChanged()` with the next paint when the revision
+   of `SelectionSet` changed. Every change of the selection ends with
+   `update()` anyway, so one place catches them all.
+3. **QSELECT** — `tools::quickSelect()` with filters of type / layer (=, ≠) /
+   colour (=, ≠), in the drawing or in the current selection; objects on hidden, frozen
+   and locked layers are skipped.
+4. **Tracking** — `core/snap/Tracking.hpp`, without Qt. A point is acquired after
+   0.5 s of resting on an OSNAP point (again: it is released), at most 7 points,
+   cleared when a command starts. Rays: 0/90/180/270° or polar angles (when F10
+   is on); extension only from the free ends of straight segments. The
+   intersection of two rays goes before a single one.
+   Order: exact OSNAP → tracking → grid/ortho/polar.
+5. FILLET also works on arcs and circles (a circle stays whole); FILLET/CHAMFER have
+   the "Polyline" option for all corners between straight segments.
 
-## Konsekwencje
-- Przedłużenie łuków (po okręgu) to dalsza praca; tryb „Równolegle” opisuje ADR 0045.
-- Nowe właściwości (np. rodzaj linii w etapie 7) dodaje się jednym wierszem
-  w `EntityProperties.cpp`; panel się nie zmienia.
+## Consequences
+- Extension of arcs (along the circle) is further work; the "Parallel" mode is described in ADR 0045.
+- New properties (e.g. the linetype in stage 7) take one row in
+  `EntityProperties.cpp`; the panel does not change.

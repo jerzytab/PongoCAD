@@ -1,4 +1,4 @@
-// SCALWARSTWY, USUŃWARSTWĘ and KOPIUJNAWARSTWĘ.
+// LAYMRG, LAYDEL and COPYTOLAYER.
 
 #include "fake_host.hpp"
 

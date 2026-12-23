@@ -1,17 +1,15 @@
-# ADR 0043: Warstwy, których się nie drukuje
+# ADR 0043: Layers that are not plotted
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Decyzja
+## Decision
 
-1. `Layer::printed` mówi, czy warstwa trafia na wydruk. Na ekranie, także na arkuszu,
-   widać ją zawsze; pomija ją dopiero `EntityPainter` z `DrawStyle::printing`, którego
-   używają wydruk, PDF i podgląd wydruku.
-2. Przełącza ją ikona drukarki w Menedżerze właściwości warstw, jak w AutoCAD-zie.
-   Rozwijana lista warstw jej nie ma, bo w AutoCAD-zie też jej tam nie ma.
-3. Rzutnia na niedrukowanej warstwie nadal drukuje swoją zawartość; ramek rzutni
-   nie drukujemy nigdy.
-4. DXF ma to w grupie 290 warstwy i w bicie 8 zapisanych stanów. Warstwa DEFPOINTS
-   jest po wczytaniu z DXF zawsze niedrukowana, jak w AutoCAD-zie.
-5. Format natywny ma wersję 22, używaną tylko wtedy, gdy jest taka warstwa.
+1. `Layer::printed` says whether a layer goes to the plot. On the screen, also on a sheet, it is always visible; only
+   `EntityPainter` with `DrawStyle::printing`, used by plotting, PDF and the plot preview, skips it.
+2. The printer icon in the Layer Properties Manager toggles it, as in AutoCAD. The drop-down list of layers does not have it,
+   because AutoCAD does not have it there either.
+3. A viewport on a layer that is not plotted still plots its contents; frames of viewports are never plotted.
+4. DXF has it in group 290 of a layer and in bit 8 of saved states. The layer DEFPOINTS is never plotted after reading from
+   DXF, as in AutoCAD.
+5. The native format has version 22, used only when there is such a layer.

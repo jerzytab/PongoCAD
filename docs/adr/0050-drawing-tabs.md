@@ -1,22 +1,20 @@
-# ADR 0050: Kilka otwartych rysunków w zakładkach
+# ADR 0050: Several open drawings in tabs
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Decyzja
+## Decision
 
-1. Każdy rysunek ma zakładkę, a pierwsza z nich to „Początek”. Pokazany rysunek leży w polach
-   `MainWindow` (`document_`, `undoStack_` i sąsiednie), więc narzędzia i panele się nie zmieniły.
-   Pozostałe czekają w `drawings_` razem z cofaniem, widokami, historią warstw i edytorem bloku.
-2. Zmiana zakładki kończy trwające polecenie i edycję tekstu. Zaznaczenie nie jest pamiętane.
-3. Program zaczyna od „Początku”, bez rysunku. NOWY i otwarcie pliku dodają zakładkę.
-   Plik już otwarty jest tylko pokazywany; nie można też zapisać rysunku
-   w pliku otwartym w innej zakładce.
-4. ZAMKNIJ (Ctrl+F4) i ZAMKNIJWSZYSTKO pytają o zapis tylko zmienionych rysunków. „Anuluj”
-   przerywa. Bez rysunków zostaje „Początek”, a polecenia wymagające rysunku są wyszarzone.
-5. Automatyczna kopia jest osobna dla każdego rysunku i ma losową nazwę. Po awarii
-   program proponuje przywrócenie wszystkich kopii.
+1. Every drawing has a tab, and the first of the tabs is "Start". The drawing shown lies in the fields of `MainWindow` (`document_`,
+   `undoStack_` and their neighbours), so tools and panels did not change. The others wait in `drawings_` together with undo, views,
+   the history of layers and the block editor.
+2. Changing the tab ends the running command and the editing of a text. The selection is not remembered.
+3. The program starts with "Start", without a drawing. NEW and opening a file add a tab. A file already open is only shown; a drawing
+   cannot be saved to a file open in another tab either.
+4. CLOSE (Ctrl+F4) and CLOSEALL ask about saving only for modified drawings. "Cancel" stops them. Without drawings "Start" stays, and
+   commands that need a drawing are greyed out.
+5. The automatic copy is separate for every drawing and has a random name. After a crash the program offers to restore all copies.
 
-## Ograniczenia
+## Limits
 
-- Dwóch rysunków nie widać naraz (Kaskadowo, Sąsiadująco), a zakładek nie można przestawiać.
+- Two drawings are not visible at once (Cascade, Tile), and tabs cannot be reordered.

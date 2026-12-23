@@ -1,36 +1,32 @@
-# ADR 0038: Kolejność wyświetlania
+# ADR 0038: Draw order
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-Obiekty były rysowane w kolejności numerów, czyli powstania, a kreskowania zawsze
-pod resztą. Nie dało się przesunąć obiektu na wierzch ani zasłonić nim innych.
-ADR 0002 zapowiadał, że polecenie PORZĄDEKRYS zerwie związek „kolejność = ID”.
+Objects were drawn in the order of their numbers, that is of creation, and hatches always under the rest. An
+object could not be brought to the front or used to cover others. ADR 0002 announced that the DRAWORDER command
+would break the link "order = ID".
 
-## Decyzja
+## Decision
 
-1. **Klucz w obiekcie.** `Entity::drawKey` mówi, na którym miejscu obiekt jest
-   rysowany; 0 to jego własny numer. Przesuwane obiekty wymieniają się kluczami
-   z tymi, które mijają, tak jak w tabeli SORTENTSTABLE AutoCAD-a. Dzięki temu
-   nowy obiekt zawsze trafia na wierzch. Dokument nadal trzyma obiekty według
-   numerów, a kolejność rysowania daje `DrawOrder.hpp`.
-2. **Kreskowania** i rzutnie leżą pod wszystkim, dopóki `Entity::ordered` jest
-   fałszem. Pierwsza zmiana kolejności w danej przestrzeni zapisuje ich bieżące
-   miejsce i od tej pory liczy się ono tak samo jak u innych obiektów.
-3. **PORZĄDEKRYS** ma opcje Nad, Pod, Wierzch i Spód (Enter = Spód, jak
-   w AutoCAD-zie). NAWIERZCH, NASPÓD, NADOBIEKT i PODOBIEKT to nazwy własne
-   dla pozycji menu.
-4. **Bloki, kopie i schowek** zachowują wzajemną kolejność obiektów.
-5. **MCAD**: pola `draw_key` i `ordered`, schemat 19, tylko gdy są potrzebne.
-6. **DXF**: obiekty są zapisywane w kolejności rysowania, więc AutoCAD widzi ją bez
-   dodatkowej tabeli. Kreskowanie, które nie leży po prostu na spodzie, dostaje
-   znacznik ORDERED w danych aplikacji. Przy odczycie obowiązuje SORTENTSTABLE.
+1. **A key in the object.** `Entity::drawKey` says in which place an object is drawn; 0 means its own number.
+   Objects that are moved exchange keys with those they pass, as in the SORTENTSTABLE of AutoCAD. So a new object
+   always goes on top. The document still keeps objects by numbers, and the draw order comes from
+   `DrawOrder.hpp`.
+2. **Hatches** and viewports lie under everything as long as `Entity::ordered` is false. The first change of the
+   order in a space writes down their current place, and from then on it counts as with other objects.
+3. **DRAWORDER** has the options Above, Under, Front and Back (Enter = Back, as in AutoCAD). BRINGTOFRONT,
+   SENDTOBACK, BRINGABOVE and SENDUNDER are our own names for the menu items.
+4. **Blocks, copies and the clipboard** keep the mutual order of objects.
+5. **MCAD**: the fields `draw_key` and `ordered`, schema 19, only when needed.
+6. **DXF**: objects are written in draw order, so AutoCAD sees it without an extra table. A hatch that does not
+   simply lie at the bottom gets the mark ORDERED in the application data. When reading, SORTENTSTABLE applies.
 
-## Konsekwencje
+## Consequences
 
-- Kreskowanie w pliku DXF bez SORTENTSTABLE i bez naszego znacznika nadal leży
-  na spodzie, choć AutoCAD rysuje je według numeru.
-- Po zapisie do DXF i odczycie obiekty mają nowe numery w kolejności rysowania.
-- Miejsce rzutni na arkuszu nie jest zapisywane do DXF.
+- A hatch in a DXF file without SORTENTSTABLE and without our mark still lies at the bottom, although AutoCAD
+  draws it by its number.
+- After writing to DXF and reading, objects have new numbers in draw order.
+- The place of a viewport on a sheet is not written to DXF.

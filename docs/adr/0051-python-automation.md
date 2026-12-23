@@ -1,109 +1,97 @@
-# ADR 0051: Automatyzacja w Pythonie
+# ADR 0051: Automation in Python
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-AutoCAD ma AutoLISP. MicroCAD ma dostać własne polecenia i skrypty: rysowanie z danych,
-zmiany wielu obiektów naraz, zestawienia i przetwarzanie wielu plików.
+AutoCAD has AutoLISP. MicroCAD should get own commands and scripts: drawing from data, changing many objects at once, lists and
+processing many files.
 
-| Język | Za | Przeciw |
+| Language | For | Against |
 |---|---|---|
-| **Python** | powszechnie znany, biblioteki (Excel, CSV, obliczenia), PyCharm | trzeba go mieć zainstalowanego; nie da się go bezpiecznie odizolować |
-| AutoLISP | gotowe skrypty z AutoCAD-a | trzeba napisać interpreter i setki funkcji; język mało wygodny |
-| Lua | mała, łatwa do wbudowania | mało znana w CAD, mało bibliotek |
-| JavaScript (Qt) | jest już w Qt | bez bibliotek Node, słabe narzędzia do poprawiania błędów |
+| **Python** | widely known, libraries (Excel, CSV, computing), PyCharm | has to be installed; cannot be isolated safely |
+| AutoLISP | ready scripts from AutoCAD | an interpreter and hundreds of functions to write; not a convenient language |
+| Lua | small, easy to embed | little known in CAD, few libraries |
+| JavaScript (Qt) | already in Qt | no Node libraries, poor debugging tools |
 
-## Decyzja
+## Decision
 
-1. **Język: Python 3.11 lub nowszy**, ten zainstalowany u użytkownika. Dołączenie go do
-   programu rozważymy razem z instalatorem.
-2. **Skrypt działa w osobnym procesie** i rozmawia z MicroCAD-em wiadomościami JSON.
-   Zapętlony skrypt można zatrzymać, a jego awaria nie zabiera rysunku. Nie trzeba też łączyć
-   biblioteki Pythona z kompilatorem MinGW ani pilnować zgodności wersji. Podobnie działa nowe
-   API KiCada. Pomiar między dwoma procesami Pythona 3.14: start 51 ms, jedno wywołanie
-   ok. 0,04 ms, 100 000 linii w jednej paczce ok. 0,1 s. To czas samej wymiany wiadomości.
-3. **Każda zmiana idzie przez `Command`**. Cały skrypt to jedno COFNIJ. Błąd lub zatrzymanie
-   wycofuje wszystko, co skrypt zdążył zmienić.
-4. **Nowy moduł `automation`** nad `core`, `io` i `tools`, bez okien, więc daje się testować
-   bez uruchamiania programu. Okno dostarcza mu tylko pytania o punkt, liczbę i wybór obiektów.
-5. **Moduł `microcad` w Pythonie** jest cienki, ma podpowiedzi typów i nazwy angielskie, jak
-   w kodzie. Protokół ma numer wersji.
-6. **Bezpieczeństwo.** Skrypt może tyle, co każdy program użytkownika. Dlatego:
-   - nic nie uruchamia się samo z folderu rysunku ani z wnętrza pliku rysunku;
-   - samodzielnie wczytuje się tylko folder skryptów użytkownika;
-   - inny skrypt wymaga zgody, a po zmianie jego treści program pyta ponownie.
+1. **Language: Python 3.11 or newer**, the one installed by the user. Including it in the program will be considered together with the
+   installer.
+2. **A script runs in a separate process** and talks to MicroCAD with JSON messages. A looping script can be stopped, and its crash does
+   not take the drawing with it. There is also no need to link the Python library with the MinGW compiler or to watch over matching
+   versions. The new API of KiCad works in a similar way. Measured between two processes of Python 3.14: start 51 ms, one call about
+   0.04 ms, 100,000 lines in one batch about 0.1 s. This is only the time of exchanging messages.
+3. **Every change goes through a `Command`**. A whole script is one UNDO. An error or a stop reverts everything the script managed to
+   change.
+4. **A new module `automation`** above `core`, `io` and `tools`, without windows, so it can be tested without running the program. The
+   window only provides it with questions about a point, a number and a selection of objects.
+5. **The Python module `microcad`** is thin, has type hints and English names, as in the code. The protocol has a version number.
+6. **Security.** A script can do as much as any program of the user. Therefore:
+   - nothing starts by itself from the folder of a drawing or from inside a drawing file;
+   - only the user's folder of scripts is loaded without asking;
+   - any other script needs consent, and after a change of its contents the program asks again.
 
-7. **Wczytywanie.** Plik `.py` przeciąga się na okno albo wybiera poleceniem SKRYPT.
-   Program pokazuje, jakie polecenia plik dodaje, i pyta: *Zainstaluj* (kopia w folderze
-   skryptów, dostępna po każdym uruchomieniu), *Tylko teraz* albo *Anuluj*. Nazwy poleceń
-   odczytuje z drzewa składni, więc przed zgodą nic z pliku się nie wykonuje. Plik bez
-   polecenia wykonuje się raz, od razu po zgodzie. Uruchamia się dokładnie ta treść, na
-   którą była zgoda.
-8. **Nazwy.** Polecenia wbudowane mają pierwszeństwo, także w podpowiedziach. Skryptu o zajętej
-   nazwie program nie wczytuje i mówi dlaczego.
-9. **Skrypt pracuje na kopii rysunku.** Do właściwego rysunku trafiają gotowe polecenia, dopiero
-   gdy skrypt się skończy. Jeżeli rysunek zmienił się w tym czasie, zmian się nie wprowadza.
-   Na czas pytań skrypt ma na płótnie własne narzędzie (`ToolKind::Script`): kończy je Esc, inne
-   polecenie albo zmiana karty, a razem z nim kończy się skrypt.
+7. **Loading.** A `.py` file is dropped on the window or chosen with the SCRIPT command. The program shows which commands the file adds
+   and asks: *Install* (a copy in the folder of scripts, available at every start), *Only Now* or *Cancel*. It reads the names of commands
+   from the syntax tree, so nothing from the file runs before the consent. A file without a command runs once, right after the consent.
+   Exactly the contents consented to are run.
+8. **Names.** Built-in commands go first, also in suggestions. The program does not load a script with a taken name and says why.
+9. **A script works on a copy of the drawing.** Finished commands reach the real drawing only when the script ends. If the drawing changed
+   in the meantime, the changes are not made. For its questions a script has its own tool on the canvas (`ToolKind::Script`): Esc, another
+   command or a change of the tab ends it, and the script ends with it.
 
-## Przykład
+## Example
 
 ```python
 import microcad as mc
 
-@mc.command("OTWORY", title="Rząd otworów")
+@mc.command("HOLES", title="Row of holes")
 def holes(count: int = 5, spacing: float = 20.0, diameter: float = 8.0):
-    start = mc.ask_point("Pierwszy otwór")
-    layer = mc.layers.ensure("Otwory", color="red")
+    start = mc.ask_point("First hole")
+    layer = mc.layers.ensure("Holes", color="red")
     for i in range(count):
         mc.add_circle(start + (i * spacing, 0), diameter / 2, layer=layer)
-    print(f"Wstawiono {count} otworów")
+    print(f"Inserted {count} holes")
 ```
 
-Gotowe pliki do wypróbowania: [otwory.py](../skrypty/otwory.py) z wymiarami i tabelą,
-[tabliczki.py](../skrypty/tabliczki.py) z blokiem i atrybutami, [arkusz.py](../skrypty/arkusz.py)
-z arkuszem i PDF oraz [folder_pdf.py](../skrypty/folder_pdf.py) z folderem rysunków.
+Ready files to try (their texts are in Polish): [otwory.py](../skrypty/otwory.py) makes holes with dimensions and a table,
+[tabliczki.py](../skrypty/tabliczki.py) a block with attributes, [arkusz.py](../skrypty/arkusz.py) a sheet and a PDF, and
+[folder_pdf.py](../skrypty/folder_pdf.py) works on a folder of drawings.
 
-## Etapy
+## Stages
 
-1. **Skrypt od początku do końca** (zrobione). Przeciąganie pliku, zgoda, folder skryptów, własne
-   polecenia z podpowiedziami, pytania o punkt, liczbę, tekst, opcję i obiekty, parametry
-   w konsoli, odczyt, dodawanie, zmiana i usuwanie obiektów, warstwy, jedno COFNIJ, `print`
-   i błędy z numerem wiersza, Esc.
-2. **Okno parametrów** z sygnatury funkcji, zamiast pytań w konsoli.
-3. **Okno „Skrypty”**: lista z poleceniami, włączanie, usuwanie, otwieranie w edytorze.
-4. **Reszta rysunku** (zrobione). Wymiary, bloki z atrybutami, tabele, kreskowanie, wysyłanie
-   obiektów w paczkach, arkusze z rzutniami, PDF i przetwarzanie wielu plików.
-5. **Wygoda.** Uruchamianie z PyCharma na otwartym rysunku i nagrywanie czynności do Pythona.
-6. **AutoLISP, jeśli będzie potrzebny.** Mały interpreter najczęstszych funkcji na tym samym
-   API. Decyzja po etapie 4, na podstawie konkretnych plików `.lsp`.
+1. **A script from start to finish** (done). Dropping a file, consent, the folder of scripts, own commands with suggestions, questions about a
+   point, a number, a text, an option and objects, parameters in the console, reading, adding, changing and deleting objects, layers, one
+   UNDO, `print` and errors with a line number, Esc.
+2. **A window of parameters** from the signature of the function, instead of questions in the console.
+3. **A "Scripts" window**: a list with commands, turning on, deleting, opening in an editor.
+4. **The rest of the drawing** (done). Dimensions, blocks with attributes, tables, hatches, sending objects in batches, sheets with viewports,
+   PDF and processing many files.
+5. **Convenience.** Running from PyCharm on the open drawing and recording actions to Python.
+6. **AutoLISP, if needed.** A small interpreter of the most common functions on the same API. To be decided after stage 4, on the basis of
+   actual `.lsp` files.
 
-## Arkusze i pliki
+## Sheets and files
 
-- **Jedno miejsce pracy naraz.** Wszystkie funkcje działają na bieżącym rysunku i jego przestrzeni.
-  Zmienia się je blokiem `with`: `with mc.open_drawing(ścieżka):`, `with układ:`, `with mc.model:`.
-  Obiekt z jednego rysunku użyty w drugim to błąd, bo ten sam numer oznacza tam inny obiekt.
-- **Pliki otwiera, zapisuje i drukuje okno**, a moduł `automation` dostaje od niego gotowe funkcje
-  (`ScriptFiles`). Sam nadal nie zna okien ani formatów plików.
-- **Rysunki otwarte przez skrypt są niewidoczne** i nie trafiają do zakładek. Zmiany zostają w pliku
-  tylko po `save()`.
-- **Plików nie obejmuje COFNIJ.** Po błędzie lub Esc zapisane pliki zostają, a program podaje ich liczbę.
-- **Ochrona przed stratą.** Skrypt nie zapisze pliku otwartego w MicroCAD-zie ani nie nadpisze pliku DXF,
-  z którego część obiektów nie dała się odczytać.
-- Ścieżki względne liczą się od folderu otwartego rysunku.
+- **One place of work at a time.** All functions work on the current drawing and its space. A `with` block changes it:
+  `with mc.open_drawing(path):`, `with layout:`, `with mc.model:`. An object of one drawing used in another is an error, because the same
+  number means another object there.
+- **The window opens, saves and plots files**, and the `automation` module gets ready functions from it (`ScriptFiles`). It still knows
+  neither windows nor file formats itself.
+- **Drawings opened by a script are invisible** and do not get tabs. Changes stay in the file only after `save()`.
+- **UNDO does not cover files.** After an error or Esc the saved files stay, and the program tells how many there are.
+- **Protection against loss.** A script can neither save a file open in MicroCAD nor overwrite a DXF file some objects of which could not be read.
+- Relative paths are counted from the folder of the open drawing.
 
-## Skutki
+## Effects
 
-- Bez zainstalowanego Pythona automatyzacja nie działa, a reszta programu tak.
-- API trzeba utrzymywać: istniejące skrypty nie powinny przestać działać po zmianach w programie.
-- Proste obiekty (linie, okręgi, łuki, polilinie, punkty, elipsy, teksty) biblioteka zbiera i wysyła
-  po 1000, a wcześniej wtedy, gdy skrypt o coś pyta. 20 000 linii w pętli to ok. 0,45 s w kompilacji
-  Debug (pojedynczo było 2,4 s). Ich wartości sprawdza od razu Python, żeby błąd wskazywał właściwy
-  wiersz skryptu.
-- Wymiary, bloki, tabele i kreskowania idą pojedynczo, bo sprawdzić je może tylko MicroCAD.
-- Wymiary i kreskowania trzymają się obiektów jak dodane ręcznie, także gdy skrypt zmieni te obiekty
-  później.
-- Linii odniesienia, splajnów, regionów i linii konstrukcyjnych skrypt nie doda; może je odczytać,
-  przekształcić i usunąć.
+- Without Python installed the automation does not work, but the rest of the program does.
+- The API has to be maintained: existing scripts should not stop working after changes in the program.
+- Simple objects (lines, circles, arcs, polylines, points, ellipses, texts) are collected by the library and sent by 1000, or earlier when the
+  script asks about something. 20,000 lines in a loop take about 0.45 s in a Debug build (2.4 s one by one). Python checks their values at once,
+  so that an error points to the right line of the script.
+- Dimensions, blocks, tables and hatches go one by one, because only MicroCAD can check them.
+- Dimensions and hatches keep to objects like those added by hand, also when the script changes these objects later.
+- A script cannot add leaders, splines, regions and construction lines; it can read, transform and delete them.

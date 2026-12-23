@@ -1,32 +1,26 @@
-# ADR 0061: Kreski skarpy idące za krawędziami
+# ADR 0061: Slope strokes that follow the edges
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-Po zmianie krawędzi kreski skarpy ([ADR 0058](0058-slopes-between-edges.md)) zostawały na starym
-miejscu i trzeba było rysować je od nowa. Wymiary i kreskowania idą za obiektami od
-[ADR 0026](0026-associative-annotation.md).
+After a change of an edge the strokes of a slope ([ADR 0058](0058-slopes-between-edges.md)) stayed in the old place and had to be drawn again. Dimensions and hatches follow
+objects since [ADR 0026](0026-associative-annotation.md).
 
-## Decyzja
+## Decision
 
-1. **Ten sam mechanizm.** `Links::slope` pamięta górną i dolną krawędź. Po każdej zmianie
-   `followers()` liczy kreski od nowa, w tym samym kroku cofania. Podgląd przy przeciąganiu
-   działa tak samo jak dla wymiarów.
-2. **Krawędzie znajduje geometria:** to dwa obiekty, między którymi wyszłyby dokładnie te same
-   kreski. Tak wiążą się nowe skarpy, kopie i skarpy z DXF.
-3. **Blok zachowuje nazwę**, zmienia się jego zawartość. Gdy używa go też kopia, zmieniona skarpa
-   dostaje nowy blok, a kopia zostaje taka, jaka była.
-4. **Zerwanie wiązania:** przesunięcie samych kresek, usunięcie krawędzi albo właściwość
-   „Zespolony” = Nie. Kreski zostają w rysunku.
-5. **Brak miejsca na kreski** nie zrywa wiązania. Zostają poprzednie, a następna zmiana krawędzi
-   rysuje je znowu.
+1. **The same mechanism.** `Links::slope` remembers the top and the bottom edge. After every change `followers()` computes the strokes again, in the same undo step. The
+   preview while dragging works as for dimensions.
+2. **Geometry finds the edges:** they are two objects between which exactly the same strokes would come out. This is how new slopes, copies and slopes from DXF are linked.
+3. **The block keeps its name**, its contents change. When a copy uses it too, the changed slope gets a new block and the copy stays as it was.
+4. **Breaking the link:** moving the strokes alone, deleting an edge or the property "Associative" = No. The strokes stay in the drawing.
+5. **Lack of space for strokes** does not break the link. The previous ones stay, and the next change of an edge draws them again.
 
-## Konsekwencje
+## Consequences
 
-- Schemat pliku się nie zmienia. Starsza wersja otworzy rysunek, ale pominie powiązanie.
-- Skarpy narysowane wcześniej są niezespolone, dopóki użytkownik nie włączy właściwości „Zespolony”.
-- Zmiany zrobione ręcznie w bloku skarpy znikają przy następnej zmianie krawędzi.
-- Gdy krawędź zostanie przecięta, kreski idą za częścią, która zachowała identyfikator.
-- W DXF rozpoznajemy skarpę po nazwie bloku, więc po zmianie nazwy nie zwiąże się sama.
+- The schema of the file does not change. An older version opens the drawing but skips the link.
+- Slopes drawn earlier are not associative until the user turns on the property "Associative".
+- Changes made by hand in the block of a slope disappear with the next change of an edge.
+- When an edge is trimmed, the strokes follow the part that kept the identifier.
+- In DXF we recognise a slope by the name of its block, so after a rename it does not link by itself.

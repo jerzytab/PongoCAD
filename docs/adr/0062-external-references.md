@@ -1,35 +1,32 @@
-# ADR 0062: Odnośniki zewnętrzne
+# ADR 0062: External references
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-Projekt rysuje się zwykle na podkładzie, na przykład na mapie zasadniczej z innego pliku.
-Wklejenie mapy powiększa rysunek, miesza warstwy i nie pokaże późniejszych zmian mapy.
+A design is usually drawn over an underlay, for example a base map from another file. Pasting the map makes the drawing bigger, mixes the layers and does not show later
+changes of the map.
 
-## Decyzja
+## Decision
 
-1. **Podkład to blok ze ścieżką pliku** (`BlockTraits::file`). Rysowanie, przyciąganie, skala,
-   obrót, układy i wydruk działają bez osobnego kodu.
-2. **W pliku `.mcad` jest tylko ścieżka**, pełna i względna (schemat 30). Najpierw szukamy pliku
-   obok rysunku, więc projekt można przenieść razem z podkładami.
-3. **Warstwy podkładu** są w tabeli jako „mapa|DROGI”. Można je wyłączać i zmieniać im kolor,
-   a ustawienia zostają po odświeżeniu. Nie mogą być bieżące, zmieniać nazwy ani być usuwane.
-4. **Style i bloki podkładu** zostają w jego środku i nie mieszają się z tymi z rysunku.
-5. **Podkład trafia na spód**, domyślnie na zablokowaną warstwę „Podkład”. Nie da się go wtedy
-   zaznaczyć ani przesunąć, ale przyciąganie działa. Zawartości nie zmienia żadne polecenie.
-6. **Brak pliku:** komunikat przy otwieraniu, napis w rysunku i stan w oknie ODNOŚNIKI. Zapis nie
-   gubi powiązania. Nieudane odświeżenie zostawia to, co było wczytane.
-7. **Podkład w podkładzie** też się wczytuje. Koło plików zostaje przerwane i zgłoszone.
-8. **DXF** dostaje podkład na stałe, jako blok z warstwami „mapa$0$DROGI”, jak przy wiązaniu
-   w AutoCADzie.
-9. **Duże bloki** (od 500 obiektów) mają indeks przestrzenny, żeby kursor i powiększenia nie
-   przeglądały za każdym razem całej mapy.
+1. **An underlay is a block with the path of a file** (`BlockTraits::file`). Drawing, snapping, scale, rotation, layouts and plotting work without separate code.
+2. **The `.mcad` file has only the path**, full and relative (schema 30). We first look for the file next to the drawing, so a design can be moved together with its
+   underlays.
+3. **Layers of an underlay** are in the table as "mapa|DROGI" (file|layer). They can be turned off and recoloured, and the settings stay after a reload. They cannot be
+   current, renamed or deleted.
+4. **Styles and blocks of an underlay** stay inside it and do not mix with those of the drawing.
+5. **An underlay goes to the bottom**, by default on the locked layer "Podkład" (Polish for underlay; the name is the same in both languages). It cannot be selected or moved
+   then, but snapping works. No command changes its contents.
+6. **A missing file:** a message when opening, a label in the drawing and a status in the EXTERNALREFERENCES window. Saving does not lose the link. A failed reload leaves what
+   was loaded.
+7. **An underlay in an underlay** is loaded too. A circle of files is broken and reported.
+8. **DXF** gets the underlay for good, as a block with layers "mapa$0$DROGI", as with binding in AutoCAD.
+9. **Large blocks** (from 500 objects) have a spatial index, so that the cursor and zooming do not go through the whole map every time.
 
-## Konsekwencje
+## Consequences
 
-- Zmiany pliku widać po ponownym otwarciu rysunku albo po Odśwież, nie od razu.
-- Nowy kolor warstwy w pliku podkładu nie zmieni koloru ustawionego już w rysunku.
-- Otwarcie rysunku czyta pliki z zapisanych w nim ścieżek, także z sieci.
-- Przycinanie i odnośniki w plikach DXF z AutoCADa opisuje [ADR 0063](0063-clipped-references.md).
+- Changes of the file are seen after the drawing is opened again or after Reload, not at once.
+- A new colour of a layer in the underlay file does not change a colour already set in the drawing.
+- Opening a drawing reads files from the paths saved in it, also from the network.
+- Clipping, and references in DXF files from AutoCAD, are described in [ADR 0063](0063-clipped-references.md).

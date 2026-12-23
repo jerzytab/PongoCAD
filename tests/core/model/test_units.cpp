@@ -1,4 +1,4 @@
-// JEDN: numbers as AutoCAD 2027 writes them (RTOS and ANGTOS).
+// UNITS: numbers as AutoCAD 2027 writes them (RTOS and ANGTOS).
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/model/Document.hpp>

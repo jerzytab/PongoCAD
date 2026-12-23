@@ -1,32 +1,25 @@
-# ADR 0066: Zakładka z ustawieniami
+# ADR 0066: The settings tab
 
 ## Status
 
-Przyjęta.
+Accepted.
 
-## Kontekst
+## Context
 
-Polecenie OPCJE było w menu, ale nic nie robiło. Siatka, orto, śledzenie i rodzaje lokalizacji
-wracały do wartości domyślnych po każdym uruchomieniu, a wielkości kursora, uchwytów i zasięgi
-były stałymi w kodzie. Klawisze F3 i F7–F11 widniały w podpowiedziach, lecz nie działały.
+The OPTIONS command was in the menu but did nothing. The grid, ortho, tracking and kinds of snaps went back to the defaults at every start, and the sizes of the cursor, grips and
+apertures were constants in the code. The keys F3 and F7–F11 were shown in tooltips but did not work.
 
-## Decyzja
+## Decision
 
-1. **OPCJE otwiera zakładkę „Ustawienia”**, a nie okno. Jest zawsze ostatnia, za rysunkami, więc
-   numery kart rysunków się nie przesuwają. Działa też bez otwartego rysunku.
-2. **Zmiana działa od razu** i od razu jest zapisywana. Nie ma przycisku „Zastosuj”, jest
-   „Przywróć domyślne”.
-3. **Jedna kopia stanu**: `CanvasPreferences` w obszarze rysowania. Dolny pasek, klawisze,
-   polecenia i zakładka zmieniają ją, a sygnał `preferencesChanged()` odświeża pozostałe
-   i zapisuje tylko to, co się zmieniło.
-4. **`ProgramSettings`** trzyma resztę: odstęp automatycznych kopii, proponowany format zapisu
-   i program Pythona.
-5. **Wczytane wielkości są sprowadzane do zakresu suwaków**, więc zły wpis nie zepsuje programu.
-6. **Ustawienia programu nie trafiają do rysunku.** Kolory konkretnego rysunku są nadal we
-   właściwościach projektu ([ADR 0064](0064-project-settings.md)) i mają pierwszeństwo.
+1. **OPTIONS opens the tab "Settings"**, not a window. It is always last, after the drawings, so the numbers of drawing tabs do not shift. It also works without an open drawing.
+2. **A change works at once** and is saved at once. There is no "Apply" button, there is "Restore Defaults".
+3. **One copy of the state**: `CanvasPreferences` in the drawing area. The status bar, the keys, the commands and the tab change it, and the signal `preferencesChanged()` refreshes
+   the others and saves only what changed.
+4. **`ProgramSettings`** keeps the rest: the interval of automatic copies, the proposed format of saving and the Python program.
+5. **Loaded sizes are brought into the range of the sliders**, so a bad entry does not break the program.
+6. **Program settings do not go to a drawing.** The colours of a given drawing are still in the project properties ([ADR 0064](0064-project-settings.md)) and go first.
 
-## Konsekwencje
+## Consequences
 
-- Testy okien mają własny, pusty zestaw ustawień dla każdego przypadku, bo inaczej jeden test
-  zmieniałby drugi.
-- Skala mapy i jednostka znaków zostają w panelu biblioteki, przy znakach, których dotyczą.
+- Tests of windows have their own empty set of settings for every case, because otherwise one test would change another.
+- The scale of the map and the unit of signs stay in the Library panel, next to the signs they concern.

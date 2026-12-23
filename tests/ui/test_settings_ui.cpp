@@ -1,4 +1,4 @@
-// OPCJE: the tab with the settings, what it changes and what is remembered.
+// OPTIONS: the tab with the settings, what it changes and what is remembered.
 
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/CommandLineDock.hpp>

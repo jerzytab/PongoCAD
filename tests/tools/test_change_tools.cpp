@@ -1,4 +1,4 @@
-// ROZCIĄGNIJ, DOPASUJ, SZYK and the clipboard tools.
+// STRETCH, MATCHPROP, ARRAY and the clipboard tools.
 
 #include "fake_host.hpp"
 

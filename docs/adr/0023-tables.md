@@ -1,30 +1,28 @@
-# ADR 0023: Tabele
+# ADR 0023: Tables
 
 ## Status
-Przyjęta.
+Accepted.
 
-## Kontekst
-Wykaz części i tabliczka z danymi to wiersze i kolumny tekstów. W AutoCAD-zie służy do
-tego ACAD_TABLE: bardzo rozbudowany obiekt, którego libdxfrw nie zna. Bez AutoCAD-a
-nie da się sprawdzić, czy przyjmie on ACAD_TABLE zapisany przez nas, a plik z błędnym
-obiektem mógłby się w ogóle nie otworzyć.
+## Context
+A parts list and a data plate are rows and columns of texts. AutoCAD uses ACAD_TABLE for this: a
+very complex object that libdxfrw does not know. Without AutoCAD one cannot check whether it
+accepts an ACAD_TABLE written by us, and a file with a wrong object might not open at all.
 
-## Decyzja
-1. **Osobny typ `geo::Table`**: lewy górny narożnik, szerokości kolumn, wysokości
-   wierszy i teksty komórek. Tekst łamie się do szerokości kolumny, a wiersz rośnie
-   razem z nim. Pierwszy wiersz może być tytułem na całą szerokość.
-2. **Edycja w oknie z siatką** (`TableDialog`). TABELA otwiera je przed wskazaniem miejsca,
-   TABEDYCJA i dwuklik otwierają je dla istniejącej tabeli. `\P` zaczyna nową linię.
-3. **Do DXF tabela trafia jako INSERT bloku `*T…` z jej rysunkiem**, który pokaże każdy
-   program. Komórki idą w danych rozszerzonych aplikacji MICROCAD.
-4. **Przy odczycie** ACAD_TABLE i nasz INSERT stają się tabelą, jeśli teksty i ramka
-   zgadzają się z blokiem. W przeciwnym razie zostaje blok z rysunkiem.
-   `DxfTables` przerabia plik przed odczytem i po zapisie, jak `DxfAttributes`.
-5. **Format `.mcad` ma wersję 12.** Starsze pliki nie mają tabel.
+## Decision
+1. **A separate type `geo::Table`**: the upper left corner, widths of columns, heights of rows and
+   texts of cells. A text wraps to the width of the column, and the row grows with it. The first
+   row may be a title over the whole width.
+2. **Editing in a window with a grid** (`TableDialog`). TABLE opens it before the place is picked,
+   TABLEDIT and a double click open it for an existing table. `\P` starts a new line.
+3. **To DXF a table goes as an INSERT of a block `*T…` with its picture**, which every program
+   shows. The cells go in the extended data of the MICROCAD application.
+4. **When reading**, ACAD_TABLE and our INSERT become a table if the texts and the frame agree with
+   the block. Otherwise the block with the picture stays. `DxfTables` reworks the file before
+   reading and after writing, like `DxfAttributes`.
+5. **The `.mcad` format has version 12.** Older files have no tables.
 
-## Konsekwencje
-- W AutoCAD-zie nasza tabela jest blokiem: widać ją, ale komórek nie edytuje się jak
-  w tabeli.
-- Duże tabele, scalone komórki, formuły i style opisuje [ADR 0024](0024-table-formulas-and-styles.md).
-- ACAD_TABLE z blokami w komórkach zostaje blokiem. Kolory, grubości
-  linii i osobne wysokości tekstu komórek z AutoCAD-a przepadają przy zamianie na tabelę.
+## Consequences
+- In AutoCAD our table is a block: it is visible, but its cells are not edited as in a table.
+- Large tables, merged cells, formulas and styles are described in [ADR 0024](0024-table-formulas-and-styles.md).
+- An ACAD_TABLE with blocks in cells stays a block. Colours, lineweights and separate text heights
+  of cells from AutoCAD are lost in the conversion to a table.

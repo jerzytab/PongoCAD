@@ -1,31 +1,30 @@
-# ADR 0030: Wypełnienie gradientem
+# ADR 0030: Gradient fill
 
 ## Status
-Przyjęta.
+Accepted.
 
-## Kontekst
-GRADIENT był w menu i na pasku, ale nie działał, a gradienty z DXF stawały się
-wypełnieniem jednolitym.
+## Context
+GRADIENT was in the menu and on the toolbar but did not work, and gradients from DXF became a solid
+fill.
 
-## Decyzja
-1. **Gradient to kreskowanie z polem `Hatch::gradient`** zamiast nowego rodzaju
-   obiektu. Szukanie obszaru, wyspy, zespolenie z konturem, wskazywanie i edycja
-   działają bez zmian. Wzór jest wtedy jednolity, a kąt gradientu to kąt kreskowania.
-2. **Pięć kształtów i dwa kolory.** Odmiany „INV” z AutoCAD-a to te same kształty
-   z zamienionymi kolorami, więc nie są osobną wartością. W oknie jest do tego
-   przycisk „Zamień kolory”.
-3. **Układ kolorów liczy `gradientFill()`** z obrysu obszaru w układzie obróconym
-   o kąt gradientu. Wynik to linia albo okręgi z listą kolorów; korzystają z niego
-   ekran, wydruk i próbki w oknie.
-4. **Kolory gradientu są zwykłymi kolorami RGB**, bez „JakWarstwa”. Wydruk
-   monochromatyczny zamienia je na odcienie szarości.
-5. **GRADIENT i KRESKOWANIE to jedno narzędzie** z osobno pamiętanym kątem.
-6. `.mcad` ma `schema_version` 15. Starsze pliki czytają się bez zmian.
-7. **DXF**: grupy 450–470 czytamy wprost z pliku i dopisujemy po zapisie, bo
-   libdxfrw ich nie zna. Nieznana nazwa kształtu daje gradient liniowy.
+## Decision
+1. **A gradient is a hatch with the field `Hatch::gradient`** instead of a new kind of object. Finding
+   the area, islands, association with the boundary, picking and editing work unchanged. The pattern is
+   then solid, and the angle of the gradient is the angle of the hatch.
+2. **Five shapes and two colours.** The "INV" variants of AutoCAD are the same shapes with swapped
+   colours, so they are not a separate value. The window has a "Swap Colors" button for that.
+3. **The layout of colours is computed by `gradientFill()`** from the outline of the area in a system
+   rotated by the angle of the gradient. The result is a line or circles with a list of colours; the
+   screen, plotting and the samples in the window use it.
+4. **Colours of a gradient are plain RGB colours**, without "ByLayer". Monochrome plotting turns them
+   into shades of grey.
+5. **GRADIENT and HATCH are one tool** with separately remembered angles.
+6. `.mcad` has `schema_version` 15. Older files read without changes.
+7. **DXF**: groups 450–470 are read straight from the file and added after writing, because libdxfrw does
+   not know them. An unknown name of a shape gives a linear gradient.
 
-## Konsekwencje
-- Przesunięcie jest włączone albo wyłączone; pośrednie wartości z DXF są zaokrąglane.
-- Położenie środka i układ kolorów są przybliżeniem tego, co rysuje AutoCAD.
-- Gradient jednokolorowy z DXF wchodzi jako dwukolorowy.
-- ROZBIJ nie rozkłada gradientu, tak jak wypełnienia jednolitego.
+## Consequences
+- The shift is on or off; intermediate values from DXF are rounded.
+- The position of the centre and the layout of colours approximate what AutoCAD draws.
+- A one-colour gradient from DXF comes in as a two-colour one.
+- EXPLODE does not take a gradient apart, like a solid fill.

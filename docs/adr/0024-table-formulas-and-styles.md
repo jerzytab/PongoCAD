@@ -1,27 +1,28 @@
-# ADR 0024: Formuły, style i scalone komórki tabel
+# ADR 0024: Formulas, styles and merged cells of tables
 
 ## Status
-Przyjęta. Uzupełnia [ADR 0023](0023-tables.md).
+Accepted. Adds to [ADR 0023](0023-tables.md).
 
-## Kontekst
-Pierwsze tabele miały tylko teksty i jedną wysokość liter. Dane większe niż 16 kB nie
-mieściły się w obiekcie DXF, więc duża tabela wracała z pliku jako blok.
+## Context
+The first tables had only texts and one height of letters. Data larger than 16 kB did not fit in
+a DXF object, so a large table came back from the file as a block.
 
-## Decyzja
-1. **Formuła to tekst zaczynający się od `=`**, jak w arkuszu: działania, nawiasy, komórki
-   (`B2`), zakresy (`B2:B9`) i funkcje SUMA, ŚREDNIA, LICZBA, MIN, MAX (też po angielsku).
-   Model trzyma formułę, a wynik liczy się przy rysowaniu. Błąd pokazuje `#BŁĄD!`.
-   Wstawienie i usunięcie wiersza lub kolumny przesuwa adresy w formułach.
-2. **Styl tabeli** (`geo::TableStyle`, polecenie STYLTABELI) jest kopiowany do tabeli tak
-   jak styl wymiarowy do wymiaru. Dokument pilnuje, żeby kopie zgadzały się ze spisem.
-   Tabela ma własną skalę i może mieć własne wyrównanie.
-3. **Scalone komórki** to prostokąty `CellBlock`. Tekst należy do lewej górnej komórki.
-4. **Dane w DXF są dzielone na części po 16 000 bajtów**: pierwsza na INSERT, kolejne na
-   liniach i tekstach bloku `*T…`. Gdy którejś brakuje, zostaje blok z rysunkiem.
-5. **Format `.mcad` ma wersję 13.** Tabele ze starszych plików dostają styl
-   „Tabela <styl tekstu>”.
+## Decision
+1. **A formula is a text that starts with `=`**, as in a spreadsheet: operations, brackets, cells
+   (`B2`), ranges (`B2:B9`) and the functions SUM, AVERAGE, COUNT, MIN, MAX (also by their
+   Polish names, SUMA, ŚREDNIA, LICZBA). The model keeps the formula, and the result is computed
+   when drawing. An error shows as `#BŁĄD!` or, in the English program, `#ERROR!`. Inserting
+   and deleting a row or a column shifts the addresses in formulas.
+2. **A table style** (`geo::TableStyle`, the TABLESTYLE command) is copied to a table like a
+   dimension style to a dimension. The document keeps the copies in step with the list. A table
+   has its own scale and may have its own alignment.
+3. **Merged cells** are rectangles `CellBlock`. The text belongs to the upper left cell.
+4. **Data in DXF is divided into parts of 16,000 bytes**: the first on the INSERT, the next ones
+   on the lines and texts of the `*T…` block. When one is missing, the block with the picture stays.
+5. **The `.mcad` format has version 13.** Tables from older files get the style
+   "Tabela <text style>".
 
-## Konsekwencje
-- Nieużywane style tabel i wybór bieżącego stylu nie przechodzą przez DXF.
-- Pliki DXF z pierwszą, niewydaną wersją danych tabeli wczytują się z tabelą jako blokiem.
-- Kolory i grubości linii poszczególnych komórek nadal nie są obsługiwane.
+## Consequences
+- Unused table styles and the choice of the current style do not pass through DXF.
+- DXF files with the first, unreleased version of table data are read with the table as a block.
+- Colours and lineweights of single cells are still not supported.

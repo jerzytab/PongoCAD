@@ -1,28 +1,28 @@
-# ADR 0022: Linie odniesienia
+# ADR 0022: Leaders
 
 ## Status
-Przyjęta.
+Accepted.
 
-## Kontekst
-Opis ze strzałką wskazującą element to jeden obiekt: strzałka, linia z załamaniami
-i tekst. AutoCAD ma dwa: stary LEADER z osobnym MTEXT i nowszy MULTILEADER.
-libdxfrw zna tylko LEADER, a uchwytu tekstu (grupa 340) nie zapisuje.
+## Context
+A label with an arrow that points at an element is one object: an arrowhead, a line with bends
+and a text. AutoCAD has two: the old LEADER with a separate MTEXT and the newer MULTILEADER.
+libdxfrw knows only LEADER, and does not write the handle of the text (group 340).
 
-## Decyzja
-1. **Osobny typ `geo::Leader`**: punkty (pierwszy to grot), tekst i jego obrót.
-   Rysunek wynika z punktów i stylu, jak w wymiarze: `parts()` zwraca te same
-   `DimensionParts`, więc rysowanie, wybór i rozbijanie są wspólne.
-2. **Wygląd bierze ze stylu wymiarowego** (tekst, grot, odstęp, skala). Osobnego stylu
-   linii odniesienia nie ma. Grot jest zawsze zamknięty, także w stylu z ukośnikami.
-3. **Tekst stoi po stronie, w którą biegnie ostatni odcinek**, za krótką linią
-   o długości grotu.
-4. **WLODN** (MLD, LE): grot, kolejne punkty, Enter, wiersze opisu. `C` cofa punkt.
-5. **DXF: LEADER i MTEXT.** Po zapisie `completeFile()` łączy je grupą 340. Przy odczycie
-   para staje się jednym obiektem tylko wtedy, gdy rysunek się przez to nie zmieni.
-   W przeciwnym razie zostają strzałka i osobny tekst.
-6. **Format `.mcad` ma wersję 11.** Starsze pliki nie mają linii odniesienia.
+## Decision
+1. **A separate type `geo::Leader`**: points (the first is the arrowhead), a text and its rotation.
+   The picture follows from the points and the style, as in a dimension: `parts()` returns the
+   same `DimensionParts`, so drawing, picking and exploding are shared.
+2. **The look comes from the dimension style** (text, arrowhead, gap, scale). There is no separate
+   leader style. The arrowhead is always closed, also in a style with ticks.
+3. **The text stands on the side to which the last segment runs**, behind a short line as long as
+   the arrowhead.
+4. **MLEADER** (MLD): arrowhead, next points, Enter, lines of the label. `U` takes back a point.
+5. **DXF: LEADER and MTEXT.** After writing, `completeFile()` links them with group 340. When
+   reading, a pair becomes one object only if the drawing does not change by that. Otherwise the
+   arrow and a separate text stay.
+6. **The `.mcad` format has version 11.** Older files have no leaders.
 
-## Konsekwencje
-- MULTILEADER opisuje [ADR 0027](0027-multileaders.md).
-- LEADER o kształcie splajnu wczytuje się jako łamana, a bez grotu jako polilinia.
-- Linia nie jest powiązana z elementem, który wskazuje: nie idzie za nim.
+## Consequences
+- MULTILEADER is described in [ADR 0027](0027-multileaders.md).
+- A spline-shaped LEADER is read as a polyline path, and one without an arrowhead as a polyline.
+- The line is not associated with the element it points at: it does not follow it.

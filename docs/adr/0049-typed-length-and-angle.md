@@ -1,22 +1,20 @@
-# ADR 0049: Wpisywanie długości i kąta w okienkach na rysunku
+# ADR 0049: Typing a length and an angle in fields on the drawing
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Decyzja
+## Decision
 
-1. Narzędzie oznacza w `ToolPreview`, które etykiety można wpisać (`PreviewField`) i od
-   jakiego punktu są mierzone. Resztę robi płótno, więc narzędzia nadal dostają tylko punkt.
-2. Okienka otwiera dopiero Tab; bez niego liczby idą do konsoli. Następne Taby przechodzą
-   między długością a kątem. Liczba wpisana przed pierwszym Tabem staje się długością.
-   Wpisana wartość trzyma, a drugą nadal ustala kursor. Enter lub kliknięcie stawia punkt
-   i zamyka okienka.
-3. W okienkach przecinek jest dziesiętny; współrzędne `60,20` wpisuje się w konsoli.
-   Prostokąt ma szerokość i wysokość.
-4. Wpisany kąt jest ważniejszy od przyciągania i śledzenia. Bez wpisanej długości punkt
-   jest rzutem kursora na kierunek, zawsze po wpisanej stronie.
-5. Kąt jest bezwzględny, w jednostkach i od kierunku zerowego rysunku (JEDN).
+1. A tool marks in `ToolPreview` which labels can be typed (`PreviewField`) and from which point they are measured. The canvas does
+   the rest, so tools still get only a point.
+2. Only Tab opens the fields; without it numbers go to the console. Next Tabs move between the length and the angle. A number typed
+   before the first Tab becomes the length. A typed value holds, and the cursor still sets the other. Enter or a click puts the point
+   and closes the fields.
+3. In the fields a comma is a decimal separator; coordinates `60,20` are typed in the console. A rectangle has a width and a height.
+4. A typed angle goes before snapping and tracking. Without a typed length the point is the projection of the cursor on the
+   direction, always on the typed side.
+5. The angle is absolute, in the units and from the zero direction of the drawing (UNITS).
 
-## Ograniczenia
+## Limits
 
-- Uchwyty i okrąg nie mają jeszcze wpisywanych okienek; promień wpisuje się w konsoli.
+- Grips and the circle have no fields yet; a radius is typed in the console.

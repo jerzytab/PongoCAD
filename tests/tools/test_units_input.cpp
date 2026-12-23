@@ -1,4 +1,4 @@
-// JEDN at work: typed numbers, labels and pasting with clockwise grads from
+// UNITS at work: typed numbers, labels and pasting with clockwise grads from
 // the North, as geodesists count, compared with AutoCAD 2027.
 
 #include "fake_host.hpp"

@@ -1,22 +1,21 @@
-# ADR 0048: Wiersz poleceń i klawiatura
+# ADR 0048: Command line and keyboard
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Decyzja
+## Decision
 
-1. **Klawiatura należy do rysunku**, a wpisywane litery widać w konsoli; podpowiedzi stoją tuż
-   nad nią. Pole konsoli ma klawiaturę samo tylko po kliknięciu i oddaje ją po Enter, Esc albo
-   gdy jest puste, a mysz wróciła nad rysunek. Gdy konsola jest zamknięta, litery są przy kursorze.
-2. **Pytanie jest w wierszu wpisywania**: nazwa polecenia i to, o co teraz pyta. Do historii
-   przechodzi razem z odpowiedzią. Pytanie poznajemy po dwukropku na końcu, a „Polecenie:”
-   znaczy, że nic już nie jest pytane; narzędzia nadal mają tylko `ToolHost::prompt()`.
-3. **Opcje** wyciąga z nawiasów `CommandPrompt::parse()`: „Nazwa (N)”, „pIon”,
-   „Enter = koniec”. Można je kliknąć, wpisać klawisz albo początek nazwy.
-4. **LINIA** ma Cofaj i Zamknij. Cofaj używa `ToolHost::undoLast()`, więc zdjęty odcinek
-   nie zostawia śladu w historii cofania.
+1. **The keyboard belongs to the drawing**, and the typed letters are seen in the console; suggestions stand right above it. The
+   console field has the keyboard itself only after a click, and gives it back after Enter, Esc or when it is empty and the mouse
+   returned over the drawing. When the console is closed, the letters are at the cursor.
+2. **The question is in the input line**: the name of the command and what it asks now. It passes to the history together with the
+   answer. We recognise a question by the colon at the end, and "Command:" means that nothing is asked any more; tools still have
+   only `ToolHost::prompt()`.
+3. **Options** are extracted from brackets by `CommandPrompt::parse()`: "Name (N)", "nAme", "Enter = end". One can click them, press
+   the key or type the start of the name.
+4. **LINE** has Undo and Close. Undo uses `ToolHost::undoLast()`, so a removed segment leaves no trace in the undo history.
 
-## Ograniczenia
+## Limits
 
-- Punkty wskazane myszą nie są wypisywane w historii (tak jak w AutoCAD-zie).
-- Pytanie dłuższe niż okno jest ucinane.
+- Points picked with the mouse are not written to the history (as in AutoCAD).
+- A question longer than the window is cut off.

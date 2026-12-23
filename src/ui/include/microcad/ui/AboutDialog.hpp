@@ -4,7 +4,7 @@
 
 namespace microcad::ui {
 
-/// O_PROGRAMIE: version, warranty and the licenses the GPL and LGPL ask to show.
+/// ABOUT: version, warranty and the licenses the GPL and LGPL ask to show.
 class AboutDialog final : public QDialog {
     Q_OBJECT
 

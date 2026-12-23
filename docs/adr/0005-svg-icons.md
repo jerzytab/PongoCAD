@@ -1,25 +1,25 @@
-# ADR 0005: Ikony CAD jako pliki SVG
+# ADR 0005: CAD icons as SVG files
 
-- **Status**: Zaakceptowane
-- **Data**: 2026-12-21
+- **Status**: Accepted
+- **Date**: 2026-12-21
 
-## Kontekst
+## Context
 
-Ikony są rysowane kodem w `CadIcons.cpp` (`QPainter` w siatce 20 jednostek). Trudno je poprawiać, a przy skalowaniu ekranu tracą ostrość. Interfejs przyjął wygląd JetBrains New UI, który używa ikon 16 px rysowanych liniami 1 px.
+Icons are drawn by code in `CadIcons.cpp` (`QPainter` in a grid of 20 units). They are hard to improve and lose sharpness when the screen is scaled. The interface adopted the look of the JetBrains New UI, which uses 16 px icons drawn with 1 px lines.
 
-Ikony wyciągnięte z zasobów AutoCAD nie wchodzą w grę: należą do Autodesk i licencja AutoCAD nie pozwala ich rozpowszechniać.
+Icons extracted from the resources of AutoCAD are out of the question: they belong to Autodesk, and the AutoCAD license does not allow distributing them.
 
-## Decyzja
+## Decision
 
-- Ikony narzędzi CAD rysujemy od zera jako SVG w `src/ui/icons/cad/`:
-  - siatka 16×16, linie 1 px na półpikselach;
-  - geometria `#CED0D6`, punkty charakterystyczne i wynik operacji `#548AF7`;
-  - usuwane elementy `#DB5C5C`, znaczniki OSNAP `#E08855`.
-- Pliki są wkompilowane jako zasoby Qt (`qt_add_resources`, `:/icons/cad/`).
-- `CadIcons::icon()` szuka nazwy w `svgIconName()` i renderuje SVG przez `QSvgRenderer` w rozmiarze 1× i 2×. Identyfikatory bez pliku SVG rysuje dotychczasowy kod.
+- We draw the icons of CAD tools from scratch as SVG in `src/ui/icons/cad/`:
+  - a 16×16 grid, 1 px lines on half pixels;
+  - geometry `#CED0D6`, characteristic points and the result of the operation `#548AF7`;
+  - removed elements `#DB5C5C`, OSNAP markers `#E08855`.
+- The files are compiled in as Qt resources (`qt_add_resources`, `:/icons/cad/`).
+- `CadIcons::icon()` looks for the name in `svgIconName()` and renders the SVG with `QSvgRenderer` at 1× and 2×. Identifiers without an SVG file are drawn by the existing code.
 
-## Konsekwencje
+## Consequences
 
-- Program zależy od modułu Qt Svg (`Qt6Svg.dll` kopiuje CMake).
-- **Zrobione:** paski Rysuj i Zmiana oraz menu OSNAP (51 ikon). Pozostałe ikony mogą przechodzić na SVG po kolei, bez zmian w kodzie poza dopisaniem nazwy w `svgIconName()`.
-- **Narzędzie:** `microcad_ui_snapshot <katalog>` zapisuje arkusz ikon, także powiększony 4×, do przeglądu.
+- The program depends on the Qt Svg module (CMake copies `Qt6Svg.dll`).
+- **Done:** the Draw and Modify toolbars and the OSNAP menu (51 icons). The other icons can move to SVG one by one, with no change in the code besides adding the name to `svgIconName()`.
+- **Tool:** `microcad_ui_snapshot <directory>` saves a sheet of icons, also magnified 4×, for review.

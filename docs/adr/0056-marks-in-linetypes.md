@@ -1,46 +1,36 @@
-# ADR 0056: Teksty i symbole w rodzajach linii oraz znaki liniowe
+# ADR 0056: Texts and symbols in linetypes, and line signs
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-Mapa zasadnicza ma obok znaków punktowych ([ADR 0054](0054-bdot500-point-signs.md)) przewody
-z literą w linii, ogrodzenia z kropkami, linie napowietrzne z grotami i obszary z wypełnieniem.
-Rodzaj linii był dotąd samą listą kresek i odstępów, a Biblioteka umiała tylko wstawiać bloki.
+Besides point signs ([ADR 0054](0054-bdot500-point-signs.md)) the base map has pipes with a letter in the line, fences with dots, overhead lines with
+arrowheads and areas with a fill. A linetype was so far only a list of dashes and gaps, and the Library could only insert blocks.
 
-## Decyzja
+## Decision
 
-1. **Rodzaj linii ma znaczki.** Każdy leży w stałym miejscu wzoru i jest tekstem albo zbiorem
-   kresek, pustych lub wypełnionych. Obiekt nadal jest zwykłą linią: wydłużenie jej dorysowuje
-   znaczki, a pogrubienie, warstwa i skala działają jak dotąd.
-2. **Wzór ze znaczkami biegnie przez całą polilinię**, a nie od nowa na każdym odcinku. Wyjątkiem
-   są linie napowietrzne: groty odmierza się od obu końców przęsła do jego środka.
-3. **Teksty w linii czyta się zawsze od dołu albo z prawej**, symbole trzymają się swojej strony.
-4. **Znak liniowy lub powierzchniowy to blok, który jest wzorem.** Blok ma nową cechę: symbol,
-   linia, obszar albo obszar obrócony według pierwszego boku. Dzięki temu format paczki się nie
-   zmienia, a miniatury i spis Marketplace działają tak samo.
-5. **Kliknięcie wzoru w Bibliotece rysuje**, zamiast wstawiać. Narzędzie prosi o punkty i tworzy
-   zwykłe obiekty: polilinie o wyglądzie wzoru, równoległe krawędzie, kreskowanie związane
-   z obrysem i to, co stoi w środku. Rysuje jeden znak za drugim, aż do Enter lub Esc.
-6. **DXF.** Teksty zapisujemy jak AutoCAD, w definicji rodzaju linii. Symbole AutoCAD bierze tylko
-   z osobnych plików kształtów `.shx`, więc zapisujemy je jako małe bloki `MCAD_ZNAK_…` wzdłuż
-   linii. Cały wzór jest też w danych dodatkowych rodzaju linii, a MicroCAD przy odczycie pomija
-   te bloki. AutoCAD przyjmuje najwyżej 12 kresek we wzorze, więc z dłuższego zapisujemy
-   powtarzający się fragment, a opisy też jako bloki.
-7. **Schemat pliku `.mcad` 27**, tylko gdy rysunek ma znaczki albo wzory znaków. Inne rysunki
-   otworzy też starsza wersja.
-8. **Skrypty** dostały `define_linetype()`, własne wzory kreskowania i rodzaj znaku w
-   `define_block()`. Paczkę BDOT500 rysuje `docs/paczki/bdot500_liniowe.py`.
+1. **A linetype has marks.** Each lies in a fixed place of the pattern and is a text or a set of strokes, open or filled. The object is still an ordinary
+   line: lengthening it draws more marks, and the lineweight, layer and scale work as before.
+2. **A pattern with marks runs through the whole polyline** and does not start again on every segment. Overhead lines are an exception: arrowheads are measured
+   from both ends of a span towards its middle.
+3. **Texts in a line are always read from the bottom or from the right**, symbols keep to their side.
+4. **A line or area sign is a block that is a pattern.** A block has a new trait: symbol, line, area, or area turned to the first side. So the format of a
+   package does not change, and thumbnails and the index of the Marketplace work the same.
+5. **Clicking a pattern in the Library draws** instead of inserting. The tool asks for points and makes ordinary objects: polylines with the look of the
+   pattern, parallel edges, a hatch linked to the outline and what stands in the middle. It draws one sign after another, until Enter or Esc.
+6. **DXF.** Texts are written like AutoCAD does, in the definition of the linetype. AutoCAD takes symbols only from separate shape files `.shx`, so we write them
+   as small blocks `MCAD_ZNAK_…` along the line. The whole pattern is also in the extra data of the linetype, and MicroCAD skips these blocks when reading.
+   AutoCAD accepts at most 12 dashes in a pattern, so of a longer one we write the repeating part, and the labels also as blocks.
+7. **Schema 27 of the `.mcad` file**, only when a drawing has marks or patterns of signs. Other drawings also open in an older version.
+8. **Scripts** got `define_linetype()`, own hatch patterns and the kind of sign in `define_block()`. The BDOT500 package is drawn by
+   `docs/paczki/bdot500_liniowe.py`.
 
-## Konsekwencje
+## Consequences
 
-- Opis w linii jest stały dla rodzaju linii. Własny, na przykład „w100”, daje
-  [ADR 0057](0057-own-text-in-line.md).
-- Rodzaj znaku ustawia tylko skrypt, nie okno „Definicja bloku”.
-- Skarpy, wał i grobla, które potrzebują dwóch różnych krawędzi, doszły w
-  [ADR 0058](0058-slopes-between-edges.md), a brama, furtka i wiata w
+- The label in a line is fixed for a linetype. An own one, for example "w100", comes with [ADR 0057](0057-own-text-in-line.md).
+- The kind of sign is set only by a script, not in the "Block Definition" window.
+- Slopes, a bank and a dike, which need two different edges, came in [ADR 0058](0058-slopes-between-edges.md), and a gate, a wicket and a shelter in
   [ADR 0059](0059-gates-and-shelters.md).
-- Równoległe krawędzie, na przykład ekranu akustycznego, są osobnymi obiektami i po zmianie linii
-  trzeba je poprawić razem z nią.
-- W innym programie po wydłużeniu linii z DXF symbole się nie dorysują.
+- Parallel edges, for example of a noise barrier, are separate objects and have to be corrected together with the line.
+- In another program symbols do not appear when a line from DXF is lengthened.

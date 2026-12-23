@@ -1,32 +1,31 @@
-# ADR 0046: Edycja tekstu na rysunku i formatowanie fragmentów
+# ADR 0046: Editing text on the drawing and formatting parts of it
 
-- Status: przyjęty
-- Data: 2026-12-22
-- Zastępuje: ADR 0010 pkt 5 i ADR 0015 w części o formatowaniu MTEXT
+- Status: accepted
+- Date: 2026-12-22
+- Replaces: ADR 0010 point 5 and the part of ADR 0015 about MTEXT formatting
 
-## Decyzja
+## Decision
 
-1. **Model**: `Text::runs` to fragmenty treści (bajty UTF-8) z własnym `TextFormat`:
-   pogrubienie, kursywa, trzy kreski, indeks, czcionka, wysokość, kolor, szerokość,
-   pochylenie i odstęp liter. Zwykły tekst nie ma fragmentów i działa jak dotąd.
-   Wysokość fragmentu jest mnożnikiem, więc skalowanie obiektu jej nie psuje.
-2. **Zawijanie**: `columnWidth` łamie wiersze przy rysowaniu, nie w treści. Łamiemy
-   tylko na spacjach, bo tak robi AutoCAD (sprawdzone w wersji 2027).
-3. **Szerokości**: pogrubienie to jeden zmierzony mnożnik na czcionkę zamiast drugiej tabeli.
-4. **WTEKST**: dwa narożniki ramki, potem `ToolHost::editText()` otwiera edytor.
-   Obiekt powstaje dopiero po zatwierdzeniu, jako jeden krok cofania.
-5. **Edytor** (`TextEditor`) to `QTextEdit` nad płótnem, w skali widoku. Każdy znak niesie
-   cały `TextFormat` we własności formatu Qt; wygląd jest z niego tylko wyliczany,
-   więc otwarcie i zamknięcie niczego nie zmienia, a cofanie Qt działa samo.
-6. **Koniec edycji**: OK, Ctrl+Enter, kliknięcie obok i każde inne polecenie zapisują;
-   Esc pyta, jeśli coś się zmieniło. Tekst opróżniony znika.
-7. **DXF**: jeden wiersz z samymi kreskami → TEXT z `%%u`, `%%o`, `%%k`; reszta → MTEXT
-   z kodami. To, co ma cały tekst, trafia do niego, a nie do fragmentów.
-8. **Format własny**: schemat 24, tylko gdy tekst ma fragmenty, szerokość ramki lub odstęp wierszy.
+1. **Model**: `Text::runs` are parts of the contents (UTF-8 bytes) with their own `TextFormat`: bold, italic, three kinds of
+   lines, a script, a font, height, colour, width, oblique angle and letter spacing. A plain text has no parts and works as
+   before. The height of a part is a factor, so scaling the object does not break it.
+2. **Wrapping**: `columnWidth` breaks lines when drawing, not in the contents. We break only at spaces, because AutoCAD does so
+   (checked in version 2027).
+3. **Widths**: bold is one measured factor per font instead of a second table.
+4. **MTEXT**: two corners of the frame, then `ToolHost::editText()` opens the editor. The object is made only when confirmed, as
+   one undo step.
+5. **The editor** (`TextEditor`) is a `QTextEdit` over the canvas, at the scale of the view. Every character carries the whole
+   `TextFormat` in a property of the Qt format; the look is only derived from it, so opening and closing changes nothing, and
+   the undo of Qt works by itself.
+6. **End of editing**: OK, Ctrl+Enter, a click outside and every other command save; Esc asks if something changed. A text made
+   empty disappears.
+7. **DXF**: one line with only lines under, over or through it → TEXT with `%%u`, `%%o`, `%%k`; the rest → MTEXT with codes. What
+   the whole text has goes to the text, not to its parts.
+8. **Native format**: schema 24, only when a text has parts, a frame width or line spacing.
 
-## Ograniczenia
+## Limits
 
-- Tekst obrócony edytuje się poziomo, a dowolny kąt pochylenia edytor pokazuje jako
-  kursywę (Qt nie ma innego). Na rysunku kąt jest dokładny.
-- Nie ma kolumn ani pól. Wcięcia akapitów spoza list przepadają przy odczycie DXF.
-- Tabele, wymiary, odnośniki i atrybuty bloków mają nadal jeden format.
+- A rotated text is edited horizontally, and the editor shows any oblique angle as italic (Qt has no other). On the drawing the
+  angle is exact.
+- There are no columns or fields. Paragraph indents outside lists are lost when reading DXF.
+- Tables, dimensions, leaders and block attributes still have one format.

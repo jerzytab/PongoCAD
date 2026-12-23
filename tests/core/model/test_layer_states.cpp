@@ -1,4 +1,4 @@
-// Saved states of layers (STANWARSTW).
+// Saved states of layers (LAYERSTATE).
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/commands/LayerCommands.hpp>

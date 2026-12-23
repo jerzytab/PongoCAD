@@ -146,7 +146,7 @@ TEST_CASE("A polyline can be closed from the palette", "[tools][properties]") {
     CHECK(geo::isClose(numberOf(sheet, "area"), 6.0));
 }
 
-// --- SZYBWYB ----------------------------------------------------------------
+// --- QSELECT ----------------------------------------------------------------
 
 TEST_CASE("Quick select finds objects by type and layer", "[tools][qselect]") {
     model::Document doc;

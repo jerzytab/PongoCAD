@@ -1,35 +1,34 @@
-# ADR 0021: Atrybuty bloków
+# ADR 0021: Block attributes
 
 ## Status
-Przyjęta.
+Accepted.
 
-## Kontekst
-Metka pomieszczenia czy tabliczka rysunkowa to ten sam blok z innym opisem w każdym
-wstawieniu. AutoCAD robi to atrybutami: ATTDEF w bloku i ATTRIB przy INSERT.
-libdxfrw nie zna żadnego z nich.
+## Context
+A room label or a title block is the same block with different text in every insert. AutoCAD
+does this with attributes: ATTDEF in the block and ATTRIB at the INSERT. libdxfrw knows neither
+of them.
 
-## Decyzja
-1. **Definicja to `geo::Text` z polem `attribute`** (pytanie, wartość domyślna, ukryty).
-   Treścią tekstu jest nazwa atrybutu, więc rysowanie, uchwyty, style i edycja
-   działają bez zmian.
-2. **Wartości są we wstawieniu** (`Insert::attributes`, po nazwie). Brak wartości oznacza
-   domyślną. `partsOf` zamienia definicje na zwykłe teksty z wartością; puste
-   i ukryte pomija. ROZBIJ też daje zwykłe teksty.
-3. **DEFATR** pyta o nazwę, pytanie i wartość domyślną, potem działa jak TEKST. **WSTAW**
-   pyta o wartości po wskazaniu punktu. Panel Właściwości zmienia wartości każdego
-   wstawienia oraz samą definicję.
-4. **W DXF atrybut przechodzi przez libdxfrw jako TEXT** z nazwą, pytaniem i wartością
-   spakowanymi w treści (`DxfAttributes`). Plik jest przerabiany przed odczytem i po
-   zapisie. Dzięki temu libdxfrw nadal tłumaczy strony kodowe i nadaje uchwyty.
-5. **Format `.mcad` ma wersję 10.** Starsze pliki nie mają atrybutów.
+## Decision
+1. **A definition is a `geo::Text` with the field `attribute`** (prompt, default value, hidden).
+   The contents of the text are the name (tag) of the attribute, so drawing, grips, styles and
+   editing work unchanged.
+2. **Values are in the insert** (`Insert::attributes`, by name). No value means the default one.
+   `partsOf` turns definitions into ordinary texts with the value and skips empty and hidden
+   ones. EXPLODE also gives ordinary texts.
+3. **ATTDEF** asks for the name, the prompt and the default value, then works like TEXT. **INSERT**
+   asks for the values after the point is picked. The Properties panel changes the values of
+   every insert and the definition itself.
+4. **In DXF an attribute passes through libdxfrw as a TEXT** with the name, prompt and value packed
+   in the contents (`DxfAttributes`). The file is reworked before reading and after writing. So
+   libdxfrw still translates code pages and assigns handles.
+5. **The `.mcad` format has version 10.** Older files have no attributes.
 
-## Konsekwencje
-- Wartość stoi tam, gdzie definicja. ATTRIB przesunięty lub sformatowany w AutoCAD-zie
-  osobno wraca na miejsce z definicji.
-- Atrybut stały (constant) wczytuje się jako zwykły tekst. Znaczniki „weryfikuj”
-  i „wstępnie ustawiony” są pomijane.
-- Wartości mają jeden wiersz. Atrybuty o tej samej nazwie w jednym bloku mają wspólną
-  wartość.
-- ATTRIB bez definicji w bloku jest pomijany, a raport importu go wymienia.
-- O wartości bloków zagnieżdżonych WSTAW nie pyta; zmienia się je w edytorze bloku.
-- Atrybutów z binarnego DXF nie czytamy.
+## Consequences
+- A value stands where the definition does. An ATTRIB moved or formatted separately in AutoCAD
+  goes back to the place of the definition.
+- A constant attribute is read as an ordinary text. The flags "verify" and "preset" are
+  skipped.
+- Values have one line. Attributes of the same name in one block share a value.
+- An ATTRIB without a definition in the block is skipped, and the import report lists it.
+- INSERT does not ask for the values of nested blocks; they are changed in the block editor.
+- Attributes from binary DXF are not read.

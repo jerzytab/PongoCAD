@@ -1,42 +1,42 @@
-# ADR 0017: Układy wydruku
+# ADR 0017: Layouts
 
 ## Status
-Przyjęta — etap 8, część druga (8b).
+Accepted — stage 8, part two (8b).
 
-## Kontekst
-Rysunek w modelu ma wymiary rzeczywiste. Do druku potrzebny jest arkusz, na którym
-widać fragmenty modelu w wybranej skali razem z ramką i opisami. Dotychczasowe
-zakładki „Układ1” i „Układ2” były atrapą.
+## Context
+A drawing in the model has real dimensions. For plotting one needs a sheet that shows parts
+of the model at a chosen scale together with a frame and labels. The existing tabs "Layout1"
+and "Layout2" were dummies.
 
-## Decyzja
-1. **Przestrzeń jest cechą obiektu.** `Entity::space` mówi, czy obiekt leży w modelu,
-   czy na arkuszu układu. `Document` pamięta bieżącą przestrzeń; `queryEntities()`
-   i `computeExtents()` widzą tylko ją, a `addEntity()` w niej umieszcza obiekty.
-   Narzędzia, OSNAP, uchwyty i cofanie działają więc na arkuszu bez osobnego kodu.
-   Zmiana zakładki nie jest zmianą rysunku.
-2. **Jednostką arkusza jest milimetr papieru**, początek leży w jego lewym dolnym rogu.
-   Skala 1:50 oznacza 1 mm papieru na 50 jednostek modelu.
-3. **Rzutnia (`SheetView`) to kolejny rodzaj `EntityGeometry`**: ramka na arkuszu, środek
-   widoku i skala. Wybiera się ją za ramkę. Zmiana rozmiaru ramki nie przesuwa modelu.
-   Rzutnia nie może leżeć w modelu ani w bloku.
-4. **Widok w rzutni** zmienia się po dwukrotnym kliknięciu kółkiem i środkowym
-   przyciskiem. Do rysunku trafia dopiero wynik, jako jeden krok cofania.
-5. **`EntityPainter`** rysuje obiekty na ekranie, w podglądzie, w rzutniach i na wydruku.
-   Na papierze szerokości linii są rzeczywiste, a biel staje się czernią.
-   Ramek rzutni nie drukujemy.
-6. **Wydruk** to `paintPage()` na `QPdfWriter` albo `QPrinter`. Model drukuje się bez
-   układu przez tymczasową rzutnię, dopasowaną lub w skali.
-7. `.mcad` ma `schema_version` 9 (`layouts`, `space`, obiekt `sheet_view`).
-8. **DXF:** pierwszy układ leży w ENTITIES, następne w blokach `*Paper_Space0…`.
-   Obiekty LAYOUT i brakujące pola VIEWPORT, których libdxfrw nie zna, dopisujemy
-   i odczytujemy sami, jak przy kreskowaniach (ADR 0013). Marginesy zapisujemy jako 0,
-   bo AutoCAD liczy współrzędne od obszaru wydruku, a my od rogu arkusza.
+## Decision
+1. **The space is an attribute of an object.** `Entity::space` says whether an object lies in
+   the model or on the sheet of a layout. `Document` remembers the current space;
+   `queryEntities()` and `computeExtents()` see only it, and `addEntity()` puts objects in it.
+   So tools, OSNAP, grips and undo work on a sheet without separate code. Changing the tab is
+   not a change of the drawing.
+2. **The unit of a sheet is a millimetre of paper**, the origin lies in its lower left corner.
+   Scale 1:50 means 1 mm of paper for 50 units of the model.
+3. **A viewport (`SheetView`) is another kind of `EntityGeometry`**: a frame on the sheet, the
+   centre of the view and the scale. It is selected by its frame. Resizing the frame does not
+   move the model. A viewport can lie neither in the model nor in a block.
+4. **The view in a viewport** is changed, after a double click, with the wheel and the middle
+   button. Only the result goes to the drawing, as one undo step.
+5. **`EntityPainter`** draws objects on the screen, in the preview, in viewports and on the
+   plot. On paper lineweights are real and white becomes black. Frames of viewports are not
+   plotted.
+6. **Plotting** is `paintPage()` on a `QPdfWriter` or `QPrinter`. The model is plotted without
+   a layout through a temporary viewport, fitted or to scale.
+7. `.mcad` has `schema_version` 9 (`layouts`, `space`, the object `sheet_view`).
+8. **DXF:** the first layout lies in ENTITIES, the next ones in blocks `*Paper_Space0…`.
+   LAYOUT objects and missing fields of VIEWPORT, which libdxfrw does not know, we add and
+   read ourselves, as with hatches (ADR 0013). Margins are written as 0, because AutoCAD
+   counts coordinates from the printable area and we from the corner of the sheet.
 
-## Konsekwencje
-- Skale zakładają, że jednostką rysunku jest milimetr.
-- Na arkuszu nie można przyciągać do obiektów widocznych w rzutni, a wymiar
-  narysowany na arkuszu mierzy milimetry papieru.
-- Rzutnie są prostokątne i nieobrócone; obrócone i trójwymiarowe z DXF są pomijane
-  i wymieniane w raporcie. Import pomija też układy bez obiektów.
-- Margines układu nie zapisuje się w DXF.
-- Sterownik drukarki może obciąć to, co leży poza jego obszarem wydruku.
+## Consequences
+- Scales assume that the unit of the drawing is a millimetre.
+- On a sheet one cannot snap to objects seen in a viewport, and a dimension drawn on a sheet
+  measures millimetres of paper.
+- Viewports are rectangular and not rotated; rotated and three-dimensional ones from DXF are
+  skipped and listed in the report. The import also skips layouts without objects.
+- The margin of a layout is not saved in DXF.
+- A printer driver may cut off what lies outside its printable area.

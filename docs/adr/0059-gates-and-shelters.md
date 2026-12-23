@@ -1,32 +1,26 @@
-# ADR 0059: Brama, furtka i wiata
+# ADR 0059: Gate, wicket and shelter
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-To ostatnie znaki, których brakowało w paczce liniowej i powierzchniowej BDOT500
-([ADR 0056](0056-marks-in-linetypes.md)). Brama i furtka mają szerokość rzeczywistą, ale łuki
-zawsze 3 mm na mapie, a ogrodzenie jest między słupkami przerwane. Wiata ma w każdym narożniku
-kwadrat o boku 1 mm.
+These are the last signs missing from the BDOT500 line and area package ([ADR 0056](0056-marks-in-linetypes.md)). A gate and a wicket have a real width, but their arcs
+are always 3 mm on the map, and the fence is broken between the posts. A shelter has a square with a side of 1 mm in every corner.
 
-## Decyzja
+## Decision
 
-1. **Brama i furtka:** wskazuje się na ogrodzeniu dwa słupki i stronę otwierania. Zamiast
-   drugiego słupka można wpisać szerokość. Łuk furtki jest przy pierwszym słupku.
-2. **Ogrodzenie przerywa się samo**, gdy oba słupki stoją na tej samej linii. W zamkniętym
-   ogrodzeniu znika krótsza część. Cofnięcie przywraca całość jednym krokiem.
-3. **Brama jest jednym blokiem** „OTOB brama 1”, „OTOB brama 2”... Blok nie skaluje się przez
-   wstawienie, bo wtedy rozciągnęłyby się też łuki.
-4. **Dwa nowe rodzaje znaków** w bloku. `opening`: pierwsza polilinia rozciąga się między
-   słupkami, a reszta zachowuje wielkość przy najbliższym słupku albo na środku.
-   `area_corners`: to, co stoi w pierwszym narożniku obrysu, trafia do każdego.
-5. **Kwadrat wiaty leży wzdłuż obu boków narożnika**, więc przy kącie innym niż prosty jest
-   równoległobokiem. Punkt na prostym boku nie dostaje kwadratu.
-6. Rysunek z takim wzorem ma schemat pliku 29. Inne się nie zmieniają.
+1. **Gate and wicket:** one picks two posts on the fence and the side of opening. Instead of the second post a width can be typed. The arc of a wicket is at the first
+   post.
+2. **The fence breaks by itself** when both posts stand on the same line. In a closed fence the shorter part disappears. Undo restores everything in one step.
+3. **A gate is one block**, "OTOB brama 1", "OTOB brama 2"... The block is not scaled by the insert, because then the arcs would stretch too.
+4. **Two new kinds of signs** in a block. `opening`: the first polyline stretches between the posts, and the rest keeps its size at the nearest post or in the middle.
+   `area_corners`: what stands in the first corner of the outline goes to every one.
+5. **The square of a shelter lies along both sides of the corner**, so at an angle other than a right one it is a parallelogram. A point on a straight side gets no
+   square.
+6. A drawing with such a pattern has schema 29. Others do not change.
 
-## Konsekwencje
+## Consequences
 
-- Przerywana jest jedna wskazana linia. W ekranie akustycznym, który ma dwie równoległe
-  krawędzie, drugą trzeba przerwać poleceniem `PRZERWIJ`.
-- Usunięcie bramy nie zamyka przerwy w ogrodzeniu.
+- One picked line is broken. In a noise barrier, which has two parallel edges, the other has to be broken with `BREAK`.
+- Deleting a gate does not close the gap in the fence.

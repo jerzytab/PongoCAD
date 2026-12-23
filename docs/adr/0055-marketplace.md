@@ -1,47 +1,38 @@
-# ADR 0055: Marketplace na zwykłym repozytorium Git
+# ADR 0055: Marketplace on an ordinary Git repository
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-Paczki ([ADR 0052](0052-packages.md)) można dodać z dysku. Teraz mają być dostępne z programu:
-do przejrzenia, pobrania i aktualizacji. Własny serwer z kontami i bazą danych to dużo pracy
-i stałe utrzymanie.
+Packages ([ADR 0052](0052-packages.md)) can be added from the disk. Now they should be available from the program: to browse, download and update. An own
+server with accounts and a database is a lot of work and constant maintenance.
 
-## Decyzja
+## Decision
 
-1. **Marketplace to publiczne repozytorium na Gitei**, `jerzytab/MicroCAD-Marketplace`: folder
-   `packages` z plikami `.mcpack` i spis `index.json`. Program czyta zwykłe pliki, więc nie
-   potrzebuje kont ani API. Nową paczkę zgłasza się przez pull request, a właściciel
-   repozytorium decyduje o przyjęciu.
-2. **Spis robi skrypt `zrob_spis.py`** z tamtego repozytorium, z samych paczek. Jest w nim opis,
-   nazwy symboli i skryptów, wielkość i suma SHA-256 pliku. Dzięki nazwom można szukać symbolu
-   przed pobraniem paczki.
-3. **Spis nie podaje adresów.** Plik zawsze leży w `packages/<identyfikator>.mcpack`, więc zły
-   wpis nie skieruje programu na inny serwer.
-4. **Pobrany plik musi zgadzać się ze spisem**: wielkością, sumą, identyfikatorem i wersją. Potem
-   przechodzi te same testy co plik z dysku, a skrypty wymagają zgody
-   ([ADR 0051](0051-python-automation.md)). Uszkodzony wpis spisu pomijamy, reszta działa.
-5. **Tylko https**, bez przekierowań na inny serwer, z ograniczeniem wielkości. Wyjątkiem jest
-   ten sam komputer, do testów.
-6. **Program łączy się z siecią tylko po otwarciu okna** Marketplace. Nie wysyła nic poza
-   samym zapytaniem o plik: żadnych ciasteczek, danych o użytkowniku ani wersji programu.
-   Dlatego też nie sprawdza aktualizacji sam przy starcie.
-7. **Aktualizacja to wyższy numer wersji od tego samego autora.** Paczkę innego autora o tym samym
-   identyfikatorze można zastąpić tylko osobnym przyciskiem.
+1. **The Marketplace is a public repository on Gitea**, `jerzytab/MicroCAD-Marketplace`: a folder `packages` with `.mcpack` files and an index,
+   `index.json`. The program reads ordinary files, so it needs neither accounts nor an API. A new package is submitted with a pull request, and the owner of
+   the repository decides whether to accept it.
+2. **The index is made by the script `zrob_spis.py`** of that repository, from the packages alone. It has the description, the names of symbols and scripts,
+   the size and the SHA-256 sum of the file. Thanks to the names a symbol can be searched for before a package is downloaded.
+3. **The index gives no addresses.** A file always lies in `packages/<identifier>.mcpack`, so a bad entry cannot direct the program to another server.
+4. **A downloaded file must agree with the index**: the size, sum, identifier and version. Then it passes the same checks as a file from the disk, and
+   scripts need consent ([ADR 0051](0051-python-automation.md)). A damaged entry of the index is skipped, the rest works.
+5. **Only https**, without redirects to another server, with a limit of size. The exception is the same computer, for tests.
+6. **The program connects to the network only after the Marketplace window is opened.** It sends nothing besides the request for a file itself: no cookies,
+   data about the user or the version of the program. This is also why it does not check for updates by itself at the start.
+7. **An update is a higher version number from the same author.** A package of another author with the same identifier can be replaced only with a separate
+   button.
 
-8. **Jedno okno na wszystko, co dotyczy paczek**, ułożone jak wtyczki w QGIS: z lewej kategorie
-   (Wszystkie, Zainstalowane, Niezainstalowane, Do aktualizacji, Dodaj z pliku), obok lista i opis.
-   Tu się instaluje, aktualizuje i odinstalowuje paczki, także własne z pliku. Panel Biblioteka
-   służy tylko do wstawiania symboli. Bez internetu okno nadal pokazuje zainstalowane paczki.
+8. **One window for everything about packages**, laid out like the plugins of QGIS: categories on the left (All, Installed, Not Installed, Updates, Add from
+   File), next to them a list and a description. Here packages are installed, updated and uninstalled, also own ones from a file. The Library panel serves only
+   to insert symbols. Without the internet the window still shows the installed packages.
 
-## Konsekwencje
+## Consequences
 
-- Dochodzi moduł Qt Network, a paczka ZIP programu zawiera `Qt6Network.dll` i wtyczki TLS.
-- Suma kontrolna chroni przed uszkodzonym lub podmienionym plikiem paczki. Nie chroni przed kimś,
-  kto może zmieniać całe repozytorium, bo zmieni też spis. Do tego trzeba by podpisów.
-- Pole autora jest zwykłym tekstem. Czy paczkę zmienia jej autor, sprawdza osoba przyjmująca
-  pull request.
-- Adres można zmienić ustawieniem `library/marketplace`, na przykład na repozytorium firmy.
-- Nie ma ocen, płatności, kont ani obrazków w spisie.
+- The Qt Network module is added, and the ZIP package of the program contains `Qt6Network.dll` and TLS plugins.
+- The checksum protects against a damaged or swapped package file. It does not protect against someone who can change the whole repository, because they will
+  change the index too. That would need signatures.
+- The author field is plain text. Whether a package is changed by its author is checked by the person who accepts the pull request.
+- The address can be changed with the setting `library/marketplace`, for example to a repository of a company.
+- There are no ratings, payments, accounts or pictures in the index.

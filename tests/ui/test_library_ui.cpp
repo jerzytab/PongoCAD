@@ -1,4 +1,4 @@
-// The library panel, inserting from it, dropped packages and the PACZKA dialog.
+// The library panel, inserting from it, dropped packages and the PACKAGE dialog.
 
 #include <microcad/automation/PythonFinder.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>

@@ -1,4 +1,4 @@
-// PRZYTNIJODNOŚNIK.
+// XCLIP.
 
 #include "fake_host.hpp"
 

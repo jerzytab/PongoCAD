@@ -1,39 +1,39 @@
-# ADR 0012: Wymiary
+# ADR 0012: Dimensions
 
 ## Status
-Przyjęta — etap 7, część trzecia (7c).
+Accepted — stage 7, part three (7c).
 
-## Kontekst
-Wymiar to kilka linii, groty i tekst, ale na rysunku ma być jednym obiektem,
-który sam liczy wartość i daje się przestawić. AutoCAD zapisuje w DXF i punkty,
-i gotowy obrazek w bloku `*D`.
+## Context
+A dimension is several lines, arrowheads and a text, but on the drawing it should be one
+object that computes its value and can be rearranged. AutoCAD writes to DXF both
+the points and a ready picture in a `*D` block.
 
-## Decyzja
-1. **Jeden typ `Dimension`** na końcu `EntityGeometry`, z rodzajem: liniowy,
-   normalny, promień, średnica, kąt. Pamięta tylko zmierzone punkty, położenie
-   linii i tekst wpisany ręcznie. Linie, groty i tekst wylicza `parts()`;
-   z niej korzystają rysowanie, wskazywanie, rozbicie i eksport.
-2. **Tekst przesuwa się wzdłuż linii wymiarowej** (`textShift`, liczone od środka
-   w stronę drugiego punktu), więc obrót, lustro i przestawienie linii go nie gubią.
-3. **Styl jest tabelą w `Document`**, a wymiar ma jego kopię. Dzięki temu
-   geometria nie potrzebuje dokumentu. `Document` pilnuje, żeby kopie były równe
-   tabeli: przy dodaniu obiektu i przy zmianie stylów. Zmienia je jedno polecenie
-   `SetDimensionStylesCommand`. Domyślny styl to ISO-25 z `acadiso.dwt`.
-4. **Układ jak ISO-25**: tekst nad linią i wzdłuż niej, czytany od dołu lub
-   z lewej. Gdy brakuje miejsca, na zewnątrz wychodzą groty, a potem tekst.
-5. **Kąt** zapisujemy jako wierzchołek i dwa punkty; położenie łuku mówi, którą
-   stronę mierzyć. Wymiar z dwóch linii sprowadza do tego `betweenLines()`.
-6. `.mcad` ma `schema_version` 4 (`dimension_styles`, obiekt `dimension`).
-   Starsze pliki dostają styl ISO-25.
-7. **DXF**: zapisujemy DIMENSION razem z blokiem `*D`. Do gotowego pliku adapter
-   dopisuje nazwę podklasy wymiaru z trzech punktów i usuwa z DIMSTYLE grupy
-   340/341, w które libdxfrw wpisuje nazwy zamiast uchwytów.
+## Decision
+1. **One type `Dimension`** at the end of `EntityGeometry`, with a kind: linear, aligned,
+   radius, diameter, angle. It remembers only the measured points, the position of the
+   line and a text typed by hand. Lines, arrowheads and the text are computed by
+   `parts()`, used by drawing, picking, exploding and export.
+2. **The text moves along the dimension line** (`textShift`, counted from the middle towards
+   the second point), so rotating, mirroring and moving the line do not lose it.
+3. **The style is a table in `Document`**, and a dimension has a copy of it. So the geometry
+   does not need the document. `Document` keeps the copies equal to the table: when an
+   object is added and when styles change. One command changes them,
+   `SetDimensionStylesCommand`. The default style is ISO-25 of `acadiso.dwt`.
+4. **Layout as in ISO-25**: the text above the line and along it, read from the bottom or
+   from the left. When space is short, first the arrowheads go outside, then the text.
+5. **An angle** is stored as a vertex and two points; the position of the arc says which side
+   to measure. `betweenLines()` reduces a dimension from two lines to this.
+6. `.mcad` has `schema_version` 4 (`dimension_styles`, the object `dimension`).
+   Older files get the ISO-25 style.
+7. **DXF**: we write DIMENSION together with a `*D` block. In the finished file the adapter
+   adds the subclass name of a three-point dimension and removes from DIMSTYLE the
+   groups 340/341, where libdxfrw writes names instead of handles.
 
-## Konsekwencje
-- Wymiar nie jest skojarzony z obiektem: zmiana samego obiektu go nie poprawi,
-  trzeba przesunąć uchwyt albo wybrać do edycji oba.
-- Z importu przepadają: tekst odsunięty w bok od linii, linie pomocnicze
-  pochylone, tolerancje i zmiany stylu zrobione dla jednego wymiaru.
-  Wymiary współrzędnych są pomijane i liczone w raporcie.
-- Groty to strzałka albo kreska ukośna; inne bloki grotów stają się strzałką.
-- Tekst wymiaru, jak każdy, ma styl tekstu (ADR 0015).
+## Consequences
+- A dimension is not associated with an object: changing the object alone does not fix it,
+  one has to move a grip or select both for editing.
+- An import loses: a text moved aside from the line, oblique extension lines, tolerances
+  and changes of style made for one dimension. Ordinate dimensions are skipped and counted
+  in the report.
+- Arrowheads are an arrow or an oblique tick; other arrowhead blocks become an arrow.
+- The text of a dimension, like any text, has a text style (ADR 0015).

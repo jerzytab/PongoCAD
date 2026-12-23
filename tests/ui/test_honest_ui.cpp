@@ -36,7 +36,7 @@ TEST_CASE("Command availability follows the catalog and the handlers", "[ui][hon
     CHECK(w.window.isCommandAvailable(QStringLiteral("LINIA")));
     CHECK(w.window.isCommandAvailable(QStringLiteral("l")));
     CHECK(w.window.isCommandAvailable(QStringLiteral("LINE")));
-    CHECK(w.window.isCommandAvailable(QStringLiteral("ODSUŃ")));      // toolbar alias of ODSUNIĘCIE
+    CHECK(w.window.isCommandAvailable(QStringLiteral("ODSUŃ")));      // toolbar alias of OFFSET
     CHECK(w.window.isCommandAvailable(QStringLiteral("ZOOMZAKRES")));
     CHECK(w.window.isCommandAvailable(QStringLiteral("WARSTWA")));
     CHECK(w.window.isCommandAvailable(QStringLiteral("QSAVE")));
@@ -59,7 +59,7 @@ TEST_CASE("Every command control without a working command is greyed out", "[ui]
         INFO(command.toStdString());
         ++checkedActions;
         // A working command may still be greyed out for now (nothing to redo),
-        // but only missing ones say "wkrótce".
+        // but only missing ones say "coming soon".
         const bool available = w.window.isCommandAvailable(command);
         CHECK(action->toolTip().contains(QStringLiteral("Wkrótce")) == !available);
         if (!available) {

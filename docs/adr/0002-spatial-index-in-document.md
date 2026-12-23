@@ -1,24 +1,24 @@
-# ADR 0002: Indeks przestrzenny utrzymywany przez `Document`, encje posortowane po ID
+# ADR 0002: Spatial index kept by `Document`, entities sorted by ID
 
-- **Status**: Zaakceptowane
-- **Data**: 2026-12-20
+- **Status**: Accepted
+- **Date**: 2026-12-20
 
-## Kontekst
+## Context
 
-Snap, hit-test i zaznaczanie oknem przechodziły po wszystkich encjach przy każdym ruchu myszy. Przy 50 tys. obiektów (cel z `PLAN.md`) w buildzie Release snap zajmował ok. 9 ms na ruch myszy, a hit-test ok. 3 ms. `Document::findEntity` i usuwanie działały liniowo, a cofnięcie „Wymaż” przenosiło przywrócone obiekty na koniec listy (zmiana kolejności rysowania).
+Snapping, hit tests and window selection went through all entities with every mouse move. With 50 thousand objects (the goal from `PLAN.md`) in a Release build a snap took about 9 ms per mouse move and a hit test about 3 ms. `Document::findEntity` and deletion were linear, and undoing "Erase" moved the restored objects to the end of the list (which changed the draw order).
 
-Indeks musi być zawsze zgodny z dokumentem. W projekcie nie ma jeszcze mechanizmu obserwatorów, a każda ścieżka zmian (polecenia, undo/redo, przyszły import DXF) przechodzi przez metody `Document`.
+The index must always agree with the document. The project has no observer mechanism yet, and every path of changes (commands, undo/redo, the future DXF import) goes through the methods of `Document`.
 
-## Decyzja
+## Decision
 
-1. **`core_index` zależy tylko od `core_geometry`.** `SpatialIndex` to haszowana siatka jednorodna nad prostokątami ograniczającymi z kluczem `std::uint64_t`. Obiekty obejmujące więcej niż 256 komórek (lub o nieskończonych granicach) trafiają na osobną listę sprawdzaną przy każdym zapytaniu.
-2. **`Document` jest właścicielem indeksu** i aktualizuje go w każdej metodzie zmieniającej encje. Na zewnątrz udostępnia `queryEntities(BoundingBox)`, które zwraca kandydatów w kolejności rysowania. Kierunek zależności: `core_model → core_index → core_geometry`.
-3. **Do indeksu trafia `searchBounds(geometry)`**, czyli prostokąt geometrii poszerzony o punkty snapa leżące poza obiektem (środek łuku).
-4. **Encje są przechowywane posortowane po `EntityId`.** ID tylko rosną, więc jest to kolejność utworzenia i rysowania. `findEntity` używa wyszukiwania binarnego, a `restoreEntity/restoreEntities` wstawiają encję z powrotem na jej miejsce. Doszły operacje wsadowe `removeEntities` / `restoreEntities` (jedno przejście zamiast O(n·k)).
+1. **`core_index` depends only on `core_geometry`.** `SpatialIndex` is a hashed uniform grid over bounding boxes with a `std::uint64_t` key. Objects that cover more than 256 cells (or have infinite bounds) go to a separate list that is checked with every query.
+2. **`Document` owns the index** and updates it in every method that changes entities. Outside it offers `queryEntities(BoundingBox)`, which returns candidates in draw order. Direction of dependencies: `core_model → core_index → core_geometry`.
+3. **The index stores `searchBounds(geometry)`**, the box of the geometry extended by the snap points that lie outside the object (the centre of an arc).
+4. **Entities are stored sorted by `EntityId`.** IDs only grow, so this is the order of creation and of drawing. `findEntity` uses a binary search, and `restoreEntity/restoreEntities` put an entity back in its place. Batch operations `removeEntities` / `restoreEntities` were added (one pass instead of O(n·k)).
 
-## Konsekwencje
+## Consequences
 
-- **Pozytywne** (Release, 50 tys. obiektów, `microcad_benchmarks`): snap ok. 9,2 ms → 2 µs na ruch myszy, hit-test ok. 3 ms → 1,3 µs, `findEntity` 15 µs → 14 ns, usunięcie i przywrócenie 1000 obiektów 68 ms → 1,8 ms. Cofnięcie usunięcia nie zmienia już kolejności rysowania.
-- **Negatywne**: budowa dokumentu z 50 tys. obiektów trwa ok. 30 ms zamiast ok. 5 ms (koszt indeksowania). Przy imporcie DXF można dodać wsadowe budowanie indeksu.
-- **Ograniczenia**: rozmiar komórki jest stały (50 jednostek). Rysunki w bardzo innej skali (np. kilometry albo mikrometry) dadzą więcej kandydatów na zapytanie. Wyniki pozostaną poprawne, tylko zapytania będą wolniejsze. Gdy pojawi się potrzeba, można dodać przebudowę indeksu z rozmiarem komórki dobranym do zakresu rysunku.
-- **Przyszłość**: polecenia zmiany kolejności rysowania (DRAWORDER) naruszą założenie „kolejność = ID”. Wtedy kolejność trzeba będzie przechowywać osobno, a `findEntity` przełączyć na mapę `EntityId → pozycja`. (Zrobione inaczej: [ADR 0038](0038-draw-order.md).)
+- **Positive** (Release, 50 thousand objects, `microcad_benchmarks`): snap about 9.2 ms → 2 µs per mouse move, hit test about 3 ms → 1.3 µs, `findEntity` 15 µs → 14 ns, deleting and restoring 1000 objects 68 ms → 1.8 ms. Undoing a deletion no longer changes the draw order.
+- **Negative**: building a document with 50 thousand objects takes about 30 ms instead of about 5 ms (the cost of indexing). Batch building of the index can be added for the DXF import.
+- **Limits**: the size of a cell is fixed (50 units). Drawings at a very different scale (e.g. kilometres or micrometres) give more candidates per query. The results stay correct, only the queries get slower. If needed, rebuilding the index with a cell size that fits the extent of the drawing can be added.
+- **Future**: commands that change the draw order (DRAWORDER) will break the assumption "order = ID". The order will then have to be stored separately and `findEntity` switched to a map `EntityId → position`. (Done differently: [ADR 0038](0038-draw-order.md).)

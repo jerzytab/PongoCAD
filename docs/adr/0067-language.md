@@ -1,51 +1,36 @@
-# ADR 0067: Język programu i komend
+# ADR 0067: Language of the program and of commands
 
 ## Status
 
-Przyjęta.
+Accepted.
 
-## Kontekst
+## Context
 
-Program ma działać po polsku i po angielsku. W AutoCAD-zie język wybiera się przy instalacji,
-a polska wersja przyjmuje angielskie nazwy tylko z podkreślnikiem.
+The program should work in Polish and in English. In AutoCAD the language is chosen at installation, and the Polish version accepts English names only with an underscore.
 
-## Decyzja
+## Decision
 
-1. **Język to ustawienie** (Ustawienia → Język), działa od następnego uruchomienia. Oba języki
-   są w programie od razu.
-2. **Komendę wpisuje się w języku programu**, jak w AutoCAD-zie: po polsku `UTNIJ` albo `_TRIM`,
-   po angielsku `TRIM` albo `_TRIM`. Skróty też należą do języka: `UT` albo `_TR`. Polskie są
-   takie jak w polskim AutoCAD-zie, a gdzie ich tam nie ma, własne. Nazwa z drugiego języka
-   nie uruchamia komendy, ale konsola podpowiada właściwą. W jednym języku żadna nazwa
-   nie oznacza dwóch poleceń; pilnuje tego test. Między językami skróty się powtarzają (`E` to
-   ELIPSA albo ERASE), więc powtarzana komenda jest pamiętana pod pełną nazwą. Kod programu zna
-   komendy pod angielskimi nazwami: `findCommand()` szuka w obu językach,
-   a `findTypedCommand()` tylko tak, jak wolno wpisać.
-3. **Litery opcji należą do języka**, bo się powtarzają: `C` to Cofaj albo Close. `_C` jest
-   zawsze angielskie. Narzędzia znają tylko angielskie litery. `PromptChoices` przekłada
-   wpisaną literę albo słowo (także bez polskich znaków) po miejscu w nawiasie kwadratowym,
-   więc tłumaczenie musi zachować kolejność opcji.
-4. **Teksty w kodzie są po angielsku**, żeby mógł w nim pracować ktoś, kto nie zna polskiego.
-   Polskie są w słowniku `core::text` (`Polish*.cpp`), bez Qt. Angielski tekst ma jedno polskie
-   tłumaczenie i odwrotnie, bo słownik działa w obie strony: rysunek zapisany po polsku trzyma
-   polskie opisy, np. rodzajów linii. `Message` niesie obie wersje. `msg()` sprawdza format
-   podczas kompilacji i tłumaczy teksty programu, ale nigdy `std::string`, bo to nazwy z rysunku.
-5. **Brak tłumaczenia wykrywa test**, który czyta źródła narzędzi i komunikaty okna.
-   Drugi pilnuje, żeby w kodzie nie było polskich tekstów.
-6. **Zapisany rysunek nie zależy od języka**: nazwy warstw, bloków i stylów zostają. Od języka
-   zależą tylko nazwy nadawane nowym rzeczom: `Rysunek1`/`Drawing1`, `Warstwa1`/`Layer1`,
-   `Układ1`/`Layout1` i startowe warstwy. Warstwa „Podkład” ma stałą nazwę, bo program po niej
-   poznaje podkłady.
-7. **Teksty okien** przechodzą przez `tl()`, a nie `tr()` z Qt, bo ten sam słownik służy konsoli
-   i narzędziom bez Qt. Nie wolno ich trzymać w stałych globalnych, bo te powstają, zanim znany
-   jest język. Test otwiera okna w obu językach i szuka w nich tekstów z drugiego.
+1. **The language is a setting** (Settings → Language) and works from the next start. Both languages are in the program from the beginning.
+2. **A command is typed in the language of the program**, as in AutoCAD: in Polish `UTNIJ` or `_TRIM`, in English `TRIM` or `_TRIM`. Shortcuts belong to the language too: `UT` or
+   `_TR`. The Polish ones are those of the Polish AutoCAD, and our own where it has none. A name from the other language does not start a command, but the console hints the right
+   one. Within one language no name means two commands; a test guards this. Between languages shortcuts repeat (`E` is ELIPSA or ERASE), so a command to repeat is remembered
+   under its full name. The code of the program knows commands by English names: `findCommand()` searches in both languages, and `findTypedCommand()` only the way one may type.
+3. **Letters of options belong to the language**, because they repeat: `C` is Cofaj (Undo) or Close. `_C` is always English. Tools know only the English letters. `PromptChoices`
+   translates the typed letter or word (also without Polish marks) by its place in the square brackets, so a translation must keep the order of options.
+4. **Texts in the code are in English**, so that someone who does not know Polish can work on it. The Polish ones are in the dictionary `core::text` (`Polish*.cpp`), without Qt. An
+   English text has one Polish translation and the other way round, because the dictionary works both ways: a drawing saved in Polish keeps Polish descriptions, e.g. of linetypes.
+   `Message` carries both versions. `msg()` checks the format at compile time and translates texts of the program, but never a `std::string`, because those are names from the drawing.
+5. **A test finds a missing translation**: it reads the sources of tools and the messages of the window. Another makes sure that there are no Polish texts in the code, and a third that
+   there are no Polish names of commands.
+6. **A saved drawing does not depend on the language**: names of layers, blocks and styles stay. Only names given to new things depend on it: `Rysunek1`/`Drawing1`,
+   `Warstwa1`/`Layer1`, `Układ1`/`Layout1` and the layers of a new drawing. The layer "Podkład" has a fixed name, because the program recognises underlays by it.
+7. **Texts of windows** go through `tl()` and not `tr()` of Qt, because the same dictionary serves the console and the tools without Qt. They must not be kept in global constants,
+   because these are made before the language is known. A test opens the windows in both languages and looks for texts of the other one.
+8. **Errors of files, packages and scripts** are translated where they arise (`core::text::shown()`, in modules with Qt `said()`), because later they already have names and numbers
+   put in. The Python library `microcad` gets the dictionary together with the task and asks it with `say()`.
+9. **Documents and tests are in English.** Most tests run the Polish program, so the Polish commands and texts in them are data and stay.
 
-8. **Błędy plików, paczek i skryptów** tłumaczy miejsce, w którym powstają (`core::text::shown()`,
-   w modułach z Qt `said()`), bo potem mają już wstawione nazwy i liczby. Biblioteka `microcad`
-   dla Pythona dostaje słownik razem z zadaniem i pyta go przez `say()`.
+## Consequences
 
-## Konsekwencje
-
-- Pytania skryptów i opisy paczek zostają w języku ich autora. Tłumaczone są tylko domyślne
-  pytania biblioteki `microcad` oraz Tak i Nie.
-- Słowa z systemu i z Pythona (np. powód błędu zapisu) są w ich własnym języku.
+- Questions of scripts and descriptions of packages stay in the language of their author. Only the default questions of the `microcad` library and Yes and No are translated.
+- Words from the system and from Python (e.g. the reason of a failed save) are in their own language.

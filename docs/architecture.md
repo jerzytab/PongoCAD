@@ -1,50 +1,52 @@
-# Architektura MicroCAD
+# Architecture of MicroCAD
 
-## Podział warstwowy i kierunek zależności
+## Layers and the direction of dependencies
 
 ```
 app
  └─► ui (Qt 6 Widgets)
       ├─► tools (C++23)
-      ├─► io_package (paczki .mcpack) ─► io_native (Qt 6 Core JSON, format .mcad)
-      └─► io_dxf (adapter libdxfrw, ADR 0006)
+      ├─► io_package (.mcpack packages) ─► io_native (Qt 6 Core JSON, the .mcad format)
+      └─► io_dxf (libdxfrw adapter, ADR 0006)
            └─► core_snap / core_commands
                 └─► core_model
                      └─► core_index
                           └─► core_geometry (C++23 STL only)
 ```
 
-`core_model` (`Document`) jest właścicielem indeksu przestrzennego i utrzymuje go przy każdej zmianie encji (ADR 0002).
+`core_model` (`Document`) owns the spatial index and keeps it up to date with every change of an entity (ADR 0002).
 
-Wszystkie moduły `core_*` oraz `tools` nie posiadają zależności od Qt, co gwarantuje szybkie wykonywanie testów jednostkowych oraz pełną separację logiki domenowej od warstwy prezentacji.
+None of the `core_*` modules nor `tools` depends on Qt, which keeps unit tests fast and separates the domain logic from the presentation layer completely.
 
-## Kluczowe założenia
+## Key principles
 
-1. **Jednostki świata vs. piksele ekranu**:
-   - Model przechowuje współrzędne w jednostkach świata (`double`, oś `Y` skierowana w górę).
-   - Konwersja do współrzędnych ekranu (piksele, oś `Y` skierowana w dół) odbywa się wyłącznie w `ui::Viewport` (testy: `microcad_ui_tests`).
-2. **Modyfikacje stanu przez wzorzec `Command`**:
-   - Obiekt `Document` jest modyfikowany wyłącznie za pośrednictwem obiektów implementujących interfejs `Command` (`execute()` / `undo()`), zarządzanych przez `UndoStack`.
-3. **Porównywanie liczb zmiennoprzecinkowych**:
-   - Bezpośrednie użycie `==` dla `double` jest zabronione; stosujemy `isClose(a, b, eps)` ze stałą `kDefaultEps = 1e-9`.
-4. **Zapytania przestrzenne przez `Document::queryEntities`**:
-   - Snap, hit-test i zaznaczanie oknem pobierają kandydatów z indeksu, a dopiero na nich wykonują dokładne testy geometryczne. Pętla po `entities()` jest zarezerwowana dla operacji na całym rysunku (np. Zaznacz wszystko, rysowanie).
-5. **Wydajność**:
-   - `microcad_benchmarks` (budowany razem z testami, uruchamiany ręcznie: `microcad_benchmarks "[!benchmark]"`) mierzy operacje rdzenia na 50 tys. obiektów. Pomiary wykonuj w buildzie Release.
-6. **Narzędzia rysowania i edycji w module `tools`** (ADR 0003):
-   - Każde polecenie interaktywne (LINIA, PRZESUŃ, ODSUNIĘCIE, …) to klasa `tools::Tool`. Narzędzie dostaje punkty, liczby i słowa kluczowe, a do świata zewnętrznego sięga przez interfejs `tools::ToolHost` (dokument, zaznaczenie, `execute(Command)`, komunikaty linii poleceń).
-   - Podgląd (gumka, „duchy” obiektów, etykiety wymiarów) narzędzie zwraca jako dane (`ToolPreview`), a `CanvasWidget` tylko je rysuje.
-   - Wpisywane współrzędne (`x,y`, `@dx,dy`, `d<kąt`, liczby) parsuje `tools::parseToolInput`.
-   - Nazwy poleceń, aliasy i podpowiedzi pochodzą z jednej tabeli `tools::standardCommands()`.
-7. **Rysowanie płótna** (ADR 0004):
-   - Tło, siatka, obiekty i zwykłe uchwyty pochodzą z pixmapy w cache. Jest rysowana od nowa tylko wtedy, gdy zmieni się rewizja dokumentu, zaznaczenia lub widoku albo rozmiar. Wszystko, co zależy od kursora, rysujemy co klatkę jako nakładkę.
-   - Rysowane są tylko obiekty z `Viewport::visibleWorldBounds()`. Obiekty używają kosmetycznego pióra 1 px (szybka ścieżka QPainter).
-   - `microcad_ui_benchmarks "[!benchmark]"` (build Release z GUI) mierzy czas klatki na 50 tys. obiektów.
-8. **Pliki** (ADR 0006):
-   - `.mcad` (JSON) zapisuje rysunek bez strat. DXF służy do wymiany z AutoCAD-em.
-   - Interfejs wybiera format po rozszerzeniu przez `ui::loadDrawing` / `ui::saveDrawing` (`DocumentFile.hpp`). Okno główne nie zna libdxfrw ani JSON.
-   - Wczytany dokument zastępuje bieżący w `MainWindow::replaceDocument`: czyści historię cofania, a płótno zapomina zaznaczenie i aktywne narzędzie.
-   - „Zmieniony” znaczy: rewizja dokumentu różni się od tej z ostatniego zapisu.
-9. **Uczciwy interfejs** (ADR 0007):
-   - Kontrolki uruchamiające polecenie podpina `MainWindow::bindCommand`. Polecenie bez obsługi jest wyszarzone z podpowiedzią „wkrótce”.
-   - Obsługi poleceń są rejestrowane przed budową interfejsu i tylko pod nazwami z `tools::standardCommands()`.
+1. **World units and screen pixels**:
+   - The model keeps coordinates in world units (`double`, the `Y` axis points up).
+   - They are converted to screen coordinates (pixels, the `Y` axis points down) only in `ui::Viewport` (tests: `microcad_ui_tests`).
+2. **Changes of state through the `Command` pattern**:
+   - A `Document` is modified only by objects that implement the `Command` interface (`execute()` / `undo()`), managed by `UndoStack`.
+3. **Comparing floating point numbers**:
+   - Using `==` on `double` directly is forbidden; we use `isClose(a, b, eps)` with the constant `kDefaultEps = 1e-9`.
+4. **Spatial queries through `Document::queryEntities`**:
+   - Snapping, hit tests and window selection take candidates from the index and only then test them exactly. A loop over `entities()` is reserved for operations on the whole drawing (e.g. Select All, drawing).
+5. **Performance**:
+   - `microcad_benchmarks` (built together with the tests, run by hand: `microcad_benchmarks "[!benchmark]"`) measures operations of the core on 50 thousand objects. Measure in a Release build.
+6. **Drawing and editing tools in the `tools` module** (ADR 0003):
+   - Every interactive command (LINE, MOVE, OFFSET, …) is a `tools::Tool` class. A tool is given points, numbers and keywords, and reaches the outside world through the `tools::ToolHost` interface (the document, the selection, `execute(Command)`, messages of the command line).
+   - A tool returns its preview (rubber band, "ghosts" of objects, dimension labels) as data (`ToolPreview`), and `CanvasWidget` only draws it.
+   - Typed coordinates (`x,y`, `@dx,dy`, `d<angle`, numbers) are parsed by `tools::parseToolInput`.
+   - Names of commands, aliases and suggestions come from one table, `tools::standardCommands()`.
+7. **Drawing the canvas** (ADR 0004):
+   - The background, the grid, the objects and ordinary grips come from a cached pixmap. It is drawn again only when the revision of the document, of the selection or of the view changes, or the size. Everything that depends on the cursor is drawn every frame as an overlay.
+   - Only objects from `Viewport::visibleWorldBounds()` are drawn. Objects use a cosmetic 1 px pen (the fast path of QPainter).
+   - `microcad_ui_benchmarks "[!benchmark]"` (a Release build with the GUI) measures the time of a frame with 50 thousand objects.
+8. **Files** (ADR 0006):
+   - `.mcad` (JSON) saves a drawing without losses. DXF is for exchange with AutoCAD.
+   - The interface chooses the format by the extension with `ui::loadDrawing` / `ui::saveDrawing` (`DocumentFile.hpp`). The main window knows neither libdxfrw nor JSON.
+   - A loaded document replaces the current one in `MainWindow::replaceDocument`: this clears the undo history, and the canvas forgets the selection and the active tool.
+   - "Modified" means that the revision of the document differs from the one of the last save.
+9. **Honest interface** (ADR 0007):
+   - Controls that start a command are bound by `MainWindow::bindCommand`. A command without a handler is greyed out with a "coming soon" tooltip.
+   - Command handlers are registered before the interface is built, and only under names from `tools::standardCommands()`.
+10. **Language** (ADR 0067):
+   - Texts in the code are in English; `core_text` holds the Polish ones and the current language. Windows ask for them with `tl()`, tools with `msg()`.

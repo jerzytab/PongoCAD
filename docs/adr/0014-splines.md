@@ -1,33 +1,32 @@
-# ADR 0014: Splajny
+# ADR 0014: Splines
 
 ## Status
-Przyjęta — etap 7, część piąta (7e).
+Accepted — stage 7, part five (7e).
 
-## Kontekst
-Splajn jest potrzebny do linii urwania i swobodnych profili. Pliki DXF mają
-dowolne krzywe NURBS, które trzeba pokazać i oddać bez zmiany kształtu.
+## Context
+A spline is needed for break lines and free profiles. DXF files have arbitrary NURBS
+curves, which must be shown and given back without a change of shape.
 
-## Decyzja
-1. **`Spline` to krzywa NURBS jak w DXF**: stopień, wierzchołki sterujące, węzły
-   i ewentualne wagi. Punkty dopasowania są dodatkiem: gdy są, to one są uchwytami,
-   a po przesunięciu krzywa jest liczona od nowa.
-2. **Przez punkty** prowadzi krzywa trzeciego stopnia o ciągłej krzywiźnie, ze
-   swobodnymi końcami albo zamknięta bez załamania; węzły według długości cięciw.
-3. **Fragment krzywej (`part()`) jest dokładny**: powstaje przez wstawianie węzłów.
-   PRZETNIJ i PRZERWIJ dają więc splajny, a nie łamane. Fragment ma wierzchołki
-   sterujące, bez punktów dopasowania. Wybór tego, co zostaje po cięciu, jest
-   wspólny dla splajnów i pozostałych obiektów.
-4. **Przecięcia** wyznacza zmiana znaku na próbkach i bisekcja, a dla dwóch
-   splajnów metoda Newtona.
-5. **Kontur kreskowania** zastępuje splajn łańcuchem łuków. Końce innych obiektów
-   leżące na splajnie lub elipsie stają się jego wierzchołkami. Inaczej linia
-   ucięta na splajnie nie domykałaby konturu.
-6. `.mcad` ma `schema_version` 6. Starsze pliki czytają się bez zmian.
-7. **DXF**: punkty dopasowania dopisuje adapter, bo libdxfrw ich nie zapisuje.
-   Przy imporcie zostają tylko wtedy, gdy dają dokładnie tę samą krzywą. Splajny
-   w konturach kreskowań adapter czyta wprost z pliku.
+## Decision
+1. **`Spline` is a NURBS curve as in DXF**: degree, control vertices, knots and optional
+   weights. Fit points are an extra: when present, they are the grips, and after one is
+   moved the curve is computed again.
+2. **Through points** goes a cubic curve of continuous curvature, with free ends or closed
+   without a kink; knots follow the chord lengths.
+3. **A piece of a curve (`part()`) is exact**: it is made by inserting knots. So TRIM and
+   BREAK give splines, not polylines. A piece has control vertices, without fit points.
+   Choosing what remains after a cut is shared by splines and other objects.
+4. **Intersections** are found by a change of sign on samples and bisection, and for two
+   splines by Newton's method.
+5. **The boundary of a hatch** replaces a spline with a chain of arcs. Ends of other
+   objects that lie on a spline or an ellipse become its vertices. Otherwise a line trimmed
+   at a spline would not close the boundary.
+6. `.mcad` has `schema_version` 6. Older files read without changes.
+7. **DXF**: fit points are added by the adapter, because libdxfrw does not write them.
+   On import they stay only if they give exactly the same curve. Splines in hatch
+   boundaries are read by the adapter straight from the file.
 
-## Konsekwencje
-- Splajnu nie da się wydłużyć, odsunąć, połączyć ani zaokrąglić.
-- Nie ma stycznych na końcach, tolerancji dopasowania ani polecenia EDSPLAJN.
-- Zwykłe zetknięcie (styczność) bez przecięcia nie jest wykrywane jako przecięcie.
+## Consequences
+- A spline cannot be extended, offset, joined or filleted.
+- There are no end tangents, no fit tolerance and no SPLINEDIT command.
+- A mere touch (tangency) without crossing is not detected as an intersection.

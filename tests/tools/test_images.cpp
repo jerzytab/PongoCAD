@@ -1,4 +1,4 @@
-// Pictures: what can be done with them, DOPASUJOBRAZ and PRZYTNIJOBRAZ.
+// Pictures: what can be done with them, FITIMAGE and IMAGECLIP.
 
 #include "fake_host.hpp"
 

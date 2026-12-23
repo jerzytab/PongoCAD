@@ -16,7 +16,7 @@ namespace cmd = microcad::core::commands;
 
 namespace {
 
-/// A top 80 long, a foot 8 below it and the strokes made by SKARPA.
+/// A top 80 long, a foot 8 below it and the strokes made by SLOPE.
 struct Bank {
     FakeHost host;
     model::EntityId top{host.doc.addEntity(geo::LineSegment{{0, 0}, {80, 0}})};

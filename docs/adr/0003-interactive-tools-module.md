@@ -1,24 +1,24 @@
-# ADR 0003: Narzędzia interaktywne jako klasy w module `tools`
+# ADR 0003: Interactive tools as classes in the `tools` module
 
-- **Status**: Zaakceptowane
-- **Data**: 2026-12-20
+- **Status**: Accepted
+- **Date**: 2026-12-20
 
-## Kontekst
+## Context
 
-Cała logika poleceń rysowania i edycji była w `CanvasWidget`: duży `switch` po `ActiveDrawTool` w obsłudze kliknięcia, drugi przy wpisywanych wartościach i trzeci przy rysowaniu podglądu. Stan narzędzia (`toolPoints_`, `offsetTargetId_`, `offsetDistance_`) był rozrzucony po polach widżetu. Takiego kodu nie dało się testować bez Qt, a każde nowe polecenie wymagało zmian w trzech miejscach pliku liczącego ponad 3000 linii.
+All the logic of drawing and editing commands was in `CanvasWidget`: a large `switch` over `ActiveDrawTool` in the click handler, another for typed values and a third for drawing the preview. The state of a tool (`toolPoints_`, `offsetTargetId_`, `offsetDistance_`) was scattered over the fields of the widget. Such code could not be tested without Qt, and every new command needed changes in three places of a file of over 3000 lines.
 
-Lista poleceń była powielona: tabela podpowiedzi w `CanvasWidget` i łańcuch `if` w `MainWindow::onCommandSubmitted`.
+The list of commands was duplicated: a table of suggestions in `CanvasWidget` and a chain of `if`s in `MainWindow::onCommandSubmitted`.
 
-## Decyzja
+## Decision
 
-1. **`tools::Tool` to maszyna stanów jednego polecenia.** Metody: `start`, `onPoint`, `onNumber`, `onKeyword`, `finish` (Enter), `cancel` (Esc) oraz `preview`. Narzędzia modyfikujące zaznaczenie zgłaszają `requiresSelection()`. Wtedy płótno najpierw zbiera zaznaczenie, a dopiero potem wywołuje `start`.
-2. **`tools::ToolHost` to jedyna droga narzędzia do świata.** Daje dostęp do dokumentu (tylko do odczytu), zaznaczenia, `execute(Command)` przez `UndoStack`, komunikatów, wskazania obiektu i ustawień (`ToolSettings`). `CanvasWidget` implementuje go wewnętrzną klasą `ToolHostAdapter`, a testy używają atrapy.
-3. **Podgląd to dane, nie rysowanie.** `ToolPreview` zawiera kształty w stylu gumki, ducha lub linii pomocniczej oraz etykiety zakotwiczone w punkcie świata z przesunięciem w pikselach.
-4. **Moduł `tools` nie zależy od Qt.** Teksty komunikatów są w UTF-8 (`std::string_view`).
-5. **Jeden katalog poleceń.** `tools::standardCommands()` służy zarówno do rozpoznawania wpisanego polecenia, jak i do podpowiedzi. `MainWindow` przypisuje nazwom akcje w mapie obsług.
+1. **`tools::Tool` is the state machine of one command.** Methods: `start`, `onPoint`, `onNumber`, `onKeyword`, `finish` (Enter), `cancel` (Esc) and `preview`. Tools that modify the selection report `requiresSelection()`. The canvas then collects the selection first and only then calls `start`.
+2. **`tools::ToolHost` is the only way of a tool to the world.** It gives access to the document (read only), the selection, `execute(Command)` through `UndoStack`, messages, picking an object and settings (`ToolSettings`). `CanvasWidget` implements it with the inner class `ToolHostAdapter`, and the tests use a fake.
+3. **A preview is data, not drawing.** `ToolPreview` holds shapes in the style of a rubber band, a ghost or a guide line, and labels anchored to a point of the world with an offset in pixels.
+4. **The `tools` module does not depend on Qt.** Texts of messages are in UTF-8 (`std::string_view`).
+5. **One catalog of commands.** `tools::standardCommands()` serves both to recognise a typed command and to make suggestions. `MainWindow` assigns actions to names in a map of handlers.
 
-## Konsekwencje
+## Consequences
 
-- **Pozytywne**: zachowanie wszystkich 13 narzędzi i parsera danych ma testy jednostkowe (`tests/tools/test_tools.cpp`). Nowe narzędzie to nowa klasa, bez zmian w `CanvasWidget`. `CanvasWidget.cpp` zmalał z ok. 3100 do ok. 1200 linii (rysowanie i nakładki są w osobnych plikach).
-- **Negatywne**: `CanvasWidget` nadal obsługuje edycję uchwytami (grips) i zaznaczanie oknem poza systemem narzędzi.
-- **Zachowane zachowanie**: komunikaty, kolejność kroków i semantyka wpisywanych wartości są takie jak przed zmianą. Dotyczy to też skalowania kursorem, gdzie współczynnik to odległość / 50. Pomyłki w tej semantyce poprawiamy osobnymi zmianami.
+- **Positive**: the behaviour of all 13 tools and of the input parser has unit tests (`tests/tools/test_tools.cpp`). A new tool is a new class, without changes in `CanvasWidget`. `CanvasWidget.cpp` shrank from about 3100 to about 1200 lines (drawing and overlays are in separate files).
+- **Negative**: `CanvasWidget` still handles editing with grips and window selection outside the tool system.
+- **Behaviour kept**: messages, the order of steps and the meaning of typed values are the same as before the change. This also holds for scaling with the cursor, where the factor is distance / 50. Mistakes in this behaviour are fixed in separate changes.

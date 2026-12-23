@@ -1,4 +1,4 @@
-// JEDN: the dialogs, and what the window shows afterwards.
+// UNITS: the dialogs, and what the window shows afterwards.
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>

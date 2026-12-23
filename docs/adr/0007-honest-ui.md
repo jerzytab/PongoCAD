@@ -1,23 +1,23 @@
-# ADR 0007: Uczciwy interfejs: polecenie bez obsługi jest wyszarzone
+# ADR 0007: Honest interface: a command without a handler is greyed out
 
-- **Status**: Zaakceptowane
-- **Data**: 2026-12-21
+- **Status**: Accepted
+- **Date**: 2026-12-21
 
-## Kontekst
+## Context
 
-Interfejs odwzorowuje AutoCAD: menu, paski i menu kontekstowe mają około 350 pozycji. Działało około 25. Pozostałe tylko wypisywały „Polecenie X zostało wywołane.”, a część udawała działanie (np. PROSTA rysowała zwykłą linię, SPLAJN pokazywał podpowiedź bez narzędzia). Strona startowa pokazywała przykładowe pliki, których nie było, a pasek stanu przełączniki bez skutku.
+The interface mirrors AutoCAD: menus, toolbars and context menus have about 350 items. About 25 worked. The others only printed "Command X was called.", and some pretended to work (e.g. XLINE drew an ordinary line, SPLINE showed a prompt without a tool). The start page showed sample files that did not exist, and the status bar had toggles without an effect.
 
-## Decyzja
+## Decision
 
-1. **Jedna lista poleceń**: `tools::standardCommands()`. Obsługa polecenia jest rejestrowana tylko pod nazwą z katalogu (asercja w `registerCommandHandlers`). Nazwy używane w menu, które różnią się od katalogowych (ODSUŃ, UTNIJ, ZAOKRĄGLIJ, KRESKUJ, PRZEDŁUŻ, ZOOMZAKRES), są aliasami w katalogu.
-2. **`MainWindow::bindCommand`**: każdy przycisk i pozycja menu, które uruchamiają polecenie, przechodzą przez tę funkcję. Jeśli polecenie nie ma obsługi (`isCommandAvailable`), kontrolka jest wyszarzona, ma podpowiedź „Wkrótce w MicroCAD” i nic nie robi. Gdy polecenie dostanie obsługę, kontrolka włącza się sama.
-3. **Linia poleceń** odpowiada wprost: „Nieznane polecenie” albo „X: tego polecenia nie ma jeszcze w MicroCAD (wkrótce)”.
-4. **Ukrywamy** to, czego nie da się sensownie wyszarzyć: przełączniki paska stanu bez działania (izometria, skale opisu, obszary robocze, izolowanie), karty układów (do etapu 8), przyciski konta i sklepu Autodesk.
-5. **Strona startowa** pokazuje prawdziwą listę ostatnich rysunków z wyszukiwaniem i menu kontekstowym (otwórz, kopiuj ścieżkę, otwórz folder, usuń z listy).
-6. Ikony mają własny wygląd wyłączony (32% krycia), bo automatyczna szarość Qt na jasnych ikonach na ciemnym tle była prawie niewidoczna.
+1. **One list of commands**: `tools::standardCommands()`. The handler of a command is registered only under a name from the catalog (an assertion in `registerCommandHandlers`). Other names of a command are aliases in the catalog.
+2. **`MainWindow::bindCommand`**: every button and menu item that starts a command goes through this function. If the command has no handler (`isCommandAvailable`), the control is greyed out, has the tooltip "Coming soon to MicroCAD" and does nothing. When the command gets a handler, the control turns on by itself.
+3. **The command line** answers plainly: "Unknown command", or that MicroCAD does not have this command yet (coming soon).
+4. **We hide** what cannot be greyed out sensibly: status bar toggles without an effect (isometry, annotation scales, workspaces, isolation), layout tabs (until stage 8), the buttons of the Autodesk account and store.
+5. **The start page** shows a real list of recent drawings with a search and a context menu (open, copy path, open folder, remove from the list).
+6. Icons have their own disabled look (32% opacity), because the automatic grey of Qt on light icons on a dark background was hardly visible.
 
-## Konsekwencje
+## Consequences
 
-- Test `test_honest_ui.cpp` sprawdza, że każda kontrolka z poleceniem bez obsługi jest wyszarzona z podpowiedzią „wkrótce”, a żadna działająca nie ma tej podpowiedzi.
-- Menu nadal pokazuje pełny układ AutoCAD-a. Użytkownik widzi, co jest w planach, ale nie da się kliknąć niczego martwego.
-- Nowe polecenie wystarczy dopisać do katalogu i zarejestrować jego obsługę. Menu i paski włączą się same.
+- The test `test_honest_ui.cpp` checks that every control of a command without a handler is greyed out with a "coming soon" tooltip, and that no working one has this tooltip.
+- The menus still show the full layout of AutoCAD. The user sees what is planned, but cannot click anything dead.
+- A new command only needs to be added to the catalog and to have its handler registered. The menus and toolbars turn on by themselves.

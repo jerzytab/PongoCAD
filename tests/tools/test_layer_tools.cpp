@@ -1,5 +1,5 @@
-// WARSTWABIEŻ, WYŁĄCZWARSTWĘ, ZAMROŹWARSTWĘ, ZABLOKUJWARSTWĘ, IZOLUJWARSTWĘ and
-// the rest, and the history of layers behind WARSTWAPOPRZ.
+// LAYMCUR, LAYOFF, LAYFRZ, LAYLCK, LAYISO and
+// the rest, and the history of layers behind LAYERP.
 
 #include "fake_host.hpp"
 

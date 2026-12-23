@@ -1,39 +1,33 @@
-# ADR 0065: Obrazy jako podkład
+# ADR 0065: Images as underlays
 
 ## Status
 
-Przyjęta.
+Accepted.
 
-## Kontekst
+## Context
 
-Mapa do celów projektowych, ortofoto albo stary rysunek często istnieje tylko jako skan. Trzeba
-go położyć pod rysunkiem w prawdziwej skali i rysować na nim, a potem wydrukować i oddać razem
-z plikiem DXF. Skany bywają duże: arkusz A0 w 300 dpi ma ponad 100 milionów pikseli.
+A map for design purposes, an orthophoto or an old drawing often exists only as a scan. It has to be laid under the drawing at its real scale and drawn over, then plotted and
+handed over together with a DXF file. Scans can be large: an A0 sheet at 300 dpi has over 100 million pixels.
 
-## Decyzja
+## Decision
 
-1. **Obraz jest obiektem** (`RasterImage` w `EntityGeometry`): plik, rozmiar w pikselach, lewy
-   dolny narożnik i dwa boki. Dwa wektory boków wystarczają na skalę, obrót, odbicie i bloki
-   o różnej skali w obu osiach. Rysunek trzyma tylko ścieżkę, nigdy piksele.
-2. **Położenie**: ze współrzędnych z pliku obok (`.tfw`, `.jgw`, `.pgw`, `.wld`), z pól GeoTIFF
-   albo punkt, szerokość i obrót od użytkownika. DOPASUJOBRAZ przesuwa, obraca i skaluje obraz
-   dwiema parami punktów, bez zmiany proporcji.
-3. **Obrazy leżą na spodzie** i łapie się je tylko za ramkę, żeby nie przeszkadzały. Trafiają na
-   zablokowaną warstwę „Podkład”. DOPASUJOBRAZ i PRZYTNIJOBRAZ mimo to działają, tak jak
-   PRZYTNIJODNOŚNIK.
-4. **Rysowanie**: `ImageStore` trzyma pomniejszony przegląd i dokładny wycinek tego, co widać.
-   Czyta w tle i ma ograniczoną pamięć. Wydruk czyta od razu, najwyżej w 300 dpi.
-5. **Czytanie plików**: w Windowsie przez WIC, bo Qt nie zna TIFF bez dodatkowej wtyczki, a WIC
-   umie wczytać sam wycinek. Na innych systemach przez Qt.
-6. **Przycięcie** ma współrzędne 0–1 obrazu, więc przeżywa zmianę pliku na dokładniejszy skan.
-7. **Pliki**: `.mcad` ma schemat 33 tylko z obrazami i pamięta też ścieżkę względną. W DXF są
-   IMAGE, IMAGEDEF i klasy, które AutoCAD wymaga; brakujące grupy dopisuje `DxfImages`.
+1. **An image is an object** (`RasterImage` in `EntityGeometry`): a file, a size in pixels, the lower left corner and two sides. Two vectors of sides are enough for scale,
+   rotation, mirroring and blocks of different scales in both axes. The drawing keeps only the path, never the pixels.
+2. **Position**: from the coordinates in the file next to it (`.tfw`, `.jgw`, `.pgw`, `.wld`), from GeoTIFF fields, or a point, a width and a rotation from the user. FITIMAGE
+   moves, rotates and scales an image with two pairs of points, without changing its proportions.
+3. **Images lie at the bottom** and are caught only by the frame, so as not to disturb. They go to the locked layer "Podkład". FITIMAGE and IMAGECLIP work nevertheless, like
+   XCLIP.
+4. **Drawing**: `ImageStore` keeps a reduced overview and an exact cut of what is visible. It reads in the background and has limited memory. Plotting reads at once, at most at
+   300 dpi.
+5. **Reading files**: on Windows through WIC, because Qt does not know TIFF without an extra plugin, and WIC can load just a cut. On other systems through Qt.
+6. **The clip** has coordinates 0–1 of the image, so it survives a change of the file to a more exact scan.
+7. **Files**: `.mcad` has schema 33 only with images and also remembers the relative path. DXF has IMAGE, IMAGEDEF and the classes that AutoCAD requires; `DxfImages` adds the
+   missing groups.
 
-## Konsekwencje
+## Consequences
 
-- Rysunek trzeba przekazywać razem z obrazami. Brak pliku widać jako ramkę z nazwą.
-- Obraz nie jest dodatkowo wyciszany przez zablokowaną warstwę: ma własne przyciemnienie.
-- Wydruk monochromatyczny zostawia obrazy w kolorze, jak AutoCAD.
-- Dopasowanie nie prostuje skanu zniekształconego: do tego trzeba więcej punktów.
-- libdxfrw gubi numer pierwszego obiektu bloku. Uzupełnia go `firstHandlesOfBlocks`, co naprawia
-  także przycięcie odnośnika, od którego zaczyna się blok.
+- A drawing has to be handed over together with its images. A missing file is seen as a frame with the name.
+- A locked layer does not fade an image additionally: it has its own fading.
+- Monochrome plotting leaves images in colour, like AutoCAD.
+- Fitting does not straighten a distorted scan: that needs more points.
+- libdxfrw loses the number of the first object of a block. `firstHandlesOfBlocks` fills it in, which also repairs the clip of a reference with which a block starts.

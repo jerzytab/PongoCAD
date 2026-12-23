@@ -1,41 +1,34 @@
-# ADR 0036: Jednostki rysunku (JEDN)
+# ADR 0036: Drawing units (UNITS)
 
-- Status: przyjęte
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-Program pokazywał i czytał liczby tylko dziesiętnie, a kąty w stopniach od osi X,
-przeciwnie do ruchu wskazówek zegara. Geodeci pracują w gradach, zgodnie
-z ruchem wskazówek i od północy, a część rysunków jest w metrach lub calach.
+The program showed and read numbers only as decimals, and angles in degrees from the X axis,
+counterclockwise. Surveyors work in grads, clockwise and from the north, and some drawings are in metres or
+inches.
 
-## Decyzja
+## Decision
 
-1. `DrawingUnits` należy do dokumentu i zmienia się poleceniem, więc działa
-   Cofnij. Geometria się nie zmienia: jednostki decydują tylko o tym, jak liczby
-   są pokazywane i czytane. Domyślnie wszystko wygląda jak dotąd.
-2. Są trzy rodzaje kątów, tak jak w AutoCAD-zie:
-   - kierunek (linia, tekst, kreskowanie, `10<50`) liczy się od zwrotu kąta 0
-     i w wybraną stronę,
-   - obrót (OBRÓĆ, wstawienie bloku, kąt szyku, łuk eliptyczny) zależy tylko od
-     strony,
-   - zwykły kąt (rozwartość łuku, pochylenie) nie zależy od żadnego z nich.
-   Narzędzie mówi przez `numberKind()`, czego oczekuje, a dostaje zawsze stopnie
-   liczone przeciwnie do ruchu wskazówek zegara.
-3. Zapis liczb sprawdzono z AutoCAD-em 2027 (RTOS, ANGTOS). Stopnie mają u nas
-   znak `°` zamiast `d`; przy wpisywaniu działają oba.
-4. `50g`, `45d30'`, `1r` i `N45dE` działają przy każdym ustawieniu. `<<45` to
-   stopnie od osi X niezależnie od ustawień.
-5. Obiekty wklejane z rysunku w innych jednostkach są skalowane. Bez jednostek
-   po którejś stronie skala wynosi 1.
-6. DXF zapisuje `$LUNITS`, `$LUPREC`, `$AUNITS`, `$AUPREC`, `$ANGBASE`, `$ANGDIR`
-   i `$INSUNITS`. Plik bez `$INSUNITS` jest bez jednostek. W `.mcad` jednostki
-   inne niż domyślne wymagają schematu 18.
+1. `DrawingUnits` belongs to the document and is changed by a command, so Undo works. The geometry does not
+   change: units decide only how numbers are shown and read. By default everything looks as before.
+2. There are three kinds of angles, as in AutoCAD:
+   - a direction (line, text, hatch, `10<50`) is counted from the direction of angle 0 and in the chosen way,
+   - a rotation (ROTATE, inserting a block, the angle of an array, an elliptical arc) depends only on the way,
+   - a plain angle (the span of an arc, obliquing) depends on neither.
+   A tool says with `numberKind()` what it expects, and always gets degrees counted counterclockwise.
+3. The notation of numbers was checked with AutoCAD 2027 (RTOS, ANGTOS). Degrees have the sign `°` here
+   instead of `d`; both work when typing.
+4. `50g`, `45d30'`, `1r` and `N45dE` work with every setting. `<<45` is degrees from the X axis whatever the
+   settings.
+5. Objects pasted from a drawing in other units are scaled. Without units on either side the scale is 1.
+6. DXF stores `$LUNITS`, `$LUPREC`, `$AUNITS`, `$AUPREC`, `$ANGBASE`, `$ANGDIR` and `$INSUNITS`. A file without
+   `$INSUNITS` is unitless. In `.mcad` units other than the default need schema 18.
 
-## Konsekwencje
+## Consequences
 
-- Zmiana jednostki wstawiania nie przelicza tego, co już jest w rysunku.
-- Wymiary mają własną dokładność w stylu wymiarowania i nie zależą od JEDN,
-  tak jak dotąd.
-- Grupy „Oświetlenie” nie ma, bo program rysuje w 2D.
-- Pola skali, wysokości i pochylenia w oknach stylów pozostają dziesiętne.
+- Changing the insertion unit does not convert what is already in the drawing.
+- Dimensions have their own precision in the dimension style and do not depend on UNITS, as before.
+- There is no "Lighting" group, because the program draws in 2D.
+- Fields of scale, height and oblique angle in the style windows stay decimal.

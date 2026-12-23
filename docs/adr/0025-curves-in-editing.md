@@ -1,18 +1,19 @@
-# ADR 0025: Splajny i elipsy w poleceniach edycji
+# ADR 0025: Splines and ellipses in editing commands
 
 ## Status
-Przyjęta. Uzupełnia [ADR 0008](0008-edit-geometry.md) i [ADR 0014](0014-splines.md).
+Accepted. Adds to [ADR 0008](0008-edit-geometry.md) and [ADR 0014](0014-splines.md).
 
-## Decyzja
-1. **ODSUŃ** splajnu i elipsy daje splajn (`Spline::offset`), bo odsunięta elipsa nie jest
-   elipsą. Pętle są wycinane, więc wynikiem może być kilka krzywych.
-2. **PRZETNIJ i PRZERWIJ** zostawiają z elipsy łuk eliptyczny.
-3. **WYDŁUŻ** prowadzi splajn dalej prosto, po stycznej. Łuk eliptyczny rośnie po elipsie.
-4. **POŁĄCZ** z krzywą w łańcuchu daje jeden splajn o tym samym kształcie. Łuki jednej
-   elipsy zostają łukiem eliptycznym.
-5. **ZAOKRĄGL** szuka okręgu stycznego numerycznie. Zamknięte krzywe zostają całe.
+## Decision
+1. **OFFSET** of a spline and an ellipse gives a spline (`Spline::offset`), because an offset
+   ellipse is not an ellipse. Loops are cut out, so the result may be several curves.
+2. **TRIM and BREAK** leave an elliptical arc of an ellipse.
+3. **EXTEND** leads a spline further straight, along the tangent. An elliptical arc grows along the
+   ellipse.
+4. **JOIN** with a curve in the chain gives one spline of the same shape. Arcs of one ellipse stay an
+   elliptical arc.
+5. **FILLET** finds the tangent circle numerically. Closed curves stay whole.
 
-## Konsekwencje
-- Odsunięcie jest przybliżeniem o małym, kontrolowanym błędzie i ma więcej punktów
-  sterujących niż oryginał.
-- FAZUJ działa dla linii, łuków i polilinii ([ADR 0029](0029-revision-cloud-and-arc-chamfer.md)).
+## Consequences
+- An offset is an approximation with a small, controlled error and has more control vertices than
+  the original.
+- CHAMFER works for lines, arcs and polylines ([ADR 0029](0029-revision-cloud-and-arc-chamfer.md)).

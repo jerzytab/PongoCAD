@@ -1,37 +1,31 @@
-# ADR 0054: Paczka znaków punktowych BDOT500
+# ADR 0054: Package of BDOT500 point signs
 
-- Status: przyjęty
-- Data: 2026-12-22
+- Status: accepted
+- Date: 2026-12-22
 
-## Kontekst
+## Context
 
-[ADR 0052](0052-packages.md) wprowadził paczki i próbę z dziesięcioma znakami. Druga część
-Marketplace to komplet znaków punktowych z załącznika nr 4 do rozporządzenia o BDOT500
-i mapie zasadniczej (Dz.U. 2021 poz. 1385): osnowa, granice, ewidencja, uzbrojenie terenu
-i obiekty topograficzne.
+[ADR 0052](0052-packages.md) introduced packages and a trial with ten signs. The second part of the Marketplace is the complete set of point signs from
+annex 4 to the Polish regulation on BDOT500 (the database of topographic objects) and the base map (Dz.U. 2021 poz. 1385): control points, boundaries,
+the cadastre, utilities and topographic objects.
 
-## Decyzja
+## Decision
 
-1. **64 bloki w jednej paczce**, narysowane przez skrypt `docs/paczki/bdot500_punktowe.py`.
-   Wymiary można porównać z rozporządzeniem, a paczkę zrobić od nowa jednym uruchomieniem.
-2. **Warstwa ma nazwę kodu**, a blok kodu i opisu, na przykład „SUWH hydrant”. Znaki o kilku
-   postaciach (EGPG, SUPW) mają kilka bloków na jednej warstwie.
-3. **Opis zależny od obiektu jest atrybutem**: numer punktu osnowy i granicy, wysokość pikiety,
-   rodzaj sieci przy włazie, opis obiektu OTWI. Stała litera sieci jest zwykłym tekstem.
-4. **Czarne znaki mają warstwę białą**: na ciemnym tle są widoczne, a drukują się na czarno.
-5. **Gdy tabela wymiarów nie zgadza się z rysunkiem znaku, ważniejszy jest rysunek.** Dotyczy to
-   promienia łuków drzewa liściastego (OTZL, 0,7 zamiast 0,8 mm) i mniejszych łuków wieży
-   telekomunikacyjnej (SUTW, 1,3 zamiast 0,8 mm). Łopata turbiny (SUEA) ma 1,8 mm wzdłuż
-   przeciwprostokątnej, bo tylko wtedy cały znak ma podaną szerokość 3 mm.
-6. **Kreskowanie ze skryptu trzyma się tylko podanych obiektów.** Wcześniej `add_hatch(obiekt)`
-   wiązało wypełnienie także z innymi obiektami o wspólnej krawędzi, więc po usunięciu obrysu
-   pomocniczego przeskakiwało na sąsiedni. Wyszło to przy rombie osnowy magnetycznej.
+1. **64 blocks in one package**, drawn by the script `docs/paczki/bdot500_punktowe.py`. The dimensions can be compared with the regulation, and the package
+   made again with one run.
+2. **A layer is named by the code**, and a block by the code and a description, for example "SUWH hydrant". Signs of several forms (EGPG, SUPW) have
+   several blocks on one layer.
+3. **A label that depends on the object is an attribute**: the number of a control or boundary point, the height of a spot, the kind of network at a
+   manhole, the description of an OTWI object. A fixed letter of a network is an ordinary text.
+4. **Black signs have a white layer**: they are visible on a dark background and plot black.
+5. **When the table of dimensions disagrees with the picture of a sign, the picture is more important.** This concerns the radius of the arcs of a
+   deciduous tree (OTZL, 0.7 instead of 0.8 mm) and the smaller arcs of a telecommunication tower (SUTW, 1.3 instead of 0.8 mm). A blade of the turbine
+   (SUEA) is 1.8 mm along the hypotenuse, because only then the whole sign has the given width of 3 mm.
+6. **A hatch from a script keeps only to the given objects.** Before, `add_hatch(object)` linked the fill also with other objects of a shared edge, so
+   after a helper outline was deleted it jumped to a neighbouring one. This came out with the rhombus of the magnetic control point.
 
-## Konsekwencje
+## Consequences
 
-- Znaki liniowe i powierzchniowe, także te same obiekty w postaci obrysu z literą, dojdą
-  razem z rodzajami linii ze znakami.
-- Znaki nie zasłaniają tego, co jest pod nimi, choć rozporządzenie tego wymaga
-  (na przykład przy punktach granicznych).
-- Komora podziemna (SUPK) i właz (SUPW) są czarne. Jeśli rodzaj sieci jest znany, kolor
-  zmienia się w rysunku.
+- Line and area signs, also the same objects in the form of an outline with a letter, will come together with linetypes with marks.
+- Signs do not cover what is under them, although the regulation requires it (for example at boundary points).
+- An underground chamber (SUPK) and a manhole (SUPW) are black. If the kind of network is known, the colour is changed in the drawing.

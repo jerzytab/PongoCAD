@@ -1,4 +1,4 @@
-// WŁAŚCIWOŚCIRYS: colours of the canvas and the description of the project.
+// DWGPROPS: colours of the canvas and the description of the project.
 
 #include <microcad/io/native/NativeSerializer.hpp>
 #include <microcad/ui/CanvasColors.hpp>

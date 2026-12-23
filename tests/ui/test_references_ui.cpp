@@ -1,4 +1,4 @@
-// References in files and in the window: DOŁĄCZODNOŚNIK, ODNOŚNIKI.
+// References in files and in the window: XATTACH, EXTERNALREFERENCES.
 
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/References.hpp>

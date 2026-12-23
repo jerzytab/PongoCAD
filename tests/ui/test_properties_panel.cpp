@@ -1,4 +1,4 @@
-// Stage 6: the WŁAŚCIWOŚCI palette and SZYBKIWYBÓR.
+// Stage 6: the PROPERTIES palette and QSELECT.
 
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/model/Document.hpp>

@@ -1,38 +1,37 @@
-# ADR 0026: Zespolone wymiary i kreskowania
+# ADR 0026: Associative dimensions and hatches
 
 ## Status
-Przyjęta.
+Accepted.
 
-## Kontekst
-Wymiar i kreskowanie trzymały tylko kopie punktów. Po zmianie obiektu zostawały na
-starym miejscu i trzeba było rysować je od nowa.
+## Context
+A dimension and a hatch kept only copies of points. After a change of the object they stayed in
+the old place and had to be drawn again.
 
-## Decyzja
-1. **`Entity::links`** mówi, za czym idzie obiekt. Wymiar ma do trzech kotwic: obiekt
-   i miejsce na nim (koniec, środek, wierzchołek, kwadrant, przecięcie dwóch obiektów,
-   punkt w bloku, ramię kąta). Kreskowanie ma listę obiektów, które je ograniczają.
-2. **Kotwice znajduje geometria** (`linksOf()`), nie narzędzie: szuka obiektów pod punktami
-   wymiaru i wzdłuż konturu. Tak samo wiążą się kopie między sobą (KOPIUJ, SZYK,
-   schowek) i obiekty wczytane z DXF.
-3. **Zmiany śledzi `UndoStack`.** Dokument notuje dotknięte obiekty, `followers()` liczy
-   nowy stan wymiarów i kreskowań, a poprawka trafia do tego samego kroku cofania.
-   Żadne polecenie nie musi o tym wiedzieć.
-4. **Przecięty lub zaokrąglony obiekt zachowuje identyfikator** (`NewEntitySpec::keeps`).
-   Odcięty koniec i części rozbitego obiektu są odnajdywane po położeniu.
-5. **Kreskowanie wybiera obszar po wspólnym konturze** z poprzednim, więc przy przesuwaniu
-   ściany zostaje po swojej stronie. Gdy obszar się otworzy, wiązanie znika,
-   a kreskowanie zostaje.
-6. **Zerwanie wiązania**: przesunięcie samego wymiaru lub kreskowania albo właściwość
-   „Zespolony” = Nie. „Tak” wiąże ponownie z tym, na czym obiekt leży.
-7. **Format `.mcad` ma wersję 14** (`links`). W DXF jest tylko znacznik w danych
-   aplikacji MICROCAD, a wiązania odtwarza geometria.
+## Decision
+1. **`Entity::links`** says what an object follows. A dimension has up to three anchors: an object
+   and a place on it (end, middle, vertex, quadrant, intersection of two objects, a point in a
+   block, a side of an angle). A hatch has a list of the objects that bound it.
+2. **Anchors are found by geometry** (`linksOf()`), not by the tool: it looks for objects under the
+   points of the dimension and along the boundary. Copies are linked among themselves the same way
+   (COPY, ARRAY, clipboard), and so are objects read from DXF.
+3. **`UndoStack` tracks the changes.** The document notes the objects touched, `followers()` computes
+   the new state of dimensions and hatches, and the correction goes to the same undo step. No
+   command has to know about it.
+4. **A trimmed or filleted object keeps its identifier** (`NewEntitySpec::keeps`). A cut-off end and
+   the parts of an exploded object are found by position.
+5. **A hatch chooses its area by the boundary shared** with the previous one, so when a wall is moved
+   it stays on its side. When the area opens, the link disappears and the hatch stays.
+6. **Breaking the link**: moving the dimension or hatch alone, or the property "Associative" = No.
+   "Yes" links again with what the object lies on.
+7. **The `.mcad` format has version 14** (`links`). DXF has only a mark in the data of the MICROCAD
+   application, and the links are restored by geometry.
 
-## Konsekwencje
-- Obiekty z plików `.mcad` w wersji 13 i starszych są niezespolone, dopóki użytkownik nie włączy
-  właściwości.
-- Punkt wymiaru leżący gdzieś na linii, poza miejscami z punktu 1, nie jest wiązany.
-- AutoCAD nie widzi naszych wiązań. Z jego plików wiążemy kreskowania zespolone (grupa 71),
-  a wymiarów (DIMASSOC) nie.
-- Podgląd w trakcie przeciągania liczy wynik na małej kopii rysunku (`followersOf()`), dla najwyżej
-  200 wymiarów i kreskowań. Reszta poprawia się po zatwierdzeniu.
-- Linie odniesienia i zmiana definicji bloku nie są objęte.
+## Consequences
+- Objects from `.mcad` files of version 13 and older are not associative until the user turns the
+  property on.
+- A point of a dimension that lies somewhere on a line, outside the places of point 1, is not linked.
+- AutoCAD does not see our links. From its files we link associative hatches (group 71) but not
+  dimensions (DIMASSOC).
+- The preview while dragging computes the result on a small copy of the drawing (`followersOf()`), for
+  at most 200 dimensions and hatches. The rest is corrected after the change is confirmed.
+- Leaders and changes of block definitions are not covered.
