@@ -22,6 +22,7 @@ The computational core and the document model (`src/core/*`) do not depend on Qt
 - `io_dxf` — an isolated adapter over the `libdxfrw` library (`IDxfReader`, `IDxfWriter`)
 - `tools` — interactive drawing and editing tools as state machines
 - `automation` — Python scripts
+- `assistant` — the AI chat: providers, keys and history
 - `ui` — the `Canvas` widget, dockable panels, toolbars, the command line and the main window (`QMainWindow`)
 - `app` — the entry point of the application (`main.cpp`)
 

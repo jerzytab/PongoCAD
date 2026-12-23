@@ -3,6 +3,7 @@
 #include "ColorCombo.hpp"
 #include "OsnapModes.hpp"
 #include "ShortcutsPage.hpp"
+#include "ChatPage.hpp"
 #include "Translated.hpp"
 
 #include <microcad/automation/PythonFinder.hpp>
@@ -95,7 +96,7 @@ QFormLayout* addForm(QVBoxLayout* layout) {
 
 } // namespace
 
-SettingsPage::SettingsPage(QWidget* parent) : QWidget{parent} {
+SettingsPage::SettingsPage(const ChatServices& chat, QWidget* parent) : QWidget{parent} {
     setObjectName(QStringLiteral("settingsPage"));
     auto* row = new QHBoxLayout{this};
     row->setContentsMargins(0, 0, 0, 0);
@@ -135,6 +136,7 @@ SettingsPage::SettingsPage(QWidget* parent) : QWidget{parent} {
     addPrecisionPage();
     addFilesPage();
     addScriptsPage();
+    addChatPage(chat);
     addShortcutsPage();
     addLanguagePage();
     connect(list_, &QListWidget::currentRowChanged, pages_, &QStackedWidget::setCurrentIndex);
@@ -404,6 +406,24 @@ void SettingsPage::addScriptsPage() {
     });
     page->addStretch(1);
 }
+
+void SettingsPage::addChatPage(const ChatServices& chat) {
+    chatPage_ = list_->count();
+    auto* page = addPage(tl("AI Chat"), tl("Questions to a language model in a panel beside the drawing."));
+    auto* settings = new ChatPage{chat};
+    page->addWidget(settings);
+    page->addStretch(1);
+    connect(settings, &ChatPage::edited, this, [this](bool on, const assistant::ChatChoice& choice) {
+        program_.chat = on;
+        program_.chatChoice = choice;
+        edited();
+    });
+    connect(settings, &ChatPage::keyChanged, this, &SettingsPage::chatKeyChanged);
+    connect(settings, &ChatPage::forgetChatsRequested, this, &SettingsPage::forgetChatsRequested);
+    refreshers_.emplace_back([this, settings] { settings->setValue(program_); });
+}
+
+void SettingsPage::showChat() { list_->setCurrentRow(chatPage_); }
 
 void SettingsPage::addShortcutsPage() {
     auto* page = addPage(tl("Keyboard Shortcuts"), tl("Choose an action, then press the keys that should start it."));

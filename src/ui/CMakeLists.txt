@@ -7,6 +7,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/DocumentFile.hpp
     include/microcad/ui/LayerCombo.hpp
     include/microcad/ui/CalculatorPanel.hpp
+    include/microcad/ui/ChatPanel.hpp
     include/microcad/ui/LibraryPanel.hpp
     include/microcad/ui/MakePackageDialog.hpp
     include/microcad/ui/MarketClient.hpp
@@ -57,6 +58,15 @@ add_library(microcad_ui STATIC
     src/LayerCombo.cpp
     src/LayerIcons.cpp
     src/CalculatorPanel.cpp
+    src/ChatInput.hpp
+    src/ChatInput.cpp
+    src/ChatMessageView.hpp
+    src/ChatMessageView.cpp
+    src/ChatPage.hpp
+    src/ChatPage.cpp
+    src/ChatPanel.cpp
+    src/DockPlace.hpp
+    src/DockPlace.cpp
     src/LibraryPanel.cpp
     src/MakePackageDialog.cpp
     src/MarketClient.cpp
@@ -114,6 +124,7 @@ add_library(microcad_ui STATIC
     src/MainWindowBlocks.cpp
     src/MainWindowBlockLooks.cpp
     src/MainWindowCalculator.cpp
+    src/MainWindowChat.cpp
     src/MainWindowReferences.cpp
     src/ReferencesDialog.cpp
     include/microcad/ui/ImageStore.hpp
@@ -173,6 +184,7 @@ target_link_libraries(microcad_ui
         MicroCAD::io_dxf
         MicroCAD::io_package
         MicroCAD::io_patterns
+        MicroCAD::assistant
         MicroCAD::automation
         Qt6::Core
         Qt6::Gui

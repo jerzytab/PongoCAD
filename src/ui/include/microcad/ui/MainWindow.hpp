@@ -55,6 +55,8 @@ namespace microcad::ui {
 class LayerCombo;
 class CommandLineDock;
 class CalculatorPanel;
+class ChatPanel;
+struct ChatServices;
 class LibraryPanel;
 class PropertiesPanel;
 class SettingsPage;
@@ -65,7 +67,7 @@ class MainWindow final : public QMainWindow {
 
 public:
     explicit MainWindow(QWidget* parent = nullptr);
-    ~MainWindow() override = default;
+    ~MainWindow() override;
 
     [[nodiscard]] QMenu* createPopupMenu() override;
 
@@ -344,10 +346,14 @@ private:
     void saveCalculatorPlace() const;
     /// Not hidden, but nobody sees it.
     [[nodiscard]] bool isBehindTab(QDockWidget* panel) const;
-    /// QUICKCALC typed or pressed while another command runs must not end it.
+    /// QUICKCALC or AICHAT typed or pressed while another command runs must not end it.
     bool runBesideTool(const QString& name);
     /// `what`: CalculatorPanel::FromDrawing.
     void getForCalculator(int what);
+
+    // AI chat (MainWindowChat.cpp)
+    void setupChat();
+    void toggleChat();
 
     // Packages (MainWindowLibrary.cpp)
     void setupLibrary();
@@ -507,6 +513,10 @@ private:
     CalculatorPanel* calculatorPanel_{nullptr};
     bool calculatorWasShown_{false}; ///< later its place is the user's
     bool calculatorShown_{false}; ///< while the start page hides the panel
+    std::unique_ptr<ChatServices> chatServices_{};
+    ChatPanel* chatPanel_{nullptr};
+    bool chatWasShown_{false};
+    bool chatShown_{false}; ///< while the start page hides the panel
     bool libraryLoaded_{false}; ///< read when first needed
     bool libraryWasShown_{false}; ///< later its width is the user's
     bool libraryShown_{false};  ///< while the start page hides the panel

@@ -179,6 +179,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"OSNAP", CadIconId::StatusOSnap},
         {"ORTHO", CadIconId::StatusOrtho},
         {"QUICKCALC", CadIconId::Calculator},
+        {"AICHAT", CadIconId::Chat},
         {"OPTIONS", CadIconId::OptionsCheck},
     };
     for (const auto& entry : kIcons) {

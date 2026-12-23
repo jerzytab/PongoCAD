@@ -116,6 +116,10 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::DrawInsertBlock: return "draw-insert-block";
         case CadIconId::DrawMakeBlock: return "draw-make-block";
         case CadIconId::Library: return "library";
+        case CadIconId::Chat: return "chat";
+        case CadIconId::ChatNew: return "chat-new";
+        case CadIconId::ChatSend: return "chat-send";
+        case CadIconId::ChatStop: return "chat-stop";
         case CadIconId::Marketplace: return "marketplace";
         case CadIconId::Package: return "package";
         case CadIconId::PackageAll: return "package-all";

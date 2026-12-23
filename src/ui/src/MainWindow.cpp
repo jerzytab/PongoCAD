@@ -18,6 +18,7 @@
 #include <microcad/ui/LinetypeDialog.hpp>
 #include <microcad/ui/UnitsDialog.hpp>
 #include <microcad/ui/CalculatorPanel.hpp>
+#include <microcad/ui/ChatPanel.hpp>
 #include <microcad/ui/LibraryPanel.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
 #include <microcad/ui/QuickSelectDialog.hpp>
@@ -155,6 +156,8 @@ QString darkPopupMenuStyleSheet() {
 }
 
 
+MainWindow::~MainWindow() = default;
+
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow{parent} {
 
@@ -188,6 +191,7 @@ MainWindow::MainWindow(QWidget* parent)
     setupPropertiesPanel();
     setupLibrary();
     setupCalculator();
+    setupChat();
     setupMenuBar();
     setupStatusBar();
 
@@ -798,7 +802,8 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
                 focused = canvasWidget_;
             }
             // Do not hijack keys if the user is in a field, e.g. of the properties
-            if (qobject_cast<QLineEdit*>(focused) == nullptr && watched != canvasWidget_) {
+            const bool inChat = focused != nullptr && chatPanel_ != nullptr && chatPanel_->isAncestorOf(focused);
+            if (!inChat && qobject_cast<QLineEdit*>(focused) == nullptr && watched != canvasWidget_) {
                 if (canvasWidget_->handleDynamicKeyPress(keyEvent)) {
                     return true;
                 }
@@ -911,6 +916,14 @@ void MainWindow::showDrawingControls(bool shown) {
         } else if (!shown && !calculatorPanel_->isHidden()) {
             calculatorShown_ = true;
             calculatorPanel_->hide();
+        }
+    }
+    if (chatPanel_ != nullptr) {
+        if (shown && std::exchange(chatShown_, false)) {
+            chatPanel_->show();
+        } else if (!shown && !chatPanel_->isHidden()) {
+            chatShown_ = true;
+            chatPanel_->hide();
         }
     }
     if (libraryPanel_ == nullptr) {
@@ -1407,6 +1420,7 @@ void MainWindow::registerCommandHandlers() {
     on("PROPERTIES", [this] { togglePropertiesPanel(); });
     on("LIBRARY", [this] { toggleLibrary(); });
     on("QUICKCALC", [this] { toggleCalculator(); });
+    on("AICHAT", [this] { toggleChat(); });
     on("PACKAGE", [this] { makePackage(); });
     on("MARKETPLACE", [this] { openMarketplace(); });
     on("UNITS", [this] { openUnitsDialog(); });

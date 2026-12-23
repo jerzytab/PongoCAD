@@ -17,6 +17,7 @@ class QVBoxLayout;
 namespace microcad::ui {
 
 class ColorCombo;
+struct ChatServices;
 class ShortcutsPage;
 
 /// A line of the list of shortcuts.
@@ -31,16 +32,20 @@ class SettingsPage final : public QWidget {
     Q_OBJECT
 
 public:
-    explicit SettingsPage(QWidget* parent = nullptr);
+    explicit SettingsPage(const ChatServices& chat, QWidget* parent = nullptr);
 
     /// Shows what holds now, e.g. after a change on the status bar.
     void setValues(const CanvasPreferences& preferences, const ProgramSettings& program);
 
     void setKeyActions(std::vector<KeyActionRow> rows);
+    /// Turns to the page of the AI chat.
+    void showChat();
 
 signals:
     void preferencesEdited(const microcad::ui::CanvasPreferences& preferences);
     void programEdited(const microcad::ui::ProgramSettings& program);
+    void chatKeyChanged();
+    void forgetChatsRequested();
 
 private:
     /// A page of the list on the left.
@@ -51,6 +56,7 @@ private:
     void addPrecisionPage();
     void addFilesPage();
     void addScriptsPage();
+    void addChatPage(const ChatServices& chat);
     void addShortcutsPage();
 
     template <typename Member>
@@ -68,6 +74,7 @@ private:
     bool filling_{false}; ///< the controls change, not the user
     std::vector<std::function<void()>> refreshers_{};
     ShortcutsPage* shortcuts_{nullptr};
+    int chatPage_{0}; ///< its place on the list
     QListWidget* list_{nullptr};
     QStackedWidget* pages_{nullptr};
 };

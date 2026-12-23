@@ -109,6 +109,7 @@ if(TARGET MicroCAD::ui)
         ui/main.cpp
         ui/test_annotations_ui.cpp
         ui/test_calculator_ui.cpp
+        ui/test_chat_ui.cpp
         ui/test_canvas_render.cpp
         ui/test_dimension_style.cpp
         ui/test_text_style.cpp
@@ -230,6 +231,28 @@ if(TARGET MicroCAD::io_native)
         add_dependencies(microcad_automation_tests microcad_app)
     endif()
     catch_discover_tests(microcad_automation_tests DISCOVERY_MODE PRE_TEST)
+
+    add_executable(microcad_assistant_tests
+        assistant/main.cpp
+        assistant/test_claude.cpp
+        assistant/test_history.cpp
+    )
+    target_link_libraries(microcad_assistant_tests
+        PRIVATE
+            MicroCAD::assistant
+            MicroCAD::core_text
+            Qt6::Network
+            Catch2::Catch2
+            microcad_warnings
+            microcad_sanitizers
+    )
+    set_target_properties(microcad_assistant_tests PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+    )
+    if(TARGET microcad_app)
+        add_dependencies(microcad_assistant_tests microcad_app)
+    endif()
+    catch_discover_tests(microcad_assistant_tests DISCOVERY_MODE PRE_TEST)
 
     add_executable(microcad_io_tests
         io/test_annotations.cpp

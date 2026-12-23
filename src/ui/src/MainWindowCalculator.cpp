@@ -109,11 +109,16 @@ bool MainWindow::runBesideTool(const QString& name) {
     const auto typed = name.trimmed().toUpper();
     const auto plain = (typed.startsWith(QLatin1Char{'\''}) ? typed.sliced(1) : typed).toStdString(); // 'QC, as in AutoCAD
     const auto* command = tools::findTypedCommand(commands, plain);
-    if (plain != "QUICKCALC" && (command == nullptr || command->name != "QUICKCALC")) {
-        return false;
+    const auto is = [&](std::string_view wanted) { return plain == wanted || (command != nullptr && command->name == wanted); };
+    if (is("QUICKCALC")) {
+        toggleCalculator();
+        return true;
     }
-    toggleCalculator();
-    return true;
+    if (is("AICHAT")) {
+        toggleChat();
+        return true;
+    }
+    return false;
 }
 
 void MainWindow::getForCalculator(int what) {

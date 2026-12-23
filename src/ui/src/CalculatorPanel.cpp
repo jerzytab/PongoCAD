@@ -1,5 +1,6 @@
 #include <microcad/ui/CalculatorPanel.hpp>
 
+#include "DockPlace.hpp"
 #include "Translated.hpp"
 
 #include <microcad/ui/CadIcons.hpp>
@@ -11,7 +12,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
-#include <QMainWindow>
 #include <QMenu>
 #include <QScrollArea>
 #include <QSignalBlocker>
@@ -159,30 +159,7 @@ QToolButton* CalculatorPanel::createPlaceButton(QWidget* parent) {
     return button;
 }
 
-void CalculatorPanel::dockAt(Qt::DockWidgetArea area) {
-    auto* window = qobject_cast<QMainWindow*>(parentWidget());
-    if (window == nullptr) {
-        return;
-    }
-    const bool wasHidden = isHidden();
-    QDockWidget* beside = nullptr;
-    for (auto* other : window->findChildren<QDockWidget*>(Qt::FindDirectChildrenOnly)) {
-        // A hidden one may be shown later; one that is shown goes first.
-        if (other != this && !other->isFloating() && window->dockWidgetArea(other) == area && (beside == nullptr || !other->isHidden())) {
-            beside = other;
-        }
-    }
-    setFloating(false);
-    if (beside != nullptr) {
-        window->tabifyDockWidget(beside, this); // half of the height each would be too little
-    } else {
-        window->addDockWidget(area, this);
-    }
-    if (!wasHidden) {
-        show();
-        raise();
-    }
-}
+void CalculatorPanel::dockAt(Qt::DockWidgetArea area) { dockAsTab(*this, area); }
 
 void CalculatorPanel::undock() {
     if (isFloating()) {

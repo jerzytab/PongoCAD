@@ -1,0 +1,610 @@
+#include <microcad/ui/ChatPanel.hpp>
+
+#include "ChatInput.hpp"
+#include "ChatMessageView.hpp"
+#include "DockPlace.hpp"
+#include "Translated.hpp"
+
+#include <microcad/ui/CadIcons.hpp>
+
+#include <QActionGroup>
+#include <QEvent>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QMenu>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QStackedWidget>
+#include <QTimer>
+#include <QToolButton>
+#include <QTreeWidget>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <utility>
+
+namespace microcad::ui {
+
+namespace {
+
+constexpr int kFewChats = 6;
+constexpr int kDrawEveryMs = 50;
+constexpr int kIdRole = Qt::UserRole;
+const QString kArrow = QStringLiteral(" \u25be"); ///< of a button with a list
+
+/// How long ago, as short as possible.
+QString ageOf(const QDateTime& when) {
+    const auto minutes = when.secsTo(QDateTime::currentDateTimeUtc()) / 60;
+    if (minutes < 1) {
+        return tl("now");
+    }
+    if (minutes < 60) {
+        return tl("%1 min").arg(minutes);
+    }
+    if (minutes < 24 * 60) {
+        return tl("%1 h").arg(minutes / 60);
+    }
+    const auto days = minutes / (24 * 60);
+    if (days == 1) {
+        return tl("1 day");
+    }
+    return days < 7 ? tl("%1 days").arg(days) : programLocale().toString(when.toLocalTime().date(), QLocale::ShortFormat);
+}
+
+QToolButton* flatButton(const char* name, QWidget* parent) {
+    auto* button = new QToolButton{parent};
+    button->setObjectName(QString::fromLatin1(name));
+    button->setAutoRaise(true);
+    button->setFocusPolicy(Qt::NoFocus);
+    return button;
+}
+
+QLabel* wrapped(const char* name, QWidget* parent) {
+    auto* label = new QLabel{parent};
+    label->setObjectName(QString::fromLatin1(name));
+    label->setTextFormat(Qt::PlainText);
+    label->setWordWrap(true);
+    return label;
+}
+
+} // namespace
+
+ChatPanel::ChatPanel(ChatServices services, std::function<QString()> instructions, QWidget* parent)
+    : QDockWidget{tl("AI Chat"), parent}, services_{std::move(services)}, instructions_{std::move(instructions)},
+      chat_{assistant::Conversation::begin({})}, choice_{services_.provider->valid({})} {
+    setObjectName(QStringLiteral("ChatPanel"));
+    setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+    drawTimer_ = new QTimer{this};
+    drawTimer_->setSingleShot(true);
+    drawTimer_->setInterval(kDrawEveryMs);
+    connect(drawTimer_, &QTimer::timeout, this, &ChatPanel::showArrived);
+    waitTimer_ = new QTimer{this};
+    waitTimer_->setInterval(1000);
+    connect(waitTimer_, &QTimer::timeout, this, [this] {
+        waiting_->setText(tl("Thinking... %1 s").arg(askedAt_.elapsed() / 1000));
+    });
+
+    auto* body = new QWidget{this};
+    auto* layout = new QVBoxLayout{body};
+    layout->setContentsMargins(8, 6, 8, 8);
+    layout->setSpacing(8);
+    layout->addWidget(createHeader());
+    pages_ = new QStackedWidget{body};
+    pages_->addWidget(setupPage_ = createSetupPage());
+    pages_->addWidget(recentPage_ = createRecentPage());
+    pages_->addWidget(createChatPage());
+    layout->addWidget(pages_, 1);
+    layout->addWidget(createInputBox());
+    setWidget(body);
+    setMinimumWidth(300);
+    fillModelMenus();
+
+    const auto* provider = services_.provider.get();
+    connect(provider, &assistant::ChatProvider::textAdded, this, [this](const QString& text) {
+        arrived_ += text;
+        if (!drawTimer_->isActive()) {
+            drawTimer_->start();
+        }
+    });
+    connect(provider, &assistant::ChatProvider::answered, this, [this](const auto& answer) { finishAnswer(answer, {}); });
+    connect(provider, &assistant::ChatProvider::failed, this, [this](const QString& problem, const auto& soFar) {
+        finishAnswer(soFar, problem);
+    });
+    showState();
+}
+
+ChatPanel::~ChatPanel() { services_.provider->stop(); } // what has come is saved
+
+QWidget* ChatPanel::createHeader() {
+    auto* header = new QWidget{this};
+    auto* row = new QHBoxLayout{header};
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(2);
+    history_ = flatButton("chatHistory", header);
+    history_->setText(tl("Chat History"));
+    history_->setCheckable(true);
+    history_->setToolTip(tl("Earlier chats"));
+    connect(history_, &QToolButton::clicked, this, [this](bool shown) {
+        recentShown_ = shown;
+        allShown_ = shown;
+        showState();
+    });
+    new_ = flatButton("chatNew", header);
+    new_->setText(tl("New Chat"));
+    new_->setIcon(CadIcons::icon(CadIconId::ChatNew, 16));
+    new_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    connect(new_, &QToolButton::clicked, this, &ChatPanel::newChat);
+    row->addWidget(history_);
+    row->addStretch();
+    row->addWidget(new_);
+    row->addWidget(createPlaceButton(header));
+    return header;
+}
+
+QToolButton* ChatPanel::createPlaceButton(QWidget* parent) {
+    auto* button = flatButton("chatMore", parent);
+    button->setIcon(CadIcons::icon(CadIconId::ToolPalettes, 20));
+    button->setToolTip(tl("Where the chat is, and its settings. You can also drag its title bar to a side of the window."));
+    button->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu{button};
+    connect(menu->addAction(tl("Dock on the Left")), &QAction::triggered, this, [this] { dockAsTab(*this, Qt::LeftDockWidgetArea); });
+    connect(menu->addAction(tl("Dock on the Right")), &QAction::triggered, this, [this] { dockAsTab(*this, Qt::RightDockWidgetArea); });
+    connect(menu->addAction(tl("Undock")), &QAction::triggered, this, [this] { setFloating(true); });
+    menu->addSeparator();
+    connect(menu->addAction(tl("AI Chat Settings...")), &QAction::triggered, this, &ChatPanel::settingsRequested);
+    button->setMenu(menu);
+    return button;
+}
+
+QWidget* ChatPanel::createSetupPage() {
+    auto* page = new QWidget{this};
+    auto* layout = new QVBoxLayout{page};
+    layout->setSpacing(12);
+    layout->addStretch(1);
+    auto* icon = new QLabel{page};
+    icon->setPixmap(CadIcons::icon(CadIconId::Chat, 48).pixmap(48, 48));
+    icon->setAlignment(Qt::AlignCenter);
+    layout->addWidget(icon);
+    setupText_ = wrapped("chatSetup", page);
+    setupText_->setAlignment(Qt::AlignCenter);
+    layout->addWidget(setupText_);
+    auto* settings = new QPushButton{tl("Open AI Chat Settings"), page};
+    settings->setObjectName(QStringLiteral("chatSettings"));
+    connect(settings, &QPushButton::clicked, this, &ChatPanel::settingsRequested);
+    layout->addWidget(settings, 0, Qt::AlignCenter);
+    layout->addStretch(2);
+    return page;
+}
+
+QWidget* ChatPanel::createRecentPage() {
+    auto* page = new QWidget{this};
+    auto* layout = new QVBoxLayout{page};
+    layout->setContentsMargins(0, 0, 0, 0);
+    auto* row = new QHBoxLayout;
+    recentTitle_ = new QLabel{page};
+    recentTitle_->setStyleSheet(QStringLiteral("color: #868a91;"));
+    showAll_ = new QPushButton{page};
+    showAll_->setObjectName(QStringLiteral("chatShowAll"));
+    showAll_->setFlat(true);
+    showAll_->setFocusPolicy(Qt::NoFocus);
+    showAll_->setCursor(Qt::PointingHandCursor);
+    showAll_->setStyleSheet(QStringLiteral("QPushButton { color: #6b9bfa; border: none; background: transparent; padding: 0; min-width: 0; }"));
+    connect(showAll_, &QPushButton::clicked, this, [this] {
+        allShown_ = !allShown_;
+        fillRecent();
+    });
+    row->addWidget(recentTitle_);
+    row->addStretch();
+    row->addWidget(showAll_);
+    layout->addLayout(row);
+
+    recent_ = new QTreeWidget{page};
+    recent_->setObjectName(QStringLiteral("chatRecent"));
+    recent_->setColumnCount(2);
+    recent_->setHeaderHidden(true);
+    recent_->setRootIsDecorated(false);
+    recent_->setUniformRowHeights(true);
+    recent_->setFrameShape(QFrame::NoFrame);
+    recent_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    recent_->setStyleSheet(QStringLiteral(
+        "QTreeWidget { background: transparent; border: none; outline: none; }"
+        "QTreeWidget::item { padding: 5px 2px; }"
+        "QTreeWidget::item:hover { background-color: #393b40; }"
+        "QTreeWidget::item:selected { background-color: #2e436e; }"
+    ));
+    recent_->header()->setStretchLastSection(false);
+    recent_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+    recent_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    recent_->setContextMenuPolicy(Qt::ActionsContextMenu);
+    auto* remove = new QAction{tl("Delete Chat"), recent_};
+    remove->setObjectName(QStringLiteral("chatDelete"));
+    remove->setShortcut(QKeySequence::Delete);
+    remove->setShortcutContext(Qt::WidgetShortcut);
+    connect(remove, &QAction::triggered, this, &ChatPanel::removeChosenChat);
+    recent_->addAction(remove);
+    connect(recent_, &QTreeWidget::itemClicked, this, [this](const QTreeWidgetItem* item) { openChat(item->data(0, kIdRole).toString()); });
+    layout->addWidget(recent_, 1);
+    return page;
+}
+
+QWidget* ChatPanel::createChatPage() {
+    auto* content = new QWidget{this};
+    views_ = new QVBoxLayout{content};
+    views_->setContentsMargins(0, 0, 6, 0);
+    views_->setSpacing(12);
+    waiting_ = wrapped("chatWaiting", content);
+    waiting_->setStyleSheet(QStringLiteral("color: #868a91;"));
+    waiting_->hide();
+    views_->addWidget(waiting_);
+
+    problem_ = new QFrame{content};
+    problem_->setObjectName(QStringLiteral("chatProblem"));
+    problem_->setStyleSheet(QStringLiteral("#chatProblem { background-color: #45322b; border-radius: 8px; }"));
+    auto* layout = new QVBoxLayout{problem_};
+    problemText_ = wrapped("chatProblemText", problem_);
+    problemText_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(problemText_);
+    auto* again = new QPushButton{tl("Try Again"), problem_};
+    again->setObjectName(QStringLiteral("chatAgain"));
+    again->setFocusPolicy(Qt::NoFocus);
+    connect(again, &QPushButton::clicked, this, &ChatPanel::askAgain);
+    layout->addWidget(again, 0, Qt::AlignLeft);
+    problem_->hide();
+    views_->addWidget(problem_);
+    views_->addStretch(1);
+
+    chatPage_ = new QScrollArea{this};
+    chatPage_->setObjectName(QStringLiteral("chatMessages"));
+    chatPage_->setFrameShape(QFrame::NoFrame);
+    chatPage_->setWidgetResizable(true);
+    chatPage_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    chatPage_->setFocusPolicy(Qt::NoFocus);
+    chatPage_->setWidget(content);
+    auto* bar = chatPage_->verticalScrollBar();
+    connect(bar, &QScrollBar::rangeChanged, this, &ChatPanel::followEnd);
+    connect(bar, &QScrollBar::actionTriggered, this, [this, bar] { followsEnd_ = bar->sliderPosition() >= bar->maximum() - 4; });
+    return chatPage_;
+}
+
+QWidget* ChatPanel::createInputBox() {
+    inputBox_ = new QFrame{this};
+    inputBox_->setObjectName(QStringLiteral("chatBox"));
+    auto* layout = new QVBoxLayout{inputBox_};
+    layout->setContentsMargins(6, 6, 6, 4);
+    layout->setSpacing(2);
+    input_ = new ChatInput{inputBox_};
+    input_->setObjectName(QStringLiteral("chatInput"));
+    input_->setPlaceholderText(tl("Ask a question. Enter sends it, Shift+Enter begins a new line."));
+    input_->setStyleSheet(QStringLiteral("QPlainTextEdit { background: transparent; border: none; padding: 0; }"));
+    input_->installEventFilter(this);
+    connect(input_, &ChatInput::sent, this, &ChatPanel::send);
+    connect(input_, &ChatInput::textChanged, this, [this] {
+        send_->setEnabled(services_.provider->isAnswering() || !input_->toPlainText().trimmed().isEmpty());
+    });
+    connect(input_, &ChatInput::escaped, this, [this] {
+        if (services_.provider->isAnswering()) {
+            services_.provider->stop();
+        } else {
+            emit leftWithEscape();
+        }
+    });
+    layout->addWidget(input_);
+
+    auto* row = new QHBoxLayout;
+    row->setSpacing(2);
+    model_ = flatButton("chatModel", inputBox_);
+    model_->setPopupMode(QToolButton::InstantPopup);
+    model_->setToolTip(tl("The model that answers"));
+    effort_ = flatButton("chatEffort", inputBox_);
+    effort_->setPopupMode(QToolButton::InstantPopup);
+    effort_->setToolTip(tl("How much the model thinks before it answers. More takes longer and costs more."));
+    for (auto* button : {model_, effort_}) {
+        button->setStyleSheet(QStringLiteral("QToolButton::menu-indicator { image: none; }"));
+    }
+    send_ = flatButton("chatSend", inputBox_);
+    send_->setIconSize({20, 20});
+    connect(send_, &QToolButton::clicked, this, [this] {
+        if (services_.provider->isAnswering()) {
+            services_.provider->stop();
+        } else {
+            send();
+        }
+    });
+    row->addWidget(model_);
+    row->addWidget(effort_);
+    row->addStretch();
+    row->addWidget(send_);
+    layout->addLayout(row);
+    return inputBox_;
+}
+
+void ChatPanel::fillModelMenus() {
+    const auto fill = [this](QToolButton* button, const auto& entries, auto textOf, auto choiceOf) {
+        auto* menu = new QMenu{button};
+        auto* group = new QActionGroup{menu};
+        for (const auto& entry : entries) {
+            auto* action = group->addAction(menu->addAction(textOf(entry)));
+            action->setCheckable(true);
+            action->setData(entry.id);
+            connect(action, &QAction::triggered, this, [this, choice = choiceOf, id = entry.id] { choose(choice(choice_, id)); });
+        }
+        button->setMenu(menu);
+    };
+    fill(
+        model_, services_.provider->models(),
+        [](const assistant::ChatModel& model) { return QStringLiteral("%1 \u2013 %2").arg(model.name, tl(model.about)); },
+        [](assistant::ChatChoice choice, const QString& id) { choice.model = id; return choice; }
+    );
+    fill(
+        effort_, services_.provider->efforts(), [](const assistant::ChatEffort& effort) { return tl(effort.title); },
+        [](assistant::ChatChoice choice, const QString& id) { choice.effort = id; return choice; }
+    );
+    setChoice(choice_);
+}
+
+void ChatPanel::choose(const assistant::ChatChoice& choice) {
+    setChoice(choice);
+    emit choiceMade(choice_);
+}
+
+void ChatPanel::setChoice(const assistant::ChatChoice& choice) {
+    choice_ = services_.provider->valid(choice);
+    model_->setText(nameOfModel(choice_.model) + kArrow);
+    for (auto* action : model_->menu()->actions()) {
+        action->setChecked(action->data().toString() == choice_.model);
+    }
+    for (auto* action : effort_->menu()->actions()) {
+        const bool chosen = action->data().toString() == choice_.effort;
+        action->setChecked(chosen);
+        if (chosen) {
+            effort_->setText(action->text() + kArrow);
+        }
+    }
+}
+
+QString ChatPanel::nameOfModel(const QString& id) const {
+    for (const auto& model : services_.provider->models()) {
+        if (model.id == id) {
+            return model.name;
+        }
+    }
+    return id;
+}
+
+bool ChatPanel::isReady() const { return on_ && !services_.keys->read(services_.provider->id()).isEmpty(); }
+
+void ChatPanel::setOn(bool on) {
+    if (std::exchange(on_, on) == on) {
+        return;
+    }
+    if (!on) {
+        services_.provider->stop();
+    }
+    refresh();
+}
+
+void ChatPanel::refresh() {
+    if (isVisible()) {
+        showState();
+    }
+}
+
+void ChatPanel::showEvent(QShowEvent* event) {
+    QDockWidget::showEvent(event);
+    showState();
+}
+
+void ChatPanel::showState() {
+    const bool ready = isReady();
+    const bool answering = services_.provider->isAnswering();
+    if (!ready) {
+        setupText_->setText(on_ ? tl("Enter your Claude API key in the settings to begin.")
+                                : tl("Ask a language model about MicroCAD, calculations and standards. AI Chat is off, and nothing is sent anywhere until you turn it on."));
+        pages_->setCurrentWidget(setupPage_);
+    } else if (recentShown_) {
+        fillRecent();
+        pages_->setCurrentWidget(recentPage_);
+    } else {
+        pages_->setCurrentWidget(chatPage_);
+    }
+    history_->setEnabled(ready);
+    history_->setChecked(recentShown_ && allShown_);
+    new_->setEnabled(ready);
+    inputBox_->setVisible(ready);
+    send_->setIcon(CadIcons::icon(answering ? CadIconId::ChatStop : CadIconId::ChatSend, 20));
+    send_->setToolTip(answering ? tl("Stop (Esc)") : tl("Send (Enter)"));
+    send_->setEnabled(answering || !input_->toPlainText().trimmed().isEmpty());
+    waiting_->setVisible(answering && arrived_.isEmpty());
+}
+
+void ChatPanel::fillRecent() {
+    const auto entries = services_.history.entries();
+    recent_->clear();
+    const auto shown = allShown_ ? entries.size() : std::min<std::size_t>(entries.size(), kFewChats);
+    for (std::size_t i = 0; i < shown; ++i) {
+        auto* item = new QTreeWidgetItem{recent_, {entries[i].title, ageOf(entries[i].changed)}};
+        item->setData(0, kIdRole, entries[i].id);
+        item->setToolTip(0, entries[i].title);
+        item->setForeground(1, QColor{0x86, 0x8a, 0x91});
+    }
+    recentTitle_->setText(entries.empty() ? tl("There are no chats yet.") : tl("Recent chats"));
+    showAll_->setVisible(entries.size() > kFewChats);
+    showAll_->setText(allShown_ ? tl("Show Fewer") : tl("Show All"));
+}
+
+void ChatPanel::removeChosenChat() {
+    const auto* item = recent_->currentItem();
+    if (item == nullptr) {
+        return;
+    }
+    const auto id = item->data(0, kIdRole).toString();
+    if (id == chat_.id) {
+        newChat(); // first, as an answer that is stopped is saved
+        allShown_ = true;
+    }
+    services_.history.remove(id);
+    showState();
+}
+
+void ChatPanel::forgetAllChats() {
+    newChat();
+    services_.history.removeAll();
+    refresh();
+}
+
+void ChatPanel::newChat() {
+    services_.provider->stop();
+    chat_ = assistant::Conversation::begin({});
+    recentShown_ = true;
+    allShown_ = false;
+    showMessages();
+    showState();
+    focusInput();
+}
+
+void ChatPanel::openChat(const QString& id) {
+    if (id != chat_.id) {
+        services_.provider->stop();
+        auto chat = services_.history.load(id);
+        if (!chat) {
+            showState(); // removed in the meantime, e.g. by another window
+            return;
+        }
+        chat_ = std::move(*chat);
+        showMessages();
+    }
+    recentShown_ = false;
+    showState();
+    focusInput();
+}
+
+void ChatPanel::showMessages() {
+    for (auto* view : chatPage_->widget()->findChildren<ChatMessageView*>(Qt::FindDirectChildrenOnly)) {
+        view->hide();
+        view->deleteLater();
+    }
+    coming_ = nullptr;
+    for (const auto& message : chat_.messages) {
+        addView(message);
+    }
+    followsEnd_ = true;
+    showProblem(chat_.endsWithQuestion() ? tl("This question has no answer.") : QString{});
+}
+
+ChatMessageView* ChatPanel::addView(const assistant::ChatMessage& message) {
+    auto* view = new ChatMessageView{message.author, chatPage_->widget()};
+    view->showMessage(message, nameOfModel(message.model));
+    views_->insertWidget(views_->indexOf(waiting_), view);
+    view->show();
+    return view;
+}
+
+void ChatPanel::showProblem(const QString& problem) {
+    problemText_->setText(problem);
+    problem_->setVisible(!problem.isEmpty());
+}
+
+void ChatPanel::send() {
+    const auto question = input_->toPlainText().trimmed();
+    if (question.isEmpty() || services_.provider->isAnswering() || !isReady()) {
+        return;
+    }
+    if (chat_.messages.empty()) {
+        chat_.instructions = instructions_();
+    }
+    chat_.add({.text = question});
+    addView(chat_.messages.back());
+    input_->clear();
+    ask();
+}
+
+void ChatPanel::askAgain() {
+    if (services_.provider->isAnswering() || !isReady() || chat_.messages.empty()) {
+        return;
+    }
+    if (auto& last = chat_.messages.back(); last.author == assistant::Author::Assistant) {
+        last.leftOut = true; // the half that came gives way to the new answer
+    }
+    ask();
+}
+
+void ChatPanel::ask() {
+    save();
+    showProblem({});
+    arrived_.clear();
+    coming_ = nullptr;
+    recentShown_ = false;
+    followsEnd_ = true;
+    askedAt_.start();
+    waiting_->setText(tl("Thinking..."));
+    waitTimer_->start();
+    services_.provider->ask(chat_, choice_, services_.keys->read(services_.provider->id()));
+    showState();
+}
+
+void ChatPanel::showArrived() {
+    if (arrived_.isEmpty()) {
+        return;
+    }
+    waitTimer_->stop();
+    waiting_->hide();
+    if (coming_ == nullptr) {
+        coming_ = addView({.author = assistant::Author::Assistant});
+    }
+    coming_->setVisible(true);
+    coming_->showMessage({.author = assistant::Author::Assistant, .text = arrived_}, {});
+}
+
+void ChatPanel::finishAnswer(const assistant::ChatMessage& answer, const QString& problem) {
+    drawTimer_->stop();
+    waitTimer_->stop();
+    arrived_.clear();
+    const bool refused = answer.ending == assistant::Ending::Refused;
+    if (!answer.text.isEmpty() || refused) {
+        chat_.add(answer);
+        if (refused) {
+            chat_.leaveOutLastQuestion();
+        }
+        if (coming_ == nullptr) {
+            coming_ = addView(answer);
+        }
+        coming_->showMessage(answer, nameOfModel(answer.model));
+        save();
+    }
+    coming_ = nullptr;
+    showProblem(problem.isEmpty() && chat_.endsWithQuestion() ? tl("This question has no answer.") : problem);
+    showState();
+}
+
+void ChatPanel::save() {
+    if (!services_.history.save(chat_)) {
+        setWindowTitle(tl("AI Chat (not saved)"));
+        setToolTip(tl("The chat could not be saved on the disk."));
+    }
+}
+
+void ChatPanel::followEnd() {
+    if (followsEnd_) {
+        auto* bar = chatPage_->verticalScrollBar();
+        bar->setValue(bar->maximum());
+    }
+}
+
+void ChatPanel::focusInput() {
+    if (inputBox_->isVisible()) {
+        activateWindow();
+        input_->setFocus();
+    }
+}
+
+bool ChatPanel::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == input_ && (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut || event->type() == QEvent::Polish)) {
+        const auto color = event->type() == QEvent::FocusIn ? QStringLiteral("#3574f0") : QStringLiteral("#4e5157");
+        inputBox_->setStyleSheet(QStringLiteral("#chatBox { background-color: #2b2d30; border: 1px solid %1; border-radius: 8px; }").arg(color));
+    }
+    return QDockWidget::eventFilter(watched, event);
+}
+
+} // namespace microcad::ui

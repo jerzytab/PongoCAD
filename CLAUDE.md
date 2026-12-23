@@ -10,7 +10,7 @@
 
 ## Architecture
 - src/core/* does not depend on Qt. STL only.
-- Dependencies go only downwards: core -> io/tools -> ui -> app.
+- Dependencies go only downwards: core -> io/tools -> ui -> app. automation and assistant are below ui.
 - Every change of a Document goes through a Command (execute/undo). The UI does not modify the model.
 - The model is in world units, Y up. Pixels only in ui.
 - Doubles are compared only with isClose() and EPS.

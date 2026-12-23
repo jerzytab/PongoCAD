@@ -12,6 +12,9 @@ const QString kAutosaveKey = QStringLiteral("files/autosaveMinutes");
 const QString kDxfKey = QStringLiteral("files/saveAsDxf");
 const QString kPythonKey = QStringLiteral("automation/python"); // read by automation::findPython()
 const QString kLanguageKey = QStringLiteral("ui/language");
+const QString kChatKey = QStringLiteral("chat/on");
+const QString kChatModelKey = QStringLiteral("chat/model");
+const QString kChatEffortKey = QStringLiteral("chat/effort");
 const QString kEnglish = QStringLiteral("en");
 
 } // namespace
@@ -24,6 +27,8 @@ ProgramSettings ProgramSettings::load() {
         settings.value(kDxfKey, usual.saveAsDxf).toBool(),
         settings.value(kPythonKey).toString(),
         settings.value(kLanguageKey).toString() == kEnglish ? core::text::Language::English : core::text::Language::Polish,
+        settings.value(kChatKey, usual.chat).toBool(),
+        {settings.value(kChatModelKey).toString(), settings.value(kChatEffortKey).toString()},
         Shortcuts::load(),
     };
 }
@@ -34,6 +39,9 @@ void ProgramSettings::save() const {
     settings.setValue(kDxfKey, saveAsDxf);
     settings.setValue(kLanguageKey, language == core::text::Language::English ? kEnglish : QStringLiteral("pl"));
     python.isEmpty() ? settings.remove(kPythonKey) : settings.setValue(kPythonKey, python);
+    settings.setValue(kChatKey, chat);
+    settings.setValue(kChatModelKey, chatChoice.model);
+    settings.setValue(kChatEffortKey, chatChoice.effort);
     shortcuts.save();
 }
 

@@ -449,6 +449,7 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     menu.addSeparator();
     addItem(tl("&Quick Select..."), QStringLiteral("QSELECT"), CadIconId::QuickSelect);
     addItem(tl("Quick&Calc"), QStringLiteral("QUICKCALC"), CadIconId::Calculator);
+    addItem(tl("&AI Chat"), QStringLiteral("AICHAT"), CadIconId::Chat);
     addItem(tl("&Find..."), QStringLiteral("FIND"), CadIconId::FindText);
     addItem(tl("&Options..."), QStringLiteral("OPTIONS"), CadIconId::OptionsCheck);
 
@@ -972,6 +973,7 @@ void MainWindow::setupMenuBar() {
         "&Properties"), QStringLiteral("PROPERTIES"), CadIconId::PropertiesPalette);
     addMenuItem(paletySub, tl("&Library"), QStringLiteral("LIBRARY"), CadIconId::Library);
     addMenuItem(paletySub, tl("Quick&Calc"), QStringLiteral("QUICKCALC"), CadIconId::Calculator);
+    addMenuItem(paletySub, tl("&AI Chat"), QStringLiteral("AICHAT"), CadIconId::Chat);
     addMenuItem(paletySub, tl("L&ayers"), QStringLiteral("LAYER"), CadIconId::LayerManager);
     addMenuItem(paletySub, tl("&Tool Palettes"), QStringLiteral("TOOLPALETTES"), CadIconId::ToolPalettes);
     addMenuItem(paletySub, QStringLiteral("&DesignCenter"), QStringLiteral("ADCENTER"), CadIconId::DesignCenter);

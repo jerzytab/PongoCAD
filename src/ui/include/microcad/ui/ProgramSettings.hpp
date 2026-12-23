@@ -1,5 +1,6 @@
 #pragma once
 
+#include <microcad/assistant/ChatProvider.hpp>
 #include <microcad/core/text/Language.hpp>
 #include <microcad/ui/Shortcuts.hpp>
 
@@ -13,6 +14,8 @@ struct ProgramSettings {
     bool saveAsDxf{false};  ///< the format offered for a new file
     QString python{};       ///< empty: the newest one found
     core::text::Language language{core::text::Language::Polish}; ///< from the next start on
+    bool chat{false};       ///< nothing is sent to a language model before the user agrees
+    assistant::ChatChoice chatChoice{};
     Shortcuts shortcuts{};
 
     bool operator==(const ProgramSettings&) const = default;

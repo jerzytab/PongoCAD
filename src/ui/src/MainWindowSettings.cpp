@@ -3,6 +3,7 @@
 #include <microcad/ui/MainWindow.hpp>
 
 #include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/ChatPanel.hpp>
 #include <microcad/ui/CommandLineDock.hpp>
 #include <microcad/ui/SettingsPage.hpp>
 
@@ -61,10 +62,12 @@ void MainWindow::addStatusToggle(
 void MainWindow::openSettings() {
     canvasWidget_->cancelActiveTool();
     if (settingsPage_ == nullptr) {
-        settingsPage_ = new SettingsPage{centralStack_};
+        settingsPage_ = new SettingsPage{*chatServices_, centralStack_};
         centralStack_->addWidget(settingsPage_);
         connect(settingsPage_, &SettingsPage::preferencesEdited, canvasWidget_, &CanvasWidget::setPreferences);
         connect(settingsPage_, &SettingsPage::programEdited, this, &MainWindow::applyProgramSettings);
+        connect(settingsPage_, &SettingsPage::chatKeyChanged, chatPanel_, &ChatPanel::refresh);
+        connect(settingsPage_, &SettingsPage::forgetChatsRequested, chatPanel_, &ChatPanel::forgetAllChats);
         settingsPage_->setValues(savedPreferences_, program_);
     }
     settingsPage_->setKeyActions(keyActionRows());
@@ -104,6 +107,8 @@ void MainWindow::applyProgramSettings(const ProgramSettings& program) {
     if (keysChanged) {
         applyShortcuts();
     }
+    chatPanel_->setChoice(program_.chatChoice);
+    chatPanel_->setOn(program_.chat);
     startAutosave();
     showPreferences();
 }

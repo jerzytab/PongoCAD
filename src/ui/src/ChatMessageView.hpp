@@ -1,0 +1,56 @@
+#pragma once
+
+#include <microcad/assistant/Conversation.hpp>
+
+#include <QFrame>
+#include <QTextBrowser>
+
+class QLabel;
+class QToolButton;
+
+namespace microcad::ui {
+
+/// A text as tall as it needs to be. It loads nothing, neither from the disk
+/// nor from the network: the text comes from a model, not from the program.
+class ChatText final : public QTextBrowser {
+    Q_OBJECT
+
+public:
+    explicit ChatText(QWidget* parent = nullptr);
+
+    void showMarkdown(const QString& text);
+
+    [[nodiscard]] QVariant loadResource(int type, const QUrl& name) override;
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+    void wheelEvent(QWheelEvent* event) override;
+
+private:
+    void fitHeight();
+    void openLink(const QUrl& url);
+};
+
+/// A question or an answer in the chat.
+class ChatMessageView final : public QFrame {
+    Q_OBJECT
+
+public:
+    explicit ChatMessageView(assistant::Author author, QWidget* parent = nullptr);
+
+    /// The answer while it is still coming.
+    void showText(const QString& text);
+    /// `modelName`: who answered, as the user knows it.
+    void showMessage(const assistant::ChatMessage& message, const QString& modelName);
+
+private:
+    assistant::Author author_;
+    QString shown_{};
+    ChatText* text_{nullptr};
+    QLabel* note_{nullptr};
+    QWidget* foot_{nullptr};
+    QLabel* model_{nullptr};
+    QToolButton* copy_{nullptr};
+};
+
+} // namespace microcad::ui
