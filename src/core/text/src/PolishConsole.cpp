@@ -598,6 +598,22 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Close and start MicroCAD again to change the language.", "Zamknij i uruchom MicroCAD ponownie, aby zmienić język."},
     {"“%1” is the English name of a command. Type %2 or _%1.", "„%1” to angielska nazwa polecenia. Wpisz %2 albo _%1."},
     {"“%1” is the Polish name of a command. Type %2.", "„%1” to polska nazwa polecenia. Wpisz %2."},
+    {"Works while a block is edited: open one with BEDIT.", "Działa w trakcie edycji bloku: otwórz go poleceniem EDYTORBLOKU."},
+    {"Specify the point the length starts from:", "Określ punkt, od którego liczy się długość:"},
+    {"Specify the end that will be pulled:", "Określ koniec, który będzie można ciągnąć:"},
+    {"The length cannot be zero. Specify the end that will be pulled:", "Długość nie może być zerowa. Określ koniec, który będzie można ciągnąć:"},
+    {"There already is “{}”.", "„{}” już jest."},
+    {"“{}” added. Choose with BACTION what it stretches.", "Dodano „{}”. Poleceniem ROZCIĄGANIEBLOKU wskaż, co się z nią rozciąga."},
+    {"Specify the name <{}>:", "Podaj nazwę <{}>:"},
+    {"The block has no length yet: add one with BPARAMETER.", "Blok nie ma jeszcze długości: dodaj ją poleceniem DŁUGOŚĆBLOKU."},
+    {"Click the length that stretches:", "Kliknij długość, która rozciąga:"},
+    {"There is no point of an object in the frame. Specify the first corner:", "W ramce nie ma punktu żadnego obiektu. Określ pierwszy narożnik:"},
+    {"Specify the share of the change they move by, 0.5 keeps the middle <1>:", "Podaj, o jaką część zmiany się przesuną, 0.5 zostawia na środku <1>:"},
+    {"The share cannot be zero:", "Ta część nie może być zerem:"},
+    {"“{}”: specify the first corner of a frame around the points that move:", "„{}”: określ pierwszy narożnik ramki wokół punktów, które się przesuwają:"},
+    {"What is in the frame moves with “{}”.", "To, co jest w ramce, przesuwa się razem z „{}”."},
+    {"Length {}", "Długość {}"},
+    {"** LENGTH ** Specify how far the end goes [or Esc to cancel]:", "** DŁUGOŚĆ ** Określ, dokąd sięga koniec [lub Esc aby anulować]:"},
 });
 
 } // namespace

@@ -9,6 +9,7 @@
 #include <microcad/core/model/References.hpp>
 
 #include <microcad/core/commands/BlockCommands.hpp>
+#include <microcad/ui/BlockLengthsDialog.hpp>
 #include <microcad/ui/BlockManagerDialog.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 
@@ -38,6 +39,9 @@ void MainWindow::registerBlockCommands() {
             appendHistory(tl("BSAVE Block “%1” saved in the drawing.").arg(QString::fromStdString(blockEdit_->name)));
         }
     });
+    on("BPARAMETER", [this] { canvasWidget_->startDrawTool(tools::ToolKind::BlockLength); });
+    on("BACTION", [this] { canvasWidget_->startDrawTool(tools::ToolKind::BlockStretch); });
+    on("BLOCKLENGTHS", [this] { editBlockLengths(); });
     on("BCLOSE", [this] {
         if (!blockEdit_) {
             appendHistory(tl("BCLOSE No block is being edited."));
@@ -59,6 +63,18 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     blockEditLabel_ = new QLabel{blockEditBar_};
     blockEditLabel_->setTextFormat(Qt::PlainText);
     row->addWidget(blockEditLabel_, 1);
+    const auto command = [&](const QString& text, const QString& hint, const char* name) {
+        auto* button = new QPushButton{text, blockEditBar_};
+        button->setObjectName(QLatin1String{name});
+        button->setToolTip(hint);
+        button->setFocusPolicy(Qt::NoFocus);
+        connect(button, &QPushButton::clicked, this, [this, name = std::string{name}] { commandHandlers_.at(name)(); });
+        row->addWidget(button);
+    };
+    command(tl("Add Length"), tl("A length that every insert of the block can have of its own"), "BPARAMETER");
+    command(tl("Add Stretch"), tl("Shows with a frame what moves when the length changes"), "BACTION");
+    command(tl("Lengths..."), tl("Limits, steps and sizes of the lengths"), "BLOCKLENGTHS");
+    row->addSpacing(16);
     auto* save = new QPushButton{tl("Save and Close"), blockEditBar_};
     save->setObjectName(QStringLiteral("saveBlockEdit"));
     auto* discard = new QPushButton{tl("Close Without Saving"), blockEditBar_};
@@ -266,6 +282,20 @@ void MainWindow::editBlock(std::string name) {
     switchToDrawingTab(activeDocTabIndex_);
     onDocumentChanged();
     appendHistory(tl("BEDIT Change the content, then BSAVE (BS) and BCLOSE (BC)."));
+}
+
+void MainWindow::editBlockLengths() {
+    const auto* lengths = document_.blockLengths();
+    if (lengths == nullptr || lengths->empty()) {
+        appendHistory(lengths == nullptr ? tl("BLOCKLENGTHS Works while a block is edited: open one with BEDIT.")
+                                         : tl("BLOCKLENGTHS The block has no length yet: add one with BPARAMETER."));
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    BlockLengthsDialog dialog{*lengths, this};
+    if (dialog.exec() == QDialog::Accepted && dialog.lengths() != *document_.blockLengths()) {
+        undoStack_.executeAndPush(std::make_unique<core::commands::SetBlockLengthsCommand>(dialog.lengths(), "BLOCKLENGTHS"), document_);
+    }
 }
 
 bool MainWindow::isBlockEditModified() const noexcept {

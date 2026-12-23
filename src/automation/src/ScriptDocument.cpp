@@ -269,6 +269,13 @@ QJsonObject fields(const model::EntityGeometry& geometry) {
                {name("scale_y"), insert->scaleY},
                {name("rotation"), insert->rotation.degrees()},
                {name("attributes"), attributes}};
+        if (const auto& lengths = insert->block->traits.lengths; !lengths.empty()) {
+            QJsonObject own;
+            for (std::size_t i = 0; i < lengths.size(); ++i) {
+                own.insert(text(lengths[i].name), model::lengthOf(*insert->block, i));
+            }
+            out.insert(name("lengths"), own);
+        }
     } else if (const auto* table = std::get_if<geo::Table>(&geometry)) {
         QJsonArray rows;
         for (std::size_t r = 0; r < table->rows.size(); ++r) {
@@ -514,6 +521,25 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         with("rotation", angle, insert->rotation);
         if (geo::isZero(insert->scaleX) || geo::isZero(insert->scaleY)) {
             refuse(said("The scale of a block cannot be zero"));
+        }
+        if (const auto wanted = set.value(QStringLiteral("lengths")).toObject(); !wanted.isEmpty()) {
+            const auto& known = insert->block->traits.lengths;
+            std::vector<double> lengths;
+            for (std::size_t i = 0; i < known.size(); ++i) {
+                lengths.push_back(model::lengthOf(*insert->block, i));
+            }
+            for (const QString& length : wanted.keys()) {
+                const auto at = std::ranges::find(known, length.toStdString(), &model::BlockLength::name);
+                if (at == known.end()) {
+                    refuse(said("Block “%1” has no length “%2”").arg(text(insert->blockName()), length));
+                }
+                const double value = wanted.value(length).toDouble();
+                if (value <= geo::kDefaultEps) {
+                    refuse(said("A length has to be greater than zero"));
+                }
+                lengths[static_cast<std::size_t>(at - known.begin())] = value;
+            }
+            insert->block = model::withLengths(insert->block, std::move(lengths));
         }
         const auto values = set.value(QStringLiteral("attributes")).toObject();
         const auto definitions = model::attributesOf(*insert->block);

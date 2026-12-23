@@ -76,6 +76,9 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"BEDIT", CadIconId::BlockEditor},
         {"BSAVE", CadIconId::BlockEditor},
         {"BCLOSE", CadIconId::BlockEditor},
+        {"BPARAMETER", CadIconId::BlockEditor},
+        {"BACTION", CadIconId::BlockEditor},
+        {"BLOCKLENGTHS", CadIconId::BlockEditor},
         {"POINT", CadIconId::DrawPoint},
         {"MULTIPLE", CadIconId::DrawPoint},
         {"ELC", CadIconId::DrawEllipse},
@@ -1580,15 +1583,14 @@ std::optional<CanvasWidget::GripHandle> CanvasWidget::hitTestGripAtScreen(
         if (!entity) {
             continue;
         }
-        const auto grips = entity->gripPoints();
-        for (std::size_t idx = 0; idx < grips.size(); ++idx) {
-            const QPointF gs = worldToScreen(grips[idx]);
+        for (const auto& grip : gripsOf(*entity)) {
+            const QPointF gs = worldToScreen(grip.worldPos);
             const double dx = gs.x() - screenPos.x();
             const double dy = gs.y() - screenPos.y();
             const double distSq = dx * dx + dy * dy;
             if (distSq <= bestDistSq) {
                 bestDistSq = distSq;
-                bestGrip = GripHandle{id, idx, grips[idx]};
+                bestGrip = grip;
             }
         }
     }
@@ -1805,7 +1807,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 if (auto gripHit = hitTestGripAtScreen(clickPos)) {
                     activeGrip_ = *gripHit;
                     emit consoleMessageRequested(
-                        tl("** GRIP STRETCH ** Specify the new location [or Esc to cancel]:")
+                        activeGrip_->arrow ? tl("** LENGTH ** Specify how far the end goes [or Esc to cancel]:")
+                                           : tl("** GRIP STRETCH ** Specify the new location [or Esc to cancel]:")
                     );
                     update();
                     event->accept();

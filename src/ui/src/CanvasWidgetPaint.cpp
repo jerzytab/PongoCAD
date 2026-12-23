@@ -55,6 +55,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
 
     drawSceneLayer(painter);
     drawActiveView(painter);
+    drawBlockLengths(painter);
     drawHoverHighlight(painter);
     drawSelectionGrips(painter);
     drawSelectionWindow(painter);
@@ -358,7 +359,68 @@ bool CanvasWidget::gripsShown() const noexcept {
     return document_ != nullptr && !selection_.empty() && !(tool_ && !awaitingToolSelection_);
 }
 
-void CanvasWidget::drawGripSquare(QPainter& painter, const core::geometry::Vec2& world, bool hot) const {
+std::vector<CanvasWidget::GripHandle> CanvasWidget::gripsOf(const core::model::Entity& entity) {
+    std::vector<GripHandle> out;
+    for (const auto& position : entity.gripPoints()) {
+        out.push_back({entity.id, out.size(), position});
+    }
+    if (const auto* insert = std::get_if<core::model::Insert>(&entity.geometry)) { // after its position
+        const auto lengths = core::model::lengthGrips(*insert);
+        for (std::size_t i = 0; i < lengths.size() && i + 1 < out.size(); ++i) {
+            out[i + 1].arrow = lengths[i].direction;
+        }
+    }
+    return out;
+}
+
+void CanvasWidget::drawBlockLengths(QPainter& painter) const {
+    const auto* lengths = document_ != nullptr ? document_->blockLengths() : nullptr;
+    if (lengths == nullptr || lengths->empty() || isPaperSpace()) {
+        return;
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    const QColor colour{0x4e, 0xc9, 0xb0};
+    for (const auto& length : *lengths) {
+        QPen frame{QColor{0xf0, 0x9a, 0x3e, 170}, 1.0, Qt::DashLine};
+        painter.setPen(frame);
+        painter.setBrush(Qt::NoBrush);
+        for (const auto& stretch : length.stretches) {
+            painter.drawRect(QRectF{worldToScreen(stretch.frame.min), worldToScreen(stretch.frame.max)}.normalized());
+        }
+        const QPointF from = worldToScreen(length.start);
+        const QPointF to = worldToScreen(length.end);
+        painter.setPen(QPen{colour, 1.5});
+        painter.drawLine(from, to);
+        const QLineF line{from, to};
+        if (line.length() < 1.0) {
+            continue;
+        }
+        const QPointF along{line.dx() / line.length(), line.dy() / line.length()};
+        const QPointF across{-along.y(), along.x()};
+        const auto arrow = [&](const QPointF& tip, double side) {
+            painter.setBrush(colour);
+            painter.drawPolygon(QPolygonF{{tip, tip - along * (9.0 * side) + across * 4.0, tip - along * (9.0 * side) - across * 4.0}});
+        };
+        arrow(to, 1.0);
+        if (length.bothWays) {
+            arrow(from, -1.0);
+        } else {
+            painter.drawLine(from + across * 5.0, from - across * 5.0);
+        }
+        drawDimensionBadge(
+            painter, line.center() + QPointF{8.0, 8.0},
+            QStringLiteral("%1 = %2").arg(
+                QString::fromStdString(length.name), QString::fromStdString(core::model::formatLength(document_->units(), length.drawn()))
+            ),
+            false
+        );
+    }
+    painter.restore();
+}
+
+void CanvasWidget::drawGrip(QPainter& painter, const GripHandle& grip, bool hot) const {
+    const auto& world = grip.worldPos;
     const double half = prefs_.grip / 2.0;
     const QPointF gs = worldToScreen(world);
     const QRectF gripRect{
@@ -374,7 +436,16 @@ void CanvasWidget::drawGripSquare(QPainter& painter, const core::geometry::Vec2&
         painter.setPen(QPen{QColor{0xdf, 0xe1, 0xe5}, 1.0});
         painter.setBrush(QColor{0x35, 0x74, 0xf0});
     }
-    painter.drawRect(gripRect);
+    if (!grip.arrow) {
+        painter.drawRect(gripRect);
+        return;
+    }
+    const QPointF along{grip.arrow->x, -grip.arrow->y}; // the screen counts down
+    const QPointF across{-along.y(), along.x()};
+    const double reach = half * 1.6;
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.drawPolygon(QPolygonF{{gs + along * reach, gs - along * reach * 0.7 + across * reach, gs - along * reach * 0.7 - across * reach}});
+    painter.setRenderHint(QPainter::Antialiasing, false);
 }
 
 void CanvasWidget::drawGrips(QPainter& painter) const {
@@ -389,8 +460,8 @@ void CanvasWidget::drawGrips(QPainter& painter) const {
         if (!entity || !core::model::searchBounds(entity->geometry).intersects(visible)) {
             continue;
         }
-        for (const auto& grip : entity->gripPoints()) {
-            drawGripSquare(painter, grip, false);
+        for (const auto& grip : gripsOf(*entity)) {
+            drawGrip(painter, grip, false);
         }
     }
     painter.restore();
@@ -428,11 +499,19 @@ void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
             const QPointF s2 = worldToScreen(targetWorld);
             painter.drawLine(s1, s2);
 
-            const double dist = activeGrip_->worldPos.distanceTo(targetWorld);
+            QString size = tl("%1").arg(activeGrip_->worldPos.distanceTo(targetWorld), 0, 'f', 4);
+            if (activeGrip_->arrow) { // the length it would have
+                const auto changed = std::get<core::model::Insert>(moved(*entity));
+                const auto at = core::model::lengthGrips(changed).at(activeGrip_->gripIndex - 1).length;
+                size = QStringLiteral("%1 = %2").arg(
+                    QString::fromStdString(changed.block->traits.lengths[at].name),
+                    QString::fromStdString(core::model::formatLength(document_->units(), core::model::lengthOf(*changed.block, at)))
+                );
+            }
             drawDimensionBadge(
                 painter,
                 (s1 + s2) * 0.5 + QPointF{10.0, -24.0},
-                tl("%1").arg(dist, 0, 'f', 4),
+                size,
                 true
             );
             painter.setRenderHint(QPainter::Antialiasing, false);
@@ -442,10 +521,10 @@ void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
     // The plain grips come from the scene cache; only the hot ones are
     // drawn per frame.
     if (hoveredGrip_) {
-        drawGripSquare(painter, hoveredGrip_->worldPos, true);
+        drawGrip(painter, *hoveredGrip_, true);
     }
     if (activeGrip_) {
-        drawGripSquare(painter, activeGrip_->worldPos, true);
+        drawGrip(painter, *activeGrip_, true);
     }
 
     painter.restore();

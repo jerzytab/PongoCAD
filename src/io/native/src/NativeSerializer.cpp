@@ -386,6 +386,13 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     }
                     object.insert(QStringLiteral("attributes"), attributes);
                 }
+                if (g.block && g.block->original) {
+                    QJsonArray lengths;
+                    for (std::size_t i = 0; i < g.block->traits.lengths.size(); ++i) {
+                        lengths.append(QJsonObject{{"name", qstr(g.block->traits.lengths[i].name)}, {"length", model::lengthOf(*g.block, i)}});
+                    }
+                    object.insert(QStringLiteral("lengths"), lengths);
+                }
                 insertClip(object, g.clip);
                 return object;
             } else {
@@ -578,6 +585,30 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
     return object;
 }
 
+QJsonArray lengthsArray(const model::BlockLengths& lengths) {
+    QJsonArray out;
+    for (const auto& length : lengths) {
+        QJsonObject object{
+            {"name", qstr(length.name)}, {"start", point(length.start)}, {"end", point(length.end)}, {"least", length.least},
+            {"most", length.most}, {"step", length.step}, {"both_ways", length.bothWays},
+        };
+        QJsonArray sizes;
+        for (const double size : length.sizes) {
+            sizes.append(size);
+        }
+        QJsonArray stretches;
+        for (const auto& s : length.stretches) {
+            stretches.append(QJsonObject{
+                {"min", point(s.frame.min)}, {"max", point(s.frame.max)}, {"factor", s.factor}, {"at_start", s.atStart}
+            });
+        }
+        object.insert("sizes", sizes);
+        object.insert("stretches", stretches);
+        out.append(object);
+    }
+    return out;
+}
+
 QJsonObject blockObject(const model::Document& document, const model::BlockDefinition& block, const std::filesystem::path& folder) {
     if (model::isReference(block)) {
         QJsonObject object{{"name", qstr(block.name)}, {"base", point(block.base)}, {"entities", QJsonArray{}}};
@@ -602,6 +633,9 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
         }
         if (traits.annotative) {
             object.insert("annotative", true);
+        }
+        if (!traits.lengths.empty()) {
+            object.insert("lengths", lengthsArray(traits.lengths));
         }
     }
     return object;
@@ -1638,6 +1672,43 @@ Result<model::InsertClip> readClip(const QJsonObject& object, const QString& whe
     return clip;
 }
 
+/// Files older than schema 36 have no lengths of blocks.
+Result<model::BlockLengths> readLengths(const QJsonArray& list, const QString& where) {
+    model::BlockLengths out;
+    for (const auto& item : list) {
+        const auto object = item.toObject();
+        auto start = readPoint(object, "start", where);
+        auto end = readPoint(object, "end", where);
+        if (!start) return std::unexpected{start.error()};
+        if (!end) return std::unexpected{end.error()};
+        const auto value = [&](const char* key) { return object.value(QLatin1String{key}).toDouble(); };
+        model::BlockLength length{object.value(QLatin1String{"name"}).toString().toStdString(), *start, *end};
+        length.least = value("least");
+        length.most = value("most");
+        length.step = value("step");
+        length.bothWays = object.value(QLatin1String{"both_ways"}).toBool();
+        for (const auto& size : object.value(QLatin1String{"sizes"}).toArray()) {
+            length.sizes.push_back(size.toDouble());
+        }
+        for (const auto& stretch : object.value(QLatin1String{"stretches"}).toArray()) {
+            const auto own = stretch.toObject();
+            auto low = readPoint(own, "min", where);
+            auto high = readPoint(own, "max", where);
+            if (!low) return std::unexpected{low.error()};
+            if (!high) return std::unexpected{high.error()};
+            length.stretches.push_back({
+                geo::BoundingBox::fromTwoPoints(*low, *high), own.value(QLatin1String{"factor"}).toDouble(1.0),
+                own.value(QLatin1String{"at_start"}).toBool()
+            });
+        }
+        if (length.name.empty() || length.drawn() <= geo::kDefaultEps || std::ranges::contains(out, length.name, &model::BlockLength::name)) {
+            return fail(said("%1: invalid length of a block").arg(where));
+        }
+        out.push_back(std::move(length));
+    }
+    return out;
+}
+
 /// Files older than schema 35 have no annotative objects.
 Result<geo::Annotation> readAnnotation(const QJsonObject& object, const QString& where) {
     geo::Annotation annotation;
@@ -1760,6 +1831,18 @@ Result<model::EntityGeometry> readGeometry(
         auto block = document.findBlock(name.toStdString());
         if (!block) {
             return fail(QStringLiteral("%1: block \"%2\" does not exist").arg(where, name));
+        }
+        if (const auto own = object.value(QStringLiteral("lengths")).toArray(); !own.isEmpty()) {
+            std::vector<double> lengths(block->traits.lengths.size(), 0.0);
+            for (const auto& item : own) {
+                const auto it = std::ranges::find(
+                    block->traits.lengths, item[QStringLiteral("name")].toString().toStdString(), &model::BlockLength::name
+                );
+                if (it != block->traits.lengths.end()) {
+                    lengths[static_cast<std::size_t>(it - block->traits.lengths.begin())] = item[QStringLiteral("length")].toDouble();
+                }
+            }
+            block = model::withLengths(block, std::move(lengths));
         }
         model::Insert insert{std::move(block), *position, *scaleX, *scaleY, geo::Angle::fromRadians(*rotation)};
         for (const auto& item : object.value(QStringLiteral("attributes")).toArray()) {
@@ -2127,6 +2210,9 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         traits.uniformScale = object.value(QLatin1String{"uniform_scale"}).toBool();
         traits.explodable = object.value(QLatin1String{"explodable"}).toBool(true);
         traits.annotative = object.value(QLatin1String{"annotative"}).toBool();
+        auto lengths = readLengths(object.value(QLatin1String{"lengths"}).toArray(), where);
+        if (!lengths) return std::unexpected{lengths.error()};
+        traits.lengths = std::move(*lengths);
         const auto isIts = [sign = object.value(QLatin1String{"sign"}).toString()](const char* name) { return sign == QLatin1String{name}; };
         if (const auto known = std::ranges::find_if(kSignNames, isIts); known != kSignNames.end()) {
             traits.sign = static_cast<model::SignKind>(known - kSignNames.begin());
@@ -2287,6 +2373,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             const auto sign = block->traits.sign;
             needed = std::max(needed, sign > model::SignKind::Slope ? 29U : sign == model::SignKind::Slope ? 28U : sign != model::SignKind::Symbol ? 27U : 26U);
         }
+    }
+    if (std::ranges::any_of(document.blocks(), [](const auto& block) { return !block->traits.lengths.empty(); })) {
+        needed = std::max(needed, 36U);
     }
     if (std::ranges::any_of(document.linetypes(), [](const model::Linetype& l) { return !l.pattern.marks.empty(); })) {
         needed = std::max(needed, 27U);

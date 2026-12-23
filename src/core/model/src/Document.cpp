@@ -719,7 +719,13 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 return item.points;
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 return item.gripPoints();
-            } else if constexpr (std::is_same_v<T, geometry::Text> || std::is_same_v<T, Insert>) {
+            } else if constexpr (std::is_same_v<T, Insert>) {
+                std::vector<geometry::Vec2> grips{item.position};
+                for (const auto& grip : lengthGrips(item)) {
+                    grips.push_back(grip.position);
+                }
+                return grips;
+            } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 return {item.position};
             } else if constexpr (std::is_same_v<T, RasterImage>) {
                 return item.gripPoints();
@@ -821,6 +827,11 @@ EntityGeometry applyGripMove(
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Text> || std::is_same_v<T, Insert>) {
+                if constexpr (std::is_same_v<T, Insert>) {
+                    if (gripIndex > 0) {
+                        return withLengthPulled(item, gripIndex - 1, newPos);
+                    }
+                }
                 auto result = item;
                 result.position = newPos;
                 return result;
@@ -1258,6 +1269,17 @@ const AnnotationSettings& Document::annotation() const noexcept {
     return annotation_;
 }
 
+const BlockLengths* Document::blockLengths() const noexcept {
+    return blockLengths_ ? &*blockLengths_ : nullptr;
+}
+
+void Document::setBlockLengths(std::optional<BlockLengths> lengths) {
+    if (lengths != blockLengths_) {
+        ++revision_;
+        blockLengths_ = std::move(lengths);
+    }
+}
+
 void Document::setAnnotation(const AnnotationSettings& settings) noexcept {
     if (settings.scale > 0.0) {
         ++revision_;
@@ -1541,7 +1563,7 @@ bool Document::renameBlock(std::string_view name, std::string newName) {
         if (insert == nullptr || !insert->block || !sameName(insert->block->name, block->name)) {
             return false;
         }
-        insert->block = renamed;
+        insert->block = withLengthsOf(renamed, *insert->block);
         return true;
     };
     auto table = blocks_;
@@ -1630,10 +1652,13 @@ void Document::matchStyles(EntityGeometry& geometry) {
         matchDimensionStyle(leader->style);
     } else if (auto* insert = std::get_if<Insert>(&geometry); insert != nullptr && insert->block) {
         if (!findBlock(insert->block->name)) {
-            auto added = isReference(*insert->block) ? insert->block : matched(*insert->block);
+            auto added = isReference(*insert->block) ? insert->block : matched(*definitionOf(insert->block));
             blocks_.push_back(std::move(added));
         }
-        insert->block = findBlock(insert->block->name);
+        const auto known = findBlock(insert->block->name);
+        if (definitionOf(insert->block) != known) {
+            insert->block = withLengthsOf(known, *insert->block);
+        }
     }
 }
 

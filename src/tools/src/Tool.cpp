@@ -228,6 +228,10 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::Hatch:
         case ToolKind::Gradient:
             return detail::makeHatchTool(kind);
+        case ToolKind::BlockLength:
+            return detail::makeBlockLengthTool();
+        case ToolKind::BlockStretch:
+            return detail::makeBlockStretchTool();
         case ToolKind::SheetView:
             return detail::makeSheetViewTool();
         case ToolKind::InsertBlock:

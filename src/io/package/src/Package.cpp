@@ -103,7 +103,7 @@ model::Document drawingOfBlocks(const model::Document& source, std::span<const s
         }
         const auto placed = std::ranges::find_if(source.entities(), [&](const auto& entity) {
             const auto* insert = std::get_if<model::Insert>(&entity.geometry);
-            return insert != nullptr && insert->block == block;
+            return insert != nullptr && model::definitionOf(insert->block) == block;
         });
         const auto layer = placed != source.entities().end() ? placed->layerId : model::LayerId{1};
         ids.push_back(symbols.addEntity(

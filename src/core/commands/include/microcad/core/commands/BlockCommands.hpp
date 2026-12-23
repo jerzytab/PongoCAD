@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <expected>
+#include <optional>
 #include <memory>
 #include <span>
 #include <string>
@@ -41,6 +42,21 @@ public:
 private:
     std::vector<model::BlockPtr> newBlocks_;
     std::vector<model::BlockPtr> previousBlocks_{};
+    std::vector<model::Entity> inserts_{};
+    std::string description_;
+};
+
+/// Replaces the lengths of the block being edited.
+class SetBlockLengthsCommand final : public Command {
+public:
+    SetBlockLengthsCommand(model::BlockLengths lengths, std::string cmdDescription);
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::optional<model::BlockLengths> other_; ///< those not in the drawing now
     std::string description_;
 };
 

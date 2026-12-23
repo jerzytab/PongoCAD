@@ -114,3 +114,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - colour, linetype and lineweight of layers in single viewports ([ADR 0070](adr/0070-layers-in-viewports.md))
   - the calculator ([ADR 0071](adr/0071-calculator.md))
   - annotative texts, dimensions, leaders and blocks ([ADR 0072](adr/0072-annotative-objects.md))
+  - lengths of blocks that every insert can have of its own ([ADR 0073](adr/0073-lengths-of-blocks.md))

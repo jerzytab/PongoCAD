@@ -491,6 +491,15 @@ void SetTableStylesCommand::undo(model::Document& document) {
     document.setTableStyles(previousStyles_, reversed(renames_));
 }
 
+std::vector<model::Entity> stretchedInserts(const model::Document& document) {
+    std::vector<model::Entity> out;
+    std::ranges::copy_if(document.entities(), std::back_inserter(out), [](const model::Entity& entity) {
+        const auto* insert = std::get_if<model::Insert>(&entity.geometry);
+        return insert != nullptr && insert->block && insert->block->original;
+    });
+    return out;
+}
+
 DefineBlockCommand::DefineBlockCommand(model::BlockPtr block, std::string cmdDescription)
     : block_{std::move(block)}
     , description_{std::move(cmdDescription)} {}
@@ -501,11 +510,15 @@ std::string_view DefineBlockCommand::description() const noexcept {
 
 void DefineBlockCommand::execute(model::Document& document) {
     previousBlocks_ = document.blocks();
+    inserts_ = stretchedInserts(document);
     document.defineBlock(block_);
 }
 
 void DefineBlockCommand::undo(model::Document& document) {
     document.setBlocks(previousBlocks_);
+    for (const auto& entity : inserts_) {
+        document.updateEntity(entity);
+    }
 }
 
 SetLayoutsCommand::SetLayoutsCommand(std::vector<model::Layout> layouts, std::string cmdDescription)

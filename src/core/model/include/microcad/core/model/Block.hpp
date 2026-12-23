@@ -3,6 +3,7 @@
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
 #include <microcad/core/index/SpatialIndex.hpp>
+#include <microcad/core/model/BlockLengths.hpp>
 #include <microcad/core/model/Entity.hpp>
 #include <microcad/core/model/Insert.hpp>
 #include <microcad/core/model/Units.hpp>
@@ -36,13 +37,14 @@ struct BlockTraits {
     std::string file{};       ///< of a reference: the drawing its contents come from; see References.hpp
     bool fileMissing{false};  ///< the contents say so instead
     bool annotative{false};   ///< new inserts keep their size on paper
+    BlockLengths lengths{};   ///< those an insert can have of its own
 
     [[nodiscard]] bool operator==(const BlockTraits&) const noexcept = default;
 };
 
 /// A named group of objects, drawn wherever an Insert places it. Objects on
 /// layer "0" take the layer of the insert, objects coloured "ByBlock" its
-/// colour. Made by makeBlock() only.
+/// colour. Made by makeBlock() and withLengths() only.
 struct BlockDefinition {
     std::string name;
     geometry::Vec2 base{};
@@ -55,6 +57,10 @@ struct BlockDefinition {
     /// the box of what they draw.
     std::shared_ptr<const index::SpatialIndex> index{};
     geometry::BoundingBox box{};
+    /// Of a block made by withLengths() only: the one in the table, and the
+    /// lengths by their places in `traits`.
+    std::shared_ptr<const BlockDefinition> original{};
+    std::vector<double> lengths{};
 
     /// Files may nest blocks so that a few lines draw billions of objects.
     [[nodiscard]] bool isTooLarge() const noexcept { return partCount > 1'000'000 || depth > 64; }

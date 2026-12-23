@@ -28,7 +28,7 @@ public:
         entity.layerId = layer(entity.layerId);
         entity.linetype = linetype(entity.linetype);
         if (auto* insert = std::get_if<Insert>(&entity.geometry); insert != nullptr && insert->block) {
-            insert->block = block(insert->block);
+            insert->block = withLengthsOf(block(definitionOf(insert->block)), *insert->block);
         }
     }
 
@@ -112,11 +112,12 @@ public:
         auto entities = block.entities;
         for (auto& entity : entities) {
             if (auto* insert = std::get_if<Insert>(&entity.geometry); insert != nullptr && insert->block) {
-                auto& known = blocks_[insert->block.get()];
+                const auto own = definitionOf(insert->block);
+                auto& known = blocks_[own.get()];
                 if (!known) {
-                    known = bound(*insert->block, prefix_ + insert->block->name);
+                    known = bound(*own, prefix_ + own->name);
                 }
-                insert->block = known;
+                insert->block = withLengthsOf(known, *insert->block);
             } else if (auto* text = std::get_if<geometry::Text>(&entity.geometry)) {
                 textStyle(text->style);
             } else if (auto* dimension = std::get_if<geometry::Dimension>(&entity.geometry)) {

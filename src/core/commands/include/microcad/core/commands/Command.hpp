@@ -378,6 +378,10 @@ private:
 };
 
 /// BLOCK: adds a block definition or replaces the one with that name.
+/// Inserts with lengths of their own. Another definition of the block may not
+/// allow them, so commands that change blocks keep these to undo.
+[[nodiscard]] std::vector<model::Entity> stretchedInserts(const model::Document& document);
+
 class DefineBlockCommand final : public Command {
 public:
     explicit DefineBlockCommand(model::BlockPtr block, std::string cmdDescription = "BLOCK");
@@ -389,6 +393,7 @@ public:
 private:
     model::BlockPtr block_;
     std::vector<model::BlockPtr> previousBlocks_{};
+    std::vector<model::Entity> inserts_{};
     std::string description_;
 };
 

@@ -525,6 +525,20 @@ std::optional<std::vector<model::Entity>> editGeometry(
 
 constexpr std::string_view kAttributeKey = "attribute:"; ///< followed by the tag
 
+constexpr std::string_view kLengthKey = "length:"; ///< followed by the name
+
+/// The length of that name an insert is drawn with, with its place.
+std::optional<std::pair<std::size_t, double>> insertLength(const model::Entity& entity, std::string_view name) {
+    const auto& block = std::get<model::Insert>(entity.geometry).block;
+    const auto& lengths = block->traits.lengths;
+    const auto it = std::ranges::find(lengths, name, &model::BlockLength::name);
+    if (it == lengths.end()) {
+        return std::nullopt;
+    }
+    const auto at = static_cast<std::size_t>(it - lengths.begin());
+    return std::pair{at, model::lengthOf(*block, at)};
+}
+
 /// The attribute rows of a definition, by key; nullptr for other keys.
 std::string geo::AttributeDefinition::* definitionField(std::string_view key) noexcept {
     return key == "attribute_prompt"    ? &geo::AttributeDefinition::prompt
@@ -875,7 +889,19 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 if (std::ranges::all_of(entities, [](const auto* e) { return model::canBeLinked(e->geometry); })) {
                     sheet.rows.push_back(linkedRow(entities, "Block")); // strokes of a slope
                 }
-                // The attributes all of them have.
+                // The lengths and attributes all of them have.
+                for (const auto& length : std::get<model::Insert>(entities.front()->geometry).block->traits.lengths) {
+                    if (std::ranges::any_of(entities, [&](const auto* e) { return !insertLength(*e, length.name); })) {
+                        continue;
+                    }
+                    PropertyRow value{std::string{kLengthKey} + length.name, "Lengths", length.name, PropertyKind::Number, std::nullopt, false};
+                    if (const auto shared = common<double>(
+                            entities, [&](const model::Entity& e) { return insertLength(e, length.name)->second; }, sameNumber
+                        )) {
+                        value.value = *shared;
+                    }
+                    sheet.rows.push_back(std::move(value));
+                }
                 for (const auto* definition : model::attributesOf(*std::get<model::Insert>(entities.front()->geometry).block)) {
                     const auto& tag = definition->content;
                     const auto rowKey = std::string{kAttributeKey} + tag;
@@ -1215,6 +1241,23 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     std::get<geo::Text>(e.geometry).setContent(content);
                 }
             });
+        } else if (key.starts_with(kLengthKey)) {
+            const auto name = key.substr(kLengthKey.size());
+            const auto* typed = std::get_if<double>(&value);
+            if (typed == nullptr || !std::isfinite(*typed) || *typed <= geo::kDefaultEps
+                || !std::holds_alternative<model::Insert>(entities.front()->geometry)
+                || std::ranges::any_of(entities, [&](const auto* e) { return !insertLength(*e, name); })) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) {
+                auto& block = std::get<model::Insert>(e.geometry).block;
+                std::vector<double> lengths;
+                for (std::size_t i = 0; i < block->traits.lengths.size(); ++i) {
+                    lengths.push_back(model::lengthOf(*block, i));
+                }
+                lengths[insertLength(e, name)->first] = *typed;
+                block = model::withLengths(block, std::move(lengths));
+            });
         } else if (key.starts_with(kAttributeKey)) {
             const auto tag = key.substr(kAttributeKey.size());
             const auto* typed = std::get_if<std::string>(&value);
@@ -1401,7 +1444,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     } else if constexpr (std::is_same_v<G, model::Insert>) {
                         return geo::areClose(g.position, h.position, 1e-12) && geo::isClose(g.scaleX, h.scaleX, 1e-12)
                             && geo::isClose(g.scaleY, h.scaleY, 1e-12)
-                            && g.attributes == h.attributes
+                            && g.block == h.block && g.attributes == h.attributes
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Dimension>) {
                         return g.text == h.text && g.style == h.style && geo::isClose(g.viewFactor, h.viewFactor, 1e-12);

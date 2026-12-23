@@ -44,6 +44,8 @@ enum class ToolKind {
     SubtractRegions,  ///< SUBTRACT
     IntersectRegions, ///< INTERSECT
     InsertBlock,    ///< INSERT
+    BlockLength,    ///< BPARAMETER: a length that inserts of the block can have of their own
+    BlockStretch,   ///< BACTION: what such a length moves
     DrawSign,       ///< a line or an outline that looks like InsertSource
     Opening,        ///< a gate that looks like InsertSource, in a fence
     Slope,          ///< SLOPE: strokes between two edges; may look like InsertSource

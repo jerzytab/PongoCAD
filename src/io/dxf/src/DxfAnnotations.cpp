@@ -1,6 +1,6 @@
 #include "DxfAnnotations.hpp"
 
-#include "DxfRecords.hpp"
+#include "DxfObjects.hpp"
 
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
@@ -23,37 +23,6 @@ constexpr std::string_view kManager = "AcDbContextDataManager";
 constexpr std::string_view kScales = "ACDB_ANNOTATIONSCALES";
 constexpr std::string_view kContextEnd = "OBJECTCONTEXTDATA_CLASS";
 constexpr std::string_view kViewScale = "ASDK_XREC_ANNOTATION_SCALE_INFO";
-constexpr std::string_view kDictionaryLink = "{ACAD_XDICTIONARY";
-
-using dxf::group;
-
-std::uint64_t handleOf(std::string_view text) {
-    std::uint64_t value = 0;
-    std::from_chars(text.data(), text.data() + text.size(), value, 16);
-    return value;
-}
-
-std::string hex(std::uint64_t handle) {
-    return std::format("{:X}", handle);
-}
-
-double number(std::string_view text) {
-    return std::strtod(std::string{text}.c_str(), nullptr);
-}
-
-std::string group(int code, double value) {
-    return std::format("{:3}\n{}\n", code, value);
-}
-
-std::string point(int code, const geo::Vec2& p) {
-    return group(code, p.x) + group(code + 10, p.y) + group(code + 20, 0.0);
-}
-
-/// The extension dictionary of a record; 0 when it has none.
-std::uint64_t dictionaryOf(const std::vector<Group>& record) {
-    const auto begin = std::ranges::find_if(record, [](const Group& g) { return g.code == "102" && g.value == kDictionaryLink; });
-    return begin != record.end() && begin + 1 != record.end() ? handleOf((begin + 1)->value) : 0;
-}
 
 /// Whether the record says it is annotative.
 bool saysAnnotative(const std::vector<Group>& record) {
@@ -185,15 +154,6 @@ private:
             + group(1002, "}");
     }
 
-    static std::string link(const std::string& dictionary) {
-        return group(102, kDictionaryLink) + group(360, dictionary) + group(102, "}");
-    }
-
-    static std::string dictionary(const std::string& handle, std::string_view owner, bool ofObject) {
-        return group(0, "DICTIONARY") + group(5, handle) + group(330, owner) + group(100, "AcDbDictionary")
-            + (ofObject ? group(280, "1") : std::string{}) + group(281, "1");
-    }
-
     /// The name of the class and its groups after the scale.
     std::pair<std::string, std::string> context(const std::vector<Group>& record, const WrittenAnnotation& annotation, std::size_t i) const;
     std::string object(const std::vector<Group>& record, const WrittenAnnotation& annotation);
@@ -300,7 +260,7 @@ std::string Writer::object(const std::vector<Group>& record, const WrittenAnnota
         extended_[dictionaryHandle] += entry;
     } else {
         dictionaryHandle = next();
-        own = link(dictionaryHandle);
+        own = dictionaryLink(dictionaryHandle);
         objects_ += dictionary(dictionaryHandle, handle, true) + entry;
     }
     objects_ += dictionary(manager, dictionaryHandle, false) + group(3, kScales) + group(350, list);
@@ -346,7 +306,7 @@ std::string Writer::view(const std::vector<Group>& record) {
     objects_ += dictionary(own, first(record, "5"), true) + group(3, kViewScale) + group(360, data);
     objects_ += group(0, "XRECORD") + group(5, data) + group(330, own) + group(100, "AcDbXrecord") + group(280, "1") + group(90, "1")
         + group(340, scale(sheet ? 1.0 : number(first(record, "41")) / model));
-    return linked(record, link(own));
+    return linked(record, dictionaryLink(own));
 }
 
 std::string Writer::classes() const {

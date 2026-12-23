@@ -96,6 +96,13 @@ using EntityGeometry = std::variant<
     const geometry::Vec2& delta
 );
 
+/// Several stretches at once: each looks at where the points were before.
+struct StretchMove {
+    geometry::BoundingBox window{};
+    geometry::Vec2 delta{};
+};
+[[nodiscard]] std::optional<EntityGeometry> stretchGeometry(const EntityGeometry& geom, std::span<const StretchMove> moves);
+
 [[nodiscard]] std::optional<EntityGeometry> offsetGeometry(
     const EntityGeometry& geom,
     double distance,

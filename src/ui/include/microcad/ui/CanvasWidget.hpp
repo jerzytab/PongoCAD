@@ -58,6 +58,8 @@ public:
         core::model::EntityId entityId{};
         std::size_t gripIndex{0};
         core::geometry::Vec2 worldPos{};
+        /// Of the length of a block the grip changes; shown as an arrow.
+        std::optional<core::geometry::Vec2> arrow{};
     };
 
     explicit CanvasWidget(QWidget* parent = nullptr);
@@ -256,7 +258,10 @@ private:
     void drawSelectionGrips(QPainter& painter) const;
     /// Plain grips of the visible selected entities (scene cache).
     void drawGrips(QPainter& painter) const;
-    void drawGripSquare(QPainter& painter, const core::geometry::Vec2& world, bool hot) const;
+    void drawGrip(QPainter& painter, const GripHandle& grip, bool hot) const;
+    [[nodiscard]] static std::vector<GripHandle> gripsOf(const core::model::Entity& entity);
+    /// The lengths of the block being edited, with the frames they stretch.
+    void drawBlockLengths(QPainter& painter) const;
     [[nodiscard]] bool gripsShown() const noexcept;
     void drawSelectionWindow(QPainter& painter) const;
     void drawActiveToolPreview(QPainter& painter) const;

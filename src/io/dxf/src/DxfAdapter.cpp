@@ -2,6 +2,7 @@
 // MicroCAD sees IDxfReader / IDxfWriter (see DxfFactory.hpp).
 
 #include "DxfAnnotations.hpp"
+#include "DxfBlockLengths.hpp"
 #include "DxfAttributes.hpp"
 #include "DxfLayerStates.hpp"
 #include "DxfViewLayers.hpp"
@@ -345,6 +346,7 @@ struct RawFile {
     std::vector<RawLayerState> layerStates;
     std::vector<RawLayerLook> layerLooks; ///< in viewports
     RawAnnotations annotations;
+    RawBlockLengths lengths;
     std::vector<std::pair<std::string, std::string>> references; ///< name, file
     std::unordered_map<std::uint64_t, model::InsertClip> clips;  ///< by insert
     std::unordered_map<std::uint64_t, model::InsertClip> imageClips; ///< by image
@@ -1223,7 +1225,9 @@ public:
             nameImages(block.entities);
         }
         for (std::size_t i = 0; i < blocks_.size(); ++i) {
-            defineBlock(doc, blocks_[i].name);
+            if (!raw_.lengths.copies.contains(blocks_[i].name)) {
+                defineBlock(doc, blocks_[i].name);
+            }
         }
         const auto spaces = defineLayouts(doc);
         std::vector<model::EntityId> linked;
@@ -1392,6 +1396,11 @@ private:
                 *annotation = own->second;
             }
         }
+        if (auto* insert = std::get_if<model::Insert>(&pending.geometry)) {
+            if (const auto own = raw_.lengths.inserts.find(handleOf(e)); own != raw_.lengths.inserts.end()) {
+                insert->block = own->second;
+            }
+        }
         pending.linked = linked || (model::canBeLinked(pending.geometry) && isMarked(e, kLinkedMark));
         pending.ordered = isMarked(e, kOrderedMark);
         if (std::holds_alternative<geo::Dimension>(pending.geometry)) {
@@ -1505,6 +1514,9 @@ private:
             out = record->traits;
         }
         out.annotative = raw_.annotations.blocks.contains(name);
+        if (const auto lengths = raw_.lengths.blocks.find(name); lengths != raw_.lengths.blocks.end()) {
+            out.lengths = lengths->second;
+        }
         const auto told = std::ranges::find(raw_.blockDescriptions, name, &std::pair<std::string, std::string>::first);
         if (told != raw_.blockDescriptions.end()) {
             out.description = told->second;
@@ -2318,6 +2330,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.layerStates = layerStatesIn(content);
     file.layerLooks = layerLooksIn(content);
     file.annotations = annotationsIn(content);
+    file.lengths = blockLengthsIn(content);
     file.references = referencesIn(content);
     if (!file.references.empty()) {
         const auto variable = [&](std::string_view name) {
@@ -2339,7 +2352,8 @@ RawFile prepareFile(const std::filesystem::path& path) {
     }
     file.clips = clipsIn(content);
     file.imageClips = imageClipsIn(content);
-    if (!file.clips.empty() || !file.imageClips.empty() || !file.sortHandles.empty()) {
+    if (!file.clips.empty() || !file.imageClips.empty() || !file.sortHandles.empty() || !file.annotations.objects.empty()
+        || !file.lengths.inserts.empty()) {
         file.firstHandles = firstHandlesOfBlocks(content);
     }
     return file;
@@ -3482,7 +3496,8 @@ void completeFile(
     const std::vector<const geo::Leader*>& leaders,
     const std::vector<const model::Insert*>& inserts,
     const std::vector<const model::RasterImage*>& images,
-    const std::vector<ViewContents>& views
+    const std::vector<ViewContents>& views,
+    const std::vector<StretchedCopy>& copies
 ) {
     std::string content;
     {
@@ -3813,6 +3828,7 @@ void completeFile(
         }
     }
     out = withAnnotations(textsAsTables(textsAsAttributes(out)), document, annotations);
+    out = withBlockLengths(out, document, copies);
     std::ofstream file{path, std::ios::binary | std::ios::trunc};
     file.write(out.data(), static_cast<std::streamsize>(out.size()));
 }
@@ -3825,7 +3841,10 @@ public:
     ) override {
         const auto bound = model::withOwnReferences(drawing);
         const auto marked = withSymbolsOfLines(bound ? *bound : drawing);
-        const auto& document = marked ? *marked : bound ? *bound : drawing;
+        const auto& prepared = marked ? *marked : bound ? *bound : drawing;
+        std::vector<StretchedCopy> copies;
+        const auto stretched = withStretchedCopies(prepared, copies);
+        const auto& document = stretched ? *stretched : prepared;
         const ScratchFile scratch;
         const auto entities = model::copiesInDrawOrder(document);
         std::vector<double> linetypeScales;
@@ -3863,7 +3882,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail(std::string{shown("A temporary DXF file cannot be created")});
         }
-        completeFile(scratch.path(), document, linetypeScales, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, views);
+        completeFile(scratch.path(), document, linetypeScales, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, views, copies);
         // Next to the old file, then in its place: it stays whole if this fails.
         // (copy_file() of the runtime that comes with Qt cannot overwrite.)
         auto fresh = filePath;

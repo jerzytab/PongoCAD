@@ -250,6 +250,9 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"%1: layer %2 does not exist", "%1: warstwa %2 nie istnieje"},
     {"%1: invalid image", "%1: niepoprawny obraz"},
     {"Invalid JSON (byte %1): %2", "Niepoprawny JSON (bajt %1): %2"},
+    {"%1: invalid length of a block", "%1: nieprawidłowa długość bloku"},
+    {"Block “%1” has no length “%2”", "Blok „%1” nie ma długości „%2”"},
+    {"A length has to be greater than zero", "Długość musi być większa od zera"},
 });
 
 } // namespace

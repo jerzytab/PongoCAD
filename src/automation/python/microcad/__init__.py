@@ -142,11 +142,13 @@ class Entity:
     `center` and `radius`, a polyline `points`, `bulges` and `closed`, a text
     `text`, `position`, `height` and `rotation`, a dimension `kind`, `value`,
     `first`, `second`, `line_point` and `text`, an insert `block`, `position`,
-    `scale_x`, `scale_y`, `rotation` and `attributes`, a table `cells`, a hatch
-    `pattern`, `pattern_scale` and `rotation`, a sheet view `center`, `width`,
-    `height`, `view_center` and `view_scale`. Every one has `layer`, `color`
-    and `linetype` (None: by the layer) and `linetype_scale`; one whose
-    linetype has a text, `line_text`. Setting one changes the drawing.
+    `scale_x`, `scale_y`, `rotation`, `attributes` and, when its block has any,
+    `lengths` (a dict of numbers by names; the nearest the block allows is
+    taken), a table `cells`, a hatch `pattern`, `pattern_scale` and `rotation`,
+    a sheet view `center`, `width`, `height`, `view_center` and `view_scale`.
+    Every one has `layer`, `color` and `linetype` (None: by the layer) and
+    `linetype_scale`; one whose linetype has a text, `line_text`. Setting one
+    changes the drawing.
     """
 
     __slots__ = ("_id", "_values", "_seen", "_home")
