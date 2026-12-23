@@ -3,6 +3,7 @@
 #include <microcad/ui/CadIcons.hpp>
 
 #include "MainWindowShared.hpp"
+#include "Translated.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -37,7 +38,7 @@ QWidget* pair(QWidget* parent, QWidget* op, QWidget* value) {
 
 QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool hasSelection, QWidget* parent)
     : QDialog{parent} {
-    setWindowTitle(QStringLiteral("Szybki wybór"));
+    setWindowTitle(tl("Szybki wybór"));
     setMinimumWidth(380);
 
     auto* layout = new QVBoxLayout{this};
@@ -46,30 +47,30 @@ QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool
 
     type_ = new QComboBox{this};
     type_->setObjectName(QStringLiteral("qselectType"));
-    type_->addItem(QStringLiteral("Wszystkie obiekty"), static_cast<int>(tools::QuickSelectType::Any));
-    type_->addItem(QStringLiteral("Linia"), static_cast<int>(tools::QuickSelectType::Line));
-    type_->addItem(QStringLiteral("Prosta"), static_cast<int>(tools::QuickSelectType::ConstructionLine));
-    type_->addItem(QStringLiteral("Półprosta"), static_cast<int>(tools::QuickSelectType::Ray));
-    type_->addItem(QStringLiteral("Okrąg"), static_cast<int>(tools::QuickSelectType::Circle));
-    type_->addItem(QStringLiteral("Łuk"), static_cast<int>(tools::QuickSelectType::Arc));
-    type_->addItem(QStringLiteral("Polilinia"), static_cast<int>(tools::QuickSelectType::Polyline));
-    type_->addItem(QStringLiteral("Punkt"), static_cast<int>(tools::QuickSelectType::Point));
-    type_->addItem(QStringLiteral("Elipsa"), static_cast<int>(tools::QuickSelectType::Ellipse));
-    type_->addItem(QStringLiteral("Splajn"), static_cast<int>(tools::QuickSelectType::Spline));
-    type_->addItem(QStringLiteral("Tekst"), static_cast<int>(tools::QuickSelectType::Text));
-    type_->addItem(QStringLiteral("Wymiar"), static_cast<int>(tools::QuickSelectType::Dimension));
-    type_->addItem(QStringLiteral("Linia odniesienia"), static_cast<int>(tools::QuickSelectType::Leader));
-    type_->addItem(QStringLiteral("Tabela"), static_cast<int>(tools::QuickSelectType::Table));
-    type_->addItem(QStringLiteral("Kreskowanie"), static_cast<int>(tools::QuickSelectType::Hatch));
+    type_->addItem(tl("Wszystkie obiekty"), static_cast<int>(tools::QuickSelectType::Any));
+    type_->addItem(tl("Linia"), static_cast<int>(tools::QuickSelectType::Line));
+    type_->addItem(tl("Prosta"), static_cast<int>(tools::QuickSelectType::ConstructionLine));
+    type_->addItem(tl("Półprosta"), static_cast<int>(tools::QuickSelectType::Ray));
+    type_->addItem(tl("Okrąg"), static_cast<int>(tools::QuickSelectType::Circle));
+    type_->addItem(tl("Łuk"), static_cast<int>(tools::QuickSelectType::Arc));
+    type_->addItem(tl("Polilinia"), static_cast<int>(tools::QuickSelectType::Polyline));
+    type_->addItem(tl("Punkt"), static_cast<int>(tools::QuickSelectType::Point));
+    type_->addItem(tl("Elipsa"), static_cast<int>(tools::QuickSelectType::Ellipse));
+    type_->addItem(tl("Splajn"), static_cast<int>(tools::QuickSelectType::Spline));
+    type_->addItem(tl("Tekst"), static_cast<int>(tools::QuickSelectType::Text));
+    type_->addItem(tl("Wymiar"), static_cast<int>(tools::QuickSelectType::Dimension));
+    type_->addItem(tl("Linia odniesienia"), static_cast<int>(tools::QuickSelectType::Leader));
+    type_->addItem(tl("Tabela"), static_cast<int>(tools::QuickSelectType::Table));
+    type_->addItem(tl("Kreskowanie"), static_cast<int>(tools::QuickSelectType::Hatch));
     type_->addItem(QStringLiteral("Region"), static_cast<int>(tools::QuickSelectType::Region));
-    type_->addItem(QStringLiteral("Blok"), static_cast<int>(tools::QuickSelectType::Insert));
-    type_->addItem(QStringLiteral("Obraz"), static_cast<int>(tools::QuickSelectType::Image));
-    form->addRow(QStringLiteral("Typ obiektu:"), type_);
+    type_->addItem(tl("Blok"), static_cast<int>(tools::QuickSelectType::Insert));
+    type_->addItem(tl("Obraz"), static_cast<int>(tools::QuickSelectType::Image));
+    form->addRow(tl("Typ obiektu:"), type_);
 
     layerOp_ = makeOperatorCombo(this);
     layer_ = new QComboBox{this};
     layer_->setObjectName(QStringLiteral("qselectLayer"));
-    layer_->addItem(QStringLiteral("Dowolna"));
+    layer_->addItem(tl("Dowolna"));
     for (const auto& layer : document.layers()) {
         layer_->addItem(
             CadIcons::colorSwatchIcon(QColor{layer.color.r, layer.color.g, layer.color.b}),
@@ -77,30 +78,30 @@ QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool
             QVariant::fromValue(layer.id.value)
         );
     }
-    form->addRow(QStringLiteral("Warstwa:"), pair(this, layerOp_, layer_));
+    form->addRow(tl("Warstwa:"), pair(this, layerOp_, layer_));
 
     colorOp_ = makeOperatorCombo(this);
     color_ = new QComboBox{this};
     color_->setObjectName(QStringLiteral("qselectColor"));
-    color_->addItem(QStringLiteral("Dowolny"));
+    color_->addItem(tl("Dowolny"));
     const QStringList colorNames{
-        QStringLiteral("JakWarstwa"), QStringLiteral("JakBlok"),    QStringLiteral("1 Czerwony"),
-        QStringLiteral("2 Żółty"),    QStringLiteral("3 Zielony"),  QStringLiteral("4 Cyjan"),
-        QStringLiteral("5 Niebieski"), QStringLiteral("6 Magenta"), QStringLiteral("7 Biały"),
+        tl("JakWarstwa"), tl("JakBlok"),    tl("1 Czerwony"),
+        tl("2 Żółty"),    tl("3 Zielony"),  tl("4 Cyjan"),
+        tl("5 Niebieski"), QStringLiteral("6 Magenta"), tl("7 Biały"),
     };
     for (int i = 0; i < colorNames.size(); ++i) {
         const auto rgb = colorForComboIndex(i);
         color_->addItem(CadIcons::colorSwatchIcon(QColor{rgb.r, rgb.g, rgb.b}), colorNames[i], i);
     }
-    form->addRow(QStringLiteral("Kolor:"), pair(this, colorOp_, color_));
+    form->addRow(tl("Kolor:"), pair(this, colorOp_, color_));
 
-    withinSelection_ = new QCheckBox{QStringLiteral("Szukaj tylko w bieżącym wyborze"), this};
+    withinSelection_ = new QCheckBox{tl("Szukaj tylko w bieżącym wyborze"), this};
     withinSelection_->setEnabled(hasSelection);
     layout->addWidget(withinSelection_);
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("Wybierz"));
-    buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("Anuluj"));
+    buttons->button(QDialogButtonBox::Ok)->setText(tl("Wybierz"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);

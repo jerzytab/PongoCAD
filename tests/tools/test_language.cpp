@@ -2,8 +2,11 @@
 
 #include "fake_host.hpp"
 
+#include <microcad/core/geometry/Hatch.hpp>
+#include <microcad/core/model/Units.hpp>
 #include <microcad/core/text/Language.hpp>
 #include <microcad/tools/CommandCatalog.hpp>
+#include <microcad/tools/EntityProperties.hpp>
 #include <microcad/tools/Message.hpp>
 #include <microcad/tools/ToolInput.hpp>
 
@@ -157,6 +160,17 @@ TEST_CASE("Names from the drawing are not translated", "[language]") {
 
 TEST_CASE("Translations have the same values and choices", "[language]") {
     std::set<std::string_view> seen;
+    for (const auto& [polish, english] : core::text::windowTranslations()) {
+        INFO(polish);
+        CHECK(seen.insert(polish).second);
+        auto before = placeholders(polish);
+        auto after = placeholders(english);
+        std::ranges::sort(before);
+        std::ranges::sort(after);
+        CHECK(before == after);
+        CHECK(polish.starts_with(' ') == english.starts_with(' '));
+        CHECK(polish.ends_with("...") == english.ends_with("..."));
+    }
     for (const auto& [polish, english] : core::text::consoleTranslations()) {
         INFO(polish);
         CHECK(seen.insert(polish).second);
@@ -183,8 +197,8 @@ TEST_CASE("Everything the tools say is translated", "[language]") {
     int sentences = 0;
     for (const auto& file : std::filesystem::directory_iterator{MICROCAD_TOOLS_SOURCE}) {
         const auto name = file.path().filename().string();
-        // The properties panel is a window; the catalog has the English names.
-        if (!name.ends_with(".cpp") || name == "EntityProperties.cpp" || name == "CommandCatalog.cpp" || name == "Message.cpp") {
+        // The catalog has the English names.
+        if (!name.ends_with(".cpp") || name == "CommandCatalog.cpp" || name == "Message.cpp") {
             continue;
         }
         for (const auto& text : literalsOf(readFile(file.path()))) {
@@ -210,5 +224,55 @@ TEST_CASE("Everything the window says in the console is translated", "[language]
             ++found;
         }
     }
-    CHECK(found > 90);
+    CHECK(found > 1400);
+}
+
+TEST_CASE("Texts of windows are translated and asked for", "[language]") {
+    static const std::regex kRaw{R"re(QStringLiteral\(\s*("(?:[^"\\\n]|\\.)*"(?:\s*"(?:[^"\\\n]|\\.)*")*)\s*\))re"};
+    std::vector<std::filesystem::path> files;
+    for (const char* folder : {MICROCAD_UI_SOURCE, MICROCAD_UI_HEADERS}) {
+        for (const auto& file : std::filesystem::directory_iterator{folder}) {
+            files.push_back(file.path());
+        }
+    }
+    for (const auto& file : files) {
+        const auto name = file.filename().string();
+        const auto code = readFile(file);
+        for (const auto& text : literalsOf(code)) {
+            const bool isPolish = std::ranges::any_of(
+                std::to_array<std::string_view>({"ą", "ć", "ę", "ł", "ń", "ó", "ś", "ź", "ż", "Ł", "Ś", "Ż"}),
+                [&](std::string_view letter) { return text.contains(letter); }
+            ) && std::ranges::any_of(text, [](char c) { return c >= 'a' && c <= 'z'; });
+            // The sample of a font, and the two texts shown in both languages.
+            if (isPolish && !text.contains("AaBb") && !text.contains("anguage")) {
+                INFO(name << ": " << text);
+                CHECK(!englishText(text).empty());
+            }
+        }
+        for (std::sregex_iterator it{code.begin(), code.end(), kRaw}, end; it != end; ++it) {
+            const auto text = literalsOf((*it)[1].str()).front();
+            const auto english = core::text::english(text);
+            INFO(name << " shows it without tl(): " << text);
+            CHECK((!english || *english == text));
+        }
+    }
+}
+
+TEST_CASE("Names kept by the core are translated", "[language]") {
+    const auto check = [](std::string_view name) {
+        INFO(name);
+        CHECK(core::text::english(name).has_value());
+    };
+    for (const auto& pattern : core::geometry::hatchPatterns()) {
+        check(pattern.description);
+    }
+    for (const auto& linetype : core::model::Document{}.linetypes()) {
+        check(linetype.description);
+    }
+    for (const auto& unit : core::model::insertUnits()) {
+        check(unit.name);
+    }
+    for (const auto shape : gradientShapeNames()) {
+        check(shape);
+    }
 }

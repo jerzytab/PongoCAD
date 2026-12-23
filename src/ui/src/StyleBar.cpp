@@ -1,4 +1,5 @@
 #include "StyleBar.hpp"
+#include "Translated.hpp"
 
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -25,7 +26,7 @@ StyleBar::StyleBar(const QString& listName, const QString& kind, Actions actions
             actions_.show(index);
         }
     });
-    row->addWidget(new QLabel{QStringLiteral("Styl:"), this});
+    row->addWidget(new QLabel{tl("Styl:"), this});
     row->addWidget(list_, 1);
 
     const auto addButton = [&](const QString& label, const char* name, std::function<void()> run) {
@@ -36,15 +37,15 @@ StyleBar::StyleBar(const QString& listName, const QString& kind, Actions actions
         row->addWidget(button);
         return button;
     };
-    addButton(QStringLiteral("Nowy..."), "addStyle", [this, kind] {
-        ask(QStringLiteral("Nowy styl %1").arg(kind), QStringLiteral("Nazwa (kopia stylu „%1”):").arg(list_->currentText()),
+    addButton(tl("Nowy..."), "addStyle", [this, kind] {
+        ask(tl("Nowy styl %1").arg(kind), tl("Nazwa (kopia stylu „%1”):").arg(list_->currentText()),
             {}, actions_.add);
     });
-    rename_ = addButton(QStringLiteral("Zmień nazwę..."), "renameStyle", [this, kind] {
-        ask(QStringLiteral("Zmień nazwę stylu %1").arg(kind), QStringLiteral("Nowa nazwa:"), list_->currentText(),
+    rename_ = addButton(tl("Zmień nazwę..."), "renameStyle", [this, kind] {
+        ask(tl("Zmień nazwę stylu %1").arg(kind), tl("Nowa nazwa:"), list_->currentText(),
             actions_.rename);
     });
-    remove_ = addButton(QStringLiteral("Usuń"), "removeStyle", [this] { actions_.remove(); });
+    remove_ = addButton(tl("Usuń"), "removeStyle", [this] { actions_.remove(); });
 }
 
 void StyleBar::setStyles(const QStringList& names, int current) {
@@ -68,7 +69,7 @@ void StyleBar::ask(
     const QString name = QInputDialog::getText(this, title, label, QLineEdit::Normal, text, &accepted);
     if (accepted && !store(name)) {
         QMessageBox::warning(
-            this, window()->windowTitle(), QStringLiteral("Nazwa stylu nie może być pusta ani powtarzać istniejącej.")
+            this, window()->windowTitle(), tl("Nazwa stylu nie może być pusta ani powtarzać istniejącej.")
         );
     }
 }

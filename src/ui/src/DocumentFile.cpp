@@ -29,9 +29,9 @@ std::string lowerExtension(const std::filesystem::path& path) {
 
 QString unsupportedFormat(const std::filesystem::path& path) {
     if (io::dxf::isDwg(path)) {
-        return QStringLiteral("MicroCAD nie czyta plików DWG. Zapisz ten rysunek w AutoCADzie jako DXF w tym samym folderze i pod tą samą nazwą");
+        return tl("MicroCAD nie czyta plików DWG. Zapisz ten rysunek w AutoCADzie jako DXF w tym samym folderze i pod tą samą nazwą");
     }
-    return QStringLiteral("Nieobsługiwany typ pliku: %1 (MicroCAD otwiera pliki .mcad i .dxf)")
+    return tl("Nieobsługiwany typ pliku: %1 (MicroCAD otwiera pliki .mcad i .dxf)")
         .arg(toQString(path.filename()));
 }
 
@@ -91,7 +91,7 @@ void fillReferences(core::model::Document& document, std::vector<QString>& opene
         const QString path = toQString(io::dxf::readableDrawing(toPath(QString::fromStdString(file))));
         QString trouble;
         if (std::ranges::any_of(opened, [&](const QString& one) { return samePath(one, path); })) {
-            trouble = QStringLiteral("ten rysunek podpina sam siebie");
+            trouble = tl("ten rysunek podpina sam siebie");
         } else if (auto loaded = readDrawing(toPath(path)); !loaded) {
             trouble = loaded.error();
         } else {
@@ -99,7 +99,7 @@ void fillReferences(core::model::Document& document, std::vector<QString>& opene
             fillReferences(loaded->document, opened, missing);
             opened.pop_back();
             if (!core::model::putReference(document, loaded->document, block->name, file)) {
-                trouble = QStringLiteral("rysunek ma za dużo obiektów");
+                trouble = tl("rysunek ma za dużo obiektów");
             }
         }
         if (!trouble.isEmpty()) {
@@ -126,7 +126,7 @@ void findMissingImages(const core::model::Document& document, QStringList& missi
     for (const auto& file : files) {
         const auto path = QString::fromStdString(file);
         if (!QFileInfo::exists(path)) {
-            missing.append(QStringLiteral("„%1” (%2): nie ma tego obrazu").arg(QFileInfo{path}.fileName(), QDir::toNativeSeparators(path)));
+            missing.append(tl("„%1” (%2): nie ma tego obrazu").arg(QFileInfo{path}.fileName(), QDir::toNativeSeparators(path)));
         }
     }
 }
@@ -156,7 +156,7 @@ std::expected<LoadedDrawing, QString> loadUnderlay(const std::filesystem::path& 
     if (!drawing.empty()) {
         opened.push_back(toQString(std::filesystem::absolute(drawing)));
         if (samePath(opened.front(), toQString(file))) {
-            return std::unexpected{QStringLiteral("Nie można podpiąć rysunku do niego samego.")};
+            return std::unexpected{tl("Nie można podpiąć rysunku do niego samego.")};
         }
     }
     auto loaded = readDrawing(file);

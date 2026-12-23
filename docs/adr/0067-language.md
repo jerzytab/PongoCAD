@@ -2,7 +2,7 @@
 
 ## Status
 
-Przyjęta. Etap 1 z 3: komendy i konsola.
+Przyjęta. Etapy 1 i 2 z 3: komendy, konsola, menu, paski, panele, okna i podpowiedzi.
 
 ## Kontekst
 
@@ -22,10 +22,16 @@ a polska wersja przyjmuje angielskie nazwy tylko z podkreślnikiem.
    obie wersje. `msg()` sprawdza format podczas kompilacji i tłumaczy teksty programu, ale nigdy
    `std::string`, bo to nazwy z rysunku.
 5. **Brak tłumaczenia wykrywa test**, który czyta źródła narzędzi i komunikaty okna.
-6. **Rysunek nie zależy od języka**: nazwy warstw, bloków i stylów zostają.
+6. **Zapisany rysunek nie zależy od języka**: nazwy warstw, bloków i stylów zostają. Od języka
+   zależą tylko nazwy nadawane nowym rzeczom: `Rysunek1`/`Drawing1`, `Warstwa1`/`Layer1`,
+   `Układ1`/`Layout1` i startowe warstwy. Warstwa „Podkład” ma stałą nazwę, bo program po niej
+   poznaje podkłady.
+7. **Teksty okien** przechodzą przez `tl()`, a nie `tr()` z Qt, bo ten sam słownik służy konsoli
+   i narzędziom bez Qt. Nie wolno ich trzymać w stałych globalnych, bo te powstają, zanim znany
+   jest język. Test otwiera okna po angielsku i szuka w nich polskich tekstów.
 
 ## Konsekwencje
 
-- Etap 2 to menu, panele i okna, etap 3 podpowiedzi, komunikaty skryptów i błędy plików. Do tego
-  czasu te teksty są po polsku także w wersji angielskiej.
+- Etap 3 to komunikaty skryptów, błędy plików i paczek. Do tego czasu są one po polsku także
+  w wersji angielskiej.
 - Pytania skryptów zostają w języku ich autora.

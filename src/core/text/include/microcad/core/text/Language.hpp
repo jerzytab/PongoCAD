@@ -20,6 +20,8 @@ struct Translation {
 
 /// What the console says (EnglishConsole.cpp).
 [[nodiscard]] std::span<const Translation> consoleTranslations() noexcept;
+/// What windows, menus and panels show (EnglishWindows.cpp).
+[[nodiscard]] std::span<const Translation> windowTranslations() noexcept;
 
 /// Nothing when there is no translation.
 [[nodiscard]] std::optional<std::string_view> english(std::string_view polish);

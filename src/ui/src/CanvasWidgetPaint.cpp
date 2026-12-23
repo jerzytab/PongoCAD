@@ -8,6 +8,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 
 #include "MeasurePainter.hpp"
+#include "Translated.hpp"
 #include <microcad/ui/Theme.hpp>
 
 #include <QContextMenuEvent>
@@ -430,7 +431,7 @@ void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
             drawDimensionBadge(
                 painter,
                 (s1 + s2) * 0.5 + QPointF{10.0, -24.0},
-                QStringLiteral("%1").arg(dist, 0, 'f', 4),
+                tl("%1").arg(dist, 0, 'f', 4),
                 true
             );
             painter.setRenderHint(QPainter::Antialiasing, false);
@@ -636,7 +637,7 @@ void CanvasWidget::drawPolarTrackingGuide(QPainter& painter) const {
     drawDimensionBadge(
         painter,
         currentMousePos_ + QPointF{16.0, 18.0},
-        QStringLiteral("Biegunowe: %1 < %2")
+        tl("Biegunowe: %1 < %2")
             .arg(QString::fromStdString(core::model::formatLength(document_->units(), dist)))
             .arg(shownDirection(*document_, polarGuideAngleDeg_)),
         false
@@ -750,7 +751,7 @@ void CanvasWidget::drawOsnapMarker(QPainter& painter) const {
     }
 
     // Draw AutoCAD OSNAP tooltip badge next to the green marker
-    const QString label = QString::fromUtf8(core::snap::snapTypePolishName(currentSnap_.type));
+    const QString label = tl(core::snap::snapTypePolishName(currentSnap_.type));
     if (!label.isEmpty()) {
         QFont font{QStringLiteral("Segoe UI")};
         font.setPixelSize(11);
@@ -814,23 +815,23 @@ void CanvasWidget::drawObjectTracking(QPainter& painter) const {
         QString label;
         switch (trackingHit_->kind) {
             case core::snap::TrackingKind::Crossing:
-                label = QStringLiteral("Przecięcie śledzenia");
+                label = tl("Przecięcie śledzenia");
                 break;
             case core::snap::TrackingKind::Extension:
-                label = QStringLiteral("Przedłużenie: %1 < %2")
+                label = tl("Przedłużenie: %1 < %2")
                             .arg(QString::fromStdString(core::model::formatLength(document_->units(), trackingHit_->distance)))
                             .arg(shownDirection(*document_, trackingHit_->angleDegrees));
                 break;
             case core::snap::TrackingKind::Parallel:
-                label = QStringLiteral("Równolegle: %1 < %2")
+                label = tl("Równolegle: %1 < %2")
                             .arg(QString::fromStdString(core::model::formatLength(document_->units(), trackingHit_->distance)))
                             .arg(shownDirection(*document_, trackingHit_->angleDegrees));
                 break;
             case core::snap::TrackingKind::Apparent:
-                label = QStringLiteral("Pozorne przecięcie");
+                label = tl("Pozorne przecięcie");
                 break;
             case core::snap::TrackingKind::Alignment:
-                label = QStringLiteral("Śledzenie: %1 < %2")
+                label = tl("Śledzenie: %1 < %2")
                             .arg(QString::fromStdString(core::model::formatLength(document_->units(), trackingHit_->distance)))
                             .arg(shownDirection(*document_, trackingHit_->angleDegrees));
                 break;

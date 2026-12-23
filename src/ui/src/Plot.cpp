@@ -1,5 +1,7 @@
 #include <microcad/ui/Plot.hpp>
 
+#include "Translated.hpp"
+
 #include <microcad/ui/EntityPainter.hpp>
 #include <microcad/ui/GlyphPainter.hpp>
 #include <microcad/ui/Viewport.hpp>
@@ -102,10 +104,10 @@ std::expected<void, QString> writePdf(
     const QString& path, const core::model::Document& document, std::span<const PlotPage> pages
 ) {
     const auto failed = [&](const QString& why) {
-        return std::unexpected{QStringLiteral("Nie można zapisać pliku %1: %2").arg(QFileInfo{path}.fileName(), why)};
+        return std::unexpected{tl("Nie można zapisać pliku %1: %2").arg(QFileInfo{path}.fileName(), why)};
     };
     if (pages.empty()) {
-        return failed(QStringLiteral("nie ma czego drukować"));
+        return failed(tl("nie ma czego drukować"));
     }
     // An existing file is replaced only by a complete new one.
     QSaveFile file{path};
@@ -121,10 +123,10 @@ std::expected<void, QString> writePdf(
         QPainter painter;
         for (const auto& page : pages) {
             if (!setSheet(pdf, page.layout)) { // for the page begun next
-                return failed(QStringLiteral("niepoprawny rozmiar arkusza"));
+                return failed(tl("niepoprawny rozmiar arkusza"));
             }
             if (!(painter.isActive() ? pdf.newPage() : painter.begin(&pdf))) {
-                return failed(QStringLiteral("nie można rozpocząć strony"));
+                return failed(tl("nie można rozpocząć strony"));
             }
             paintPage(painter, document, page, kDotsPerInch / kMillimetresPerInch);
         }
@@ -140,17 +142,17 @@ std::expected<void, QString> printPage(
 ) {
     printer.setFullPage(true);
     if (!setSheet(printer, page.layout)) {
-        return std::unexpected{QStringLiteral("Drukarka nie przyjmuje arkusza %1 × %2 mm.")
+        return std::unexpected{tl("Drukarka nie przyjmuje arkusza %1 × %2 mm.")
                                    .arg(page.layout.width)
                                    .arg(page.layout.height)};
     }
     QPainter painter;
     if (!painter.begin(&printer)) {
-        return std::unexpected{QStringLiteral("Nie można rozpocząć wydruku na drukarce %1.").arg(printer.printerName())};
+        return std::unexpected{tl("Nie można rozpocząć wydruku na drukarce %1.").arg(printer.printerName())};
     }
     paintPage(painter, document, page, printer.resolution() / kMillimetresPerInch);
     if (!painter.end() || printer.printerState() == QPrinter::Error) {
-        return std::unexpected{QStringLiteral("Drukarka %1 zgłosiła błąd.").arg(printer.printerName())};
+        return std::unexpected{tl("Drukarka %1 zgłosiła błąd.").arg(printer.printerName())};
     }
     return {};
 }

@@ -23,13 +23,13 @@ namespace {
 
 ProjectDialog::Facts factsAbout(const core::model::Document& drawing, const std::optional<std::filesystem::path>& path) {
     ProjectDialog::Facts facts;
-    const QLocale locale{QLocale::Polish};
+    const QLocale locale = programLocale();
     if (path) {
         const QFileInfo file{toQString(*path)};
-        facts << std::pair{QStringLiteral("Plik:"), QDir::toNativeSeparators(file.absoluteFilePath())};
+        facts << std::pair{tl("Plik:"), QDir::toNativeSeparators(file.absoluteFilePath())};
         if (file.exists()) {
             facts << std::pair{
-                QStringLiteral("Zapisany:"),
+                tl("Zapisany:"),
                 QStringLiteral("%1, %2").arg(
                     locale.toString(file.lastModified(), QStringLiteral("d MMMM yyyy, HH:mm")),
                     locale.formattedDataSize(file.size())
@@ -37,15 +37,15 @@ ProjectDialog::Facts factsAbout(const core::model::Document& drawing, const std:
             };
         }
     } else {
-        facts << std::pair{QStringLiteral("Plik:"), QStringLiteral("jeszcze niezapisany")};
+        facts << std::pair{tl("Plik:"), tl("jeszcze niezapisany")};
     }
     const auto references = std::ranges::count_if(drawing.blocks(), [](const auto& block) { return isReference(*block); });
     const auto number = [&](auto count) { return locale.toString(static_cast<qlonglong>(count)); };
-    facts << std::pair{QStringLiteral("Obiekty:"), number(drawing.entities().size())}
-          << std::pair{QStringLiteral("Warstwy:"), number(drawing.layers().size())}
-          << std::pair{QStringLiteral("Bloki:"), number(std::ssize(drawing.blocks()) - references)}
-          << std::pair{QStringLiteral("Odnośniki:"), number(references)}
-          << std::pair{QStringLiteral("Arkusze:"), number(drawing.layouts().size())};
+    facts << std::pair{tl("Obiekty:"), number(drawing.entities().size())}
+          << std::pair{tl("Warstwy:"), number(drawing.layers().size())}
+          << std::pair{tl("Bloki:"), number(std::ssize(drawing.blocks()) - references)}
+          << std::pair{tl("Odnośniki:"), number(references)}
+          << std::pair{tl("Arkusze:"), number(drawing.layouts().size())};
     return facts;
 }
 

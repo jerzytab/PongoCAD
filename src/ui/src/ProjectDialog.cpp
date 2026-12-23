@@ -1,6 +1,7 @@
 #include <microcad/ui/ProjectDialog.hpp>
 
 #include "ColorCombo.hpp"
+#include "Translated.hpp"
 
 #include <QCheckBox>
 #include <QColorDialog>
@@ -24,8 +25,8 @@ ProjectDialog::ProjectDialog(
     const core::model::ProjectSettings& project, const DefaultCanvasColors& defaults, const Facts& facts, QWidget* parent
 )
     : QDialog{parent}, defaults_{defaults} {
-    setWindowTitle(QStringLiteral("Właściwości projektu"));
-    askColor = [this](const QColor& now) { return QColorDialog::getColor(now, this, QStringLiteral("Wybierz kolor")); };
+    setWindowTitle(tl("Właściwości projektu"));
+    askColor = [this](const QColor& now) { return QColorDialog::getColor(now, this, tl("Wybierz kolor")); };
     auto* layout = new QVBoxLayout{this};
     auto* tabs = new QTabWidget{this};
     layout->addWidget(tabs);
@@ -33,25 +34,25 @@ ProjectDialog::ProjectDialog(
     auto* look = new QWidget;
     auto* lookLayout = new QVBoxLayout{look};
     auto* colors = new QFormLayout;
-    background_ = new ColorCombo{QStringLiteral("projectBackground"), QStringLiteral("Domyślny programu")};
+    background_ = new ColorCombo{QStringLiteral("projectBackground"), tl("Domyślny programu")};
     background_->addBackgrounds();
-    grid_ = new ColorCombo{QStringLiteral("projectGrid"), QStringLiteral("Dobrany do tła")};
-    colors->addRow(QStringLiteral("Kolor &tła:"), background_);
-    colors->addRow(QStringLiteral("Kolor &siatki:"), grid_);
+    grid_ = new ColorCombo{QStringLiteral("projectGrid"), tl("Dobrany do tła")};
+    colors->addRow(tl("Kolor &tła:"), background_);
+    colors->addRow(tl("Kolor &siatki:"), grid_);
     lookLayout->addLayout(colors);
     sample_ = new QLabel;
     sample_->setObjectName(QStringLiteral("projectSample"));
     sample_->setFixedSize(kSample);
     lookLayout->addWidget(sample_, 0, Qt::AlignHCenter);
-    remember_ = new QCheckBox{QStringLiteral("Użyj tych kolorów też w rysunkach bez własnych kolorów")};
+    remember_ = new QCheckBox{tl("Użyj tych kolorów też w rysunkach bez własnych kolorów")};
     remember_->setObjectName(QStringLiteral("projectRemember"));
-    remember_->setToolTip(QStringLiteral("Zmienia kolory domyślne programu, także dla nowych rysunków"));
+    remember_->setToolTip(tl("Zmienia kolory domyślne programu, także dla nowych rysunków"));
     lookLayout->addWidget(remember_);
-    auto* hint = new QLabel{QStringLiteral("Na jasnym tle białe linie są pokazywane na czarno. Arkusz i wydruk się nie zmieniają.")};
+    auto* hint = new QLabel{tl("Na jasnym tle białe linie są pokazywane na czarno. Arkusz i wydruk się nie zmieniają.")};
     hint->setWordWrap(true);
     lookLayout->addWidget(hint);
     lookLayout->addStretch(1);
-    tabs->addTab(look, QStringLiteral("Wygląd"));
+    tabs->addTab(look, tl("Wygląd"));
 
     auto* about = new QWidget;
     auto* form = new QFormLayout{about};
@@ -63,9 +64,9 @@ ProjectDialog::ProjectDialog(
     notes_->setObjectName(QStringLiteral("projectNotes"));
     notes_->setTabChangesFocus(true);
     notes_->setFixedHeight(76);
-    form->addRow(QStringLiteral("&Nazwa projektu:"), title_);
-    form->addRow(QStringLiteral("&Autor:"), author_);
-    form->addRow(QStringLiteral("&Uwagi:"), notes_);
+    form->addRow(tl("&Nazwa projektu:"), title_);
+    form->addRow(tl("&Autor:"), author_);
+    form->addRow(tl("&Uwagi:"), notes_);
     for (const auto& [name, value] : facts) {
         auto* text = new QLabel{value};
         text->setTextFormat(Qt::PlainText);
@@ -73,10 +74,10 @@ ProjectDialog::ProjectDialog(
         text->setTextInteractionFlags(Qt::TextSelectableByMouse);
         form->addRow(name, text);
     }
-    tabs->addTab(about, QStringLiteral("Informacje"));
+    tabs->addTab(about, tl("Informacje"));
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("Anuluj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);

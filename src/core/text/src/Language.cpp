@@ -22,8 +22,10 @@ Language language() noexcept {
 std::optional<std::string_view> english(std::string_view polish) {
     static const auto all = [] {
         std::unordered_map<std::string_view, std::string_view> out;
-        for (const auto& [from, to] : consoleTranslations()) {
-            out.emplace(from, to);
+        for (const auto table : {consoleTranslations(), windowTranslations()}) {
+            for (const auto& [from, to] : table) {
+                out.emplace(from, to);
+            }
         }
         return out;
     }();

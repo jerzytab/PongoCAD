@@ -2,13 +2,21 @@
 
 #include <microcad/tools/CommandCatalog.hpp>
 
+#include <QLocale>
 #include <QString>
+
+#include <string_view>
 
 namespace microcad::ui {
 
 /// The text of the program in its language; Polish when there is no translation.
 [[nodiscard]] QString tl(const char* polish);
 [[nodiscard]] QString tl(const QString& polish);
+[[nodiscard]] QString tl(std::string_view polish);
 [[nodiscard]] QString shownCommand(const tools::CommandInfo& command);
+/// The command of a menu item; its own name when it is not in the catalog.
+[[nodiscard]] QString shownCommand(const QString& name);
+/// Dates and decimal separators.
+[[nodiscard]] QLocale programLocale();
 
 } // namespace microcad::ui

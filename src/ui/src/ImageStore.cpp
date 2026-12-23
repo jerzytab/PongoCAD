@@ -1,5 +1,7 @@
 #include <microcad/ui/ImageStore.hpp>
 
+#include "Translated.hpp"
+
 #include <QCoreApplication>
 #include <QPointer>
 
@@ -12,7 +14,7 @@
 namespace microcad::ui {
 
 QString imageFilter() {
-    return QStringLiteral("Obrazy (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif)");
+    return tl("Obrazy (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif)");
 }
 
 namespace {

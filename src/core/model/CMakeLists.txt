@@ -32,6 +32,7 @@ target_link_libraries(microcad_core_model
         MicroCAD::core_geometry
         MicroCAD::core_index
     PRIVATE
+        MicroCAD::core_text
         microcad_warnings
         microcad_sanitizers
 )

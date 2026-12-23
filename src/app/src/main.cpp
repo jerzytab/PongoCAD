@@ -4,6 +4,7 @@
 #include <microcad/ui/Theme.hpp>
 
 #include <QApplication>
+#include <QLocale>
 #include <QIcon>
 #include <QStringList>
 #include <QTimer>
@@ -18,6 +19,9 @@ int main(int argc, char* argv[]) {
 
     microcad::ui::Theme::apply(app);
     microcad::core::text::setLanguage(microcad::ui::ProgramSettings::load().language);
+    if (microcad::core::text::language() == microcad::core::text::Language::English) {
+        QLocale::setDefault(QLocale{QLocale::English, QLocale::UnitedKingdom}); // 2.5, not 2,5
+    }
 
     microcad::ui::MainWindow window;
     window.show();

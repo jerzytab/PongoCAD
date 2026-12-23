@@ -11,6 +11,11 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QLabel>
+#include <QAbstractButton>
+#include <QAction>
+#include <QGroupBox>
+#include <QMenu>
+#include <QRegularExpression>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRadioButton>
@@ -182,6 +187,72 @@ TEST_CASE("The language is chosen in the settings and used by the console", "[ui
         CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::Trim);
     }
     core::text::setLanguage(Language::Polish);
+}
+
+TEST_CASE("Nothing in the window stays in Polish", "[ui][settings][language]") {
+    core::text::setLanguage(core::text::Language::English);
+    {
+        Desk desk;
+        desk.run("NEW");
+        for (const char* line : {"CIRCLE", "0,0", "5"}) {
+            emit desk.window.findChild<ui::CommandLineDock*>()->commandSubmitted(QString::fromLatin1(line));
+        }
+        desk.canvas->selectAll();
+        QStringList seen;
+        const auto look = [&](QObject& root) {
+            for (const auto* action : root.findChildren<QAction*>()) {
+                seen << action->text() << action->toolTip();
+            }
+            for (const auto* widget : root.findChildren<QWidget*>()) {
+                seen << widget->toolTip() << widget->windowTitle();
+                if (const auto* menu = qobject_cast<const QMenu*>(widget)) {
+                    seen << menu->title();
+                } else if (const auto* button = qobject_cast<const QAbstractButton*>(widget)) {
+                    seen << button->text();
+                } else if (const auto* label = qobject_cast<const QLabel*>(widget)) {
+                    seen << label->text();
+                } else if (const auto* group = qobject_cast<const QGroupBox*>(widget)) {
+                    seen << group->title();
+                } else if (const auto* combo = qobject_cast<const QComboBox*>(widget)) {
+                    for (int i = 0; i < combo->count(); ++i) {
+                        seen << combo->itemText(i) << combo->itemData(i, Qt::ToolTipRole).toString();
+                    }
+                }
+            }
+        };
+        look(desk.window);
+        for (const char* command :
+             {"UNITS", "STYLE", "DIMSTYLE", "TABLESTYLE", "LAYERSTATE", "LAYER", "QSELECT", "TABLE", "BLOCK", "DWGPROPS",
+              "LINETYPE", "GRADIENT", "HATCH", "PLOT", "ABOUT", "OPTIONS"}) {
+            INFO(command);
+            bool opened = false;
+            QTimer::singleShot(0, [&] {
+                if (auto* dialog = QApplication::activeModalWidget()) {
+                    opened = true;
+                    seen << dialog->windowTitle();
+                    look(*dialog);
+                    dialog->close();
+                }
+            });
+            desk.run(command);
+            QApplication::processEvents();
+            CHECK((opened || std::string_view{command} == "OPTIONS"));
+        }
+        look(desk.window);
+        CHECK(seen.size() > 2000);
+        static const QRegularExpression polish{QStringLiteral("[ąćęłńśźżĄĆĘŁŃŚŹŻ]|ó")};
+        seen.removeDuplicates();
+        for (const auto& text : seen) {
+            const auto utf8 = text.toStdString();
+            INFO(utf8);
+            CHECK(core::text::english(utf8).value_or(utf8) == utf8);
+            // Both languages on purpose.
+            if (text.contains(polish) && !text.contains(QStringLiteral("anguage")) && !text.contains(QStringLiteral("Podkład"))) {
+                CHECK_FALSE(text.contains(polish));
+            }
+        }
+    }
+    core::text::setLanguage(core::text::Language::Polish);
 }
 
 TEST_CASE("Stored sizes out of range are not used", "[ui][settings]") {

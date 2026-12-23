@@ -1,5 +1,7 @@
 #include <microcad/ui/MarketClient.hpp>
 
+#include "Translated.hpp"
+
 #include <QHostAddress>
 #include <QMetaObject>
 #include <QNetworkAccessManager>
@@ -38,21 +40,21 @@ bool MarketClient::isAllowed(const QUrl& url) {
 QString MarketClient::explain(const QNetworkReply& reply) {
     switch (reply.error()) {
         case QNetworkReply::ContentNotFoundError:
-            return QStringLiteral("Na serwerze nie ma tego pliku.");
+            return tl("Na serwerze nie ma tego pliku.");
         case QNetworkReply::HostNotFoundError:
         case QNetworkReply::ConnectionRefusedError:
         case QNetworkReply::NetworkSessionFailedError:
         case QNetworkReply::TemporaryNetworkFailureError:
-            return QStringLiteral("Nie można połączyć się z serwerem. Sprawdź połączenie z internetem.");
+            return tl("Nie można połączyć się z serwerem. Sprawdź połączenie z internetem.");
         case QNetworkReply::TimeoutError:
         case QNetworkReply::OperationCanceledError: // what the transfer timeout ends with
-            return QStringLiteral("Serwer za długo nie odpowiada.");
+            return tl("Serwer za długo nie odpowiada.");
         case QNetworkReply::SslHandshakeFailedError:
-            return QStringLiteral("Nie udało się nawiązać bezpiecznego połączenia z serwerem.");
+            return tl("Nie udało się nawiązać bezpiecznego połączenia z serwerem.");
         case QNetworkReply::InsecureRedirectError:
-            return QStringLiteral("Serwer odsyła pod inny adres, więc pobieranie przerwano.");
+            return tl("Serwer odsyła pod inny adres, więc pobieranie przerwano.");
         default:
-            return QStringLiteral("Pobieranie nie udało się: %1").arg(reply.errorString());
+            return tl("Pobieranie nie udało się: %1").arg(reply.errorString());
     }
 }
 
@@ -60,7 +62,7 @@ void MarketClient::get(const QString& path, qint64 most, Done done, Progress pro
     const QUrl url = root_.resolved(QUrl{path});
     if (!isAllowed(url)) {
         QMetaObject::invokeMethod(this, [done = std::move(done)] {
-            done(std::unexpected{QStringLiteral("Adres Marketplace musi zaczynać się od https://.")});
+            done(std::unexpected{tl("Adres Marketplace musi zaczynać się od https://.")});
         }, Qt::QueuedConnection);
         return;
     }
@@ -84,7 +86,7 @@ void MarketClient::get(const QString& path, qint64 most, Done done, Progress pro
     connect(reply, &QNetworkReply::finished, this, [=, done = std::move(done)] {
         reply->deleteLater();
         if (*tooLong) {
-            done(std::unexpected{QStringLiteral("Plik na serwerze jest większy, niż powinien. Pobieranie przerwano.")});
+            done(std::unexpected{tl("Plik na serwerze jest większy, niż powinien. Pobieranie przerwano.")});
         } else if (reply->error() != QNetworkReply::NoError) {
             done(std::unexpected{explain(*reply)});
         } else {

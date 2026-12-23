@@ -1,4 +1,5 @@
 #include "ColorCombo.hpp"
+#include "Translated.hpp"
 
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasColors.hpp>
@@ -17,9 +18,9 @@ const QString kOther = QStringLiteral("other"); ///< data of "Inny kolor..."
 
 ColorCombo::ColorCombo(const QString& objectName, const QString& defaultName, QWidget* parent) : QComboBox{parent} {
     setObjectName(objectName);
-    ask = [this](const QColor& now) { return QColorDialog::getColor(now, this, QStringLiteral("Wybierz kolor")); };
+    ask = [this](const QColor& now) { return QColorDialog::getColor(now, this, tl("Wybierz kolor")); };
     addItem(defaultName);
-    addItem(QStringLiteral("Inny kolor..."), kOther);
+    addItem(tl("Inny kolor..."), kOther);
     connect(this, &QComboBox::currentIndexChanged, this, [this](int index) { onIndex(index); });
 }
 
@@ -34,7 +35,7 @@ void ColorCombo::addBackgrounds() {
              std::pair{"Jasnoszary", QColor{0xe4, 0xe6, 0xea}}, std::pair{"Kremowy", QColor{0xfb, 0xf6, 0xe6}},
              std::pair{"Biały", QColor{0xff, 0xff, 0xff}},
          }) {
-        addColor(QString::fromUtf8(name), color);
+        addColor(tl(name), color);
     }
 }
 

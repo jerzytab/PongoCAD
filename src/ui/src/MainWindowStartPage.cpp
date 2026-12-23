@@ -25,6 +25,7 @@
 #include <QWidget>
 
 #include "MainWindowShared.hpp"
+#include "Translated.hpp"
 
 namespace microcad::ui {
 
@@ -75,7 +76,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     auto* title = new QLabel{QStringLiteral("MicroCAD"), sidebar};
     title->setStyleSheet(QStringLiteral("color: #f2f4f8; font-size: 20px; font-weight: 600;"));
     sideLayout->addWidget(title);
-    auto* version = new QLabel{QStringLiteral("wersja %1").arg(QApplication::applicationVersion()), sidebar};
+    auto* version = new QLabel{tl("wersja %1").arg(QApplication::applicationVersion()), sidebar};
     version->setStyleSheet(QStringLiteral("color: #868a91; font-size: 11px;"));
     version->setVisible(!QApplication::applicationVersion().isEmpty());
     sideLayout->addWidget(version);
@@ -90,14 +91,14 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         bindCommand(button, command);
         sideLayout->addWidget(button);
     };
-    addSideButton(QStringLiteral("Otwórz..."), CadIconId::OpenFile, QStringLiteral("OTWÓRZ"), QStringLiteral("Ctrl+O · pliki .mcad i .dxf"));
-    addSideButton(QStringLiteral("Nowy rysunek"), CadIconId::NewFile, QStringLiteral("NOWY"), QStringLiteral("Ctrl+N"));
-    addSideButton(QStringLiteral("Marketplace..."), CadIconId::Marketplace, QStringLiteral("MARKETPLACE"), QStringLiteral("paczki symboli i skryptów"));
-    addSideButton(QStringLiteral("Ustawienia"), CadIconId::OptionsCheck, QStringLiteral("OPCJE"), QStringLiteral("wygląd, kursor, precyzja, pliki"));
+    addSideButton(tl("Otwórz..."), CadIconId::OpenFile, QStringLiteral("OTWÓRZ"), tl("Ctrl+O · pliki .mcad i .dxf"));
+    addSideButton(tl("Nowy rysunek"), CadIconId::NewFile, QStringLiteral("NOWY"), QStringLiteral("Ctrl+N"));
+    addSideButton(QStringLiteral("Marketplace..."), CadIconId::Marketplace, QStringLiteral("MARKETPLACE"), tl("paczki symboli i skryptów"));
+    addSideButton(tl("Ustawienia"), CadIconId::OptionsCheck, QStringLiteral("OPCJE"), tl("wygląd, kursor, precyzja, pliki"));
     sideLayout->addStretch();
 
     auto* hint = new QLabel{
-        QStringLiteral("Rysunki z AutoCAD-a otwieraj jako DXF.\nPliki DWG zapisz najpierw jako DXF."),
+        tl("Rysunki z AutoCAD-a otwieraj jako DXF.\nPliki DWG zapisz najpierw jako DXF."),
         sidebar,
     };
     hint->setWordWrap(true);
@@ -112,12 +113,12 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     contentLayout->setSpacing(12);
 
     auto* headerRow = new QHBoxLayout{};
-    auto* header = new QLabel{QStringLiteral("Ostatnie rysunki"), content};
+    auto* header = new QLabel{tl("Ostatnie rysunki"), content};
     header->setStyleSheet(QStringLiteral("color: #f2f4f8; font-size: 18px; font-weight: 600;"));
     headerRow->addWidget(header);
     headerRow->addStretch();
     startSearchEdit_ = new QLineEdit{content};
-    startSearchEdit_->setPlaceholderText(QStringLiteral("Szukaj w ostatnich"));
+    startSearchEdit_->setPlaceholderText(tl("Szukaj w ostatnich"));
     startSearchEdit_->setClearButtonEnabled(true);
     startSearchEdit_->setFixedWidth(240);
     connect(startSearchEdit_, &QLineEdit::textChanged, this, &MainWindow::refreshStartPage);
@@ -159,7 +160,7 @@ void MainWindow::refreshStartPage() {
     }
 
     const QString filter = startSearchEdit_ ? startSearchEdit_->text().trimmed() : QString{};
-    const QLocale locale{QLocale::Polish};
+    const QLocale locale = programLocale();
     int shown = 0;
     for (const QString& path : recentFiles_.paths()) {
         const QFileInfo info{path};
@@ -178,7 +179,7 @@ void MainWindow::refreshStartPage() {
             ? QStringLiteral("%1 · %2 · %3")
                   .arg(formatLabel(path), QDir::toNativeSeparators(info.absolutePath()),
                        locale.toString(info.lastModified(), QLocale::ShortFormat))
-            : QStringLiteral("plik nie istnieje: %1").arg(QDir::toNativeSeparators(path));
+            : tl("plik nie istnieje: %1").arg(QDir::toNativeSeparators(path));
         row->setText(QStringLiteral("%1\n%2").arg(info.fileName(), details));
         row->setToolTip(QDir::toNativeSeparators(path));
         row->setEnabled(exists);
@@ -194,26 +195,26 @@ void MainWindow::refreshStartPage() {
     startEmptyLabel_->setVisible(shown == 0);
     startEmptyLabel_->setText(
         recentFiles_.paths().isEmpty()
-            ? QStringLiteral("Nie ma jeszcze ostatnich rysunków.\nOtwórz plik .mcad lub .dxf albo zacznij nowy rysunek.")
-            : QStringLiteral("Brak rysunków pasujących do „%1”.").arg(filter)
+            ? tl("Nie ma jeszcze ostatnich rysunków.\nOtwórz plik .mcad lub .dxf albo zacznij nowy rysunek.")
+            : tl("Brak rysunków pasujących do „%1”.").arg(filter)
     );
 }
 
 void MainWindow::showRecentFileContextMenu(const QString& path, const QPoint& globalPos) {
     QMenu menu{this};
     menu.setStyleSheet(darkPopupMenuStyleSheet());
-    connect(menu.addAction(QStringLiteral("Otwórz")), &QAction::triggered, this, [this, path] {
+    connect(menu.addAction(tl("Otwórz")), &QAction::triggered, this, [this, path] {
         openDrawingFile(path);
     });
     menu.addSeparator();
-    connect(menu.addAction(QStringLiteral("Kopiuj ścieżkę")), &QAction::triggered, this, [path] {
+    connect(menu.addAction(tl("Kopiuj ścieżkę")), &QAction::triggered, this, [path] {
         QApplication::clipboard()->setText(QDir::toNativeSeparators(path));
     });
-    connect(menu.addAction(QStringLiteral("Otwórz folder")), &QAction::triggered, this, [path] {
+    connect(menu.addAction(tl("Otwórz folder")), &QAction::triggered, this, [path] {
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo{path}.absolutePath()));
     });
     menu.addSeparator();
-    connect(menu.addAction(QStringLiteral("Usuń z listy")), &QAction::triggered, this, [this, path] {
+    connect(menu.addAction(tl("Usuń z listy")), &QAction::triggered, this, [this, path] {
         forgetRecentFile(path);
     });
     menu.exec(globalPos);

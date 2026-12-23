@@ -1,4 +1,5 @@
 #include "TextFormatBar.hpp"
+#include "Translated.hpp"
 
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/ui/CadIcons.hpp>
@@ -177,7 +178,7 @@ constexpr std::array kSymbols = std::to_array<Symbol>({
 });
 
 QString numberText(double value) {
-    QLocale locale{QLocale::Polish};
+    QLocale locale = programLocale();
     locale.setNumberOptions(QLocale::OmitGroupSeparator);
     return locale.toString(value, 'g', 8);
 }
@@ -203,7 +204,7 @@ TextFormatBar::TextFormatBar(std::vector<geo::TextStyle> styles, QWidget* parent
     auto* rows = new QVBoxLayout{this};
     rows->setContentsMargins(8, 4, 8, 6);
     rows->setSpacing(4);
-    auto* title = new QLabel{QStringLiteral("Formatowanie tekstu"), this};
+    auto* title = new QLabel{tl("Formatowanie tekstu"), this};
     title->setAttribute(Qt::WA_TransparentForMouseEvents); // the bar is moved by it
     title->setStyleSheet(QStringLiteral("color: #868a91;"));
     rows->addWidget(title);
@@ -265,7 +266,7 @@ QDoubleSpinBox* TextFormatBar::addNumber(
     auto* box = new QDoubleSpinBox{this};
     box->setObjectName(QLatin1String{name});
     box->setToolTip(tip);
-    box->setLocale(QLocale{QLocale::Polish});
+    box->setLocale(programLocale());
     box->setRange(least, most);
     box->setDecimals(most > 10.0 ? 2 : 3);
     box->setSingleStep(most > 10.0 ? 1.0 : 0.1);
@@ -283,7 +284,7 @@ QDoubleSpinBox* TextFormatBar::addNumber(
 void TextFormatBar::fillFirstRow(QHBoxLayout* row) {
     style_ = new QComboBox{this};
     style_->setObjectName(QStringLiteral("textStyle"));
-    style_->setToolTip(QStringLiteral("Styl tekstu (dla całego tekstu)"));
+    style_->setToolTip(tl("Styl tekstu (dla całego tekstu)"));
     style_->setFixedWidth(120);
     for (const auto& style : styles_) {
         style_->addItem(QString::fromStdString(style.name));
@@ -295,7 +296,7 @@ void TextFormatBar::fillFirstRow(QHBoxLayout* row) {
 
     font_ = new QComboBox{this};
     font_->setObjectName(QStringLiteral("textFont"));
-    font_->setToolTip(QStringLiteral("Czcionka"));
+    font_->setToolTip(tl("Czcionka"));
     font_->setFixedWidth(150);
     font_->setMaxVisibleItems(20);
     // First the fonts with their own width table, then the rest installed here.
@@ -319,7 +320,7 @@ void TextFormatBar::fillFirstRow(QHBoxLayout* row) {
 
     height_ = new QComboBox{this};
     height_->setObjectName(QStringLiteral("textHeight"));
-    height_->setToolTip(QStringLiteral("Wysokość liter"));
+    height_->setToolTip(tl("Wysokość liter"));
     height_->setEditable(true);
     height_->setInsertPolicy(QComboBox::NoInsert);
     height_->setFixedWidth(82);
@@ -344,56 +345,56 @@ void TextFormatBar::fillFirstRow(QHBoxLayout* row) {
     row->addWidget(height_);
     row->addWidget(separator());
 
-    addToggle(row, "bold", QStringLiteral("B"), QStringLiteral("Pogrubienie (Ctrl+B)"), &geo::TextFormat::bold);
-    addToggle(row, "italic", QStringLiteral("I"), QStringLiteral("Kursywa (Ctrl+I)"), &geo::TextFormat::italic);
-    addToggle(row, "strikethrough", QStringLiteral("A"), QStringLiteral("Przekreślenie"), &geo::TextFormat::strikethrough);
-    addToggle(row, "underline", QStringLiteral("U"), QStringLiteral("Podkreślenie (Ctrl+U)"), &geo::TextFormat::underline);
-    addToggle(row, "overline", QStringLiteral("O"), QStringLiteral("Nadkreślenie"), &geo::TextFormat::overline);
+    addToggle(row, "bold", QStringLiteral("B"), tl("Pogrubienie (Ctrl+B)"), &geo::TextFormat::bold);
+    addToggle(row, "italic", QStringLiteral("I"), tl("Kursywa (Ctrl+I)"), &geo::TextFormat::italic);
+    addToggle(row, "strikethrough", QStringLiteral("A"), tl("Przekreślenie"), &geo::TextFormat::strikethrough);
+    addToggle(row, "underline", QStringLiteral("U"), tl("Podkreślenie (Ctrl+U)"), &geo::TextFormat::underline);
+    addToggle(row, "overline", QStringLiteral("O"), tl("Nadkreślenie"), &geo::TextFormat::overline);
     row->addWidget(separator());
-    addButton(row, "undo", QStringLiteral("Cofnij (Ctrl+Z)"), [this] { emit undoRequested(); })
+    addButton(row, "undo", tl("Cofnij (Ctrl+Z)"), [this] { emit undoRequested(); })
         ->setIcon(CadIcons::icon(CadIconId::Undo));
-    addButton(row, "redo", QStringLiteral("Ponów (Ctrl+Y)"), [this] { emit redoRequested(); })
+    addButton(row, "redo", tl("Ponów (Ctrl+Y)"), [this] { emit redoRequested(); })
         ->setIcon(CadIcons::icon(CadIconId::Redo));
     row->addWidget(separator());
 
     color_ = new QComboBox{this};
     color_->setObjectName(QStringLiteral("textColor"));
-    color_->setToolTip(QStringLiteral("Kolor liter"));
+    color_->setToolTip(tl("Kolor liter"));
     color_->setFixedWidth(128);
     color_->setIconSize(QSize{14, 14});
-    color_->addItem(CadIcons::colorSwatchIcon(Qt::lightGray), QStringLiteral("Jak obiekt"));
+    color_->addItem(CadIcons::colorSwatchIcon(Qt::lightGray), tl("Jak obiekt"));
     for (const auto& [name, rgb] : kColors) {
-        color_->addItem(CadIcons::colorSwatchIcon(QColor{rgb.r, rgb.g, rgb.b}), QString::fromUtf8(name));
+        color_->addItem(CadIcons::colorSwatchIcon(QColor{rgb.r, rgb.g, rgb.b}), tl(name));
     }
-    color_->addItem(QStringLiteral("Wybierz kolor…"));
+    color_->addItem(tl("Wybierz kolor…"));
     connect(color_, &QComboBox::activated, this, &TextFormatBar::chooseColor);
     row->addWidget(color_);
     row->addWidget(separator());
 
-    brush_ = addButton(row, "brush", QStringLiteral("Kopiuj format: kliknij, a potem zaznacz tekst, który ma go dostać"), {});
+    brush_ = addButton(row, "brush", tl("Kopiuj format: kliknij, a potem zaznacz tekst, który ma go dostać"), {});
     brush_->setIcon(brushIcon());
     brush_->setCheckable(true);
     connect(brush_, &QToolButton::clicked, this, &TextFormatBar::brushToggled);
     row->addWidget(separator());
 
-    auto* ok = addButton(row, "ok", QStringLiteral("Zapisz tekst na rysunku (Ctrl+Enter)"), [this] { emit accepted(); });
+    auto* ok = addButton(row, "ok", tl("Zapisz tekst na rysunku (Ctrl+Enter)"), [this] { emit accepted(); });
     ok->setText(QStringLiteral("OK"));
     ok->setMinimumWidth(36);
 }
 
 void TextFormatBar::fillSecondRow(QHBoxLayout* row) {
-    place_ = addButton(row, "place", QStringLiteral("Położenie tekstu względem punktu wstawienia"), {});
+    place_ = addButton(row, "place", tl("Położenie tekstu względem punktu wstawienia"), {});
     place_->setPopupMode(QToolButton::InstantPopup);
     auto* places = new QMenu{place_};
     for (const auto& [name, h, v] : kPlaces) {
-        places->addAction(placeIcon(h, v), QString::fromUtf8(name), this, [this, h, v] { emit placeChosen(h, v); });
+        places->addAction(placeIcon(h, v), tl(name), this, [this, h, v] { emit placeChosen(h, v); });
     }
     place_->setMenu(places);
     row->addWidget(separator());
 
     const std::array tips{
-        QStringLiteral("Wyrównaj akapit do lewej"), QStringLiteral("Wyśrodkuj akapit"),
-        QStringLiteral("Wyrównaj akapit do prawej"), QStringLiteral("Wyjustuj akapit")
+        tl("Wyrównaj akapit do lewej"), tl("Wyśrodkuj akapit"),
+        tl("Wyrównaj akapit do prawej"), tl("Wyjustuj akapit")
     };
     const std::array names{"left", "center", "right", "justify"};
     for (std::size_t i = 0; i < tips.size(); ++i) {
@@ -403,19 +404,19 @@ void TextFormatBar::fillSecondRow(QHBoxLayout* row) {
         button->setCheckable(true);
         sides_.push_back(button);
     }
-    list_ = addButton(row, "list", QStringLiteral("Punktory i numerowanie"), {});
+    list_ = addButton(row, "list", tl("Punktory i numerowanie"), {});
     list_->setIcon(listIcon());
     list_->setPopupMode(QToolButton::InstantPopup);
     auto* lists = new QMenu{list_};
     for (const auto& [name, list] : kLists) {
-        auto* action = lists->addAction(QString::fromUtf8(name), this, [this, list] { emit listChosen(list); });
+        auto* action = lists->addAction(tl(name), this, [this, list] { emit listChosen(list); });
         action->setCheckable(true);
         action->setData(static_cast<int>(list));
     }
     list_->setMenu(lists);
     row->addWidget(separator());
 
-    spacing_ = addButton(row, "spacing", QStringLiteral("Odstęp między wierszami"), {});
+    spacing_ = addButton(row, "spacing", tl("Odstęp między wierszami"), {});
     spacing_->setIcon(spacingIcon());
     spacing_->setPopupMode(QToolButton::InstantPopup);
     auto* spacings = new QMenu{spacing_};
@@ -429,9 +430,9 @@ void TextFormatBar::fillSecondRow(QHBoxLayout* row) {
     spacing_->setMenu(spacings);
     row->addWidget(separator());
 
-    addButton(row, "upper", QStringLiteral("Zamień zaznaczone na wielkie litery"), [this] { emit caseChosen(true); })
+    addButton(row, "upper", tl("Zamień zaznaczone na wielkie litery"), [this] { emit caseChosen(true); })
         ->setText(QStringLiteral("AA"));
-    addButton(row, "lower", QStringLiteral("Zamień zaznaczone na małe litery"), [this] { emit caseChosen(false); })
+    addButton(row, "lower", tl("Zamień zaznaczone na małe litery"), [this] { emit caseChosen(false); })
         ->setText(QStringLiteral("aa"));
     const auto script = [&](const char* name, const QString& text, const QString& tip, geo::TextScript kind) {
         auto* button = addButton(row, name, tip, {});
@@ -442,39 +443,39 @@ void TextFormatBar::fillSecondRow(QHBoxLayout* row) {
         });
         return button;
     };
-    super_ = script("super", QStringLiteral("X²"), QStringLiteral("Indeks górny"), geo::TextScript::Super);
-    sub_ = script("sub", QStringLiteral("X₂"), QStringLiteral("Indeks dolny"), geo::TextScript::Sub);
+    super_ = script("super", QStringLiteral("X²"), tl("Indeks górny"), geo::TextScript::Super);
+    sub_ = script("sub", QStringLiteral("X₂"), tl("Indeks dolny"), geo::TextScript::Sub);
     row->addWidget(separator());
 
-    fraction_ = addButton(row, "fraction", QStringLiteral(
+    fraction_ = addButton(row, "fraction", tl(
         "Ułamek z zaznaczonych liter i z powrotem\n1/2 z kreską, 1#2 z ukośnikiem, +0,1^-0,2 jedno nad drugim"
     ), [this] { emit fractionRequested(); });
     fraction_->setText(QStringLiteral("½"));
     fraction_->setCheckable(true);
     row->addWidget(separator());
 
-    auto* symbols = addButton(row, "symbol", QStringLiteral("Wstaw symbol"), {});
+    auto* symbols = addButton(row, "symbol", tl("Wstaw symbol"), {});
     symbols->setText(QStringLiteral("@"));
     symbols->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu{symbols};
     for (const auto& [name, letters] : kSymbols) {
         const auto symbol = QString::fromUtf8(letters);
         const QString shown = symbol.at(0) == QChar::Nbsp ? QString{} : QLatin1Char{'\t'} + symbol;
-        menu->addAction(QString::fromUtf8(name) + shown, this, [this, symbol] { emit symbolChosen(symbol); });
+        menu->addAction(tl(name) + shown, this, [this, symbol] { emit symbolChosen(symbol); });
     }
     symbols->setMenu(menu);
     row->addWidget(separator());
 
     oblique_ = addNumber(
-        row, "oblique", QStringLiteral("0/"), QStringLiteral("Kąt pochylenia liter"), -geo::kMaxObliqueDegrees,
+        row, "oblique", QStringLiteral("0/"), tl("Kąt pochylenia liter"), -geo::kMaxObliqueDegrees,
         geo::kMaxObliqueDegrees, [](geo::TextFormat& format, double value) { format.oblique = geo::Angle::fromDegrees(value); }
     );
     tracking_ = addNumber(
-        row, "tracking", QStringLiteral("a·b"), QStringLiteral("Odstęp między literami"), 0.75, 4.0,
+        row, "tracking", QStringLiteral("a·b"), tl("Odstęp między literami"), 0.75, 4.0,
         [](geo::TextFormat& format, double value) { format.tracking = value; }
     );
     widthFactor_ = addNumber(
-        row, "widthFactor", QStringLiteral("↔"), QStringLiteral("Współczynnik szerokości liter"), 0.1, 10.0,
+        row, "widthFactor", QStringLiteral("↔"), tl("Współczynnik szerokości liter"), 0.1, 10.0,
         [](geo::TextFormat& format, double value) { format.widthFactor = value; }
     );
 }
@@ -483,7 +484,7 @@ void TextFormatBar::chooseColor(int index) {
     std::optional<geo::Rgb> color;
     if (index == kOwnColor) {
         const auto now = state_.format.color.value_or(geo::Rgb{255, 255, 255});
-        const QColor chosen = QColorDialog::getColor(QColor{now.r, now.g, now.b}, this, QStringLiteral("Wybierz kolor liter"));
+        const QColor chosen = QColorDialog::getColor(QColor{now.r, now.g, now.b}, this, tl("Wybierz kolor liter"));
         if (!chosen.isValid()) {
             showState(state_);
             return;

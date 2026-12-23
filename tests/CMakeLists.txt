@@ -86,6 +86,7 @@ target_link_libraries(microcad_tests
 
 target_compile_definitions(microcad_tests PRIVATE
     MICROCAD_TOOLS_SOURCE="${CMAKE_SOURCE_DIR}/src/tools/src"
+    MICROCAD_UI_HEADERS="${CMAKE_SOURCE_DIR}/src/ui/include/microcad/ui"
     MICROCAD_UI_SOURCE="${CMAKE_SOURCE_DIR}/src/ui/src"
 )
 

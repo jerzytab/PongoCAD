@@ -1,5 +1,7 @@
 #include <microcad/ui/AboutDialog.hpp>
 
+#include "Translated.hpp"
+
 #include <microcad/ui/CadIcons.hpp>
 
 #include <QCoreApplication>
@@ -12,7 +14,7 @@
 namespace microcad::ui {
 
 AboutDialog::AboutDialog(QWidget* parent) : QDialog{parent} {
-    setWindowTitle(QStringLiteral("MicroCAD — informacje"));
+    setWindowTitle(tl("MicroCAD — informacje"));
     auto* column = new QVBoxLayout{this};
     auto* row = new QHBoxLayout;
     column->addLayout(row);
@@ -26,7 +28,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog{parent} {
     text->setWordWrap(true);
     text->setMinimumWidth(440);
     text->setOpenExternalLinks(true);
-    text->setText(QStringLiteral(
+    text->setText(tl(
         "<h2>MicroCAD %1</h2>"
         "<p>Edytor CAD 2D.</p>"
         "<p>Copyright © 2026 autorzy MicroCAD-a.<br>"
@@ -41,7 +43,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog{parent} {
     row->addWidget(text, 1);
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Close, this};
-    buttons->button(QDialogButtonBox::Close)->setText(QStringLiteral("Zamknij"));
+    buttons->button(QDialogButtonBox::Close)->setText(tl("Zamknij"));
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     column->addWidget(buttons);
 }

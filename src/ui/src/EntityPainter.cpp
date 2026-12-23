@@ -4,6 +4,7 @@
 #include <microcad/ui/ImageStore.hpp>
 
 #include "GradientBrush.hpp"
+#include "Translated.hpp"
 
 #include <microcad/core/geometry/Dashes.hpp>
 #include <microcad/core/geometry/Flatten.hpp>
@@ -467,7 +468,7 @@ void EntityPainter::drawMissing(QPainter& painter, const core::model::RasterImag
     painter.setPen(pen);
     painter.drawText(
         place, Qt::AlignCenter | Qt::TextSingleLine,
-        painter.fontMetrics().elidedText(QStringLiteral("Brak obrazu: ") + QString::fromStdString(image.fileName()), Qt::ElideMiddle, qRound(place.width()) - 8)
+        painter.fontMetrics().elidedText(tl("Brak obrazu: ") + QString::fromStdString(image.fileName()), Qt::ElideMiddle, qRound(place.width()) - 8)
     );
 }
 

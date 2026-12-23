@@ -59,9 +59,9 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     blockEditLabel_ = new QLabel{blockEditBar_};
     blockEditLabel_->setTextFormat(Qt::PlainText);
     row->addWidget(blockEditLabel_, 1);
-    auto* save = new QPushButton{QStringLiteral("Zapisz i zamknij"), blockEditBar_};
+    auto* save = new QPushButton{tl("Zapisz i zamknij"), blockEditBar_};
     save->setObjectName(QStringLiteral("saveBlockEdit"));
-    auto* discard = new QPushButton{QStringLiteral("Zamknij bez zapisywania"), blockEditBar_};
+    auto* discard = new QPushButton{tl("Zamknij bez zapisywania"), blockEditBar_};
     discard->setObjectName(QStringLiteral("discardBlockEdit"));
     for (auto* button : {save, discard}) {
         button->setFocusPolicy(Qt::NoFocus); // typing goes to the drawing
@@ -126,7 +126,7 @@ void MainWindow::showBlockEditBar() {
     blockEditBar_->setVisible(blockEdit_.has_value());
     if (blockEdit_) {
         blockEditLabel_->setText(
-            QStringLiteral("Edytujesz blok „%1”. Punkt bazowy leży w 0,0.").arg(QString::fromStdString(blockEdit_->name))
+            tl("Edytujesz blok „%1”. Punkt bazowy leży w 0,0.").arg(QString::fromStdString(blockEdit_->name))
         );
     }
 }
@@ -217,7 +217,7 @@ void MainWindow::makeBlock(BlockForm form) {
     }
     auto change = core::commands::makeBlockCommand(document_, form.request);
     if (!change) {
-        appendHistory(tl("BLOK %1").arg(QString::fromStdString(change.error())));
+        appendHistory(tl("BLOK %1").arg(tl(change.error())));
         return;
     }
     undoStack_.executeAndPush(std::move(*change), document_);
@@ -278,7 +278,7 @@ bool MainWindow::applyBlockEdit() {
     canvasWidget_->cancelActiveTool();
     auto change = core::commands::applyBlockContents(blockEdit_->drawing, document_, blockEdit_->name);
     if (!change) {
-        QMessageBox::warning(this, QStringLiteral("Edytor bloku"), QString::fromStdString(change.error()));
+        QMessageBox::warning(this, tl("Edytor bloku"), tl(change.error()));
         return false;
     }
     blockEdit_->undo.executeAndPush(std::move(*change), blockEdit_->drawing);
@@ -313,11 +313,11 @@ bool MainWindow::closeBlockEditor() {
     if (isBlockEditModified()) {
         QMessageBox box{this};
         box.setIcon(QMessageBox::Warning);
-        box.setWindowTitle(QStringLiteral("Edytor bloku"));
-        box.setText(QStringLiteral("Zapisać zmiany w bloku „%1”?").arg(QString::fromStdString(blockEdit_->name)));
-        auto* save = box.addButton(QStringLiteral("Zapisz"), QMessageBox::AcceptRole);
-        auto* discard = box.addButton(QStringLiteral("Nie zapisuj"), QMessageBox::DestructiveRole);
-        box.addButton(QStringLiteral("Anuluj"), QMessageBox::RejectRole);
+        box.setWindowTitle(tl("Edytor bloku"));
+        box.setText(tl("Zapisać zmiany w bloku „%1”?").arg(QString::fromStdString(blockEdit_->name)));
+        auto* save = box.addButton(tl("Zapisz"), QMessageBox::AcceptRole);
+        auto* discard = box.addButton(tl("Nie zapisuj"), QMessageBox::DestructiveRole);
+        box.addButton(tl("Anuluj"), QMessageBox::RejectRole);
         box.setDefaultButton(save);
         box.exec();
         if (box.clickedButton() == save) {

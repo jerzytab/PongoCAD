@@ -14,6 +14,8 @@
 
 namespace microcad::ui {
 
+[[nodiscard]] QString tl(const char* polish); // src/Translated.hpp
+
 /// Whether a style dialog may rename and remove the styles of the drawing. In
 /// the block editor it may not: only a part of the drawing is there.
 enum class StyleNames { Editable, Locked };
@@ -91,10 +93,10 @@ public:
     [[nodiscard]] QString whyNotRename() const {
         const auto& origin = origins_[table_.current];
         if (names_ == StyleNames::Locked && !origin.name.empty()) {
-            return QStringLiteral("Najpierw zamknij edycję bloku");
+            return tl("Najpierw zamknij edycję bloku");
         }
         if (!fixedName_.isEmpty() && same(origin.name, fixedName_)) {
-            return QStringLiteral("Styl „%1” jest w każdym rysunku").arg(fixedName_);
+            return tl("Styl „%1” jest w każdym rysunku").arg(fixedName_);
         }
         return {};
     }
@@ -104,10 +106,10 @@ public:
             return reason;
         }
         if (table_.styles.size() == 1) {
-            return QStringLiteral("To jedyny styl w rysunku");
+            return tl("To jedyny styl w rysunku");
         }
         if (origins_[table_.current].used) {
-            return QStringLiteral("Ten styl jest używany w rysunku, w bloku lub w innym stylu");
+            return tl("Ten styl jest używany w rysunku, w bloku lub w innym stylu");
         }
         return {};
     }

@@ -15,6 +15,7 @@
 #include <QVBoxLayout>
 
 #include "AngleSpinBox.hpp"
+#include "Translated.hpp"
 
 namespace microcad::ui {
 
@@ -32,7 +33,7 @@ InsertBlockDialog::InsertBlockDialog(
     const core::model::DrawingUnits& units
 )
     : QDialog{parent}, settings_{settings} {
-    setWindowTitle(QStringLiteral("Wstaw blok"));
+    setWindowTitle(tl("Wstaw blok"));
     auto* layout = new QVBoxLayout{this};
 
     constexpr QSize kPicture{128, 96};
@@ -52,7 +53,7 @@ InsertBlockDialog::InsertBlockDialog(
         auto* item = new QListWidgetItem{QIcon{preview(block, kPicture)}, name, blocks_};
         item->setData(Qt::UserRole, name);
         item->setData(kUniform, block->traits.uniformScale);
-        auto about = QStringLiteral("%1\nObiektów: %2").arg(name).arg(block->entities.size());
+        auto about = tl("%1\nObiektów: %2").arg(name).arg(block->entities.size());
         if (!block->traits.description.empty()) {
             about += u'\n' + QString::fromStdString(block->traits.description);
         }
@@ -74,14 +75,14 @@ InsertBlockDialog::InsertBlockDialog(
         box->setDecimals(4);
         box->setRange(-1'000'000.0, 1'000'000.0);
         box->setValue(value);
-        box->setToolTip(QStringLiteral("Wartość ujemna odbija blok"));
+        box->setToolTip(tl("Wartość ujemna odbija blok"));
         return box;
     };
     scaleX_ = makeScale("insertScaleX", settings.insertScaleX);
     scaleY_ = makeScale("insertScaleY", settings.insertScaleY);
-    form->addRow(QStringLiteral("Skala X:"), scaleX_);
-    form->addRow(QStringLiteral("Skala Y:"), scaleY_);
-    uniform_ = new QCheckBox{QStringLiteral("Jednolita skala"), this};
+    form->addRow(tl("Skala X:"), scaleX_);
+    form->addRow(tl("Skala Y:"), scaleY_);
+    uniform_ = new QCheckBox{tl("Jednolita skala"), this};
     uniform_->setObjectName(QStringLiteral("insertUniform"));
     uniform_->setChecked(core::geometry::isClose(settings.insertScaleX, settings.insertScaleY));
     scaleY_->setEnabled(!uniform_->isChecked());
@@ -89,20 +90,20 @@ InsertBlockDialog::InsertBlockDialog(
     rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Turn, this};
     rotation_->setObjectName(QStringLiteral("insertRotation"));
     rotation_->setValue(settings.insertRotation);
-    form->addRow(QStringLiteral("Obrót:"), rotation_);
+    form->addRow(tl("Obrót:"), rotation_);
     layout->addLayout(form);
-    layout->addWidget(new QLabel{QStringLiteral("Po zatwierdzeniu wskaż punkt wstawienia."), this});
+    layout->addWidget(new QLabel{tl("Po zatwierdzeniu wskaż punkt wstawienia."), this});
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
     auto* insert = buttons->button(QDialogButtonBox::Ok);
-    insert->setText(QStringLiteral("Wstaw"));
-    buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("Anuluj"));
+    insert->setText(tl("Wstaw"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
     const auto refresh = [this, insert] {
         const auto* item = blocks_->currentItem();
         const bool forced = item != nullptr && item->data(kUniform).toBool();
         const bool uniform = forced || uniform_->isChecked();
         uniform_->setEnabled(!forced);
-        uniform_->setToolTip(forced ? QStringLiteral("Ten blok skaluje się tylko proporcjonalnie") : QString{});
+        uniform_->setToolTip(forced ? tl("Ten blok skaluje się tylko proporcjonalnie") : QString{});
         if (uniform) {
             scaleY_->setValue(scaleX_->value());
         }

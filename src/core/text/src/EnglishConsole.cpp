@@ -505,7 +505,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Otwarto: %1 (%2 obiektów)", "Opened: %1 (%2 objects)"},
     {"Zapisano: %1", "Saved: %1"},
     {"W pliku DXF podkłady .mcad i .dxf są zapisane na stałe jako bloki, bez powiązania z plikami.", "In a DXF file .mcad and .dxf underlays are saved as plain blocks, without a link to the files."},
-    {"Plik DXF nie zachowuje właściwości projektu, np. koloru tła. Zachowuje je plik .mcad.", "A DXF file does not keep project properties such as the background colour. An .mcad file does."},
+    {"Plik DXF nie zachowuje właściwości projektu, np. koloru tła. Zachowuje je plik .mcad.", "A DXF file does not keep project properties such as the background color. An .mcad file does."},
     {"Automatyczna kopia zapisana.", "Automatic copy saved."},
     {"Przywrócono rysunek z automatycznej kopii. Zapisz go, aby go zachować.", "Drawing restored from the automatic copy. Save it to keep it."},
     {"Przerwano, nic nie dołączono.", "Canceled, nothing was attached."},
@@ -529,8 +529,8 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Wyłączone", "Off"},
     {"Śledzenie biegunowe: co %1°", "Polar tracking: every %1°"},
     {"Edycja bloku", "Block editing"},
-    {"Kolor bieżący", "Current colour"},
-    {"Kolor warstwy", "Layer colour"},
+    {"Kolor bieżący", "Current color"},
+    {"Kolor warstwy", "Layer color"},
     {"Odświeżenie odnośników", "Reloading references"},
     {"Rodzaj linii", "Linetype"},
     {"Styl tabeli", "Table style"},
@@ -592,9 +592,9 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Stopy", "Feet"},
     {"Język programu:", "Language of the program:"},
     {"Język", "Language"},
-    {"Komendy, opcje i konsola w wybranym języku.", "Commands, options and the console in the chosen language."},
+    {"Menu, okna, komendy i konsola w wybranym języku.", "Menus, windows, commands and the console in the chosen language."},
     {"Angielskie nazwy komend działają zawsze, np. TRIM albo _TRIM. Angielską opcję wpiszesz po podkreślniku, np. _C.", "Both the English and the Polish command names work. An option typed after an underscore, e.g. _C, is always the English one."},
-    {"Menu i okna są na razie tylko po polsku.", "Menus and windows are in Polish only for now."},
+    {"Komunikaty skryptów i błędy plików są na razie tylko po polsku.", "Messages of scripts and file errors are in Polish only for now."},
 });
 
 } // namespace

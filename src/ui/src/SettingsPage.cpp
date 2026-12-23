@@ -108,7 +108,7 @@ SettingsPage::SettingsPage(QWidget* parent) : QWidget{parent} {
     auto* sideLayout = new QVBoxLayout{side};
     sideLayout->setContentsMargins(24, 28, 24, 24);
     sideLayout->setSpacing(16);
-    auto* title = new QLabel{QStringLiteral("Ustawienia")};
+    auto* title = new QLabel{tl("Ustawienia")};
     title->setStyleSheet(QStringLiteral("font-size: 20px; font-weight: 600;"));
     sideLayout->addWidget(title);
     list_ = new QListWidget;
@@ -121,7 +121,7 @@ SettingsPage::SettingsPage(QWidget* parent) : QWidget{parent} {
         "QListWidget::item:selected { background-color: #2e436e; }"
     ));
     sideLayout->addWidget(list_, 1);
-    auto* defaults = new QPushButton{QStringLiteral("Przywróć domyślne...")};
+    auto* defaults = new QPushButton{tl("Przywróć domyślne...")};
     defaults->setObjectName(QStringLiteral("settingsDefaults"));
     connect(defaults, &QPushButton::clicked, this, &SettingsPage::restoreDefaults);
     sideLayout->addWidget(defaults);
@@ -203,7 +203,7 @@ void SettingsPage::addSize(
 }
 
 void SettingsPage::addLookPage() {
-    auto* page = addPage(QStringLiteral("Wygląd"), QStringLiteral("Obszar rysowania. Arkusze i wydruk się nie zmieniają."));
+    auto* page = addPage(tl("Wygląd"), tl("Obszar rysowania. Arkusze i wydruk się nie zmieniają."));
     auto* sample = new QLabel;
     sample->setFixedSize(kSample);
     page->addWidget(sample);
@@ -226,54 +226,54 @@ void SettingsPage::addLookPage() {
         refreshers_.emplace_back([this, combo, member] { combo->choose(preferences_.colors.*member); });
         return combo;
     };
-    addColors("settingsBackground", QStringLiteral("Kolor tła:"), QStringLiteral("Domyślny programu"), &DefaultCanvasColors::background)
+    addColors("settingsBackground", tl("Kolor tła:"), tl("Domyślny programu"), &DefaultCanvasColors::background)
         ->addBackgrounds();
-    addColors("settingsGrid", QStringLiteral("Kolor siatki:"), QStringLiteral("Dobrany do tła"), &DefaultCanvasColors::grid);
-    page->addWidget(note(QStringLiteral(
+    addColors("settingsGrid", tl("Kolor siatki:"), tl("Dobrany do tła"), &DefaultCanvasColors::grid);
+    page->addWidget(note(tl(
         "Kolory dotyczą rysunków, które nie mają własnych. Własne ustawisz w oknie Plik → Właściwości projektu."
     )));
-    page->addWidget(heading(QStringLiteral("Pokazuj")));
-    addCheck(page, "showGrid", QStringLiteral("Siatkę (F7)"), {}, &CanvasPreferences::grid);
-    addCheck(page, "showLineweights", QStringLiteral("Szerokości linii"), {}, &CanvasPreferences::lineweights);
-    addCheck(page, "fadeLocked", QStringLiteral("Obiekty na zablokowanych warstwach przygaszone"), {}, &CanvasPreferences::lockedFaded);
-    addCheck(page, "showViewCube", QStringLiteral("Kostkę widoku w rogu"), {}, &CanvasPreferences::viewCube);
-    addCheck(page, "showAxes", QStringLiteral("Znak osi X i Y"), {}, &CanvasPreferences::axes);
+    page->addWidget(heading(tl("Pokazuj")));
+    addCheck(page, "showGrid", tl("Siatkę (F7)"), {}, &CanvasPreferences::grid);
+    addCheck(page, "showLineweights", tl("Szerokości linii"), {}, &CanvasPreferences::lineweights);
+    addCheck(page, "fadeLocked", tl("Obiekty na zablokowanych warstwach przygaszone"), {}, &CanvasPreferences::lockedFaded);
+    addCheck(page, "showViewCube", tl("Kostkę widoku w rogu"), {}, &CanvasPreferences::viewCube);
+    addCheck(page, "showAxes", tl("Znak osi X i Y"), {}, &CanvasPreferences::axes);
     page->addStretch(1);
 }
 
 void SettingsPage::addCursorPage() {
-    auto* page = addPage(QStringLiteral("Kursor i wybór"), QStringLiteral("Wielkości na ekranie. Nie zależą od powiększenia rysunku."));
+    auto* page = addPage(tl("Kursor i wybór"), tl("Wielkości na ekranie. Nie zależą od powiększenia rysunku."));
     auto* sample = new QLabel;
     sample->setFixedSize(kSample);
     page->addWidget(sample);
     refreshers_.emplace_back([this, sample] { sample->setPixmap(cursorSample(preferences_, devicePixelRatioF())); });
     const QString px = QStringLiteral(" px");
     auto* form = addForm(page);
-    addSize(form, "cursorArm", QStringLiteral("Ramiona krzyża:"), &CanvasPreferences::cursorArm, kCursorArms, px);
+    addSize(form, "cursorArm", tl("Ramiona krzyża:"), &CanvasPreferences::cursorArm, kCursorArms, px);
     auto* arm = findChild<QSlider*>(QStringLiteral("cursorArm"));
-    addSize(form, "pickBox", QStringLiteral("Kwadrat wyboru:"), &CanvasPreferences::pickBox, kPickBoxes, px);
-    addSize(form, "gripSize", QStringLiteral("Uchwyty obiektów:"), &CanvasPreferences::grip, kGrips, px);
-    addCheck(page, "cursorFull", QStringLiteral("Krzyż na cały obszar rysowania"), {}, &CanvasPreferences::cursorFull);
+    addSize(form, "pickBox", tl("Kwadrat wyboru:"), &CanvasPreferences::pickBox, kPickBoxes, px);
+    addSize(form, "gripSize", tl("Uchwyty obiektów:"), &CanvasPreferences::grip, kGrips, px);
+    addCheck(page, "cursorFull", tl("Krzyż na cały obszar rysowania"), {}, &CanvasPreferences::cursorFull);
     refreshers_.emplace_back([this, arm] { arm->setEnabled(!preferences_.cursorFull); });
 
-    page->addWidget(heading(QStringLiteral("Kółko myszy")));
+    page->addWidget(heading(tl("Kółko myszy")));
     auto* wheel = addForm(page);
-    addSize(wheel, "zoomStep", QStringLiteral("Szybkość powiększania:"), &CanvasPreferences::zoomStep, kZoomSteps, QStringLiteral(" %"));
-    addCheck(page, "wheelReversed", QStringLiteral("Odwróć kierunek: obrót do przodu oddala"), {}, &CanvasPreferences::wheelReversed);
+    addSize(wheel, "zoomStep", tl("Szybkość powiększania:"), &CanvasPreferences::zoomStep, kZoomSteps, QStringLiteral(" %"));
+    addCheck(page, "wheelReversed", tl("Odwróć kierunek: obrót do przodu oddala"), {}, &CanvasPreferences::wheelReversed);
     page->addStretch(1);
 }
 
 void SettingsPage::addPrecisionPage() {
-    auto* page = addPage(QStringLiteral("Precyzja"), QStringLiteral("Te same przełączniki co na dolnym pasku. Program pamięta je po zamknięciu."));
-    page->addWidget(heading(QStringLiteral("Prowadzenie kursora")));
-    addCheck(page, "ortho", QStringLiteral("Tryb Orto: tylko poziomo i pionowo (F8)"), {}, &CanvasPreferences::ortho);
-    addCheck(page, "gridSnap", QStringLiteral("Skok po węzłach siatki (F9)"), {}, [](CanvasPreferences& p) -> bool& {
+    auto* page = addPage(tl("Precyzja"), tl("Te same przełączniki co na dolnym pasku. Program pamięta je po zamknięciu."));
+    page->addWidget(heading(tl("Prowadzenie kursora")));
+    addCheck(page, "ortho", tl("Tryb Orto: tylko poziomo i pionowo (F8)"), {}, &CanvasPreferences::ortho);
+    addCheck(page, "gridSnap", tl("Skok po węzłach siatki (F9)"), {}, [](CanvasPreferences& p) -> bool& {
         return p.snap.gridSnapEnabled;
     });
-    addCheck(page, "polar", QStringLiteral("Śledzenie biegunowe: linie pomocnicze pod wybranymi kątami (F10)"), {}, &CanvasPreferences::polar);
+    addCheck(page, "polar", tl("Śledzenie biegunowe: linie pomocnicze pod wybranymi kątami (F10)"), {}, &CanvasPreferences::polar);
     addCheck(
-        page, "tracking", QStringLiteral("Śledzenie od punktów obiektów (F11)"),
-        QStringLiteral("Zatrzymaj kursor na punkcie przez pół sekundy, a poprowadzą Cię linie wychodzące z tego punktu."), &CanvasPreferences::tracking
+        page, "tracking", tl("Śledzenie od punktów obiektów (F11)"),
+        tl("Zatrzymaj kursor na punkcie przez pół sekundy, a poprowadzą Cię linie wychodzące z tego punktu."), &CanvasPreferences::tracking
     );
     auto* form = addForm(page);
     auto* step = new QComboBox;
@@ -281,7 +281,7 @@ void SettingsPage::addPrecisionPage() {
     for (const int degrees : kPolarSteps) {
         step->addItem(QStringLiteral("co %1°").arg(degrees), degrees);
     }
-    form->addRow(QStringLiteral("Kąty śledzenia:"), step);
+    form->addRow(tl("Kąty śledzenia:"), step);
     connect(step, &QComboBox::currentIndexChanged, this, [this, step] {
         if (step->currentIndex() >= 0) {
             preferences_.polarStep = step->currentData().toDouble();
@@ -292,8 +292,8 @@ void SettingsPage::addPrecisionPage() {
         step->setCurrentIndex(step->findData(static_cast<int>(std::lround(preferences_.polarStep))));
     });
 
-    page->addWidget(heading(QStringLiteral("Przyciąganie do obiektów")));
-    addCheck(page, "osnap", QStringLiteral("Włączone (F3)"), {}, [](CanvasPreferences& p) -> bool& { return p.snap.osnapEnabled; });
+    page->addWidget(heading(tl("Przyciąganie do obiektów")));
+    addCheck(page, "osnap", tl("Włączone (F3)"), {}, [](CanvasPreferences& p) -> bool& { return p.snap.osnapEnabled; });
     auto* grid = new QGridLayout;
     grid->setContentsMargins(20, 0, 0, 0);
     grid->setHorizontalSpacing(28);
@@ -303,7 +303,7 @@ void SettingsPage::addPrecisionPage() {
         const auto& mode = kOsnapModes[static_cast<std::size_t>(i)];
         auto* cell = new QVBoxLayout;
         grid->addLayout(cell, i % rows, i / rows);
-        addCheck(cell, mode.label, QString::fromUtf8(mode.label), {}, [flag = mode.flag](CanvasPreferences& p) -> bool& {
+        addCheck(cell, mode.label, tl(mode.label), {}, [flag = mode.flag](CanvasPreferences& p) -> bool& {
             return p.snap.*flag;
         });
         auto* check = qobject_cast<QCheckBox*>(cell->itemAt(0)->widget());
@@ -314,37 +314,37 @@ void SettingsPage::addPrecisionPage() {
     grid->setColumnStretch(2, 1);
     auto* sizes = addForm(page);
     const QString px = QStringLiteral(" px");
-    addSize(sizes, "snapAperture", QStringLiteral("Zasięg przyciągania:"), &CanvasPreferences::snapAperture, kSnapApertures, px);
-    addSize(sizes, "snapMarker", QStringLiteral("Wielkość znacznika:"), &CanvasPreferences::snapMarker, kSnapMarkers, px);
+    addSize(sizes, "snapAperture", tl("Zasięg przyciągania:"), &CanvasPreferences::snapAperture, kSnapApertures, px);
+    addSize(sizes, "snapMarker", tl("Wielkość znacznika:"), &CanvasPreferences::snapMarker, kSnapMarkers, px);
     page->addStretch(1);
 }
 
 void SettingsPage::addFilesPage() {
-    auto* page = addPage(QStringLiteral("Pliki"), QStringLiteral("Zapisywanie rysunków."));
+    auto* page = addPage(tl("Pliki"), tl("Zapisywanie rysunków."));
     auto* form = addForm(page);
     auto* autosave = new QComboBox;
     autosave->setObjectName(QStringLiteral("autosave"));
-    autosave->addItem(QStringLiteral("Nigdy"), 0);
+    autosave->addItem(tl("Nigdy"), 0);
     for (const int minutes : {1, 2, 5, 10, 15, 30}) {
-        autosave->addItem(minutes == 1 ? QStringLiteral("Co minutę") : QStringLiteral("Co %1 min").arg(minutes), minutes);
+        autosave->addItem(minutes == 1 ? tl("Co minutę") : tl("Co %1 min").arg(minutes), minutes);
     }
-    form->addRow(QStringLiteral("Automatyczna kopia:"), autosave);
+    form->addRow(tl("Automatyczna kopia:"), autosave);
     connect(autosave, &QComboBox::currentIndexChanged, this, [this, autosave] {
         program_.autosaveMinutes = autosave->currentData().toInt();
         edited();
     });
     refreshers_.emplace_back([this, autosave] {
         if (autosave->findData(program_.autosaveMinutes) < 0) { // written by hand
-            autosave->addItem(QStringLiteral("Co %1 min").arg(program_.autosaveMinutes), program_.autosaveMinutes);
+            autosave->addItem(tl("Co %1 min").arg(program_.autosaveMinutes), program_.autosaveMinutes);
         }
         autosave->setCurrentIndex(autosave->findData(program_.autosaveMinutes));
     });
-    page->addWidget(note(QStringLiteral(
+    page->addWidget(note(tl(
         "Kopia powstaje w osobnym pliku, Twój rysunek się nie zmienia. Gdy program zamknie się niespodziewanie, przy następnym uruchomieniu zaproponuje jej otwarcie."
     )));
-    page->addWidget(heading(QStringLiteral("Nowy rysunek zapisuj jako")));
-    auto* native = new QRadioButton{QStringLiteral("Rysunek MicroCAD (.mcad): zachowuje wszystko")};
-    auto* dxf = new QRadioButton{QStringLiteral("DXF (.dxf): do wymiany z AutoCAD-em")};
+    page->addWidget(heading(tl("Nowy rysunek zapisuj jako")));
+    auto* native = new QRadioButton{tl("Rysunek MicroCAD (.mcad): zachowuje wszystko")};
+    auto* dxf = new QRadioButton{tl("DXF (.dxf): do wymiany z AutoCAD-em")};
     dxf->setObjectName(QStringLiteral("saveAsDxf"));
     page->addWidget(native);
     page->addWidget(dxf);
@@ -353,20 +353,20 @@ void SettingsPage::addFilesPage() {
         edited();
     });
     refreshers_.emplace_back([this, native, dxf] { (program_.saveAsDxf ? dxf : native)->setChecked(true); });
-    page->addWidget(note(QStringLiteral("To tylko propozycja: w oknie zapisu zawsze możesz wybrać drugi format.")));
+    page->addWidget(note(tl("To tylko propozycja: w oknie zapisu zawsze możesz wybrać drugi format.")));
     page->addStretch(1);
 }
 
 void SettingsPage::addScriptsPage() {
-    auto* page = addPage(QStringLiteral("Skrypty"), QStringLiteral("Skrypty uruchamia Python zainstalowany na tym komputerze."));
+    auto* page = addPage(tl("Skrypty"), tl("Skrypty uruchamia Python zainstalowany na tym komputerze."));
     auto* row = new QHBoxLayout;
     auto* path = new QLineEdit;
     path->setObjectName(QStringLiteral("pythonPath"));
     path->setReadOnly(true);
-    path->setPlaceholderText(QStringLiteral("Najnowszy znaleziony"));
-    auto* choose = new QPushButton{QStringLiteral("Wybierz...")};
+    path->setPlaceholderText(tl("Najnowszy znaleziony"));
+    auto* choose = new QPushButton{tl("Wybierz...")};
     connect(choose, &QPushButton::clicked, this, &SettingsPage::choosePython);
-    auto* find = new QPushButton{QStringLiteral("Wykryj automatycznie")};
+    auto* find = new QPushButton{tl("Wykryj automatycznie")};
     find->setObjectName(QStringLiteral("pythonFind"));
     connect(find, &QPushButton::clicked, this, [this] {
         program_.python.clear();
@@ -375,7 +375,7 @@ void SettingsPage::addScriptsPage() {
     row->addWidget(path, 1);
     row->addWidget(choose);
     row->addWidget(find);
-    page->addWidget(new QLabel{QStringLiteral("Program Pythona:")});
+    page->addWidget(new QLabel{tl("Program Pythona:")});
     page->addLayout(row);
     auto* used = note({});
     used->setTextFormat(Qt::PlainText);
@@ -384,10 +384,10 @@ void SettingsPage::addScriptsPage() {
         path->setText(QDir::toNativeSeparators(program_.python));
         find->setEnabled(!program_.python.isEmpty());
         const auto python = automation::findPython();
-        QString text = python ? QStringLiteral("Używany: %1").arg(QDir::toNativeSeparators(*python))
-                              : QStringLiteral("Nie znaleziono Pythona. Zainstaluj go ze strony python.org albo wskaż python.exe.");
+        QString text = python ? tl("Używany: %1").arg(QDir::toNativeSeparators(*python))
+                              : tl("Nie znaleziono Pythona. Zainstaluj go ze strony python.org albo wskaż python.exe.");
         if (!program_.python.isEmpty() && python != program_.python) {
-            text.prepend(QStringLiteral("Wskazanego pliku nie da się uruchomić. "));
+            text.prepend(tl("Wskazanego pliku nie da się uruchomić. "));
         }
         used->setText(text);
     });
@@ -397,7 +397,7 @@ void SettingsPage::addScriptsPage() {
 void SettingsPage::addLanguagePage() {
     using core::text::Language;
     // Both names, to be found by those who do not know the language set now.
-    auto* page = addPage(QStringLiteral("Język / Language"), tl("Komendy, opcje i konsola w wybranym języku."));
+    auto* page = addPage(QStringLiteral("Język / Language"), tl("Menu, okna, komendy i konsola w wybranym języku."));
     auto* form = addForm(page);
     auto* combo = new QComboBox;
     combo->setObjectName(QStringLiteral("language"));
@@ -421,7 +421,7 @@ void SettingsPage::addLanguagePage() {
     page->addWidget(note(tl(
         "Angielskie nazwy komend działają zawsze, np. TRIM albo _TRIM. Angielską opcję wpiszesz po podkreślniku, np. _C."
     )));
-    page->addWidget(note(tl("Menu i okna są na razie tylko po polsku.")));
+    page->addWidget(note(tl("Komunikaty skryptów i błędy plików są na razie tylko po polsku.")));
     page->addStretch(1);
 }
 
@@ -433,7 +433,7 @@ void SettingsPage::choosePython() {
     const QString filter;
 #endif
     const QString chosen = QFileDialog::getOpenFileName(
-        this, QStringLiteral("Wskaż program Pythona"), now ? QFileInfo{*now}.absolutePath() : QString{}, filter
+        this, tl("Wskaż program Pythona"), now ? QFileInfo{*now}.absolutePath() : QString{}, filter
     );
     if (!chosen.isEmpty()) {
         program_.python = chosen;
@@ -471,11 +471,11 @@ void SettingsPage::refresh() {
 
 void SettingsPage::restoreDefaults() {
     QMessageBox box{
-        QMessageBox::Question, QStringLiteral("Przywróć domyślne"),
-        QStringLiteral("Przywrócić wszystkie ustawienia na tej karcie do domyślnych? Rysunki się nie zmienią."), QMessageBox::Yes | QMessageBox::No, this
+        QMessageBox::Question, tl("Przywróć domyślne"),
+        tl("Przywrócić wszystkie ustawienia na tej karcie do domyślnych? Rysunki się nie zmienią."), QMessageBox::Yes | QMessageBox::No, this
     };
-    box.button(QMessageBox::Yes)->setText(QStringLiteral("Przywróć"));
-    box.button(QMessageBox::No)->setText(QStringLiteral("Anuluj"));
+    box.button(QMessageBox::Yes)->setText(tl("Przywróć"));
+    box.button(QMessageBox::No)->setText(tl("Anuluj"));
     if (box.exec() == QMessageBox::Yes) {
         preferences_ = {};
         program_ = {.python = {}, .language = program_.language}; // to be still understood

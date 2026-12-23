@@ -198,8 +198,8 @@ void MainWindow::plot(bool toPdf) {
             name += QStringLiteral(" - ") + QString::fromStdString(layout->name);
         }
         QString path = QFileDialog::getSaveFileName(
-            this, QStringLiteral("Zapisz PDF"),
-            QDir{startFolder()}.filePath(name + QStringLiteral(".pdf")), QStringLiteral("Dokument PDF (*.pdf)")
+            this, tl("Zapisz PDF"),
+            QDir{startFolder()}.filePath(name + QStringLiteral(".pdf")), tl("Dokument PDF (*.pdf)")
         );
         if (path.isEmpty()) {
             return;
@@ -208,17 +208,17 @@ void MainWindow::plot(bool toPdf) {
             path += QStringLiteral(".pdf");
         }
         done = writePdf(path, document_, page);
-        message = QStringLiteral("Zapisano: %1").arg(QDir::toNativeSeparators(path));
+        message = tl("Zapisano: %1").arg(QDir::toNativeSeparators(path));
     } else {
         QPrinter printer{QPrinter::HighResolution};
         printer.setPrinterName(printerName);
         printer.setCopyCount(dialog.copies());
         printer.setDocName(documentDisplayName());
         done = printPage(printer, document_, page);
-        message = QStringLiteral("Wysłano do drukarki: %1").arg(printerName);
+        message = tl("Wysłano do drukarki: %1").arg(printerName);
     }
     if (!done) {
-        QMessageBox::warning(this, QStringLiteral("Drukuj"), done.error());
+        QMessageBox::warning(this, tl("Drukuj"), done.error());
         return;
     }
     appendHistory(message);

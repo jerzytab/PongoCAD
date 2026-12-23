@@ -41,14 +41,14 @@ void MainWindow::registerImageCommands() {
 
 void MainWindow::askForImage() {
     canvasWidget_->cancelActiveTool();
-    const QString chosen = QFileDialog::getOpenFileName(this, QStringLiteral("Dołącz obraz"), startFolder(), imageFilter());
+    const QString chosen = QFileDialog::getOpenFileName(this, tl("Dołącz obraz"), startFolder(), imageFilter());
     if (chosen.isEmpty()) {
         return;
     }
     const QString file = QDir::cleanPath(QFileInfo{chosen}.absoluteFilePath());
     const auto pixels = pictureSize(file);
     if (!pixels) {
-        QMessageBox::warning(this, QStringLiteral("Dołącz obraz"), pixels.error());
+        QMessageBox::warning(this, tl("Dołącz obraz"), pixels.error());
         return;
     }
     const auto seen = canvasWidget_->viewport().visibleWorldBounds();

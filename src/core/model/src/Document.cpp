@@ -1,6 +1,7 @@
 #include <microcad/core/model/Document.hpp>
 
 #include <microcad/core/model/References.hpp>
+#include <microcad/core/text/Language.hpp>
 
 #include <microcad/core/geometry/Intersections.hpp>
 #include <microcad/core/geometry/Outline.hpp>
@@ -1017,14 +1018,16 @@ Document::Document() {
     defineLinetype("DASHDOT", "Kreska-kropka __ . __ .", {12.7, -6.35, 0.0, -6.35});
     defineLinetype("DOT", "Kropkowa . . . . . .", {0.0, -6.35});
 
+    // Names for a new drawing; one that was saved keeps its own.
+    const bool english = text::language() == text::Language::English;
     constexpr auto solid = LinetypeId::continuous();
     constexpr auto thin = Lineweight::standard();
     layers_ = {
         Layer{LayerId{1}, "0", ColorRgb{230, 235, 242, false}, true, false, false, solid, thin},
-        Layer{LayerId{2}, "Wymiary", ColorRgb{0, 210, 255, false}, true, false, false, solid, thin},
-        Layer{LayerId{3}, "Osie", ColorRgb{255, 75, 75, false}, true, false, false, center, thin},
-        Layer{LayerId{4}, "Ukryte", ColorRgb{255, 210, 50, false}, true, false, false, hidden, thin},
-        Layer{LayerId{5}, "Kreskowanie", ColorRgb{70, 220, 100, false}, true, false, false, solid, thin},
+        Layer{LayerId{2}, english ? "Dimensions" : "Wymiary", ColorRgb{0, 210, 255, false}, true, false, false, solid, thin},
+        Layer{LayerId{3}, english ? "Center" : "Osie", ColorRgb{255, 75, 75, false}, true, false, false, center, thin},
+        Layer{LayerId{4}, english ? "Hidden" : "Ukryte", ColorRgb{255, 210, 50, false}, true, false, false, hidden, thin},
+        Layer{LayerId{5}, english ? "Hatch" : "Kreskowanie", ColorRgb{70, 220, 100, false}, true, false, false, solid, thin},
     };
 }
 
@@ -1660,9 +1663,10 @@ Layout Document::makeLayout() const {
         layout.id.value = std::max(layout.id.value, other.id.value);
     }
     ++layout.id.value;
+    const std::string word{text::language() == text::Language::English ? "Layout" : "Układ"};
     int number = 1;
     do {
-        layout.name = "Układ" + std::to_string(number++);
+        layout.name = word + std::to_string(number++);
     } while (std::ranges::any_of(layouts_, [&](const Layout& l) { return sameName(l.name, layout.name); }));
     return layout;
 }

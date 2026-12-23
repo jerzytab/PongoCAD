@@ -3,6 +3,8 @@
 
 #include <microcad/ui/ImageStore.hpp>
 
+#include "Translated.hpp"
+
 #include <QFileInfo>
 #include <QImageReader>
 
@@ -27,8 +29,8 @@ QSize fitted(const QSize& part, const QSize& most) {
 
 std::unexpected<QString> notRead(const QString& file) {
     return std::unexpected{
-        QFileInfo::exists(file) ? QStringLiteral("Nie można odczytać obrazu %1.").arg(QFileInfo{file}.fileName())
-                                : QStringLiteral("Nie ma pliku %1.").arg(QFileInfo{file}.fileName())
+        QFileInfo::exists(file) ? tl("Nie można odczytać obrazu %1.").arg(QFileInfo{file}.fileName())
+                                : tl("Nie ma pliku %1.").arg(QFileInfo{file}.fileName())
     };
 }
 

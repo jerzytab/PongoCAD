@@ -1,4 +1,5 @@
 #include <microcad/tools/EntityProperties.hpp>
+#include <microcad/tools/Message.hpp>
 #include <microcad/core/commands/LineText.hpp>
 #include <microcad/tools/QuickSelect.hpp>
 
@@ -672,7 +673,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     const auto entities = entitiesOf(document, selection);
     PropertySheet sheet;
     if (entities.empty()) {
-        sheet.title = "Brak wyboru";
+        sheet.title = msg("Brak wyboru").shown();
         return sheet;
     }
     const auto typeIndex = entities.front()->geometry.index();
@@ -680,9 +681,9 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     const auto count = entities.size();
     if (sameType) {
         const auto name = entityTypeName(entities.front()->geometry);
-        sheet.title = count == 1 ? std::string{name} : std::format("{} ({})", name, count);
+        sheet.title = count == 1 ? Message::ofProgram(name).shown() : msg("{} ({})", name, count).shown();
     } else {
-        sheet.title = std::format("Wszystkie ({})", count);
+        sheet.title = msg("Wszystkie ({})", count).shown();
     }
 
     const auto layer = common<model::LayerId>(
@@ -830,7 +831,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
             },
             [&](const geo::Text&) {
                 if (std::ranges::all_of(entities, [](const auto* e) { return isDefinition(*e); })) {
-                    sheet.title = count == 1 ? "Atrybut bloku" : std::format("Atrybut bloku ({})", count);
+                    sheet.title = (count == 1 ? msg("Atrybut bloku") : msg("Atrybut bloku ({})", count)).shown();
                     sheet.rows.push_back(contentRow("Atrybut", "Nazwa"));
                     const auto field = [&](const char* key, const char* label) {
                         PropertyRow row{key, "Atrybut", label, PropertyKind::Content, std::nullopt, false};
@@ -948,7 +949,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
 
 std::string valueText(const model::Document& document, const PropertyRow& row) {
     if (!row.value) {
-        return "*RÓŻNE*";
+        return msg("*RÓŻNE*").shown();
     }
     const auto& units = document.units();
     return std::visit(
@@ -971,18 +972,18 @@ std::string valueText(const model::Document& document, const PropertyRow& row) {
                 return layer != nullptr ? layer->name : std::string{};
             },
             [](const model::ColorRgb& color) {
-                return color.byLayer   ? std::string{"JakWarstwa"}
-                       : color.byBlock ? std::string{"JakBlok"}
+                return color.byLayer   ? msg("JakWarstwa").shown()
+                       : color.byBlock ? msg("JakBlok").shown()
                                        : std::format("{},{},{}", color.r, color.g, color.b);
             },
-            [](bool flag) { return std::string{flag ? "Tak" : "Nie"}; },
+            [](bool flag) { return Message{flag ? "Tak" : "Nie"}.shown(); },
             [&](model::LinetypeId id) {
                 const auto* linetype = document.findLinetype(id);
-                return id.isByLayer() || linetype == nullptr ? std::string{"JakWarstwa"} : linetype->name;
+                return id.isByLayer() || linetype == nullptr ? msg("JakWarstwa").shown() : linetype->name;
             },
             [](model::Lineweight weight) {
-                return weight.isByLayer()                          ? std::string{"JakWarstwa"}
-                       : weight == model::Lineweight::standard()   ? std::string{"Domyślna"}
+                return weight.isByLayer()                          ? msg("JakWarstwa").shown()
+                       : weight == model::Lineweight::standard()   ? msg("Domyślna").shown()
                                                                    : std::format("{:.2f} mm", weight.hundredths / 100.0);
             },
         },

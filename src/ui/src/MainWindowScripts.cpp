@@ -102,14 +102,14 @@ MainWindow::ScriptConsent MainWindow::scriptConsent(const ScriptFile& file, cons
         brings.append(command.title.isEmpty() ? command.name : QStringLiteral("%1 (%2)").arg(command.name, command.title));
     }
     QString details = reason.isEmpty() ? QString{} : reason + QStringLiteral("\n\n");
-    details += plain ? QStringLiteral("Nie dodaje polecenia. Wykona się raz, na otwartym rysunku.")
-                     : QStringLiteral("Dodaje: %1.").arg(brings.join(QStringLiteral(", ")));
-    details += QStringLiteral(
+    details += plain ? tl("Nie dodaje polecenia. Wykona się raz, na otwartym rysunku.")
+                     : tl("Dodaje: %1.").arg(brings.join(QStringLiteral(", ")));
+    details += tl(
         "\n\nSkrypt może zrobić na komputerze to samo co każdy program, na przykład czytać i usuwać pliki. "
         "Wczytuj tylko skrypty, którym ufasz."
     );
     if (!plain) {
-        details += QStringLiteral(
+        details += tl(
             "\n\nZainstaluj: polecenie będzie dostępne po każdym uruchomieniu MicroCAD-a.\n"
             "Tylko teraz: do zamknięcia programu."
         );
@@ -117,12 +117,12 @@ MainWindow::ScriptConsent MainWindow::scriptConsent(const ScriptFile& file, cons
 
     QMessageBox box{this};
     box.setIcon(QMessageBox::Warning);
-    box.setWindowTitle(QStringLiteral("Skrypt"));
-    box.setText((plain ? QStringLiteral("Uruchomić skrypt „%1”?") : QStringLiteral("Wczytać skrypt „%1”?")).arg(name));
+    box.setWindowTitle(tl("Skrypt"));
+    box.setText((plain ? tl("Uruchomić skrypt „%1”?") : tl("Wczytać skrypt „%1”?")).arg(name));
     box.setInformativeText(details);
-    const auto* install = plain ? nullptr : box.addButton(QStringLiteral("Zainstaluj"), QMessageBox::AcceptRole);
-    const auto* once = box.addButton(plain ? QStringLiteral("Uruchom") : QStringLiteral("Tylko teraz"), QMessageBox::AcceptRole);
-    auto* cancel = box.addButton(QStringLiteral("Anuluj"), QMessageBox::RejectRole);
+    const auto* install = plain ? nullptr : box.addButton(tl("Zainstaluj"), QMessageBox::AcceptRole);
+    const auto* once = box.addButton(plain ? tl("Uruchom") : tl("Tylko teraz"), QMessageBox::AcceptRole);
+    auto* cancel = box.addButton(tl("Anuluj"), QMessageBox::RejectRole);
     box.setDefaultButton(cancel);
     box.setEscapeButton(cancel);
     box.exec();
@@ -135,14 +135,14 @@ MainWindow::ScriptConsent MainWindow::scriptConsent(const ScriptFile& file, cons
 void MainWindow::loadScripts(const QStringList& paths, const QString& reason) {
     // On the start page there is no console to say it in.
     const auto refuse = [this](const QString& path, const QString& why) {
-        QMessageBox::warning(this, QStringLiteral("Skrypt"), QStringLiteral("%1: %2").arg(QFileInfo{path}.fileName(), why));
+        QMessageBox::warning(this, tl("Skrypt"), QStringLiteral("%1: %2").arg(QFileInfo{path}.fileName(), why));
     };
     std::vector<automation::ScriptSource> sources;
     for (const QString& path : paths) {
         if (auto source = ScriptLibrary::readSource(path)) {
             sources.push_back(std::move(*source));
         } else {
-            refuse(path, QStringLiteral("nie można odczytać pliku."));
+            refuse(path, tl("nie można odczytać pliku."));
         }
     }
     if (sources.empty()) {
@@ -157,9 +157,9 @@ void MainWindow::loadScripts(const QStringList& paths, const QString& reason) {
             }
             if (file.commands.empty()) {
                 if (files.size() > 1) {
-                    refuse(path, QStringLiteral("nie dodaje polecenia. Taki skrypt wczytaj osobno, bo od razu się wykona."));
+                    refuse(path, tl("nie dodaje polecenia. Taki skrypt wczytaj osobno, bo od razu się wykona."));
                 } else if (activeDocTabIndex_ < 0) {
-                    refuse(path, QStringLiteral("nie dodaje polecenia, tylko od razu się wykonuje. Otwórz najpierw rysunek."));
+                    refuse(path, tl("nie dodaje polecenia, tylko od razu się wykonuje. Otwórz najpierw rysunek."));
                 } else if (scripts_->isInstalled(path) || scriptConsent(file, reason) != ScriptConsent::Cancel) {
                     runScript(file.source, {});
                 }
@@ -174,7 +174,7 @@ void MainWindow::loadScripts(const QStringList& paths, const QString& reason) {
             if (consent == ScriptConsent::Once) {
                 scripts_->add(file);
             } else if (consent == ScriptConsent::Install && !scripts_->install(file)) {
-                refuse(path, QStringLiteral("nie udało się skopiować pliku do folderu skryptów."));
+                refuse(path, tl("nie udało się skopiować pliku do folderu skryptów."));
             }
         }
     });
@@ -204,7 +204,7 @@ bool MainWindow::runScriptCommand(const QString& name) {
             appendHistory(QStringLiteral("%1: %2").arg(QFileInfo{file.source.path}.fileName(), file.error));
             return;
         }
-        const auto consent = scriptConsent(file, QStringLiteral("Plik zmienił się od ostatniego wczytania."));
+        const auto consent = scriptConsent(file, tl("Plik zmienił się od ostatniego wczytania."));
         if (consent == ScriptConsent::Cancel) {
             return;
         }
@@ -235,7 +235,7 @@ automation::ScriptFiles MainWindow::scriptFiles() {
         },
         .save = [this](const core::model::Document& document, const QString& path) -> std::expected<void, QString> {
             if (findOpenDrawing(toPath(path)) >= 0) {
-                return std::unexpected{QStringLiteral("ten plik jest otwarty w MicroCAD-zie. Zapisz go poleceniem ZAPISZ albo zamknij.")};
+                return std::unexpected{tl("ten plik jest otwarty w MicroCAD-zie. Zapisz go poleceniem ZAPISZ albo zamknij.")};
             }
             return ui::saveDrawing(document, toPath(path));
         },

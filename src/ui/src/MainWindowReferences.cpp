@@ -63,14 +63,14 @@ void MainWindow::askForReference() {
     }
     canvasWidget_->cancelActiveTool();
     const QString file = QFileDialog::getOpenFileName(
-        this, QStringLiteral("Dołącz odnośnik"), startFolder(), QStringLiteral("Rysunki (*.mcad *.dxf)")
+        this, tl("Dołącz odnośnik"), startFolder(), tl("Rysunki (*.mcad *.dxf)")
     );
     if (file.isEmpty()) {
         return;
     }
     const auto source = loadUnderlay(toPath(file), filePath_.value_or(std::filesystem::path{}));
     if (!source) {
-        QMessageBox::warning(this, QStringLiteral("Dołącz odnośnik"), source.error());
+        QMessageBox::warning(this, tl("Dołącz odnośnik"), source.error());
         return;
     }
     AttachReferenceDialog dialog{file, source->document, document_.units(), this};
@@ -153,8 +153,8 @@ void MainWindow::showMissingReferences(const QStringList& missing) {
         appendHistory(tl("Nie wczytano podkładu %1").arg(one));
     }
     QMessageBox box{
-        QMessageBox::Warning, QStringLiteral("Odnośniki"),
-        QStringLiteral("Nie wczytano podkładów:\n\n%1\n\nNowe położenie pliku wskażesz w oknie Odnośniki w menu Wstaw.")
+        QMessageBox::Warning, tl("Odnośniki"),
+        tl("Nie wczytano podkładów:\n\n%1\n\nNowe położenie pliku wskażesz w oknie Odnośniki w menu Wstaw.")
             .arg(missing.join(u'\n')),
         QMessageBox::Ok, this
     };

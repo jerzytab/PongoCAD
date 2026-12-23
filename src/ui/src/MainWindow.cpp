@@ -303,7 +303,7 @@ void MainWindow::chooseLayerColor(core::model::LayerId layerId) {
     }
     const auto chosen = QColorDialog::getColor(
         QColor{layer->color.r, layer->color.g, layer->color.b}, this,
-        QStringLiteral("Kolor warstwy „%1”").arg(QString::fromStdString(layer->name))
+        tl("Kolor warstwy „%1”").arg(QString::fromStdString(layer->name))
     );
     if (!chosen.isValid()) {
         return;
@@ -446,15 +446,15 @@ void MainWindow::showListing(const QString& text) {
     if (listingWindow_ == nullptr) {
         listingWindow_ = new QDialog{this};
         listingWindow_->setObjectName(QStringLiteral("listing"));
-        listingWindow_->setWindowTitle(QStringLiteral("Lista"));
+        listingWindow_->setWindowTitle(tl("Lista"));
         listingWindow_->resize(460, 520);
         auto* layout = new QVBoxLayout{listingWindow_};
         auto* edit = new QPlainTextEdit{listingWindow_};
         edit->setReadOnly(true);
         layout->addWidget(edit);
         auto* buttons = new QDialogButtonBox{listingWindow_};
-        auto* copy = buttons->addButton(QStringLiteral("Kopiuj"), QDialogButtonBox::ActionRole);
-        auto* close = buttons->addButton(QStringLiteral("Zamknij"), QDialogButtonBox::RejectRole);
+        auto* copy = buttons->addButton(tl("Kopiuj"), QDialogButtonBox::ActionRole);
+        auto* close = buttons->addButton(tl("Zamknij"), QDialogButtonBox::RejectRole);
         close->setDefault(true);
         layout->addWidget(buttons);
         connect(copy, &QPushButton::clicked, edit, [edit] { QGuiApplication::clipboard()->setText(edit->toPlainText()); });
@@ -793,8 +793,8 @@ QString MainWindow::formatRichToolTip(
     }
     if (!commandName.isEmpty()) {
         html += QStringLiteral(
-            "<div style='font-size: 10px; color: #6f737a; margin-top: 6px;'>Polecenie: <b>%1</b></div>"
-        ).arg(commandName.toHtmlEscaped());
+            "<div style='font-size: 10px; color: #6f737a; margin-top: 6px;'>%1</div>"
+        ).arg(tl("Polecenie: <b>%1</b>").arg(shownCommand(commandName).toHtmlEscaped()));
     }
     html += QStringLiteral("</div>");
     return html;
@@ -1112,9 +1112,9 @@ bool MainWindow::isCommandAvailable(const QString& commandName) const {
 
 QString MainWindow::comingSoonToolTip(const QString& title) {
     return formatRichToolTip(
-        title.isEmpty() ? QStringLiteral("Wkrótce") : title,
-        QStringLiteral("Wkrótce w MicroCAD"),
-        QStringLiteral("Ta funkcja nie jest jeszcze dostępna.")
+        title.isEmpty() ? tl("Wkrótce") : title,
+        tl("Wkrótce w MicroCAD"),
+        tl("Ta funkcja nie jest jeszcze dostępna.")
     );
 }
 
@@ -1136,7 +1136,7 @@ void MainWindow::bindCommand(QAction* action, const QString& commandName) {
     if (!isCommandAvailable(commandName)) {
         action->setEnabled(false);
         action->setToolTip(comingSoonToolTip(plainTitle(action->text())));
-        action->setStatusTip(QStringLiteral("Wkrótce w MicroCAD"));
+        action->setStatusTip(tl("Wkrótce w MicroCAD"));
         if (auto* menu = qobject_cast<QMenu*>(action->parent())) {
             menu->setToolTipsVisible(true);
         }
@@ -1204,7 +1204,7 @@ void MainWindow::registerCommandHandlers() {
     };
 
     on("SKRYPT", [this] {
-        loadScripts(QFileDialog::getOpenFileNames(this, QStringLiteral("Wczytaj skrypt"), {}, QStringLiteral("Skrypty Pythona (*.py)")));
+        loadScripts(QFileDialog::getOpenFileNames(this, tl("Wczytaj skrypt"), {}, tl("Skrypty Pythona (*.py)")));
     });
     on("LINIA", tool(ActiveDrawTool::Line, tl("LINIA Określ pierwszy punkt:")));
     on("OKRĄG", tool(ActiveDrawTool::Circle, tl("OKRĄG Określ środek okręgu:")));

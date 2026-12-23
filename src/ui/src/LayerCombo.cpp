@@ -1,6 +1,7 @@
 #include <microcad/ui/LayerCombo.hpp>
 
 #include "LayerIcons.hpp"
+#include "Translated.hpp"
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -76,11 +77,11 @@ private:
 
 QString tipFor(Cell cell) {
     switch (cell) {
-        case Cell::On: return QStringLiteral("Włącza lub wyłącza warstwę");
-        case Cell::Freeze: return QStringLiteral("Zamraża lub rozmraża warstwę");
-        case Cell::ViewFreeze: return QStringLiteral("Zamraża lub rozmraża warstwę tylko w bieżącej rzutni");
-        case Cell::Lock: return QStringLiteral("Blokuje lub odblokowuje warstwę");
-        case Cell::Color: return QStringLiteral("Zmienia kolor warstwy");
+        case Cell::On: return tl("Włącza lub wyłącza warstwę");
+        case Cell::Freeze: return tl("Zamraża lub rozmraża warstwę");
+        case Cell::ViewFreeze: return tl("Zamraża lub rozmraża warstwę tylko w bieżącej rzutni");
+        case Cell::Lock: return tl("Blokuje lub odblokowuje warstwę");
+        case Cell::Color: return tl("Zmienia kolor warstwy");
     }
     return {};
 }
@@ -183,14 +184,14 @@ void LayerCombo::click(const Hit& hit) {
             break;
         case Cell::Freeze:
             if (layer.id == active_ && !layer.frozen) {
-                emit messageRequested(QStringLiteral("Nie można zamrozić bieżącej warstwy „%1”.").arg(itemText(hit.row)));
+                emit messageRequested(tl("Nie można zamrozić bieżącej warstwy „%1”.").arg(itemText(hit.row)));
                 return;
             }
             layer.frozen = !layer.frozen;
             break;
         case Cell::ViewFreeze: {
             if (!state_.frozenInView) {
-                emit messageRequested(QStringLiteral(
+                emit messageRequested(tl(
                     "Ta ikona działa w rzutni na arkuszu. Zaznacz rzutnię albo kliknij ją dwukrotnie."
                 ));
                 return;

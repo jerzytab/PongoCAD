@@ -51,7 +51,7 @@ public:
         , dock_{dock} {
         setFixedHeight(4);
         setCursor(Qt::SizeVerCursor);
-        setToolTip(QStringLiteral("Przeciągnij w górę lub w dół, aby zmienić wysokość konsoli"));
+        setToolTip(tl("Przeciągnij w górę lub w dół, aby zmienić wysokość konsoli"));
         setStyleSheet(QStringLiteral(
             "QWidget { background-color: #43454a; }"
             "QWidget:hover { background-color: #3574f0; }"
@@ -104,7 +104,7 @@ private:
 } // namespace
 
 CommandLineDock::CommandLineDock(QWidget* parent)
-    : QDockWidget{QStringLiteral("Linia poleceń"), parent} {
+    : QDockWidget{tl("Linia poleceń"), parent} {
     setObjectName(QStringLiteral("CommandLineDock"));
     setAllowedAreas(Qt::AllDockWidgetAreas);
     setFeatures(
@@ -118,7 +118,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     auto* leftStrip = new QWidget{this};
     leftStrip->setFixedWidth(22);
     leftStrip->setCursor(Qt::SizeAllCursor);
-    leftStrip->setToolTip(QStringLiteral(
+    leftStrip->setToolTip(tl(
         "<b>Okno linii poleceń</b><br/>"
         "Przeciągnij za ten pasek, aby przesunąć lub odpiąć konsolę.<br/>"
         "Przeciągnij górną krawędź konsoli lub prawy dolny róg, aby zmienić jej rozmiar."
@@ -139,7 +139,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     auto* closeBtn = new QToolButton{leftStrip};
     closeBtn->setText(QStringLiteral("×"));
     closeBtn->setCursor(Qt::ArrowCursor);
-    closeBtn->setToolTip(QStringLiteral("Zamknij okno linii poleceń"));
+    closeBtn->setToolTip(tl("Zamknij okno linii poleceń"));
     closeBtn->setFixedSize(16, 16);
     closeBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-weight: bold; border: none;"));
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::close);
@@ -147,7 +147,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     auto* floatBtn = new QToolButton{leftStrip};
     floatBtn->setText(QStringLiteral("❐"));
     floatBtn->setCursor(Qt::ArrowCursor);
-    floatBtn->setToolTip(QStringLiteral("Odepnij / zadokuj konsolę (okno pływające)"));
+    floatBtn->setToolTip(tl("Odepnij / zadokuj konsolę (okno pływające)"));
     floatBtn->setFixedSize(16, 16);
     floatBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 10px; border: none;"));
     connect(floatBtn, &QToolButton::clicked, this, [this]() {
@@ -157,7 +157,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     auto* wrenchBtn = new QToolButton{leftStrip};
     wrenchBtn->setText(QStringLiteral("🔧"));
     wrenchBtn->setCursor(Qt::ArrowCursor);
-    wrenchBtn->setToolTip(QStringLiteral("Opcje linii poleceń"));
+    wrenchBtn->setToolTip(tl("Opcje linii poleceń"));
     wrenchBtn->setFixedSize(16, 16);
     wrenchBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 9px; border: none;"));
 
@@ -244,7 +244,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     inputEdit_->installEventFilter(this);
 
     auto* sizeGrip = new QSizeGrip{inputRow};
-    sizeGrip->setToolTip(QStringLiteral("Zmień rozmiar okna linii poleceń"));
+    sizeGrip->setToolTip(tl("Zmień rozmiar okna linii poleceń"));
 
     inputLayout->addWidget(promptIcon);
     inputLayout->addWidget(promptLabel_);

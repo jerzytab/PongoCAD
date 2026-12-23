@@ -1,6 +1,7 @@
 #include <microcad/ui/TextStyleDialog.hpp>
 
 #include "StyleBar.hpp"
+#include "Translated.hpp"
 
 #include <microcad/ui/GlyphPainter.hpp>
 
@@ -66,11 +67,11 @@ TextStyleDialog::TextStyleDialog(const core::model::Document& document, QWidget*
           document.textStyles(),
           [&](const std::string& name) { return document.isTextStyleUsed(name); }, names, QStringLiteral("Standard")
       } {
-    setWindowTitle(QStringLiteral("Style tekstu"));
+    setWindowTitle(tl("Style tekstu"));
     auto* layout = new QVBoxLayout{this};
 
     bar_ = new StyleBar{
-        QStringLiteral("textStyle"), QStringLiteral("tekstu"),
+        QStringLiteral("textStyle"), tl("tekstu"),
         {.show =
              [this](int index) {
                  edit_.show(static_cast<std::size_t>(index));
@@ -101,7 +102,7 @@ TextStyleDialog::TextStyleDialog(const core::model::Document& document, QWidget*
             font_->addItem(name);
         }
     }
-    form->addRow(QStringLiteral("Czcionka:"), font_);
+    form->addRow(tl("Czcionka:"), font_);
 
     const auto addNumber = [&](const char* name, const QString& label, double minimum, double maximum, int decimals,
                                std::function<void(TextStyle&, double)> store) {
@@ -118,16 +119,16 @@ TextStyleDialog::TextStyleDialog(const core::model::Document& document, QWidget*
         form->addRow(label, box);
         return box;
     };
-    height_ = addNumber("fixedHeight", QStringLiteral("Stała wysokość:"), 0.0, 1'000'000.0, 4,
+    height_ = addNumber("fixedHeight", tl("Stała wysokość:"), 0.0, 1'000'000.0, 4,
                         [](TextStyle& s, double v) { s.fixedHeight = v; });
-    height_->setSpecialValueText(QStringLiteral("pytaj przy każdym tekście"));
-    height_->setToolTip(QStringLiteral(
+    height_->setSpecialValueText(tl("pytaj przy każdym tekście"));
+    height_->setToolTip(tl(
         "W jednostkach rysunku. Dostają ją nowe teksty oraz wymiary, których styl używa tego stylu tekstu"
     ));
-    widthFactor_ = addNumber("widthFactor", QStringLiteral("Współczynnik szerokości:"), 0.01, 100.0, 4,
+    widthFactor_ = addNumber("widthFactor", tl("Współczynnik szerokości:"), 0.01, 100.0, 4,
                              [](TextStyle& s, double v) { s.widthFactor = v; });
     widthFactor_->setSingleStep(0.05);
-    oblique_ = addNumber("oblique", QStringLiteral("Pochylenie:"), -core::geometry::kMaxObliqueDegrees,
+    oblique_ = addNumber("oblique", tl("Pochylenie:"), -core::geometry::kMaxObliqueDegrees,
                          core::geometry::kMaxObliqueDegrees, 2, [](TextStyle& s, double v) {
                              s.oblique = core::geometry::Angle::fromDegrees(v);
                          });
@@ -137,13 +138,13 @@ TextStyleDialog::TextStyleDialog(const core::model::Document& document, QWidget*
     preview_ = new Preview{[this]() -> const TextStyle& { return shown(); }, this};
     layout->addWidget(preview_, 1);
     layout->addWidget(new QLabel{
-        QStringLiteral("Zmiana czcionki, szerokości i pochylenia obejmie teksty tego stylu.\n"
+        tl("Zmiana czcionki, szerokości i pochylenia obejmie teksty tego stylu.\n"
                        "Wybrany styl stanie się bieżący."),
         this
     });
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("Anuluj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);

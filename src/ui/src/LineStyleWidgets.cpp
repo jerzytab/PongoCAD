@@ -1,4 +1,5 @@
 #include "LineStyleWidgets.hpp"
+#include "Translated.hpp"
 
 #include <microcad/core/geometry/Dashes.hpp>
 #include <microcad/ui/Theme.hpp>
@@ -115,26 +116,26 @@ QIcon lineweightIcon(model::Lineweight weight) {
 
 QString lineweightName(model::Lineweight weight) {
     if (weight.isByLayer()) {
-        return QStringLiteral("JakWarstwa");
+        return tl("JakWarstwa");
     }
     if (weight.hundredths < 0) {
-        return QStringLiteral("Domyślna");
+        return tl("Domyślna");
     }
     return QStringLiteral("%1 mm").arg(weight.hundredths / 100.0, 0, 'f', 2);
 }
 
 QString linetypeName(const model::Document& document, model::LinetypeId id) {
     const auto* linetype = document.findLinetype(id);
-    return linetype != nullptr ? QString::fromStdString(linetype->name) : QStringLiteral("JakWarstwa");
+    return linetype != nullptr ? QString::fromStdString(linetype->name) : tl("JakWarstwa");
 }
 
 void fillLinetypeCombo(QComboBox* combo, const model::Document& document) {
     combo->clear();
     combo->setIconSize(QSize{kSampleWidth, kSampleHeight});
-    combo->addItem(linetypeIcon({}), QStringLiteral("JakWarstwa"), model::LinetypeId::byLayer().value);
+    combo->addItem(linetypeIcon({}), tl("JakWarstwa"), model::LinetypeId::byLayer().value);
     for (const auto& linetype : document.linetypes()) {
         combo->addItem(linetypeIcon(linetype), QString::fromStdString(linetype.name), linetype.id.value);
-        combo->setItemData(combo->count() - 1, QString::fromStdString(linetype.description), Qt::ToolTipRole);
+        combo->setItemData(combo->count() - 1, tl(linetype.description), Qt::ToolTipRole);
     }
 }
 
@@ -176,7 +177,7 @@ void addLinetypeActions(
         auto* action = menu.addAction(
             linetypeIcon(linetype),
             QStringLiteral("%1  %2").arg(
-                QString::fromStdString(linetype.name), QString::fromStdString(linetype.description)
+                QString::fromStdString(linetype.name), tl(linetype.description)
             )
         );
         QObject::connect(action, &QAction::triggered, &menu, [chosen, id = linetype.id] { chosen(id); });

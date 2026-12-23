@@ -33,7 +33,10 @@ namespace {
 
 const QString kMapScaleKey = QStringLiteral("library/mapScale");
 const QString kUnitKey = QStringLiteral("library/unitMillimetres");
-const QString kFilter = QStringLiteral("Paczki MicroCAD-a (*.mcpack)");
+/// Asked for each time: the language is not known yet when the program loads.
+QString packageFilter() {
+    return tl("Paczki MicroCAD-a (*.mcpack)");
+}
 
 } // namespace
 
@@ -96,7 +99,7 @@ void MainWindow::addPackages(const QStringList& paths) {
         auto loaded = package::loadFile(toPath(path));
         const auto refuse = [&](const package::PackageError& error) {
             QMessageBox::warning(
-                this, QStringLiteral("Biblioteka"),
+                this, tl("Biblioteka"),
                 QStringLiteral("%1: %2").arg(QFileInfo{path}.fileName(), QString::fromStdString(error.message))
             );
         };
@@ -130,11 +133,11 @@ std::expected<QString, package::PackageError> MainWindow::installPackage(package
         scripts.append(toQString(file));
     }
     if (!scripts.isEmpty()) {
-        loadScripts(scripts, QStringLiteral("Skrypt pochodzi z paczki „%1”.").arg(name));
+        loadScripts(scripts, tl("Skrypt pochodzi z paczki „%1”.").arg(name));
     }
     return before
-        ? QStringLiteral("Paczka „%1”: wersja %2 zastąpiła %3.").arg(name, version, QString::fromStdString(before->version))
-        : QStringLiteral("Dodano paczkę „%1” %2.").arg(name, version);
+        ? tl("Paczka „%1”: wersja %2 zastąpiła %3.").arg(name, version, QString::fromStdString(before->version))
+        : tl("Dodano paczkę „%1” %2.").arg(name, version);
 }
 
 void MainWindow::showAdded(QStringList added, const std::string& last) {
@@ -150,8 +153,8 @@ void MainWindow::showAdded(QStringList added, const std::string& last) {
         showLibrary();
     } else {
         libraryShown_ = true; // with the next drawing; the start page has no panels
-        added.append(QStringLiteral("Symbole znajdziesz w panelu Biblioteka po otwarciu rysunku."));
-        QMessageBox::information(this, QStringLiteral("Biblioteka"), added.join(u'\n'));
+        added.append(tl("Symbole znajdziesz w panelu Biblioteka po otwarciu rysunku."));
+        QMessageBox::information(this, tl("Biblioteka"), added.join(u'\n'));
     }
 }
 
@@ -234,14 +237,14 @@ void MainWindow::makePackage() {
     }
     const auto made = dialog.package();
     const QString path = QFileDialog::getSaveFileName(
-        this, QStringLiteral("Zapisz paczkę"), QDir{startFolder()}.filePath(QString::fromStdString(made.id) + QStringLiteral(".mcpack")),
-        kFilter
+        this, tl("Zapisz paczkę"), QDir{startFolder()}.filePath(QString::fromStdString(made.id) + QStringLiteral(".mcpack")),
+        packageFilter()
     );
     if (path.isEmpty()) {
         return;
     }
     if (const auto saved = package::saveFile(made, toPath(path)); !saved) {
-        QMessageBox::warning(this, QStringLiteral("Paczka"), QString::fromStdString(saved.error().message));
+        QMessageBox::warning(this, tl("Paczka"), QString::fromStdString(saved.error().message));
         return;
     }
     appendHistory(tl("PACZKA Zapisano: %1").arg(QDir::toNativeSeparators(path)));

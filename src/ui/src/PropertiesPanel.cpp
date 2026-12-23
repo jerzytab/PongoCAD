@@ -5,6 +5,7 @@
 
 #include "LineStyleWidgets.hpp"
 #include "MainWindowShared.hpp"
+#include "Translated.hpp"
 
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
@@ -26,7 +27,10 @@ namespace microcad::ui {
 
 namespace {
 
-const QString kVaries = QStringLiteral("*RÓŻNE*");
+/// Asked for each time: the language is not known yet when the program loads.
+QString varies() {
+    return tl("*RÓŻNE*");
+}
 
 QString formatNumber(double value) {
     return QString::number(value, 'f', 4);
@@ -58,15 +62,15 @@ std::optional<double> parseShown(const core::model::DrawingUnits& units, tools::
 
 void addColorItems(QComboBox* combo) {
     const std::array<std::pair<QColor, QString>, 9> items{{
-        {Qt::white, QStringLiteral("JakWarstwa")},
-        {Qt::lightGray, QStringLiteral("JakBlok")},
-        {Qt::red, QStringLiteral("1 Czerwony")},
-        {Qt::yellow, QStringLiteral("2 Żółty")},
-        {Qt::green, QStringLiteral("3 Zielony")},
-        {Qt::cyan, QStringLiteral("4 Cyjan")},
-        {Qt::blue, QStringLiteral("5 Niebieski")},
+        {Qt::white, tl("JakWarstwa")},
+        {Qt::lightGray, tl("JakBlok")},
+        {Qt::red, tl("1 Czerwony")},
+        {Qt::yellow, tl("2 Żółty")},
+        {Qt::green, tl("3 Zielony")},
+        {Qt::cyan, tl("4 Cyjan")},
+        {Qt::blue, tl("5 Niebieski")},
         {Qt::magenta, QStringLiteral("6 Magenta")},
-        {Qt::white, QStringLiteral("7 Biały")},
+        {Qt::white, tl("7 Biały")},
     }};
     for (const auto& [color, name] : items) {
         combo->addItem(CadIcons::colorSwatchIcon(color), name);
@@ -75,7 +79,7 @@ void addColorItems(QComboBox* combo) {
 
 } // namespace
 
-PropertiesPanel::PropertiesPanel(QWidget* parent) : QDockWidget{QStringLiteral("Właściwości"), parent} {
+PropertiesPanel::PropertiesPanel(QWidget* parent) : QDockWidget{tl("Właściwości"), parent} {
     setObjectName(QStringLiteral("PropertiesPanel"));
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
 
@@ -84,7 +88,7 @@ PropertiesPanel::PropertiesPanel(QWidget* parent) : QDockWidget{QStringLiteral("
     layout->setContentsMargins(8, 6, 8, 6);
     layout->setSpacing(6);
 
-    titleLabel_ = new QLabel{QStringLiteral("Brak wyboru"), body};
+    titleLabel_ = new QLabel{tl("Brak wyboru"), body};
     titleLabel_->setObjectName(QStringLiteral("PropertiesTitle"));
     titleLabel_->setStyleSheet(QStringLiteral("font-weight: 600; padding: 4px 2px;"));
     layout->addWidget(titleLabel_);
@@ -127,16 +131,18 @@ void PropertiesPanel::showSheet(const core::model::Document& document, const too
     for (const auto& row : sheet.rows) {
         if (row.group != group) {
             group = row.group;
-            auto* header = new QLabel{QString::fromStdString(group), content};
+            auto* header = new QLabel{tl(group), content};
             header->setStyleSheet(QStringLiteral("color: %1; font-weight: 600; padding-top: 8px;")
                                       .arg(CadPalette::kTextMuted.name()));
             form->addRow(header);
         }
-        auto* label = new QLabel{QString::fromStdString(row.label), content};
+        // Tags of block attributes were named by the user.
+        const bool isTag = row.key.starts_with("attribute:");
+        auto* label = new QLabel{isTag ? QString::fromStdString(row.label) : tl(row.label), content};
         form->addRow(label, makeEditor(document, row, content));
     }
     if (sheet.rows.empty()) {
-        auto* hint = new QLabel{QStringLiteral("Zaznacz obiekty, aby zobaczyć i zmienić ich właściwości."), content};
+        auto* hint = new QLabel{tl("Zaznacz obiekty, aby zobaczyć i zmienić ich właściwości."), content};
         hint->setWordWrap(true);
         hint->setStyleSheet(QStringLiteral("color: %1;").arg(CadPalette::kTextMuted.name()));
         form->addRow(hint);
@@ -168,7 +174,7 @@ QWidget* PropertiesPanel::makeEditor(
             auto* combo = new QComboBox{parent};
             combo->setObjectName(name);
             if (!row.value) {
-                combo->addItem(kVaries);
+                combo->addItem(varies());
             }
             for (const auto& layer : document.layers()) {
                 combo->addItem(
@@ -195,12 +201,12 @@ QWidget* PropertiesPanel::makeEditor(
             if (row.value) {
                 combo->setCurrentIndex(colorComboIndexFor(std::get<core::model::ColorRgb>(*row.value)));
             } else {
-                combo->insertItem(0, kVaries);
+                combo->insertItem(0, varies());
                 combo->setCurrentIndex(0);
             }
-            const bool varies = !row.value;
-            connect(combo, &QComboBox::activated, combo, [varies, emitEdit](int index) {
-                const int colorIndex = varies ? index - 1 : index;
+            const bool mixed = !row.value;
+            connect(combo, &QComboBox::activated, combo, [mixed, emitEdit](int index) {
+                const int colorIndex = mixed ? index - 1 : index;
                 if (colorIndex >= 0) {
                     emitEdit(colorForComboIndex(colorIndex));
                 }
@@ -218,7 +224,7 @@ QWidget* PropertiesPanel::makeEditor(
                 fillLineweightCombo(combo);
             }
             if (!row.value) {
-                combo->insertItem(0, kVaries); // no data: choosing it does nothing
+                combo->insertItem(0, varies()); // no data: choosing it does nothing
                 combo->setCurrentIndex(0);
             } else if (isType) {
                 selectLinetype(combo, std::get<core::model::LinetypeId>(*row.value));
@@ -257,7 +263,7 @@ QWidget* PropertiesPanel::makeEditor(
             if (row.value) {
                 combo->setCurrentText(QString::fromStdString(std::get<std::string>(*row.value)));
             } else {
-                combo->setPlaceholderText(kVaries);
+                combo->setPlaceholderText(varies());
                 combo->setCurrentIndex(-1);
             }
             connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) {
@@ -270,7 +276,7 @@ QWidget* PropertiesPanel::makeEditor(
             combo->setObjectName(name);
             for (const auto& pattern : core::geometry::hatchPatterns()) {
                 combo->addItem(QString::fromStdString(pattern.name));
-                combo->setItemData(combo->count() - 1, QString::fromStdString(pattern.description), Qt::ToolTipRole);
+                combo->setItemData(combo->count() - 1, tl(pattern.description), Qt::ToolTipRole);
             }
             if (row.value) {
                 const QString current = QString::fromStdString(std::get<std::string>(*row.value));
@@ -279,7 +285,7 @@ QWidget* PropertiesPanel::makeEditor(
                 }
                 combo->setCurrentText(current);
             } else {
-                combo->setPlaceholderText(kVaries);
+                combo->setPlaceholderText(varies());
                 combo->setCurrentIndex(-1);
             }
             connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) {
@@ -291,21 +297,21 @@ QWidget* PropertiesPanel::makeEditor(
             auto* combo = new QComboBox{parent};
             combo->setObjectName(name);
             for (const auto shape : tools::gradientShapeNames()) {
-                combo->addItem(QString::fromUtf8(shape.data(), static_cast<qsizetype>(shape.size())));
+                combo->addItem(tl(shape), QString::fromUtf8(shape.data(), static_cast<qsizetype>(shape.size())));
             }
             if (row.value) {
-                combo->setCurrentText(QString::fromStdString(std::get<std::string>(*row.value)));
+                combo->setCurrentIndex(combo->findData(QString::fromStdString(std::get<std::string>(*row.value))));
             } else {
-                combo->setPlaceholderText(kVaries);
+                combo->setPlaceholderText(varies());
                 combo->setCurrentIndex(-1);
             }
-            connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) {
-                emitEdit(chosen.toStdString());
+            connect(combo, &QComboBox::activated, combo, [combo, emitEdit](int index) {
+                emitEdit(combo->itemData(index).toString().toStdString());
             });
             return combo;
         }
         case tools::PropertyKind::CustomColor: {
-            auto* button = new QPushButton{kVaries, parent};
+            auto* button = new QPushButton{varies(), parent};
             button->setObjectName(name);
             QColor current{Qt::white};
             if (row.value) {
@@ -315,7 +321,7 @@ QWidget* PropertiesPanel::makeEditor(
                 button->setText(QStringLiteral("%1, %2, %3").arg(color.r).arg(color.g).arg(color.b));
             }
             connect(button, &QPushButton::clicked, button, [button, current, emitEdit] {
-                const QColor chosen = QColorDialog::getColor(current, button->window(), QStringLiteral("Wybierz kolor"));
+                const QColor chosen = QColorDialog::getColor(current, button->window(), tl("Wybierz kolor"));
                 if (chosen.isValid()) {
                     emitEdit(core::model::ColorRgb{
                         static_cast<std::uint8_t>(chosen.red()), static_cast<std::uint8_t>(chosen.green()),
@@ -343,7 +349,7 @@ QWidget* PropertiesPanel::makeEditor(
         case tools::PropertyKind::Turn:
         case tools::PropertyKind::Span:
         case tools::PropertyKind::Angle: {
-            QString text = kVaries;
+            QString text = varies();
             if (row.value) {
                 text = shown(document.units(), row.kind, std::get<double>(*row.value));
             }
@@ -359,7 +365,7 @@ QWidget* PropertiesPanel::makeEditor(
             if (row.value) {
                 edit->setText(shown(document.units(), row.kind, std::get<double>(*row.value)));
             } else {
-                edit->setPlaceholderText(kVaries);
+                edit->setPlaceholderText(varies());
             }
             connect(edit, &QLineEdit::editingFinished, edit, [edit, emitEdit, units = document.units(), kind = row.kind] {
                 if (!edit->isModified()) {
@@ -376,12 +382,12 @@ QWidget* PropertiesPanel::makeEditor(
             auto* edit = new QLineEdit{parent};
             edit->setObjectName(name);
             if (row.key == "content") {
-                edit->setToolTip(QStringLiteral("Nowy wiersz: \\P"));
+                edit->setToolTip(tl("Nowy wiersz: \\P"));
             }
             if (row.value) {
                 edit->setText(QString::fromStdString(std::get<std::string>(*row.value)));
             } else {
-                edit->setPlaceholderText(kVaries);
+                edit->setPlaceholderText(varies());
             }
             connect(edit, &QLineEdit::editingFinished, edit, [edit, emitEdit] {
                 if (edit->isModified()) {
@@ -394,7 +400,7 @@ QWidget* PropertiesPanel::makeEditor(
         case tools::PropertyKind::Text:
             break;
     }
-    QString text = kVaries;
+    QString text = varies();
     if (row.value && std::holds_alternative<std::string>(*row.value)) {
         text = QString::fromStdString(std::get<std::string>(*row.value));
     }

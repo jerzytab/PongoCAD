@@ -2,6 +2,7 @@
 
 #include "FractionObject.hpp"
 #include "TextFormatBar.hpp"
+#include "Translated.hpp"
 
 #include <microcad/core/geometry/Tolerance.hpp>
 
@@ -222,7 +223,7 @@ TextEditor::TextEditor(geo::Text text, std::vector<geo::TextStyle> styles, Look 
     handle_ = new QWidget{box_};
     handle_->setObjectName(QStringLiteral("textWidth"));
     handle_->setCursor(Qt::SizeHorCursor);
-    handle_->setToolTip(QStringLiteral("Szerokość ramki: przeciągnij"));
+    handle_->setToolTip(tl("Szerokość ramki: przeciągnij"));
     handle_->setAttribute(Qt::WA_StyledBackground);
     handle_->setStyleSheet(QStringLiteral("background-color: #6f737a;"));
     handle_->installEventFilter(this);
@@ -850,7 +851,7 @@ void TextEditor::accept() {
 void TextEditor::cancel() {
     if (isChanged()) {
         const auto answer = QMessageBox::question(
-            canvas_, QStringLiteral("Edycja tekstu"), QStringLiteral("Zapisać zmiany w tekście?"),
+            canvas_, tl("Edycja tekstu"), tl("Zapisać zmiany w tekście?"),
             QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save
         );
         if (answer == QMessageBox::Save) {

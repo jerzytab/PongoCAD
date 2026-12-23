@@ -21,6 +21,7 @@
 #include <utility>
 
 #include "AngleSpinBox.hpp"
+#include "Translated.hpp"
 
 namespace microcad::ui {
 
@@ -66,7 +67,7 @@ GradientDialog::GradientDialog(
     shapes_->setIconSize(kSwatch);
     shapes_->setMinimumSize(340, 260);
     for (const auto name : tools::gradientShapeNames()) {
-        shapes_->addItem(QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())));
+        shapes_->addItem(tl(name));
     }
     shapes_->setCurrentRow(static_cast<int>(settings.gradient.shape));
     layout->addWidget(shapes_, 1);
@@ -74,32 +75,32 @@ GradientDialog::GradientDialog(
     auto* form = new QFormLayout;
     first_ = new QPushButton{this};
     first_->setObjectName(QStringLiteral("gradientFirst"));
-    form->addRow(QStringLiteral("Kolor 1:"), first_);
+    form->addRow(tl("Kolor 1:"), first_);
     second_ = new QPushButton{this};
     second_->setObjectName(QStringLiteral("gradientSecond"));
-    form->addRow(QStringLiteral("Kolor 2:"), second_);
-    auto* swap = new QPushButton{QStringLiteral("Zamień kolory"), this};
+    form->addRow(tl("Kolor 2:"), second_);
+    auto* swap = new QPushButton{tl("Zamień kolory"), this};
     swap->setObjectName(QStringLiteral("gradientSwap"));
     form->addRow(QString{}, swap);
     rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Direction, this};
     rotation_->setObjectName(QStringLiteral("gradientRotation"));
     rotation_->setValue(settings.gradientRotation);
-    form->addRow(QStringLiteral("Kąt:"), rotation_);
-    centered_ = new QCheckBox{QStringLiteral("Wyśrodkowany"), this};
+    form->addRow(tl("Kąt:"), rotation_);
+    centered_ = new QCheckBox{tl("Wyśrodkowany"), this};
     centered_->setObjectName(QStringLiteral("gradientCentered"));
     centered_->setChecked(settings.gradient.centered);
-    centered_->setToolTip(QStringLiteral("Bez zaznaczenia gradient jest przesunięty w lewo i w górę"));
+    centered_->setToolTip(tl("Bez zaznaczenia gradient jest przesunięty w lewo i w górę"));
     form->addRow(QString{}, centered_);
     layout->addLayout(form);
 
     layout->addWidget(new QLabel{
-        QStringLiteral("Po zatwierdzeniu wskaż punkt wewnątrz obszaru.\n"
+        tl("Po zatwierdzeniu wskaż punkt wewnątrz obszaru.\n"
                        "Zaznaczone wcześniej obiekty zostaną wypełnione od razu."),
         this
     });
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("Wypełnij"));
-    buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("Anuluj"));
+    buttons->button(QDialogButtonBox::Ok)->setText(tl("Wypełnij"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(shapes_, &QListWidget::itemDoubleClicked, this, &QDialog::accept);
@@ -122,7 +123,7 @@ void GradientDialog::setColors(const geo::Rgb& first, const geo::Rgb& second) {
 }
 
 void GradientDialog::chooseColor(geo::Rgb& color) {
-    const QColor chosen = QColorDialog::getColor(shown(color), this, QStringLiteral("Wybierz kolor gradientu"));
+    const QColor chosen = QColorDialog::getColor(shown(color), this, tl("Wybierz kolor gradientu"));
     if (chosen.isValid()) {
         color = {static_cast<std::uint8_t>(chosen.red()), static_cast<std::uint8_t>(chosen.green()),
                  static_cast<std::uint8_t>(chosen.blue())};

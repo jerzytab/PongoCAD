@@ -11,6 +11,7 @@
 #include <QVBoxLayout>
 
 #include "AngleSpinBox.hpp"
+#include "Translated.hpp"
 
 namespace microcad::ui {
 
@@ -50,7 +51,7 @@ QPixmap hatchSwatch(const geo::HatchPattern& pattern, const QSize& size, qreal d
 HatchDialog::HatchDialog(
     const tools::ToolSettings& settings, QWidget* parent, const core::model::DrawingUnits& units
 ) : QDialog{parent}, settings_{settings} {
-    setWindowTitle(QStringLiteral("Kreskowanie"));
+    setWindowTitle(tl("Kreskowanie"));
     auto* layout = new QVBoxLayout{this};
 
     constexpr QSize kSwatch{84, 44};
@@ -79,23 +80,23 @@ HatchDialog::HatchDialog(
     scale_->setDecimals(4);
     scale_->setRange(0.0001, 1'000'000.0);
     scale_->setValue(settings.hatchScale);
-    scale_->setToolTip(QStringLiteral("Większa skala rozsuwa linie; dla wydruku 1:100 wpisz 100"));
-    form->addRow(QStringLiteral("Skala:"), scale_);
+    scale_->setToolTip(tl("Większa skala rozsuwa linie; dla wydruku 1:100 wpisz 100"));
+    form->addRow(tl("Skala:"), scale_);
     rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Direction, this};
     rotation_->setObjectName(QStringLiteral("hatchRotation"));
     rotation_->setValue(settings.hatchRotation);
-    rotation_->setToolTip(QStringLiteral("Dodawany do kąta linii we wzorze"));
-    form->addRow(QStringLiteral("Kąt:"), rotation_);
+    rotation_->setToolTip(tl("Dodawany do kąta linii we wzorze"));
+    form->addRow(tl("Kąt:"), rotation_);
     layout->addLayout(form);
 
     layout->addWidget(new QLabel{
-        QStringLiteral("Po zatwierdzeniu wskaż punkt wewnątrz obszaru.\n"
+        tl("Po zatwierdzeniu wskaż punkt wewnątrz obszaru.\n"
                        "Zaznaczone wcześniej obiekty zostaną zakreskowane od razu."),
         this
     });
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("Kreskuj"));
-    buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("Anuluj"));
+    buttons->button(QDialogButtonBox::Ok)->setText(tl("Kreskuj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(patterns_, &QListWidget::itemDoubleClicked, this, &QDialog::accept);

@@ -1,5 +1,7 @@
 #include <microcad/ui/LayerStateDialog.hpp>
 
+#include "Translated.hpp"
+
 #include <microcad/core/model/LayerHistory.hpp>
 
 #include <QCheckBox>
@@ -27,14 +29,14 @@ enum Column { kName, kDescription, kSame, kColumns };
 
 LayerStateDialog::LayerStateDialog(const model::Document& document, QWidget* parent)
     : QDialog{parent}, document_{document}, states_{document.layerStates()} {
-    setWindowTitle(QStringLiteral("Menedżer stanów warstw"));
+    setWindowTitle(tl("Menedżer stanów warstw"));
     resize(620, 460);
     auto* layout = new QVBoxLayout{this};
 
     table_ = new QTableWidget{0, kColumns, this};
     table_->setObjectName(QStringLiteral("layerStates"));
     table_->setHorizontalHeaderLabels(
-        {QStringLiteral("Nazwa"), QStringLiteral("Opis"), QStringLiteral("Zgodny z rysunkiem")}
+        {tl("Nazwa"), tl("Opis"), tl("Zgodny z rysunkiem")}
     );
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -56,11 +58,11 @@ LayerStateDialog::LayerStateDialog(const model::Document& document, QWidget* par
         side->addWidget(b);
         return b;
     };
-    button("stateNew", QStringLiteral("Nowy"), QStringLiteral("Zapisuje obecne ustawienia warstw jako nowy stan"),
+    button("stateNew", tl("Nowy"), tl("Zapisuje obecne ustawienia warstw jako nowy stan"),
            &LayerStateDialog::addState);
-    update_ = button("stateUpdate", QStringLiteral("Zapisz ponownie"),
-                     QStringLiteral("Zastępuje zaznaczony stan obecnymi ustawieniami warstw"), &LayerStateDialog::updateState);
-    remove_ = button("stateRemove", QStringLiteral("Usuń"), QStringLiteral("Usuwa zaznaczony stan; warstwy zostają"),
+    update_ = button("stateUpdate", tl("Zapisz ponownie"),
+                     tl("Zastępuje zaznaczony stan obecnymi ustawieniami warstw"), &LayerStateDialog::updateState);
+    remove_ = button("stateRemove", tl("Usuń"), tl("Usuwa zaznaczony stan; warstwy zostają"),
                      &LayerStateDialog::removeState);
     side->addStretch();
     auto* top = new QHBoxLayout;
@@ -72,7 +74,7 @@ LayerStateDialog::LayerStateDialog(const model::Document& document, QWidget* par
     message_->setObjectName(QStringLiteral("stateMessage"));
     layout->addWidget(message_);
 
-    auto* box = new QGroupBox{QStringLiteral("Przywracane ustawienia"), this};
+    auto* box = new QGroupBox{tl("Przywracane ustawienia"), this};
     auto* grid = new QGridLayout{box};
     const auto check = [&](const char* name, const QString& text, int line, int column) {
         auto* c = new QCheckBox{text, box};
@@ -81,24 +83,24 @@ LayerStateDialog::LayerStateDialog(const model::Document& document, QWidget* par
         grid->addWidget(c, line, column);
         return c;
     };
-    visible_ = check("partVisible", QStringLiteral("Włączenie"), 0, 0);
-    frozen_ = check("partFrozen", QStringLiteral("Zamrożenie"), 0, 1);
-    locked_ = check("partLocked", QStringLiteral("Blokada"), 0, 2);
-    color_ = check("partColor", QStringLiteral("Kolor"), 1, 0);
-    linetype_ = check("partLinetype", QStringLiteral("Rodzaj linii"), 1, 1);
-    lineweight_ = check("partLineweight", QStringLiteral("Szerokość linii"), 1, 2);
-    printed_ = check("partPrinted", QStringLiteral("Drukowanie"), 2, 0);
-    othersOff_ = new QCheckBox{QStringLiteral("Wyłącz warstwy, których nie ma w stanie"), box};
+    visible_ = check("partVisible", tl("Włączenie"), 0, 0);
+    frozen_ = check("partFrozen", tl("Zamrożenie"), 0, 1);
+    locked_ = check("partLocked", tl("Blokada"), 0, 2);
+    color_ = check("partColor", tl("Kolor"), 1, 0);
+    linetype_ = check("partLinetype", tl("Rodzaj linii"), 1, 1);
+    lineweight_ = check("partLineweight", tl("Szerokość linii"), 1, 2);
+    printed_ = check("partPrinted", tl("Drukowanie"), 2, 0);
+    othersOff_ = new QCheckBox{tl("Wyłącz warstwy, których nie ma w stanie"), box};
     othersOff_->setObjectName(QStringLiteral("othersOff"));
     grid->addWidget(othersOff_, 3, 0, 1, 3);
     layout->addWidget(box);
 
     auto* buttons = new QDialogButtonBox{this};
-    restore_ = buttons->addButton(QStringLiteral("Przywróć"), QDialogButtonBox::ActionRole);
+    restore_ = buttons->addButton(tl("Przywróć"), QDialogButtonBox::ActionRole);
     restore_->setObjectName(QStringLiteral("stateRestore"));
     restore_->setDefault(true);
     connect(restore_, &QPushButton::clicked, this, &LayerStateDialog::restoreState);
-    auto* close = buttons->addButton(QStringLiteral("Zamknij"), QDialogButtonBox::RejectRole);
+    auto* close = buttons->addButton(tl("Zamknij"), QDialogButtonBox::RejectRole);
     close->setAutoDefault(false);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
@@ -129,7 +131,7 @@ void LayerStateDialog::fill(int selectedRow) {
         const bool same = restored.active == document_.activeLayerId() && restored.layers == document_.layers();
         table_->setItem(i, kName, new QTableWidgetItem{QString::fromStdString(state.name)});
         table_->setItem(i, kDescription, new QTableWidgetItem{QString::fromStdString(state.description)});
-        auto* mark = new QTableWidgetItem{same ? QStringLiteral("Tak") : QStringLiteral("Nie")};
+        auto* mark = new QTableWidgetItem{same ? tl("Tak") : tl("Nie")};
         mark->setFlags(mark->flags() & ~Qt::ItemIsEditable);
         mark->setTextAlignment(Qt::AlignCenter);
         table_->setItem(i, kSame, mark);
@@ -147,8 +149,8 @@ void LayerStateDialog::onSelectionChanged() {
     remove_->setEnabled(any);
     restore_->setEnabled(any);
     message_->setText(
-        states_.empty() ? QStringLiteral("Rysunek nie ma zapisanych stanów. „Nowy” zapisze obecne ustawienia warstw.")
-                        : QStringLiteral("Nazwę i opis zmienisz dwukrotnym kliknięciem.")
+        states_.empty() ? tl("Rysunek nie ma zapisanych stanów. „Nowy” zapisze obecne ustawienia warstw.")
+                        : tl("Nazwę i opis zmienisz dwukrotnym kliknięciem.")
     );
 }
 
@@ -171,9 +173,9 @@ void LayerStateDialog::onEdited(int row, int column) {
         table_->item(row, column)->setText(QString::fromStdString(state.name));
         filling_ = false;
         message_->setText(
-            text.isEmpty() ? QStringLiteral("Stan musi mieć nazwę.")
-            : taken        ? QStringLiteral("Stan „%1” już istnieje.").arg(text)
-                           : QStringLiteral("Nazwa nie może zawierać znaków < > / \\ \" : ; ? * | = `")
+            text.isEmpty() ? tl("Stan musi mieć nazwę.")
+            : taken        ? tl("Stan „%1” już istnieje.").arg(text)
+                           : tl("Nazwa nie może zawierać znaków < > / \\ \" : ; ? * | = `")
         );
         return;
     }
@@ -183,7 +185,7 @@ void LayerStateDialog::onEdited(int row, int column) {
 void LayerStateDialog::addState() {
     QString name;
     for (int number = 1;; ++number) {
-        name = QStringLiteral("Stan %1").arg(number);
+        name = tl("Stan %1").arg(number);
         if (std::ranges::none_of(states_, [&](const auto& s) {
                 return QString::fromStdString(s.name).compare(name, Qt::CaseInsensitive) == 0;
             })) {

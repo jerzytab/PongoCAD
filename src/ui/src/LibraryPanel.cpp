@@ -1,5 +1,7 @@
 #include <microcad/ui/LibraryPanel.hpp>
 
+#include "Translated.hpp"
+
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <QComboBox>
@@ -24,7 +26,7 @@ constexpr int kSymbolRole = Qt::UserRole + 1;  ///< entity id
 
 } // namespace
 
-LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{QStringLiteral("Biblioteka"), parent} {
+LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{tl("Biblioteka"), parent} {
     setObjectName(QStringLiteral("LibraryPanel"));
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     auto* body = new QWidget{this};
@@ -38,7 +40,7 @@ LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{QStringLiteral("Biblio
     layout->addWidget(package_);
     search_ = new QLineEdit{body};
     search_->setObjectName(QStringLiteral("librarySearch"));
-    search_->setPlaceholderText(QStringLiteral("Szukaj symbolu"));
+    search_->setPlaceholderText(tl("Szukaj symbolu"));
     search_->setClearButtonEnabled(true);
     layout->addWidget(search_);
 
@@ -68,13 +70,13 @@ LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{QStringLiteral("Biblio
     mapScale_->setInsertPolicy(QComboBox::NoInsert);
     mapScale_->setValidator(new QIntValidator{1, 10'000'000, mapScale_});
     mapScale_->addItems({QStringLiteral("500"), QStringLiteral("1000"), QStringLiteral("2000"), QStringLiteral("5000")});
-    map->addRow(QStringLiteral("Skala mapy 1:"), mapScale_);
+    map->addRow(tl("Skala mapy 1:"), mapScale_);
     unit_ = new QComboBox{mapRow_};
     unit_->setObjectName(QStringLiteral("libraryUnit"));
-    unit_->addItem(QStringLiteral("1 metr"), 1000.0);
-    unit_->addItem(QStringLiteral("1 centymetr"), 10.0);
-    unit_->addItem(QStringLiteral("1 milimetr"), 1.0);
-    map->addRow(QStringLiteral("Jednostka rysunku to"), unit_);
+    unit_->addItem(tl("1 metr"), 1000.0);
+    unit_->addItem(tl("1 centymetr"), 10.0);
+    unit_->addItem(tl("1 milimetr"), 1.0);
+    map->addRow(tl("Jednostka rysunku to"), unit_);
     layout->addWidget(mapRow_);
 
     connect(search_, &QLineEdit::textChanged, this, &LibraryPanel::refresh);
@@ -103,7 +105,7 @@ void LibraryPanel::showPackages(std::span<const PackagePtr> packages, const Prev
     {
         const QSignalBlocker quiet{package_};
         package_->clear();
-        package_->addItem(QStringLiteral("Wszystkie paczki"));
+        package_->addItem(tl("Wszystkie paczki"));
         for (const auto& package : packages_) {
             package_->addItem(QString::fromStdString(package->name), QString::fromStdString(package->id));
         }
@@ -117,10 +119,10 @@ void LibraryPanel::showPackages(std::span<const PackagePtr> packages, const Prev
             item->setData(kPackageRole, i);
             item->setData(kSymbolRole, QVariant::fromValue(static_cast<qulonglong>(symbol->id.value)));
             const auto* layer = package.drawing.findLayer(symbol->layerId);
-            item->setToolTip(QStringLiteral("<p>%1</p><p>Warstwa: %2<br>Paczka: %3</p>").arg(
+            item->setToolTip(tl("<p>%1</p><p>Warstwa: %2<br>Paczka: %3</p>").arg(
                 name.toHtmlEscaped(),
                 layer != nullptr && symbol->layerId != core::model::LayerId{1} ? QString::fromStdString(layer->name).toHtmlEscaped()
-                                                                              : QStringLiteral("bieżąca"),
+                                                                              : tl("bieżąca"),
                 QString::fromStdString(package.name).toHtmlEscaped()
             ));
         }
@@ -157,23 +159,23 @@ void LibraryPanel::refresh() {
         return package->mapSigns && (!chosen || package == chosen);
     }));
     if (packages_.empty()) {
-        details_->setText(QStringLiteral("Nie ma jeszcze żadnej paczki. Dodasz ją w oknie Marketplace w menu Wstaw albo przeciągając plik .mcpack na okno."));
+        details_->setText(tl("Nie ma jeszcze żadnej paczki. Dodasz ją w oknie Marketplace w menu Wstaw albo przeciągając plik .mcpack na okno."));
     } else if (!words.isEmpty() && shown == 0) {
-        details_->setText(QStringLiteral("Nic nie pasuje do szukanego tekstu."));
+        details_->setText(tl("Nic nie pasuje do szukanego tekstu."));
     } else if (chosen) {
-        QStringList lines{QStringLiteral("Wersja %1").arg(QString::fromStdString(chosen->version))};
+        QStringList lines{tl("Wersja %1").arg(QString::fromStdString(chosen->version))};
         if (!chosen->author.empty()) {
-            lines.front() += QStringLiteral(", autor: %1").arg(QString::fromStdString(chosen->author));
+            lines.front() += tl(", autor: %1").arg(QString::fromStdString(chosen->author));
         }
         if (!chosen->licence.empty()) {
-            lines.append(QStringLiteral("Licencja: %1").arg(QString::fromStdString(chosen->licence)));
+            lines.append(tl("Licencja: %1").arg(QString::fromStdString(chosen->licence)));
         }
         if (!chosen->description.empty()) {
             lines.append(QString::fromStdString(chosen->description));
         }
         details_->setText(lines.join(u'\n'));
     } else {
-        details_->setText(QStringLiteral("Kliknij symbol, a potem wskaż miejsce na rysunku. Znak liniowy lub powierzchniowy narysuj punkt po punkcie i zakończ klawiszem Enter."));
+        details_->setText(tl("Kliknij symbol, a potem wskaż miejsce na rysunku. Znak liniowy lub powierzchniowy narysuj punkt po punkcie i zakończ klawiszem Enter."));
     }
 }
 
