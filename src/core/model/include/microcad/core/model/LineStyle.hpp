@@ -33,7 +33,7 @@ struct Lineweight {
 
     static constexpr int kByLayer = -1;
     static constexpr int kDefault = -3;
-    /// What "Domyślna" means (LWDEFAULT).
+    /// What "Default" means (LWDEFAULT).
     static constexpr int kDefaultHundredths = 25;
 
     [[nodiscard]] static constexpr Lineweight byLayer() noexcept { return Lineweight{kByLayer}; }

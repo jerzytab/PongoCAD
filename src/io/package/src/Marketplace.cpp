@@ -84,15 +84,15 @@ std::expected<MarketIndex, PackageError> readMarketIndex(std::string_view json) 
     QJsonParseError parse{};
     const auto root = QJsonDocument::fromJson(bytes(json), &parse).object();
     if (parse.error != QJsonParseError::NoError || root.value(QStringLiteral("format")).toString() != text(kMarketFormatName)) {
-        return fail(said("To nie jest spis paczek MicroCAD-a."));
+        return fail(said("This is not a MicroCAD package list."));
     }
     const int version = root.value(QStringLiteral("version")).toInt();
     if (version > kMarketVersion) {
-        return fail(said("Marketplace wymaga nowszej wersji MicroCAD-a."));
+        return fail(said("The Marketplace needs a newer version of MicroCAD."));
     }
     const auto packages = root.value(QStringLiteral("packages")).toArray();
     if (version < 1 || packages.size() > kMostPackages) {
-        return fail(said("Spis paczek jest uszkodzony."));
+        return fail(said("The package list is damaged."));
     }
     MarketIndex out;
     std::set<std::string> ids;
@@ -111,12 +111,12 @@ std::expected<Package, PackageError> readMarketPackage(const MarketEntry& entry,
     const auto sum = QCryptographicHash::hash(bytes(file), QCryptographicHash::Sha256).toHex();
     if (static_cast<std::int64_t>(file.size()) != entry.size || sum != bytes(entry.sha256)) {
         return fail(said(
-            "Pobrany plik nie zgadza się ze spisem. Odśwież spis i spróbuj jeszcze raz. Paczka nie została dodana."
+            "The downloaded file does not match the list. Reload the list and try again. The package was not added."
         ));
     }
     auto read = deserialize(file);
     if (read && (read->id != entry.id || compareVersions(read->version, entry.version) != std::strong_ordering::equal)) {
-        return fail(said("W pliku jest inna paczka albo inna wersja, niż podaje spis. Paczka nie została dodana."));
+        return fail(said("The file holds another package or another version than the list says. The package was not added."));
     }
     return read;
 }

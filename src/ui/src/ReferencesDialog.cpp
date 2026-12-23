@@ -51,19 +51,19 @@ QString stateOf(const model::BlockDefinition& block) {
     const auto file = readFrom(block);
     const bool there = QFileInfo::exists(file) && formatForPath(toPath(file));
     if (there && !block.traits.fileMissing && file != text(block.traits.file)) {
-        return tl("Wczytany z pliku .%1").arg(QFileInfo{file}.suffix());
+        return tl("Loaded from file .%1").arg(QFileInfo{file}.suffix());
     }
     if (block.traits.fileMissing) {
-        return there ? tl("Niewczytany") : tl("Brak pliku");
+        return there ? tl("Not loaded") : tl("File missing");
     }
-    return there ? tl("Wczytany") : tl("Wczytany, plik zniknął");
+    return there ? tl("Loaded") : tl("Loaded, file is gone");
 }
 
 } // namespace
 
 ReferencesDialog::ReferencesDialog(const model::Document& document, Load load, Execute execute, QWidget* parent)
     : QDialog{parent}, document_{document}, load_{std::move(load)}, execute_{std::move(execute)} {
-    setWindowTitle(tl("Odnośniki"));
+    setWindowTitle(tl("External References"));
     resize(860, 420);
     auto* layout = new QVBoxLayout{this};
     auto* row = new QHBoxLayout;
@@ -72,7 +72,7 @@ ReferencesDialog::ReferencesDialog(const model::Document& document, Load load, E
     list_ = new QTreeWidget{this};
     list_->setObjectName(QStringLiteral("references"));
     list_->setRootIsDecorated(false);
-    list_->setHeaderLabels({tl("Nazwa"), tl("Stan"), tl("Wstawienia"), tl("Plik")});
+    list_->setHeaderLabels({tl("Name"), tl("Status"), tl("Insertions"), tl("File")});
     list_->setTextElideMode(Qt::ElideMiddle);
     row->addWidget(list_, 1);
 
@@ -86,16 +86,16 @@ ReferencesDialog::ReferencesDialog(const model::Document& document, Load load, E
         column->addWidget(button);
         return button;
     };
-    add(tl("Dołącz rysunek..."), "attachReference", [this] { leaveFor(Next::Attach); });
-    add(tl("Dołącz obraz..."), "attachImage", [this] { leaveFor(Next::AttachImage); });
-    reload_ = add(tl("Odśwież"), "reloadReference", [this] { reload(false); });
-    reloadAll_ = add(tl("Odśwież wszystkie"), "reloadReferences", [this] { reload(true); });
-    change_ = add(tl("Zmień plik..."), "changeReference", [this] { askForFile(); });
-    open_ = add(tl("Otwórz plik"), "openReference", [this] { leaveFor(Next::Open); });
-    clip_ = add(tl("Przytnij"), "clipReference", [this] { leaveFor(Next::Clip); });
-    clip_->setToolTip(tl("Pokaż tylko wybraną część podkładu"));
+    add(tl("Attach Drawing..."), "attachReference", [this] { leaveFor(Next::Attach); });
+    add(tl("Attach Image..."), "attachImage", [this] { leaveFor(Next::AttachImage); });
+    reload_ = add(tl("Reload"), "reloadReference", [this] { reload(false); });
+    reloadAll_ = add(tl("Reload All"), "reloadReferences", [this] { reload(true); });
+    change_ = add(tl("Change File..."), "changeReference", [this] { askForFile(); });
+    open_ = add(tl("Open File"), "openReference", [this] { leaveFor(Next::Open); });
+    clip_ = add(tl("Clip"), "clipReference", [this] { leaveFor(Next::Clip); });
+    clip_->setToolTip(tl("Show only a chosen part of the underlay"));
     column->addStretch(1);
-    detach_ = add(tl("Odłącz"), "detachReference", [this] { detach(); });
+    detach_ = add(tl("Detach"), "detachReference", [this] { detach(); });
 
     status_ = new QLabel{this};
     status_->setObjectName(QStringLiteral("referenceStatus"));
@@ -104,7 +104,7 @@ ReferencesDialog::ReferencesDialog(const model::Document& document, Load load, E
     layout->addWidget(status_);
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Close, this};
-    buttons->button(QDialogButtonBox::Close)->setText(tl("Zamknij"));
+    buttons->button(QDialogButtonBox::Close)->setText(tl("Close"));
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
 
@@ -154,7 +154,7 @@ void ReferencesDialog::fill(const std::string& chosen) {
         const auto stored = text(image.file);
         const auto file = QDir::toNativeSeparators(stored);
         auto* item = new QTreeWidgetItem{
-            list_, {QFileInfo{stored}.fileName(), QFileInfo::exists(stored) ? tl("Obraz") : tl("Brak pliku"),
+            list_, {QFileInfo{stored}.fileName(), QFileInfo::exists(stored) ? tl("Image") : tl("File missing"),
                     QString::number(image.images + image.inBlocks), file}
         };
         item->setData(kName, kImage, stored);
@@ -171,8 +171,9 @@ void ReferencesDialog::fill(const std::string& chosen) {
     }
     status_->setText(
         list_->topLevelItemCount() == 0
-            ? tl("Do tego rysunku nie dołączono jeszcze żadnego pliku. Dołączony rysunek .mcad albo .dxf i obraz widać jako podkład, "
-                             "a zmiany w ich plikach wczytuje Odśwież.")
+            ? tl(
+                "No file is attached to this drawing yet. An attached .mcad or .dxf drawing or an image is shown as "
+                "an underlay, and Reload loads the changes in its file.")
             : QString{}
     );
     refresh();
@@ -190,7 +191,7 @@ void ReferencesDialog::refresh() {
         open_->setEnabled(false);
         clip_->setEnabled(onDrawing);
         detach_->setEnabled(onDrawing);
-        detach_->setToolTip(onDrawing ? QString{} : tl("Ten obraz jest częścią bloku."));
+        detach_->setToolTip(onDrawing ? QString{} : tl("This image is part of a block."));
         return;
     }
     const auto block = document_.findBlock(name);
@@ -202,12 +203,12 @@ void ReferencesDialog::refresh() {
     clip_->setEnabled(block && core::commands::blockUse(document_, name).inserts > 0);
     reloadAll_->setEnabled(list_->topLevelItemCount() > 0);
     detach_->setEnabled(block && !nested);
-    detach_->setToolTip(nested ? tl("Ten podkład jest częścią bloku.") : QString{});
+    detach_->setToolTip(nested ? tl("This underlay is part of a block.") : QString{});
 }
 
 void ReferencesDialog::reload(bool all) {
     const auto name = chosen();
-    auto change = std::make_unique<core::commands::CompositeCommand>("Odświeżenie odnośników");
+    auto change = std::make_unique<core::commands::CompositeCommand>("Reloading references");
     QStringList trouble;
     int count = 0;
     for (const auto& block : document_.blocks()) {
@@ -235,7 +236,7 @@ void ReferencesDialog::reload(bool all) {
     }
     fill(name);
     if (count > 0) {
-        trouble.prepend(tl("Odświeżone podkłady: %1.").arg(count));
+        trouble.prepend(tl("Underlays reloaded: %1.").arg(count));
     }
     status_->setText(trouble.join(u'\n'));
 }
@@ -260,7 +261,7 @@ void ReferencesDialog::changeFile(const QString& file) {
             return;
         }
         fill(file.toStdString());
-        status_->setText(tl("Zamiast „%1” widać teraz „%2”.").arg(QFileInfo{text(name)}.fileName(), QFileInfo{file}.fileName()));
+        status_->setText(tl("“%2” is now shown in place of “%1”.").arg(QFileInfo{text(name)}.fileName(), QFileInfo{file}.fileName()));
         return;
     }
     auto source = load_(file);
@@ -270,12 +271,12 @@ void ReferencesDialog::changeFile(const QString& file) {
     }
     execute_(std::make_unique<core::commands::SetReferenceCommand>(name, file.toStdString(), std::move(*source)));
     fill(name);
-    status_->setText(tl("„%1” pokazuje teraz plik %2.").arg(text(name), QDir::toNativeSeparators(file)));
+    status_->setText(tl("“%1” now shows file %2.").arg(text(name), QDir::toNativeSeparators(file)));
 }
 
 void ReferencesDialog::askForFile() {
     const QString file = QFileDialog::getOpenFileName(
-        this, tl("Zmień plik podkładu"), chosenFile(), isImageChosen() ? imageFilter() : tl("Rysunki (*.mcad *.dxf)")
+        this, tl("Change Underlay File"), chosenFile(), isImageChosen() ? imageFilter() : tl("Drawings (*.mcad *.dxf)")
     );
     if (!file.isEmpty()) {
         changeFile(QDir::cleanPath(file));
@@ -289,7 +290,7 @@ void ReferencesDialog::detach() {
         const auto name = image ? QFileInfo{chosenFile()}.fileName() : text(chosen());
         execute_(std::move(change));
         fill({});
-        status_->setText(tl("Odłączono „%1”. Sam plik został bez zmian.").arg(name));
+        status_->setText(tl("“%1” detached. The file itself was not changed.").arg(name));
     }
 }
 
@@ -302,7 +303,7 @@ AttachReferenceDialog::AttachReferenceDialog(
     const QString& file, const model::Document& source, const model::DrawingUnits& units, QWidget* parent
 )
     : QDialog{parent} {
-    setWindowTitle(tl("Dołącz odnośnik"));
+    setWindowTitle(tl("Attach Reference"));
     auto* layout = new QVBoxLayout{this};
     auto* path = new QLabel{QDir::toNativeSeparators(file), this};
     path->setTextFormat(Qt::PlainText);
@@ -312,13 +313,13 @@ AttachReferenceDialog::AttachReferenceDialog(
 
     auto* form = new QFormLayout;
     layout->addLayout(form);
-    auto* own = new QRadioButton{tl("Według współrzędnych z pliku"), this};
+    auto* own = new QRadioButton{tl("By coordinates from the file"), this};
     own->setObjectName(QStringLiteral("referenceOwnPlace"));
     own->setChecked(true);
-    pick_ = new QRadioButton{tl("Wskażę punkt na rysunku"), this};
+    pick_ = new QRadioButton{tl("I will pick a point in the drawing"), this};
     pick_->setObjectName(QStringLiteral("referencePick"));
-    pick_->setToolTip(tl("Trafi tam punkt 0,0 dołączonego pliku"));
-    form->addRow(tl("Położenie:"), own);
+    pick_->setToolTip(tl("Point 0,0 of the attached file goes there"));
+    form->addRow(tl("Position:"), own);
     form->addRow(QString{}, pick_);
     scale_ = new QDoubleSpinBox{this};
     scale_->setObjectName(QStringLiteral("referenceScale"));
@@ -326,22 +327,22 @@ AttachReferenceDialog::AttachReferenceDialog(
     scale_->setRange(0.000001, 1'000'000.0);
     const double factor = model::insertScale(source.units(), units);
     scale_->setValue(factor);
-    form->addRow(tl("Skala:"), scale_);
+    form->addRow(tl("Scale:"), scale_);
     if (!core::geometry::isClose(factor, 1.0)) {
-        form->addRow(QString{}, new QLabel{tl("Skala przelicza jednostki pliku na jednostki rysunku."), this});
+        form->addRow(QString{}, new QLabel{tl("The scale converts the units of the file to the units of the drawing."), this});
     }
     rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Turn, this};
     rotation_->setObjectName(QStringLiteral("referenceRotation"));
-    form->addRow(tl("Obrót:"), rotation_);
-    locked_ = new QCheckBox{tl("Zablokuj podkład, żeby go przypadkiem nie przesunąć"), this};
+    form->addRow(tl("Rotation:"), rotation_);
+    locked_ = new QCheckBox{tl("Lock the underlay so that it is not moved by accident"), this};
     locked_->setObjectName(QStringLiteral("referenceLocked"));
     locked_->setChecked(true);
-    locked_->setToolTip(tl("Trafi na zablokowaną warstwę „Podkład”. Przyciąganie do punktów nadal działa."));
+    locked_->setToolTip(tl("It goes to the locked layer “Podkład”. Snapping to its points still works."));
     layout->addWidget(locked_);
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Ok)->setText(tl("Dołącz"));
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Ok)->setText(tl("Attach"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);

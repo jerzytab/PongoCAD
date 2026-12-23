@@ -30,7 +30,7 @@ public:
             return;
         }
         if (!points_.empty() && geo::areClose(points_.back(), point)) {
-            host.prompt("WLODN Punkty muszą być różne. Określ następny punkt:");
+            host.prompt("MLEADER The points must be different. Specify the next point:");
             return;
         }
         points_.push_back(point);
@@ -97,13 +97,13 @@ public:
 private:
     void ask(ToolHost& host) const {
         if (typing_) {
-            host.prompt("WLODN Wpisz opis; Enter = następna linia, pusta linia kończy:");
+            host.prompt("MLEADER Type the text; Enter = next line, an empty line finishes:");
         } else if (points_.empty()) {
-            host.prompt("WLODN Wskaż miejsce grotu strzałki:");
+            host.prompt("MLEADER Specify the arrowhead location:");
         } else if (points_.size() == 1) {
-            host.prompt("WLODN Określ następny punkt lub [Cofnij (C)]:");
+            host.prompt("MLEADER Specify the next point or [Undo (U)]:");
         } else {
-            host.prompt("WLODN Określ następny punkt lub [Cofnij (C)] [Enter = opis]:");
+            host.prompt("MLEADER Specify the next point or [Undo (U)] [Enter = text]:");
         }
     }
 

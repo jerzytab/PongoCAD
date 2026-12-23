@@ -37,7 +37,7 @@ public:
             return;
         }
         if (host.document().blocks().empty()) {
-            host.prompt("WSTAW Rysunek nie ma bloków. Utwórz blok poleceniem BLOK.");
+            host.prompt("INSERT The drawing has no blocks. Create one with BLOCK.");
             markFinished();
             return;
         }
@@ -67,7 +67,7 @@ public:
     bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
         if (stage_ == Stage::Scale) {
             if (geo::isZero(value)) {
-                host.prompt("WSTAW Skala nie może być zerem:");
+                host.prompt("INSERT The scale cannot be zero:");
                 return false;
             }
             host.settings().insertScaleX = host.settings().insertScaleY = value;
@@ -94,7 +94,7 @@ public:
             host.settings().insertBlock = block->name;
             ask(host, Stage::Point);
         } else {
-            host.prompt(msg("WSTAW Nie ma bloku \"{}\".", name));
+            host.prompt(msg("INSERT There is no block \"{}\".", name));
             ask(host, Stage::Name);
         }
     }
@@ -156,8 +156,8 @@ private:
             const auto& definition = *definitions[value_];
             const auto& offered = definition.attribute->defaultValue;
             host.prompt(msg(
-                "WSTAW {} <{}>:", definition.attribute->prompt.empty() ? definition.content : definition.attribute->prompt,
-                offered.empty() ? "brak" : offered
+                "INSERT {} <{}>:", definition.attribute->prompt.empty() ? definition.content : definition.attribute->prompt,
+                offered.empty() ? Message{"none"} : Message::verbatim(offered)
             ));
             return;
         }
@@ -211,28 +211,28 @@ private:
                 for (const auto& block : host.document().blocks()) {
                     names += (names.empty() ? "" : ", ") + block->name;
                 }
-                host.prompt(msg("Bloki: {}", names));
-                host.prompt(msg("WSTAW Podaj nazwę bloku <{}>:", chosen_.insertBlock));
+                host.prompt(msg("Blocks: {}", names));
+                host.prompt(msg("INSERT Enter the block name <{}>:", chosen_.insertBlock));
                 break;
             }
             case Stage::Point:
                 if (chosen_.insertSource) {
                     host.prompt(msg(
-                        "WSTAW \"{}\": określ punkt wstawienia lub [Skala (S)/Obrót (O)] <koniec>:",
+                        "INSERT \"{}\": specify the insertion point or [Scale (S)/Rotate (R)] <done>:",
                         std::get<model::Insert>(chosen_.insertSource->drawing->entities().front().geometry).blockName()
                     ));
                     break;
                 }
                 host.prompt(msg(
-                    "WSTAW \"{}\": określ punkt wstawienia lub [Nazwa (N)/Skala (S)/Obrót (O)]:", chosen_.insertBlock
+                    "INSERT \"{}\": specify the insertion point or [Name (N)/Scale (S)/Rotate (R)]:", chosen_.insertBlock
                 ));
                 break;
             case Stage::Scale:
-                host.prompt(msg("WSTAW Określ skalę <{}>:", chosen_.insertScaleX));
+                host.prompt(msg("INSERT Specify the scale <{}>:", chosen_.insertScaleX));
                 break;
             case Stage::Rotation:
                 host.prompt(msg(
-                    "WSTAW Określ kąt obrotu <{}>:",
+                    "INSERT Specify the rotation angle <{}>:",
                     model::formatTurn(host.document().units(), geo::Angle::fromDegrees(chosen_.insertRotation).radians())
                 ));
                 break;

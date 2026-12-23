@@ -52,7 +52,7 @@ std::vector<std::string> PackageLibrary::load() {
         if (!package) {
             troubles.push_back(name + ": " + package.error().message);
         } else if (fileOf(package->id).filename() != file.path().filename()) {
-            troubles.push_back(core::text::shown("%1: nazwa pliku nie zgadza się z identyfikatorem paczki.", name));
+            troubles.push_back(core::text::shown("%1: the file name does not match the identifier of the package.", name));
         } else {
             put(std::move(*package));
         }
@@ -75,7 +75,7 @@ void PackageLibrary::put(Package package) {
 
 std::expected<void, PackageError> PackageLibrary::install(Package package) {
     if (!isValidId(package.id)) {
-        return fail(said("Paczka ma zły identyfikator."));
+        return fail(said("The package has a wrong identifier."));
     }
     std::error_code error;
     fs::create_directories(folder_, error);
@@ -92,7 +92,7 @@ std::expected<void, PackageError> PackageLibrary::install(Package package) {
     for (const auto& script : package.scripts) {
         QFile file{shown(scripts / utf8Path(script.name))};
         if (!file.open(QIODevice::WriteOnly) || file.write(script.text.data(), static_cast<qint64>(script.text.size())) < 0) {
-            return fail(said("Nie można zapisać skryptu paczki: %1").arg(file.errorString()));
+            return fail(said("A script of the package cannot be saved: %1").arg(file.errorString()));
         }
     }
     return {};
@@ -101,12 +101,12 @@ std::expected<void, PackageError> PackageLibrary::install(Package package) {
 std::expected<void, PackageError> PackageLibrary::remove(std::string_view id) {
     const auto package = find(id);
     if (!package) {
-        return fail(said("Nie ma takiej paczki."));
+        return fail(said("There is no such package."));
     }
     std::error_code error;
     fs::remove(fileOf(package->id), error);
     if (error) {
-        return fail(said("Nie można usunąć pliku paczki."));
+        return fail(said("The package file cannot be deleted."));
     }
     fs::remove_all(scriptFolderOf(package->id), error);
     std::erase(packages_, package);

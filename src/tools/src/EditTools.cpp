@@ -87,7 +87,7 @@ const model::Entity* pickOrExplain(ToolHost& host, const geo::Vec2& point, std::
         }
     }
     host.prompt(msg(
-        "{} Nie wskazano obiektu. Kliknij bezpośrednio w obiekt:", command
+        "{} No object was selected. Click directly on an object:", command
     ));
     return nullptr;
 }
@@ -106,7 +106,7 @@ public:
     [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
 
     void start(ToolHost& host) override {
-        host.prompt("PRZETNIJ Krawędziami tnącymi są wszystkie obiekty. Wskaż fragment do usunięcia [Enter = koniec]:");
+        host.prompt("TRIM All objects are cutting edges. Select the part to remove [Enter = done]:");
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
@@ -118,11 +118,11 @@ public:
         const auto edges = edgesFor(host.document(), entity->id, area);
         auto result = model::trimGeometry(entity->geometry, edges, point);
         if (!result) {
-            host.prompt(msg("PRZETNIJ {} Wskaż inny fragment:", Message::ofProgram(result.error().message)));
+            host.prompt(msg("TRIM {} Select another part:", Message::ofProgram(result.error().message)));
             return;
         }
         replace(host, {entity->id}, std::move(*result), *entity, "PRZETNIJ");
-        host.prompt("PRZETNIJ Wskaż kolejny fragment do usunięcia [Enter = koniec]:");
+        host.prompt("TRIM Select the next part to remove [Enter = done]:");
     }
 };
 
@@ -132,7 +132,7 @@ public:
     [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
 
     void start(ToolHost& host) override {
-        host.prompt("WYDŁUŻ Granicami są wszystkie obiekty. Wskaż obiekt blisko końca do wydłużenia [Enter = koniec]:");
+        host.prompt("EXTEND All objects are boundaries. Select an object near the end to extend [Enter = done]:");
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
@@ -143,11 +143,11 @@ public:
         const auto edges = edgesFor(host.document(), entity->id, std::nullopt);
         auto result = model::extendGeometry(entity->geometry, edges, point);
         if (!result) {
-            host.prompt(msg("WYDŁUŻ {} Wskaż inny obiekt:", Message::ofProgram(result.error().message)));
+            host.prompt(msg("EXTEND {} Select another object:", Message::ofProgram(result.error().message)));
             return;
         }
         replace(host, {entity->id}, {std::move(*result)}, *entity, "WYDŁUŻ");
-        host.prompt("WYDŁUŻ Wskaż kolejny obiekt do wydłużenia [Enter = koniec]:");
+        host.prompt("EXTEND Select the next object to extend [Enter = done]:");
     }
 };
 
@@ -172,20 +172,20 @@ public:
         }
         if (!accepts(entity->geometry)) {
             host.prompt(msg(
-                "{} {} Wskaż inny obiekt:", name(), whatItTakes()
+                "{} {} Select another object:", name(), whatItTakes()
             ));
             return;
         }
         if (!first_) {
             first_ = Pick{entity->id, point};
             host.prompt(msg(
-                "{} Wskaż drugi obiekt:", name()
+                "{} Select the second object:", name()
             ));
             return;
         }
         if (entity->id == first_->id) {
             host.prompt(msg(
-                "{} Wskaż inny obiekt:", name()
+                "{} Select another object:", name()
             ));
             return;
         }
@@ -198,7 +198,7 @@ public:
         const auto edit = corner(host, firstEntity->geometry, first_->point, entity->geometry, point);
         if (!edit) {
             host.prompt(msg(
-                "{} {} Wskaż pierwszy obiekt:", name(), Message::ofProgram(edit.error().message)
+                "{} {} Select the first object:", name(), Message::ofProgram(edit.error().message)
             ));
             first_.reset();
             return;
@@ -216,7 +216,7 @@ public:
         host.execute(std::make_unique<ReplaceEntitiesCommand>(
             std::vector<model::EntityId>{first_->id, entity->id}, std::move(specs), std::string{name()}
         ));
-        host.prompt("Polecenie:");
+        host.prompt("Command:");
         markFinished();
     }
 
@@ -245,7 +245,7 @@ protected:
         polylineMode_ = true;
         first_.reset();
         host.prompt(msg(
-            "{} Wskaż polilinię 2D:", name()
+            "{} Select a 2D polyline:", name()
         ));
         return true;
     }
@@ -255,7 +255,7 @@ private:
         const auto* poly = std::get_if<geo::Polyline>(&entity.geometry);
         if (poly == nullptr) {
             host.prompt(msg(
-                "{} To nie jest polilinia. Wskaż polilinię 2D:", name()
+                "{} This is not a polyline. Select a 2D polyline:", name()
             ));
             return;
         }
@@ -266,15 +266,15 @@ private:
             ));
         } else if (result->corners == 0) {
             host.prompt(msg(
-                "{} Żaden narożnik nie zmieścił zmiany (za krótkie: {}).", name(), result->skipped
+                "{} No corner had room for the change (too short: {}).", name(), result->skipped
             ));
         } else {
             replace(host, {entity.id}, {result->polyline}, entity, name() == "FAZUJ" ? "FAZUJ" : "ZAOKRĄGL");
             host.prompt(result->skipped == 0
-                    ? msg("{} Zmieniono narożników: {}.", name(), result->corners)
-                    : msg("{} Zmieniono narożników: {}, za krótkich: {}.", name(), result->corners, result->skipped));
+                    ? msg("{} Corners changed: {}.", name(), result->corners)
+                    : msg("{} Corners changed: {}, too short: {}.", name(), result->corners, result->skipped));
         }
-        host.prompt("Polecenie:");
+        host.prompt("Command:");
         markFinished();
     }
 
@@ -293,7 +293,7 @@ public:
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         if (isKeyword(keyword, "P", "PROMIEŃ") || isKeyword(keyword, "R", "RADIUS")) {
             host.prompt(msg(
-                "ZAOKRĄGL Podaj promień zaokrąglenia <{}>:", shownLength(host.document(), host.settings().filletRadius)
+                "FILLET Enter the fillet radius <{}>:", shownLength(host.document(), host.settings().filletRadius)
             ));
             return true;
         }
@@ -313,7 +313,7 @@ public:
 private:
     [[nodiscard]] std::string_view name() const noexcept override { return "ZAOKRĄGL"; }
     [[nodiscard]] std::string_view whatItTakes() const noexcept override {
-        return "działa na linie, łuki, okręgi, elipsy i splajny (polilinie: opcja Polilinia).";
+        return "works on lines, arcs, circles, ellipses and splines (polylines: the option Polyline).";
     }
     [[nodiscard]] bool accepts(const EntityGeometry& g) const noexcept override {
         return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::ConstructionLine>(g)
@@ -324,7 +324,7 @@ private:
 
     void askFirst(ToolHost& host) override {
         host.prompt(msg(
-            "ZAOKRĄGL (promień = {}) Wskaż pierwszy obiekt lub [Promień/poLilinia]:",
+            "FILLET (radius = {}) Select the first object or [Radius/Polyline]:",
             shownLength(host.document(), host.settings().filletRadius)
         ));
     }
@@ -355,7 +355,7 @@ public:
         if (isKeyword(keyword, "O", "ODLEGŁOŚĆ") || isKeyword(keyword, "D", "DISTANCE")) {
             awaiting_ = Awaiting::FirstDistance;
             host.prompt(msg(
-                "FAZUJ Podaj pierwszą odległość fazy <{}>:", shownLength(host.document(), host.settings().chamferFirstDistance)
+                "CHAMFER Enter the first chamfer distance <{}>:", shownLength(host.document(), host.settings().chamferFirstDistance)
             ));
             return true;
         }
@@ -377,7 +377,7 @@ public:
         settings.chamferFirstDistance = value;
         awaiting_ = Awaiting::SecondDistance;
         host.prompt(msg(
-            "FAZUJ Podaj drugą odległość fazy <{}>:", shownLength(host.document(), value)
+            "CHAMFER Enter the second chamfer distance <{}>:", shownLength(host.document(), value)
         ));
         return true;
     }
@@ -398,7 +398,7 @@ private:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "FAZUJ"; }
     [[nodiscard]] std::string_view whatItTakes() const noexcept override {
-        return "działa na linie i łuki (polilinie: opcja Polilinia).";
+        return "works on lines and arcs (polylines: the option Polyline).";
     }
     [[nodiscard]] bool accepts(const EntityGeometry& g) const noexcept override {
         return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::ConstructionLine>(g)
@@ -407,7 +407,7 @@ private:
 
     void askFirst(ToolHost& host) override {
         host.prompt(msg(
-            "FAZUJ (odl. 1 = {}, odl. 2 = {}) Wskaż pierwszą linię lub łuk albo [Odległość/poLilinia]:",
+            "CHAMFER (dist. 1 = {}, dist. 2 = {}) Select the first line or arc or [Distance/Polyline]:",
             shownLength(host.document(), host.settings().chamferFirstDistance),
             shownLength(host.document(), host.settings().chamferSecondDistance)
         ));
@@ -452,7 +452,7 @@ public:
     /// Picking the object uses the pickbox; the break points snap.
     [[nodiscard]] bool acquiresPoints() const noexcept override { return target_.has_value(); }
 
-    void start(ToolHost& host) override { host.prompt(msg("{} Wskaż obiekt:", name())); }
+    void start(ToolHost& host) override { host.prompt(msg("{} Select an object:", name())); }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         if (!target_) {
@@ -462,16 +462,16 @@ public:
             }
             target_ = entity->id;
             if (atPoint_) {
-                host.prompt("PRZERWIJPUNKT Określ punkt przerwania:");
+                host.prompt("BREAKATPOINT Specify the break point:");
             } else {
                 first_ = point;
-                host.prompt("PRZERWIJ Określ drugi punkt przerwania lub [Pierwszy punkt]:");
+                host.prompt("BREAK Specify the second break point or [First point]:");
             }
             return;
         }
         if (!atPoint_ && !first_) {
             first_ = point;
-            host.prompt("PRZERWIJ Określ drugi punkt przerwania:");
+            host.prompt("BREAK Specify the second break point:");
             return;
         }
         const auto* entity = host.document().findEntity(*target_);
@@ -485,19 +485,19 @@ public:
             host.prompt(msg(
                 "{} {}", name(), Message::ofProgram(result.error().message)
             ));
-            host.prompt("Polecenie:");
+            host.prompt("Command:");
             markFinished();
             return;
         }
         replace(host, {entity->id}, std::move(*result), *entity, atPoint_ ? "PRZERWIJPUNKT" : "PRZERWIJ");
-        host.prompt("Polecenie:");
+        host.prompt("Command:");
         markFinished();
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         if (!atPoint_ && target_ && (isKeyword(keyword, "P", "PIERWSZY") || isKeyword(keyword, "F", "FIRST"))) {
             first_.reset();
-            host.prompt("PRZERWIJ Określ pierwszy punkt przerwania:");
+            host.prompt("BREAK Specify the first break point:");
             return true;
         }
         return false;
@@ -531,7 +531,7 @@ public:
         }
         const auto chains = model::joinGeometries(pieces);
         if (chains.empty()) {
-            host.prompt("POŁĄCZ Wybrane obiekty nie stykają się końcami. Nic nie połączono.");
+            host.prompt("JOIN The ends of the selected objects do not meet. Nothing was joined.");
             markFinished();
             return;
         }
@@ -550,7 +550,7 @@ public:
         host.execute(std::make_unique<ReplaceEntitiesCommand>(std::move(removed), std::move(added), "POŁĄCZ"));
         host.clearSelection();
         host.prompt(msg(
-            "POŁĄCZ Połączono obiektów: {} w {}.", joined, chains.size()
+            "JOIN Objects joined: {} into {}.", joined, chains.size()
         ));
         markFinished();
     }

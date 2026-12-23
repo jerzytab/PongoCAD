@@ -60,7 +60,7 @@ public:
             }
         }
         if (!points_.empty() && geo::areClose(points_.front(), post)) {
-            host.prompt("ZNAK Drugi słupek musi być w innym miejscu.");
+            host.prompt("SIGN The second post must be in another place.");
         } else {
             points_.push_back(post);
         }
@@ -110,7 +110,7 @@ private:
         points_.clear();
         auto objects = core::commands::openingAt(*source_->drawing, opening, source_->scale, host.document());
         if (!objects) {
-            host.prompt(msg("ZNAK {}", Message::ofProgram(objects.error())));
+            host.prompt(msg("SIGN {}", Message::ofProgram(objects.error())));
             ask(host);
             return;
         }
@@ -131,16 +131,16 @@ private:
             std::make_shared<const model::Document>(std::move(*objects)), geo::Vec2{}, "ZNAK"
         ));
         host.execute(std::move(all));
-        host.prompt(cut ? "ZNAK Ogrodzenie przerwano między słupkami." : "ZNAK Słupki nie stoją na jednej linii, więc nic nie przerwano.");
+        host.prompt(cut ? "SIGN The fence was broken between the posts." : "SIGN The posts do not stand on one line, so nothing was broken.");
         fence_.reset();
         ask(host);
     }
 
     void ask(ToolHost& host) const {
         host.prompt(
-            points_.empty()       ? msg("ZNAK \"{}\": wskaż na ogrodzeniu pierwszy słupek <koniec>:", sign_->name)
-            : points_.size() == 1 ? "ZNAK Wskaż drugi słupek lub podaj szerokość:"
-                                  : "ZNAK Wskaż stronę, na którą się otwiera:"
+            points_.empty()       ? msg("SIGN \"{}\": pick the first post on the fence <done>:", sign_->name)
+            : points_.size() == 1 ? "SIGN Pick the second post or enter the width:"
+                                  : "SIGN Pick the side it opens to:"
         );
     }
 

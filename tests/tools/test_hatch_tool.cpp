@@ -147,7 +147,7 @@ TEST_CASE("Properties of a gradient", "[tools][properties][gradient]") {
     const auto sheet = describeSelection(host.doc, ids);
     CHECK(sheet.title == "Gradient");
     CHECK(std::ranges::none_of(sheet.rows, [](const auto& r) { return r.key == "scale" || r.key == "pattern"; }));
-    host.execute(makePropertyChange(host.doc, ids, "gradient_shape", std::string{"Kulisty"}));
+    host.execute(makePropertyChange(host.doc, ids, "gradient_shape", std::string{"Spherical"}));
     host.execute(makePropertyChange(host.doc, ids, "gradient_first", ColorRgb{1, 2, 3}));
     host.execute(makePropertyChange(host.doc, ids, "gradient_second", ColorRgb{4, 5, 6}));
     host.execute(makePropertyChange(host.doc, ids, "gradient_centered", false));

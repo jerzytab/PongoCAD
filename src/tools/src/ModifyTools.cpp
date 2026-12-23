@@ -105,7 +105,7 @@ protected:
     virtual void apply(ToolHost& host, const geo::Vec2& base, const geo::Vec2& point) = 0;
 
     void done(ToolHost& host) {
-        host.prompt("Polecenie:");
+        host.prompt("Command:");
         markFinished();
     }
 };
@@ -150,9 +150,9 @@ public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Move; }
 
 protected:
-    [[nodiscard]] const char* basePrompt() const noexcept override { return "PRZESUŃ Określ punkt bazowy:"; }
+    [[nodiscard]] const char* basePrompt() const noexcept override { return "MOVE Specify the base point:"; }
     [[nodiscard]] const char* secondPrompt() const noexcept override {
-        return "PRZESUŃ Określ drugi punkt przemieszczenia lub wpisz odległość:";
+        return "MOVE Specify the second point or type the distance:";
     }
 
     void apply(ToolHost& host, const geo::Vec2& base, const geo::Vec2& point) override {
@@ -170,9 +170,9 @@ public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Copy; }
 
 protected:
-    [[nodiscard]] const char* basePrompt() const noexcept override { return "KOPIUJ Określ punkt bazowy:"; }
+    [[nodiscard]] const char* basePrompt() const noexcept override { return "COPY Specify the base point:"; }
     [[nodiscard]] const char* secondPrompt() const noexcept override {
-        return "KOPIUJ Określ drugi punkt [lub Enter/Esc aby zakończyć]:";
+        return "COPY Specify the second point [or Enter/Esc to finish]:";
     }
 
     void apply(ToolHost& host, const geo::Vec2& base, const geo::Vec2& point) override {
@@ -180,7 +180,7 @@ protected:
         copySelection(host, "KOPIUJ", [&](const EntityGeometry& g) {
             return core::model::translateGeometry(g, delta);
         });
-        host.prompt("KOPIUJ Określ kolejny punkt wstawienia [lub Enter/Esc aby zakończyć]:");
+        host.prompt("COPY Specify the next insertion point [or Enter/Esc to finish]:");
     }
 };
 
@@ -198,7 +198,7 @@ public:
         rotate(host, points_.front(), geo::Angle::fromDegrees(value));
         const auto& units = host.document().units();
         const double turned = core::model::turnSign(units) * geo::Angle::fromDegrees(value).radians();
-        host.prompt(msg("OBRÓĆ Obrócono o {}.", core::model::formatSpan(units, turned)));
+        host.prompt(msg("ROTATE Rotated by {}.", core::model::formatSpan(units, turned)));
         markFinished();
         return true;
     }
@@ -223,9 +223,9 @@ public:
     }
 
 protected:
-    [[nodiscard]] const char* basePrompt() const noexcept override { return "OBRÓĆ Określ punkt bazowy obrotu:"; }
+    [[nodiscard]] const char* basePrompt() const noexcept override { return "ROTATE Specify the base point of the rotation:"; }
     [[nodiscard]] const char* secondPrompt() const noexcept override {
-        return "OBRÓĆ Określ kąt obrotu kursorem lub wpisz kąt:";
+        return "ROTATE Specify the rotation angle with the cursor or type it:";
     }
 
     void apply(ToolHost& host, const geo::Vec2& base, const geo::Vec2& point) override {
@@ -251,7 +251,7 @@ public:
             return false;
         }
         scale(host, points_.front(), value);
-        host.prompt(msg("SKALA Przeskalowano ze współczynnikiem {}.", fixed(value, 3)));
+        host.prompt(msg("SCALE Scaled by a factor of {}.", fixed(value, 3)));
         markFinished();
         return true;
     }
@@ -276,9 +276,9 @@ public:
     }
 
 protected:
-    [[nodiscard]] const char* basePrompt() const noexcept override { return "SKALA Określ punkt bazowy skali:"; }
+    [[nodiscard]] const char* basePrompt() const noexcept override { return "SCALE Specify the base point of the scaling:"; }
     [[nodiscard]] const char* secondPrompt() const noexcept override {
-        return "SKALA Określ współczynnik skali (np. 2 lub 0.5) lub wskaż odległość:";
+        return "SCALE Specify the scale factor (e.g. 2 or 0.5) or pick a distance:";
     }
 
     void apply(ToolHost& host, const geo::Vec2& base, const geo::Vec2& point) override {
@@ -322,10 +322,10 @@ public:
 
 protected:
     [[nodiscard]] const char* basePrompt() const noexcept override {
-        return "LUSTRO Określ pierwszy punkt linii odbicia:";
+        return "MIRROR Specify the first point of the mirror line:";
     }
     [[nodiscard]] const char* secondPrompt() const noexcept override {
-        return "LUSTRO Określ drugi punkt linii odbicia:";
+        return "MIRROR Specify the second point of the mirror line:";
     }
 
     void apply(ToolHost& host, const geo::Vec2& p1, const geo::Vec2& p2) override {
@@ -350,12 +350,12 @@ public:
         if (selection.size() == 1) {
             target_ = selection.front();
             host.prompt(msg(
-                "ODSUNIĘCIE (d = {}) Określ punkt po stronie odsunięcia lub wpisz nową odległość:",
+                "OFFSET (d = {}) Specify a point on the side to offset or type a new distance:",
                 shownLength(host.document(), distance_)
             ));
         } else {
             host.prompt(msg(
-                "ODSUNIĘCIE (d = {}) Wybierz obiekt do odsunięcia lub wpisz odległość:", shownLength(host.document(), distance_)
+                "OFFSET (d = {}) Select the object to offset or type a distance:", shownLength(host.document(), distance_)
             ));
         }
     }
@@ -365,11 +365,11 @@ public:
             target_ = host.pickEntity(point);
             if (target_) {
                 host.prompt(msg(
-                    "ODSUNIĘCIE (d = {}) Określ punkt po stronie odsunięcia lub wpisz odległość:",
+                    "OFFSET (d = {}) Specify a point on the side to offset or type a distance:",
                     shownLength(host.document(), distance_)
                 ));
             } else {
-                host.prompt("ODSUNIĘCIE Kliknij bezpośrednio w obiekt (linię, łuk, okrąg, polilinię, elipsę, splajn, region):");
+                host.prompt("OFFSET Click directly on an object (line, arc, circle, polyline, ellipse, spline, region):");
             }
             return;
         }
@@ -384,7 +384,7 @@ public:
         }
         target_.reset();
         host.prompt(msg(
-            "ODSUNIĘCIE (d = {}) Wybierz kolejny obiekt do odsunięcia [lub Enter/Esc]:", shownLength(host.document(), distance_)
+            "OFFSET (d = {}) Select the next object to offset [or Enter/Esc]:", shownLength(host.document(), distance_)
         ));
     }
 
@@ -398,7 +398,7 @@ public:
             onPoint(host, cursor);
         } else {
             host.prompt(msg(
-                "ODSUNIĘCIE Ustawiono d = {}. Wybierz obiekt do odsunięcia:", shownLength(host.document(), distance_)
+                "OFFSET Set d = {}. Select the object to offset:", shownLength(host.document(), distance_)
             ));
         }
         return true;
@@ -469,7 +469,7 @@ public:
         const auto count = ids.size();
         host.execute(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(ids), "WYMAŻ"));
         host.clearSelection();
-        host.prompt(msg("WYMAŻ Usunięto obiektów: {}", count));
+        host.prompt(msg("ERASE Objects erased: {}", count));
         markFinished();
     }
 

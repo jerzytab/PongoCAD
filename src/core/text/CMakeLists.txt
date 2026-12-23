@@ -1,7 +1,7 @@
 add_library(microcad_core_text STATIC
-    src/EnglishConsole.cpp
-    src/EnglishMessages.cpp
-    src/EnglishWindows.cpp
+    src/PolishConsole.cpp
+    src/PolishMessages.cpp
+    src/PolishWindows.cpp
     src/Language.cpp
 )
 add_library(MicroCAD::core_text ALIAS microcad_core_text)

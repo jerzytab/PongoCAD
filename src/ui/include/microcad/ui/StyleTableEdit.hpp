@@ -93,10 +93,10 @@ public:
     [[nodiscard]] QString whyNotRename() const {
         const auto& origin = origins_[table_.current];
         if (names_ == StyleNames::Locked && !origin.name.empty()) {
-            return tl("Najpierw zamknij edycję bloku");
+            return tl("Close the block editor first");
         }
         if (!fixedName_.isEmpty() && same(origin.name, fixedName_)) {
-            return tl("Styl „%1” jest w każdym rysunku").arg(fixedName_);
+            return tl("Style “%1” is in every drawing").arg(fixedName_);
         }
         return {};
     }
@@ -106,10 +106,10 @@ public:
             return reason;
         }
         if (table_.styles.size() == 1) {
-            return tl("To jedyny styl w rysunku");
+            return tl("This is the only style in the drawing");
         }
         if (origins_[table_.current].used) {
-            return tl("Ten styl jest używany w rysunku, w bloku lub w innym stylu");
+            return tl("This style is used in the drawing, in a block or in another style");
         }
         return {};
     }

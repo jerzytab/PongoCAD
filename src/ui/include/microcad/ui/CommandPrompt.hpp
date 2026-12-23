@@ -12,7 +12,7 @@ struct PromptOption {
     QString key;   ///< what to type; empty is Enter
 };
 
-/// "LINIA Określ następny punkt lub [Zamknij (Z)/Cofaj (C)]:" taken apart.
+/// "LINE Specify the next point or [Close (C)/Undo (U)]:" taken apart.
 struct CommandPrompt {
     struct Part {
         QString text;

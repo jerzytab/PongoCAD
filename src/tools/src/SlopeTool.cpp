@@ -33,7 +33,7 @@ public:
     void start(ToolHost& host) override {
         source_ = host.settings().insertSource;
         if (source_) {
-            name_ = msg("SKARPA \"{}\":", core::commands::signBlock(*source_->drawing)->name);
+            name_ = msg("SLOPE \"{}\":", core::commands::signBlock(*source_->drawing)->name);
         }
         draws_ = source_.has_value(); // signs of the Library are drawn; the command joins what there is
         ask(host);
@@ -50,11 +50,11 @@ public:
         const auto id = host.pickEntity(point);
         const auto* entity = id ? host.document().findEntity(*id) : nullptr;
         if (entity == nullptr) {
-            host.prompt(msg("{} Nie wskazano obiektu.", name_));
+            host.prompt(msg("{} No object was selected.", name_));
         } else if (!model::slopeEdgeOf(entity->geometry)) {
-            host.prompt(msg("{} Ten obiekt nie może być krawędzią skarpy.", name_));
+            host.prompt(msg("{} This object cannot be an edge of a slope.", name_));
         } else if (top_ && *id == topId_) {
-            host.prompt(msg("{} To jest już górna krawędź.", name_));
+            host.prompt(msg("{} This is already the top edge.", name_));
         } else {
             if (!top_) {
                 topId_ = *id;
@@ -157,17 +157,17 @@ private:
     }
 
     void ask(ToolHost& host) const {
-        const char* edge = top_ ? "dolną" : "górną";
+        const char* edge = top_ ? "bottom" : "top";
         if (!draws_) {
-            host.prompt(msg("{} Wybierz {} krawędź lub [Rysuj (R)]{}:", name_, edge, top_ ? "" : " <koniec>"));
+            host.prompt(msg("{} Select the {} edge or [Draw (D)]{}:", name_, edge, top_ ? "" : " <done>"));
         } else if (points_.empty()) {
             host.prompt(msg(
-                "{} Określ punkt początkowy {} krawędzi lub [Obiekt (O)]{}:", name_, top_ ? "dolnej" : "górnej", top_ ? "" : " <koniec>"
+                "{} Draw the {} edge: specify the start point or [Object (O)]{}:", name_, edge, top_ ? "" : " <done>"
             ));
         } else {
             host.prompt(msg(
-                "{} Określ następny punkt{}{}:", name_, points_.size() > 2 ? " lub [Zamknij (Z)]" : "",
-                points_.size() > 1 ? " <koniec krawędzi>" : ""
+                "{} Specify the next point{}{}:", name_, points_.size() > 2 ? " or [Close (C)]" : "",
+                points_.size() > 1 ? " <end of edge>" : ""
             ));
         }
     }

@@ -276,8 +276,8 @@ TEST_CASE("Properties and copying of construction lines", "[tools][xline]") {
     FakeHost host;
     const auto id = host.doc.addEntity(kLevel);
     const std::array ids{id};
-    CHECK(entityTypeName(kLevel) == "Prosta");
-    CHECK(entityTypeName(ConstructionLine{{}, {1, 0}, true}) == "Półprosta");
+    CHECK(entityTypeName(kLevel) == "Construction line");
+    CHECK(entityTypeName(ConstructionLine{{}, {1, 0}, true}) == "Ray");
     auto change = makePropertyChange(host.doc, ids, "angle", 90.0);
     REQUIRE(change);
     host.execute(std::move(change));

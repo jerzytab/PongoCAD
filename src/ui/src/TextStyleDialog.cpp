@@ -67,11 +67,11 @@ TextStyleDialog::TextStyleDialog(const core::model::Document& document, QWidget*
           document.textStyles(),
           [&](const std::string& name) { return document.isTextStyleUsed(name); }, names, QStringLiteral("Standard")
       } {
-    setWindowTitle(tl("Style tekstu"));
+    setWindowTitle(tl("Text Styles"));
     auto* layout = new QVBoxLayout{this};
 
     bar_ = new StyleBar{
-        QStringLiteral("textStyle"), tl("tekstu"),
+        QStringLiteral("textStyle"), tl("text"),
         {.show =
              [this](int index) {
                  edit_.show(static_cast<std::size_t>(index));
@@ -102,7 +102,7 @@ TextStyleDialog::TextStyleDialog(const core::model::Document& document, QWidget*
             font_->addItem(name);
         }
     }
-    form->addRow(tl("Czcionka:"), font_);
+    form->addRow(tl("Font:"), font_);
 
     const auto addNumber = [&](const char* name, const QString& label, double minimum, double maximum, int decimals,
                                std::function<void(TextStyle&, double)> store) {
@@ -119,16 +119,16 @@ TextStyleDialog::TextStyleDialog(const core::model::Document& document, QWidget*
         form->addRow(label, box);
         return box;
     };
-    height_ = addNumber("fixedHeight", tl("Stała wysokość:"), 0.0, 1'000'000.0, 4,
+    height_ = addNumber("fixedHeight", tl("Fixed height:"), 0.0, 1'000'000.0, 4,
                         [](TextStyle& s, double v) { s.fixedHeight = v; });
-    height_->setSpecialValueText(tl("pytaj przy każdym tekście"));
+    height_->setSpecialValueText(tl("ask for every text"));
     height_->setToolTip(tl(
-        "W jednostkach rysunku. Dostają ją nowe teksty oraz wymiary, których styl używa tego stylu tekstu"
+        "In drawing units. New texts get it, and dimensions whose style uses this text style"
     ));
-    widthFactor_ = addNumber("widthFactor", tl("Współczynnik szerokości:"), 0.01, 100.0, 4,
+    widthFactor_ = addNumber("widthFactor", tl("Width factor:"), 0.01, 100.0, 4,
                              [](TextStyle& s, double v) { s.widthFactor = v; });
     widthFactor_->setSingleStep(0.05);
-    oblique_ = addNumber("oblique", tl("Pochylenie:"), -core::geometry::kMaxObliqueDegrees,
+    oblique_ = addNumber("oblique", tl("Oblique angle:"), -core::geometry::kMaxObliqueDegrees,
                          core::geometry::kMaxObliqueDegrees, 2, [](TextStyle& s, double v) {
                              s.oblique = core::geometry::Angle::fromDegrees(v);
                          });
@@ -138,13 +138,14 @@ TextStyleDialog::TextStyleDialog(const core::model::Document& document, QWidget*
     preview_ = new Preview{[this]() -> const TextStyle& { return shown(); }, this};
     layout->addWidget(preview_, 1);
     layout->addWidget(new QLabel{
-        tl("Zmiana czcionki, szerokości i pochylenia obejmie teksty tego stylu.\n"
-                       "Wybrany styl stanie się bieżący."),
+        tl(
+            "A change of font, width or oblique angle affects the texts of this style.\nThe selected style "
+            "becomes current."),
         this
     });
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);

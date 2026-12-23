@@ -25,11 +25,11 @@ DimensionStyleDialog::DimensionStyleDialog(const core::model::Document& document
           document.dimensionStyles(),
           [&](const std::string& name) { return document.isDimensionStyleUsed(name); }, names
       } {
-    setWindowTitle(tl("Style wymiarowania"));
+    setWindowTitle(tl("Dimension Styles"));
     auto* layout = new QVBoxLayout{this};
 
     bar_ = new StyleBar{
-        QStringLiteral("dimensionStyle"), tl("wymiarowania"),
+        QStringLiteral("dimensionStyle"), tl("dimension"),
         {.show =
              [this](int index) {
                  edit_.show(static_cast<std::size_t>(index));
@@ -59,7 +59,7 @@ DimensionStyleDialog::DimensionStyleDialog(const core::model::Document& document
     };
     constexpr double kSmallest = 0.0001;
 
-    auto* look = new QGroupBox{tl("Wygląd (mm na wydruku)"), this};
+    auto* look = new QGroupBox{tl("Appearance (mm on paper)"), this};
     auto* lookForm = new QFormLayout{look};
     textStyle_ = new QComboBox{this};
     textStyle_->setObjectName(QStringLiteral("textStyle"));
@@ -71,23 +71,23 @@ DimensionStyleDialog::DimensionStyleDialog(const core::model::Document& document
             shown().textStyle = all[static_cast<std::size_t>(index)];
         }
     });
-    lookForm->addRow(tl("Styl tekstu:"), textStyle_);
-    addSize(lookForm, "textHeight", tl("Wysokość tekstu:"), kSmallest, &DimensionStyle::textHeight)
-        ->setToolTip(tl("Nie działa, gdy styl tekstu ma stałą wysokość"));
-    addSize(lookForm, "textGap", tl("Odstęp tekstu od linii:"), 0.0, &DimensionStyle::textGap);
+    lookForm->addRow(tl("Text style:"), textStyle_);
+    addSize(lookForm, "textHeight", tl("Text height:"), kSmallest, &DimensionStyle::textHeight)
+        ->setToolTip(tl("Has no effect when the text style has a fixed height"));
+    addSize(lookForm, "textGap", tl("Text offset from the line:"), 0.0, &DimensionStyle::textGap);
     arrow_ = new QComboBox{this};
     arrow_->setObjectName(QStringLiteral("arrow"));
-    arrow_->addItems({tl("Strzałka zamknięta"), tl("Kreska ukośna")}); // as DimensionArrow
-    lookForm->addRow(tl("Grot:"), arrow_);
-    addSize(lookForm, "arrowSize", tl("Wielkość grotu:"), 0.0, &DimensionStyle::arrowSize);
-    addSize(lookForm, "extensionOffset", tl("Odsunięcie linii pomocniczej:"), 0.0, &DimensionStyle::extensionOffset);
-    addSize(lookForm, "extensionBeyond", tl("Wydłużenie za linię wymiarową:"), 0.0, &DimensionStyle::extensionBeyond);
-    addSize(lookForm, "baselineSpacing", tl("Odstęp linii w WYMBAZA:"), 0.0, &DimensionStyle::baselineSpacing);
-    addSize(lookForm, "scale", tl("Skala globalna:"), kSmallest, &DimensionStyle::scale)
-        ->setToolTip(tl("Mnoży wszystkie powyższe wielkości: dla wydruku 1:100 wpisz 100"));
+    arrow_->addItems({tl("Closed arrow"), tl("Oblique stroke")}); // as DimensionArrow
+    lookForm->addRow(tl("Arrowhead:"), arrow_);
+    addSize(lookForm, "arrowSize", tl("Arrow size:"), 0.0, &DimensionStyle::arrowSize);
+    addSize(lookForm, "extensionOffset", tl("Extension line offset:"), 0.0, &DimensionStyle::extensionOffset);
+    addSize(lookForm, "extensionBeyond", tl("Extension beyond the dimension line:"), 0.0, &DimensionStyle::extensionBeyond);
+    addSize(lookForm, "baselineSpacing", tl("Line spacing in DIMBASELINE:"), 0.0, &DimensionStyle::baselineSpacing);
+    addSize(lookForm, "scale", tl("Overall scale:"), kSmallest, &DimensionStyle::scale)
+        ->setToolTip(tl("Multiplies all the sizes above: enter 100 to print at 1:100"));
     layout->addWidget(look);
 
-    auto* units = new QGroupBox{tl("Liczby"), this};
+    auto* units = new QGroupBox{tl("Numbers"), this};
     auto* unitsForm = new QFormLayout{units};
     const auto addDecimals = [&](const char* name, const QString& label, int DimensionStyle::*count) {
         auto* box = new QSpinBox{this};
@@ -101,17 +101,17 @@ DimensionStyleDialog::DimensionStyleDialog(const core::model::Document& document
         unitsForm->addRow(label, box);
         return box;
     };
-    decimals_ = addDecimals("decimals", tl("Miejsca po przecinku:"), &DimensionStyle::decimals);
-    angleDecimals_ = addDecimals("angleDecimals", tl("Miejsca dla kątów:"), &DimensionStyle::angleDecimals);
+    decimals_ = addDecimals("decimals", tl("Decimal places:"), &DimensionStyle::decimals);
+    angleDecimals_ = addDecimals("angleDecimals", tl("Places for angles:"), &DimensionStyle::angleDecimals);
     separator_ = new QComboBox{this};
     separator_->setObjectName(QStringLiteral("separator"));
-    separator_->addItems({tl("Przecinek (12,5)"), tl("Kropka (12.5)")});
+    separator_->addItems({tl("Comma (12,5)"), tl("Period (12.5)")});
     unitsForm->addRow(tl("Separator:"), separator_);
-    trimZeros_ = new QCheckBox{tl("Pomijaj końcowe zera"), this};
+    trimZeros_ = new QCheckBox{tl("Leave out trailing zeros"), this};
     trimZeros_->setObjectName(QStringLiteral("trimZeros"));
     unitsForm->addRow(QString{}, trimZeros_);
-    addSize(unitsForm, "lengthFactor", tl("Mnożnik długości:"), kSmallest, &DimensionStyle::lengthFactor)
-        ->setToolTip(tl("Np. 10, gdy rysujesz w centymetrach, a wymiary mają być w milimetrach"));
+    addSize(unitsForm, "lengthFactor", tl("Length factor:"), kSmallest, &DimensionStyle::lengthFactor)
+        ->setToolTip(tl("E.g. 10 when you draw in centimeters and want dimensions in millimeters"));
     layout->addWidget(units);
 
     connect(arrow_, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -131,12 +131,12 @@ DimensionStyleDialog::DimensionStyleDialog(const core::model::Document& document
     });
 
     auto* hint = new QLabel{
-        tl("Zmiana stylu obejmie wszystkie jego wymiary.\nWybrany styl stanie się bieżący."), this
+        tl("A change of the style affects all its dimensions.\nThe selected style becomes current."), this
     };
     layout->addWidget(hint);
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);

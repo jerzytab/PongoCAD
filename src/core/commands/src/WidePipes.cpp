@@ -141,11 +141,11 @@ std::expected<model::Document, std::string> widePipeAlong(
 ) {
     const auto pipe = pipeSignOf(sign);
     if (!pipe) {
-        return std::unexpected{"Ten znak nie jest linią z opisem."};
+        return std::unexpected{"This sign is not a line with a label."};
     }
     auto edges = pipeEdges(path, width);
     if (edges.empty()) {
-        return std::unexpected{"Przewód jest za szeroki na te zakręty."};
+        return std::unexpected{"The pipe is too wide for these bends."};
     }
     detail::SignObjects out{sign, scale, drawing};
     auto part = *pipe->line;

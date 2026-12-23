@@ -9,10 +9,10 @@
 
 namespace microcad::ui {
 
-/// The text of the program in its language; Polish when there is no translation.
-[[nodiscard]] QString tl(const char* polish);
-[[nodiscard]] QString tl(const QString& polish);
-[[nodiscard]] QString tl(std::string_view polish);
+/// The text of the program in its language; as given when there is no translation.
+[[nodiscard]] QString tl(const char* english);
+[[nodiscard]] QString tl(const QString& english);
+[[nodiscard]] QString tl(std::string_view english);
 [[nodiscard]] QString shownCommand(const tools::CommandInfo& command);
 /// The command of a menu item; its own name when it is not in the catalog.
 [[nodiscard]] QString shownCommand(const QString& name);

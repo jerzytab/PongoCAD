@@ -14,7 +14,7 @@
 namespace microcad::ui {
 
 QString imageFilter() {
-    return tl("Obrazy (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif)");
+    return tl("Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif)");
 }
 
 namespace {

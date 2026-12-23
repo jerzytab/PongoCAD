@@ -91,7 +91,7 @@ public:
                 // Shown by two points, or by a point from the first one.
                 if (points_.empty()) {
                     points_.push_back(point);
-                    host.prompt("PROSTA Określ drugi punkt:");
+                    host.prompt("XLINE Specify the second point:");
                 } else {
                     onNumber(host, points_[0].distanceTo(point), point);
                 }
@@ -227,47 +227,47 @@ private:
         stage_ = stage;
         switch (stage) {
             case Stage::Base:
-                host.prompt(ray_ ? "PÓŁPROSTA Określ punkt początkowy:"
-                                 : "PROSTA Określ punkt lub [Poziom/pIon/Kąt/Dwusieczna/Odsuń]:");
+                host.prompt(ray_ ? "RAY Specify the start point:"
+                                 : "XLINE Specify a point or [Hor/Ver/Ang/Bisect/Offset]:");
                 break;
             case Stage::Through:
-                host.prompt(bisects_ ? "PROSTA Określ punkt na drugim ramieniu kąta [Enter = koniec]:"
-                                     : msg("{} Określ punkt przechodni [Enter = koniec]:", name()));
+                host.prompt(bisects_ ? "XLINE Specify a point on the second side of the angle [Enter = done]:"
+                                     : msg("{} Specify the through point [Enter = done]:", name()));
                 break;
             case Stage::Fixed:
-                host.prompt("PROSTA Określ punkt przechodni [Enter = koniec]:");
+                host.prompt("XLINE Specify the through point [Enter = done]:");
                 break;
             case Stage::Angle: {
                 const bool shown = !points_.empty();
 
-                host.prompt(shown ? Message{"PROSTA Określ drugi punkt kąta:"}
-                            : relative_ ? Message{"PROSTA Podaj kąt względem wskazanej linii <0>:"}
-                                       : msg("PROSTA Podaj kąt prostej lub [Odniesienie] <{}>:",
+                host.prompt(shown ? Message{"XLINE Specify the second point of the angle:"}
+                            : relative_ ? Message{"XLINE Enter the angle from the selected line <0>:"}
+                                       : msg("XLINE Enter the angle of the line or [Reference] <{}>:",
                                              core::model::formatDirection(host.document().units(), 0.0)));
                 break;
             }
             case Stage::PickReference:
-                host.prompt("PROSTA Wskaż linię, od której mierzony jest kąt:");
+                host.prompt("XLINE Select the line the angle is measured from:");
                 break;
             case Stage::Vertex:
-                host.prompt("PROSTA Określ wierzchołek kąta:");
+                host.prompt("XLINE Specify the angle vertex:");
                 break;
             case Stage::FirstArm:
-                host.prompt("PROSTA Określ punkt na pierwszym ramieniu kąta:");
+                host.prompt("XLINE Specify a point on the first side of the angle:");
                 break;
             case Stage::Distance:
                 points_.clear();
                 host.prompt(msg(
-                    "PROSTA Określ odległość odsunięcia lub [Przez punkt] <{}>:", shownLength(host.document(), *distance_)
+                    "XLINE Specify the offset distance or [Through] <{}>:", shownLength(host.document(), *distance_)
                 ));
                 break;
             case Stage::PickParallel:
                 points_.clear();
                 parallelTo_.reset();
-                host.prompt("PROSTA Wskaż linię, do której ma być równoległa [Enter = koniec]:");
+                host.prompt("XLINE Select the line to be parallel to [Enter = done]:");
                 break;
             case Stage::Side:
-                host.prompt(distance_ ? "PROSTA Określ stronę odsunięcia:" : "PROSTA Określ punkt przechodni:");
+                host.prompt(distance_ ? "XLINE Specify the side to offset:" : "XLINE Specify the through point:");
                 break;
         }
     }
@@ -285,7 +285,7 @@ private:
         const auto* entity = id ? host.document().findEntity(*id) : nullptr;
         auto line = entity != nullptr ? straightAt(entity->geometry, point) : std::nullopt;
         if (!line) {
-            host.prompt("PROSTA Kliknij linię, prostą lub prosty odcinek polilinii:");
+            host.prompt("XLINE Click a line, a construction line or a straight polyline segment:");
         }
         return line;
     }

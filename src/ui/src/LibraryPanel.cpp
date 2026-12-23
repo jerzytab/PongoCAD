@@ -26,7 +26,7 @@ constexpr int kSymbolRole = Qt::UserRole + 1;  ///< entity id
 
 } // namespace
 
-LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{tl("Biblioteka"), parent} {
+LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{tl("Library"), parent} {
     setObjectName(QStringLiteral("LibraryPanel"));
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     auto* body = new QWidget{this};
@@ -40,7 +40,7 @@ LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{tl("Biblioteka"), pare
     layout->addWidget(package_);
     search_ = new QLineEdit{body};
     search_->setObjectName(QStringLiteral("librarySearch"));
-    search_->setPlaceholderText(tl("Szukaj symbolu"));
+    search_->setPlaceholderText(tl("Search symbols"));
     search_->setClearButtonEnabled(true);
     layout->addWidget(search_);
 
@@ -70,13 +70,13 @@ LibraryPanel::LibraryPanel(QWidget* parent) : QDockWidget{tl("Biblioteka"), pare
     mapScale_->setInsertPolicy(QComboBox::NoInsert);
     mapScale_->setValidator(new QIntValidator{1, 10'000'000, mapScale_});
     mapScale_->addItems({QStringLiteral("500"), QStringLiteral("1000"), QStringLiteral("2000"), QStringLiteral("5000")});
-    map->addRow(tl("Skala mapy 1:"), mapScale_);
+    map->addRow(tl("Map scale 1:"), mapScale_);
     unit_ = new QComboBox{mapRow_};
     unit_->setObjectName(QStringLiteral("libraryUnit"));
-    unit_->addItem(tl("1 metr"), 1000.0);
-    unit_->addItem(tl("1 centymetr"), 10.0);
-    unit_->addItem(tl("1 milimetr"), 1.0);
-    map->addRow(tl("Jednostka rysunku to"), unit_);
+    unit_->addItem(tl("meter"), 1000.0);
+    unit_->addItem(tl("centimeter"), 10.0);
+    unit_->addItem(tl("millimeter"), 1.0);
+    map->addRow(tl("A drawing unit is a"), unit_);
     layout->addWidget(mapRow_);
 
     connect(search_, &QLineEdit::textChanged, this, &LibraryPanel::refresh);
@@ -105,7 +105,7 @@ void LibraryPanel::showPackages(std::span<const PackagePtr> packages, const Prev
     {
         const QSignalBlocker quiet{package_};
         package_->clear();
-        package_->addItem(tl("Wszystkie paczki"));
+        package_->addItem(tl("All packages"));
         for (const auto& package : packages_) {
             package_->addItem(QString::fromStdString(package->name), QString::fromStdString(package->id));
         }
@@ -119,10 +119,10 @@ void LibraryPanel::showPackages(std::span<const PackagePtr> packages, const Prev
             item->setData(kPackageRole, i);
             item->setData(kSymbolRole, QVariant::fromValue(static_cast<qulonglong>(symbol->id.value)));
             const auto* layer = package.drawing.findLayer(symbol->layerId);
-            item->setToolTip(tl("<p>%1</p><p>Warstwa: %2<br>Paczka: %3</p>").arg(
+            item->setToolTip(tl("<p>%1</p><p>Layer: %2<br>Package: %3</p>").arg(
                 name.toHtmlEscaped(),
                 layer != nullptr && symbol->layerId != core::model::LayerId{1} ? QString::fromStdString(layer->name).toHtmlEscaped()
-                                                                              : tl("bieżąca"),
+                                                                              : tl("current"),
                 QString::fromStdString(package.name).toHtmlEscaped()
             ));
         }
@@ -159,23 +159,27 @@ void LibraryPanel::refresh() {
         return package->mapSigns && (!chosen || package == chosen);
     }));
     if (packages_.empty()) {
-        details_->setText(tl("Nie ma jeszcze żadnej paczki. Dodasz ją w oknie Marketplace w menu Wstaw albo przeciągając plik .mcpack na okno."));
+        details_->setText(tl(
+            "There are no packages yet. Add one in the Marketplace window in the Insert menu or by dragging a "
+            ".mcpack file onto the window."));
     } else if (!words.isEmpty() && shown == 0) {
-        details_->setText(tl("Nic nie pasuje do szukanego tekstu."));
+        details_->setText(tl("Nothing matches the search text."));
     } else if (chosen) {
-        QStringList lines{tl("Wersja %1").arg(QString::fromStdString(chosen->version))};
+        QStringList lines{tl("Version %1").arg(QString::fromStdString(chosen->version))};
         if (!chosen->author.empty()) {
-            lines.front() += tl(", autor: %1").arg(QString::fromStdString(chosen->author));
+            lines.front() += tl(", author: %1").arg(QString::fromStdString(chosen->author));
         }
         if (!chosen->licence.empty()) {
-            lines.append(tl("Licencja: %1").arg(QString::fromStdString(chosen->licence)));
+            lines.append(tl("License: %1").arg(QString::fromStdString(chosen->licence)));
         }
         if (!chosen->description.empty()) {
             lines.append(QString::fromStdString(chosen->description));
         }
         details_->setText(lines.join(u'\n'));
     } else {
-        details_->setText(tl("Kliknij symbol, a potem wskaż miejsce na rysunku. Znak liniowy lub powierzchniowy narysuj punkt po punkcie i zakończ klawiszem Enter."));
+        details_->setText(tl(
+            "Click a symbol, then pick a place in the drawing. Draw a line or area sign point by point and "
+            "finish with Enter."));
     }
 }
 

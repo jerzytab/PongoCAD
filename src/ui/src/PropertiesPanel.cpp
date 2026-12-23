@@ -29,7 +29,7 @@ namespace {
 
 /// Asked for each time: the language is not known yet when the program loads.
 QString varies() {
-    return tl("*RÓŻNE*");
+    return tl("*VARIES*");
 }
 
 QString formatNumber(double value) {
@@ -62,15 +62,15 @@ std::optional<double> parseShown(const core::model::DrawingUnits& units, tools::
 
 void addColorItems(QComboBox* combo) {
     const std::array<std::pair<QColor, QString>, 9> items{{
-        {Qt::white, tl("JakWarstwa")},
-        {Qt::lightGray, tl("JakBlok")},
-        {Qt::red, tl("1 Czerwony")},
-        {Qt::yellow, tl("2 Żółty")},
-        {Qt::green, tl("3 Zielony")},
-        {Qt::cyan, tl("4 Cyjan")},
-        {Qt::blue, tl("5 Niebieski")},
+        {Qt::white, tl("ByLayer")},
+        {Qt::lightGray, tl("ByBlock")},
+        {Qt::red, tl("1 Red")},
+        {Qt::yellow, tl("2 Yellow")},
+        {Qt::green, tl("3 Green")},
+        {Qt::cyan, tl("4 Cyan")},
+        {Qt::blue, tl("5 Blue")},
         {Qt::magenta, QStringLiteral("6 Magenta")},
-        {Qt::white, tl("7 Biały")},
+        {Qt::white, tl("7 White")},
     }};
     for (const auto& [color, name] : items) {
         combo->addItem(CadIcons::colorSwatchIcon(color), name);
@@ -79,7 +79,7 @@ void addColorItems(QComboBox* combo) {
 
 } // namespace
 
-PropertiesPanel::PropertiesPanel(QWidget* parent) : QDockWidget{tl("Właściwości"), parent} {
+PropertiesPanel::PropertiesPanel(QWidget* parent) : QDockWidget{tl("Properties"), parent} {
     setObjectName(QStringLiteral("PropertiesPanel"));
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
 
@@ -88,7 +88,7 @@ PropertiesPanel::PropertiesPanel(QWidget* parent) : QDockWidget{tl("Właściwoś
     layout->setContentsMargins(8, 6, 8, 6);
     layout->setSpacing(6);
 
-    titleLabel_ = new QLabel{tl("Brak wyboru"), body};
+    titleLabel_ = new QLabel{tl("No selection"), body};
     titleLabel_->setObjectName(QStringLiteral("PropertiesTitle"));
     titleLabel_->setStyleSheet(QStringLiteral("font-weight: 600; padding: 4px 2px;"));
     layout->addWidget(titleLabel_);
@@ -142,7 +142,7 @@ void PropertiesPanel::showSheet(const core::model::Document& document, const too
         form->addRow(label, makeEditor(document, row, content));
     }
     if (sheet.rows.empty()) {
-        auto* hint = new QLabel{tl("Zaznacz obiekty, aby zobaczyć i zmienić ich właściwości."), content};
+        auto* hint = new QLabel{tl("Select objects to see and change their properties."), content};
         hint->setWordWrap(true);
         hint->setStyleSheet(QStringLiteral("color: %1;").arg(CadPalette::kTextMuted.name()));
         form->addRow(hint);
@@ -321,7 +321,7 @@ QWidget* PropertiesPanel::makeEditor(
                 button->setText(QStringLiteral("%1, %2, %3").arg(color.r).arg(color.g).arg(color.b));
             }
             connect(button, &QPushButton::clicked, button, [button, current, emitEdit] {
-                const QColor chosen = QColorDialog::getColor(current, button->window(), tl("Wybierz kolor"));
+                const QColor chosen = QColorDialog::getColor(current, button->window(), tl("Select Color"));
                 if (chosen.isValid()) {
                     emitEdit(core::model::ColorRgb{
                         static_cast<std::uint8_t>(chosen.red()), static_cast<std::uint8_t>(chosen.green()),
@@ -382,7 +382,7 @@ QWidget* PropertiesPanel::makeEditor(
             auto* edit = new QLineEdit{parent};
             edit->setObjectName(name);
             if (row.key == "content") {
-                edit->setToolTip(tl("Nowy wiersz: \\P"));
+                edit->setToolTip(tl("New line: \\P"));
             }
             if (row.value) {
                 edit->setText(QString::fromStdString(std::get<std::string>(*row.value)));

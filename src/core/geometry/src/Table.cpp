@@ -153,7 +153,7 @@ std::vector<std::string> Table::shownCells() const {
     for (std::size_t i = 0; i < out.size(); ++i) {
         if (isFormula(out[i])) {
             const auto value = valueOf({i / columns.size(), i % columns.size()});
-            results[i] = value.kind == CellValue::Kind::Number ? written(value.number, style) : std::string{text::shown("#BŁĄD!")};
+            results[i] = value.kind == CellValue::Kind::Number ? written(value.number, style) : std::string{text::shown("#ERROR!")};
         }
     }
     for (std::size_t i = 0; i < out.size(); ++i) {

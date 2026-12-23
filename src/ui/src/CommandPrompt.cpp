@@ -80,7 +80,7 @@ CommandPrompt CommandPrompt::parse(const QString& message) {
             enter = inside.mid(at + 2);
             inside.truncate(at);
         }
-        // "Enter/Esc aby zakończyć" is a remark, not two choices.
+        // "Enter/Esc to finish" is a remark, not two choices.
         const QStringList items = inside.contains(QStringLiteral("Enter/")) ? QStringList{inside} : inside.split(QLatin1Char{'/'});
         for (qsizetype i = 0; i < items.size(); ++i) {
             add(Part{i > 0 ? QStringLiteral("/") : QString{}});

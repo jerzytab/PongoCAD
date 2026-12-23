@@ -14,7 +14,7 @@ class QTableWidget;
 
 namespace microcad::ui {
 
-/// AutoCAD-style "Menedżer właściwości warstw" (LAYER / WARSTWA / LA).
+/// AutoCAD-style "Layer Properties Manager" (LAYER / WARSTWA / LA).
 ///
 /// The dialog edits a working copy of the layer table. Changes are pushed to the
 /// document only through the apply callback (OK / Zastosuj), so the whole edit

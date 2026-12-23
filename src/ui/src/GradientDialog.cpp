@@ -75,32 +75,32 @@ GradientDialog::GradientDialog(
     auto* form = new QFormLayout;
     first_ = new QPushButton{this};
     first_->setObjectName(QStringLiteral("gradientFirst"));
-    form->addRow(tl("Kolor 1:"), first_);
+    form->addRow(tl("Color 1:"), first_);
     second_ = new QPushButton{this};
     second_->setObjectName(QStringLiteral("gradientSecond"));
-    form->addRow(tl("Kolor 2:"), second_);
-    auto* swap = new QPushButton{tl("Zamień kolory"), this};
+    form->addRow(tl("Color 2:"), second_);
+    auto* swap = new QPushButton{tl("Swap Colors"), this};
     swap->setObjectName(QStringLiteral("gradientSwap"));
     form->addRow(QString{}, swap);
     rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Direction, this};
     rotation_->setObjectName(QStringLiteral("gradientRotation"));
     rotation_->setValue(settings.gradientRotation);
-    form->addRow(tl("Kąt:"), rotation_);
-    centered_ = new QCheckBox{tl("Wyśrodkowany"), this};
+    form->addRow(tl("Angle:"), rotation_);
+    centered_ = new QCheckBox{tl("Centered"), this};
     centered_->setObjectName(QStringLiteral("gradientCentered"));
     centered_->setChecked(settings.gradient.centered);
-    centered_->setToolTip(tl("Bez zaznaczenia gradient jest przesunięty w lewo i w górę"));
+    centered_->setToolTip(tl("When not checked, the gradient is shifted up and to the left"));
     form->addRow(QString{}, centered_);
     layout->addLayout(form);
 
     layout->addWidget(new QLabel{
-        tl("Po zatwierdzeniu wskaż punkt wewnątrz obszaru.\n"
-                       "Zaznaczone wcześniej obiekty zostaną wypełnione od razu."),
+        tl(
+            "After confirming, pick a point inside an area.\nObjects selected before are filled at once."),
         this
     });
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Ok)->setText(tl("Wypełnij"));
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Ok)->setText(tl("Fill"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(shapes_, &QListWidget::itemDoubleClicked, this, &QDialog::accept);
@@ -123,7 +123,7 @@ void GradientDialog::setColors(const geo::Rgb& first, const geo::Rgb& second) {
 }
 
 void GradientDialog::chooseColor(geo::Rgb& color) {
-    const QColor chosen = QColorDialog::getColor(shown(color), this, tl("Wybierz kolor gradientu"));
+    const QColor chosen = QColorDialog::getColor(shown(color), this, tl("Select Gradient Color"));
     if (chosen.isValid()) {
         color = {static_cast<std::uint8_t>(chosen.red()), static_cast<std::uint8_t>(chosen.green()),
                  static_cast<std::uint8_t>(chosen.blue())};

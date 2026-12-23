@@ -40,21 +40,21 @@ bool MarketClient::isAllowed(const QUrl& url) {
 QString MarketClient::explain(const QNetworkReply& reply) {
     switch (reply.error()) {
         case QNetworkReply::ContentNotFoundError:
-            return tl("Na serwerze nie ma tego pliku.");
+            return tl("This file is not on the server.");
         case QNetworkReply::HostNotFoundError:
         case QNetworkReply::ConnectionRefusedError:
         case QNetworkReply::NetworkSessionFailedError:
         case QNetworkReply::TemporaryNetworkFailureError:
-            return tl("Nie można połączyć się z serwerem. Sprawdź połączenie z internetem.");
+            return tl("Cannot connect to the server. Check your internet connection.");
         case QNetworkReply::TimeoutError:
         case QNetworkReply::OperationCanceledError: // what the transfer timeout ends with
-            return tl("Serwer za długo nie odpowiada.");
+            return tl("The server takes too long to answer.");
         case QNetworkReply::SslHandshakeFailedError:
-            return tl("Nie udało się nawiązać bezpiecznego połączenia z serwerem.");
+            return tl("A secure connection to the server could not be made.");
         case QNetworkReply::InsecureRedirectError:
-            return tl("Serwer odsyła pod inny adres, więc pobieranie przerwano.");
+            return tl("The server redirects to another address, so the download was stopped.");
         default:
-            return tl("Pobieranie nie udało się: %1").arg(reply.errorString());
+            return tl("The download failed: %1").arg(reply.errorString());
     }
 }
 
@@ -62,7 +62,7 @@ void MarketClient::get(const QString& path, qint64 most, Done done, Progress pro
     const QUrl url = root_.resolved(QUrl{path});
     if (!isAllowed(url)) {
         QMetaObject::invokeMethod(this, [done = std::move(done)] {
-            done(std::unexpected{tl("Adres Marketplace musi zaczynać się od https://.")});
+            done(std::unexpected{tl("The Marketplace address must start with https://.")});
         }, Qt::QueuedConnection);
         return;
     }
@@ -86,7 +86,7 @@ void MarketClient::get(const QString& path, qint64 most, Done done, Progress pro
     connect(reply, &QNetworkReply::finished, this, [=, done = std::move(done)] {
         reply->deleteLater();
         if (*tooLong) {
-            done(std::unexpected{tl("Plik na serwerze jest większy, niż powinien. Pobieranie przerwano.")});
+            done(std::unexpected{tl("The file on the server is larger than it should be. The download was stopped.")});
         } else if (reply->error() != QNetworkReply::NoError) {
             done(std::unexpected{explain(*reply)});
         } else {

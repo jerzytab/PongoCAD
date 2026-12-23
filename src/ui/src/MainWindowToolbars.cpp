@@ -61,153 +61,153 @@ void MainWindow::setupTopToolbarsRow1() {
 
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::NewFile),
-        tl("Nowy"),
-        tl("Tworzy nowy plik rysunku"),
-        tl("Tworzy pusty dokument 2D z domyślnymi ustawieniami jednostek oraz warstwą 0."),
+        tl("New"),
+        tl("Creates a new drawing file"),
+        tl("Creates an empty 2D document with default units and layer 0."),
         QStringLiteral("NOWY")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::OpenFile),
-        tl("Otwórz"),
-        tl("Otwiera istniejący plik rysunku"),
-        tl("Wczytuje plik rysunku z dysku w formacie natywnym JSON lub formacie wymiany DXF."),
+        tl("Open"),
+        tl("Opens an existing drawing file"),
+        tl("Loads a drawing file from disk in the native JSON format or in the DXF exchange format."),
         QStringLiteral("OTWÓRZ")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::SaveFile),
-        tl("Zapisz"),
-        tl("Zapisuje bieżący rysunek"),
-        tl("Zapisuje stan bieżącego dokumentu wraz z warstwami i encjami geometrycznymi."),
+        tl("Save"),
+        tl("Saves the current drawing"),
+        tl("Saves the current document with its layers and objects."),
         QStringLiteral("ZAPISZ")
     );
     standardToolbar_->addSeparator();
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::PlotPrint),
-        tl("Drukuj"),
-        tl("Drukuje rysunek na ploterze, drukarce lub do pliku"),
-        tl("Pozwala skonfigurować arkusz, skalę wydruku oraz wyeksportować rysunek techniczny."),
+        tl("Plot"),
+        tl("Prints the drawing on a plotter, a printer or to a file"),
+        tl("Lets you set up the sheet and the plot scale and export the drawing."),
         QStringLiteral("DRUKUJ")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::PrintPreview),
-        tl("Podgląd wydruku"),
-        tl("Wyświetla rysunek w postaci, w jakiej zostanie wydrukowany"),
-        tl("Umożliwia wizualne sprawdzenie grubości linii, skali i rozmieszczenia na arkuszu przed wydrukiem."),
+        tl("Plot Preview"),
+        tl("Shows the drawing as it will be printed"),
+        tl("Lets you check lineweights, scale and placement on the sheet before printing."),
         QStringLiteral("PODGLĄD")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::Publish),
-        tl("Opublikuj"),
-        tl("Publikuje rysunki do zestawu arkuszy lub pliku wielostronicowego"),
-        tl("Pozwala przygotować zestawienie dokumentacji technicznej do udostępnienia."),
+        tl("Publish"),
+        tl("Publishes drawings to a sheet set or a multi-page file"),
+        tl("Lets you prepare a set of documentation to share."),
         QStringLiteral("OPUBLIKUJ")
     );
     standardToolbar_->addSeparator();
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::Cut),
-        tl("Wytnij"),
-        tl("Usuwa wybrane obiekty z rysunku i przenosi je do schowka"),
-        tl("Wycięte elementy mogą zostać wklejone w innym miejscu rysunku lub w innym dokumencie."),
+        tl("Cut"),
+        tl("Removes the selected objects from the drawing and puts them on the clipboard"),
+        tl("Cut items can be pasted elsewhere in the drawing or in another document."),
         QStringLiteral("WYTNIJ")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::CopyClip),
-        tl("Kopiuj"),
-        tl("Kopiuje wybrane obiekty do schowka"),
-        tl("Pozostawia oryginalne obiekty bez zmian i umieszcza ich kopię w schowku systemowym."),
+        tl("Copy"),
+        tl("Copies the selected objects to the clipboard"),
+        tl("Leaves the original objects unchanged and puts a copy on the system clipboard."),
         QStringLiteral("KOPIUJSCHOWEK")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::PasteClip),
-        tl("Wklej"),
-        tl("Wstawia obiekty ze schowka do bieżącego rysunku"),
-        tl("Pozwala wskazać punkt wstawienia dla skopiowanych wcześniej elementów geometrycznych."),
+        tl("Paste"),
+        tl("Inserts objects from the clipboard into the current drawing"),
+        tl("Lets you pick the insertion point for the objects copied before."),
         QStringLiteral("WKLEJ")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::MatchProperties),
-        tl("Uzgodnij właściwości"),
-        tl("Stosuje właściwości wybranego obiektu do innych obiektów"),
-        tl("Kopiuje warstwę, kolor, rodzaj linii oraz grubość linii z obiektu źródłowego na obiekty docelowe."),
+        tl("Match Properties"),
+        tl("Applies the properties of a selected object to other objects"),
+        tl("Copies the layer, color, linetype and lineweight from the source object to the target objects."),
         QStringLiteral("UZGODNIJ")
     );
     standardToolbar_->addSeparator();
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::Undo),
-        tl("Cofnij"),
-        tl("Cofa ostatnią operację w dokumencie"),
-        tl("Wycofuje ostatnie polecenie ze stosu historii zmian (UndoStack)."),
+        tl("Undo"),
+        tl("Reverses the last operation in the document"),
+        tl("Takes back the last command from the change history (UndoStack)."),
         QStringLiteral("COFNIJ")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::Redo),
-        tl("Ponów"),
-        tl("Przywraca działanie ostatnio cofniętego polecenia"),
-        tl("Ponownie wykonuje operację cofniętą poleceniem COFNIJ."),
+        tl("Redo"),
+        tl("Brings back the command that was undone last"),
+        tl("Repeats the operation reversed by UNDO."),
         QStringLiteral("PONÓW")
     );
     standardToolbar_->addSeparator();
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::Pan),
-        tl("Panoramowanie w czasie rzeczywistym"),
-        tl("Przesuwa widok w bieżącej rzutni bez zmiany powiększenia"),
-        tl("Przeciągnij kursor przy wciśniętym przycisku myszy (lub użyj środkowego przycisku myszy), aby przesunąć obszar roboczy."),
+        tl("Realtime Pan"),
+        tl("Moves the view in the current viewport without changing the zoom"),
+        tl("Drag the cursor with the mouse button held (or use the middle mouse button) to move the view."),
         QStringLiteral("PAN")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::ZoomRealtime),
-        tl("Zoom czasu rzeczywistego"),
-        tl("Zwiększa lub zmniejsza widoczny rozmiar obiektów w bieżącej rzutni"),
-        tl("Przesunięcie kursora w górę powiększa rysunek, a przesunięcie w dół pomniejsza widok."),
+        tl("Realtime Zoom"),
+        tl("Makes objects in the current viewport look larger or smaller"),
+        tl("Moving the cursor up zooms in, moving it down zooms out."),
         QStringLiteral("ZOOM")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::ZoomWindow),
-        tl("Zoom okno"),
-        tl("Powiększa obszar określony przez prostokątne okno"),
-        tl("Wskaż dwa przeciwległe narożniki prostokąta, aby dopasować wskazany fragment rysunku do rozmiaru widoku."),
+        tl("Zoom Window"),
+        tl("Zooms in to the area set by a rectangular window"),
+        tl("Pick two opposite corners of a rectangle to fit that part of the drawing to the view."),
         QStringLiteral("ZOOMOKNO")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::ZoomPrevious),
-        tl("Zoom poprzedni"),
-        tl("Przywraca poprzedni widok rysunku"),
-        tl("Szybko cofa zmianę powiększenia lub przesunięcia widoku do poprzedniego stanu kamery."),
+        tl("Zoom Previous"),
+        tl("Restores the previous view of the drawing"),
+        tl("Quickly takes the view back to where it was before the last zoom or pan."),
         QStringLiteral("ZOOMPOPRZ")
     );
     standardToolbar_->addSeparator();
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::PropertiesPalette),
-        tl("Właściwości"),
-        tl("Steruje właściwościami istniejących obiektów"),
-        tl("Otwiera lub zamyka paletę Właściwości prezentującą parametry geometryczne i wizualne zaznaczonych encji."),
+        tl("Properties"),
+        tl("Controls the properties of existing objects"),
+        tl("Opens or closes the Properties palette with the geometric and visual parameters of the selected objects."),
         QStringLiteral("WŁAŚCIWOŚCI")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::DesignCenter),
         QStringLiteral("DesignCenter"),
-        tl("Zarządza zawartością taką jak bloki, warstwy i style zewnętrzne"),
-        tl("Pozwala przeglądać i kopiować definicje warstw oraz bloków pomiędzy otwartymi rysunkami."),
+        tl("Manages content such as blocks, layers and external styles"),
+        tl("Lets you browse and copy layer and block definitions between open drawings."),
         QStringLiteral("ADCENTER")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::ToolPalettes),
-        tl("Okno palet narzędzi"),
-        tl("Otwiera lub zamyka okno Palety narzędzi"),
-        tl("Zapewnia szybki dostęp do często używanych narzędzi rysunkowych, wzorów kreskowania oraz bloków."),
+        tl("Tool Palettes Window"),
+        tl("Opens or closes the Tool Palettes window"),
+        tl("Gives quick access to frequently used drawing tools, hatch patterns and blocks."),
         QStringLiteral("PALETYNARZ")
     );
     standardToolbar_->addSeparator();
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::HelpQuestion),
-        tl("Pomoc"),
-        tl("Wyświetla pomoc programu MicroCAD"),
-        tl("Otwiera podręcznik użytkownika z opisem narzędzi geometrycznych i linii poleceń."),
+        tl("Help"),
+        tl("Shows MicroCAD help"),
+        tl("Opens the user manual with a description of the tools and the command line."),
         QStringLiteral("HELP")
     );
 
-    // 2. Pasek "Style"
-    stylesToolbar_ = addToolBar(tl("Style"));
+    // 2. Pasek "Styles"
+    stylesToolbar_ = addToolBar(tl("Styles"));
     stylesToolbar_->setObjectName(QStringLiteral("StylesToolbar"));
     stylesToolbar_->setMovable(true);
     stylesToolbar_->setFloatable(true);
@@ -217,17 +217,17 @@ void MainWindow::setupTopToolbarsRow1() {
 
     registerToolAction(
         stylesToolbar_, static_cast<int>(CadIconId::TextStyle),
-        tl("Styl tekstu"),
-        tl("Tworzy, modyfikuje lub określa style tekstu"),
-        tl("Definiuje czcionkę, wysokość, kąt pochylenia oraz orientację dla obiektów tekstowych w rysunku."),
+        tl("Text style"),
+        tl("Creates, changes or sets text styles"),
+        tl("Defines the font, height, oblique angle and orientation of text objects in the drawing."),
         QStringLiteral("STYL")
     );
     textStyleCombo_ = new QComboBox{stylesToolbar_};
     textStyleCombo_->setFixedWidth(105);
     textStyleCombo_->setToolTip(formatRichToolTip(
-        tl("Sterowanie stylem tekstu"),
-        tl("Ustawia bieżący styl dla nowo tworzonego tekstu"),
-        tl("Wybierz styl z listy, aby zmienić domyślny wygląd opisów tekstowych.")
+        tl("Text Style Control"),
+        tl("Sets the current style for new text"),
+        tl("Choose a style from the list to change the default look of text.")
     ));
     stylesToolbar_->addWidget(textStyleCombo_);
     // Items come from the document: refreshTextStyles().
@@ -236,17 +236,17 @@ void MainWindow::setupTopToolbarsRow1() {
     stylesToolbar_->addSeparator();
     registerToolAction(
         stylesToolbar_, static_cast<int>(CadIconId::DimStyle),
-        tl("Styl wymiarowania"),
-        tl("Tworzy i modyfikuje style wymiarowania"),
-        tl("Zarządza wyglądem linii wymiarowych, grotów strzałek, tolerancji oraz jednostek wymiarowych (np. ISO-25)."),
+        tl("Dimension Style"),
+        tl("Creates and changes dimension styles"),
+        tl("Manages the look of dimension lines, arrowheads, tolerances and dimension units (e.g. ISO-25)."),
         QStringLiteral("STYLWYM")
     );
     dimStyleCombo_ = new QComboBox{stylesToolbar_};
     dimStyleCombo_->setFixedWidth(105);
     dimStyleCombo_->setToolTip(formatRichToolTip(
-        tl("Sterowanie stylem wymiarowania"),
-        tl("Określa bieżący styl dla nowych wymiarów technicznych"),
-        tl("Domyślny styl ISO-25 odpowiada normom rysunku technicznego metrycznego.")
+        tl("Dimension Style Control"),
+        tl("Sets the current style for new dimensions"),
+        tl("The default style ISO-25 follows the metric technical drawing standards.")
     ));
     stylesToolbar_->addWidget(dimStyleCombo_);
     // Items come from the document: refreshDimensionStyles().
@@ -255,17 +255,17 @@ void MainWindow::setupTopToolbarsRow1() {
     stylesToolbar_->addSeparator();
     registerToolAction(
         stylesToolbar_, static_cast<int>(CadIconId::TableStyle),
-        tl("Styl tabeli"),
-        tl("Tworzy, modyfikuje lub określa style tabel"),
-        tl("Pozwala zdefiniować obramowania komórek, wyrównanie oraz czcionki nagłówków i wierszy danych."),
+        tl("Table style"),
+        tl("Creates, changes or sets table styles"),
+        tl("Lets you define cell borders, alignment and the fonts of headers and data rows."),
         QStringLiteral("STYLTABELI")
     );
     tableStyleCombo_ = new QComboBox{stylesToolbar_};
     tableStyleCombo_->setFixedWidth(105);
     tableStyleCombo_->setToolTip(formatRichToolTip(
-        tl("Sterowanie stylem tabeli"),
-        tl("Określa bieżący styl nowych tabel i zmienia styl zaznaczonych"),
-        tl("Style tworzy się i zmienia poleceniem STYLTABELI.")
+        tl("Table Style Control"),
+        tl("Sets the current style of new tables and changes the style of the selected ones"),
+        tl("Styles are created and changed with the TABLESTYLE command.")
     ));
     stylesToolbar_->addWidget(tableStyleCombo_);
     // Items come from the document: refreshTableStyles().
@@ -274,9 +274,9 @@ void MainWindow::setupTopToolbarsRow1() {
     stylesToolbar_->addSeparator();
     registerToolAction(
         stylesToolbar_, static_cast<int>(CadIconId::MLeaderStyle),
-        tl("Styl wielolinii odniesienia"),
-        tl("Tworzy i modyfikuje style dla wielolinii odniesienia"),
-        tl("Określa formatowanie linii odniesienia, grotów strzałek oraz bloków lub tekstów odnośników."),
+        tl("Multileader Style"),
+        tl("Creates and changes multileader styles"),
+        tl("Sets the format of leader lines, arrowheads and the blocks or texts of leaders."),
         QStringLiteral("STYLWLODN")
     );
     mleaderStyleCombo_ = new QComboBox{stylesToolbar_};
@@ -286,8 +286,8 @@ void MainWindow::setupTopToolbarsRow1() {
 }
 
 void MainWindow::setupTopToolbarsRow2() {
-    // 3. Pasek "Obszary robocze"
-    workspacesToolbar_ = addToolBar(tl("Obszary robocze"));
+    // 3. Pasek "Workspaces"
+    workspacesToolbar_ = addToolBar(tl("Workspaces"));
     workspacesToolbar_->setObjectName(QStringLiteral("WorkspacesToolbar"));
     workspacesToolbar_->setMovable(true);
     workspacesToolbar_->setFloatable(true);
@@ -301,21 +301,21 @@ void MainWindow::setupTopToolbarsRow2() {
         QStringLiteral("MicroCAD 2D")
     });
     workspaceCombo_->setToolTip(formatRichToolTip(
-        tl("Przełączanie obszarów roboczych"),
-        tl("Zmienia układ pasków narzędzi, menu i palet dokowalnych"),
-        tl("Zapisywanie własnych obszarów roboczych pojawi się w kolejnych wersjach.")
+        tl("Workspace Switching"),
+        tl("Changes the layout of toolbars, menus and dockable palettes"),
+        tl("Saving your own workspaces will come in later versions.")
     ));
     workspacesToolbar_->addWidget(workspaceCombo_);
     registerToolAction(
         workspacesToolbar_, static_cast<int>(CadIconId::WorkspaceGear),
-        tl("Ustawienia obszaru roboczego"),
-        tl("Konfiguruje zapisywanie i wyświetlanie obszarów roboczych"),
-        tl("Umożliwia zapisanie bieżącego rozmieszczenia zadokowanych pasków narzędzi jako własnego profilu."),
+        tl("Workspace Settings"),
+        tl("Sets how workspaces are saved and shown"),
+        tl("Lets you save the present layout of docked toolbars as your own profile."),
         QStringLiteral("OBSZARROBOCZY")
     );
 
-    // 4. Pasek "Porządek rysowania"
-    drawOrderToolbar_ = addToolBar(tl("Porządek rysowania"));
+    // 4. Pasek "Draw Order"
+    drawOrderToolbar_ = addToolBar(tl("Draw Order"));
     drawOrderToolbar_->setObjectName(QStringLiteral("DrawOrderToolbar"));
     drawOrderToolbar_->setMovable(true);
     drawOrderToolbar_->setFloatable(true);
@@ -325,9 +325,9 @@ void MainWindow::setupTopToolbarsRow2() {
 
     registerToolAction(
         drawOrderToolbar_, static_cast<int>(CadIconId::OrderFront),
-        tl("Przesuń na wierzch"),
-        tl("Zmienia porządek rysowania obiektów, przesuwając wybrane elementy na pierwszy plan"),
-        tl("Wybrane obiekty będą wyświetlane i drukowane przed pozostałymi nakładającymi się obiektami."),
+        tl("Bring to Front"),
+        tl("Changes the draw order of objects, moving the selected ones to the front"),
+        tl("The selected objects are shown and printed in front of others that overlap them."),
         QStringLiteral("NAWIERZCH")
     );
     if (auto* button = qobject_cast<QToolButton*>(drawOrderToolbar_->widgetForAction(drawOrderToolbar_->actions().constLast()))) {
@@ -337,8 +337,8 @@ void MainWindow::setupTopToolbarsRow2() {
         button->setPopupMode(QToolButton::MenuButtonPopup);
     }
 
-    // 5. Pasek "Warstwy"
-    layersToolbar_ = addToolBar(tl("Warstwy"));
+    // 5. Pasek "Layers"
+    layersToolbar_ = addToolBar(tl("Layers"));
     layersToolbar_->setObjectName(QStringLiteral("LayersToolbar"));
     layersToolbar_->setMovable(true);
     layersToolbar_->setFloatable(true);
@@ -348,9 +348,9 @@ void MainWindow::setupTopToolbarsRow2() {
 
     registerToolAction(
         layersToolbar_, static_cast<int>(CadIconId::LayerManager),
-        tl("Właściwości warstwy"),
-        tl("Zarządza warstwami i właściwościami warstw"),
-        tl("Otwiera Menedżera właściwości warstw umożliwiającego dodawanie warstw, zmianę koloru, widoczności oraz blokady."),
+        tl("Layer Properties"),
+        tl("Manages layers and layer properties"),
+        tl("Opens the Layer Properties Manager, where you add layers and change their color, visibility and lock."),
         QStringLiteral("WARSTWA")
     );
 
@@ -358,9 +358,12 @@ void MainWindow::setupTopToolbarsRow2() {
     layerCombo_->setFixedWidth(272);
     // Items are filled from the document by refreshLayerControls().
     layerCombo_->setToolTip(formatRichToolTip(
-        tl("Sterowanie warstwami"),
-        tl("Ustawia bieżącą warstwę rysunku i prezentuje jej stan"),
-        tl("Wszystkie nowo rysowane obiekty są umieszczane na bieżącej warstwie. Na rozwiniętej liście kliknij żarówkę, słońce lub kłódkę, aby wyłączyć, zamrozić lub zablokować warstwy. Ikona ramki ze słońcem zamraża warstwę tylko w bieżącej rzutni na arkuszu. Zmiany wejdą po zamknięciu listy.")
+        tl("Layer Control"),
+        tl("Sets the current layer of the drawing and shows its state"),
+        tl(
+            "All new objects are placed on the current layer. In the open list, click the bulb, the sun or the "
+            "padlock to turn layers off, freeze or lock them. The frame with a sun freezes a layer only in the "
+            "current viewport on a sheet. The changes take effect when the list is closed.")
     ));
     connect(
         layerCombo_,
@@ -384,21 +387,21 @@ void MainWindow::setupTopToolbarsRow2() {
 
     registerToolAction(
         layersToolbar_, static_cast<int>(CadIconId::LayerMakeCurrent),
-        tl("Ustaw warstwę obiektu jako bieżącą"),
-        tl("Zmienia bieżącą warstwę na warstwę wybranego obiektu"),
-        tl("Wskaż dowolny obiekt na rysunku, aby jego warstwa stała się aktywną warstwą dla kolejnych rysowanych elementów."),
+        tl("Make Object's Layer Current"),
+        tl("Changes the current layer to the layer of a selected object"),
+        tl("Pick any object in the drawing to make its layer the active one for what you draw next."),
         QStringLiteral("WARSTWABIEŻ")
     );
     registerToolAction(
         layersToolbar_, static_cast<int>(CadIconId::LayerPrevious),
-        tl("Poprzednia warstwa"),
-        tl("Cofa ostatnią zmianę lub zestaw zmian wprowadzonych w ustawieniach warstw"),
-        tl("Przywraca poprzedni stan widoczności, kolorów i blokad warstw bez cofania zmian w geometrii rysunku."),
+        tl("Layer Previous"),
+        tl("Reverses the last change or set of changes to layer settings"),
+        tl("Restores the previous visibility, colors and locks of layers without undoing changes to the geometry."),
         QStringLiteral("WARSTWAPOPRZ")
     );
 
-    // 6. Pasek "Właściwości"
-    propertiesToolbar_ = addToolBar(tl("Właściwości"));
+    // 6. Pasek "Properties"
+    propertiesToolbar_ = addToolBar(tl("Properties"));
     propertiesToolbar_->setObjectName(QStringLiteral("PropertiesToolbar"));
     propertiesToolbar_->setMovable(true);
     propertiesToolbar_->setFloatable(true);
@@ -409,19 +412,19 @@ void MainWindow::setupTopToolbarsRow2() {
     colorCombo_ = new QComboBox{propertiesToolbar_};
     colorCombo_->setFixedWidth(130);
     colorCombo_->setIconSize(QSize{14, 14});
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::white), tl("JakWarstwa"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::lightGray), tl("JakBlok"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::red), tl("1 Czerwony"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::yellow), tl("2 Żółty"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::green), tl("3 Zielony"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::cyan), tl("4 Cyjan"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::blue), tl("5 Niebieski"));
+    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::white), tl("ByLayer"));
+    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::lightGray), tl("ByBlock"));
+    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::red), tl("1 Red"));
+    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::yellow), tl("2 Yellow"));
+    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::green), tl("3 Green"));
+    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::cyan), tl("4 Cyan"));
+    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::blue), tl("5 Blue"));
     colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::magenta), QStringLiteral("6 Magenta"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::white), tl("7 Biały"));
+    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::white), tl("7 White"));
     colorCombo_->setToolTip(formatRichToolTip(
-        tl("Sterowanie kolorem"),
-        tl("Ustawia kolor dla nowych lub wybranych obiektów"),
-        tl("Opcja JakWarstwa powoduje, że obiekty dziedziczą kolor przypisany do warstwy, na której się znajdują.")
+        tl("Color Control"),
+        tl("Sets the color of new or selected objects"),
+        tl("With ByLayer, objects take the color of the layer they are on.")
     ));
     connect(
         colorCombo_,
@@ -439,9 +442,9 @@ void MainWindow::setupTopToolbarsRow2() {
     linetypeCombo_ = new QComboBox{propertiesToolbar_};
     linetypeCombo_->setFixedWidth(170);
     linetypeCombo_->setToolTip(formatRichToolTip(
-        tl("Sterowanie rodzajem linii"),
-        tl("Określa wzór linii (ciągła, kreskowa, osiowa) dla obiektów"),
-        tl("Domyślne ustawienie JakWarstwa pobiera rodzaj linii z definicji bieżącej warstwy.")
+        tl("Linetype Control"),
+        tl("Sets the line pattern (continuous, dashed, center) of objects"),
+        tl("The default ByLayer takes the linetype from the current layer.")
     ));
     // Items are filled from the document by refreshLineControls().
     connect(linetypeCombo_, &QComboBox::activated, this, [this](int index) {
@@ -453,9 +456,9 @@ void MainWindow::setupTopToolbarsRow2() {
     lineweightCombo_ = new QComboBox{propertiesToolbar_};
     lineweightCombo_->setFixedWidth(160);
     lineweightCombo_->setToolTip(formatRichToolTip(
-        tl("Sterowanie szerokością linii"),
-        tl("Ustawia grubość linii na wydruku oraz na ekranie"),
-        tl("Wybierz grubość zgodną z normą ISO (np. 0.18 mm dla linii cienkich, 0.50 mm dla linii konturowych grubych).")
+        tl("Lineweight Control"),
+        tl("Sets the width of lines in print and on screen"),
+        tl("Choose a lineweight from the ISO standard (e.g. 0.18 mm for thin lines, 0.50 mm for thick outlines).")
     ));
     fillLineweightCombo(lineweightCombo_);
     connect(lineweightCombo_, &QComboBox::activated, this, [this](int index) {
@@ -466,13 +469,13 @@ void MainWindow::setupTopToolbarsRow2() {
     propertiesToolbar_->addSeparator();
     plotStyleCombo_ = new QComboBox{propertiesToolbar_};
     plotStyleCombo_->setFixedWidth(105);
-    plotStyleCombo_->addItem(tl("JakKolor"));
+    plotStyleCombo_->addItem(tl("ByColor"));
     plotStyleCombo_->setEnabled(false);
     propertiesToolbar_->addWidget(plotStyleCombo_);
 }
 
 void MainWindow::setupLeftDrawToolbar() {
-    drawToolbar_ = new QToolBar{tl("Rysuj"), this};
+    drawToolbar_ = new QToolBar{tl("Draw"), this};
     drawToolbar_->setObjectName(QStringLiteral("DrawToolbar"));
     drawToolbar_->setMovable(true);
     drawToolbar_->setFloatable(true);
@@ -483,141 +486,143 @@ void MainWindow::setupLeftDrawToolbar() {
 
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawLine),
-        tl("Linia"),
-        tl("Tworzy proste segmenty linii"),
-        tl("Za pomocą polecenia LINIA można utworzyć serię połączonych ze sobą segmentów linii. Każdy segment jest obiektem linii, który można osobno edytować."),
+        tl("Line"),
+        tl("Creates straight line segments"),
+        tl("LINE creates a series of connected line segments. Each segment is a line object that can be edited on its own."),
         QStringLiteral("LINIA")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawXLine),
-        tl("Linia konstrukcyjna"),
-        tl("Tworzy linię prostą o nieskończonej długości"),
-        tl("Linie rozciągające się w nieskończoność, takie jak proste, mogą być używane jako linie konstrukcyjne i linie odniesienia oraz jako obwiednie tnące."),
+        tl("Construction Line"),
+        tl("Creates a line of infinite length"),
+        tl("Lines that extend to infinity can be used as construction and reference lines and as cutting edges."),
         QStringLiteral("PROSTA")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawPolyline),
-        tl("Polilinia"),
-        tl("Tworzy polilinię 2D złożoną z połączonych segmentów liniowych i łukowych"),
-        tl("Polilinia 2D jest pojedynczym obiektem płaskim zawierającym sekwencję wierzchołków ze współczynnikiem wybrzuszenia (bulge), traktowanym jako jedna całość podczas edycji."),
+        tl("Polyline"),
+        tl("Creates a 2D polyline of connected line and arc segments"),
+        tl("A 2D polyline is a single flat object with a sequence of vertices with bulge factors, edited as one whole."),
         QStringLiteral("PLINIA")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawPolygon),
-        tl("Wielobok"),
-        tl("Tworzy zamkniętą polilinię równoboczną"),
-        tl("Pozwala narysować wielokąt foremny (od 3 do 1024 boków) wpisany w okrąg, opisany na okręgu lub na podstawie długości krawędzi."),
+        tl("Polygon"),
+        tl("Creates an equilateral closed polyline"),
+        tl("Lets you draw a regular polygon (3 to 1024 sides) inscribed in a circle, circumscribed about it or based on the length of an edge."),
         QStringLiteral("WIELOBOK")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawRectangle),
-        tl("Prostokąt"),
-        tl("Tworzy prostokątną polilinię"),
-        tl("Tworzy zamkniętą polilinię o 4 wierzchołkach na podstawie dwóch przeciwległych narożników przekątnej lub podanych wymiarów szerokości i wysokości."),
+        tl("Rectangle"),
+        tl("Creates a rectangular polyline"),
+        tl("Creates a closed polyline with 4 vertices from two opposite corners or from a given width and height."),
         QStringLiteral("PROSTOKĄT")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawArc),
-        tl("Łuk"),
-        tl("Tworzy łuk kołowy"),
-        tl("Rysuje łuk przeciwnie do ruchu wskazówek zegara na podstawie trzech punktów lub kombinacji środka, promienia, kąta początkowego i końcowego."),
+        tl("Arc"),
+        tl("Creates a circular arc"),
+        tl("Draws an arc counterclockwise from three points or from a combination of center, radius, start and end angle."),
         QStringLiteral("ŁUK")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawCircle),
-        tl("Okrąg"),
-        tl("Tworzy okrąg"),
-        tl("Tworzy okrąg na podstawie punktu środkowego i promienia, średnicy bądź punktów leżących na obwodzie (2P, 3P)."),
+        tl("Circle"),
+        tl("Creates a circle"),
+        tl("Creates a circle from a center and a radius, a diameter or points on its circumference (2P, 3P)."),
         QStringLiteral("OKRĄG")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawRevCloud),
-        tl("Chmurka wersji"),
-        tl("Tworzy chmurkę rewizji złożoną z połączonych łuków"),
-        tl("Otacza zmienione miejsce na rysunku. Podaj dwa narożniki, punkty wielokąta albo wskaż obiekt, który ma stać się chmurką."),
+        tl("Revision Cloud"),
+        tl("Creates a revision cloud of connected arcs"),
+        tl("Surrounds a changed place in the drawing. Give two corners, the points of a polygon or pick an object to turn into a cloud."),
         QStringLiteral("CHMURKA")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawSpline),
-        tl("Splajn"),
-        tl("Tworzy gładką krzywą przechodzącą przez określone punkty lub w ich pobliżu"),
-        tl("Tworzy niejednorodną wymierną krzywą B-sklejaną (NURBS) przydatną do rysowania swobodnych profili i izolinii."),
+        tl("Spline"),
+        tl("Creates a smooth curve that passes through or near the given points"),
+        tl("Creates a nonuniform rational B-spline (NURBS), useful for free-form profiles and contour lines."),
         QStringLiteral("SPLAJN")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawEllipse),
-        tl("Elipsa"),
-        tl("Tworzy elipsę za pomocą określonego środka oraz końców półosi"),
-        tl("Pierwsze dwa punkty definiują położenie i długość pierwszej osi, a trzeci punkt określa odległość od środka do końca drugiej osi."),
+        tl("Ellipse"),
+        tl("Creates an ellipse from a center and the ends of its axes"),
+        tl(
+            "The first two points set the position and length of the first axis, the third one the distance from "
+            "the center to the end of the second axis."),
         QStringLiteral("ELIPSA")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawEllipseArc),
-        tl("Łuk eliptyczny"),
-        tl("Tworzy łuk będący wycinkiem elipsy"),
-        tl("Po zdefiniowaniu osi głównych elipsy pozwala wskazać kąt początkowy i końcowy wycinka eliptycznego."),
+        tl("Elliptical Arc"),
+        tl("Creates an arc that is a part of an ellipse"),
+        tl("Once the axes of the ellipse are set, you pick the start and end angle of the arc."),
         QStringLiteral("ŁUKELIPT")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawInsertBlock),
-        tl("Wstaw blok"),
-        tl("Wstawia blok lub inny rysunek do bieżącego rysunku"),
-        tl("Pozwala wybrać zdefiniowany blok symbolu, określić punkt wstawienia, skalę X/Y oraz kąt obrotu."),
+        tl("Insert Block"),
+        tl("Inserts a block or another drawing into the current drawing"),
+        tl("Lets you choose a defined block and set the insertion point, the X/Y scale and the rotation angle."),
         QStringLiteral("WSTAW")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawMakeBlock),
-        tl("Utwórz blok"),
-        tl("Tworzy definicję bloku z wybranych obiektów"),
-        tl("Grupuje wskazane obiekty geometryczne pod wspólną nazwą i punktem bazowym do wielokrotnego użycia w rysunku."),
+        tl("Make Block"),
+        tl("Creates a block definition from selected objects"),
+        tl("Groups the selected objects under a common name and base point to be used many times in the drawing."),
         QStringLiteral("BLOK")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawPoint),
-        tl("Punkt"),
-        tl("Tworzy obiekt punktowy"),
-        tl("Obiekty punktowe mogą służyć jako węzły konstrukcyjne i punkty odniesienia, do których można przyciągać kursor w trybie OSNAP."),
+        tl("Point"),
+        tl("Creates a point object"),
+        tl("Point objects can serve as construction nodes and reference points that the cursor snaps to with OSNAP."),
         QStringLiteral("PUNKTYWIELE")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawHatch),
-        tl("Kreskowanie"),
-        tl("Wypełnia zamknięty obszar lub wybrane obiekty wzorem kreskowania"),
-        tl("Stosowane na przekrojach technicznych do oznaczenia rodzaju materiału za pomocą znormalizowanego wzoru linii."),
+        tl("Hatch"),
+        tl("Fills a closed area or selected objects with a hatch pattern"),
+        tl("Used on technical sections to mark the kind of material with a standard line pattern."),
         QStringLiteral("KRESKUJ")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawGradient),
         QStringLiteral("Gradient"),
-        tl("Wypełnia zamknięty obszar płynnym przejściem tonalnym"),
-        tl("Tworzy dwukolorowe wypełnienie gradientowe wewnątrz wskazanej obwiedni."),
+        tl("Fills a closed area with a smooth color transition"),
+        tl("Creates a two-color gradient fill inside the picked boundary."),
         QStringLiteral("GRADIENT")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawRegion),
         QStringLiteral("Region"),
-        tl("Przekształca obiekty otaczające obszar w obiekt regionu 2D"),
-        tl("Regiony są płaskimi obszarami zamkniętymi utworzonymi z pętli linii, polilinii, okręgów i łuków."),
+        tl("Turns objects that enclose an area into a 2D region object"),
+        tl("Regions are flat closed areas made from loops of lines, polylines, circles and arcs."),
         QStringLiteral("REGION")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawTable),
-        tl("Tabela"),
-        tl("Tworzy pusty obiekt tabeli na rysunku"),
-        tl("Służy do tworzenia tabliczek rysunkowych, wykazów części oraz zestawień materiałowych w układzie wierszy i kolumn."),
+        tl("Table"),
+        tl("Creates an empty table object in the drawing"),
+        tl("Used for title blocks, parts lists and bills of materials in rows and columns."),
         QStringLiteral("TABELA")
     );
     registerToolAction(
         drawToolbar_, static_cast<int>(CadIconId::DrawMText),
-        tl("Tekst wielowierszowy"),
-        tl("Tworzy obiekt tekstu wielowierszowego (akapity tekstu)"),
-        tl("Pozwala określić prostokątną ramkę tekstową i wprowadzić sformatowane opisy techniczne oraz uwagi na rysunku."),
+        tl("Multiline Text"),
+        tl("Creates a multiline text object (paragraphs of text)"),
+        tl("Lets you set a rectangular text frame and enter formatted descriptions and notes in the drawing."),
         QStringLiteral("WTEKST")
     );
 }
 
 void MainWindow::setupRightModifyToolbar() {
-    modifyToolbar_ = new QToolBar{tl("Zmień"), this};
+    modifyToolbar_ = new QToolBar{tl("Modify"), this};
     modifyToolbar_->setObjectName(QStringLiteral("ModifyToolbar"));
     modifyToolbar_->setMovable(true);
     modifyToolbar_->setFloatable(true);
@@ -628,128 +633,130 @@ void MainWindow::setupRightModifyToolbar() {
 
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModErase),
-        tl("Wymaż"),
-        tl("Usuwa obiekty z rysunku"),
-        tl("Usuwa zaznaczone encje z dokumentu. Operacja jest w pełni odwracalna za pomocą polecenia COFNIJ (Undo)."),
+        tl("Erase"),
+        tl("Removes objects from the drawing"),
+        tl("Removes the selected objects from the document. UNDO brings them back."),
         QStringLiteral("WYMAŻ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModCopy),
-        tl("Kopiuj"),
-        tl("Kopiuje obiekty na określoną odległość w określonym kierunku"),
-        tl("Wskaż punkt bazowy oraz drugi punkt przemieszczenia, aby utworzyć jedną lub wiele kopii wybranych obiektów."),
+        tl("Copy"),
+        tl("Copies objects a given distance in a given direction"),
+        tl("Pick a base point and a second point to make one or more copies of the selected objects."),
         QStringLiteral("KOPIUJ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModMirror),
-        tl("Lustro"),
-        tl("Tworzy lustrzaną kopię wybranych obiektów"),
-        tl("Wskaż dwa punkty definiujące oś symetrii. Możesz zachować lub usunąć oryginalne obiekty źródłowe."),
+        tl("Mirror"),
+        tl("Creates a mirrored copy of the selected objects"),
+        tl("Pick two points of the mirror line. You can keep or delete the source objects."),
         QStringLiteral("LUSTRO")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModOffset),
-        tl("Odsuń"),
-        tl("Tworzy okręgi koncentryczne, linie równoległe i krzywe równoległe"),
-        tl("Odsunięcie obiektu tworzy nowy obiekt w zadanej odległości od oryginału lub przechodzący przez wskazany punkt."),
+        tl("Offset"),
+        tl("Creates concentric circles, parallel lines and parallel curves"),
+        tl("An offset creates a new object at a given distance from the original or through a picked point."),
         QStringLiteral("ODSUŃ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModArray),
-        tl("Szyk"),
-        tl("Rozmieszcza wiele kopii obiektów we wzorze prostokątnym lub kołowym"),
-        tl("Pozwala szybko powielić elementy w równomiernej siatce kolumn i wierszy bądź wokół punktu środkowego."),
+        tl("Array"),
+        tl("Arranges many copies of objects in a rectangular or circular pattern"),
+        tl("Lets you quickly repeat items in an even grid of columns and rows or around a center point."),
         QStringLiteral("SZYK")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModMove),
-        tl("Przesuń"),
-        tl("Przesuwa obiekty na określoną odległość w określonym kierunku"),
-        tl("Użyj współrzędnych, skoku siatki oraz trybu OSNAP, aby precyzyjnie przemieścić obiekty bez zmiany ich orientacji i wielkości."),
+        tl("Move"),
+        tl("Moves objects a given distance in a given direction"),
+        tl("Use coordinates, grid snap and OSNAP to move objects precisely without changing their orientation and size."),
         QStringLiteral("PRZESUŃ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModRotate),
-        tl("Obróć"),
-        tl("Obraca obiekty wokół punktu bazowego"),
-        tl("Wybrane obiekty są obracane o bezwzględny lub względny kąt wokół wskazanego punktu obrotu."),
+        tl("Rotate"),
+        tl("Rotates objects around a base point"),
+        tl("The selected objects are rotated by an absolute or relative angle around the picked point."),
         QStringLiteral("OBRÓĆ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModScale),
-        tl("Skala"),
-        tl("Powiększa lub pomniejsza wybrane obiekty z zachowaniem ich proporcji"),
-        tl("Współczynnik skali większy od 1 powiększa obiekty, a wartość z przedziału od 0 do 1 powoduje ich pomniejszenie względem punktu bazowego."),
+        tl("Scale"),
+        tl("Enlarges or reduces the selected objects, keeping their proportions"),
+        tl("A scale factor greater than 1 enlarges the objects, a value between 0 and 1 reduces them relative to the base point."),
         QStringLiteral("SKALA")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModStretch),
-        tl("Rozciągnij"),
-        tl("Rozciąga obiekty przecięte oknem wyboru lub wielobokiem"),
-        tl("Wierzchołki znajdujące się wewnątrz okna przecinającego są przesuwane, natomiast punkty końcowe poza oknem pozostają nieruchome."),
+        tl("Stretch"),
+        tl("Stretches objects crossed by a selection window or polygon"),
+        tl("Vertices inside the crossing window are moved, end points outside it stay where they are."),
         QStringLiteral("ROZCIĄGNIJ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModTrim),
-        tl("Utnij"),
-        tl("Ucina obiekty do krawędzi tnących wyznaczonych przez inne obiekty"),
-        tl("Pozwala precyzyjnie przyciąć wystające fragmenty linii, łuków, okręgów oraz polilinii w punktach ich przecięcia."),
+        tl("Trim"),
+        tl("Trims objects to the cutting edges set by other objects"),
+        tl("Lets you cut off the parts of lines, arcs, circles and polylines that stick out past their intersections."),
         QStringLiteral("UTNIJ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModExtend),
-        tl("Wydłuż"),
-        tl("Wydłuża obiekty tak, aby stykały się z krawędziami innych obiektów"),
-        tl("Przedłuża wybrane linie lub łuki aż do przecięcia z wyznaczoną obwiednią graniczną."),
+        tl("Extend"),
+        tl("Extends objects to meet the edges of other objects"),
+        tl("Lengthens the selected lines or arcs to their intersection with a boundary."),
         QStringLiteral("WYDŁUŻ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModBreakAtPoint),
-        tl("Przerwij w punkcie"),
-        tl("Dzieli wybrany obiekt na dwa obiekty we wskazanym punkcie"),
-        tl("Rozdziela pojedynczą linię, łuk lub polilinię na dwie niezależne części bez pozostawiania szczeliny między nimi."),
+        tl("Break at Point"),
+        tl("Splits the selected object in two at a picked point"),
+        tl("Splits a single line, arc or polyline into two separate parts with no gap between them."),
         QStringLiteral("PRZERWIJPUNKT")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModBreak),
-        tl("Przerwij"),
-        tl("Przerywa wybrany obiekt między dwoma punktami"),
-        tl("Usuwa fragment obiektu pomiędzy dwoma wskazanymi punktami przerwania, dzieląc go na dwa osobne elementy."),
+        tl("Break"),
+        tl("Breaks the selected object between two points"),
+        tl("Removes the part of an object between two picked points, splitting it into two separate items."),
         QStringLiteral("PRZERWIJ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModJoin),
-        tl("Połącz"),
-        tl("Łączy punkty końcowe obiektów liniowych i zakrzywionych w jeden obiekt"),
-        tl("Scala współliniowe odcinki, łuki o tym samym środku lub otwarte polilinie w pojedynczą encję."),
+        tl("Join"),
+        tl("Joins the end points of linear and curved objects into one object"),
+        tl("Merges collinear segments, arcs with the same center or open polylines into a single object."),
         QStringLiteral("POŁĄCZ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModChamfer),
-        tl("Fazuj"),
-        tl("Ścina narożniki dwóch nie-równoległych obiektów za pomocą odcinka skośnego"),
-        tl("Tworzy fazę o podanych odległościach od narożnika. Działa na liniach, łukach i narożnikach polilinii; na łuku odległość liczy się wzdłuż niego."),
+        tl("Chamfer"),
+        tl("Bevels the corners of two non-parallel objects with a slanted segment"),
+        tl(
+            "Creates a chamfer at given distances from the corner. Works on lines, arcs and polyline corners; on "
+            "an arc the distance is measured along it."),
         QStringLiteral("FAZUJ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModFillet),
-        tl("Zaokrąglij"),
-        tl("Zaokrągla i łączy krawędzie dwóch obiektów łukiem o zadanym promieniu"),
-        tl("Automatycznie przycina lub wydłuża przecinające się linie bądź segmenty polilinii, wstawiając styczny łuk o promieniu R."),
+        tl("Fillet"),
+        tl("Rounds and joins the edges of two objects with an arc of a given radius"),
+        tl("Trims or extends crossing lines or polyline segments and inserts a tangent arc of radius R."),
         QStringLiteral("ZAOKRĄGLIJ")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModBlend),
-        tl("Zespol krzywe"),
-        tl("Tworzy splajn w przerwie między dwiema wybranymi liniami lub krzywymi"),
-        tl("Łączy końce dwóch otwartych krzywych gładkim przejściem stycznym lub o ciągłości krzywizny."),
+        tl("Blend Curves"),
+        tl("Creates a spline in the gap between two selected lines or curves"),
+        tl("Joins the ends of two open curves with a smooth tangent or curvature-continuous transition."),
         QStringLiteral("ZESPOL")
     );
     registerToolAction(
         modifyToolbar_, static_cast<int>(CadIconId::ModExplode),
-        tl("Rozbij"),
-        tl("Dzieli obiekt złożony na jego obiekty składowe"),
-        tl("Rozbija obiekt złożony (np. polilinię, prostokąt lub blok) na pojedyncze odcinki linii i łuki do niezależnej edycji."),
+        tl("Explode"),
+        tl("Breaks a compound object into its component objects"),
+        tl("Breaks a compound object (e.g. a polyline, rectangle or block) into single lines and arcs to edit on their own."),
         QStringLiteral("ROZBIJ")
     );
 }

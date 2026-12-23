@@ -6,6 +6,7 @@
 #include <microcad/ui/SettingsPage.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <QApplication>
 #include <QCheckBox>
@@ -213,12 +214,14 @@ TEST_CASE("The language is chosen in the settings and used by the console", "[ui
     core::text::setLanguage(Language::Polish);
 }
 
-TEST_CASE("Nothing in the window stays in Polish", "[ui][settings][language]") {
-    core::text::setLanguage(core::text::Language::English);
+TEST_CASE("Nothing in the window stays in the other language", "[ui][settings][language]") {
+    const auto language = GENERATE(core::text::Language::English, core::text::Language::Polish);
+    const bool inEnglish = language == core::text::Language::English;
+    core::text::setLanguage(language);
     {
         Desk desk;
-        desk.run("NEW");
-        for (const char* line : {"CIRCLE", "0,0", "5"}) {
+        desk.run(inEnglish ? "NEW" : "_NEW");
+        for (const char* line : {inEnglish ? "CIRCLE" : "_CIRCLE", "0,0", "5"}) {
             emit desk.window.findChild<ui::CommandLineDock*>()->commandSubmitted(QString::fromLatin1(line));
         }
         desk.canvas->selectAll();
@@ -258,7 +261,7 @@ TEST_CASE("Nothing in the window stays in Polish", "[ui][settings][language]") {
                     dialog->close();
                 }
             });
-            desk.run(command);
+            desk.run((std::string{inEnglish ? "" : "_"} + command).c_str());
             QApplication::processEvents();
             CHECK((opened || std::string_view{command} == "OPTIONS"));
         }
@@ -268,9 +271,12 @@ TEST_CASE("Nothing in the window stays in Polish", "[ui][settings][language]") {
         seen.removeDuplicates();
         for (const auto& text : seen) {
             const auto utf8 = text.toStdString();
+            if (!inEnglish && (utf8 == "Style" || utf8 == "Continuous")) {
+                continue; // Polish for "Styles"; the name of a linetype
+            }
             INFO(utf8);
-            CHECK(core::text::english(utf8).value_or(utf8) == utf8);
-            if (text.contains(polish) && !text.contains(QStringLiteral("Podkład"))) {
+            CHECK((inEnglish ? core::text::english(utf8) : core::text::polish(utf8)).value_or(utf8) == utf8);
+            if (inEnglish && text.contains(polish) && !text.contains(QStringLiteral("Podkład"))) {
                 CHECK_FALSE(text.contains(polish));
             }
         }

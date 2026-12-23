@@ -135,7 +135,7 @@ public:
                 break;
             case Stage::Second:
                 if (geo::areClose(shape_.first, point)) {
-                    host.prompt(msg("{} Punkty muszą być różne. Określ drugi punkt:", name()));
+                    host.prompt(msg("{} The points must be different. Specify the second point:", name()));
                     return;
                 }
                 shape_.second = point;
@@ -155,7 +155,7 @@ public:
                 break;
             case Stage::ArmEnd:
                 if (geo::areClose(shape_.vertex, point)) {
-                    host.prompt("WYMKĄT Punkt musi leżeć poza wierzchołkiem. Określ punkt na ramieniu:");
+                    host.prompt("DIMANGULAR The point must not be the vertex. Specify a point on the side:");
                     return;
                 }
                 (haveFirstArm_ ? shape_.second : shape_.first) = point;
@@ -222,27 +222,27 @@ private:
     [[nodiscard]] Message question() const {
         switch (stage_) {
             case Stage::First:
-                return kind_ == ToolKind::Dimension ? "Określ pierwszy punkt:"
-                                                    : "Określ pierwszy punkt [Enter = wskaż obiekt]:";
-            case Stage::Second: return "Określ drugi punkt:";
+                return kind_ == ToolKind::Dimension ? "Specify the first point:"
+                                                    : "Specify the first point [Enter = select object]:";
+            case Stage::Second: return "Specify the second point:";
             case Stage::Object:
                 switch (kind_) {
                     case ToolKind::DimRadius:
-                    case ToolKind::DimDiameter: return "Wskaż okrąg lub łuk:";
-                    case ToolKind::DimAngular: return "Wskaż łuk lub pierwszą linię [Enter = wierzchołek i dwa punkty]:";
-                    case ToolKind::Dimension: return "Wskaż linię, okrąg lub łuk [Enter = dwa punkty]:";
-                    default: return "Wskaż linię lub łuk do zwymiarowania:";
+                    case ToolKind::DimDiameter: return "Select a circle or an arc:";
+                    case ToolKind::DimAngular: return "Select an arc or the first line [Enter = vertex and two points]:";
+                    case ToolKind::Dimension: return "Select a line, circle or arc [Enter = two points]:";
+                    default: return "Select a line or an arc to dimension:";
                 }
-            case Stage::OtherLine: return "Wskaż drugą linię:";
-            case Stage::Vertex: return "Określ wierzchołek kąta:";
-            case Stage::ArmEnd: return haveFirstArm_ ? "Określ punkt na drugim ramieniu:"
-                                                     : "Określ punkt na pierwszym ramieniu:";
+            case Stage::OtherLine: return "Select the second line:";
+            case Stage::Vertex: return "Specify the angle vertex:";
+            case Stage::ArmEnd: return haveFirstArm_ ? "Specify a point on the second side:"
+                                                     : "Specify a point on the first side:";
             case Stage::Place:
                 return shape_.kind == geo::DimensionKind::Linear
-                    ? "Określ położenie linii wymiarowej [Tekst (T)/POziomo (PO)/PIonowo (PI)/Obrócony (O)]:"
-                    : "Określ położenie linii wymiarowej [Tekst (T)]:";
-            case Stage::Direction: return "Podaj kąt linii wymiarowej:";
-            case Stage::Typing: return "Wpisz tekst wymiaru (<> oznacza zmierzoną wartość):";
+                    ? "Specify the dimension line location [Text (T)/Horizontal (H)/Vertical (V)/Rotated (R)]:"
+                    : "Specify the dimension line location [Text (T)]:";
+            case Stage::Direction: return "Enter the angle of the dimension line:";
+            case Stage::Typing: return "Enter the dimension text (<> stands for the measured value):";
         }
         return {};
     }
@@ -298,7 +298,7 @@ private:
             }
             return;
         }
-        host.prompt(msg("{} Tego nie da się tak zwymiarować. {}", name(), question()));
+        host.prompt(msg("{} This cannot be dimensioned that way. {}", name(), question()));
     }
 
     /// WYMIAR takes the diameter of a circle, the radius of an arc and the
@@ -333,10 +333,10 @@ private:
                 ask(host, Stage::Place);
                 return;
             }
-            host.prompt("WYMKĄT Linie są równoległe. Wskaż drugą linię:");
+            host.prompt("DIMANGULAR The lines are parallel. Select the second line:");
             return;
         }
-        host.prompt("WYMKĄT Nie wskazano linii. Wskaż drugą linię:");
+        host.prompt("DIMANGULAR No line was selected. Select the second line:");
     }
 
     [[nodiscard]] geo::Dimension placedAt(
@@ -445,8 +445,8 @@ private:
     void ask(ToolHost& host) {
         host.prompt(msg(
             "{} {}", name(),
-            previous_ ? "Określ następny punkt lub [Wybierz (W)] inny wymiar [Enter = koniec]:"
-                      : "Wskaż wymiar liniowy lub normalny, od którego zacząć:"
+            previous_ ? "Specify the next point or [Select (S)] another dimension [Enter = done]:"
+                      : "Select a linear or aligned dimension to start from:"
         ));
     }
 

@@ -179,7 +179,7 @@ FollowCommand::FollowCommand(const model::Document& document, std::vector<model:
 }
 
 std::string_view FollowCommand::description() const noexcept {
-    return "Modyfikuj obiekty";
+    return "Modify objects";
 }
 
 void FollowCommand::execute(model::Document& document) {
@@ -305,7 +305,7 @@ void SetActiveColorCommand::undo(model::Document& document) {
 DefineLinetypeCommand::DefineLinetypeCommand(model::Linetype linetype) : linetype_{std::move(linetype)} {}
 
 std::string_view DefineLinetypeCommand::description() const noexcept {
-    return "Rodzaj linii";
+    return "Linetype";
 }
 
 void DefineLinetypeCommand::execute(model::Document& document) {
@@ -525,7 +525,7 @@ std::unique_ptr<Command> removeLayout(const model::Document& document, model::Sp
     }
     auto layouts = document.layouts();
     std::erase_if(layouts, [&](const model::Layout& l) { return l.id == layout; });
-    auto change = std::make_unique<CompositeCommand>("Usunięcie układu");
+    auto change = std::make_unique<CompositeCommand>("Layout deletion");
     change->add(std::make_unique<RemoveEntitiesCommand>(std::move(onSheet)));
     change->add(std::make_unique<SetLayoutsCommand>(std::move(layouts)));
     return change;

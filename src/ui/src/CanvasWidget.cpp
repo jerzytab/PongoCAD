@@ -399,7 +399,7 @@ bool CanvasWidget::enterSheetView(core::model::EntityId id) {
     }
     const auto* layer = document_->findLayer(entity->layerId);
     if (layer != nullptr && layer->locked) {
-        emit consoleMessageRequested(tl("Rzutnia leży na zablokowanej warstwie."));
+        emit consoleMessageRequested(tl("The viewport is on a locked layer."));
         return false;
     }
     leaveSheetView();
@@ -407,7 +407,7 @@ bool CanvasWidget::enterSheetView(core::model::EntityId id) {
     ++activeViewRevision_;
     setSelection(std::span{&id, 1});
     emit consoleMessageRequested(tl(
-        "Rzutnia: kółko zmienia skalę, środkowy przycisk przesuwa widok. Esc lub kliknięcie poza rzutnią kończy."
+        "Viewport: the wheel changes the scale, the middle button pans. Esc or a click outside the viewport ends."
     ));
     update();
     return true;
@@ -445,14 +445,14 @@ void CanvasWidget::leaveSheetView() {
             view.scale = now.scale;
             undoStack_->executeAndPush(
                 std::make_unique<core::commands::ModifyEntitiesCommand>(
-                    std::vector{*stored}, std::vector{std::move(updated)}, "Widok w rzutni"
+                    std::vector{*stored}, std::vector{std::move(updated)}, "View in viewport"
                 ),
                 *document_
             );
         }
     }
     emit selectionChanged(); // the current sheet view may be another
-    emit consoleMessageRequested(tl("Polecenie:"));
+    emit consoleMessageRequested(tl("Command:"));
     update();
 }
 
@@ -514,7 +514,7 @@ void CanvasWidget::selectAll() {
         selection_.add(entity.id);
     }
     emit consoleMessageRequested(
-        tl("Zaznaczono wszystkie obiekty (%1).").arg(selection_.size())
+        tl("All objects selected (%1).").arg(selection_.size())
     );
     update();
 }
@@ -530,7 +530,7 @@ void CanvasWidget::explodeSelection() {
     }
     if (selection_.empty()) {
         emit consoleMessageRequested(
-            tl("ROZBIJ Najpierw zaznacz bloki, polilinie, regiony, wymiary lub kreskowania do rozbicia.")
+            tl("EXPLODE First select the blocks, polylines, regions, dimensions or hatches to explode.")
         );
         return;
     }
@@ -558,11 +558,11 @@ void CanvasWidget::explodeSelection() {
     }
 
     for (const auto& name : whole) {
-        emit consoleMessageRequested(tl("ROZBIJ Blok „%1” nie pozwala na rozbicie.").arg(QString::fromStdString(name)));
+        emit consoleMessageRequested(tl("EXPLODE Block “%1” does not allow exploding.").arg(QString::fromStdString(name)));
     }
     if (toRemove.empty()) {
         emit consoleMessageRequested(
-            tl("ROZBIJ Żaden z wybranych obiektów nie może zostać rozbity.")
+            tl("EXPLODE None of the selected objects can be exploded.")
         );
         return;
     }
@@ -579,7 +579,7 @@ void CanvasWidget::explodeSelection() {
     );
     clearSelection();
     emit consoleMessageRequested(
-        tl("ROZBIJ Rozbito obiektów: %1 (utworzono %2).")
+        tl("EXPLODE Objects exploded: %1 (%2 created).")
             .arg(explodedCount)
             .arg(createdCount)
     );
@@ -623,7 +623,7 @@ std::unique_ptr<core::commands::Command> CanvasWidget::makeSelectionLayerChange(
             e.layerId = layerId;
             return true;
         },
-        "Zmiana warstwy"
+        "Layer change"
     );
 }
 
@@ -636,7 +636,7 @@ std::unique_ptr<core::commands::Command> CanvasWidget::makeSelectionColorChange(
             e.color = color;
             return true;
         },
-        "Zmiana koloru"
+        "Color change"
     );
 }
 
@@ -647,7 +647,7 @@ std::unique_ptr<core::commands::Command> CanvasWidget::makeSelectionLinetypeChan
         [linetype](core::model::Entity& e) {
             return std::exchange(e.linetype, linetype) != linetype;
         },
-        "Zmiana rodzaju linii"
+        "Linetype change"
     );
 }
 
@@ -658,7 +658,7 @@ std::unique_ptr<core::commands::Command> CanvasWidget::makeSelectionLineweightCh
         [weight](core::model::Entity& e) {
             return std::exchange(e.lineweight, weight) != weight;
         },
-        "Zmiana szerokości linii"
+        "Lineweight change"
     );
 }
 
@@ -879,7 +879,7 @@ void CanvasWidget::startTool(std::unique_ptr<tools::Tool> tool) {
     if (tool_->requiresSelection() && selection_.empty()) {
         awaitingToolSelection_ = true;
         emit consoleMessageRequested(
-            tl("Wybierz obiekty (kliknij lub zaznacz oknem, po czym naciśnij Enter/Prawoklik):")
+            tl("Select objects (click or use a window, then press Enter/right-click):")
         );
         update();
         return;
@@ -925,7 +925,7 @@ void CanvasWidget::openTextEditor(const core::geometry::Text& text, std::optiona
     connect(textEditor_, &TextEditor::accepted, this, &CanvasWidget::finishTextEditing);
     connect(textEditor_, &TextEditor::cancelled, this, [this] {
         closeTextEditor();
-        emit consoleMessageRequested(tl("Polecenie: *Anulowano*"));
+        emit consoleMessageRequested(tl("Command: *Cancel*"));
     });
     setCursor(Qt::ArrowCursor);
     placeTextEditor();
@@ -983,7 +983,7 @@ void CanvasWidget::finishTextEditing() {
     if (command) {
         undoStack_->executeAndPush(std::move(command), *document_);
     }
-    emit consoleMessageRequested(tl("Polecenie:"));
+    emit consoleMessageRequested(tl("Command:"));
     update();
 }
 
@@ -1031,7 +1031,7 @@ void CanvasWidget::finishActiveTool() {
         awaitingToolSelection_ = false;
         if (selection_.empty()) {
             tool_.reset();
-            emit consoleMessageRequested(tl("Polecenie: <Brak wybranych obiektów>"));
+            emit consoleMessageRequested(tl("Command: <No objects selected>"));
             update();
             return;
         }
@@ -1044,7 +1044,7 @@ void CanvasWidget::finishActiveTool() {
 void CanvasWidget::cancelActiveTool() {
     if (activeGrip_.has_value()) {
         activeGrip_.reset();
-        emit consoleMessageRequested(tl("Polecenie: *Edycja uchwytu anulowana*"));
+        emit consoleMessageRequested(tl("Command: *Grip editing canceled*"));
         update();
         return;
     }
@@ -1060,7 +1060,7 @@ void CanvasWidget::cancelActiveTool() {
     }
     if (!selection_.empty()) {
         clearSelection();
-        emit consoleMessageRequested(tl("Polecenie: *Odznaczono obiekty*"));
+        emit consoleMessageRequested(tl("Command: *Objects deselected*"));
     }
 }
 
@@ -1570,8 +1570,8 @@ void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shi
     selection_.removeAll(deselected);
 
     emit consoleMessageRequested(
-        tl("%1: znaleziono %2, łącznie zaznaczonych: %3")
-            .arg(isWindowMode ? tl("Okno (Window)") : tl("Przecinające (Crossing)"))
+        tl("%1: %2 found, %3 selected in total")
+            .arg(isWindowMode ? tl("Window") : tl("Crossing"))
             .arg(newlyMatched)
             .arg(selection_.size())
     );
@@ -1699,13 +1699,13 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         std::make_unique<core::commands::ModifyEntitiesCommand>(
                             std::vector<core::model::Entity>{*entity},
                             std::vector<core::model::Entity>{std::move(updated)},
-                            "Edycja uchwytu"
+                            "Grip editing"
                         ),
                         *document_
                     );
                 }
                 activeGrip_.reset();
-                emit consoleMessageRequested(tl("Polecenie:"));
+                emit consoleMessageRequested(tl("Command:"));
                 update();
                 event->accept();
                 return;
@@ -1733,7 +1733,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 if (auto gripHit = hitTestGripAtScreen(clickPos)) {
                     activeGrip_ = *gripHit;
                     emit consoleMessageRequested(
-                        tl("** ROZCIĄGNIJ UCHWYT ** Określ nowy punkt docelowy [lub Esc aby anulować]:")
+                        tl("** GRIP STRETCH ** Specify the new location [or Esc to cancel]:")
                     );
                     update();
                     event->accept();
@@ -1750,7 +1750,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     selection_.add(*hitId);
                 }
                 emit consoleMessageRequested(
-                    tl("Zaznaczono obiektów: %1").arg(selection_.size())
+                    tl("Objects selected: %1").arg(selection_.size())
                 );
                 update();
                 event->accept();

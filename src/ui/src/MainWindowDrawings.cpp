@@ -83,7 +83,7 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
     auto* menuButton = new QToolButton{bar};
     menuButton->setText(QStringLiteral("☰"));
     menuButton->setFixedSize(26, 22);
-    menuButton->setToolTip(tl("Lista otwartych rysunków"));
+    menuButton->setToolTip(tl("List of open drawings"));
     connect(menuButton, &QToolButton::clicked, this, [this, menuButton] {
         QMenu menu{this};
         menu.setStyleSheet(darkPopupMenuStyleSheet());
@@ -100,7 +100,7 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
     drawingTabs_->setElideMode(Qt::ElideNone);
     drawingTabs_->setFocusPolicy(Qt::NoFocus); // the keyboard is for the drawing
     drawingTabs_->setContextMenuPolicy(Qt::CustomContextMenu);
-    drawingTabs_->addTab(tl("Początek"));
+    drawingTabs_->addTab(tl("Start"));
     connect(drawingTabs_, &QTabBar::currentChanged, this, [this](int tab) {
         if (tab == 0) {
             switchToStartTab();
@@ -122,7 +122,7 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
     plus->setText(QStringLiteral("+"));
     plus->setCursor(Qt::PointingHandCursor);
     plus->setToolTip(formatRichToolTip(
-        tl("Nowy rysunek"), tl("Zaczyna pusty rysunek w nowej zakładce (Ctrl+N)."), {}
+        tl("New Drawing"), tl("Starts an empty drawing in a new tab (Ctrl+N)."), {}
     ));
     plus->setFixedSize(24, 22);
     connect(plus, &QToolButton::clicked, this, [this] { recordCommand(QStringLiteral("NOWY")); });
@@ -158,7 +158,7 @@ void MainWindow::refreshDrawingTabs() {
             "QToolButton { background: transparent; color: #868a91; border: none; border-radius: 3px; font-size: 13px; padding: 0; }"
             "QToolButton:hover { background-color: #4e5157; color: #ffffff; }"
         ));
-        close->setToolTip(tl("Zamknij (Ctrl+F4)"));
+        close->setToolTip(tl("Close (Ctrl+F4)"));
         connect(close, &QToolButton::clicked, this, [this, close] {
             for (int i = 1; i < drawingTabs_->count(); ++i) {
                 if (drawingTabs_->tabButton(i, QTabBar::RightSide) == close) {
@@ -176,12 +176,12 @@ void MainWindow::refreshDrawingTabs() {
         }
         const auto& path = drawingPath(i);
         drawingTabs_->setTabToolTip(
-            i + 1, path ? QDir::toNativeSeparators(toQString(*path)) : tl("Rysunek niezapisany")
+            i + 1, path ? QDir::toNativeSeparators(toQString(*path)) : tl("The drawing is not saved")
         );
     }
     if (settingsOpen_) {
-        drawingTabs_->setTabText(count + 1, tl("Ustawienia"));
-        drawingTabs_->setTabToolTip(count + 1, tl("Ustawienia programu"));
+        drawingTabs_->setTabText(count + 1, tl("Settings"));
+        drawingTabs_->setTabToolTip(count + 1, tl("Program settings"));
     }
     const bool onStart = centralStack_ == nullptr || centralStack_->currentWidget() == startPageWidget_;
     drawingTabs_->setCurrentIndex(onStart ? 0 : isSettingsShown() ? count + 1 : activeDocTabIndex_ + 1);
@@ -197,12 +197,12 @@ void MainWindow::fillDrawingList(QMenu* menu) {
         group->addAction(action);
         connect(action, &QAction::triggered, this, [this, tab] { drawingTabs_->setCurrentIndex(tab); });
     };
-    add(tl("Początek"), 0);
+    add(tl("Start"), 0);
     for (int i = 0; i < static_cast<int>(drawings_.size()); ++i) {
         add(withoutMnemonics(drawingName(i)) + (isDrawingModified(i) ? QStringLiteral("*") : QString{}), i + 1);
     }
     if (settingsOpen_) {
-        add(tl("Ustawienia"), static_cast<int>(drawings_.size()) + 1);
+        add(tl("Settings"), static_cast<int>(drawings_.size()) + 1);
     }
 }
 
@@ -215,27 +215,27 @@ void MainWindow::showDrawingTabMenu(int docIndex, const QPoint& globalPos) {
         return action;
     };
     const auto path = drawingPath(docIndex);
-    add(tl("Nowy"), [this] { newDrawing(); });
-    add(tl("Otwórz..."), [this] { openDrawing(); });
+    add(tl("New"), [this] { newDrawing(); });
+    add(tl("Open..."), [this] { openDrawing(); });
     menu.addSeparator();
-    add(tl("Zapisz"), [this, docIndex] {
+    add(tl("Save"), [this, docIndex] {
         switchToDrawingTab(docIndex);
         (void)saveDrawing();
     });
-    add(tl("Zapisz jako..."), [this, docIndex] {
+    add(tl("Save As..."), [this, docIndex] {
         switchToDrawingTab(docIndex);
         (void)saveDrawingAs();
     });
     menu.addSeparator();
-    add(tl("Zamknij"), [this, docIndex] { closeDrawing(docIndex); });
-    add(tl("Zamknij pozostałe"), [this, docIndex] { closeDrawingsExcept(docIndex); })
+    add(tl("Close"), [this, docIndex] { closeDrawing(docIndex); });
+    add(tl("Close Others"), [this, docIndex] { closeDrawingsExcept(docIndex); })
         ->setEnabled(drawings_.size() > 1);
-    add(tl("Zamknij wszystkie"), [this] { closeDrawingsExcept(-1); });
+    add(tl("Close All"), [this] { closeDrawingsExcept(-1); });
     menu.addSeparator();
-    add(tl("Kopiuj ścieżkę"), [path] {
+    add(tl("Copy Path"), [path] {
         QApplication::clipboard()->setText(QDir::toNativeSeparators(toQString(*path)));
     })->setEnabled(path.has_value());
-    add(tl("Otwórz folder"), [path] {
+    add(tl("Open Folder"), [path] {
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo{toQString(*path)}.absolutePath()));
     })->setEnabled(path.has_value());
     menu.exec(globalPos);
@@ -404,7 +404,7 @@ bool MainWindow::closeDrawing(int docIndex) {
     } else if (onSettings) {
         switchToSettingsTab();
     }
-    appendHistory(tl("Zamknięto rysunek: %1").arg(name));
+    appendHistory(tl("Drawing closed: %1").arg(name));
     return true;
 }
 

@@ -25,7 +25,7 @@ BlockManagerDialog::BlockManagerDialog(
     const core::model::Document& document, Preview preview, Execute execute, QWidget* parent
 )
     : QDialog{parent}, document_{document}, preview_{std::move(preview)}, execute_{std::move(execute)} {
-    setWindowTitle(tl("Bloki"));
+    setWindowTitle(tl("Blocks"));
     auto* layout = new QVBoxLayout{this};
     auto* row = new QHBoxLayout;
     layout->addLayout(row, 1);
@@ -50,19 +50,19 @@ BlockManagerDialog::BlockManagerDialog(
         column->addWidget(button);
         return button;
     };
-    edit_ = add(tl("Edytuj zawartość"), "editBlock", [this] { leaveFor(Next::Edit); });
-    insert_ = add(tl("Wstaw..."), "insertBlock", [this] { leaveFor(Next::Insert); });
-    rename_ = add(tl("Zmień nazwę..."), "renameBlock", [this] { askForName(); });
-    remove_ = add(tl("Usuń"), "removeBlock", [this] { removeChosen(); });
+    edit_ = add(tl("Edit Content"), "editBlock", [this] { leaveFor(Next::Edit); });
+    insert_ = add(tl("Insert..."), "insertBlock", [this] { leaveFor(Next::Insert); });
+    rename_ = add(tl("Rename..."), "renameBlock", [this] { askForName(); });
+    remove_ = add(tl("Delete"), "removeBlock", [this] { removeChosen(); });
     column->addStretch(1);
-    removeUnused_ = add(tl("Usuń nieużywane"), "removeUnusedBlocks", [this] { removeUnused(); });
+    removeUnused_ = add(tl("Delete Unused"), "removeUnusedBlocks", [this] { removeUnused(); });
 
     details_ = new QLabel{this};
     details_->setObjectName(QStringLiteral("blockDetails"));
     layout->addWidget(details_);
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Close, this};
-    buttons->button(QDialogButtonBox::Close)->setText(tl("Zamknij"));
+    buttons->button(QDialogButtonBox::Close)->setText(tl("Close"));
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
 
@@ -105,13 +105,13 @@ void BlockManagerDialog::refresh() {
     rename_->setEnabled(block != nullptr);
     const bool used = use.inserts + use.inBlocks > 0;
     remove_->setEnabled(block && !used);
-    remove_->setToolTip(used ? tl("Najpierw wymaż wszystkie wstawienia tego bloku.") : QString{});
+    remove_->setToolTip(used ? tl("First erase all insertions of this block.") : QString{});
     removeUnused_->setEnabled(!core::commands::unusedBlocks(document_).empty());
     if (!block) {
-        details_->setText(tl("Rysunek nie ma bloków. Utwórz blok poleceniem BLOK."));
+        details_->setText(tl("The drawing has no blocks. Create one with BLOCK."));
         return;
     }
-    details_->setText(tl("Obiektów: %1   ·   Wstawień w rysunku: %2   ·   W innych blokach: %3")
+    details_->setText(tl("Objects: %1   ·   Insertions in the drawing: %2   ·   In other blocks: %3")
                           .arg(block->entities.size())
                           .arg(use.inserts)
                           .arg(use.inBlocks));
@@ -121,13 +121,13 @@ QString BlockManagerDialog::renameChosen(const QString& newName) {
     const auto old = chosenBlock();
     const auto name = newName.trimmed().toStdString();
     if (!core::model::isValidBlockName(name)) {
-        return tl("Nazwa nie może być pusta ani zawierać znaków < > / \\ \" : ; ? * | , = `");
+        return tl("The name cannot be empty or contain the characters < > / \\ \" : ; ? * | , = `");
     }
     if (name == old) {
         return {};
     }
     if (const auto other = document_.findBlock(name); other && other != document_.findBlock(old)) {
-        return tl("Blok „%1” już istnieje.").arg(newName.trimmed());
+        return tl("Block “%1” already exists.").arg(newName.trimmed());
     }
     execute_(std::make_unique<core::commands::RenameBlockCommand>(old, name));
     fill(name);
@@ -153,7 +153,7 @@ void BlockManagerDialog::askForName() {
     for (;;) {
         bool accepted = false;
         name = QInputDialog::getText(
-            this, tl("Zmień nazwę bloku"), tl("Nowa nazwa:"), QLineEdit::Normal, name, &accepted
+            this, tl("Rename Block"), tl("New name:"), QLineEdit::Normal, name, &accepted
         );
         if (!accepted) {
             return;

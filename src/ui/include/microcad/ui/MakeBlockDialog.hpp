@@ -25,7 +25,7 @@ struct BlockForm {
     bool openEditor{false};
 };
 
-/// "Definicja bloku".
+/// "Block Definition".
 class MakeBlockDialog final : public QDialog {
     Q_OBJECT
 

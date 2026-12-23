@@ -496,7 +496,7 @@ std::expected<std::vector<Stretch>, EditError> stretchesAfterTrim(
             }
         }
         if (!lower && !upper) {
-            return fail("Ten fragment nie leży między krawędziami tnącymi.");
+            return fail("This part is not between cutting edges.");
         }
         std::vector<Stretch> left;
         if (lower) {
@@ -509,7 +509,7 @@ std::expected<std::vector<Stretch>, EditError> stretchesAfterTrim(
     }
 
     if (cuts.size() < 2) {
-        return fail("Obiekt zamknięty trzeba przeciąć w co najmniej dwóch miejscach.");
+        return fail("A closed object must be cut in at least two places.");
     }
     // The cuts just before and after the pick, around the seam if needed.
     double lower = cuts.back();
@@ -534,12 +534,12 @@ std::expected<std::vector<Stretch>, EditError> stretchesAfterBreak(
     const bool samePoint = std::abs(first - second) <= kParamEps;
     if (closed) {
         if (samePoint) {
-            return fail("Obiektu zamkniętego nie można przerwać w jednym punkcie.");
+            return fail("A closed object cannot be broken at one point.");
         }
         return std::vector{Stretch{second, first}};
     }
     if (samePoint && (first <= start + kParamEps || first >= size - kParamEps)) {
-        return fail("Punkt przerwania leży na końcu obiektu.");
+        return fail("The break point is at the end of the object.");
     }
     return std::vector{Stretch{start, std::min(first, second)}, Stretch{std::max(first, second), size}};
 }
@@ -709,7 +709,7 @@ std::expected<std::vector<EntityGeometry>, EditError> trimGeometry(
     const Shape shape = shapeOf(target);
     const Path& path = shape.path;
     if (path.segments.empty()) {
-        return fail("Tego obiektu nie można uciąć.");
+        return fail("This object cannot be trimmed.");
     }
     return stretchesAfterTrim(path.size(), path.closed, cutParams(path, cutters), path.closestParam(pick))
         .transform([&](const auto& left) { return piecesOf(shape, left); });
@@ -768,13 +768,13 @@ std::expected<EntityGeometry, EditError> extendSpline(
         }
     }
     if (!best) {
-        return fail("W tym kierunku nie ma krawędzi, do której można wydłużyć.");
+        return fail("There is no edge to extend to in this direction.");
     }
     const Vec2 target = last.pointAt(*best);
     auto longer = atStart ? geo::Spline::chained(std::array{geo::Spline::fromLine(target, end), spline})
                           : geo::Spline::chained(std::array{spline, geo::Spline::fromLine(end, target)});
     if (!longer) {
-        return fail("Nie udało się wydłużyć obiektu.");
+        return fail("The object could not be extended.");
     }
     return std::move(*longer);
 }
@@ -784,7 +784,7 @@ std::expected<EntityGeometry, EditError> extendRay(
     const geo::ConstructionLine& line, std::span<const EntityGeometry> boundaries
 ) {
     if (!line.ray) {
-        return fail("Prosta nie ma końca, który można wydłużyć.");
+        return fail("A construction line has no end to extend.");
     }
     const geo::ConstructionLine behind{line.base, -line.direction, true};
     for (const double s : cutParams(behind, boundaries)) {
@@ -792,7 +792,7 @@ std::expected<EntityGeometry, EditError> extendRay(
             return geo::ConstructionLine{behind.pointAt(s), line.direction, true};
         }
     }
-    return fail("W tym kierunku nie ma krawędzi, do której można wydłużyć.");
+    return fail("There is no edge to extend to in this direction.");
 }
 
 std::expected<EntityGeometry, EditError> extendEllipse(
@@ -812,7 +812,7 @@ std::expected<EntityGeometry, EditError> extendEllipse(
         }
     }
     if (!best) {
-        return fail("W tym kierunku nie ma krawędzi, do której można wydłużyć.");
+        return fail("There is no edge to extend to in this direction.");
     }
     auto longer = ellipse;
     auto& end = atStart ? longer.startParam : longer.endParam;
@@ -837,14 +837,14 @@ std::expected<EntityGeometry, EditError> extendGeometry(
         return extendEllipse(*ellipse, boundaries, fractionAt(*ellipse, pick) < 0.5);
     }
     if (std::holds_alternative<geo::Spline>(target) || std::holds_alternative<geo::Ellipse>(target)) {
-        return fail("Obiektu zamkniętego nie można wydłużyć.");
+        return fail("A closed object cannot be extended.");
     }
     const Shape shape = shapeOf(target);
     if (shape.path.segments.empty()) {
-        return fail("Tego obiektu nie można wydłużyć.");
+        return fail("This object cannot be extended.");
     }
     if (shape.path.closed) {
-        return fail("Obiektu zamkniętego nie można wydłużyć.");
+        return fail("A closed object cannot be extended.");
     }
     // Work on the end nearer the pick: the start is extended on the reversed path.
     const bool atStart = shape.path.closestParam(pick) < shape.path.size() / 2.0;
@@ -865,7 +865,7 @@ std::expected<EntityGeometry, EditError> extendGeometry(
         }
     }
     if (!best) {
-        return fail("W tym kierunku nie ma krawędzi, do której można wydłużyć.");
+        return fail("There is no edge to extend to in this direction.");
     }
     last = last.sub(0.0, *best);
     if (atStart) {
@@ -873,7 +873,7 @@ std::expected<EntityGeometry, EditError> extendGeometry(
     }
     auto geometry = geometryOf(shape, path);
     if (!geometry) {
-        return fail("Nie udało się wydłużyć obiektu.");
+        return fail("The object could not be extended.");
     }
     return std::move(*geometry);
 }
@@ -900,13 +900,13 @@ std::expected<std::vector<EntityGeometry>, EditError> breakGeometry(
         const Shape shape = shapeOf(target);
         const Path& path = shape.path;
         if (path.segments.empty()) {
-            return fail("Tego obiektu nie można przerwać.");
+            return fail("This object cannot be broken.");
         }
         pieces = stretchesAfterBreak(path.size(), path.closed, path.closestParam(first), path.closestParam(second))
                      .transform([&](const auto& left) { return piecesOf(shape, left); });
     }
     if (pieces && pieces->empty()) {
-        return fail("Przerwanie usunęłoby cały obiekt.");
+        return fail("The break would remove the whole object.");
     }
     return pieces;
 }
@@ -930,11 +930,11 @@ std::expected<Corner, EditError> cornerOf(
     const Vec2& secondPick
 ) {
     if (first.length() <= kLengthEps || second.length() <= kLengthEps) {
-        return fail("Linia ma zerową długość.");
+        return fail("The line has no length.");
     }
     const auto point = geo::intersectInfiniteLines(first.start, first.end, second.start, second.end);
     if (!point) {
-        return fail("Linie są równoległe.");
+        return fail("The lines are parallel.");
     }
     const auto keptDirection = [&](const geo::LineSegment& line, const Vec2& pick) {
         Vec2 dir = line.direction();
@@ -969,7 +969,7 @@ std::expected<CornerEdit, EditError> filletLines(
     double radius
 ) {
     if (radius < 0.0) {
-        return fail("Promień nie może być ujemny.");
+        return fail("The radius cannot be negative.");
     }
     const auto corner = cornerOf(first, firstPick, second, secondPick);
     if (!corner) {
@@ -982,11 +982,11 @@ std::expected<CornerEdit, EditError> filletLines(
     const double cosPhi = std::clamp(corner->firstDir.dot(corner->secondDir), -1.0, 1.0);
     const double phi = std::acos(cosPhi);
     if (phi <= 1e-9 || phi >= geo::kPi - 1e-9) {
-        return fail("Linie są współliniowe.");
+        return fail("The lines are collinear.");
     }
     const double tangentDistance = radius / std::tan(phi / 2.0);
     if (tangentDistance > corner->firstReach + kLengthEps || tangentDistance > corner->secondReach + kLengthEps) {
-        return fail("Promień jest za duży dla tych linii.");
+        return fail("The radius is too large for these lines.");
     }
     const Vec2 t1 = p + corner->firstDir * tangentDistance;
     const Vec2 t2 = p + corner->secondDir * tangentDistance;
@@ -1010,14 +1010,14 @@ std::expected<CornerEdit, EditError> chamferLines(
     double secondDistance
 ) {
     if (firstDistance < 0.0 || secondDistance < 0.0) {
-        return fail("Odległość fazy nie może być ujemna.");
+        return fail("The chamfer distance cannot be negative.");
     }
     const auto corner = cornerOf(first, firstPick, second, secondPick);
     if (!corner) {
         return std::unexpected{corner.error()};
     }
     if (firstDistance > corner->firstReach + kLengthEps || secondDistance > corner->secondReach + kLengthEps) {
-        return fail("Faza jest dłuższa niż linia.");
+        return fail("The chamfer is longer than the line.");
     }
     const Vec2 p = corner->point;
     const Vec2 c1 = p + corner->firstDir * firstDistance;
@@ -1507,7 +1507,7 @@ std::expected<CurveCornerEdit, EditError> filletTracks(
     const auto a = trackOf(first, 2.0 * scale);
     const auto b = trackOf(second, 2.0 * scale);
     if (!a || !b) {
-        return fail("ZAOKRĄGL działa na linie, łuki, okręgi, elipsy i splajny.");
+        return fail("FILLET works on lines, arcs, circles, ellipses and splines.");
     }
     struct Candidate {
         Vec2 center;
@@ -1533,12 +1533,12 @@ std::expected<CurveCornerEdit, EditError> filletTracks(
         }
     }
     if (!best) {
-        return fail(sharp ? "Te obiekty nigdzie się nie spotykają." : "Promień jest za duży dla tych obiektów.");
+        return fail(sharp ? "These objects do not meet anywhere." : "The radius is too large for these objects.");
     }
     auto kept1 = keepCurveSide(first, best->t1, firstPick);
     auto kept2 = keepCurveSide(second, best->t2, secondPick);
     if (!kept1 || !kept2) {
-        return fail("Z obiektu nic by nie zostało.");
+        return fail("Nothing would be left of the object.");
     }
     CurveCornerEdit edit{std::move(*kept1), std::move(*kept2), std::nullopt};
     if (!sharp) {
@@ -1575,7 +1575,7 @@ std::expected<CurveCornerEdit, EditError> cornerWithEndless(
     if (a && b) {
         const auto p = geo::intersectInfiniteLines(a->base, a->pointAt(1.0), b->base, b->pointAt(1.0));
         if (!p) {
-            return fail("Linie są równoległe.");
+            return fail("The lines are parallel.");
         }
         // In a sharp corner an arc lies far from it.
         reach += p->distanceTo(firstPick) + p->distanceTo(secondPick)
@@ -1641,7 +1641,7 @@ std::expected<CurveCornerEdit, EditError> filletCurves(
     double radius
 ) {
     if (radius < 0.0) {
-        return fail("Promień nie może być ujemny.");
+        return fail("The radius cannot be negative.");
     }
     if (isEndless(first) || isEndless(second)) {
         return cornerWithEndless(first, firstPick, second, secondPick, radius, [&](const auto& a, const auto& b) {
@@ -1690,7 +1690,7 @@ std::expected<CurveCornerEdit, EditError> filletCurves(
         }
     }
     if (!best) {
-        return fail(geo::isZero(radius) ? "Te obiekty nigdzie się nie spotykają." : "Promień jest za duży dla tych obiektów.");
+        return fail(geo::isZero(radius) ? "These objects do not meet anywhere." : "The radius is too large for these objects.");
     }
     CurveCornerEdit edit{keepSide(first, best->t1, firstPick), keepSide(second, best->t2, secondPick), std::nullopt};
     if (!geo::isZero(radius)) {
@@ -1758,20 +1758,20 @@ std::expected<CurveCornerEdit, EditError> chamferCurves(
         return CurveCornerEdit{lines->first, lines->second, lines->bridge};
     }
     if (firstDistance < 0.0 || secondDistance < 0.0) {
-        return fail("Odległość fazy nie może być ujemna.");
+        return fail("The chamfer distance cannot be negative.");
     }
     if ((l1 == nullptr && !std::holds_alternative<geo::Arc>(first))
         || (l2 == nullptr && !std::holds_alternative<geo::Arc>(second))) {
-        return fail("FAZUJ działa na linie i łuki.");
+        return fail("CHAMFER works on lines and arcs.");
     }
     const auto c1 = carrierOf(first);
     const auto c2 = carrierOf(second);
     if (!c1 || !c2) {
-        return fail("Linia ma zerową długość.");
+        return fail("The line has no length.");
     }
     const auto corners = meet(*c1, *c2);
     if (corners.empty()) {
-        return fail("Te obiekty nigdzie się nie spotykają.");
+        return fail("These objects do not meet anywhere.");
     }
     const Vec2 corner = std::ranges::min(corners, {}, [&](const Vec2& p) {
         return p.distanceTo(firstPick) + p.distanceTo(secondPick);
@@ -1779,7 +1779,7 @@ std::expected<CurveCornerEdit, EditError> chamferCurves(
     const auto cut1 = shortened(keepSide(first, corner, firstPick), corner, firstDistance);
     const auto cut2 = shortened(keepSide(second, corner, secondPick), corner, secondDistance);
     if (!cut1 || !cut2) {
-        return fail("Faza jest dłuższa niż obiekt.");
+        return fail("The chamfer is longer than the object.");
     }
     CurveCornerEdit edit{cut1->rest, cut2->rest, std::nullopt};
     if (cut1->end.distanceTo(cut2->end) > kLengthEps) {
@@ -1874,7 +1874,7 @@ PolylineCornerResult cutCorners(const geo::Polyline& poly, CornerFn corner) {
 
 std::expected<PolylineCornerResult, EditError> filletPolyline(const geo::Polyline& polyline, double radius) {
     if (radius < 0.0) {
-        return fail("Promień nie może być ujemny.");
+        return fail("The radius cannot be negative.");
     }
     if (geo::isZero(radius)) {
         return PolylineCornerResult{polyline, 0, 0};
@@ -1898,7 +1898,7 @@ std::expected<PolylineCornerResult, EditError> chamferPolyline(
     double secondDistance
 ) {
     if (firstDistance < 0.0 || secondDistance < 0.0) {
-        return fail("Odległość fazy nie może być ujemna.");
+        return fail("The chamfer distance cannot be negative.");
     }
     const std::size_t n = polyline.vertices.size();
     PolylineCornerResult result{polyline, 0, 0};

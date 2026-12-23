@@ -27,7 +27,7 @@ void MainWindow::registerReferenceCommands() {
 
 void MainWindow::openReferences() {
     if (blockEdit_) {
-        appendHistory(tl("ODNOŚNIKI Najpierw zamknij edytor bloku."));
+        appendHistory(tl("EXTERNALREFERENCES Close the block editor first."));
         return;
     }
     canvasWidget_->cancelActiveTool();
@@ -58,19 +58,19 @@ void MainWindow::openReferences() {
 
 void MainWindow::askForReference() {
     if (blockEdit_) {
-        appendHistory(tl("DOŁĄCZODNOŚNIK Najpierw zamknij edytor bloku."));
+        appendHistory(tl("XATTACH Close the block editor first."));
         return;
     }
     canvasWidget_->cancelActiveTool();
     const QString file = QFileDialog::getOpenFileName(
-        this, tl("Dołącz odnośnik"), startFolder(), tl("Rysunki (*.mcad *.dxf)")
+        this, tl("Attach Reference"), startFolder(), tl("Drawings (*.mcad *.dxf)")
     );
     if (file.isEmpty()) {
         return;
     }
     const auto source = loadUnderlay(toPath(file), filePath_.value_or(std::filesystem::path{}));
     if (!source) {
-        QMessageBox::warning(this, tl("Dołącz odnośnik"), source.error());
+        QMessageBox::warning(this, tl("Attach Reference"), source.error());
         return;
     }
     AttachReferenceDialog dialog{file, source->document, document_.units(), this};
@@ -80,7 +80,7 @@ void MainWindow::askForReference() {
     if (dialog.pickPosition()) {
         auto& settings = canvasWidget_->toolSettings();
         settings.pickedPoint.reset();
-        settings.pickPrompt = "DOŁĄCZODNOŚNIK Określ punkt wstawienia:";
+        settings.pickPrompt = "XATTACH Specify the insertion point:";
         referenceDraft_ = ReferenceDraft{file, dialog.place()};
         canvasWidget_->startDrawTool(tools::ToolKind::PickPoint);
     } else {
@@ -95,7 +95,7 @@ void MainWindow::referencePickEnded(tools::ToolKind kind) {
     auto draft = *std::exchange(referenceDraft_, std::nullopt);
     const auto point = canvasWidget_->toolSettings().pickedPoint;
     if (!point) {
-        appendHistory(tl("DOŁĄCZODNOŚNIK Przerwano, nic nie dołączono."));
+        appendHistory(tl("XATTACH Canceled, nothing was attached."));
         return;
     }
     draft.place.position = *point;
@@ -107,7 +107,7 @@ bool MainWindow::attachReference(const QString& file, const core::commands::Refe
     const QString path = QDir::cleanPath(QFileInfo{file}.absoluteFilePath());
     auto loaded = loadUnderlay(toPath(path), filePath_.value_or(std::filesystem::path{}));
     if (!loaded) {
-        appendHistory(tl("DOŁĄCZODNOŚNIK %1").arg(loaded.error()));
+        appendHistory(tl("XATTACH %1").arg(loaded.error()));
         return false;
     }
     const bool wasEmpty = document_.entityCount() == 0;
@@ -126,21 +126,21 @@ bool MainWindow::attachReference(const QString& file, const core::commands::Refe
         document_
     );
     if (!document_.findBlock(name)) {
-        appendHistory(tl("DOŁĄCZODNOŚNIK Ten rysunek ma za dużo obiektów."));
+        appendHistory(tl("XATTACH This drawing has too many objects."));
         return false;
     }
     if (wasEmpty) {
         canvasWidget_->zoomExtents(); // maps lie far from 0,0
     }
-    appendHistory(tl("DOŁĄCZODNOŚNIK Dołączono „%1” (obiektów: %2). Lista podkładów: ODNOŚNIKI (ODN).%3")
+    appendHistory(tl("XATTACH “%1” attached (objects: %2). List of underlays: EXTERNALREFERENCES (XR).%3")
                       .arg(QString::fromStdString(name))
                       .arg(objects)
-                      .arg(place.locked ? tl(" Aby go przesunąć, odblokuj warstwę „Podkład”.") : QString{}));
+                      .arg(place.locked ? tl(" To move it, unlock the layer “Podkład”.") : QString{}));
     if (!skipped.isEmpty()) {
         appendHistory(skipped);
     }
     for (const auto& missing : loaded->missingReferences) {
-        appendHistory(tl("Podkład w podkładzie: %1").arg(missing));
+        appendHistory(tl("Underlay inside an underlay: %1").arg(missing));
     }
     return true;
 }
@@ -150,11 +150,11 @@ void MainWindow::showMissingReferences(const QStringList& missing) {
         return;
     }
     for (const auto& one : missing) {
-        appendHistory(tl("Nie wczytano podkładu %1").arg(one));
+        appendHistory(tl("Underlay not loaded: %1").arg(one));
     }
     QMessageBox box{
-        QMessageBox::Warning, tl("Odnośniki"),
-        tl("Nie wczytano podkładów:\n\n%1\n\nNowe położenie pliku wskażesz w oknie Odnośniki w menu Wstaw.")
+        QMessageBox::Warning, tl("External References"),
+        tl("Underlays not loaded:\n\n%1\n\nPoint to the new location of a file in the External References window in the Insert menu.")
             .arg(missing.join(u'\n')),
         QMessageBox::Ok, this
     };

@@ -51,7 +51,7 @@ public:
         , dock_{dock} {
         setFixedHeight(4);
         setCursor(Qt::SizeVerCursor);
-        setToolTip(tl("Przeciągnij w górę lub w dół, aby zmienić wysokość konsoli"));
+        setToolTip(tl("Drag up or down to change the height of the console"));
         setStyleSheet(QStringLiteral(
             "QWidget { background-color: #43454a; }"
             "QWidget:hover { background-color: #3574f0; }"
@@ -104,7 +104,7 @@ private:
 } // namespace
 
 CommandLineDock::CommandLineDock(QWidget* parent)
-    : QDockWidget{tl("Linia poleceń"), parent} {
+    : QDockWidget{tl("Command Line"), parent} {
     setObjectName(QStringLiteral("CommandLineDock"));
     setAllowedAreas(Qt::AllDockWidgetAreas);
     setFeatures(
@@ -119,9 +119,8 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     leftStrip->setFixedWidth(22);
     leftStrip->setCursor(Qt::SizeAllCursor);
     leftStrip->setToolTip(tl(
-        "<b>Okno linii poleceń</b><br/>"
-        "Przeciągnij za ten pasek, aby przesunąć lub odpiąć konsolę.<br/>"
-        "Przeciągnij górną krawędź konsoli lub prawy dolny róg, aby zmienić jej rozmiar."
+        "<b>Command line window</b><br/>Drag this bar to move or undock the console.<br/>Drag the top edge "
+        "of the console or its lower right corner to resize it."
     ));
     leftStrip->setStyleSheet(QStringLiteral(
         "background-color: #2b2d30; border-right: 1px solid #1e1f22;"
@@ -139,7 +138,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     auto* closeBtn = new QToolButton{leftStrip};
     closeBtn->setText(QStringLiteral("×"));
     closeBtn->setCursor(Qt::ArrowCursor);
-    closeBtn->setToolTip(tl("Zamknij okno linii poleceń"));
+    closeBtn->setToolTip(tl("Close the command line window"));
     closeBtn->setFixedSize(16, 16);
     closeBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-weight: bold; border: none;"));
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::close);
@@ -147,7 +146,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     auto* floatBtn = new QToolButton{leftStrip};
     floatBtn->setText(QStringLiteral("❐"));
     floatBtn->setCursor(Qt::ArrowCursor);
-    floatBtn->setToolTip(tl("Odepnij / zadokuj konsolę (okno pływające)"));
+    floatBtn->setToolTip(tl("Undock / dock the console (floating window)"));
     floatBtn->setFixedSize(16, 16);
     floatBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 10px; border: none;"));
     connect(floatBtn, &QToolButton::clicked, this, [this]() {
@@ -157,7 +156,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     auto* wrenchBtn = new QToolButton{leftStrip};
     wrenchBtn->setText(QStringLiteral("🔧"));
     wrenchBtn->setCursor(Qt::ArrowCursor);
-    wrenchBtn->setToolTip(tl("Opcje linii poleceń"));
+    wrenchBtn->setToolTip(tl("Command line options"));
     wrenchBtn->setFixedSize(16, 16);
     wrenchBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 9px; border: none;"));
 
@@ -231,7 +230,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     inputEdit_->setFocusPolicy(Qt::ClickFocus); // the keyboard belongs to the drawing
     inputEdit_->setMinimumWidth(80);
     inputEdit_->setAcceptDrops(false); // files go to the window
-    inputEdit_->setPlaceholderText(tl("Wpisz polecenie"));
+    inputEdit_->setPlaceholderText(tl("Type a command"));
     inputEdit_->setFrame(false);
     inputEdit_->setStyleSheet(QStringLiteral(
         "QLineEdit {"
@@ -244,7 +243,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     inputEdit_->installEventFilter(this);
 
     auto* sizeGrip = new QSizeGrip{inputRow};
-    sizeGrip->setToolTip(tl("Zmień rozmiar okna linii poleceń"));
+    sizeGrip->setToolTip(tl("Resize the command line window"));
 
     inputLayout->addWidget(promptIcon);
     inputLayout->addWidget(promptLabel_);
@@ -259,9 +258,9 @@ CommandLineDock::CommandLineDock(QWidget* parent)
 }
 
 void CommandLineDock::showMessage(const QString& message) {
-    if (message.startsWith(tl("Polecenie:"))) {
+    if (message.startsWith(tl("Command:"))) {
         clearPrompt();
-        if (message.trimmed() != tl("Polecenie:")) {
+        if (message.trimmed() != tl("Command:")) {
             appendHistory(message);
         }
         return;
@@ -324,7 +323,7 @@ void CommandLineDock::showPrompt() {
     }
     promptLabel_->setText(html);
     promptLabel_->setVisible(!html.isEmpty());
-    inputEdit_->setPlaceholderText(html.isEmpty() ? tl("Wpisz polecenie") : QString{});
+    inputEdit_->setPlaceholderText(html.isEmpty() ? tl("Type a command") : QString{});
 }
 
 void CommandLineDock::appendHistory(const QString& line) {
@@ -337,7 +336,7 @@ void CommandLineDock::appendHistory(const QString& line) {
 void CommandLineDock::triggerCommand(const QString& commandName) {
     clearPrompt();
     const auto* info = tools::findCommand(tools::standardCommands(), commandName.toStdString());
-    appendHistory(tl("Polecenie: %1").arg(info != nullptr ? shownCommand(*info) : commandName));
+    appendHistory(tl("Command: %1").arg(info != nullptr ? shownCommand(*info) : commandName));
 }
 
 QString CommandLineDock::history() const {

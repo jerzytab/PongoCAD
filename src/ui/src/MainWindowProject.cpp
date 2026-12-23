@@ -26,10 +26,10 @@ ProjectDialog::Facts factsAbout(const core::model::Document& drawing, const std:
     const QLocale locale = programLocale();
     if (path) {
         const QFileInfo file{toQString(*path)};
-        facts << std::pair{tl("Plik:"), QDir::toNativeSeparators(file.absoluteFilePath())};
+        facts << std::pair{tl("File:"), QDir::toNativeSeparators(file.absoluteFilePath())};
         if (file.exists()) {
             facts << std::pair{
-                tl("Zapisany:"),
+                tl("Saved:"),
                 QStringLiteral("%1, %2").arg(
                     locale.toString(file.lastModified(), QStringLiteral("d MMMM yyyy, HH:mm")),
                     locale.formattedDataSize(file.size())
@@ -37,15 +37,15 @@ ProjectDialog::Facts factsAbout(const core::model::Document& drawing, const std:
             };
         }
     } else {
-        facts << std::pair{tl("Plik:"), tl("jeszcze niezapisany")};
+        facts << std::pair{tl("File:"), tl("not saved yet")};
     }
     const auto references = std::ranges::count_if(drawing.blocks(), [](const auto& block) { return isReference(*block); });
     const auto number = [&](auto count) { return locale.toString(static_cast<qlonglong>(count)); };
-    facts << std::pair{tl("Obiekty:"), number(drawing.entities().size())}
-          << std::pair{tl("Warstwy:"), number(drawing.layers().size())}
-          << std::pair{tl("Bloki:"), number(std::ssize(drawing.blocks()) - references)}
-          << std::pair{tl("Odnośniki:"), number(references)}
-          << std::pair{tl("Arkusze:"), number(drawing.layouts().size())};
+    facts << std::pair{tl("Objects:"), number(drawing.entities().size())}
+          << std::pair{tl("Layers:"), number(drawing.layers().size())}
+          << std::pair{tl("Blocks:"), number(std::ssize(drawing.blocks()) - references)}
+          << std::pair{tl("References:"), number(references)}
+          << std::pair{tl("Sheets:"), number(drawing.layouts().size())};
     return facts;
 }
 
@@ -53,7 +53,7 @@ ProjectDialog::Facts factsAbout(const core::model::Document& drawing, const std:
 
 void MainWindow::openProjectDialog() {
     if (blockEdit_) {
-        appendHistory(tl("WŁAŚCIWOŚCIRYS Najpierw zamknij edycję bloku: właściwości ma cały rysunek."));
+        appendHistory(tl("DWGPROPS Close the block editor first: properties belong to the whole drawing."));
         return;
     }
     canvasWidget_->finishTextEditing();

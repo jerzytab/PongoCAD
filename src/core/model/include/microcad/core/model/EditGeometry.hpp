@@ -137,7 +137,7 @@ struct CurveCornerEdit {
     double secondDistance
 );
 
-/// FILLET / CHAMFER option "Polilinia": every corner that has room for it;
+/// FILLET / CHAMFER option "Polyline": every corner that has room for it;
 /// FILLET only between straight segments, CHAMFER also at arcs. `corners` = how
 /// many were changed.
 struct PolylineCornerResult {

@@ -67,7 +67,7 @@ geo::Polyline polylineThrough(std::span<const geo::Vec2> points, bool closed) {
 class SingleShotTool : public Tool {
 protected:
     void done(ToolHost& host) {
-        host.prompt("Polecenie:");
+        host.prompt("Command:");
         markFinished();
     }
 };
@@ -137,9 +137,9 @@ public:
 private:
     void ask(ToolHost& host) const {
         host.prompt(
-            points_.empty()       ? "LINIA Określ pierwszy punkt:"
-            : points_.size() < 3 ? "LINIA Określ następny punkt lub [Cofaj (C)]:"
-                                  : "LINIA Określ następny punkt lub [Zamknij (Z)/Cofaj (C)]:"
+            points_.empty()       ? "LINE Specify the first point:"
+            : points_.size() < 3 ? "LINE Specify the next point or [Undo (U)]:"
+                                  : "LINE Specify the next point or [Close (C)/Undo (U)]:"
         );
     }
 
@@ -152,7 +152,7 @@ public:
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         points_.push_back(point);
-        host.prompt("Określ następny punkt lub [Zamknij (Z)/Zakończ (Enter)]:");
+        host.prompt("Specify the next point or [Close (C)/Finish (Enter)]:");
     }
 
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
@@ -213,7 +213,7 @@ protected:
     virtual void place(ToolHost& host, geo::Polyline line) {
         const bool closed = line.closed;
         addEntity(host, std::move(line), "PLINIA");
-        host.prompt(closed ? "Polecenie: <PLINIA zamknięta>" : "Polecenie: <PLINIA zakończona>");
+        host.prompt(closed ? "Command: <PLINE closed>" : "Command: <PLINE finished>");
         markFinished();
     }
 };
@@ -246,12 +246,12 @@ public:
         const auto text = core::commands::signTextOf(*source_->drawing);
         if (points_.empty() && text && (keyword == "O" || keyword == "OPIS")) {
             typing_ = Typing::Text;
-            host.prompt(msg("ZNAK Wpisz opis <{}>:", *text));
+            host.prompt(msg("SIGN Type the label <{}>:", *text));
             return true;
         }
         if (points_.empty() && takesSize() && (keyword == "S" || keyword == "SREDNICA" || keyword == "ŚREDNICA")) {
             typing_ = Typing::Size;
-            host.prompt("ZNAK Wpisz średnicę w milimetrach lub wysokość/szerokość kanału, 0 usuwa <bez zmian>:");
+            host.prompt("SIGN Type the diameter in millimetres or the height/width of the channel, 0 removes it <no change>:");
             return true;
         }
         return PolylineTool::onKeyword(host, keyword);
@@ -265,7 +265,7 @@ public:
             return;
         }
         if (!text.empty() && !core::commands::isValidLineText(text)) {
-            host.prompt("ZNAK Opis może mieć najwyżej 100 znaków. Wpisz opis:");
+            host.prompt("SIGN The label can have at most 100 characters. Type the label:");
             return;
         }
         if (!text.empty()) {
@@ -279,7 +279,7 @@ public:
         if (typing_ != Typing::Nothing) {
             onText(host, {}); // no change
         } else if (outline_ && points_.size() == 2) {
-            host.prompt("ZNAK Obrys potrzebuje co najmniej trzech punktów. Określ następny punkt:");
+            host.prompt("SIGN An outline needs at least three points. Specify the next point:");
         } else if (outline_ && points_.size() > 2) {
             place(host, polylineThrough(points_, true));
         } else {
@@ -321,7 +321,7 @@ private:
             ? core::commands::widePipeAlong(*source_->drawing, line, width_, source_->scale, host.document())
             : core::commands::signAlong(*source_->drawing, line, source_->scale, host.document());
         if (!objects) {
-            host.prompt(msg("ZNAK {}", Message::ofProgram(objects.error())));
+            host.prompt(msg("SIGN {}", Message::ofProgram(objects.error())));
         } else {
             host.execute(std::make_unique<core::commands::PasteCommand>(
                 std::make_shared<const core::model::Document>(std::move(*objects)), geo::Vec2{}, "ZNAK"
@@ -350,13 +350,14 @@ private:
             const auto size = core::commands::parsePipeSize(line);
             const auto text = size ? core::commands::withPipeSize(*core::commands::signTextOf(*source_->drawing), *size) : std::string{};
             if (!core::commands::isValidLineText(text)) {
-                host.prompt("ZNAK Podaj liczbę całkowitą, na przykład 1000, albo dwie, na przykład 800/1200:");
+                host.prompt("SIGN Enter a whole number such as 1000, or two such as 800/1200:");
                 return;
             }
             setText(text);
             width_ = size->width / source_->unitMillimetres;
             if (width_ > 0.0) {
-                host.prompt(isWide() ? "ZNAK Narysują się obie krawędzie przewodu." : "ZNAK Przy tej skali mapy narysuje się oś przewodu.");
+                host.prompt(isWide() ? "SIGN Both edges of the pipe will be drawn." :
+                    "SIGN At this map scale the axis of the pipe will be drawn.");
             }
         }
         typing_ = Typing::Nothing;
@@ -365,8 +366,8 @@ private:
 
     void ask(ToolHost& host, const core::model::BlockDefinition& block) const {
         host.prompt(msg(
-            "ZNAK \"{}\": określ punkt początkowy {}{} <koniec>:", block.name, outline_ ? "obrysu (Enter go zamknie)" : "linii",
-            takesSize() ? " lub [Opis (O)/Średnica (S)]" : core::commands::signTextOf(*source_->drawing) ? " lub [Opis (O)]" : ""
+            "SIGN \"{}\": specify the start point of the {}{} <done>:", block.name, outline_ ? "outline (Enter closes it)" : "line",
+            takesSize() ? " or [Label (L)/Diameter (D)]" : core::commands::signTextOf(*source_->drawing) ? " or [Label (L)]" : ""
         ));
     }
 
@@ -469,18 +470,18 @@ private:
 
     void add(ToolHost& host, geo::Spline spline) {
         addEntity(host, std::move(spline), "SPLAJN");
-        host.prompt("Polecenie:");
+        host.prompt("Command:");
         markFinished();
     }
 
     void ask(ToolHost& host) const {
-        const char* which = byFit_ ? "punkt dopasowania" : "wierzchołek sterujący";
-        const char* method = byFit_ ? "Wierzchołki sterujące (W)" : "Dopasowanie (D)";
+        const char* which = byFit_ ? "fit point" : "control vertex";
+        const char* method = byFit_ ? "Control vertices (V)" : "Fit (F)";
         if (points_.empty()) {
-            host.prompt(msg("SPLAJN Określ pierwszy {} lub [{}]:", which, method));
+            host.prompt(msg("SPLINE Specify the first {} or [{}]:", which, method));
         } else {
             host.prompt(msg(
-                "SPLAJN Określ następny {} lub [{}Cofnij (C)/{}] [Enter = koniec]:", which, points_.size() >= 3 ? "Zamknij (Z)/" : "", method
+                "SPLINE Specify the next {} or [{}Undo (U)/{}] [Enter = done]:", which, points_.size() >= 3 ? "Close (C)/" : "", method
             ));
         }
     }
@@ -495,7 +496,7 @@ public:
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         if (points_.empty()) {
             points_.push_back(point);
-            host.prompt("Określ drugi narożnik lub wpisz wymiary [szerokość,wysokość]:");
+            host.prompt("Specify the other corner or type the size [width,height]:");
             return;
         }
         const auto cornerA = points_.front();
@@ -540,7 +541,7 @@ public:
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         if (points_.empty()) {
             points_.push_back(point);
-            host.prompt("Określ promień wieloboku:");
+            host.prompt("Specify the radius of the polygon:");
             return;
         }
         const auto center = points_.front();
@@ -598,7 +599,7 @@ public:
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         if (points_.empty()) {
             points_.push_back(point);
-            host.prompt("Określ promień okręgu:");
+            host.prompt("Specify the radius of the circle:");
             return;
         }
         const auto center = points_.front();
@@ -649,9 +650,9 @@ public:
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         points_.push_back(point);
         if (points_.size() == 1) {
-            host.prompt("Określ drugi punkt łuku:");
+            host.prompt("Specify the second point of the arc:");
         } else if (points_.size() == 2) {
-            host.prompt("Określ punkt końcowy łuku:");
+            host.prompt("Specify the end point of the arc:");
         } else {
             if (auto arc = geo::Arc::fromThreePoints(points_[0], points_[1], points_[2])) {
                 addEntity(host, *arc, "ŁUK");
@@ -702,7 +703,7 @@ public:
 
 private:
     [[nodiscard]] const char* prompt() const noexcept {
-        return multiple_ ? "PUNKT Określ punkt [Enter/Esc aby zakończyć]:" : "PUNKT Określ punkt:";
+        return multiple_ ? "POINT Specify a point [Enter/Esc to finish]:" : "POINT Specify a point:";
     }
 
     bool multiple_;
@@ -717,8 +718,8 @@ public:
     [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
 
     void start(ToolHost& host) override {
-        host.prompt(byCenter_ ? "ELIPSA Określ środek elipsy:"
-                              : "ELIPSA Określ punkt końcowy osi elipsy lub [Środek (S)]:");
+        host.prompt(byCenter_ ? "ELLIPSE Specify the center of the ellipse:"
+                              : "ELLIPSE Specify the axis endpoint of the ellipse or [Center (C)]:");
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
@@ -734,17 +735,17 @@ public:
         if (stage_ == Stage::Axis) {
             if (points_.empty()) {
                 points_.push_back(point);
-                host.prompt(byCenter_ ? "ELIPSA Określ koniec osi:" : "ELIPSA Określ drugi punkt końcowy osi:");
+                host.prompt(byCenter_ ? "ELLIPSE Specify the endpoint of the axis:" : "ELLIPSE Specify the other endpoint of the axis:");
                 return;
             }
             if (geo::areClose(points_[0], point)) {
-                host.prompt("ELIPSA Oś musi mieć długość. Określ koniec osi:");
+                host.prompt("ELLIPSE The axis must have a length. Specify the endpoint of the axis:");
                 return;
             }
             points_.push_back(point);
             ellipse_ = axisTo(point);
             stage_ = Stage::Other;
-            host.prompt("ELIPSA Określ odległość do drugiej osi:");
+            host.prompt("ELLIPSE Specify the distance to the other axis:");
             return;
         }
         if (stage_ == Stage::Other) {
@@ -835,7 +836,7 @@ private:
 
     void setOther(ToolHost& host, double radius) {
         if (radius <= geo::kDefaultEps) {
-            host.prompt("ELIPSA Druga oś musi mieć długość. Określ odległość do drugiej osi:");
+            host.prompt("ELLIPSE The other axis must have a length. Specify the distance to the other axis:");
             return;
         }
         ellipse_.ratio = radius / ellipse_.majorRadius();
@@ -846,14 +847,14 @@ private:
             return;
         }
         stage_ = Stage::StartAngle;
-        host.prompt("ŁUKELIPT Określ kąt początkowy:");
+        host.prompt("ELA Specify the start angle:");
     }
 
     void setAngle(ToolHost& host, geo::Angle param) {
         if (stage_ == Stage::StartAngle) {
             ellipse_.startParam = ellipse_.endParam = param;
             stage_ = Stage::EndAngle;
-            host.prompt("ŁUKELIPT Określ kąt końcowy:");
+            host.prompt("ELA Specify the end angle:");
             return;
         }
         ellipse_.endParam = param;

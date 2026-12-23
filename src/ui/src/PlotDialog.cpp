@@ -24,7 +24,7 @@ PlotDialog::PlotDialog(
     const core::model::Document& document, const core::model::Layout& sheet, bool ofModel, bool toPdf, QWidget* parent
 )
     : QDialog{parent}, document_{document}, layout_{sheet} {
-    setWindowTitle(tl("Drukuj — %1").arg(ofModel ? QStringLiteral("Model") : QString::fromStdString(sheet.name)));
+    setWindowTitle(tl("Plot — %1").arg(ofModel ? QStringLiteral("Model") : QString::fromStdString(sheet.name)));
     auto* row = new QHBoxLayout{this};
     preview_ = new QLabel{this};
     preview_->setObjectName(QStringLiteral("plotPreview"));
@@ -39,29 +39,29 @@ PlotDialog::PlotDialog(
     column->addLayout(form);
     target_ = new QComboBox{this};
     target_->setObjectName(QStringLiteral("plotTarget"));
-    target_->addItem(tl("Plik PDF"), QString{});
+    target_->addItem(tl("PDF file"), QString{});
     for (const auto& name : QPrinterInfo::availablePrinterNames()) {
         target_->addItem(name, name);
     }
     if (!toPdf) {
         target_->setCurrentIndex(std::max(0, target_->findData(QPrinterInfo::defaultPrinterName())));
     }
-    form->addRow(tl("Drukarka:"), target_);
+    form->addRow(tl("Printer:"), target_);
     copies_ = new QSpinBox{this};
     copies_->setObjectName(QStringLiteral("plotCopies"));
     copies_->setRange(1, 99);
-    form->addRow(tl("Kopie:"), copies_);
+    form->addRow(tl("Copies:"), copies_);
     if (ofModel) {
         sheet_ = new SheetEditor{sheet, this};
         column->addWidget(sheet_);
         scale_ = new QComboBox{this};
         scale_->setObjectName(QStringLiteral("plotScale"));
-        scale_->addItem(tl("Dopasuj do arkusza"));
+        scale_->addItem(tl("Fit to sheet"));
         for (const double scale : core::model::standardScales()) {
             scale_->addItem(QString::fromStdString(core::model::scaleText(scale)), scale);
         }
         auto* scaleForm = new QFormLayout;
-        scaleForm->addRow(tl("Skala:"), scale_);
+        scaleForm->addRow(tl("Scale:"), scale_);
         column->addLayout(scaleForm);
         connect(sheet_, &SheetEditor::changed, this, &PlotDialog::refresh);
         connect(scale_, &QComboBox::currentIndexChanged, this, &PlotDialog::refresh);
@@ -74,7 +74,7 @@ PlotDialog::PlotDialog(
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
     accept_ = buttons->button(QDialogButtonBox::Ok);
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(target_, &QComboBox::currentIndexChanged, this, &PlotDialog::refresh);
@@ -101,23 +101,23 @@ int PlotDialog::copies() const {
 void PlotDialog::refresh() {
     const bool toFile = printerName().isEmpty();
     copies_->setEnabled(!toFile);
-    accept_->setText(toFile ? tl("Zapisz PDF...") : tl("Drukuj"));
+    accept_->setText(toFile ? tl("Save PDF...") : tl("Plot"));
     accept_->setEnabled(sheet_ == nullptr || sheet_->isValid());
     if (!accept_->isEnabled()) {
-        summary_->setText(tl("Marginesy zajmują cały arkusz."));
+        summary_->setText(tl("The margins take up the whole sheet."));
         preview_->clear();
         return;
     }
 
     const auto plot = page();
-    QString text = tl("Arkusz %1 × %2 mm").arg(plot.layout.width).arg(plot.layout.height);
+    QString text = tl("Sheet %1 × %2 mm").arg(plot.layout.width).arg(plot.layout.height);
     if (plot.model) {
-        text += tl(", skala %1").arg(QString::fromStdString(core::model::scaleText(plot.model->scale)));
+        text += tl(", scale %1").arg(QString::fromStdString(core::model::scaleText(plot.model->scale)));
         const auto shown = plot.model->modelBox();
         const auto all = document_.computeExtents(core::model::SpaceId::model());
         const double slack = 1e-6 * std::max(shown.width(), shown.height());
         if (all.isValid() && (all.width() > shown.width() + slack || all.height() > shown.height() + slack)) {
-            text += tl(". W tej skali rysunek nie mieści się na arkuszu.");
+            text += tl(". At this scale the drawing does not fit on the sheet.");
         }
     }
     summary_->setText(text);

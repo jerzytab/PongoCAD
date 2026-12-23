@@ -18,13 +18,13 @@ namespace microcad::ui {
 LinetypeDialog::LinetypeDialog(const core::model::Document& document, QWidget* parent)
     : QDialog{parent}
     , initial_{document.lineSettings()} {
-    setWindowTitle(tl("Rodzaje linii"));
+    setWindowTitle(tl("Linetypes"));
     resize(520, 420);
     auto* layout = new QVBoxLayout{this};
 
     table_ = new QTableWidget{0, 2, this};
     table_->setObjectName(QStringLiteral("linetypeTable"));
-    table_->setHorizontalHeaderLabels({tl("Rodzaj linii"), tl("Opis")});
+    table_->setHorizontalHeaderLabels({tl("Linetype"), tl("Description")});
     table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     table_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     table_->verticalHeader()->hide();
@@ -43,7 +43,7 @@ LinetypeDialog::LinetypeDialog(const core::model::Document& document, QWidget* p
             table_->setCurrentCell(row, 0);
         }
     };
-    addRow({}, tl("JakWarstwa"), tl("Taki, jaki ma warstwa obiektu"));
+    addRow({}, tl("ByLayer"), tl("The one of the layer of the object"));
     for (const auto& linetype : document.linetypes()) {
         addRow(linetype, QString::fromStdString(linetype.name), QString::fromStdString(linetype.description));
     }
@@ -56,12 +56,12 @@ LinetypeDialog::LinetypeDialog(const core::model::Document& document, QWidget* p
     scale_->setDecimals(4);
     scale_->setRange(0.0001, 1'000'000.0);
     scale_->setValue(initial_.linetypeScale);
-    scale_->setToolTip(tl("Większa skala wydłuża kreski i przerwy we wszystkich obiektach rysunku"));
-    form->addRow(tl("Globalna skala wzoru:"), scale_);
+    scale_->setToolTip(tl("A larger scale lengthens dashes and gaps in all objects of the drawing"));
+    form->addRow(tl("Global pattern scale:"), scale_);
     layout->addLayout(form);
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);

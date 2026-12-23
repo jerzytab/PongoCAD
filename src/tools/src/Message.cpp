@@ -35,40 +35,52 @@ std::string capitalsFrom(std::string_view s, std::size_t at) {
     return out;
 }
 
-/// The English name of a command that is written as in the catalog.
-std::string_view englishCommand(std::string_view name) {
-    if (name == "ZNAK") { // a sign from the library, not a command
-        return "SIGN";
+/// The Polish name of a command that is written as in the catalog.
+std::string_view polishCommand(std::string_view name) {
+    if (name == "SIGN") { // from the library, not a command
+        return "ZNAK";
     }
-    const auto* info = findCommand(standardCommands(), name);
-    return info != nullptr && info->name == name ? info->englishName : std::string_view{};
+    const auto commands = standardCommands();
+    const auto info = std::ranges::find(commands, name, &CommandInfo::englishName);
+    return info != commands.end() ? info->name : std::string_view{};
+}
+
+bool hasWords(std::string_view text) {
+    return std::ranges::any_of(text, [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c < 0; });
 }
 
 } // namespace
 
-std::string englishText(std::string_view polish) {
-    if (const auto whole = text::english(polish)) {
+std::string polishText(std::string_view english) {
+    if (const auto whole = text::polish(english)) {
         return std::string{*whole};
     }
-    if (const auto command = englishCommand(polish); !command.empty()) {
+    if (const auto command = polishCommand(english); !command.empty()) {
         return std::string{command};
     }
-    const auto space = polish.find(' ');
+    const auto space = english.find(' ');
     if (space == std::string_view::npos) {
         return {};
     }
-    const auto first = polish.substr(0, space);
-    const auto command = first == "{}" ? first : englishCommand(first);
-    const auto rest = text::english(polish.substr(space + 1));
-    if (command.empty() || (!rest && space + 1 < polish.size())) {
+    const auto first = english.substr(0, space);
+    const auto rest = english.substr(space + 1);
+    const auto command = first == "{}" ? first : polishCommand(first);
+    const auto translated = text::polish(rest);
+    if (command.empty() || (!translated && hasWords(rest))) {
         return {};
     }
-    return std::string{command} + ' ' + std::string{rest.value_or("")};
+    return std::string{command} + ' ' + std::string{translated.value_or(rest)};
 }
 
-Message Message::ofProgram(std::string_view polish) {
-    auto english = englishText(polish);
-    return {std::string{polish}, english.empty() ? std::string{polish} : std::move(english)};
+Message Message::ofProgram(std::string_view text) {
+    if (auto polish = polishText(text); !polish.empty()) {
+        return {std::move(polish), std::string{text}};
+    }
+    if (const auto english = text::english(text)) {
+        return {std::string{text}, std::string{*english}};
+    }
+    const auto* command = findCommand(standardCommands(), text); // named in the code
+    return {std::string{text}, std::string{command != nullptr && command->name == text ? command->englishName : text}};
 }
 
 Message Message::verbatim(std::string text) {

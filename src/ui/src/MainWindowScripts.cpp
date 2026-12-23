@@ -102,27 +102,27 @@ MainWindow::ScriptConsent MainWindow::scriptConsent(const ScriptFile& file, cons
         brings.append(command.title.isEmpty() ? command.name : QStringLiteral("%1 (%2)").arg(command.name, command.title));
     }
     QString details = reason.isEmpty() ? QString{} : reason + QStringLiteral("\n\n");
-    details += plain ? tl("Nie dodaje polecenia. Wykona się raz, na otwartym rysunku.")
-                     : tl("Dodaje: %1.").arg(brings.join(QStringLiteral(", ")));
+    details += plain ? tl("It adds no command. It runs once, on the open drawing.")
+                     : tl("Adds: %1.").arg(brings.join(QStringLiteral(", ")));
     details += tl(
-        "\n\nSkrypt może zrobić na komputerze to samo co każdy program, na przykład czytać i usuwać pliki. "
-        "Wczytuj tylko skrypty, którym ufasz."
+        "\n\nA script can do the same things on the computer as any program, for example read and delete "
+        "files. Load only scripts you trust."
     );
     if (!plain) {
         details += tl(
-            "\n\nZainstaluj: polecenie będzie dostępne po każdym uruchomieniu MicroCAD-a.\n"
-            "Tylko teraz: do zamknięcia programu."
+            "\n\nInstall: the command will be available every time MicroCAD starts.\nOnly Now: until the program "
+            "is closed."
         );
     }
 
     QMessageBox box{this};
     box.setIcon(QMessageBox::Warning);
-    box.setWindowTitle(tl("Skrypt"));
-    box.setText((plain ? tl("Uruchomić skrypt „%1”?") : tl("Wczytać skrypt „%1”?")).arg(name));
+    box.setWindowTitle(tl("Script"));
+    box.setText((plain ? tl("Run script “%1”?") : tl("Load script “%1”?")).arg(name));
     box.setInformativeText(details);
-    const auto* install = plain ? nullptr : box.addButton(tl("Zainstaluj"), QMessageBox::AcceptRole);
-    const auto* once = box.addButton(plain ? tl("Uruchom") : tl("Tylko teraz"), QMessageBox::AcceptRole);
-    auto* cancel = box.addButton(tl("Anuluj"), QMessageBox::RejectRole);
+    const auto* install = plain ? nullptr : box.addButton(tl("Install"), QMessageBox::AcceptRole);
+    const auto* once = box.addButton(plain ? tl("Run") : tl("Only Now"), QMessageBox::AcceptRole);
+    auto* cancel = box.addButton(tl("Cancel"), QMessageBox::RejectRole);
     box.setDefaultButton(cancel);
     box.setEscapeButton(cancel);
     box.exec();
@@ -135,14 +135,14 @@ MainWindow::ScriptConsent MainWindow::scriptConsent(const ScriptFile& file, cons
 void MainWindow::loadScripts(const QStringList& paths, const QString& reason) {
     // On the start page there is no console to say it in.
     const auto refuse = [this](const QString& path, const QString& why) {
-        QMessageBox::warning(this, tl("Skrypt"), QStringLiteral("%1: %2").arg(QFileInfo{path}.fileName(), why));
+        QMessageBox::warning(this, tl("Script"), QStringLiteral("%1: %2").arg(QFileInfo{path}.fileName(), why));
     };
     std::vector<automation::ScriptSource> sources;
     for (const QString& path : paths) {
         if (auto source = ScriptLibrary::readSource(path)) {
             sources.push_back(std::move(*source));
         } else {
-            refuse(path, tl("nie można odczytać pliku."));
+            refuse(path, tl("the file cannot be read."));
         }
     }
     if (sources.empty()) {
@@ -157,9 +157,9 @@ void MainWindow::loadScripts(const QStringList& paths, const QString& reason) {
             }
             if (file.commands.empty()) {
                 if (files.size() > 1) {
-                    refuse(path, tl("nie dodaje polecenia. Taki skrypt wczytaj osobno, bo od razu się wykona."));
+                    refuse(path, tl("adds no command. Load such a script on its own, because it runs at once."));
                 } else if (activeDocTabIndex_ < 0) {
-                    refuse(path, tl("nie dodaje polecenia, tylko od razu się wykonuje. Otwórz najpierw rysunek."));
+                    refuse(path, tl("adds no command, it runs at once. Open a drawing first."));
                 } else if (scripts_->isInstalled(path) || scriptConsent(file, reason) != ScriptConsent::Cancel) {
                     runScript(file.source, {});
                 }
@@ -174,7 +174,7 @@ void MainWindow::loadScripts(const QStringList& paths, const QString& reason) {
             if (consent == ScriptConsent::Once) {
                 scripts_->add(file);
             } else if (consent == ScriptConsent::Install && !scripts_->install(file)) {
-                refuse(path, tl("nie udało się skopiować pliku do folderu skryptów."));
+                refuse(path, tl("the file could not be copied to the scripts folder."));
             }
         }
     });
@@ -190,7 +190,7 @@ bool MainWindow::runScriptCommand(const QString& name) {
     }
     const auto source = ScriptLibrary::readSource(found->source.path);
     if (!source) {
-        appendHistory(tl("%1: nie ma już pliku %2.").arg(name, found->source.path));
+        appendHistory(tl("%1: the file %2 is gone.").arg(name, found->source.path));
         return true;
     }
     if (source->text == found->source.text || scripts_->isInstalled(source->path)) {
@@ -204,13 +204,13 @@ bool MainWindow::runScriptCommand(const QString& name) {
             appendHistory(QStringLiteral("%1: %2").arg(QFileInfo{file.source.path}.fileName(), file.error));
             return;
         }
-        const auto consent = scriptConsent(file, tl("Plik zmienił się od ostatniego wczytania."));
+        const auto consent = scriptConsent(file, tl("The file has changed since it was last loaded."));
         if (consent == ScriptConsent::Cancel) {
             return;
         }
         if (consent == ScriptConsent::Install) {
             if (!scripts_->install(file)) {
-                appendHistory(tl("Nie udało się skopiować pliku do folderu skryptów."));
+                appendHistory(tl("The file could not be copied to the scripts folder."));
             }
         } else {
             scripts_->add(file);
@@ -235,7 +235,7 @@ automation::ScriptFiles MainWindow::scriptFiles() {
         },
         .save = [this](const core::model::Document& document, const QString& path) -> std::expected<void, QString> {
             if (findOpenDrawing(toPath(path)) >= 0) {
-                return std::unexpected{tl("ten plik jest otwarty w MicroCAD-zie. Zapisz go poleceniem ZAPISZ albo zamknij.")};
+                return std::unexpected{tl("this file is open in MicroCAD. Save it with QSAVE or close it.")};
             }
             return ui::saveDrawing(document, toPath(path));
         },
@@ -270,7 +270,7 @@ QStringList MainWindow::scriptPaths(const QJsonObject& question) {
 void MainWindow::runScript(const automation::ScriptSource& source, const QString& command) {
     const auto python = automation::findPython();
     if (!python) {
-        appendHistory(tl("Do skryptów potrzebny jest Python 3.%1 lub nowszy (python.org).").arg(automation::kOldestPythonMinor));
+        appendHistory(tl("Scripts need Python 3.%1 or newer (python.org).").arg(automation::kOldestPythonMinor));
         return;
     }
     const QString name = command.isEmpty() ? QFileInfo{source.path}.fileName() : command;
@@ -305,13 +305,13 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
     });
     connect(run, &ScriptRun::finished, this, [this, run, revision = document_.revision()] { finishScript(*run, revision); });
     const auto keptFiles = [](const ScriptRun& ending) {
-        return tl("Pliki zapisane wcześniej przez skrypt zostały (%1).").arg(ending.written().size());
+        return tl("Files saved by the script before were kept (%1).").arg(ending.written().size());
     };
     connect(run, &ScriptRun::failed, this, [this, run, keptFiles](const QString& why) {
         const QString kept = run->written().isEmpty() ? QString{} : keptFiles(*run);
         canvasWidget_->updateTool([](tools::Tool& tool, tools::ToolHost&) { static_cast<ScriptTool&>(tool).done(); });
         appendHistory(why);
-        appendHistory(tl("Rysunek został bez zmian."));
+        appendHistory(tl("The drawing was not changed."));
         if (!kept.isEmpty()) {
             appendHistory(kept);
         }
@@ -356,7 +356,7 @@ void MainWindow::finishScript(ScriptRun& run, std::uint64_t revision) {
         return;
     }
     if (!same) {
-        appendHistory(tl("Rysunek zmienił się w trakcie działania skryptu, więc zmian ze skryptu nie wprowadzono. Uruchom go jeszcze raz."));
+        appendHistory(tl("The drawing changed while the script was running, so its changes were not applied. Run it again."));
         return;
     }
     undoStack_.executeAndPush(std::move(changes), document_);

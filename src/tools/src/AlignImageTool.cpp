@@ -60,7 +60,7 @@ public:
             }
         }
         if (chosen.empty()) {
-            host.prompt("DOPASUJOBRAZ Na rysunku nie ma obrazu. Wstawisz go poleceniem DOŁĄCZOBRAZ.");
+            host.prompt("FITIMAGE There is no image in the drawing. Attach one with IMAGEATTACH.");
             markFinished();
             return;
         }
@@ -75,14 +75,14 @@ public:
             if (const auto id = host.pickEntityOnAnyLayer(point); id && imageOf(host.document(), *id) != nullptr) {
                 image_ = *id;
             } else {
-                host.prompt("DOPASUJOBRAZ Tu nie ma obrazu.");
+                host.prompt("FITIMAGE There is no image here.");
             }
             ask(host);
             return;
         }
         const bool second = points_.size() >= 2;
         if (second && geo::areClose(point, points_[points_.size() - 2])) {
-            host.prompt("DOPASUJOBRAZ Drugi punkt musi leżeć gdzie indziej niż pierwszy.");
+            host.prompt("FITIMAGE The second point must be different from the first one.");
             return;
         }
         points_.push_back(point);
@@ -146,23 +146,23 @@ private:
         if (points_.size() == 4) {
             const auto turn = image.rotation() - before.rotation();
             host.prompt(msg(
-                "DOPASUJOBRAZ Obraz dopasowany: skala {:.6g}, obrót {:.4f}°, szerokość {}.", image.width() / before.width(),
+                "FITIMAGE Image fitted: scale {:.6g}, rotation {:.4f}°, width {}.", image.width() / before.width(),
                 geo::Angle::fromRadians(std::remainder(turn.radians(), geo::kTwoPi)).degrees(), shownLength(host.document(), image.width())
             ));
         } else {
-            host.prompt("DOPASUJOBRAZ Obraz przesunięty.");
+            host.prompt("FITIMAGE Image moved.");
         }
         markFinished();
     }
 
     void ask(ToolHost& host) const {
         static constexpr std::array kQuestions{
-            "DOPASUJOBRAZ Wskaż na obrazie pierwszy znany punkt:",
-            "DOPASUJOBRAZ Wskaż na rysunku, gdzie ten punkt ma leżeć, albo wpisz jego współrzędne:",
-            "DOPASUJOBRAZ Wskaż na obrazie drugi znany punkt, najlepiej daleko od pierwszego, lub [Cofnij (C)], Enter tylko przesuwa:",
-            "DOPASUJOBRAZ Wskaż na rysunku, gdzie drugi punkt ma leżeć, albo wpisz jego współrzędne:",
+            "FITIMAGE Pick the first known point on the image:",
+            "FITIMAGE Pick where this point belongs in the drawing or type its coordinates:",
+            "FITIMAGE Pick the second known point on the image, best far from the first one, or [Undo (U)], Enter only moves the image:",
+            "FITIMAGE Pick where the second point belongs in the drawing or type its coordinates:",
         };
-        host.prompt(image_.isValid() ? kQuestions[points_.size()] : "DOPASUJOBRAZ Wybierz ramkę obrazu:");
+        host.prompt(image_.isValid() ? kQuestions[points_.size()] : "FITIMAGE Select the frame of an image:");
     }
 
     model::EntityId image_{};

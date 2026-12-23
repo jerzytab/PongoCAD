@@ -116,23 +116,23 @@ QIcon lineweightIcon(model::Lineweight weight) {
 
 QString lineweightName(model::Lineweight weight) {
     if (weight.isByLayer()) {
-        return tl("JakWarstwa");
+        return tl("ByLayer");
     }
     if (weight.hundredths < 0) {
-        return tl("Domyślna");
+        return tl("Default");
     }
     return QStringLiteral("%1 mm").arg(weight.hundredths / 100.0, 0, 'f', 2);
 }
 
 QString linetypeName(const model::Document& document, model::LinetypeId id) {
     const auto* linetype = document.findLinetype(id);
-    return linetype != nullptr ? QString::fromStdString(linetype->name) : tl("JakWarstwa");
+    return linetype != nullptr ? QString::fromStdString(linetype->name) : tl("ByLayer");
 }
 
 void fillLinetypeCombo(QComboBox* combo, const model::Document& document) {
     combo->clear();
     combo->setIconSize(QSize{kSampleWidth, kSampleHeight});
-    combo->addItem(linetypeIcon({}), tl("JakWarstwa"), model::LinetypeId::byLayer().value);
+    combo->addItem(linetypeIcon({}), tl("ByLayer"), model::LinetypeId::byLayer().value);
     for (const auto& linetype : document.linetypes()) {
         combo->addItem(linetypeIcon(linetype), QString::fromStdString(linetype.name), linetype.id.value);
         combo->setItemData(combo->count() - 1, tl(linetype.description), Qt::ToolTipRole);

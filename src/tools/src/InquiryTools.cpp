@@ -34,12 +34,12 @@ class DistanceTool final : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Distance; }
 
-    void start(ToolHost& host) override { host.prompt("ODLEG Określ pierwszy punkt:"); }
+    void start(ToolHost& host) override { host.prompt("DIST Specify the first point:"); }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         points_.push_back(point);
         if (points_.size() == 1) {
-            host.prompt("ODLEG Określ drugi punkt lub [Wiele punktów (W)]:");
+            host.prompt("DIST Specify the second point or [Multiple points (M)]:");
             return;
         }
         if (many_) {
@@ -49,7 +49,7 @@ public:
         const auto& document = host.document();
         const auto delta = point - points_.front();
         host.prompt(msg(
-            "Odległość = {}, kąt = {}, przyrost X = {}, przyrost Y = {}", shownLength(document, delta.length()),
+            "Distance = {}, angle = {}, delta X = {}, delta Y = {}", shownLength(document, delta.length()),
             direction(document, points_.front(), point), shownLength(document, delta.x), shownLength(document, delta.y)
         ));
         markFinished();
@@ -70,7 +70,7 @@ public:
 
     void finish(ToolHost& host) override {
         if (many_ && points_.size() > 1) {
-            host.prompt(msg("Odległość = {}", shownLength(host.document(), total())));
+            host.prompt(msg("Distance = {}", shownLength(host.document(), total())));
         }
         Tool::finish(host);
     }
@@ -94,7 +94,7 @@ public:
         out.labels.push_back({target, 18.0, -24.0, direction(document, last, target), false, PreviewField::Angle});
         out.fieldBase = last;
         if (many_) {
-            out.labels.push_back({target, 18.0, 4.0, msg("Razem: {}", shownLength(document, total() + length)).shown(), false});
+            out.labels.push_back({target, 18.0, 4.0, msg("Total: {}", shownLength(document, total() + length)).shown(), false});
         }
         return out;
     }
@@ -110,7 +110,7 @@ private:
 
     void askNext(ToolHost& host) const {
         host.prompt(msg(
-            "ODLEG Razem = {}. Określ następny punkt lub [Cofaj (C), Enter = koniec]:", shownLength(host.document(), total())
+            "DIST Total = {}. Specify the next point or [Undo (U), Enter = done]:", shownLength(host.document(), total())
         ));
     }
 
@@ -157,11 +157,11 @@ public:
         } else if (by_ == By::Object) {
             const auto id = host.pickEntity(point);
             if (!id) {
-                host.prompt("POLE Nie wskazano obiektu.");
+                host.prompt("AREA No object was selected.");
             } else if (const auto found = model::measureArea(host.document().findEntity(*id)->geometry)) {
                 take(host, *found);
             } else {
-                host.prompt("POLE Wybrany obiekt nie ma pola powierzchni.");
+                host.prompt("AREA The selected object has no area.");
             }
         } else {
             model::HatchBoundary boundary{host.document(), model::CurveDetail::Fine, false};
@@ -169,7 +169,7 @@ public:
                 const geo::Region region{*loops};
                 take(host, {region.area(), region.perimeter()});
             } else {
-                host.prompt("POLE Nie znaleziono zamkniętego obszaru wokół tego punktu.");
+                host.prompt("AREA No closed area was found around this point.");
             }
         }
         if (!isFinished()) {
@@ -183,7 +183,7 @@ public:
             return;
         }
         if (points_.size() < 3) {
-            host.prompt("POLE Potrzebne są co najmniej trzy punkty.");
+            host.prompt("AREA At least three points are needed.");
         } else {
             const auto outline = outlineWith({});
             points_.clear();
@@ -206,7 +206,7 @@ public:
         auto outline = outlineWith(target);
         if (points_.size() > 1) {
             const auto area = model::formatArea(document.units(), std::abs(geo::signedArea(outline)));
-            out.labels.push_back({target, 18.0, -24.0, msg("Pole = {}", area).shown(), true});
+            out.labels.push_back({target, 18.0, -24.0, msg("Area = {}", area).shown(), true});
         }
         out.shapes.push_back({std::move(outline), PreviewStyle::Rubber});
         return out;
@@ -229,30 +229,30 @@ private:
         const auto& document = host.document();
         const auto shown = [&](double area) { return model::formatArea(document.units(), area); };
         host.prompt(msg(
-            "Pole = {}, {} = {}", shown(found.area), found.closed ? "obwód" : "długość", shownLength(document, found.length)
+            "Area = {}, {} = {}", shown(found.area), found.closed ? "perimeter" : "length", shownLength(document, found.length)
         ));
         if (sign_ == 0.0) {
             markFinished();
             return;
         }
         total_ += sign_ * found.area;
-        host.prompt(msg("Pole całkowite = {}", shown(total_)));
+        host.prompt(msg("Total area = {}", shown(total_)));
     }
 
     void ask(ToolHost& host) const {
-        const char* mode = sign_ > 0.0 ? "(dodawanie) " : sign_ < 0.0 ? "(odejmowanie) " : "";
-        const auto say = [&](const Message& question) { host.prompt(msg("POLE {}{}", mode, question)); };
+        const char* mode = sign_ > 0.0 ? "(adding) " : sign_ < 0.0 ? "(subtracting) " : "";
+        const auto say = [&](const Message& question) { host.prompt(msg("AREA {}{}", mode, question)); };
         if (!points_.empty()) {
-            say("Określ następny punkt narożny lub [Cofaj (C), Enter = koniec]:");
+            say("Specify the next corner point or [Undo (U), Enter = done]:");
             return;
         }
-        const char* sums = sign_ > 0.0   ? "Odejmij (OD), Enter = koniec"
-                           : sign_ < 0.0 ? "Dodaj (D), Enter = koniec"
-                                         : "Dodaj (D)/Odejmij (OD)";
+        const char* sums = sign_ > 0.0   ? "Subtract (S), Enter = done"
+                           : sign_ < 0.0 ? "Add (A), Enter = done"
+                                         : "Add (A)/Subtract (S)";
         switch (by_) {
-            case By::Corners: say(msg("Określ pierwszy punkt narożny lub [Obiekt (O)/Wnętrze (W)/{}]:", sums)); break;
-            case By::Object: say(msg("Wybierz obiekt lub [Narożniki (N)/Wnętrze (W)/{}]:", sums)); break;
-            case By::Inside: say(msg("Wskaż punkt wewnątrz obszaru lub [Narożniki (N)/Obiekt (O)/{}]:", sums)); break;
+            case By::Corners: say(msg("Specify the first corner point or [Object (O)/Internal point (I)/{}]:", sums)); break;
+            case By::Object: say(msg("Select an object or [Corners (C)/Internal point (I)/{}]:", sums)); break;
+            case By::Inside: say(msg("Pick a point inside the area or [Corners (C)/Object (O)/{}]:", sums)); break;
         }
     }
 
@@ -267,7 +267,7 @@ public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::MeasureRadius; }
     [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
 
-    void start(ToolHost& host) override { host.prompt("ZMIERZPROMIEŃ Wybierz okrąg lub łuk:"); }
+    void start(ToolHost& host) override { host.prompt("MEASURERADIUS Select a circle or an arc:"); }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         const auto id = host.pickEntity(point);
@@ -275,14 +275,14 @@ public:
         const auto* circle = std::get_if<geo::Circle>(&found);
         const auto* arc = std::get_if<geo::Arc>(&found);
         if (circle == nullptr && arc == nullptr) {
-            host.prompt("ZMIERZPROMIEŃ To nie jest okrąg ani łuk. Wybierz okrąg lub łuk:");
+            host.prompt("MEASURERADIUS This is not a circle or an arc. Select a circle or an arc:");
             return;
         }
         const auto& document = host.document();
         const double radius = circle != nullptr ? circle->radius : arc->radius;
         host.prompt(msg(
-            "Promień = {}, średnica = {}, {} = {}", shownLength(document, radius), shownLength(document, 2.0 * radius),
-            circle != nullptr ? "obwód" : "długość łuku",
+            "Radius = {}, diameter = {}, {} = {}", shownLength(document, radius), shownLength(document, 2.0 * radius),
+            circle != nullptr ? "perimeter" : "arc length",
             shownLength(document, circle != nullptr ? circle->circumference() : arc->length())
         ));
         markFinished();
@@ -306,7 +306,7 @@ public:
                 ask(host, points_.size() == 1 ? Stage::FirstEnd : Stage::SecondEnd);
             } else if (geo::areClose(points_[0], points_[1]) || geo::areClose(points_[0], points_[2])) {
                 points_.pop_back();
-                host.prompt("ZMIERZKĄT Punkt leży na wierzchołku kąta.");
+                host.prompt("MEASUREANGLE The point lies on the angle vertex.");
                 ask(host, Stage::SecondEnd);
             } else {
                 report(host, points_[1] - points_[0], points_[2] - points_[0]);
@@ -332,13 +332,13 @@ public:
         } else if (side) {
             between(host, *side);
         } else if (const auto* arc = std::get_if<geo::Arc>(&found); arc != nullptr && stage_ == Stage::Object) {
-            host.prompt(msg("Kąt = {}", model::formatSpan(host.document().units(), arc->sweepAngle().radians())));
+            host.prompt(msg("Angle = {}", model::formatSpan(host.document().units(), arc->sweepAngle().radians())));
             markFinished();
         } else if (const auto* circle = std::get_if<geo::Circle>(&found); circle != nullptr && stage_ == Stage::Object) {
             points_ = {circle->center, circle->closestPoint(point)};
             ask(host, Stage::SecondEnd);
         } else {
-            host.prompt("ZMIERZKĄT Na tym obiekcie nie da się zmierzyć kąta.");
+            host.prompt("MEASUREANGLE No angle can be measured on this object.");
             ask(host, stage_);
         }
     }
@@ -387,7 +387,7 @@ private:
     void between(ToolHost& host, const Side& second) {
         const double cross = first_.direction.cross(second.direction);
         if (geo::isZero(cross, 1e-12)) {
-            host.prompt("Linie są równoległe.");
+            host.prompt("The lines are parallel.");
             markFinished();
             return;
         }
@@ -399,7 +399,7 @@ private:
     }
 
     void report(ToolHost& host, const geo::Vec2& a, const geo::Vec2& b) {
-        host.prompt(msg("Kąt = {}", model::formatSpan(host.document().units(), angleBetween(a, b))));
+        host.prompt(msg("Angle = {}", model::formatSpan(host.document().units(), angleBetween(a, b))));
         markFinished();
     }
 
@@ -407,12 +407,12 @@ private:
         stage_ = stage;
         switch (stage) {
             case Stage::Object:
-                host.prompt("ZMIERZKĄT Wybierz łuk, okrąg lub linię [Enter = wskaż wierzchołek]:");
+                host.prompt("MEASUREANGLE Select an arc, circle or line [Enter = specify vertex]:");
                 break;
-            case Stage::OtherLine: host.prompt("ZMIERZKĄT Wybierz drugą linię:"); break;
-            case Stage::Vertex: host.prompt("ZMIERZKĄT Określ wierzchołek kąta:"); break;
-            case Stage::FirstEnd: host.prompt("ZMIERZKĄT Określ pierwszy punkt końcowy kąta:"); break;
-            case Stage::SecondEnd: host.prompt("ZMIERZKĄT Określ drugi punkt końcowy kąta:"); break;
+            case Stage::OtherLine: host.prompt("MEASUREANGLE Select the second line:"); break;
+            case Stage::Vertex: host.prompt("MEASUREANGLE Specify the angle vertex:"); break;
+            case Stage::FirstEnd: host.prompt("MEASUREANGLE Specify the first endpoint of the angle:"); break;
+            case Stage::SecondEnd: host.prompt("MEASUREANGLE Specify the second endpoint of the angle:"); break;
         }
     }
 
@@ -425,7 +425,7 @@ class PointCoordinatesTool final : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::PointCoordinates; }
 
-    void start(ToolHost& host) override { host.prompt("ID Określ punkt:"); }
+    void start(ToolHost& host) override { host.prompt("ID Specify a point:"); }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         const auto& document = host.document();
@@ -451,7 +451,7 @@ public:
             host.prompt(Message::verbatim(text));
         }
         if (ids.size() > kMost) {
-            const auto note = msg("LISTA Pokazano {} z {} obiektów.", kMost, ids.size());
+            const auto note = msg("LIST {} of {} objects shown.", kMost, ids.size());
             all += "\n\n" + note.shown();
             host.prompt(note);
         }
@@ -465,7 +465,7 @@ private:
     static std::string listing(const model::Document& document, model::EntityId id) {
         const auto& entity = *document.findEntity(id);
         const auto sheet = describeSelection(document, std::array{id});
-        std::string out = msg("{} (nr {})", Message::ofProgram(sheet.title), id.value).shown();
+        std::string out = msg("{} (no. {})", Message::ofProgram(sheet.title), id.value).shown();
         const auto add = [&](const Message& label, const std::string& value) {
             out += std::format("\n    {}: {}", label.shown(), value);
         };
@@ -476,10 +476,10 @@ private:
         // What the palette leaves out.
         if (const auto length = model::curveLength(entity.geometry);
             length && !has("length") && !has("arcLength") && !has("circumference")) {
-            add("Długość", shownLength(document, *length));
+            add("Length", shownLength(document, *length));
         }
         if (const auto area = model::measureArea(entity.geometry); area && !has("area")) {
-            add(area->closed ? "Pole" : "Pole po domknięciu", model::formatArea(document.units(), area->area));
+            add(area->closed ? "Area" : "Area when closed", model::formatArea(document.units(), area->area));
         }
         if (const auto* line = std::get_if<geo::Polyline>(&entity.geometry)) {
             constexpr std::size_t kMostVertices = 200;
@@ -489,9 +489,9 @@ private:
                 const auto next = line->vertices[(i + 1) % line->vertices.size()].position;
                 const bool hasNext = line->closed || i + 1 < line->vertices.size();
                 if (const auto arc = hasNext ? geo::bulgeToArc(vertex.position, next, vertex.bulge) : std::nullopt) {
-                    text += msg(", dalej łuk o promieniu {}", shownLength(document, arc->radius)).shown();
+                    text += msg(", then an arc of radius {}", shownLength(document, arc->radius)).shown();
                 }
-                add(msg("Punkt {}", i + 1), text);
+                add(msg("Point {}", i + 1), text);
             }
             if (line->vertices.size() > kMostVertices) {
                 out += "\n    ...";

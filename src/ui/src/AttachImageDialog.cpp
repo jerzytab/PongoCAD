@@ -36,9 +36,9 @@ AttachImageDialog::AttachImageDialog(
     QWidget* parent
 )
     : QDialog{parent}, file_{file}, pixels_{pixels}, known_{known} {
-    setWindowTitle(tl("Dołącz obraz"));
+    setWindowTitle(tl("Attach Image"));
     auto* layout = new QVBoxLayout{this};
-    preview_ = new QLabel{tl("Wczytywanie..."), this};
+    preview_ = new QLabel{tl("Loading..."), this};
     preview_->setObjectName(QStringLiteral("imagePreview"));
     preview_->setAlignment(Qt::AlignCenter);
     preview_->setFixedSize(kPreviewWidth, kPreviewHeight);
@@ -46,7 +46,7 @@ AttachImageDialog::AttachImageDialog(
     const auto native = QDir::toNativeSeparators(file);
     auto* path = new QLabel{this};
     path->setTextFormat(Qt::PlainText);
-    path->setText(tl("%1\n%2 × %3 pikseli")
+    path->setText(tl("%1\n%2 × %3 pixels")
                       .arg(path->fontMetrics().elidedText(native, Qt::ElideMiddle, kPreviewWidth))
                       .arg(pixels.width())
                       .arg(pixels.height()));
@@ -56,47 +56,49 @@ AttachImageDialog::AttachImageDialog(
     auto* form = new QFormLayout;
     layout->addLayout(form);
     auto* own = new QRadioButton{
-        known ? tl("Według współrzędnych (%1)").arg(known->source) : tl("Według współrzędnych (brak pliku .tfw, .jgw...)"), this
+        known ? tl("By coordinates (%1)").arg(known->source) : tl("By coordinates (no .tfw, .jgw... file)"), this
     };
     own->setObjectName(QStringLiteral("imageOwnPlace"));
     own->setEnabled(known.has_value());
-    pick_ = new QRadioButton{tl("Wskażę punkt na rysunku"), this};
+    pick_ = new QRadioButton{tl("I will pick a point in the drawing"), this};
     pick_->setObjectName(QStringLiteral("imagePick"));
-    pick_->setToolTip(tl("Trafi tam lewy dolny narożnik obrazu"));
+    pick_->setToolTip(tl("The lower left corner of the image goes there"));
     (known ? own : pick_)->setChecked(true);
-    form->addRow(tl("Położenie:"), own);
+    form->addRow(tl("Position:"), own);
     form->addRow(QString{}, pick_);
     width_ = new QDoubleSpinBox{this};
     width_->setObjectName(QStringLiteral("imageWidth"));
     width_->setDecimals(4);
     width_->setRange(0.0001, 1e9);
     width_->setValue(width);
-    width_->setToolTip(tl("W jednostkach rysunku. Wysokość wynika z proporcji obrazu."));
-    form->addRow(tl("Szerokość:"), width_);
+    width_->setToolTip(tl("In drawing units. The height follows from the proportions of the image."));
+    form->addRow(tl("Width:"), width_);
     rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Turn, this};
     rotation_->setObjectName(QStringLiteral("imageRotation"));
-    form->addRow(tl("Obrót:"), rotation_);
+    form->addRow(tl("Rotation:"), rotation_);
     fade_ = new QSpinBox{this};
     fade_->setObjectName(QStringLiteral("imageFade"));
     fade_->setRange(0, 90);
     fade_->setSingleStep(10);
     fade_->setSuffix(QStringLiteral(" %"));
     fade_->setValue(40);
-    fade_->setToolTip(tl("Im więcej, tym słabiej widać obraz, a lepiej to, co na nim rysujesz. Zmienisz to później we Właściwościach."));
-    form->addRow(tl("Przyciemnienie:"), fade_);
+    fade_->setToolTip(tl("The more, the fainter the image and the clearer what you draw on it. You can change it later in Properties."));
+    form->addRow(tl("Fade:"), fade_);
     if (!known) {
-        auto* hint = new QLabel{tl("Dokładną skalę i położenie nada potem polecenie DOPASUJOBRAZ:\nwskażesz dwa punkty znane na obrazie i na rysunku."), this};
+        auto* hint = new QLabel{tl(
+            "The FITIMAGE command then sets the exact scale and position:\nyou pick two points known in the "
+            "image and in the drawing."), this};
         form->addRow(QString{}, hint);
     }
-    locked_ = new QCheckBox{tl("Zablokuj obraz, żeby go przypadkiem nie przesunąć"), this};
+    locked_ = new QCheckBox{tl("Lock the image so that it is not moved by accident"), this};
     locked_->setObjectName(QStringLiteral("imageLocked"));
     locked_->setChecked(true);
-    locked_->setToolTip(tl("Trafi na zablokowaną warstwę „Podkład”. Dopasowanie i przycinanie nadal działa."));
+    locked_->setToolTip(tl("It goes to the locked layer “Podkład”. Fitting and clipping still work."));
     layout->addWidget(locked_);
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Ok)->setText(tl("Dołącz"));
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Ok)->setText(tl("Attach"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
@@ -131,7 +133,7 @@ void AttachImageDialog::showPreview() {
     if (!pieces.empty()) {
         preview_->setPixmap(QPixmap::fromImage(pieces.front().image.scaled(preview_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
     } else if (store.state(file_) == ImageStore::State::Missing) {
-        preview_->setText(tl("Nie można odczytać tego obrazu."));
+        preview_->setText(tl("This image cannot be read."));
     }
 }
 

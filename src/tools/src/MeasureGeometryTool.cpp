@@ -27,7 +27,7 @@ public:
     [[nodiscard]] std::span<const model::EntityId> selection() const override { return outer_.selection(); }
     void execute(std::unique_ptr<core::commands::Command> command) override { outer_.execute(std::move(command)); }
     void prompt(const Message& message) override {
-        if (message.polish() != "Polecenie:") {
+        if (message.english() != "Command:") {
             outer_.prompt(message);
         }
     }
@@ -131,11 +131,11 @@ private:
     };
     /// Letters as in AutoCAD.
     static constexpr Option kOptions[] = {
-        {"O", "ODLEGŁOŚĆ", "Odległość", "Odległość (O)/", ToolKind::Distance, true},
-        {"P", "PROMIEŃ", "Promień", "Promień (P)/", ToolKind::MeasureRadius, false},
-        {"K", "KĄT", "Kąt", "Kąt (K)/", ToolKind::MeasureAngle, false},
-        {"E", "POLE", "Pole", "Pole (E)/", ToolKind::Area, true},
-        {"S", "SZYBKI", "Szybki", "Szybki (S)/", ToolKind::MeasureGeometry, false},
+        {"O", "ODLEGŁOŚĆ", "Distance", "Distance (D)/", ToolKind::Distance, true},
+        {"P", "PROMIEŃ", "Radius", "Radius (R)/", ToolKind::MeasureRadius, false},
+        {"K", "KĄT", "Angle", "Angle (A)/", ToolKind::MeasureAngle, false},
+        {"E", "POLE", "Area", "Area (E)/", ToolKind::Area, true},
+        {"S", "SZYBKI", "Quick", "Quick (Q)/", ToolKind::MeasureGeometry, false},
     };
 
     void open(ToolHost& host, const Option* option) {
@@ -166,7 +166,7 @@ private:
         for (const auto& option : kOptions) {
             options = options + option.choice;
         }
-        host.prompt(msg("ZMIERZGEOM Podaj opcję [{}Koniec (I)] <{}>:", options, option_->shown));
+        host.prompt(msg("MEASUREGEOM Enter an option [{}Exit (X)] <{}>:", options, option_->shown));
     }
 
     std::unique_ptr<Tool> inner_; ///< null while an option is asked for

@@ -43,7 +43,7 @@ private:
     QLabel* sample_{nullptr};
 };
 
-/// "Zwrot": where angle 0 points.
+/// "Direction": where angle 0 points.
 class ZeroDirectionDialog final : public QDialog {
     Q_OBJECT
 
@@ -60,7 +60,7 @@ private:
     QLineEdit* angle_{nullptr};
 };
 
-/// "Północ", or the angle from the East.
+/// "North", or the angle from the East.
 [[nodiscard]] QString directionName(const core::model::DrawingUnits& units);
 
 } // namespace microcad::ui

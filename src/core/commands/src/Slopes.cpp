@@ -64,11 +64,11 @@ std::expected<model::Document, std::string> slopeBetween(
     const auto upper = model::slopeEdgeOf(top.line);
     const auto lower = model::slopeEdgeOf(foot.line);
     if (!upper || !lower) {
-        return std::unexpected{"Krawędzią skarpy może być linia, polilinia, łuk, okrąg, elipsa albo splajn."};
+        return std::unexpected{"The edge of a slope can be a line, polyline, arc, circle, ellipse or spline."};
     }
     const auto strokes = geo::slopeStrokes(*upper, *lower);
     if (strokes.empty()) {
-        return std::unexpected{"Między tymi krawędziami nie ma miejsca na kreski."};
+        return std::unexpected{"There is no room for strokes between these edges."};
     }
     if (sign == nullptr) {
         return inCurrentLook(top, foot, strokes, drawing);
@@ -76,7 +76,7 @@ std::expected<model::Document, std::string> slopeBetween(
     // The first polyline shows the top, the second the foot and the first line a stroke.
     const auto block = signBlock(*sign);
     if (!block) {
-        return std::unexpected{"Ten znak nie pokazuje, jak rysować skarpę."};
+        return std::unexpected{"This sign does not show how to draw a slope."};
     }
     std::vector<const model::Entity*> edges;
     const model::Entity* stroke = nullptr;
@@ -88,7 +88,7 @@ std::expected<model::Document, std::string> slopeBetween(
         }
     }
     if (edges.size() < 2 || stroke == nullptr) {
-        return std::unexpected{"Ten znak nie pokazuje obu krawędzi i kreski skarpy."};
+        return std::unexpected{"This sign does not show both edges and a stroke of the slope."};
     }
     detail::SignObjects out{*sign, scale, drawing};
     if (top.isDrawn) {

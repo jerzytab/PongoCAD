@@ -40,7 +40,7 @@ struct BlockTraits {
 };
 
 /// A named group of objects, drawn wherever an Insert places it. Objects on
-/// layer "0" take the layer of the insert, objects coloured "JakBlok" its
+/// layer "0" take the layer of the insert, objects coloured "ByBlock" its
 /// colour. Made by makeBlock() only.
 struct BlockDefinition {
     std::string name;

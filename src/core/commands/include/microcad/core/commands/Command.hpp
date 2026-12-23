@@ -26,7 +26,7 @@ class AddEntityCommand final : public Command {
 public:
     explicit AddEntityCommand(
         model::EntityGeometry geometry,
-        std::string cmdDescription = "Dodaj obiekt",
+        std::string cmdDescription = "Add object",
         std::optional<model::SpaceId> space = std::nullopt ///< the current one
     );
 
@@ -49,7 +49,7 @@ class RemoveEntitiesCommand final : public Command {
 public:
     explicit RemoveEntitiesCommand(
         std::vector<model::EntityId> entityIds,
-        std::string cmdDescription = "Wymaż obiekty"
+        std::string cmdDescription = "Erase objects"
     );
 
     [[nodiscard]] std::string_view description() const noexcept override;
@@ -89,12 +89,12 @@ public:
 
     explicit AddEntitiesCommand(
         std::vector<NewEntitySpec> specs,
-        std::string cmdDescription = "Dodaj obiekty"
+        std::string cmdDescription = "Add objects"
     );
     /// Objects made before in a copy of the drawing: they keep their ids.
     explicit AddEntitiesCommand(
         std::vector<model::Entity> made,
-        std::string cmdDescription = "Dodaj obiekty"
+        std::string cmdDescription = "Add objects"
     )
         : description_{std::move(cmdDescription)}
         , savedEntities_{std::move(made)} {}
@@ -118,7 +118,7 @@ public:
     ModifyEntitiesCommand(
         std::vector<model::Entity> beforeEntities,
         std::vector<model::Entity> afterEntities,
-        std::string cmdDescription = "Modyfikuj obiekty"
+        std::string cmdDescription = "Modify objects"
     );
 
     [[nodiscard]] std::string_view description() const noexcept override;
@@ -152,7 +152,7 @@ public:
     ReplaceEntitiesCommand(
         std::vector<model::EntityId> toRemoveIds,
         std::vector<AddEntitiesCommand::NewEntitySpec> toAddSpecs,
-        std::string cmdDescription = "Rozbij obiekty"
+        std::string cmdDescription = "Explode objects"
     );
 
     [[nodiscard]] std::string_view description() const noexcept override;
@@ -176,7 +176,7 @@ public:
         model::LayerId beforeActive,
         std::vector<model::Layer> afterLayers,
         model::LayerId afterActive,
-        std::string cmdDescription = "Właściwości warstw"
+        std::string cmdDescription = "Layer properties"
     );
 
     [[nodiscard]] std::string_view description() const noexcept override;
@@ -194,7 +194,7 @@ private:
 /// Sets the layer used for newly drawn entities (CLAYER).
 class SetActiveLayerCommand final : public Command {
 public:
-    explicit SetActiveLayerCommand(model::LayerId layerId, std::string cmdDescription = "Warstwa bieżąca");
+    explicit SetActiveLayerCommand(model::LayerId layerId, std::string cmdDescription = "Current layer");
 
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;
@@ -209,7 +209,7 @@ private:
 /// Sets the colour used for newly drawn entities (CECOLOR).
 class SetActiveColorCommand final : public Command {
 public:
-    explicit SetActiveColorCommand(model::ColorRgb color, std::string cmdDescription = "Kolor bieżący");
+    explicit SetActiveColorCommand(model::ColorRgb color, std::string cmdDescription = "Current color");
 
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;
@@ -239,7 +239,7 @@ private:
 /// Sets the linetype, lineweight (CELTYPE, CELWEIGHT) and pattern scale (LTSCALE).
 class SetLineSettingsCommand final : public Command {
 public:
-    explicit SetLineSettingsCommand(model::LineSettings settings, std::string cmdDescription = "Rodzaj linii");
+    explicit SetLineSettingsCommand(model::LineSettings settings, std::string cmdDescription = "Linetype");
 
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;

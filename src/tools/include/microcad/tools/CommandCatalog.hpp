@@ -16,7 +16,7 @@ struct CommandInfo {
     std::string_view shortAlias;   ///< Polish, as in the Polish AutoCAD, e.g. "UT" of UTNIJ
     std::string_view englishName;  ///< e.g. "LINE"
     std::string_view englishShort; ///< as in AutoCAD, e.g. "TR" of TRIM
-    std::string_view displayTitle; ///< shown in suggestions, e.g. "LINIA (L)"
+    std::string_view displayTitle; ///< shown in suggestions, e.g. "LINE (L)"
     /// Polish ones, or English when written with "_".
     std::array<std::string_view, 3> extraAliases{};
     bool suggested{true};          ///< listed by suggestCommands()

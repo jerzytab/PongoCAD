@@ -15,20 +15,20 @@ struct OsnapMode {
 };
 
 inline constexpr std::array kOsnapModes{
-    OsnapMode{CadIconId::OsnapEndpoint, "Punkt końcowy", &core::snap::SnapSettings::endpoint},
-    OsnapMode{CadIconId::OsnapMidpoint, "Punkt symetrii", &core::snap::SnapSettings::midpoint},
-    OsnapMode{CadIconId::OsnapCenter, "Środek", &core::snap::SnapSettings::center},
-    OsnapMode{CadIconId::OsnapGeometricCenter, "Środek geometryczny", &core::snap::SnapSettings::geomCenter},
-    OsnapMode{CadIconId::OsnapQuadrant, "Kwadrant", &core::snap::SnapSettings::quadrant},
-    OsnapMode{CadIconId::OsnapIntersection, "Punkt przecięcia", &core::snap::SnapSettings::intersection},
-    OsnapMode{CadIconId::OsnapExtension, "Przedłużenie", &core::snap::SnapSettings::extension},
-    OsnapMode{CadIconId::OsnapPerpendicular, "Prostopadle", &core::snap::SnapSettings::perpendicular},
-    OsnapMode{CadIconId::OsnapTangent, "Styczna", &core::snap::SnapSettings::tangent},
-    OsnapMode{CadIconId::OsnapNearest, "Najbliższy punkt", &core::snap::SnapSettings::nearest},
-    OsnapMode{CadIconId::OsnapNode, "Punkt", &core::snap::SnapSettings::node},
-    OsnapMode{CadIconId::OsnapInsertion, "Punkt wstawienia", &core::snap::SnapSettings::insertion},
-    OsnapMode{CadIconId::OsnapApparentIntersection, "Pozorne przecięcie", &core::snap::SnapSettings::apparentIntersection},
-    OsnapMode{CadIconId::OsnapParallel, "Równolegle", &core::snap::SnapSettings::parallel},
+    OsnapMode{CadIconId::OsnapEndpoint, "Endpoint", &core::snap::SnapSettings::endpoint},
+    OsnapMode{CadIconId::OsnapMidpoint, "Midpoint", &core::snap::SnapSettings::midpoint},
+    OsnapMode{CadIconId::OsnapCenter, "Center", &core::snap::SnapSettings::center},
+    OsnapMode{CadIconId::OsnapGeometricCenter, "Geometric Center", &core::snap::SnapSettings::geomCenter},
+    OsnapMode{CadIconId::OsnapQuadrant, "Quadrant", &core::snap::SnapSettings::quadrant},
+    OsnapMode{CadIconId::OsnapIntersection, "Intersection", &core::snap::SnapSettings::intersection},
+    OsnapMode{CadIconId::OsnapExtension, "Extension", &core::snap::SnapSettings::extension},
+    OsnapMode{CadIconId::OsnapPerpendicular, "Perpendicular", &core::snap::SnapSettings::perpendicular},
+    OsnapMode{CadIconId::OsnapTangent, "Tangent", &core::snap::SnapSettings::tangent},
+    OsnapMode{CadIconId::OsnapNearest, "Nearest", &core::snap::SnapSettings::nearest},
+    OsnapMode{CadIconId::OsnapNode, "Point", &core::snap::SnapSettings::node},
+    OsnapMode{CadIconId::OsnapInsertion, "Insertion", &core::snap::SnapSettings::insertion},
+    OsnapMode{CadIconId::OsnapApparentIntersection, "Apparent intersection", &core::snap::SnapSettings::apparentIntersection},
+    OsnapMode{CadIconId::OsnapParallel, "Parallel", &core::snap::SnapSettings::parallel},
 };
 
 /// The steps offered for polar tracking, in degrees.

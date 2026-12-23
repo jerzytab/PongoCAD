@@ -25,8 +25,8 @@ ProjectDialog::ProjectDialog(
     const core::model::ProjectSettings& project, const DefaultCanvasColors& defaults, const Facts& facts, QWidget* parent
 )
     : QDialog{parent}, defaults_{defaults} {
-    setWindowTitle(tl("Właściwości projektu"));
-    askColor = [this](const QColor& now) { return QColorDialog::getColor(now, this, tl("Wybierz kolor")); };
+    setWindowTitle(tl("Drawing Properties"));
+    askColor = [this](const QColor& now) { return QColorDialog::getColor(now, this, tl("Select Color")); };
     auto* layout = new QVBoxLayout{this};
     auto* tabs = new QTabWidget{this};
     layout->addWidget(tabs);
@@ -34,25 +34,25 @@ ProjectDialog::ProjectDialog(
     auto* look = new QWidget;
     auto* lookLayout = new QVBoxLayout{look};
     auto* colors = new QFormLayout;
-    background_ = new ColorCombo{QStringLiteral("projectBackground"), tl("Domyślny programu")};
+    background_ = new ColorCombo{QStringLiteral("projectBackground"), tl("Program default")};
     background_->addBackgrounds();
-    grid_ = new ColorCombo{QStringLiteral("projectGrid"), tl("Dobrany do tła")};
-    colors->addRow(tl("Kolor &tła:"), background_);
-    colors->addRow(tl("Kolor &siatki:"), grid_);
+    grid_ = new ColorCombo{QStringLiteral("projectGrid"), tl("Matched to background")};
+    colors->addRow(tl("&Background color:"), background_);
+    colors->addRow(tl("&Grid color:"), grid_);
     lookLayout->addLayout(colors);
     sample_ = new QLabel;
     sample_->setObjectName(QStringLiteral("projectSample"));
     sample_->setFixedSize(kSample);
     lookLayout->addWidget(sample_, 0, Qt::AlignHCenter);
-    remember_ = new QCheckBox{tl("Użyj tych kolorów też w rysunkach bez własnych kolorów")};
+    remember_ = new QCheckBox{tl("Use these colors also in drawings without colors of their own")};
     remember_->setObjectName(QStringLiteral("projectRemember"));
-    remember_->setToolTip(tl("Zmienia kolory domyślne programu, także dla nowych rysunków"));
+    remember_->setToolTip(tl("Changes the default colors of the program, also for new drawings"));
     lookLayout->addWidget(remember_);
-    auto* hint = new QLabel{tl("Na jasnym tle białe linie są pokazywane na czarno. Arkusz i wydruk się nie zmieniają.")};
+    auto* hint = new QLabel{tl("On a light background white lines are shown in black. The sheet and the print do not change.")};
     hint->setWordWrap(true);
     lookLayout->addWidget(hint);
     lookLayout->addStretch(1);
-    tabs->addTab(look, tl("Wygląd"));
+    tabs->addTab(look, tl("Appearance"));
 
     auto* about = new QWidget;
     auto* form = new QFormLayout{about};
@@ -64,9 +64,9 @@ ProjectDialog::ProjectDialog(
     notes_->setObjectName(QStringLiteral("projectNotes"));
     notes_->setTabChangesFocus(true);
     notes_->setFixedHeight(76);
-    form->addRow(tl("&Nazwa projektu:"), title_);
-    form->addRow(tl("&Autor:"), author_);
-    form->addRow(tl("&Uwagi:"), notes_);
+    form->addRow(tl("Project &name:"), title_);
+    form->addRow(tl("&Author:"), author_);
+    form->addRow(tl("&Notes:"), notes_);
     for (const auto& [name, value] : facts) {
         auto* text = new QLabel{value};
         text->setTextFormat(Qt::PlainText);
@@ -74,10 +74,10 @@ ProjectDialog::ProjectDialog(
         text->setTextInteractionFlags(Qt::TextSelectableByMouse);
         form->addRow(name, text);
     }
-    tabs->addTab(about, tl("Informacje"));
+    tabs->addTab(about, tl("Information"));
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);

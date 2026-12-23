@@ -124,7 +124,7 @@ void ScriptLibrary::inspect(std::vector<ScriptSource> sources, std::function<voi
     const auto python = findPython();
     if (!python) {
         refuse(
-            std::move(files), said("do skryptów potrzebny jest Python 3.%1 lub nowszy (python.org).").arg(kOldestPythonMinor)
+            std::move(files), said("scripts need Python 3.%1 or newer (python.org).").arg(kOldestPythonMinor)
         );
         return;
     }
@@ -132,14 +132,14 @@ void ScriptLibrary::inspect(std::vector<ScriptSource> sources, std::function<voi
     connect(process, &QProcess::errorOccurred, this, [=](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
             process->deleteLater();
-            refuse(files, said("nie udało się uruchomić Pythona."));
+            refuse(files, said("Python could not be started."));
         }
     });
     connect(process, &QProcess::finished, this, [=] {
         process->deleteLater();
         const auto read = QJsonDocument::fromJson(process->readAllStandardOutput()).object().value(QStringLiteral("done")).toArray();
         if (static_cast<std::size_t>(read.size()) != files.size()) {
-            refuse(files, said("Python nie odczytał pliku. ") + QString::fromUtf8(process->readAllStandardError()).trimmed());
+            refuse(files, said("Python did not read the file. ") + QString::fromUtf8(process->readAllStandardError()).trimmed());
             return;
         }
         auto out = files;
@@ -158,21 +158,21 @@ void ScriptLibrary::inspect(std::vector<ScriptSource> sources, std::function<voi
     });
     if (!startEngine(*process, *python, {{QStringLiteral("job"), QStringLiteral("scan")}, {QStringLiteral("files"), sent}})) {
         delete process;
-        refuse(std::move(files), said("nie udało się przygotować biblioteki microcad dla Pythona."));
+        refuse(std::move(files), said("the microcad library for Python could not be prepared."));
     }
 }
 
 QString ScriptLibrary::trouble(const ScriptFile& file, const QString& name) const {
     if (!isCommandName(name)) {
-        return said("„%1” nie może być nazwą polecenia: potrzebne jest jedno słowo z liter i cyfr.").arg(name);
+        return said("“%1” cannot be the name of a command: a single word of letters and digits is needed.").arg(name);
     }
     if (builtIn_(name)) {
-        return said("nazwa %1 należy do polecenia MicroCAD-a. Nadaj poleceniu w skrypcie inną.").arg(name);
+        return said("the name %1 belongs to a command of MicroCAD. Give the command in the script another one.").arg(name);
     }
     if (const auto other = find(name)) {
         const QString its = QFileInfo{other->source.path}.fileName();
         if (its.compare(QFileInfo{file.source.path}.fileName(), Qt::CaseInsensitive) != 0) {
-            return said("polecenie %1 jest już w pliku %2.").arg(name, its);
+            return said("command %1 is already in file %2.").arg(name, its);
         }
     }
     return {};
@@ -190,7 +190,7 @@ void ScriptLibrary::put(const ScriptFile& file, bool quiet) {
             }
             made.commands.push_back(command);
             if (!quiet) {
-                emit message(said("Wczytano polecenie: %1").arg(command.name));
+                emit message(said("Command loaded: %1").arg(command.name));
             }
         } else if (!quiet) {
             emit message(QStringLiteral("%1: %2").arg(QFileInfo{file.source.path}.fileName(), why));

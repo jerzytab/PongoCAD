@@ -70,7 +70,7 @@ public:
                     break;
                 }
                 stage_ = Stage::Height;
-                host.prompt(msg("{} Określ wysokość <{}>:", name(), shownLength(host.document(), text_.height)));
+                host.prompt(msg("{} Specify the height <{}>:", name(), shownLength(host.document(), text_.height)));
                 break;
             case Stage::Height:
                 setHeight(host, text_.position.distanceTo(point));
@@ -186,11 +186,11 @@ private:
     void ask(ToolHost& host, Stage stage) {
         stage_ = stage;
         if (stage == Stage::Tag) {
-            host.prompt("DEFATR Podaj nazwę atrybutu (bez spacji, np. NUMER):");
+            host.prompt("ATTDEF Enter the attribute tag (no spaces, e.g. NUMBER):");
         } else if (stage == Stage::Question) {
-            host.prompt(msg("DEFATR Podaj pytanie zadawane przy wstawianiu <{}>:", text_.content));
+            host.prompt(msg("ATTDEF Enter the prompt shown when inserting <{}>:", text_.content));
         } else {
-            host.prompt("DEFATR Podaj wartość domyślną <brak>:");
+            host.prompt("ATTDEF Enter the default value <none>:");
         }
     }
 
@@ -205,7 +205,7 @@ private:
             if (typed.empty()) {
                 Tool::finish(host);
             } else if (!core::model::isValidAttributeTag(typed)) {
-                host.prompt("DEFATR Nazwa atrybutu nie może mieć spacji.");
+                host.prompt("ATTDEF The attribute tag cannot contain spaces.");
                 ask(host, Stage::Tag);
             } else {
                 text_.content = typed;
@@ -226,18 +226,18 @@ private:
     }
 
     void askPosition(ToolHost& host) {
-        const char* side = text_.alignH == geo::TextAlignH::Left ? "lewo"
-            : text_.alignH == geo::TextAlignH::Center            ? "środek"
-                                                                 : "prawo";
+        const char* side = text_.alignH == geo::TextAlignH::Left ? "left"
+            : text_.alignH == geo::TextAlignH::Center            ? "center"
+                                                                 : "right";
         host.prompt(msg(
-            "{} (wyrównanie: {}{}) Określ punkt wstawienia lub [Lewo (L)/Środek (S)/Prawo (P){}]:", name(), side,
-            text_.attribute && text_.attribute->hidden ? ", ukryty" : "", text_.attribute ? "/Ukryty (U)" : ""
+            "{} (alignment: {}{}) Specify the insertion point or [Left (L)/Center (C)/Right (R){}]:", name(), side,
+            text_.attribute && text_.attribute->hidden ? ", invisible" : "", text_.attribute ? "/Invisible (I)" : ""
         ));
     }
 
     bool setHeight(ToolHost& host, double height) {
         if (height <= geo::kDefaultEps) {
-            host.prompt(msg("{} Wysokość musi być większa od zera:", name()));
+            host.prompt(msg("{} The height must be above zero:", name()));
             return false;
         }
         text_.height = height;
@@ -249,7 +249,7 @@ private:
     void afterHeight(ToolHost& host) {
         stage_ = Stage::Rotation;
         host.prompt(msg(
-            "{} Określ kąt obrotu <{}>:", name(), core::model::formatDirection(host.document().units(), 0.0)
+            "{} Specify the rotation angle <{}>:", name(), core::model::formatDirection(host.document().units(), 0.0)
         ));
     }
 
@@ -257,7 +257,7 @@ private:
         text_.rotation = rotation.normalizedTwoPi();
         if (text_.attribute) {
             add(host, text_);
-            host.prompt(msg("DEFATR Dodano atrybut {}. Utwórz z niego blok poleceniem BLOK.", text_.content));
+            host.prompt(msg("ATTDEF Attribute {} added. Make a block of it with BLOCK.", text_.content));
             markFinished();
             return;
         }
@@ -266,7 +266,7 @@ private:
 
     void startTyping(ToolHost& host) {
         stage_ = Stage::Typing;
-        host.prompt(msg("{} Wpisz tekst (Enter: nowy wiersz, pusty wiersz kończy):", name()));
+        host.prompt(msg("{} Type the text (Enter: new line, an empty line finishes):", name()));
     }
 
     void add(ToolHost& host, const geo::Text& text) {
@@ -274,7 +274,7 @@ private:
     }
 
     void complete(ToolHost& host) {
-        host.prompt("Polecenie:");
+        host.prompt("Command:");
         markFinished();
     }
 
@@ -296,7 +296,7 @@ public:
         const auto& style = host.document().currentTextStyle();
         text_.style = style;
         text_.height = style.fixedHeight > 0.0 ? style.fixedHeight : host.settings().textHeight;
-        host.prompt("WTEKST Określ pierwszy narożnik ramki tekstu:");
+        host.prompt("MTEXT Specify the first corner of the text frame:");
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
@@ -341,19 +341,19 @@ public:
         }
         if (keyword == "W" || keyword == "WYSOKOŚĆ") {
             stage_ = Stage::Height;
-            host.prompt(msg("WTEKST Określ wysokość <{}>:", shownLength(host.document(), text_.height)));
+            host.prompt(msg("MTEXT Specify the height <{}>:", shownLength(host.document(), text_.height)));
         } else if (keyword == "U" || keyword == "USTAW") {
             stage_ = Stage::Justify;
-            host.prompt("WTEKST Wyrównanie [GL/GS/GP/SL/SS/SP/DL/DS/DP] (góra, środek, dół; lewo, środek, prawo):");
+            host.prompt("MTEXT Alignment [TL/TC/TR/ML/MC/MR/BL/BC/BR] (top, middle, bottom; left, center, right):");
         } else if (keyword == "O" || keyword == "OBRÓT") {
             stage_ = Stage::Rotation;
             host.prompt(msg(
-                "WTEKST Określ kąt obrotu <{}>:",
+                "MTEXT Specify the rotation angle <{}>:",
                 core::model::formatDirection(host.document().units(), text_.rotation.degrees())
             ));
         } else if (keyword == "E" || keyword == "SZEROKOŚĆ") {
             stage_ = Stage::Width;
-            host.prompt("WTEKST Określ szerokość ramki (0: bez zawijania wierszy):");
+            host.prompt("MTEXT Specify the frame width (0: no word wrap):");
         } else {
             return false;
         }
@@ -368,7 +368,7 @@ public:
         switch (stage_) {
             case Stage::Height:
                 if (value <= geo::kDefaultEps) {
-                    host.prompt("WTEKST Wysokość musi być większa od zera:");
+                    host.prompt("MTEXT The height must be above zero:");
                     return false;
                 }
                 text_.height = value;
@@ -448,7 +448,7 @@ private:
 
     void askCorner(ToolHost& host) {
         stage_ = Stage::Corner;
-        host.prompt("WTEKST Określ przeciwny narożnik lub [Wysokość (W)/Ustaw wyrównanie (U)/Obrót (O)/szErokość (E)]:");
+        host.prompt("MTEXT Specify the opposite corner or [Height (H)/Justify (J)/Rotation (R)/Width (W)]:");
     }
 
     void open(ToolHost& host, const geo::Vec2& corner) {
@@ -465,7 +465,7 @@ private:
     }
 
     void edit(ToolHost& host) {
-        host.prompt("WTEKST Wpisz tekst. OK albo kliknięcie obok kończy, Esc odrzuca.");
+        host.prompt("MTEXT Type the text. OK or a click outside finishes, Esc discards it.");
         host.editText(text_);
         markFinished();
     }

@@ -48,7 +48,7 @@ QStringList loadReferences(core::model::Document& document);
     const std::filesystem::path& path
 );
 
-/// "Pominięto 3 obiekty: TEXT 2, INSERT 1" or an empty string.
+/// "3 objects were skipped: TEXT 2, INSERT 1" or an empty string.
 [[nodiscard]] QString describeSkipped(const io::dxf::ImportReport& report);
 
 /// Most recent first, no duplicates (case-insensitive on Windows), at most

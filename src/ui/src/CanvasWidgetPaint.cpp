@@ -637,7 +637,7 @@ void CanvasWidget::drawPolarTrackingGuide(QPainter& painter) const {
     drawDimensionBadge(
         painter,
         currentMousePos_ + QPointF{16.0, 18.0},
-        tl("Biegunowe: %1 < %2")
+        tl("Polar: %1 < %2")
             .arg(QString::fromStdString(core::model::formatLength(document_->units(), dist)))
             .arg(shownDirection(*document_, polarGuideAngleDeg_)),
         false
@@ -815,23 +815,23 @@ void CanvasWidget::drawObjectTracking(QPainter& painter) const {
         QString label;
         switch (trackingHit_->kind) {
             case core::snap::TrackingKind::Crossing:
-                label = tl("Przecięcie śledzenia");
+                label = tl("Tracking intersection");
                 break;
             case core::snap::TrackingKind::Extension:
-                label = tl("Przedłużenie: %1 < %2")
+                label = tl("Extension: %1 < %2")
                             .arg(QString::fromStdString(core::model::formatLength(document_->units(), trackingHit_->distance)))
                             .arg(shownDirection(*document_, trackingHit_->angleDegrees));
                 break;
             case core::snap::TrackingKind::Parallel:
-                label = tl("Równolegle: %1 < %2")
+                label = tl("Parallel: %1 < %2")
                             .arg(QString::fromStdString(core::model::formatLength(document_->units(), trackingHit_->distance)))
                             .arg(shownDirection(*document_, trackingHit_->angleDegrees));
                 break;
             case core::snap::TrackingKind::Apparent:
-                label = tl("Pozorne przecięcie");
+                label = tl("Apparent intersection");
                 break;
             case core::snap::TrackingKind::Alignment:
-                label = tl("Śledzenie: %1 < %2")
+                label = tl("Tracking: %1 < %2")
                             .arg(QString::fromStdString(core::model::formatLength(document_->units(), trackingHit_->distance)))
                             .arg(shownDirection(*document_, trackingHit_->angleDegrees));
                 break;

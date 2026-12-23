@@ -124,7 +124,7 @@ public:
                 if (const auto id = host.pickEntityOnAnyLayer(point); id && takes({host.document(), *id})) {
                     take(host, *id);
                 } else {
-                    say(host, kind_ == ToolKind::ClipImage ? "Tu nie ma obrazu." : "Tu nie ma podkładu ani bloku.");
+                    say(host, kind_ == ToolKind::ClipImage ? "There is no image here." : "There is no underlay or block here.");
                     ask(host, Stage::Object);
                 }
                 break;
@@ -132,7 +132,7 @@ public:
                 const auto id = host.pickEntityOnAnyLayer(point);
                 const auto* entity = id ? host.document().findEntity(*id) : nullptr;
                 if (entity == nullptr || !clipTo(host, outlineOf(entity->geometry))) {
-                    say(host, "Granicą może być polilinia, okrąg albo elipsa, bez przecinających się boków.");
+                    say(host, "The boundary can be a polyline, circle or ellipse whose sides do not cross.");
                     ask(host, Stage::Outline);
                 }
                 break;
@@ -140,10 +140,10 @@ public:
             case Stage::Rectangle:
                 points_.push_back(point);
                 if (points_.size() == 1) {
-                    say(host, "Wskaż przeciwległy narożnik:");
+                    say(host, "Specify the opposite corner:");
                 } else if (!clipTo(host, rectangle(points_[0], points_[1]))) {
                     points_.pop_back();
-                    say(host, "Prostokąt musi mieć szerokość i wysokość. Wskaż przeciwległy narożnik:");
+                    say(host, "The rectangle needs a width and a height. Specify the opposite corner:");
                 }
                 break;
             case Stage::Polygon:
@@ -173,11 +173,11 @@ public:
         } else if (is("O", "OBIEKT")) {
             ask(host, Stage::Outline);
         } else if (has && is("U", "USUŃ")) {
-            change(host, {}, "Usunięto granicę, widać całość.");
+            change(host, {}, "Boundary removed, everything is visible.");
         } else if (has && clip.on && is("N", "NIE")) {
-            change(host, {clip.outline, false}, "Widać całość. Granica czeka: opcja Tak znów ją włączy.");
+            change(host, {clip.outline, false}, "Everything is visible. The boundary is kept: the option Yes turns it on again.");
         } else if (has && !clip.on && is("T", "TAK")) {
-            change(host, {clip.outline, true}, "Granica znów działa.");
+            change(host, {clip.outline, true}, "The boundary works again.");
         } else {
             return false;
         }
@@ -188,7 +188,7 @@ public:
         if (stage_ != Stage::Polygon || points_.empty()) {
             Tool::finish(host);
         } else if (!clipTo(host, points_)) {
-            say(host, "Wielobok musi mieć co najmniej 3 wierzchołki, a jego boki nie mogą się przecinać.");
+            say(host, "The polygon needs at least 3 vertices and its sides must not cross.");
             askForCorner(host);
         }
     }
@@ -233,7 +233,7 @@ private:
         if (!geo::isSimpleOutline(corners)) {
             return false;
         }
-        change(host, {std::move(corners), true}, msg("Przycięto „{}”.", object.name()));
+        change(host, {std::move(corners), true}, msg("Clipped “{}”.", object.name()));
         return true;
     }
 
@@ -254,9 +254,9 @@ private:
 
     void askForCorner(ToolHost& host) const {
         say(
-            host, points_.empty() ? "Wskaż pierwszy wierzchołek wieloboku:"
-            : points_.size() < 3 ? "Wskaż następny wierzchołek lub [Cofnij (C)]:"
-                                 : "Wskaż następny wierzchołek lub [Cofnij (C)], Enter kończy:"
+            host, points_.empty() ? "Specify the first vertex of the polygon:"
+            : points_.size() < 3 ? "Specify the next vertex or [Undo (U)]:"
+                                 : "Specify the next vertex or [Undo (U)], Enter finishes:"
         );
     }
 
@@ -264,17 +264,17 @@ private:
         stage_ = stage;
         points_.clear();
         if (stage == Stage::Object) {
-            say(host, kind_ == ToolKind::ClipImage ? "Wybierz ramkę obrazu:" : "Wybierz podkład, blok lub ramkę obrazu:");
+            say(host, kind_ == ToolKind::ClipImage ? "Select the frame of an image:" : "Select an underlay, a block or the frame of an image:");
         } else if (stage == Stage::Outline) {
-            say(host, "Wybierz polilinię, okrąg lub elipsę:");
+            say(host, "Select a polyline, circle or ellipse:");
         } else if (stage == Stage::Polygon) {
             askForCorner(host);
         } else {
             const Clipped object{host.document(), object_};
             const auto& clip = object.clip();
             say(host, msg(
-                "„{}”: wskaż pierwszy narożnik widocznej części lub [Wielobok (W)/Obiekt (O){}]:", object.name(),
-                !clip.isSet() ? "" : clip.on ? "/Nie przycinaj (N)/Usuń granicę (U)" : "/Tak, przycinaj (T)/Usuń granicę (U)"
+                "“{}”: specify the first corner of the visible part or [Polygon (P)/Object (O){}]:", object.name(),
+                !clip.isSet() ? "" : clip.on ? "/No clipping (N)/Delete boundary (D)" : "/Yes, clip (Y)/Delete boundary (D)"
             ));
         }
     }

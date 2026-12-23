@@ -31,7 +31,7 @@ public:
     }
 
     void start(ToolHost& host) override {
-        host.prompt("ROZCIĄGNIJ Określ pierwszy narożnik okna obejmującego punkty do przesunięcia:");
+        host.prompt("STRETCH Specify the first corner of a window around the points to move:");
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
@@ -39,24 +39,24 @@ public:
             case Stage::FirstCorner:
                 corner_ = point;
                 stage_ = Stage::SecondCorner;
-                host.prompt("ROZCIĄGNIJ Określ przeciwległy narożnik:");
+                host.prompt("STRETCH Specify the opposite corner:");
                 break;
             case Stage::SecondCorner: {
                 window_ = geo::BoundingBox::fromTwoPoints(corner_, point);
                 const auto count = affected(host.document()).size();
                 if (count == 0) {
                     stage_ = Stage::FirstCorner;
-                    host.prompt("ROZCIĄGNIJ W oknie nie ma żadnego punktu obiektu. Określ pierwszy narożnik:");
+                    host.prompt("STRETCH There is no point of an object in the window. Specify the first corner:");
                     return;
                 }
                 stage_ = Stage::Base;
-                host.prompt(msg("ROZCIĄGNIJ Obiektów: {}. Określ punkt bazowy:", count));
+                host.prompt(msg("STRETCH Objects: {}. Specify the base point:", count));
                 break;
             }
             case Stage::Base:
                 points_.push_back(point);
                 stage_ = Stage::Target;
-                host.prompt("ROZCIĄGNIJ Określ drugi punkt lub wpisz odległość:");
+                host.prompt("STRETCH Specify the second point or type the distance:");
                 break;
             case Stage::Target:
                 apply(host, point - points_.front());
@@ -131,7 +131,7 @@ private:
                 std::move(before), std::move(after), "ROZCIĄGNIJ"
             ));
         }
-        host.prompt(msg("ROZCIĄGNIJ Rozciągnięto obiektów: {}", count));
+        host.prompt(msg("STRETCH Objects stretched: {}", count));
         markFinished();
     }
 
@@ -194,20 +194,20 @@ public:
         }
         targets_.assign(selection.begin(), selection.end());
         host.prompt(
-            targets_.empty() ? Message{"DOPASUJ Wskaż obiekt wzorcowy:"}
-                             : msg("DOPASUJ Zaznaczonych: {}. Wskaż dla nich obiekt wzorcowy:", targets_.size())
+            targets_.empty() ? Message{"MATCHPROP Select the source object:"}
+                             : msg("MATCHPROP Selected: {}. Select the source object for them:", targets_.size())
         );
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         const auto picked = host.pickEntity(point);
         if (!picked) {
-            host.prompt("DOPASUJ Nie wskazano obiektu. Kliknij bezpośrednio w obiekt [Enter kończy]:");
+            host.prompt("MATCHPROP No object was selected. Click directly on an object [Enter finishes]:");
             return;
         }
         if (source_) {
             apply(host, {*picked});
-            host.prompt("DOPASUJ Wskaż obiekty docelowe [Enter kończy]:");
+            host.prompt("MATCHPROP Select the destination objects [Enter finishes]:");
             return;
         }
         if (targets_.empty()) {
@@ -216,7 +216,7 @@ public:
         }
         source_ = *picked;
         const auto count = apply(host, targets_);
-        host.prompt(msg("DOPASUJ Zmieniono obiektów: {}", count));
+        host.prompt(msg("MATCHPROP Objects changed: {}", count));
         markFinished();
     }
 
@@ -224,7 +224,7 @@ private:
     void setSource(ToolHost& host, model::EntityId id) {
         source_ = id;
         host.clearSelection();
-        host.prompt("DOPASUJ Wzorzec wybrany. Wskaż obiekty docelowe [Enter kończy]:");
+        host.prompt("MATCHPROP Source selected. Select the destination objects [Enter finishes]:");
     }
 
     std::size_t apply(ToolHost& host, const std::vector<model::EntityId>& ids) {

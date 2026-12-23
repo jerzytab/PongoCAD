@@ -33,14 +33,14 @@ void MainWindow::registerBlockCommands() {
     on("EDYTORBLOKU", [this] { editSelectedBlock(); });
     on("ZAPISZBLOK", [this] {
         if (!blockEdit_) {
-            appendHistory(tl("ZAPISZBLOK Żaden blok nie jest teraz edytowany."));
+            appendHistory(tl("BSAVE No block is being edited."));
         } else if (applyBlockEdit()) {
-            appendHistory(tl("ZAPISZBLOK Zapisano blok „%1” w rysunku.").arg(QString::fromStdString(blockEdit_->name)));
+            appendHistory(tl("BSAVE Block “%1” saved in the drawing.").arg(QString::fromStdString(blockEdit_->name)));
         }
     });
     on("ZAMKNIJBLOK", [this] {
         if (!blockEdit_) {
-            appendHistory(tl("ZAMKNIJBLOK Żaden blok nie jest teraz edytowany."));
+            appendHistory(tl("BCLOSE No block is being edited."));
         } else {
             (void)closeBlockEditor();
         }
@@ -59,9 +59,9 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     blockEditLabel_ = new QLabel{blockEditBar_};
     blockEditLabel_->setTextFormat(Qt::PlainText);
     row->addWidget(blockEditLabel_, 1);
-    auto* save = new QPushButton{tl("Zapisz i zamknij"), blockEditBar_};
+    auto* save = new QPushButton{tl("Save and Close"), blockEditBar_};
     save->setObjectName(QStringLiteral("saveBlockEdit"));
-    auto* discard = new QPushButton{tl("Zamknij bez zapisywania"), blockEditBar_};
+    auto* discard = new QPushButton{tl("Close Without Saving"), blockEditBar_};
     discard->setObjectName(QStringLiteral("discardBlockEdit"));
     for (auto* button : {save, discard}) {
         button->setFocusPolicy(Qt::NoFocus); // typing goes to the drawing
@@ -82,7 +82,7 @@ void MainWindow::openBlockManager() {
         return;
     }
     if (blockEdit_) {
-        appendHistory(tl("BLOKI Najpierw zamknij edytor bloku."));
+        appendHistory(tl("BLOCKS Close the block editor first."));
         return;
     }
     canvasWidget_->cancelActiveTool();
@@ -126,7 +126,7 @@ void MainWindow::showBlockEditBar() {
     blockEditBar_->setVisible(blockEdit_.has_value());
     if (blockEdit_) {
         blockEditLabel_->setText(
-            tl("Edytujesz blok „%1”. Punkt bazowy leży w 0,0.").arg(QString::fromStdString(blockEdit_->name))
+            tl("You are editing block “%1”. The base point is at 0,0.").arg(QString::fromStdString(blockEdit_->name))
         );
     }
 }
@@ -172,7 +172,7 @@ void MainWindow::pickForBlock(tools::ToolKind kind, BlockForm form, bool accepte
     auto& settings = canvasWidget_->toolSettings();
     settings.pickedPoint.reset();
     settings.objectsPicked = false;
-    settings.pickPrompt = "BLOK Określ punkt bazowy:";
+    settings.pickPrompt = "BLOCK Specify the base point:";
     blockDraft_ = BlockDraft{std::move(form), accepted};
     if (kind == tools::ToolKind::PickObjects) {
         canvasWidget_->clearSelection();
@@ -197,7 +197,7 @@ void MainWindow::blockPickEnded(tools::ToolKind kind) {
         form.pickObjects = form.pickObjects && !accepted;
     }
     if (accepted && !picked) {
-        appendHistory(tl("BLOK Przerwano, blok nie powstał."));
+        appendHistory(tl("BLOCK Canceled, no block was created."));
         return;
     }
     // Not from within the click that ended the tool.
@@ -217,19 +217,19 @@ void MainWindow::makeBlock(BlockForm form) {
     }
     auto change = core::commands::makeBlockCommand(document_, form.request);
     if (!change) {
-        appendHistory(tl("BLOK %1").arg(tl(change.error())));
+        appendHistory(tl("BLOCK %1").arg(tl(change.error())));
         return;
     }
     undoStack_.executeAndPush(std::move(*change), document_);
     canvasWidget_->toolSettings().insertBlock = form.request.name;
     canvasWidget_->clearSelection();
     const auto block = document_.findBlock(form.request.name);
-    appendHistory(tl("BLOK Utworzono blok „%1” (obiektów: %2). WSTAW wstawia go ponownie.%3")
+    appendHistory(tl("BLOCK Block “%1” created (objects: %2). INSERT places it again.%3")
                       .arg(QString::fromStdString(form.request.name))
                       .arg(block->entities.size())
                       .arg(core::model::attributesOf(*block).empty()
                                ? QString{}
-                               : tl(" Wartości atrybutów zmienisz w panelu Właściwości.")));
+                               : tl(" Attribute values can be changed in the Properties panel.")));
     if (form.openEditor) {
         editBlock(form.request.name);
     }
@@ -237,7 +237,7 @@ void MainWindow::makeBlock(BlockForm form) {
 
 void MainWindow::editBlock(std::string name) {
     if (blockEdit_) {
-        appendHistory(tl("EDYTORBLOKU Najpierw zamknij edycję bloku „%1”.").arg(QString::fromStdString(blockEdit_->name)));
+        appendHistory(tl("BEDIT Close the editor of block “%1” first.").arg(QString::fromStdString(blockEdit_->name)));
         return;
     }
     const auto block = document_.findBlock(name);
@@ -245,7 +245,8 @@ void MainWindow::editBlock(std::string name) {
         return;
     }
     if (core::model::isReference(*block)) {
-        appendHistory(tl("EDYTORBLOKU „%1” to podkład z pliku. Otwórz ten plik w oknie ODNOŚNIKI (ODN).").arg(QString::fromStdString(name)));
+        appendHistory(tl(
+            "BEDIT “%1” is an underlay from a file. Open that file from EXTERNALREFERENCES (XR).").arg(QString::fromStdString(name)));
         return;
     }
     canvasWidget_->leaveSheetView();
@@ -264,7 +265,7 @@ void MainWindow::editBlock(std::string name) {
     layerHistory_.clear(); // that of the drawing
     switchToDrawingTab(activeDocTabIndex_);
     onDocumentChanged();
-    appendHistory(tl("EDYTORBLOKU Zmień zawartość, potem ZAPISZBLOK (BZP) i ZAMKNIJBLOK (BZM)."));
+    appendHistory(tl("BEDIT Change the content, then BSAVE (BS) and BCLOSE (BC)."));
 }
 
 bool MainWindow::isBlockEditModified() const noexcept {
@@ -278,7 +279,7 @@ bool MainWindow::applyBlockEdit() {
     canvasWidget_->cancelActiveTool();
     auto change = core::commands::applyBlockContents(blockEdit_->drawing, document_, blockEdit_->name);
     if (!change) {
-        QMessageBox::warning(this, tl("Edytor bloku"), tl(change.error()));
+        QMessageBox::warning(this, tl("Block Editor"), tl(change.error()));
         return false;
     }
     blockEdit_->undo.executeAndPush(std::move(*change), blockEdit_->drawing);
@@ -303,7 +304,7 @@ void MainWindow::leaveBlockEditor() {
     canvasWidget_->setViewport(viewport);
     layerHistory_.clear();
     onDocumentChanged();
-    appendHistory(tl("Zamknięto edytor bloku „%1”.").arg(name));
+    appendHistory(tl("Editor of block “%1” closed.").arg(name));
 }
 
 bool MainWindow::closeBlockEditor() {
@@ -313,11 +314,11 @@ bool MainWindow::closeBlockEditor() {
     if (isBlockEditModified()) {
         QMessageBox box{this};
         box.setIcon(QMessageBox::Warning);
-        box.setWindowTitle(tl("Edytor bloku"));
-        box.setText(tl("Zapisać zmiany w bloku „%1”?").arg(QString::fromStdString(blockEdit_->name)));
-        auto* save = box.addButton(tl("Zapisz"), QMessageBox::AcceptRole);
-        auto* discard = box.addButton(tl("Nie zapisuj"), QMessageBox::DestructiveRole);
-        box.addButton(tl("Anuluj"), QMessageBox::RejectRole);
+        box.setWindowTitle(tl("Block Editor"));
+        box.setText(tl("Save changes to block “%1”?").arg(QString::fromStdString(blockEdit_->name)));
+        auto* save = box.addButton(tl("Save"), QMessageBox::AcceptRole);
+        auto* discard = box.addButton(tl("Don't Save"), QMessageBox::DestructiveRole);
+        box.addButton(tl("Cancel"), QMessageBox::RejectRole);
         box.setDefaultButton(save);
         box.exec();
         if (box.clickedButton() == save) {

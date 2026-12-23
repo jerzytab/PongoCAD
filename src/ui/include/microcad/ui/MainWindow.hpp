@@ -305,7 +305,7 @@ private:
     void giveKeyboardToDrawing();
 
     /// Connects a menu item or button to a command and greys it out (with a
-    /// "wkrótce" tooltip) when the command is not implemented. Every control
+    /// "coming soon" tooltip) when the command is not implemented. Every control
     /// that runs a command goes through here.
     void bindCommand(QAction* action, const QString& commandName);
     void bindCommand(QAbstractButton* button, const QString& commandName);

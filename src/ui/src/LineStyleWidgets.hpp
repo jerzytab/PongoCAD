@@ -18,9 +18,9 @@ namespace microcad::ui {
 
 [[nodiscard]] QIcon linetypeIcon(const core::model::Linetype& linetype);
 [[nodiscard]] QIcon lineweightIcon(core::model::Lineweight weight);
-/// "JakWarstwa", "Domyślna" or "0.35 mm".
+/// "ByLayer", "Default" or "0.35 mm".
 [[nodiscard]] QString lineweightName(core::model::Lineweight weight);
-/// "JakWarstwa" or the linetype's own name.
+/// "ByLayer" or the linetype's own name.
 [[nodiscard]] QString linetypeName(const core::model::Document& document, core::model::LinetypeId id);
 
 /// Item data is the LinetypeId value / the lineweight in hundredths of a mm.
@@ -31,7 +31,7 @@ void fillLineweightCombo(QComboBox* combo);
 void selectLinetype(QComboBox* combo, core::model::LinetypeId id);
 void selectLineweight(QComboBox* combo, core::model::Lineweight weight);
 
-/// Menus for a layer: no "JakWarstwa".
+/// Menus for a layer: no "ByLayer".
 void addLinetypeActions(
     QMenu& menu,
     const core::model::Document& document,

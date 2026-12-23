@@ -60,7 +60,7 @@ private:
     LinetypeId linetype(LinetypeId id) {
         const auto* own = from_.findLinetype(id);
         if (own == nullptr) {
-            return id; // "JakWarstwa" and "JakBlok"
+            return id; // "ByLayer" and "ByBlock"
         }
         if (const auto known = linetypes_.find(id.value); known != linetypes_.end()) {
             return known->second;
@@ -204,7 +204,7 @@ void putMissingReference(Document& host, const std::string& name, const std::str
     Entity entity;
     geometry::Text text;
     text.height = 2.5;
-    text.setContent(std::string{core::text::shown("Brak pliku podkładu: ")} + file);
+    text.setContent(std::string{core::text::shown("Missing underlay file: ")} + file);
     entity.geometry = std::move(text);
     entity.layerId = kLayerZero;
     auto traits = traitsOf(host, name, file);

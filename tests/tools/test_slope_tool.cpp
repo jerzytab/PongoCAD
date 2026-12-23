@@ -87,7 +87,7 @@ TEST_CASE("Edges without room between them can be shown again", "[tools][slope]"
     tool->onPoint(host, {80, 0});
     tool->finish(host);
     CHECK(host.doc.entityCount() == 2);
-    CHECK(host.prompts.back().contains("dolnej"));
+    CHECK(host.prompts.back().contains("Rysuj dolną krawędź: określ punkt początkowy"));
     tool->onPoint(host, {0, 8});
     tool->onPoint(host, {80, 8});
     tool->finish(host);
@@ -118,7 +118,7 @@ TEST_CASE("A slope sign gives its look to what is drawn", "[tools][slope][signs]
     auto tool = makeTool(ToolKind::Slope);
     tool->start(host);
     CHECK(tool->acquiresPoints());
-    CHECK(host.prompts.back().contains("SKARPA \"OTRK\": Określ punkt początkowy górnej"));
+    CHECK(host.prompts.back().contains("SKARPA \"OTRK\": Rysuj górną krawędź: określ punkt początkowy"));
     for (const double y : {10.0, 0.0}) {
         tool->onPoint(host, {0, y});
         tool->onPoint(host, {40, y});

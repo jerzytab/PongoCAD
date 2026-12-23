@@ -8,16 +8,16 @@
 
 namespace microcad::tools {
 
-/// A text of the program in every language. Written in Polish; the English one
+/// A text of the program in every language. Written in English; the Polish one
 /// comes from core::text. The command a text begins with is translated by its
 /// name in the catalog, so the translations do without it.
 class Message {
 public:
     Message() = default;
-    Message(const char* polish) : Message{ofProgram(polish)} {} // NOLINT: literals are texts of the program
+    Message(const char* english) : Message{ofProgram(english)} {} // NOLINT: literals are texts of the program
 
-    /// A text of the program, not of the user.
-    [[nodiscard]] static Message ofProgram(std::string_view polish);
+    /// A text of the program, not of the user. Also a Polish one kept in a drawing.
+    [[nodiscard]] static Message ofProgram(std::string_view text);
     /// A name or a text from the drawing, a file or a script: the same in every language.
     [[nodiscard]] static Message verbatim(std::string text);
     Message(std::string polish, std::string english) : polish_{std::move(polish)}, english_{std::move(english)} {}
@@ -37,8 +37,8 @@ private:
     std::string english_{};
 };
 
-/// The English text for a Polish one with or without a command in front; empty if there is none.
-[[nodiscard]] std::string englishText(std::string_view polish);
+/// The Polish text for an English one with or without a command in front; empty if there is none.
+[[nodiscard]] std::string polishText(std::string_view english);
 
 namespace detail {
 
@@ -81,18 +81,18 @@ std::string formatAll(std::string_view format, const Args&... args) {
 
 /// std::format() in every language.
 template <typename... Args>
-[[nodiscard]] Message msg(std::format_string<detail::Formatted<Args>...> polish, const Args&... args) {
-    const auto english = englishText(polish.get());
+[[nodiscard]] Message msg(std::format_string<detail::Formatted<Args>...> english, const Args&... args) {
+    const auto polish = polishText(english.get());
     return [&](const auto&... each) {
         return Message{
-            detail::formatAll<false>(polish.get(), each...),
-            detail::formatAll<true>(english.empty() ? polish.get() : std::string_view{english}, each...)
+            detail::formatAll<false>(polish.empty() ? english.get() : std::string_view{polish}, each...),
+            detail::formatAll<true>(english.get(), each...)
         };
     }(detail::held(args)...);
 }
 
-/// The choices in the brackets of a prompt, e.g. "[Zamknij (Z)/Cofaj (C)]" or
-/// "[Poziom/pIon]". The tools know the Polish letters; what is typed in English
+/// The choices in the brackets of a prompt, e.g. "[Close (C)/Undo (U)]" or
+/// "[Hor/Ver]". The tools know the Polish letters; what is typed in English
 /// is matched by the place in the brackets.
 class PromptChoices {
 public:

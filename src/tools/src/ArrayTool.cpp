@@ -85,7 +85,7 @@ public:
             case Stage::Count: {
                 const auto count = wholeNumber(value);
                 if (!count) {
-                    host.prompt("SZYK Podaj liczbę całkowitą, co najmniej 1.");
+                    host.prompt("ARRAY Enter a whole number, at least 1.");
                     ask(host, stage_);
                     return true;
                 }
@@ -118,7 +118,7 @@ public:
                 return true;
             case Stage::Angle:
                 if (geo::isZero(value) || std::abs(value) > 360.0) {
-                    host.prompt("SZYK Podaj kąt od -360 do 360 stopni, różny od zera.");
+                    host.prompt("ARRAY Enter an angle from -360 to 360 degrees other than zero.");
                     ask(host, stage_);
                     return true;
                 }
@@ -231,46 +231,46 @@ private:
         const auto& settings = host.settings();
         switch (stage) {
             case Stage::Kind:
-                host.prompt("SZYK Podaj rodzaj [Prostokątny (P)/Kołowy (K)] <P>:");
+                host.prompt("ARRAY Enter the type [Rectangular (R)/Polar (P)] <R>:");
                 break;
             case Stage::Columns:
-                host.prompt(msg("SZYK Podaj liczbę kolumn <{}>:", settings.arrayColumns));
+                host.prompt(msg("ARRAY Enter the number of columns <{}>:", settings.arrayColumns));
                 break;
             case Stage::Rows:
-                host.prompt(msg("SZYK Podaj liczbę wierszy <{}>:", settings.arrayRows));
+                host.prompt(msg("ARRAY Enter the number of rows <{}>:", settings.arrayRows));
                 break;
             case Stage::Spacing: {
                 const auto usual = usualSpacing();
                 if (columns_ == 1 || rows_ == 1) {
                     host.prompt(msg(
-                        "SZYK Wskaż lub wpisz odstęp między {} <{}>:", columns_ == 1 ? "wierszami" : "kolumnami",
+                        "ARRAY Pick or type the spacing between {} <{}>:", columns_ == 1 ? "rows" : "columns",
                         shownLength(host.document(), columns_ == 1 ? usual.y : usual.x)
                     ));
                 } else {
                     host.prompt(msg(
-                        "SZYK Wskaż odstępy kursorem lub wpisz odstęp między kolumnami <{} × {}>:", shownLength(host.document(), usual.x),
+                        "ARRAY Pick the spacings or type the spacing between columns <{} × {}>:", shownLength(host.document(), usual.x),
                         shownLength(host.document(), usual.y)
                     ));
                 }
                 break;
             }
             case Stage::RowSpacing:
-                host.prompt(msg("SZYK Podaj odstęp między wierszami <{}>:", shownLength(host.document(), usualSpacing().y)));
+                host.prompt(msg("ARRAY Enter the spacing between rows <{}>:", shownLength(host.document(), usualSpacing().y)));
                 break;
             case Stage::Centre:
-                host.prompt("SZYK Określ środek szyku kołowego:");
+                host.prompt("ARRAY Specify the center of the polar array:");
                 break;
             case Stage::Count:
-                host.prompt(msg("SZYK Podaj liczbę elementów razem z oryginałem <{}>:", settings.arrayCount));
+                host.prompt(msg("ARRAY Enter the number of items including the original <{}>:", settings.arrayCount));
                 break;
             case Stage::Angle:
                 host.prompt(msg(
-                    "SZYK Podaj kąt wypełnienia <{}>:",
+                    "ARRAY Enter the angle to fill <{}>:",
                     model::formatSpan(host.document().units(), model::turnSign(host.document().units()) * geo::Angle::fromDegrees(settings.arrayAngle).radians())
                 ));
                 break;
             case Stage::Turn:
-                host.prompt("SZYK Obracać elementy wokół środka? [Tak (T)/Nie (N)] <T>:");
+                host.prompt("ARRAY Rotate the items around the center? [Yes (Y)/No (N)] <Y>:");
                 break;
         }
     }
@@ -278,11 +278,11 @@ private:
     /// False, with the reason said, when the array would be one item or huge.
     bool isReasonable(ToolHost& host, std::size_t items) const {
         if (items < 2) {
-            host.prompt("SZYK Szyk musi mieć co najmniej 2 elementy.");
+            host.prompt("ARRAY An array needs at least 2 items.");
             return false;
         }
         if ((items - 1) * host.selection().size() > kMaxNewObjects) {
-            host.prompt(msg("SZYK Za dużo obiektów (najwyżej {}).", kMaxNewObjects));
+            host.prompt(msg("ARRAY Too many objects (at most {}).", kMaxNewObjects));
             return false;
         }
         return true;
@@ -311,7 +311,7 @@ private:
 
     void setSpacing(ToolHost& host, const geo::Vec2& spacing) {
         if ((columns_ > 1 && geo::isZero(spacing.x)) || (rows_ > 1 && geo::isZero(spacing.y))) {
-            host.prompt("SZYK Odstęp nie może być zerowy, bo kopie leżałyby na sobie.");
+            host.prompt("ARRAY The spacing cannot be zero, the copies would lie on each other.");
             ask(host, stage_);
             return;
         }
@@ -371,7 +371,7 @@ private:
         if (count > 0) {
             host.execute(std::make_unique<AddEntitiesCommand>(std::move(specs), "SZYK"));
         }
-        host.prompt(msg("SZYK Dodano obiektów: {}", count));
+        host.prompt(msg("ARRAY Objects added: {}", count));
         markFinished();
     }
 

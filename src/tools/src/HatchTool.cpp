@@ -68,7 +68,7 @@ public:
         if (stage_ == Stage::Point) {
             const auto* loops = regionAt(host.document(), point, kNoLimit);
             if (loops == nullptr) {
-                host.prompt(msg("{} Nie znaleziono zamkniętego obszaru wokół tego punktu.", name()));
+                host.prompt(msg("{} No closed area was found around this point.", name()));
             } else {
                 fill(host, std::vector{*loops});
             }
@@ -90,7 +90,7 @@ public:
     bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
         if (stage_ == Stage::Scale) {
             if (value <= geo::kDefaultEps) {
-                host.prompt("KRESKOWANIE Skala musi być większa od zera:");
+                host.prompt("HATCH The scale must be above zero:");
                 return false;
             }
             host.settings().hatchScale = value;
@@ -109,7 +109,7 @@ public:
             host.settings().hatchPattern = pattern->name;
             readSettings(host);
         } else if (!line.empty()) {
-            host.prompt(msg("KRESKOWANIE Nie ma wzoru \"{}\".", line));
+            host.prompt(msg("HATCH There is no pattern \"{}\".", line));
             ask(host, Stage::Pattern);
             return;
         }
@@ -179,14 +179,14 @@ private:
             case Stage::Point:
                 asked_ = stage;
                 host.prompt(msg(
-                    "{} Wskaż punkt wewnętrzny lub [Obiekty (O)/{}Kąt (K)]:", name(), isGradient() ? "" : "Wzór (W)/Skala (S)/"
+                    "{} Pick an internal point or [Objects (O)/{}Angle (A)]:", name(), isGradient() ? "" : "Pattern (P)/Scale (S)/"
                 ));
                 break;
             case Stage::Objects:
                 asked_ = stage;
                 host.prompt(msg(
-                    "{} Wybierz obiekty (wybrano {}, Enter wypełnia) lub [Punkt (P)/{}Kąt (K)]:",
-                    name(), objects_.size(), isGradient() ? "" : "Wzór (W)/Skala (S)/"
+                    "{} Select objects ({} selected, Enter fills) or [Internal point (I)/{}Angle (A)]:",
+                    name(), objects_.size(), isGradient() ? "" : "Pattern (P)/Scale (S)/"
                 ));
                 break;
             case Stage::Pattern: {
@@ -194,16 +194,16 @@ private:
                 for (const auto& pattern : geo::hatchPatterns()) {
                     names += (names.empty() ? "" : ", ") + pattern.name;
                 }
-                host.prompt(msg("Wzory: {}", names));
-                host.prompt(msg("KRESKOWANIE Podaj nazwę wzoru <{}>:", style_.pattern.name));
+                host.prompt(msg("Patterns: {}", names));
+                host.prompt(msg("HATCH Enter the pattern name <{}>:", style_.pattern.name));
                 break;
             }
             case Stage::Scale:
-                host.prompt(msg("KRESKOWANIE Określ skalę wzoru <{}>:", style_.scale));
+                host.prompt(msg("HATCH Specify the pattern scale <{}>:", style_.scale));
                 break;
             case Stage::Rotation:
                 host.prompt(msg(
-                    "{} Określ kąt <{}>:", name(),
+                    "{} Specify the angle <{}>:", name(),
                     model::formatDirection(host.document().units(), geo::Angle::fromDegrees(rotationSetting(host)).radians())
                 ));
                 break;
@@ -234,18 +234,18 @@ private:
     /// is nothing to fill or the scale does not suit the area.
     bool fill(ToolHost& host, std::vector<geo::Polyline> loops) {
         if (loops.empty()) {
-            host.prompt(msg("{} Wybrane obiekty nie zamykają żadnego obszaru.", name()));
+            host.prompt(msg("{} The selected objects do not enclose any area.", name()));
             return false;
         }
         auto hatch = makeHatch(std::move(loops));
         constexpr std::size_t kMostLines = 100'000;
         const auto lines = hatch.patternLines(kMostLines);
         if (!lines) {
-            host.prompt("KRESKOWANIE Wzór jest za gęsty dla tego obszaru: zwiększ skalę (S).");
+            host.prompt("HATCH The pattern is too dense for this area: make the scale (S) larger.");
             return false;
         }
         if (lines->empty() && !hatch.pattern.isSolid()) {
-            host.prompt("KRESKOWANIE Wzór jest za rzadki dla tego obszaru: zmniejsz skalę (S).");
+            host.prompt("HATCH The pattern is too sparse for this area: make the scale (S) smaller.");
             return false;
         }
         const bool current = boundaryRevision_ == host.document().revision();

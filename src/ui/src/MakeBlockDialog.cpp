@@ -59,12 +59,12 @@ MakeBlockDialog::MakeBlockDialog(
     const model::Document& document, BlockForm form, Preview preview, bool inBlockEditor, QWidget* parent
 )
     : QDialog{parent}, document_{document}, form_{std::move(form)}, preview_{std::move(preview)} {
-    setWindowTitle(tl("Definicja bloku"));
+    setWindowTitle(tl("Block Definition"));
     auto* layout = new QVBoxLayout{this};
 
     auto* top = new QHBoxLayout;
     auto* naming = new QVBoxLayout;
-    auto* label = new QLabel{tl("&Nazwa:"), this};
+    auto* label = new QLabel{tl("&Name:"), this};
     name_ = new QComboBox{this};
     name_->setObjectName(QStringLiteral("blockName"));
     name_->setEditable(true);
@@ -98,7 +98,7 @@ MakeBlockDialog::MakeBlockDialog(
     layout->addLayout(grid);
     showTraits(form_.request.traits);
 
-    openEditor_ = makeCheck(tl("Otwórz w &edytorze bloku"), "blockOpenEditor", form_.openEditor && !inBlockEditor);
+    openEditor_ = makeCheck(tl("Open in Block &Editor"), "blockOpenEditor", form_.openEditor && !inBlockEditor);
     openEditor_->setEnabled(!inBlockEditor);
     layout->addWidget(openEditor_);
 
@@ -109,7 +109,7 @@ MakeBlockDialog::MakeBlockDialog(
     bottom->addWidget(problem_, 1);
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
     ok_ = buttons->button(QDialogButtonBox::Ok);
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &MakeBlockDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     bottom->addWidget(buttons);
@@ -132,12 +132,12 @@ MakeBlockDialog::MakeBlockDialog(
 }
 
 QWidget* MakeBlockDialog::basePart() {
-    auto* group = new QGroupBox{tl("Punkt bazowy"), this};
+    auto* group = new QGroupBox{tl("Base point"), this};
     auto* column = new QVBoxLayout{group};
-    pickBase_ = makeCheck(tl("Określ na ekranie"), "blockPickBase", form_.pickBase);
-    pickBase_->setToolTip(tl("Po naciśnięciu OK program zapyta o punkt na rysunku"));
+    pickBase_ = makeCheck(tl("Specify On-screen"), "blockPickBase", form_.pickBase);
+    pickBase_->setToolTip(tl("After OK the program asks for a point in the drawing"));
     column->addWidget(pickBase_);
-    pickPoint_ = makeButton(tl("&Wskaż punkt"), "blockPickPoint", CadIconId::PointStyle);
+    pickPoint_ = makeButton(tl("&Pick Point"), "blockPickPoint", CadIconId::PointStyle);
     column->addWidget(pickPoint_);
     auto* fields = new QGridLayout;
     const auto addField = [&](int row, const QString& text, const char* name, double& value) {
@@ -163,23 +163,23 @@ QWidget* MakeBlockDialog::basePart() {
 }
 
 QWidget* MakeBlockDialog::objectsPart() {
-    auto* group = new QGroupBox{tl("Obiekty"), this};
+    auto* group = new QGroupBox{tl("Objects"), this};
     auto* column = new QVBoxLayout{group};
-    pickObjects_ = makeCheck(tl("Określ na ekranie"), "blockPickObjects", form_.pickObjects);
-    pickObjects_->setToolTip(tl("Po naciśnięciu OK program poprosi o wybranie obiektów"));
+    pickObjects_ = makeCheck(tl("Specify On-screen"), "blockPickObjects", form_.pickObjects);
+    pickObjects_->setToolTip(tl("After OK the program asks you to select objects"));
     column->addWidget(pickObjects_);
     auto* row = new QHBoxLayout;
-    chooseObjects_ = makeButton(tl("Wy&bierz obiekty"), "blockChooseObjects", CadIconId::SelectAll);
+    chooseObjects_ = makeButton(tl("Selec&t Objects"), "blockChooseObjects", CadIconId::SelectAll);
     quickSelect_ = makeButton({}, "blockQuickSelect", CadIconId::QuickSelect);
-    quickSelect_->setToolTip(tl("Szybki wybór"));
+    quickSelect_->setToolTip(tl("Quick Select"));
     row->addWidget(chooseObjects_, 1);
     row->addWidget(quickSelect_);
     column->addLayout(row);
     afterwards_ = new QButtonGroup{this};
     for (const auto& [text, name, value, tip] : {
-             std::tuple{"&Zapamiętaj", "blockKeep", Objects::Keep, "Obiekty zostają na rysunku takie, jakie są"},
-             std::tuple{"&Przekształć na blok", "blockConvert", Objects::Convert, "W miejscu obiektów pojawi się wstawienie bloku"},
-             std::tuple{"&Usuń", "blockDelete", Objects::Delete, "Obiekty znikają z rysunku, zostaje sama definicja bloku"},
+             std::tuple{"&Retain", "blockKeep", Objects::Keep, "The objects stay in the drawing as they are"},
+             std::tuple{"&Convert to Block", "blockConvert", Objects::Convert, "A block insertion takes the place of the objects"},
+             std::tuple{"&Delete", "blockDelete", Objects::Delete, "The objects disappear from the drawing, only the block definition stays"},
          }) {
         auto* radio = new QRadioButton{tl(text), group};
         radio->setObjectName(QString::fromLatin1(name));
@@ -199,12 +199,12 @@ QWidget* MakeBlockDialog::objectsPart() {
 }
 
 QWidget* MakeBlockDialog::behaviourPart() {
-    auto* group = new QGroupBox{tl("Zachowanie"), this};
+    auto* group = new QGroupBox{tl("Behavior"), this};
     auto* column = new QVBoxLayout{group};
-    uniform_ = makeCheck(tl("&Skaluj proporcjonalnie"), "blockUniform", false);
-    uniform_->setToolTip(tl("Wstawienia mają zawsze tę samą skalę X i Y"));
-    explodable_ = makeCheck(tl("Pozwól &rozbić"), "blockExplodable", true);
-    explodable_->setToolTip(tl("Bez tego ROZBIJ zostawia wstawienia w całości"));
+    uniform_ = makeCheck(tl("&Scale Uniformly"), "blockUniform", false);
+    uniform_->setToolTip(tl("Insertions always have the same X and Y scale"));
+    explodable_ = makeCheck(tl("Allow E&xploding"), "blockExplodable", true);
+    explodable_->setToolTip(tl("Without this, EXPLODE leaves the insertions whole"));
     column->addWidget(uniform_);
     column->addWidget(explodable_);
     column->addStretch(1);
@@ -212,12 +212,12 @@ QWidget* MakeBlockDialog::behaviourPart() {
 }
 
 QWidget* MakeBlockDialog::settingsPart() {
-    auto* group = new QGroupBox{tl("Ustawienia"), this};
+    auto* group = new QGroupBox{tl("Settings"), this};
     auto* column = new QVBoxLayout{group};
-    auto* label = new QLabel{tl("&Jednostki bloku:"), group};
+    auto* label = new QLabel{tl("Block &Units:"), group};
     unit_ = new QComboBox{group};
     unit_->setObjectName(QStringLiteral("blockUnit"));
-    unit_->setToolTip(tl("WSTAW przelicza rozmiar bloku na jednostki rysunku (JEDN)"));
+    unit_->setToolTip(tl("INSERT converts the size of the block to the drawing units (UNITS)"));
     int index = 0;
     for (const auto& unit : model::insertUnits()) {
         unit_->addItem(tl(unit.name), index++);
@@ -230,7 +230,7 @@ QWidget* MakeBlockDialog::settingsPart() {
 }
 
 QWidget* MakeBlockDialog::descriptionPart() {
-    auto* group = new QGroupBox{tl("Opis"), this};
+    auto* group = new QGroupBox{tl("Description"), this};
     auto* column = new QVBoxLayout{group};
     description_ = new QPlainTextEdit{group};
     description_->setObjectName(QStringLiteral("blockDescription"));
@@ -274,7 +274,7 @@ void MakeBlockDialog::accept() {
     if (const auto existing = document_.findBlock(wanted.request.name)) {
         const auto answer = QMessageBox::question(
             this, windowTitle(),
-            tl("Blok „%1” już istnieje. Zmienić go we wszystkich miejscach, w których jest wstawiony?")
+            tl("Block “%1” already exists. Change it everywhere it is inserted?")
                 .arg(QString::fromStdString(existing->name)),
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No
         );
@@ -297,9 +297,9 @@ void MakeBlockDialog::objectsChanged() {
     const auto given = form_.request.objects.size();
     form_.request.objects = core::commands::blockableObjects(document_, form_.request.objects);
     const auto count = form_.request.objects.size();
-    auto text = count == 0 ? tl("Nie wybrano obiektów") : tl("Wybrano obiektów: %1").arg(count);
+    auto text = count == 0 ? tl("No objects selected") : tl("Objects selected: %1").arg(count);
     if (count < given) {
-        text += tl("\n(bez rzutni)");
+        text += tl("\n(without viewports)");
     }
     count_->setText(text);
     refresh();
@@ -318,11 +318,11 @@ void MakeBlockDialog::refresh() {
     const auto name = name_->currentText().trimmed().toStdString();
     QString problem;
     if (name.empty()) {
-        problem = tl("Podaj nazwę bloku.");
+        problem = tl("Enter a block name.");
     } else if (!model::isValidBlockName(name)) {
-        problem = tl("Nazwa nie może zawierać znaków < > / \\ \" : ; ? * | , = `");
+        problem = tl("The name cannot contain the characters < > / \\ \" : ; ? * | , = `");
     } else if (!objectsLater && form_.request.objects.empty()) {
-        problem = tl("Wybierz obiekty, z których ma powstać blok.");
+        problem = tl("Select the objects to make the block of.");
     }
     problem_->setText(problem);
     ok_->setEnabled(problem.isEmpty());

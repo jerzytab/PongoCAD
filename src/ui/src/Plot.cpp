@@ -104,10 +104,10 @@ std::expected<void, QString> writePdf(
     const QString& path, const core::model::Document& document, std::span<const PlotPage> pages
 ) {
     const auto failed = [&](const QString& why) {
-        return std::unexpected{tl("Nie można zapisać pliku %1: %2").arg(QFileInfo{path}.fileName(), why)};
+        return std::unexpected{tl("File %1 cannot be saved: %2").arg(QFileInfo{path}.fileName(), why)};
     };
     if (pages.empty()) {
-        return failed(tl("nie ma czego drukować"));
+        return failed(tl("there is nothing to print"));
     }
     // An existing file is replaced only by a complete new one.
     QSaveFile file{path};
@@ -123,10 +123,10 @@ std::expected<void, QString> writePdf(
         QPainter painter;
         for (const auto& page : pages) {
             if (!setSheet(pdf, page.layout)) { // for the page begun next
-                return failed(tl("niepoprawny rozmiar arkusza"));
+                return failed(tl("invalid sheet size"));
             }
             if (!(painter.isActive() ? pdf.newPage() : painter.begin(&pdf))) {
-                return failed(tl("nie można rozpocząć strony"));
+                return failed(tl("a page cannot be started"));
             }
             paintPage(painter, document, page, kDotsPerInch / kMillimetresPerInch);
         }
@@ -142,17 +142,17 @@ std::expected<void, QString> printPage(
 ) {
     printer.setFullPage(true);
     if (!setSheet(printer, page.layout)) {
-        return std::unexpected{tl("Drukarka nie przyjmuje arkusza %1 × %2 mm.")
+        return std::unexpected{tl("The printer does not accept a %1 × %2 mm sheet.")
                                    .arg(page.layout.width)
                                    .arg(page.layout.height)};
     }
     QPainter painter;
     if (!painter.begin(&printer)) {
-        return std::unexpected{tl("Nie można rozpocząć wydruku na drukarce %1.").arg(printer.printerName())};
+        return std::unexpected{tl("Printing on printer %1 cannot be started.").arg(printer.printerName())};
     }
     paintPage(painter, document, page, printer.resolution() / kMillimetresPerInch);
     if (!painter.end() || printer.printerState() == QPrinter::Error) {
-        return std::unexpected{tl("Drukarka %1 zgłosiła błąd.").arg(printer.printerName())};
+        return std::unexpected{tl("Printer %1 reported an error.").arg(printer.printerName())};
     }
     return {};
 }

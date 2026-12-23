@@ -77,11 +77,11 @@ private:
 
 QString tipFor(Cell cell) {
     switch (cell) {
-        case Cell::On: return tl("Włącza lub wyłącza warstwę");
-        case Cell::Freeze: return tl("Zamraża lub rozmraża warstwę");
-        case Cell::ViewFreeze: return tl("Zamraża lub rozmraża warstwę tylko w bieżącej rzutni");
-        case Cell::Lock: return tl("Blokuje lub odblokowuje warstwę");
-        case Cell::Color: return tl("Zmienia kolor warstwy");
+        case Cell::On: return tl("Turns the layer on or off");
+        case Cell::Freeze: return tl("Freezes or thaws the layer");
+        case Cell::ViewFreeze: return tl("Freezes or thaws the layer in the current viewport only");
+        case Cell::Lock: return tl("Locks or unlocks the layer");
+        case Cell::Color: return tl("Changes the color of the layer");
     }
     return {};
 }
@@ -184,7 +184,7 @@ void LayerCombo::click(const Hit& hit) {
             break;
         case Cell::Freeze:
             if (layer.id == active_ && !layer.frozen) {
-                emit messageRequested(tl("Nie można zamrozić bieżącej warstwy „%1”.").arg(itemText(hit.row)));
+                emit messageRequested(tl("The current layer “%1” cannot be frozen.").arg(itemText(hit.row)));
                 return;
             }
             layer.frozen = !layer.frozen;
@@ -192,7 +192,7 @@ void LayerCombo::click(const Hit& hit) {
         case Cell::ViewFreeze: {
             if (!state_.frozenInView) {
                 emit messageRequested(tl(
-                    "Ta ikona działa w rzutni na arkuszu. Zaznacz rzutnię albo kliknij ją dwukrotnie."
+                    "This icon works in a viewport on a sheet. Select a viewport or double-click it."
                 ));
                 return;
             }

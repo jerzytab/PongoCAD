@@ -35,7 +35,7 @@ struct Side {
     double degrees;
 };
 constexpr std::array kSides{
-    Side{"Wschód", 0.0}, Side{"Północ", 90.0}, Side{"Zachód", 180.0}, Side{"Południe", 270.0}
+    Side{"East", 0.0}, Side{"North", 90.0}, Side{"West", 180.0}, Side{"South", 270.0}
 };
 
 /// What a precision looks like, as in the lists of AutoCAD.
@@ -89,54 +89,54 @@ QString directionName(const model::DrawingUnits& units) {
     }
     auto plain = units;
     plain.zeroDirection = 0.0;
-    return tl("%1 od wschodu")
+    return tl("%1 from east")
         .arg(QString::fromStdString(model::formatDirection(plain, units.zeroDirection * kRadians)));
 }
 
 UnitsDialog::UnitsDialog(const model::DrawingUnits& units, QWidget* parent)
     : QDialog{parent}, zeroDirection_{units.zeroDirection} {
-    setWindowTitle(tl("Jednostki rysunku"));
+    setWindowTitle(tl("Drawing Units"));
     auto* layout = new QVBoxLayout{this};
 
     auto* top = new QHBoxLayout;
-    auto* lengthGroup = new QGroupBox{tl("Długość"), this};
+    auto* lengthGroup = new QGroupBox{tl("Length"), this};
     auto* lengthGrid = new QGridLayout{lengthGroup};
-    length_ = addCombo(lengthGrid, 0, tl("&Typ:"), "lengthFormat");
+    length_ = addCombo(lengthGrid, 0, tl("&Type:"), "lengthFormat");
     using Length = model::LengthFormat;
     for (const auto& [name, format] : {
-             std::pair{"Architektoniczne", Length::Architectural}, std::pair{"Dziesiętne", Length::Decimal},
-             std::pair{"Inżynierskie", Length::Engineering}, std::pair{"Naukowe", Length::Scientific},
-             std::pair{"Ułamkowe", Length::Fractional},
+             std::pair{"Architectural", Length::Architectural}, std::pair{"Decimal", Length::Decimal},
+             std::pair{"Engineering", Length::Engineering}, std::pair{"Scientific", Length::Scientific},
+             std::pair{"Fractional", Length::Fractional},
          }) {
         length_->addItem(tl(name), static_cast<int>(format));
     }
-    lengthPrecision_ = addCombo(lengthGrid, 2, tl("&Dokładność:"), "lengthPrecision");
+    lengthPrecision_ = addCombo(lengthGrid, 2, tl("&Precision:"), "lengthPrecision");
     lengthGrid->setRowStretch(4, 1);
     top->addWidget(lengthGroup, 1);
 
-    auto* angleGroup = new QGroupBox{tl("Kąt"), this};
+    auto* angleGroup = new QGroupBox{tl("Angle"), this};
     auto* angleGrid = new QGridLayout{angleGroup};
-    angle_ = addCombo(angleGrid, 0, tl("T&yp:"), "angleFormat");
+    angle_ = addCombo(angleGrid, 0, tl("T&ype:"), "angleFormat");
     using Angle = model::AngleFormat;
     for (const auto& [name, format] : {
-             std::pair{"Stopnie dziesiętne", Angle::DecimalDegrees},
-             std::pair{"Stopnie/minuty/sekundy", Angle::DegreesMinutesSeconds}, std::pair{"Grady", Angle::Grads},
-             std::pair{"Radiany", Angle::Radians}, std::pair{"Jednostki geodezyjne", Angle::Surveyors},
+             std::pair{"Decimal Degrees", Angle::DecimalDegrees},
+             std::pair{"Deg/Min/Sec", Angle::DegreesMinutesSeconds}, std::pair{"Grads", Angle::Grads},
+             std::pair{"Radians", Angle::Radians}, std::pair{"Surveyor's Units", Angle::Surveyors},
          }) {
         angle_->addItem(tl(name), static_cast<int>(format));
     }
-    anglePrecision_ = addCombo(angleGrid, 2, tl("Dokładno&ść:"), "anglePrecision");
-    clockwise_ = new QCheckBox{tl("Zgodnie z &ruchem\nwskazówek zegara"), angleGroup};
+    anglePrecision_ = addCombo(angleGrid, 2, tl("Preci&sion:"), "anglePrecision");
+    clockwise_ = new QCheckBox{tl("&Clockwise"), angleGroup};
     clockwise_->setObjectName(QStringLiteral("anglesClockwise"));
     angleGrid->addWidget(clockwise_, 4, 0);
     top->addWidget(angleGroup, 1);
     layout->addLayout(top);
 
-    auto* insertGroup = new QGroupBox{tl("Skala wstawiania"), this};
+    auto* insertGroup = new QGroupBox{tl("Insertion scale"), this};
     auto* insertGrid = new QGridLayout{insertGroup};
-    insert_ = addCombo(insertGrid, 0, tl("&Jednostki do skalowania wstawianej zawartości:"), "insertUnit");
+    insert_ = addCombo(insertGrid, 0, tl("&Units to scale inserted content:"), "insertUnit");
     insert_->setToolTip(tl(
-        "Obiekty wklejane z rysunku w innych jednostkach zostaną przeliczone.\nZmiana nie skaluje tego, co już jest w rysunku."
+        "Objects pasted from a drawing in other units are converted.\nThe change does not scale what is already in the drawing."
     ));
     int index = 0;
     for (const auto& unit : model::insertUnits()) {
@@ -144,7 +144,7 @@ UnitsDialog::UnitsDialog(const model::DrawingUnits& units, QWidget* parent)
     }
     layout->addWidget(insertGroup);
 
-    auto* sampleGroup = new QGroupBox{tl("Przykładowy wygląd"), this};
+    auto* sampleGroup = new QGroupBox{tl("Sample output"), this};
     auto* sampleLayout = new QVBoxLayout{sampleGroup};
     sample_ = new QLabel{sampleGroup};
     sample_->setObjectName(QStringLiteral("unitsSample"));
@@ -152,8 +152,8 @@ UnitsDialog::UnitsDialog(const model::DrawingUnits& units, QWidget* parent)
     layout->addWidget(sampleGroup);
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
-    auto* direction = buttons->addButton(tl("&Zwrot..."), QDialogButtonBox::ActionRole);
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
+    auto* direction = buttons->addButton(tl("&Direction..."), QDialogButtonBox::ActionRole);
     direction->setObjectName(QStringLiteral("zeroDirection"));
     direction->setAutoDefault(false);
     layout->addWidget(buttons);
@@ -221,7 +221,7 @@ void UnitsDialog::refresh() {
         return QString::fromStdString(model::formatLength(shown, value, model::Zeros::Trim));
     };
     sample_->setText(
-        tl("%1,%2\n%3<%4\nKąt 0 wskazuje: %5")
+        tl("%1,%2\n%3<%4\nAngle 0 points: %5")
             .arg(length(1.5), length(2.0039), length(3.0))
             .arg(QString::fromStdString(model::formatDirection(shown, 45.0 * kRadians, model::Zeros::Trim)))
             .arg(directionName(shown))
@@ -242,9 +242,9 @@ void UnitsDialog::chooseDirection() {
 ZeroDirectionDialog::ZeroDirectionDialog(const model::DrawingUnits& units, QWidget* parent)
     : QDialog{parent}, plain_{units}, initial_{units.zeroDirection} {
     plain_.zeroDirection = 0.0;
-    setWindowTitle(tl("Zwrot"));
+    setWindowTitle(tl("Direction"));
     auto* layout = new QVBoxLayout{this};
-    auto* group = new QGroupBox{tl("Zwrot kąta 0"), this};
+    auto* group = new QGroupBox{tl("Direction of angle 0"), this};
     auto* grid = new QGridLayout{group};
     sides_ = new QButtonGroup{this};
     const auto shown = [&](double degrees) {
@@ -260,17 +260,17 @@ ZeroDirectionDialog::ZeroDirectionDialog(const model::DrawingUnits& units, QWidg
         grid->addWidget(new QLabel{shown(side.degrees), group}, row, 2);
         ++row;
     }
-    auto* other = new QRadioButton{tl("Inny"), group};
+    auto* other = new QRadioButton{tl("Other"), group};
     other->setObjectName(QStringLiteral("sideOther"));
     sides_->addButton(other, row);
     other->setChecked(sides_->checkedId() < 0);
     grid->addWidget(other, row, 0, 1, 2);
-    grid->addWidget(new QLabel{tl("Wskaż/wpisz"), group}, row, 2);
-    auto* pick = new QPushButton{tl("Wskaż na rysunku"), group};
+    grid->addWidget(new QLabel{tl("Pick/Type"), group}, row, 2);
+    auto* pick = new QPushButton{tl("Pick in Drawing"), group};
     pick->setObjectName(QStringLiteral("pickDirection"));
     pick->setAutoDefault(false);
     grid->addWidget(pick, row + 1, 0);
-    grid->addWidget(new QLabel{tl("Kąt:"), group}, row + 1, 1);
+    grid->addWidget(new QLabel{tl("Angle:"), group}, row + 1, 1);
     auto exact = plain_;
     exact.anglePrecision = std::max(exact.anglePrecision, 4);
     angle_ = new QLineEdit{
@@ -282,7 +282,7 @@ ZeroDirectionDialog::ZeroDirectionDialog(const model::DrawingUnits& units, QWidg
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
     auto* ok = buttons->button(QDialogButtonBox::Ok);
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     layout->addWidget(buttons);
 
     const auto refresh = [this, other, pick, ok] {

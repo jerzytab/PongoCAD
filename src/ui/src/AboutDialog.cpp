@@ -14,7 +14,7 @@
 namespace microcad::ui {
 
 AboutDialog::AboutDialog(QWidget* parent) : QDialog{parent} {
-    setWindowTitle(tl("MicroCAD — informacje"));
+    setWindowTitle(tl("About MicroCAD"));
     auto* column = new QVBoxLayout{this};
     auto* row = new QHBoxLayout;
     column->addLayout(row);
@@ -29,21 +29,17 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog{parent} {
     text->setMinimumWidth(440);
     text->setOpenExternalLinks(true);
     text->setText(tl(
-        "<h2>MicroCAD %1</h2>"
-        "<p>Edytor CAD 2D.</p>"
-        "<p>Copyright © 2026 autorzy MicroCAD-a.<br>"
-        "Wolne oprogramowanie na licencji "
-        "<a href='https://www.gnu.org/licenses/gpl-3.0.html'>GNU GPL w wersji 3 lub nowszej</a>. "
-        "Możesz je rozpowszechniać i zmieniać na jej warunkach. "
-        "Program jest udostępniany BEZ ŻADNEJ GWARANCJI.</p>"
-        "<p><a href='https://gitea.jerzytab.pl/jerzytab/MicroCAD'>Kod źródłowy</a></p>"
-        "<p>Program korzysta z bibliotek Qt %2 (LGPL 3) i libdxfrw (GPL 2 lub nowsza). "
-        "Teksty licencji są w folderze programu: plik LICENSE i folder licenses.</p>"
+        "<h2>MicroCAD %1</h2><p>A 2D CAD editor.</p><p>Copyright © 2026 the MicroCAD authors.<br>Free "
+        "software under the <a href='https://www.gnu.org/licenses/gpl-3.0.html'>GNU GPL version 3 or "
+        "later</a>. You may redistribute and change it under its terms. The program comes with ABSOLUTELY NO "
+        "WARRANTY.</p><p><a href='https://gitea.jerzytab.pl/jerzytab/MicroCAD'>Source code</a></p><p>The "
+        "program uses the libraries Qt %2 (LGPL 3) and libdxfrw (GPL 2 or later). The license texts are in "
+        "the program folder: the file LICENSE and the folder licenses.</p>"
     ).arg(QCoreApplication::applicationVersion(), QString::fromLatin1(qVersion())));
     row->addWidget(text, 1);
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Close, this};
-    buttons->button(QDialogButtonBox::Close)->setText(tl("Zamknij"));
+    buttons->button(QDialogButtonBox::Close)->setText(tl("Close"));
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     column->addWidget(buttons);
 }

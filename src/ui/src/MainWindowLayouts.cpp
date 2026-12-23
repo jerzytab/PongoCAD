@@ -107,12 +107,12 @@ void MainWindow::switchToLayoutTab(int layoutIndex) {
     canvasWidget_->showSpace(space);
     refreshLayoutTabs();
     refreshPropertiesPanel();
-    appendHistory(tl("Polecenie:  <Przełączanie na: %1>").arg(name));
+    appendHistory(tl("Command:  <Switching to: %1>").arg(name));
 }
 
 void MainWindow::addLayout() {
     if (blockEdit_) {
-        appendHistory(tl("NOWYUKŁAD Najpierw zamknij edytor bloku."));
+        appendHistory(tl("LAYOUT Close the block editor first."));
         return;
     }
     canvasWidget_->leaveSheetView();
@@ -132,7 +132,7 @@ void MainWindow::openPageSetup() {
     canvasWidget_->leaveSheetView();
     const auto* layout = currentLayout();
     if (layout == nullptr) {
-        appendHistory(tl("USTAWIENIASTRONY Otwórz zakładkę układu lub dodaj nowy układ przyciskiem +."));
+        appendHistory(tl("PAGESETUP Open a layout tab or add a layout with the + button."));
         return;
     }
     QStringList others;
@@ -156,7 +156,7 @@ void MainWindow::applyPageSetup(const core::model::Layout& changed) {
     const bool resized = it->sheet().width() != changed.sheet().width() || it->sheet().height() != changed.sheet().height();
     *it = changed;
     undoStack_.executeAndPush(
-        std::make_unique<core::commands::SetLayoutsCommand>(std::move(layouts), "Ustawienia strony"), document_
+        std::make_unique<core::commands::SetLayoutsCommand>(std::move(layouts), "Page setup"), document_
     );
     if (resized) {
         canvasWidget_->zoomExtents();
@@ -198,8 +198,8 @@ void MainWindow::plot(bool toPdf) {
             name += QStringLiteral(" - ") + QString::fromStdString(layout->name);
         }
         QString path = QFileDialog::getSaveFileName(
-            this, tl("Zapisz PDF"),
-            QDir{startFolder()}.filePath(name + QStringLiteral(".pdf")), tl("Dokument PDF (*.pdf)")
+            this, tl("Save PDF"),
+            QDir{startFolder()}.filePath(name + QStringLiteral(".pdf")), tl("PDF document (*.pdf)")
         );
         if (path.isEmpty()) {
             return;
@@ -208,17 +208,17 @@ void MainWindow::plot(bool toPdf) {
             path += QStringLiteral(".pdf");
         }
         done = writePdf(path, document_, page);
-        message = tl("Zapisano: %1").arg(QDir::toNativeSeparators(path));
+        message = tl("Saved: %1").arg(QDir::toNativeSeparators(path));
     } else {
         QPrinter printer{QPrinter::HighResolution};
         printer.setPrinterName(printerName);
         printer.setCopyCount(dialog.copies());
         printer.setDocName(documentDisplayName());
         done = printPage(printer, document_, page);
-        message = tl("Wysłano do drukarki: %1").arg(printerName);
+        message = tl("Sent to printer: %1").arg(printerName);
     }
     if (!done) {
-        QMessageBox::warning(this, tl("Drukuj"), done.error());
+        QMessageBox::warning(this, tl("Plot"), done.error());
         return;
     }
     appendHistory(message);

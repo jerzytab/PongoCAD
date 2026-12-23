@@ -25,7 +25,7 @@ public:
 
     void start(ToolHost& host) override {
         if (kind_ == ToolKind::CopyBase) {
-            host.prompt("KOPIUJBAZ Określ punkt bazowy:");
+            host.prompt("COPYBASE Specify the base point:");
         } else {
             copy(host, std::nullopt);
         }
@@ -47,20 +47,20 @@ private:
         const auto count = ids.size();
         const std::string_view name = kind_ == ToolKind::CutClip ? "WYTNIJ" : "KOPIUJ";
         if (count == 0) {
-            host.prompt(msg("{} Rzutni nie można skopiować do schowka.", name));
+            host.prompt(msg("{} Viewports cannot be copied to the clipboard.", name));
             return;
         }
         auto objects = core::commands::copyOfObjects(host.document(), ids);
         const auto from = base.value_or(core::commands::objectBounds(objects).min);
         if (!host.copyToClipboard(objects, from)) {
-            host.prompt(msg("{} Nie udało się zapisać obiektów w schowku.", name));
+            host.prompt(msg("{} The objects could not be put on the clipboard.", name));
             return;
         }
         if (kind_ == ToolKind::CutClip) {
             host.execute(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(ids), "WYTNIJ"));
             host.clearSelection();
         }
-        host.prompt(msg("{} Obiektów w schowku: {}", name, count));
+        host.prompt(msg("{} Objects on the clipboard: {}", name, count));
     }
 
     ToolKind kind_;
@@ -75,7 +75,7 @@ public:
         objects_ = host.settings().pasted;
         base_ = host.settings().pastedBase;
         if (!objects_ || objects_->entityCount() == 0) {
-            host.prompt("WKLEJ W schowku nie ma obiektów MicroCAD-a.");
+            host.prompt("PASTECLIP There are no MicroCAD objects on the clipboard.");
             markFinished();
             return;
         }
@@ -85,16 +85,16 @@ public:
             const auto unit = [](const model::Document& d) {
                 return model::insertUnits()[static_cast<std::size_t>(d.units().insertUnit)].name;
             };
-            host.prompt(msg("WKLEJ Przeliczono jednostki: {} na {} (× {:.6g})", unit(*objects_), unit(host.document()), factor));
+            host.prompt(msg("PASTECLIP Units converted: {} to {} (× {:.6g})", unit(*objects_), unit(host.document()), factor));
             objects_ = std::make_shared<const model::Document>(core::commands::scaledObjects(*objects_, factor));
             base_ = base_ * factor;
         }
-        host.prompt("WKLEJ Określ punkt wstawienia:");
+        host.prompt("PASTECLIP Specify the insertion point:");
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         host.execute(std::make_unique<core::commands::PasteCommand>(objects_, point - base_));
-        host.prompt(msg("WKLEJ Wklejono obiektów: {}", objects_->entityCount()));
+        host.prompt(msg("PASTECLIP Objects pasted: {}", objects_->entityCount()));
         markFinished();
     }
 

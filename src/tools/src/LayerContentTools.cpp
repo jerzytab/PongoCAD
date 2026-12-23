@@ -45,7 +45,7 @@ public:
         const auto picked = host.pickEntityOnAnyLayer(point);
         const auto* entity = picked ? host.document().findEntity(*picked) : nullptr;
         if (entity == nullptr) {
-            host.prompt(msg("{} Nie wskazano obiektu. Kliknij bezpośrednio w obiekt:", name()));
+            host.prompt(msg("{} No object was selected. Click directly on an object:", name()));
             return;
         }
         onLayer(host, entity->layerId);
@@ -68,7 +68,7 @@ protected:
     virtual void ask(ToolHost& host) = 0;
     virtual void onLayer(ToolHost& host, model::LayerId id) = 0;
     virtual void onUnknownName(ToolHost& host, std::string_view wanted) {
-        host.prompt(msg("{} Nie ma warstwy „{}”.", name(), wanted));
+        host.prompt(msg("{} There is no layer “{}”.", name(), wanted));
         ask(host);
     }
     bool startNaming(ToolHost& host, std::string_view keyword) {
@@ -76,7 +76,7 @@ protected:
             return false;
         }
         naming_ = true;
-        host.prompt(msg("{} Wpisz nazwę warstwy:", name()));
+        host.prompt(msg("{} Type the layer name:", name()));
         return true;
     }
 
@@ -127,7 +127,7 @@ public:
             return true;
         }
         if (stage_ == Stage::Layers && !layers_.empty() && (keyword == "C" || keyword == "COFAJ")) {
-            host.prompt(msg("{} Pominięto warstwę „{}”.", name(), nameOf(host.document(), layers_.back())));
+            host.prompt(msg("{} Layer “{}” dropped.", name(), nameOf(host.document(), layers_.back())));
             layers_.pop_back();
             ask(host);
             return true;
@@ -156,11 +156,11 @@ private:
         const auto& document = host.document();
         if (stage_ == Stage::Layers) {
             host.prompt(msg(
-                "{} Wskaż obiekt na warstwie, którą chcesz {} [Nazwa (N){}]:", name(), isMerge() ? "scalić" : "usunąć",
-                layers_.empty() ? "" : "/Cofaj (C), Enter = dalej"
+                "{} Select an object on the layer to {} [Name (N){}]:", name(), isMerge() ? "merge" : "delete",
+                layers_.empty() ? "" : "/Undo (U), Enter = continue"
             ));
         } else if (stage_ == Stage::Target) {
-            host.prompt("SCALWARSTWY Wskaż obiekt na warstwie docelowej [Nazwa (N)]:");
+            host.prompt("LAYMRG Select an object on the target layer [Name (N)]:");
         } else {
             std::string names;
             std::size_t objects = 0;
@@ -169,10 +169,12 @@ private:
                 objects += document.entityCountOnLayer(id);
             }
             host.prompt(
-                isMerge() ? msg("SCALWARSTWY Warstwy {} zostaną scalone z „{}” i usunięte (obiektów: {}). "
-                                        "Kontynuować? [Tak (T)/Nie (N)] <Nie>:", names, nameOf(document, target_), objects)
-                          : msg("USUŃWARSTWĘ Warstwy {} zostaną usunięte razem z obiektami, także w blokach "
-                                        "(obiektów: {}). Kontynuować? [Tak (T)/Nie (N)] <Nie>:", names, objects)
+                isMerge() ? msg(
+                    "LAYMRG The layers {} will be merged into “{}” and deleted (objects: {}). Continue? [Yes (Y)/No (N)] "
+                    "<No>:", names, nameOf(document, target_), objects)
+                          : msg(
+                              "LAYDEL The layers {} will be deleted with their objects, also those in blocks (objects: {}). "
+                              "Continue? [Yes (Y)/No (N)] <No>:", names, objects)
             );
         }
     }
@@ -181,9 +183,9 @@ private:
         if (stage_ == Stage::Layers) {
             add(host, id);
         } else if (std::ranges::contains(layers_, id)) {
-            host.prompt(msg("SCALWARSTWY Warstwa „{}” ma zostać scalona. Wskaż inną.", nameOf(host.document(), id)));
+            host.prompt(msg("LAYMRG Layer “{}” is to be merged. Select another one.", nameOf(host.document(), id)));
         } else if (model::isReferenceLayer(host.document(), id)) {
-            host.prompt(msg("SCALWARSTWY Warstwa „{}” należy do podkładu. Wskaż inną.", nameOf(host.document(), id)));
+            host.prompt(msg("LAYMRG Layer “{}” belongs to an underlay. Select another one.", nameOf(host.document(), id)));
         } else {
             target_ = id;
             stage_ = Stage::Confirm;
@@ -194,16 +196,16 @@ private:
     void add(ToolHost& host, model::LayerId id) {
         const auto layer = nameOf(host.document(), id);
         if (id == model::LayerId{1}) {
-            host.prompt(msg("{} Warstwy „{}” nie można usunąć.", name(), layer));
+            host.prompt(msg("{} Layer “{}” cannot be deleted.", name(), layer));
         } else if (model::isReferenceLayer(host.document(), id)) {
-            host.prompt(msg("{} Warstwa „{}” należy do podkładu. Można ją tylko wyłączyć lub zamrozić.", name(), layer));
+            host.prompt(msg("{} Layer “{}” belongs to an underlay. It can only be turned off or frozen.", name(), layer));
         } else if (!isMerge() && id == host.document().activeLayerId()) {
-            host.prompt(msg("USUŃWARSTWĘ Warstwa „{}” jest bieżąca. Najpierw ustaw inną.", layer));
+            host.prompt(msg("LAYDEL Layer “{}” is current. Make another one current first.", layer));
         } else if (std::ranges::contains(layers_, id)) {
-            host.prompt(msg("{} Warstwa „{}” już jest wybrana.", name(), layer));
+            host.prompt(msg("{} Layer “{}” is already selected.", name(), layer));
         } else {
             layers_.push_back(id);
-            host.prompt(msg("{} Wybrano warstwę „{}”.", name(), layer));
+            host.prompt(msg("{} Layer “{}” selected.", name(), layer));
         }
     }
 
@@ -213,12 +215,12 @@ private:
         if (change) {
             host.execute(std::move(change));
         }
-        host.prompt(msg("{} Usunięto warstw: {}", name(), layers_.size()));
+        host.prompt(msg("{} Layers deleted: {}", name(), layers_.size()));
         markFinished();
     }
 
     void giveUp(ToolHost& host) {
-        host.prompt(msg("{} Nic nie zmieniono.", name()));
+        host.prompt(msg("{} Nothing was changed.", name()));
         markFinished();
     }
 
@@ -286,9 +288,9 @@ private:
 
     void ask(ToolHost& host) override {
         host.prompt(
-            !hasLayer()       ? "KOPIUJNAWARSTWĘ Wskaż obiekt na warstwie docelowej [Nazwa (N), także nowej warstwy]:"
-            : points_.empty() ? "KOPIUJNAWARSTWĘ Określ punkt bazowy [Enter = kopia w tym samym miejscu]:"
-                              : "KOPIUJNAWARSTWĘ Określ drugi punkt [Enter = kopia w tym samym miejscu]:"
+            !hasLayer()       ? "COPYTOLAYER Select an object on the target layer [Name (N), a new layer too]:"
+            : points_.empty() ? "COPYTOLAYER Specify the base point [Enter = copy in place]:"
+                              : "COPYTOLAYER Specify the second point [Enter = copy in place]:"
         );
     }
 
@@ -299,10 +301,10 @@ private:
 
     void onUnknownName(ToolHost& host, std::string_view wanted) override {
         if (wanted.find_first_of("<>/\\\":;?*|=`") != std::string_view::npos) {
-            host.prompt("KOPIUJNAWARSTWĘ Nazwa nie może zawierać znaków < > / \\ \" : ; ? * | = `");
+            host.prompt("COPYTOLAYER The name cannot contain < > / \\ \" : ; ? * | = `");
         } else {
             newName_ = wanted;
-            host.prompt(msg("KOPIUJNAWARSTWĘ Powstanie nowa warstwa „{}”.", wanted));
+            host.prompt(msg("COPYTOLAYER A new layer “{}” will be created.", wanted));
         }
         ask(host);
     }
@@ -331,7 +333,7 @@ private:
         const auto count = copies.size();
         change->add(std::make_unique<AddEntitiesCommand>(std::move(copies), name()));
         host.execute(std::move(change));
-        host.prompt(msg("KOPIUJNAWARSTWĘ Skopiowano na warstwę „{}” obiektów: {}", nameOf(host.document(), *target), count));
+        host.prompt(msg("COPYTOLAYER Objects copied to layer “{}”: {}", nameOf(host.document(), *target), count));
         markFinished();
     }
 
@@ -349,7 +351,7 @@ public:
 
     void start(ToolHost& host) override {
         if (host.document().currentSpace().isModel()) {
-            host.prompt("IZOLUJWRZUTNI Polecenie działa na arkuszu: przejdź do zakładki układu.");
+            host.prompt("LAYVPI This command works on a sheet: go to a layout tab.");
             markFinished();
             return;
         }
@@ -361,7 +363,7 @@ public:
         const auto picked = host.pickThroughView(point);
         const auto* object = picked ? host.document().findEntity(picked->object) : nullptr;
         if (object == nullptr) {
-            host.prompt("IZOLUJWRZUTNI Nie wskazano obiektu. Kliknij w obiekt widoczny w rzutni:");
+            host.prompt("LAYVPI No object was selected. Click an object seen in a viewport:");
             return;
         }
         const auto layer = object->layerId;
@@ -381,13 +383,13 @@ public:
         if (count > 0) {
             host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(std::move(before), std::move(after), "IZOLUJWRZUTNI"));
         }
-        host.prompt(msg("IZOLUJWRZUTNI Warstwę „{}” zamrożono w innych rzutniach: {}", nameOf(host.document(), layer), count));
+        host.prompt(msg("LAYVPI Layer “{}” frozen in other viewports: {}", nameOf(host.document(), layer), count));
         ask(host);
     }
 
 private:
     static void ask(ToolHost& host) {
-        host.prompt("IZOLUJWRZUTNI Wskaż w rzutni obiekt, którego warstwa ma być widoczna tylko w niej [Enter = koniec]:");
+        host.prompt("LAYVPI Select an object in the viewport whose layer is to be visible only there [Enter = done]:");
     }
 };
 

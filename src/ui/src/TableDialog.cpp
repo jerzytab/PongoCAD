@@ -37,7 +37,7 @@ TableDialog::TableDialog(
 )
     : QDialog{parent}, table_{std::move(table)} {
     const bool placing = purpose == Purpose::Place;
-    setWindowTitle(placing ? tl("Wstaw tabelę") : tl("Edytuj tabelę"));
+    setWindowTitle(placing ? tl("Insert Table") : tl("Edit Table"));
     auto* layout = new QVBoxLayout{this};
 
     auto* changes = new QHBoxLayout;
@@ -48,27 +48,27 @@ TableDialog::TableDialog(
         connect(button, &QPushButton::clicked, this, action);
         changes->addWidget(button);
     };
-    addButton("tableAddRow", tl("Dodaj wiersz"), [this] {
+    addButton("tableAddRow", tl("Add Row"), [this] {
         reshape([this](std::size_t row, std::size_t) {
             if (table_.rows.size() < kMostRows) {
                 table_.insertRow(row + 1);
             }
         }, 1, 0);
     });
-    addButton("tableRemoveRow", tl("Usuń wiersz"), [this] {
+    addButton("tableRemoveRow", tl("Delete Row"), [this] {
         reshape([this](std::size_t row, std::size_t) { table_.removeRow(row); }, 0, 0);
     });
-    addButton("tableAddColumn", tl("Dodaj kolumnę"), [this] {
+    addButton("tableAddColumn", tl("Add Column"), [this] {
         reshape([this](std::size_t, std::size_t column) {
             if (table_.columns.size() < kMostColumns) {
                 table_.insertColumn(column + 1);
             }
         }, 0, 1);
     });
-    addButton("tableRemoveColumn", tl("Usuń kolumnę"), [this] {
+    addButton("tableRemoveColumn", tl("Delete Column"), [this] {
         reshape([this](std::size_t, std::size_t column) { table_.removeColumn(column); }, 0, 0);
     });
-    addButton("tableMerge", tl("Scal komórki"), [this] {
+    addButton("tableMerge", tl("Merge Cells"), [this] {
         const auto chosen = grid_->selectedRanges();
         if (chosen.isEmpty()) {
             return;
@@ -87,7 +87,7 @@ TableDialog::TableDialog(
         table_.merge({static_cast<std::size_t>(top), static_cast<std::size_t>(left), size(top, bottom), size(left, right)});
         fillGrid(top, left);
     });
-    addButton("tableSplit", tl("Rozdziel komórki"), [this] {
+    addButton("tableSplit", tl("Split Cells"), [this] {
         reshape([this](std::size_t row, std::size_t column) { table_.split(row, column); }, 0, 0);
     });
     changes->addStretch(1);
@@ -105,8 +105,9 @@ TableDialog::TableDialog(
     result_->setObjectName(QStringLiteral("tableResult"));
     layout->addWidget(result_);
     layout->addWidget(new QLabel{
-        tl("Znaki \\P w komórce zaczynają nową linię. Formuła zaczyna się od \"=\", np. =B2*C2 lub =SUMA(B2:B5).\n"
-                       "Funkcje: SUMA, ŚREDNIA, LICZBA, MIN, MAX. Aby scalić komórki, zaznacz je przeciągając."),
+        tl(
+            "The characters \\P in a cell start a new line. A formula starts with \"=\", e.g. =B2*C2 or "
+            "=SUM(B2:B5).\nFunctions: SUM, AVERAGE, COUNT, MIN, MAX. To merge cells, select them by dragging."),
         this
     });
 
@@ -121,14 +122,14 @@ TableDialog::TableDialog(
     };
     columnWidth_ = makeSize("tableColumnWidth", table_.columns.front());
     rowHeight_ = makeSize("tableRowHeight", table_.rows.front());
-    rowHeight_->setToolTip(tl("Wiersz jest wyższy, gdy tekst się w nim nie mieści"));
+    rowHeight_->setToolTip(tl("A row is higher when its text does not fit"));
     auto* textHeight = makeSize("tableTextHeight", table_.textHeight());
-    auto* everywhere = new QPushButton{tl("Ustaw we wszystkich"), this};
+    auto* everywhere = new QPushButton{tl("Set for All"), this};
     everywhere->setObjectName(QStringLiteral("tableSameSizes"));
     everywhere->setAutoDefault(false);
-    everywhere->setToolTip(tl("Ta szerokość dla każdej kolumny i ta wysokość dla każdego wiersza"));
-    form->addRow(tl("Szerokość bieżącej kolumny:"), columnWidth_);
-    form->addRow(tl("Wysokość bieżącego wiersza:"), rowHeight_);
+    everywhere->setToolTip(tl("This width for every column and this height for every row"));
+    form->addRow(tl("Width of the current column:"), columnWidth_);
+    form->addRow(tl("Height of the current row:"), rowHeight_);
     form->addRow(QString{}, everywhere);
 
     auto* style = new QComboBox{this};
@@ -137,26 +138,26 @@ TableDialog::TableDialog(
         style->addItem(QString::fromStdString(known.name));
     }
     style->setCurrentText(QString::fromStdString(table_.style.name));
-    form->addRow(tl("Styl tabeli:"), style);
-    form->addRow(tl("Wysokość tekstu danych:"), textHeight);
+    form->addRow(tl("Table style:"), style);
+    form->addRow(tl("Data text height:"), textHeight);
     auto* align = new QComboBox{this};
     align->setObjectName(QStringLiteral("tableAlign"));
-    align->addItems({tl("Według stylu"), tl("Do lewej"), tl("Do środka"), tl("Do prawej")});
+    align->addItems({tl("By style"), tl("Left"), tl("Align center"), tl("Right")});
     align->setCurrentIndex(table_.align ? 1 + static_cast<int>(*table_.align) : 0);
-    form->addRow(tl("Wyrównanie:"), align);
-    auto* title = new QCheckBox{tl("Pierwszy wiersz to tytuł"), this};
+    form->addRow(tl("Alignment:"), align);
+    auto* title = new QCheckBox{tl("The first row is a title"), this};
     title->setObjectName(QStringLiteral("tableTitle"));
     title->setChecked(table_.title);
     form->addRow(QString{}, title);
-    auto* header = new QCheckBox{tl("Następny wiersz to nagłówek"), this};
+    auto* header = new QCheckBox{tl("The next row is a header"), this};
     header->setObjectName(QStringLiteral("tableHeader"));
     header->setChecked(table_.header);
     form->addRow(QString{}, header);
     layout->addLayout(form);
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Ok)->setText(placing ? tl("Wstaw") : QStringLiteral("OK"));
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Ok)->setText(placing ? tl("Insert") : QStringLiteral("OK"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
@@ -247,7 +248,7 @@ void TableDialog::showSizes() {
     const auto& typed = table_.cell(row, column);
     result_->setText(
         core::geometry::isFormula(typed)
-            ? tl("Wynik w komórce %1%2: %3")
+            ? tl("Result in cell %1%2: %3")
                   .arg(QString::fromStdString(core::geometry::columnName(column)))
                   .arg(row + 1)
                   .arg(QString::fromStdString(table_.shownCells()[row * table_.columns.size() + column]))

@@ -43,13 +43,13 @@ public:
                 picked_ = point;
                 ask(host, Stage::Value);
             } else {
-                host.prompt(msg("{} {}", name(), id ? "Tego obiektu nie można podzielić." : "Nie wskazano obiektu."));
+                host.prompt(msg("{} {}", name(), id ? "This object cannot be divided." : "No object was selected."));
                 ask(host, Stage::Object);
             }
         } else if (acquiresPoints()) {
             points_.push_back(point);
             if (points_.size() == 1) {
-                host.prompt("ZMIERZ Określ drugi punkt odległości:");
+                host.prompt("MEASURE Specify the second point of the distance:");
             } else {
                 const double distance = points_[0].distanceTo(points_[1]);
                 points_.clear();
@@ -70,17 +70,17 @@ public:
         }
         if (divides()) {
             if (value < 2.0 || value > kMostParts || !geo::isClose(value, std::round(value))) {
-                host.prompt(msg("PODZIEL Podaj liczbę całkowitą od 2 do {}:", kMostParts));
+                host.prompt(msg("DIVIDE Enter a whole number from 2 to {}:", kMostParts));
                 return false;
             }
         } else if (value <= geo::kDefaultEps || value > *length * (1.0 + 1e-9)) {
             host.prompt(msg(
-                "ZMIERZ Podaj odległość większą od zera i nie większą niż długość obiektu ({}):",
+                "MEASURE Enter a distance above zero and not above the length of the object ({}):",
                 shownLength(host.document(), *length)
             ));
             return false;
         } else if (*length / value > kMostParts) {
-            host.prompt(msg("ZMIERZ Wyszłoby ponad {} punktów. Podaj większą odległość:", kMostParts));
+            host.prompt(msg("MEASURE That would make over {} points. Enter a longer distance:", kMostParts));
             return false;
         }
         place(host, *entity, value);
@@ -105,7 +105,7 @@ public:
             block_ = std::move(block);
             ask(host, Stage::Align);
         } else {
-            host.prompt(msg("{} Nie ma bloku \"{}\".", name(), wanted));
+            host.prompt(msg("{} There is no block \"{}\".", name(), wanted));
             ask(host, Stage::Block);
         }
     }
@@ -152,7 +152,7 @@ private:
         }
         const auto count = specs.size();
         host.execute(std::make_unique<core::commands::AddEntitiesCommand>(std::move(specs), name()));
-        host.prompt(msg("{} Wstawiono {}: {}", name(), block_ ? "bloków" : "punktów", count));
+        host.prompt(msg("{} Inserted {}: {}", name(), block_ ? "blocks" : "points", count));
         markFinished();
     }
 
@@ -160,23 +160,23 @@ private:
         stage_ = stage;
         switch (stage) {
             case Stage::Object:
-                host.prompt(divides() ? "PODZIEL Wybierz obiekt do podziału:" : "ZMIERZ Wybierz obiekt do odmierzenia:");
+                host.prompt(divides() ? "DIVIDE Select the object to divide:" : "MEASURE Select the object to measure:");
                 break;
             case Stage::Value:
                 host.prompt(msg(
-                    "{} {}{}:", name(), divides() ? "Podaj liczbę części" : "Podaj długość odcinka lub wskaż ją dwoma punktami",
-                    block_ ? "" : " lub [Blok (B)]"
+                    "{} {}{}:", name(), divides() ? "Enter the number of segments" : "Enter the segment length or pick it with two points",
+                    block_ ? "" : " or [Block (B)]"
                 ));
                 break;
             case Stage::Block: {
                 const auto& offered = host.settings().insertBlock;
                 host.prompt(msg(
-                    "{} Podaj nazwę bloku{}:", name(), offered.empty() ? std::string{} : " <" + offered + ">"
+                    "{} Enter the block name{}:", name(), offered.empty() ? std::string{} : " <" + offered + ">"
                 ));
                 break;
             }
             case Stage::Align:
-                host.prompt(msg("{} Czy obrócić blok zgodnie z obiektem? [Tak (T)/Nie (N)] <Tak>:", name()));
+                host.prompt(msg("{} Align the block with the object? [Yes (Y)/No (N)] <Yes>:", name()));
                 break;
         }
     }

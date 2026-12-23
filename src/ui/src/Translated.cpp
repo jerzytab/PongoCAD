@@ -5,16 +5,16 @@
 
 namespace microcad::ui {
 
-QString tl(const char* polish) {
-    return QString::fromStdString(tools::Message::ofProgram(polish).shown());
+QString tl(const char* english) {
+    return QString::fromStdString(tools::Message::ofProgram(english).shown());
 }
 
-QString tl(const QString& polish) {
-    return tl(polish.toUtf8().constData());
+QString tl(const QString& english) {
+    return tl(english.toUtf8().constData());
 }
 
-QString tl(std::string_view polish) {
-    return QString::fromStdString(tools::Message::ofProgram(polish).shown());
+QString tl(std::string_view english) {
+    return QString::fromStdString(tools::Message::ofProgram(english).shown());
 }
 
 QString shownCommand(const tools::CommandInfo& command) {

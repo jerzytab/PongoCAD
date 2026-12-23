@@ -52,7 +52,7 @@ public:
         model::HatchBoundary boundary{host.document(), model::CurveDetail::Fine, false};
         auto loops = boundary.around(point);
         if (!loops) {
-            host.prompt("OBWIEDNIA Nie znaleziono zamkniętego obszaru wokół tego punktu.");
+            host.prompt("BOUNDARY No closed area was found around this point.");
         } else {
             const auto shapes = shapesOf(std::move(*loops));
             std::vector<core::commands::AddEntitiesCommand::NewEntitySpec> specs;
@@ -61,8 +61,8 @@ public:
             }
             const auto count = specs.size();
             host.execute(std::make_unique<core::commands::AddEntitiesCommand>(std::move(specs), "OBWIEDNIA"));
-            host.prompt(asRegion_ ? Message{"OBWIEDNIA Utworzono region."}
-                                  : msg("OBWIEDNIA Utworzono polilinii: {}", count));
+            host.prompt(asRegion_ ? Message{"BOUNDARY Region created."}
+                                  : msg("BOUNDARY Polylines created: {}", count));
         }
         ask(host);
     }
@@ -99,8 +99,8 @@ private:
 
     void ask(ToolHost& host) const {
         host.prompt(msg(
-            "OBWIEDNIA Wskaż punkt wewnętrzny lub [Typ (T): {}/Wyspy (W): {}, Enter = koniec]:",
-            asRegion_ ? "region" : "polilinia", islands_ ? "tak" : "nie"
+            "BOUNDARY Pick an internal point or [Type (T): {}/Islands (I): {}, Enter = done]:",
+            asRegion_ ? "region" : "polyline", islands_ ? "yes" : "no"
         ));
     }
 

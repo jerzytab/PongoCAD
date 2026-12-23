@@ -51,7 +51,7 @@ private:
     model::LinetypeId matchedLinetype(model::LinetypeId id) {
         const auto* linetype = from_.findLinetype(id);
         if (linetype == nullptr) {
-            return {}; // "JakWarstwa"
+            return {}; // "ByLayer"
         }
         if (const auto* same = to_.findLinetypeByName(linetype->name)) {
             return same->id;

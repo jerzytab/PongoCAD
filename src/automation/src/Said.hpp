@@ -7,8 +7,8 @@
 namespace microcad::automation {
 
 /// A message in the language of the program.
-[[nodiscard]] inline QString said(const char* polish) {
-    const auto text = core::text::shown(polish);
+[[nodiscard]] inline QString said(const char* english) {
+    const auto text = core::text::shown(english);
     return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
 }
 

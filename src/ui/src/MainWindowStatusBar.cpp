@@ -141,7 +141,7 @@ void execPopupAboveButton(QMenu& menu, QWidget* anchor, bool alignRightEdge = fa
 } // namespace
 
 void MainWindow::showPolarTrackingMenu(QWidget* anchor) {
-    // Screenshot 3: Śledzenie biegunowe dropdown (90, 180, 270, 360... through 5, 10, 15, 20... + Ustawienia śledzenia...)
+    // Screenshot 3: Polar Tracking dropdown (90, 180, 270, 360... through 5, 10, 15, 20... + Tracking Settings...)
     QMenu menu{this};
     menu.setStyleSheet(darkPopupMenuStyleSheet());
 
@@ -164,7 +164,7 @@ void MainWindow::showPolarTrackingMenu(QWidget* anchor) {
             [this, &menu, step, lead](QLabel*) {
                 canvasWidget_->setPolarStepDegrees(step);
                 menu.close();
-                appendHistory(tl("Śledzenie biegunowe: co %1°").arg(lead));
+                appendHistory(tl("Polar tracking: every %1°").arg(lead));
             }
         );
     }
@@ -174,7 +174,7 @@ void MainWindow::showPolarTrackingMenu(QWidget* anchor) {
 }
 
 void MainWindow::showIsoDraftMenu(QWidget* anchor) {
-    // Screenshot 4: Kreślenie izometryczne dropdown (izopłaszczyzna, lewo / góra / prawo)
+    // Screenshot 4: Isometric Drafting dropdown (isoplane, left / top / right)
     QMenu menu{this};
     menu.setStyleSheet(darkPopupMenuStyleSheet());
 
@@ -184,9 +184,9 @@ void MainWindow::showIsoDraftMenu(QWidget* anchor) {
         const char* cmd;
     };
     constexpr IsoItem kIsoItems[] = {
-        {CadIconId::StatusIsoplaneLeft, "izopłaszczyzna, lewo", "IZOPŁASZCZYZNA_LEWO"},
-        {CadIconId::StatusIsoplaneTop, "izopłaszczyzna, góra", "IZOPŁASZCZYZNA_GÓRA"},
-        {CadIconId::StatusIsoplaneRight, "izopłaszczyzna, prawo", "IZOPŁASZCZYZNA_PRAWO"},
+        {CadIconId::StatusIsoplaneLeft, "isoplane, left", "IZOPŁASZCZYZNA_LEWO"},
+        {CadIconId::StatusIsoplaneTop, "isoplane, top", "IZOPŁASZCZYZNA_GÓRA"},
+        {CadIconId::StatusIsoplaneRight, "isoplane, right", "IZOPŁASZCZYZNA_PRAWO"},
     };
 
     for (int i = 0; i < 3; ++i) {
@@ -214,7 +214,7 @@ void MainWindow::showIsoDraftMenu(QWidget* anchor) {
 }
 
 void MainWindow::showOsnapMenu(QWidget* anchor) {
-    // Screenshot 5: Lokalizacja obiektu 2D (OSNAP) popup menu (14 modes with icons + Ustawienia lokalizacji względem obiektów...)
+    // Screenshot 5: 2D Object Snap (OSNAP) popup menu (14 modes with icons + Object Snap Settings...)
     if (!canvasWidget_) {
         return;
     }
@@ -285,7 +285,7 @@ void MainWindow::showAnnoScaleMenu(QWidget* anchor) {
     menu.addSeparator();
     addDarkStatusMenuRow(
         &menu,
-        tl("Niestandardowa..."),
+        tl("Custom..."),
         false,
         std::nullopt,
         false,
@@ -305,9 +305,9 @@ void MainWindow::showStatusWorkspaceMenu(QWidget* anchor) {
     menu.setStyleSheet(darkPopupMenuStyleSheet());
 
     const QStringList workspaces{
-        tl("Rysowanie i opis"),
-        tl("Elementy 3D"),
-        tl("Modelowanie 3D"),
+        tl("Drafting & Annotation"),
+        tl("3D Basics"),
+        tl("3D Modeling"),
         QStringLiteral("MicroCAD 2D")
     };
     for (const QString& ws : workspaces) {
@@ -328,7 +328,7 @@ void MainWindow::showStatusWorkspaceMenu(QWidget* anchor) {
     menu.addSeparator();
     addDarkStatusMenuRow(
         &menu,
-        tl("Zapisz bieżący jako..."),
+        tl("Save Current As..."),
         false,
         std::nullopt,
         false,
@@ -341,7 +341,7 @@ void MainWindow::showStatusWorkspaceMenu(QWidget* anchor) {
     );
     addDarkStatusMenuRow(
         &menu,
-        tl("Ustawienia obszaru roboczego..."),
+        tl("Workspace Settings..."),
         false,
         std::nullopt,
         false,
@@ -354,7 +354,7 @@ void MainWindow::showStatusWorkspaceMenu(QWidget* anchor) {
     );
     addDarkStatusMenuRow(
         &menu,
-        tl("Dostosuj..."),
+        tl("Customize..."),
         false,
         std::nullopt,
         false,
@@ -393,18 +393,18 @@ void MainWindow::showStatusCustomizeMenu(QWidget* anchor) {
         );
     };
 
-    addToggle(tl("Współrzędne"), &sbShowCoords_, statusCoordsGroup_);
+    addToggle(tl("Coordinates"), &sbShowCoords_, statusCoordsGroup_);
     menu.addSeparator();
-    addToggle(tl("Obszar modelu"), &sbShowModelSpace_, statusModelGroup_);
+    addToggle(tl("Model Space"), &sbShowModelSpace_, statusModelGroup_);
     menu.addSeparator();
-    addToggle(tl("Siatka"), &sbShowGrid_, statusGridGroup_);
-    addToggle(tl("Tryb skoku"), &sbShowSnap_, statusSnapGroup_);
+    addToggle(tl("Grid"), &sbShowGrid_, statusGridGroup_);
+    addToggle(tl("Snap Mode"), &sbShowSnap_, statusSnapGroup_);
     menu.addSeparator();
-    addToggle(tl("Tryb orto"), &sbShowOrtho_, statusOrthoGroup_);
-    addToggle(tl("Śledzenie biegunowe"), &sbShowPolar_, statusPolarGroup_);
-    addToggle(tl("Śledzenie względem obiektu"), &sbShowOTrack_, statusOTrackGroup_);
-    addToggle(tl("Lokalizacja obiektu 2D"), &sbShowOSnap2D_, statusOSnapGroup_);
-    addToggle(tl("Szerokość linii"), &sbShowLineweight_, statusLineweightGroup_);
+    addToggle(tl("Ortho Mode"), &sbShowOrtho_, statusOrthoGroup_);
+    addToggle(tl("Polar Tracking"), &sbShowPolar_, statusPolarGroup_);
+    addToggle(tl("Object Snap Tracking"), &sbShowOTrack_, statusOTrackGroup_);
+    addToggle(tl("2D Object Snap"), &sbShowOSnap2D_, statusOSnapGroup_);
+    addToggle(tl("Lineweight"), &sbShowLineweight_, statusLineweightGroup_);
 
     execPopupAboveButton(menu, anchor, true);
 }
@@ -414,7 +414,7 @@ void MainWindow::setupStatusBar() {
     auto* sb = statusBar();
     sb->setSizeGripEnabled(true);
 
-    // Bottom-left: ☰ | Model / Układ1 / Układ2 / + (with dark popup menu as in Screenshot 1!)
+    // Bottom-left: ☰ | Model / Layout1 / Layout2 / + (with dark popup menu as in Screenshot 1!)
     auto* layoutTabsWidget = new QWidget{sb};
     layoutTabsWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(
@@ -433,7 +433,7 @@ void MainWindow::setupStatusBar() {
     auto* hamburgerBtn = new QToolButton{layoutTabsWidget};
     hamburgerBtn->setText(QStringLiteral("☰"));
     hamburgerBtn->setFixedHeight(22);
-    hamburgerBtn->setToolTip(tl("Opcje zakładek Model i Układ"));
+    hamburgerBtn->setToolTip(tl("Model and Layout tab options"));
     hamburgerBtn->setStyleSheet(QStringLiteral(
         "QToolButton { background: transparent; color: #3574f0; border: none; padding: 0 6px; font-size: 13px; font-weight: bold; }"
         "QToolButton:hover { color: #548af7; }"
@@ -454,7 +454,7 @@ void MainWindow::setupStatusBar() {
     addTab->setText(QStringLiteral("+"));
     addTab->setFixedHeight(22);
     addTab->setCursor(Qt::PointingHandCursor);
-    addTab->setToolTip(tl("Nowy układ wydruku"));
+    addTab->setToolTip(tl("New Layout"));
     addTab->setStyleSheet(QStringLiteral(
         "QToolButton { background-color: transparent; color: #ced0d6; border: none; padding: 0 8px; font-size: 11px; }"
         "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
@@ -550,7 +550,7 @@ void MainWindow::setupStatusBar() {
         return grp;
     };
 
-    // 1. Współrzędne (hidden by default as in Screenshot 1; toggled via ☰ -> Współrzędne)
+    // 1. Coordinates (hidden by default as in Screenshot 1; toggled via ☰ -> Coordinates)
     statusCoordsGroup_ = new QWidget{rightStatus};
     auto* coordsLayout = new QHBoxLayout{statusCoordsGroup_};
     coordsLayout->setContentsMargins(0, 0, 2, 0);
@@ -577,9 +577,9 @@ void MainWindow::setupStatusBar() {
     modelBtn->setText(QStringLiteral("MODEL"));
     modelBtn->setFixedHeight(22);
     modelBtn->setToolTip(formatRichToolTip(
-        tl("Obszar modelu lub układ"),
-        tl("Przełącza między obszarem modelu a obszarem papieru"),
-        tl("W obszarze modelu rysunek tworzony jest w skali 1:1 w jednostkach świata."),
+        tl("Model or layout space"),
+        tl("Switches between model space and paper space"),
+        tl("In model space the drawing is made at 1:1 in world units."),
         QStringLiteral("MODEL")
     ));
     modelBtn->setStyleSheet(QStringLiteral(
@@ -609,9 +609,9 @@ void MainWindow::setupStatusBar() {
     QToolButton* gridBtn = nullptr;
     statusGridGroup_ = makeIconToggleGroup(
         CadIconId::StatusGrid,
-        tl("Wyświetlanie siatki (F7)"),
-        tl("Włącza lub wyłącza wyświetlanie siatki pomocniczej w obszarze rysunku"),
-        tl("Siatka ułatwia orientację przestrzenną oraz szacowanie odległości między obiektami."),
+        tl("Grid Display (F7)"),
+        tl("Turns the grid in the drawing area on or off"),
+        tl("The grid helps you find your way around and judge distances between objects."),
         true,
         nullptr,
         &gridBtn
@@ -629,9 +629,9 @@ void MainWindow::setupStatusBar() {
     QToolButton* snapBtn = nullptr;
     statusSnapGroup_ = makeIconToggleGroup(
         CadIconId::StatusSnapMode,
-        tl("Tryb skoku (F9)"),
-        tl("Ogranicza ruch kursora do określonych odstępów siatki lub kątów biegunowych"),
-        tl("Kursor przeskakuje po węzłach siatki."),
+        tl("Snap Mode (F9)"),
+        tl("Limits cursor movement to set intervals of the grid or polar angles"),
+        tl("The cursor jumps from one grid node to another."),
         false,
         nullptr,
         &snapBtn
@@ -649,9 +649,9 @@ void MainWindow::setupStatusBar() {
     QToolButton* orthoBtn = nullptr;
     statusOrthoGroup_ = makeIconToggleGroup(
         CadIconId::StatusOrtho,
-        tl("Tryb Orto (F8)"),
-        tl("Ogranicza ruch kursora do kierunków poziomych i pionowych"),
-        tl("Wymusza rysowanie i przesuwanie obiektów wyłącznie równolegle do osi X oraz Y (0°, 90°, 180°, 270°)."),
+        tl("Ortho Mode (F8)"),
+        tl("Limits cursor movement to the horizontal and vertical directions"),
+        tl("Objects are drawn and moved only parallel to the X and Y axes (0°, 90°, 180°, 270°)."),
         false,
         nullptr,
         &orthoBtn
@@ -665,13 +665,13 @@ void MainWindow::setupStatusBar() {
         });
     }
 
-    // 6. Śledzenie biegunowe (Polar Tracking - F10) + ▾ (Screenshot 3)
+    // 6. Polar Tracking (F10) + ▾ (Screenshot 3)
     QToolButton* polarBtn = nullptr;
     statusPolarGroup_ = makeIconToggleGroup(
         CadIconId::StatusPolar,
-        tl("Śledzenie biegunowe (F10)"),
-        tl("Prowadzi kursor wzdłuż określonych kątów przyrostowych"),
-        tl("Kliknij strzałkę, aby wybrać kąt przyrostowy (90°, 45°, 30°, 23°, 18°, 15°, 10°, 5°) lub Ustawienia śledzenia."),
+        tl("Polar Tracking (F10)"),
+        tl("Guides the cursor along set angle increments"),
+        tl("Click the arrow to choose the increment (90°, 45°, 30°, 23°, 18°, 15°, 10°, 5°) or the tracking settings."),
         true,
         [this](QWidget* anchor) { showPolarTrackingMenu(anchor); },
         &polarBtn
@@ -685,24 +685,27 @@ void MainWindow::setupStatusBar() {
         });
     }
 
-    // 7. Kreślenie izometryczne (Isometric Drafting) + ▾ (Screenshot 4)
+    // 7. Isometric Drafting + ▾ (Screenshot 4)
     statusIsoGroup_ = makeIconToggleGroup(
         CadIconId::StatusIsoplaneLeft,
-        tl("Kreślenie izometryczne"),
-        tl("Włącza środowisko kreślenia izometrycznego 2D"),
-        tl("Kliknij strzałkę, aby przełączyć płaszczyznę: izopłaszczyzna, lewo / izopłaszczyzna, góra / izopłaszczyzna, prawo."),
+        tl("Isometric Drafting"),
+        tl("Turns on 2D isometric drafting"),
+        tl("Click the arrow to switch the plane: isoplane left / isoplane top / isoplane right."),
         false,
         [this](QWidget* anchor) { showIsoDraftMenu(anchor); },
         &statusIsoDraftBtn_
     );
 
-    // 8. Śledzenie lokalizacji względem obiektu (Object Snap Tracking - F11)
+    // 8. Object Snap Tracking (F11)
     QToolButton* otrackBtn = nullptr;
     statusOTrackGroup_ = makeIconToggleGroup(
         CadIconId::StatusOTrack,
-        tl("Śledzenie lokalizacji względem obiektu (F11)"),
-        tl("Śledzi kursor wzdłuż linii wyrównania wychodzących z punktów OSNAP"),
-        tl("Zatrzymaj kursor na punkcie OSNAP przez pół sekundy, aby go złapać (zielony krzyżyk); potem kursor prowadzą linie poziome, pionowe lub pod kątami biegunowymi z tego punktu. Ponowne zatrzymanie zwalnia punkt."),
+        tl("Object Snap Tracking (F11)"),
+        tl("Tracks the cursor along alignment lines from OSNAP points"),
+        tl(
+            "Hold the cursor on an OSNAP point for half a second to acquire it (green cross); then horizontal, "
+            "vertical or polar-angle lines from that point guide the cursor. Holding it there again releases the "
+            "point."),
         true,
         nullptr,
         &otrackBtn
@@ -720,9 +723,9 @@ void MainWindow::setupStatusBar() {
     QToolButton* osnapBtn = nullptr;
     statusOSnapGroup_ = makeIconToggleGroup(
         CadIconId::StatusOSnap,
-        tl("Lokalizacja obiektu 2D (F3)"),
-        tl("Przyciąga kursor do dokładnych punktów geometrycznych na obiektach 2D"),
-        tl("Kliknij strzałkę, aby wybrać aktywne tryby przyciągania (Punkt końcowy, Punkt symetrii, Środek, Punkt przecięcia, Przedłużenie i inne)."),
+        tl("2D Object Snap (F3)"),
+        tl("Snaps the cursor to exact geometric points on 2D objects"),
+        tl("Click the arrow to choose the active snap modes (Endpoint, Midpoint, Center, Intersection, Extension and others)."),
         true,
         [this](QWidget* anchor) { showOsnapMenu(anchor); },
         &osnapBtn
@@ -736,12 +739,12 @@ void MainWindow::setupStatusBar() {
         });
     }
 
-    // 10. Szerokość linii (LWDISPLAY)
+    // 10. Lineweight (LWDISPLAY)
     statusLineweightGroup_ = makeIconToggleGroup(
         CadIconId::PropLineweightDefault,
-        tl("Szerokość linii"),
-        tl("Pokazuje lub ukrywa szerokości linii na ekranie"),
-        tl("Szerokość na ekranie nie zależy od powiększenia. Linie do 0,25 mm mają zawsze jeden piksel."),
+        tl("Lineweight"),
+        tl("Shows or hides lineweights on screen"),
+        tl("The width on screen does not depend on the zoom. Lines up to 0.25 mm are always one pixel wide."),
         true,
         nullptr,
         &lineweightButton_
@@ -755,21 +758,21 @@ void MainWindow::setupStatusBar() {
         });
     }
 
-    // 11. Widoczność opisu (Annotation Visibility)
+    // 11. Annotation Visibility
     statusAnnoVisGroup_ = makeIconToggleGroup(
         CadIconId::StatusAnnoVis,
-        tl("Widoczność opisu"),
-        tl("Pokazuje obiekty opisowe dla wszystkich skal lub tylko dla bieżącej skali"),
-        tl("Gdy aktywne, wyświetla wszystkie obiekty opisowe niezależnie od przypisanej im skali opisu."),
+        tl("Annotation Visibility"),
+        tl("Shows annotative objects for all scales or only for the current scale"),
+        tl("When active, shows all annotative objects whatever annotation scale they have."),
         true
     );
 
     // 12. Skaluj automatycznie (AutoScale)
     statusAutoScaleGroup_ = makeIconToggleGroup(
         CadIconId::StatusAutoScale,
-        tl("Skaluj automatycznie"),
-        tl("Automatycznie dodaje skale do obiektów opisowych po zmianie skali opisu"),
-        tl("Po włączeniu zmiana bieżącej skali opisu automatycznie przypisuje nową skalę wszystkim obiektom opisowym."),
+        tl("Add Scales Automatically"),
+        tl("Adds scales to annotative objects when the annotation scale changes"),
+        tl("When on, a change of the current annotation scale gives the new scale to all annotative objects."),
         false
     );
 
@@ -786,9 +789,9 @@ void MainWindow::setupStatusBar() {
     statusAnnoScaleBtn_->setFixedHeight(22);
     statusAnnoScaleBtn_->setStyleSheet(statusBtnStyle);
     statusAnnoScaleBtn_->setToolTip(formatRichToolTip(
-        tl("Skala opisu"),
-        tl("Określa skalę obiektów opisowych względem rzutni"),
-        tl("Kliknij, aby wybrać skalę rysunku z listy (np. 1:1, 1:2, 1:10, 1:50, 1:100).")
+        tl("Annotation Scale"),
+        tl("Sets the scale of annotative objects relative to the viewport"),
+        tl("Click to choose the drawing scale from a list (e.g. 1:1, 1:2, 1:10, 1:50, 1:100).")
     ));
     connect(statusAnnoScaleBtn_, &QToolButton::clicked, this, [this]() {
         showAnnoScaleMenu(statusAnnoScaleGroup_);
@@ -796,7 +799,7 @@ void MainWindow::setupStatusBar() {
     asLayout->addWidget(statusAnnoScaleBtn_);
     rsLayout->addWidget(statusAnnoScaleGroup_);
 
-    // 14. Przełączanie pomiędzy obszarami roboczymi ([Gear] ▾)
+    // 14. Workspace Switching ([Gear] ▾)
     statusWorkspaceGroup_ = new QWidget{rightStatus};
     auto* wsLayout = new QHBoxLayout{statusWorkspaceGroup_};
     wsLayout->setContentsMargins(0, 0, 0, 0);
@@ -809,9 +812,9 @@ void MainWindow::setupStatusBar() {
     wsBtn->setFixedHeight(22);
     wsBtn->setStyleSheet(statusBtnStyle);
     wsBtn->setToolTip(formatRichToolTip(
-        tl("Przełączanie pomiędzy obszarami roboczymi"),
-        tl("Zmienia aktywny obszar roboczy oraz dostęp do ustawień CUI"),
-        tl("Obszar roboczy MicroCAD 2D.")
+        tl("Workspace Switching"),
+        tl("Changes the active workspace and gives access to the CUI settings"),
+        tl("The MicroCAD 2D workspace.")
     ));
     connect(wsBtn, &QToolButton::clicked, this, [this]() {
         showStatusWorkspaceMenu(statusWorkspaceGroup_);
@@ -822,27 +825,27 @@ void MainWindow::setupStatusBar() {
     // 15. Monitor opisu (+)
     statusAnnoMonitorGroup_ = makeIconToggleGroup(
         CadIconId::StatusAnnoMonitor,
-        tl("Monitor opisu"),
-        tl("Włącza lub wyłącza monitor zespolenia wymiarów i opisów"),
-        tl("Oznacza wymiary, które utraciły skojarzenie z geometrią obiektów."),
+        tl("Annotation Monitor"),
+        tl("Turns the monitor of dimension and annotation associativity on or off"),
+        tl("Marks dimensions that are no longer tied to the geometry of objects."),
         false
     );
 
     // 16. Izoluj obiekty
     statusIsolateGroup_ = makeIconToggleGroup(
         CadIconId::StatusIsolateObjects,
-        tl("Izoluj obiekty"),
-        tl("Ukrywa lub izoluje wybrane obiekty w bieżącym widoku"),
-        tl("Pozwala tymczasowo ukryć wybrane elementy na zatłoczonym rysunku bez wyłączania całych warstw."),
+        tl("Isolate Objects"),
+        tl("Hides or isolates the selected objects in the current view"),
+        tl("Lets you hide selected items in a crowded drawing for a while without turning whole layers off."),
         false
     );
 
-    // 17. Wyczyść ekran (Ctrl+0)
+    // 17. Clean Screen (Ctrl+0)
     statusCleanScreenGroup_ = makeIconToggleGroup(
         CadIconId::StatusCleanScreen,
-        tl("Wyczyść ekran (Ctrl+0)"),
-        tl("Maksymalizuje obszar rysowania poprzez ukrycie pasków narzędzi i okien dokowanych"),
-        tl("Ponowne kliknięcie przywraca wszystkie zadokowane paski narzędzi."),
+        tl("Clean Screen (Ctrl+0)"),
+        tl("Enlarges the drawing area by hiding toolbars and docked windows"),
+        tl("Clicking again brings all docked toolbars back."),
         false
     );
 
@@ -853,9 +856,9 @@ void MainWindow::setupStatusBar() {
     customizeBtn->setFixedSize(24, 22);
     customizeBtn->setStyleSheet(statusBtnStyle);
     customizeBtn->setToolTip(formatRichToolTip(
-        tl("Dostosowywanie"),
-        tl("Wybierz elementy wyświetlane na pasku stanu"),
-        tl("Pozwala włączać i wyłączać widoczność poszczególnych kontrolek paska stanu (Współrzędne, Siatka, Tryb skoku, OSNAP i inne).")
+        tl("Customization"),
+        tl("Choose the items shown on the status bar"),
+        tl("Lets you show and hide the controls of the status bar (Coordinates, Grid, Snap Mode, OSNAP and others).")
     ));
     connect(customizeBtn, &QToolButton::clicked, this, [this, customizeBtn]() {
         showStatusCustomizeMenu(customizeBtn);

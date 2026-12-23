@@ -53,12 +53,12 @@ bool Tool::onKeyword(ToolHost& /*host*/, std::string_view /*keyword*/) {
 }
 
 void Tool::finish(ToolHost& host) {
-    host.prompt("Polecenie:");
+    host.prompt("Command:");
     markFinished();
 }
 
 void Tool::cancel(ToolHost& host) {
-    host.prompt("Polecenie: *Anulowano*");
+    host.prompt("Command: *Cancel*");
     markFinished();
 }
 

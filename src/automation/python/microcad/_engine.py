@@ -21,7 +21,7 @@ import typing
 PROTOCOL = 1
 
 
-texts: dict[str, str] = {}  # of the program in its language, when that is not Polish
+texts: dict[str, str] = {}  # of the program in its language, when that is not English
 
 
 def say(text: str, *values: object) -> str:
@@ -79,7 +79,7 @@ class Host:
     def add(self, entity: object, values: dict) -> None:
         """`entity` gets its id when it is needed."""
         if self._out is None:
-            raise Error(say("Ten skrypt działa tylko uruchomiony z MicroCAD-a"))
+            raise Error(say("This script works only when run from MicroCAD"))
         self._waiting.append((entity, values))
         if len(self._waiting) >= self.MOST_WAITING:
             self.send_added()
@@ -93,11 +93,11 @@ class Host:
 
     def _call(self, method: str, params: dict) -> typing.Any:
         if self._out is None:
-            raise Error(say("Ten skrypt działa tylko uruchomiony z MicroCAD-a"))
+            raise Error(say("This script works only when run from MicroCAD"))
         try:
             self.send({"call": method, "params": params})
         except (TypeError, ValueError) as error:
-            raise Error(say("Nieprawidłowa wartość: %1", error)) from None
+            raise Error(say("Invalid value: %1", error)) from None
         answer = self.receive()
         if "error" in answer:
             raise Error(answer["error"])
@@ -196,7 +196,7 @@ def ask_parameters(command: Command) -> dict[str, object]:
         elif kind is str:
             given[name] = mc.ask_text(label, default=default)
         else:
-            raise Error(say("Parametr „%1” ma typ, o który MicroCAD nie umie zapytać: %2", name, kind))
+            raise Error(say("Parameter “%1” has a type MicroCAD cannot ask for: %2", name, kind))
     return given
 
 
@@ -206,7 +206,7 @@ def describe(error: BaseException, path: str) -> dict:
     """The error in the words of the script: its own line, not ours."""
     line, code = None, None
     if isinstance(error, SyntaxError):
-        line, code, message = error.lineno, error.text, say("Błąd składni: %1", error.msg)
+        line, code, message = error.lineno, error.text, say("Syntax error: %1", error.msg)
         if error.filename != path:
             line, code = None, None
     else:
@@ -246,7 +246,7 @@ def run(job: dict) -> dict:
         if job["command"]:
             command = commands.get(job["command"])
             if command is None:
-                raise Error(say("W pliku nie ma już polecenia %1", job['command']))
+                raise Error(say("Command %1 is no longer in the file", job['command']))
             command.function(**ask_parameters(command))
         host.send_added()
     except SystemExit as error:

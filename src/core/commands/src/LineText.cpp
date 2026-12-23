@@ -120,7 +120,7 @@ SetLineTextCommand::SetLineTextCommand(std::vector<model::EntityId> objects, std
     : objects_{std::move(objects)}, text_{std::move(text)} {}
 
 std::string_view SetLineTextCommand::description() const noexcept {
-    return "Opis w linii";
+    return "Label in the line";
 }
 
 void SetLineTextCommand::execute(model::Document& document) {

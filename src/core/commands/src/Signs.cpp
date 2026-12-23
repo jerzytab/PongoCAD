@@ -146,11 +146,11 @@ std::expected<model::Document, std::string> signAlong(
     const auto isPolyline = [](const model::Entity& e) { return std::holds_alternative<geo::Polyline>(e.geometry); };
     const auto first = block ? std::ranges::find_if(block->entities, isPolyline) : std::vector<model::Entity>::const_iterator{};
     if (!block || first == block->entities.end()) {
-        return std::unexpected{"Ten znak nie ma linii, według której można rysować."};
+        return std::unexpected{"This sign has no line to draw along."};
     }
     const bool outline = block->traits.sign != model::SignKind::Line;
     if (path.vertices.size() < (outline ? 3U : 2U)) {
-        return std::unexpected{outline ? "Obrys potrzebuje co najmniej trzech punktów." : "Linia potrzebuje dwóch punktów."};
+        return std::unexpected{outline ? "An outline needs at least three points." : "A line needs two points."};
     }
     const auto sample = std::get<geo::Polyline>(first->geometry);
     const auto sampleBox = sample.boundingBox();

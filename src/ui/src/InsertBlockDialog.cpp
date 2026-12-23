@@ -33,7 +33,7 @@ InsertBlockDialog::InsertBlockDialog(
     const core::model::DrawingUnits& units
 )
     : QDialog{parent}, settings_{settings} {
-    setWindowTitle(tl("Wstaw blok"));
+    setWindowTitle(tl("Insert Block"));
     auto* layout = new QVBoxLayout{this};
 
     constexpr QSize kPicture{128, 96};
@@ -53,7 +53,7 @@ InsertBlockDialog::InsertBlockDialog(
         auto* item = new QListWidgetItem{QIcon{preview(block, kPicture)}, name, blocks_};
         item->setData(Qt::UserRole, name);
         item->setData(kUniform, block->traits.uniformScale);
-        auto about = tl("%1\nObiektów: %2").arg(name).arg(block->entities.size());
+        auto about = tl("%1\nObjects: %2").arg(name).arg(block->entities.size());
         if (!block->traits.description.empty()) {
             about += u'\n' + QString::fromStdString(block->traits.description);
         }
@@ -75,14 +75,14 @@ InsertBlockDialog::InsertBlockDialog(
         box->setDecimals(4);
         box->setRange(-1'000'000.0, 1'000'000.0);
         box->setValue(value);
-        box->setToolTip(tl("Wartość ujemna odbija blok"));
+        box->setToolTip(tl("A negative value mirrors the block"));
         return box;
     };
     scaleX_ = makeScale("insertScaleX", settings.insertScaleX);
     scaleY_ = makeScale("insertScaleY", settings.insertScaleY);
-    form->addRow(tl("Skala X:"), scaleX_);
-    form->addRow(tl("Skala Y:"), scaleY_);
-    uniform_ = new QCheckBox{tl("Jednolita skala"), this};
+    form->addRow(tl("Scale X:"), scaleX_);
+    form->addRow(tl("Scale Y:"), scaleY_);
+    uniform_ = new QCheckBox{tl("Uniform scale"), this};
     uniform_->setObjectName(QStringLiteral("insertUniform"));
     uniform_->setChecked(core::geometry::isClose(settings.insertScaleX, settings.insertScaleY));
     scaleY_->setEnabled(!uniform_->isChecked());
@@ -90,20 +90,20 @@ InsertBlockDialog::InsertBlockDialog(
     rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Turn, this};
     rotation_->setObjectName(QStringLiteral("insertRotation"));
     rotation_->setValue(settings.insertRotation);
-    form->addRow(tl("Obrót:"), rotation_);
+    form->addRow(tl("Rotation:"), rotation_);
     layout->addLayout(form);
-    layout->addWidget(new QLabel{tl("Po zatwierdzeniu wskaż punkt wstawienia."), this});
+    layout->addWidget(new QLabel{tl("After confirming, pick the insertion point."), this});
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
     auto* insert = buttons->button(QDialogButtonBox::Ok);
-    insert->setText(tl("Wstaw"));
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    insert->setText(tl("Insert"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     const auto refresh = [this, insert] {
         const auto* item = blocks_->currentItem();
         const bool forced = item != nullptr && item->data(kUniform).toBool();
         const bool uniform = forced || uniform_->isChecked();
         uniform_->setEnabled(!forced);
-        uniform_->setToolTip(forced ? tl("Ten blok skaluje się tylko proporcjonalnie") : QString{});
+        uniform_->setToolTip(forced ? tl("This block can only be scaled uniformly") : QString{});
         if (uniform) {
             scaleY_->setValue(scaleX_->value());
         }

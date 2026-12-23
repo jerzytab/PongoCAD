@@ -67,16 +67,16 @@ void MainWindow::configureToolbarContextMenu(QToolBar* toolbar) {
 
 void MainWindow::showToolbarIconContextMenu(QToolBar* toolbar, const QPoint& localPos) {
     // When user right-clicks directly on a toolbar icon (actionAt(localPos) != nullptr),
-    // show the flat list of all 38 AutoCAD toolbars + separator + Zablokuj położenie > + Dostosuj...
+    // show the flat list of all 38 AutoCAD toolbars + separator + Lock Location > + Customize...
     // (1:1 as in Screenshot 2).
     // When user right-clicks on empty toolbar space/handle, show the compact 3-item menu (AutoCAD >).
     if (toolbar->actionAt(localPos) != nullptr) {
         QMenu menu{this};
         populateAutoCadToolbarsSubmenu(&menu);
         menu.addSeparator();
-        auto* lockSub = menu.addMenu(tl("Zablokuj położenie"));
+        auto* lockSub = menu.addMenu(tl("Lock Location"));
         populateLockPositionSubmenu(lockSub, true);
-        auto* customizeAct = menu.addAction(tl("Dostosuj..."));
+        auto* customizeAct = menu.addAction(tl("Customize..."));
         bindCommand(customizeAct, QStringLiteral("DOSTOSUJ"));
         menu.exec(toolbar->mapToGlobal(localPos));
     } else {
@@ -94,43 +94,43 @@ void MainWindow::populateAutoCadToolbarsSubmenu(QMenu* autoCadMenu) {
     };
 
     const std::vector<ToolbarEntry> entries{
-        {tl("Dopasowanie kamery"), nullptr},
-        {tl("Edycja brył"), nullptr},
-        {tl("Edycja odnośnika"), nullptr},
-        {tl("Lokalizacja"), nullptr},
+        {tl("Camera Adjustment"), nullptr},
+        {tl("Solid Editing"), nullptr},
+        {tl("Refedit"), nullptr},
+        {tl("Object Snap"), nullptr},
         {QStringLiteral("LUW"), nullptr},
-        {tl("LUW II"), nullptr},
-        {tl("Modelowanie"), nullptr},
-        {tl("Nawigacja 3D"), nullptr},
-        {tl("Obszary robocze"), workspacesToolbar_},
-        {tl("Odniesienie"), nullptr},
-        {tl("Odwzorowanie"), nullptr},
-        {tl("Orbita"), nullptr},
-        {tl("Porządek rysowania"), drawOrderToolbar_},
-        {tl("Renderowanie"), nullptr},
-        {tl("Rysuj"), drawToolbar_},
-        {tl("Rzutnie"), nullptr},
-        {tl("Spacer i przelot"), nullptr},
+        {tl("UCS II"), nullptr},
+        {tl("Modeling"), nullptr},
+        {tl("3D Navigation"), nullptr},
+        {tl("Workspaces"), workspacesToolbar_},
+        {tl("Reference"), nullptr},
+        {tl("Mapping"), nullptr},
+        {tl("Orbit"), nullptr},
+        {tl("Draw Order"), drawOrderToolbar_},
+        {tl("Render"), nullptr},
+        {tl("Draw"), drawToolbar_},
+        {tl("Viewports"), nullptr},
+        {tl("Walk and Fly"), nullptr},
         {QStringLiteral("Standard"), standardToolbar_},
-        {tl("Standardowy opis"), nullptr},
-        {tl("Standardy CAD"), nullptr},
-        {tl("Style"), stylesToolbar_},
-        {tl("Style wizualne"), nullptr},
-        {tl("Światła"), nullptr},
-        {tl("Tekst"), nullptr},
-        {tl("Układy"), nullptr},
-        {tl("Warstwy"), layersToolbar_},
-        {tl("Warstwy II"), nullptr},
+        {tl("Standard Annotation"), nullptr},
+        {tl("CAD Standards"), nullptr},
+        {tl("Styles"), stylesToolbar_},
+        {tl("Visual Styles"), nullptr},
+        {tl("Lights"), nullptr},
+        {tl("Text"), nullptr},
+        {tl("Layouts"), nullptr},
+        {tl("Layers"), layersToolbar_},
+        {tl("Layers II"), nullptr},
         {QStringLiteral("Web"), nullptr},
-        {tl("Widok"), nullptr},
-        {tl("Wielolinia odniesienia"), nullptr},
-        {tl("Właściwości"), propertiesToolbar_},
-        {tl("Wstaw"), nullptr},
-        {tl("Wymiar"), nullptr},
-        {tl("Zapytania"), nullptr},
-        {tl("Zmiana II"), nullptr},
-        {tl("Zmień"), modifyToolbar_},
-        {tl("Znajdź tekst"), nullptr},
+        {tl("View"), nullptr},
+        {tl("Multileader"), nullptr},
+        {tl("Properties"), propertiesToolbar_},
+        {tl("Insert"), nullptr},
+        {tl("Dimension"), nullptr},
+        {tl("Inquiry"), nullptr},
+        {tl("Modify II"), nullptr},
+        {tl("Modify"), modifyToolbar_},
+        {tl("Find Text"), nullptr},
         {QStringLiteral("Zoom"), nullptr}
     };
 
@@ -151,8 +151,8 @@ void MainWindow::populateAutoCadToolbarsSubmenu(QMenu* autoCadMenu) {
 void MainWindow::populateLockPositionSubmenu(QMenu* lockMenu, bool toolbarVariant) {
     auto* floatingTbAct = lockMenu->addAction(
         toolbarVariant
-            ? tl("Ruchome paski narzędzi/panele")
-            : tl("&Ruchome paski narzędzi")
+            ? tl("Floating Toolbars/Panels")
+            : tl("&Floating Toolbars")
     );
     floatingTbAct->setCheckable(true);
     floatingTbAct->setChecked(lockFloatingToolbars_);
@@ -163,8 +163,8 @@ void MainWindow::populateLockPositionSubmenu(QMenu* lockMenu, bool toolbarVarian
 
     auto* dockedTbAct = lockMenu->addAction(
         toolbarVariant
-            ? tl("Zamocowane paski narzędzi/panele")
-            : tl("&Zamocowane paski narzędzi")
+            ? tl("Docked Toolbars/Panels")
+            : tl("&Docked Toolbars")
     );
     dockedTbAct->setCheckable(true);
     dockedTbAct->setChecked(lockDockedToolbars_);
@@ -175,8 +175,8 @@ void MainWindow::populateLockPositionSubmenu(QMenu* lockMenu, bool toolbarVarian
 
     auto* floatingWinAct = lockMenu->addAction(
         toolbarVariant
-            ? tl("Okna ruchome")
-            : tl("R&uchome okna")
+            ? tl("Floating Windows")
+            : tl("Fl&oating Windows")
     );
     floatingWinAct->setCheckable(true);
     floatingWinAct->setChecked(lockFloatingWindows_);
@@ -187,8 +187,8 @@ void MainWindow::populateLockPositionSubmenu(QMenu* lockMenu, bool toolbarVarian
 
     auto* dockedWinAct = lockMenu->addAction(
         toolbarVariant
-            ? tl("Okna zadokowane")
-            : tl("Z&amocowane okna")
+            ? tl("Docked Windows")
+            : tl("Doc&ked Windows")
     );
     dockedWinAct->setCheckable(true);
     dockedWinAct->setChecked(lockDockedWindows_);
@@ -198,9 +198,9 @@ void MainWindow::populateLockPositionSubmenu(QMenu* lockMenu, bool toolbarVarian
     });
 
     auto* allSub = lockMenu->addMenu(
-        toolbarVariant ? tl("Wszystko") : tl("&Wszystko")
+        toolbarVariant ? tl("All") : tl("&All")
     );
-    auto* lockAllAct = allSub->addAction(tl("&Zablokuj"));
+    auto* lockAllAct = allSub->addAction(tl("&Lock"));
     connect(lockAllAct, &QAction::triggered, this, [this]() {
         lockFloatingToolbars_ = true;
         lockDockedToolbars_ = true;
@@ -209,7 +209,7 @@ void MainWindow::populateLockPositionSubmenu(QMenu* lockMenu, bool toolbarVarian
         applyLockState();
     });
 
-    auto* unlockAllAct = allSub->addAction(tl("&Odblokuj"));
+    auto* unlockAllAct = allSub->addAction(tl("&Unlock"));
     connect(unlockAllAct, &QAction::triggered, this, [this]() {
         lockFloatingToolbars_ = false;
         lockDockedToolbars_ = false;
@@ -253,15 +253,15 @@ void MainWindow::applyLockState() {
 QMenu* MainWindow::createPopupMenu() {
     auto* menu = new QMenu{this};
 
-    auto* autoCadSub = menu->addMenu(tl("Paski narzędzi"));
+    auto* autoCadSub = menu->addMenu(tl("Toolbars"));
     populateAutoCadToolbarsSubmenu(autoCadSub);
 
     menu->addSeparator();
 
-    auto* lockSub = menu->addMenu(tl("Zablokuj położenie"));
+    auto* lockSub = menu->addMenu(tl("Lock Location"));
     populateLockPositionSubmenu(lockSub, true);
 
-    auto* customizeAct = menu->addAction(tl("Dostosuj..."));
+    auto* customizeAct = menu->addAction(tl("Customize..."));
     bindCommand(customizeAct, QStringLiteral("DOSTOSUJ"));
 
     return menu;
@@ -277,16 +277,16 @@ void MainWindow::showHelpDropdownMenu() {
         bindCommand(act, cmd);
     };
 
-    addItem(tl("Pomoc"), QStringLiteral("HELP"));
-    addItem(tl("Pobierz pomoc w trybie offline"), QStringLiteral("POMOCOFFLINE"));
+    addItem(tl("Help"), QStringLiteral("HELP"));
+    addItem(tl("Download Offline Help"), QStringLiteral("POMOCOFFLINE"));
     menu.addSeparator();
-    addItem(tl("Wyślij opinię"), QStringLiteral("OPINIA"));
-    addItem(tl("Pobierz pakiety językowe"), QStringLiteral("PAKIETYJĘZYKOWE"));
-    addItem(tl("Analizator wydajności"), QStringLiteral("ANALIZATORWYDAJNOŚCI"));
+    addItem(tl("Send Feedback"), QStringLiteral("OPINIA"));
+    addItem(tl("Download Language Packs"), QStringLiteral("PAKIETYJĘZYKOWE"));
+    addItem(tl("Performance Analyzer"), QStringLiteral("ANALIZATORWYDAJNOŚCI"));
     menu.addSeparator();
-    addItem(tl("Ustawienia prywatności..."), QStringLiteral("PRYWATNOŚĆ"));
+    addItem(tl("Privacy Settings..."), QStringLiteral("PRYWATNOŚĆ"));
     menu.addSeparator();
-    addItem(tl("MicroCAD  — informacje"), QStringLiteral("O_PROGRAMIE"));
+    addItem(tl("About MicroCAD"), QStringLiteral("O_PROGRAMIE"));
 
     if (helpDropdownButton_) {
         menu.exec(helpDropdownButton_->mapToGlobal(QPoint{0, helpDropdownButton_->height()}));
@@ -294,7 +294,7 @@ void MainWindow::showHelpDropdownMenu() {
 }
 
 void MainWindow::showLayoutTabsMenu(const QPoint& globalPos) {
-    // Dark popup menu for bottom-left Model / Układ1 / Układ2 bar (1:1 as in Screenshot 1)
+    // Dark popup menu for bottom-left Model / Layout1 / Layout2 bar (1:1 as in Screenshot 1)
     QMenu menu{this};
     menu.setStyleSheet(darkPopupMenuStyleSheet());
 
@@ -320,19 +320,19 @@ void MainWindow::showLayoutTabsMenu(const QPoint& globalPos) {
         return act;
     };
 
-    addItem(tl("&Nowy układ"), QStringLiteral("NOWYUKŁAD"), CadIconId::DrawPoint);
-    addItem(tl("Z &szablonu..."), QStringLiteral("UKŁADSZABLON"), CadIconId::LayoutFromTemplate);
+    addItem(tl("&New Layout"), QStringLiteral("NOWYUKŁAD"), CadIconId::DrawPoint);
+    addItem(tl("From &Template..."), QStringLiteral("UKŁADSZABLON"), CadIconId::LayoutFromTemplate);
     menu.addSeparator();
-    addItem(tl("Men&edżer ustawień strony..."), QStringLiteral("USTAWIENIASTRONY"), CadIconId::PageSetup);
-    addItem(tl("Wybierz &wszystkie układy"), QStringLiteral("WYBIERZUKŁADY"), CadIconId::OptionsCheck);
-    addItem(tl("Opubliku&j wybrane układy..."), QStringLiteral("OPUBLIKUJ"), CadIconId::PlotPrint, false);
+    addItem(tl("Pag&e Setup Manager..."), QStringLiteral("USTAWIENIASTRONY"), CadIconId::PageSetup);
+    addItem(tl("Select &All Layouts"), QStringLiteral("WYBIERZUKŁADY"), CadIconId::OptionsCheck);
+    addItem(tl("Publis&h Selected Layouts..."), QStringLiteral("OPUBLIKUJ"), CadIconId::PlotPrint, false);
     menu.addSeparator();
-    addItem(tl("Zakotwicz p&owyżej paska stanu"), QStringLiteral("UKŁADNADPASKIEM"), CadIconId::SetByLayer);
-    addItem(tl("•  Zakotwicz w linii z paskiem stanu"), QStringLiteral("UKŁADWPASKU"), CadIconId::SetByLayer, true, true);
+    addItem(tl("Dock Ab&ove Status Bar"), QStringLiteral("UKŁADNADPASKIEM"), CadIconId::SetByLayer);
+    addItem(tl("•  Dock Inline with Status Bar"), QStringLiteral("UKŁADWPASKU"), CadIconId::SetByLayer, true, true);
     menu.addSeparator();
 
     if (currentLayout() != nullptr) {
-        auto* remove = menu.addAction(tl("&Usuń układ"));
+        auto* remove = menu.addAction(tl("&Delete Layout"));
         connect(remove, &QAction::triggered, this, &MainWindow::removeCurrentLayout);
         menu.addSeparator();
     }
@@ -363,10 +363,10 @@ void MainWindow::addDrawOrderActions(QMenu* menu) {
         action->setIconVisibleInMenu(true);
         bindCommand(action, command);
     };
-    add(tl("Przesuń na &wierzch"), QStringLiteral("NAWIERZCH"), CadIconId::OrderFront);
-    add(tl("Przesuń na &spód"), QStringLiteral("NASPÓD"), CadIconId::OrderBack);
-    add(tl("Przesuń &nad obiekt"), QStringLiteral("NADOBIEKT"), CadIconId::OrderAbove);
-    add(tl("Przesuń &pod obiekt"), QStringLiteral("PODOBIEKT"), CadIconId::OrderBelow);
+    add(tl("Bring to &Front"), QStringLiteral("NAWIERZCH"), CadIconId::OrderFront);
+    add(tl("Send to &Back"), QStringLiteral("NASPÓD"), CadIconId::OrderBack);
+    add(tl("Bring &Above Object"), QStringLiteral("NADOBIEKT"), CadIconId::OrderAbove);
+    add(tl("Send &Under Object"), QStringLiteral("PODOBIEKT"), CadIconId::OrderBelow);
 }
 
 void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
@@ -396,66 +396,66 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     if (const auto selection = canvasWidget_->selectedEntityIds(); selection.size() == 1) {
         const auto* entity = document_.findEntity(selection.front());
         if (entity != nullptr && std::holds_alternative<core::model::Insert>(entity->geometry)) {
-            addItem(tl("Edytuj &blok"), QStringLiteral("EDYTORBLOKU"), CadIconId::BlockEditor);
+            addItem(tl("Edit &Block"), QStringLiteral("EDYTORBLOKU"), CadIconId::BlockEditor);
             menu.addSeparator();
         } else if (entity != nullptr && std::holds_alternative<core::geometry::Table>(entity->geometry)) {
-            addItem(tl("Edytuj &tabelę..."), QStringLiteral("TABEDYCJA"), CadIconId::DrawTable);
+            addItem(tl("Edit &Table..."), QStringLiteral("TABEDYCJA"), CadIconId::DrawTable);
             menu.addSeparator();
         } else if (entity != nullptr && std::holds_alternative<core::geometry::Text>(entity->geometry)) {
-            addItem(tl("Edytuj &tekst..."), QStringLiteral("TEKSTEDYCJA"), CadIconId::DrawMText);
+            addItem(tl("Edit Te&xt..."), QStringLiteral("TEKSTEDYCJA"), CadIconId::DrawMText);
             menu.addSeparator();
         }
     }
-    addItem(tl("&Powtórz %1").arg(shownCommand(lastCommand_)), lastCommand_);
+    addItem(tl("&Repeat %1").arg(shownCommand(lastCommand_)), lastCommand_);
 
-    auto* recentSub = menu.addMenu(tl("&Ostatnie wprowadzenia"));
+    auto* recentSub = menu.addMenu(tl("Recent &Input"));
     for (const QString& recentCmd : recentCommands_) {
         auto* rAct = recentSub->addAction(shownCommand(recentCmd));
         bindCommand(rAct, recentCmd);
     }
 
     menu.addSeparator();
-    addItem(tl("W&ytnij"), QStringLiteral("WYTNIJ"), CadIconId::Cut, QKeySequence{QStringLiteral("Ctrl+X")});
-    addItem(tl("&Kopiuj"), QStringLiteral("KOPIUJSCHOWEK"), CadIconId::CopyClip, QKeySequence{QStringLiteral("Ctrl+C")});
-    addItem(tl("Kopiuj z punktem b&azowym"), QStringLiteral("KOPIUJBAZ"), CadIconId::CopyBase, QKeySequence{QStringLiteral("Ctrl+Shift+C")});
-    addItem(tl("&Wklej"), QStringLiteral("WKLEJ"), CadIconId::PasteClip, QKeySequence{QStringLiteral("Ctrl+V")});
-    addItem(tl("Wkl&ej jako blok"), QStringLiteral("WKLEJBLOK"), CadIconId::PasteBlock, QKeySequence{QStringLiteral("Ctrl+Shift+V")});
-    addItem(tl("Wklej z o&ryginalnymi współrzędnymi"), QStringLiteral("WKLEJORYG"));
+    addItem(tl("Cu&t"), QStringLiteral("WYTNIJ"), CadIconId::Cut, QKeySequence{QStringLiteral("Ctrl+X")});
+    addItem(tl("&Copy"), QStringLiteral("KOPIUJSCHOWEK"), CadIconId::CopyClip, QKeySequence{QStringLiteral("Ctrl+C")});
+    addItem(tl("Copy with &Base Point"), QStringLiteral("KOPIUJBAZ"), CadIconId::CopyBase, QKeySequence{QStringLiteral("Ctrl+Shift+C")});
+    addItem(tl("&Paste"), QStringLiteral("WKLEJ"), CadIconId::PasteClip, QKeySequence{QStringLiteral("Ctrl+V")});
+    addItem(tl("Paste as Bloc&k"), QStringLiteral("WKLEJBLOK"), CadIconId::PasteBlock, QKeySequence{QStringLiteral("Ctrl+Shift+V")});
+    addItem(tl("Paste to Original Coor&dinates"), QStringLiteral("WKLEJORYG"));
 
     if (!canvasWidget_->selectedEntityIds().empty()) {
         menu.addSeparator();
-        addDrawOrderActions(menu.addMenu(tl("Porządek &wyświetlania")));
-        auto* layers = menu.addMenu(tl("Warst&wa obiektu"));
+        addDrawOrderActions(menu.addMenu(tl("Dra&w Order")));
+        auto* layers = menu.addMenu(tl("&Layer of Object"));
         const auto add = [&](const QString& text, const QString& command, CadIconId icon) {
             auto* action = layers->addAction(CadIcons::icon(icon, 16), text);
             action->setIconVisibleInMenu(true);
             bindCommand(action, command);
         };
-        add(tl("&Ustaw jako bieżącą"), QStringLiteral("WARSTWABIEŻ"), CadIconId::LayerMakeCurrent);
-        add(tl("&Przenieś obiekty na bieżącą"), QStringLiteral("ZMIEŃNAWARSTWĘBIEŻ"), CadIconId::LayerChangeToCurrent);
-        add(tl("&Izoluj"), QStringLiteral("IZOLUJWARSTWĘ"), CadIconId::LayerIsolate);
-        add(tl("&Wyłącz"), QStringLiteral("WYŁĄCZWARSTWĘ"), CadIconId::LayerOff);
-        add(tl("&Zamroź"), QStringLiteral("ZAMROŹWARSTWĘ"), CadIconId::LayerFreeze);
-        add(tl("Za&blokuj"), QStringLiteral("ZABLOKUJWARSTWĘ"), CadIconId::LayerLock);
+        add(tl("&Make Current"), QStringLiteral("WARSTWABIEŻ"), CadIconId::LayerMakeCurrent);
+        add(tl("&Move Objects to Current Layer"), QStringLiteral("ZMIEŃNAWARSTWĘBIEŻ"), CadIconId::LayerChangeToCurrent);
+        add(tl("&Isolate"), QStringLiteral("IZOLUJWARSTWĘ"), CadIconId::LayerIsolate);
+        add(tl("&Off"), QStringLiteral("WYŁĄCZWARSTWĘ"), CadIconId::LayerOff);
+        add(tl("&Freeze"), QStringLiteral("ZAMROŹWARSTWĘ"), CadIconId::LayerFreeze);
+        add(tl("Loc&k"), QStringLiteral("ZABLOKUJWARSTWĘ"), CadIconId::LayerLock);
     }
 
     menu.addSeparator();
-    addItem(tl("Co&faj Nowy fragment i zoom"), QStringLiteral("COFNIJ"), CadIconId::Undo);
-    addItem(tl("O&dtwórz"), QStringLiteral("PONÓW"), CadIconId::Redo, QKeySequence{QStringLiteral("Ctrl+Y")}, false);
-    addItem(tl("&Nowy fragment"), QStringLiteral("PAN"), CadIconId::Pan);
+    addItem(tl("&Undo Pan and Zoom"), QStringLiteral("COFNIJ"), CadIconId::Undo);
+    addItem(tl("&Redo"), QStringLiteral("PONÓW"), CadIconId::Redo, QKeySequence{QStringLiteral("Ctrl+Y")}, false);
+    addItem(tl("P&an"), QStringLiteral("PAN"), CadIconId::Pan);
     addItem(tl("Zoo&m"), QStringLiteral("ZOOM"), CadIconId::ZoomRealtime);
     addItem(QStringLiteral("&SteeringWheels"), QStringLiteral("NAVWHEEL"), CadIconId::SteeringWheels);
 
     menu.addSeparator();
-    auto* rejSub = menu.addMenu(tl("&Rejestrator operacji"));
-    auto* recAct = rejSub->addAction(tl("&Nagraj"));
+    auto* rejSub = menu.addMenu(tl("Action Recor&der"));
+    auto* recAct = rejSub->addAction(tl("&Record"));
     bindCommand(recAct, QStringLiteral("REJOPER"));
 
     menu.addSeparator();
-    addItem(tl("Szy&bki wybór..."), QStringLiteral("SZYBKIWYBÓR"), CadIconId::QuickSelect);
-    addItem(tl("&Kalkulator"), QStringLiteral(" SZYBKIKALK"), CadIconId::Calculator);
-    addItem(tl("&Znajdź..."), QStringLiteral("ZNAJDŹ"), CadIconId::FindText);
-    addItem(tl("&Opcje..."), QStringLiteral("OPCJE"), CadIconId::OptionsCheck);
+    addItem(tl("&Quick Select..."), QStringLiteral("SZYBKIWYBÓR"), CadIconId::QuickSelect);
+    addItem(tl("Quick&Calc"), QStringLiteral(" SZYBKIKALK"), CadIconId::Calculator);
+    addItem(tl("&Find..."), QStringLiteral("ZNAJDŹ"), CadIconId::FindText);
+    addItem(tl("&Options..."), QStringLiteral("OPCJE"), CadIconId::OptionsCheck);
 
     menu.exec(globalPos);
 }
@@ -477,7 +477,7 @@ void MainWindow::showApplicationMenu() {
     auto* topSearchRow = new QHBoxLayout{};
     topSearchRow->addStretch();
     auto* searchEdit = new QLineEdit{popup};
-    searchEdit->setPlaceholderText(tl("Wyszukaj polecenie..."));
+    searchEdit->setPlaceholderText(tl("Search commands..."));
     searchEdit->setFixedSize(410, 26);
     searchEdit->setStyleSheet(QStringLiteral(
         "QLineEdit {"
@@ -524,28 +524,28 @@ void MainWindow::showApplicationMenu() {
         leftLayout->addWidget(btn);
     };
 
-    addAppMenuRow(CadIconId::NewFile, tl("Nowy"), QStringLiteral("NOWY"), true);
-    addAppMenuRow(CadIconId::OpenFile, tl("Otwórz"), QStringLiteral("OTWÓRZ"), true);
-    addAppMenuRow(CadIconId::SaveFile, tl("Zapisz"), QStringLiteral("ZAPISZ"), false);
-    addAppMenuRow(CadIconId::SaveAsFile, tl("Zapisz jako"), QStringLiteral("ZAPISZJAKO"), true);
+    addAppMenuRow(CadIconId::NewFile, tl("New"), QStringLiteral("NOWY"), true);
+    addAppMenuRow(CadIconId::OpenFile, tl("Open"), QStringLiteral("OTWÓRZ"), true);
+    addAppMenuRow(CadIconId::SaveFile, tl("Save"), QStringLiteral("ZAPISZ"), false);
+    addAppMenuRow(CadIconId::SaveAsFile, tl("Save As"), QStringLiteral("ZAPISZJAKO"), true);
     addAppMenuRow(CadIconId::DwgRef, tl("Import"), QStringLiteral("IMPORTUJ"), true);
-    addAppMenuRow(CadIconId::ExportFile, tl("Eksportuj"), QStringLiteral("EKSPORTUJ"), true);
+    addAppMenuRow(CadIconId::ExportFile, tl("Export"), QStringLiteral("EKSPORTUJ"), true);
 
     auto* sep1 = new QFrame{leftCol};
     sep1->setFrameShape(QFrame::HLine);
     sep1->setStyleSheet(QStringLiteral("color: #4e5157;"));
     leftLayout->addWidget(sep1);
 
-    addAppMenuRow(CadIconId::Publish, tl("Opublikuj"), QStringLiteral("OPUBLIKUJ"), true);
-    addAppMenuRow(CadIconId::PlotPrint, tl("Drukuj"), QStringLiteral("DRUKUJ"), true);
-    addAppMenuRow(CadIconId::DrawingProps, tl("Narzędzia\n  rysunkowe"), QStringLiteral("NARZĘDZIARYS"), true);
+    addAppMenuRow(CadIconId::Publish, tl("Publish"), QStringLiteral("OPUBLIKUJ"), true);
+    addAppMenuRow(CadIconId::PlotPrint, tl("Plot"), QStringLiteral("DRUKUJ"), true);
+    addAppMenuRow(CadIconId::DrawingProps, tl("Drawing\n  Utilities"), QStringLiteral("NARZĘDZIARYS"), true);
 
     auto* sep2 = new QFrame{leftCol};
     sep2->setFrameShape(QFrame::HLine);
     sep2->setStyleSheet(QStringLiteral("color: #4e5157;"));
     leftLayout->addWidget(sep2);
 
-    addAppMenuRow(CadIconId::LayerDelete, tl("Zamknij"), QStringLiteral("ZAMKNIJ"), true);
+    addAppMenuRow(CadIconId::LayerDelete, tl("Close"), QStringLiteral("ZAMKNIJ"), true);
     leftLayout->addStretch();
 
     auto* rightCol = new QWidget{centerFrame};
@@ -554,11 +554,11 @@ void MainWindow::showApplicationMenu() {
     rightLayout->setContentsMargins(14, 12, 14, 12);
     rightLayout->setSpacing(8);
 
-    auto* headerLabel = new QLabel{tl("📄  Najnowsze dokumenty"), rightCol};
+    auto* headerLabel = new QLabel{tl("📄  Recent Documents"), rightCol};
     headerLabel->setStyleSheet(QStringLiteral("font-size: 12px; font-weight: bold; color: #dfe1e5;"));
     rightLayout->addWidget(headerLabel);
 
-    auto* subHeaderLabel = new QLabel{tl("Według listy uporządkowanej ▾"), rightCol};
+    auto* subHeaderLabel = new QLabel{tl("By Ordered List ▾"), rightCol};
     subHeaderLabel->setStyleSheet(QStringLiteral("font-size: 11px; color: #b4b8bf; margin-bottom: 6px;"));
     rightLayout->addWidget(subHeaderLabel);
 
@@ -600,12 +600,12 @@ void MainWindow::showApplicationMenu() {
         "QPushButton:hover { background-color: #4e5157; border: 1px solid #9da0a8; }"
     );
 
-    auto* optionsBtn = new QPushButton{tl("Opcje"), popup};
+    auto* optionsBtn = new QPushButton{tl("Options"), popup};
     optionsBtn->setStyleSheet(bottomBtnStyle);
     connect(optionsBtn, &QPushButton::clicked, popup, &QWidget::close);
     bindCommand(optionsBtn, QStringLiteral("OPCJE"));
 
-    auto* exitBtn = new QPushButton{tl("Zakończ MicroCAD"), popup};
+    auto* exitBtn = new QPushButton{tl("Exit MicroCAD"), popup};
     exitBtn->setStyleSheet(bottomBtnStyle);
     connect(exitBtn, &QPushButton::clicked, this, [this, popup]() {
         popup->close();
@@ -636,9 +636,9 @@ void MainWindow::setupMenuBar() {
     appLogoButton_->setText(QStringLiteral("▾"));
     appLogoButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     appLogoButton_->setToolTip(formatRichToolTip(
-        tl("Menu aplikacji"),
-        tl("Zapewnia dostęp do narzędzi związanych z zarządzaniem rysunkami i plikami"),
-        tl("Kliknij, aby otworzyć menu aplikacji z listą najnowszych dokumentów, opcjami importu/eksportu oraz ustawieniami programu."),
+        tl("Application Menu"),
+        tl("Gives access to tools for managing drawings and files"),
+        tl("Click to open the application menu with the list of recent documents, import/export options and program settings."),
         QStringLiteral("MENU")
     ));
     connect(appLogoButton_, &QToolButton::clicked, this, &MainWindow::showApplicationMenu);
@@ -661,51 +661,51 @@ void MainWindow::setupMenuBar() {
 
     addQatBtn(
         CadIconId::NewFile,
-        tl("Nowy"),
-        tl("Tworzy nowy plik rysunku"),
-        tl("Inicjuje czysty dokument 2D z domyślną warstwą 0 i jednostkami metrycznymi."),
+        tl("New"),
+        tl("Creates a new drawing file"),
+        tl("Starts an empty 2D document with the default layer 0 and metric units."),
         QStringLiteral("NOWY")
     );
     addQatBtn(
         CadIconId::OpenFile,
-        tl("Otwórz"),
-        tl("Otwiera istniejący plik rysunku"),
-        tl("Wczytuje rysunek w formacie natywnym JSON lub wymiany DXF."),
+        tl("Open"),
+        tl("Opens an existing drawing file"),
+        tl("Loads a drawing in the native JSON format or in the DXF exchange format."),
         QStringLiteral("OTWÓRZ")
     );
     addQatBtn(
         CadIconId::SaveFile,
-        tl("Zapisz"),
-        tl("Zapisuje bieżący rysunek"),
-        tl("Zapisuje wszystkie wprowadzone zmiany w bieżącym pliku dokumentu."),
+        tl("Save"),
+        tl("Saves the current drawing"),
+        tl("Saves all changes made in the current document file."),
         QStringLiteral("ZAPISZ")
     );
     addQatBtn(
         CadIconId::SaveAsFile,
-        tl("Zapisz jako"),
-        tl("Zapisuje kopię bieżącego rysunku pod nową nazwą"),
-        tl("Pozwala wybrać nową lokalizację oraz format zapisu pliku (JSON lub DXF)."),
+        tl("Save As"),
+        tl("Saves a copy of the current drawing under a new name"),
+        tl("Lets you choose a new location and file format (JSON or DXF)."),
         QStringLiteral("ZAPISZJAKO")
     );
     addQatBtn(
         CadIconId::PlotPrint,
-        tl("Drukuj"),
-        tl("Drukuje rysunek na ploterze, drukarce lub do pliku"),
-        tl("Konfiguruje obszar wydruku, skalę oraz tabelę stylów wydruku."),
+        tl("Plot"),
+        tl("Prints the drawing on a plotter, a printer or to a file"),
+        tl("Sets up the plot area, scale and plot style table."),
         QStringLiteral("DRUKUJ")
     );
     addQatBtn(
         CadIconId::Undo,
-        tl("Cofnij"),
-        tl("Cofa ostatnią operację edycyjną lub rysunkową"),
-        tl("Przywraca stan dokumentu sprzed wykonania ostatniego polecenia na stosie UndoStack."),
+        tl("Undo"),
+        tl("Reverses the last editing or drawing operation"),
+        tl("Restores the document from before the last command on the UndoStack."),
         QStringLiteral("COFNIJ")
     );
     addQatBtn(
         CadIconId::Redo,
-        tl("Ponów"),
-        tl("Ponawia ostatnio cofnięte polecenie"),
-        tl("Odtwarza działanie polecenia wycofanego za pomocą polecenia COFNIJ."),
+        tl("Redo"),
+        tl("Repeats the command that was undone last"),
+        tl("Brings back the effect of the command reversed by UNDO."),
         QStringLiteral("PONÓW")
     );
 
@@ -734,261 +734,264 @@ void MainWindow::setupMenuBar() {
     };
 
     // 1. Plik
-    auto* menuPlik = mb->addMenu(tl("&Plik"));
-    addMenuItem(menuPlik, tl("&Nowy..."), QStringLiteral("NOWY"), CadIconId::NewFile, QKeySequence{QStringLiteral("Ctrl+N")});
-    addMenuItem(menuPlik, tl("Now&y zestaw arkuszy..."), QStringLiteral("NOWYZESTAWARKUSZY"));
-    addMenuItem(menuPlik, tl("&Otwórz..."), QStringLiteral("OTWÓRZ"), CadIconId::OpenFile, QKeySequence{QStringLiteral("Ctrl+O")});
-    addMenuItem(menuPlik, tl("Otwórz zest&aw arkuszy..."), QStringLiteral("OTWÓRZZESTAW"));
-    addMenuItem(menuPlik, tl("Wczytaj zestaw znaczn&ików..."), QStringLiteral("OTWÓRZZNACZNIKI"), CadIconId::MarkupSet);
-    addMenuItem(menuPlik, tl("Za&mknij"), QStringLiteral("ZAMKNIJ"));
-    addMenuItem(menuPlik, tl("Wczytaj &częściowo"), QStringLiteral("WCZYTAJCZĘŚCIOWO"), std::nullopt, {}, false);
+    auto* menuPlik = mb->addMenu(tl("&File"));
+    addMenuItem(menuPlik, tl("&New..."), QStringLiteral("NOWY"), CadIconId::NewFile, QKeySequence{QStringLiteral("Ctrl+N")});
+    addMenuItem(menuPlik, tl("Ne&w Sheet Set..."), QStringLiteral("NOWYZESTAWARKUSZY"));
+    addMenuItem(menuPlik, tl("&Open..."), QStringLiteral("OTWÓRZ"), CadIconId::OpenFile, QKeySequence{QStringLiteral("Ctrl+O")});
+    addMenuItem(menuPlik, tl("Open S&heet Set..."), QStringLiteral("OTWÓRZZESTAW"));
+    addMenuItem(menuPlik, tl("Load Mar&kup Set..."), QStringLiteral("OTWÓRZZNACZNIKI"), CadIconId::MarkupSet);
+    addMenuItem(menuPlik, tl("&Close"), QStringLiteral("ZAMKNIJ"));
+    addMenuItem(menuPlik, tl("&Partial Load"), QStringLiteral("WCZYTAJCZĘŚCIOWO"), std::nullopt, {}, false);
     menuPlik->addSeparator();
-    addMenuItem(menuPlik, tl("&Importuj..."), QStringLiteral("IMPORTUJ"));
+    addMenuItem(menuPlik, tl("&Import..."), QStringLiteral("IMPORTUJ"));
     menuPlik->addSeparator();
-    addMenuItem(menuPlik, tl("&Zapisz"), QStringLiteral("ZAPISZ"), CadIconId::SaveFile, QKeySequence{QStringLiteral("Ctrl+S")});
-    addMenuItem(menuPlik, tl("Zapisz &jako..."), QStringLiteral("ZAPISZJAKO"), CadIconId::SaveAsFile, QKeySequence{QStringLiteral("Ctrl+Shift+S")});
+    addMenuItem(menuPlik, tl("&Save"), QStringLiteral("ZAPISZ"), CadIconId::SaveFile, QKeySequence{QStringLiteral("Ctrl+S")});
+    addMenuItem(menuPlik, tl("Save &As..."), QStringLiteral("ZAPISZJAKO"), CadIconId::SaveAsFile, QKeySequence{QStringLiteral("Ctrl+Shift+S")});
     addMenuItem(menuPlik, QStringLiteral("e&Transmit..."), QStringLiteral("ETRANSMIT"), CadIconId::ETransmit);
-    addMenuItem(menuPlik, tl("Op&ublikuj w sieci WWW..."), QStringLiteral("PUBLIKUJWWW"), CadIconId::PublishWeb);
-    addMenuItem(menuPlik, tl("&Eksportuj..."), QStringLiteral("EKSPORTUJ"), CadIconId::ExportFile);
-    addMenuItem(menuPlik, tl("Eksportuj ukła&d do modelu..."), QStringLiteral("EKSPORTUJUKŁAD"), CadIconId::ExportLayout, {}, false);
+    addMenuItem(menuPlik, tl("Publish to &Web..."), QStringLiteral("PUBLIKUJWWW"), CadIconId::PublishWeb);
+    addMenuItem(menuPlik, tl("&Export..."), QStringLiteral("EKSPORTUJ"), CadIconId::ExportFile);
+    addMenuItem(menuPlik, tl("Export La&yout to Model..."), QStringLiteral("EKSPORTUJUKŁAD"), CadIconId::ExportLayout, {}, false);
     menuPlik->addSeparator();
-    addMenuItem(menuPlik, tl("Menedżer ustawień stron&y..."), QStringLiteral("USTAWIENIASTRONY"), CadIconId::PageSetup);
-    addMenuItem(menuPlik, tl("Menedżer p&loterów..."), QStringLiteral("MENEDŻERPLOTERÓW"), CadIconId::PlotterMgr);
-    addMenuItem(menuPlik, tl("Menedżer &stylów wydruku..."), QStringLiteral("STYLEWYDRUKU"), CadIconId::PlotStyleMgr);
-    addMenuItem(menuPlik, tl("Pod&gląd wydruku"), QStringLiteral("PODGLĄD"), CadIconId::PrintPreview);
-    addMenuItem(menuPlik, tl("&Drukuj..."), QStringLiteral("DRUKUJ"), CadIconId::PlotPrint, QKeySequence{QStringLiteral("Ctrl+P")});
-    addMenuItem(menuPlik, tl("Opu&blikuj..."), QStringLiteral("OPUBLIKUJ"), CadIconId::Publish);
-    addMenuItem(menuPlik, tl("Pokaż szczegóły wydruku i publikacji..."), QStringLiteral("SZCZEGÓŁYWYDRUKU"), CadIconId::PublishDetails);
+    addMenuItem(menuPlik, tl("Pa&ge Setup Manager..."), QStringLiteral("USTAWIENIASTRONY"), CadIconId::PageSetup);
+    addMenuItem(menuPlik, tl("Plotter &Manager..."), QStringLiteral("MENEDŻERPLOTERÓW"), CadIconId::PlotterMgr);
+    addMenuItem(menuPlik, tl("Plot St&yle Manager..."), QStringLiteral("STYLEWYDRUKU"), CadIconId::PlotStyleMgr);
+    addMenuItem(menuPlik, tl("Plot Pre&view"), QStringLiteral("PODGLĄD"), CadIconId::PrintPreview);
+    addMenuItem(menuPlik, tl("&Plot..."), QStringLiteral("DRUKUJ"), CadIconId::PlotPrint, QKeySequence{QStringLiteral("Ctrl+P")});
+    addMenuItem(menuPlik, tl("Pu&blish..."), QStringLiteral("OPUBLIKUJ"), CadIconId::Publish);
+    addMenuItem(menuPlik, tl("View Plot and Publish Details..."), QStringLiteral("SZCZEGÓŁYWYDRUKU"), CadIconId::PublishDetails);
     menuPlik->addSeparator();
 
-    auto* narzedziaRysMenu = menuPlik->addMenu(tl("Narzędzia &rysunkowe"));
-    addMenuItem(narzedziaRysMenu, tl("&Testuj"), QStringLiteral("TESTUJ"));
-    addMenuItem(narzedziaRysMenu, tl("&Odzyskaj..."), QStringLiteral("ODZYSKAJ"));
-    addMenuItem(narzedziaRysMenu, tl("Odzyskaj z rysunkami &Xref..."), QStringLiteral("ODZYSKAJWSZYSTKO"));
-    addMenuItem(narzedziaRysMenu, tl("&Menedżer odzyskiwania rysunku..."), QStringLiteral("ODZYSKIWANIERYS"));
-    addMenuItem(narzedziaRysMenu, tl("&Usuń..."), QStringLiteral("OCZYŚĆ"));
+    auto* narzedziaRysMenu = menuPlik->addMenu(tl("Drawing &Utilities"));
+    addMenuItem(narzedziaRysMenu, tl("&Audit"), QStringLiteral("TESTUJ"));
+    addMenuItem(narzedziaRysMenu, tl("&Recover..."), QStringLiteral("ODZYSKAJ"));
+    addMenuItem(narzedziaRysMenu, tl("Recover Drawing with &Xrefs..."), QStringLiteral("ODZYSKAJWSZYSTKO"));
+    addMenuItem(narzedziaRysMenu, tl("&Drawing Recovery Manager..."), QStringLiteral("ODZYSKIWANIERYS"));
+    addMenuItem(narzedziaRysMenu, tl("&Purge..."), QStringLiteral("OCZYŚĆ"));
 
-    addMenuItem(menuPlik, tl("&Wyślij..."), QStringLiteral("WYŚLIJ"));
-    addMenuItem(menuPlik, tl("Właściwoś&ci projektu..."), QStringLiteral("WŁAŚCIWOŚCIRYS"), CadIconId::DrawingProps);
+    addMenuItem(menuPlik, tl("Sen&d..."), QStringLiteral("WYŚLIJ"));
+    addMenuItem(menuPlik, tl("Drawing Propert&ies..."), QStringLiteral("WŁAŚCIWOŚCIRYS"), CadIconId::DrawingProps);
     menuPlik->addSeparator();
-    auto* recentMenu = menuPlik->addMenu(tl("Ostatnie &rysunki"));
+    auto* recentMenu = menuPlik->addMenu(tl("&Recent Drawings"));
     connect(recentMenu, &QMenu::aboutToShow, this, [this, recentMenu] { populateRecentFilesMenu(recentMenu); });
     menuPlik->addSeparator();
-    auto* exitAction = addMenuItem(menuPlik, tl("Zakoń&cz"), QStringLiteral("ZAKOŃCZ"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+Q")});
+    auto* exitAction = addMenuItem(menuPlik, tl("E&xit"), QStringLiteral("ZAKOŃCZ"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+Q")});
     connect(exitAction, &QAction::triggered, this, &QWidget::close);
 
     // 2. Edycja
-    auto* menuEdycja = mb->addMenu(tl("&Edycja"));
-    addMenuItem(menuEdycja, tl("Co&faj Nowy fragment i zoom"), QStringLiteral("COFNIJ"), CadIconId::Undo, QKeySequence{QStringLiteral("Ctrl+Z")});
-    addMenuItem(menuEdycja, tl("O&dtwórz"), QStringLiteral("PONÓW"), CadIconId::Redo, QKeySequence{QStringLiteral("Ctrl+Y")}, false);
+    auto* menuEdycja = mb->addMenu(tl("&Edit"));
+    addMenuItem(menuEdycja, tl("&Undo Pan and Zoom"), QStringLiteral("COFNIJ"), CadIconId::Undo, QKeySequence{QStringLiteral("Ctrl+Z")});
+    addMenuItem(menuEdycja, tl("&Redo"), QStringLiteral("PONÓW"), CadIconId::Redo, QKeySequence{QStringLiteral("Ctrl+Y")}, false);
     menuEdycja->addSeparator();
-    addMenuItem(menuEdycja, tl("W&ytnij"), QStringLiteral("WYTNIJ"), CadIconId::Cut, QKeySequence{QStringLiteral("Ctrl+X")});
-    addMenuItem(menuEdycja, tl("&Kopiuj"), QStringLiteral("KOPIUJSCHOWEK"), CadIconId::CopyClip, QKeySequence{QStringLiteral("Ctrl+C")});
-    addMenuItem(menuEdycja, tl("Kopiuj z punktem b&azowym"), QStringLiteral("KOPIUJBAZ"), CadIconId::CopyBase, QKeySequence{QStringLiteral("Ctrl+Shift+C")});
-    addMenuItem(menuEdycja, tl("Kopiuj p&ołączenie"), QStringLiteral("KOPIUJPOŁ"), CadIconId::CopyLink);
-    addMenuItem(menuEdycja, tl("&Wklej"), QStringLiteral("WKLEJ"), CadIconId::PasteClip, QKeySequence{QStringLiteral("Ctrl+V")});
-    addMenuItem(menuEdycja, tl("Wkl&ej jako blok"), QStringLiteral("WKLEJBLOK"), CadIconId::PasteBlock, QKeySequence{QStringLiteral("Ctrl+Shift+V")});
-    addMenuItem(menuEdycja, tl("Wklej jako &hiperłącze"), QStringLiteral("WKLEJHIPERŁ"), std::nullopt, {}, false);
-    addMenuItem(menuEdycja, tl("Wklej z o&ryginalnymi współrzędnymi"), QStringLiteral("WKLEJORYG"));
-    addMenuItem(menuEdycja, tl("Wklej &specjalnie..."), QStringLiteral("WKLEJSPEC"), CadIconId::PasteSpecial);
+    addMenuItem(menuEdycja, tl("Cu&t"), QStringLiteral("WYTNIJ"), CadIconId::Cut, QKeySequence{QStringLiteral("Ctrl+X")});
+    addMenuItem(menuEdycja, tl("&Copy"), QStringLiteral("KOPIUJSCHOWEK"), CadIconId::CopyClip, QKeySequence{QStringLiteral("Ctrl+C")});
+    addMenuItem(menuEdycja, tl(
+        "Copy with &Base Point"), QStringLiteral("KOPIUJBAZ"), CadIconId::CopyBase, QKeySequence{QStringLiteral("Ctrl+Shift+C")});
+    addMenuItem(menuEdycja, tl("Copy &Link"), QStringLiteral("KOPIUJPOŁ"), CadIconId::CopyLink);
+    addMenuItem(menuEdycja, tl("&Paste"), QStringLiteral("WKLEJ"), CadIconId::PasteClip, QKeySequence{QStringLiteral("Ctrl+V")});
+    addMenuItem(menuEdycja, tl(
+        "Paste as Bloc&k"), QStringLiteral("WKLEJBLOK"), CadIconId::PasteBlock, QKeySequence{QStringLiteral("Ctrl+Shift+V")});
+    addMenuItem(menuEdycja, tl("Paste as &Hyperlink"), QStringLiteral("WKLEJHIPERŁ"), std::nullopt, {}, false);
+    addMenuItem(menuEdycja, tl("Paste to Original Coor&dinates"), QStringLiteral("WKLEJORYG"));
+    addMenuItem(menuEdycja, tl("Paste &Special..."), QStringLiteral("WKLEJSPEC"), CadIconId::PasteSpecial);
     menuEdycja->addSeparator();
-    addMenuItem(menuEdycja, tl("Wy&czyść"), QStringLiteral("WYMAŻ"), CadIconId::ModErase, QKeySequence{QStringLiteral("Del")});
-    addMenuItem(menuEdycja, tl("Wy&bierz wszystko"), QStringLiteral("WYBIERZWSZYSTKO"), CadIconId::SelectAll, QKeySequence{QStringLiteral("Ctrl+A")});
+    addMenuItem(menuEdycja, tl("Cle&ar"), QStringLiteral("WYMAŻ"), CadIconId::ModErase, QKeySequence{QStringLiteral("Del")});
+    addMenuItem(menuEdycja, tl("Se&lect All"), QStringLiteral("WYBIERZWSZYSTKO"), CadIconId::SelectAll, QKeySequence{QStringLiteral("Ctrl+A")});
     menuEdycja->addSeparator();
-    addMenuItem(menuEdycja, tl("Połączenia &OLE..."), QStringLiteral("POŁĄCZENIAOLE"), std::nullopt, {}, false);
+    addMenuItem(menuEdycja, tl("&OLE Links..."), QStringLiteral("POŁĄCZENIAOLE"), std::nullopt, {}, false);
     menuEdycja->addSeparator();
-    addMenuItem(menuEdycja, tl("&Znajdź..."), QStringLiteral("ZNAJDŹ"), CadIconId::FindText);
+    addMenuItem(menuEdycja, tl("&Find..."), QStringLiteral("ZNAJDŹ"), CadIconId::FindText);
 
     // 3. Widok
-    auto* menuWidok = mb->addMenu(tl("&Widok"));
-    addMenuItem(menuWidok, tl("Prz&erysuj"), QStringLiteral("PRZERYSUJ"), CadIconId::Redraw);
-    addMenuItem(menuWidok, tl("&Regen"), QStringLiteral("REGEN"));
-    addMenuItem(menuWidok, tl("Regen &wszystko"), QStringLiteral("REGENWSZYSTKO"));
+    auto* menuWidok = mb->addMenu(tl("&View"));
+    addMenuItem(menuWidok, tl("&Redraw"), QStringLiteral("PRZERYSUJ"), CadIconId::Redraw);
+    addMenuItem(menuWidok, tl("Re&gen"), QStringLiteral("REGEN"));
+    addMenuItem(menuWidok, tl("Regen &All"), QStringLiteral("REGENWSZYSTKO"));
     menuWidok->addSeparator();
 
     auto* zoomSub = menuWidok->addMenu(tl("&Zoom"));
-    addMenuItem(zoomSub, tl("&Czas rzeczywisty"), QStringLiteral("ZOOMCZAS"), CadIconId::ZoomRealtime);
-    addMenuItem(zoomSub, tl("&Poprzedni"), QStringLiteral("ZOOMPOPRZ"), CadIconId::ZoomPrevious);
-    addMenuItem(zoomSub, tl("&Okno"), QStringLiteral("ZOOMOKNO"), CadIconId::ZoomWindow);
+    addMenuItem(zoomSub, tl("&Realtime"), QStringLiteral("ZOOMCZAS"), CadIconId::ZoomRealtime);
+    addMenuItem(zoomSub, tl("&Previous"), QStringLiteral("ZOOMPOPRZ"), CadIconId::ZoomPrevious);
+    addMenuItem(zoomSub, tl("&Window"), QStringLiteral("ZOOMOKNO"), CadIconId::ZoomWindow);
     zoomSub->addSeparator();
-    auto* zoomExtAct = addMenuItem(zoomSub, tl("&Zakres"), QStringLiteral("ZOOMZAKRES"));
+    auto* zoomExtAct = addMenuItem(zoomSub, tl("&Extents"), QStringLiteral("ZOOMZAKRES"));
     connect(zoomExtAct, &QAction::triggered, this, [this]() {
         if (canvasWidget_) {
             canvasWidget_->zoomExtents();
         }
     });
 
-    auto* panSub = menuWidok->addMenu(tl("Nowy &fragment"));
-    addMenuItem(panSub, tl("&Czas rzeczywisty"), QStringLiteral("PAN"), CadIconId::Pan);
-    addMenuItem(panSub, tl("&Punkt"), QStringLiteral("PANPUNKT"));
+    auto* panSub = menuWidok->addMenu(tl("&Pan"));
+    addMenuItem(panSub, tl("&Realtime"), QStringLiteral("PAN"), CadIconId::Pan);
+    addMenuItem(panSub, tl("P&oint"), QStringLiteral("PANPUNKT"));
 
     addMenuItem(menuWidok, QStringLiteral("&SteeringWheels"), QStringLiteral("NAVWHEEL"), CadIconId::SteeringWheels);
     addMenuItem(menuWidok, QStringLiteral("Show&Motion"), QStringLiteral("SHOWMOTION"), CadIconId::ShowMotion);
 
-    auto* orbitaSub = menuWidok->addMenu(tl("Or&bita"));
-    addMenuItem(orbitaSub, tl("&Ograniczona orbita"), QStringLiteral("3DORBITA"));
-    addMenuItem(orbitaSub, tl("&Swobodna orbita"), QStringLiteral("3DFORBITA"));
-    addMenuItem(orbitaSub, tl("&Ciągła orbita"), QStringLiteral("3DCORBITA"));
+    auto* orbitaSub = menuWidok->addMenu(tl("Or&bit"));
+    addMenuItem(orbitaSub, tl("&Constrained Orbit"), QStringLiteral("3DORBITA"));
+    addMenuItem(orbitaSub, tl("&Free Orbit"), QStringLiteral("3DFORBITA"));
+    addMenuItem(orbitaSub, tl("C&ontinuous Orbit"), QStringLiteral("3DCORBITA"));
 
-    auto* kameraSub = menuWidok->addMenu(tl("&Kamera"));
-    addMenuItem(kameraSub, tl("Dostosuj &odległość"), QStringLiteral("KAMERAODL"));
+    auto* kameraSub = menuWidok->addMenu(tl("&Camera"));
+    addMenuItem(kameraSub, tl("Adjust &Distance"), QStringLiteral("KAMERAODL"));
 
-    auto* spacerSub = menuWidok->addMenu(tl("Spacer i prze&lot"));
-    addMenuItem(spacerSub, tl("&Spacer"), QStringLiteral("3DSPACER"));
-    addMenuItem(spacerSub, tl("&Przelot"), QStringLiteral("3DPRZELOT"));
+    auto* spacerSub = menuWidok->addMenu(tl("Wal&k and Fly"));
+    addMenuItem(spacerSub, tl("&Walk"), QStringLiteral("3DSPACER"));
+    addMenuItem(spacerSub, tl("&Fly"), QStringLiteral("3DPRZELOT"));
 
-    addMenuItem(menuWidok, tl("Pod&gląd"), QStringLiteral("PODGLĄDWIDOKU"));
+    addMenuItem(menuWidok, tl("Pre&view"), QStringLiteral("PODGLĄDWIDOKU"));
     menuWidok->addSeparator();
-    addMenuItem(menuWidok, tl("Wy&czyść ekran"), QStringLiteral("CZYŚĆEKRAN"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+0")});
-    menuWidok->addSeparator();
-
-    auto* rzutnieSub = menuWidok->addMenu(tl("Rzu&tnie"));
-    addMenuItem(rzutnieSub, tl("&1 rzutnia"), QStringLiteral("RZUTNIE1"));
-    addMenuItem(rzutnieSub, tl("&2 rzutnie"), QStringLiteral("RZUTNIE2"));
-    addMenuItem(rzutnieSub, tl("&3 rzutnie"), QStringLiteral("RZUTNIE3"));
-    addMenuItem(rzutnieSub, tl("&4 rzutnie"), QStringLiteral("RZUTNIE4"));
-
-    addMenuItem(menuWidok, tl("&Nazwane widoki..."), QStringLiteral("WIDOK"), CadIconId::NamedViews);
-
-    auto* widoki3dSub = menuWidok->addMenu(tl("Widoki &3D"));
-    addMenuItem(widoki3dSub, tl("&Góra"), QStringLiteral("WIDOKGÓRA"));
-    addMenuItem(widoki3dSub, tl("&Dół"), QStringLiteral("WIDOKDÓŁ"));
-    addMenuItem(widoki3dSub, tl("&Lewy"), QStringLiteral("WIDOKLEWY"));
-    addMenuItem(widoki3dSub, tl("&Prawy"), QStringLiteral("WIDOKPRAWY"));
-    addMenuItem(widoki3dSub, tl("&Przód"), QStringLiteral("WIDOKPRZÓD"));
-    addMenuItem(widoki3dSub, tl("&Tył"), QStringLiteral("WIDOKTYŁ"));
-
-    addMenuItem(menuWidok, tl("&Utwórz kamerę"), QStringLiteral("KAMERA"), CadIconId::CreateCamera);
+    addMenuItem(menuWidok, tl("&Clean Screen"), QStringLiteral("CZYŚĆEKRAN"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+0")});
     menuWidok->addSeparator();
 
-    auto* opisoweSub = menuWidok->addMenu(tl("Pokaż ob&iekty opisowe"));
-    addMenuItem(opisoweSub, tl("&Zawsze"), QStringLiteral("ANNOALLVISIBLE"));
+    auto* rzutnieSub = menuWidok->addMenu(tl("&Viewports"));
+    addMenuItem(rzutnieSub, tl("&1 Viewport"), QStringLiteral("RZUTNIE1"));
+    addMenuItem(rzutnieSub, tl("&2 Viewports"), QStringLiteral("RZUTNIE2"));
+    addMenuItem(rzutnieSub, tl("&3 Viewports"), QStringLiteral("RZUTNIE3"));
+    addMenuItem(rzutnieSub, tl("&4 Viewports"), QStringLiteral("RZUTNIE4"));
+
+    addMenuItem(menuWidok, tl("&Named Views..."), QStringLiteral("WIDOK"), CadIconId::NamedViews);
+
+    auto* widoki3dSub = menuWidok->addMenu(tl("&3D Views"));
+    addMenuItem(widoki3dSub, tl("&Top"), QStringLiteral("WIDOKGÓRA"));
+    addMenuItem(widoki3dSub, tl("&Bottom"), QStringLiteral("WIDOKDÓŁ"));
+    addMenuItem(widoki3dSub, tl("&Left"), QStringLiteral("WIDOKLEWY"));
+    addMenuItem(widoki3dSub, tl("&Right"), QStringLiteral("WIDOKPRAWY"));
+    addMenuItem(widoki3dSub, tl("&Front"), QStringLiteral("WIDOKPRZÓD"));
+    addMenuItem(widoki3dSub, tl("B&ack"), QStringLiteral("WIDOKTYŁ"));
+
+    addMenuItem(menuWidok, tl("Create Ca&mera"), QStringLiteral("KAMERA"), CadIconId::CreateCamera);
+    menuWidok->addSeparator();
+
+    auto* opisoweSub = menuWidok->addMenu(tl("Show Annotat&ive Objects"));
+    addMenuItem(opisoweSub, tl("&Always"), QStringLiteral("ANNOALLVISIBLE"));
 
     menuWidok->addSeparator();
-    addMenuItem(menuWidok, tl("Ukry&j"), QStringLiteral("UKRYJ"), CadIconId::Hide3D);
+    addMenuItem(menuWidok, tl("&Hide"), QStringLiteral("UKRYJ"), CadIconId::Hide3D);
 
-    auto* styleWizSub = menuWidok->addMenu(tl("&Style wizualne"));
-    addMenuItem(styleWizSub, tl("&Model szkieletowy 2D"), QStringLiteral("STYLWIZ2D"));
-    addMenuItem(styleWizSub, tl("&Szkieletowy"), QStringLiteral("STYLWIZ3D"));
-    addMenuItem(styleWizSub, tl("&Ukryty"), QStringLiteral("STYLWIZUKRYTY"));
+    auto* styleWizSub = menuWidok->addMenu(tl("Vi&sual Styles"));
+    addMenuItem(styleWizSub, tl("2D &Wireframe"), QStringLiteral("STYLWIZ2D"));
+    addMenuItem(styleWizSub, tl("&Wireframe"), QStringLiteral("STYLWIZ3D"));
+    addMenuItem(styleWizSub, tl("&Hidden"), QStringLiteral("STYLWIZUKRYTY"));
 
-    auto* renderujSub = menuWidok->addMenu(tl("Ren&deruj"));
-    addMenuItem(renderujSub, tl("&Renderuj"), QStringLiteral("RENDERUJ"));
+    auto* renderujSub = menuWidok->addMenu(tl("R&ender"));
+    addMenuItem(renderujSub, tl("&Render"), QStringLiteral("RENDERUJ"));
 
-    addMenuItem(menuWidok, tl("&Animacje na torze ruchu..."), QStringLiteral("ANIMACJATORU"), CadIconId::MotionPath);
+    addMenuItem(menuWidok, tl("&Motion Path Animations..."), QStringLiteral("ANIMACJATORU"), CadIconId::MotionPath);
     menuWidok->addSeparator();
 
-    auto* wyswietlSub = menuWidok->addMenu(tl("&Wyświetl"));
-    addMenuItem(wyswietlSub, tl("Ikona &LUW"), QStringLiteral("IKONALUW"));
+    auto* wyswietlSub = menuWidok->addMenu(tl("Disp&lay"));
+    addMenuItem(wyswietlSub, tl("&UCS Icon"), QStringLiteral("IKONALUW"));
     addMenuItem(wyswietlSub, QStringLiteral("&ViewCube"), QStringLiteral("NAVVCUBE"));
-    addMenuItem(wyswietlSub, tl("Okno &tekstowe"), QStringLiteral("OKNOTEKST"));
+    addMenuItem(wyswietlSub, tl("&Text Window"), QStringLiteral("OKNOTEKST"));
 
-    addMenuItem(menuWidok, tl("&Paski narzędzi..."), QStringLiteral("DOSTOSUJ"), CadIconId::ToolbarsConfig);
+    addMenuItem(menuWidok, tl("T&oolbars..."), QStringLiteral("DOSTOSUJ"), CadIconId::ToolbarsConfig);
 
     // 4. Wstaw
-    auto* menuWstaw = mb->addMenu(tl("W&staw"));
-    addMenuItem(menuWstaw, tl("&Blok..."), QStringLiteral("WSTAW"), CadIconId::DrawInsertBlock);
-    addMenuItem(menuWstaw, tl("Z b&iblioteki"), QStringLiteral("BIBLIOTEKA"), CadIconId::Library);
+    auto* menuWstaw = mb->addMenu(tl("&Insert"));
+    addMenuItem(menuWstaw, tl("&Block..."), QStringLiteral("WSTAW"), CadIconId::DrawInsertBlock);
+    addMenuItem(menuWstaw, tl("From L&ibrary"), QStringLiteral("BIBLIOTEKA"), CadIconId::Library);
     addMenuItem(menuWstaw, tl("&Marketplace..."), QStringLiteral("MARKETPLACE"), CadIconId::Marketplace);
-    addMenuItem(menuWstaw, tl("Od&niesienie do pliku DWG..."), QStringLiteral("XDOŁĄCZ"), CadIconId::DwgRef);
-    addMenuItem(menuWstaw, tl("Podkładanie DW&F..."), QStringLiteral("DOŁĄCZDWF"), CadIconId::DwfUnderlay);
-    addMenuItem(menuWstaw, tl("Podkładanie D&GN..."), QStringLiteral("DOŁĄCZDGN"), CadIconId::DgnUnderlay);
-    addMenuItem(menuWstaw, tl("&Odniesienie do obrazu rastrowego..."), QStringLiteral("DOŁĄCZOBRAZ"), CadIconId::RasterImage);
-    addMenuItem(menuWstaw, tl("Dopasu&j obraz dwoma punktami"), QStringLiteral("DOPASUJOBRAZ"), CadIconId::RasterImage);
-    addMenuItem(menuWstaw, tl("&Pole..."), QStringLiteral("WSTAWPOLE"), CadIconId::FieldText);
+    addMenuItem(menuWstaw, tl("D&WG Reference..."), QStringLiteral("XDOŁĄCZ"), CadIconId::DwgRef);
+    addMenuItem(menuWstaw, tl("DW&F Underlay..."), QStringLiteral("DOŁĄCZDWF"), CadIconId::DwfUnderlay);
+    addMenuItem(menuWstaw, tl("D&GN Underlay..."), QStringLiteral("DOŁĄCZDGN"), CadIconId::DgnUnderlay);
+    addMenuItem(menuWstaw, tl("Raster &Image Reference..."), QStringLiteral("DOŁĄCZOBRAZ"), CadIconId::RasterImage);
+    addMenuItem(menuWstaw, tl("&Fit Image with Two Points"), QStringLiteral("DOPASUJOBRAZ"), CadIconId::RasterImage);
+    addMenuItem(menuWstaw, tl("Fiel&d..."), QStringLiteral("WSTAWPOLE"), CadIconId::FieldText);
     menuWstaw->addSeparator();
 
-    auto* ukladSub = menuWstaw->addMenu(tl("&Układ"));
-    addMenuItem(ukladSub, tl("&Nowy układ"), QStringLiteral("NOWYUKŁAD"), CadIconId::NewLayout);
-    addMenuItem(ukladSub, tl("Układ z &szablonu..."), QStringLiteral("UKŁADSZABLON"), CadIconId::LayoutFromTemplate);
-    addMenuItem(ukladSub, tl("Kreator Utwórz &układ"), QStringLiteral("KREATORUKŁADU"));
+    auto* ukladSub = menuWstaw->addMenu(tl("&Layout"));
+    addMenuItem(ukladSub, tl("&New Layout"), QStringLiteral("NOWYUKŁAD"), CadIconId::NewLayout);
+    addMenuItem(ukladSub, tl("Layout from &Template..."), QStringLiteral("UKŁADSZABLON"), CadIconId::LayoutFromTemplate);
+    addMenuItem(ukladSub, tl("&Create Layout Wizard"), QStringLiteral("KREATORUKŁADU"));
 
     menuWstaw->addSeparator();
     addMenuItem(menuWstaw, QStringLiteral("&3D Studio..."), QStringLiteral("3DSIN"), CadIconId::Import3ds);
-    addMenuItem(menuWstaw, tl("Plik &ACIS..."), QStringLiteral("ACISIN"), CadIconId::ImportSat);
+    addMenuItem(menuWstaw, tl("&ACIS File..."), QStringLiteral("ACISIN"), CadIconId::ImportSat);
     addMenuItem(menuWstaw, tl("Drawing &Exchange Binary (DXB)..."), QStringLiteral("DXBIN"), CadIconId::ImportDxb);
-    addMenuItem(menuWstaw, tl("Metaplik &Windows..."), QStringLiteral("WMFIN"), CadIconId::ImportWmf);
-    addMenuItem(menuWstaw, tl("Obiekt O&LE..."), QStringLiteral("WSTAWOBIEKT"), CadIconId::OleObject);
+    addMenuItem(menuWstaw, tl("&Windows Metafile..."), QStringLiteral("WMFIN"), CadIconId::ImportWmf);
+    addMenuItem(menuWstaw, tl("&OLE Object..."), QStringLiteral("WSTAWOBIEKT"), CadIconId::OleObject);
     menuWstaw->addSeparator();
-    addMenuItem(menuWstaw, tl("&Dołącz odnośnik..."), QStringLiteral("DOŁĄCZODNOŚNIK"), CadIconId::ExternalRefs);
-    addMenuItem(menuWstaw, tl("Prz&ytnij odnośnik"), QStringLiteral("PRZYTNIJODNOŚNIK"), CadIconId::ExternalRefs);
-    addMenuItem(menuWstaw, tl("Odnoś&niki..."), QStringLiteral("ODNOŚNIKI"), CadIconId::ExternalRefs);
+    addMenuItem(menuWstaw, tl("A&ttach Reference..."), QStringLiteral("DOŁĄCZODNOŚNIK"), CadIconId::ExternalRefs);
+    addMenuItem(menuWstaw, tl("&Clip Reference"), QStringLiteral("PRZYTNIJODNOŚNIK"), CadIconId::ExternalRefs);
+    addMenuItem(menuWstaw, tl("External Refere&nces..."), QStringLiteral("ODNOŚNIKI"), CadIconId::ExternalRefs);
     menuWstaw->addSeparator();
-    addMenuItem(menuWstaw, tl("&Hiperłącze..."), QStringLiteral("HIPERŁĄCZE"), CadIconId::Hyperlink, QKeySequence{QStringLiteral("Ctrl+K")});
+    addMenuItem(menuWstaw, tl("&Hyperlink..."), QStringLiteral("HIPERŁĄCZE"), CadIconId::Hyperlink, QKeySequence{QStringLiteral("Ctrl+K")});
 
     // 5. Format
     auto* menuFormat = mb->addMenu(tl("F&ormat"));
-    addMenuItem(menuFormat, tl("&Warstwa..."), QStringLiteral("WARSTWA"), CadIconId::LayerProps);
-    addMenuItem(menuFormat, tl("&Menedżer stanów warstw..."), QStringLiteral("STANWARSTW"), CadIconId::LayerStateMgr);
+    addMenuItem(menuFormat, tl("&Layer..."), QStringLiteral("WARSTWA"), CadIconId::LayerProps);
+    addMenuItem(menuFormat, tl("Layer St&ates Manager..."), QStringLiteral("STANWARSTW"), CadIconId::LayerStateMgr);
 
-    auto* obrobkaWarstwySub = menuFormat->addMenu(tl("&Narzędzia obróbki warstwy"));
-    addMenuItem(obrobkaWarstwySub, tl("Ust&al warstwę obiektu jako bieżącą"), QStringLiteral("WARSTWABIEŻ"), CadIconId::LayerMakeCurrent);
-    addMenuItem(obrobkaWarstwySub, tl("Pop&rzednia warstwa"), QStringLiteral("WARSTWAPOPRZ"), CadIconId::LayerPrevious);
-    addMenuItem(obrobkaWarstwySub, tl("&Spacer warstwowy..."), QStringLiteral("SPACERWARSTW"), CadIconId::LayerWalk);
+    auto* obrobkaWarstwySub = menuFormat->addMenu(tl("Layer T&ools"));
+    addMenuItem(obrobkaWarstwySub, tl("&Make Object's Layer Current"), QStringLiteral("WARSTWABIEŻ"), CadIconId::LayerMakeCurrent);
+    addMenuItem(obrobkaWarstwySub, tl("Layer &Previous"), QStringLiteral("WARSTWAPOPRZ"), CadIconId::LayerPrevious);
+    addMenuItem(obrobkaWarstwySub, tl("Layer &Walk..."), QStringLiteral("SPACERWARSTW"), CadIconId::LayerWalk);
     obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("&Dopasowanie warstw"), QStringLiteral("DOPASUJWARSTWĘ"), CadIconId::LayerMatch);
-    addMenuItem(obrobkaWarstwySub, tl("&Zmień na warstwę bieżącą"), QStringLiteral("ZMIEŃNAWARSTWĘBIEŻ"), CadIconId::LayerChangeToCurrent);
-    addMenuItem(obrobkaWarstwySub, tl("&Kopiuj obiekty na nową warstwę"), QStringLiteral("KOPIUJNAWARSTWĘ"), CadIconId::LayerCopyObjects);
+    addMenuItem(obrobkaWarstwySub, tl("Layer Matc&h"), QStringLiteral("DOPASUJWARSTWĘ"), CadIconId::LayerMatch);
+    addMenuItem(obrobkaWarstwySub, tl("&Change to Current Layer"), QStringLiteral("ZMIEŃNAWARSTWĘBIEŻ"), CadIconId::LayerChangeToCurrent);
+    addMenuItem(obrobkaWarstwySub, tl("Cop&y Objects to New Layer"), QStringLiteral("KOPIUJNAWARSTWĘ"), CadIconId::LayerCopyObjects);
     obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("&Izolowanie warstwy"), QStringLiteral("IZOLUJWARSTWĘ"), CadIconId::LayerIsolate);
-    addMenuItem(obrobkaWarstwySub, tl("Izo&luj warstwę w bieżącej rzutni"), QStringLiteral("IZOLUJWRZUTNI"), CadIconId::LayerVpFreeze);
-    addMenuItem(obrobkaWarstwySub, tl("&Anuluj izolowanie warstwy"), QStringLiteral("ODIZOLUJWARSTWĘ"), CadIconId::LayerUnisolate);
+    addMenuItem(obrobkaWarstwySub, tl("Layer &Isolate"), QStringLiteral("IZOLUJWARSTWĘ"), CadIconId::LayerIsolate);
+    addMenuItem(obrobkaWarstwySub, tl("Isolate Layer in Current &Viewport"), QStringLiteral("IZOLUJWRZUTNI"), CadIconId::LayerVpFreeze);
+    addMenuItem(obrobkaWarstwySub, tl("Layer Uni&solate"), QStringLiteral("ODIZOLUJWARSTWĘ"), CadIconId::LayerUnisolate);
     obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("&Wyłączenie warstwy"), QStringLiteral("WYŁĄCZWARSTWĘ"), CadIconId::LayerOff);
-    addMenuItem(obrobkaWarstwySub, tl("Włą&cz wszystkie warstwy"), QStringLiteral("WŁĄCZWSZYSTKIE"), CadIconId::LayerOnAll);
+    addMenuItem(obrobkaWarstwySub, tl("Layer &Off"), QStringLiteral("WYŁĄCZWARSTWĘ"), CadIconId::LayerOff);
+    addMenuItem(obrobkaWarstwySub, tl("&Turn All Layers On"), QStringLiteral("WŁĄCZWSZYSTKIE"), CadIconId::LayerOnAll);
     obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("Za&mrożenie warstwy"), QStringLiteral("ZAMROŹWARSTWĘ"), CadIconId::LayerFreeze);
-    addMenuItem(obrobkaWarstwySub, tl("Rozmroź wszystkie wars&twy"), QStringLiteral("ROZMROŹWSZYSTKIE"), CadIconId::LayerThawAll);
+    addMenuItem(obrobkaWarstwySub, tl("Layer &Freeze"), QStringLiteral("ZAMROŹWARSTWĘ"), CadIconId::LayerFreeze);
+    addMenuItem(obrobkaWarstwySub, tl("Tha&w All Layers"), QStringLiteral("ROZMROŹWSZYSTKIE"), CadIconId::LayerThawAll);
     obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("Za&blokowanie warstwy"), QStringLiteral("ZABLOKUJWARSTWĘ"), CadIconId::LayerLock);
-    addMenuItem(obrobkaWarstwySub, tl("&Odblokowanie warstwy"), QStringLiteral("ODBLOKUJWARSTWĘ"), CadIconId::LayerUnlock);
+    addMenuItem(obrobkaWarstwySub, tl("Layer Loc&k"), QStringLiteral("ZABLOKUJWARSTWĘ"), CadIconId::LayerLock);
+    addMenuItem(obrobkaWarstwySub, tl("Layer Unloc&k"), QStringLiteral("ODBLOKUJWARSTWĘ"), CadIconId::LayerUnlock);
     obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("Scale&nie warstw"), QStringLiteral("SCALWARSTWY"), CadIconId::LayerMerge);
-    addMenuItem(obrobkaWarstwySub, tl("&Usunięcie warstwy"), QStringLiteral("USUŃWARSTWĘ"), CadIconId::LayerDelete);
+    addMenuItem(obrobkaWarstwySub, tl("Layer Mer&ge"), QStringLiteral("SCALWARSTWY"), CadIconId::LayerMerge);
+    addMenuItem(obrobkaWarstwySub, tl("Layer &Delete"), QStringLiteral("USUŃWARSTWĘ"), CadIconId::LayerDelete);
 
-    addMenuItem(menuFormat, tl("&Kolor..."), QStringLiteral("KOLOR"), CadIconId::ColorWheel);
-    addMenuItem(menuFormat, tl("Ro&dzaj linii..."), QStringLiteral("RODZAJLINII"));
-    addMenuItem(menuFormat, tl("Ska&la rodzajów linii..."), QStringLiteral("SKALARL"));
-    addMenuItem(menuFormat, tl("Pokaż szero&kości linii"), QStringLiteral("SZERLINII"), CadIconId::PropLineweightDefault);
-    addMenuItem(menuFormat, tl("P&rzygaszaj zablokowane warstwy"), QStringLiteral("PRZYGASZANIE"), CadIconId::LayerLock);
-    addMenuItem(menuFormat, tl("&Lista skal..."), QStringLiteral("EDYTUJLISTĘSKAL"), CadIconId::ScaleList);
+    addMenuItem(menuFormat, tl("&Color..."), QStringLiteral("KOLOR"), CadIconId::ColorWheel);
+    addMenuItem(menuFormat, tl("Li&netype..."), QStringLiteral("RODZAJLINII"));
+    addMenuItem(menuFormat, tl("Linetype Scal&e..."), QStringLiteral("SKALARL"));
+    addMenuItem(menuFormat, tl("Show Line&weights"), QStringLiteral("SZERLINII"), CadIconId::PropLineweightDefault);
+    addMenuItem(menuFormat, tl("&Fade Locked Layers"), QStringLiteral("PRZYGASZANIE"), CadIconId::LayerLock);
+    addMenuItem(menuFormat, tl("Scal&e List..."), QStringLiteral("EDYTUJLISTĘSKAL"), CadIconId::ScaleList);
     menuFormat->addSeparator();
-    addMenuItem(menuFormat, tl("Styl &tekstu..."), QStringLiteral("STYL"), CadIconId::TextStyle);
-    addMenuItem(menuFormat, tl("Styl &wymiarowania..."), QStringLiteral("STYLWYM"), CadIconId::DimStyle);
-    addMenuItem(menuFormat, tl("Styl ta&beli..."), QStringLiteral("STYLTABELI"), CadIconId::TableStyle);
-    addMenuItem(menuFormat, tl("&Styl wielolinii odniesienia"), QStringLiteral("STYLWLODN"), CadIconId::MLeaderStyle);
-    addMenuItem(menuFormat, tl("Styl wydruku..."), QStringLiteral("STYLWYDRUKU"), CadIconId::PlotStyleIcon, {}, false);
-    addMenuItem(menuFormat, tl("Styl &punktu..."), QStringLiteral("STYLPD"), CadIconId::PointStyle);
-    addMenuItem(menuFormat, tl("Styl &multilinii..."), QStringLiteral("STYLML"), CadIconId::MLineStyle);
+    addMenuItem(menuFormat, tl("Text &Style..."), QStringLiteral("STYL"), CadIconId::TextStyle);
+    addMenuItem(menuFormat, tl("&Dimension Style..."), QStringLiteral("STYLWYM"), CadIconId::DimStyle);
+    addMenuItem(menuFormat, tl("Ta&ble Style..."), QStringLiteral("STYLTABELI"), CadIconId::TableStyle);
+    addMenuItem(menuFormat, tl("Mult&ileader Style"), QStringLiteral("STYLWLODN"), CadIconId::MLeaderStyle);
+    addMenuItem(menuFormat, tl("Plot St&yle..."), QStringLiteral("STYLWYDRUKU"), CadIconId::PlotStyleIcon, {}, false);
+    addMenuItem(menuFormat, tl("&Point Style..."), QStringLiteral("STYLPD"), CadIconId::PointStyle);
+    addMenuItem(menuFormat, tl("&Multiline Style..."), QStringLiteral("STYLML"), CadIconId::MLineStyle);
     menuFormat->addSeparator();
-    addMenuItem(menuFormat, tl("&Jednostki..."), QStringLiteral("JEDN"), CadIconId::UnitsIcon);
-    addMenuItem(menuFormat, tl("&Grubość"), QStringLiteral("GRUBOŚĆ"), CadIconId::ThicknessIcon);
-    addMenuItem(menuFormat, tl("&Granice rysunku"), QStringLiteral("GRANICE"));
+    addMenuItem(menuFormat, tl("&Units..."), QStringLiteral("JEDN"), CadIconId::UnitsIcon);
+    addMenuItem(menuFormat, tl("&Thickness"), QStringLiteral("GRUBOŚĆ"), CadIconId::ThicknessIcon);
+    addMenuItem(menuFormat, tl("Draw&ing Limits"), QStringLiteral("GRANICE"));
     menuFormat->addSeparator();
-    addMenuItem(menuFormat, tl("&Zmień nazwę..."), QStringLiteral("ZMIEŃNAZWĘ"), CadIconId::RenameIcon);
+    addMenuItem(menuFormat, tl("&Rename..."), QStringLiteral("ZMIEŃNAZWĘ"), CadIconId::RenameIcon);
 
-    // 6. Narzędzia
-    auto* menuNarzedzia = mb->addMenu(tl("&Narzędzia"));
+    // 6. Tools
+    auto* menuNarzedzia = mb->addMenu(tl("&Tools"));
 
-    auto* obszaryRobSub = menuNarzedzia->addMenu(tl("&Obszary robocze"));
+    auto* obszaryRobSub = menuNarzedzia->addMenu(tl("&Workspaces"));
     addMenuItem(obszaryRobSub, QStringLiteral("MicroCAD 2D"), QStringLiteral("OBSZARROBOCZY"));
     obszaryRobSub->addSeparator();
-    addMenuItem(obszaryRobSub, tl("&Ustawienia obszaru roboczego..."), QStringLiteral("USTOBSZARU"), CadIconId::WorkspaceGear);
+    addMenuItem(obszaryRobSub, tl("Workspace &Settings..."), QStringLiteral("USTOBSZARU"), CadIconId::WorkspaceGear);
 
-    auto* paletySub = menuNarzedzia->addMenu(tl("&Palety"));
-    addMenuItem(paletySub, tl("&Właściwości"), QStringLiteral("WŁAŚCIWOŚCI"), CadIconId::PropertiesPalette, QKeySequence{QStringLiteral("Ctrl+1")});
-    addMenuItem(paletySub, tl("&Biblioteka"), QStringLiteral("BIBLIOTEKA"), CadIconId::Library);
-    addMenuItem(paletySub, tl("W&arstwy"), QStringLiteral("WARSTWA"), CadIconId::LayerManager);
-    addMenuItem(paletySub, tl("Palety &narzędzi"), QStringLiteral("PALETYNARZ"), CadIconId::ToolPalettes, QKeySequence{QStringLiteral("Ctrl+3")});
+    auto* paletySub = menuNarzedzia->addMenu(tl("&Palettes"));
+    addMenuItem(paletySub, tl(
+        "&Properties"), QStringLiteral("WŁAŚCIWOŚCI"), CadIconId::PropertiesPalette, QKeySequence{QStringLiteral("Ctrl+1")});
+    addMenuItem(paletySub, tl("&Library"), QStringLiteral("BIBLIOTEKA"), CadIconId::Library);
+    addMenuItem(paletySub, tl("L&ayers"), QStringLiteral("WARSTWA"), CadIconId::LayerManager);
+    addMenuItem(paletySub, tl("&Tool Palettes"), QStringLiteral("PALETYNARZ"), CadIconId::ToolPalettes, QKeySequence{QStringLiteral("Ctrl+3")});
     addMenuItem(paletySub, QStringLiteral("&DesignCenter"), QStringLiteral("ADCENTER"), CadIconId::DesignCenter, QKeySequence{QStringLiteral("Ctrl+2")});
 
-    auto* paskiNarzSub = menuNarzedzia->addMenu(tl("&Paski narzędzi"));
+    auto* paskiNarzSub = menuNarzedzia->addMenu(tl("T&oolbars"));
     auto* autocadToolbarsMenu = paskiNarzSub->addMenu(QStringLiteral("&MicroCAD"));
     populateAutoCadToolbarsSubmenu(autocadToolbarsMenu);
 
     auto* cmdLineToggleAct = addMenuItem(
         menuNarzedzia,
-        tl("&Wiersz polecenia"),
+        tl("&Command Line"),
         QStringLiteral("WIERSZPOLECENIA"),
         CadIconId::CommandLineIcon,
         QKeySequence{QStringLiteral("Ctrl+9")}
@@ -999,272 +1002,272 @@ void MainWindow::setupMenuBar() {
         }
     });
 
-    addMenuItem(menuNarzedzia, tl("Wy&czyść ekran"), QStringLiteral("CZYŚĆEKRAN"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+0")});
+    addMenuItem(menuNarzedzia, tl("&Clean Screen"), QStringLiteral("CZYŚĆEKRAN"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+0")});
     menuNarzedzia->addSeparator();
-    addMenuItem(menuNarzedzia, tl("Pisow&nia"), QStringLiteral("PISOWNIA"), CadIconId::SpellCheck);
-    addMenuItem(menuNarzedzia, tl("Szy&bki wybór..."), QStringLiteral("SZYBKIWYBÓR"), CadIconId::QuickSelect);
+    addMenuItem(menuNarzedzia, tl("Spellin&g"), QStringLiteral("PISOWNIA"), CadIconId::SpellCheck);
+    addMenuItem(menuNarzedzia, tl("&Quick Select..."), QStringLiteral("SZYBKIWYBÓR"), CadIconId::QuickSelect);
 
-    auto* porzadekSub = menuNarzedzia->addMenu(tl("Por&ządek wyświetlania"));
+    auto* porzadekSub = menuNarzedzia->addMenu(tl("D&raw Order"));
     addDrawOrderActions(porzadekSub);
 
-    auto* zapytaniaSub = menuNarzedzia->addMenu(tl("&Zapytania"));
-    addMenuItem(zapytaniaSub, tl("&Zmierz geometrię"), QStringLiteral("ZMIERZGEOM"), CadIconId::DimAligned);
+    auto* zapytaniaSub = menuNarzedzia->addMenu(tl("In&quiry"));
+    addMenuItem(zapytaniaSub, tl("&Measure Geometry"), QStringLiteral("ZMIERZGEOM"), CadIconId::DimAligned);
     zapytaniaSub->addSeparator();
-    addMenuItem(zapytaniaSub, tl("&Odległość"), QStringLiteral("ODLEG"), CadIconId::DimAligned);
-    addMenuItem(zapytaniaSub, tl("P&romień"), QStringLiteral("ZMIERZPROMIEŃ"), CadIconId::DimRadius);
-    addMenuItem(zapytaniaSub, tl("&Kąt"), QStringLiteral("ZMIERZKĄT"), CadIconId::DimAngular);
-    addMenuItem(zapytaniaSub, tl("&Pole"), QStringLiteral("POLE"), CadIconId::DrawBoundary);
-    addMenuItem(zapytaniaSub, tl("&Współrzędne punktu"), QStringLiteral("ID"), CadIconId::DrawPoint);
-    addMenuItem(zapytaniaSub, tl("&Lista"), QStringLiteral("LISTA"), CadIconId::QuickSelect);
+    addMenuItem(zapytaniaSub, tl("&Distance"), QStringLiteral("ODLEG"), CadIconId::DimAligned);
+    addMenuItem(zapytaniaSub, tl("&Radius"), QStringLiteral("ZMIERZPROMIEŃ"), CadIconId::DimRadius);
+    addMenuItem(zapytaniaSub, tl("&Angle"), QStringLiteral("ZMIERZKĄT"), CadIconId::DimAngular);
+    addMenuItem(zapytaniaSub, tl("Ar&ea"), QStringLiteral("POLE"), CadIconId::DrawBoundary);
+    addMenuItem(zapytaniaSub, tl("&ID Point"), QStringLiteral("ID"), CadIconId::DrawPoint);
+    addMenuItem(zapytaniaSub, tl("&List"), QStringLiteral("LISTA"), CadIconId::QuickSelect);
 
-    addMenuItem(menuNarzedzia, tl("Ak&tualizuj pola"), QStringLiteral("AKTUALIZUJPOLA"), CadIconId::UpdateFields);
+    addMenuItem(menuNarzedzia, tl("Update Fiel&ds"), QStringLiteral("AKTUALIZUJPOLA"), CadIconId::UpdateFields);
     menuNarzedzia->addSeparator();
-    addMenuItem(menuNarzedzia, tl("&Edytor bloku"), QStringLiteral("EDYTORBLOKU"), CadIconId::BlockEditor);
+    addMenuItem(menuNarzedzia, tl("&Block Editor"), QStringLiteral("EDYTORBLOKU"), CadIconId::BlockEditor);
 
-    auto* edycjaLokalnaSub = menuNarzedzia->addMenu(tl("Edycja lokalna odnośników i bloków"));
-    addMenuItem(edycjaLokalnaSub, tl("&Edytuj odnośnik lub blok"), QStringLiteral("EDYTUJODN"));
+    auto* edycjaLokalnaSub = menuNarzedzia->addMenu(tl("Xref and Block In-place Editing"));
+    addMenuItem(edycjaLokalnaSub, tl("&Edit Reference or Block"), QStringLiteral("EDYTUJODN"));
 
-    addMenuItem(menuNarzedzia, tl("Wyodrębnianie danyc&h..."), QStringLiteral("WYODRĘBNIANIEDANYCH"), CadIconId::DataExtraction);
+    addMenuItem(menuNarzedzia, tl("Data E&xtraction..."), QStringLiteral("WYODRĘBNIANIEDANYCH"), CadIconId::DataExtraction);
 
-    auto* laczaDanychSub = menuNarzedzia->addMenu(tl("Łącza danyc&h"));
-    addMenuItem(laczaDanychSub, tl("&Menedżer łączy danych..."), QStringLiteral("ŁĄCZADANYCH"));
+    auto* laczaDanychSub = menuNarzedzia->addMenu(tl("Data Lin&ks"));
+    addMenuItem(laczaDanychSub, tl("&Data Link Manager..."), QStringLiteral("ŁĄCZADANYCH"));
 
     menuNarzedzia->addSeparator();
-    auto* rejestratorSub = menuNarzedzia->addMenu(tl("&Rejestrator operacji"));
-    addMenuItem(rejestratorSub, tl("&Nagraj"), QStringLiteral("REJOPER"));
+    auto* rejestratorSub = menuNarzedzia->addMenu(tl("Action Recor&der"));
+    addMenuItem(rejestratorSub, tl("&Record"), QStringLiteral("REJOPER"));
 
-    addMenuItem(menuNarzedzia, tl("&Wczytaj aplikację..."), QStringLiteral("WCZYTAJAPL"), CadIconId::LoadApp);
-    addMenuItem(menuNarzedzia, tl("Uruchom s&krypt..."), QStringLiteral("SKRYPT"), CadIconId::ScriptRun);
+    addMenuItem(menuNarzedzia, tl("&Load Application..."), QStringLiteral("WCZYTAJAPL"), CadIconId::LoadApp);
+    addMenuItem(menuNarzedzia, tl("Run Sc&ript..."), QStringLiteral("SKRYPT"), CadIconId::ScriptRun);
 
-    auto* makroSub = menuNarzedzia->addMenu(tl("&Makro"));
-    addMenuItem(makroSub, tl("&Makra..."), QStringLiteral("MAKRA"));
+    auto* makroSub = menuNarzedzia->addMenu(tl("M&acro"));
+    addMenuItem(makroSub, tl("&Macros..."), QStringLiteral("MAKRA"));
 
     auto* autolispSub = menuNarzedzia->addMenu(QStringLiteral("AutoLI&SP"));
-    addMenuItem(autolispSub, tl("&Edytor Visual LISP"), QStringLiteral("VLIDE"));
+    addMenuItem(autolispSub, tl("&Visual LISP Editor"), QStringLiteral("VLIDE"));
 
     menuNarzedzia->addSeparator();
-    auto* wyswietlObrazSub = menuNarzedzia->addMenu(tl("Wyświetl &obraz"));
-    addMenuItem(wyswietlObrazSub, tl("&Wyświetl..."), QStringLiteral("ODTWARZAJ"));
+    auto* wyswietlObrazSub = menuNarzedzia->addMenu(tl("Displa&y Image"));
+    addMenuItem(wyswietlObrazSub, tl("&View..."), QStringLiteral("ODTWARZAJ"));
 
     menuNarzedzia->addSeparator();
-    auto* nowyLuwSub = menuNarzedzia->addMenu(tl("Nowy &LUW"));
-    addMenuItem(nowyLuwSub, tl("&Świat"), QStringLiteral("LUWŚWIAT"));
-    addMenuItem(nowyLuwSub, tl("&Początek"), QStringLiteral("LUWPOCZĄTEK"));
-    addMenuItem(nowyLuwSub, tl("&3 punkty"), QStringLiteral("LUW3P"));
+    auto* nowyLuwSub = menuNarzedzia->addMenu(tl("New &UCS"));
+    addMenuItem(nowyLuwSub, tl("&World"), QStringLiteral("LUWŚWIAT"));
+    addMenuItem(nowyLuwSub, tl("&Origin"), QStringLiteral("LUWPOCZĄTEK"));
+    addMenuItem(nowyLuwSub, tl("&3 Point"), QStringLiteral("LUW3P"));
 
-    addMenuItem(menuNarzedzia, tl("N&azwane LUW..."), QStringLiteral("MENEDŻERLUW"), CadIconId::NamedUcs);
+    addMenuItem(menuNarzedzia, tl("N&amed UCS..."), QStringLiteral("MENEDŻERLUW"), CadIconId::NamedUcs);
     menuNarzedzia->addSeparator();
-    addMenuItem(menuNarzedzia, tl("Położenie &geograficzne..."), QStringLiteral("GEOPOŁOŻENIE"), CadIconId::GeoLocation);
+    addMenuItem(menuNarzedzia, tl("&Geographic Location..."), QStringLiteral("GEOPOŁOŻENIE"), CadIconId::GeoLocation);
     menuNarzedzia->addSeparator();
 
-    auto* standardySub = menuNarzedzia->addMenu(tl("Standardy &CAD"));
-    addMenuItem(standardySub, tl("&Konfiguruj..."), QStringLiteral("STANDARDY"));
+    auto* standardySub = menuNarzedzia->addMenu(tl("CAD &Standards"));
+    addMenuItem(standardySub, tl("&Configure..."), QStringLiteral("STANDARDY"));
 
-    auto* kreatorySub = menuNarzedzia->addMenu(tl("&Kreatory"));
-    addMenuItem(kreatorySub, tl("Dodaj &ploter..."), QStringLiteral("DODAJPLOTER"));
+    auto* kreatorySub = menuNarzedzia->addMenu(tl("Wi&zards"));
+    addMenuItem(kreatorySub, tl("Add &Plotter..."), QStringLiteral("DODAJPLOTER"));
 
-    addMenuItem(menuNarzedzia, tl("Ustaw&ienia rysunkowe..."), QStringLiteral("USTRYS"));
+    addMenuItem(menuNarzedzia, tl("Dra&fting Settings..."), QStringLiteral("USTRYS"));
 
-    auto* pulpitSub = menuNarzedzia->addMenu(tl("&Pulpit"));
-    addMenuItem(pulpitSub, tl("Dostosuj..."), QStringLiteral("DOSTOSUJ"));
+    auto* pulpitSub = menuNarzedzia->addMenu(tl("Ta&blet"));
+    addMenuItem(pulpitSub, tl("Customize..."), QStringLiteral("DOSTOSUJ"));
 
-    auto* dostosujSub = menuNarzedzia->addMenu(tl("&Dostosuj"));
-    addMenuItem(dostosujSub, tl("&Interfejs..."), QStringLiteral("CUI"));
-    addMenuItem(dostosujSub, tl("&Paski narzędzi..."), QStringLiteral("DOSTOSUJ"));
+    auto* dostosujSub = menuNarzedzia->addMenu(tl("&Customize"));
+    addMenuItem(dostosujSub, tl("&Interface..."), QStringLiteral("CUI"));
+    addMenuItem(dostosujSub, tl("T&oolbars..."), QStringLiteral("DOSTOSUJ"));
 
-    addMenuItem(menuNarzedzia, tl("&Opcje..."), QStringLiteral("OPCJE"), CadIconId::OptionsCheck);
+    addMenuItem(menuNarzedzia, tl("&Options..."), QStringLiteral("OPCJE"), CadIconId::OptionsCheck);
 
-    auto* licencjaSub = menuNarzedzia->addMenu(tl("Wypożyczanie &licencji"));
-    addMenuItem(licencjaSub, tl("&Wypożycz licencję..."), QStringLiteral("LICENCJA"));
+    auto* licencjaSub = menuNarzedzia->addMenu(tl("License Borrowin&g"));
+    addMenuItem(licencjaSub, tl("&Borrow License..."), QStringLiteral("LICENCJA"));
 
     // 7. Rysuj
-    auto* menuRysuj = mb->addMenu(tl("&Rysuj"));
+    auto* menuRysuj = mb->addMenu(tl("&Draw"));
 
-    auto* modelowanieSub = menuRysuj->addMenu(tl("Mo&delowanie"));
-    addMenuItem(modelowanieSub, tl("&Kostka"), QStringLiteral("KOSTKA"));
-    addMenuItem(modelowanieSub, tl("&Walec"), QStringLiteral("WALEC"));
-    addMenuItem(modelowanieSub, tl("&Kula"), QStringLiteral("KULA"));
-
-    menuRysuj->addSeparator();
-    addMenuItem(menuRysuj, tl("&Linia"), QStringLiteral("LINIA"), CadIconId::DrawLine);
-    addMenuItem(menuRysuj, tl("Półprost&a"), QStringLiteral("PÓŁPROSTA"), CadIconId::DrawRay);
-    addMenuItem(menuRysuj, tl("Linia konst&rukcyjna"), QStringLiteral("PROSTA"), CadIconId::DrawXLine);
-    addMenuItem(menuRysuj, tl("&Multilinia"), QStringLiteral("MLINIA"), CadIconId::DrawMLine);
-    menuRysuj->addSeparator();
-    addMenuItem(menuRysuj, tl("&Polilinia"), QStringLiteral("PLINIA"), CadIconId::DrawPolyline);
-    addMenuItem(menuRysuj, tl("Polilinia &3D"), QStringLiteral("PLINIA3D"), CadIconId::Draw3DPoly);
-    addMenuItem(menuRysuj, tl("&Wielobok"), QStringLiteral("WIELOBOK"), CadIconId::DrawPolygon);
-    addMenuItem(menuRysuj, tl("Prosto&kąt"), QStringLiteral("PROSTOKĄT"), CadIconId::DrawRectangle);
-    addMenuItem(menuRysuj, tl("&Spirala"), QStringLiteral("SPIRALA"), CadIconId::DrawHelix);
-    menuRysuj->addSeparator();
-
-    auto* lukSub = menuRysuj->addMenu(tl("Ł&uk"));
-    addMenuItem(lukSub, tl("&3 punkty"), QStringLiteral("ŁUK"), CadIconId::DrawArc);
-    addMenuItem(lukSub, tl("&Początek, środek, koniec"), QStringLiteral("ŁUK"));
-    addMenuItem(lukSub, tl("Początek, środek, &kąt"), QStringLiteral("ŁUK"));
-    addMenuItem(lukSub, tl("Początek, środek, &długość"), QStringLiteral("ŁUK"));
-    addMenuItem(lukSub, tl("Początek, &koniec, kąt"), QStringLiteral("ŁUK"));
-    addMenuItem(lukSub, tl("Początek, koniec, ki&erunek"), QStringLiteral("ŁUK"));
-    addMenuItem(lukSub, tl("Początek, koniec, p&romień"), QStringLiteral("ŁUK"));
-    addMenuItem(lukSub, tl("&Środek, początek, koniec"), QStringLiteral("ŁUK"));
-
-    auto* okragSub = menuRysuj->addMenu(tl("&Okrąg"));
-    addMenuItem(okragSub, tl("Środek, &promień"), QStringLiteral("OKRĄG"), CadIconId::DrawCircle);
-    addMenuItem(okragSub, tl("Środek, &średnica"), QStringLiteral("OKRĄG"));
-    addMenuItem(okragSub, tl("&2 punkty"), QStringLiteral("OKRĄG"));
-    addMenuItem(okragSub, tl("&3 punkty"), QStringLiteral("OKRĄG"));
-    addMenuItem(okragSub, tl("&Styczny, styczny, promień"), QStringLiteral("OKRĄG"));
-    addMenuItem(okragSub, tl("Styczny, styczny, s&tyczny"), QStringLiteral("OKRĄG"));
-
-    addMenuItem(menuRysuj, tl("&Pierścień"), QStringLiteral("PIERŚCIEŃ"), CadIconId::DrawDonut);
-    addMenuItem(menuRysuj, tl("Spla&jn"), QStringLiteral("SPLAJN"), CadIconId::DrawSpline);
-
-    auto* elipsaSub = menuRysuj->addMenu(tl("&Elipsa"));
-    addMenuItem(elipsaSub, tl("&Środek"), QStringLiteral("ELIPSAŚRODEK"), CadIconId::DrawEllipse);
-    addMenuItem(elipsaSub, tl("&Oś, koniec"), QStringLiteral("ELIPSA"));
-    addMenuItem(elipsaSub, tl("Ł&uk"), QStringLiteral("ŁUKELIPT"), CadIconId::DrawEllipseArc);
-
-    auto* blokSub = menuRysuj->addMenu(tl("&Blok"));
-    addMenuItem(blokSub, tl("&Utwórz..."), QStringLiteral("BLOK"), CadIconId::DrawMakeBlock);
-    addMenuItem(blokSub, tl("&Edytuj zawartość"), QStringLiteral("EDYTORBLOKU"), CadIconId::BlockEditor);
-    addMenuItem(blokSub, tl("&Zarządzaj blokami..."), QStringLiteral("BLOKI"), CadIconId::DrawInsertBlock);
-    addMenuItem(blokSub, tl("Zapisz &paczkę..."), QStringLiteral("PACZKA"), CadIconId::Library);
-    addMenuItem(blokSub, tl("&Baza"), QStringLiteral("BAZA"));
-    addMenuItem(blokSub, tl("&Definiuj atrybut"), QStringLiteral("DEFATR"));
+    auto* modelowanieSub = menuRysuj->addMenu(tl("&Modeling"));
+    addMenuItem(modelowanieSub, tl("&Box"), QStringLiteral("KOSTKA"));
+    addMenuItem(modelowanieSub, tl("&Cylinder"), QStringLiteral("WALEC"));
+    addMenuItem(modelowanieSub, tl("&Sphere"), QStringLiteral("KULA"));
 
     menuRysuj->addSeparator();
-    addMenuItem(menuRysuj, tl("&Tabela..."), QStringLiteral("TABELA"), CadIconId::DrawTable);
+    addMenuItem(menuRysuj, tl("&Line"), QStringLiteral("LINIA"), CadIconId::DrawLine);
+    addMenuItem(menuRysuj, tl("&Ray"), QStringLiteral("PÓŁPROSTA"), CadIconId::DrawRay);
+    addMenuItem(menuRysuj, tl("Cons&truction Line"), QStringLiteral("PROSTA"), CadIconId::DrawXLine);
+    addMenuItem(menuRysuj, tl("&Multiline"), QStringLiteral("MLINIA"), CadIconId::DrawMLine);
+    menuRysuj->addSeparator();
+    addMenuItem(menuRysuj, tl("&Polyline"), QStringLiteral("PLINIA"), CadIconId::DrawPolyline);
+    addMenuItem(menuRysuj, tl("&3D Polyline"), QStringLiteral("PLINIA3D"), CadIconId::Draw3DPoly);
+    addMenuItem(menuRysuj, tl("Pol&ygon"), QStringLiteral("WIELOBOK"), CadIconId::DrawPolygon);
+    addMenuItem(menuRysuj, tl("Rectan&gle"), QStringLiteral("PROSTOKĄT"), CadIconId::DrawRectangle);
+    addMenuItem(menuRysuj, tl("&Helix"), QStringLiteral("SPIRALA"), CadIconId::DrawHelix);
+    menuRysuj->addSeparator();
 
-    auto* punktSub = menuRysuj->addMenu(tl("Pu&nkt"));
-    addMenuItem(punktSub, tl("&Pojedynczy punkt"), QStringLiteral("PUNKT"), CadIconId::DrawPoint);
-    addMenuItem(punktSub, tl("&Wiele punktów"), QStringLiteral("PUNKTYWIELE"), CadIconId::DrawPoint);
-    addMenuItem(punktSub, tl("Po&dziel"), QStringLiteral("PODZIEL"), CadIconId::DrawPoint);
-    addMenuItem(punktSub, tl("&Zmierz"), QStringLiteral("ZMIERZ"), CadIconId::DrawPoint);
+    auto* lukSub = menuRysuj->addMenu(tl("&Arc"));
+    addMenuItem(lukSub, tl("&3 Point"), QStringLiteral("ŁUK"), CadIconId::DrawArc);
+    addMenuItem(lukSub, tl("&Start, Center, End"), QStringLiteral("ŁUK"));
+    addMenuItem(lukSub, tl("Start, Center, &Angle"), QStringLiteral("ŁUK"));
+    addMenuItem(lukSub, tl("Start, Center, &Length"), QStringLiteral("ŁUK"));
+    addMenuItem(lukSub, tl("Start, &End, Angle"), QStringLiteral("ŁUK"));
+    addMenuItem(lukSub, tl("Start, End, &Direction"), QStringLiteral("ŁUK"));
+    addMenuItem(lukSub, tl("Start, End, &Radius"), QStringLiteral("ŁUK"));
+    addMenuItem(lukSub, tl("&Center, Start, End"), QStringLiteral("ŁUK"));
 
-    addMenuItem(menuRysuj, tl("&Kreskuj..."), QStringLiteral("KRESKUJ"), CadIconId::DrawHatch);
+    auto* okragSub = menuRysuj->addMenu(tl("&Circle"));
+    addMenuItem(okragSub, tl("Center, &Radius"), QStringLiteral("OKRĄG"), CadIconId::DrawCircle);
+    addMenuItem(okragSub, tl("Center, &Diameter"), QStringLiteral("OKRĄG"));
+    addMenuItem(okragSub, tl("&2 Points"), QStringLiteral("OKRĄG"));
+    addMenuItem(okragSub, tl("&3 Point"), QStringLiteral("OKRĄG"));
+    addMenuItem(okragSub, tl("&Tan, Tan, Radius"), QStringLiteral("OKRĄG"));
+    addMenuItem(okragSub, tl("T&an, Tan, Tan"), QStringLiteral("OKRĄG"));
+
+    addMenuItem(menuRysuj, tl("&Donut"), QStringLiteral("PIERŚCIEŃ"), CadIconId::DrawDonut);
+    addMenuItem(menuRysuj, tl("Spl&ine"), QStringLiteral("SPLAJN"), CadIconId::DrawSpline);
+
+    auto* elipsaSub = menuRysuj->addMenu(tl("&Ellipse"));
+    addMenuItem(elipsaSub, tl("&Center"), QStringLiteral("ELIPSAŚRODEK"), CadIconId::DrawEllipse);
+    addMenuItem(elipsaSub, tl("&Axis, End"), QStringLiteral("ELIPSA"));
+    addMenuItem(elipsaSub, tl("&Arc"), QStringLiteral("ŁUKELIPT"), CadIconId::DrawEllipseArc);
+
+    auto* blokSub = menuRysuj->addMenu(tl("Bloc&k"));
+    addMenuItem(blokSub, tl("&Make..."), QStringLiteral("BLOK"), CadIconId::DrawMakeBlock);
+    addMenuItem(blokSub, tl("&Edit Content"), QStringLiteral("EDYTORBLOKU"), CadIconId::BlockEditor);
+    addMenuItem(blokSub, tl("Manage &Blocks..."), QStringLiteral("BLOKI"), CadIconId::DrawInsertBlock);
+    addMenuItem(blokSub, tl("Save &Package..."), QStringLiteral("PACZKA"), CadIconId::Library);
+    addMenuItem(blokSub, tl("&Base"), QStringLiteral("BAZA"));
+    addMenuItem(blokSub, tl("&Define Attribute"), QStringLiteral("DEFATR"));
+
+    menuRysuj->addSeparator();
+    addMenuItem(menuRysuj, tl("Ta&ble..."), QStringLiteral("TABELA"), CadIconId::DrawTable);
+
+    auto* punktSub = menuRysuj->addMenu(tl("Poin&t"));
+    addMenuItem(punktSub, tl("&Single Point"), QStringLiteral("PUNKT"), CadIconId::DrawPoint);
+    addMenuItem(punktSub, tl("&Multiple Points"), QStringLiteral("PUNKTYWIELE"), CadIconId::DrawPoint);
+    addMenuItem(punktSub, tl("&Divide"), QStringLiteral("PODZIEL"), CadIconId::DrawPoint);
+    addMenuItem(punktSub, tl("M&easure"), QStringLiteral("ZMIERZ"), CadIconId::DrawPoint);
+
+    addMenuItem(menuRysuj, tl("&Hatch..."), QStringLiteral("KRESKUJ"), CadIconId::DrawHatch);
     menuRysuj->addSeparator();
     addMenuItem(menuRysuj, tl("Gradie&nt..."), QStringLiteral("GRADIENT"), CadIconId::DrawGradient);
-    addMenuItem(menuRysuj, tl("O&bwiednia"), QStringLiteral("OBWIEDNIA"), CadIconId::DrawBoundary);
-    addMenuItem(menuRysuj, tl("&Skarpa"), QStringLiteral("SKARPA"), CadIconId::DrawSlope);
-    addMenuItem(menuRysuj, tl("&Region"), QStringLiteral("REGION"), CadIconId::DrawRegion);
-    addMenuItem(menuRysuj, tl("Pr&zykryj"), QStringLiteral("PRZYKRYJ"), CadIconId::DrawWipeout);
-    addMenuItem(menuRysuj, tl("&Chmurka wersji"), QStringLiteral("CHMURKA"), CadIconId::DrawRevCloud);
+    addMenuItem(menuRysuj, tl("&Boundary"), QStringLiteral("OBWIEDNIA"), CadIconId::DrawBoundary);
+    addMenuItem(menuRysuj, tl("Slo&pe"), QStringLiteral("SKARPA"), CadIconId::DrawSlope);
+    addMenuItem(menuRysuj, tl("Regio&n"), QStringLiteral("REGION"), CadIconId::DrawRegion);
+    addMenuItem(menuRysuj, tl("&Wipeout"), QStringLiteral("PRZYKRYJ"), CadIconId::DrawWipeout);
+    addMenuItem(menuRysuj, tl("Re&vision Cloud"), QStringLiteral("CHMURKA"), CadIconId::DrawRevCloud);
     menuRysuj->addSeparator();
 
-    auto* tekstSub = menuRysuj->addMenu(tl("&Tekst"));
-    addMenuItem(tekstSub, tl("Tekst &wielowierszowy..."), QStringLiteral("WTEKST"), CadIconId::DrawMText);
-    addMenuItem(tekstSub, tl("Tekst &jednowierszowy"), QStringLiteral("TEKST"));
+    auto* tekstSub = menuRysuj->addMenu(tl("Te&xt"));
+    addMenuItem(tekstSub, tl("&Multiline Text..."), QStringLiteral("WTEKST"), CadIconId::DrawMText);
+    addMenuItem(tekstSub, tl("&Single Line Text"), QStringLiteral("TEKST"));
 
     // 8. Wymiar
-    auto* menuWymiar = mb->addMenu(tl("W&ymiar"));
-    addMenuItem(menuWymiar, tl("&Szybki wymiar"), QStringLiteral("SWYMIAR"), CadIconId::DimQuick);
+    auto* menuWymiar = mb->addMenu(tl("Dime&nsion"));
+    addMenuItem(menuWymiar, tl("&Quick Dimension"), QStringLiteral("SWYMIAR"), CadIconId::DimQuick);
     menuWymiar->addSeparator();
-    addMenuItem(menuWymiar, tl("Wskazany obi&ekt"), QStringLiteral("WYMIAR"), CadIconId::DimLinear);
-    addMenuItem(menuWymiar, tl("&Liniowy"), QStringLiteral("WYMLINIOWY"), CadIconId::DimLinear);
-    addMenuItem(menuWymiar, tl("&Normalny"), QStringLiteral("WYMNORMALNY"), CadIconId::DimAligned);
-    addMenuItem(menuWymiar, tl("&Długość łuku"), QStringLiteral("WYMŁUK"), CadIconId::DimArcLength);
-    addMenuItem(menuWymiar, tl("&Współrzędne"), QStringLiteral("WYMWSP"), CadIconId::DimOrdinate);
+    addMenuItem(menuWymiar, tl("Pic&ked Object"), QStringLiteral("WYMIAR"), CadIconId::DimLinear);
+    addMenuItem(menuWymiar, tl("&Linear"), QStringLiteral("WYMLINIOWY"), CadIconId::DimLinear);
+    addMenuItem(menuWymiar, tl("Ali&gned"), QStringLiteral("WYMNORMALNY"), CadIconId::DimAligned);
+    addMenuItem(menuWymiar, tl("Arc Lengt&h"), QStringLiteral("WYMŁUK"), CadIconId::DimArcLength);
+    addMenuItem(menuWymiar, tl("&Ordinate"), QStringLiteral("WYMWSP"), CadIconId::DimOrdinate);
     menuWymiar->addSeparator();
-    addMenuItem(menuWymiar, tl("P&romień"), QStringLiteral("WYMPROMIEŃ"), CadIconId::DimRadius);
-    addMenuItem(menuWymiar, tl("&Ucięty"), QStringLiteral("WYMZŁAM"), CadIconId::DimJogged);
-    addMenuItem(menuWymiar, tl("Średni&ca"), QStringLiteral("WYMŚREDNICA"), CadIconId::DimDiameter);
-    addMenuItem(menuWymiar, tl("&Kątowy"), QStringLiteral("WYMKĄT"), CadIconId::DimAngular);
+    addMenuItem(menuWymiar, tl("&Radius"), QStringLiteral("WYMPROMIEŃ"), CadIconId::DimRadius);
+    addMenuItem(menuWymiar, tl("&Jogged"), QStringLiteral("WYMZŁAM"), CadIconId::DimJogged);
+    addMenuItem(menuWymiar, tl("&Diameter"), QStringLiteral("WYMŚREDNICA"), CadIconId::DimDiameter);
+    addMenuItem(menuWymiar, tl("&Angular"), QStringLiteral("WYMKĄT"), CadIconId::DimAngular);
     menuWymiar->addSeparator();
-    addMenuItem(menuWymiar, tl("&Baza"), QStringLiteral("WYMBAZA"), CadIconId::DimBaseline);
-    addMenuItem(menuWymiar, tl("K&ontynuuj"), QStringLiteral("WYMSZEREG"), CadIconId::DimContinue);
+    addMenuItem(menuWymiar, tl("&Base"), QStringLiteral("WYMBAZA"), CadIconId::DimBaseline);
+    addMenuItem(menuWymiar, tl("&Continue"), QStringLiteral("WYMSZEREG"), CadIconId::DimContinue);
     menuWymiar->addSeparator();
-    addMenuItem(menuWymiar, tl("&Obszar wymiaru"), QStringLiteral("WYMOBSZAR"), CadIconId::DimSpace);
-    addMenuItem(menuWymiar, tl("&Przerwanie wymiaru"), QStringLiteral("WYMPRZERWIJ"), CadIconId::DimBreak);
+    addMenuItem(menuWymiar, tl("Dimension &Space"), QStringLiteral("WYMOBSZAR"), CadIconId::DimSpace);
+    addMenuItem(menuWymiar, tl("Dimension Brea&k"), QStringLiteral("WYMPRZERWIJ"), CadIconId::DimBreak);
     menuWymiar->addSeparator();
-    addMenuItem(menuWymiar, tl("&Wielolinia odniesienia"), QStringLiteral("WLODN"), CadIconId::MLeaderStyle);
-    addMenuItem(menuWymiar, tl("&Tolerancja..."), QStringLiteral("TOLERANCJA"), CadIconId::DimTolerance);
-    addMenuItem(menuWymiar, tl("Znacznik śro&dka"), QStringLiteral("WYMŚRODEK"), CadIconId::DimCenterMark);
-    addMenuItem(menuWymiar, tl("&Kontrola"), QStringLiteral("WYMKONTROLA"), CadIconId::DimInspection);
-    addMenuItem(menuWymiar, tl("U&cięty liniowy"), QStringLiteral("WYMLINZŁAM"), CadIconId::DimJoggedLinear);
+    addMenuItem(menuWymiar, tl("Multilead&er"), QStringLiteral("WLODN"), CadIconId::MLeaderStyle);
+    addMenuItem(menuWymiar, tl("&Tolerance..."), QStringLiteral("TOLERANCJA"), CadIconId::DimTolerance);
+    addMenuItem(menuWymiar, tl("Center &Mark"), QStringLiteral("WYMŚRODEK"), CadIconId::DimCenterMark);
+    addMenuItem(menuWymiar, tl("&Inspection"), QStringLiteral("WYMKONTROLA"), CadIconId::DimInspection);
+    addMenuItem(menuWymiar, tl("Jogged Linear"), QStringLiteral("WYMLINZŁAM"), CadIconId::DimJoggedLinear);
     menuWymiar->addSeparator();
-    addMenuItem(menuWymiar, tl("Poc&hyl"), QStringLiteral("WYMPOCHYL"), CadIconId::DimOblique);
+    addMenuItem(menuWymiar, tl("Obli&que"), QStringLiteral("WYMPOCHYL"), CadIconId::DimOblique);
 
-    auto* polTekstuSub = menuWymiar->addMenu(tl("Położenie &tekstu"));
-    addMenuItem(polTekstuSub, tl("&Start"), QStringLiteral("WYMTEKSTSTART"), CadIconId::DimTextHome);
-    addMenuItem(polTekstuSub, tl("&Kąt"), QStringLiteral("WYMTEKSTKĄT"), CadIconId::DimTextAngle);
+    auto* polTekstuSub = menuWymiar->addMenu(tl("Te&xt Position"));
+    addMenuItem(polTekstuSub, tl("&Home"), QStringLiteral("WYMTEKSTSTART"), CadIconId::DimTextHome);
+    addMenuItem(polTekstuSub, tl("&Angle"), QStringLiteral("WYMTEKSTKĄT"), CadIconId::DimTextAngle);
     polTekstuSub->addSeparator();
-    addMenuItem(polTekstuSub, tl("&Lewa"), QStringLiteral("WYMTEKSTLEWA"), CadIconId::DimTextLeft);
-    addMenuItem(polTekstuSub, tl("&Centrum"), QStringLiteral("WYMTEKSTCENTRUM"), CadIconId::DimTextCenter);
-    addMenuItem(polTekstuSub, tl("&Prawa"), QStringLiteral("WYMTEKSTPRAWA"), CadIconId::DimTextRight);
+    addMenuItem(polTekstuSub, tl("L&eft"), QStringLiteral("WYMTEKSTLEWA"), CadIconId::DimTextLeft);
+    addMenuItem(polTekstuSub, tl("Ce&nter"), QStringLiteral("WYMTEKSTCENTRUM"), CadIconId::DimTextCenter);
+    addMenuItem(polTekstuSub, tl("R&ight"), QStringLiteral("WYMTEKSTPRAWA"), CadIconId::DimTextRight);
 
     menuWymiar->addSeparator();
-    addMenuItem(menuWymiar, tl("Styl wy&miarowania..."), QStringLiteral("STYLWYM"), CadIconId::DimStyle);
-    addMenuItem(menuWymiar, tl("&Zamień"), QStringLiteral("WYMZAMIEŃ"), CadIconId::DimOverride);
-    addMenuItem(menuWymiar, tl("&Aktualizuj"), QStringLiteral("WYMAKTUALIZUJ"), CadIconId::DimUpdate);
-    addMenuItem(menuWymiar, tl("Ponowne skojarzenie wymi&arów"), QStringLiteral("WYMSKOJARZ"), CadIconId::DimReassociate);
+    addMenuItem(menuWymiar, tl("Dimension &Style..."), QStringLiteral("STYLWYM"), CadIconId::DimStyle);
+    addMenuItem(menuWymiar, tl("&Override"), QStringLiteral("WYMZAMIEŃ"), CadIconId::DimOverride);
+    addMenuItem(menuWymiar, tl("&Update"), QStringLiteral("WYMAKTUALIZUJ"), CadIconId::DimUpdate);
+    addMenuItem(menuWymiar, tl("Reassociate Dime&nsions"), QStringLiteral("WYMSKOJARZ"), CadIconId::DimReassociate);
 
     // 9. Zmiana
-    auto* menuZmiana = mb->addMenu(tl("&Zmiana"));
-    addMenuItem(menuZmiana, tl("&Właściwości"), QStringLiteral("WŁAŚCIWOŚCI"), CadIconId::PropertiesPalette);
-    addMenuItem(menuZmiana, tl("Uz&godnij właściwości"), QStringLiteral("UZGODNIJ"), CadIconId::MatchProperties);
-    addMenuItem(menuZmiana, tl("Zmień na &JakWarstwa"), QStringLiteral("USTJAKWARSTWA"), CadIconId::SetByLayer);
+    auto* menuZmiana = mb->addMenu(tl("&Modify"));
+    addMenuItem(menuZmiana, tl("&Properties"), QStringLiteral("WŁAŚCIWOŚCI"), CadIconId::PropertiesPalette);
+    addMenuItem(menuZmiana, tl("&Match Properties"), QStringLiteral("UZGODNIJ"), CadIconId::MatchProperties);
+    addMenuItem(menuZmiana, tl("Change to B&yLayer"), QStringLiteral("USTJAKWARSTWA"), CadIconId::SetByLayer);
 
-    auto* obiektSub = menuZmiana->addMenu(tl("O&biekt"));
-    addMenuItem(obiektSub, tl("&Polilinia"), QStringLiteral("EDPLIN"));
-    addMenuItem(obiektSub, tl("&Splajn"), QStringLiteral("EDSPLAJN"));
-    addMenuItem(obiektSub, tl("&Kreskowanie..."), QStringLiteral("EDKRESK"));
+    auto* obiektSub = menuZmiana->addMenu(tl("&Object"));
+    addMenuItem(obiektSub, tl("&Polyline"), QStringLiteral("EDPLIN"));
+    addMenuItem(obiektSub, tl("&Spline"), QStringLiteral("EDSPLAJN"));
+    addMenuItem(obiektSub, tl("Hatc&h..."), QStringLiteral("EDKRESK"));
 
-    auto* przytnijSub = menuZmiana->addMenu(tl("&Przytnij"));
-    addMenuItem(przytnijSub, tl("&Obraz"), QStringLiteral("PRZYTNIJOBRAZ"));
-    addMenuItem(przytnijSub, tl("O&dnośnik"), QStringLiteral("PRZYTNIJODN"));
-
-    menuZmiana->addSeparator();
-    auto* skalaOpisSub = menuZmiana->addMenu(tl("Skala ob&iektu opisowego"));
-    addMenuItem(skalaOpisSub, tl("&Dodaj/usuń skale..."), QStringLiteral("SKALAOBIEKTU"));
+    auto* przytnijSub = menuZmiana->addMenu(tl("&Clip"));
+    addMenuItem(przytnijSub, tl("&Image"), QStringLiteral("PRZYTNIJOBRAZ"));
+    addMenuItem(przytnijSub, tl("&Reference"), QStringLiteral("PRZYTNIJODN"));
 
     menuZmiana->addSeparator();
-    addMenuItem(menuZmiana, tl("Wy&maż"), QStringLiteral("WYMAŻ"), CadIconId::ModErase);
-    addMenuItem(menuZmiana, tl("&Kopiuj"), QStringLiteral("KOPIUJ"), CadIconId::ModCopy);
-    addMenuItem(menuZmiana, tl("&Lustro"), QStringLiteral("LUSTRO"), CadIconId::ModMirror);
-    addMenuItem(menuZmiana, tl("&Odsuń"), QStringLiteral("ODSUŃ"), CadIconId::ModOffset);
-    addMenuItem(menuZmiana, tl("&Szyk..."), QStringLiteral("SZYK"), CadIconId::ModArray);
-    menuZmiana->addSeparator();
-    addMenuItem(menuZmiana, tl("&Przesuń"), QStringLiteral("PRZESUŃ"), CadIconId::ModMove);
-    addMenuItem(menuZmiana, tl("O&brót"), QStringLiteral("OBRÓĆ"), CadIconId::ModRotate);
-    addMenuItem(menuZmiana, tl("Sk&ala"), QStringLiteral("SKALA"), CadIconId::ModScale);
-    addMenuItem(menuZmiana, tl("&Rozciągnij"), QStringLiteral("ROZCIĄGNIJ"), CadIconId::ModStretch);
-    addMenuItem(menuZmiana, tl("Prze&dłuż"), QStringLiteral("PRZEDŁUŻ"), CadIconId::ModLengthen);
-    menuZmiana->addSeparator();
-    addMenuItem(menuZmiana, tl("&Utnij"), QStringLiteral("UTNIJ"), CadIconId::ModTrim);
-    addMenuItem(menuZmiana, tl("&Wydłuż"), QStringLiteral("WYDŁUŻ"), CadIconId::ModExtend);
-    addMenuItem(menuZmiana, tl("&Przerwij"), QStringLiteral("PRZERWIJ"), CadIconId::ModBreak);
-    addMenuItem(menuZmiana, tl("Dołą&cz"), QStringLiteral("POŁĄCZ"), CadIconId::ModJoin);
-    addMenuItem(menuZmiana, tl("&Fazuj"), QStringLiteral("FAZUJ"), CadIconId::ModChamfer);
-    addMenuItem(menuZmiana, tl("&Zaokrąglaj"), QStringLiteral("ZAOKRĄGLIJ"), CadIconId::ModFillet);
-    menuZmiana->addSeparator();
-
-    auto* operacje3dSub = menuZmiana->addMenu(tl("Operacje &3D"));
-    addMenuItem(operacje3dSub, tl("&Obrót 3D"), QStringLiteral("OBRÓT3D"));
-    addMenuItem(operacje3dSub, tl("&Lustro 3D"), QStringLiteral("LUSTRO3D"));
-
-    auto* edycjaRegionowSub = menuZmiana->addMenu(tl("Edycja re&gionów"));
-    addMenuItem(edycjaRegionowSub, tl("&Suma"), QStringLiteral("SUMA"));
-    addMenuItem(edycjaRegionowSub, tl("&Różnica"), QStringLiteral("RÓŻNICA"));
-    addMenuItem(edycjaRegionowSub, tl("&Iloczyn"), QStringLiteral("ILOCZYN"));
+    auto* skalaOpisSub = menuZmiana->addMenu(tl("Annotative &Object Scale"));
+    addMenuItem(skalaOpisSub, tl("&Add/Delete Scales..."), QStringLiteral("SKALAOBIEKTU"));
 
     menuZmiana->addSeparator();
-    addMenuItem(menuZmiana, tl("&Zmień obszar"), QStringLiteral("ZMIEŃOBSZAR"), CadIconId::ChangeSpace);
-    addMenuItem(menuZmiana, tl("&Rozbij"), QStringLiteral("ROZBIJ"), CadIconId::ModExplode);
+    addMenuItem(menuZmiana, tl("&Erase"), QStringLiteral("WYMAŻ"), CadIconId::ModErase);
+    addMenuItem(menuZmiana, tl("&Copy"), QStringLiteral("KOPIUJ"), CadIconId::ModCopy);
+    addMenuItem(menuZmiana, tl("M&irror"), QStringLiteral("LUSTRO"), CadIconId::ModMirror);
+    addMenuItem(menuZmiana, tl("Off&set"), QStringLiteral("ODSUŃ"), CadIconId::ModOffset);
+    addMenuItem(menuZmiana, tl("&Array..."), QStringLiteral("SZYK"), CadIconId::ModArray);
+    menuZmiana->addSeparator();
+    addMenuItem(menuZmiana, tl("Mo&ve"), QStringLiteral("PRZESUŃ"), CadIconId::ModMove);
+    addMenuItem(menuZmiana, tl("&Rotate"), QStringLiteral("OBRÓĆ"), CadIconId::ModRotate);
+    addMenuItem(menuZmiana, tl("Sca&le"), QStringLiteral("SKALA"), CadIconId::ModScale);
+    addMenuItem(menuZmiana, tl("Stretc&h"), QStringLiteral("ROZCIĄGNIJ"), CadIconId::ModStretch);
+    addMenuItem(menuZmiana, tl("Len&gthen"), QStringLiteral("PRZEDŁUŻ"), CadIconId::ModLengthen);
+    menuZmiana->addSeparator();
+    addMenuItem(menuZmiana, tl("&Trim"), QStringLiteral("UTNIJ"), CadIconId::ModTrim);
+    addMenuItem(menuZmiana, tl("Exten&d"), QStringLiteral("WYDŁUŻ"), CadIconId::ModExtend);
+    addMenuItem(menuZmiana, tl("Brea&k"), QStringLiteral("PRZERWIJ"), CadIconId::ModBreak);
+    addMenuItem(menuZmiana, tl("&Join"), QStringLiteral("POŁĄCZ"), CadIconId::ModJoin);
+    addMenuItem(menuZmiana, tl("&Chamfer"), QStringLiteral("FAZUJ"), CadIconId::ModChamfer);
+    addMenuItem(menuZmiana, tl("&Fillet"), QStringLiteral("ZAOKRĄGLIJ"), CadIconId::ModFillet);
+    menuZmiana->addSeparator();
+
+    auto* operacje3dSub = menuZmiana->addMenu(tl("&3D Operations"));
+    addMenuItem(operacje3dSub, tl("&3D Rotate"), QStringLiteral("OBRÓT3D"));
+    addMenuItem(operacje3dSub, tl("3D &Mirror"), QStringLiteral("LUSTRO3D"));
+
+    auto* edycjaRegionowSub = menuZmiana->addMenu(tl("Regio&n Editing"));
+    addMenuItem(edycjaRegionowSub, tl("&Union"), QStringLiteral("SUMA"));
+    addMenuItem(edycjaRegionowSub, tl("&Subtract"), QStringLiteral("RÓŻNICA"));
+    addMenuItem(edycjaRegionowSub, tl("&Intersect"), QStringLiteral("ILOCZYN"));
+
+    menuZmiana->addSeparator();
+    addMenuItem(menuZmiana, tl("Cha&nge Space"), QStringLiteral("ZMIEŃOBSZAR"), CadIconId::ChangeSpace);
+    addMenuItem(menuZmiana, tl("E&xplode"), QStringLiteral("ROZBIJ"), CadIconId::ModExplode);
 
     // 10. Okno
-    auto* menuOkno = mb->addMenu(tl("&Okno"));
-    addMenuItem(menuOkno, tl("Za&mknij"), QStringLiteral("ZAMKNIJ"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+F4")});
-    addMenuItem(menuOkno, tl("Zamk&nij wszystko"), QStringLiteral("ZAMKNIJWSZYSTKO"));
+    auto* menuOkno = mb->addMenu(tl("&Window"));
+    addMenuItem(menuOkno, tl("&Close"), QStringLiteral("ZAMKNIJ"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+F4")});
+    addMenuItem(menuOkno, tl("C&lose All"), QStringLiteral("ZAMKNIJWSZYSTKO"));
     menuOkno->addSeparator();
 
-    auto* zablokujPolSub = menuOkno->addMenu(tl("&Zablokuj położenie"));
+    auto* zablokujPolSub = menuOkno->addMenu(tl("Loc&k Location"));
     populateLockPositionSubmenu(zablokujPolSub, false);
 
     menuOkno->addSeparator();
-    addMenuItem(menuOkno, tl("&Kaskadowo"), QStringLiteral("OKNAKASKADOWO"));
-    addMenuItem(menuOkno, tl("Sąsiadujące p&oziomo"), QStringLiteral("OKNAPOZIOMO"));
-    addMenuItem(menuOkno, tl("Sąsiadujące p&ionowo"), QStringLiteral("OKNAPIONOWO"));
-    addMenuItem(menuOkno, tl("&Uporządkuj ikony"), QStringLiteral("UPORZĄDKUJIKONY"));
+    addMenuItem(menuOkno, tl("&Cascade"), QStringLiteral("OKNAKASKADOWO"));
+    addMenuItem(menuOkno, tl("Tile &Horizontally"), QStringLiteral("OKNAPOZIOMO"));
+    addMenuItem(menuOkno, tl("Tile &Vertically"), QStringLiteral("OKNAPIONOWO"));
+    addMenuItem(menuOkno, tl("&Arrange Icons"), QStringLiteral("UPORZĄDKUJIKONY"));
     menuOkno->addSeparator();
 
     connect(menuOkno, &QMenu::aboutToShow, this, [this, menuOkno] {
@@ -1274,7 +1277,7 @@ void MainWindow::setupMenuBar() {
         windowListActions_ = menuOkno->actions().mid(before.size());
     });
     // 11. Pomoc
-    auto* menuPomoc = mb->addMenu(tl("Pomo&c"));
+    auto* menuPomoc = mb->addMenu(tl("Hel&p"));
 
     drawingOnlyMenuActions_ = {
         menuEdycja->menuAction(),
@@ -1286,26 +1289,26 @@ void MainWindow::setupMenuBar() {
         menuWymiar->menuAction(),
         menuZmiana->menuAction()
     };
-    addMenuItem(menuPomoc, tl("&Pomoc"), QStringLiteral("HELP"), CadIconId::HelpQuestion, QKeySequence{QStringLiteral("F1")});
-    addMenuItem(menuPomoc, tl("W&arsztat nowych możliwości"), QStringLiteral("WARSZTAT"));
+    addMenuItem(menuPomoc, tl("&Help"), QStringLiteral("HELP"), CadIconId::HelpQuestion, QKeySequence{QStringLiteral("F1")});
+    addMenuItem(menuPomoc, tl("&New Features Workshop"), QStringLiteral("WARSZTAT"));
     menuPomoc->addSeparator();
 
-    auto* zasobySub = menuPomoc->addMenu(tl("Dodatkowe &zasoby"));
-    addMenuItem(zasobySub, tl("&Baza wiedzy pomocy technicznej"), QStringLiteral("BAZAWIEDZY"));
-    addMenuItem(zasobySub, tl("B&ezpośrednie zasoby szkoleniowe"), QStringLiteral("SZKOLENIA"));
-    addMenuItem(zasobySub, tl("Be&zpośrednie centrum programisty"), QStringLiteral("CENTRUMDEV"));
-    addMenuItem(zasobySub, tl("&Pomoc programisty"), QStringLiteral("POMOCDEV"));
-    addMenuItem(zasobySub, tl("&Międzynarodowe grupy użytkowników"), QStringLiteral("GRUPYUŻYTKOWNIKÓW"));
+    auto* zasobySub = menuPomoc->addMenu(tl("Additional &Resources"));
+    addMenuItem(zasobySub, tl("&Support Knowledge Base"), QStringLiteral("BAZAWIEDZY"));
+    addMenuItem(zasobySub, tl("&Online Training Resources"), QStringLiteral("SZKOLENIA"));
+    addMenuItem(zasobySub, tl("Online &Developer Center"), QStringLiteral("CENTRUMDEV"));
+    addMenuItem(zasobySub, tl("Developer &Help"), QStringLiteral("POMOCDEV"));
+    addMenuItem(zasobySub, tl("&International User Groups"), QStringLiteral("GRUPYUŻYTKOWNIKÓW"));
 
     menuPomoc->addSeparator();
-    addMenuItem(menuPomoc, tl("&Wyślij opinię"), QStringLiteral("OPINIA"));
+    addMenuItem(menuPomoc, tl("Send &Feedback"), QStringLiteral("OPINIA"));
     menuPomoc->addSeparator();
-    addMenuItem(menuPomoc, tl("&Program na rzecz zaangażowania Klientów..."), QStringLiteral("ZAANGAŻOWANIEKLIENTÓW"));
+    addMenuItem(menuPomoc, tl("&Customer Involvement Program..."), QStringLiteral("ZAANGAŻOWANIEKLIENTÓW"));
     menuPomoc->addSeparator();
-    addMenuItem(menuPomoc, tl("&Informacje"), QStringLiteral("O_PROGRAMIE"));
+    addMenuItem(menuPomoc, tl("&About"), QStringLiteral("O_PROGRAMIE"));
 
     // =========================================================================
-    // Right corner: Collapsible Search Box (▸ [Wpisz słowo kluczowe lub frazę] 🔍) + '? ▾' Help Dropdown
+    // Right corner: Collapsible Search Box (▸ [Type a keyword or phrase] 🔍) + '? ▾' Help Dropdown
     // (1:1 as in Screenshots 3 & 4!)
     // =========================================================================
     auto* rightCorner = new QWidget{mb};
@@ -1316,7 +1319,7 @@ void MainWindow::setupMenuBar() {
     searchCollapseBtn_ = new QToolButton{rightCorner};
     searchCollapseBtn_->setText(QStringLiteral("▸"));
     searchCollapseBtn_->setFixedSize(16, 20);
-    searchCollapseBtn_->setToolTip(tl("Zwiń / rozwiń pole wyszukiwania"));
+    searchCollapseBtn_->setToolTip(tl("Collapse / expand the search box"));
     searchCollapseBtn_->setStyleSheet(QStringLiteral(
         "QToolButton { color: #ced0d6; border: none; font-size: 11px; }"
         "QToolButton:hover { color: #ffffff; }"
@@ -1324,7 +1327,7 @@ void MainWindow::setupMenuBar() {
     rightLayout->addWidget(searchCollapseBtn_);
 
     searchEdit_ = new QLineEdit{rightCorner};
-    searchEdit_->setPlaceholderText(tl("Wpisz słowo kluczowe lub frazę"));
+    searchEdit_->setPlaceholderText(tl("Type a keyword or phrase"));
     searchEdit_->setFixedWidth(185);
     searchEdit_->setFixedHeight(20);
     searchEdit_->setStyleSheet(QStringLiteral(
@@ -1339,7 +1342,7 @@ void MainWindow::setupMenuBar() {
     ));
     // No help system yet.
     searchEdit_->setEnabled(false);
-    searchEdit_->setToolTip(comingSoonToolTip(tl("Szukaj w pomocy")));
+    searchEdit_->setToolTip(comingSoonToolTip(tl("Search Help")));
     rightLayout->addWidget(searchEdit_);
 
     connect(searchCollapseBtn_, &QToolButton::clicked, this, [this]() {
@@ -1354,7 +1357,7 @@ void MainWindow::setupMenuBar() {
     auto* searchMagBtn = new QToolButton{rightCorner};
     searchMagBtn->setIcon(CadIcons::icon(CadIconId::SearchMagnifier, 16));
     searchMagBtn->setIconSize(QSize{16, 16});
-    searchMagBtn->setToolTip(tl("Szukaj w pomocy"));
+    searchMagBtn->setToolTip(tl("Search Help"));
     bindCommand(searchMagBtn, QStringLiteral("HELP"));
     rightLayout->addWidget(searchMagBtn);
 
@@ -1370,9 +1373,9 @@ void MainWindow::setupMenuBar() {
     helpDropdownButton_->setText(QStringLiteral("▾"));
     helpDropdownButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     helpDropdownButton_->setToolTip(formatRichToolTip(
-        tl("Pomoc"),
-        tl("Menu pomocy MicroCAD"),
-        tl("Kliknij, aby otworzyć podręcznik, pobrać pomoc offline, pakiety językowe lub analizator wydajności."),
+        tl("Help"),
+        tl("MicroCAD help menu"),
+        tl("Click to open the manual, download offline help, language packs or the performance analyzer."),
         QStringLiteral("HELP")
     ));
     connect(helpDropdownButton_, &QToolButton::clicked, this, &MainWindow::showHelpDropdownMenu);

@@ -54,13 +54,13 @@ struct AciColor {
 
 // AutoCAD Color Index (ACI) 1..9 — standard palette shown in the colour popup
 constexpr std::array<AciColor, 9> kAciPalette{{
-    {"czerwony", 255, 0, 0},
-    {"żółty", 255, 255, 0},
-    {"zielony", 0, 255, 0},
-    {"cyjan", 0, 255, 255},
-    {"niebieski", 0, 0, 255},
+    {"red", 255, 0, 0},
+    {"yellow", 255, 255, 0},
+    {"green", 0, 255, 0},
+    {"cyan", 0, 255, 255},
+    {"blue", 0, 0, 255},
     {"magenta", 255, 0, 255},
-    {"biały", 255, 255, 255},
+    {"white", 255, 255, 255},
     {"8", 128, 128, 128},
     {"9", 192, 192, 192},
 }};
@@ -181,7 +181,7 @@ LayerManagerDialog::LayerManagerDialog(
     , layers_{document.layers()}
     , activeLayer_{document.activeLayerId()} {
     nextLayerId_ = core::commands::freeLayerId(document).value;
-    setWindowTitle(tl("Menedżer właściwości warstw"));
+    setWindowTitle(tl("Layer Properties Manager"));
     setStyleSheet(dialogStyleSheet());
     resize(1080, 480);
     buildUi();
@@ -201,7 +201,7 @@ void LayerManagerDialog::buildUi() {
     topRow->addStretch();
 
     filterEdit_ = new QLineEdit{this};
-    filterEdit_->setPlaceholderText(tl("Szukaj warstwy"));
+    filterEdit_->setPlaceholderText(tl("Search layers"));
     filterEdit_->setFixedWidth(220);
     filterEdit_->setClearButtonEnabled(true);
     connect(filterEdit_, &QLineEdit::textChanged, this, [this]() { applyFilter(); });
@@ -224,24 +224,24 @@ void LayerManagerDialog::buildUi() {
 
     auto* newBtn = makeToolBtn(
         CadIconId::LayerProps,
-        tl("Nowa warstwa"),
-        tl("Tworzy nową warstwę (Alt+N)")
+        tl("New Layer"),
+        tl("Creates a new layer (Alt+N)")
     );
     newBtn->setShortcut(QKeySequence{QStringLiteral("Alt+N")});
     connect(newBtn, &QPushButton::clicked, this, &LayerManagerDialog::onNewLayer);
 
     auto* delBtn = makeToolBtn(
         CadIconId::LayerDelete,
-        tl("Usuń warstwę"),
-        tl("Usuwa zaznaczone warstwy. Nie można usunąć warstwy 0, bieżącej ani zawierającej obiekty (Alt+D)")
+        tl("Delete Layer"),
+        tl("Deletes the selected layers. Layer 0, the current layer and layers with objects cannot be deleted (Alt+D)")
     );
     delBtn->setShortcut(QKeySequence{QStringLiteral("Alt+D")});
     connect(delBtn, &QPushButton::clicked, this, &LayerManagerDialog::onDeleteLayer);
 
     auto* curBtn = makeToolBtn(
         CadIconId::LayerMakeCurrent,
-        tl("Ustaw jako bieżącą"),
-        tl("Ustawia zaznaczoną warstwę jako bieżącą (Alt+C)")
+        tl("Set Current"),
+        tl("Makes the selected layer current (Alt+C)")
     );
     curBtn->setShortcut(QKeySequence{QStringLiteral("Alt+C")});
     connect(curBtn, &QPushButton::clicked, this, &LayerManagerDialog::onSetCurrent);
@@ -253,16 +253,16 @@ void LayerManagerDialog::buildUi() {
     table_ = new QTableWidget{0, kColumnTotal, this};
     table_->setObjectName(QStringLiteral("layers"));
     table_->setHorizontalHeaderLabels({
-        tl("Stan"),
-        tl("Nazwa"),
-        tl("Wł."),
-        tl("Zamroź"),
-        tl("Zablokuj"),
-        tl("Kolor"),
-        tl("Rodzaj linii"),
-        tl("Szerokość"),
-        tl("Drukuj"),
-        tl("Obiekty")
+        tl("Status"),
+        tl("Name"),
+        tl("On"),
+        tl("Freeze"),
+        tl("Lock"),
+        tl("Color"),
+        tl("Linetype"),
+        tl("Lnwt."),
+        tl("Plot"),
+        tl("Objects")
     });
     table_->verticalHeader()->setVisible(false);
     table_->verticalHeader()->setDefaultSectionSize(24);
@@ -318,11 +318,11 @@ void LayerManagerDialog::buildUi() {
         accept();
     });
 
-    auto* cancelBtn = new QPushButton{tl("Anuluj"), this};
+    auto* cancelBtn = new QPushButton{tl("Cancel"), this};
     cancelBtn->setAutoDefault(false);
     connect(cancelBtn, &QPushButton::clicked, this, &QDialog::reject);
 
-    applyBtn_ = new QPushButton{tl("Zastosuj"), this};
+    applyBtn_ = new QPushButton{tl("Apply"), this};
     applyBtn_->setAutoDefault(false);
     applyBtn_->setEnabled(false);
     connect(applyBtn_, &QPushButton::clicked, this, &LayerManagerDialog::applyChanges);
@@ -417,7 +417,7 @@ void LayerManagerDialog::updateHeaderAndStatus() {
         }
     }
     if (currentLayerLabel_) {
-        currentLayerLabel_->setText(tl("Bieżąca warstwa: %1").arg(currentName));
+        currentLayerLabel_->setText(tl("Current layer: %1").arg(currentName));
     }
 
     int visibleRows = 0;
@@ -428,7 +428,7 @@ void LayerManagerDialog::updateHeaderAndStatus() {
     }
     if (statusLabel_) {
         statusLabel_->setText(
-            tl("Wszystkie: wyświetlono %1 z %2 warstw")
+            tl("All: %1 of %2 layers shown")
                 .arg(visibleRows)
                 .arg(table_->rowCount())
         );
@@ -484,7 +484,7 @@ bool LayerManagerDialog::isNameTaken(const std::string& name, core::model::Layer
 }
 
 void LayerManagerDialog::onNewLayer() {
-    const auto word = tl("Warstwa").toStdString();
+    const auto word = tl("Layer").toStdString();
     std::string name;
     for (int i = 1; i < 100000; ++i) {
         name = word + std::to_string(i);
@@ -514,7 +514,7 @@ void LayerManagerDialog::onNewLayer() {
         table_->setCurrentCell(row, kColName);
         table_->editItem(table_->item(row, kColName));
     }
-    showInfo(tl("Utworzono warstwę \"%1\". Wpisz nową nazwę i naciśnij Enter.")
+    showInfo(tl("Layer \"%1\" created. Type a new name and press Enter.")
                  .arg(QString::fromStdString(name)));
 }
 
@@ -530,18 +530,18 @@ void LayerManagerDialog::onDeleteLayer() {
         }
         const QString name = QString::fromStdString(layer->name);
         if (layer->id == core::model::LayerId{1}) {
-            refused << tl("%1 (warstwa 0)").arg(name);
+            refused << tl("%1 (layer 0)").arg(name);
         } else if (layer->id == activeLayer_) {
-            refused << tl("%1 (warstwa bieżąca)").arg(name);
+            refused << tl("%1 (current layer)").arg(name);
         } else if (document_.entityCountOnLayer(layer->id) > 0) {
-            refused << tl("%1 (zawiera obiekty)").arg(name);
+            refused << tl("%1 (has objects)").arg(name);
         } else {
             toDelete.push_back(layer->id);
         }
     }
 
     if (toDelete.empty() && refused.isEmpty()) {
-        showInfo(tl("Zaznacz warstwę do usunięcia."), true);
+        showInfo(tl("Select the layer to delete."), true);
         return;
     }
 
@@ -556,26 +556,26 @@ void LayerManagerDialog::onDeleteLayer() {
 
     if (!refused.isEmpty()) {
         showInfo(
-            tl("Nie można usunąć: %1").arg(refused.join(QStringLiteral(", "))),
+            tl("Cannot delete: %1").arg(refused.join(QStringLiteral(", "))),
             true
         );
     } else {
-        showInfo(tl("Usunięto warstw: %1").arg(toDelete.size()));
+        showInfo(tl("Layers deleted: %1").arg(toDelete.size()));
     }
 }
 
 void LayerManagerDialog::onSetCurrent() {
     auto* layer = layerAtRow(table_->currentRow());
     if (!layer) {
-        showInfo(tl("Zaznacz warstwę, która ma zostać ustawiona jako bieżąca."), true);
+        showInfo(tl("Select the layer to make current."), true);
         return;
     }
     if (layer->frozen) {
-        showInfo(tl("Nie można ustawić zamrożonej warstwy jako bieżącej."), true);
+        showInfo(tl("A frozen layer cannot be made current."), true);
         return;
     }
     if (core::model::isReferenceLayer(document_, layer->name)) {
-        showInfo(tl("Warstwa podkładu nie może być bieżąca."), true);
+        showInfo(tl("A layer of an underlay cannot be current."), true);
         return;
     }
     activeLayer_ = layer->id;
@@ -583,7 +583,7 @@ void LayerManagerDialog::onSetCurrent() {
     const auto id = layer->id;
     rebuildTable();
     table_->setCurrentCell(rowOfLayer(id), kColName);
-    showInfo(tl("Bieżąca warstwa: %1").arg(QString::fromStdString(layer->name)));
+    showInfo(tl("Current layer: %1").arg(QString::fromStdString(layer->name)));
 }
 
 void LayerManagerDialog::onCellClicked(int row, int column) {
@@ -596,12 +596,12 @@ void LayerManagerDialog::onCellClicked(int row, int column) {
         case kColOn:
             layer->visible = !layer->visible;
             if (!layer->visible && layer->id == activeLayer_) {
-                showInfo(tl("Wyłączono warstwę bieżącą — nowe obiekty nie będą widoczne."), true);
+                showInfo(tl("The current layer is off: new objects will not be visible."), true);
             }
             break;
         case kColFreeze:
             if (layer->id == activeLayer_) {
-                showInfo(tl("Nie można zamrozić warstwy bieżącej."), true);
+                showInfo(tl("The current layer cannot be frozen."), true);
                 return;
             }
             layer->frozen = !layer->frozen;
@@ -612,8 +612,8 @@ void LayerManagerDialog::onCellClicked(int row, int column) {
         case kColPrint:
             layer->printed = !layer->printed;
             showInfo(
-                layer->printed ? tl("Warstwa będzie drukowana.")
-                               : tl("Warstwa zostaje na ekranie, ale nie trafi na wydruk ani do pliku PDF.")
+                layer->printed ? tl("The layer will be plotted.")
+                               : tl("The layer stays on screen but is not printed or saved to PDF.")
             );
             break;
         case kColColor:
@@ -660,16 +660,16 @@ void LayerManagerDialog::onNameEdited(int row, int column) {
     }
 
     if (newName.empty()) {
-        showInfo(tl("Nazwa warstwy nie może być pusta."), true);
+        showInfo(tl("The layer name cannot be empty."), true);
     } else if (isNameTaken(newName, layer->id)) {
         showInfo(
-            tl("Warstwa o nazwie \"%1\" już istnieje.").arg(QString::fromStdString(newName)),
+            tl("A layer named \"%1\" already exists.").arg(QString::fromStdString(newName)),
             true
         );
     } else if (newName.find_first_of("<>/\\\":;?*|,=`") != std::string::npos) {
-        showInfo(tl("Nazwa warstwy zawiera niedozwolone znaki: < > / \\ \" : ; ? * | , = `"), true);
+        showInfo(tl("The layer name contains characters that are not allowed: < > / \\ \" : ; ? * | , = `"), true);
     } else {
-        showInfo(tl("Zmieniono nazwę warstwy \"%1\" na \"%2\".")
+        showInfo(tl("Layer \"%1\" renamed to \"%2\".")
                      .arg(QString::fromStdString(layer->name), QString::fromStdString(newName)));
         layer->name = newName;
         dirty_ = true;
@@ -717,7 +717,7 @@ void LayerManagerDialog::showColorMenu(int row) {
         });
     }
     menu.addSeparator();
-    auto* customAct = menu.addAction(tl("Wybierz kolor..."));
+    auto* customAct = menu.addAction(tl("Select Color..."));
     connect(customAct, &QAction::triggered, this, [this, id]() {
         const auto it = std::find_if(layers_.begin(), layers_.end(), [id](const auto& l) {
             return l.id == id;
@@ -728,7 +728,7 @@ void LayerManagerDialog::showColorMenu(int row) {
         const QColor chosen = QColorDialog::getColor(
             toQColor(it->color),
             this,
-            tl("Wybierz kolor warstwy")
+            tl("Select Layer Color")
         );
         if (chosen.isValid()) {
             it->color = fromQColor(chosen);
@@ -779,7 +779,7 @@ void LayerManagerDialog::applyChanges() {
     }
     dirty_ = false;
     rebuildTable();
-    showInfo(tl("Zastosowano zmiany warstw."));
+    showInfo(tl("Layer changes applied."));
 }
 
 } // namespace microcad::ui

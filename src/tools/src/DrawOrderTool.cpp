@@ -46,7 +46,7 @@ public:
             if (move_) {
                 choose(host, *move_);
             } else {
-                host.prompt("PORZĄDEKRYS Podaj opcję [Nad obiekt (N)/Pod obiekt (P)/Wierzch (W)/Spód (S)] <Spód>:");
+                host.prompt("DRAWORDER Enter an option [Above object (A)/Under object (U)/Front (F)/Back (B)] <Back>:");
             }
             return;
         }
@@ -54,7 +54,7 @@ public:
         std::erase_if(references, [&](auto id) { return std::ranges::contains(ids_, id); });
         if (references.empty()) {
             host.clearSelection();
-            host.prompt("PORZĄDEKRYS To są obiekty przesuwane. Wybierz inne jako odniesienie [Enter = gotowe]:");
+            host.prompt("DRAWORDER These are the objects being moved. Select others as reference [Enter = done]:");
             return;
         }
         apply(host, references);
@@ -98,8 +98,8 @@ private:
         asked_ = true;
         host.clearSelection();
         host.prompt(msg(
-            "PORZĄDEKRYS Wybierz obiekty odniesienia, {} którymi mają się znaleźć [Enter = gotowe]:",
-            move == DrawMove::Above ? "nad" : "pod"
+            "DRAWORDER Select the reference objects to go {} [Enter = done]:",
+            move == DrawMove::Above ? "above" : "under"
         ));
     }
 
@@ -108,11 +108,11 @@ private:
         markFinished();
         host.clearSelection();
         if (places.empty()) {
-            host.prompt("PORZĄDEKRYS Obiekty już są w tym miejscu.");
+            host.prompt("DRAWORDER The objects are already there.");
             return;
         }
         host.execute(std::make_unique<core::commands::SetDrawOrderCommand>(std::move(places)));
-        host.prompt(msg("PORZĄDEKRYS Przesunięto obiektów: {}", ids_.size()));
+        host.prompt(msg("DRAWORDER Objects moved: {}", ids_.size()));
     }
 
     ToolKind kind_;

@@ -15,7 +15,7 @@ class QToolButton;
 
 namespace microcad::ui {
 
-/// "Formatowanie tekstu": the bar over a text being edited. It only asks for
+/// "Text Formatting": the bar over a text being edited. It only asks for
 /// changes; the editor makes them and calls showState().
 class TextFormatBar final : public QFrame {
     Q_OBJECT

@@ -12,15 +12,15 @@ namespace microcad::ui {
 
 namespace {
 
-const QString kOther = QStringLiteral("other"); ///< data of "Inny kolor..."
+const QString kOther = QStringLiteral("other"); ///< data of "Other color..."
 
 } // namespace
 
 ColorCombo::ColorCombo(const QString& objectName, const QString& defaultName, QWidget* parent) : QComboBox{parent} {
     setObjectName(objectName);
-    ask = [this](const QColor& now) { return QColorDialog::getColor(now, this, tl("Wybierz kolor")); };
+    ask = [this](const QColor& now) { return QColorDialog::getColor(now, this, tl("Select Color")); };
     addItem(defaultName);
-    addItem(tl("Inny kolor..."), kOther);
+    addItem(tl("Other color..."), kOther);
     connect(this, &QComboBox::currentIndexChanged, this, [this](int index) { onIndex(index); });
 }
 
@@ -30,10 +30,10 @@ void ColorCombo::addColor(const QString& name, const QColor& color) {
 
 void ColorCombo::addBackgrounds() {
     for (const auto& [name, color] : {
-             std::pair{"Ciemny MicroCAD", CadPalette::kCanvasBg}, std::pair{"Czarny", QColor{0, 0, 0}},
-             std::pair{"Granatowoszary", QColor{0x21, 0x28, 0x30}}, std::pair{"Szary", QColor{0x5a, 0x5d, 0x63}},
-             std::pair{"Jasnoszary", QColor{0xe4, 0xe6, 0xea}}, std::pair{"Kremowy", QColor{0xfb, 0xf6, 0xe6}},
-             std::pair{"Biały", QColor{0xff, 0xff, 0xff}},
+             std::pair{"MicroCAD dark", CadPalette::kCanvasBg}, std::pair{"Black", QColor{0, 0, 0}},
+             std::pair{"Navy gray", QColor{0x21, 0x28, 0x30}}, std::pair{"Gray", QColor{0x5a, 0x5d, 0x63}},
+             std::pair{"Light gray", QColor{0xe4, 0xe6, 0xea}}, std::pair{"Cream", QColor{0xfb, 0xf6, 0xe6}},
+             std::pair{"White", QColor{0xff, 0xff, 0xff}},
          }) {
         addColor(tl(name), color);
     }

@@ -79,7 +79,7 @@ struct Table {
     [[nodiscard]] const std::string& cell(std::size_t row, std::size_t column) const {
         return cells[row * columns.size() + column];
     }
-    /// What is drawn: results in place of formulas ("#BŁĄD!" without one), and
+    /// What is drawn: results in place of formulas ("#ERROR!" without one), and
     /// nothing in cells covered by a merged one.
     [[nodiscard]] std::vector<std::string> shownCells() const;
 

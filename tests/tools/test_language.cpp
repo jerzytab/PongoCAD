@@ -1,4 +1,4 @@
-// The console in English: names, choices and that nothing was left in Polish.
+// Names of commands, choices, and that every text has its translation.
 
 #include "fake_host.hpp"
 
@@ -153,8 +153,8 @@ TEST_CASE("No name means two commands in one language", "[language]") {
 }
 
 TEST_CASE("Choices are matched by their place", "[language]") {
-    const Message close{"LINIA Określ następny punkt lub [Zamknij (Z)/Cofaj (C)]:"};
-    CHECK(close.english() == "LINE Specify the next point or [Close (C)/Undo (U)]:");
+    const Message close{"LINE Specify the next point or [Close (C)/Undo (U)]:"};
+    CHECK(close.polish() == "LINIA Określ następny punkt lub [Zamknij (Z)/Cofaj (C)]:");
     const PromptChoices choices{close};
     CHECK(choices.keyword("C") == "C");
     CHECK(choices.keyword("Z") == "Z");
@@ -191,16 +191,16 @@ TEST_CASE("Lines are closed with C in English", "[language]") {
 TEST_CASE("Names from the drawing are not translated", "[language]") {
     const InEnglish english;
     const std::string layer = "region"; // also a word of the program
-    CHECK(msg("{} Wybrano warstwę „{}”.", "SCALWARSTWY", std::string{"polilinia"}).shown() == "LAYMRG Layer “polilinia” selected.");
-    CHECK(msg("{} Podaj nazwę bloku <{}>:", "WSTAW", layer).shown() == "INSERT Enter the block name <region>:");
+    CHECK(msg("{} Layer “{}” selected.", "SCALWARSTWY", std::string{"polilinia"}).shown() == "LAYMRG Layer “polilinia” selected.");
+    CHECK(msg("{} Enter the block name <{}>:", "WSTAW", layer).shown() == "INSERT Enter the block name <region>:");
 }
 
 TEST_CASE("Translations have the same values and choices", "[language]") {
     std::set<std::string_view> seen;
     for (const auto table : {core::text::windowTranslations(), core::text::messageTranslations()}) {
-        for (const auto& [polish, english] : table) {
-            INFO(polish);
-            CHECK(seen.insert(polish).second);
+        for (const auto& [english, polish] : table) {
+            INFO(english);
+            CHECK(seen.insert(english).second);
             auto before = placeholders(polish);
             auto after = placeholders(english);
             std::ranges::sort(before);
@@ -211,9 +211,9 @@ TEST_CASE("Translations have the same values and choices", "[language]") {
             CHECK(polish.ends_with("...") == english.ends_with("..."));
         }
     }
-    for (const auto& [polish, english] : core::text::consoleTranslations()) {
-        INFO(polish);
-        CHECK(seen.insert(polish).second);
+    for (const auto& [english, polish] : core::text::consoleTranslations()) {
+        INFO(english);
+        CHECK(seen.insert(english).second);
         CHECK(placeholders(polish) == placeholders(english));
         CHECK(polish.ends_with(':') == english.ends_with(':'));
         // Fragments such as "/Ukryty (U)" have no brackets of their own.
@@ -244,7 +244,7 @@ TEST_CASE("Everything the tools say is translated", "[language]") {
         for (const auto& text : literalsOf(readFile(file.path()))) {
             if (isSentence(text)) {
                 INFO(name << ": " << text);
-                CHECK(!englishText(text).empty());
+                CHECK((!polishText(text).empty() || text.starts_with("CommandCatalog")));
                 ++sentences;
             }
         }
@@ -260,7 +260,7 @@ TEST_CASE("Everything the window says in the console is translated", "[language]
         for (auto at = code.find(kCall); at != std::string::npos; at = code.find(kCall, at + 1)) {
             const auto text = literalsOf(code.substr(at, 1000)).front();
             INFO(file.path().filename().string() << ": " << text);
-            CHECK(!englishText(text).empty());
+            CHECK(!polishText(text).empty());
             ++found;
         }
     }
@@ -278,17 +278,11 @@ TEST_CASE("Texts of windows are translated and asked for", "[language]") {
     for (const auto& file : files) {
         const auto name = file.filename().string();
         const auto code = readFile(file);
-        for (const auto& text : literalsOf(code)) {
-            if (isPolish(text) && !text.contains("AaBb")) { // but for the sample of a font
-                INFO(name << ": " << text);
-                CHECK(!englishText(text).empty());
-            }
-        }
         for (std::sregex_iterator it{code.begin(), code.end(), kRaw}, end; it != end; ++it) {
             const auto text = literalsOf((*it)[1].str()).front();
-            const auto english = core::text::english(text);
+            const auto polish = core::text::polish(text);
             INFO(name << " shows it without tl(): " << text);
-            CHECK((!english || *english == text));
+            CHECK((!polish || *polish == text));
         }
     }
 }
@@ -305,25 +299,16 @@ TEST_CASE("Errors of files, packages and scripts are translated", "[language]") 
             }
             const auto name = file.path().filename().string();
             const auto code = readFile(file.path());
-            std::set<std::string> translated;
             for (std::sregex_iterator it{code.begin(), code.end(), kAsked}, end; it != end; ++it) {
                 const auto at = static_cast<std::size_t>(it->position(1));
                 const auto text = literalsOf(code.substr(at, 1000)).front();
                 INFO(name << ": " << text);
-                CHECK(core::text::english(text).has_value());
-                translated.insert(text);
+                CHECK(core::text::polish(text).has_value());
                 ++asked;
             }
             if (name.ends_with(".py")) {
                 static const std::regex kRaw{R"re((?:Error|print)\(f?"[^"]*")re"};
                 CHECK_FALSE(std::regex_search(code, kRaw));
-                continue;
-            }
-            for (const auto& text : literalsOf(code)) {
-                if (isPolish(text)) {
-                    INFO(name << " shows it as it is: " << text);
-                    CHECK(translated.contains(text));
-                }
             }
         }
     }
@@ -331,16 +316,17 @@ TEST_CASE("Errors of files, packages and scripts are translated", "[language]") 
 }
 
 TEST_CASE("Errors with names in them are in the language of the program", "[language]") {
-    CHECK(core::text::shown("Blok „%1” już istnieje", "Okno") == "Blok „Okno” już istnieje");
+    CHECK(core::text::shown("Block “%1” already exists", "Okno") == "Blok „Okno” już istnieje");
     const InEnglish english;
-    CHECK(core::text::shown("Blok „%1” już istnieje", "Okno") == "Block “Okno” already exists");
+    CHECK(core::text::shown("Block “%1” already exists", "Okno") == "Block “Okno” already exists");
     CHECK(core::text::shown("Okno 5") == "Okno 5");
+    CHECK(Message::ofProgram("Ciągła").shown() == "Continuous"); // kept in a drawing made in Polish
 }
 
 TEST_CASE("Names kept by the core are translated", "[language]") {
     const auto check = [](std::string_view name) {
         INFO(name);
-        CHECK(core::text::english(name).has_value());
+        CHECK((core::text::polish(name) || core::text::english(name)));
     };
     for (const auto& pattern : core::geometry::hatchPatterns()) {
         check(pattern.description);
@@ -353,5 +339,27 @@ TEST_CASE("Names kept by the core are translated", "[language]") {
     }
     for (const auto shape : gradientShapeNames()) {
         check(shape);
+    }
+}
+
+TEST_CASE("Texts in the code are in English", "[language]") {
+    static const std::set<std::string_view> kKept{
+        "Układ", "stóp²",     // next to the English ones
+        "Podkład",            // a layer name that is the same in every language
+        "AaBb Żółć Ø20 ±0,1", // the sample of a font
+    };
+    for (const auto& file : std::filesystem::recursive_directory_iterator{MICROCAD_SOURCE}) {
+        const auto extension = file.path().extension();
+        const auto name = file.path().filename().string();
+        // The dictionary, and the letters whose widths are known.
+        if ((extension != ".cpp" && extension != ".hpp") || name.starts_with("Polish") || name == "FontWidths.hpp") {
+            continue;
+        }
+        for (const auto& text : literalsOf(readFile(file.path()))) {
+            if (isPolish(text) && !text.contains("“Podkład”")) {
+                INFO(name << ": " << text);
+                CHECK(kKept.contains(text));
+            }
+        }
     }
 }

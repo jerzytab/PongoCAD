@@ -16,13 +16,13 @@ public:
 
     void start(ToolHost& host) override {
         host.settings().pickedDirection.reset();
-        host.prompt("JEDN Określ pierwszy punkt kierunku kąta 0:");
+        host.prompt("UNITS Specify the first point of the direction of angle 0:");
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         if (points_.empty()) {
             points_.push_back(point);
-            host.prompt("JEDN Określ drugi punkt kierunku kąta 0:");
+            host.prompt("UNITS Specify the second point of the direction of angle 0:");
         } else if (!geo::areClose(points_.front(), point)) {
             host.settings().pickedDirection = (point - points_.front()).angle().normalizedTwoPi().radians();
             markFinished();

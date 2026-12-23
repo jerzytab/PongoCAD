@@ -29,8 +29,8 @@ QSize fitted(const QSize& part, const QSize& most) {
 
 std::unexpected<QString> notRead(const QString& file) {
     return std::unexpected{
-        QFileInfo::exists(file) ? tl("Nie można odczytać obrazu %1.").arg(QFileInfo{file}.fileName())
-                                : tl("Nie ma pliku %1.").arg(QFileInfo{file}.fileName())
+        QFileInfo::exists(file) ? tl("Image %1 cannot be read.").arg(QFileInfo{file}.fileName())
+                                : tl("There is no file %1.").arg(QFileInfo{file}.fileName())
     };
 }
 

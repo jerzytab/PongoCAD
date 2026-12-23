@@ -44,8 +44,8 @@ protected:
         auto table = core::geometry::Table::make(3, 5, 9.0 * unit, 1.2 * unit + 2.0 * style.margin);
         table.title = table.header = true;
         table.style = style;
-        table.cells = {"Tytuł", "", "", "Nazwa", "Szt.", "Cena", "Śruba", "8", "2,125", "Nakrętka", "16", "0,5",
-                       "Razem", "", "=B3*C3+B4*C4"};
+        table.cells = {"Title", "", "", "Name", "Qty", "Price", "Bolt", "8", "2,125", "Nut", "16", "0,5",
+                       "Total", "", "=B3*C3+B4*C4"};
         for (auto& cell : table.cells) {
             cell = tl(cell).toStdString();
         }
@@ -79,11 +79,11 @@ TableStyleDialog::TableStyleDialog(const core::model::Document& document, QWidge
           document.tableStyles(),
           [&](const std::string& name) { return document.isTableStyleUsed(name); }, names, QStringLiteral("Standard")
       } {
-    setWindowTitle(tl("Style tabel"));
+    setWindowTitle(tl("Table Styles"));
     auto* layout = new QVBoxLayout{this};
 
     bar_ = new StyleBar{
-        QStringLiteral("tableStyleName"), tl("tabeli"),
+        QStringLiteral("tableStyleName"), tl("table"),
         {.show =
              [this](int index) {
                  edit_.show(static_cast<std::size_t>(index));
@@ -131,19 +131,19 @@ TableStyleDialog::TableStyleDialog(const core::model::Document& document, QWidge
     for (const auto& known : document.textStyles().styles) {
         textStyles.append(QString::fromStdString(known.name));
     }
-    textStyle_ = addChoice("tableTextStyle", tl("Styl tekstu:"), textStyles,
+    textStyle_ = addChoice("tableTextStyle", tl("Text style:"), textStyles,
                            [known = document.textStyles().styles](TableStyle& s, int i) {
                                s.textStyle = known[static_cast<std::size_t>(i)];
                            });
-    titleHeight_ = addNumber("titleHeight", tl("Wysokość tekstu tytułu:"), 0.0001, &TableStyle::titleHeight);
-    headerHeight_ = addNumber("headerHeight", tl("Wysokość tekstu nagłówka:"), 0.0001, &TableStyle::headerHeight);
-    dataHeight_ = addNumber("dataHeight", tl("Wysokość tekstu danych:"), 0.0001, &TableStyle::dataHeight);
-    margin_ = addNumber("cellMargin", tl("Odstęp od linii:"), 0.0, &TableStyle::margin);
-    align_ = addChoice("dataAlign", tl("Wyrównanie danych:"),
-                       {tl("Do lewej"), tl("Do środka"), tl("Do prawej")},
+    titleHeight_ = addNumber("titleHeight", tl("Title text height:"), 0.0001, &TableStyle::titleHeight);
+    headerHeight_ = addNumber("headerHeight", tl("Header text height:"), 0.0001, &TableStyle::headerHeight);
+    dataHeight_ = addNumber("dataHeight", tl("Data text height:"), 0.0001, &TableStyle::dataHeight);
+    margin_ = addNumber("cellMargin", tl("Margin from lines:"), 0.0, &TableStyle::margin);
+    align_ = addChoice("dataAlign", tl("Data alignment:"),
+                       {tl("Left"), tl("Align center"), tl("Right")},
                        [](TableStyle& s, int i) { s.align = static_cast<core::geometry::TextAlignH>(i); });
-    borders_ = addChoice("borders", tl("Linie:"),
-                         {tl("Wszystkie"), tl("Ramka, tytuł i nagłówek"), tl("Brak")},
+    borders_ = addChoice("borders", tl("Lines:"),
+                         {tl("All"), tl("Frame, title and header"), tl("None")},
                          [](TableStyle& s, int i) { s.borders = static_cast<core::geometry::TableBorders>(i); });
     decimals_ = new QSpinBox{this};
     decimals_->setObjectName(QStringLiteral("formulaDecimals"));
@@ -154,20 +154,20 @@ TableStyleDialog::TableStyleDialog(const core::model::Document& document, QWidge
             preview_->update();
         }
     });
-    form->addRow(tl("Miejsca dziesiętne wyników:"), decimals_);
-    separator_ = addChoice("formulaSeparator", tl("Separator dziesiętny:"),
-                           {tl("Przecinek"), tl("Kropka")},
+    form->addRow(tl("Decimal places of results:"), decimals_);
+    separator_ = addChoice("formulaSeparator", tl("Decimal separator:"),
+                           {tl("Comma"), tl("Period")},
                            [](TableStyle& s, int i) { s.decimalSeparator = i == 1 ? '.' : ','; });
     layout->addLayout(form);
 
     preview_ = new Preview{[this]() -> const TableStyle& { return shown(); }, this};
     layout->addWidget(preview_, 1);
     layout->addWidget(new QLabel{
-        tl("Zmiana obejmie wszystkie tabele tego stylu.\nWybrany styl stanie się bieżący."), this
+        tl("The change affects all tables of this style.\nThe selected style becomes current."), this
     });
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);

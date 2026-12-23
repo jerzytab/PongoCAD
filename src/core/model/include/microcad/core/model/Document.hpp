@@ -98,7 +98,7 @@ public:
     // Linetypes. The table only grows, so it needs no undo: an unused entry
     // changes nothing in the drawing.
     [[nodiscard]] const std::vector<Linetype>& linetypes() const noexcept;
-    /// nullptr for "JakWarstwa" and unknown ids.
+    /// nullptr for "ByLayer" and unknown ids.
     [[nodiscard]] const Linetype* findLinetype(LinetypeId id) const noexcept;
     /// Ignores ASCII case, as DXF does ("Hidden" is "HIDDEN").
     [[nodiscard]] const Linetype* findLinetypeByName(std::string_view name) const noexcept;
@@ -184,7 +184,7 @@ public:
 
     /// The entity's own linetype or its layer's; never null.
     [[nodiscard]] const Linetype& resolveEntityLinetype(const Entity& entity) const noexcept;
-    /// In hundredths of a millimetre, with "JakWarstwa" and "Domyślna" resolved.
+    /// In hundredths of a millimetre, with "ByLayer" and "Default" resolved.
     [[nodiscard]] int resolveEntityLineweight(const Entity& entity) const noexcept;
 
     // Entity management

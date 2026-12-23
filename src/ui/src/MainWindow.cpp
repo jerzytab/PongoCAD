@@ -82,12 +82,12 @@ namespace {
 // index colours in combo order.
 constexpr std::array<core::model::ColorRgb, 7> kIndexColors{{
     {255, 70, 70},   // 1 Czerwony
-    {255, 220, 50},  // 2 Żółty
+    {255, 220, 50},  // 2 Yellow
     {70, 225, 95},   // 3 Zielony
     {0, 220, 255},   // 4 Cyjan
     {75, 145, 255},  // 5 Niebieski
     {235, 85, 235},  // 6 Magenta
-    {235, 240, 246}, // 7 Biały
+    {235, 240, 246}, // 7 White
 }};
 constexpr int kFirstIndexColorItem = 2;
 
@@ -230,7 +230,7 @@ void MainWindow::onDocumentChanged() {
 void MainWindow::restorePreviousLayers() {
     auto before = layerHistory_.takePrevious(document_);
     if (!before) {
-        appendHistory(tl("WARSTWAPOPRZ Nie ma wcześniejszego stanu warstw."));
+        appendHistory(tl("LAYERP There is no previous layer state."));
         return;
     }
     undoStack_.executeAndPush(
@@ -239,7 +239,7 @@ void MainWindow::restorePreviousLayers() {
         ),
         document_
     );
-    appendHistory(tl("WARSTWAPOPRZ Przywrócono poprzedni stan warstw."));
+    appendHistory(tl("LAYERP The previous layer state was restored."));
 }
 
 void MainWindow::refreshLayerControls() {
@@ -276,14 +276,14 @@ void MainWindow::addLayerListChanges(core::commands::CompositeCommand& change) {
             auto after = *before;
             std::get<core::model::SheetView>(after.geometry).frozenLayers = std::move(*edited->frozenInView);
             change.add(std::make_unique<core::commands::ModifyEntitiesCommand>(
-                std::vector{*before}, std::vector{std::move(after)}, "Warstwy w rzutni"
+                std::vector{*before}, std::vector{std::move(after)}, "Layers in viewport"
             ));
         }
     }
 }
 
 void MainWindow::applyLayerListChanges() {
-    auto change = std::make_unique<core::commands::CompositeCommand>("Zmiana warstw z listy");
+    auto change = std::make_unique<core::commands::CompositeCommand>("Layer change from the list");
     addLayerListChanges(*change);
     if (change->empty()) {
         return;
@@ -291,7 +291,7 @@ void MainWindow::applyLayerListChanges() {
     undoStack_.executeAndPush(std::move(change), document_);
     const auto active = document_.activeLayerId();
     if (const auto* layer = document_.findLayer(active); layer != nullptr && !layer->visible) {
-        appendHistory(tl("Bieżąca warstwa „%1” jest wyłączona: nowych obiektów nie będzie widać.")
+        appendHistory(tl("The current layer “%1” is off: new objects will not be visible.")
                           .arg(QString::fromStdString(layer->name)));
     }
 }
@@ -303,7 +303,7 @@ void MainWindow::chooseLayerColor(core::model::LayerId layerId) {
     }
     const auto chosen = QColorDialog::getColor(
         QColor{layer->color.r, layer->color.g, layer->color.b}, this,
-        tl("Kolor warstwy „%1”").arg(QString::fromStdString(layer->name))
+        tl("Color of layer “%1”").arg(QString::fromStdString(layer->name))
     );
     if (!chosen.isValid()) {
         return;
@@ -316,7 +316,7 @@ void MainWindow::chooseLayerColor(core::model::LayerId layerId) {
     };
     const auto active = document_.activeLayerId();
     undoStack_.executeAndPush(
-        std::make_unique<core::commands::SetLayersCommand>(document_.layers(), active, std::move(layers), active, "Kolor warstwy"),
+        std::make_unique<core::commands::SetLayersCommand>(document_.layers(), active, std::move(layers), active, "Layer color"),
         document_
     );
 }
@@ -330,7 +330,7 @@ void MainWindow::refreshColorControl() {
 }
 
 void MainWindow::applyCurrentLayer(core::model::LayerId layerId) {
-    auto change = std::make_unique<core::commands::CompositeCommand>("Warstwa bieżąca");
+    auto change = std::make_unique<core::commands::CompositeCommand>("Current layer");
     const auto isFrozen = [&](const auto& layers) {
         const auto it = std::ranges::find(layers, layerId, &core::model::Layer::id);
         return it != layers.end() && it->frozen;
@@ -338,18 +338,18 @@ void MainWindow::applyCurrentLayer(core::model::LayerId layerId) {
     const bool frozen = isFrozen(layerCombo_ != nullptr ? layerCombo_->layers() : document_.layers());
     if (frozen) {
         const auto* layer = document_.findLayer(layerId);
-        appendHistory(tl("Warstwa „%1” jest zamrożona, więc nie może być bieżąca.")
+        appendHistory(tl("Layer “%1” is frozen, so it cannot be current.")
                           .arg(QString::fromStdString(layer != nullptr ? layer->name : std::string{})));
     }
     const bool foreign = core::model::isReferenceLayer(document_, layerId);
     if (foreign) {
-        appendHistory(tl("Ta warstwa należy do podkładu, więc nie może być bieżąca."));
+        appendHistory(tl("This layer belongs to an underlay, so it cannot be current."));
     }
     const bool usable = !frozen && !foreign;
     addLayerListChanges(*change);
     if (!change->empty() && canvasWidget_ && canvasWidget_->currentSheetView()) {
         // The view may change here and its layer below: one after the other.
-        undoStack_.executeAndPush(std::exchange(change, std::make_unique<core::commands::CompositeCommand>("Warstwa bieżąca")), document_);
+        undoStack_.executeAndPush(std::exchange(change, std::make_unique<core::commands::CompositeCommand>("Current layer")), document_);
     }
     if (usable && layerId != document_.activeLayerId()) {
         change->add(std::make_unique<core::commands::SetActiveLayerCommand>(layerId));
@@ -365,7 +365,7 @@ void MainWindow::applyCurrentLayer(core::model::LayerId layerId) {
 }
 
 void MainWindow::applyCurrentColor(core::model::ColorRgb color) {
-    auto change = std::make_unique<core::commands::CompositeCommand>("Kolor bieżący");
+    auto change = std::make_unique<core::commands::CompositeCommand>("Current color");
     if (color != document_.activeColor()) {
         change->add(std::make_unique<core::commands::SetActiveColorCommand>(color));
     }
@@ -384,7 +384,7 @@ void MainWindow::refreshLineControls() {
     const QSignalBlocker blockType{linetypeCombo_};
     const QSignalBlocker blockWeight{lineweightCombo_};
     const auto& settings = document_.lineSettings();
-    // Linetypes are only ever added; "JakWarstwa" is the one extra item. A
+    // Linetypes are only ever added; "ByLayer" is the one extra item. A
     // different document may also have the same number of other ones.
     const auto& linetypes = document_.linetypes();
     bool current = linetypeCombo_->count() == static_cast<int>(linetypes.size()) + 1;
@@ -399,7 +399,7 @@ void MainWindow::refreshLineControls() {
 }
 
 void MainWindow::applyCurrentLinetype(core::model::LinetypeId linetype) {
-    auto change = std::make_unique<core::commands::CompositeCommand>("Rodzaj linii");
+    auto change = std::make_unique<core::commands::CompositeCommand>("Linetype");
     if (auto settings = document_.lineSettings(); settings.linetype != linetype) {
         settings.linetype = linetype;
         change->add(std::make_unique<core::commands::SetLineSettingsCommand>(settings));
@@ -413,7 +413,7 @@ void MainWindow::applyCurrentLinetype(core::model::LinetypeId linetype) {
 }
 
 void MainWindow::applyCurrentLineweight(core::model::Lineweight weight) {
-    auto change = std::make_unique<core::commands::CompositeCommand>("Szerokość linii");
+    auto change = std::make_unique<core::commands::CompositeCommand>("Lineweight");
     if (auto settings = document_.lineSettings(); settings.lineweight != weight) {
         settings.lineweight = weight;
         change->add(std::make_unique<core::commands::SetLineSettingsCommand>(settings));
@@ -446,15 +446,15 @@ void MainWindow::showListing(const QString& text) {
     if (listingWindow_ == nullptr) {
         listingWindow_ = new QDialog{this};
         listingWindow_->setObjectName(QStringLiteral("listing"));
-        listingWindow_->setWindowTitle(tl("Lista"));
+        listingWindow_->setWindowTitle(tl("List"));
         listingWindow_->resize(460, 520);
         auto* layout = new QVBoxLayout{listingWindow_};
         auto* edit = new QPlainTextEdit{listingWindow_};
         edit->setReadOnly(true);
         layout->addWidget(edit);
         auto* buttons = new QDialogButtonBox{listingWindow_};
-        auto* copy = buttons->addButton(tl("Kopiuj"), QDialogButtonBox::ActionRole);
-        auto* close = buttons->addButton(tl("Zamknij"), QDialogButtonBox::RejectRole);
+        auto* copy = buttons->addButton(tl("Copy"), QDialogButtonBox::ActionRole);
+        auto* close = buttons->addButton(tl("Close"), QDialogButtonBox::RejectRole);
         close->setDefault(true);
         layout->addWidget(buttons);
         connect(copy, &QPushButton::clicked, edit, [edit] { QGuiApplication::clipboard()->setText(edit->toPlainText()); });
@@ -467,7 +467,7 @@ void MainWindow::showListing(const QString& text) {
 
 void MainWindow::openUnitsDialog(const std::optional<core::model::DrawingUnits>& draft) {
     if (blockEdit_) {
-        appendHistory(tl("JEDN Najpierw zamknij edycję bloku: jednostki ma cały rysunek."));
+        appendHistory(tl("UNITS Close the block editor first: units belong to the whole drawing."));
         return;
     }
     UnitsDialog dialog{draft.value_or(document_.units()), this};
@@ -494,7 +494,7 @@ void MainWindow::refreshTextStyles() {
 
 void MainWindow::applyTextStyle(const QString& name) {
     const auto styleName = name.toStdString();
-    auto change = std::make_unique<core::commands::CompositeCommand>("Styl tekstu");
+    auto change = std::make_unique<core::commands::CompositeCommand>("Text style");
     auto table = document_.textStyles();
     const auto chosen = std::ranges::find(table.styles, styleName, &core::geometry::TextStyle::name);
     if (chosen == table.styles.end()) {
@@ -543,7 +543,7 @@ void MainWindow::refreshDimensionStyles() {
 
 void MainWindow::applyDimensionStyle(const QString& name) {
     const auto styleName = name.toStdString();
-    auto change = std::make_unique<core::commands::CompositeCommand>("Styl wymiaru");
+    auto change = std::make_unique<core::commands::CompositeCommand>("Dimension style");
     auto table = document_.dimensionStyles();
     const auto chosen = std::ranges::find(table.styles, styleName, &core::geometry::DimensionStyle::name);
     if (chosen == table.styles.end()) {
@@ -592,7 +592,7 @@ void MainWindow::refreshTableStyles() {
 
 void MainWindow::applyTableStyle(const QString& name) {
     const auto styleName = name.toStdString();
-    auto change = std::make_unique<core::commands::CompositeCommand>("Styl tabeli");
+    auto change = std::make_unique<core::commands::CompositeCommand>("Table style");
     auto table = document_.tableStyles();
     const auto chosen = std::ranges::find(table.styles, styleName, &core::geometry::TableStyle::name);
     if (chosen == table.styles.end()) {
@@ -728,7 +728,7 @@ void MainWindow::editSelectedText() {
             return;
         }
     }
-    appendHistory(tl("TEKSTEDYCJA Zaznacz tekst albo kliknij go dwukrotnie."));
+    appendHistory(tl("TEXTEDIT Select a text or double-click it."));
 }
 
 void MainWindow::editSelectedTable() {
@@ -741,7 +741,7 @@ void MainWindow::editSelectedTable() {
             }
         }
     }
-    appendHistory(tl("TABEDYCJA Zaznacz tabelę albo kliknij ją dwukrotnie."));
+    appendHistory(tl("TABLEDIT Select a table or double-click it."));
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
@@ -794,7 +794,7 @@ QString MainWindow::formatRichToolTip(
     if (!commandName.isEmpty()) {
         html += QStringLiteral(
             "<div style='font-size: 10px; color: #6f737a; margin-top: 6px;'>%1</div>"
-        ).arg(tl("Polecenie: <b>%1</b>").arg(shownCommand(commandName).toHtmlEscaped()));
+        ).arg(tl("Command: <b>%1</b>").arg(shownCommand(commandName).toHtmlEscaped()));
     }
     html += QStringLiteral("</div>");
     return html;
@@ -917,7 +917,7 @@ void MainWindow::setupCentralWorkspace() {
         [this](const QString& cmd) {
             if (commandDock_ && !cmd.isEmpty()) {
                 commandDock_->clearPrompt();
-                commandDock_->appendHistory(tl("Polecenie: %1").arg(cmd));
+                commandDock_->appendHistory(tl("Command: %1").arg(cmd));
             }
             onCommandSubmitted(cmd);
         }
@@ -993,7 +993,7 @@ void MainWindow::setupCommandDock() {
         if (canvasWidget_ == nullptr || !canvasWidget_->submitToolInput(text)) {
             if (!text.isEmpty()) {
                 commandDock_->clearPrompt();
-                commandDock_->appendHistory(tl("Polecenie: %1").arg(text));
+                commandDock_->appendHistory(tl("Command: %1").arg(text));
             }
             onCommandSubmitted(text);
         }
@@ -1085,8 +1085,8 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
         } else if (const auto* known = tools::findCommand(commands, name)) {
             appendHistory(
                 (core::text::language() == core::text::Language::English
-                     ? tl("„%1” to polska nazwa polecenia. Wpisz %2.")
-                     : tl("„%1” to angielska nazwa polecenia. Wpisz %2 albo _%1."))
+                     ? tl("“%1” is the Polish name of a command. Type %2.")
+                     : tl("“%1” is the English name of a command. Type %2 or _%1."))
                     .arg(upper, shownCommand(*known))
             );
             return;
@@ -1117,9 +1117,9 @@ void MainWindow::runCommand(const QString& upper) {
         return;
     }
     if (info == nullptr) {
-        appendHistory(tl("Nieznane polecenie „%1”. Wpisz nazwę polecenia, np. LINIA lub L.").arg(upper));
+        appendHistory(tl("Unknown command “%1”. Type the name of a command, e.g. LINE or L.").arg(upper));
     } else {
-        appendHistory(tl("%1: tego polecenia nie ma jeszcze w MicroCAD (wkrótce).")
+        appendHistory(tl("%1: this command is not in MicroCAD yet (coming soon).")
                           .arg(shownCommand(*info)));
     }
 }
@@ -1131,9 +1131,9 @@ bool MainWindow::isCommandAvailable(const QString& commandName) const {
 
 QString MainWindow::comingSoonToolTip(const QString& title) {
     return formatRichToolTip(
-        title.isEmpty() ? tl("Wkrótce") : title,
-        tl("Wkrótce w MicroCAD"),
-        tl("Ta funkcja nie jest jeszcze dostępna.")
+        title.isEmpty() ? tl("Coming soon") : title,
+        tl("Coming soon in MicroCAD"),
+        tl("This feature is not available yet.")
     );
 }
 
@@ -1155,7 +1155,7 @@ void MainWindow::bindCommand(QAction* action, const QString& commandName) {
     if (!isCommandAvailable(commandName)) {
         action->setEnabled(false);
         action->setToolTip(comingSoonToolTip(plainTitle(action->text())));
-        action->setStatusTip(tl("Wkrótce w MicroCAD"));
+        action->setStatusTip(tl("Coming soon in MicroCAD"));
         if (auto* menu = qobject_cast<QMenu*>(action->parent())) {
             menu->setToolTipsVisible(true);
         }
@@ -1223,16 +1223,16 @@ void MainWindow::registerCommandHandlers() {
     };
 
     on("SKRYPT", [this] {
-        loadScripts(QFileDialog::getOpenFileNames(this, tl("Wczytaj skrypt"), {}, tl("Skrypty Pythona (*.py)")));
+        loadScripts(QFileDialog::getOpenFileNames(this, tl("Load Script"), {}, tl("Python scripts (*.py)")));
     });
-    on("LINIA", tool(ActiveDrawTool::Line, tl("LINIA Określ pierwszy punkt:")));
-    on("OKRĄG", tool(ActiveDrawTool::Circle, tl("OKRĄG Określ środek okręgu:")));
-    on("PLINIA", tool(ActiveDrawTool::Polyline, tl("PLINIA Określ punkt początkowy:")));
+    on("LINIA", tool(ActiveDrawTool::Line, tl("LINE Specify the first point:")));
+    on("OKRĄG", tool(ActiveDrawTool::Circle, tl("CIRCLE Specify the center of the circle:")));
+    on("PLINIA", tool(ActiveDrawTool::Polyline, tl("PLINE Specify the start point:")));
     on("PROSTA", tool(ActiveDrawTool::ConstructionLine));
     on("PÓŁPROSTA", tool(ActiveDrawTool::Ray));
-    on("WIELOBOK", tool(ActiveDrawTool::Polygon, tl("WIELOBOK Określ środek wieloboku:")));
-    on("PROSTOKĄT", tool(ActiveDrawTool::Rectangle, tl("PROSTOKĄT Określ pierwszy narożnik:")));
-    on("ŁUK", tool(ActiveDrawTool::Arc, tl("ŁUK Określ punkt początkowy łuku:")));
+    on("WIELOBOK", tool(ActiveDrawTool::Polygon, tl("POLYGON Specify the center of the polygon:")));
+    on("PROSTOKĄT", tool(ActiveDrawTool::Rectangle, tl("RECTANG Specify the first corner:")));
+    on("ŁUK", tool(ActiveDrawTool::Arc, tl("ARC Specify the start point of the arc:")));
     on("PUNKT", tool(ActiveDrawTool::Point));
     on("PUNKTYWIELE", tool(ActiveDrawTool::PointMultiple));
     on("ELIPSA", tool(ActiveDrawTool::Ellipse));
@@ -1325,7 +1325,7 @@ void MainWindow::registerCommandHandlers() {
     on("WKLEJBLOK", paste(CanvasWidget::PasteMode::AsBlock));
     on("WKLEJORYG", paste(CanvasWidget::PasteMode::InPlace));
 
-    on("PAN", [this] { appendHistory(tl("PAN Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok.")); });
+    on("PAN", [this] { appendHistory(tl("PAN Drag with the middle mouse button (wheel) to pan the view.")); });
     on("WARSTWA", [this] { openLayerManager(); });
     on("WARSTWAPOPRZ", [this] { restorePreviousLayers(); });
     on("WARSTWABIEŻ", tool(ActiveDrawTool::LayerMakeCurrent));
@@ -1348,8 +1348,8 @@ void MainWindow::registerCommandHandlers() {
     on("PRZYGASZANIE", [this] {
         canvasWidget_->setLockedFaded(!canvasWidget_->isLockedFaded());
         appendHistory(
-            canvasWidget_->isLockedFaded() ? tl("PRZYGASZANIE Obiekty na zablokowanych warstwach: PRZYGASZONE")
-                                           : tl("PRZYGASZANIE Obiekty na zablokowanych warstwach: ZWYKŁE")
+            canvasWidget_->isLockedFaded() ? tl("LAYLOCKFADECTL Objects on locked layers: FADED")
+                                           : tl("LAYLOCKFADECTL Objects on locked layers: NORMAL")
         );
     });
     on("WŁAŚCIWOŚCI", [this] { togglePropertiesPanel(); });
@@ -1363,8 +1363,8 @@ void MainWindow::registerCommandHandlers() {
     on("SZERLINII", [this] {
         if (lineweightButton_) {
             lineweightButton_->toggle();
-            appendHistory(lineweightButton_->isChecked() ? tl("SZERLINII Szerokości linii: WIDOCZNE")
-                                                         : tl("SZERLINII Szerokości linii: UKRYTE"));
+            appendHistory(lineweightButton_->isChecked() ? tl("LWEIGHT Lineweights: SHOWN")
+                                                         : tl("LWEIGHT Lineweights: HIDDEN"));
         }
     });
     on("SZYBKIWYBÓR", [this] { openQuickSelect(); });
@@ -1372,21 +1372,21 @@ void MainWindow::registerCommandHandlers() {
     on("COFNIJ", [this] {
         canvasWidget_->leaveSheetView();
         if (!undoStack_.canUndo()) {
-            appendHistory(tl("Brak operacji do cofnięcia."));
+            appendHistory(tl("There is nothing to undo."));
             return;
         }
         const QString desc = QString::fromUtf8(undoStack_.undoDescription());
         undoStack_.undo(document_);
-        appendHistory(tl("Cofnięto: %1").arg(desc.isEmpty() ? tl("operację") : tl(desc)));
+        appendHistory(tl("Undone: %1").arg(desc.isEmpty() ? tl("operation") : tl(desc)));
     });
     on("PONÓW", [this] {
         if (!undoStack_.canRedo()) {
-            appendHistory(tl("Brak operacji do ponowienia."));
+            appendHistory(tl("There is nothing to redo."));
             return;
         }
         const QString desc = QString::fromUtf8(undoStack_.redoDescription());
         undoStack_.redo(document_);
-        appendHistory(tl("Ponowiono: %1").arg(desc.isEmpty() ? tl("operację") : tl(desc)));
+        appendHistory(tl("Redone: %1").arg(desc.isEmpty() ? tl("operation") : tl(desc)));
     });
     on("WYMAŻ", [this] {
         if (canvasWidget_) {
@@ -1407,13 +1407,13 @@ void MainWindow::registerCommandHandlers() {
         if (canvasWidget_) {
             const bool next = !canvasWidget_->isGridVisible();
             canvasWidget_->setGridVisible(next);
-            appendHistory(next ? tl("Siatka: WŁĄCZONA") : tl("Siatka: WYŁĄCZONA"));
+            appendHistory(next ? tl("Grid: ON") : tl("Grid: OFF"));
         }
     });
     on("ZOOM", [this] {
         if (canvasWidget_) {
             canvasWidget_->zoomExtents();
-            appendHistory(tl("Zoom Zakres wykonany."));
+            appendHistory(tl("Zoomed to extents."));
         }
     });
 }
@@ -1435,7 +1435,7 @@ void MainWindow::setupPropertiesPanel() {
         auto command = tools::makePropertyChange(document_, canvasWidget_->selectedEntityIds(), key, value);
         if (!command) {
             // Invalid value (e.g. negative radius): show the real values again.
-            appendHistory(tl("WŁAŚCIWOŚCI Nieprawidłowa wartość — nic nie zmieniono."));
+            appendHistory(tl("PROPERTIES Invalid value: nothing was changed."));
             refreshPropertiesPanel();
             return;
         }
@@ -1499,7 +1499,7 @@ void MainWindow::refreshPropertiesPanel() {
 
 void MainWindow::openLayerStates() {
     if (blockEdit_) {
-        appendHistory(tl("STANWARSTW Najpierw zamknij edycję bloku: stany warstw ma cały rysunek."));
+        appendHistory(tl("LAYERSTATE Close the block editor first: layer states belong to the whole drawing."));
         return;
     }
     LayerStateDialog dialog{document_, this};
@@ -1516,7 +1516,7 @@ void MainWindow::openLayerStates() {
                 document_.layers(), active, std::move(table.layers), table.active, "STANWARSTW"
             ));
         }
-        appendHistory(tl("STANWARSTW Przywrócono stan „%1”.").arg(QString::fromStdString(state->name)));
+        appendHistory(tl("LAYERSTATE State “%1” restored.").arg(QString::fromStdString(state->name)));
     }
     if (!change->empty()) {
         undoStack_.executeAndPush(std::move(change), document_);
@@ -1567,7 +1567,7 @@ void MainWindow::openQuickSelect() {
     }
     const auto found = tools::quickSelect(document_, dialog.query(), before);
     canvasWidget_->setSelection(found);
-    appendHistory(tl("SZYBKIWYBÓR Wybrano obiektów: %1").arg(found.size()));
+    appendHistory(tl("QSELECT Objects selected: %1").arg(found.size()));
 }
 
 } // namespace microcad::ui

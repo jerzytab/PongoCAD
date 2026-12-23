@@ -141,7 +141,7 @@ std::optional<PicturePlace> fromGeoTiff(const QString& file, const QSize& pixels
             middle = 0.5;
         }
     }
-    const QString source = tl("zapisane w obrazie");
+    const QString source = tl("stored in the image");
     if (const auto m = tiff.doubles(34264); m.size() == 16) {
         const Vec2 right{m[0], m[4]};
         const Vec2 down{m[1], m[5]};

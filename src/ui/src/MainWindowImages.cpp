@@ -41,14 +41,14 @@ void MainWindow::registerImageCommands() {
 
 void MainWindow::askForImage() {
     canvasWidget_->cancelActiveTool();
-    const QString chosen = QFileDialog::getOpenFileName(this, tl("Dołącz obraz"), startFolder(), imageFilter());
+    const QString chosen = QFileDialog::getOpenFileName(this, tl("Attach Image"), startFolder(), imageFilter());
     if (chosen.isEmpty()) {
         return;
     }
     const QString file = QDir::cleanPath(QFileInfo{chosen}.absoluteFilePath());
     const auto pixels = pictureSize(file);
     if (!pixels) {
-        QMessageBox::warning(this, tl("Dołącz obraz"), pixels.error());
+        QMessageBox::warning(this, tl("Attach Image"), pixels.error());
         return;
     }
     const auto seen = canvasWidget_->viewport().visibleWorldBounds();
@@ -60,7 +60,7 @@ void MainWindow::askForImage() {
     if (dialog.pickPosition()) {
         auto& settings = canvasWidget_->toolSettings();
         settings.pickedPoint.reset();
-        settings.pickPrompt = "DOŁĄCZOBRAZ Wskaż miejsce lewego dolnego narożnika:";
+        settings.pickPrompt = "IMAGEATTACH Specify the lower left corner:";
         imageDraft_ = ImageDraft{dialog.image(), dialog.locked()};
         canvasWidget_->startDrawTool(tools::ToolKind::PickPoint);
     } else {
@@ -75,7 +75,7 @@ void MainWindow::imagePickEnded(tools::ToolKind kind) {
     auto draft = *std::exchange(imageDraft_, std::nullopt);
     const auto point = canvasWidget_->toolSettings().pickedPoint;
     if (!point) {
-        appendHistory(tl("DOŁĄCZOBRAZ Przerwano, nic nie dołączono."));
+        appendHistory(tl("IMAGEATTACH Canceled, nothing was attached."));
         return;
     }
     draft.image.position = *point;
@@ -90,8 +90,8 @@ void MainWindow::attachImage(const core::model::RasterImage& image, bool locked)
     if (wasEmpty || !canvasWidget_->viewport().visibleWorldBounds().intersects(image.boundingBox())) {
         canvasWidget_->zoomExtents(); // maps lie far from 0,0
     }
-    appendHistory(tl("DOŁĄCZOBRAZ Dołączono „%1”. Dopasowanie dwoma punktami: DOPASUJOBRAZ, lista: ODNOŚNIKI (ODN).%2")
-                      .arg(name, locked ? tl(" Aby go przesunąć, odblokuj warstwę „Podkład”.") : QString{}));
+    appendHistory(tl("IMAGEATTACH “%1” attached. Fit it with two points: FITIMAGE, list: EXTERNALREFERENCES (XR).%2")
+                      .arg(name, locked ? tl(" To move it, unlock the layer “Podkład”.") : QString{}));
 }
 
 } // namespace microcad::ui

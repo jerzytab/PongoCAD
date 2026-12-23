@@ -51,7 +51,7 @@ QPixmap hatchSwatch(const geo::HatchPattern& pattern, const QSize& size, qreal d
 HatchDialog::HatchDialog(
     const tools::ToolSettings& settings, QWidget* parent, const core::model::DrawingUnits& units
 ) : QDialog{parent}, settings_{settings} {
-    setWindowTitle(tl("Kreskowanie"));
+    setWindowTitle(tl("Hatch"));
     auto* layout = new QVBoxLayout{this};
 
     constexpr QSize kSwatch{84, 44};
@@ -80,23 +80,23 @@ HatchDialog::HatchDialog(
     scale_->setDecimals(4);
     scale_->setRange(0.0001, 1'000'000.0);
     scale_->setValue(settings.hatchScale);
-    scale_->setToolTip(tl("Większa skala rozsuwa linie; dla wydruku 1:100 wpisz 100"));
-    form->addRow(tl("Skala:"), scale_);
+    scale_->setToolTip(tl("A larger scale spreads the lines; enter 100 to print at 1:100"));
+    form->addRow(tl("Scale:"), scale_);
     rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Direction, this};
     rotation_->setObjectName(QStringLiteral("hatchRotation"));
     rotation_->setValue(settings.hatchRotation);
-    rotation_->setToolTip(tl("Dodawany do kąta linii we wzorze"));
-    form->addRow(tl("Kąt:"), rotation_);
+    rotation_->setToolTip(tl("Added to the angle of the lines in the pattern"));
+    form->addRow(tl("Angle:"), rotation_);
     layout->addLayout(form);
 
     layout->addWidget(new QLabel{
-        tl("Po zatwierdzeniu wskaż punkt wewnątrz obszaru.\n"
-                       "Zaznaczone wcześniej obiekty zostaną zakreskowane od razu."),
+        tl(
+            "After confirming, pick a point inside an area.\nObjects selected before are hatched at once."),
         this
     });
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Ok)->setText(tl("Kreskuj"));
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Ok)->setText(tl("Create Hatch"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(patterns_, &QListWidget::itemDoubleClicked, this, &QDialog::accept);

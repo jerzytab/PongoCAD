@@ -223,7 +223,7 @@ TextEditor::TextEditor(geo::Text text, std::vector<geo::TextStyle> styles, Look 
     handle_ = new QWidget{box_};
     handle_->setObjectName(QStringLiteral("textWidth"));
     handle_->setCursor(Qt::SizeHorCursor);
-    handle_->setToolTip(tl("Szerokość ramki: przeciągnij"));
+    handle_->setToolTip(tl("Frame width: drag"));
     handle_->setAttribute(Qt::WA_StyledBackground);
     handle_->setStyleSheet(QStringLiteral("background-color: #6f737a;"));
     handle_->installEventFilter(this);
@@ -851,7 +851,7 @@ void TextEditor::accept() {
 void TextEditor::cancel() {
     if (isChanged()) {
         const auto answer = QMessageBox::question(
-            canvas_, tl("Edycja tekstu"), tl("Zapisać zmiany w tekście?"),
+            canvas_, tl("Text Editing"), tl("Save changes to the text?"),
             QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save
         );
         if (answer == QMessageBox::Save) {

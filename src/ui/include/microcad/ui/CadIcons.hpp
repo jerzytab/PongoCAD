@@ -98,7 +98,7 @@ enum class CadIconId {
     ThicknessIcon,
     RenameIcon,
 
-    // Narzędzia (Tools) Menu Icons
+    // Tools menu icons
     CommandLineIcon,
     SpellCheck,
     QuickSelect,

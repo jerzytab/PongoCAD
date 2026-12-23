@@ -28,14 +28,14 @@ namespace package = io::package;
 
 MakePackageDialog::MakePackageDialog(const core::model::Document& document, const Preview& preview, QWidget* parent)
     : QDialog{parent}, document_{document} {
-    setWindowTitle(tl("Paczka z tego rysunku"));
+    setWindowTitle(tl("Package from This Drawing"));
     auto* layout = new QVBoxLayout{this};
     auto* row = new QHBoxLayout;
     layout->addLayout(row, 1);
 
     auto* left = new QVBoxLayout;
     row->addLayout(left, 1);
-    left->addWidget(new QLabel{tl("Bloki w paczce:"), this});
+    left->addWidget(new QLabel{tl("Blocks in the package:"), this});
     blocks_ = new QListWidget{this};
     blocks_->setObjectName(QStringLiteral("packageBlocks"));
     blocks_->setIconSize(QSize{48, 38});
@@ -53,7 +53,7 @@ MakePackageDialog::MakePackageDialog(const core::model::Document& document, cons
     blocks_->sortItems();
     left->addWidget(blocks_, 1);
     auto* note = new QLabel{
-        tl("Symbol trafi na warstwę, na której blok jest wstawiony w tym rysunku. Blok, którego nie ma na rysunku, trafi na warstwę bieżącą."),
+        tl("A symbol goes to the layer its block is inserted on in this drawing. A block that is not in the drawing goes to the current layer."),
         this
     };
     note->setWordWrap(true);
@@ -68,37 +68,38 @@ MakePackageDialog::MakePackageDialog(const core::model::Document& document, cons
         connect(edit, &QLineEdit::textChanged, this, &MakePackageDialog::refresh);
         return edit;
     };
-    name_ = field(tl("Nazwa:"), "packageName");
-    version_ = field(tl("Wersja:"), "packageVersion", QStringLiteral("0.1.0"));
-    author_ = field(tl("Autor:"), "packageAuthor");
+    name_ = field(tl("Name:"), "packageName");
+    version_ = field(tl("Version:"), "packageVersion", QStringLiteral("0.1.0"));
+    author_ = field(tl("Author:"), "packageAuthor");
     licence_ = new QComboBox{this};
     licence_->setObjectName(QStringLiteral("packageLicence"));
     licence_->setEditable(true);
-    licence_->addItems({QStringLiteral("CC0-1.0"), QStringLiteral("CC-BY-4.0"), tl("Wszystkie prawa zastrzeżone")});
-    licence_->setToolTip(tl("CC0: każdy może używać bez ograniczeń. CC-BY: trzeba podać autora."));
-    form->addRow(tl("Licencja:"), licence_);
+    licence_->addItems({QStringLiteral("CC0-1.0"), QStringLiteral("CC-BY-4.0"), tl("All rights reserved")});
+    licence_->setToolTip(tl("CC0: anyone may use it without limits. CC-BY: the author must be named."));
+    form->addRow(tl("License:"), licence_);
     description_ = new QPlainTextEdit{this};
     description_->setObjectName(QStringLiteral("packageDescription"));
     description_->setMaximumHeight(90);
     description_->setTabChangesFocus(true);
-    form->addRow(tl("Opis:"), description_);
-    mapSigns_ = new QCheckBox{tl("To znaki mapy 1:500, rysowane w milimetrach"), this};
+    form->addRow(tl("Description:"), description_);
+    mapSigns_ = new QCheckBox{tl("These are 1:500 map signs, drawn in millimeters"), this};
     mapSigns_->setObjectName(QStringLiteral("packageMapSigns"));
     mapSigns_->setToolTip(tl(
-        "1 jednostka w bloku to 1 mm na wydrukowanej mapie. Program przeliczy wielkość na skalę mapy, a w skalach innych niż 1:500 zmniejszy znaki o 25%."
+        "1 unit in the block is 1 mm on the printed map. The program converts the size to the map scale and "
+        "makes the signs 25% smaller at scales other than 1:500."
     ));
     form->addRow(QString{}, mapSigns_);
     scriptNames_ = new QLabel{this};
     scriptNames_->setTextFormat(Qt::PlainText);
     scriptNames_->setWordWrap(true);
-    form->addRow(tl("Skrypty:"), scriptNames_);
-    auto* addScript = new QPushButton{tl("Dodaj skrypt..."), this};
+    form->addRow(tl("Scripts:"), scriptNames_);
+    auto* addScript = new QPushButton{tl("Add Script..."), this};
     addScript->setAutoDefault(false);
     connect(addScript, &QPushButton::clicked, this, [this] {
-        addScripts(QFileDialog::getOpenFileNames(this, tl("Dodaj skrypt"), {}, tl("Skrypty Pythona (*.py)")));
+        addScripts(QFileDialog::getOpenFileNames(this, tl("Add Script"), {}, tl("Python scripts (*.py)")));
     });
     form->addRow(QString{}, addScript);
-    install_ = new QCheckBox{tl("Dodaj też do mojej biblioteki"), this};
+    install_ = new QCheckBox{tl("Also add to my library"), this};
     install_->setObjectName(QStringLiteral("packageInstall"));
     install_->setChecked(true);
     form->addRow(QString{}, install_);
@@ -109,8 +110,8 @@ MakePackageDialog::MakePackageDialog(const core::model::Document& document, cons
     layout->addWidget(trouble_);
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Save | QDialogButtonBox::Cancel, this};
     save_ = buttons->button(QDialogButtonBox::Save);
-    save_->setText(tl("Zapisz paczkę..."));
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    save_->setText(tl("Save Package..."));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(blocks_, &QListWidget::itemChanged, this, &MakePackageDialog::refresh);
@@ -164,14 +165,14 @@ QString MakePackageDialog::trouble() const {
         any = any || blocks_->item(i)->checkState() == Qt::Checked;
     }
     if (!any) {
-        return blocks_->count() == 0 ? tl("Rysunek nie ma bloków. Utwórz je poleceniem BLOK albo dodaj skrypt.")
-                                     : tl("Zaznacz co najmniej jeden blok albo dodaj skrypt.");
+        return blocks_->count() == 0 ? tl("The drawing has no blocks. Create them with BLOCK or add a script.")
+                                     : tl("Check at least one block or add a script.");
     }
     if (package::idFromName(name_->text().toStdString()).empty()) {
-        return tl("Podaj nazwę paczki.");
+        return tl("Enter a package name.");
     }
     if (!package::isValidVersion(version_->text().trimmed().toStdString())) {
-        return tl("Wersja to liczby z kropkami, na przykład 0.1.0.");
+        return tl("A version is numbers with periods, for example 0.1.0.");
     }
     return {};
 }
@@ -184,7 +185,7 @@ void MakePackageDialog::refresh() {
     for (const auto& script : scripts_) {
         names.append(QString::fromStdString(script.name));
     }
-    scriptNames_->setText(names.isEmpty() ? tl("brak") : names.join(QStringLiteral(", ")));
+    scriptNames_->setText(names.isEmpty() ? tl("none") : names.join(QStringLiteral(", ")));
     const QString why = trouble();
     trouble_->setText(why);
     save_->setEnabled(why.isEmpty());

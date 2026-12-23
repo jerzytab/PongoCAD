@@ -47,7 +47,7 @@ RenameBlockCommand::RenameBlockCommand(std::string name, std::string newName)
     : name_{std::move(name)}, newName_{std::move(newName)} {}
 
 std::string_view RenameBlockCommand::description() const noexcept {
-    return "Zmiana nazwy bloku";
+    return "Block renaming";
 }
 
 void RenameBlockCommand::execute(model::Document& document) {
@@ -138,7 +138,7 @@ std::unique_ptr<Command> removeBlocks(const model::Document& document, std::vect
     }
     auto blocks = document.blocks();
     std::erase_if(blocks, [&](const model::BlockPtr& b) { return std::ranges::find(names, b->name) != names.end(); });
-    return std::make_unique<SetBlocksCommand>(std::move(blocks), "Usuwanie bloków");
+    return std::make_unique<SetBlocksCommand>(std::move(blocks), "Block deletion");
 }
 
 std::vector<model::EntityId> blockableObjects(const model::Document& document, std::span<const model::EntityId> ids) {
@@ -152,14 +152,14 @@ std::vector<model::EntityId> blockableObjects(const model::Document& document, s
 
 std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const model::Document& document, const BlockRequest& request) {
     if (!model::isValidBlockName(request.name)) {
-        return std::unexpected{"Nazwa nie może być pusta ani zawierać znaków < > / \\ \" : ; ? * | , = `"};
+        return std::unexpected{"The name cannot be empty or contain the characters < > / \\ \" : ; ? * | , = `"};
     }
     if (const auto known = document.findBlock(request.name); known && model::isReference(*known)) {
-        return std::unexpected{text::shown("„%1” to podkład z pliku. Wybierz inną nazwę bloku.", request.name)};
+        return std::unexpected{text::shown("“%1” is an underlay from a file. Choose another block name.", request.name)};
     }
     const auto ids = blockableObjects(document, request.objects);
     if (ids.empty()) {
-        return std::unexpected{"Wybierz obiekty, z których ma powstać blok."};
+        return std::unexpected{"Select the objects to make the block of."};
     }
     std::vector<model::Entity> entities;
     for (const auto id : ids) {
@@ -167,7 +167,7 @@ std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const mode
     }
     auto block = model::makeBlock(request.name, request.base, std::move(entities), request.traits);
     if (!document.canDefineBlock(block)) {
-        return std::unexpected{text::shown("Blok „%1” nie może zawierać samego siebie ani mieć tylu obiektów.", request.name)};
+        return std::unexpected{text::shown("Block “%1” cannot contain itself or have that many objects.", request.name)};
     }
     auto change = std::make_unique<CompositeCommand>("BLOK");
     change->add(std::make_unique<DefineBlockCommand>(block));
@@ -204,7 +204,7 @@ std::expected<std::unique_ptr<Command>, std::string> applyBlockContents(
     const auto before = drawing.findBlock(name);
     auto edited = model::makeBlock(name, {}, model::copiesInDrawOrder(contents), before ? before->traits : model::BlockTraits{});
     if (contents.findBlock(name) || !drawing.canDefineBlock(edited)) {
-        return std::unexpected{text::shown("Blok „%1” nie może zawierać samego siebie ani mieć tylu obiektów.", name)};
+        return std::unexpected{text::shown("Block “%1” cannot contain itself or have that many objects.", name)};
     }
     for (const auto& linetype : contents.linetypes()) {
         if (drawing.findLinetypeByName(linetype.name) == nullptr) {
@@ -212,7 +212,7 @@ std::expected<std::unique_ptr<Command>, std::string> applyBlockContents(
         }
     }
 
-    auto change = std::make_unique<CompositeCommand>("Edycja bloku");
+    auto change = std::make_unique<CompositeCommand>("Block editing");
     change->add(std::make_unique<SetLayersCommand>(
         drawing.layers(), drawing.activeLayerId(), mergedLayers(drawing, contents), drawing.activeLayerId()
     ));

@@ -17,12 +17,12 @@ public:
 
     void start(ToolHost& host) override {
         if (host.settings().table == nullptr || !host.settings().table->isValid()) {
-            host.prompt("TABELA Brak tabeli do wstawienia.");
+            host.prompt("TABLE There is no table to insert.");
             markFinished();
             return;
         }
         table_ = *host.settings().table;
-        host.prompt("TABELA Wskaż lewy górny narożnik:");
+        host.prompt("TABLE Specify the top left corner:");
     }
 
     void onPoint(ToolHost& host, const core::geometry::Vec2& point) override {

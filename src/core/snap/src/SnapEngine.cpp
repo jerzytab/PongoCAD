@@ -196,27 +196,27 @@ std::string_view snapTypePolishName(SnapType type) noexcept {
         case SnapType::Endpoint:
             return "Koniec";
         case SnapType::Midpoint:
-            return "Symetria";
+            return "Midpoint";
         case SnapType::Center:
-            return "Środek";
+            return "Center";
         case SnapType::GeomCenter:
-            return "Środek geometryczny";
+            return "Geometric Center";
         case SnapType::Node:
-            return "Punkt";
+            return "Point";
         case SnapType::Insertion:
-            return "Punkt wstawienia";
+            return "Insertion";
         case SnapType::Quadrant:
-            return "Kwadrant";
+            return "Quadrant";
         case SnapType::Intersection:
-            return "Przecięcie";
+            return "Intersection";
         case SnapType::Perpendicular:
-            return "Prostopadłość";
+            return "Perpendicular";
         case SnapType::Tangent:
-            return "Styczność";
+            return "Tangent";
         case SnapType::Nearest:
-            return "Bliski";
+            return "Nearest";
         case SnapType::Grid:
-            return "Siatka";
+            return "Grid";
     }
     return "";
 }

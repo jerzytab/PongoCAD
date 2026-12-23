@@ -468,7 +468,8 @@ void EntityPainter::drawMissing(QPainter& painter, const core::model::RasterImag
     painter.setPen(pen);
     painter.drawText(
         place, Qt::AlignCenter | Qt::TextSingleLine,
-        painter.fontMetrics().elidedText(tl("Brak obrazu: ") + QString::fromStdString(image.fileName()), Qt::ElideMiddle, qRound(place.width()) - 8)
+        painter.fontMetrics().elidedText(tl(
+            "Missing image: ") + QString::fromStdString(image.fileName()), Qt::ElideMiddle, qRound(place.width()) - 8)
     );
 }
 

@@ -41,14 +41,14 @@ enum class PropertyKind {
 };
 
 /// One value in a row; std::nullopt in a row's value means the selected
-/// objects differ (*RÓŻNE*).
+/// objects differ (*VARIES*).
 using PropertyValue = std::variant<
     std::string, double, core::model::LayerId, core::model::ColorRgb, bool, core::model::LinetypeId, core::model::Lineweight
 >;
 
 struct PropertyRow {
     std::string key;   ///< stable id, e.g. "layer", "start.x", "radius"
-    std::string group; ///< "Ogólne" or "Geometria"
+    std::string group; ///< "General" or "Geometry"
     std::string label;
     PropertyKind kind{PropertyKind::Text};
     std::optional<PropertyValue> value;
@@ -56,7 +56,7 @@ struct PropertyRow {
 };
 
 struct PropertySheet {
-    /// "Linia", "Okrąg", ... or "Wszystkie (3)" for mixed types; "Brak wyboru".
+    /// "Line", "Circle", ... or "Wszystkie (3)" for mixed types; "No selection".
     std::string title;
     std::vector<PropertyRow> rows;
 };

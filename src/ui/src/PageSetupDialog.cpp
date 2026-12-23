@@ -41,19 +41,19 @@ SheetEditor::SheetEditor(const core::model::Layout& layout, QWidget* parent) : Q
             paper_->setCurrentIndex(paper_->count() - 1);
         }
     }
-    paper_->addItem(tl("Własny"));
+    paper_->addItem(tl("Custom"));
     const auto standard = paper_->currentData().toSizeF();
     if (!core::geometry::isClose(standard.width(), shorter, 0.5)
         || !core::geometry::isClose(standard.height(), longer, 0.5)) {
         paper_->setCurrentIndex(paper_->count() - 1);
     }
-    form->addRow(tl("Papier:"), paper_);
+    form->addRow(tl("Paper:"), paper_);
 
     orientation_ = new QComboBox{this};
     orientation_->setObjectName(QStringLiteral("sheetOrientation"));
-    orientation_->addItems({tl("Pozioma"), tl("Pionowa")});
+    orientation_->addItems({tl("Landscape"), tl("Portrait")});
     orientation_->setCurrentIndex(layout.width >= layout.height ? 0 : 1);
-    form->addRow(tl("Orientacja:"), orientation_);
+    form->addRow(tl("Orientation:"), orientation_);
 
     const auto makeSize = [&](const char* name, double value, double least, double most) {
         auto* box = new QDoubleSpinBox{this};
@@ -69,10 +69,10 @@ SheetEditor::SheetEditor(const core::model::Layout& layout, QWidget* parent) : Q
     width_ = makeSize("sheetWidth", layout.width, 10.0, kLargest);
     height_ = makeSize("sheetHeight", layout.height, 10.0, kLargest);
     margin_ = makeSize("sheetMargin", layout.margin, 0.0, kLargest);
-    form->addRow(tl("Szerokość:"), width_);
-    form->addRow(tl("Wysokość:"), height_);
-    form->addRow(tl("Margines:"), margin_);
-    monochrome_ = new QCheckBox{tl("Drukuj wszystko na czarno"), this};
+    form->addRow(tl("Width:"), width_);
+    form->addRow(tl("Height:"), height_);
+    form->addRow(tl("Margin:"), margin_);
+    monochrome_ = new QCheckBox{tl("Plot everything in black"), this};
     monochrome_->setObjectName(QStringLiteral("sheetMonochrome"));
     monochrome_->setChecked(layout.monochrome);
     form->addRow(QString{}, monochrome_);
@@ -119,13 +119,13 @@ bool SheetEditor::isValid() const {
 
 PageSetupDialog::PageSetupDialog(const core::model::Layout& layout, QStringList others, QWidget* parent)
     : QDialog{parent}, others_{std::move(others)} {
-    setWindowTitle(tl("Ustawienia strony"));
+    setWindowTitle(tl("Page setup"));
     auto* column = new QVBoxLayout{this};
     auto* form = new QFormLayout;
     name_ = new QLineEdit{QString::fromStdString(layout.name), this};
     name_->setObjectName(QStringLiteral("layoutName"));
     name_->setMaxLength(255);
-    form->addRow(tl("Nazwa układu:"), name_);
+    form->addRow(tl("Layout name:"), name_);
     column->addLayout(form);
     sheet_ = new SheetEditor{layout, this};
     column->addWidget(sheet_);
@@ -135,7 +135,7 @@ PageSetupDialog::PageSetupDialog(const core::model::Layout& layout, QStringList 
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
     accept_ = buttons->button(QDialogButtonBox::Ok);
-    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Anuluj"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     column->addWidget(buttons);
@@ -149,14 +149,14 @@ void PageSetupDialog::validate() {
     const auto name = name_->text().trimmed();
     QString problem;
     if (name.isEmpty()) {
-        problem = tl("Układ musi mieć nazwę.");
+        problem = tl("A layout needs a name.");
     } else if (name.contains(QRegularExpression{QStringLiteral(R"([<>/\\":;?*|,=`])")})) {
-        problem = tl("Nazwa nie może zawierać znaków < > / \\ \" : ; ? * | , = `");
+        problem = tl("The name cannot contain the characters < > / \\ \" : ; ? * | , = `");
     } else if (name.compare(QStringLiteral("Model"), Qt::CaseInsensitive) == 0
                || others_.contains(name, Qt::CaseInsensitive)) {
-        problem = tl("Układ o tej nazwie już istnieje.");
+        problem = tl("A layout with this name already exists.");
     } else if (!sheet_->isValid()) {
-        problem = tl("Marginesy zajmują cały arkusz.");
+        problem = tl("The margins take up the whole sheet.");
     }
     problem_->setText(problem);
     accept_->setEnabled(problem.isEmpty());

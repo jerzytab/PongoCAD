@@ -465,7 +465,7 @@ public:
         const int rows = std::max(data.rowcount, 1);
         if (columns > kMostCopies / rows) {
             insertCopies_ = 0;
-            skip(std::string{shown("INSERT (zbyt duży szyk)")});
+            skip(std::string{shown("INSERT (array too large)")});
             return;
         }
         if (isMarkBlock(data.name)) {
@@ -852,7 +852,7 @@ public:
         for (const auto& loop : data->looplist) {
             auto outline = hatchLoop(*loop, raw.splines, splinesSeen);
             if (!outline) {
-                skip(std::string{shown("HATCH (błędny kontur)")});
+                skip(std::string{shown("HATCH (invalid outline)")});
                 return;
             }
             if (outline->vertices.size() >= 2) {
@@ -885,7 +885,7 @@ public:
             } else if (known != nullptr) {
                 hatch.pattern = *known;
             } else {
-                skip(std::string{shown("HATCH (nieznany wzór)")});
+                skip(std::string{shown("HATCH (unknown pattern)")});
                 return;
             }
         }
@@ -1015,7 +1015,7 @@ public:
     void addTrace(const DRW_Trace&) override { skip("TRACE"); }
     void add3dFace(const DRW_3Dface&) override { skip("3DFACE"); }
     void addSolid(const DRW_Solid&) override { skip("SOLID"); }
-    void addDimOrdinate(const DRW_DimOrdinate*) override { skip(std::string{shown("DIMENSION (współrzędne)")}); }
+    void addDimOrdinate(const DRW_DimOrdinate*) override { skip(std::string{shown("DIMENSION (ordinate)")}); }
 
     // Tables and objects MicroCAD has no use for yet.
     void addViewport(const DRW_Viewport& data) override {
@@ -1027,7 +1027,7 @@ public:
         }
         if (raw.viewHeight <= 0.0 || data.pswidth <= 0.0 || data.psheight <= 0.0 || !geo::isZero(raw.twist)
             || !geo::areClose(raw.direction, {})) {
-            skip(std::string{shown("VIEWPORT (widok obrócony lub 3D)")});
+            skip(std::string{shown("VIEWPORT (rotated or 3D view)")});
             return;
         }
         const auto middle = geo::Vec2{data.centerPX, data.centerPY} + raw.target;
@@ -1179,7 +1179,7 @@ public:
         for (auto& pending : entities_) {
             if (auto* insert = std::get_if<model::Insert>(&pending.geometry);
                 insert != nullptr && !resolveInsert(doc, *insert)) {
-                skip(std::string{shown("INSERT (brak bloku)")});
+                skip(std::string{shown("INSERT (missing block)")});
                 continue;
             }
             const auto space = std::ranges::find_if(spaces, [&](const auto& s) { return sameName(s.first, pending.sheet); });
@@ -1242,7 +1242,7 @@ private:
             }
             const auto file = imageFiles_.find(image->file);
             if (file == imageFiles_.end()) {
-                skip(std::string{shown("IMAGE (brak pliku)")});
+                skip(std::string{shown("IMAGE (missing file)")});
                 return true;
             }
             image->file = file->second;
@@ -1431,7 +1431,7 @@ private:
         for (auto& pending : it->entities) {
             if (auto* insert = std::get_if<model::Insert>(&pending.geometry);
                 insert != nullptr && !(defineBlock(doc, insert->blockName(), depth + 1) && resolveInsert(doc, *insert))) {
-                skip(std::string{shown("INSERT (brak bloku)")});
+                skip(std::string{shown("INSERT (missing block)")});
                 continue;
             }
             entities.push_back(model::Entity{
@@ -1923,7 +1923,7 @@ private:
         std::erase_if(insert.attributes, [&](const model::AttributeValue& value) {
             const bool known = std::ranges::any_of(definitions, [&](const auto* d) { return sameName(d->content, value.tag); });
             if (!known) {
-                skip(std::string{shown("ATTRIB (bez definicji w bloku)")});
+                skip(std::string{shown("ATTRIB (not defined in the block)")});
             }
             return !known;
         });
@@ -1994,13 +1994,13 @@ private:
 
 std::string readErrorText(DRW::error error) {
     switch (error) {
-        case DRW::BAD_OPEN: return std::string{shown("Nie można otworzyć pliku DXF")};
-        case DRW::BAD_VERSION: return std::string{shown("Nieobsługiwana wersja pliku DXF")};
-        case DRW::BAD_READ_HEADER: return std::string{shown("Uszkodzony nagłówek pliku DXF")};
-        case DRW::BAD_READ_TABLES: return std::string{shown("Uszkodzone tabele w pliku DXF")};
-        case DRW::BAD_READ_BLOCKS: return std::string{shown("Uszkodzone bloki w pliku DXF")};
-        case DRW::BAD_READ_ENTITIES: return std::string{shown("Uszkodzone obiekty w pliku DXF")};
-        default: return std::string{shown("To nie jest poprawny plik DXF")};
+        case DRW::BAD_OPEN: return std::string{shown("The DXF file cannot be opened")};
+        case DRW::BAD_VERSION: return std::string{shown("Unsupported version of the DXF file")};
+        case DRW::BAD_READ_HEADER: return std::string{shown("Damaged header of the DXF file")};
+        case DRW::BAD_READ_TABLES: return std::string{shown("Damaged tables in the DXF file")};
+        case DRW::BAD_READ_BLOCKS: return std::string{shown("Damaged blocks in the DXF file")};
+        case DRW::BAD_READ_ENTITIES: return std::string{shown("Damaged objects in the DXF file")};
+        default: return std::string{shown("This is not a valid DXF file")};
     }
 }
 
@@ -2290,12 +2290,12 @@ public:
     std::expected<ImportResult, DxfError> readFile(const std::filesystem::path& filePath) override {
         std::error_code ec;
         if (!std::filesystem::is_regular_file(filePath, ec)) {
-            return fail(std::string{shown("Plik nie istnieje: ")} + utf8(filePath));
+            return fail(std::string{shown("The file does not exist: ")} + utf8(filePath));
         }
         const ScratchFile scratch;
         std::filesystem::copy_file(filePath, scratch.path(), std::filesystem::copy_options::overwrite_existing, ec);
         if (ec) {
-            return fail(std::string{shown("Nie można odczytać pliku: ")} + ec.message());
+            return fail(std::string{shown("The file cannot be read: ")} + ec.message());
         }
 
         auto raw = prepareFile(scratch.path());
@@ -3684,7 +3684,7 @@ public:
             Emitter emitter{document, entities, writer};
             // AutoCAD 2007 ASCII: text is UTF-8, so Polish layer names survive.
             if (!writer.write(&emitter, DRW::AC1021, false)) {
-                return fail(std::string{shown("Nie można zapisać pliku DXF")});
+                return fail(std::string{shown("The DXF file cannot be saved")});
             }
             linetypeScales = emitter.linetypeScales();
             hatches = emitter.hatches();
@@ -3699,7 +3699,7 @@ public:
         // dxfRW::write reports success even when it could not open the file.
         std::error_code ec;
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
-            return fail(std::string{shown("Nie można utworzyć pliku tymczasowego DXF")});
+            return fail(std::string{shown("A temporary DXF file cannot be created")});
         }
         completeFile(scratch.path(), document, linetypeScales, hatches, marks, regions, splines, leaders, inserts, images, views);
         // Next to the old file, then in its place: it stays whole if this fails.
@@ -3714,7 +3714,7 @@ public:
         if (ec) {
             std::error_code ignored;
             std::filesystem::remove(fresh, ignored);
-            return fail(std::string{shown("Nie można zapisać pliku: ")} + ec.message());
+            return fail(std::string{shown("The file cannot be saved: ")} + ec.message());
         }
         return {};
     }

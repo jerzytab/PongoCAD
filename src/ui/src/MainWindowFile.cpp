@@ -41,15 +41,15 @@ const QString kRecentFilesKey = QStringLiteral("files/recent");
 const QString kLastFolderKey = QStringLiteral("files/lastFolder");
 
 QString openFilter() {
-    return tl("Rysunki (*.mcad *.dxf);;Rysunek MicroCAD (*.mcad);;DXF AutoCAD (*.dxf)");
+    return tl("Drawings (*.mcad *.dxf);;MicroCAD drawing (*.mcad);;AutoCAD DXF (*.dxf)");
 }
 
 QString nativeFilter() {
-    return tl("Rysunek MicroCAD (*.mcad)");
+    return tl("MicroCAD drawing (*.mcad)");
 }
 
 QString dxfFilter() {
-    return tl("DXF AutoCAD 2007 (*.dxf)");
+    return tl("AutoCAD 2007 DXF (*.dxf)");
 }
 
 void rememberFolder(const QString& filePath) {
@@ -110,7 +110,7 @@ void MainWindow::updateDocumentTitle() {
     }
     QString name = documentDisplayName();
     if (blockEdit_) {
-        name += tl(" · blok %1").arg(QString::fromStdString(blockEdit_->name));
+        name += tl(" · block %1").arg(QString::fromStdString(blockEdit_->name));
     }
     // "[*]" is where Qt shows the modified marker.
     setWindowTitle(QStringLiteral("MicroCAD - %1[*]").arg(name));
@@ -150,13 +150,13 @@ void MainWindow::replaceDocument(
 // ---------------------------------------------------------------------------
 
 void MainWindow::newDrawing() {
-    addDrawing(core::model::Document{}, std::nullopt, tl("Rysunek%1").arg(++lastUntitled_));
-    appendHistory(tl("Utworzono nowy rysunek: %1").arg(documentDisplayName()));
+    addDrawing(core::model::Document{}, std::nullopt, tl("Drawing%1").arg(++lastUntitled_));
+    appendHistory(tl("New drawing created: %1").arg(documentDisplayName()));
 }
 
 void MainWindow::openDrawing() {
     const QStringList paths =
-        QFileDialog::getOpenFileNames(this, tl("Otwórz rysunek"), startFolder(), openFilter());
+        QFileDialog::getOpenFileNames(this, tl("Open Drawing"), startFolder(), openFilter());
     for (const QString& path : paths) {
         openDrawingFile(path);
     }
@@ -165,14 +165,14 @@ void MainWindow::openDrawing() {
 bool MainWindow::openDrawingFile(const QString& path) {
     if (const int open = findOpenDrawing(toPath(path)); open >= 0) {
         switchToDrawingTab(open);
-        appendHistory(tl("Ten rysunek jest już otwarty: %1").arg(QDir::toNativeSeparators(path)));
+        appendHistory(tl("This drawing is already open: %1").arg(QDir::toNativeSeparators(path)));
         return true;
     }
     auto loaded = loadDrawing(toPath(path));
     if (!loaded) {
         QMessageBox::warning(
             this,
-            tl("Nie można otworzyć rysunku"),
+            tl("The drawing cannot be opened"),
             QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), loaded.error())
         );
         forgetRecentFile(path);
@@ -190,16 +190,16 @@ bool MainWindow::openDrawingFile(const QString& path) {
         std::move(loaded->document), keepPath ? std::optional{toPath(path)} : std::nullopt, QFileInfo{path}.completeBaseName()
     );
 
-    appendHistory(tl("Otwarto: %1 (%2 obiektów)")
+    appendHistory(tl("Opened: %1 (%2 objects)")
                       .arg(QDir::toNativeSeparators(path))
                       .arg(document_.entityCount()));
     if (!skipped.isEmpty()) {
         appendHistory(skipped);
         QMessageBox::information(
             this,
-            tl("Import DXF"),
-            tl("%1.\n\nAby nie stracić tych obiektów w oryginalnym pliku, "
-                           "rysunek zostanie zapisany pod nową nazwą.")
+            tl("DXF Import"),
+            tl(
+                "%1.\n\nTo keep these objects in the original file, the drawing will be saved under a new name.")
                 .arg(skipped)
         );
     }
@@ -232,7 +232,7 @@ bool MainWindow::saveDrawingAs() {
     }
     QString path = QFileDialog::getSaveFileName(
         this,
-        tl("Zapisz rysunek jako"),
+        tl("Save Drawing As"),
         suggested,
         nativeFilter() + QStringLiteral(";;") + dxfFilter(),
         &selectedFilter
@@ -249,8 +249,8 @@ bool MainWindow::saveDrawingAs() {
 bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     if (const int open = findOpenDrawing(path); open >= 0 && open != activeDocTabIndex_) {
         QMessageBox::warning(
-            this, tl("Nie można zapisać rysunku"),
-            tl("%1\n\nTen plik jest otwarty w innej zakładce.").arg(QDir::toNativeSeparators(toQString(path)))
+            this, tl("The drawing cannot be saved"),
+            tl("%1\n\nThis file is open in another tab.").arg(QDir::toNativeSeparators(toQString(path)))
         );
         return false;
     }
@@ -260,7 +260,7 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     if (auto saved = ui::saveDrawing(drawing(), path); !saved) {
         QMessageBox::warning(
             this,
-            tl("Nie można zapisać rysunku"),
+            tl("The drawing cannot be saved"),
             QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(toQString(path)), saved.error())
         );
         return false;
@@ -273,14 +273,14 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     rememberRecentFile(pathText);
     discardAutosave();
     updateDocumentTitle();
-    appendHistory(tl("Zapisano: %1").arg(QDir::toNativeSeparators(pathText)));
+    appendHistory(tl("Saved: %1").arg(QDir::toNativeSeparators(pathText)));
     if (formatForPath(path) == FileFormat::Dxf && std::ranges::any_of(drawing().blocks(), [](const auto& block) {
             return core::model::isReference(*block) && !io::dxf::isDwg(toPath(QString::fromStdString(block->traits.file)));
         })) {
-        appendHistory(tl("W pliku DXF podkłady .mcad i .dxf są zapisane na stałe jako bloki, bez powiązania z plikami."));
+        appendHistory(tl("In a DXF file .mcad and .dxf underlays are saved as plain blocks, without a link to the files."));
     }
     if (formatForPath(path) == FileFormat::Dxf && drawing().project() != core::model::ProjectSettings{}) {
-        appendHistory(tl("Plik DXF nie zachowuje właściwości projektu, np. koloru tła. Zachowuje je plik .mcad."));
+        appendHistory(tl("A DXF file does not keep project properties such as the background color. An .mcad file does."));
     }
     return true;
 }
@@ -299,10 +299,10 @@ bool MainWindow::confirmDiscardChanges() {
     QMessageBox box{this};
     box.setIcon(QMessageBox::Warning);
     box.setWindowTitle(QStringLiteral("MicroCAD"));
-    box.setText(tl("Zapisać zmiany w rysunku %1?").arg(documentDisplayName()));
-    auto* save = box.addButton(tl("Zapisz"), QMessageBox::AcceptRole);
-    auto* discard = box.addButton(tl("Nie zapisuj"), QMessageBox::DestructiveRole);
-    box.addButton(tl("Anuluj"), QMessageBox::RejectRole);
+    box.setText(tl("Save changes to drawing %1?").arg(documentDisplayName()));
+    auto* save = box.addButton(tl("Save"), QMessageBox::AcceptRole);
+    auto* discard = box.addButton(tl("Don't Save"), QMessageBox::DestructiveRole);
+    box.addButton(tl("Cancel"), QMessageBox::RejectRole);
     box.setDefaultButton(save);
     box.exec();
 
@@ -351,7 +351,7 @@ void MainWindow::forgetRecentFile(const QString& path) {
 void MainWindow::populateRecentFilesMenu(QMenu* menu) {
     menu->clear();
     if (recentFiles_.paths().isEmpty()) {
-        menu->addAction(tl("(brak ostatnich rysunków)"))->setEnabled(false);
+        menu->addAction(tl("(no recent drawings)"))->setEnabled(false);
         return;
     }
     int number = 1;
@@ -363,7 +363,7 @@ void MainWindow::populateRecentFilesMenu(QMenu* menu) {
         connect(action, &QAction::triggered, this, [this, path] { openDrawingFile(path); });
     }
     menu->addSeparator();
-    connect(menu->addAction(tl("Wyczyść listę")), &QAction::triggered, this, [this] {
+    connect(menu->addAction(tl("Clear List")), &QAction::triggered, this, [this] {
         recentFiles_ = RecentFiles{};
         QSettings{}.setValue(kRecentFilesKey, QStringList{});
         refreshStartPage();
@@ -406,7 +406,7 @@ void MainWindow::autosave() {
         }
     }
     if (any) {
-        appendHistory(tl("Automatyczna kopia zapisana."));
+        appendHistory(tl("Automatic copy saved."));
     }
 }
 
@@ -431,9 +431,10 @@ void MainWindow::offerAutosaveRecovery() {
     }
     const auto answer = QMessageBox::question(
         this,
-        tl("Odzyskiwanie rysunków"),
-        tl("Poprzednia sesja MicroCAD nie została zamknięta normalnie.\n"
-                       "Przywrócić rysunki z automatycznych kopii (%1)?").arg(copies.size()),
+        tl("Drawing Recovery"),
+        tl(
+            "The previous MicroCAD session was not closed normally.\nRestore the drawings from automatic copies "
+            "(%1)?").arg(copies.size()),
         QMessageBox::Yes | QMessageBox::No,
         QMessageBox::Yes
     );
@@ -445,17 +446,17 @@ void MainWindow::offerAutosaveRecovery() {
         auto recovered = io::native::loadFile(copy);
         if (!recovered) {
             QMessageBox::warning(
-                this, tl("Odzyskiwanie rysunków"), QString::fromStdString(recovered.error().message)
+                this, tl("Drawing Recovery"), QString::fromStdString(recovered.error().message)
             );
             continue;
         }
         const auto missing = loadReferences(*recovered);
-        addDrawing(std::move(*recovered), std::nullopt, tl("Odzyskany%1").arg(++lastRecovered_));
+        addDrawing(std::move(*recovered), std::nullopt, tl("Recovered%1").arg(++lastRecovered_));
         autosaveFile_ = copy; // until it is saved or closed
         // Keep it marked as modified: it has never been saved by the user.
         savedRevision_ = document_.revision() + 1;
         updateDocumentTitle();
-        appendHistory(tl("Przywrócono rysunek z automatycznej kopii. Zapisz go, aby go zachować."));
+        appendHistory(tl("Drawing restored from the automatic copy. Save it to keep it."));
         showMissingReferences(missing);
     }
 }

@@ -23,7 +23,7 @@ namespace microcad::ui {
 class TextFormatBar;
 
 /// WTEKST: a text edited where it stands on the drawing, in its own size and
-/// font, with the "Formatowanie tekstu" bar over it. Turned texts are edited
+/// font, with the "Text Formatting" bar over it. Turned texts are edited
 /// level. Lives over a widget that shows the drawing.
 class TextEditor final : public QObject {
     Q_OBJECT

@@ -34,11 +34,11 @@ std::expected<model::Insert, std::string> openingInsert(
 ) {
     const auto width = opening.second - opening.first;
     if (width.length() <= geo::kDefaultEps) {
-        return std::unexpected{"Słupki muszą być w różnych miejscach."};
+        return std::unexpected{"The posts must be in different places."};
     }
     const auto first = std::ranges::find_if(sign.entities, [](const auto& e) { return std::holds_alternative<geo::Polyline>(e.geometry); });
     if (first == sign.entities.end() || std::get<geo::Polyline>(first->geometry).vertices.size() < 2) {
-        return std::unexpected{"Ten znak nie ma linii między słupkami."};
+        return std::unexpected{"This sign has no line between the posts."};
     }
     const auto& sample = std::get<geo::Polyline>(first->geometry).vertices;
     const auto from = sample.front().position;
@@ -76,7 +76,7 @@ std::expected<model::Document, std::string> openingAt(
 ) {
     const auto block = signBlock(sign);
     if (!block) {
-        return std::unexpected{"Ten znak nie pokazuje, jak rysować bramę."};
+        return std::unexpected{"This sign does not show how to draw a gate."};
     }
     std::string name;
     for (int n = 1; name.empty() || drawing.findBlock(name); ++n) {

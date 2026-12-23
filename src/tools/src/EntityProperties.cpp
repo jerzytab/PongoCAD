@@ -69,17 +69,17 @@ bool positive(double v) {
 std::vector<GeometryProperty<geo::LineSegment>> lineProperties() {
     using L = geo::LineSegment;
     return {
-        {"start.x", "Początek X", PropertyKind::Number, [](const L& l) { return l.start.x; },
+        {"start.x", "Start X", PropertyKind::Number, [](const L& l) { return l.start.x; },
          [](L& l, double v) { l.start.x = v; return true; }},
-        {"start.y", "Początek Y", PropertyKind::Number, [](const L& l) { return l.start.y; },
+        {"start.y", "Start Y", PropertyKind::Number, [](const L& l) { return l.start.y; },
          [](L& l, double v) { l.start.y = v; return true; }},
-        {"end.x", "Koniec X", PropertyKind::Number, [](const L& l) { return l.end.x; },
+        {"end.x", "End X", PropertyKind::Number, [](const L& l) { return l.end.x; },
          [](L& l, double v) { l.end.x = v; return true; }},
-        {"end.y", "Koniec Y", PropertyKind::Number, [](const L& l) { return l.end.y; },
+        {"end.y", "End Y", PropertyKind::Number, [](const L& l) { return l.end.y; },
          [](L& l, double v) { l.end.y = v; return true; }},
         {"delta.x", "Delta X", PropertyKind::Number, [](const L& l) { return l.end.x - l.start.x; }, {}},
         {"delta.y", "Delta Y", PropertyKind::Number, [](const L& l) { return l.end.y - l.start.y; }, {}},
-        {"length", "Długość", PropertyKind::Number, [](const L& l) { return l.length(); },
+        {"length", "Length", PropertyKind::Number, [](const L& l) { return l.length(); },
          [](L& l, double v) {
              if (!positive(v) || l.length() <= geo::kDefaultEps) {
                  return false;
@@ -87,7 +87,7 @@ std::vector<GeometryProperty<geo::LineSegment>> lineProperties() {
              l.end = l.start + l.direction() * v;
              return true;
          }},
-        {"angle", "Kąt", PropertyKind::Angle,
+        {"angle", "Angle", PropertyKind::Angle,
          [](const L& l) { return (l.end - l.start).angle().normalizedTwoPi().degrees(); }, {}},
     };
 }
@@ -95,17 +95,17 @@ std::vector<GeometryProperty<geo::LineSegment>> lineProperties() {
 std::vector<GeometryProperty<geo::Circle>> circleProperties() {
     using C = geo::Circle;
     return {
-        {"center.x", "Środek X", PropertyKind::Number, [](const C& c) { return c.center.x; },
+        {"center.x", "Center X", PropertyKind::Number, [](const C& c) { return c.center.x; },
          [](C& c, double v) { c.center.x = v; return true; }},
-        {"center.y", "Środek Y", PropertyKind::Number, [](const C& c) { return c.center.y; },
+        {"center.y", "Center Y", PropertyKind::Number, [](const C& c) { return c.center.y; },
          [](C& c, double v) { c.center.y = v; return true; }},
-        {"radius", "Promień", PropertyKind::Number, [](const C& c) { return c.radius; },
+        {"radius", "Radius", PropertyKind::Number, [](const C& c) { return c.radius; },
          [](C& c, double v) { c.radius = v; return positive(v); }},
-        {"diameter", "Średnica", PropertyKind::Number, [](const C& c) { return 2.0 * c.radius; },
+        {"diameter", "Diameter", PropertyKind::Number, [](const C& c) { return 2.0 * c.radius; },
          [](C& c, double v) { c.radius = v / 2.0; return positive(v); }},
-        {"circumference", "Obwód", PropertyKind::Number, [](const C& c) { return c.circumference(); },
+        {"circumference", "Circumference", PropertyKind::Number, [](const C& c) { return c.circumference(); },
          [](C& c, double v) { c.radius = v / geo::kTwoPi; return positive(v); }},
-        {"area", "Pole", PropertyKind::Factor, [](const C& c) { return c.area(); },
+        {"area", "Area", PropertyKind::Factor, [](const C& c) { return c.area(); },
          [](C& c, double v) { c.radius = std::sqrt(std::max(v, 0.0) / geo::kPi); return positive(v); }},
     };
 }
@@ -113,32 +113,32 @@ std::vector<GeometryProperty<geo::Circle>> circleProperties() {
 std::vector<GeometryProperty<geo::Arc>> arcProperties() {
     using A = geo::Arc;
     return {
-        {"center.x", "Środek X", PropertyKind::Number, [](const A& a) { return a.center.x; },
+        {"center.x", "Center X", PropertyKind::Number, [](const A& a) { return a.center.x; },
          [](A& a, double v) { a.center.x = v; return true; }},
-        {"center.y", "Środek Y", PropertyKind::Number, [](const A& a) { return a.center.y; },
+        {"center.y", "Center Y", PropertyKind::Number, [](const A& a) { return a.center.y; },
          [](A& a, double v) { a.center.y = v; return true; }},
-        {"radius", "Promień", PropertyKind::Number, [](const A& a) { return a.radius; },
+        {"radius", "Radius", PropertyKind::Number, [](const A& a) { return a.radius; },
          [](A& a, double v) { a.radius = v; return positive(v); }},
-        {"startAngle", "Kąt początkowy", PropertyKind::Angle,
+        {"startAngle", "Start angle", PropertyKind::Angle,
          [](const A& a) { return a.startAngle.normalizedTwoPi().degrees(); },
          [](A& a, double v) { a.startAngle = geo::Angle::fromDegrees(v); return true; }},
-        {"endAngle", "Kąt końcowy", PropertyKind::Angle,
+        {"endAngle", "End angle", PropertyKind::Angle,
          [](const A& a) { return a.endAngle.normalizedTwoPi().degrees(); },
          [](A& a, double v) { a.endAngle = geo::Angle::fromDegrees(v); return true; }},
-        {"totalAngle", "Kąt całkowity", PropertyKind::Span, [](const A& a) { return a.sweepAngle().degrees(); }, {}},
-        {"arcLength", "Długość łuku", PropertyKind::Number, [](const A& a) { return a.length(); }, {}},
+        {"totalAngle", "Total angle", PropertyKind::Span, [](const A& a) { return a.sweepAngle().degrees(); }, {}},
+        {"arcLength", "Arc length", PropertyKind::Number, [](const A& a) { return a.length(); }, {}},
     };
 }
 
 std::vector<GeometryProperty<geo::Polyline>> polylineProperties(bool closed) {
     using P = geo::Polyline;
     std::vector<GeometryProperty<P>> out{
-        {"vertices", "Wierzchołki", PropertyKind::Count,
+        {"vertices", "Vertices", PropertyKind::Count,
          [](const P& p) { return static_cast<double>(p.vertices.size()); }, {}},
-        {"length", "Długość", PropertyKind::Number, [](const P& p) { return geo::lengthOf(p); }, {}},
+        {"length", "Length", PropertyKind::Number, [](const P& p) { return geo::lengthOf(p); }, {}},
     };
     if (closed) {
-        out.push_back({"area", "Pole", PropertyKind::Factor, [](const P& p) { return polylineArea(p); }, {}});
+        out.push_back({"area", "Area", PropertyKind::Factor, [](const P& p) { return polylineArea(p); }, {}});
     }
     return out;
 }
@@ -146,9 +146,9 @@ std::vector<GeometryProperty<geo::Polyline>> polylineProperties(bool closed) {
 std::vector<GeometryProperty<geo::Point>> pointProperties() {
     using P = geo::Point;
     return {
-        {"position.x", "Położenie X", PropertyKind::Number, [](const P& p) { return p.position.x; },
+        {"position.x", "Position X", PropertyKind::Number, [](const P& p) { return p.position.x; },
          [](P& p, double v) { p.position.x = v; return true; }},
-        {"position.y", "Położenie Y", PropertyKind::Number, [](const P& p) { return p.position.y; },
+        {"position.y", "Position Y", PropertyKind::Number, [](const P& p) { return p.position.y; },
          [](P& p, double v) { p.position.y = v; return true; }},
     };
 }
@@ -156,11 +156,11 @@ std::vector<GeometryProperty<geo::Point>> pointProperties() {
 std::vector<GeometryProperty<geo::ConstructionLine>> constructionLineProperties() {
     using C = geo::ConstructionLine;
     return {
-        {"base.x", "Punkt bazowy X", PropertyKind::Number, [](const C& c) { return c.base.x; },
+        {"base.x", "Base point X", PropertyKind::Number, [](const C& c) { return c.base.x; },
          [](C& c, double v) { c.base.x = v; return true; }},
-        {"base.y", "Punkt bazowy Y", PropertyKind::Number, [](const C& c) { return c.base.y; },
+        {"base.y", "Base point Y", PropertyKind::Number, [](const C& c) { return c.base.y; },
          [](C& c, double v) { c.base.y = v; return true; }},
-        {"angle", "Kąt", PropertyKind::Angle,
+        {"angle", "Angle", PropertyKind::Angle,
          [](const C& c) { return c.direction.angle().normalizedTwoPi().degrees(); },
          [](C& c, double v) { c.direction = geo::Vec2::fromPolar(1.0, geo::Angle::fromDegrees(v)); return true; }},
     };
@@ -169,11 +169,11 @@ std::vector<GeometryProperty<geo::ConstructionLine>> constructionLineProperties(
 std::vector<GeometryProperty<geo::Ellipse>> ellipseProperties() {
     using E = geo::Ellipse;
     return {
-        {"center.x", "Środek X", PropertyKind::Number, [](const E& e) { return e.center.x; },
+        {"center.x", "Center X", PropertyKind::Number, [](const E& e) { return e.center.x; },
          [](E& e, double v) { e.center.x = v; return true; }},
-        {"center.y", "Środek Y", PropertyKind::Number, [](const E& e) { return e.center.y; },
+        {"center.y", "Center Y", PropertyKind::Number, [](const E& e) { return e.center.y; },
          [](E& e, double v) { e.center.y = v; return true; }},
-        {"majorRadius", "Promień wielki", PropertyKind::Number, [](const E& e) { return e.majorRadius(); },
+        {"majorRadius", "Major radius", PropertyKind::Number, [](const E& e) { return e.majorRadius(); },
          [](E& e, double v) {
              if (!positive(v)) {
                  return false;
@@ -184,7 +184,7 @@ std::vector<GeometryProperty<geo::Ellipse>> ellipseProperties() {
              e = e.normalized();
              return true;
          }},
-        {"minorRadius", "Promień mały", PropertyKind::Number, [](const E& e) { return e.minorRadius(); },
+        {"minorRadius", "Minor radius", PropertyKind::Number, [](const E& e) { return e.minorRadius(); },
          [](E& e, double v) {
              if (!positive(v)) {
                  return false;
@@ -193,40 +193,40 @@ std::vector<GeometryProperty<geo::Ellipse>> ellipseProperties() {
              e = e.normalized();
              return true;
          }},
-        {"ratio", "Stosunek osi", PropertyKind::Factor, [](const E& e) { return e.ratio; },
+        {"ratio", "Radius ratio", PropertyKind::Factor, [](const E& e) { return e.ratio; },
          [](E& e, double v) { e.ratio = v; return positive(v) && v <= 1.0; }},
-        {"rotation", "Obrót osi", PropertyKind::Angle,
+        {"rotation", "Axis rotation", PropertyKind::Angle,
          [](const E& e) { return e.majorAxis.angle().normalizedTwoPi().degrees(); },
          [](E& e, double v) {
              e.majorAxis = geo::Vec2::fromPolar(e.majorRadius(), geo::Angle::fromDegrees(v));
              return true;
          }},
-        {"area", "Pole całej elipsy", PropertyKind::Factor, [](const E& e) { return e.area(); }, {}},
+        {"area", "Full ellipse area", PropertyKind::Factor, [](const E& e) { return e.area(); }, {}},
     };
 }
 
 std::vector<GeometryProperty<geo::Text>> textProperties() {
     using T = geo::Text;
     return {
-        {"height", "Wysokość", PropertyKind::Number, [](const T& t) { return t.height; },
+        {"height", "Height", PropertyKind::Number, [](const T& t) { return t.height; },
          [](T& t, double v) { t.height = v; return positive(v); }},
-        {"rotation", "Obrót", PropertyKind::Angle,
+        {"rotation", "Rotation", PropertyKind::Angle,
          [](const T& t) { return t.rotation.normalizedTwoPi().degrees(); },
          [](T& t, double v) { t.rotation = geo::Angle::fromDegrees(v); return true; }},
-        {"width_factor", "Współcz. szerokości", PropertyKind::Factor, [](const T& t) { return t.shownWidthFactor(); },
+        {"width_factor", "Width factor", PropertyKind::Factor, [](const T& t) { return t.shownWidthFactor(); },
          [](T& t, double v) { t.setWidthFactor(v); return positive(v); }},
-        {"oblique", "Pochylenie", PropertyKind::Span, [](const T& t) { return t.shownOblique().degrees(); },
+        {"oblique", "Obliquing", PropertyKind::Span, [](const T& t) { return t.shownOblique().degrees(); },
          [](T& t, double v) {
              t.setOblique(geo::Angle::fromDegrees(v));
              return std::abs(v) <= geo::kMaxObliqueDegrees;
          }},
-        {"column_width", "Szerokość ramki", PropertyKind::Number, [](const T& t) { return t.columnWidth; },
+        {"column_width", "Frame width", PropertyKind::Number, [](const T& t) { return t.columnWidth; },
          [](T& t, double v) { t.columnWidth = v; return v >= 0.0; }},
-        {"spacing", "Odstęp wierszy", PropertyKind::Factor, [](const T& t) { return t.spacingFactor; },
+        {"spacing", "Line spacing", PropertyKind::Factor, [](const T& t) { return t.spacingFactor; },
          [](T& t, double v) { t.spacingFactor = v; return v >= 0.25 && v <= 4.0; }},
-        {"position.x", "Położenie X", PropertyKind::Number, [](const T& t) { return t.position.x; },
+        {"position.x", "Position X", PropertyKind::Number, [](const T& t) { return t.position.x; },
          [](T& t, double v) { t.position.x = v; return true; }},
-        {"position.y", "Położenie Y", PropertyKind::Number, [](const T& t) { return t.position.y; },
+        {"position.y", "Position Y", PropertyKind::Number, [](const T& t) { return t.position.y; },
          [](T& t, double v) { t.position.y = v; return true; }},
     };
 }
@@ -234,12 +234,12 @@ std::vector<GeometryProperty<geo::Text>> textProperties() {
 std::vector<GeometryProperty<geo::Leader>> leaderProperties() {
     using L = geo::Leader;
     return {
-        {"rotation", "Obrót tekstu", PropertyKind::Angle,
+        {"rotation", "Text rotation", PropertyKind::Angle,
          [](const L& l) { return l.rotation.normalizedTwoPi().degrees(); },
          [](L& l, double v) { l.rotation = geo::Angle::fromDegrees(v); return true; }},
-        {"tip.x", "Grot X", PropertyKind::Number, [](const L& l) { return l.points.front().x; },
+        {"tip.x", "Arrow X", PropertyKind::Number, [](const L& l) { return l.points.front().x; },
          [](L& l, double v) { l.points.front().x = v; return true; }},
-        {"tip.y", "Grot Y", PropertyKind::Number, [](const L& l) { return l.points.front().y; },
+        {"tip.y", "Arrow Y", PropertyKind::Number, [](const L& l) { return l.points.front().y; },
          [](L& l, double v) { l.points.front().y = v; return true; }},
     };
 }
@@ -249,7 +249,7 @@ std::vector<GeometryProperty<geo::Dimension>> dimensionProperties(const geo::Dim
         return {};
     }
     return {
-        {"viewFactor", "Mnożnik pomiaru", PropertyKind::Number, [](const geo::Dimension& d) { return d.viewFactor; },
+        {"viewFactor", "Measurement factor", PropertyKind::Number, [](const geo::Dimension& d) { return d.viewFactor; },
          [](geo::Dimension& d, double v) { d.viewFactor = v; return positive(v); }},
     };
 }
@@ -257,26 +257,26 @@ std::vector<GeometryProperty<geo::Dimension>> dimensionProperties(const geo::Dim
 std::vector<GeometryProperty<geo::Table>> tableProperties() {
     using T = geo::Table;
     return {
-        {"height", "Wysokość tekstu", PropertyKind::Number, [](const T& t) { return t.textHeight(); },
+        {"height", "Text height", PropertyKind::Number, [](const T& t) { return t.textHeight(); },
          [](T& t, double v) { t.scale = v / t.style.dataHeight; return positive(v); }},
-        {"rotation", "Obrót", PropertyKind::Angle,
+        {"rotation", "Rotation", PropertyKind::Angle,
          [](const T& t) { return t.rotation.normalizedTwoPi().degrees(); },
          [](T& t, double v) { t.rotation = geo::Angle::fromDegrees(v); return true; }},
-        {"position.x", "Położenie X", PropertyKind::Number, [](const T& t) { return t.position.x; },
+        {"position.x", "Position X", PropertyKind::Number, [](const T& t) { return t.position.x; },
          [](T& t, double v) { t.position.x = v; return true; }},
-        {"position.y", "Położenie Y", PropertyKind::Number, [](const T& t) { return t.position.y; },
+        {"position.y", "Position Y", PropertyKind::Number, [](const T& t) { return t.position.y; },
          [](T& t, double v) { t.position.y = v; return true; }},
-        {"columns", "Kolumny", PropertyKind::Count, [](const T& t) { return static_cast<double>(t.columns.size()); }, {}},
-        {"rows", "Wiersze", PropertyKind::Count, [](const T& t) { return static_cast<double>(t.rows.size()); }, {}},
-        {"width", "Szerokość", PropertyKind::Number, [](const T& t) { return t.width(); }, {}},
+        {"columns", "Columns", PropertyKind::Count, [](const T& t) { return static_cast<double>(t.columns.size()); }, {}},
+        {"rows", "Rows", PropertyKind::Count, [](const T& t) { return static_cast<double>(t.rows.size()); }, {}},
+        {"width", "Width", PropertyKind::Number, [](const T& t) { return t.width(); }, {}},
     };
 }
 
 std::vector<GeometryProperty<geo::Spline>> splineProperties() {
     using S = geo::Spline;
     return {
-        {"length", "Długość", PropertyKind::Number, [](const S& s) { return s.length(); }, {}},
-        {"area", "Pole", PropertyKind::Factor, [](const S& s) { return s.area(); }, {}},
+        {"length", "Length", PropertyKind::Number, [](const S& s) { return s.length(); }, {}},
+        {"area", "Area", PropertyKind::Factor, [](const S& s) { return s.area(); }, {}},
     };
 }
 
@@ -288,11 +288,11 @@ bool isShownAsZero(double value) {
 std::vector<GeometryProperty<geo::Region>> regionProperties() {
     using R = geo::Region;
     return {
-        {"area", "Pole", PropertyKind::Factor, [](const R& r) { return r.area(); }, {}},
-        {"perimeter", "Obwód", PropertyKind::Number, [](const R& r) { return r.perimeter(); }, {}},
-        {"loops", "Kontury", PropertyKind::Count, [](const R& r) { return static_cast<double>(r.loops.size()); }, {}},
-        {"centroid.x", "Środek ciężkości X", PropertyKind::Number, [](const R& r) { return isShownAsZero(r.centroid().x) ? 0.0 : r.centroid().x; }, {}},
-        {"centroid.y", "Środek ciężkości Y", PropertyKind::Number, [](const R& r) { return isShownAsZero(r.centroid().y) ? 0.0 : r.centroid().y; }, {}},
+        {"area", "Area", PropertyKind::Factor, [](const R& r) { return r.area(); }, {}},
+        {"perimeter", "Circumference", PropertyKind::Number, [](const R& r) { return r.perimeter(); }, {}},
+        {"loops", "Outlines", PropertyKind::Count, [](const R& r) { return static_cast<double>(r.loops.size()); }, {}},
+        {"centroid.x", "Centroid X", PropertyKind::Number, [](const R& r) { return isShownAsZero(r.centroid().x) ? 0.0 : r.centroid().x; }, {}},
+        {"centroid.y", "Centroid Y", PropertyKind::Number, [](const R& r) { return isShownAsZero(r.centroid().y) ? 0.0 : r.centroid().y; }, {}},
     };
 }
 
@@ -303,12 +303,12 @@ std::string shownPattern(const geo::Hatch& hatch) {
 std::vector<GeometryProperty<geo::Hatch>> hatchProperties() {
     using H = geo::Hatch;
     return {
-        {"scale", "Skala wzoru", PropertyKind::Factor, [](const H& h) { return h.scale; },
+        {"scale", "Pattern scale", PropertyKind::Factor, [](const H& h) { return h.scale; },
          [](H& h, double v) { h.scale = v; return positive(v); }},
-        {"rotation", "Kąt", PropertyKind::Angle,
+        {"rotation", "Angle", PropertyKind::Angle,
          [](const H& h) { return h.rotation.normalizedTwoPi().degrees(); },
          [](H& h, double v) { h.rotation = geo::Angle::fromDegrees(v); return true; }},
-        {"area", "Pole", PropertyKind::Factor, [](const H& h) { return h.area(); }, {}},
+        {"area", "Area", PropertyKind::Factor, [](const H& h) { return h.area(); }, {}},
     };
 }
 
@@ -316,11 +316,11 @@ std::vector<GeometryProperty<model::Insert>> insertProperties() {
     using I = model::Insert;
     const auto allowed = [](double v) { return std::abs(v) > geo::kDefaultEps; };
     return {
-        {"position.x", "Położenie X", PropertyKind::Number, [](const I& i) { return i.position.x; },
+        {"position.x", "Position X", PropertyKind::Number, [](const I& i) { return i.position.x; },
          [](I& i, double v) { i.position.x = v; return true; }},
-        {"position.y", "Położenie Y", PropertyKind::Number, [](const I& i) { return i.position.y; },
+        {"position.y", "Position Y", PropertyKind::Number, [](const I& i) { return i.position.y; },
          [](I& i, double v) { i.position.y = v; return true; }},
-        {"scale.x", "Skala X", PropertyKind::Factor, [](const I& i) { return i.scaleX; },
+        {"scale.x", "Scale X", PropertyKind::Factor, [](const I& i) { return i.scaleX; },
          [allowed](I& i, double v) {
              i.scaleX = v;
              if (i.block && i.block->traits.uniformScale) {
@@ -328,7 +328,7 @@ std::vector<GeometryProperty<model::Insert>> insertProperties() {
              }
              return allowed(v);
          }},
-        {"scale.y", "Skala Y", PropertyKind::Factor, [](const I& i) { return i.scaleY; },
+        {"scale.y", "Scale Y", PropertyKind::Factor, [](const I& i) { return i.scaleY; },
          [allowed](I& i, double v) {
              i.scaleY = v;
              if (i.block && i.block->traits.uniformScale) {
@@ -336,7 +336,7 @@ std::vector<GeometryProperty<model::Insert>> insertProperties() {
              }
              return allowed(v);
          }},
-        {"rotation", "Obrót", PropertyKind::Turn,
+        {"rotation", "Rotation", PropertyKind::Turn,
          [](const I& i) { return i.rotation.normalizedTwoPi().degrees(); },
          [](I& i, double v) { i.rotation = geo::Angle::fromDegrees(v); return true; }},
     };
@@ -360,41 +360,41 @@ std::vector<GeometryProperty<model::RasterImage>> imageProperties() {
         };
     };
     return {
-        {"position.x", "Położenie X", PropertyKind::Number, [](const I& i) { return i.position.x; },
+        {"position.x", "Position X", PropertyKind::Number, [](const I& i) { return i.position.x; },
          [](I& i, double v) { i.position.x = v; return true; }},
-        {"position.y", "Położenie Y", PropertyKind::Number, [](const I& i) { return i.position.y; },
+        {"position.y", "Position Y", PropertyKind::Number, [](const I& i) { return i.position.y; },
          [](I& i, double v) { i.position.y = v; return true; }},
-        {"width", "Szerokość", PropertyKind::Number, [](const I& i) { return i.width(); },
+        {"width", "Width", PropertyKind::Number, [](const I& i) { return i.width(); },
          [resize](I& i, double v) { return resize(i, v / i.width()); }},
-        {"height", "Wysokość", PropertyKind::Number, [](const I& i) { return i.height(); },
+        {"height", "Height", PropertyKind::Number, [](const I& i) { return i.height(); },
          [resize](I& i, double v) { return resize(i, v / i.height()); }},
-        {"rotation", "Obrót", PropertyKind::Turn, [](const I& i) { return i.rotation().degrees(); },
+        {"rotation", "Rotation", PropertyKind::Turn, [](const I& i) { return i.rotation().degrees(); },
          [](I& i, double v) {
              const auto turn = geo::Angle::fromDegrees(v) - i.rotation();
              i.u = i.u.rotated(turn);
              i.v = i.v.rotated(turn);
              return true;
          }},
-        {"brightness", "Jasność (0-100)", PropertyKind::Factor, [](const I& i) { return static_cast<double>(i.brightness); },
+        {"brightness", "Brightness (0-100)", PropertyKind::Factor, [](const I& i) { return static_cast<double>(i.brightness); },
          share(&I::brightness)},
-        {"fade", "Przyciemnienie (0-100)", PropertyKind::Factor, [](const I& i) { return static_cast<double>(i.fade); }, share(&I::fade)},
+        {"fade", "Fade (0-100)", PropertyKind::Factor, [](const I& i) { return static_cast<double>(i.fade); }, share(&I::fade)},
     };
 }
 
 std::vector<GeometryProperty<model::SheetView>> sheetViewProperties() {
     using V = model::SheetView;
     return {
-        {"center.x", "Środek X", PropertyKind::Number, [](const V& v) { return v.center.x; },
+        {"center.x", "Center X", PropertyKind::Number, [](const V& v) { return v.center.x; },
          [](V& v, double x) { v.center.x = x; return true; }},
-        {"center.y", "Środek Y", PropertyKind::Number, [](const V& v) { return v.center.y; },
+        {"center.y", "Center Y", PropertyKind::Number, [](const V& v) { return v.center.y; },
          [](V& v, double y) { v.center.y = y; return true; }},
-        {"width", "Szerokość", PropertyKind::Number, [](const V& v) { return v.width; },
+        {"width", "Width", PropertyKind::Number, [](const V& v) { return v.width; },
          [](V& v, double w) { v.width = w; return positive(w); }},
-        {"height", "Wysokość", PropertyKind::Number, [](const V& v) { return v.height; },
+        {"height", "Height", PropertyKind::Number, [](const V& v) { return v.height; },
          [](V& v, double h) { v.height = h; return positive(h); }},
-        {"view.x", "Środek widoku X", PropertyKind::Number, [](const V& v) { return v.viewCenter.x; },
+        {"view.x", "View center X", PropertyKind::Number, [](const V& v) { return v.viewCenter.x; },
          [](V& v, double x) { v.viewCenter.x = x; return true; }},
-        {"view.y", "Środek widoku Y", PropertyKind::Number, [](const V& v) { return v.viewCenter.y; },
+        {"view.y", "View center Y", PropertyKind::Number, [](const V& v) { return v.viewCenter.y; },
          [](V& v, double y) { v.viewCenter.y = y; return true; }},
     };
 }
@@ -408,13 +408,13 @@ std::string replaceAll(std::string text, std::string_view from, std::string_view
 
 std::string_view dimensionName(geo::DimensionKind kind) noexcept {
     switch (kind) {
-        case geo::DimensionKind::Linear: return "Wymiar liniowy";
-        case geo::DimensionKind::Aligned: return "Wymiar normalny";
-        case geo::DimensionKind::Radius: return "Wymiar promienia";
-        case geo::DimensionKind::Diameter: return "Wymiar średnicy";
-        case geo::DimensionKind::Angular: return "Wymiar kątowy";
+        case geo::DimensionKind::Linear: return "Linear dimension";
+        case geo::DimensionKind::Aligned: return "Aligned dimension";
+        case geo::DimensionKind::Radius: return "Radius dimension";
+        case geo::DimensionKind::Diameter: return "Diameter dimension";
+        case geo::DimensionKind::Angular: return "Angular dimension";
     }
-    return "Wymiar";
+    return "Dimension";
 }
 
 const std::string& textStyleNameOf(const model::EntityGeometry& geometry) {
@@ -491,7 +491,7 @@ void appendGeometryRows(
         const auto value = common<double>(
             entities, [&](const model::Entity& e) { return property.get(std::get<G>(e.geometry)); }, sameNumber
         );
-        PropertyRow row{property.key, "Geometria", property.label, property.kind, std::nullopt, !property.set};
+        PropertyRow row{property.key, "Geometry", property.label, property.kind, std::nullopt, !property.set};
         if (value) {
             row.value = *value;
         }
@@ -574,16 +574,16 @@ void appendGradientRows(PropertySheet& sheet, const std::vector<const model::Ent
         }
         sheet.rows.push_back(std::move(row));
     };
-    add("gradient_shape", "Kształt", PropertyKind::GradientShape, +[](const geo::HatchGradient& g) {
+    add("gradient_shape", "Shape", PropertyKind::GradientShape, +[](const geo::HatchGradient& g) {
         return std::string{gradientShapeNames()[static_cast<std::size_t>(g.shape)]};
     });
-    add("gradient_first", "Kolor 1", PropertyKind::CustomColor, +[](const geo::HatchGradient& g) {
+    add("gradient_first", "Color 1", PropertyKind::CustomColor, +[](const geo::HatchGradient& g) {
         return model::ColorRgb{g.first.r, g.first.g, g.first.b};
     });
-    add("gradient_second", "Kolor 2", PropertyKind::CustomColor, +[](const geo::HatchGradient& g) {
+    add("gradient_second", "Color 2", PropertyKind::CustomColor, +[](const geo::HatchGradient& g) {
         return model::ColorRgb{g.second.r, g.second.g, g.second.b};
     });
-    add("gradient_centered", "Wyśrodkowany", PropertyKind::Flag, +[](const geo::HatchGradient& g) { return g.centered; });
+    add("gradient_centered", "Centered", PropertyKind::Flag, +[](const geo::HatchGradient& g) { return g.centered; });
 }
 
 /// Changes one value of a gradient; false when it is not a value for `key`.
@@ -613,7 +613,7 @@ bool changeGradient(geo::HatchGradient& gradient, std::string_view key, const Pr
 
 /// Does a dimension, a hatch or the strokes of a slope follow what it is on?
 PropertyRow linkedRow(const std::vector<const model::Entity*>& entities, const char* group) {
-    PropertyRow row{"linked", group, "Zespolony", PropertyKind::Flag, std::nullopt, false};
+    PropertyRow row{"linked", group, "Associative", PropertyKind::Flag, std::nullopt, false};
     if (const auto linked = common<bool>(
             entities, [](const model::Entity& e) { return e.links != nullptr; }, std::equal_to<>{}
         )) {
@@ -627,23 +627,23 @@ PropertyRow linkedRow(const std::vector<const model::Entity*>& entities, const c
 std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept {
     return std::visit(
         Overloaded{
-            [](const geo::LineSegment&) { return std::string_view{"Linia"}; },
-            [](const geo::Circle&) { return std::string_view{"Okrąg"}; },
-            [](const geo::Arc&) { return std::string_view{"Łuk"}; },
-            [](const geo::Polyline&) { return std::string_view{"Polilinia"}; },
-            [](const geo::Point&) { return std::string_view{"Punkt"}; },
-            [](const geo::Ellipse& e) { return std::string_view{e.isFull() ? "Elipsa" : "Łuk eliptyczny"}; },
-            [](const geo::Text& t) { return std::string_view{t.attribute ? "Atrybut bloku" : "Tekst"}; },
+            [](const geo::LineSegment&) { return std::string_view{"Line"}; },
+            [](const geo::Circle&) { return std::string_view{"Circle"}; },
+            [](const geo::Arc&) { return std::string_view{"Arc"}; },
+            [](const geo::Polyline&) { return std::string_view{"Polyline"}; },
+            [](const geo::Point&) { return std::string_view{"Point"}; },
+            [](const geo::Ellipse& e) { return std::string_view{e.isFull() ? "Ellipse" : "Elliptical Arc"}; },
+            [](const geo::Text& t) { return std::string_view{t.attribute ? "Block attribute" : "Text"}; },
             [](const geo::Dimension& d) { return dimensionName(d.kind); },
-            [](const geo::Table&) { return std::string_view{"Tabela"}; },
-            [](const geo::Leader&) { return std::string_view{"Linia odniesienia"}; },
-            [](const geo::Hatch& h) { return std::string_view{h.gradient ? "Gradient" : "Kreskowanie"}; },
+            [](const geo::Table&) { return std::string_view{"Table"}; },
+            [](const geo::Leader&) { return std::string_view{"Leader"}; },
+            [](const geo::Hatch& h) { return std::string_view{h.gradient ? "Gradient" : "Hatch"}; },
             [](const geo::Region&) { return std::string_view{"Region"}; },
-            [](const geo::ConstructionLine& c) { return std::string_view{c.ray ? "Półprosta" : "Prosta"}; },
-            [](const geo::Spline&) { return std::string_view{"Splajn"}; },
-            [](const model::Insert&) { return std::string_view{"Odniesienie do bloku"}; },
-            [](const model::SheetView&) { return std::string_view{"Rzutnia"}; },
-            [](const model::RasterImage&) { return std::string_view{"Obraz"}; },
+            [](const geo::ConstructionLine& c) { return std::string_view{c.ray ? "Ray" : "Construction line"}; },
+            [](const geo::Spline&) { return std::string_view{"Spline"}; },
+            [](const model::Insert&) { return std::string_view{"Block reference"}; },
+            [](const model::SheetView&) { return std::string_view{"Viewport"}; },
+            [](const model::RasterImage&) { return std::string_view{"Image"}; },
         },
         geometry
     );
@@ -651,7 +651,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
 
 std::span<const std::string_view> gradientShapeNames() noexcept {
     static constexpr auto names = std::to_array<std::string_view>(
-        {"Liniowy", "Walcowy", "Kulisty", "Półkulisty", "Zakrzywiony"}
+        {"Linear", "Cylindrical", "Spherical", "Hemispherical", "Curved"}
     );
     return names;
 }
@@ -673,7 +673,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     const auto entities = entitiesOf(document, selection);
     PropertySheet sheet;
     if (entities.empty()) {
-        sheet.title = msg("Brak wyboru").shown();
+        sheet.title = msg("No selection").shown();
         return sheet;
     }
     const auto typeIndex = entities.front()->geometry.index();
@@ -683,7 +683,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
         const auto name = entityTypeName(entities.front()->geometry);
         sheet.title = count == 1 ? Message::ofProgram(name).shown() : msg("{} ({})", name, count).shown();
     } else {
-        sheet.title = msg("Wszystkie ({})", count).shown();
+        sheet.title = msg("All ({})", count).shown();
     }
 
     const auto layer = common<model::LayerId>(
@@ -692,11 +692,11 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     const auto color = common<model::ColorRgb>(
         entities, [](const model::Entity& e) { return e.color; }, std::equal_to<>{}
     );
-    PropertyRow layerRow{"layer", "Ogólne", "Warstwa", PropertyKind::Layer, std::nullopt, false};
+    PropertyRow layerRow{"layer", "General", "Layer", PropertyKind::Layer, std::nullopt, false};
     if (layer) {
         layerRow.value = *layer;
     }
-    PropertyRow colorRow{"color", "Ogólne", "Kolor", PropertyKind::Color, std::nullopt, false};
+    PropertyRow colorRow{"color", "General", "Color", PropertyKind::Color, std::nullopt, false};
     if (color) {
         colorRow.value = *color;
     }
@@ -705,7 +705,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     const auto linetype = common<model::LinetypeId>(
         entities, [](const model::Entity& e) { return e.linetype; }, std::equal_to<>{}
     );
-    PropertyRow linetypeRow{"linetype", "Ogólne", "Rodzaj linii", PropertyKind::Linetype, std::nullopt, false};
+    PropertyRow linetypeRow{"linetype", "General", "Linetype", PropertyKind::Linetype, std::nullopt, false};
     if (linetype) {
         linetypeRow.value = *linetype;
     }
@@ -714,7 +714,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
         [](double a, double b) { return geo::isClose(a, b); }
     );
     PropertyRow scaleRow{
-        "linetype_scale", "Ogólne", "Skala rodz. linii", PropertyKind::Factor, std::nullopt, false
+        "linetype_scale", "General", "Linetype scale", PropertyKind::Factor, std::nullopt, false
     };
     if (scale) {
         scaleRow.value = *scale;
@@ -723,7 +723,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
         entities, [](const model::Entity& e) { return e.lineweight; }, std::equal_to<>{}
     );
     PropertyRow lineweightRow{
-        "lineweight", "Ogólne", "Szerokość linii", PropertyKind::Lineweight, std::nullopt, false
+        "lineweight", "General", "Lineweight", PropertyKind::Lineweight, std::nullopt, false
     };
     if (lineweight) {
         lineweightRow.value = *lineweight;
@@ -731,7 +731,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     sheet.rows.push_back(std::move(linetypeRow));
     const auto lineText = [&](const model::Entity& e) { return core::commands::lineTextOf(document.resolveEntityLinetype(e)); };
     if (std::ranges::all_of(entities, [&](const auto* e) { return takesLineText(e->geometry) && lineText(*e).has_value(); })) {
-        PropertyRow row{"line_text", "Ogólne", "Opis w linii", PropertyKind::Content, std::nullopt, false};
+        PropertyRow row{"line_text", "General", "Label in the line", PropertyKind::Content, std::nullopt, false};
         if (auto text = common<std::string>(entities, [&](const model::Entity& e) { return *lineText(e); }, std::equal_to<>{})) {
             row.value = std::move(*text);
         }
@@ -751,7 +751,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
         return row;
     };
     const auto textStyleRow = [&](const char* group) {
-        PropertyRow row{"text_style", group, "Styl", PropertyKind::TextStyle, std::nullopt, false};
+        PropertyRow row{"text_style", group, "Style", PropertyKind::TextStyle, std::nullopt, false};
         if (const auto name = common<std::string>(
                 entities, [](const model::Entity& e) { return textStyleNameOf(e.geometry); }, std::equal_to<>{}
             )) {
@@ -760,7 +760,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
         return row;
     };
     const auto styleRow = [&](const char* group) {
-        PropertyRow row{"dim_style", group, "Styl wymiaru", PropertyKind::DimensionStyle, std::nullopt, false};
+        PropertyRow row{"dim_style", group, "Dimension style", PropertyKind::DimensionStyle, std::nullopt, false};
         if (const auto name = common<std::string>(
                 entities, [](const model::Entity& e) { return dimensionStyleOf(e.geometry)->name; }, std::equal_to<>{}
             )) {
@@ -778,7 +778,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
             [&](const geo::ConstructionLine&) { appendGeometryRows(sheet, entities, constructionLineProperties()); },
             [&](const geo::Spline&) { appendGeometryRows(sheet, entities, splineProperties()); },
             [&](const model::SheetView&) {
-                PropertyRow row{"view_scale", "Rzutnia", "Skala", PropertyKind::Content, std::nullopt, false};
+                PropertyRow row{"view_scale", "Viewport", "Scale", PropertyKind::Content, std::nullopt, false};
                 if (const auto scale = common<double>(
                         entities, [](const model::Entity& e) { return std::get<model::SheetView>(e.geometry).scale; },
                         [](double a, double b) { return geo::isClose(a, b, 1e-9 * a); }
@@ -789,7 +789,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 appendGeometryRows(sheet, entities, sheetViewProperties());
             },
             [&](const model::RasterImage&) {
-                PropertyRow row{"file", "Obraz", "Plik", PropertyKind::Text, std::nullopt, true};
+                PropertyRow row{"file", "Image", "File", PropertyKind::Text, std::nullopt, true};
                 if (const auto file = common<std::string>(
                         entities, [](const model::Entity& e) { return std::get<model::RasterImage>(e.geometry).file; },
                         std::equal_to<>{}
@@ -800,7 +800,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 appendGeometryRows(sheet, entities, imageProperties());
             },
             [&](const model::Insert&) {
-                PropertyRow row{"block", "Blok", "Nazwa", PropertyKind::Text, std::nullopt, true};
+                PropertyRow row{"block", "Block", "Name", PropertyKind::Text, std::nullopt, true};
                 if (const auto name = common<std::string>(
                         entities, [](const model::Entity& e) { return std::get<model::Insert>(e.geometry).blockName(); },
                         std::equal_to<>{}
@@ -809,7 +809,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 }
                 sheet.rows.push_back(std::move(row));
                 if (std::ranges::all_of(entities, [](const auto* e) { return model::canBeLinked(e->geometry); })) {
-                    sheet.rows.push_back(linkedRow(entities, "Blok")); // strokes of a slope
+                    sheet.rows.push_back(linkedRow(entities, "Block")); // strokes of a slope
                 }
                 // The attributes all of them have.
                 for (const auto* definition : model::attributesOf(*std::get<model::Insert>(entities.front()->geometry).block)) {
@@ -819,7 +819,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                         || std::ranges::any_of(entities, [&](const auto* e) { return valueOf(*e, tag) == nullptr; })) {
                         continue;
                     }
-                    PropertyRow value{rowKey, "Atrybuty", tag, PropertyKind::Content, std::nullopt, false};
+                    PropertyRow value{rowKey, "Attributes", tag, PropertyKind::Content, std::nullopt, false};
                     if (const auto text = common<std::string>(
                             entities, [&](const model::Entity& e) { return *valueOf(e, tag); }, std::equal_to<>{}
                         )) {
@@ -831,10 +831,10 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
             },
             [&](const geo::Text&) {
                 if (std::ranges::all_of(entities, [](const auto* e) { return isDefinition(*e); })) {
-                    sheet.title = (count == 1 ? msg("Atrybut bloku") : msg("Atrybut bloku ({})", count)).shown();
-                    sheet.rows.push_back(contentRow("Atrybut", "Nazwa"));
+                    sheet.title = (count == 1 ? msg("Block attribute") : msg("Block attribute ({})", count)).shown();
+                    sheet.rows.push_back(contentRow("Attribute", "Name"));
                     const auto field = [&](const char* key, const char* label) {
-                        PropertyRow row{key, "Atrybut", label, PropertyKind::Content, std::nullopt, false};
+                        PropertyRow row{key, "Attribute", label, PropertyKind::Content, std::nullopt, false};
                         const auto member = definitionField(key);
                         if (const auto text = common<std::string>(
                                 entities,
@@ -845,9 +845,9 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                         }
                         sheet.rows.push_back(std::move(row));
                     };
-                    field("attribute_prompt", "Pytanie");
-                    field("attribute_default", "Domyślna wartość");
-                    PropertyRow hidden{"attribute_hidden", "Atrybut", "Ukryty", PropertyKind::Flag, std::nullopt, false};
+                    field("attribute_prompt", "Prompt");
+                    field("attribute_default", "Default value");
+                    PropertyRow hidden{"attribute_hidden", "Attribute", "Invisible", PropertyKind::Flag, std::nullopt, false};
                     if (const auto flag = common<bool>(
                             entities, [](const model::Entity& e) { return std::get<geo::Text>(e.geometry).attribute->hidden; },
                             std::equal_to<>{}
@@ -856,9 +856,9 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     }
                     sheet.rows.push_back(std::move(hidden));
                 } else {
-                    sheet.rows.push_back(contentRow("Tekst", "Zawartość"));
+                    sheet.rows.push_back(contentRow("Text", "Contents"));
                 }
-                sheet.rows.push_back(textStyleRow("Tekst"));
+                sheet.rows.push_back(textStyleRow("Text"));
                 appendGeometryRows(sheet, entities, textProperties());
             },
             [&](const geo::Hatch&) {
@@ -870,7 +870,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     appendGeometryRows(sheet, entities, properties);
                     return;
                 }
-                PropertyRow row{"pattern", "Wzór", "Wzór", PropertyKind::HatchPattern, std::nullopt, false};
+                PropertyRow row{"pattern", "Pattern", "Pattern", PropertyKind::HatchPattern, std::nullopt, false};
                 if (const auto name = common<std::string>(
                         entities, [](const model::Entity& e) { return shownPattern(std::get<geo::Hatch>(e.geometry)); },
                         std::equal_to<>{}
@@ -878,12 +878,12 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     row.value = *name;
                 }
                 sheet.rows.push_back(std::move(row));
-                sheet.rows.push_back(linkedRow(entities, "Wzór"));
+                sheet.rows.push_back(linkedRow(entities, "Pattern"));
                 appendGeometryRows(sheet, entities, hatchProperties());
             },
             [&](const geo::Region&) { appendGeometryRows(sheet, entities, regionProperties()); },
             [&](const geo::Table&) {
-                PropertyRow style{"table_style", "Tabela", "Styl tabeli", PropertyKind::TableStyle, std::nullopt, false};
+                PropertyRow style{"table_style", "Table", "Table style", PropertyKind::TableStyle, std::nullopt, false};
                 if (const auto name = common<std::string>(
                         entities, [](const model::Entity& e) { return std::get<geo::Table>(e.geometry).style.name; },
                         std::equal_to<>{}
@@ -892,7 +892,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 }
                 sheet.rows.push_back(std::move(style));
                 const auto flagRow = [&](const char* key, const char* label, bool geo::Table::*member) {
-                    PropertyRow row{key, "Tabela", label, PropertyKind::Flag, std::nullopt, false};
+                    PropertyRow row{key, "Table", label, PropertyKind::Flag, std::nullopt, false};
                     if (const auto flag = common<bool>(
                             entities, [member](const model::Entity& e) { return std::get<geo::Table>(e.geometry).*member; },
                             std::equal_to<>{}
@@ -901,24 +901,24 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     }
                     sheet.rows.push_back(std::move(row));
                 };
-                flagRow("title", "Tytuł", &geo::Table::title);
-                flagRow("header", "Nagłówek", &geo::Table::header);
+                flagRow("title", "Title", &geo::Table::title);
+                flagRow("header", "Header", &geo::Table::header);
                 appendGeometryRows(sheet, entities, tableProperties());
             },
             [&](const geo::Leader&) {
-                sheet.rows.push_back(styleRow("Linia odniesienia"));
-                sheet.rows.push_back(contentRow("Linia odniesienia", "Tekst"));
+                sheet.rows.push_back(styleRow("Leader"));
+                sheet.rows.push_back(contentRow("Leader", "Text"));
                 appendGeometryRows(sheet, entities, leaderProperties());
             },
             [&](const geo::Dimension& d) {
-                sheet.rows.push_back(styleRow("Wymiar"));
-                sheet.rows.push_back(contentRow("Wymiar", "Tekst"));
+                sheet.rows.push_back(styleRow("Dimension"));
+                sheet.rows.push_back(contentRow("Dimension", "Text"));
                 const auto measured = common<double>(
                     entities, [](const model::Entity& e) { return std::get<geo::Dimension>(e.geometry).value(); },
                     sameNumber
                 );
                 PropertyRow valueRow{
-                    "measurement", "Wymiar", "Pomiar",
+                    "measurement", "Dimension", "Measurement",
                     d.kind == geo::DimensionKind::Angular ? PropertyKind::Span : PropertyKind::Number,
                     std::nullopt, true
                 };
@@ -926,7 +926,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     valueRow.value = *measured;
                 }
                 sheet.rows.push_back(std::move(valueRow));
-                sheet.rows.push_back(linkedRow(entities, "Wymiar"));
+                sheet.rows.push_back(linkedRow(entities, "Dimension"));
                 appendGeometryRows(sheet, entities, dimensionProperties(d));
             },
             [&](const geo::Polyline&) {
@@ -934,7 +934,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     entities, [](const model::Entity& e) { return std::get<geo::Polyline>(e.geometry).closed; },
                     std::equal_to<>{}
                 );
-                PropertyRow closedRow{"closed", "Geometria", "Zamknięta", PropertyKind::Flag, std::nullopt, false};
+                PropertyRow closedRow{"closed", "Geometry", "Closed", PropertyKind::Flag, std::nullopt, false};
                 if (closed) {
                     closedRow.value = *closed;
                 }
@@ -949,7 +949,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
 
 std::string valueText(const model::Document& document, const PropertyRow& row) {
     if (!row.value) {
-        return msg("*RÓŻNE*").shown();
+        return msg("*VARIES*").shown();
     }
     const auto& units = document.units();
     return std::visit(
@@ -972,18 +972,18 @@ std::string valueText(const model::Document& document, const PropertyRow& row) {
                 return layer != nullptr ? layer->name : std::string{};
             },
             [](const model::ColorRgb& color) {
-                return color.byLayer   ? msg("JakWarstwa").shown()
-                       : color.byBlock ? msg("JakBlok").shown()
+                return color.byLayer   ? msg("ByLayer").shown()
+                       : color.byBlock ? msg("ByBlock").shown()
                                        : std::format("{},{},{}", color.r, color.g, color.b);
             },
-            [](bool flag) { return Message{flag ? "Tak" : "Nie"}.shown(); },
+            [](bool flag) { return Message{flag ? "Yes" : "No"}.shown(); },
             [&](model::LinetypeId id) {
                 const auto* linetype = document.findLinetype(id);
-                return id.isByLayer() || linetype == nullptr ? msg("JakWarstwa").shown() : linetype->name;
+                return id.isByLayer() || linetype == nullptr ? msg("ByLayer").shown() : linetype->name;
             },
             [](model::Lineweight weight) {
-                return weight.isByLayer()                          ? msg("JakWarstwa").shown()
-                       : weight == model::Lineweight::standard()   ? msg("Domyślna").shown()
+                return weight.isByLayer()                          ? msg("ByLayer").shown()
+                       : weight == model::Lineweight::standard()   ? msg("Default").shown()
                                                                    : std::format("{:.2f} mm", weight.hundredths / 100.0);
             },
         },

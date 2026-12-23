@@ -39,7 +39,7 @@ void CanvasWidget::drawViewportHeader(QPainter& painter) const {
     painter.setPen(isOnLight() ? QColor{0x5a, 0x5d, 0x63} : QColor{0x9d, 0xa0, 0xa8});
     painter.drawText(
         QPointF{10.0, 18.0},
-        tl("[-][Góra][Model szkieletowy 2D]")
+        tl("[-][Top][2D Wireframe]")
     );
     painter.restore();
 }
@@ -109,7 +109,7 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
     const int q = viewport_.quarterTurns();
     const double rotDeg = static_cast<double>(q) * 90.0;
 
-    // Rotated Compass ring + Center "GÓRA" cube face
+    // Rotated Compass ring + Center "TOP" cube face
     painter.save();
     painter.translate(centerX, centerY);
     painter.rotate(rotDeg);
@@ -130,19 +130,19 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
 
     // "W" is the east in Polish and the west in English, too short for the dictionary.
     const bool isEnglish = core::text::language() == core::text::Language::English;
-    painter.drawText(QRectF{-12.0, -outerRadius, 24.0, 12.0}, Qt::AlignCenter, tl("PN"));
-    painter.drawText(QRectF{-12.0, innerRadius - 1.0, 24.0, 12.0}, Qt::AlignCenter, tl("Pd"));
+    painter.drawText(QRectF{-12.0, -outerRadius, 24.0, 12.0}, Qt::AlignCenter, tl("N"));
+    painter.drawText(QRectF{-12.0, innerRadius - 1.0, 24.0, 12.0}, Qt::AlignCenter, tl("S"));
     painter.drawText(QRectF{-outerRadius, -6.0, 12.0, 12.0}, Qt::AlignCenter, isEnglish ? QStringLiteral("W") : QStringLiteral("Z"));
     painter.drawText(QRectF{innerRadius - 1.0, -6.0, 12.0, 12.0}, Qt::AlignCenter, isEnglish ? QStringLiteral("E") : QStringLiteral("W"));
 
-    // Center "GÓRA" cube face
+    // Center "TOP" cube face
     const QRectF cubeRect{-19.0, -19.0, 38.0, 38.0};
     painter.setPen(QPen{QColor{0x9d, 0xa0, 0xa8}, 1.2});
     painter.setBrush(QColor{0x6f, 0x73, 0x7a, hoveringViewCube_ ? 240 : 210});
     painter.drawRect(cubeRect);
 
     painter.setPen(QColor{0x1e, 0x1f, 0x22});
-    painter.drawText(cubeRect, Qt::AlignCenter, tl("GÓRA"));
+    painter.drawText(cubeRect, Qt::AlignCenter, tl("TOP"));
     painter.restore();
 
     // Hover-only 90-degree rotation arrows at top-right of the ViewCube (AutoCAD Roll Arrows)
@@ -220,7 +220,7 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
     guwFont.setBold(false);
     painter.setFont(guwFont);
     painter.setPen(QColor{0xdf, 0xe1, 0xe5});
-    painter.drawText(guwRect, Qt::AlignCenter, tl("GUW ▾"));
+    painter.drawText(guwRect, Qt::AlignCenter, tl("WCS ▾"));
 
     painter.restore();
 }
@@ -264,7 +264,7 @@ void CanvasWidget::drawActiveView(QPainter& painter) const {
     painter.restore();
     drawDimensionBadge(
         painter, onScreen.topLeft() + QPointF{8.0, 8.0},
-        tl("Skala %1").arg(QString::fromStdString(core::model::scaleText(view.scale))), true
+        tl("Scale %1").arg(QString::fromStdString(core::model::scaleText(view.scale))), true
     );
 }
 

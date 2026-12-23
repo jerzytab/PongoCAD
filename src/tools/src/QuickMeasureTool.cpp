@@ -212,8 +212,9 @@ public:
     [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
 
     void start(ToolHost& host) override {
-        host.prompt("ZMIERZGEOM Przesuń kursor (kliknij w zamkniętym obszarze, aby poznać pole) "
-                    "lub [Odległość (O)/Promień (P)/Kąt (K)/Pole (E)/Koniec (I)]:");
+        host.prompt(
+            "MEASUREGEOM Move the cursor (click in a closed area to get its area) or [Distance (D)/Radius "
+            "(R)/Angle (A)/Area (E)/Exit (X)]:");
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
@@ -223,13 +224,13 @@ public:
         if (area_) {
             const geo::Region region{*area_};
             areaText_ = msg(
-                "Pole = {}, obwód = {}", model::formatArea(document.units(), region.area()),
+                "Area = {}, perimeter = {}", model::formatArea(document.units(), region.area()),
                 shownLength(document, region.perimeter())
             );
             areaRevision_ = document.revision();
             host.prompt(areaText_);
         } else {
-            host.prompt("ZMIERZGEOM Nie znaleziono zamkniętego obszaru wokół tego punktu.");
+            host.prompt("MEASUREGEOM No closed area was found around this point.");
         }
     }
 

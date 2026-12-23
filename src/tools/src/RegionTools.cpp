@@ -30,7 +30,7 @@ public:
         auto found = model::makeRegions(document, host.selection());
         markFinished();
         if (found.made.empty()) {
-            host.prompt("REGION Wybrane obiekty nie zamykają żadnego obszaru.");
+            host.prompt("REGION The selected objects do not enclose any area.");
             return;
         }
         std::vector<Spec> specs;
@@ -45,7 +45,7 @@ public:
         host.execute(std::make_unique<core::commands::ReplaceEntitiesCommand>(
             std::move(found.used), std::move(specs), "REGION"
         ));
-        host.prompt(msg("REGION Utworzono regionów: {}", count));
+        host.prompt(msg("REGION Regions created: {}", count));
     }
 
     void onPoint(ToolHost& /*host*/, const geo::Vec2& /*point*/) override {}
@@ -70,17 +70,17 @@ public:
         }
         if (kind_ != ToolKind::SubtractRegions) {
             if (first_.size() < 2) {
-                refuse(host, "Wybierz co najmniej dwa regiony lub zamknięte krzywe.");
+                refuse(host, "Select at least two regions or closed curves.");
             } else {
                 apply(host);
             }
         } else if (first_.empty()) {
-            refuse(host, "Wybierz regiony lub zamknięte krzywe, od których chcesz odjąć inne.");
+            refuse(host, "Select the regions or closed curves to subtract from.");
         } else if (second_.empty()) {
             host.prompt(msg(
-                "RÓŻNICA {} [Enter odejmuje]:",
-                std::exchange(asked_, true) ? "Wśród wybranych nic nie da się odjąć. Wybierz inne regiony lub zamknięte krzywe"
-                                            : "Wybierz regiony lub zamknięte krzywe do odjęcia (kliknij lub zaznacz oknem)"
+                "SUBTRACT {} [Enter subtracts]:",
+                std::exchange(asked_, true) ? "None of the selected can be subtracted. Select other regions or closed curves"
+                                            : "Select the regions or closed curves to subtract (click or use a window)"
             ));
             host.clearSelection();
         } else {
@@ -120,8 +120,8 @@ private:
             result = geo::combined(result.loops, joined(document, second_, Union).loops, Subtract);
         }
         if (result.loops.empty()) {
-            refuse(host, kind_ == ToolKind::IntersectRegions ? "Obszary nie mają części wspólnej; nic nie zmieniono."
-                                                             : "Nic by nie zostało; nic nie zmieniono.");
+            refuse(host, kind_ == ToolKind::IntersectRegions ? "The areas have nothing in common; nothing was changed."
+                                                             : "Nothing would be left; nothing was changed.");
             return;
         }
         // Looks like the first object and takes its place.
@@ -132,7 +132,7 @@ private:
         used.insert(used.end(), second_.begin(), second_.end());
         host.clearSelection();
         host.execute(std::make_unique<core::commands::ReplaceEntitiesCommand>(std::move(used), std::move(specs), name()));
-        host.prompt(msg("{} Pole wynikowego regionu: {}", name(), fixed(area, 4)));
+        host.prompt(msg("{} Area of the resulting region: {}", name(), fixed(area, 4)));
         markFinished();
     }
 

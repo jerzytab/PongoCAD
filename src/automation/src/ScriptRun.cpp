@@ -51,14 +51,14 @@ QByteArray line(const QJsonObject& message) {
 
 QJsonObject engineTexts() {
     QJsonObject out;
-    const auto add = [&out](std::string_view polish, std::string_view english) {
-        out.insert(QString::fromUtf8(polish), QString::fromUtf8(english));
+    const auto add = [&out](std::string_view english, std::string_view polish) {
+        out.insert(QString::fromUtf8(english), QString::fromUtf8(polish));
     };
-    for (const auto& [polish, english] : core::text::messageTranslations()) {
-        add(polish, english);
+    for (const auto& [english, polish] : core::text::messageTranslations()) {
+        add(english, polish);
     }
-    for (const char* text : {"Tak", "Nie", "Zapisz jako", "Rysunki (*.mcad *.dxf)"}) { // windows have them too
-        add(text, core::text::english(text).value_or(text));
+    for (const char* text : {"Yes", "No", "Save As", "Drawings (*.mcad *.dxf)"}) { // windows have them too
+        add(text, core::text::polish(text).value_or(text));
     }
     return out;
 }
@@ -77,7 +77,7 @@ bool startEngine(QProcess& process, const QString& python, const QJsonObject& jo
     );
     auto message = job;
     message.insert(QStringLiteral("protocol"), kProtocol);
-    if (core::text::language() != core::text::Language::Polish) {
+    if (core::text::language() != core::text::Language::English) {
         message.insert(QStringLiteral("texts"), engineTexts());
     }
     process.write(line(message));
@@ -88,9 +88,9 @@ QString failureText(const QJsonObject& failed) {
     const QString message = failed.value(QStringLiteral("message")).toString();
     const auto at = failed.value(QStringLiteral("line"));
     if (!at.isDouble()) {
-        return said("Błąd skryptu: %1").arg(message);
+        return said("Script error: %1").arg(message);
     }
-    QString out = said("Błąd skryptu w wierszu %1: %2").arg(at.toInt()).arg(message);
+    QString out = said("Script error in line %1: %2").arg(at.toInt()).arg(message);
     if (const QString code = failed.value(QStringLiteral("code")).toString(); !code.isEmpty()) {
         out += QStringLiteral("\n    ") + code;
     }
@@ -107,14 +107,14 @@ ScriptRun::ScriptRun(const core::model::Document& drawing, std::string descripti
     });
     connect(&process_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart && !std::exchange(ended_, true)) {
-            emit failed(said("Nie udało się uruchomić Pythona: %1").arg(process_.errorString()));
+            emit failed(said("Python could not be started: %1").arg(process_.errorString()));
         }
     });
     connect(&process_, &QProcess::finished, this, [this] {
         read();
         if (!std::exchange(ended_, true)) {
             const auto output = QString::fromUtf8(errors_).trimmed();
-            emit failed(said("Skrypt zakończył się nieoczekiwanie.") + (output.isEmpty() ? QString{} : QLatin1Char('\n') + output));
+            emit failed(said("The script ended unexpectedly.") + (output.isEmpty() ? QString{} : QLatin1Char('\n') + output));
         }
     });
 }
@@ -146,7 +146,7 @@ void ScriptRun::start(
         }},
     };
     if (!startEngine(process_, python, job) && !std::exchange(ended_, true)) {
-        emit failed(said("Nie udało się przygotować biblioteki microcad dla Pythona."));
+        emit failed(said("The microcad library for Python could not be prepared."));
     }
 }
 
@@ -223,14 +223,14 @@ ScriptDocument::Answer ScriptRun::call(const QString& method, const QJsonObject&
         return exportPdf(params);
     }
     if (place_.blockEditor && others_.empty() && method.endsWith(QStringLiteral("_layout"))) {
-        return std::unexpected{said("Blok nie ma układów: najpierw zamknij edytor bloku")};
+        return std::unexpected{said("A block has no layouts: close the block editor first")};
     }
     return (others_.empty() ? document_ : *others_.back().document).call(method, params);
 }
 
 ScriptDocument::Answer ScriptRun::openDrawing(const QString& path) {
     if (!files_.open) {
-        return std::unexpected{said("Tu nie można otwierać plików")};
+        return std::unexpected{said("Files cannot be opened here")};
     }
     auto opened = files_.open(path);
     if (!opened) {
@@ -243,10 +243,10 @@ ScriptDocument::Answer ScriptRun::openDrawing(const QString& path) {
 
 ScriptDocument::Answer ScriptRun::saveDrawing(const QString& path) {
     if (!files_.save) {
-        return std::unexpected{said("Tu nie można zapisywać plików")};
+        return std::unexpected{said("Files cannot be saved here")};
     }
     if (!others_.empty() && others_.back().skipped > 0 && QFileInfo{path} == QFileInfo{others_.back().path}) {
-        return std::unexpected{said("%1: zapis usunąłby z pliku obiekty, których MicroCAD nie odczytał. Podaj inną nazwę.")
+        return std::unexpected{said("%1: saving would remove from the file objects that MicroCAD did not read. Give another name.")
                                    .arg(QFileInfo{path}.fileName())};
     }
     auto& target = others_.empty() ? document_ : *others_.back().document;
@@ -259,7 +259,7 @@ ScriptDocument::Answer ScriptRun::saveDrawing(const QString& path) {
 
 ScriptDocument::Answer ScriptRun::exportPdf(const QJsonObject& params) {
     if (!files_.pdf) {
-        return std::unexpected{said("Tu nie można zapisywać plików")};
+        return std::unexpected{said("Files cannot be saved here")};
     }
     auto& target = others_.empty() ? document_ : *others_.back().document;
     const QString path = params.value(QStringLiteral("path")).toString();

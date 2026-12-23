@@ -21,11 +21,11 @@ public:
 
     void start(ToolHost& host) override {
         if (host.document().findLayout(host.document().currentSpace()) == nullptr) {
-            host.prompt("RZUTNIA Rzutnie wstawia się w układzie. Otwórz zakładkę układu lub dodaj nową przyciskiem +.");
+            host.prompt("MVIEW Viewports are placed on a layout. Open a layout tab or add one with the + button.");
             markFinished();
             return;
         }
-        host.prompt("RZUTNIA Określ pierwszy narożnik lub [Cały arkusz (C)]:");
+        host.prompt("MVIEW Specify the first corner or [Fit sheet (F)]:");
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
@@ -40,12 +40,12 @@ public:
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         if (points_.empty()) {
             points_.push_back(point);
-            host.prompt("RZUTNIA Określ przeciwległy narożnik:");
+            host.prompt("MVIEW Specify the opposite corner:");
             return;
         }
         const auto frame = geo::BoundingBox::fromTwoPoints(points_.front(), point);
         if (geo::isZero(frame.width()) || geo::isZero(frame.height())) {
-            host.prompt("RZUTNIA Rzutnia musi mieć szerokość i wysokość. Określ przeciwległy narożnik:");
+            host.prompt("MVIEW The viewport needs a width and a height. Specify the opposite corner:");
             return;
         }
         add(host, frame);
@@ -72,7 +72,7 @@ private:
         view = view.showing(host.document().computeExtents(model::SpaceId::model()));
         host.execute(std::make_unique<core::commands::AddEntityCommand>(view, "RZUTNIA"));
         host.prompt(msg(
-            "RZUTNIA Skala {}. Kliknij dwukrotnie w rzutni, aby przesunąć lub powiększyć widok.",
+            "MVIEW Scale {}. Double-click in the viewport to pan or zoom the view.",
             model::scaleText(view.scale)
         ));
         markFinished();

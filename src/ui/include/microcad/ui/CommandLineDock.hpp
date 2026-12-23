@@ -22,7 +22,7 @@ public:
     ~CommandLineDock() override = default;
 
     /// A question ("...:") goes to the input row, anything else to the history;
-    /// "Polecenie:" means that nothing is asked any more.
+    /// "Command:" means that nothing is asked any more.
     void showMessage(const QString& message);
     /// The command whose questions come next.
     void setCommand(const QString& name) { command_ = name; }

@@ -1007,16 +1007,17 @@ geometry::BoundingBox searchBounds(const EntityGeometry& geom) noexcept {
 }
 
 Document::Document() {
-    linetypes_.push_back(Linetype{LinetypeId::continuous(), "Continuous", "Ciągła", {}});
+    const auto said = [](const char* english) { return std::string{text::shown(english)}; };
+    linetypes_.push_back(Linetype{LinetypeId::continuous(), "Continuous", said("Continuous"), {}});
     // The metric patterns of AutoCAD (acadiso.lin), in millimetres.
-    const auto hidden = defineLinetype("HIDDEN", "Kreskowa __ __ __ __", {6.35, -3.175});
-    defineLinetype("HIDDEN2", "Kreskowa (.5x) _ _ _ _ _", {3.175, -1.5875});
-    defineLinetype("DASHED", "Długa kreska ____ ____", {12.7, -6.35});
-    const auto center = defineLinetype("CENTER", "Osiowa ____ _ ____ _", {31.75, -6.35, 6.35, -6.35});
-    defineLinetype("CENTER2", "Osiowa (.5x) ___ _ ___ _", {19.05, -3.175, 3.175, -3.175});
-    defineLinetype("PHANTOM", "Dwupunktowa ____ _ _ ____", {31.75, -6.35, 6.35, -6.35, 6.35, -6.35});
-    defineLinetype("DASHDOT", "Kreska-kropka __ . __ .", {12.7, -6.35, 0.0, -6.35});
-    defineLinetype("DOT", "Kropkowa . . . . . .", {0.0, -6.35});
+    const auto hidden = defineLinetype("HIDDEN", said("Hidden __ __ __ __"), {6.35, -3.175});
+    defineLinetype("HIDDEN2", said("Hidden (.5x) _ _ _ _ _"), {3.175, -1.5875});
+    defineLinetype("DASHED", said("Long dash ____ ____"), {12.7, -6.35});
+    const auto center = defineLinetype("CENTER", said("Center ____ _ ____ _"), {31.75, -6.35, 6.35, -6.35});
+    defineLinetype("CENTER2", said("Center (.5x) ___ _ ___ _"), {19.05, -3.175, 3.175, -3.175});
+    defineLinetype("PHANTOM", said("Phantom ____ _ _ ____"), {31.75, -6.35, 6.35, -6.35, 6.35, -6.35});
+    defineLinetype("DASHDOT", said("Dash dot __ . __ ."), {12.7, -6.35, 0.0, -6.35});
+    defineLinetype("DOT", said("Dot . . . . . ."), {0.0, -6.35});
 
     // Names for a new drawing; one that was saved keeps its own.
     const bool english = text::language() == text::Language::English;
@@ -1072,7 +1073,7 @@ const Layer* Document::findLayerByName(std::string_view name) const noexcept {
 }
 
 std::string Document::makeUniqueLayerName(std::string_view baseName) const {
-    std::string base{baseName.empty() ? std::string_view{"Warstwa"} : baseName};
+    std::string base{baseName.empty() ? text::shown("Layer") : baseName};
     if (findLayerByName(base) == nullptr) {
         return base;
     }

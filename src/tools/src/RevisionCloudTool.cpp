@@ -79,7 +79,7 @@ public:
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         if (keyword == "D") {
             awaitingLength_ = true;
-            host.prompt(msg("CHMURKA Podaj długość łuku (0 = dobierz do wielkości) <{}>:", lengthName(host)));
+            host.prompt(msg("REVCLOUD Enter the arc length (0 = fit to the size) <{}>:", lengthName(host)));
             return true;
         }
         if (keyword == "S") {
@@ -150,7 +150,7 @@ private:
         if (!cloud.vertices.empty()) {
             host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(cloud), "CHMURKA"));
         }
-        host.prompt("Polecenie:");
+        host.prompt("Command:");
         markFinished();
     }
 
@@ -161,7 +161,7 @@ private:
         const auto outline = entity != nullptr ? model::boundaryCurve(entity->geometry) : std::nullopt;
         auto cloud = outline ? geo::makeRevisionCloud(*outline, arcLength_, inward_) : geo::Polyline{};
         if (cloud.vertices.empty()) {
-            host.prompt("CHMURKA Wskaż linię, polilinię, łuk, okrąg, elipsę lub splajn:");
+            host.prompt("REVCLOUD Select a line, polyline, arc, circle, ellipse or spline:");
             return;
         }
         std::vector<AddEntitiesCommand::NewEntitySpec> specs{
@@ -171,7 +171,7 @@ private:
         host.execute(std::make_unique<core::commands::ReplaceEntitiesCommand>(
             std::vector{entity->id}, std::move(specs), "CHMURKA"
         ));
-        host.prompt("Polecenie:");
+        host.prompt("Command:");
         markFinished();
     }
 
@@ -180,21 +180,21 @@ private:
     }
 
     void ask(ToolHost& host) const {
-        const char* common = "Długość łuku (D)/Strona łuków (S)";
+        const char* common = "Arc length (A)/Side of arcs (S)";
         const auto say = [&](const Message& question) {
-            host.prompt(msg("CHMURKA (łuk = {}{}) {}", lengthName(host), inward_ ? ", do środka" : "", question));
+            host.prompt(msg("REVCLOUD (arc = {}{}) {}", lengthName(host), inward_ ? ", inward" : "", question));
         };
         if (byObject_) {
-            say(msg("Wskaż obiekt lub [Prostokątna (P)/Wielokątna (W)/{}]:", common));
+            say(msg("Select an object or [Rectangular (R)/Polygonal (P)/{}]:", common));
         } else if (points_.empty()) {
             say(msg(
-                "{} lub [Obiekt (O)/{}{}]:", polygon_ ? "Określ pierwszy punkt" : "Określ pierwszy narożnik",
-                polygon_ ? "Prostokątna (P)/" : "Wielokątna (W)/", common
+                "{} or [Object (O)/{}{}]:", polygon_ ? "Specify the first point" : "Specify the first corner",
+                polygon_ ? "Rectangular (R)/" : "Polygonal (P)/", common
             ));
         } else if (polygon_) {
-            say(msg("Określ następny punkt lub [Cofnij (C)/{}] [Enter = zamknij]:", common));
+            say(msg("Specify the next point or [Undo (U)/{}] [Enter = close]:", common));
         } else {
-            say("Określ drugi narożnik lub wpisz [szerokość,wysokość]:");
+            say("Specify the other corner or type [width,height]:");
         }
     }
 
