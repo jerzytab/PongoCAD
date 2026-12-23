@@ -1,46 +1,34 @@
 #pragma once
 
-#include <microcad/assistant/Conversation.hpp>
+#include <microcad/assistant/AnswerReader.hpp>
 
-#include <QByteArray>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QString>
-
-#include <optional>
 
 namespace microcad::assistant {
 
-/// An error of the service: its type is for the program, the message for people.
-struct ClaudeError {
-    QString type{};
-    QString code{}; ///< one cause within the type; often empty
-    QString message{};
-};
+/// What an error of Claude means, for the user.
+[[nodiscard]] QString explainClaudeError(const QJsonObject& json);
 
-[[nodiscard]] ClaudeError claudeErrorFrom(const QJsonObject& json);
-
-/// Puts an answer together from the events in which Claude sends it.
-class ClaudeStream {
+/// The events in which Claude sends an answer.
+class ClaudeStream final : public AnswerReader {
 public:
-    /// The next bytes, cut anywhere. Returns the text they add to the answer.
-    QString read(const QByteArray& bytes);
-
-    /// The end has come; without it the connection was broken.
-    [[nodiscard]] bool isFinished() const noexcept { return finished_; }
-    [[nodiscard]] const std::optional<ClaudeError>& error() const noexcept { return error_; }
-    /// What there is so far. An answer that was not finished keeps its text only.
-    [[nodiscard]] ChatMessage answer(Ending unfinished) const;
+    QString read(const QByteArray& bytes) override;
+    [[nodiscard]] bool isFinished() const override { return finished_; }
+    [[nodiscard]] QString problem() const override { return problem_; }
+    /// An answer that was not finished keeps its text only.
+    [[nodiscard]] ChatMessage answer(Ending unfinished) const override;
 
 private:
     QString readEvent(const QByteArray& data);
     void setBlock(int index, const QJsonObject& block);
 
-    QByteArray line_{};
-    QByteArray data_{};
+    EventCutter events_{};
     QJsonArray blocks_{};
     QString model_{};
     QString stopReason_{};
-    std::optional<ClaudeError> error_{};
+    QString problem_{};
     bool finished_{false};
 };
 

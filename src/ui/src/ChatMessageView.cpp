@@ -40,7 +40,7 @@ QString noteFor(assistant::Ending ending) {
         case TooLong:
             return tl("The answer was cut off, as it became too long. Write \"continue\" to get the rest.");
         case Refused:
-            return tl("Claude did not want to answer this question. It will not be sent again with this chat.");
+            return tl("The model did not want to answer this question. It will not be sent again with this chat.");
         case Interrupted:
             return tl("The answer was interrupted.");
         case Complete:

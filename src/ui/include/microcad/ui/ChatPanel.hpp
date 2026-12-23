@@ -9,6 +9,7 @@
 
 #include <functional>
 #include <memory>
+#include <vector>
 
 class QFrame;
 class QLabel;
@@ -28,9 +29,16 @@ class ChatMessageView;
 
 /// What the chat and its settings work with.
 struct ChatServices {
-    std::shared_ptr<assistant::ChatProvider> provider{};
+    std::vector<std::shared_ptr<assistant::ChatProvider>> providers{}; ///< the usual one first, at least one
     std::shared_ptr<assistant::KeyStore> keys{};
     assistant::ChatHistory history;
+
+    /// The usual one when there is none with this name.
+    [[nodiscard]] assistant::ChatProvider& provider(const QString& id) const;
+    /// It has a key, or needs none and has a model.
+    [[nodiscard]] bool isReady(const assistant::ChatProvider& provider) const;
+    /// With what is not there changed to the usual.
+    [[nodiscard]] assistant::ChatChoice valid(const assistant::ChatChoice& choice) const;
 };
 
 /// AICHAT: a chat with a language model beside the drawing. Nothing is sent
@@ -67,10 +75,16 @@ private:
     QWidget* createRecentPage();
     QWidget* createChatPage();
     QWidget* createInputBox();
-    void fillModelMenus();
+    void fillModelMenu();
+    void fillEffortMenu();
+    /// Whom to ask: the chosen one or, while it has no key, one that has.
+    void settleChoice();
     void choose(const assistant::ChatChoice& choice);
 
     [[nodiscard]] bool isReady() const;
+    [[nodiscard]] bool isAnswering() const;
+    void stop();
+    [[nodiscard]] QString whatIsMissing() const;
     [[nodiscard]] QString nameOfModel(const QString& id) const;
     /// The page for what the chat is now, and what can be pressed.
     void showState();
@@ -96,7 +110,9 @@ private:
     ChatServices services_;
     std::function<QString()> instructions_;
     assistant::Conversation chat_;
-    assistant::ChatChoice choice_{};
+    assistant::ChatChoice wanted_{}; ///< by the user
+    assistant::ChatChoice choice_{}; ///< used
+    assistant::ChatProvider* asked_{nullptr}; ///< last; another may be chosen while it answers
     bool on_{false};
     bool recentShown_{true};
     bool allShown_{false};      ///< of the recent chats, not only the first ones

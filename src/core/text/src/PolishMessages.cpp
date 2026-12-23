@@ -262,15 +262,18 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"The value has to be greater than zero.", "Wartość musi być większa od zera."},
     {"“%1” is counted by a formula: change what it depends on", "„%1” liczy formuła: zmień to, od czego zależy"},
     {"The API key is not valid or has expired. Enter another one in the settings.", "Klucz API jest nieprawidłowy albo wygasł. Podaj inny w ustawieniach."},
-    {"There is a problem with the payment for your Claude Console account. Check its billing page.", "Jest problem z płatnością na Twoim koncie Claude Console. Sprawdź tam stronę rozliczeń."},
     {"This API key is not allowed to do this.", "Ten klucz API nie ma do tego uprawnień."},
     {"This model is not available for your account. Choose another one.", "Ten model nie jest dostępny dla Twojego konta. Wybierz inny."},
     {"This chat has become too long. Start a new one.", "Ten czat jest już za długi. Zacznij nowy."},
-    {"The monthly spending limit of your Claude Console account has been reached.", "Miesięczny limit wydatków na Twoim koncie Claude Console został osiągnięty."},
     {"Too many questions in a short time. Wait a moment and try again.", "Za dużo pytań w krótkim czasie. Odczekaj chwilę i spróbuj ponownie."},
-    {"Claude is overloaded or has a failure. Try again in a moment.", "Claude jest przeciążony albo ma awarię. Spróbuj ponownie za chwilę."},
-    {"Claude did not accept the question.", "Claude nie przyjął pytania."},
     {"The connection was broken before the end of the answer.", "Połączenie zostało przerwane przed końcem odpowiedzi."},
+    {"The service did not accept the question.", "Usługa nie przyjęła pytania."},
+    {"The service is overloaded or has a failure. Try again in a moment.", "Usługa jest przeciążona lub ma awarię. Spróbuj ponownie za chwilę."},
+    {"Your account has no credit, or there is a problem with the payment. Check it on the page of the provider.", "Na koncie nie ma środków lub jest problem z płatnością. Sprawdź to na stronie dostawcy."},
+    {"The spending limit of your account has been reached.", "Limit wydatków Twojego konta został osiągnięty."},
+    {"Too many questions for now, or the free limit of this model is used up. Wait a moment or choose another model.", "Za dużo pytań w tej chwili albo darmowy limit tego modelu jest wyczerpany. Odczekaj chwilę lub wybierz inny model."},
+    {"Ollama no longer has this model. Choose another one.", "Ollama nie ma już tego modelu. Wybierz inny."},
+    {"Ollama is not running on this computer. Start it and try again.", "Ollama nie działa na tym komputerze. Uruchom ją i spróbuj ponownie."},
 });
 
 } // namespace

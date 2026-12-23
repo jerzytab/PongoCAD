@@ -6,6 +6,9 @@
 #include "Translated.hpp"
 
 #include <microcad/assistant/ClaudeClient.hpp>
+#include <microcad/assistant/GeminiClient.hpp>
+#include <microcad/assistant/OllamaClient.hpp>
+#include <microcad/assistant/OpenAiClient.hpp>
 #include <microcad/tools/CommandCatalog.hpp>
 #include <microcad/ui/ChatPanel.hpp>
 #include <microcad/ui/SettingsPage.hpp>
@@ -45,8 +48,12 @@ QString chatInstructions() {
 } // namespace
 
 void MainWindow::setupChat() {
+    std::vector<std::shared_ptr<assistant::ChatProvider>> providers{
+        std::make_shared<assistant::ClaudeClient>(), std::make_shared<assistant::GeminiClient>(), std::make_shared<assistant::OpenAiClient>(),
+        std::make_shared<assistant::OllamaClient>()
+    };
     chatServices_ = std::make_unique<ChatServices>(
-        std::make_shared<assistant::ClaudeClient>(), assistant::systemKeyStore(), assistant::ChatHistory{assistant::ChatHistory::usualFolder()}
+        std::move(providers), assistant::systemKeyStore(), assistant::ChatHistory{assistant::ChatHistory::usualFolder()}
     );
     chatPanel_ = new ChatPanel{*chatServices_, &chatInstructions, this};
     const bool left = QSettings{}.value(kAreaKey).toInt() == Qt::LeftDockWidgetArea;

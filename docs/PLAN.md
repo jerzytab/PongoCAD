@@ -121,4 +121,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - a width and a height, or a length and an angle, with one grip ([ADR 0078](adr/0078-two-values-with-one-grip.md))
   - tables whose rows set lengths, angles, sides and looks, with descriptions ([ADR 0079](adr/0079-tables-of-blocks.md))
   - constraints and dimensions that shape the objects of a block ([ADR 0080](adr/0080-constraints-in-blocks.md)), with formulas and variables ([ADR 0081](adr/0081-formulas-of-blocks.md)), exchanged with AutoCAD through DXF ([ADR 0082](adr/0082-constraints-in-dxf.md))
-  - the AI chat, stage 1: asking Claude beside the drawing ([ADR 0083](adr/0083-ai-chat.md)); drawing, photos and other providers come next
+  - the AI chat, stage 1: asking Claude beside the drawing ([ADR 0083](adr/0083-ai-chat.md)); with Gemini, OpenAI and Ollama to choose from ([ADR 0084](adr/0084-chat-providers.md)); drawing and photos come next

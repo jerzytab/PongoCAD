@@ -16,6 +16,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTemporaryDir>
@@ -47,17 +48,18 @@ bool eventually(Condition condition) {
 
 class FakeProvider final : public ChatProvider {
 public:
-    [[nodiscard]] QString id() const override { return QStringLiteral("fake"); }
+    explicit FakeProvider(const QString& id = QStringLiteral("fake"), bool needsKey = true)
+        : info_{id, id, needsKey, id, QUrl{QStringLiteral("https://example.com/")}, "note"} {}
+
+    [[nodiscard]] QString id() const { return info_.id; }
+    [[nodiscard]] const ProviderInfo& info() const override { return info_; }
     [[nodiscard]] std::span<const ChatModel> models() const override {
         static const std::array<ChatModel, 2> kModels{{{QStringLiteral("a"), QStringLiteral("Model A"), "x"}, {QStringLiteral("b"), QStringLiteral("Model B"), "y"}}};
-        return kModels;
+        return empty ? std::span<const ChatModel>{} : kModels;
     }
-    [[nodiscard]] std::span<const ChatEffort> efforts() const override {
-        static const std::array<ChatEffort, 1> kEfforts{{{QStringLiteral("low"), "Low"}}};
-        return kEfforts;
-    }
+    [[nodiscard]] std::vector<ChatEffort> efforts(const QString&) const override { return {{QStringLiteral("low"), "Low"}}; }
     [[nodiscard]] ChatChoice valid(ChatChoice choice) const override {
-        return {choice.model == QStringLiteral("b") ? choice.model : QStringLiteral("a"), QStringLiteral("low")};
+        return {id(), choice.model == QStringLiteral("b") ? choice.model : QStringLiteral("a"), QStringLiteral("low")};
     }
     void ask(const Conversation& conversation, const ChatChoice& choice, const QString& key) override {
         asked.push_back(conversation);
@@ -91,8 +93,10 @@ public:
     ChatChoice lastChoice;
     QString lastKey;
     QString keyProblem;
+    bool empty{false}; ///< no models
 
 private:
+    ProviderInfo info_;
     [[nodiscard]] ChatMessage message(Ending ending) const {
         return {.author = Author::Assistant, .text = soFar, .provider = id(), .model = QStringLiteral("a"), .ending = ending};
     }
@@ -104,10 +108,13 @@ struct Chat {
     QTemporaryDir folder;
     std::shared_ptr<FakeProvider> provider{std::make_shared<FakeProvider>()};
     std::shared_ptr<MemoryKeyStore> keys{std::make_shared<MemoryKeyStore>()};
-    ui::ChatServices services{provider, keys, ChatHistory{folder.path()}};
+    std::shared_ptr<FakeProvider> second{std::make_shared<FakeProvider>(QStringLiteral("second"))};
+    std::shared_ptr<FakeProvider> local{std::make_shared<FakeProvider>(QStringLiteral("local"), false)};
+    ui::ChatServices services{{provider, second, local}, keys, ChatHistory{folder.path()}};
     ui::ChatPanel panel{services, [] { return QStringLiteral("instructions"); }};
 
     explicit Chat(bool ready = true) {
+        local->empty = true;
         if (ready) {
             keys->write(provider->id(), QStringLiteral("made-up"));
             panel.setOn(true);
@@ -295,6 +302,91 @@ TEST_CASE("An answer loads nothing and shows no HTML", "[ui][chat]") {
     CHECK(view->toPlainText().endsWith(QStringLiteral("end")));
 }
 
+TEST_CASE("A provider with a key is asked when the chosen one has none", "[ui][chat]") {
+    Chat chat;
+    chat.keys->remove(QStringLiteral("fake"));
+    chat.keys->write(QStringLiteral("second"), QStringLiteral("other-key"));
+    chat.panel.refresh();
+    chat.ask(QStringLiteral("?"));
+    CHECK(chat.provider->asked.empty());
+    REQUIRE(chat.second->asked.size() == 1);
+    CHECK(chat.second->lastKey == QStringLiteral("other-key"));
+
+    // Another choice in the middle of an answer is for the next question.
+    chat.keys->write(QStringLiteral("fake"), QStringLiteral("made-up"));
+    chat.panel.setChoice({QStringLiteral("fake"), QStringLiteral("b"), {}});
+    chat.second->say(QStringLiteral("Yes"));
+    chat.second->finish();
+    CHECK(chat.shown().last() == QStringLiteral("Yes"));
+    chat.ask(QStringLiteral("More"));
+    REQUIRE(chat.provider->asked.size() == 1);
+    CHECK(chat.provider->lastKey == QStringLiteral("made-up"));
+    CHECK(chat.provider->lastChoice.model == QStringLiteral("b"));
+    CHECK(chat.provider->asked[0].messages.size() == 3);
+    chat.provider->stop();
+}
+
+TEST_CASE("A chat with a model on this computer never goes to the internet by itself", "[ui][chat]") {
+    Chat chat; // the first provider has a key
+    chat.panel.setChoice({QStringLiteral("local"), {}, {}});
+    CHECK(chat.part<QPushButton>("chatSettings")->isVisible());
+    chat.ask(QStringLiteral("?"));
+    CHECK(chat.provider->asked.empty());
+
+    chat.local->empty = false;
+    emit chat.local->modelsChanged();
+    chat.ask(QStringLiteral("?"));
+    REQUIRE(chat.local->asked.size() == 1);
+    CHECK(chat.local->lastKey.isEmpty());
+    chat.local->stop();
+}
+
+TEST_CASE("The list of models has those that can be asked", "[ui][chat]") {
+    const Chat chat;
+    chat.keys->write(QStringLiteral("second"), QStringLiteral("other-key"));
+    std::vector<ChatChoice> made;
+    QObject::connect(&chat.panel, &ui::ChatPanel::choiceMade, &chat.panel, [&](const ChatChoice& choice) { made.push_back(choice); });
+    auto* menu = chat.part<QToolButton>("chatModel")->menu();
+    emit menu->aboutToShow();
+    QStringList names;
+    for (const auto* action : menu->actions()) {
+        if (!action->isSeparator()) {
+            names.append(action->text().section(QStringLiteral(" \u2013"), 0, 0));
+        }
+    }
+    CHECK(names.first(6) == QStringList{
+        QStringLiteral("fake"), QStringLiteral("Model A"), QStringLiteral("Model B"),
+        QStringLiteral("second"), QStringLiteral("Model A"), QStringLiteral("Model B")
+    });
+    CHECK(names.size() == 7); // and the way to the settings
+    menu->actions().at(6)->trigger();
+    REQUIRE(made.size() == 1);
+    CHECK(made[0] == ChatChoice{QStringLiteral("second"), QStringLiteral("b"), QStringLiteral("low")});
+}
+
+TEST_CASE("Each provider has its own key in the settings", "[ui][chat][settings]") {
+    const Chat chat;
+    ui::SettingsPage page{chat.services};
+    page.setValues({}, {});
+    page.showChat();
+    page.show();
+    std::vector<ui::ProgramSettings> edited;
+    QObject::connect(&page, &ui::SettingsPage::programEdited, &page, [&](const ui::ProgramSettings& now) { edited.push_back(now); });
+    auto* key = page.findChild<QLineEdit*>(QStringLiteral("chatKey"));
+    auto* providers = page.findChild<QComboBox*>(QStringLiteral("chatProvider"));
+    key->setText(QStringLiteral("not saved"));
+    providers->setCurrentIndex(1);
+    REQUIRE(edited.size() == 1);
+    CHECK(edited.back().chatChoice.provider == QStringLiteral("second"));
+    CHECK(key->text().isEmpty()); // it was for the other one
+    key->setText(QStringLiteral("other-key"));
+    page.findChild<QPushButton*>(QStringLiteral("chatKeySave"))->click();
+    CHECK(chat.keys->read(QStringLiteral("second")) == QStringLiteral("other-key"));
+    CHECK(chat.keys->read(QStringLiteral("fake")) == QStringLiteral("made-up"));
+    providers->setCurrentIndex(2);
+    CHECK_FALSE(key->isVisible());
+}
+
 TEST_CASE("The settings of the chat", "[ui][chat][settings]") {
     const Chat chat;
     chat.keys->remove(chat.provider->id());
@@ -330,7 +422,7 @@ TEST_CASE("The choices of the chat are kept, but not the key", "[ui][chat][setti
     CHECK_FALSE(ui::ProgramSettings::load().chat); // off until the user turns it on
     ui::ProgramSettings program;
     program.chat = true;
-    program.chatChoice = {QStringLiteral("claude-haiku-5-5"), QStringLiteral("low")};
+    program.chatChoice = {QStringLiteral("claude"), QStringLiteral("claude-haiku-5-5"), QStringLiteral("low")};
     program.save();
     CHECK(ui::ProgramSettings::load() == program);
 }

@@ -7,7 +7,7 @@
 
 #include <microcad/ui/CadIcons.hpp>
 
-#include <QActionGroup>
+#include <QAction>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -71,9 +71,20 @@ QLabel* wrapped(const char* name, QWidget* parent) {
 
 } // namespace
 
+assistant::ChatProvider& ChatServices::provider(const QString& id) const {
+    const auto found = std::ranges::find_if(providers, [&](const auto& some) { return some->info().id == id; });
+    return found != providers.end() ? **found : *providers.front();
+}
+
+bool ChatServices::isReady(const assistant::ChatProvider& provider) const {
+    return !provider.models().empty() && (!provider.info().needsKey || !keys->read(provider.info().id).isEmpty());
+}
+
+assistant::ChatChoice ChatServices::valid(const assistant::ChatChoice& choice) const { return provider(choice.provider).valid(choice); }
+
 ChatPanel::ChatPanel(ChatServices services, std::function<QString()> instructions, QWidget* parent)
     : QDockWidget{tl("AI Chat"), parent}, services_{std::move(services)}, instructions_{std::move(instructions)},
-      chat_{assistant::Conversation::begin({})}, choice_{services_.provider->valid({})} {
+      chat_{assistant::Conversation::begin({})} {
     setObjectName(QStringLiteral("ChatPanel"));
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     drawTimer_ = new QTimer{this};
@@ -99,23 +110,24 @@ ChatPanel::ChatPanel(ChatServices services, std::function<QString()> instruction
     layout->addWidget(createInputBox());
     setWidget(body);
     setMinimumWidth(300);
-    fillModelMenus();
-
-    const auto* provider = services_.provider.get();
-    connect(provider, &assistant::ChatProvider::textAdded, this, [this](const QString& text) {
-        arrived_ += text;
-        if (!drawTimer_->isActive()) {
-            drawTimer_->start();
-        }
-    });
-    connect(provider, &assistant::ChatProvider::answered, this, [this](const auto& answer) { finishAnswer(answer, {}); });
-    connect(provider, &assistant::ChatProvider::failed, this, [this](const QString& problem, const auto& soFar) {
-        finishAnswer(soFar, problem);
-    });
+    for (const auto& each : services_.providers) {
+        const auto* provider = each.get();
+        connect(provider, &assistant::ChatProvider::modelsChanged, this, &ChatPanel::refresh);
+        connect(provider, &assistant::ChatProvider::textAdded, this, [this](const QString& text) {
+            arrived_ += text;
+            if (!drawTimer_->isActive()) {
+                drawTimer_->start();
+            }
+        });
+        connect(provider, &assistant::ChatProvider::answered, this, [this](const auto& answer) { finishAnswer(answer, {}); });
+        connect(provider, &assistant::ChatProvider::failed, this, [this](const QString& problem, const auto& soFar) {
+            finishAnswer(soFar, problem);
+        });
+    }
     showState();
 }
 
-ChatPanel::~ChatPanel() { services_.provider->stop(); } // what has come is saved
+ChatPanel::~ChatPanel() { stop(); } // what has come is saved
 
 QWidget* ChatPanel::createHeader() {
     auto* header = new QWidget{this};
@@ -281,11 +293,11 @@ QWidget* ChatPanel::createInputBox() {
     input_->installEventFilter(this);
     connect(input_, &ChatInput::sent, this, &ChatPanel::send);
     connect(input_, &ChatInput::textChanged, this, [this] {
-        send_->setEnabled(services_.provider->isAnswering() || !input_->toPlainText().trimmed().isEmpty());
+        send_->setEnabled(isAnswering() || !input_->toPlainText().trimmed().isEmpty());
     });
     connect(input_, &ChatInput::escaped, this, [this] {
-        if (services_.provider->isAnswering()) {
-            services_.provider->stop();
+        if (isAnswering()) {
+            stop();
         } else {
             emit leftWithEscape();
         }
@@ -302,12 +314,14 @@ QWidget* ChatPanel::createInputBox() {
     effort_->setToolTip(tl("How much the model thinks before it answers. More takes longer and costs more."));
     for (auto* button : {model_, effort_}) {
         button->setStyleSheet(QStringLiteral("QToolButton::menu-indicator { image: none; }"));
+        button->setMenu(new QMenu{button});
     }
+    connect(model_->menu(), &QMenu::aboutToShow, this, &ChatPanel::fillModelMenu); // keys come and go
     send_ = flatButton("chatSend", inputBox_);
     send_->setIconSize({20, 20});
     connect(send_, &QToolButton::clicked, this, [this] {
-        if (services_.provider->isAnswering()) {
-            services_.provider->stop();
+        if (isAnswering()) {
+            stop();
         } else {
             send();
         }
@@ -320,28 +334,41 @@ QWidget* ChatPanel::createInputBox() {
     return inputBox_;
 }
 
-void ChatPanel::fillModelMenus() {
-    const auto fill = [this](QToolButton* button, const auto& entries, auto textOf, auto choiceOf) {
-        auto* menu = new QMenu{button};
-        auto* group = new QActionGroup{menu};
-        for (const auto& entry : entries) {
-            auto* action = group->addAction(menu->addAction(textOf(entry)));
-            action->setCheckable(true);
-            action->setData(entry.id);
-            connect(action, &QAction::triggered, this, [this, choice = choiceOf, id = entry.id] { choose(choice(choice_, id)); });
+void ChatPanel::fillModelMenu() {
+    auto* menu = model_->menu();
+    menu->clear();
+    for (const auto& provider : services_.providers) {
+        if (!services_.isReady(*provider)) {
+            continue;
         }
-        button->setMenu(menu);
-    };
-    fill(
-        model_, services_.provider->models(),
-        [](const assistant::ChatModel& model) { return QStringLiteral("%1 \u2013 %2").arg(model.name, tl(model.about)); },
-        [](assistant::ChatChoice choice, const QString& id) { choice.model = id; return choice; }
-    );
-    fill(
-        effort_, services_.provider->efforts(), [](const assistant::ChatEffort& effort) { return tl(effort.title); },
-        [](assistant::ChatChoice choice, const QString& id) { choice.effort = id; return choice; }
-    );
-    setChoice(choice_);
+        menu->addAction(provider->info().name)->setEnabled(false);
+        for (const auto& model : provider->models()) {
+            auto* action = menu->addAction(QStringLiteral("%1 \u2013 %2").arg(model.name, tl(model.about)));
+            action->setCheckable(true);
+            action->setChecked(choice_.provider == provider->info().id && choice_.model == model.id);
+            connect(action, &QAction::triggered, this, [this, id = provider->info().id, model = model.id] {
+                choose({id, model, choice_.effort});
+            });
+        }
+        menu->addSeparator();
+    }
+    connect(menu->addAction(tl("Other Providers...")), &QAction::triggered, this, &ChatPanel::settingsRequested);
+}
+
+void ChatPanel::fillEffortMenu() {
+    auto* menu = effort_->menu();
+    menu->clear();
+    const auto efforts = services_.provider(choice_.provider).efforts(choice_.model);
+    effort_->setVisible(!efforts.empty());
+    for (const auto& effort : efforts) {
+        auto* action = menu->addAction(tl(effort.title));
+        action->setCheckable(true);
+        action->setChecked(effort.id == choice_.effort);
+        if (action->isChecked()) {
+            effort_->setText(action->text() + kArrow);
+        }
+        connect(action, &QAction::triggered, this, [this, id = effort.id] { choose({choice_.provider, choice_.model, id}); });
+    }
 }
 
 void ChatPanel::choose(const assistant::ChatChoice& choice) {
@@ -350,37 +377,61 @@ void ChatPanel::choose(const assistant::ChatChoice& choice) {
 }
 
 void ChatPanel::setChoice(const assistant::ChatChoice& choice) {
-    choice_ = services_.provider->valid(choice);
-    model_->setText(nameOfModel(choice_.model) + kArrow);
-    for (auto* action : model_->menu()->actions()) {
-        action->setChecked(action->data().toString() == choice_.model);
-    }
-    for (auto* action : effort_->menu()->actions()) {
-        const bool chosen = action->data().toString() == choice_.effort;
-        action->setChecked(chosen);
-        if (chosen) {
-            effort_->setText(action->text() + kArrow);
+    wanted_ = choice;
+    settleChoice();
+    refresh();
+}
+
+void ChatPanel::settleChoice() {
+    choice_ = services_.valid(wanted_);
+    const auto& chosen = services_.provider(choice_.provider);
+    // Never from a model on this computer to one that gets the chat over the internet.
+    if (chosen.info().needsKey && !services_.isReady(chosen)) {
+        const auto other = std::ranges::find_if(services_.providers, [this](const auto& some) { return services_.isReady(*some); });
+        if (other != services_.providers.end()) {
+            choice_ = (*other)->valid({{}, {}, wanted_.effort});
         }
     }
+    model_->setText(nameOfModel(choice_.model) + kArrow);
+    fillEffortMenu();
 }
 
 QString ChatPanel::nameOfModel(const QString& id) const {
-    for (const auto& model : services_.provider->models()) {
-        if (model.id == id) {
-            return model.name;
+    for (const auto& provider : services_.providers) {
+        for (const auto& model : provider->models()) {
+            if (model.id == id) {
+                return model.name;
+            }
         }
     }
     return id;
 }
 
-bool ChatPanel::isReady() const { return on_ && !services_.keys->read(services_.provider->id()).isEmpty(); }
+bool ChatPanel::isReady() const { return on_ && services_.isReady(services_.provider(choice_.provider)); }
+
+bool ChatPanel::isAnswering() const { return asked_ != nullptr && asked_->isAnswering(); }
+
+void ChatPanel::stop() {
+    if (isAnswering()) {
+        asked_->stop();
+    }
+}
+
+QString ChatPanel::whatIsMissing() const {
+    if (!on_) {
+        return tl("Ask a language model about MicroCAD, calculations and standards. AI Chat is off, and nothing is sent anywhere until you turn it on.");
+    }
+    const auto& info = services_.provider(choice_.provider).info();
+    return info.needsKey ? tl("Choose a provider in the settings and enter your API key to begin.")
+                         : tl("No model was found in Ollama. Start it and download a model, or choose another provider in the settings.");
+}
 
 void ChatPanel::setOn(bool on) {
     if (std::exchange(on_, on) == on) {
         return;
     }
     if (!on) {
-        services_.provider->stop();
+        stop();
     }
     refresh();
 }
@@ -394,14 +445,19 @@ void ChatPanel::refresh() {
 void ChatPanel::showEvent(QShowEvent* event) {
     QDockWidget::showEvent(event);
     showState();
+    if (on_) {
+        for (const auto& provider : services_.providers) {
+            provider->refreshModels();
+        }
+    }
 }
 
 void ChatPanel::showState() {
+    settleChoice();
     const bool ready = isReady();
-    const bool answering = services_.provider->isAnswering();
+    const bool answering = isAnswering();
     if (!ready) {
-        setupText_->setText(on_ ? tl("Enter your Claude API key in the settings to begin.")
-                                : tl("Ask a language model about MicroCAD, calculations and standards. AI Chat is off, and nothing is sent anywhere until you turn it on."));
+        setupText_->setText(whatIsMissing());
         pages_->setCurrentWidget(setupPage_);
     } else if (recentShown_) {
         fillRecent();
@@ -455,7 +511,7 @@ void ChatPanel::forgetAllChats() {
 }
 
 void ChatPanel::newChat() {
-    services_.provider->stop();
+    stop();
     chat_ = assistant::Conversation::begin({});
     recentShown_ = true;
     allShown_ = false;
@@ -466,7 +522,7 @@ void ChatPanel::newChat() {
 
 void ChatPanel::openChat(const QString& id) {
     if (id != chat_.id) {
-        services_.provider->stop();
+        stop();
         auto chat = services_.history.load(id);
         if (!chat) {
             showState(); // removed in the meantime, e.g. by another window
@@ -508,7 +564,7 @@ void ChatPanel::showProblem(const QString& problem) {
 
 void ChatPanel::send() {
     const auto question = input_->toPlainText().trimmed();
-    if (question.isEmpty() || services_.provider->isAnswering() || !isReady()) {
+    if (question.isEmpty() || isAnswering() || !isReady()) {
         return;
     }
     if (chat_.messages.empty()) {
@@ -521,7 +577,7 @@ void ChatPanel::send() {
 }
 
 void ChatPanel::askAgain() {
-    if (services_.provider->isAnswering() || !isReady() || chat_.messages.empty()) {
+    if (isAnswering() || !isReady() || chat_.messages.empty()) {
         return;
     }
     if (auto& last = chat_.messages.back(); last.author == assistant::Author::Assistant) {
@@ -540,7 +596,8 @@ void ChatPanel::ask() {
     askedAt_.start();
     waiting_->setText(tl("Thinking..."));
     waitTimer_->start();
-    services_.provider->ask(chat_, choice_, services_.keys->read(services_.provider->id()));
+    asked_ = &services_.provider(choice_.provider);
+    asked_->ask(chat_, choice_, services_.keys->read(choice_.provider));
     showState();
 }
 

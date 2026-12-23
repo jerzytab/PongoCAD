@@ -21,7 +21,6 @@ namespace microcad::ui {
 
 namespace {
 
-const QUrl kConsole{QStringLiteral("https://platform.claude.com/keys/api-keys")};
 constexpr int kLongestKey = 1000; ///< far more than any; the store has a limit too
 
 QLabel* note(const QString& text) {
@@ -50,16 +49,58 @@ ChatPage::ChatPage(ChatServices services, QWidget* parent) : QWidget{parent}, se
     connect(on_, &QCheckBox::toggled, this, &ChatPage::emitEdited);
     layout->addWidget(on_);
     layout->addWidget(note(tl(
-        "The questions and the whole chat are sent over the internet to Anthropic, the maker of Claude, "
-        "and Anthropic charges your account for the answers. The chat does not see your drawings or files. Do not write in it what must stay secret."
+        "The questions and the whole chat are sent over the internet to the provider you choose, "
+        "which may charge your account for the answers. The chat does not see your drawings or files. Do not write in it what must stay secret."
     )));
+    addProviderPart(*layout);
     addKeyPart(*layout);
     addModelPart(*layout);
     addHistoryPart(*layout);
 }
 
-void ChatPage::addKeyPart(QVBoxLayout& layout) {
-    layout.addWidget(heading(tl("Claude API Key")));
+void ChatPage::addProviderPart(QVBoxLayout& layout) {
+    layout.addWidget(heading(tl("Provider")));
+    auto* row = new QHBoxLayout;
+    provider_ = new QComboBox;
+    provider_->setObjectName(QStringLiteral("chatProvider"));
+    for (const auto& each : services_.providers) {
+        provider_->addItem(each->info().name, each->info().id);
+        connect(each.get(), &assistant::ChatProvider::modelsChanged, this, [this, changed = each.get()] {
+            if (changed == &provider()) {
+                showProvider();
+            }
+        });
+    }
+    page_ = new QPushButton;
+    connect(page_, &QPushButton::clicked, this, [this] { QDesktopServices::openUrl(provider().info().page); });
+    row->addWidget(provider_);
+    row->addWidget(page_);
+    row->addStretch(1);
+    layout.addLayout(row);
+    layout.addWidget(about_ = note({}));
+    connect(provider_, &QComboBox::currentIndexChanged, this, [this] {
+        if (filling_) {
+            return;
+        }
+        ++check_; // the key of the other one
+        key_->clear();
+        chosen_ = provider().valid({{}, {}, chosen_.effort});
+        showProvider();
+        showKeyState();
+        provider().refreshModels();
+        emitEdited();
+    });
+}
+
+assistant::ChatProvider& ChatPage::provider() const { return services_.provider(provider_->currentData().toString()); }
+
+void ChatPage::addKeyPart(QVBoxLayout& page) {
+    keyPart_ = new QWidget;
+    page.addWidget(keyPart_);
+    auto& layout = *new QVBoxLayout{keyPart_};
+    layout.setContentsMargins(0, 0, 0, 0);
+    layout.setSpacing(10);
+    layout.addWidget(heading(tl("API Key")));
     auto* row = new QHBoxLayout;
     key_ = new QLineEdit;
     key_->setObjectName(QStringLiteral("chatKey"));
@@ -84,14 +125,6 @@ void ChatPage::addKeyPart(QVBoxLayout& layout) {
     keyState_->setTextFormat(Qt::PlainText);
     keyState_->setWordWrap(true);
     layout.addWidget(keyState_);
-    layout.addWidget(note(tl(
-        "You create the key in Claude Console, with the scope of one workspace. "
-        "It is an account separate from claude.ai and needs its own credit."
-    )));
-    auto* console = new QPushButton{tl("Open Claude Console")};
-    console->setToolTip(kConsole.toString());
-    connect(console, &QPushButton::clicked, this, [] { QDesktopServices::openUrl(kConsole); });
-    layout.addWidget(console, 0, Qt::AlignLeft);
 }
 
 void ChatPage::addModelPart(QVBoxLayout& layout) {
@@ -102,23 +135,28 @@ void ChatPage::addModelPart(QVBoxLayout& layout) {
     form->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
     model_ = new QComboBox;
     model_->setObjectName(QStringLiteral("chatModelDefault"));
-    for (const auto& model : services_.provider->models()) {
-        model_->addItem(QStringLiteral("%1 \u2013 %2").arg(model.name, tl(model.about)), model.id);
-    }
     effort_ = new QComboBox;
     effort_->setObjectName(QStringLiteral("chatEffortDefault"));
-    for (const auto& effort : services_.provider->efforts()) {
-        effort_->addItem(tl(effort.title), effort.id);
-    }
     form->addRow(tl("Model:"), model_);
-    form->addRow(tl("Thinking:"), effort_);
+    effortTitle_ = new QLabel{tl("Thinking:")};
+    form->addRow(effortTitle_, effort_);
     layout.addLayout(form);
-    connect(model_, &QComboBox::currentIndexChanged, this, &ChatPage::emitEdited);
-    connect(effort_, &QComboBox::currentIndexChanged, this, &ChatPage::emitEdited);
-    layout.addWidget(note(tl(
-        "More thinking takes longer and costs more. A question that the chosen model declines for safety reasons "
-        "may be passed to another Claude model; the name under the answer says which one answered."
-    )));
+    layout.addWidget(noModels_ = note(tl("No model was found. Start Ollama and download a model in it.")));
+    connect(model_, &QComboBox::currentIndexChanged, this, [this] {
+        if (!filling_) {
+            chosen_.model = model_->currentData().toString();
+            chosen_ = provider().valid(chosen_);
+            fillEfforts();
+            emitEdited();
+        }
+    });
+    connect(effort_, &QComboBox::currentIndexChanged, this, [this] {
+        if (!filling_) {
+            chosen_.effort = effort_->currentData().toString();
+            emitEdited();
+        }
+    });
+    layout.addWidget(note(tl("More thinking takes longer and costs more. The model can also be changed under the question in the chat.")));
 }
 
 void ChatPage::addHistoryPart(QVBoxLayout& layout) {
@@ -143,24 +181,61 @@ void ChatPage::addHistoryPart(QVBoxLayout& layout) {
 
 void ChatPage::setValue(const ProgramSettings& program) {
     const bool wasFilling = std::exchange(filling_, true);
-    const auto choice = services_.provider->valid(program.chatChoice);
+    chosen_ = services_.valid(program.chatChoice);
     on_->setChecked(program.chat);
-    model_->setCurrentIndex(model_->findData(choice.model));
-    effort_->setCurrentIndex(effort_->findData(choice.effort));
+    const bool same = provider_->currentData().toString() == chosen_.provider && !about_->text().isEmpty();
+    provider_->setCurrentIndex(provider_->findData(chosen_.provider));
+    showProvider();
     filling_ = wasFilling;
-    if (check_ == 0) {
+    if (!same) {
         showKeyState();
+        provider().refreshModels();
     }
+}
+
+void ChatPage::showProvider() {
+    chosen_ = provider().valid(chosen_);
+    const auto& info = provider().info();
+    about_->setText(tl(info.note));
+    page_->setText(tl("Open %1").arg(info.pageName));
+    page_->setToolTip(info.page.toString());
+    keyPart_->setVisible(info.needsKey);
+    fillModels();
+}
+
+void ChatPage::fillModels() {
+    const bool wasFilling = std::exchange(filling_, true);
+    model_->clear();
+    for (const auto& model : provider().models()) {
+        model_->addItem(QStringLiteral("%1 \u2013 %2").arg(model.name, tl(model.about)), model.id);
+    }
+    model_->setCurrentIndex(model_->findData(chosen_.model));
+    model_->setEnabled(model_->count() > 0);
+    noModels_->setVisible(model_->count() == 0);
+    filling_ = wasFilling;
+    fillEfforts();
+}
+
+void ChatPage::fillEfforts() {
+    const bool wasFilling = std::exchange(filling_, true);
+    effort_->clear();
+    for (const auto& effort : provider().efforts(chosen_.model)) {
+        effort_->addItem(tl(effort.title), effort.id);
+    }
+    effort_->setCurrentIndex(effort_->findData(chosen_.effort));
+    effort_->setVisible(effort_->count() > 0);
+    effortTitle_->setVisible(effort_->count() > 0);
+    filling_ = wasFilling;
 }
 
 void ChatPage::emitEdited() {
     if (!filling_) {
-        emit edited(on_->isChecked(), {model_->currentData().toString(), effort_->currentData().toString()});
+        emit edited(on_->isChecked(), chosen_);
     }
 }
 
 void ChatPage::showKeyState() {
-    const bool saved = !services_.keys->read(services_.provider->id()).isEmpty();
+    const bool saved = !services_.keys->read(provider().info().id).isEmpty();
     remove_->setEnabled(saved);
     if (!saved) {
         keyState_->setText(tl("No key is saved."));
@@ -176,7 +251,7 @@ void ChatPage::saveKey() {
     if (key.isEmpty()) {
         return;
     }
-    if (!services_.keys->write(services_.provider->id(), key)) {
+    if (!services_.keys->write(provider().info().id, key)) {
         keyState_->setText(tl("The key could not be saved."));
         return;
     }
@@ -185,7 +260,7 @@ void ChatPage::saveKey() {
     emit keyChanged();
     const auto saved = keyState_->text();
     keyState_->setText(saved + QLatin1Char{' '} + tl("Checking it..."));
-    services_.provider->checkKey(key, [self = QPointer{this}, saved, check = ++check_](const QString& problem) {
+    provider().checkKey(key, [self = QPointer{this}, saved, check = ++check_](const QString& problem) {
         if (self != nullptr && self->check_ == check) {
             self->keyState_->setText(saved + QLatin1Char{' '} + (problem.isEmpty() ? tl("It works.") : problem));
         }
@@ -194,7 +269,7 @@ void ChatPage::saveKey() {
 
 void ChatPage::removeKey() {
     ++check_; // an answer about the removed key means nothing now
-    services_.keys->remove(services_.provider->id());
+    services_.keys->remove(provider().info().id);
     showKeyState();
     emit keyChanged();
 }

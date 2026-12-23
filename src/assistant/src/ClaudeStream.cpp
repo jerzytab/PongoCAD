@@ -1,7 +1,8 @@
 #include <microcad/assistant/ClaudeStream.hpp>
 
+#include "Faults.hpp"
+
 #include <QJsonDocument>
-#include <QStringList>
 
 #include <array>
 #include <utility>
@@ -50,32 +51,34 @@ Ending endingFor(const QString& stopReason) {
 
 } // namespace
 
-ClaudeError claudeErrorFrom(const QJsonObject& json) {
+QString explainClaudeError(const QJsonObject& json) {
     const auto error = json.value(QStringLiteral("error")).toObject();
-    return {
-        error.value(QStringLiteral("type")).toString(),
-        error.value(QStringLiteral("details")).toObject().value(QStringLiteral("error_code")).toString(),
-        error.value(QStringLiteral("message")).toString(),
+    const auto type = error.value(QStringLiteral("type")).toString();
+    const auto code = error.value(QStringLiteral("details")).toObject().value(QStringLiteral("error_code")).toString();
+    const auto message = error.value(QStringLiteral("message")).toString();
+    if (code == QStringLiteral("enforced_spend_limit_reached")) {
+        return explain(Fault::SpendingLimit);
+    }
+    static const std::array kFaults{
+        std::pair{"authentication_error", Fault::Key},      std::pair{"billing_error", Fault::Billing},
+        std::pair{"permission_error", Fault::NotAllowed},   std::pair{"not_found_error", Fault::NoModel},
+        std::pair{"request_too_large", Fault::TooLong},     std::pair{"rate_limit_error", Fault::TooMany},
+        std::pair{"overloaded_error", Fault::Overloaded},   std::pair{"api_error", Fault::Overloaded},
+        std::pair{"timeout_error", Fault::Overloaded},
     };
+    for (const auto& [name, fault] : kFaults) {
+        if (type == QLatin1String{name}) {
+            return explain(fault, message);
+        }
+    }
+    return explain(Fault::Other, message);
 }
 
 QString ClaudeStream::read(const QByteArray& bytes) {
     QString added;
-    line_ += bytes;
-    qsizetype from = 0;
-    for (qsizetype end = line_.indexOf('\n'); end >= 0; end = line_.indexOf('\n', from)) {
-        QByteArray line = line_.sliced(from, end - from);
-        from = end + 1;
-        if (line.endsWith('\r')) {
-            line.chop(1);
-        }
-        if (line.isEmpty()) {
-            added += readEvent(std::exchange(data_, {}));
-        } else if (line.startsWith("data:")) {
-            data_ += line.sliced(5);
-        }
+    for (const auto& data : events_.add(bytes)) {
+        added += readEvent(data);
     }
-    line_.remove(0, from);
     return added;
 }
 
@@ -113,7 +116,7 @@ QString ClaudeStream::readEvent(const QByteArray& data) {
     } else if (type == QStringLiteral("message_stop")) {
         finished_ = true;
     } else if (type == QStringLiteral("error")) {
-        error_ = claudeErrorFrom(event);
+        problem_ = explainClaudeError(event);
     }
     return {}; // others are new and may be passed over
 }

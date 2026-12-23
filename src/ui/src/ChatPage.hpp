@@ -30,23 +30,36 @@ signals:
     void forgetChatsRequested();
 
 private:
+    void addProviderPart(QVBoxLayout& layout);
     void addKeyPart(QVBoxLayout& layout);
     void addModelPart(QVBoxLayout& layout);
     void addHistoryPart(QVBoxLayout& layout);
+    [[nodiscard]] assistant::ChatProvider& provider() const;
+    /// The key and the models of the provider in the list.
+    void showProvider();
+    void fillModels();
+    void fillEfforts();
     void saveKey();
     void removeKey();
     void showKeyState();
     void emitEdited();
 
     ChatServices services_;
+    assistant::ChatChoice chosen_{}; ///< also what is not in the lists, as models that are not known yet
     bool filling_{false}; ///< the controls change, not the user
     int check_{0};        ///< the last one; answers to earlier ones are late
     QCheckBox* on_{nullptr};
+    QComboBox* provider_{nullptr};
+    QLabel* about_{nullptr};
+    QPushButton* page_{nullptr};
+    QWidget* keyPart_{nullptr};
     QLineEdit* key_{nullptr};
     QPushButton* save_{nullptr};
     QPushButton* remove_{nullptr};
     QLabel* keyState_{nullptr};
     QComboBox* model_{nullptr};
+    QLabel* noModels_{nullptr};
+    QLabel* effortTitle_{nullptr};
     QComboBox* effort_{nullptr};
 };
 

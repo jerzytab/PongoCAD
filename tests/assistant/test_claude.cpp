@@ -1,32 +1,19 @@
 // Claude, against a small server on this computer.
 
+#include "Service.hpp"
+
 #include <microcad/assistant/ClaudeClient.hpp>
 #include <microcad/assistant/ClaudeStream.hpp>
 #include <microcad/core/text/Language.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <QCoreApplication>
-#include <QDeadlineTimer>
-#include <QJsonDocument>
 #include <QStringList>
-#include <QTcpServer>
-#include <QTcpSocket>
-
-#include <optional>
 
 using namespace microcad::assistant;
+using namespace microcad::assistant::testing;
 
 namespace {
-
-template <typename Condition>
-bool eventually(Condition condition) {
-    const QDeadlineTimer deadline{5000};
-    while (!condition() && !deadline.hasExpired()) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-    }
-    return condition();
-}
 
 QByteArray event(const QByteArray& json) { return "event: x\ndata: " + json + "\n\n"; }
 
@@ -48,67 +35,6 @@ QByteArray textBlock(int index, const QByteArray& first, const QByteArray& secon
 QByteArray ending(const QByteArray& reason) {
     return event(R"({"type":"message_delta","delta":{"stop_reason":")" + reason + R"("},"usage":{"output_tokens":5}})")
         + event(R"({"type":"something_new","index":0})") + event(R"({"type":"message_stop"})");
-}
-
-struct Service {
-    QTcpServer server;
-    QByteArray received;
-    QByteArray status{"200 OK"};
-    QByteArray answer;
-    bool leaveOpen{false};
-
-    Service() {
-        REQUIRE(server.listen(QHostAddress::LocalHost));
-        QObject::connect(&server, &QTcpServer::newConnection, &server, [this] {
-            auto* socket = server.nextPendingConnection();
-            QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, socket] {
-                received += socket->readAll();
-                if (!isWhole()) {
-                    return;
-                }
-                socket->write("HTTP/1.1 " + status + "\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n" + answer);
-                if (!leaveOpen) {
-                    socket->disconnectFromHost();
-                }
-            });
-            QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
-        });
-    }
-
-    [[nodiscard]] QUrl address() const { return QUrl{QStringLiteral("http://127.0.0.1:%1/").arg(server.serverPort())}; }
-    [[nodiscard]] QByteArray head() const { return received.first(received.indexOf("\r\n\r\n")).toLower(); }
-    [[nodiscard]] QJsonObject body() const { return QJsonDocument::fromJson(received.sliced(received.indexOf("\r\n\r\n") + 4)).object(); }
-
-private:
-    [[nodiscard]] bool isWhole() const {
-        const auto end = received.indexOf("\r\n\r\n");
-        if (end < 0) {
-            return false;
-        }
-        const auto at = head().indexOf("content-length: ");
-        return at < 0 || received.size() - end - 4 >= head().sliced(at + 16).split('\r').first().toLongLong();
-    }
-};
-
-struct Listener {
-    QString text;
-    QString problem;
-    std::optional<ChatMessage> answer;
-
-    explicit Listener(ClaudeClient& client) {
-        QObject::connect(&client, &ChatProvider::textAdded, &client, [this](const QString& added) { text += added; });
-        QObject::connect(&client, &ChatProvider::answered, &client, [this](const ChatMessage& message) { answer = message; });
-        QObject::connect(&client, &ChatProvider::failed, &client, [this](const QString& why, const ChatMessage& soFar) {
-            problem = why;
-            answer = soFar;
-        });
-    }
-};
-
-Conversation asking(const QString& question) {
-    auto out = Conversation::begin(QStringLiteral("You are the assistant."));
-    out.add({.text = question});
-    return out;
 }
 
 const QString kKey = QStringLiteral("made-up-key");
@@ -167,13 +93,13 @@ TEST_CASE("A question is sent with the whole chat", "[assistant][claude]") {
     auto chat = asking(QStringLiteral("Dzień dobry"));
     chat.leaveOutLastQuestion();
     chat.add({.text = QStringLiteral("Cześć")});
-    client.ask(chat, {QStringLiteral("claude-sonnet-5-6"), QStringLiteral("high")}, kKey);
+    client.ask(chat, {{}, QStringLiteral("claude-sonnet-5-6"), QStringLiteral("high")}, kKey);
     CHECK(client.isAnswering());
     REQUIRE(eventually([&] { return listener.answer.has_value(); }));
     CHECK_FALSE(client.isAnswering());
     CHECK(listener.problem.isEmpty());
     CHECK(listener.text == QStringLiteral("Hello"));
-    CHECK(listener.answer->provider == client.id());
+    CHECK(listener.answer->provider == client.info().id);
 
     CHECK(service.head().startsWith("post /v1/messages "));
     CHECK(service.head().contains("x-api-key: made-up-key"));
@@ -191,7 +117,7 @@ TEST_CASE("A question is sent with the whole chat", "[assistant][claude]") {
     const auto before = body.value(QStringLiteral("messages")).toArray();
     chat.add(*listener.answer);
     chat.add({.text = QStringLiteral("I co dalej?")});
-    body = ClaudeClient::requestBody(chat, {QStringLiteral("claude-haiku-5-5"), QStringLiteral("low")});
+    body = ClaudeClient::requestBody(chat, {{}, QStringLiteral("claude-haiku-5-5"), QStringLiteral("low")});
     const auto messages = body.value(QStringLiteral("messages")).toArray();
     REQUIRE(messages.size() == 3);
     CHECK(messages.at(0) == before.at(0));
@@ -287,6 +213,6 @@ TEST_CASE("A key can be checked", "[assistant][claude]") {
 
 TEST_CASE("A model or an effort that is not offered gives way to the usual one", "[assistant][claude]") {
     const ClaudeClient client;
-    CHECK(client.valid({}) == ChatChoice{QStringLiteral("claude-opus-5-6"), QStringLiteral("medium")});
-    CHECK(client.valid({QStringLiteral("claude-haiku-5-5"), QStringLiteral("none")}) == ChatChoice{QStringLiteral("claude-haiku-5-5"), QStringLiteral("medium")});
+    CHECK(client.valid({}) == ChatChoice{QStringLiteral("claude"), QStringLiteral("claude-opus-5-6"), QStringLiteral("medium")});
+    CHECK(client.valid({{}, QStringLiteral("claude-haiku-5-5"), QStringLiteral("none")}) == ChatChoice{QStringLiteral("claude"), QStringLiteral("claude-haiku-5-5"), QStringLiteral("medium")});
 }

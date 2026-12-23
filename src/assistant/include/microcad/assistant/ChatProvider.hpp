@@ -4,9 +4,11 @@
 
 #include <QObject>
 #include <QString>
+#include <QUrl>
 
 #include <functional>
 #include <span>
+#include <vector>
 
 namespace microcad::assistant {
 
@@ -23,26 +25,39 @@ struct ChatEffort {
 };
 
 struct ChatChoice {
+    QString provider{};
     QString model{};
     QString effort{};
 
     bool operator==(const ChatChoice&) const = default;
 };
 
-/// A service with a language model. One answer at a time.
+/// What the user is told about a service.
+struct ProviderInfo {
+    QString id;       ///< under which its key and its answers are kept
+    QString name;     ///< of its models, e.g. "Claude"
+    bool needsKey;
+    QString pageName; ///< where keys are made, or the program is got from
+    QUrl page;
+    const char* note; ///< on keys, payments and data; in English, to be translated
+};
+
+/// A service with language models. One answer at a time.
 class ChatProvider : public QObject {
     Q_OBJECT
 
 public:
     using QObject::QObject;
 
-    /// Under which its key and its answers are kept.
-    [[nodiscard]] virtual QString id() const = 0;
-    /// The usual one first.
+    [[nodiscard]] virtual const ProviderInfo& info() const = 0;
+    /// The usual one first. May be empty until refreshModels() has ended.
     [[nodiscard]] virtual std::span<const ChatModel> models() const = 0;
-    [[nodiscard]] virtual std::span<const ChatEffort> efforts() const = 0;
+    /// Those the model has, the shortest first; empty when it cannot be chosen.
+    [[nodiscard]] virtual std::vector<ChatEffort> efforts(const QString& model) const = 0;
     /// The given choice, with what this provider does not have changed to the usual.
     [[nodiscard]] virtual ChatChoice valid(ChatChoice choice) const = 0;
+    /// Looks for the models again where they can change; ends with modelsChanged().
+    virtual void refreshModels() {}
 
     /// Ends with answered() or failed(), later, unless the provider is gone.
     virtual void ask(const Conversation& conversation, const ChatChoice& choice, const QString& key) = 0;
@@ -54,6 +69,7 @@ public:
     virtual void checkKey(const QString& key, std::function<void(QString problem)> done) = 0;
 
 signals:
+    void modelsChanged();
     /// The next piece of the answer.
     void textAdded(const QString& text);
     void answered(const microcad::assistant::ChatMessage& answer);
