@@ -1,18 +1,15 @@
 #include <microcad/ui/ProjectDialog.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/Theme.hpp>
+#include "ColorCombo.hpp"
 
 #include <QCheckBox>
 #include <QColorDialog>
-#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QSignalBlocker>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -20,30 +17,7 @@ namespace microcad::ui {
 
 namespace {
 
-namespace geo = core::geometry;
-
 constexpr QSize kSample{420, 150};
-const QString kOther = QStringLiteral("other"); ///< data of "Inny kolor…"
-
-std::optional<geo::Rgb> colorOf(const QComboBox* combo) {
-    const auto color = combo->currentData().value<QColor>();
-    return color.isValid() ? std::optional{toRgb(color)} : std::nullopt;
-}
-
-void addColor(QComboBox* combo, int index, const QString& name, const QColor& color) {
-    combo->insertItem(index, CadIcons::colorSwatchIcon(color), name, color);
-}
-
-/// Adds the colour if the list does not have it.
-void choose(QComboBox* combo, const QColor& color) {
-    int index = combo->findData(color);
-    if (index < 0) {
-        index = combo->count() - 1; // before "Inny kolor…"
-        addColor(combo, index, QStringLiteral("%1, %2, %3").arg(color.red()).arg(color.green()).arg(color.blue()), color);
-    }
-    combo->setCurrentIndex(index);
-}
-
 } // namespace
 
 ProjectDialog::ProjectDialog(
@@ -59,20 +33,9 @@ ProjectDialog::ProjectDialog(
     auto* look = new QWidget;
     auto* lookLayout = new QVBoxLayout{look};
     auto* colors = new QFormLayout;
-    background_ = new QComboBox;
-    background_->setObjectName(QStringLiteral("projectBackground"));
-    background_->addItem(QStringLiteral("Domyślny programu"));
-    for (const auto& [name, color] : {
-             std::pair{"Ciemny MicroCAD", CadPalette::kCanvasBg}, std::pair{"Czarny", QColor{0, 0, 0}},
-             std::pair{"Granatowoszary", QColor{0x21, 0x28, 0x30}}, std::pair{"Szary", QColor{0x5a, 0x5d, 0x63}},
-             std::pair{"Jasnoszary", QColor{0xe4, 0xe6, 0xea}}, std::pair{"Kremowy", QColor{0xfb, 0xf6, 0xe6}},
-             std::pair{"Biały", QColor{0xff, 0xff, 0xff}},
-         }) {
-        addColor(background_, background_->count(), QString::fromUtf8(name), color);
-    }
-    grid_ = new QComboBox;
-    grid_->setObjectName(QStringLiteral("projectGrid"));
-    grid_->addItem(QStringLiteral("Dobrany do tła"));
+    background_ = new ColorCombo{QStringLiteral("projectBackground"), QStringLiteral("Domyślny programu")};
+    background_->addBackgrounds();
+    grid_ = new ColorCombo{QStringLiteral("projectGrid"), QStringLiteral("Dobrany do tła")};
     colors->addRow(QStringLiteral("Kolor &tła:"), background_);
     colors->addRow(QStringLiteral("Kolor &siatki:"), grid_);
     lookLayout->addLayout(colors);
@@ -118,44 +81,28 @@ ProjectDialog::ProjectDialog(
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
 
-    setUpColors(background_, project.background);
-    setUpColors(grid_, project.grid);
-    refresh();
-}
-
-void ProjectDialog::setUpColors(QComboBox* combo, const std::optional<geo::Rgb>& now) {
-    combo->addItem(QStringLiteral("Inny kolor..."), kOther);
-    if (now) {
-        choose(combo, toQColor(*now));
+    background_->choose(project.background);
+    grid_->choose(project.grid);
+    for (auto* combo : {background_, grid_}) {
+        combo->ask = [this](const QColor& now) { return askColor(now); };
+        combo->changed = [this] { refresh(); };
+        combo->suggested = [this, combo] {
+            const auto shown = CanvasColors::of({.background = background_->color()}, defaults_);
+            return combo == grid_ ? shown.gridMajor : shown.background;
+        };
     }
-    connect(combo, &QComboBox::currentIndexChanged, this, [this, combo, last = combo->currentIndex()](int index) mutable {
-        if (combo->itemData(index) == kOther) {
-            const auto shown = CanvasColors::of({.background = colorOf(background_)}, defaults_);
-            const QColor before = combo->itemData(last).value<QColor>();
-            const QColor chosen = askColor(before.isValid() ? before : combo == grid_ ? shown.gridMajor : shown.background);
-            {
-                const QSignalBlocker quiet{combo};
-                combo->setCurrentIndex(last);
-            }
-            if (chosen.isValid()) {
-                choose(combo, chosen); // comes here again
-            }
-            return;
-        }
-        last = index;
-        refresh();
-    });
+    refresh();
 }
 
 void ProjectDialog::refresh() {
     sample_->setPixmap(canvasSample(CanvasColors::of(project(), defaults_), kSample, devicePixelRatioF()));
-    remember_->setEnabled(colorOf(background_).has_value());
+    remember_->setEnabled(background_->color().has_value());
 }
 
 core::model::ProjectSettings ProjectDialog::project() const {
     return {
         title_->text().trimmed().toStdString(), author_->text().trimmed().toStdString(),
-        notes_->toPlainText().trimmed().toStdString(), colorOf(background_), colorOf(grid_)
+        notes_->toPlainText().trimmed().toStdString(), background_->color(), grid_->color()
     };
 }
 
@@ -163,7 +110,7 @@ std::optional<DefaultCanvasColors> ProjectDialog::newDefaults() const {
     if (!remember_->isEnabled() || !remember_->isChecked()) {
         return std::nullopt;
     }
-    return DefaultCanvasColors{colorOf(background_), colorOf(grid_)};
+    return DefaultCanvasColors{background_->color(), grid_->color()};
 }
 
 } // namespace microcad::ui

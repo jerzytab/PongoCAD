@@ -60,7 +60,6 @@ void MainWindow::openProjectDialog() {
         return;
     }
     if (const auto defaults = dialog.newDefaults()) {
-        defaults->save();
         canvasWidget_->setDefaultColors(*defaults);
     }
     if (dialog.project() != document_.project()) {

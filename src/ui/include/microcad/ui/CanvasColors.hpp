@@ -18,6 +18,8 @@ struct DefaultCanvasColors {
     std::optional<core::geometry::Rgb> background{};
     std::optional<core::geometry::Rgb> grid{};
 
+    bool operator==(const DefaultCanvasColors&) const = default;
+
     [[nodiscard]] static DefaultCanvasColors load();
     void save() const;
 };

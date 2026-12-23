@@ -1,0 +1,193 @@
+// OPCJE: the tab with the settings, what it changes and what is remembered.
+
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/SettingsPage.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QRadioButton>
+#include <QSettings>
+#include <QShortcut>
+#include <QSlider>
+#include <QTabBar>
+#include <QTimer>
+#include <QToolButton>
+#include <QWheelEvent>
+#include <QMouseEvent>
+
+using namespace microcad;
+
+namespace {
+
+struct Desk {
+    ui::MainWindow window;
+    ui::CanvasWidget* canvas{window.findChild<ui::CanvasWidget*>()};
+    QTabBar* tabs{window.findChild<QTabBar*>(QStringLiteral("drawingTabs"))};
+
+    void run(const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+    }
+    template <typename T>
+    T* find(const char* name) {
+        auto* out = window.findChild<T*>(QString::fromLatin1(name));
+        REQUIRE(out != nullptr);
+        return out;
+    }
+    void closeTab(int index) { qobject_cast<QToolButton*>(tabs->tabButton(index, QTabBar::RightSide))->click(); }
+};
+
+} // namespace
+
+TEST_CASE("Settings open in a tab after the drawings", "[ui][settings]") {
+    Desk desk;
+    desk.run("OPCJE");
+    REQUIRE(desk.tabs->count() == 2);
+    CHECK(desk.tabs->tabText(1) == QStringLiteral("Ustawienia"));
+    CHECK(desk.tabs->currentIndex() == 1);
+    desk.run("NOWY");
+    REQUIRE(desk.tabs->count() == 3);
+    CHECK(desk.tabs->currentIndex() == 1);
+    CHECK(desk.tabs->tabText(2) == QStringLiteral("Ustawienia"));
+    desk.run("USTAWIENIA"); // the same tab
+    CHECK(desk.tabs->count() == 3);
+    CHECK(desk.tabs->currentIndex() == 2);
+
+    desk.closeTab(1); // the drawing; the settings stay in view
+    REQUIRE(desk.tabs->count() == 2);
+    CHECK(desk.tabs->currentIndex() == 1);
+    desk.tabs->setCurrentIndex(0);
+    desk.tabs->setCurrentIndex(1);
+    CHECK(desk.find<ui::SettingsPage>("settingsPage")->isVisibleTo(&desk.window));
+    desk.closeTab(1);
+    CHECK(desk.tabs->count() == 1);
+    CHECK(desk.tabs->currentIndex() == 0);
+}
+
+TEST_CASE("Closing the settings goes back to the drawing", "[ui][settings]") {
+    Desk desk;
+    desk.run("NOWY");
+    desk.run("NOWY");
+    desk.run("OP");
+    desk.run("ZAMKNIJ");
+    CHECK(desk.tabs->count() == 3); // the drawings stay
+    CHECK(desk.tabs->currentIndex() == 2);
+}
+
+TEST_CASE("Settings work at once and are remembered", "[ui][settings]") {
+    {
+        Desk desk;
+        desk.run("OPCJE");
+        desk.find<QCheckBox>("showGrid")->setChecked(false);
+        desk.find<QCheckBox>("ortho")->setChecked(true);
+        desk.find<QCheckBox>("osnapMode4")->setChecked(true); // quadrants
+        desk.find<QSlider>("pickBox")->setValue(20);
+        desk.find<QComboBox>("polarStep")->setCurrentText(QStringLiteral("co 45°"));
+        desk.find<QComboBox>("settingsBackground")->setCurrentText(QStringLiteral("Biały"));
+        CHECK_FALSE(desk.canvas->isGridVisible());
+        CHECK(desk.canvas->isOrthoEnabled());
+        CHECK(desk.canvas->snapSettings().quadrant);
+        CHECK(desk.canvas->polarStepDegrees() == 45.0);
+        CHECK(desk.canvas->colors().background == QColor{Qt::white});
+        CHECK(desk.canvas->preferences().pickBox == 20);
+        desk.find<QComboBox>("autosave")->setCurrentText(QStringLiteral("Co 15 min"));
+        desk.find<QRadioButton>("saveAsDxf")->setChecked(true);
+    }
+    Desk next;
+    CHECK_FALSE(next.canvas->isGridVisible());
+    CHECK(next.canvas->isOrthoEnabled());
+    CHECK(next.canvas->snapSettings().quadrant);
+    CHECK(next.canvas->colors().background == QColor{Qt::white});
+    CHECK(ui::ProgramSettings::load() == ui::ProgramSettings{15, true, {}});
+
+    next.run("OPCJE");
+    CHECK(next.find<QSlider>("pickBox")->value() == 20);
+    QTimer::singleShot(0, &next.window, [] {
+        auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        REQUIRE(box != nullptr);
+        box->button(QMessageBox::Yes)->click();
+    });
+    next.find<QPushButton>("settingsDefaults")->click();
+    CHECK(next.canvas->preferences() == ui::CanvasPreferences{});
+    CHECK(ui::CanvasPreferences::load() == ui::CanvasPreferences{});
+    CHECK(ui::ProgramSettings::load() == ui::ProgramSettings{});
+    CHECK(next.find<QComboBox>("autosave")->currentData().toInt() == 5);
+}
+
+TEST_CASE("Status bar, keys, commands and settings agree", "[ui][settings]") {
+    Desk desk;
+    desk.run("NOWY");
+    const auto press = [&](Qt::Key key) {
+        for (auto* shortcut : desk.window.findChildren<QShortcut*>()) {
+            if (shortcut->key() == QKeySequence{key}) {
+                emit shortcut->activated();
+            }
+        }
+    };
+    press(Qt::Key_F3);
+    press(Qt::Key_F8);
+    CHECK_FALSE(desk.canvas->isOsnapEnabled());
+    CHECK(desk.canvas->isOrthoEnabled());
+    desk.run("SIATKA");
+    desk.run("OPCJE");
+    CHECK_FALSE(desk.find<QCheckBox>("osnap")->isChecked());
+    CHECK_FALSE(desk.find<QCheckBox>("osnapMode0")->isEnabled());
+    CHECK(desk.find<QCheckBox>("ortho")->isChecked());
+    CHECK_FALSE(desk.find<QCheckBox>("showGrid")->isChecked());
+    press(Qt::Key_F8); // only on a drawing
+    CHECK(desk.canvas->isOrthoEnabled());
+    desk.find<QCheckBox>("ortho")->setChecked(false);
+    desk.tabs->setCurrentIndex(1);
+    press(Qt::Key_F8); // the button on the status bar knew
+    CHECK(desk.canvas->isOrthoEnabled());
+}
+
+TEST_CASE("Stored sizes out of range are not used", "[ui][settings]") {
+    QSettings{}.setValue(QStringLiteral("cursor/pickBox"), 5000);
+    QSettings{}.setValue(QStringLiteral("cursor/grip"), QStringLiteral("bzdura"));
+    QSettings{}.setValue(QStringLiteral("precision/polarStep"), 0.0);
+    const auto loaded = ui::CanvasPreferences::load();
+    CHECK(loaded.pickBox == ui::kPickBoxes.most);
+    CHECK(loaded.grip >= ui::kGrips.least);
+    CHECK(loaded.polarStep == 1.0);
+}
+
+TEST_CASE("Pick box and wheel follow the settings", "[ui][settings]") {
+    core::model::Document document;
+    document.addEntity(core::geometry::LineSegment{{-100.0, 0.0}, {100.0, 0.0}});
+    core::commands::UndoStack undo;
+    ui::CanvasWidget canvas;
+    canvas.setDocumentAndUndoStack(&document, &undo);
+    canvas.resize(400, 300);
+    canvas.zoomExtents();
+    const auto clickOver = [&](double pixels) {
+        canvas.clearSelection();
+        const QPointF at = canvas.worldToScreen({20.0, 0.0}) - QPointF{0.0, pixels};
+        for (const auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            const auto button = type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton;
+            QMouseEvent event{type, at, at, button, type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier};
+            QCoreApplication::sendEvent(&canvas, &event);
+        }
+        const auto count = canvas.selectedEntityIds().size();
+        canvas.cancelActiveTool();
+        return count;
+    };
+    CHECK(clickOver(5.0) == 1);
+    auto preferences = canvas.preferences();
+    preferences.pickBox = 30;
+    preferences.wheelReversed = true;
+    preferences.zoomStep = 50;
+    canvas.setPreferences(preferences);
+    CHECK(clickOver(15.0) == 1);
+
+    const double before = canvas.viewport().pixelsPerUnit();
+    const QPointF middle{200.0, 150.0};
+    QWheelEvent wheel{middle, middle, {}, {0, 120}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false};
+    QCoreApplication::sendEvent(&canvas, &wheel);
+    CHECK(core::geometry::isClose(canvas.viewport().pixelsPerUnit(), before / 1.5, 1e-9));
+}

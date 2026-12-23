@@ -66,6 +66,15 @@ add_library(microcad_ui STATIC
     src/Plot.cpp
     src/PlotDialog.cpp
     src/CanvasColors.cpp
+    include/microcad/ui/CanvasPreferences.hpp
+    src/CanvasPreferences.cpp
+    include/microcad/ui/ProgramSettings.hpp
+    src/ProgramSettings.cpp
+    include/microcad/ui/SettingsPage.hpp
+    src/SettingsPage.cpp
+    src/MainWindowSettings.cpp
+    src/ColorCombo.hpp
+    src/ColorCombo.cpp
     src/GradientDialog.cpp
     src/MainWindowProject.cpp
     src/ProjectDialog.cpp

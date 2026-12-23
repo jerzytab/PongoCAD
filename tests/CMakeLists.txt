@@ -111,6 +111,7 @@ if(TARGET MicroCAD::ui)
         ui/test_references_ui.cpp
         ui/test_images_ui.cpp
         ui/test_project_ui.cpp
+        ui/test_settings_ui.cpp
         ui/test_hatch_ui.cpp
         ui/test_document_file.cpp
         ui/test_honest_ui.cpp

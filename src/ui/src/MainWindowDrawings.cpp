@@ -103,12 +103,14 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
     connect(drawingTabs_, &QTabBar::currentChanged, this, [this](int tab) {
         if (tab == 0) {
             switchToStartTab();
+        } else if (tab > static_cast<int>(drawings_.size())) {
+            switchToSettingsTab();
         } else if (tab > 0) {
             switchToDrawingTab(tab - 1);
         }
     });
     connect(drawingTabs_, &QWidget::customContextMenuRequested, this, [this](const QPoint& at) {
-        if (const int tab = drawingTabs_->tabAt(at); tab > 0) {
+        if (const int tab = drawingTabs_->tabAt(at); tab > 0 && tab <= static_cast<int>(drawings_.size())) {
             showDrawingTabMenu(tab - 1, drawingTabs_->mapToGlobal(at));
         }
     });
@@ -142,10 +144,11 @@ void MainWindow::refreshDrawingTabs() {
     }
     const QSignalBlocker blocker{drawingTabs_};
     const int count = static_cast<int>(drawings_.size());
-    while (drawingTabs_->count() > count + 1) {
+    const int all = count + 1 + (settingsOpen_ ? 1 : 0);
+    while (drawingTabs_->count() > all) {
         drawingTabs_->removeTab(drawingTabs_->count() - 1);
     }
-    while (drawingTabs_->count() < count + 1) {
+    while (drawingTabs_->count() < all) {
         const int tab = drawingTabs_->addTab(QString{});
         auto* close = new QToolButton{drawingTabs_};
         close->setText(QStringLiteral("×"));
@@ -154,11 +157,11 @@ void MainWindow::refreshDrawingTabs() {
             "QToolButton { background: transparent; color: #868a91; border: none; border-radius: 3px; font-size: 13px; padding: 0; }"
             "QToolButton:hover { background-color: #4e5157; color: #ffffff; }"
         ));
-        close->setToolTip(QStringLiteral("Zamknij rysunek (Ctrl+F4)"));
+        close->setToolTip(QStringLiteral("Zamknij (Ctrl+F4)"));
         connect(close, &QToolButton::clicked, this, [this, close] {
             for (int i = 1; i < drawingTabs_->count(); ++i) {
                 if (drawingTabs_->tabButton(i, QTabBar::RightSide) == close) {
-                    closeDrawing(i - 1);
+                    i > static_cast<int>(drawings_.size()) ? closeSettings() : void(closeDrawing(i - 1));
                     return;
                 }
             }
@@ -175,8 +178,12 @@ void MainWindow::refreshDrawingTabs() {
             i + 1, path ? QDir::toNativeSeparators(toQString(*path)) : QStringLiteral("Rysunek niezapisany")
         );
     }
+    if (settingsOpen_) {
+        drawingTabs_->setTabText(count + 1, QStringLiteral("Ustawienia"));
+        drawingTabs_->setTabToolTip(count + 1, QStringLiteral("Ustawienia programu"));
+    }
     const bool onStart = centralStack_ == nullptr || centralStack_->currentWidget() == startPageWidget_;
-    drawingTabs_->setCurrentIndex(onStart ? 0 : activeDocTabIndex_ + 1);
+    drawingTabs_->setCurrentIndex(onStart ? 0 : isSettingsShown() ? count + 1 : activeDocTabIndex_ + 1);
 }
 
 void MainWindow::fillDrawingList(QMenu* menu) {
@@ -192,6 +199,9 @@ void MainWindow::fillDrawingList(QMenu* menu) {
     add(QStringLiteral("Początek"), 0);
     for (int i = 0; i < static_cast<int>(drawings_.size()); ++i) {
         add(withoutMnemonics(drawingName(i)) + (isDrawingModified(i) ? QStringLiteral("*") : QString{}), i + 1);
+    }
+    if (settingsOpen_) {
+        add(QStringLiteral("Ustawienia"), static_cast<int>(drawings_.size()) + 1);
     }
 }
 
@@ -351,6 +361,7 @@ bool MainWindow::closeDrawing(int docIndex) {
         return true;
     }
     const bool onStart = centralStack_->currentWidget() == startPageWidget_;
+    const bool onSettings = isSettingsShown();
     int back = activeDocTabIndex_;
     if (docIndex == activeDocTabIndex_) {
         canvasWidget_->finishTextEditing(); // may be a change
@@ -389,6 +400,8 @@ bool MainWindow::closeDrawing(int docIndex) {
     }
     if (onStart) {
         switchToStartTab();
+    } else if (onSettings) {
+        switchToSettingsTab();
     }
     appendHistory(QStringLiteral("Zamknięto rysunek: %1").arg(name));
     return true;
@@ -424,7 +437,7 @@ bool MainWindow::isCommandUsable(const QString& commandName) const {
     }
     const auto* info = tools::findCommand(tools::standardCommands(), commandName.trimmed().toUpper().toStdString());
     return info != nullptr && (info->name == "NOWY" || info->name == "OTWÓRZ" || info->name == "O_PROGRAMIE" || info->name == "SKRYPT"
-                               || info->name == "MARKETPLACE");
+                               || info->name == "MARKETPLACE" || info->name == "OPCJE");
 }
 
 } // namespace microcad::ui

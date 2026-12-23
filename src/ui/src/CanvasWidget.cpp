@@ -220,31 +220,54 @@ void CanvasWidget::resizeEvent(QResizeEvent* event) {
 }
 
 bool CanvasWidget::isGridVisible() const noexcept {
-    return gridVisible_;
+    return prefs_.grid;
 }
 
 void CanvasWidget::setGridVisible(bool visible) {
-    gridVisible_ = visible;
-    update();
+    prefs_.grid = visible;
+    preferenceSet();
 }
 
 bool CanvasWidget::areLineweightsShown() const noexcept {
-    return lineweightsShown_;
+    return prefs_.lineweights;
 }
 
 void CanvasWidget::setLineweightsShown(bool shown) {
-    lineweightsShown_ = shown;
-    update();
+    prefs_.lineweights = shown;
+    preferenceSet();
 }
 
 void CanvasWidget::setDefaultColors(const DefaultCanvasColors& colors) {
-    defaultColors_ = colors;
+    prefs_.colors = colors;
+    preferenceSet();
+}
+
+CanvasPreferences CanvasWidget::preferences() const {
+    auto out = prefs_;
+    out.snap = snapEngine_.settings();
+    return out;
+}
+
+void CanvasWidget::setPreferences(const CanvasPreferences& preferences) {
+    if (preferences.clamped() == this->preferences()) {
+        return;
+    }
+    prefs_ = preferences.clamped();
+    applySnap(prefs_.snap);
+    if (!prefs_.tracking && !prefs_.snap.extension) {
+        trackingPoints_.clear();
+    }
+    preferenceSet();
+}
+
+void CanvasWidget::preferenceSet() {
     sceneCacheKey_.reset();
     update();
+    emit preferencesChanged();
 }
 
 CanvasColors CanvasWidget::colors() const {
-    return CanvasColors::of(document_ != nullptr ? document_->project() : core::model::ProjectSettings{}, defaultColors_);
+    return CanvasColors::of(document_ != nullptr ? document_->project() : core::model::ProjectSettings{}, prefs_.colors);
 }
 
 bool CanvasWidget::isOnLight() const {
@@ -252,8 +275,8 @@ bool CanvasWidget::isOnLight() const {
 }
 
 void CanvasWidget::setLockedFaded(bool faded) {
-    lockedFaded_ = faded;
-    update();
+    prefs_.lockedFaded = faded;
+    preferenceSet();
 }
 
 void CanvasWidget::setDocumentAndUndoStack(
@@ -284,12 +307,12 @@ void CanvasWidget::setDocumentAndUndoStack(
 }
 
 bool CanvasWidget::isOrthoEnabled() const noexcept {
-    return orthoEnabled_;
+    return prefs_.ortho;
 }
 
 void CanvasWidget::setOrthoEnabled(bool enabled) {
-    orthoEnabled_ = enabled;
-    update();
+    prefs_.ortho = enabled;
+    preferenceSet();
 }
 
 bool CanvasWidget::isPaperSpace() const noexcept {
@@ -641,12 +664,16 @@ const core::snap::SnapSettings& CanvasWidget::snapSettings() const noexcept {
 }
 
 void CanvasWidget::setSnapSettings(const core::snap::SnapSettings& settings) {
+    applySnap(settings);
+    preferenceSet();
+}
+
+void CanvasWidget::applySnap(const core::snap::SnapSettings& settings) {
     snapEngine_.setSettings(settings);
     if (!settings.parallel && !settings.apparentIntersection) {
         heldCurves_.clear();
     }
     updateActiveSnap();
-    update();
 }
 
 bool CanvasWidget::isOsnapEnabled() const noexcept {
@@ -656,7 +683,7 @@ bool CanvasWidget::isOsnapEnabled() const noexcept {
 void CanvasWidget::setOsnapEnabled(bool enabled) {
     snapEngine_.setEnabled(enabled);
     updateActiveSnap();
-    update();
+    preferenceSet();
 }
 
 bool CanvasWidget::isGridSnapEnabled() const noexcept {
@@ -668,25 +695,25 @@ void CanvasWidget::setGridSnapEnabled(bool enabled) {
     s.gridSnapEnabled = enabled;
     snapEngine_.setSettings(s);
     updateActiveSnap();
-    update();
+    preferenceSet();
 }
 
 bool CanvasWidget::isPolarTrackingEnabled() const noexcept {
-    return polarTrackingEnabled_;
+    return prefs_.polar;
 }
 
 void CanvasWidget::setPolarTrackingEnabled(bool enabled) {
-    polarTrackingEnabled_ = enabled;
-    update();
+    prefs_.polar = enabled;
+    preferenceSet();
 }
 
 double CanvasWidget::polarStepDegrees() const noexcept {
-    return polarStepDegrees_;
+    return prefs_.polarStep;
 }
 
 void CanvasWidget::setPolarStepDegrees(double degrees) {
-    polarStepDegrees_ = std::clamp(degrees, 1.0, 180.0);
-    update();
+    prefs_.polarStep = std::clamp(degrees, 1.0, 180.0);
+    preferenceSet();
 }
 
 bool CanvasWidget::isPointAcquisitionActive() const noexcept {
@@ -715,7 +742,7 @@ void CanvasWidget::updateActiveSnap() {
     }
 
     const auto rawWorld = screenToWorld(currentMousePos_);
-    const double apertureWorld = viewport_.pixelsToWorld(11.0);
+    const double apertureWorld = viewport_.pixelsToWorld(prefs_.snapAperture);
 
     const double minorStepWorld = viewport_.gridMinorStep();
 
@@ -1224,7 +1251,7 @@ core::geometry::Vec2 CanvasWidget::freeTargetWorldPoint() const noexcept {
 
     if (baseOpt.has_value()) {
         const auto& base = *baseOpt;
-        if (orthoEnabled_) {
+        if (prefs_.ortho) {
             const double dx = rawWorld.x - base.x;
             const double dy = rawWorld.y - base.y;
             if (std::abs(dx) >= std::abs(dy)) {
@@ -1232,7 +1259,7 @@ core::geometry::Vec2 CanvasWidget::freeTargetWorldPoint() const noexcept {
             } else {
                 rawWorld.x = base.x;
             }
-        } else if (polarTrackingEnabled_ && polarStepDegrees_ > 0.0) {
+        } else if (prefs_.polar && prefs_.polarStep > 0.0) {
             const auto delta = rawWorld - base;
             const double dist = delta.length();
             if (dist > core::geometry::kDefaultEps) {
@@ -1241,7 +1268,7 @@ core::geometry::Vec2 CanvasWidget::freeTargetWorldPoint() const noexcept {
                 const double rawDeg =
                     (delta.angle() - core::geometry::Angle::fromDegrees(zero)).normalizedTwoPi().degrees();
                 const double nearestMultiple =
-                    std::round(rawDeg / polarStepDegrees_) * polarStepDegrees_;
+                    std::round(rawDeg / prefs_.polarStep) * prefs_.polarStep;
                 const double diffDeg = std::abs(rawDeg - nearestMultiple);
                 if (diffDeg <= 3.5 || std::abs(diffDeg - 360.0) <= 3.5) {
                     const double normDeg = std::fmod(std::fmod(nearestMultiple + zero, 360.0) + 360.0, 360.0);
@@ -1413,7 +1440,7 @@ std::optional<core::model::EntityId> CanvasWidget::hitTestEntityAtScreen(
         return std::nullopt;
     }
     return hitTest(
-        screenToWorld(screenPos), viewport_.pixelsToWorld(7.0), document_->currentSpace(), lockedToo, {}
+        screenToWorld(screenPos), viewport_.pixelsToWorld(pickReach()), document_->currentSpace(), lockedToo, {}
     );
 }
 
@@ -1426,7 +1453,7 @@ std::optional<tools::ViewPick> CanvasWidget::pickThroughView(const core::geometr
         const auto* view = std::get_if<core::model::SheetView>(&(*it)->geometry);
         if (view != nullptr && view->boundingBox().contains(sheetPoint)) {
             const auto object = hitTest(
-                view->toModel(sheetPoint), viewport_.pixelsToWorld(7.0) / view->scale, core::model::SpaceId::model(), true,
+                view->toModel(sheetPoint), viewport_.pixelsToWorld(pickReach()) / view->scale, core::model::SpaceId::model(), true,
                 view->frozenLayers
             );
             return object ? std::optional{tools::ViewPick{(*it)->id, *object}} : std::nullopt;
@@ -1479,8 +1506,8 @@ std::optional<CanvasWidget::GripHandle> CanvasWidget::hitTestGripAtScreen(
         return std::nullopt;
     }
 
-    constexpr double kGripHitRadiusPx = 7.5;
-    double bestDistSq = kGripHitRadiusPx * kGripHitRadiusPx;
+    const double reach = prefs_.grip / 2.0 + 4.0;
+    double bestDistSq = reach * reach;
     std::optional<GripHandle> bestGrip{};
 
     for (const auto id : selection_.ids()) {
@@ -1572,7 +1599,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         panByScreenDelta(delta.x(), delta.y());
         lastMousePos_ = currentMousePos_;
     } else {
-        hoveringViewCube_ = !isPaperSpace() && viewCubeHoverZone().contains(currentMousePos_);
+        hoveringViewCube_ = !isPaperSpace() && prefs_.viewCube && viewCubeHoverZone().contains(currentMousePos_);
         if (hoveringViewCube_) {
             const bool overArrow =
                 rollLeftButtonRect().contains(currentMousePos_) ||
@@ -1760,7 +1787,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     }
     if (event->button() == Qt::MiddleButton) {
         isPanning_ = false;
-        hoveringViewCube_ = !isPaperSpace() && viewCubeHoverZone().contains(currentMousePos_);
+        hoveringViewCube_ = !isPaperSpace() && prefs_.viewCube && viewCubeHoverZone().contains(currentMousePos_);
         setCursor(hoveringViewCube_ ? Qt::ArrowCursor : Qt::BlankCursor);
         update();
     }
@@ -1812,7 +1839,8 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
 
 void CanvasWidget::wheelEvent(QWheelEvent* event) {
     const QPointF cursorPos = event->position();
-    const double zoomFactor = event->angleDelta().y() > 0 ? 1.18 : (1.0 / 1.18);
+    const double step = 1.0 + prefs_.zoomStep / 100.0;
+    const double zoomFactor = (event->angleDelta().y() > 0) != prefs_.wheelReversed ? step : 1.0 / step;
 
     if (activeView_) {
         auto& view = std::get<core::model::SheetView>(activeView_->geometry);
@@ -2101,16 +2129,16 @@ void CanvasWidget::setSelection(std::span<const core::model::EntityId> ids) {
 namespace microcad::ui {
 
 bool CanvasWidget::isObjectTrackingEnabled() const noexcept {
-    return objectTrackingEnabled_;
+    return prefs_.tracking;
 }
 
 void CanvasWidget::setObjectTrackingEnabled(bool enabled) {
-    objectTrackingEnabled_ = enabled;
+    prefs_.tracking = enabled;
     if (!enabled && !snapEngine_.settings().extension) {
         trackingPoints_.clear();
     }
     updateActiveSnap();
-    update();
+    preferenceSet();
 }
 
 std::span<const core::snap::TrackedPoint> CanvasWidget::trackingPoints() const noexcept {
@@ -2156,7 +2184,7 @@ void CanvasWidget::updateTracking(const core::geometry::Vec2& rawWorld, double a
         pendingAcquire_.reset();
         return;
     }
-    const bool acquiring = objectTrackingEnabled_ || settings.extension;
+    const bool acquiring = prefs_.tracking || settings.extension;
 
     // Resting on an exact OSNAP point starts (or keeps) the acquire timer.
     const bool exact = currentSnap_.isValid() && currentSnap_.type != core::snap::SnapType::Grid
@@ -2178,9 +2206,9 @@ void CanvasWidget::updateTracking(const core::geometry::Vec2& rawWorld, double a
         }
     }
     core::snap::TrackingOptions options;
-    options.alignment = objectTrackingEnabled_;
+    options.alignment = prefs_.tracking;
     options.extension = settings.extension;
-    options.polarStepDegrees = polarTrackingEnabled_ ? polarStepDegrees_ : 0.0;
+    options.polarStepDegrees = prefs_.polar ? prefs_.polarStep : 0.0;
     if (settings.parallel) {
         options.parallelTo = heldCurves_;
         options.from = referencePoint();

@@ -63,11 +63,17 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     drawOsnapMarker(painter);
 
     if (isPaperSpace()) {
-        drawPaperSpaceUcsIcon(painter);
+        if (prefs_.axes) {
+            drawPaperSpaceUcsIcon(painter);
+        }
     } else {
         drawViewportHeader(painter);
-        drawUcsIcon(painter);
-        drawViewCube(painter);
+        if (prefs_.axes) {
+            drawUcsIcon(painter);
+        }
+        if (prefs_.viewCube) {
+            drawViewCube(painter);
+        }
     }
 
     if (textEditor_ == nullptr && (cursorInside_ || dynamicInputActive_) && !isPanning_ && !hoveringViewCube_) {
@@ -200,8 +206,8 @@ void CanvasWidget::drawGrid(QPainter& painter) const {
 
 EntityPainter CanvasWidget::entityPainter() const {
     DrawStyle style;
-    style.lineweights = lineweightsShown_;
-    style.lockedFade = lockedFaded_ ? 0.5 : 0.0; // as in AutoCAD
+    style.lineweights = prefs_.lineweights;
+    style.lockedFade = prefs_.lockedFaded ? 0.5 : 0.0; // as in AutoCAD
     style.background = colors().background;
     if (isPaperSpace()) {
         style.onPaper = true;
@@ -317,10 +323,10 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         viewport_.revision(),
         size(),
         qRound(dpr * 100.0),
-        gridVisible_,
+        prefs_.grid,
         gripsShown(),
-        lineweightsShown_,
-        lockedFaded_,
+        prefs_.lineweights,
+        prefs_.lockedFaded,
         space_.value,
         activeViewRevision_,
         walkRevision_,
@@ -336,7 +342,7 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         cachePainter.fillRect(rect(), colors().background);
         if (isPaperSpace()) {
             drawSheet(cachePainter);
-        } else if (gridVisible_) {
+        } else if (prefs_.grid) {
             drawGrid(cachePainter);
         }
         drawEntities(cachePainter);
@@ -351,13 +357,13 @@ bool CanvasWidget::gripsShown() const noexcept {
 }
 
 void CanvasWidget::drawGripSquare(QPainter& painter, const core::geometry::Vec2& world, bool hot) const {
-    constexpr double kGripHalfSize = 3.5;
+    const double half = prefs_.grip / 2.0;
     const QPointF gs = worldToScreen(world);
     const QRectF gripRect{
-        std::round(gs.x()) - kGripHalfSize,
-        std::round(gs.y()) - kGripHalfSize,
-        kGripHalfSize * 2.0,
-        kGripHalfSize * 2.0
+        std::round(gs.x()) - half,
+        std::round(gs.y()) - half,
+        half * 2.0,
+        half * 2.0
     };
     if (hot) {
         painter.setPen(QPen{QColor{0xff, 0xff, 0xff}, 1.0});
@@ -652,7 +658,7 @@ void CanvasWidget::drawOsnapMarker(QPainter& painter) const {
     const QPointF sp = worldToScreen(currentSnap_.point);
     const double x = sp.x();
     const double y = sp.y();
-    constexpr double r = 5.5;
+    const double r = prefs_.snapMarker / 2.0;
 
     const QColor markerGreen{0x38, 0xe5, 0x4d};
     painter.setPen(QPen{markerGreen, 1.9});

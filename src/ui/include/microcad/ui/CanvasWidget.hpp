@@ -8,7 +8,7 @@
 #include <microcad/core/snap/Tracking.hpp>
 #include <microcad/core/snap/SnapEngine.hpp>
 #include <microcad/tools/Tool.hpp>
-#include <microcad/ui/CanvasColors.hpp>
+#include <microcad/ui/CanvasPreferences.hpp>
 #include <microcad/ui/CommandPrompt.hpp>
 #include <microcad/ui/EntityPainter.hpp>
 #include <microcad/ui/GlyphPainter.hpp>
@@ -88,10 +88,13 @@ public:
     [[nodiscard]] bool areLineweightsShown() const noexcept;
     void setLineweightsShown(bool shown);
     /// Objects on locked layers are drawn paler.
-    [[nodiscard]] bool isLockedFaded() const noexcept { return lockedFaded_; }
+    [[nodiscard]] bool isLockedFaded() const noexcept { return prefs_.lockedFaded; }
     void setLockedFaded(bool faded);
-    [[nodiscard]] const DefaultCanvasColors& defaultColors() const noexcept { return defaultColors_; }
+    [[nodiscard]] const DefaultCanvasColors& defaultColors() const noexcept { return prefs_.colors; }
     void setDefaultColors(const DefaultCanvasColors& colors);
+    /// All that the settings change; preferencesChanged() tells about every change.
+    [[nodiscard]] CanvasPreferences preferences() const;
+    void setPreferences(const CanvasPreferences& preferences);
     /// Of the model, as seen now.
     [[nodiscard]] CanvasColors colors() const;
 
@@ -203,6 +206,7 @@ public:
     void setPromptOptions(std::vector<PromptOption> options) { promptOptions_ = std::move(options); }
 
 signals:
+    void preferencesChanged();
     void cursorWorldPositionChanged(double worldX, double worldY);
     void canvasContextMenuRequested(const QPoint& globalPos);
     void dynamicCommandSubmitted(const QString& commandText);
@@ -307,6 +311,9 @@ private:
     void pruneInvalidSelections();
     [[nodiscard]] bool isPointAcquisitionActive() const noexcept;
     void updateActiveSnap();
+    void applySnap(const core::snap::SnapSettings& settings);
+    /// How far from the middle of the pick box objects are found, in pixels.
+    [[nodiscard]] double pickReach() const noexcept { return prefs_.pickBox / 2.0 + 3.0; }
 
     [[nodiscard]] QRectF viewCubeHoverZone() const noexcept;
     [[nodiscard]] QRectF rollLeftButtonRect() const noexcept;
@@ -316,13 +323,11 @@ private:
     core::commands::UndoStack* undoStack_{nullptr};
 
     Viewport viewport_{};
-    bool gridVisible_{true};
-    bool lineweightsShown_{true};
-    bool lockedFaded_{true};
-    DefaultCanvasColors defaultColors_{};
+    CanvasPreferences prefs_{}; ///< but for `snap`, which the snapEngine_ has
+    /// After a change of one of them.
+    void preferenceSet();
     /// White lines, the cursor and labels are dark: on a sheet or a light background.
     [[nodiscard]] bool isOnLight() const;
-    bool orthoEnabled_{false};
     core::model::SpaceId space_{};
     std::unordered_map<std::uint64_t, Viewport> otherViews_{}; ///< of the spaces not shown now
     std::optional<core::model::Entity> activeView_{}; ///< the sheet view with the changes so far
@@ -378,11 +383,8 @@ private:
 
     core::snap::SnapEngine snapEngine_{};
     core::snap::SnapResult currentSnap_{};
-    bool polarTrackingEnabled_{true};
-    double polarStepDegrees_{90.0};
     core::snap::TrackingPoints trackingPoints_{};
     std::optional<core::snap::TrackingHit> trackingHit_{};
-    bool objectTrackingEnabled_{true};
     QTimer* acquireTimer_{nullptr};
     std::optional<core::geometry::Vec2> pendingAcquire_{};
     void drawObjectTracking(QPainter& painter) const;

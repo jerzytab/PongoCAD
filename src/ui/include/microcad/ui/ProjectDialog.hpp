@@ -11,12 +11,13 @@
 #include <utility>
 
 class QCheckBox;
-class QComboBox;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 
 namespace microcad::ui {
+
+class ColorCombo;
 
 /// WŁAŚCIWOŚCIRYS: colours of the canvas, the description and facts about the file.
 class ProjectDialog final : public QDialog {
@@ -38,12 +39,11 @@ public:
     std::function<QColor(const QColor& now)> askColor;
 
 private:
-    void setUpColors(QComboBox* combo, const std::optional<core::geometry::Rgb>& now);
     void refresh();
 
     DefaultCanvasColors defaults_;
-    QComboBox* background_{nullptr};
-    QComboBox* grid_{nullptr};
+    ColorCombo* background_{nullptr};
+    ColorCombo* grid_{nullptr};
     QLabel* sample_{nullptr};
     QCheckBox* remember_{nullptr};
     QLineEdit* title_{nullptr};

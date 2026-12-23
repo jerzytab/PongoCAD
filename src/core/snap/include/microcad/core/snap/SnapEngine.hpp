@@ -45,6 +45,8 @@ struct SnapSettings {
     // So are these two, from lines and arcs the cursor has rested on.
     bool apparentIntersection{false};
     bool parallel{false};
+
+    bool operator==(const SnapSettings&) const = default;
 };
 
 struct SnapResult {

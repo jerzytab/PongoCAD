@@ -8,6 +8,7 @@
 #include <microcad/io/package/PackageLibrary.hpp>
 #include <microcad/tools/Tool.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/ProgramSettings.hpp>
 #include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/MakeBlockDialog.hpp>
 #include <microcad/ui/Viewport.hpp>
@@ -51,6 +52,7 @@ class LayerCombo;
 class CommandLineDock;
 class LibraryPanel;
 class PropertiesPanel;
+class SettingsPage;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -129,6 +131,19 @@ private:
     void switchToStartTab();
     void switchToDrawingTab(int docIndex);
     void showDrawingControls(bool shown);
+    // The settings (MainWindowSettings.cpp)
+    void setupSettings();
+    void connectPreferences();
+    /// Brings the status bar and the tab in step with savedPreferences_.
+    void showPreferences();
+    /// `key` works while a drawing is shown.
+    void addStatusToggle(QToolButton* button, Qt::Key key, std::function<bool(const CanvasPreferences&)> isOn);
+    void openSettings();
+    void closeSettings();
+    void switchToSettingsTab();
+    [[nodiscard]] bool isSettingsShown() const;
+    void applyProgramSettings(const ProgramSettings& program);
+    void startAutosave();
     // Drawings open at once (MainWindowDrawings.cpp)
     QWidget* createDrawingTabs(QWidget* parent);
     void refreshDrawingTabs();
@@ -341,7 +356,16 @@ private:
     QStackedWidget* centralStack_{nullptr};
     QWidget* startPageWidget_{nullptr};
     QWidget* drawingPageWidget_{nullptr};
-    QTabBar* drawingTabs_{nullptr}; ///< the start page, then the drawings
+    SettingsPage* settingsPage_{nullptr}; ///< made when first needed
+    bool settingsOpen_{false}; ///< has a tab, the last one
+    CanvasPreferences savedPreferences_{};
+    ProgramSettings program_{ProgramSettings::load()};
+    struct StatusToggle {
+        QToolButton* button;
+        std::function<bool(const CanvasPreferences&)> isOn;
+    };
+    std::vector<StatusToggle> statusToggles_{};
+    QTabBar* drawingTabs_{nullptr}; ///< the start page, then the drawings, then the settings
     int activeDocTabIndex_{-1}; ///< -1 with no drawing open
     int activeLayoutTabIndex_{0};
     std::vector<QToolButton*> layoutTabButtons_{};
@@ -478,7 +502,6 @@ private:
     // Status bar interactive buttons & popup states
     QToolButton* statusIsoDraftBtn_{nullptr};
     QToolButton* statusAnnoScaleBtn_{nullptr};
-    int polarAnglePresetIndex_{0};
     int isoplaneIndex_{0};
     QString currentAnnoScale_{QStringLiteral("1:1")};
 

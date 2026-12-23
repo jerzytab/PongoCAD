@@ -140,7 +140,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"OSNAP", "OS", "OSNAP", "OSNAP (OS)"},
     {"ORTO", "ORTHO", "ORTHO", "ORTO (F8)"},
     {"KALKULATOR", "QC", "QUICKCALC", "KALKULATOR (QC)"},
-    {"OPCJE", "OP", "OPTIONS", "OPCJE (OP)"},
+    {"OPCJE", "OP", "OPTIONS", "OPCJE (OP)", {"USTAWIENIA", "SETTINGS"}},
     {"NOWY", "NEW", "NEW", "NOWY (Ctrl+N)"},
     {"OTWÓRZ", "OPEN", "OPEN", "OTWÓRZ (Ctrl+O)"},
     {"ZAPISZ", "QSAVE", "QSAVE", "ZAPISZ (Ctrl+S)", {"SAVE"}},

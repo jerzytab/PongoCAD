@@ -37,12 +37,14 @@
 #include <QWidget>
 #include <QWidgetAction>
 #include <array>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <utility>
 
 #include "MainWindowShared.hpp"
+#include "OsnapModes.hpp"
 
 namespace microcad::ui {
 
@@ -142,40 +144,24 @@ void MainWindow::showPolarTrackingMenu(QWidget* anchor) {
     QMenu menu{this};
     menu.setStyleSheet(darkPopupMenuStyleSheet());
 
-    struct PolarPreset {
-        const char* lead;
-        const char* rest;
-    };
-    constexpr PolarPreset kPresets[] = {
-        {"90", ", 180, 270, 360..."},
-        {"45", ", 90, 135, 180..."},
-        {"30", ", 60, 90, 120..."},
-        {"23", ", 45, 68, 90..."},
-        {"18", ", 36, 54, 72..."},
-        {"15", ", 30, 45, 60..."},
-        {"10", ", 20, 30, 40..."},
-        {"5", ", 10, 15, 20..."},
-    };
-
-    for (int i = 0; i < 8; ++i) {
+    for (const int step : kPolarSteps) {
+        const QString lead = QString::number(step);
+        const QString rest = QStringLiteral(", %1, %2, %3...").arg(2 * step).arg(3 * step).arg(4 * step);
         const QString html = QStringLiteral(
             "<span style='color:#ffffff; font-weight:600;'>%1</span>"
             "<span style='color:#b4b8bf;'>%2</span>"
-        ).arg(QString::fromUtf8(kPresets[i].lead), QString::fromUtf8(kPresets[i].rest));
+        ).arg(lead, rest);
 
         addDarkStatusMenuRow(
             &menu,
             html,
-            polarAnglePresetIndex_ == i,
+            std::lround(canvasWidget_->polarStepDegrees()) == step,
             std::nullopt,
             false,
             26,
             195,
-            [this, &menu, i, lead = QString::fromUtf8(kPresets[i].lead)](QLabel*) {
-                polarAnglePresetIndex_ = i;
-                if (canvasWidget_) {
-                    canvasWidget_->setPolarStepDegrees(lead.toDouble());
-                }
+            [this, &menu, step, lead](QLabel*) {
+                canvasWidget_->setPolarStepDegrees(step);
                 menu.close();
                 appendHistory(QStringLiteral("Śledzenie biegunowe: co %1°").arg(lead));
             }
@@ -235,31 +221,8 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
     menu.setStyleSheet(darkPopupMenuStyleSheet());
 
     // The canvas' SnapSettings are the only copy of the OSNAP modes.
-    using Flag = bool core::snap::SnapSettings::*;
-    struct OsnapEntry {
-        CadIconId icon;
-        const char* label;
-        Flag flag;
-    };
-    const OsnapEntry entries[] = {
-        {CadIconId::OsnapEndpoint, "Punkt końcowy", &core::snap::SnapSettings::endpoint},
-        {CadIconId::OsnapMidpoint, "Punkt symetrii", &core::snap::SnapSettings::midpoint},
-        {CadIconId::OsnapCenter, "Środek", &core::snap::SnapSettings::center},
-        {CadIconId::OsnapGeometricCenter, "Środek geometryczny", &core::snap::SnapSettings::geomCenter},
-        {CadIconId::OsnapQuadrant, "Kwadrant", &core::snap::SnapSettings::quadrant},
-        {CadIconId::OsnapIntersection, "Punkt przecięcia", &core::snap::SnapSettings::intersection},
-        {CadIconId::OsnapExtension, "Przedłużenie", &core::snap::SnapSettings::extension},
-        {CadIconId::OsnapPerpendicular, "Prostopadle", &core::snap::SnapSettings::perpendicular},
-        {CadIconId::OsnapTangent, "Styczna", &core::snap::SnapSettings::tangent},
-        {CadIconId::OsnapNearest, "Najbliższy punkt", &core::snap::SnapSettings::nearest},
-        {CadIconId::OsnapNode, "Punkt", &core::snap::SnapSettings::node},
-        {CadIconId::OsnapInsertion, "Punkt wstawienia", &core::snap::SnapSettings::insertion},
-        {CadIconId::OsnapApparentIntersection, "Pozorne przecięcie", &core::snap::SnapSettings::apparentIntersection},
-        {CadIconId::OsnapParallel, "Równolegle", &core::snap::SnapSettings::parallel},
-    };
-
-    for (const auto& entry : entries) {
-        const Flag flag = entry.flag;
+    for (const auto& entry : kOsnapModes) {
+        const auto flag = entry.flag;
         const QString labelStr = QString::fromUtf8(entry.label);
         addDarkStatusMenuRow(
             &menu,
@@ -653,6 +616,7 @@ void MainWindow::setupStatusBar() {
         &gridBtn
     );
     if (gridBtn) {
+        addStatusToggle(gridBtn, Qt::Key_F7, [](const auto& p) { return p.grid; });
         connect(gridBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setGridVisible(checked);
@@ -672,6 +636,7 @@ void MainWindow::setupStatusBar() {
         &snapBtn
     );
     if (snapBtn) {
+        addStatusToggle(snapBtn, Qt::Key_F9, [](const auto& p) { return p.snap.gridSnapEnabled; });
         connect(snapBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setGridSnapEnabled(checked);
@@ -691,6 +656,7 @@ void MainWindow::setupStatusBar() {
         &orthoBtn
     );
     if (orthoBtn) {
+        addStatusToggle(orthoBtn, Qt::Key_F8, [](const auto& p) { return p.ortho; });
         connect(orthoBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setOrthoEnabled(checked);
@@ -710,6 +676,7 @@ void MainWindow::setupStatusBar() {
         &polarBtn
     );
     if (polarBtn) {
+        addStatusToggle(polarBtn, Qt::Key_F10, [](const auto& p) { return p.polar; });
         connect(polarBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setPolarTrackingEnabled(checked);
@@ -740,6 +707,7 @@ void MainWindow::setupStatusBar() {
         &otrackBtn
     );
     if (otrackBtn) {
+        addStatusToggle(otrackBtn, Qt::Key_F11, [](const auto& p) { return p.tracking; });
         connect(otrackBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setObjectTrackingEnabled(checked);
@@ -759,6 +727,7 @@ void MainWindow::setupStatusBar() {
         &osnapBtn
     );
     if (osnapBtn) {
+        addStatusToggle(osnapBtn, Qt::Key_F3, [](const auto& p) { return p.snap.osnapEnabled; });
         connect(osnapBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setOsnapEnabled(checked);
@@ -777,6 +746,7 @@ void MainWindow::setupStatusBar() {
         &lineweightButton_
     );
     if (lineweightButton_) {
+        addStatusToggle(lineweightButton_, Qt::Key_unknown, [](const auto& p) { return p.lineweights; });
         connect(lineweightButton_, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setLineweightsShown(checked);

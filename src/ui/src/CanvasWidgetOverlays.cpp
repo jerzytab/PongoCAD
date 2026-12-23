@@ -307,8 +307,8 @@ void CanvasWidget::drawCrosshair(QPainter& painter) const {
 
     const double cx = std::round(currentMousePos_.x());
     const double cy = std::round(currentMousePos_.y());
-    const double armLen = 48.0;
-    const double pickboxHalf = 4.0;
+    const double armLen = prefs_.cursorFull ? std::max(width(), height()) : prefs_.cursorArm;
+    const double pickboxHalf = prefs_.pickBox / 2.0;
 
     const QColor crosshairColor = isOnLight()
         ? QColor{0x1e, 0x1f, 0x22}

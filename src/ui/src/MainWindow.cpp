@@ -172,6 +172,7 @@ MainWindow::MainWindow(QWidget* parent)
     registerBlockCommands();
     registerReferenceCommands();
     registerImageCommands();
+    setupSettings();
 
     setupTopToolbarsRow1();
     addToolBarBreak(Qt::TopToolBarArea);
@@ -892,7 +893,7 @@ void MainWindow::setupCentralWorkspace() {
 
     canvasWidget_ = new CanvasWidget{drawingPageWidget_};
     canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
-    canvasWidget_->setDefaultColors(DefaultCanvasColors::load());
+    connectPreferences();
     connect(
         canvasWidget_,
         &CanvasWidget::cursorWorldPositionChanged,

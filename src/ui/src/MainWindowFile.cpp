@@ -36,7 +36,6 @@ namespace microcad::ui {
 
 namespace {
 
-constexpr auto kAutosaveInterval = std::chrono::minutes{5};
 const QString kRecentFilesKey = QStringLiteral("files/recent");
 const QString kLastFolderKey = QStringLiteral("files/lastFolder");
 
@@ -75,7 +74,7 @@ void MainWindow::registerFileCommands() {
     on("OTWÓRZ", [this] { openDrawing(); });
     on("ZAPISZ", [this] { (void)saveDrawing(); });
     on("ZAPISZJAKO", [this] { (void)saveDrawingAs(); });
-    on("ZAMKNIJ", [this] { closeDrawing(activeDocTabIndex_); });
+    on("ZAMKNIJ", [this] { isSettingsShown() ? closeSettings() : void(closeDrawing(activeDocTabIndex_)); });
     on("ZAMKNIJWSZYSTKO", [this] { closeDrawingsExcept(-1); });
 
     recentFiles_ = RecentFiles{QSettings{}.value(kRecentFilesKey).toStringList()};
@@ -83,9 +82,8 @@ void MainWindow::registerFileCommands() {
     autosavedRevision_ = savedRevision_;
 
     autosaveTimer_ = new QTimer{this};
-    autosaveTimer_->setInterval(kAutosaveInterval);
     connect(autosaveTimer_, &QTimer::timeout, this, &MainWindow::autosave);
-    autosaveTimer_->start();
+    startAutosave();
 
     updateDocumentTitle();
 }
@@ -224,10 +222,12 @@ bool MainWindow::saveDrawingAs() {
     if (!applyBlockEdit()) { // the file holds the drawing with the block as it is now
         return false;
     }
-    QString selectedFilter = nativeFilter();
+    QString selectedFilter = program_.saveAsDxf && !filePath_ ? dxfFilter() : nativeFilter();
     QString suggested = QDir{startFolder()}.filePath(documentDisplayName());
     if (QFileInfo{suggested}.suffix().isEmpty()) {
-        suggested += QString::fromUtf8(io::native::kFileExtension.data(), static_cast<qsizetype>(io::native::kFileExtension.size()));
+        suggested += selectedFilter == dxfFilter()
+            ? QStringLiteral(".dxf")
+            : QString::fromUtf8(io::native::kFileExtension.data(), static_cast<qsizetype>(io::native::kFileExtension.size()));
     }
     QString path = QFileDialog::getSaveFileName(
         this,
