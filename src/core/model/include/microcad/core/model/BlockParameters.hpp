@@ -23,7 +23,7 @@ enum class BlockParameterKind {
 };
 
 enum class BlockActionKind {
-    Stretch, ///< the points in the frame move, as if by STRETCH
+    Stretch, ///< the points in the frame move, as if by STRETCH; with a partner that turns, their objects turn too
     Move,    ///< objects wholly in the frame move, turn or are mirrored
     Array,   ///< objects wholly in the frame are repeated along a length
     Scale    ///< objects wholly in the frame grow as much as a length does, which then does not stretch them
@@ -78,6 +78,7 @@ struct BlockParameter {
     std::vector<BlockAction> actions{};
     BlockParameterKind kind{BlockParameterKind::Length};
     std::uint32_t offIn{0}; ///< bits of the looks in which it cannot be changed and does nothing
+    bool joined{false};     ///< shares its grip with the next one; see BlockBehavior::partnerOf()
 
     /// The length as drawn.
     [[nodiscard]] double drawn() const noexcept { return start.distanceTo(end); }
@@ -94,7 +95,8 @@ struct BlockParameter {
     [[nodiscard]] bool operator==(const BlockParameter& other) const noexcept {
         return name == other.name && start.x == other.start.x && start.y == other.start.y && end.x == other.end.x
             && end.y == other.end.y && least == other.least && most == other.most && step == other.step && sizes == other.sizes
-            && bothWays == other.bothWays && actions == other.actions && kind == other.kind && offIn == other.offIn;
+            && bothWays == other.bothWays && actions == other.actions && kind == other.kind && offIn == other.offIn
+            && joined == other.joined;
     }
 };
 
@@ -166,6 +168,14 @@ struct BlockBehavior {
     [[nodiscard]] bool empty() const noexcept { return parameters.empty() && choices.empty() && looks.empty() && !alignment; }
     /// Whether the name is taken by a parameter, a list or the looks.
     [[nodiscard]] bool has(std::string_view name) const noexcept;
+    /// The parameter that is changed by the same grip as the length number `at`:
+    /// a length across it, for a width and a height, or a turn around its
+    /// start, for a distance and an angle. nullopt when it has a grip of its own.
+    [[nodiscard]] std::optional<std::size_t> partnerOf(std::size_t at) const noexcept;
+    /// The same when it is a turn, which takes the length along.
+    [[nodiscard]] std::optional<std::size_t> turnOf(std::size_t at) const noexcept;
+    /// Where the end that is pulled was drawn: of a pair the grip of both.
+    [[nodiscard]] geometry::Vec2 gripOf(std::size_t at) const noexcept;
     /// Drops from the lists what names no length, and lists left empty.
     void tidy();
     /// The same with only the actions that work in the look with that bit; 0: all of them.
@@ -219,7 +229,7 @@ struct BlockBehavior {
 /// along by the other parameters that work. For files.
 struct ShownParameter {
     geometry::Vec2 start{};
-    geometry::Vec2 end{}; ///< of a displacement: where it is now, like the start
+    geometry::Vec2 end{}; ///< of a displacement: where it is now, like the start; of a pair: its grip, for both
     bool flipped{false};
 };
 [[nodiscard]] std::vector<ShownParameter> shownParameters(const BlockBehavior& behavior, const std::vector<BlockValue>& values);
@@ -230,7 +240,7 @@ struct ShownParameter {
 
 /// The points an insert can be changed by, in the drawing.
 struct BlockGrip {
-    enum class Kind { Length, Turn, Flip, Place, Choice, Look, Align };
+    enum class Kind { Length, Turn, Flip, Place, Choice, Look, Align, Pair }; ///< a pair pulls a length and its partner
     Kind kind{Kind::Length};
     std::size_t at{0};    ///< the number of the parameter or the list
     bool atStart{false};

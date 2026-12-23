@@ -31,4 +31,4 @@ without them its doors, nuts and toilets came in as ordinary blocks.
 
 - An object that is changed in the block editor gets another box, and an action that left it alone takes it from then on.
 - Lines inside other blocks and underlays do not turn a block; neither do moving and copying.
-- Blocks with several alignments, or one that lies across its line, are still read as ordinary ones. So are blocks with polar and XY parameters, constraints or tables of properties.
+- Blocks with several alignments, or one that lies across its line, are still read as ordinary ones. ([ADR 0078](0078-two-values-with-one-grip.md) added polar and XY parameters.) So are blocks with constraints or tables of properties.

@@ -48,6 +48,8 @@ enum class ToolKind {
     BlockTurn,      ///< the same with an angle
     BlockFlip,      ///< the same with a mirror axis
     BlockPlace,     ///< the same with a displacement
+    BlockSize,      ///< the same with a width and a height that share a grip
+    BlockPolar,     ///< the same with a length that also turns
     BlockAlign,     ///< the same with the line that is laid along other objects
     BlockStretch,   ///< BACTION: what such a length stretches
     BlockMove,      ///< the same for whole objects that move

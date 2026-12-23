@@ -467,3 +467,63 @@ TEST_CASE("A DXF block with objects MicroCAD cannot tell apart shows one look", 
     CHECK(block->entities.size() == 2);
     CHECK(read->document.entities()[0].boundingBox().width() == Approx(4));
 }
+
+TEST_CASE("Files keep two values with one grip", "[io][native][dxf][lengths]") {
+    model::Document doc;
+    const geo::BoundingBox right{{90, -10}, {110, 60}};
+    const geo::BoundingBox top{{-10, 40}, {110, 60}};
+    model::BlockTraits table;
+    model::BlockParameter width{"Width", {0, 0}, {100, 0}};
+    width.joined = true;
+    width.sizes = {80, 160};
+    width.actions = {{right, 1.0, false}, {top, 0.5, false}, {{{200, 0}, {220, 20}}, 1.0, false, model::BlockActionKind::Array, 30}};
+    model::BlockParameter height{"Height", {0, 0}, {0, 50}};
+    height.least = 20;
+    height.step = 10;
+    // Those that AutoCAD has as one with the width come first when read.
+    height.actions = {{top, 0.5, false}, {{{200, 0}, {220, 20}}, 1.0, false, model::BlockActionKind::Array, 25}, {top, 1.0, false}};
+    table.behavior.parameters = {width, height};
+    table.behavior.choices = {{"Size", {50, -20}, {"Width", "Height"}, {{"Small", {80, 50}}, {"Large", {160, 90}}}}};
+    REQUIRE(doc.defineBlock(model::makeBlock(
+        "Table", {}, {part(geo::Polyline::makeRectangle({0, 0}, {100, 50})), part(geo::Polyline::makeRectangle({200, 0}, {220, 20}))}, table
+    )));
+
+    model::BlockTraits leader;
+    model::BlockParameter length{"Length", {0, 0}, {0, 100}};
+    length.joined = true;
+    length.actions = {{{{-5, 95}, {5, 105}}, 1.0, false}, {{{-5, 110}, {5, 120}}, 1.0, false, model::BlockActionKind::Move}};
+    model::BlockParameter angle{"Angle", {0, 0}, {0, 100}};
+    angle.kind = model::BlockParameterKind::Turn;
+    angle.least = -1.0;
+    angle.most = 1.5;
+    angle.actions = {{{{15, -5}, {25, 5}}, 1.0, false, model::BlockActionKind::Move}};
+    leader.behavior.parameters = {length, angle};
+    REQUIRE(doc.defineBlock(model::makeBlock("Leader", {}, {
+        part(geo::LineSegment{{0, 10}, {0, 100}}), part(geo::Circle{{0, 115}, 2}), part(geo::Circle{{20, 0}, 2})
+    }, leader)));
+    const auto add = [&](const char* name, std::vector<model::BlockValue> values, const geo::Vec2& at) {
+        doc.addEntity(model::Insert{model::withValues(doc.findBlock(name), std::move(values)), at, 1, 1, {}}, model::LayerId{1});
+    };
+    add("Table", {}, {0, 0});
+    add("Table", {{160}, {90}}, {500, 0});
+    add("Table", {{80}}, {1000, 0});
+    add("Leader", {}, {0, 500});
+    add("Leader", {{150}, {-0.5}}, {500, 500});
+    add("Leader", {{100}, {1.25}}, {1000, 500});
+
+    const auto text = native::serialize(doc);
+    CHECK(text.contains("\"schema_version\": 41"));
+    const auto back = native::deserialize(text);
+    REQUIRE(back.has_value());
+    requireSame(doc, *back);
+
+    const auto path = std::filesystem::temp_directory_path() / "microcad_block_pairs.dxf";
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto dxf = contentOf(path);
+    CHECK(dxf.contains("BLOCKPOLARSTRETCHACTION"));
+    const auto read = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(read.has_value());
+    REQUIRE(read->document.findBlock("Table")->traits.behavior.partnerOf(0) == 1U);
+    requireSame(doc, read->document);
+}

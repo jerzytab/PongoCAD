@@ -1849,6 +1849,10 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Whole objects grow with the length, e.g. the arc of a door", "Całe obiekty rosną razem z długością, np. łuk drzwi"},
     {"Inserts turn to the line they are put on", "Wstawienia obracają się do linii, na której stoją"},
     {"Uncheck it to remove the alignment", "Odznacz, aby usunąć wyrównanie"},
+    {"Width and height", "Szerokość i wysokość"},
+    {"A corner that is pulled, e.g. of a table or a car park", "Narożnik, który się ciągnie, np. stołu lub parkingu"},
+    {"Length and angle", "Długość i kąt"},
+    {"An end that is pulled in any direction, e.g. of a leader", "Koniec, który się ciągnie w dowolną stronę, np. odnośnika"},
 });
 
 } // namespace

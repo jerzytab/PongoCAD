@@ -309,3 +309,40 @@ TEST_CASE("The window of parameters removes the alignment", "[ui][block][lengths
     REQUIRE(dialog.result() == QDialog::Accepted);
     CHECK(dialog.behavior().empty());
 }
+
+TEST_CASE("The corner of a block changes its width and height", "[ui][block][lengths]") {
+    Session s;
+    s.canvas->setSelection(std::vector{model::EntityId{1}});
+    s.run("EDYTORBLOKU");
+    s.run("PARAMETRBLOKU");
+    s.type({"X", "0,0", "100,20", "Szer", "Wys"});
+    s.run("DZIAŁANIEBLOKU");
+    s.type({"60,12", "90,-5", "105,25", "1"});
+    s.press("saveBlockEdit");
+    REQUIRE(s.saved().findBlock("Okno")->traits.behavior.partnerOf(0) == 1U);
+
+    s.canvas->zoomExtents();
+    s.canvas->setSelection(std::vector{model::EntityId{1}});
+    s.click({100, 20});
+    s.click({150, 60});
+    const auto doc = s.saved();
+    const auto& insert = std::get<model::Insert>(doc.entities()[0].geometry);
+    CHECK(model::lengthOf(*insert.block, 0) == Approx(150).margin(2));
+    CHECK(model::lengthOf(*insert.block, 1) == Approx(60).margin(2));
+}
+
+TEST_CASE("The window of parameters keeps two values with one grip alike", "[ui][block][lengths]") {
+    model::BlockBehavior behavior;
+    behavior.parameters = {{"Width", {0, 0}, {100, 0}}, {"Height", {0, 0}, {0, 50}}};
+    behavior.parameters[0].joined = true;
+    BlockParametersDialog dialog{behavior};
+    auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("blockParameters"));
+    const auto boxes = table->findChildren<QCheckBox*>();
+    REQUIRE(boxes.size() == 2);
+    boxes[1]->setChecked(true); // grows both ways
+    dialog.accept();
+    REQUIRE(dialog.result() == QDialog::Accepted);
+    CHECK(dialog.behavior().parameters[0].bothWays);
+    CHECK(dialog.behavior().parameters[1].bothWays);
+    CHECK(dialog.behavior().partnerOf(0) == 1U);
+}

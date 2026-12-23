@@ -1902,7 +1902,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     }
                     activeGrip_ = *gripHit;
                     emit consoleMessageRequested(
-                        kind == Kind::Length  ? tl("** LENGTH ** Specify how far the end goes [or Esc to cancel]:")
+                        kind == Kind::Pair    ? tl("** SIZE ** Specify how far the corner or the end goes [or Esc to cancel]:")
+                        : kind == Kind::Length  ? tl("** LENGTH ** Specify how far the end goes [or Esc to cancel]:")
                         : kind == Kind::Turn  ? tl("** TURN ** Specify the direction [or Esc to cancel]:")
                         : kind == Kind::Align ? tl("** ALIGN ** Specify the new location, on a line the block turns to it [or Esc to cancel]:")
                         : kind == Kind::Place ? tl("** MOVE ** Specify the new location [or Esc to cancel]:")

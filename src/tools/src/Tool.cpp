@@ -236,6 +236,10 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeBlockParameterTool(core::model::BlockParameterKind::Flip);
         case ToolKind::BlockPlace:
             return detail::makeBlockParameterTool(core::model::BlockParameterKind::Place);
+        case ToolKind::BlockSize:
+            return detail::makeBlockParameterTool(core::model::BlockParameterKind::Length, detail::BlockPair::Size);
+        case ToolKind::BlockPolar:
+            return detail::makeBlockParameterTool(core::model::BlockParameterKind::Length, detail::BlockPair::Polar);
         case ToolKind::BlockAlign:
             return detail::makeBlockParameterTool(std::nullopt);
         case ToolKind::BlockStretch:

@@ -621,6 +621,9 @@ QJsonArray parametersArray(const std::vector<model::BlockParameter>& parameters)
         if (p.kind != model::BlockParameterKind::Length) {
             object.insert("kind", kParameterNames[static_cast<std::size_t>(p.kind)]);
         }
+        if (p.joined) {
+            object.insert("joined", true);
+        }
         QJsonArray sizes;
         for (const double size : p.sizes) {
             sizes.append(size);
@@ -1787,6 +1790,7 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
         p.most = value("most");
         p.step = value("step");
         p.bothWays = object.value(QLatin1String{"both_ways"}).toBool();
+        p.joined = object.value(QLatin1String{"joined"}).toBool();
         p.offIn = offIn(object);
         for (const auto& size : object.value(QLatin1String{"sizes"}).toArray()) {
             p.sizes.push_back(size.toDouble());
@@ -2570,7 +2574,8 @@ std::uint32_t neededVersion(const model::Document& document) {
         const bool newer = std::ranges::any_of(behavior.parameters, [](const auto& p) {
             return std::ranges::any_of(p.actions, [](const auto& a) { return a.kind == model::BlockActionKind::Scale || a.angle != 0.0 || !a.spared.empty(); });
         });
-        needed = std::max(needed, newer || behavior.alignment ? 40U : someOff ? 39U : !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
+        const bool joined = std::ranges::any_of(behavior.parameters, &model::BlockParameter::joined);
+        needed = std::max(needed, joined ? 41U : newer || behavior.alignment ? 40U : someOff ? 39U : !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
     }
     if (std::ranges::any_of(document.linetypes(), [](const model::Linetype& l) { return !l.pattern.marks.empty(); })) {
         needed = std::max(needed, 27U);

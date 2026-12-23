@@ -162,7 +162,7 @@ void BlockParametersDialog::fill() {
         put(Looks, {}, false);
         table_->setCellWidget(row, Looks, new LooksButton{behavior_.looks, p.offIn, table_});
         table_->removeCellWidget(row, BothWays);
-        if (length) {
+        if (length && !behavior_.turnOf(static_cast<std::size_t>(row))) {
             auto* both = new QCheckBox{table_};
             both->setChecked(p.bothWays);
             both->setToolTip(tl("Grows from its middle, with a grip at each end"));
@@ -227,9 +227,23 @@ bool BlockParametersDialog::read() {
             p.sizes.push_back(*size * unit);
         }
         std::ranges::sort(p.sizes);
-        if (!turn) {
+        if (!turn && table_->cellWidget(row, BothWays) != nullptr) {
             p.bothWays = table_->cellWidget(row, BothWays)->findChild<QCheckBox*>()->isChecked();
         }
+    }
+    // Two values with one grip have these in common: the one that was changed counts.
+    for (std::size_t i = 0; i < read.parameters.size(); ++i) {
+        if (const auto partner = behavior_.partnerOf(i)) {
+            auto& one = read.parameters[i];
+            auto& other = read.parameters[*partner];
+            const auto& before = behavior_.parameters[i];
+            one.offIn = other.offIn = one.offIn != before.offIn ? one.offIn : other.offIn;
+            if (other.kind == BlockParameterKind::Length) {
+                one.bothWays = other.bothWays = one.bothWays != before.bothWays ? one.bothWays : other.bothWays;
+            }
+        }
+    }
+    for (auto& p : read.parameters) {
         p.settle();
     }
     for (auto& choice : read.choices) {

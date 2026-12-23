@@ -339,3 +339,80 @@ TEST_CASE("INSERT turns a block to the line under the cursor", "[tools][block][l
     CHECK(std::abs(insert.toDrawing({100, 0}).x) < 1e-9);
     CHECK(std::get<Insert>(preview.shapes[0].geometry).toDrawing({100, 0}).distanceTo(insert.toDrawing({100, 0})) < 1e-9);
 }
+
+TEST_CASE("BPARAMETER adds two values with one grip", "[tools][block][lengths]") {
+    FakeHost host;
+    host.doc.addEntity(geo::Polyline::makeRectangle({0, 0}, {100, 50}));
+    host.doc.setBlockBehavior(model::BlockBehavior{});
+    auto tool = started(ToolKind::BlockLength, host);
+    CHECK(tool->onKeyword(host, "X"));
+    CHECK(tool->kind() == ToolKind::BlockSize);
+    tool->onPoint(host, {0, 0});
+    tool->onPoint(host, {100, 0}); // no height
+    CHECK_FALSE(tool->wantsText());
+    tool->onPoint(host, {100, 50});
+    tool->onText(host, "Width");
+    CHECK_FALSE(tool->isFinished());
+    tool->onText(host, "Width"); // taken
+    CHECK_FALSE(tool->isFinished());
+    tool->onText(host, "Height");
+    CHECK(tool->isFinished());
+    REQUIRE(host.doc.blockBehavior()->partnerOf(0) == 1U);
+    CHECK(host.doc.blockBehavior()->gripOf(0).distanceTo({100, 50}) < 1e-9);
+
+    // The right side follows the width only.
+    tool = started(ToolKind::BlockStretch, host);
+    tool->onPoint(host, {60, 0});
+    CHECK_FALSE(tool->onKeyword(host, "C")); // nothing scales with a size
+    tool->onPoint(host, {90, -10});
+    tool->onPoint(host, {110, 60});
+    tool->finish(host);
+    CHECK(tool->isFinished());
+    CHECK(host.doc.blockBehavior()->parameters[0].actions.size() == 1);
+    CHECK(host.doc.blockBehavior()->parameters[1].actions.empty());
+
+    // The slanting line is both of them.
+    tool = started(ToolKind::BlockArray, host);
+    tool->onPoint(host, {60, 30});
+    tool->onPoint(host, {-10, -10});
+    tool->onPoint(host, {110, 60});
+    CHECK(tool->onNumber(host, 120, {}));
+    CHECK_FALSE(tool->isFinished());
+    CHECK(tool->onNumber(host, 70, {}));
+    CHECK(tool->isFinished());
+    const auto& all = host.doc.blockBehavior()->parameters;
+    REQUIRE(all[0].actions.size() == 2);
+    REQUIRE(all[1].actions.size() == 1);
+    CHECK(all[0].actions[1].spacing == Approx(120));
+    CHECK(all[1].actions[0].spacing == Approx(70));
+}
+
+TEST_CASE("BACTION changes things with a length and an angle", "[tools][block][lengths]") {
+    FakeHost host;
+    host.doc.addEntity(geo::LineSegment{{10, 0}, {100, 0}});
+    host.doc.setBlockBehavior(model::BlockBehavior{});
+    auto tool = started(ToolKind::BlockLength, host);
+    CHECK(tool->onKeyword(host, "P"));
+    CHECK(tool->kind() == ToolKind::BlockPolar);
+    tool->onPoint(host, {0, 0});
+    tool->onPoint(host, {100, 0});
+    tool->finish(host);
+    tool->finish(host);
+    CHECK(tool->isFinished());
+    REQUIRE(host.doc.blockBehavior()->turnOf(0) == 1U);
+
+    tool = started(ToolKind::BlockStretch, host); // there is nothing to choose
+    tool->onPoint(host, {90, -10});
+    tool->onPoint(host, {110, 10});
+    tool->finish(host);
+    CHECK(tool->isFinished());
+    tool = started(ToolKind::BlockStretch, host);
+    CHECK(tool->onKeyword(host, "T"));
+    tool->onPoint(host, {0, -10});
+    tool->onPoint(host, {110, 10});
+    CHECK(tool->isFinished());
+    const auto& all = host.doc.blockBehavior()->parameters;
+    CHECK(all[0].actions.size() == 1);
+    REQUIRE(all[1].actions.size() == 1);
+    CHECK(all[1].actions[0].kind == model::BlockActionKind::Move);
+}

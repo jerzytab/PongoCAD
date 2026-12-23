@@ -24,8 +24,11 @@ namespace microcad::tools::detail {
 [[nodiscard]] std::unique_ptr<Tool> makeDimensionTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeHatchTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeInsertBlockTool();
+/// Two values with one grip: a width and a height, or a length and an angle.
+enum class BlockPair { None, Size, Polar };
 [[nodiscard]] std::unique_ptr<Tool> makeBlockParameterTool(
-    std::optional<core::model::BlockParameterKind> kind ///< nullopt: the alignment
+    std::optional<core::model::BlockParameterKind> kind, ///< nullopt: the alignment
+    BlockPair pair = BlockPair::None ///< of lengths
 );
 [[nodiscard]] std::unique_ptr<Tool> makeBlockActionTool(core::model::BlockActionKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeBlockListGripTool();

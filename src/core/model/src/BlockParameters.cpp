@@ -132,11 +132,13 @@ bool isActive(const BlockParameter& p, const BlockValue& value) noexcept {
     return !(value == p.drawnValue());
 }
 
-/// How far an action of a length or a place takes things.
-Vec2 deltaOf(const BlockParameter& p, const BlockAction& action, const BlockValue& value) noexcept {
+/// How far an action of a length or a place takes things. The end of a length
+/// goes round its start by `swing` when something turns it.
+Vec2 deltaOf(const BlockParameter& p, const BlockAction& action, const BlockValue& value, double swing = 0.0) noexcept {
+    const auto end = swing != 0.0 ? p.start + (p.endAt(value.x) - p.start).rotated(geometry::Angle::fromRadians(swing)) : p.endAt(value.x);
     const auto change = p.kind == Kind::Place ? Vec2{value.x, value.y}
         : action.atStart                      ? p.startAt(value.x) - p.start
-                                              : p.endAt(value.x) - p.end;
+                                              : end - p.end;
     return (action.angle != 0.0 ? change.rotated(geometry::Angle::fromRadians(action.angle)) : change) * action.factor;
 }
 
@@ -159,6 +161,25 @@ bool movesThings(const BlockParameter& p) noexcept {
     return p.kind == Kind::Length || p.kind == Kind::Place;
 }
 
+/// How far the partner of the length number `at` turns it.
+double swingOf(const BlockBehavior& behavior, const std::vector<BlockValue>& values, std::size_t at) noexcept {
+    const auto turn = behavior.turnOf(at);
+    return turn ? values[*turn].x : 0.0;
+}
+
+/// Whether the turn number `at` turns something: one of its own actions does,
+/// or it is stretched by the length that shares the grip.
+bool turns(const BlockBehavior& behavior, std::size_t at, const auto& taken, const auto& stretched) {
+    const auto& all = behavior.parameters;
+    return std::ranges::any_of(all[at].actions, taken)
+        || (at > 0 && behavior.turnOf(at - 1)
+            && std::ranges::any_of(all[at - 1].actions, [&](const auto& a) { return a.kind == BlockActionKind::Stretch && stretched(a); }));
+}
+
+bool areJoined(const BlockBehavior& behavior, std::size_t a, std::size_t b) noexcept {
+    return behavior.partnerOf(a) == b || behavior.partnerOf(b) == a;
+}
+
 /// Where the parameters and the lists are taken by the others: whatever lies
 /// in their frames goes along, just like the objects.
 struct Carries {
@@ -174,37 +195,46 @@ struct Carries {
 Carries carriesOf(const BlockBehavior& behavior, const std::vector<BlockValue>& values) {
     const auto& all = behavior.parameters;
     Carries out{std::vector<Carry>(all.size()), std::vector<Carry>(behavior.choices.size()), {}, {}, std::vector<std::pair<Vec2, Vec2>>(all.size())};
+    // `effect` changes a carry of something at a place, taken by the actions that `taken` says.
     const auto pass = [&](std::size_t from, const auto& effect) {
-        const auto taken = [&](const BlockAction& action, const auto&... points) { return (action.frame.contains(points) && ...); };
-        for (const auto& action : all[from].actions) {
-            if (action.kind == BlockActionKind::Array) {
+        const auto takenAt = [](const auto&... points) {
+            return [=](const BlockAction& action) { return action.kind != BlockActionKind::Array && (action.frame.contains(points) && ...); };
+        };
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            const auto& other = all[i];
+            if (i == from) {
                 continue;
             }
-            for (std::size_t i = 0; i < all.size(); ++i) {
-                const auto& other = all[i];
-                if (i != from && (other.kind == Kind::Place ? taken(action, other.start) : taken(action, other.start, other.end))) {
-                    out.parameters[i] = out.parameters[i].then(effect(action, other.start));
+            if (areJoined(behavior, i, from)) {
+                if (behavior.turnOf(i) == from) {
+                    effect(out.parameters[i], other.start, [](const BlockAction&) { return true; });
                 }
+            } else if (other.kind == Kind::Place) {
+                effect(out.parameters[i], other.start, takenAt(other.start));
+            } else {
+                effect(out.parameters[i], other.start, takenAt(other.start, behavior.gripOf(i)));
             }
-            for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
-                if (taken(action, behavior.choices[i].position)) {
-                    out.choices[i] = out.choices[i].then(effect(action, behavior.choices[i].position));
-                }
-            }
-            if (taken(action, behavior.looks.position)) {
-                out.looks = out.looks.then(effect(action, behavior.looks.position));
-            }
-            if (behavior.alignment && taken(action, behavior.alignment->point)) {
-                out.alignment = out.alignment.then(effect(action, behavior.alignment->point));
-            }
+        }
+        for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
+            effect(out.choices[i], behavior.choices[i].position, takenAt(behavior.choices[i].position));
+        }
+        effect(out.looks, behavior.looks.position, takenAt(behavior.looks.position));
+        if (behavior.alignment) {
+            effect(out.alignment, behavior.alignment->point, takenAt(behavior.alignment->point));
         }
     };
     for (std::size_t i = 0; i < all.size(); ++i) {
-        if (movesThings(all[i]) && isActive(all[i], values[i])) {
-            pass(i, [&](const BlockAction& action, const Vec2& at) {
-                // Only the place of a parameter is scaled, its own length is not.
-                const bool scales = action.kind == BlockActionKind::Scale;
-                return Carry{{1.0, 0.0}, {0.0, 1.0}, scales ? growthOf(all[i], action, values[i])(at) - at : deltaOf(all[i], action, values[i])};
+        const double swing = swingOf(behavior, values, i);
+        if (movesThings(all[i]) && (isActive(all[i], values[i]) || swing != 0.0)) {
+            pass(i, [&](Carry& carry, const Vec2& at, const auto& taken) {
+                const double apart = swing != 0.0 && turns(behavior, *behavior.turnOf(i), taken, taken) ? 0.0 : swing;
+                for (const auto& action : all[i].actions) {
+                    if (taken(action)) {
+                        // Only the place of a parameter is scaled, its own length is not.
+                        const bool scales = action.kind == BlockActionKind::Scale;
+                        carry.shift += scales ? growthOf(all[i], action, values[i])(at) - at : deltaOf(all[i], action, values[i], apart);
+                    }
+                }
             });
         }
     }
@@ -213,9 +243,14 @@ Carries carriesOf(const BlockBehavior& behavior, const std::vector<BlockValue>& 
             if (all[i].kind == kind && isActive(all[i], values[i])) {
                 const auto start = out.parameters[i](all[i].start);
                 const auto end = out.parameters[i](all[i].end);
-                const auto carry = kind == Kind::Turn ? Carry::turn(start, values[i].x) : Carry::flip(start, end);
+                const auto turned = kind == Kind::Turn ? Carry::turn(start, values[i].x) : Carry::flip(start, end);
                 out.pivots[i] = {start, end};
-                pass(i, [&](const BlockAction&, const Vec2&) { return carry; });
+                pass(i, [&](Carry& carry, const Vec2&, const auto& taken) {
+                    const bool own = i > 0 && behavior.turnOf(i - 1) == i && &carry == &out.parameters[i - 1];
+                    if (own || turns(behavior, i, taken, taken)) {
+                        carry = carry.then(turned);
+                    }
+                });
             }
         }
     }
@@ -226,42 +261,54 @@ Carries carriesOf(const BlockBehavior& behavior, const std::vector<BlockValue>& 
 class Worker {
 public:
     Worker(const BlockBehavior& behavior, const std::vector<BlockValue>& values)
-        : all_{behavior.parameters}, values_{values}, carries_{carriesOf(behavior, values)} {}
+        : behavior_{behavior}, all_{behavior.parameters}, values_{values}, carries_{carriesOf(behavior, values)} {}
 
     [[nodiscard]] std::vector<Entity> operator()(const Entity& drawn) const {
         std::vector<StretchMove> stretches;
         std::vector<Growth> growths;
         Vec2 moved{};
-        std::size_t copies = 1;
-        Vec2 spacing{};
+        std::vector<std::pair<std::size_t, Vec2>> rows; // how many copies and how far apart, for each length
         const auto box = drawn.boundingBox();
         const auto takes = [&](const BlockAction& action) {
             return isGeometryInsideWindow(drawn.geometry, action.frame) && !action.spares(box);
         };
+        const auto reaches = [&](const BlockAction& action) {
+            return !action.spares(box) && stretchGeometry(drawn.geometry, action.frame, {}).has_value();
+        };
         for (std::size_t i = 0; i < all_.size(); ++i) {
-            if (!movesThings(all_[i]) || !isActive(all_[i], values_[i])) {
+            double swing = swingOf(behavior_, values_, i);
+            if (!movesThings(all_[i]) || (!isActive(all_[i], values_[i]) && swing == 0.0)) {
                 continue;
             }
+            if (swing != 0.0 && turns(behavior_, *behavior_.turnOf(i), takes, reaches)) {
+                swing = 0.0; // it is turned as a whole later
+            }
+            std::pair<std::size_t, Vec2> row{1, {}};
             // The arc of a door ends where the frame is stretched, but it only grows.
             const bool grows = std::ranges::any_of(all_[i].actions, [&](const auto& a) { return a.kind == BlockActionKind::Scale && takes(a); });
             for (const auto& action : all_[i].actions) {
                 if (action.kind == BlockActionKind::Stretch) {
                     if (!grows && !action.spares(box)) {
-                        stretches.push_back({action.frame, deltaOf(all_[i], action, values_[i])});
+                        stretches.push_back({action.frame, deltaOf(all_[i], action, values_[i], swing)});
                     }
                 } else if (!takes(action)) {
                     continue;
                 } else if (action.kind == BlockActionKind::Move) {
-                    moved += deltaOf(all_[i], action, values_[i]);
+                    moved += deltaOf(all_[i], action, values_[i], swing);
                 } else if (action.kind == BlockActionKind::Scale) {
                     if (all_[i].kind == Kind::Length) {
                         growths.push_back(growthOf(all_[i], action, values_[i]));
                     }
                 } else if (all_[i].kind == Kind::Length && action.spacing > geometry::kDefaultEps) {
                     constexpr double kMostCopies = 10'000.0;
-                    copies = static_cast<std::size_t>(std::clamp(std::floor(values_[i].x / action.spacing + 1e-9), 1.0, kMostCopies));
-                    spacing = along(all_[i]) * action.spacing;
+                    row = {
+                        static_cast<std::size_t>(std::clamp(std::floor(values_[i].x / action.spacing + 1e-9), 1.0, kMostCopies)),
+                        along(all_[i]).rotated(geometry::Angle::fromRadians(swing)) * action.spacing
+                    };
                 }
+            }
+            if (row.first > 1) {
+                rows.push_back(row);
             }
         }
         auto first = drawn;
@@ -274,13 +321,20 @@ public:
         if (!geometry::areClose(moved, {})) {
             first.geometry = translateGeometry(first.geometry, moved);
         }
-        std::vector<Entity> out(copies, first);
-        for (std::size_t i = 1; i < copies; ++i) {
-            out[i].geometry = translateGeometry(first.geometry, spacing * static_cast<double>(i));
+        std::vector<Entity> out{first};
+        for (const auto& [copies, spacing] : rows) { // the second one repeats the row of the first
+            constexpr std::size_t kMostAtAll = 100'000;
+            const auto once = out.size();
+            for (std::size_t i = 1; i < copies && out.size() < kMostAtAll; ++i) {
+                for (std::size_t k = 0; k < once; ++k) {
+                    out.push_back(out[k]);
+                    out.back().geometry = translateGeometry(out[k].geometry, spacing * static_cast<double>(i));
+                }
+            }
         }
         for (const auto kind : {Kind::Turn, Kind::Flip}) {
             for (std::size_t i = 0; i < all_.size(); ++i) {
-                if (all_[i].kind != kind || !isActive(all_[i], values_[i]) || std::ranges::none_of(all_[i].actions, takes)) {
+                if (all_[i].kind != kind || !isActive(all_[i], values_[i]) || !turns(behavior_, i, takes, reaches)) {
                     continue;
                 }
                 const auto& [start, end] = carries_.pivots[i];
@@ -295,6 +349,7 @@ public:
     }
 
 private:
+    const BlockBehavior& behavior_;
     const std::vector<BlockParameter>& all_;
     const std::vector<BlockValue>& values_;
     Carries carries_;
@@ -354,6 +409,30 @@ void BlockParameter::settle() noexcept {
 bool BlockBehavior::has(std::string_view name) const noexcept {
     return std::ranges::contains(parameters, name, &BlockParameter::name) || std::ranges::contains(choices, name, &BlockChoice::name)
         || (!looks.empty() && looks.name == name);
+}
+
+std::optional<std::size_t> BlockBehavior::partnerOf(std::size_t at) const noexcept {
+    if (at + 1 >= parameters.size() || !parameters[at].joined || parameters[at].kind != Kind::Length) {
+        return std::nullopt;
+    }
+    const auto& p = parameters[at];
+    const auto& next = parameters[at + 1];
+    const bool across = next.kind == Kind::Length && std::abs(along(p).dot(along(next))) < 1e-6 && p.bothWays == next.bothWays;
+    const bool around = next.kind == Kind::Turn && geometry::areClose(p.end, next.end) && !p.bothWays;
+    // What one of them has turned off leaves the other with a grip of its own.
+    return geometry::areClose(p.start, next.start) && p.offIn == next.offIn && (across || around) ? std::optional{at + 1} : std::nullopt;
+}
+
+std::optional<std::size_t> BlockBehavior::turnOf(std::size_t at) const noexcept {
+    const auto partner = partnerOf(at);
+    return partner && parameters[*partner].kind == Kind::Turn ? partner : std::nullopt;
+}
+
+Vec2 BlockBehavior::gripOf(std::size_t at) const noexcept {
+    const auto first = at > 0 && partnerOf(at - 1) ? at - 1 : at;
+    const auto partner = partnerOf(first);
+    const auto& p = parameters[first];
+    return partner && !turnOf(first) ? p.end + parameters[*partner].end - p.start : p.end;
 }
 
 std::uint32_t BlockLooks::bits() const noexcept {
@@ -562,6 +641,22 @@ BlockPtr withRow(const BlockPtr& block, const BlockChoice& choice, std::size_t r
     return withValues(block, std::move(values));
 }
 
+namespace {
+
+/// The corner that a width and a height reach, or the end of a length that is turned.
+Vec2 cornerAt(const BlockBehavior& behavior, const std::vector<BlockValue>& values, std::size_t at, Vec2 (BlockParameter::*end)(double) const noexcept) {
+    const auto& p = behavior.parameters[at];
+    const auto corner = (p.*end)(values[at].x);
+    const auto partner = behavior.partnerOf(at);
+    if (!partner || behavior.turnOf(at)) {
+        return corner;
+    }
+    const auto& other = behavior.parameters[*partner];
+    return corner + (other.*end)(values[*partner].x) - other.start;
+}
+
+} // namespace
+
 std::vector<ShownParameter> shownParameters(const BlockBehavior& behavior, const std::vector<BlockValue>& values) {
     const auto carries = carriesOf(behavior, values);
     std::vector<ShownParameter> out;
@@ -569,6 +664,14 @@ std::vector<ShownParameter> shownParameters(const BlockBehavior& behavior, const
         const auto& p = behavior.parameters[i];
         const auto& carry = carries.parameters[i];
         const auto& value = values[i];
+        if (const auto partner = behavior.partnerOf(i)) {
+            const auto from = carry(cornerAt(behavior, values, i, &BlockParameter::startAt));
+            const auto to = carry(cornerAt(behavior, values, i, &BlockParameter::endAt));
+            out.push_back({from, to});
+            out.push_back({from, to});
+            i = *partner;
+            continue;
+        }
         switch (p.kind) {
             case Kind::Length: out.push_back({carry(p.startAt(value.x)), carry(p.endAt(value.x))}); break;
             case Kind::Turn:
@@ -616,6 +719,16 @@ std::optional<std::vector<BlockValue>> valuesShownAs(const BlockBehavior& behavi
                 values[i].x = geometry::isZero(near(angle, 0.0)) ? 0.0 : angle;
             }
         }
+        for (std::size_t i = 0; kind == Kind::Turn && i < all.size(); ++i) {
+            if (const auto partner = behavior.partnerOf(i); partner && !behavior.turnOf(i)) {
+                const auto carry = carriesOf(behavior, values).parameters[i];
+                const auto across = carry.back(shown[i].end) - carry.back(shown[i].start);
+                for (const auto at : {i, *partner}) {
+                    const double length = across.dot(along(all[at]));
+                    values[at].x = geometry::isZero(length - all[at].drawn()) ? all[at].drawn() : length;
+                }
+            }
+        }
     }
     const auto check = shownParameters(behavior, values);
     for (std::size_t i = 0; i < all.size(); ++i) {
@@ -648,6 +761,12 @@ std::vector<BlockGrip> blockGrips(const Insert& insert) {
         const auto& p = behavior.parameters[i];
         const auto& carry = carries.parameters[i];
         if ((p.offIn & look) != 0) {
+            continue;
+        }
+        if (const auto partner = behavior.partnerOf(i)) {
+            const auto corner = cornerAt(behavior, values, i, &BlockParameter::endAt);
+            add(BlockGrip::Kind::Pair, i, false, carry, corner, (corner - p.start).normalized());
+            i = *partner;
             continue;
         }
         switch (p.kind) {
@@ -694,9 +813,33 @@ Insert withGripPulled(const Insert& insert, std::size_t grip, const Vec2& to) {
         return out;
     }
     const auto at = grips[grip].at;
-    const auto& p = insert.block->traits.behavior.parameters[at];
+    const auto& behavior = insert.block->traits.behavior;
+    const auto& p = behavior.parameters[at];
     auto values = parameterValues(*insert.block);
-    const auto reached = carriesOf(insert.block->traits.behavior.workingIn(lookBit(*insert.block)), values).parameters[at].back(insert.toBlock(to));
+    const auto carries = carriesOf(behavior.workingIn(lookBit(*insert.block)), values);
+    const auto turn = behavior.turnOf(at);
+    // The turn takes the length along, so it says what turns both of them.
+    const auto reached = carries.parameters[turn.value_or(at)].back(insert.toBlock(to));
+    if (grips[grip].kind == BlockGrip::Kind::Pair) {
+        const auto arm = reached - p.start;
+        const auto partner = *behavior.partnerOf(at);
+        if (geometry::areClose(arm, {})) {
+            return insert;
+        }
+        if (turn) {
+            values[at] = {arm.length(), 0.0};
+            values[partner] = {(arm.angle() - (p.end - p.start).angle()).radians(), 0.0};
+        } else {
+            for (const auto i : {at, partner}) {
+                const auto& own = behavior.parameters[i];
+                const auto from = own.bothWays ? geometry::midpoint(own.start, own.end) : own.start;
+                values[i] = {(reached - from).dot(along(own)) * (own.bothWays ? 2.0 : 1.0), 0.0};
+            }
+        }
+        auto out = insert;
+        out.block = withValues(insert.block, std::move(values));
+        return out;
+    }
     switch (p.kind) {
         case Kind::Length: {
             const auto from = p.bothWays ? geometry::midpoint(p.start, p.end) : p.start;

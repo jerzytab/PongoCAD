@@ -392,9 +392,17 @@ void CanvasWidget::drawBlockParameters(QPainter& painter) const {
         painter.setOpacity(off ? kFaded : 1.0);
         return !off || document_->othersShown();
     };
-    for (const auto& parameter : behavior->parameters) {
+    for (std::size_t i = 0; i < behavior->parameters.size(); ++i) {
+        const auto& parameter = behavior->parameters[i];
         if (!isSeen(parameter.offIn)) {
             continue;
+        }
+        if (behavior->partnerOf(i)) { // the grip of both
+            const QPointF grip = worldToScreen(behavior->gripOf(i));
+            painter.setPen(QPen{colour, 1.0, Qt::DotLine});
+            painter.drawLine(worldToScreen(parameter.start), grip);
+            painter.setBrush(colour);
+            painter.drawRect(QRectF{grip - QPointF{4.0, 4.0}, grip + QPointF{4.0, 4.0}});
         }
         painter.setPen(QPen{QColor{0xf0, 0x9a, 0x3e, 170}, 1.0, Qt::DashLine});
         painter.setBrush(Qt::NoBrush);
@@ -505,7 +513,7 @@ void CanvasWidget::drawGrip(QPainter& painter, const GripHandle& grip, bool hot)
         painter.setBrush(QColor{0x35, 0x74, 0xf0});
     }
     using Kind = core::model::BlockGrip::Kind;
-    if (!grip.block || grip.block->kind == Kind::Place) {
+    if (!grip.block || grip.block->kind == Kind::Place || grip.block->kind == Kind::Pair) {
         painter.drawRect(gripRect);
         return;
     }
@@ -537,6 +545,7 @@ void CanvasWidget::drawGrip(QPainter& painter, const GripHandle& grip, bool hot)
         }
         case Kind::Length:
         case Kind::Place:
+        case Kind::Pair:
             painter.drawPolygon(
                 QPolygonF{{gs + along * reach, gs - along * reach * 0.7 + across * reach, gs - along * reach * 0.7 - across * reach}}
             );
@@ -600,15 +609,22 @@ void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
             using Kind = core::model::BlockGrip::Kind;
             if (activeGrip_->block && activeGrip_->block->kind != Kind::Place && activeGrip_->block->kind != Kind::Align) { // the value it would have
                 const auto changed = std::get<core::model::Insert>(moved(*entity));
+                const auto shown = [&](std::size_t at) {
+                    const auto& parameter = changed.block->traits.behavior.parameters.at(at);
+                    const double value = core::model::parameterValue(*changed.block, at).x;
+                    return QStringLiteral("%1 = %2").arg(
+                        QString::fromStdString(parameter.name),
+                        QString::fromStdString(
+                            parameter.kind == core::model::BlockParameterKind::Turn ? core::model::formatSpan(document_->units(), value)
+                                                                                    : core::model::formatLength(document_->units(), value)
+                        )
+                    );
+                };
                 const auto at = activeGrip_->block->at;
-                const double value = core::model::parameterValue(*changed.block, at).x;
-                size = QStringLiteral("%1 = %2").arg(
-                    QString::fromStdString(changed.block->traits.behavior.parameters.at(at).name),
-                    QString::fromStdString(
-                        activeGrip_->block->kind == Kind::Turn ? core::model::formatSpan(document_->units(), value)
-                                                               : core::model::formatLength(document_->units(), value)
-                    )
-                );
+                size = shown(at);
+                if (activeGrip_->block->kind == Kind::Pair) {
+                    size += QStringLiteral(", ") + shown(at + 1);
+                }
             }
             drawDimensionBadge(
                 painter,

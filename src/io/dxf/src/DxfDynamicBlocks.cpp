@@ -28,6 +28,8 @@ constexpr std::string_view kValues = "ACAD_ENHANCEDBLOCKDATA";
 constexpr std::string_view kHistory = "ACAD_ENHANCEDBLOCKHISTORY";
 constexpr std::string_view kObjectTag = "AcDbBlockRepETag";
 constexpr std::string_view kCopyTag = "AcDbBlockRepBTag";
+/// The distance of copies along a size that repeats nothing.
+constexpr double kNeverRepeated = 1e9;
 constexpr std::string_view kTrueName = "AcDbDynamicBlockTrueName";
 
 /// An object of a block: the points a stretch may move, numbered as in AutoCAD.
@@ -177,10 +179,10 @@ struct GraphReader {
             if (kind == "BLOCKLOOKUPACTION" ? !choice(*node) : kind.ends_with("ACTION") && !action(*node)) {
                 return false;
             }
-            static constexpr std::array<std::string_view, 12> kPassive{
+            static constexpr std::array<std::string_view, 13> kPassive{
                 "BLOCKLINEARGRIP", "BLOCKROTATIONGRIP", "BLOCKFLIPGRIP", "BLOCKXYGRIP", "BLOCKLOOKUPGRIP", "BLOCKGRIPLOCATIONCOMPONENT",
                 "BLOCKLOOKUPPARAMETER", "BLOCKVISIBILITYPARAMETER", "BLOCKVISIBILITYGRIP", "BLOCKBASEPOINTPARAMETER",
-                "BLOCKALIGNMENTPARAMETER", "BLOCKALIGNMENTGRIP"
+                "BLOCKALIGNMENTPARAMETER", "BLOCKALIGNMENTGRIP", "BLOCKPOLARGRIP"
             };
             if (!kind.ends_with("ACTION") && !std::ranges::contains(out.nodes, firstOf(*node, "90")) && !std::ranges::contains(kPassive, kind)) {
                 return false;
@@ -265,7 +267,6 @@ struct GraphReader {
     }
 
     bool parameter(const Kept& node) {
-        auto& behavior = out.definition.behavior;
         const auto kind = kindOf(node);
         model::BlockParameter p;
         if (kind == "BLOCKPOINTPARAMETER") {
@@ -285,6 +286,9 @@ struct GraphReader {
             }
             p.start = starts[0];
             p.end = finishes[0];
+            if (kind == "BLOCKXYPARAMETER" || kind == "BLOCKPOLARPARAMETER") {
+                return pair(node, p, firstOf(ends, "177") == "1");
+            }
             const bool turn = kind == "BLOCKROTATIONPARAMETER";
             const auto part = partOf(
                 node, turn ? "AcDbBlockRotationParameter" : kind == "BLOCKFLIPPARAMETER" ? "AcDbBlockFlipParameter" : "AcDbBlockLinearParameter"
@@ -295,47 +299,89 @@ struct GraphReader {
             } else if (turn || kind == "BLOCKLINEARPARAMETER") {
                 p.kind = turn ? Kind::Turn : Kind::Length;
                 p.bothWays = !turn && firstOf(ends, "177") == "1";
-                if (!limits(p, part)) {
+                const auto zero = pointsOf(part, "1011");
+                const bool drawn = zero.empty() || zero[0].distanceTo(p.start) <= geo::kDefaultEps;
+                if (!limits(p, part, "96", 141, turn && !drawn ? (zero[0] - p.start).angle() : (p.end - p.start).angle())) {
                     return false;
                 }
             } else {
                 return false;
             }
         }
-        if (p.name.empty() || behavior.has(p.name)) {
+        return add(node, std::move(p));
+    }
+
+    bool add(const Kept& node, model::BlockParameter p) {
+        if (p.name.empty() || out.definition.behavior.has(p.name)) {
             return false;
         }
-        behavior.parameters.push_back(std::move(p));
+        out.definition.behavior.parameters.push_back(std::move(p));
         out.nodes.emplace_back(firstOf(node, "90"));
         return true;
     }
 
-    static bool limits(model::BlockParameter& p, const Kept& part) {
-        const int which = std::atoi(std::string{firstOf(part, "96")}.c_str());
-        const auto limit = [&](int bit, std::string_view code) { return (which & bit) != 0 ? number(firstOf(part, code)) : 0.0; };
-        p.step = std::max(limit(4, "143"), 0.0);
-        p.least = limit(1, "141");
-        p.most = limit(2, "142");
+    /// A width with a height, or a length with an angle: one parameter there, two here.
+    bool pair(const Kept& node, model::BlockParameter one, bool bothWays) {
+        const bool polar = kindOf(node) == "BLOCKPOLARPARAMETER";
+        const auto part = partOf(node, polar ? "AcDbBlockPolarParameter" : "AcDbBlockXYParameter");
+        auto other = one;
+        one.joined = true;
+        if (polar) {
+            other.kind = Kind::Turn;
+            one.name = firstOf(part, "305");
+            other.name = firstOf(part, "307");
+        } else {
+            if (geo::isZero(one.end.x - one.start.x) || geo::isZero(one.end.y - one.start.y)) {
+                return false;
+            }
+            one.end.y = one.start.y;
+            other.end.x = other.start.x;
+            one.name = firstOf(part, "306");
+            other.name = firstOf(part, "305");
+            one.bothWays = other.bothWays = bothWays;
+        }
+        // Here angles are counted from the X axis.
+        return !(polar && bothWays) && limits(one, part, "96", polar ? 141 : 142, {}) && limits(other, part, "97", polar ? 145 : 146, {})
+            && add(node, std::move(one)) && add(node, std::move(other));
+    }
+
+    /// The groups of the limits start with `first`; `flags` says which there are.
+    /// Angles are counted from `zero`.
+    static bool limits(model::BlockParameter& p, const Kept& part, std::string_view flags, int first, geo::Angle zero) {
+        const int which = std::atoi(std::string{firstOf(part, flags)}.c_str());
+        const auto limit = [&](int bit, int code) { return (which & bit) != 0 ? number(firstOf(part, std::to_string(code))) : 0.0; };
+        p.step = std::max(limit(4, first + 2), 0.0);
+        p.least = limit(1, first);
+        p.most = limit(2, first + 1);
         if (p.kind == Kind::Length) {
             p.least = std::max(p.least, 0.0);
             p.most = std::max(p.most, 0.0);
         }
         if ((which & 8) != 0) {
             for (const auto& [code, value] : part) {
-                if (code == "144") {
+                if (code == std::to_string(first + 3)) {
                     p.sizes.push_back(number(value));
                 }
             }
         }
         if (p.kind == Kind::Turn) {
-            if (p.most - p.least >= 2.0 * std::numbers::pi - 1e-9) {
+            constexpr double kTurn = 2.0 * std::numbers::pi;
+            if (p.most - p.least >= kTurn - 1e-9) {
                 p.least = p.most = 0.0;
             }
-            // Angles are counted from another line than the one drawn.
-            const auto zero = pointsOf(part, "1011");
-            const bool apart = !zero.empty() && zero[0].distanceTo(p.start) > geo::kDefaultEps
-                && std::abs(std::remainder(((zero[0] - p.start).angle() - (p.end - p.start).angle()).radians(), 2.0 * std::numbers::pi)) > 1e-9;
-            return !apart || (p.least == p.most && p.sizes.empty() && p.step == 0.0);
+            // Here they are counted from the line that is drawn.
+            const double drawn = std::remainder(((p.end - p.start).angle() - zero).radians(), kTurn);
+            if (std::abs(drawn) > 1e-9) {
+                if (p.step > 0.0 && std::abs(std::remainder(drawn, p.step)) > 1e-9) {
+                    return false;
+                }
+                if (p.most > p.least) {
+                    const double whole = kTurn * std::round(((p.least + p.most) / 2.0 - drawn) / kTurn);
+                    p.least -= drawn + whole;
+                    p.most -= drawn + whole;
+                }
+                std::ranges::for_each(p.sizes, [&](double& size) { size -= drawn; });
+            }
         }
         return true;
     }
@@ -353,6 +399,9 @@ struct GraphReader {
         const bool turn = kind == "BLOCKROTATEACTION";
         const bool flip = kind == "BLOCKFLIPACTION";
         const bool scale = kind == "BLOCKSCALEACTION";
+        if (kind == "BLOCKPOLARSTRETCHACTION") {
+            return polarStretch(node);
+        }
         if (!stretch && !array && !turn && !flip && !scale && kind != "BLOCKMOVEACTION") {
             return false;
         }
@@ -364,11 +413,18 @@ struct GraphReader {
                 : scale   ? "AcDbBlockScaleAction"
                           : "AcDbBlockMoveAction"
         );
-        const auto at = owner(firstOf(part, turn || scale ? "94" : "92"));
+        auto at = owner(firstOf(part, turn || scale ? "94" : "92"));
         if (!at) {
             return false;
         }
-        auto& p = out.definition.behavior.parameters[*at];
+        auto& behavior = out.definition.behavior;
+        const auto turned = behavior.turnOf(*at);
+        const auto height = !turned ? behavior.partnerOf(*at) : std::nullopt;
+        if ((turned && stretch) || (height && scale)) {
+            return false; // does not turn its objects; scales unevenly
+        }
+        at = turned && turn ? turned : at;
+        auto& p = behavior.parameters[*at];
         const auto wanted = turn ? Kind::Turn : flip ? Kind::Flip : p.kind;
         if (p.kind != wanted || ((p.kind == Kind::Turn) != turn) || ((p.kind == Kind::Flip) != flip) || ((array || scale) && p.kind != Kind::Length)) {
             return false;
@@ -388,11 +444,23 @@ struct GraphReader {
                 made.base = point[0];
             }
         }
+        // Which of a width and a height it follows.
+        const auto type = height && (stretch || kind == "BLOCKMOVEACTION") ? firstOf(part, "280") : std::string_view{};
+        std::vector<std::pair<std::size_t, double>> followed; // with the spacing
+        if (type != "2") {
+            followed.emplace_back(*at, 0.0);
+        }
+        if (height && type != "1") {
+            followed.emplace_back(*height, 0.0);
+        }
         if (array) {
-            made.spacing = number(firstOf(part, "141"));
-            if (made.spacing <= geo::kDefaultEps) {
-                return false;
+            for (auto& [which, spacing] : followed) {
+                spacing = number(firstOf(part, which == *at ? "141" : "140"));
+                if (spacing <= geo::kDefaultEps) {
+                    return false;
+                }
             }
+            std::erase_if(followed, [](const auto& f) { return f.second >= kNeverRepeated; });
         } else if (!turn && !flip && !scale) {
             const auto by = firstOf(part, "301");
             made.atStart = by == "BaseXDelta";
@@ -407,16 +475,12 @@ struct GraphReader {
                 made.angle = angle;
             }
         }
+        RawDynamicBlocks::Selection selection{*at, 0, {}, {}, stretch};
         if (stretch) {
-            RawDynamicBlocks::Selection left{*at, p.actions.size(), {}, {}, true};
-            if (!stretchFrame(part, made, p.offIn | made.offIn, scaledBy(out.nodes[*at], made.offIn), left.objects)) {
+            if (!stretchFrame(part, made, p.offIn | made.offIn, scaledBy(out.nodes[*at], made.offIn), selection.objects, {"331", "94", "75"})) {
                 return false;
             }
-            if (!left.objects.empty()) {
-                out.definition.selections.push_back(std::move(left));
-            }
         } else {
-            RawDynamicBlocks::Selection selection{*at, p.actions.size(), {}, {}, false};
             for (const auto& [code, value] : partOf(node, "AcDbBlockAction")) {
                 if (code == "330") {
                     const auto handle = handleOf(value);
@@ -430,9 +494,53 @@ struct GraphReader {
                     }
                 }
             }
+        }
+        for (const auto& [which, spacing] : followed) {
+            made.spacing = spacing;
+            addAction(which, made, selection);
+        }
+        return true;
+    }
+
+    void addAction(std::size_t parameter, const model::BlockAction& made, RawDynamicBlocks::Selection selection) {
+        auto& actions = out.definition.behavior.parameters[parameter].actions;
+        selection.parameter = parameter;
+        selection.action = actions.size();
+        if (!selection.isLeft || !selection.objects.empty()) {
             out.definition.selections.push_back(std::move(selection));
         }
-        p.actions.push_back(made);
+        actions.push_back(made);
+    }
+
+    /// Moves the points in a frame and turns their objects, and turns some more.
+    bool polarStretch(const Kept& node) {
+        const auto part = partOf(node, "AcDbBlockPolarStretchAction");
+        const auto at = owner(firstOf(part, "92"));
+        const auto turned = at ? out.definition.behavior.turnOf(*at) : std::nullopt;
+        if (!turned || firstOf(part, "301") != "EndXDelta" || std::abs(number(firstOf(part, "140"))) > 1e-6) {
+            return false;
+        }
+        model::BlockAction made;
+        made.offIn = offIn(node);
+        made.factor = number(firstOf(part, "141"));
+        RawDynamicBlocks::Selection left{*at, 0, {}, {}, true};
+        const auto off = out.definition.behavior.parameters[*at].offIn | made.offIn;
+        if (!stretchFrame(part, made, off, scaledBy(out.nodes[*at], made.offIn), left.objects, {"332", "76", "78"})) {
+            return false;
+        }
+        addAction(*at, made, std::move(left));
+        RawDynamicBlocks::Selection only{*turned, 0, {}, {}, false};
+        for (const auto& [code, value] : part) {
+            if (code == "331") {
+                only.objects.insert(handleOf(value));
+            }
+        }
+        if (!only.objects.empty()) {
+            model::BlockAction turns;
+            turns.kind = Action::Move;
+            turns.offIn = made.offIn;
+            addAction(*turned, turns, std::move(only));
+        }
         return true;
     }
 
@@ -454,9 +562,14 @@ struct GraphReader {
 
     /// AutoCAD lists the points. Here the frame decides, except for what the same
     /// length scales and for objects that are not listed at all: those go to `left`.
+    struct ListCodes { ///< of an object, of its points and of what comes after them
+        std::string_view object;
+        std::string_view point;
+        std::string_view end;
+    };
     [[nodiscard]] bool stretchFrame(
         const Kept& part, model::BlockAction& made, std::uint32_t off, const std::set<std::uint64_t>& scaled,
-        std::set<std::uint64_t>& left
+        std::set<std::uint64_t>& left, const ListCodes& codes
     ) const {
         const auto corners = pointsOf(part, "1011");
         if (corners.size() != 2) {
@@ -466,12 +579,12 @@ struct GraphReader {
         std::map<std::uint64_t, std::vector<std::size_t>> listed;
         std::uint64_t object = 0;
         for (const auto& [code, value] : part) {
-            if (code == "331") {
+            if (code == codes.object) {
                 object = handleOf(value);
                 listed[object];
-            } else if (code == "94" && object != 0) {
+            } else if (code == codes.point && object != 0) {
                 listed[object].push_back(static_cast<std::size_t>(std::atoi(value.c_str())));
-            } else if (code == "75") {
+            } else if (code == codes.end) {
                 break;
             }
         }
@@ -504,17 +617,20 @@ struct GraphReader {
         const auto rows = static_cast<std::size_t>(std::max(std::atoi(std::string{firstOf(part, "92")}.c_str()), 0));
         std::vector<std::string> cells;
         std::vector<std::string> columns; // the numbers of the parameters
+        std::vector<std::string> taken;   // what is taken from each
         std::size_t named = 0;            // the column with the names of the rows
         for (const auto& [code, value] : part) {
             if (code == "302") {
                 cells.push_back(value);
             } else if (code == "94") {
                 columns.push_back(value);
+            } else if (code == "304") {
+                taken.push_back(value);
             } else if (code == "282" && value == "1") {
                 named = columns.size();
             }
         }
-        if (named == 0 || columns.size() < 2 || cells.size() != rows * columns.size()) {
+        if (named == 0 || columns.size() < 2 || taken.size() != columns.size() || cells.size() != rows * columns.size()) {
             return false;
         }
         const auto* list = numbered(columns[named - 1]);
@@ -526,7 +642,14 @@ struct GraphReader {
         made.offIn = offIn(node) | offIn(*list);
         auto& behavior = out.definition.behavior;
         for (std::size_t c = 0; c < columns.size(); ++c) {
-            const auto at = c + 1 != named ? owner(columns[c]) : std::nullopt;
+            auto at = c + 1 != named ? owner(columns[c]) : std::nullopt;
+            if (at && behavior.partnerOf(*at)) {
+                const bool height = taken[c] == "UpdatedDistanceY";
+                if (behavior.turnOf(*at) ? taken[c] != "UpdatedDistance" : !height && taken[c] != "UpdatedDistanceX") {
+                    return false;
+                }
+                at = height ? behavior.partnerOf(*at) : at;
+            }
             if (c + 1 != named && (!at || behavior.parameters[*at].kind != Kind::Length)) {
                 return false;
             }
@@ -847,7 +970,7 @@ struct ParameterNodes {
     int parameter{0};
     int end{0};   ///< the grip; its place follows in the next two, of a flip its state in one more
     int start{0}; ///< 0: none
-    std::vector<int> actions;
+    std::vector<int> actions; ///< 0: written with one of the width
 };
 struct ChoiceNodes {
     int parameter{0};
@@ -863,6 +986,35 @@ struct Numbers {
     int alignmentGrip{0};
 };
 
+/// Whether the parameter number `at` is the second one of a pair, which AutoCAD has as one.
+bool isSecond(const model::BlockBehavior& behavior, std::size_t at) {
+    return at > 0 && behavior.partnerOf(at - 1).has_value();
+}
+bool isSize(const model::BlockBehavior& behavior, std::size_t first) {
+    return behavior.partnerOf(first) && !behavior.turnOf(first);
+}
+
+/// The action of a width that does the same with the height as number `k` of
+/// the height `at`: AutoCAD has one for both.
+std::optional<std::size_t> twinOf(const model::BlockBehavior& behavior, std::size_t at, std::size_t k) {
+    if (!isSecond(behavior, at) || !isSize(behavior, at - 1)) {
+        return std::nullopt;
+    }
+    const auto& own = behavior.parameters[at].actions;
+    const auto isAlike = [&](model::BlockAction other) {
+        other.spacing = own[k].spacing;
+        return other == own[k];
+    };
+    auto before = std::count_if(own.begin(), own.begin() + static_cast<std::ptrdiff_t>(k), isAlike);
+    const auto& others = behavior.parameters[at - 1].actions;
+    for (std::size_t i = 0; i < others.size(); ++i) {
+        if (isAlike(others[i]) && before-- == 0) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
 Numbers numbersOf(const model::BlockBehavior& behavior) {
     Numbers out;
     int last = 0;
@@ -871,13 +1023,19 @@ Numbers numbersOf(const model::BlockBehavior& behavior) {
         last = number + more;
         return number;
     };
-    for (const auto& p : behavior.parameters) {
+    for (std::size_t n = 0; n < behavior.parameters.size(); ++n) {
+        const auto& p = behavior.parameters[n];
         ParameterNodes nodes;
-        nodes.parameter = next();
-        nodes.end = next(p.kind == Kind::Flip ? 3 : 2);
-        nodes.start = p.kind == Kind::Length && p.bothWays ? next(2) : 0;
+        if (isSecond(behavior, n)) {
+            nodes = out.parameters.back();
+            nodes.actions.clear();
+        } else {
+            nodes.parameter = next();
+            nodes.end = next(p.kind == Kind::Flip ? 3 : 2);
+            nodes.start = p.kind == Kind::Length && p.bothWays && !behavior.partnerOf(n) ? next(2) : 0;
+        }
         for (std::size_t i = 0; i < p.actions.size(); ++i) {
-            nodes.actions.push_back(next());
+            nodes.actions.push_back(twinOf(behavior, n, i) ? 0 : next());
         }
         out.parameters.push_back(std::move(nodes));
     }
@@ -998,12 +1156,18 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
     };
     for (std::size_t i = 0; i < numbers.parameters.size(); ++i) {
         const auto& own = numbers.parameters[i];
-        reserve(own.parameter);
-        reserve(own.end, behavior.parameters[i].kind == Kind::Flip ? 3 : 2);
+        if (!isSecond(behavior, i)) {
+            reserve(own.parameter);
+            reserve(own.end, behavior.parameters[i].kind == Kind::Flip ? 3 : 2);
+        }
         if (own.start != 0) {
             reserve(own.start, 2);
         }
-        std::ranges::for_each(own.actions, [&](int number) { reserve(number); });
+        std::ranges::for_each(own.actions, [&](int number) {
+            if (number != 0) {
+                reserve(number);
+            }
+        });
     }
     for (const auto& own : numbers.choices) {
         reserve(own.parameter);
@@ -1059,26 +1223,47 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         };
         const auto common = group(100, "AcDbBlockParameter") + group(280, "1") + group(281, "0");
         const auto twoPoints = [&](bool pulled) {
-            return common + group(100, "AcDbBlock2PtParameter") + point(1010, p.start) + point(1011, p.end) + group(170, "4")
+            return common + group(100, "AcDbBlock2PtParameter") + point(1010, p.start) + point(1011, behavior.gripOf(i)) + group(170, "4")
                 + group(91, id(p.kind == Kind::Flip ? own.end : own.start)) + group(91, id(pulled ? own.end : 0)) + group(91, "0") + group(91, "0")
                 + (own.start != 0 ? follows(171, 172, 92, own.start, 301, 302) : group(171, "0") + group(172, "0"))
                 + (pulled ? follows(173, 174, 94, own.end, 303, 304) : group(173, "0") + group(174, "0")) + group(177, p.bothWays ? "1" : "0");
         };
-        const auto limits = [&] {
+        // `first`: the code of the least one, `more`: what the drawn angle is counted as.
+        const auto limitsOf = [](const model::BlockParameter& p, int text, int flags, int first, int amount, double more) {
             const bool turn = p.kind == Kind::Turn;
             const bool limited = p.most > p.least;
             int which = !p.sizes.empty() ? 8 : 0;
             if (which == 0) {
                 which = ((turn ? limited : p.least > 0.0) ? 1 : 0) | ((turn ? limited : p.most > 0.0) ? 2 : 0) | (p.step > 0.0 ? 4 : 0);
             }
-            auto out = group(307, "") + group(96, id(which)) + group(141, p.least) + group(142, p.most) + group(143, p.step)
-                + group(175, std::to_string(p.sizes.size()));
+            const double from = turn && limited ? more : 0.0;
+            auto out = group(text, "") + group(flags, id(which)) + group(first, p.least + from) + group(first + 1, p.most + from)
+                + group(first + 2, p.step) + group(amount, std::to_string(p.sizes.size()));
             for (const double size : p.sizes) {
-                out += group(144, size);
+                out += group(first + 3, size + (turn ? more : 0.0));
             }
             return out;
         };
-        switch (p.kind) {
+        const auto limits = [&] { return limitsOf(p, 307, 96, 141, 175, 0.0); };
+        if (const auto partner = behavior.partnerOf(i)) {
+            const auto& other = behavior.parameters[*partner];
+            const auto corner = behavior.gripOf(i);
+            if (behavior.turnOf(i)) {
+                objects += node("BLOCKPOLARPARAMETER", place(own.parameter), handle, own.parameter, std::format("Polar{}", i + 1)) + twoPoints(true)
+                    + group(100, "AcDbBlockPolarParameter") + group(305, p.name) + group(306, "") + group(307, other.name) + group(308, "")
+                    + group(140, p.drawn() / 10.0) + limitsOf(p, 309, 96, 141, 175, 0.0)
+                    + limitsOf(other, 410, 97, 145, 176, (p.end - p.start).angle().radians());
+                grip("BLOCKPOLARGRIP", own.end, own.parameter, corner, "UpdatedEndX", "UpdatedEndY", group(100, "AcDbBlockPolarGrip"), "End Grip");
+            } else {
+                objects += node("BLOCKXYPARAMETER", place(own.parameter), handle, own.parameter, std::format("XY{}", i + 1)) + twoPoints(true)
+                    + group(100, "AcDbBlockXYParameter") + group(305, other.name) + group(306, p.name) + group(307, "") + group(308, "")
+                    + group(141, p.drawn() / 10.0) + group(140, other.drawn() / 10.0) + limitsOf(other, 309, 97, 146, 176, 0.0)
+                    + limitsOf(p, 410, 96, 142, 175, 0.0);
+                grip("BLOCKXYGRIP", own.end, own.parameter, corner, "UpdatedEndX", "UpdatedEndY", group(100, "AcDbBlockXYGrip"), "End Grip");
+            }
+        }
+        const bool single = !behavior.partnerOf(i) && !isSecond(behavior, i);
+        if (single) switch (p.kind) {
             case Kind::Length: {
                 objects += node("BLOCKLINEARPARAMETER", place(own.parameter), handle, own.parameter, name) + twoPoints(true)
                     + group(100, "AcDbBlockLinearParameter") + group(305, p.name) + group(306, "") + group(140, -p.drawn() / 10.0) + limits();
@@ -1121,8 +1306,19 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         for (std::size_t k = 0; k < p.actions.size(); ++k) {
             const auto& action = p.actions[k];
             const int number = own.actions[k];
+            if (number == 0) {
+                continue;
+            }
+            // Of a width and a height it follows both, only the first or only the second.
+            const auto first = isSecond(behavior, i) ? i - 1 : i;
+            std::optional<std::size_t> twin;
+            for (std::size_t n = 0; first == i && isSize(behavior, i) && n < behavior.parameters[i + 1].actions.size(); ++n) {
+                twin = twinOf(behavior, i + 1, n) == k ? n : twin;
+            }
+            const std::string_view type = !isSize(behavior, first) || twin ? "0" : first == i ? "1" : "2";
             const bool stretch = action.kind == Action::Stretch && (p.kind == Kind::Length || p.kind == Kind::Place);
             const bool array = action.kind == Action::Array && p.kind == Kind::Length;
+            const bool polar = stretch && behavior.turnOf(i);
             std::string listed;
             std::string moved;
             int count = 0;
@@ -1132,7 +1328,7 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
                 std::size_t points = 0;
                 for (std::size_t at = 0; at < shape.points.size(); ++at) {
                     if (action.frame.contains(shape.points[at])) {
-                        inside += group(94, std::to_string(at));
+                        inside += group(polar ? 76 : 94, std::to_string(at));
                         ++points;
                     }
                 }
@@ -1145,7 +1341,7 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
                 const bool spared = matched && action.spares(block.entities[n].boundingBox());
                 if (stretch ? points > 0 && !grows && !spared : isWhole(action)) {
                     listed += group(330, shape.handle);
-                    moved += group(331, shape.handle) + group(74, std::to_string(points)) + inside;
+                    moved += group(polar ? 332 : 331, shape.handle) + group(polar ? 75 : 74, std::to_string(points)) + inside;
                     ++count;
                 }
             }
@@ -1171,7 +1367,8 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
             if (!array) {
                 for (std::size_t n = 0; n < behavior.parameters.size(); ++n) {
                     const auto& other = behavior.parameters[n];
-                    if (n != i && action.frame.contains(other.start) && action.frame.contains(other.end)) {
+                    const bool own = n == i || behavior.partnerOf(n) == i || behavior.partnerOf(i) == n;
+                    if (!own && !isSecond(behavior, n) && action.frame.contains(other.start) && action.frame.contains(behavior.gripOf(n))) {
                         take(numbers.parameters[n].parameter, {numbers.parameters[n].end, numbers.parameters[n].start}, other.kind == Kind::Place ? 1 : 2);
                     }
                 }
@@ -1196,7 +1393,7 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
             const std::string_view which = action.atStart ? "Base" : "End";
             const auto deltas = group(92, by) + group(301, p.kind == Kind::Place ? "XDelta" : std::format("{}XDelta", which)) + group(93, by)
                 + group(302, p.kind == Kind::Place ? "YDelta" : std::format("{}YDelta", which));
-            const auto share = group(140, std::abs(action.factor)) + group(141, angleOf(action)) + group(280, "0");
+            const auto share = group(140, std::abs(action.factor)) + group(141, angleOf(action)) + group(280, type);
             int values = 2;
             if (stretch) {
                 auto frame = action.frame;
@@ -1204,14 +1401,24 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
                     constexpr double kFar = 1e9;
                     frame = {{-kFar, -kFar}, {kFar, kFar}};
                 }
-                objects += begin("BLOCKSTRETCHACTION", "Stretch") + group(100, "AcDbBlockStretchAction") + deltas + group(72, "2")
-                    + group(1011, frame.max.x) + group(1021, frame.max.y) + group(1011, frame.min.x) + group(1021, frame.min.y)
-                    + group(73, id(objectCount)) + moved + group(75, id(taken)) + pulled + share;
+                if (polar) {
+                    values = 6;
+                    objects += begin("BLOCKPOLARSTRETCHACTION", "Polar Stretch") + group(100, "AcDbBlockPolarStretchAction") + deltas + group(94, by)
+                        + group(303, "Base") + group(95, by) + group(304, "End") + group(96, by) + group(305, "UpdatedBase") + group(97, by)
+                        + group(306, "UpdatedEnd") + group(73, "2") + group(1011, frame.max.x) + group(1021, frame.max.y)
+                        + group(1011, frame.min.x) + group(1021, frame.min.y) + group(72, "0") + group(74, id(objectCount)) + moved
+                        + group(78, "0") + group(141, std::abs(action.factor)) + group(140, angleOf(action)) + group(77, "0");
+                } else {
+                    objects += begin("BLOCKSTRETCHACTION", "Stretch") + group(100, "AcDbBlockStretchAction") + deltas + group(72, "2")
+                        + group(1011, frame.max.x) + group(1021, frame.max.y) + group(1011, frame.min.x) + group(1021, frame.min.y)
+                        + group(73, id(objectCount)) + moved + group(75, id(taken)) + pulled + share;
+                }
             } else if (array) {
                 values = 4;
                 objects += begin("BLOCKARRAYACTION", "Array") + group(100, "AcDbBlockArrayAction") + group(92, by) + group(93, by) + group(94, by)
                     + group(95, by) + group(301, "Base") + group(302, "End") + group(303, "UpdatedBase") + group(304, "UpdatedEnd")
-                    + group(140, action.spacing) + group(141, action.spacing);
+                    + group(140, twin ? behavior.parameters[i + 1].actions[*twin].spacing : type == "1" ? kNeverRepeated : action.spacing)
+                    + group(141, type == "2" ? kNeverRepeated : action.spacing);
             } else if (action.kind == Action::Scale && p.kind == Kind::Length) {
                 values = 5;
                 objects += begin("BLOCKSCALEACTION", "Scale") + group(100, "AcDbBlockActionWithBasePt") + group(92, by) + group(93, by)
@@ -1253,9 +1460,12 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         }
         for (const auto& name : choice.parameters) {
             const auto it = std::ranges::find(behavior.parameters, name, &model::BlockParameter::name);
-            const int length = numbers.parameters[static_cast<std::size_t>(it - behavior.parameters.begin())].parameter;
+            const auto which = static_cast<std::size_t>(it - behavior.parameters.begin());
+            const int length = numbers.parameters[which].parameter;
+            const bool height = isSecond(behavior, which);
+            const std::string_view taken = height ? "UpdatedDistanceY" : isSize(behavior, which) ? "UpdatedDistanceX" : "UpdatedDistance";
             objects += group(303, "") + group(94, id(length)) + group(95, "40") + group(96, "2") + group(282, "0") + group(305, "Custom")
-                + group(281, "0") + group(304, "UpdatedDistance");
+                + group(281, "0") + group(304, taken);
             together(length, own.action);
         }
         objects += group(303, "") + group(94, id(own.parameter)) + group(95, "1") + group(96, "0") + group(282, "1") + group(305, "Custom")
@@ -1437,7 +1647,16 @@ std::string DynamicWriter::insert(const std::vector<Group>& record, const Change
         const auto& own = numbers.parameters[i];
         const auto ends = point(10, shown[i].start) + point(10, shown[i].end);
         const auto label = group(300, p.name);
-        switch (p.kind) {
+        const bool polar = behavior.turnOf(i).has_value();
+        if (behavior.partnerOf(i) || isSecond(behavior, i)) {
+            if (polar) {
+                state(own.parameter, ends + normal + point(10, shown[i].start + geo::Vec2{p.drawn(), 0.0}), mark("11323277", "15401870"));
+            } else if (behavior.partnerOf(i)) {
+                state(own.parameter, ends + normal, mark("2550941", "3467982"));
+            }
+            const double more = p.kind == Kind::Turn ? (p.end - p.start).angle().radians() : 0.0;
+            past += group(1071, id(own.parameter)) + label + group(40, copy.values[i].x + more);
+        } else switch (p.kind) {
             case Kind::Length:
                 state(own.parameter, ends, mark("18597260", "25303744"));
                 past += group(1071, id(own.parameter)) + label + group(40, copy.values[i].x);
@@ -1457,12 +1676,15 @@ std::string DynamicWriter::insert(const std::vector<Group>& record, const Change
         for (std::size_t k = 0; k < own.actions.size(); ++k) {
             const auto& action = p.actions[k];
             const auto angle = group(40, angleOf(action));
+            if (own.actions[k] == 0) {
+                continue;
+            }
             if (p.kind == Kind::Turn) {
                 state(own.actions[k], point(10, shown[i].start), mark("4195796", "5656503"));
             } else if (p.kind == Kind::Flip || action.kind == Action::Array || action.kind == Action::Scale) {
                 continue; // nothing is kept
             } else if (action.kind == Action::Stretch) {
-                state(own.actions[k], angle, mark("6895636", "9291323"));
+                state(own.actions[k], angle, polar ? mark("82519608", "111249311") : mark("6895636", "9291323"));
             } else {
                 state(own.actions[k], angle, mark("1553528", "2094574"));
             }
@@ -1489,6 +1711,10 @@ std::string DynamicWriter::classes() const {
         {"ACAD_EVALUATION_GRAPH", "AcDbEvalGraph"},
         {"BLOCKLINEARPARAMETER", "AcDbBlockLinearParameter"},
         {"BLOCKLINEARGRIP", "AcDbBlockLinearGrip"},
+        {"BLOCKXYPARAMETER", "AcDbBlockXYParameter"},
+        {"BLOCKPOLARPARAMETER", "AcDbBlockPolarParameter"},
+        {"BLOCKPOLARGRIP", "AcDbBlockPolarGrip"},
+        {"BLOCKPOLARSTRETCHACTION", "AcDbBlockPolarStretchAction"},
         {"BLOCKGRIPLOCATIONCOMPONENT", "AcDbBlockGripExpr"},
         {"BLOCKSTRETCHACTION", "AcDbBlockStretchAction"},
         {"BLOCKROTATIONPARAMETER", "AcDbBlockRotationParameter"},

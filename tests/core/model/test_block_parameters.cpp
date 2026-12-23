@@ -305,3 +305,124 @@ TEST_CASE("What a length scales it does not stretch too", "[model][blocks][param
     const auto contents = microcad::core::commands::blockContents(drawing, *model::makeBlock("Door", {5, 0}, block->entities, traits));
     CHECK(near(contents.blockBehavior()->parameters[0].actions[0].spared[0].min, {-5, -5}));
 }
+
+namespace {
+
+/// Two values with one grip.
+std::vector<model::BlockParameter> pairOf(Vec2 corner) {
+    auto width = parameter(Kind::Length, "Width", {0, 0}, {corner.x, 0}, {});
+    width.joined = true;
+    return {width, parameter(Kind::Length, "Height", {0, 0}, {0, corner.y}, {})};
+}
+std::vector<model::BlockParameter> polar(double length) {
+    auto distance = parameter(Kind::Length, "Length", {0, 0}, {length, 0}, {});
+    distance.joined = true;
+    auto angle = parameter(Kind::Turn, "Angle", {0, 0}, {length, 0}, {});
+    angle.actions.clear();
+    return {distance, angle};
+}
+
+} // namespace
+
+TEST_CASE("A width and a height share a grip", "[model][blocks][parameters]") {
+    model::BlockTraits traits;
+    traits.behavior.parameters = pairOf({100, 50});
+    const geometry::BoundingBox right{{90, -10}, {110, 60}};
+    const geometry::BoundingBox top{{-10, 40}, {110, 60}};
+    traits.behavior.parameters[0].actions = {{right, 1.0, false}};
+    traits.behavior.parameters[1].actions = {{top, 1.0, false}};
+    traits.behavior.parameters.push_back(parameter(Kind::Turn, "Turn", {0, 0}, {30, 0}, model::BlockAction::everything()));
+    const auto table = model::makeBlock("Table", {}, {part(geometry::Polyline::makeRectangle({0, 0}, {100, 50}))}, traits);
+    REQUIRE(table->traits.behavior.partnerOf(0) == 1U);
+    CHECK_FALSE(table->traits.behavior.partnerOf(1));
+    CHECK_FALSE(table->traits.behavior.turnOf(0));
+
+    const model::Insert insert{table, {1000, 0}, 1, 1, {}};
+    const auto grips = model::blockGrips(insert);
+    REQUIRE(grips.size() == 2);
+    CHECK(grips[0].kind == model::BlockGrip::Kind::Pair);
+    CHECK(near(grips[0].position, {1100, 50}));
+    const auto pulled = model::withGripPulled(insert, 0, {1200, 80});
+    CHECK(model::lengthOf(*pulled.block, 0) == Approx(200));
+    CHECK(model::lengthOf(*pulled.block, 1) == Approx(80));
+    CHECK(pulled.boundingBox().max.distanceTo({1200, 80}) < 1e-9);
+
+    // It is pulled along the block when something else has turned it.
+    const auto turned = model::withGripPulled(model::Insert{model::withValues(table, {{100}, {50}, {kRight}}), {}, 1, 1, {}}, 0, {-70, 120});
+    CHECK(model::lengthOf(*turned.block, 0) == Approx(120));
+    CHECK(model::lengthOf(*turned.block, 1) == Approx(70));
+
+    const auto& behavior = table->traits.behavior;
+    const std::vector<model::BlockValue> values{{120}, {70}, {kRight}};
+    const auto shown = model::shownParameters(behavior, values);
+    CHECK(near(shown[0].end, {-70, 120}));
+    CHECK(near(shown[1].end, shown[0].end));
+    const auto back = model::valuesShownAs(behavior, shown);
+    REQUIRE(back);
+    CHECK((*back)[0].x == Approx(120));
+    CHECK((*back)[1].x == Approx(70));
+    CHECK((*back)[2].x == Approx(kRight));
+
+    SECTION("which grows from the middle too") {
+        for (std::size_t i : {0U, 1U}) {
+            traits.behavior.parameters[i].bothWays = true;
+        }
+        const auto both = model::makeBlock("Table", {}, table->entities, traits);
+        const auto grown = model::withGripPulled(model::Insert{both, {}, 1, 1, {}}, 0, {150, 60});
+        CHECK(model::lengthOf(*grown.block, 0) == Approx(200));
+        CHECK(model::lengthOf(*grown.block, 1) == Approx(70));
+    }
+    SECTION("unless one of them is off in the look") {
+        traits.behavior.parameters[1].offIn = 1;
+        CHECK_FALSE(traits.behavior.partnerOf(0));
+    }
+}
+
+TEST_CASE("An array along a width and a height fills rows", "[model][blocks][parameters]") {
+    model::BlockTraits traits;
+    traits.behavior.parameters = pairOf({10, -20});
+    traits.behavior.parameters[0].actions = {{{{-1, -21}, {11, 1}}, 1.0, false, Action::Array, 10}};
+    traits.behavior.parameters[1].actions = {{{{-1, -21}, {11, 1}}, 1.0, false, Action::Array, 20}};
+    const auto grid = model::makeBlock("Grid", {}, {part(geometry::Polyline::makeRectangle({0, -20}, {10, 0}))}, traits);
+    const auto wide = model::withValues(grid, {{35}, {40}});
+    CHECK(wide->entities.size() == 6);
+    const model::Insert insert{wide, {}, 1, 1, {}};
+    CHECK(near(insert.boundingBox().min, {0, -40}));
+    CHECK(near(insert.boundingBox().max, {30, 0}));
+}
+
+TEST_CASE("A length and an angle share a grip", "[model][blocks][parameters]") {
+    model::BlockTraits traits;
+    traits.behavior.parameters = polar(100);
+    auto& length = traits.behavior.parameters[0];
+    const geometry::BoundingBox end{{95, -5}, {105, 5}};
+    const geometry::BoundingBox label{{110, -5}, {120, 5}};
+    length.actions = {{end, 1.0, false}, {label, 1.0, false, Action::Move}};
+    const auto leader = model::makeBlock("Leader", {}, {
+        part(geometry::Circle{{0, 0}, 10}), part(geometry::LineSegment{{10, 0}, {100, 0}}), part(geometry::LineSegment{{112, 0}, {118, 0}})
+    }, traits);
+    REQUIRE(leader->traits.behavior.turnOf(0) == 1U);
+    const model::Insert insert{leader, {}, 1, 1, {}};
+    REQUIRE(model::blockGrips(insert).size() == 1);
+
+    const auto pulled = model::withGripPulled(insert, 0, {0, 150});
+    CHECK(model::parameterValue(*pulled.block, 0).x == Approx(150));
+    CHECK(model::parameterValue(*pulled.block, 1).x == Approx(kRight));
+    // The line turns as a whole, the label is only moved with the end.
+    CHECK(near(lineOf(*pulled.block, 1).start, {0, 10}));
+    CHECK(near(lineOf(*pulled.block, 1).end, {0, 150}));
+    CHECK(near(lineOf(*pulled.block, 2).start, {12, 150}));
+    CHECK(near(lineOf(*pulled.block, 2).end, {18, 150}));
+    CHECK(near(model::blockGrips(pulled)[0].position, {0, 150}));
+
+    // The same length in another direction.
+    const auto round = model::withGripPulled(insert, 0, {-100, 0});
+    CHECK(near(lineOf(*round.block, 1).end, {-100, 0}));
+    CHECK(near(lineOf(*round.block, 2).start, {-88, 0}));
+
+    const auto& behavior = leader->traits.behavior;
+    const auto back = model::valuesShownAs(behavior, model::shownParameters(behavior, {{150}, {kRight}}));
+    REQUIRE(back);
+    CHECK((*back)[0].x == Approx(150));
+    CHECK((*back)[1].x == Approx(kRight));
+}

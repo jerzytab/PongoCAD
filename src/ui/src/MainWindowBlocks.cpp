@@ -99,6 +99,8 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     };
     const auto parameter = tools(tl("Add Parameter"), tl("What every insert of the block can have of its own"), "addBlockParameter");
     parameter(tl("Length"), tl("An end that is pulled, e.g. the width of a window"), "addLength", tools::ToolKind::BlockLength);
+    parameter(tl("Width and height"), tl("A corner that is pulled, e.g. of a table or a car park"), "addSize", tools::ToolKind::BlockSize);
+    parameter(tl("Length and angle"), tl("An end that is pulled in any direction, e.g. of a leader"), "addPolar", tools::ToolKind::BlockPolar);
     parameter(tl("Rotation"), tl("Objects that turn around a point, e.g. the leaf of a door"), "addTurn", tools::ToolKind::BlockTurn);
     parameter(tl("Mirror image"), tl("One click makes a left door a right one"), "addFlip", tools::ToolKind::BlockFlip);
     parameter(tl("Displacement"), tl("Objects that can be put elsewhere, e.g. a label by its symbol"), "addPlace", tools::ToolKind::BlockPlace);
