@@ -33,6 +33,11 @@ using Kind = model::BlockParameterKind;
 
 namespace {
 
+/// Formulas count the others.
+bool isSettable(const model::BlockParameter& p) noexcept {
+    return p.kind != Kind::Place && p.formula.empty();
+}
+
 QString shown(double value) {
     return QLocale::c().toString(value, 'g', 12);
 }
@@ -40,12 +45,12 @@ QString shown(double value) {
 } // namespace
 
 bool BlockChoiceDialog::canSet(const model::BlockBehavior& behavior) noexcept {
-    return !behavior.looks.empty() || std::ranges::any_of(behavior.parameters, [](const auto& p) { return p.kind != Kind::Place; });
+    return !behavior.looks.empty() || std::ranges::any_of(behavior.parameters, isSettable);
 }
 
 BlockChoiceDialog::BlockChoiceDialog(model::BlockBehavior behavior, QWidget* parent) : QDialog{parent}, behavior_{std::move(behavior)} {
     setWindowTitle(tl("Table of Properties"));
-    std::ranges::copy_if(behavior_.parameters, std::back_inserter(values_), [](const auto& p) { return p.kind != Kind::Place; });
+    std::ranges::copy_if(behavior_.parameters, std::back_inserter(values_), isSettable);
     const auto* list = !behavior_.choices.empty() ? &behavior_.choices.front() : nullptr;
 
     auto* layout = new QVBoxLayout{this};

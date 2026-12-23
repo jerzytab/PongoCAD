@@ -65,7 +65,8 @@ private:
     const model::Document& contents, std::vector<model::Entity> objects, model::BlockBehavior behavior, std::string description
 );
 /// Puts `behavior` into the block being edited with its constraints and
-/// measured values holding: missing `values` as they are drawn. The objects
+/// measured values holding: missing `values` as they are drawn, those with a
+/// formula as it counts them. The objects
 /// `steady` stay if they can. The error is a message for the user.
 [[nodiscard]] std::expected<std::unique_ptr<Command>, std::string> tieBlock(
     const model::Document& contents, model::BlockBehavior behavior, std::vector<model::BlockValue> values,

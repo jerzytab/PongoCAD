@@ -6,7 +6,9 @@
 
 #include <microcad/core/commands/BlockCommands.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/BlockFormulas.hpp>
 #include <microcad/core/model/BlockTies.hpp>
+#include <microcad/core/model/Units.hpp>
 
 #include <algorithm>
 #include <numbers>
@@ -249,7 +251,7 @@ public:
     explicit MeasureTool(std::optional<Measure> what) : what_{what.value_or(Measure::Distance)} {}
 
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::DimensionalConstraint; }
-    [[nodiscard]] bool wantsText() const noexcept override { return stage_ == Stage::Name; }
+    [[nodiscard]] bool wantsText() const noexcept override { return stage_ != Stage::Places; }
     [[nodiscard]] NumberKind numberKind() const noexcept override {
         return what_ == Measure::Angle ? NumberKind::Turn : NumberKind::Length;
     }
@@ -340,7 +342,12 @@ public:
 
     void onText(ToolHost& host, std::string_view line) override {
         const auto first = line.find_first_not_of(" \t");
-        auto name = first == std::string_view::npos ? freeName(host) : std::string{line.substr(first, line.find_last_not_of(" \t") - first + 1)};
+        const auto typed = first == std::string_view::npos ? std::string{} : std::string{line.substr(first, line.find_last_not_of(" \t") - first + 1)};
+        if (stage_ == Stage::Value) {
+            onValue(host, typed);
+            return;
+        }
+        auto name = typed.empty() ? freeName(host) : typed;
         if (host.document().blockBehavior()->has(name)) {
             host.prompt(msg("DIMCONSTRAINT “{}” is used already. Type another name:", name));
             return;
@@ -394,6 +401,26 @@ protected:
 private:
     enum class Stage { Places, Value, Name };
 
+    /// A number as it is written in the drawing, or a formula.
+    void onValue(ToolHost& host, const std::string& typed) {
+        const auto& units = host.document().units();
+        const auto number = what_ == Measure::Angle ? model::parseSpan(units, typed) : model::parseLength(units, typed);
+        if (typed.empty()) {
+            askForName(host);
+        } else if (number) {
+            (void)onNumber(host, *number, {});
+        } else {
+            made_.formula = typed;
+            if (auto change = changed(host, value_)) {
+                askForName(host);
+            } else {
+                made_.formula.clear();
+                host.prompt(msg("DIMCONSTRAINT {}", Message::ofProgram(change.error())));
+                askForValue(host);
+            }
+        }
+    }
+
     /// The block with the dimension at that value.
     [[nodiscard]] std::expected<std::unique_ptr<core::commands::Command>, std::string> changed(const ToolHost& host, double value) const {
         auto behavior = *host.document().blockBehavior();
@@ -445,7 +472,7 @@ private:
     }
 
     void askForValue(ToolHost& host) const {
-        host.prompt(msg("DIMCONSTRAINT Type the value <{:.6g}>:", what_ == Measure::Angle ? value_ / kDegree : value_));
+        host.prompt(msg("DIMCONSTRAINT Type the value or a formula, e.g. Width / 10 <{:.6g}>:", what_ == Measure::Angle ? value_ / kDegree : value_));
     }
 
     void askForName(ToolHost& host) {
@@ -490,8 +517,7 @@ public:
                 return std::ranges::any_of(places, [&](const auto& place) { return std::ranges::contains(host.selection(), place.object); });
             };
             count += std::erase_if(behavior.constraints, [&](const auto& c) { return isSelected(c.places); });
-            count += std::erase_if(behavior.parameters, [&](const auto& p) { return p.measure && isSelected(p.measure->places); });
-            behavior.tidy();
+            count += model::removeParameters(behavior, [&](const auto& p) { return p.measure && isSelected(p.measure->places); });
         }
         if (count == 0) {
             host.prompt(

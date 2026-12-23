@@ -84,6 +84,9 @@ struct BlockParameter {
     /// What the length or the turn measures: the objects fit themselves to the
     /// value. The start and the end are where measureAll() put them.
     std::optional<BlockMeasure> measure{};
+    /// Of a measured one: counts its value from the others, which then cannot
+    /// be set; see BlockFormulas.hpp. Limits do not matter. Empty: none.
+    std::string formula{};
 
     /// The length as drawn.
     [[nodiscard]] double drawn() const noexcept { return start.distanceTo(end); }
@@ -101,7 +104,7 @@ struct BlockParameter {
         return name == other.name && start.x == other.start.x && start.y == other.start.y && end.x == other.end.x
             && end.y == other.end.y && least == other.least && most == other.most && step == other.step && sizes == other.sizes
             && bothWays == other.bothWays && actions == other.actions && kind == other.kind && offIn == other.offIn
-            && joined == other.joined && measure == other.measure;
+            && joined == other.joined && measure == other.measure && formula == other.formula;
     }
 };
 
@@ -170,6 +173,14 @@ struct BlockAlignment {
     }
 };
 
+/// A number that formulas of the block use by its name.
+struct BlockVariable {
+    std::string name;
+    std::string formula; ///< may be just a number
+
+    [[nodiscard]] bool operator==(const BlockVariable&) const noexcept = default;
+};
+
 /// What makes a block dynamic.
 struct BlockBehavior {
     std::vector<BlockParameter> parameters{};
@@ -177,13 +188,16 @@ struct BlockBehavior {
     BlockLooks looks{};
     std::optional<BlockAlignment> alignment{};
     std::vector<BlockConstraint> constraints{};
+    std::vector<BlockVariable> variables{};
 
     [[nodiscard]] bool empty() const noexcept {
-        return parameters.empty() && choices.empty() && looks.empty() && !alignment && constraints.empty();
+        return parameters.empty() && choices.empty() && looks.empty() && !alignment && constraints.empty() && variables.empty();
     }
     /// Whether objects are tied together by constraints or measures.
     [[nodiscard]] bool ties() const noexcept;
-    /// Whether the name is taken by a parameter, a list, one of its descriptions or the looks.
+    /// Whether some value is counted from others.
+    [[nodiscard]] bool hasFormulas() const noexcept;
+    /// Whether the name is taken by a parameter, a variable, a list, one of its descriptions or the looks.
     [[nodiscard]] bool has(std::string_view name) const noexcept;
     /// The parameter that is changed by the same grip as the length number `at`:
     /// a length across it, for a width and a height, or a turn around its
@@ -222,7 +236,7 @@ struct BlockBehavior {
 [[nodiscard]] std::shared_ptr<const BlockDefinition> withLook(const std::shared_ptr<const BlockDefinition>& block, std::size_t look);
 
 /// `block` drawn with other values, by the places of the parameters; missing
-/// ones stay as drawn. The definition itself when nothing differs.
+/// ones stay as drawn, and formulas count theirs. The definition itself when nothing differs.
 [[nodiscard]] std::shared_ptr<const BlockDefinition> withValues(
     const std::shared_ptr<const BlockDefinition>& block, std::vector<BlockValue> values
 );

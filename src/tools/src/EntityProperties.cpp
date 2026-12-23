@@ -608,8 +608,11 @@ std::vector<PropertyRow> parameterRows(const std::vector<const model::Entity*>& 
         if (!std::ranges::all_of(entities, same)) {
             continue;
         }
+        const auto counted = [&](const auto* e) {
+            return !blockOf(*e).traits.behavior.parameters[*parameterAt(*e, parameter.name)].formula.empty();
+        };
         const auto add = [&](std::string_view key, std::string label, PropertyKind kind, double model::BlockValue::* part) {
-            PropertyRow row{std::string{key} + parameter.name, "Block parameters", std::move(label), kind, std::nullopt, false};
+            PropertyRow row{std::string{key} + parameter.name, "Block parameters", std::move(label), kind, std::nullopt, std::ranges::any_of(entities, counted)};
             const auto value = [&](const model::Entity& e) {
                 const double own = model::parameterValue(blockOf(e), *parameterAt(e, parameter.name)).*part;
                 return kind == PropertyKind::Span ? geo::Angle::fromRadians(own).degrees() : own;
@@ -667,6 +670,9 @@ model::BlockPtr withParameter(const model::Entity& entity, std::string_view key,
         return nullptr;
     }
     auto values = model::parameterValues(*insert->block);
+    if (!insert->block->traits.behavior.parameters[*at].formula.empty()) {
+        return nullptr;
+    }
     const auto kind = insert->block->traits.behavior.parameters[*at].kind;
     if (const auto* flag = std::get_if<bool>(&value); flag != nullptr && kind == model::BlockParameterKind::Flip) {
         values[*at].x = *flag ? 1.0 : 0.0;

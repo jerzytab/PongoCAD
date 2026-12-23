@@ -256,6 +256,11 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"The list “%1” has no row “%2”", "Lista „%1” nie ma wiersza „%2”"},
     {"%1: invalid look of a block", "%1: nieprawidłowy wygląd bloku"},
     {"Block “%1” has no look “%2”", "Blok „%1” nie ma wyglądu „%2”"},
+    {"Formula of “%1”:", "Formuła „%1”:"},
+    {"It depends on itself.", "Zależy sam od siebie."},
+    {"The angle has to be between 0 and 180 degrees.", "Kąt musi być większy od 0 i mniejszy od 180 stopni."},
+    {"The value has to be greater than zero.", "Wartość musi być większa od zera."},
+    {"“%1” is counted by a formula: change what it depends on", "„%1” liczy formuła: zmień to, od czego zależy"},
 });
 
 } // namespace

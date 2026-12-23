@@ -703,7 +703,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Click the first line of the angle:", "Kliknij pierwszą linię kąta:"},
     {"Click a circle or an arc:", "Kliknij okrąg lub łuk:"},
     {"Click a line, or an object near the first point, or [Aligned (A)/Horizontal (H)/Vertical (V)/aNgle (N)/Radius (R)/Diameter (D)]:", "Kliknij linię albo obiekt przy pierwszym punkcie, lub [Wyrównany (W)/pOziomy (O)/pIonowy (I)/Kąt (K)/Promień (P)/Średnica (S)]:"},
-    {"Type the value <{:.6g}>:", "Wpisz wartość <{:.6g}>:"},
+    {"Type the value or a formula, e.g. Width / 10 <{:.6g}>:", "Wpisz wartość lub formułę, np. Szerokość / 10 <{:.6g}>:"},
     {"Type the name of the dimension <{}>:", "Wpisz nazwę wymiaru <{}>:"},
     {"Nothing new was found: no joined ends, level lines or right angles without a constraint.", "Nie znaleziono nic nowego: nie ma połączonych końców, poziomych linii ani kątów prostych bez wiązania."},
     {"The selected objects have no constraints.", "Wybrane obiekty nie mają wiązań."},

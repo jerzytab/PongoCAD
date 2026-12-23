@@ -145,7 +145,7 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     size(tl("Angle"), tl("Between two lines"), "sizeAngle", Measure::Angle);
     size(tl("Radius"), tl("Of a circle or an arc"), "sizeRadius", Measure::Radius);
     size(tl("Diameter"), tl("Of a circle or an arc"), "sizeDiameter", Measure::Diameter);
-    command(tl("Parameters..."), tl("Names, limits, steps and sizes of the parameters"), "BLOCKPARAMETERS");
+    command(tl("Parameters..."), tl("Names, formulas, limits, steps and sizes of the parameters"), "BLOCKPARAMETERS");
     command(tl("Table of Properties..."), tl("Ready sets of values to choose from, e.g. 90 × 200, with descriptions"), "BLOOKUPTABLE");
     addBlockLookControls(*row);
     row->addSpacing(16);
@@ -368,15 +368,17 @@ void MainWindow::editBlockParameters() {
     }
     canvasWidget_->cancelActiveTool();
     BlockParametersDialog dialog{*behavior, this};
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-    if (dialog.values().empty()) {
-        setBlockBehavior(dialog.behavior(), "BLOCKPARAMETERS");
-    } else if (auto change = core::commands::tieBlock(document_, dialog.behavior(), dialog.values(), {}, "BLOCKPARAMETERS")) {
-        undoStack_.executeAndPush(std::move(*change), document_);
-    } else {
-        appendHistory(QStringLiteral("BLOCKPARAMETERS ") + tl(change.error().c_str()));
+    while (dialog.exec() == QDialog::Accepted) {
+        if (dialog.values().empty()) {
+            setBlockBehavior(dialog.behavior(), "BLOCKPARAMETERS");
+            return;
+        }
+        if (auto change = core::commands::tieBlock(document_, dialog.behavior(), dialog.values(), {}, "BLOCKPARAMETERS")) {
+            undoStack_.executeAndPush(std::move(*change), document_);
+            return;
+        } else {
+            dialog.showError(tl(change.error().c_str())); // what has been typed can still be corrected
+        }
     }
 }
 

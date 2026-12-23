@@ -1,5 +1,7 @@
 #include <microcad/core/model/BlockTies.hpp>
 
+#include <microcad/core/model/BlockFormulas.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -65,10 +67,12 @@ std::optional<KeptTies> keepTies(const Document& contents, const EntityChanges& 
     }
     const auto find = lookupIn(contents);
     dropBroken(out.behavior, find);
+    const auto valuesNow = [&] {
+        auto counted = withFormulas(out.behavior, {}); // the others are as drawn
+        return counted ? std::move(counted->values) : std::vector<BlockValue>{};
+    };
     ConstraintRequest request;
-    for (const auto& p : out.behavior.parameters) {
-        request.values.push_back(p.drawnValue());
-    }
+    request.values = valuesNow();
     request.steady = changes.changed;
     auto followers = solveConstraints(out.behavior, find, request);
     if (!followers) {
@@ -78,10 +82,22 @@ std::optional<KeptTies> keepTies(const Document& contents, const EntityChanges& 
     if (followers) {
         out.entities = std::move(*followers);
     }
-    measureAll(out.behavior, [&](EntityId id) -> const Entity* {
+    const EntityLookup now = [&](EntityId id) -> const Entity* {
         const auto it = std::ranges::find(out.entities, id, &Entity::id);
         return it != out.entities.end() ? &*it : find(id);
-    });
+    };
+    measureAll(out.behavior, now);
+    if (!request.measures && out.behavior.hasFormulas()) { // the edit has given new values: formulas count from them
+        request.measures = true;
+        request.values = valuesNow();
+        if (auto more = solveConstraints(out.behavior, now, request)) {
+            for (auto& entity : *more) {
+                const auto it = std::ranges::find(out.entities, entity.id, &Entity::id);
+                (it != out.entities.end() ? *it : out.entities.emplace_back()) = std::move(entity);
+            }
+            measureAll(out.behavior, now);
+        }
+    }
     return out.entities.empty() && out.behavior == *known ? std::nullopt : std::optional{std::move(out)};
 }
 

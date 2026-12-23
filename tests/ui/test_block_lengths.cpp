@@ -137,19 +137,19 @@ TEST_CASE("The window of lengths takes limits and sizes", "[ui][block][lengths]"
     auto* error = dialog.findChild<QLabel*>(QStringLiteral("blockParametersError"));
     REQUIRE(table->rowCount() == 2);
 
-    table->item(0, 3)->setText(QStringLiteral("dużo"));
+    table->item(0, 4)->setText(QStringLiteral("dużo"));
     dialog.accept();
     CHECK(dialog.result() != QDialog::Accepted);
     CHECK_FALSE(error->text().isEmpty());
 
-    table->item(0, 3)->setText(QStringLiteral("50,5"));
-    table->item(0, 4)->setText(QStringLiteral("40"));
+    table->item(0, 4)->setText(QStringLiteral("50,5"));
+    table->item(0, 5)->setText(QStringLiteral("40"));
     dialog.accept();
     CHECK(dialog.result() != QDialog::Accepted); // more than the most
 
-    table->item(0, 4)->setText(QStringLiteral("400"));
-    table->item(0, 6)->setText(QStringLiteral("120; 80"));
-    table->cellWidget(0, 7)->findChild<QCheckBox*>()->setChecked(true);
+    table->item(0, 5)->setText(QStringLiteral("400"));
+    table->item(0, 7)->setText(QStringLiteral("120; 80"));
+    table->cellWidget(0, 8)->findChild<QCheckBox*>()->setChecked(true);
     table->selectRow(1);
     dialog.findChild<QPushButton*>(QStringLiteral("removeParameter"))->click();
     REQUIRE(table->rowCount() == 1);
@@ -182,7 +182,7 @@ TEST_CASE("Commands of lengths need the block editor", "[ui][block][lengths]") {
     QTimer::singleShot(0, [] {
         auto* dialog = qobject_cast<BlockParametersDialog*>(QApplication::activeModalWidget());
         REQUIRE(dialog != nullptr);
-        dialog->findChild<QTableWidget*>(QStringLiteral("blockParameters"))->item(0, 5)->setText(QStringLiteral("10"));
+        dialog->findChild<QTableWidget*>(QStringLiteral("blockParameters"))->item(0, 6)->setText(QStringLiteral("10"));
         dialog->accept();
     });
     s.run("DŁUGOŚCIBLOKU");
@@ -248,15 +248,15 @@ TEST_CASE("The window of parameters keeps lists in step with names", "[ui][block
     model::BlockBehavior behavior{{width, turn}, {{"Size", {}, {"Width"}, {{"100", {100}}}}}};
     BlockParametersDialog dialog{behavior};
     auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("blockParameters"));
-    CHECK(table->cellWidget(1, 7) == nullptr);
+    CHECK(table->cellWidget(1, 8) == nullptr);
     table->item(0, 0)->setText(QStringLiteral("Size")); // taken by the list
     dialog.accept();
     CHECK(dialog.result() != QDialog::Accepted);
     table->item(0, 0)->setText(QStringLiteral("Breadth"));
-    table->item(1, 3)->setText(QStringLiteral("-90"));
+    table->item(1, 4)->setText(QStringLiteral("-90"));
     dialog.accept();
     CHECK(dialog.result() != QDialog::Accepted); // a turn needs both limits
-    table->item(1, 4)->setText(QStringLiteral("0"));
+    table->item(1, 5)->setText(QStringLiteral("0"));
     dialog.accept();
     REQUIRE(dialog.result() == QDialog::Accepted);
     CHECK(dialog.behavior().choices.at(0).parameters.at(0) == "Breadth");
@@ -438,7 +438,7 @@ TEST_CASE("The window of parameters changes a measured value", "[ui][block][leng
 
     BlockParametersDialog dialog{{{width, slope}}};
     auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("blockParameters"));
-    CHECK(table->cellWidget(0, 7) == nullptr); // it does not grow both ways
+    CHECK(table->cellWidget(0, 8) == nullptr); // it does not grow both ways
     table->item(1, 2)->setText(QStringLiteral("200"));
     dialog.accept();
     CHECK(dialog.result() != QDialog::Accepted);
@@ -448,4 +448,88 @@ TEST_CASE("The window of parameters changes a measured value", "[ui][block][leng
     REQUIRE(dialog.values().size() == 2);
     CHECK(dialog.values()[0].x == Approx(100));
     CHECK(dialog.values()[1].x == Approx(0.5235987756));
+}
+
+TEST_CASE("The window of parameters counts formulas and variables", "[ui][block][lengths][formulas]") {
+    const auto measured = [](std::string name, double length) {
+        model::BlockParameter p{std::move(name), {0, 0}, {length, 0}};
+        p.measure = model::BlockMeasure{model::MeasureKind::Distance, {{model::EntityId{1}, 0, model::ConstraintSpot::Start}, {model::EntityId{1}, 0, model::ConstraintSpot::End}}};
+        return p;
+    };
+    BlockParametersDialog dialog{{{measured("Szer", 100), measured("Grub", 8)}}};
+    constexpr int kDrawn = 2;
+    constexpr int kFormula = 3;
+    constexpr int kLeast = 4;
+    auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("blockParameters"));
+    auto* variables = dialog.findChild<QTableWidget*>(QStringLiteral("blockVariables"));
+    REQUIRE(variables != nullptr);
+    table->item(1, kLeast)->setText(QStringLiteral("5"));
+    table->item(1, kFormula)->setText(QStringLiteral("Szer / 10"));
+    CHECK(table->item(1, kDrawn)->text() == "10");
+    CHECK_FALSE(table->item(1, kDrawn)->flags().testFlag(Qt::ItemIsEditable));
+    CHECK(table->item(1, kLeast)->text().isEmpty());
+    table->item(0, kDrawn)->setText(QStringLiteral("200"));
+    CHECK(table->item(1, kDrawn)->text() == "20");
+
+    dialog.findChild<QPushButton*>(QStringLiteral("addVariable"))->click();
+    REQUIRE(variables->rowCount() == 1);
+    variables->item(0, 0)->setText(QStringLiteral("dziel"));
+    variables->item(0, 1)->setText(QStringLiteral("4"));
+    table->item(1, kFormula)->setText(QStringLiteral("Szer/dziel"));
+    CHECK(table->item(1, kDrawn)->text() == "50");
+    table->item(0, 0)->setText(QStringLiteral("Długość")); // formulas follow
+    CHECK(table->item(1, kFormula)->text() == "Długość/dziel");
+    variables->item(0, 0)->setText(QStringLiteral("d"));
+    CHECK(table->item(1, kFormula)->text() == "Długość/d");
+
+    variables->item(0, 1)->setText(QStringLiteral("Grub"));
+    CHECK(table->item(1, kDrawn)->text() == "?");
+    dialog.accept(); // a circle
+    CHECK(dialog.result() != QDialog::Accepted);
+    CHECK_FALSE(dialog.findChild<QLabel*>(QStringLiteral("blockParametersError"))->text().isEmpty());
+    variables->item(0, 1)->setText(QStringLiteral("5"));
+    dialog.accept();
+    REQUIRE(dialog.result() == QDialog::Accepted);
+    CHECK(dialog.behavior().parameters[1].formula == "Długość/d");
+    CHECK(dialog.behavior().variables == std::vector{model::BlockVariable{"d", "5"}});
+    REQUIRE(dialog.values().size() == 2);
+    CHECK(dialog.values()[1].x == Approx(40));
+
+    BlockParametersDialog again{dialog.behavior()};
+    again.findChild<QTableWidget*>(QStringLiteral("blockVariables"))->selectRow(0);
+    again.findChild<QPushButton*>(QStringLiteral("removeVariable"))->click();
+    CHECK(again.behavior().parameters[1].formula == "Długość/(5)");
+}
+
+TEST_CASE("A dimension added with a formula follows the others", "[ui][block][lengths][formulas]") {
+    Session s;
+    s.canvas->setSelection(std::vector{model::EntityId{1}});
+    s.run("EDYTORBLOKU");
+    s.canvas->setSelection(std::vector{model::EntityId{1}});
+    s.choose("tieAll");
+    s.canvas->setSelection(std::vector<model::EntityId>{});
+    s.choose("sizeAligned");
+    s.click({40, 0});
+    s.type({"100", "Szer"});
+    s.choose("sizeAligned");
+    s.click({0, 11});
+    s.type({"Szer / 4", "Wys"});
+    CHECK_FALSE(s.canvas->grab().isNull());
+    s.press("saveBlockEdit");
+
+    const auto doc = s.saved();
+    const auto block = doc.findBlock("Okno");
+    REQUIRE(block->traits.behavior.parameters.size() == 2);
+    CHECK(block->traits.behavior.parameters[1].formula == "Szer / 4");
+    CHECK(model::lengthOf(*block, 1) == Approx(25));
+    s.canvas->zoomExtents();
+    s.canvas->setSelection(std::vector{model::EntityId{1}});
+    CHECK(model::blockGrips(std::get<model::Insert>(doc.entities()[0].geometry)).size() == 1);
+    s.run("ORTO");
+    s.click({100, 0});
+    s.click({60, 0});
+    CHECK(s.widthOf(0) == Approx(60).margin(1.0));
+    const auto after = s.saved();
+    const auto& insert = std::get<model::Insert>(after.entities()[0].geometry);
+    CHECK(model::lengthOf(*insert.block, 1) == Approx(model::lengthOf(*insert.block, 0) / 4));
 }

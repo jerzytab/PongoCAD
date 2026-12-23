@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/BlockFormulas.hpp>
 #include <microcad/core/model/ConstraintSolver.hpp>
 
 #include <algorithm>
@@ -441,8 +442,12 @@ bool BlockBehavior::ties() const noexcept {
     return !constraints.empty() || std::ranges::any_of(parameters, [](const auto& p) { return p.measure.has_value(); });
 }
 
+bool BlockBehavior::hasFormulas() const noexcept {
+    return std::ranges::any_of(parameters, [](const auto& p) { return !p.formula.empty(); });
+}
+
 bool BlockBehavior::has(std::string_view name) const noexcept {
-    return std::ranges::contains(parameters, name, &BlockParameter::name) || std::ranges::contains(choices, name, &BlockChoice::name)
+    return std::ranges::contains(parameters, name, &BlockParameter::name) || std::ranges::contains(variables, name, &BlockVariable::name) || std::ranges::contains(choices, name, &BlockChoice::name)
         || std::ranges::any_of(choices, [&](const auto& choice) { return std::ranges::contains(choice.texts, name); })
         || (!looks.empty() && looks.name == name);
 }
@@ -489,7 +494,7 @@ void BlockBehavior::tidy() {
     for (auto& choice : choices) {
         for (std::size_t i = choice.parameters.size(); i-- > 0;) {
             const auto it = std::ranges::find(parameters, choice.parameters[i], &BlockParameter::name);
-            if (it != parameters.end() && it->kind != BlockParameterKind::Place) {
+            if (it != parameters.end() && it->kind != BlockParameterKind::Place && it->formula.empty()) {
                 continue;
             }
             const auto place = static_cast<std::ptrdiff_t>(i);
@@ -565,9 +570,10 @@ std::vector<BlockValue> parameterValues(const BlockDefinition& block) {
 
 namespace {
 
-/// The objects of the definition as the measured values want them. Values that
-/// cannot be are put back to those `before` had, or to the drawn ones. Those
-/// that are off in the look with the bit `look` do nothing.
+/// The objects of the definition as the measured values want them; formulas
+/// count theirs. Values that cannot be are put back to those `before` had, or
+/// to the drawn ones; with formulas all of them, because one may need another.
+/// Measured ones that are off in the look with the bit `look` do nothing.
 std::vector<Entity> tiedTogether(
     const BlockDefinition& definition, const BlockDefinition& before, std::vector<BlockValue>& values, std::uint32_t look
 ) {
@@ -579,11 +585,24 @@ std::vector<Entity> tiedTogether(
     const auto isMeasured = [&](std::size_t i) { return behavior.parameters[i].measure && (behavior.parameters[i].offIn & look) == 0; };
     for (const auto* from : {static_cast<const BlockDefinition*>(nullptr), &before, &definition}) {
         bool any = false;
-        for (std::size_t i = 0; i < values.size(); ++i) {
-            if (isMeasured(i)) {
-                values[i] = from != nullptr ? parameterValue(*from, i) : values[i];
-                any = any || isActive(behavior.parameters[i], values[i]);
+        for (std::size_t i = 0; from != nullptr && i < values.size(); ++i) {
+            values[i] = isMeasured(i) || behavior.hasFormulas() ? parameterValue(*from, i) : values[i];
+        }
+        if (behavior.hasFormulas() && std::ranges::any_of(std::views::iota(std::size_t{0}, values.size()), [&](auto i) {
+                return behavior.parameters[i].formula.empty() && isActive(behavior.parameters[i], values[i]);
+            })) {
+            auto counted = withFormulas(behavior, values);
+            if (!counted) {
+                continue;
             }
+            values = std::move(counted->values);
+            for (std::size_t i = 0; i < values.size(); ++i) {
+                const auto own = behavior.parameters[i].drawnValue();
+                values[i] = geometry::isZero(values[i].x - own.x) && geometry::isZero(values[i].y - own.y) ? own : values[i];
+            }
+        }
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            any = any || (isMeasured(i) && isActive(behavior.parameters[i], values[i]));
         }
         if (!any) {
             break;
@@ -617,7 +636,7 @@ BlockPtr variantOf(const BlockPtr& block, std::vector<BlockValue> values, std::s
         if (i >= values.size()) {
             values.push_back(own);
         }
-        values[i] = known[i].allowed(values[i]);
+        values[i] = known[i].formula.empty() ? known[i].allowed(values[i]) : own; // counted later
         if (geometry::isZero(values[i].x - own.x) && geometry::isZero(values[i].y - own.y)) {
             values[i] = own;
         } else {
@@ -628,7 +647,9 @@ BlockPtr variantOf(const BlockPtr& block, std::vector<BlockValue> values, std::s
     if (!changed) {
         return definition;
     }
-    if (definition != block && block->values == values && block->look == look) {
+    const auto isWanted = [&](std::size_t i) { return !known[i].formula.empty() || block->values[i] == values[i]; };
+    if (definition != block && block->look == look && block->values.size() == values.size()
+        && std::ranges::all_of(std::views::iota(std::size_t{0}, values.size()), isWanted)) {
         return block;
     }
     const auto bit = behavior.looks.empty() ? 0U : behavior.looks.all[look].bit;
@@ -876,7 +897,7 @@ std::vector<BlockGrip> blockGrips(const Insert& insert) {
     for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {
         const auto& p = behavior.parameters[i];
         const auto& carry = carries.parameters[i];
-        if ((p.offIn & look) != 0) {
+        if ((p.offIn & look) != 0 || !p.formula.empty()) {
             continue;
         }
         if (const auto partner = behavior.partnerOf(i)) {

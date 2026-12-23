@@ -95,9 +95,10 @@ TEST_CASE("DIMCONSTRAINT adds a dimension that objects fit themselves to", "[too
 
     auto tool = started(ToolKind::DimensionalConstraint, host);
     tool->onPoint(host, {60, 0}); // the whole line
-    CHECK_FALSE(tool->wantsText());
-    CHECK(tool->onNumber(host, -5, {})); // asks again
-    CHECK(tool->onNumber(host, 150, {}));
+    REQUIRE(tool->wantsText());
+    tool->onText(host, "-5"); // asks again
+    tool->onText(host, "Height / 2"); // there is no such name
+    tool->onText(host, "150");
     REQUIRE(tool->wantsText());
     tool->onText(host, " Width ");
     CHECK(tool->isFinished());
@@ -150,4 +151,23 @@ TEST_CASE("AUTOCONSTRAIN finds and DELCONSTRAINT removes", "[tools][constraints]
     host.selected = {host.selected.front()};
     CHECK(started(ToolKind::RemoveConstraints, host)->isFinished());
     CHECK(host.doc.blockBehavior()->constraints.size() == 2);
+}
+
+TEST_CASE("DIMCONSTRAINT takes a formula instead of a value", "[tools][constraints][formulas]") {
+    FakeHost host;
+    host.doc.setBlockBehavior(model::BlockBehavior{});
+    add(host, geo::LineSegment{{0, 0}, {100, 0}});
+    const auto hole = add(host, geo::Circle{{300, 300}, 12});
+    auto tool = begun(host, microcad::tools::makeMeasureTool(Measure::Distance));
+    tool->onPoint(host, {60, 0});
+    tool->onText(host, "");
+    tool->onText(host, "Width");
+    tool = begun(host, microcad::tools::makeMeasureTool(Measure::Radius));
+    tool->onPoint(host, {312, 300});
+    tool->onText(host, " Width/4 ");
+    tool->onText(host, "R");
+    CHECK(tool->isFinished());
+    REQUIRE(host.doc.blockBehavior()->parameters.size() == 2);
+    CHECK(host.doc.blockBehavior()->parameters[1].formula == "Width/4");
+    CHECK(std::get<geo::Circle>(host.doc.findEntity(hole)->geometry).radius == Approx(25.0));
 }

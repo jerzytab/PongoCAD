@@ -127,7 +127,7 @@ void CanvasWidget::drawBlockMeasure(QPainter& painter, const model::BlockParamet
     const auto& measure = *parameter.measure;
     const bool isAngle = measure.kind == model::MeasureKind::Angle;
     const double value = parameter.drawnValue().x;
-    const auto text = QStringLiteral("%1 = %2").arg(
+    const auto text = (parameter.formula.empty() ? QStringLiteral("%1 = %2") : QStringLiteral("fx: %1 = %2")).arg(
         QString::fromStdString(parameter.name),
         QString::fromStdString(isAngle ? model::formatSpan(document_->units(), value) : model::formatLength(document_->units(), value))
     );

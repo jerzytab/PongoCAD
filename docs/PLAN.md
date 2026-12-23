@@ -120,4 +120,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - objects that grow with a length and blocks that turn to the line they are put on ([ADR 0077](adr/0077-scaling-and-alignment-of-blocks.md))
   - a width and a height, or a length and an angle, with one grip ([ADR 0078](adr/0078-two-values-with-one-grip.md))
   - tables whose rows set lengths, angles, sides and looks, with descriptions ([ADR 0079](adr/0079-tables-of-blocks.md))
-  - constraints and dimensions that shape the objects of a block, stage 1 ([ADR 0080](adr/0080-constraints-in-blocks.md)); to do: formulas between dimensions, then DXF
+  - constraints and dimensions that shape the objects of a block ([ADR 0080](adr/0080-constraints-in-blocks.md)), with formulas and variables ([ADR 0081](adr/0081-formulas-of-blocks.md)); to do: DXF

@@ -647,6 +647,9 @@ QJsonArray parametersArray(const std::vector<model::BlockParameter>& parameters)
             object.insert("measure", kMeasureNames[static_cast<std::size_t>(p.measure->kind)]);
             object.insert("places", placesArray(p.measure->places));
         }
+        if (!p.formula.empty()) { // since schema 44
+            object.insert("formula", qstr(p.formula));
+        }
         QJsonArray sizes;
         for (const double size : p.sizes) {
             sizes.append(size);
@@ -777,6 +780,13 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
                 all.append(QJsonObject{{"kind", kConstraintNames[static_cast<std::size_t>(c.kind)]}, {"places", placesArray(c.places)}});
             }
             object.insert("constraints", all);
+        }
+        if (!traits.behavior.variables.empty()) { // since schema 44
+            QJsonArray all;
+            for (const auto& v : traits.behavior.variables) {
+                all.append(QJsonObject{{"name", qstr(v.name)}, {"formula", qstr(v.formula)}});
+            }
+            object.insert("variables", all);
         }
     }
     return object;
@@ -1859,6 +1869,7 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
             const bool isAngle = p.measure->kind == model::MeasureKind::Angle;
             p.kind = isAngle ? model::BlockParameterKind::Turn : model::BlockParameterKind::Length;
             p.joined = p.bothWays = false;
+            p.formula = object.value(QLatin1String{"formula"}).toString().toStdString();
         }
         for (const auto& size : object.value(QLatin1String{"sizes"}).toArray()) {
             p.sizes.push_back(size.toDouble());
@@ -1897,6 +1908,13 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
             return fail(said("%1: invalid parameter of a block").arg(where));
         }
         out.parameters.push_back(std::move(p));
+    }
+    for (const auto& item : block.value(QLatin1String{"variables"}).toArray()) {
+        model::BlockVariable v{item[QLatin1String{"name"}].toString().toStdString(), item[QLatin1String{"formula"}].toString().toStdString()};
+        if (v.name.empty() || out.has(v.name)) {
+            return fail(said("%1: invalid parameter of a block").arg(where));
+        }
+        out.variables.push_back(std::move(v));
     }
     for (const auto& item : block.value(QLatin1String{"choices"}).toArray()) {
         const auto object = item.toObject();
@@ -2666,7 +2684,7 @@ std::uint32_t neededVersion(const model::Document& document) {
                 return it != behavior.parameters.end() && it->kind != model::BlockParameterKind::Length;
             });
         });
-        needed = std::max(needed, behavior.ties() ? 43U : wider ? 42U : joined ? 41U : newer || behavior.alignment ? 40U : someOff ? 39U : !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
+        needed = std::max(needed, behavior.hasFormulas() || !behavior.variables.empty() ? 44U : behavior.ties() ? 43U : wider ? 42U : joined ? 41U : newer || behavior.alignment ? 40U : someOff ? 39U : !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
     }
     if (std::ranges::any_of(document.linetypes(), [](const model::Linetype& l) { return !l.pattern.marks.empty(); })) {
         needed = std::max(needed, 27U);

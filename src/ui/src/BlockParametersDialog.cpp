@@ -1,6 +1,8 @@
 #include <microcad/ui/BlockParametersDialog.hpp>
 
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/BlockFormulas.hpp>
+#include <microcad/core/model/Calculator.hpp>
 
 #include "LooksButton.hpp"
 #include "Translated.hpp"
@@ -67,10 +69,22 @@ std::optional<double> typed(QString text) {
     return ok && std::isfinite(value) ? std::optional{value} : std::nullopt;
 }
 
+QTableWidgetItem* cell(const QString& text, bool editable) {
+    auto* item = new QTableWidgetItem{text};
+    if (!editable) {
+        item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+    }
+    return item;
+}
+
+QString textIn(const QTableWidget& table, int row, int column) {
+    return table.item(row, column)->text().trimmed();
+}
+
 } // namespace
 
 BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior, QWidget* parent)
-    : QDialog{parent}, behavior_{std::move(behavior)} {
+    : QDialog{parent}, original_{behavior}, behavior_{std::move(behavior)} {
     setWindowTitle(tl("Parameters of the Block"));
     auto* layout = new QVBoxLayout{this};
     auto* hint = new QLabel{
@@ -83,7 +97,7 @@ BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior
     table_ = new QTableWidget{0, ColumnCount, this};
     table_->setObjectName(QStringLiteral("blockParameters"));
     table_->setHorizontalHeaderLabels(
-        {tl("Name"), tl("Kind"), tl("Drawn"), tl("Least"), tl("Most"), tl("Step"), tl("Sizes"), tl("Both Ways"), tl("Looks"), tl("Actions")}
+        {tl("Name"), tl("Kind"), tl("Drawn"), tl("Formula"), tl("Least"), tl("Most"), tl("Step"), tl("Sizes"), tl("Both Ways"), tl("Looks"), tl("Actions")}
     );
     table_->verticalHeader()->hide();
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -91,7 +105,44 @@ BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior
     table_->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     table_->horizontalHeader()->setSectionResizeMode(Sizes, QHeaderView::Stretch);
     table_->setColumnHidden(Looks, behavior_.looks.empty());
-    layout->addWidget(table_);
+    layout->addWidget(table_, 3);
+    const bool counts = !behavior_.variables.empty() || std::ranges::any_of(behavior_.parameters, [](const auto& p) { return p.measure.has_value(); });
+    table_->setColumnHidden(Formula, !counts);
+    connect(table_, &QTableWidget::itemChanged, this, [this](QTableWidgetItem* item) {
+        if (item->column() == Name) {
+            rename(*item);
+        }
+        count();
+    });
+    if (counts) {
+        auto* top = new QHBoxLayout;
+        auto* title = new QLabel{tl("Variables used by formulas, e.g. gap = 5, and then W / 2 - gap:"), this};
+        title->setToolTip(tl("+ - * / ^, brackets and functions such as sqrt, sin, min, max and round; angles are in degrees"));
+        top->addWidget(title, 1);
+        auto* add = new QPushButton{tl("Add Variable"), this};
+        add->setObjectName(QStringLiteral("addVariable"));
+        connect(add, &QPushButton::clicked, this, &BlockParametersDialog::addVariable);
+        top->addWidget(add);
+        auto* removeOne = new QPushButton{tl("Remove Variable"), this};
+        removeOne->setObjectName(QStringLiteral("removeVariable"));
+        connect(removeOne, &QPushButton::clicked, this, &BlockParametersDialog::removeVariable);
+        top->addWidget(removeOne);
+        layout->addLayout(top);
+        variables_ = new QTableWidget{0, 3, this};
+        variables_->setObjectName(QStringLiteral("blockVariables"));
+        variables_->setHorizontalHeaderLabels({tl("Name"), tl("Formula"), tl("Value")});
+        variables_->verticalHeader()->hide();
+        variables_->setSelectionBehavior(QAbstractItemView::SelectRows);
+        variables_->setSelectionMode(QAbstractItemView::SingleSelection);
+        variables_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+        connect(variables_, &QTableWidget::itemChanged, this, [this](QTableWidgetItem* item) {
+            if (item->column() == VariableName) {
+                rename(*item);
+            }
+            count();
+        });
+        layout->addWidget(variables_, 2);
+    }
 
     if (behavior_.alignment) {
         auto* line = new QHBoxLayout;
@@ -137,10 +188,16 @@ BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior
     if (!behavior_.parameters.empty()) {
         table_->selectRow(0);
     }
-    resize(behavior_.looks.empty() ? 900 : 1020, 340);
+    resize((behavior_.looks.empty() ? 900 : 1020) + (counts ? 100 : 0), counts ? 480 : 340);
+}
+
+void BlockParametersDialog::showError(const QString& text) {
+    error_->setText(text);
+    error_->show();
 }
 
 void BlockParametersDialog::fill() {
+    const QSignalBlocker quiet{table_};
     const auto& all = behavior_.parameters;
     table_->setRowCount(static_cast<int>(all.size()));
     for (int row = 0; row < table_->rowCount(); ++row) {
@@ -148,20 +205,17 @@ void BlockParametersDialog::fill() {
         const bool turn = p.kind == BlockParameterKind::Turn;
         const bool length = p.kind == BlockParameterKind::Length;
         const double unit = unitOf(p);
-        const auto put = [&](int column, const QString& text, bool editable) {
-            auto* item = new QTableWidgetItem{text};
-            if (!editable) {
-                item->setFlags(item->flags() & ~Qt::ItemIsEditable);
-            }
-            table_->setItem(row, column, item);
-        };
+        const auto put = [&](int column, const QString& text, bool editable) { table_->setItem(row, column, cell(text, editable)); };
         const auto value = [&](int column, double number, bool is) { put(column, is ? shown(number / unit) : QString{}, turn || length); };
         const bool limited = turn && p.most > p.least;
         put(Name, QString::fromStdString(p.name), true);
         put(Kind, nameOf(p), false);
-        put(Drawn, length || p.measure ? shown(p.drawnValue().x / unit) : QString{}, p.measure.has_value());
+        const auto now = static_cast<std::size_t>(row) < values_.size() ? values_[static_cast<std::size_t>(row)] : p.drawnValue();
+        put(Drawn, length || p.measure ? shown(now.x / unit) : QString{}, p.measure.has_value());
+        put(Formula, QString::fromStdString(p.formula), p.measure.has_value());
         if (p.measure) {
             table_->item(row, Drawn)->setToolTip(tl("Another value changes the objects of the block"));
+            table_->item(row, Formula)->setToolTip(tl("Counts the value from other ones, e.g. W / 10 or 2 * (H - 5)"));
         }
         value(Least, p.least, limited || p.least > 0.0);
         value(Most, p.most, limited || p.most > 0.0);
@@ -190,13 +244,89 @@ void BlockParametersDialog::fill() {
     }
     remove_->setEnabled(!all.empty());
     clear_->setEnabled(!all.empty());
+    fillVariables();
+}
+
+void BlockParametersDialog::fillVariables() {
+    if (variables_ != nullptr) {
+        const QSignalBlocker quiet{variables_};
+        variables_->setRowCount(static_cast<int>(behavior_.variables.size()));
+        for (int row = 0; row < variables_->rowCount(); ++row) {
+            const auto& v = behavior_.variables[static_cast<std::size_t>(row)];
+            variables_->setItem(row, VariableName, cell(QString::fromStdString(v.name), true));
+            variables_->setItem(row, VariableFormula, cell(QString::fromStdString(v.formula), true));
+            variables_->setItem(row, VariableValue, cell({}, false));
+        }
+    }
+    count();
+}
+
+void BlockParametersDialog::rename(const QTableWidgetItem& cell) {
+    const bool isVariable = cell.tableWidget() == variables_;
+    const auto at = static_cast<std::size_t>(cell.row());
+    auto& known = isVariable ? behavior_.variables[at].name : behavior_.parameters[at].name;
+    const auto name = cell.text().trimmed().toStdString();
+    if (!core::model::canBeInFormula(name) || behavior_.has(name)) {
+        return; // it is refused in the end, or no formula can use it
+    }
+    const auto follow = [&](QTableWidget& table, int column) {
+        const QSignalBlocker quiet{&table};
+        for (int row = 0; row < table.rowCount(); ++row) {
+            auto* formula = table.item(row, column);
+            formula->setText(QString::fromStdString(core::model::renamedInFormula(formula->text().toStdString(), behavior_, known, name)));
+        }
+    };
+    follow(*table_, Formula);
+    if (variables_ != nullptr) {
+        follow(*variables_, VariableFormula);
+    }
+    for (auto& choice : behavior_.choices) {
+        std::ranges::replace(choice.parameters, known, name);
+    }
+    known = name;
+}
+
+void BlockParametersDialog::count() {
+    if (variables_ == nullptr) {
+        return;
+    }
+    const QSignalBlocker quiet{table_};
+    const QSignalBlocker quietToo{variables_};
+    auto now = behavior_;
+    std::vector<core::model::BlockValue> values;
+    for (int row = 0; row < table_->rowCount(); ++row) {
+        auto& p = now.parameters[static_cast<std::size_t>(row)];
+        p.formula = textIn(*table_, row, Formula).toStdString();
+        const auto own = p.measure ? typed(textIn(*table_, row, Drawn)) : std::nullopt;
+        values.push_back(own && p.formula.empty() ? core::model::BlockValue{*own * unitOf(p), 0.0} : p.drawnValue());
+        for (const int column : {static_cast<int>(Drawn), static_cast<int>(Least), static_cast<int>(Most), static_cast<int>(Step), static_cast<int>(Sizes)}) {
+            if (auto* item = table_->item(row, column); p.measure) {
+                item->setFlags(item->flags().setFlag(Qt::ItemIsEditable, p.formula.empty()));
+                if (!p.formula.empty() && column != Drawn) {
+                    item->setText({}); // a counted value has no limits
+                }
+            }
+        }
+    }
+    for (int row = 0; row < variables_->rowCount(); ++row) {
+        now.variables[static_cast<std::size_t>(row)].formula = textIn(*variables_, row, VariableFormula).toStdString();
+    }
+    const auto counted = core::model::withFormulas(now, std::move(values));
+    for (int row = 0; row < table_->rowCount(); ++row) {
+        const auto at = static_cast<std::size_t>(row);
+        if (!now.parameters[at].formula.empty()) {
+            table_->item(row, Drawn)->setText(counted ? shown(counted->values[at].x / unitOf(now.parameters[at])) : QStringLiteral("?"));
+        }
+    }
+    for (int row = 0; row < variables_->rowCount(); ++row) {
+        variables_->item(row, VariableValue)->setText(counted ? shown(counted->variables[static_cast<std::size_t>(row)]) : QStringLiteral("?"));
+    }
 }
 
 bool BlockParametersDialog::read() {
     const auto wrong = [&](int row, int column, const QString& text) {
         table_->setCurrentCell(row, column);
-        error_->setText(text);
-        error_->show();
+        showError(text);
         return false;
     };
     auto read = behavior_;
@@ -205,7 +335,7 @@ bool BlockParametersDialog::read() {
     std::map<std::string, std::string> renamed;
     for (int row = 0; row < table_->rowCount(); ++row) {
         auto& p = read.parameters[static_cast<std::size_t>(row)];
-        const auto text = [&](int column) { return table_->item(row, column)->text().trimmed(); };
+        const auto text = [&](int column) { return textIn(*table_, row, column); };
         const auto name = text(Name).toStdString();
         const auto taken = [&](const auto& other) { return other.name == name; };
         const auto before = read.parameters.begin() + row;
@@ -218,7 +348,13 @@ bool BlockParametersDialog::read() {
         p.name = name;
         const bool turn = p.kind == BlockParameterKind::Turn;
         values.push_back(p.drawnValue());
-        if (p.measure && text(Drawn) != shown(p.drawnValue().x / unitOf(p))) {
+        p.formula = text(Formula).toStdString();
+        if (!p.formula.empty()) {
+            const auto sets = [&](const auto& choice) { return std::ranges::contains(choice.parameters, behavior_.parameters[static_cast<std::size_t>(row)].name); };
+            if (const auto it = std::ranges::find_if(read.choices, sets); it != read.choices.end()) {
+                return wrong(row, Formula, tl("The table “%1” sets this value: a formula cannot count it too.").arg(QString::fromStdString(it->name)));
+            }
+        } else if (p.measure && text(Drawn) != shown(p.drawnValue().x / unitOf(p))) {
             const auto wanted = typed(text(Drawn));
             if (!wanted || *wanted <= core::geometry::kDefaultEps || (turn && *wanted >= 180.0)) {
                 return wrong(row, Drawn, turn ? tl("Type an angle between 0 and 180 degrees.") : tl("Type a number greater than zero."));
@@ -257,6 +393,35 @@ bool BlockParametersDialog::read() {
             p.bothWays = table_->cellWidget(row, BothWays)->findChild<QCheckBox*>()->isChecked();
         }
     }
+    for (std::size_t i = 0; i < read.variables.size(); ++i) {
+        const int row = static_cast<int>(i);
+        auto& v = read.variables[i];
+        v = {textIn(*variables_, row, VariableName).toStdString(), textIn(*variables_, row, VariableFormula).toStdString()};
+        auto others = read;
+        others.variables.resize(i);
+        const bool plain = std::ranges::all_of(textIn(*variables_, row, VariableName), [](QChar c) { return c.isLetterOrNumber() || c == QLatin1Char{'_'}; });
+        if (!plain || !core::model::canBeInFormula(v.name) || others.has(v.name)) {
+            variables_->setCurrentCell(row, VariableName);
+            showError(tl("Every variable needs a name of its own: letters and digits, starting with a letter."));
+            return false;
+        }
+    }
+    if (auto counted = core::model::withFormulas(read, values)) {
+        values = std::move(counted->values);
+    } else {
+        const auto& name = counted.error().name;
+        const auto text = QString::fromStdString(core::model::failureText(counted.error()));
+        const auto at = std::ranges::find(read.parameters, name, &core::model::BlockParameter::name) - read.parameters.begin();
+        if (at < std::ssize(read.parameters)) {
+            return wrong(static_cast<int>(at), Formula, text);
+        }
+        const auto which = std::ranges::find(read.variables, name, &core::model::BlockVariable::name) - read.variables.begin();
+        variables_->setCurrentCell(static_cast<int>(which), VariableFormula);
+        showError(text);
+        return false;
+    }
+    anyValue = anyValue || read.variables != original_.variables
+        || !std::ranges::equal(read.parameters, original_.parameters, {}, &core::model::BlockParameter::formula, &core::model::BlockParameter::formula);
     // Two values with one grip have these in common: the one that was changed counts.
     for (std::size_t i = 0; i < read.parameters.size(); ++i) {
         if (const auto partner = behavior_.partnerOf(i)) {
@@ -301,8 +466,11 @@ void BlockParametersDialog::removeParameter() {
     if (row < 0 || !read()) {
         return;
     }
-    behavior_.parameters.erase(behavior_.parameters.begin() + row);
-    behavior_.tidy();
+    const auto name = behavior_.parameters[static_cast<std::size_t>(row)].name;
+    core::model::removeParameters(behavior_, [&](const auto& p) { return p.name == name; });
+    if (!values_.empty()) {
+        values_.erase(values_.begin() + row);
+    }
     fill();
     table_->selectRow(std::min(row, table_->rowCount() - 1));
 }
@@ -315,6 +483,34 @@ void BlockParametersDialog::removeActions() {
     behavior_.parameters[static_cast<std::size_t>(row)].actions.clear();
     fill();
     table_->selectRow(row);
+}
+
+void BlockParametersDialog::addVariable() {
+    std::string name;
+    for (int i = 1; name.empty() || behavior_.has(name); ++i) {
+        name = "v" + std::to_string(i);
+    }
+    // What has been typed so far stays, even when it is not finished yet.
+    behavior_.variables.push_back({name, "1"});
+    const QSignalBlocker quiet{variables_};
+    const int row = variables_->rowCount();
+    variables_->insertRow(row);
+    variables_->setItem(row, VariableName, cell(QString::fromStdString(name), true));
+    variables_->setItem(row, VariableFormula, cell(QStringLiteral("1"), true));
+    variables_->setItem(row, VariableValue, cell({}, false));
+    count();
+    variables_->setCurrentCell(row, VariableName);
+    variables_->setFocus();
+}
+
+void BlockParametersDialog::removeVariable() {
+    const int row = variables_->currentRow();
+    if (row < 0 || !read()) {
+        return;
+    }
+    core::model::removeVariable(behavior_, behavior_.variables[static_cast<std::size_t>(row)].name);
+    fill();
+    variables_->selectRow(std::min(row, variables_->rowCount() - 1));
 }
 
 } // namespace microcad::ui

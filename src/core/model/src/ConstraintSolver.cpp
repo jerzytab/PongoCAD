@@ -1,5 +1,6 @@
 #include <microcad/core/model/ConstraintSolver.hpp>
 
+#include <microcad/core/model/BlockFormulas.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
 
@@ -336,9 +337,7 @@ void measureAll(BlockBehavior& behavior, const EntityLookup& find) {
 
 void dropBroken(BlockBehavior& behavior, const EntityLookup& find) {
     std::erase_if(behavior.constraints, [&](const auto& constraint) { return !canHold(constraint, find); });
-    if (std::erase_if(behavior.parameters, [&](const auto& p) { return p.measure && !canMeasure(*p.measure, find); }) > 0) {
-        behavior.tidy();
-    }
+    removeParameters(behavior, [&](const auto& p) { return p.measure && !canMeasure(*p.measure, find); });
 }
 
 // ---------------------------------------------------------------- solving

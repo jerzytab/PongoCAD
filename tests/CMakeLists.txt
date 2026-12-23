@@ -11,6 +11,7 @@ add_executable(microcad_tests
     core/model/test_annotation_geometry.cpp
     core/model/test_annotations.cpp
     core/model/test_block_constraints.cpp
+    core/model/test_block_formulas.cpp
     core/model/test_block_lengths.cpp
     core/model/test_block_looks.cpp
     core/model/test_block_parameters.cpp

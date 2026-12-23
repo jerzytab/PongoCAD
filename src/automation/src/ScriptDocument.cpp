@@ -448,6 +448,9 @@ void setParameters(model::Insert& insert, const QJsonObject& wanted) {
             continue;
         }
         const auto key = text(p.name);
+        if (!p.formula.empty()) {
+            refuse(said("“%1” is counted by a formula: change what it depends on").arg(key));
+        }
         const auto value = wanted.value(key);
         switch (p.kind) {
             case model::BlockParameterKind::Length:

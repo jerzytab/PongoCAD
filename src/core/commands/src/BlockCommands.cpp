@@ -1,5 +1,6 @@
 #include <microcad/core/commands/BlockCommands.hpp>
 
+#include <microcad/core/model/BlockFormulas.hpp>
 #include <microcad/core/model/BlockTies.hpp>
 #include <microcad/core/model/References.hpp>
 
@@ -147,7 +148,11 @@ std::expected<std::unique_ptr<Command>, std::string> tieBlock(
 ) {
     const auto find = model::lookupIn(contents);
     model::measureAll(behavior, find);
-    auto moved = model::solveConstraints(behavior, find, {std::move(values), std::move(steady)});
+    auto counted = model::withFormulas(behavior, std::move(values));
+    if (!counted) {
+        return std::unexpected{model::failureText(counted.error())};
+    }
+    auto moved = model::solveConstraints(behavior, find, {std::move(counted->values), std::move(steady)});
     if (!moved) {
         return std::unexpected{"The objects cannot meet all the constraints and dimensions at once. Nothing has been changed."};
     }

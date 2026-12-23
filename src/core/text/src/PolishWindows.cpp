@@ -1794,7 +1794,7 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Moves whole objects when the length changes", "Przesuwa całe obiekty, gdy zmienia się długość"},
     {"Adds copies when the length grows, e.g. balusters", "Dodaje kopie, gdy długość rośnie, np. tralki"},
     {"Parameters...", "Parametry..."},
-    {"Names, limits, steps and sizes of the parameters", "Nazwy, granice, skoki i rozmiary parametrów"},
+    {"Names, formulas, limits, steps and sizes of the parameters", "Nazwy, formuły, granice, skoki i rozmiary parametrów"},
     {"Table of Properties...", "Tabela właściwości..."},
     {"Ready sets of values to choose from, e.g. 90 × 200, with descriptions", "Gotowe zestawy wartości do wyboru, np. 90 × 200, z opisami"},
     {"Table of Properties", "Tabela właściwości"},
@@ -1898,6 +1898,15 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Vertical dimension", "Wymiar pionowy"},
     {"Another value changes the objects of the block", "Inna wartość zmienia obiekty bloku"},
     {"Type an angle between 0 and 180 degrees.", "Wpisz kąt większy od 0 i mniejszy od 180 stopni."},
+    {"Formula", "Formuła"},
+    {"Value", "Wartość"},
+    {"Add Variable", "Dodaj zmienną"},
+    {"Remove Variable", "Usuń zmienną"},
+    {"Variables used by formulas, e.g. gap = 5, and then W / 2 - gap:", "Zmienne do formuł, np. luz = 5, a potem W / 2 - luz:"},
+    {"+ - * / ^, brackets and functions such as sqrt, sin, min, max and round; angles are in degrees", "+ - * / ^, nawiasy i funkcje, np. sqrt, sin, min, max i round; kąty są w stopniach"},
+    {"Counts the value from other ones, e.g. W / 10 or 2 * (H - 5)", "Liczy wartość z innych, np. W / 10 albo 2 * (H - 5)"},
+    {"The table “%1” sets this value: a formula cannot count it too.", "Tę wartość ustawia tabela „%1”, więc formuła nie może jej liczyć."},
+    {"Every variable needs a name of its own: letters and digits, starting with a letter.", "Każda zmienna musi mieć własną nazwę z liter i cyfr, zaczynającą się od litery."},
 });
 
 } // namespace

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <format>
 #include <numbers>
+#include <optional>
 #include <ranges>
 #include <utility>
 #include <vector>
@@ -24,6 +25,10 @@ constexpr double kDegree = std::numbers::pi / 180.0;
 
 bool isDigit(char c) noexcept { return c >= '0' && c <= '9'; }
 bool isLetter(char c) noexcept { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+
+/// Letters of all languages; no other sign outside ASCII is of use in a formula.
+bool startsWord(char c) noexcept { return isLetter(c) || c == '_' || static_cast<unsigned char>(c) >= 0x80U; }
+bool isInWord(char c) noexcept { return startsWord(c) || isDigit(c); }
 
 CalcValue number(double value) { return {value, 0.0, false}; }
 
@@ -44,6 +49,26 @@ constexpr std::array<std::string_view, 25> kFunctions{
     "min", "max", "sum", "dist", "ang", "mid", "xof", "yof",
 };
 
+std::string lower(std::string_view text) {
+    std::string out{text};
+    std::ranges::transform(out, out.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
+    return out;
+}
+
+/// The longest name written there.
+std::optional<std::size_t> nameAt(std::string_view text, std::size_t at, std::span<const CalcName> names) noexcept {
+    std::optional<std::size_t> best;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        const std::string_view name = names[i].name;
+        const auto end = at + name.size();
+        if (canBeInFormula(name) && text.substr(at).starts_with(name) && (end == text.size() || !isInWord(text[end]) || !isInWord(name.back()))
+            && (!best || name.size() > names[*best].name.size())) {
+            best = i;
+        }
+    }
+    return best;
+}
+
 /// Thrown and caught in this file: a parser this deep reads best without a check after every step.
 struct Failure {
     std::string message;
@@ -52,7 +77,9 @@ struct Failure {
 
 class Parser {
 public:
-    Parser(std::string_view text, const CalcMemory& memory) : text_{text}, memory_{memory} {}
+    /// `names`: null for a calculation, which has the memory instead.
+    Parser(std::string_view text, const CalcMemory& memory, const std::span<const CalcName>* names = nullptr)
+        : text_{text}, memory_{memory}, names_{names} {}
 
     CalcValue whole() {
         if (peek() == '\0') {
@@ -77,6 +104,8 @@ private:
             fail(std::string{shown("This cannot be done with points.")});
         }
     }
+
+    [[nodiscard]] bool isWord(char c) const noexcept { return names_ != nullptr ? startsWord(c) : isLetter(c); }
 
     char peek() {
         while (at_ < text_.size() && (text_[at_] == ' ' || text_[at_] == '\t')) {
@@ -132,7 +161,7 @@ private:
                     fail(std::string{shown("Division by zero")});
                 }
                 value = {value.x / by.x, value.y / by.x, value.isPoint};
-            } else if (c == '*' || c == '(' || c == '[' || isLetter(c)) { // 2(3+4), 2pi
+            } else if (c == '*' || c == '(' || c == '[' || isWord(c)) { // 2(3+4), 2pi
                 if (c == '*') {
                     ++at_;
                 }
@@ -194,7 +223,7 @@ private:
         if (isDigit(c) || c == '.') {
             return literal();
         }
-        if (isLetter(c)) {
+        if (isWord(c)) {
             return word();
         }
         if (c == '\0') {
@@ -237,23 +266,30 @@ private:
     }
 
     CalcValue word() {
-        std::string name;
-        while (at_ < text_.size() && (isLetter(text_[at_]) || (!name.empty() && isDigit(text_[at_])))) {
-            const char c = text_[at_++];
-            name += c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+        if (names_ != nullptr) {
+            if (const auto known = nameAt(text_, at_, *names_)) {
+                at_ += (*names_)[*known].name.size();
+                return checked(number((*names_)[*known].value));
+            }
         }
+        const auto from = at_;
+        while (at_ < text_.size() && (isWord(text_[at_]) || (at_ > from && isDigit(text_[at_])))) {
+            ++at_;
+        }
+        const auto written = text_.substr(from, at_ - from);
+        const auto name = lower(written);
         if (name == "pi") {
             return number(std::numbers::pi);
         }
-        if (name == "ans") {
+        if (name == "ans" && names_ == nullptr) {
             return memory_.last;
         }
-        if (name == "mem") {
+        if (name == "mem" && names_ == nullptr) {
             return memory_.stored;
         }
         const auto known = std::ranges::find(kFunctions, name);
         if (known == kFunctions.end()) {
-            fail(shown("Unknown name “%1”", name));
+            fail(shown("Unknown name “%1”", names_ != nullptr ? std::string{written} : name));
         }
         if (!take('(')) {
             fail(shown("“%1” needs brackets after it", name));
@@ -364,6 +400,7 @@ private:
 
     std::string_view text_;
     const CalcMemory& memory_;
+    const std::span<const CalcName>* names_;
     std::string shown_{};
     std::size_t at_{0};
     int depth_{0};
@@ -399,6 +436,57 @@ std::expected<CalcValue, std::string> calculate(std::string_view expression, con
     } catch (Failure& failure) {
         return std::unexpected{std::move(failure.message)};
     }
+}
+
+std::expected<double, std::string> calculateFormula(std::string_view formula, std::span<const CalcName> names) {
+    try {
+        const CalcMemory none;
+        const auto value = Parser{formula, none, &names}.whole();
+        if (value.isPoint) {
+            fail(std::string{shown("This cannot be done with points.")});
+        }
+        return value.x;
+    } catch (Failure& failure) {
+        return std::unexpected{std::move(failure.message)};
+    }
+}
+
+std::vector<NameUse> namesUsed(std::string_view formula, std::span<const CalcName> names) {
+    std::vector<NameUse> out;
+    for (std::size_t at = 0; at < formula.size();) {
+        if (isDigit(formula[at]) || formula[at] == '.') { // the "e" of 2e3 is no name
+            while (at < formula.size() && (isDigit(formula[at]) || formula[at] == '.')) {
+                ++at;
+            }
+            const auto sign = at + 1 < formula.size() && (formula[at + 1] == '-' || formula[at + 1] == '+') ? at + 2 : at + 1;
+            if (sign < formula.size() && (formula[at] == 'e' || formula[at] == 'E') && isDigit(formula[sign])) {
+                at = sign;
+                while (at < formula.size() && isDigit(formula[at])) {
+                    ++at;
+                }
+            }
+        } else if (!startsWord(formula[at])) {
+            ++at;
+        } else if (const auto known = nameAt(formula, at, names)) {
+            out.push_back({at, *known});
+            at += names[*known].name.size();
+        } else {
+            while (at < formula.size() && isInWord(formula[at])) {
+                ++at;
+            }
+        }
+    }
+    return out;
+}
+
+bool canBeInFormula(std::string_view name) noexcept {
+    if (name.empty() || !startsWord(name.front())) {
+        return false;
+    }
+    const auto same = [&](std::string_view word) {
+        return std::ranges::equal(name, word, {}, [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
+    };
+    return !same("pi") && std::ranges::none_of(kFunctions, same);
 }
 
 std::string calcText(const CalcValue& value) {

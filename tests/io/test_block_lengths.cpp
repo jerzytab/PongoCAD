@@ -654,6 +654,21 @@ TEST_CASE("Files keep constraints and measured parameters", "[io][native][dxf][l
     CHECK(model::lengthOf(*insert.block, 0) == Approx(250));
     CHECK(std::get<geo::Circle>(insert.block->entities[1].geometry).center.x == Approx(125));
 
+    // Formulas and variables need a newer file.
+    auto counting = plate->traits;
+    counting.behavior.parameters[1].formula = "Width / share";
+    counting.behavior.variables = {{"share", "20"}};
+    model::Document other;
+    const auto drilled = model::makeBlock("Drilled", {}, {outline, hole}, counting);
+    REQUIRE(other.defineBlock(drilled));
+    other.addEntity(model::Insert{model::withLengths(drilled, {250}), {}}, model::LayerId{1});
+    const auto newer = native::serialize(other);
+    CHECK(newer.contains("\"schema_version\": 44"));
+    const auto same = native::deserialize(newer);
+    REQUIRE(same);
+    CHECK(same->findBlock("Drilled")->traits == drilled->traits);
+    CHECK(model::lengthOf(*std::get<model::Insert>(same->entities().front().geometry).block, 1) == Approx(12.5));
+
     // DXF has the shape only, until it can tell the constraints too.
     const auto path = std::filesystem::temp_directory_path() / "microcad_block_constraints.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
