@@ -9,6 +9,7 @@ add_executable(microcad_tests
     core/geometry/test_revision_cloud.cpp
     core/geometry/test_spline.cpp
     core/model/test_annotation_geometry.cpp
+    core/model/test_annotations.cpp
     core/model/test_dimension_model.cpp
     core/model/test_leader.cpp
     core/model/test_table.cpp
@@ -47,6 +48,7 @@ add_executable(microcad_tests
     tools/test_command_catalog.cpp
     tools/test_tools.cpp
     tools/test_annotation_tools.cpp
+    tools/test_annotative_tools.cpp
     tools/test_dimension_tools.cpp
     tools/test_leader_tool.cpp
     tools/test_table_tool.cpp
@@ -98,6 +100,7 @@ catch_discover_tests(microcad_tests)
 if(TARGET MicroCAD::ui)
     add_executable(microcad_ui_tests
         ui/main.cpp
+        ui/test_annotations_ui.cpp
         ui/test_calculator_ui.cpp
         ui/test_canvas_render.cpp
         ui/test_dimension_style.cpp
@@ -220,6 +223,7 @@ if(TARGET MicroCAD::io_native)
     catch_discover_tests(microcad_automation_tests DISCOVERY_MODE PRE_TEST)
 
     add_executable(microcad_io_tests
+        io/test_annotations.cpp
         io/test_images.cpp
         io/native/test_native_serializer.cpp
         io/dxf/test_aci_colors.cpp

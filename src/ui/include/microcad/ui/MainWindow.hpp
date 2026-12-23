@@ -197,6 +197,13 @@ private:
     [[nodiscard]] bool isCommandUsable(const QString& commandName) const;
     // Layouts and printing (MainWindowLayouts.cpp)
     void registerLayoutCommands();
+    void registerAnnotationCommands();
+    /// False with a message in the block editor.
+    bool annotationWorksHere();
+    void applyAnnotation(const core::model::AnnotationSettings& next);
+    void setAnnotationScale(double scale);
+    void refreshAnnotation();
+    void openObjectScales();
     /// 0 is the model, then the layouts in order.
     void switchToLayoutTab(int layoutIndex);
     /// Makes the tabs match the layouts of the document.
@@ -565,7 +572,8 @@ private:
     QToolButton* statusIsoDraftBtn_{nullptr};
     QToolButton* statusAnnoScaleBtn_{nullptr};
     int isoplaneIndex_{0};
-    QString currentAnnoScale_{QStringLiteral("1:1")};
+    QToolButton* annoVisButton_{nullptr};
+    QToolButton* autoScaleButton_{nullptr};
 
     // Status Bar Customization (☰) visibility flags (defaults match Screenshot 1)
     QWidget* statusCoordsGroup_{nullptr};
@@ -605,9 +613,9 @@ private:
     bool sbShowDynamicUcs_{false};
     bool sbShowSelectionFiltering_{false};
     bool sbShowGizmo_{false};
-    bool sbShowAnnoVis_{false}; // not implemented yet
-    bool sbShowAutoScale_{false}; // not implemented yet
-    bool sbShowAnnoScale_{false}; // not implemented yet
+    bool sbShowAnnoVis_{true};
+    bool sbShowAutoScale_{true};
+    bool sbShowAnnoScale_{true};
     bool sbShowWorkspaceSwitching_{false}; // not implemented yet
     bool sbShowAnnoMonitor_{false}; // not implemented yet
     bool sbShowUnits_{false};

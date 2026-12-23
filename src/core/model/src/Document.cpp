@@ -1254,6 +1254,25 @@ void Document::setUnits(const DrawingUnits& units) noexcept {
     }
 }
 
+const AnnotationSettings& Document::annotation() const noexcept {
+    return annotation_;
+}
+
+void Document::setAnnotation(const AnnotationSettings& settings) noexcept {
+    if (settings.scale > 0.0) {
+        ++revision_;
+        annotation_ = settings;
+    }
+}
+
+bool Document::isHiddenByScale(const Entity& entity) const noexcept {
+    if (annotation_.allVisible || !entity.space.isModel()) {
+        return false;
+    }
+    const auto* own = annotationOf(entity.geometry);
+    return own != nullptr && own->isOn() && !own->has(annotation_.scale);
+}
+
 const ProjectSettings& Document::project() const noexcept {
     return project_;
 }
@@ -1750,7 +1769,7 @@ std::vector<const Entity*> Document::queryEntities(
     result.reserve(keys.size());
     // Keys come back ascending.
     for (const auto key : keys) {
-        if (const Entity* entity = findEntity(EntityId{key}); entity != nullptr && entity->space == wanted) {
+        if (const Entity* entity = findEntity(EntityId{key}); entity != nullptr && entity->space == wanted && !isHiddenByScale(*entity)) {
             result.push_back(entity);
         }
     }
@@ -1767,6 +1786,9 @@ EntityId Document::addEntity(
 ) {
     ++revision_;
     matchStyles(geometry);
+    if (const auto* own = annotationOf(geometry); own != nullptr && (own->has(currentScale(*this)) || !currentSpace_.isModel())) {
+        showAtScale(geometry, currentScale(*this));
+    }
     const EntityId id{nextEntityId_++};
     // nextEntityId_ exceeds every stored id, so appending keeps the order.
     note(id, false);
@@ -1937,7 +1959,7 @@ geometry::BoundingBox Document::computeExtents(std::optional<SpaceId> space) con
     const auto wanted = space.value_or(currentSpace_);
     geometry::BoundingBox box;
     for (const auto& entity : entities_) {
-        if (entity.space != wanted) {
+        if (entity.space != wanted || isHiddenByScale(entity)) {
             continue;
         }
         if (const Layer* layer = findLayer(entity.layerId)) {

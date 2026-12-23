@@ -72,6 +72,7 @@ private:
     QPushButton* quickSelect_{nullptr};
     QButtonGroup* afterwards_{nullptr};
     QLabel* count_{nullptr};
+    QCheckBox* annotative_{nullptr};
     QCheckBox* uniform_{nullptr};
     QCheckBox* explodable_{nullptr};
     QComboBox* unit_{nullptr};

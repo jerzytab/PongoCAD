@@ -634,6 +634,7 @@ void EntityPainter::drawModelIn(QPainter& painter, const core::model::SheetView&
     EntityPainter model{document_, inside, glyphs_, style_};
     model.frozenHere_ = view.frozenLayers;
     model.looksHere_ = view.looks;
+    model.scaleHere_ = view.scale;
     model.only_ = only_;
     const auto shown = view.modelBox();
     if (!shown.intersects(model.visible_)) {
@@ -657,7 +658,12 @@ std::vector<const core::model::Entity*> EntityPainter::inDrawOrder(core::model::
 }
 
 void EntityPainter::drawSpace(QPainter& painter, core::model::SpaceId space) const {
-    for (const auto* entity : inDrawOrder(space)) {
+    core::model::ScaledObjects scaled;
+    if (scaleHere_) {
+        scaled = core::model::modelAtScale(document_, visible_.inflated(view_.pixelsToWorld(4.0)), *scaleHere_);
+        core::model::sortForDrawing(scaled.objects);
+    }
+    for (const auto* entity : scaleHere_ ? scaled.objects : inDrawOrder(space)) {
         // Hiding the layer of a sheet view hides its frame, not the model.
         if (isLayerShown(*entity) || std::holds_alternative<core::model::SheetView>(entity->geometry)) {
             draw(painter, *entity);

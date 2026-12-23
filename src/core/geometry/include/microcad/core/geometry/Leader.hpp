@@ -18,6 +18,7 @@ struct Leader {
     std::string text{};         ///< may have many lines; empty: no text
     Angle rotation{};           ///< of the text
     DimensionStyle style{};     ///< a copy, like that of a dimension
+    Annotation annotation{};
 
     [[nodiscard]] DimensionParts parts() const;
     /// Where the line by the text ends; the last point without a text.

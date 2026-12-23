@@ -4,6 +4,7 @@
 #include <microcad/tools/QuickSelect.hpp>
 
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Annotations.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/core/model/Associations.hpp>
 
@@ -669,6 +670,41 @@ bool takesDimensionStyle(const model::EntityGeometry& geometry) noexcept {
 }
 
 
+namespace {
+
+double paperHeight(const geo::Text& text) {
+    return text.height / text.annotation.unitsPerMm();
+}
+
+/// "1:50; 1:100"
+std::string scalesText(const geo::Annotation& annotation) {
+    std::string out;
+    for (const double scale : annotation.scales) {
+        out += (out.empty() ? "" : "; ") + model::scaleText(scale);
+    }
+    return out;
+}
+
+std::optional<std::vector<double>> scalesFrom(std::string_view text) {
+    std::vector<double> out;
+    while (!text.empty()) {
+        const auto end = std::min(text.find(';'), text.size());
+        const auto part = text.substr(0, end);
+        text.remove_prefix(std::min(end + 1, text.size()));
+        if (part.find_first_not_of(' ') == std::string_view::npos) {
+            continue;
+        }
+        const auto scale = model::parseScale(part);
+        if (!scale) {
+            return std::nullopt;
+        }
+        out.push_back(*scale);
+    }
+    return out.empty() ? std::nullopt : std::optional{std::move(out)};
+}
+
+} // namespace
+
 PropertySheet describeSelection(const model::Document& document, std::span<const model::EntityId> selection) {
     const auto entities = entitiesOf(document, selection);
     PropertySheet sheet;
@@ -739,6 +775,34 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     }
     sheet.rows.push_back(std::move(scaleRow));
     sheet.rows.push_back(std::move(lineweightRow));
+    if (std::ranges::all_of(entities, [](const auto* e) { return model::annotationOf(e->geometry) != nullptr; })) {
+        const auto annotation = [](const model::Entity& e) { return *model::annotationOf(e.geometry); };
+        const bool byBlock = std::ranges::any_of(entities, [](const auto* e) { return std::holds_alternative<model::Insert>(e->geometry); });
+        PropertyRow row{"annotative", "Annotation", "Annotative", PropertyKind::Flag, std::nullopt, byBlock};
+        const auto on = common<bool>(entities, [&](const model::Entity& e) { return annotation(e).isOn(); }, std::equal_to<>{});
+        if (on) {
+            row.value = *on;
+        }
+        sheet.rows.push_back(std::move(row));
+        if (on.value_or(false)) {
+            PropertyRow scales{"annotation_scales", "Annotation", "Annotation scales", PropertyKind::Content, std::nullopt, false};
+            if (auto text = common<std::string>(entities, [&](const model::Entity& e) { return scalesText(annotation(e)); }, std::equal_to<>{})) {
+                scales.value = std::move(*text);
+            }
+            sheet.rows.push_back(std::move(scales));
+            const auto isText = [](const auto* e) { return std::holds_alternative<geo::Text>(e->geometry); };
+            if (std::ranges::all_of(entities, isText)) {
+                PropertyRow height{"paper_height", "Annotation", "Height on paper", PropertyKind::Factor, std::nullopt, false};
+                if (const auto value = common<double>(
+                        entities, [](const model::Entity& e) { return paperHeight(std::get<geo::Text>(e.geometry)); },
+                        [](double a, double b) { return geo::isClose(a, b); }
+                    )) {
+                    height.value = *value;
+                }
+                sheet.rows.push_back(std::move(height));
+            }
+        }
+    }
 
     if (!sameType) {
         return sheet;
@@ -1046,6 +1110,33 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
             return nullptr;
         }
         after = withEach(entities, [&](model::Entity& e) { e.lineweight = *weight; });
+    } else if (key == "annotative" || key == "annotation_scales" || key == "paper_height") {
+        if (!std::ranges::all_of(entities, [](const auto* e) { return model::annotationOf(e->geometry) != nullptr; })) {
+            return nullptr;
+        }
+        const auto scaleOf = [&](const model::Entity& e) { return e.space.isModel() ? document.annotation().scale : 1.0; };
+        if (const auto* on = std::get_if<bool>(&value); on != nullptr && key == "annotative") {
+            after = withEach(entities, [&](model::Entity& e) {
+                if (model::isAnnotative(e.geometry) != *on) {
+                    model::setScales(e.geometry, *on ? std::vector{scaleOf(e)} : std::vector<double>{}, scaleOf(e));
+                }
+            });
+        } else if (const auto* text = std::get_if<std::string>(&value); text != nullptr && key == "annotation_scales") {
+            const auto scales = scalesFrom(*text);
+            if (!scales) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) { model::setScales(e.geometry, *scales, scaleOf(e)); });
+        } else if (const auto* height = std::get_if<double>(&value); height != nullptr && std::isfinite(*height) && *height > geo::kDefaultEps) {
+            after = withEach(entities, [&](model::Entity& e) {
+                if (auto* one = std::get_if<geo::Text>(&e.geometry)) {
+                    one->height = *height * one->annotation.unitsPerMm();
+                }
+            });
+        }
+        if (!after) {
+            return nullptr;
+        }
     } else if (key == "linetype_scale") {
         const auto* scale = std::get_if<double>(&value);
         if (scale == nullptr || !std::isfinite(*scale) || *scale <= 0.0) {
@@ -1262,6 +1353,8 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
             && old.linetype == updated.linetype && old.lineweight == updated.lineweight
             && geo::isClose(old.linetypeScale, updated.linetypeScale, 1e-12)
             && old.geometry.index() == updated.geometry.index()
+            && (model::annotationOf(old.geometry) == nullptr
+                || *model::annotationOf(old.geometry) == *model::annotationOf(updated.geometry))
             && std::visit(
                 [&](const auto& g) {
                     using G = std::decay_t<decltype(g)>;

@@ -1,6 +1,7 @@
 // libdxfrw adapter. This is the only file that includes libdxfrw; the rest of
 // MicroCAD sees IDxfReader / IDxfWriter (see DxfFactory.hpp).
 
+#include "DxfAnnotations.hpp"
 #include "DxfAttributes.hpp"
 #include "DxfLayerStates.hpp"
 #include "DxfViewLayers.hpp"
@@ -343,6 +344,7 @@ struct RawFile {
     std::vector<std::pair<std::string, std::string>> blockDescriptions; ///< name, text
     std::vector<RawLayerState> layerStates;
     std::vector<RawLayerLook> layerLooks; ///< in viewports
+    RawAnnotations annotations;
     std::vector<std::pair<std::string, std::string>> references; ///< name, file
     std::unordered_map<std::uint64_t, model::InsertClip> clips;  ///< by insert
     std::unordered_map<std::uint64_t, model::InsertClip> imageClips; ///< by image
@@ -843,6 +845,7 @@ public:
         style.decimalSeparator = data.dimdsep == ',' ? ',' : '.';
         style.trimZeros = (data.dimzin & 8) != 0;
         style.textStyle = dimensionTextStyle(data.dimtxsty);
+        style.annotative = raw_.annotations.dimensionStyles.contains(data.name);
         dimensionStyles_.push_back(std::move(style));
     }
 
@@ -1068,6 +1071,7 @@ public:
             }
         }
         style.fixedHeight = std::max(data.height, 0.0);
+        style.annotative = raw_.annotations.textStyles.contains(data.name);
         style.widthFactor = data.width > 0.0 ? data.width : 1.0;
         style.oblique = obliqueFrom(data.oblique);
         textStyleHandles_.emplace(data.handle, style.name);
@@ -1147,6 +1151,7 @@ public:
         ImportResult result;
         auto& doc = result.document;
         doc.setName(std::move(documentName));
+        doc.setAnnotation({.scale = raw_.annotations.current.value_or(1.0)}); // new objects are fitted to it
 
         // Layer "0" always exists in AutoCAD; keep it first.
         layerFor("0");
@@ -1382,6 +1387,11 @@ private:
             std::move(geometry), layerFor(e.layer), entityColor(e),
             e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0, {}, handleOf(e)
         };
+        if (const auto own = raw_.annotations.objects.find(handleOf(e)); own != raw_.annotations.objects.end()) {
+            if (auto* annotation = model::annotationOf(pending.geometry)) {
+                *annotation = own->second;
+            }
+        }
         pending.linked = linked || (model::canBeLinked(pending.geometry) && isMarked(e, kLinkedMark));
         pending.ordered = isMarked(e, kOrderedMark);
         if (std::holds_alternative<geo::Dimension>(pending.geometry)) {
@@ -1494,6 +1504,7 @@ private:
         if (const auto record = std::ranges::find(raw_.blockRecords, name, &RawBlockRecord::name); record != raw_.blockRecords.end()) {
             out = record->traits;
         }
+        out.annotative = raw_.annotations.blocks.contains(name);
         const auto told = std::ranges::find(raw_.blockDescriptions, name, &std::pair<std::string, std::string>::first);
         if (told != raw_.blockDescriptions.end()) {
             out.description = told->second;
@@ -2306,6 +2317,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.regions = std::move(regions);
     file.layerStates = layerStatesIn(content);
     file.layerLooks = layerLooksIn(content);
+    file.annotations = annotationsIn(content);
     file.references = referencesIn(content);
     if (!file.references.empty()) {
         const auto variable = [&](std::string_view name) {
@@ -2394,6 +2406,9 @@ public:
 
     /// Scale of every entity written, in file order.
     [[nodiscard]] const std::vector<double>& linetypeScales() const noexcept { return linetypeScales_; }
+    /// The same for the numbers of annotative objects.
+    [[nodiscard]] const std::vector<std::optional<std::size_t>>& annotated() const noexcept { return annotated_; }
+    [[nodiscard]] const std::vector<WrittenAnnotation>& annotations() const noexcept { return annotations_; }
     /// Every hatch written, in file order.
     [[nodiscard]] const std::vector<const geo::Hatch*>& hatches() const noexcept { return hatches_; }
     /// For every hatch and dimension written, in file order: what to add to it.
@@ -2422,6 +2437,7 @@ public:
         data.addDouble("$ANGBASE", units.zeroDirection, 50);
         data.addInt("$ANGDIR", units.clockwise ? 1 : 0, 70);
         data.addInt("$INSUNITS", units.insertUnit, 70);
+        data.addInt("$ATTMODE", 1, 70); // libdxfrw would write 0, which hides all attributes
         data.addInt("$CELWEIGHT", settings.lineweight.hundredths, 370);
         data.addStr("$DIMSTYLE", document_.currentDimensionStyle().name, 2);
         data.addStr("$TEXTSTYLE", document_.currentTextStyle().name, 7);
@@ -2519,9 +2535,24 @@ public:
         });
     }
 
-    void writeBlockRecords() override {
+    /// The pictures of all dimensions, then those of annotative ones for their other scales.
+    template <typename Visit>
+    void eachPicture(Visit visit) const {
         int index = 0;
-        eachDimension([&](const geo::Dimension&) { writer_.writeBlockRecord(dimensionBlock(++index)); });
+        eachDimension([&](const geo::Dimension& d) { visit(dimensionBlock(++index), d); });
+        eachDimension([&](const geo::Dimension& d) {
+            for (const double scale : d.annotation.scales) {
+                if (!geo::isSameScale(scale, d.annotation.shown)) {
+                    auto other = d;
+                    other.annotation.shown = scale;
+                    visit(dimensionBlock(++index), other);
+                }
+            }
+        });
+    }
+
+    void writeBlockRecords() override {
+        eachPicture([&](const std::string& name, const geo::Dimension&) { writer_.writeBlockRecord(name); });
         for (const auto* table : tables_) {
             writer_.writeBlockRecord(tableBlocks_.at(table));
         }
@@ -2534,8 +2565,7 @@ public:
     }
 
     void writeBlocks() override {
-        int index = 0;
-        eachDimension([&](const geo::Dimension& d) { writeDimensionBlock(dimensionBlock(++index), d); });
+        eachPicture([&](const std::string& name, const geo::Dimension& d) { writeDimensionBlock(name, d); });
         for (const auto* table : tables_) {
             writeTableBlock(tableBlocks_.at(table), *table);
         }
@@ -2696,6 +2726,27 @@ private:
         }
         out.lWeight = DRW_LW_Conv::dxfInt2lineWidth(entity.lineweight.hundredths);
         linetypeScales_.push_back(entity.linetypeScale);
+        annotated_.emplace_back();
+    }
+
+    /// After setCommon(): the entity is annotative like `geometry`; `shapeOf`
+    /// gives what is written of it.
+    template <typename ShapeOf>
+    void annotate(const model::EntityGeometry& geometry, ShapeOf shapeOf) {
+        const auto* annotation = model::annotationOf(geometry);
+        if (annotation == nullptr || !annotation->isOn()) {
+            return;
+        }
+        annotated_.back() = annotations_.size();
+        auto& written = annotations_.emplace_back(*annotation);
+        for (const double scale : annotation->scales) {
+            auto shown = geometry;
+            model::showAtScale(shown, scale);
+            written.shapes.push_back(shapeOf(shown));
+        }
+    }
+    void annotate(const model::EntityGeometry& geometry) {
+        annotate(geometry, [](const auto& shown) { return shown; });
     }
 
     static DRW_Coord coord(const geo::Vec2& p) { return DRW_Coord{p.x, p.y, 0.0}; }
@@ -2846,9 +2897,12 @@ private:
     }
 
     /// A text that textsAsAttributes() turns into an attribute.
-    void writeAttribute(const model::Entity& entity, const geo::Text& text, const PackedAttribute& attribute) {
+    /// `annotate`: after setCommon().
+    template <typename Annotate>
+    void writeAttribute(const model::Entity& entity, const geo::Text& text, const PackedAttribute& attribute, Annotate annotate) {
         DRW_Text out;
         setCommon(out, entity);
+        annotate();
         fill(out, text);
         out.text = packAttribute(attribute);
         writer_.writeText(&out);
@@ -2861,17 +2915,19 @@ private:
             writeAttribute(entity, shown, {
                 PackedAttribute::Kind::Definition, textFromPlain(g.content), textFromPlain(g.attribute->prompt),
                 textFromPlain(g.attribute->defaultValue), g.attribute->hidden
-            });
+            }, [&] { annotate(g); });
             return;
         }
         if (!fitsText(g)) {
             DRW_MText out;
             setCommon(out, entity);
+            annotate(g);
             fill(out, g);
             writer_.writeMText(&out);
         } else {
             DRW_Text out;
             setCommon(out, entity);
+            annotate(g);
             fill(out, g);
             writer_.writeText(&out);
         }
@@ -2884,6 +2940,7 @@ private:
         const auto text = g.parts().text;
         DRW_Leader out;
         setCommon(out, entity);
+        annotate(g);
         out.style = g.style.name;
         out.flag = g.text.empty() ? 3 : 0;
         out.hookline = 1;
@@ -2900,6 +2957,7 @@ private:
         if (!g.text.empty()) {
             DRW_MText note;
             setCommon(note, entity);
+            annotate(g, [](const auto& shown) { return model::EntityGeometry{std::get<geo::Leader>(shown).parts().text}; });
             fill(note, text);
             writer_.writeMText(&note);
         }
@@ -2908,6 +2966,7 @@ private:
     void write(const model::Entity& entity, const model::Insert& g) {
         DRW_Insert out;
         setCommon(out, entity);
+        annotate(g);
         out.name = g.blockName();
         out.basePoint = coord(g.position);
         out.xscale = g.scaleX;
@@ -2926,9 +2985,15 @@ private:
             writeAttribute(texts[i], text, {
                 PackedAttribute::Kind::Value, textFromPlain(attributes[i]->content), {},
                 textFromPlain(text.content), text.attribute->hidden
+            }, [&] {
+                annotate(g, [&](const auto& shown) {
+                    auto whole = entity;
+                    whole.geometry = shown;
+                    return model::attributeTextsOf(whole)[i].geometry;
+                });
             });
         }
-        writeAttribute(entity, {}, {.kind = PackedAttribute::Kind::End});
+        writeAttribute(entity, {}, {.kind = PackedAttribute::Kind::End}, [] {});
     }
 
     void write(const model::Entity& entity, const model::RasterImage& g) {
@@ -3027,6 +3092,22 @@ private:
         out.lineType = "BYBLOCK";
         out.lWeight = DRW_LW_Conv::widthByBlock;
         linetypeScales_.push_back(1.0);
+        annotated_.emplace_back();
+    }
+
+    /// After annotate(): the blocks from eachPicture(), one for each scale.
+    void namePictures(const geo::Dimension& d, const std::string& own) {
+        if (!d.annotation.isOn()) {
+            return;
+        }
+        if (scaledPictures_ == 0) { // they come after those of all dimensions
+            eachDimension([&](const geo::Dimension&) { ++scaledPictures_; });
+        }
+        for (const double scale : d.annotation.scales) {
+            annotations_.back().pictures.push_back(
+                geo::isSameScale(scale, d.annotation.shown) ? own : dimensionBlock(++scaledPictures_)
+            );
+        }
     }
 
     void writeDimensionBlock(const std::string& name, const geo::Dimension& d) {
@@ -3090,8 +3171,11 @@ private:
     void write(const model::Entity& entity, const geo::Dimension& g) {
         const auto finish = [&](DRW_Dimension& out, int type) {
             setCommon(out, entity);
+            annotate(g);
             out.type = type | (g.textShift ? 128 : 0);
-            out.setName(dimensionBlock(++dimensionsWritten_));
+            const auto picture = dimensionBlock(++dimensionsWritten_);
+            namePictures(g, picture);
+            out.setName(picture);
             out.setTextPoint(coord(g.parts().text.position));
             out.setStyle(g.style.name);
             out.setText(mtextFromPlain(g.text));
@@ -3152,6 +3236,8 @@ private:
     const std::vector<model::Entity>& entities_;
     dxfRW& writer_;
     std::vector<double> linetypeScales_;
+    std::vector<std::optional<std::size_t>> annotated_;
+    std::vector<WrittenAnnotation> annotations_;
     std::vector<const geo::Hatch*> hatches_;
     std::vector<Marks> marks_;
     std::vector<const geo::Region*> regions_;
@@ -3162,6 +3248,7 @@ private:
     std::vector<const geo::Table*> tables_;
     std::unordered_map<const geo::Table*, std::string> tableBlocks_;
     int dimensionsWritten_{0};
+    int scaledPictures_{0}; ///< number of the last one; see namePictures()
     std::vector<ViewContents> views_;
     int viewportNumber_{0};
 };
@@ -3376,6 +3463,7 @@ std::string_view handleOfTextStyle(std::string_view dxf, std::string_view name) 
 /// - corrects the next free handle ($HANDSEED), which it writes as a constant;
 /// - turns packed texts into block attributes;
 /// - puts the texts and symbols into linetypes;
+/// - adds the scales of annotative objects;
 /// - names the subclass of three-point angular dimensions, which it forgets;
 /// - names the font of TrueType text styles the way AutoCAD does;
 /// - puts the handle of the text style in group 340 of dimension styles and
@@ -3385,6 +3473,8 @@ void completeFile(
     const std::filesystem::path& path,
     const model::Document& document,
     const std::vector<double>& scales,
+    const std::vector<std::optional<std::size_t>>& annotated,
+    const std::vector<WrittenAnnotation>& annotations,
     const std::vector<const geo::Hatch*>& hatches,
     const std::vector<Marks>& marks,
     const std::vector<const geo::Region*>& regions,
@@ -3521,6 +3611,10 @@ void completeFile(
                 }
                 out += group(210, 0.0) + group(220, 0.0) + group(230, 1.0);
                 out += group(211, along.x) + group(221, along.y) + group(231, 0.0);
+                if (!leaders[leader - 1]->text.empty()) {
+                    // DIMTAD 0: the text is beside the line, or AutoCAD would lead the line under it.
+                    out += "1001\nACAD\n1000\nDSTYLE\n1002\n{\n1070\n77\n1070\n0\n1002\n}\n";
+                }
             }
             if (section == "CLASSES" && value == "ENDSEC" && clipCount > 0) {
                 out += clipClass(clipCount);
@@ -3708,13 +3802,17 @@ void completeFile(
         out += valueLine;
         // Group 6, the linetype, appears once in every entity.
         if (inEntities && code == "6" && next < scales.size()) {
-            const double scale = scales[next++];
+            const double scale = scales[next];
+            if (annotated[next]) {
+                out += annotationMark(*annotated[next]);
+            }
+            ++next;
             if (!geo::isClose(scale, 1.0)) {
                 out += " 48\n" + std::format("{}", scale) + '\n';
             }
         }
     }
-    out = textsAsTables(textsAsAttributes(out));
+    out = withAnnotations(textsAsTables(textsAsAttributes(out)), document, annotations);
     std::ofstream file{path, std::ios::binary | std::ios::trunc};
     file.write(out.data(), static_cast<std::streamsize>(out.size()));
 }
@@ -3731,6 +3829,8 @@ public:
         const ScratchFile scratch;
         const auto entities = model::copiesInDrawOrder(document);
         std::vector<double> linetypeScales;
+        std::vector<std::optional<std::size_t>> annotated;
+        std::vector<WrittenAnnotation> annotations;
         std::vector<const geo::Hatch*> hatches;
         std::vector<Marks> marks;
         std::vector<const geo::Region*> regions;
@@ -3747,6 +3847,8 @@ public:
                 return fail(std::string{shown("The DXF file cannot be saved")});
             }
             linetypeScales = emitter.linetypeScales();
+            annotated = emitter.annotated();
+            annotations = emitter.annotations();
             hatches = emitter.hatches();
             marks = emitter.marks();
             regions = emitter.regions();
@@ -3761,7 +3863,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail(std::string{shown("A temporary DXF file cannot be created")});
         }
-        completeFile(scratch.path(), document, linetypeScales, hatches, marks, regions, splines, leaders, inserts, images, views);
+        completeFile(scratch.path(), document, linetypeScales, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, views);
         // Next to the old file, then in its place: it stays whole if this fails.
         // (copy_file() of the runtime that comes with Qt cannot overwrite.)
         auto fresh = filePath;

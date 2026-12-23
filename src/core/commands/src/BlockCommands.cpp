@@ -165,6 +165,16 @@ std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const mode
     for (const auto id : ids) {
         entities.push_back(*document.findEntity(id));
     }
+    // The objects are drawn for the scale in use, an annotative block holds them as on paper.
+    const auto annotation = model::newAnnotation(document, request.traits.annotative);
+    if (annotation.isOn()) {
+        for (auto& entity : entities) {
+            entity.geometry = model::scaleGeometry(entity.geometry, request.base, annotation.shown);
+            if (auto* own = model::annotationOf(entity.geometry)) {
+                own->shown /= annotation.shown;
+            }
+        }
+    }
     auto block = model::makeBlock(request.name, request.base, std::move(entities), request.traits);
     if (!document.canDefineBlock(block)) {
         return std::unexpected{text::shown("Block “%1” cannot contain itself or have that many objects.", request.name)};
@@ -173,7 +183,10 @@ std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const mode
     change->add(std::make_unique<DefineBlockCommand>(block));
     if (request.afterwards == BlockRequest::Objects::Convert) {
         std::vector<AddEntitiesCommand::NewEntitySpec> insert(1);
-        insert.front().geometry = model::Insert{std::move(block), request.base, 1.0, 1.0, {}};
+        const double scale = annotation.unitsPerMm();
+        model::Insert made{std::move(block), request.base, scale, scale, {}};
+        made.annotation = annotation;
+        insert.front().geometry = std::move(made);
         change->add(std::make_unique<ReplaceEntitiesCommand>(ids, std::move(insert), "BLOCK"));
     } else if (request.afterwards == BlockRequest::Objects::Delete) {
         change->add(std::make_unique<RemoveEntitiesCommand>(ids, "BLOCK"));
@@ -185,6 +198,7 @@ model::Document blockContents(const model::Document& drawing, const model::Block
     auto result = drawing;
     result.clearEntities();
     result.setLayouts({});
+    result.setAnnotation({}); // a block is drawn as on paper, or in its own units
     auto blocks = result.blocks();
     const auto self = drawing.findBlock(block.name);
     std::erase_if(blocks, [&](const model::BlockPtr& b) { return b == self || model::usesBlock(*b, block.name); });

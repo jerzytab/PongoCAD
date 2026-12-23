@@ -1,6 +1,7 @@
 #pragma once
 
 #include <microcad/core/geometry/Angle.hpp>
+#include <microcad/core/geometry/Annotation.hpp>
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
 
@@ -39,6 +40,7 @@ struct Insert {
     geometry::Angle rotation{}; ///< applied after the scale
     std::vector<AttributeValue> attributes{}; ///< a tag without a value shows its default
     InsertClip clip{};
+    geometry::Annotation annotation{};
 
     [[nodiscard]] bool isClipped() const noexcept { return clip.on && clip.isSet(); }
     /// The outline of the clip in the drawing, also when it is off.

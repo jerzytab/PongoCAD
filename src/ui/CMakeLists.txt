@@ -24,6 +24,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/PlotDialog.hpp
     include/microcad/ui/CanvasColors.hpp
     include/microcad/ui/GradientDialog.hpp
+    include/microcad/ui/ObjectScaleDialog.hpp
     include/microcad/ui/ProjectDialog.hpp
     include/microcad/ui/HatchDialog.hpp
     include/microcad/ui/InsertBlockDialog.hpp
@@ -126,7 +127,9 @@ add_library(microcad_ui STATIC
     src/MainWindow.cpp
     src/MainWindowDrawings.cpp
     src/MainWindowFile.cpp
+    src/MainWindowAnnotations.cpp
     src/MainWindowLayouts.cpp
+    src/ObjectScaleDialog.cpp
     src/MainWindowLibrary.cpp
     src/MainWindowMenus.cpp
     src/MainWindowShared.hpp

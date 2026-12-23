@@ -11,7 +11,11 @@ namespace microcad::core::model {
 namespace geo = geometry;
 
 EntityGeometry geometryOnSheet(const EntityGeometry& geometry, const SheetView& view) {
-    return translateGeometry(scaleGeometry(geometry, {}, view.scale), view.toSheet({}));
+    auto out = translateGeometry(scaleGeometry(geometry, {}, view.scale), view.toSheet({}));
+    if (auto* annotation = annotationOf(out)) {
+        annotation->shown /= view.scale; // in units of the sheet now
+    }
+    return out;
 }
 
 std::vector<const Entity*> viewsAt(const Document& document, const geo::BoundingBox& box, SpaceId space) {
@@ -38,7 +42,8 @@ SeenObjects seenThroughView(const Document& document, const geo::Vec2& at, const
     }
     out.view = &std::get<SheetView>(views.front()->geometry);
     const geo::BoundingBox inModel{out.view->toModel(box.min), out.view->toModel(box.max)};
-    for (const auto* entity : document.queryEntities(inModel, SpaceId::model())) {
+    const auto model = modelAtScale(document, inModel, out.view->scale);
+    for (const auto* entity : model.objects) {
         if (std::holds_alternative<geo::Hatch>(entity->geometry) || !isLayerSeen(document, *out.view, entity->layerId)) {
             continue;
         }

@@ -48,6 +48,7 @@ target_include_directories(microcad_libdxfrw SYSTEM PUBLIC ${libdxfrw_SOURCE_DIR
 add_library(microcad_io_dxf STATIC
     src/AciColors.cpp
     src/DxfAdapter.cpp
+    src/DxfAnnotations.cpp
     src/DxfAttributes.cpp
     src/DxfLayerStates.cpp
     src/DxfLineMarks.cpp

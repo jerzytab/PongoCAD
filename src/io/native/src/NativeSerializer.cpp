@@ -546,6 +546,13 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
     if (const auto* view = std::get_if<model::SheetView>(&entity.geometry); view != nullptr && !view->looks.empty()) {
         object.insert("layer_looks", layerLooksArray(document, view->looks));
     }
+    if (const auto* annotation = model::annotationOf(entity.geometry); annotation != nullptr && annotation->isOn()) {
+        QJsonArray scales;
+        for (const double scale : annotation->scales) {
+            scales.append(scale);
+        }
+        object.insert("annotation", QJsonObject{{"scales", scales}, {"shown", annotation->shown}});
+    }
     if (const auto* image = std::get_if<model::RasterImage>(&entity.geometry)) {
         insertFile(object, image->file, folder);
     }
@@ -592,6 +599,9 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
         object.insert("explodable", traits.explodable);
         if (traits.sign != model::SignKind::Symbol) {
             object.insert("sign", kSignNames[static_cast<std::size_t>(traits.sign)]);
+        }
+        if (traits.annotative) {
+            object.insert("annotative", true);
         }
     }
     return object;
@@ -647,13 +657,17 @@ QJsonObject linetypeObject(const model::Linetype& linetype) {
 }
 
 QJsonObject textStyleObject(const geo::TextStyle& s) {
-    return {
+    QJsonObject object{
         {"name", qstr(s.name)},
         {"font", qstr(s.font)},
         {"fixed_height", s.fixedHeight},
         {"width_factor", s.widthFactor},
         {"oblique_rad", s.oblique.radians()},
     };
+    if (s.annotative) {
+        object.insert("annotative", true);
+    }
+    return object;
 }
 
 QJsonObject tableStyleObject(const geo::TableStyle& s) {
@@ -672,7 +686,7 @@ QJsonObject tableStyleObject(const geo::TableStyle& s) {
 }
 
 QJsonObject dimensionStyleObject(const geo::DimensionStyle& s) {
-    return {
+    QJsonObject object{
         {"name", qstr(s.name)},
         {"text_height", s.textHeight},
         {"arrow_size", s.arrowSize},
@@ -689,6 +703,10 @@ QJsonObject dimensionStyleObject(const geo::DimensionStyle& s) {
         {"arrow", QLatin1String{kDimensionArrows[static_cast<std::size_t>(s.arrow)]}},
         {"text_style", qstr(s.textStyle.name)},
     };
+    if (s.annotative) {
+        object.insert("annotative", true);
+    }
+    return object;
 }
 
 // ---------------------------------------------------------------------------
@@ -1540,6 +1558,7 @@ Result<geo::DimensionStyle> readDimensionStyle(
     auto textStyle = readTextStyleName(object, "text_style", document, where);
     if (!textStyle) return std::unexpected{textStyle.error()};
     style.textStyle = std::move(*textStyle);
+    style.annotative = object.value(QLatin1String{"annotative"}).toBool();
     return style;
 }
 
@@ -1573,6 +1592,7 @@ Result<void> readTextStyles(const QJsonObject& root, model::Document& document) 
         style.fixedHeight = *height;
         style.widthFactor = *factor;
         style.oblique = *oblique;
+        style.annotative = object.value(QLatin1String{"annotative"}).toBool();
         if (style.name == active) {
             table.current = table.styles.size();
         }
@@ -1616,6 +1636,23 @@ Result<model::InsertClip> readClip(const QJsonObject& object, const QString& whe
         clip.on = object.value(QStringLiteral("clip_on")).toBool(true);
     }
     return clip;
+}
+
+/// Files older than schema 35 have no annotative objects.
+Result<geo::Annotation> readAnnotation(const QJsonObject& object, const QString& where) {
+    geo::Annotation annotation;
+    std::vector<double> scales;
+    for (const auto& scale : object.value(QLatin1String{"scales"}).toArray()) {
+        scales.push_back(scale.toDouble());
+    }
+    annotation.setScales(std::move(scales));
+    auto shown = number(object, "shown", where);
+    if (!shown) return std::unexpected{shown.error()};
+    if (*shown <= 0.0) {
+        return fail(said("%1: the annotation scale has to be positive").arg(where));
+    }
+    annotation.shown = *shown;
+    return annotation;
 }
 
 Result<model::EntityGeometry> readGeometry(
@@ -1892,6 +1929,11 @@ Result<model::Entity> readEntity(const QJsonObject& object, const model::Documen
     if (!layerId) return std::unexpected{layerId.error()};
     if (!entityColor) return std::unexpected{entityColor.error()};
     if (!geometry) return std::unexpected{geometry.error()};
+    if (auto* target = model::annotationOf(*geometry); target != nullptr && object.contains(QLatin1String{"annotation"})) {
+        auto annotation = readAnnotation(object.value(QLatin1String{"annotation"}).toObject(), where);
+        if (!annotation) return std::unexpected{annotation.error()};
+        *target = std::move(*annotation);
+    }
 
     model::Entity entity;
     entity.id = model::EntityId{*entityId};
@@ -2084,6 +2126,7 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         traits.insertUnit = object.value(QLatin1String{"unit"}).toInt();
         traits.uniformScale = object.value(QLatin1String{"uniform_scale"}).toBool();
         traits.explodable = object.value(QLatin1String{"explodable"}).toBool(true);
+        traits.annotative = object.value(QLatin1String{"annotative"}).toBool();
         const auto isIts = [sign = object.value(QLatin1String{"sign"}).toString()](const char* name) { return sign == QLatin1String{name}; };
         if (const auto known = std::ranges::find_if(kSignNames, isIts); known != kSignNames.end()) {
             traits.sign = static_cast<model::SignKind>(known - kSignNames.begin());
@@ -2153,6 +2196,17 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         }
         document.setUnits(units);
     }
+    if (const auto value = root.value(QStringLiteral("annotation")); !value.isUndefined()) {
+        const auto object = value.toObject();
+        auto shown = number(object, "scale", QStringLiteral("annotation"));
+        if (!shown) return std::unexpected{shown.error()};
+        if (*shown <= 0.0) {
+            return fail(said("%1: the annotation scale has to be positive").arg(QStringLiteral("annotation")));
+        }
+        document.setAnnotation({
+            *shown, object.value(QStringLiteral("all_visible")).toBool(true), object.value(QStringLiteral("add_scales")).toBool()
+        });
+    }
     if (const auto value = root.value(QStringLiteral("project")); !value.isUndefined()) {
         const auto object = value.toObject();
         const auto text = [&](const char* key) { return object.value(QString::fromLatin1(key)).toString().toStdString(); };
@@ -2209,6 +2263,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             if (const auto* insert = std::get_if<model::Insert>(&entity.geometry); insert != nullptr && insert->clip.isSet()) {
                 needed = std::max(needed, 31U);
             }
+            if (model::isAnnotative(entity.geometry)) {
+                needed = std::max(needed, 35U);
+            }
             if (std::holds_alternative<model::RasterImage>(entity.geometry)) {
                 needed = std::max(needed, 33U);
             }
@@ -2247,6 +2304,12 @@ std::uint32_t neededVersion(const model::Document& document) {
     }
     if (document.project() != model::ProjectSettings{}) {
         needed = std::max(needed, 32U);
+    }
+    const auto annotative = [](const auto& holder) { return holder.annotative; };
+    if (document.annotation() != model::AnnotationSettings{} || std::ranges::any_of(document.textStyles().styles, annotative)
+        || std::ranges::any_of(document.dimensionStyles().styles, annotative)
+        || std::ranges::any_of(document.blocks(), [](const auto& b) { return b->traits.annotative; })) {
+        needed = std::max(needed, 35U);
     }
     return needed;
 }
@@ -2342,6 +2405,11 @@ std::string serialize(const model::Document& document, const std::filesystem::pa
             {"clockwise", units.clockwise},
             {"zero_direction", units.zeroDirection},
             {"insert", units.insertUnit},
+        });
+    }
+    if (const auto& annotation = document.annotation(); annotation != model::AnnotationSettings{}) {
+        root.insert("annotation", QJsonObject{
+            {"scale", annotation.scale}, {"all_visible", annotation.allVisible}, {"add_scales", annotation.addScales},
         });
     }
     if (const auto& project = document.project(); project != model::ProjectSettings{}) {

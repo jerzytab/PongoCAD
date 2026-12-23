@@ -592,6 +592,7 @@ geo::Dimension newDimension(QJsonObject& object, const model::Document& document
     geo::Dimension made;
     made.kind = known->first;
     made.style = document.currentDimensionStyle();
+    made.annotation = model::newAnnotation(document, made.style.annotative);
     return made;
 }
 
@@ -691,11 +692,13 @@ model::EntityGeometry newGeometry(QJsonObject& object, const model::Document& do
     if (type == QStringLiteral("text")) {
         geo::Text made;
         made.style = document.currentTextStyle();
+        made.annotation = model::newAnnotation(document, made.style.annotative);
         return made;
     }
     if (type == QStringLiteral("attribute")) {
         geo::Text made;
         made.style = document.currentTextStyle();
+        made.annotation = model::newAnnotation(document, made.style.annotative);
         const QString tag = object.take(QStringLiteral("tag")).toString();
         if (!model::isValidAttributeTag(tag.toStdString())) {
             refuse(said("“%1” cannot be the name of an attribute: a single word is needed").arg(tag));

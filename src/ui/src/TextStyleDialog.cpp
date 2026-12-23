@@ -5,6 +5,7 @@
 
 #include <microcad/ui/GlyphPainter.hpp>
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -123,8 +124,17 @@ TextStyleDialog::TextStyleDialog(const core::model::Document& document, QWidget*
                         [](TextStyle& s, double v) { s.fixedHeight = v; });
     height_->setSpecialValueText(tl("ask for every text"));
     height_->setToolTip(tl(
-        "In drawing units. New texts get it, and dimensions whose style uses this text style"
+        "In drawing units, or in mm on paper for an annotative style. New texts get it, and dimensions whose style uses this text style"
     ));
+    annotative_ = new QCheckBox{tl("Annotative"), this};
+    annotative_->setObjectName(QStringLiteral("annotative"));
+    annotative_->setToolTip(tl("New objects have these sizes on paper in every viewport, whatever its scale"));
+    form->addRow(QString{}, annotative_);
+    connect(annotative_, &QCheckBox::toggled, this, [this](bool on) {
+        if (!filling_) {
+            shown().annotative = on;
+        }
+    });
     widthFactor_ = addNumber("widthFactor", tl("Width factor:"), 0.01, 100.0, 4,
                              [](TextStyle& s, double v) { s.widthFactor = v; });
     widthFactor_->setSingleStep(0.05);
@@ -171,6 +181,7 @@ void TextStyleDialog::showStyle() {
     }
     font_->setCurrentIndex(font_->findText(family, Qt::MatchFixedString));
     height_->setValue(style.fixedHeight);
+    annotative_->setChecked(style.annotative);
     widthFactor_->setValue(style.widthFactor);
     oblique_->setValue(style.oblique.degrees());
     filling_ = false;

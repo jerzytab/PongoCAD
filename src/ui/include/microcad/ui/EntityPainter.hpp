@@ -91,6 +91,7 @@ private:
     core::geometry::BoundingBox visible_; ///< the part of the world worth drawing
     std::span<const core::model::LayerId> frozenHere_{}; ///< in the sheet view being drawn
     std::span<const core::model::LayerLook> looksHere_{};
+    std::optional<double> scaleHere_{}; ///< for which annotative objects are drawn there
     std::optional<std::span<const core::model::LayerId>> only_{};
 };
 

@@ -98,6 +98,7 @@ void MainWindow::refreshLayoutTabs() {
     if (statusGridGroup_ != nullptr) {
         statusGridGroup_->setVisible(!onSheet && sbShowGrid_);
     }
+    refreshAnnotation();
 }
 
 void MainWindow::dragLayoutTab(int index, const QPoint& globalPos) {

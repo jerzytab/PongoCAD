@@ -57,6 +57,8 @@ private:
     QComboBox* arrow_{nullptr};
     QComboBox* separator_{nullptr};
     QCheckBox* trimZeros_{nullptr};
+    QCheckBox* annotative_{nullptr};
+    QDoubleSpinBox* scale_{nullptr}; ///< one of sizes_
 };
 
 } // namespace microcad::ui

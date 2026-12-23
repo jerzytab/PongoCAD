@@ -8,6 +8,7 @@
 #include <microcad/core/model/Ids.hpp>
 #include <microcad/core/model/LayerState.hpp>
 #include <microcad/core/model/Layout.hpp>
+#include <microcad/core/model/Annotations.hpp>
 #include <microcad/core/model/ProjectSettings.hpp>
 #include <microcad/core/model/Units.hpp>
 
@@ -116,6 +117,12 @@ public:
     /// Ignores units that are not valid.
     void setUnits(const DrawingUnits& units) noexcept;
 
+    [[nodiscard]] const AnnotationSettings& annotation() const noexcept;
+    /// Leaves the objects as they are; see changedByAnnotation().
+    void setAnnotation(const AnnotationSettings& settings) noexcept;
+    /// In the model, not shown at the current scale because it does not have it.
+    [[nodiscard]] bool isHiddenByScale(const Entity& entity) const noexcept;
+
     [[nodiscard]] const ProjectSettings& project() const noexcept;
     void setProject(ProjectSettings project) noexcept;
 
@@ -199,13 +206,13 @@ public:
     [[nodiscard]] const Entity* findEntity(EntityId id) const noexcept;
 
     /// Entities of the current space, or of `space`, whose search bounds (see searchBounds) intersect `area`, in
-    /// order of ids. Layer visibility is not filtered. Pointers are invalidated
+    /// order of ids. Those hidden by the scale are left out; layer visibility is not filtered. Pointers are invalidated
     /// by any entity mutation.
     [[nodiscard]] std::vector<const Entity*> queryEntities(
         const geometry::BoundingBox& area, std::optional<SpaceId> space = std::nullopt
     ) const;
 
-    /// Into the current space.
+    /// Into the current space; an annotative object takes the size for its scale.
     EntityId addEntity(
         EntityGeometry geometry,
         std::optional<LayerId> layerId = std::nullopt,
@@ -270,6 +277,7 @@ private:
     std::vector<Linetype> linetypes_{};
     LineSettings lineSettings_{};
     DrawingUnits units_{};
+    AnnotationSettings annotation_{};
     ProjectSettings project_{};
     TextStyles textStyles_{};
     TableStyles tableStyles_{};

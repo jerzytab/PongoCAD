@@ -363,6 +363,7 @@ private:
 
     [[nodiscard]] static geo::Dimension measured(const model::Document& document, geo::Dimension d) {
         d.style = document.currentDimensionStyle();
+        d.annotation = model::newAnnotation(document, d.style.annotative);
         d.viewFactor = model::viewFactorOf(document, d, document.currentSpace());
         return d;
     }
@@ -475,7 +476,7 @@ private:
             // Never so close that the text would touch the next line.
             const double spacing = std::max(
                 d.style.baselineSpacing, d.style.textHeight + 2.0 * d.style.textGap
-            ) * d.style.scale;
+            ) * d.style.shownScale(d.annotation);
             d.linePoint += side * (sign * spacing);
         } else {
             d.first = previous_->second;

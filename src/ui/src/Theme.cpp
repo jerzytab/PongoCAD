@@ -240,6 +240,9 @@ QString Theme::styleSheet() {
         QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {
             border: 1px solid #3574f0;
         }
+        QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {
+            color: #6f737a;
+        }
 
         QComboBox {
             background-color: #2b2d30;

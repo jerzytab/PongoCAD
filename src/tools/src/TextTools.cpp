@@ -6,6 +6,7 @@
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Text.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Annotations.hpp>
 #include <microcad/core/model/Block.hpp>
 
 #include <algorithm>
@@ -20,6 +21,12 @@ namespace {
 
 namespace geo = core::geometry;
 
+/// An annotative text is as high on paper as the answer says.
+Message heightPrompt(ToolHost& host, std::string_view name, const geo::Text& text) {
+    const auto offered = shownLength(host.document(), text.height / text.annotation.unitsPerMm());
+    return text.annotation.isOn() ? msg("{} Specify the height on paper <{}>:", name, offered) : msg("{} Specify the height <{}>:", name, offered);
+}
+
 class TextTool final : public Tool {
 public:
     explicit TextTool(ToolKind kind) : kind_{kind} {}
@@ -32,7 +39,8 @@ public:
     void start(ToolHost& host) override {
         const auto& style = host.document().currentTextStyle();
         text_.style = style;
-        text_.height = style.fixedHeight > 0.0 ? style.fixedHeight : host.settings().textHeight;
+        text_.annotation = core::model::newAnnotation(host.document(), style.annotative);
+        text_.height = (style.fixedHeight > 0.0 ? style.fixedHeight : host.settings().textHeight) * text_.annotation.unitsPerMm();
         if (kind_ == ToolKind::DefineAttribute) {
             text_.attribute.emplace();
             ask(host, Stage::Tag);
@@ -70,10 +78,10 @@ public:
                     break;
                 }
                 stage_ = Stage::Height;
-                host.prompt(msg("{} Specify the height <{}>:", name(), shownLength(host.document(), text_.height)));
+                host.prompt(heightPrompt(host, name(), text_));
                 break;
             case Stage::Height:
-                setHeight(host, text_.position.distanceTo(point));
+                setHeight(host, text_.position.distanceTo(point) / text_.annotation.unitsPerMm());
                 break;
             case Stage::Rotation:
                 setRotation(host, (point - text_.position).angle());
@@ -136,7 +144,7 @@ public:
                 Tool::finish(host);
                 break;
             case Stage::Height:
-                setHeight(host, text_.height);
+                setHeight(host, text_.height / text_.annotation.unitsPerMm());
                 break;
             case Stage::Rotation:
                 setRotation(host, text_.rotation);
@@ -235,12 +243,13 @@ private:
         ));
     }
 
+    /// `height`: on paper for an annotative text.
     bool setHeight(ToolHost& host, double height) {
         if (height <= geo::kDefaultEps) {
             host.prompt(msg("{} The height must be above zero:", name()));
             return false;
         }
-        text_.height = height;
+        text_.height = height * text_.annotation.unitsPerMm();
         host.settings().textHeight = height;
         afterHeight(host);
         return true;
@@ -295,7 +304,8 @@ public:
     void start(ToolHost& host) override {
         const auto& style = host.document().currentTextStyle();
         text_.style = style;
-        text_.height = style.fixedHeight > 0.0 ? style.fixedHeight : host.settings().textHeight;
+        text_.annotation = core::model::newAnnotation(host.document(), style.annotative);
+        text_.height = (style.fixedHeight > 0.0 ? style.fixedHeight : host.settings().textHeight) * text_.annotation.unitsPerMm();
         host.prompt("MTEXT Specify the first corner of the text frame:");
     }
 
@@ -310,7 +320,7 @@ public:
                 open(host, point);
                 break;
             case Stage::Height:
-                onNumber(host, first_.distanceTo(point), point);
+                onNumber(host, first_.distanceTo(point) / text_.annotation.unitsPerMm(), point);
                 break;
             case Stage::Rotation:
                 text_.rotation = (point - first_).angle().normalizedTwoPi();
@@ -341,7 +351,7 @@ public:
         }
         if (keyword == "H") {
             stage_ = Stage::Height;
-            host.prompt(msg("MTEXT Specify the height <{}>:", shownLength(host.document(), text_.height)));
+            host.prompt(heightPrompt(host, "MTEXT", text_));
         } else if (keyword == "J") {
             stage_ = Stage::Justify;
             host.prompt("MTEXT Alignment [TL/TC/TR/ML/MC/MR/BL/BC/BR] (top, middle, bottom; left, center, right):");
@@ -371,7 +381,7 @@ public:
                     host.prompt("MTEXT The height must be above zero:");
                     return false;
                 }
-                text_.height = value;
+                text_.height = value * text_.annotation.unitsPerMm();
                 host.settings().textHeight = value;
                 askCorner(host);
                 return true;

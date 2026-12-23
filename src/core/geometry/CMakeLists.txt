@@ -1,4 +1,5 @@
 add_library(microcad_core_geometry STATIC
+    src/Annotation.cpp
     src/Vec2.cpp
     src/Primitives.cpp
     src/Intersections.cpp

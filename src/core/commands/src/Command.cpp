@@ -369,6 +369,32 @@ void SetUnitsCommand::undo(model::Document& document) {
     document.setUnits(previousUnits_);
 }
 
+SetAnnotationCommand::SetAnnotationCommand(const model::AnnotationSettings& settings) noexcept : new_{settings} {}
+
+std::string_view SetAnnotationCommand::description() const noexcept {
+    return "CANNOSCALE";
+}
+
+void SetAnnotationCommand::execute(model::Document& document) {
+    previous_ = document.annotation();
+    const auto changed = model::changedByAnnotation(document, new_);
+    before_.clear();
+    for (const auto& entity : changed) {
+        before_.push_back(*document.findEntity(entity.id));
+    }
+    document.setAnnotation(new_);
+    for (const auto& entity : changed) {
+        document.updateEntity(entity);
+    }
+}
+
+void SetAnnotationCommand::undo(model::Document& document) {
+    document.setAnnotation(previous_);
+    for (const auto& entity : before_) {
+        document.updateEntity(entity);
+    }
+}
+
 SetProjectCommand::SetProjectCommand(model::ProjectSettings project) noexcept : newProject_{std::move(project)} {}
 
 std::string_view SetProjectCommand::description() const noexcept {

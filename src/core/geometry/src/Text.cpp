@@ -428,7 +428,8 @@ bool TextFormat::operator==(const TextFormat& other) const noexcept {
 
 bool TextStyle::operator==(const TextStyle& other) const noexcept {
     return name == other.name && font == other.font && isClose(fixedHeight, other.fixedHeight)
-        && isClose(widthFactor, other.widthFactor) && isClose(oblique.radians(), other.oblique.radians());
+        && isClose(widthFactor, other.widthFactor) && isClose(oblique.radians(), other.oblique.radians())
+        && annotative == other.annotative;
 }
 
 bool ParagraphFormat::operator==(const ParagraphFormat& other) const noexcept {

@@ -165,6 +165,7 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"%1: the height and spacing of letters have to be positive", "%1: wysokość i odstępy liter muszą być dodatnie"},
     {"%1: negative indent of a list", "%1: ujemne wcięcie listy"},
     {"%1: the text height has to be positive", "%1: wysokość tekstu musi być dodatnia"},
+    {"%1: the annotation scale has to be positive", "%1: skala opisu musi być dodatnia"},
     {"%1: \"content\" is not a text", "%1: \"content\" nie jest tekstem"},
     {"%1: invalid frame width or line spacing", "%1: niepoprawna szerokość ramki lub odstęp wierszy"},
     {"%1: invalid block attribute", "%1: niepoprawny atrybut bloku"},

@@ -265,6 +265,21 @@ private:
     model::DrawingUnits previousUnits_{};
 };
 
+/// CANNOSCALE and its companions: annotative objects take the sizes for the scale.
+class SetAnnotationCommand final : public Command {
+public:
+    explicit SetAnnotationCommand(const model::AnnotationSettings& settings) noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::AnnotationSettings new_;
+    model::AnnotationSettings previous_{};
+    std::vector<model::Entity> before_{};
+};
+
 /// DWGPROPS: replaces the description and the colours of the drawing.
 class SetProjectCommand final : public Command {
 public:

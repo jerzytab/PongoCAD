@@ -5,6 +5,7 @@
 
 #include <QDialog>
 
+class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 
@@ -47,6 +48,7 @@ private:
     QDoubleSpinBox* height_{nullptr};
     QDoubleSpinBox* widthFactor_{nullptr};
     QDoubleSpinBox* oblique_{nullptr};
+    QCheckBox* annotative_{nullptr};
     QWidget* preview_{nullptr};
 };
 

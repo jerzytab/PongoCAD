@@ -171,6 +171,7 @@ MainWindow::MainWindow(QWidget* parent)
     registerCommandHandlers();
     registerFileCommands();
     registerLayoutCommands();
+    registerAnnotationCommands();
     registerBlockCommands();
     registerReferenceCommands();
     registerImageCommands();

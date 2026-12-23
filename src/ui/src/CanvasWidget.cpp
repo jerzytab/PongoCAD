@@ -968,14 +968,17 @@ void CanvasWidget::finishTextEditing() {
         return;
     }
     textEditor_->focus(); // a value being typed in the bar counts
-    const auto text = textEditor_->text();
+    auto text = textEditor_->text();
     const bool changed = textEditor_->isChanged();
     const auto id = editedText_;
     closeTextEditor();
     const bool blank = text.content.find_first_not_of(" \n") == std::string::npos;
     std::unique_ptr<core::commands::Command> command;
     if (!id) {
-        toolSettings_.textHeight = text.style.fixedHeight > 0.0 ? toolSettings_.textHeight : text.height;
+        toolSettings_.textHeight = text.style.fixedHeight > 0.0 ? toolSettings_.textHeight : text.height / text.annotation.unitsPerMm();
+        if (text.annotation.isOn() != text.style.annotative) { // another style was chosen meanwhile
+            text.annotation = core::model::newAnnotation(*document_, text.style.annotative);
+        }
         if (!blank) {
             command = std::make_unique<core::commands::AddEntityCommand>(text, "MTEXT");
         }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <microcad/core/geometry/Angle.hpp>
+#include <microcad/core/geometry/Annotation.hpp>
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Text.hpp>
@@ -35,8 +36,12 @@ struct DimensionStyle {
     DimensionArrow arrow{DimensionArrow::ClosedFilled};
     TextStyle textStyle{}; ///< its fixed height, if any, replaces textHeight
 
+    bool annotative{false}; ///< new objects are; `scale` then says nothing
+
+    /// By what to multiply the sizes in an object with this style.
+    [[nodiscard]] double shownScale(const Annotation& annotation) const noexcept;
     /// In the drawing. A fixed height is meant for it, so `scale` leaves it alone.
-    [[nodiscard]] double shownTextHeight() const noexcept;
+    [[nodiscard]] double shownTextHeight(const Annotation& annotation) const noexcept;
 
     /// Sizes are compared with the geometric tolerance.
     [[nodiscard]] bool operator==(const DimensionStyle& other) const noexcept;
@@ -87,6 +92,7 @@ struct Dimension {
     /// A copy of the entry in the document's style table, which keeps it
     /// up to date.
     DimensionStyle style{};
+    Annotation annotation{};
 
     /// The angle between two lines, in the sector where `at` lies.
     /// nullopt when they are parallel.

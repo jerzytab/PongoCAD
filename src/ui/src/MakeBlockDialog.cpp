@@ -201,10 +201,13 @@ QWidget* MakeBlockDialog::objectsPart() {
 QWidget* MakeBlockDialog::behaviourPart() {
     auto* group = new QGroupBox{tl("Behavior"), this};
     auto* column = new QVBoxLayout{group};
+    annotative_ = makeCheck(tl("&Annotative"), "blockAnnotative", false);
+    annotative_->setToolTip(tl("Insertions keep their size on paper in every viewport, whatever its scale"));
     uniform_ = makeCheck(tl("&Scale Uniformly"), "blockUniform", false);
     uniform_->setToolTip(tl("Insertions always have the same X and Y scale"));
     explodable_ = makeCheck(tl("Allow E&xploding"), "blockExplodable", true);
     explodable_->setToolTip(tl("Without this, EXPLODE leaves the insertions whole"));
+    column->addWidget(annotative_);
     column->addWidget(uniform_);
     column->addWidget(explodable_);
     column->addStretch(1);
@@ -243,6 +246,7 @@ QWidget* MakeBlockDialog::descriptionPart() {
 void MakeBlockDialog::showTraits(const model::BlockTraits& traits) {
     uniform_->setChecked(traits.uniformScale);
     explodable_->setChecked(traits.explodable);
+    annotative_->setChecked(traits.annotative);
     unit_->setCurrentIndex(std::max(0, unit_->findData(traits.insertUnit)));
     description_->setPlainText(QString::fromStdString(traits.description));
 }
@@ -259,6 +263,7 @@ BlockForm MakeBlockDialog::form() const {
         .insertUnit = unit_->currentData().toInt(),
         .uniformScale = uniform_->isChecked(),
         .explodable = explodable_->isChecked(),
+        .annotative = annotative_->isChecked(),
     };
     return out;
 }

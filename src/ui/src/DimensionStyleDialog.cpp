@@ -83,8 +83,18 @@ DimensionStyleDialog::DimensionStyleDialog(const core::model::Document& document
     addSize(lookForm, "extensionOffset", tl("Extension line offset:"), 0.0, &DimensionStyle::extensionOffset);
     addSize(lookForm, "extensionBeyond", tl("Extension beyond the dimension line:"), 0.0, &DimensionStyle::extensionBeyond);
     addSize(lookForm, "baselineSpacing", tl("Line spacing in DIMBASELINE:"), 0.0, &DimensionStyle::baselineSpacing);
-    addSize(lookForm, "scale", tl("Overall scale:"), kSmallest, &DimensionStyle::scale)
-        ->setToolTip(tl("Multiplies all the sizes above: enter 100 to print at 1:100"));
+    annotative_ = new QCheckBox{tl("Annotative"), this};
+    annotative_->setObjectName(QStringLiteral("annotative"));
+    annotative_->setToolTip(tl("New objects have these sizes on paper in every viewport, whatever its scale"));
+    lookForm->addRow(QString{}, annotative_);
+    connect(annotative_, &QCheckBox::toggled, this, [this](bool on) {
+        scale_->setEnabled(!on);
+        if (!filling_) {
+            shown().annotative = on;
+        }
+    });
+    scale_ = addSize(lookForm, "scale", tl("Overall scale:"), kSmallest, &DimensionStyle::scale);
+    scale_->setToolTip(tl("Multiplies all the sizes above: enter 100 to print at 1:100"));
     layout->addWidget(look);
 
     auto* units = new QGroupBox{tl("Numbers"), this};
@@ -159,6 +169,8 @@ void DimensionStyleDialog::showStyle() {
     textStyle_->setCurrentText(QString::fromStdString(style.textStyle.name));
     separator_->setCurrentIndex(style.decimalSeparator == ',' ? 0 : 1);
     trimZeros_->setChecked(style.trimZeros);
+    annotative_->setChecked(style.annotative);
+    scale_->setEnabled(!style.annotative);
     filling_ = false;
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <microcad/core/geometry/Angle.hpp>
+#include <microcad/core/geometry/Annotation.hpp>
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/geometry/Rgb.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
@@ -23,10 +24,12 @@ enum class TextAlignV { Baseline, Bottom, Middle, Top };
 struct TextStyle {
     std::string name{"Standard"};
     std::string font{"Arial"};
-    /// Given to new texts without asking, and to dimensions; 0: none.
+    /// Given to new texts without asking, and to dimensions; 0: none. On paper
+    /// for annotative objects.
     double fixedHeight{0.0};
     double widthFactor{1.0};
     Angle oblique{}; ///< positive leans right
+    bool annotative{false}; ///< new texts are
 
     [[nodiscard]] bool operator==(const TextStyle& other) const noexcept;
 };
@@ -137,6 +140,7 @@ struct Text {
     std::vector<ParagraphFormat> paragraphs{}; ///< in order; the missing last ones are plain
     double columnWidth{0.0};   ///< lines are broken between words to fit it; 0: only at '\n'
     double spacingFactor{1.0}; ///< times the usual distance between lines
+    Annotation annotation{};
 
     [[nodiscard]] double shownWidthFactor() const noexcept;
     [[nodiscard]] Angle shownOblique() const noexcept;

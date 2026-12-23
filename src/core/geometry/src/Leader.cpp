@@ -20,7 +20,7 @@ Vec2 Leader::landingEnd() const {
     if (points.empty()) {
         return {};
     }
-    return text.empty() ? points.back() : points.back() + landingDirection(*this) * (style.arrowSize * style.scale);
+    return text.empty() ? points.back() : points.back() + landingDirection(*this) * (style.arrowSize * style.shownScale(annotation));
 }
 
 DimensionParts Leader::parts() const {
@@ -33,18 +33,18 @@ DimensionParts Leader::parts() const {
         out.lines.emplace_back(points.back(), end);
     }
     if (points.size() > 1 && !areClose(points[0], points[1])) {
-        out.arrows.push_back(arrowTriangle(points[0], (points[1] - points[0]).normalized(), style.arrowSize * style.scale));
+        out.arrows.push_back(arrowTriangle(points[0], (points[1] - points[0]).normalized(), style.arrowSize * style.shownScale(annotation)));
     }
     const auto away = landingDirection(*this);
     const auto angle = readableAngle(rotation);
     out.textAnchor = end;
     out.text.style = style.textStyle;
-    out.text.height = style.shownTextHeight();
+    out.text.height = style.shownTextHeight(annotation);
     out.text.content = text;
     out.text.rotation = angle.normalizedTwoPi();
     out.text.alignH = away.dot(Vec2::fromPolar(1.0, angle)) > 0.0 ? TextAlignH::Left : TextAlignH::Right;
     out.text.alignV = TextAlignV::Middle;
-    out.text.position = text.empty() ? end : end + away * (style.textGap * style.scale);
+    out.text.position = text.empty() ? end : end + away * (style.textGap * style.shownScale(annotation));
     return out;
 }
 

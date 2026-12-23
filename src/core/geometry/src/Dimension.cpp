@@ -14,12 +14,12 @@ namespace {
 
 /// The style's sizes in drawing units.
 struct Sizes {
-    explicit Sizes(const DimensionStyle& s) noexcept
-        : text{s.shownTextHeight()},
-          arrow{s.arrowSize * s.scale},
-          offset{s.extensionOffset * s.scale},
-          beyond{s.extensionBeyond * s.scale},
-          gap{s.textGap * s.scale},
+    Sizes(const DimensionStyle& s, const Annotation& annotation) noexcept
+        : text{s.shownTextHeight(annotation)},
+          arrow{s.arrowSize * s.shownScale(annotation)},
+          offset{s.extensionOffset * s.shownScale(annotation)},
+          beyond{s.extensionBeyond * s.shownScale(annotation)},
+          gap{s.textGap * s.shownScale(annotation)},
           ticks{s.arrow == DimensionArrow::Oblique} {}
 
     double text;
@@ -263,8 +263,12 @@ std::string written(double value, int decimals, const DimensionStyle& style) {
 
 } // namespace
 
-double DimensionStyle::shownTextHeight() const noexcept {
-    return textStyle.fixedHeight > 0.0 ? textStyle.fixedHeight : textHeight * scale;
+double DimensionStyle::shownScale(const Annotation& of) const noexcept {
+    return of.isOn() ? of.unitsPerMm() : scale;
+}
+
+double DimensionStyle::shownTextHeight(const Annotation& of) const noexcept {
+    return textStyle.fixedHeight > 0.0 ? textStyle.fixedHeight * of.unitsPerMm() : textHeight * shownScale(of);
 }
 
 std::array<Vec2, 3> arrowTriangle(const Vec2& tip, const Vec2& towards, double size) noexcept {
@@ -279,7 +283,8 @@ bool DimensionStyle::operator==(const DimensionStyle& other) const noexcept {
         && isClose(textGap, other.textGap) && isClose(baselineSpacing, other.baselineSpacing)
         && isClose(scale, other.scale) && isClose(lengthFactor, other.lengthFactor) && decimals == other.decimals
         && angleDecimals == other.angleDecimals && decimalSeparator == other.decimalSeparator
-        && trimZeros == other.trimZeros && arrow == other.arrow && textStyle == other.textStyle;
+        && trimZeros == other.trimZeros && arrow == other.arrow && textStyle == other.textStyle
+        && annotative == other.annotative;
 }
 
 std::optional<Dimension> Dimension::betweenLines(const LineSegment& a, const LineSegment& b, const Vec2& at) {
@@ -343,7 +348,7 @@ std::string Dimension::displayedText() const {
 }
 
 DimensionParts Dimension::parts() const {
-    const Sizes sizes{style};
+    const Sizes sizes{style, annotation};
     DimensionParts out;
     out.text.style = style.textStyle;
     out.text.height = sizes.text;
@@ -411,7 +416,7 @@ void Dimension::placeLine(const Vec2& point) noexcept {
 
 void Dimension::placeText(const Vec2& point) {
     // Close to the middle it goes back to being placed automatically.
-    const double snap = 0.5 * style.shownTextHeight();
+    const double snap = 0.5 * style.shownTextHeight(annotation);
     const auto shifted = [&](double shift) {
         return std::abs(shift) < snap ? std::optional<double>{} : std::optional{shift};
     };

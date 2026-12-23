@@ -43,6 +43,7 @@
 #include <optional>
 #include <utility>
 
+#include "AskScale.hpp"
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 #include "OsnapModes.hpp"
@@ -249,55 +250,35 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
 void MainWindow::showAnnoScaleMenu(QWidget* anchor) {
     QMenu menu{this};
     menu.setStyleSheet(darkPopupMenuStyleSheet());
-
-    const QStringList scales{
-        QStringLiteral("1:1"),
-        QStringLiteral("1:2"),
-        QStringLiteral("1:4"),
-        QStringLiteral("1:5"),
-        QStringLiteral("1:10"),
-        QStringLiteral("1:20"),
-        QStringLiteral("1:50"),
-        QStringLiteral("1:100"),
-        QStringLiteral("2:1"),
-        QStringLiteral("5:1")
-    };
-
-    for (const QString& sc : scales) {
+    const double current = document_.annotation().scale;
+    std::vector<double> scales{std::from_range, core::model::standardScales()};
+    if (std::ranges::none_of(scales, [&](double s) { return core::geometry::isSameScale(s, current); })) {
+        scales.push_back(current);
+        std::ranges::sort(scales, std::greater{});
+    }
+    std::optional<double> chosen;
+    bool other = false;
+    for (const double scale : scales) {
         addDarkStatusMenuRow(
-            &menu,
-            sc,
-            currentAnnoScale_ == sc,
-            std::nullopt,
-            false,
-            24,
-            150,
-            [this, &menu, sc](QLabel*) {
-                currentAnnoScale_ = sc;
-                if (statusAnnoScaleBtn_) {
-                    statusAnnoScaleBtn_->setText(QStringLiteral("%1 ▾").arg(sc));
-                }
+            &menu, QString::fromStdString(core::model::scaleText(scale)), core::geometry::isSameScale(scale, current), std::nullopt, false,
+            24, 150, [&menu, &chosen, scale](QLabel*) {
+                chosen = scale;
                 menu.close();
-                recordCommand(QStringLiteral("CANNOSCALE_%1").arg(sc));
             }
         );
     }
     menu.addSeparator();
-    addDarkStatusMenuRow(
-        &menu,
-        tl("Custom..."),
-        false,
-        std::nullopt,
-        false,
-        24,
-        150,
-        [this, &menu](QLabel*) {
-            menu.close();
-            recordCommand(QStringLiteral("SCALELISTEDIT"));
-        }
-    );
-
+    addDarkStatusMenuRow(&menu, tl("Custom..."), false, std::nullopt, false, 24, 150, [&menu, &other](QLabel*) {
+        other = true;
+        menu.close();
+    });
     execPopupAboveButton(menu, anchor, false);
+    if (other) {
+        chosen = askScale(this);
+    }
+    if (chosen) {
+        setAnnotationScale(*chosen);
+    }
 }
 
 void MainWindow::showStatusWorkspaceMenu(QWidget* anchor) {
@@ -383,12 +364,13 @@ void MainWindow::showStatusCustomizeMenu(QWidget* anchor) {
             false,
             24,
             305,
-            [statePtr, targetGroup](QLabel* checkLbl) {
+            [this, statePtr, targetGroup](QLabel* checkLbl) {
                 *statePtr = !(*statePtr);
                 checkLbl->setText(*statePtr ? QStringLiteral("✓") : QString{});
                 if (targetGroup) {
                     targetGroup->setVisible(*statePtr);
                 }
+                refreshAnnotation(); // its controls are not for sheets
             }
         );
     };
@@ -405,6 +387,10 @@ void MainWindow::showStatusCustomizeMenu(QWidget* anchor) {
     addToggle(tl("Object Snap Tracking"), &sbShowOTrack_, statusOTrackGroup_);
     addToggle(tl("2D Object Snap"), &sbShowOSnap2D_, statusOSnapGroup_);
     addToggle(tl("Lineweight"), &sbShowLineweight_, statusLineweightGroup_);
+    menu.addSeparator();
+    addToggle(tl("Annotation Visibility"), &sbShowAnnoVis_, statusAnnoVisGroup_);
+    addToggle(tl("Add Scales Automatically"), &sbShowAutoScale_, statusAutoScaleGroup_);
+    addToggle(tl("Annotation Scale"), &sbShowAnnoScale_, statusAnnoScaleGroup_);
 
     execPopupAboveButton(menu, anchor, true);
 }
@@ -764,8 +750,10 @@ void MainWindow::setupStatusBar() {
         tl("Annotation Visibility"),
         tl("Shows annotative objects for all scales or only for the current scale"),
         tl("When active, shows all annotative objects whatever annotation scale they have."),
-        true
+        true, nullptr, &annoVisButton_
     );
+    annoVisButton_->setObjectName(QStringLiteral("annoAllVisible"));
+    connect(annoVisButton_, &QToolButton::clicked, this, [this] { recordCommand(QStringLiteral("ANNOALLVISIBLE")); });
 
     // 12. Skaluj automatycznie (AutoScale)
     statusAutoScaleGroup_ = makeIconToggleGroup(
@@ -773,8 +761,10 @@ void MainWindow::setupStatusBar() {
         tl("Add Scales Automatically"),
         tl("Adds scales to annotative objects when the annotation scale changes"),
         tl("When on, a change of the current annotation scale gives the new scale to all annotative objects."),
-        false
+        false, nullptr, &autoScaleButton_
     );
+    autoScaleButton_->setObjectName(QStringLiteral("annoAutoScale"));
+    connect(autoScaleButton_, &QToolButton::clicked, this, [this] { recordCommand(QStringLiteral("ANNOAUTOSCALE")); });
 
     // 13. Skala opisu (Annotation Scale: [Icon] 1:1 ▾)
     statusAnnoScaleGroup_ = new QWidget{rightStatus};
@@ -782,6 +772,7 @@ void MainWindow::setupStatusBar() {
     asLayout->setContentsMargins(0, 0, 0, 0);
     asLayout->setSpacing(0);
     statusAnnoScaleBtn_ = new QToolButton{statusAnnoScaleGroup_};
+    statusAnnoScaleBtn_->setObjectName(QStringLiteral("annoScale"));
     statusAnnoScaleBtn_->setIcon(CadIcons::icon(CadIconId::StatusAnnoScale, 16));
     statusAnnoScaleBtn_->setIconSize(QSize{16, 16});
     statusAnnoScaleBtn_->setText(QStringLiteral(" 1:1 ▾"));
@@ -865,10 +856,9 @@ void MainWindow::setupStatusBar() {
     });
     rsLayout->addWidget(customizeBtn);
 
-    // Not implemented yet (annotation scales, isometric drafting,
-    // workspaces, isolate): hidden rather than shown as dead switches.
-    for (QWidget* notYet : {statusIsoGroup_, statusAnnoVisGroup_, statusAutoScaleGroup_,
-                            statusAnnoScaleGroup_, statusWorkspaceGroup_, statusAnnoMonitorGroup_,
+    // Not implemented yet (isometric drafting, workspaces, isolate):
+    // hidden rather than shown as dead switches.
+    for (QWidget* notYet : {statusIsoGroup_, statusWorkspaceGroup_, statusAnnoMonitorGroup_,
                             statusIsolateGroup_, statusCleanScreenGroup_}) {
         if (notYet != nullptr) {
             notYet->setVisible(false);

@@ -251,13 +251,16 @@ private:
         if (!block) {
             return std::nullopt;
         }
-        const double scale = source ? source->scale : model::insertScale(*block, document.units());
+        const auto annotation = model::newAnnotation(document, block->traits.annotative);
+        const double scale = (source ? source->scale : model::insertScale(*block, document.units())) * annotation.unitsPerMm();
         const double scaleX = chosen_.insertScaleX * scale;
         const double scaleY = chosen_.insertScaleY * scale;
-        return model::Insert{
+        model::Insert insert{
             block, point, scaleX, block->traits.uniformScale ? std::copysign(scaleX, scaleY) : scaleY,
             geo::Angle::fromDegrees(chosen_.insertRotation).normalizedTwoPi(), {}
         };
+        insert.annotation = annotation;
+        return insert;
     }
 
     Stage stage_{Stage::Point};

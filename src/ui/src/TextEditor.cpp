@@ -242,7 +242,7 @@ TextEditor::TextEditor(geo::Text text, std::vector<geo::TextStyle> styles, Look 
         text_.widthFactor.reset();
         text_.oblique.reset();
         if (style.fixedHeight > 0.0) {
-            text_.height = style.fixedHeight;
+            text_.height = style.fixedHeight * text_.annotation.unitsPerMm();
         }
         refresh();
         focus();

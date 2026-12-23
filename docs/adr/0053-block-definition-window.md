@@ -26,5 +26,5 @@ confirming.
 
 ## Consequences
 
-- The window lacks what MicroCAD does not support: "Annotative" with orientation to the layout, "Hyperlink...", the Z coordinate and the "Help" button.
+- The window lacks what MicroCAD does not support: orientation of blocks to the layout ("Annotative" came with [ADR 0072](0072-annotative-objects.md)), "Hyperlink...", the Z coordinate and the "Help" button.
 - A new block has the unit of the drawing by default, so a drawing with such a block is saved in version 26, unless the drawing is unitless.

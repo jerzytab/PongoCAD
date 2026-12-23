@@ -35,6 +35,7 @@ struct BlockTraits {
     SignKind sign{SignKind::Symbol};
     std::string file{};       ///< of a reference: the drawing its contents come from; see References.hpp
     bool fileMissing{false};  ///< the contents say so instead
+    bool annotative{false};   ///< new inserts keep their size on paper
 
     [[nodiscard]] bool operator==(const BlockTraits&) const noexcept = default;
 };
