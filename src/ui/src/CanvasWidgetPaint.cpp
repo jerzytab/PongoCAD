@@ -55,7 +55,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
 
     drawSceneLayer(painter);
     drawActiveView(painter);
-    drawBlockLengths(painter);
+    drawBlockParameters(painter);
     drawHoverHighlight(painter);
     drawSelectionGrips(painter);
     drawSelectionWindow(painter);
@@ -365,35 +365,64 @@ std::vector<CanvasWidget::GripHandle> CanvasWidget::gripsOf(const core::model::E
         out.push_back({entity.id, out.size(), position});
     }
     if (const auto* insert = std::get_if<core::model::Insert>(&entity.geometry)) { // after its position
-        const auto lengths = core::model::lengthGrips(*insert);
-        for (std::size_t i = 0; i < lengths.size() && i + 1 < out.size(); ++i) {
-            out[i + 1].arrow = lengths[i].direction;
+        const auto own = core::model::blockGrips(*insert);
+        for (std::size_t i = 0; i < own.size() && i + 1 < out.size(); ++i) {
+            out[i + 1].block = own[i];
         }
     }
     return out;
 }
 
-void CanvasWidget::drawBlockLengths(QPainter& painter) const {
-    const auto* lengths = document_ != nullptr ? document_->blockLengths() : nullptr;
-    if (lengths == nullptr || lengths->empty() || isPaperSpace()) {
+void CanvasWidget::drawBlockParameters(QPainter& painter) const {
+    using Kind = core::model::BlockParameterKind;
+    const auto* behavior = document_ != nullptr ? document_->blockBehavior() : nullptr;
+    if (behavior == nullptr || behavior->empty() || isPaperSpace()) {
         return;
     }
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     const QColor colour{0x4e, 0xc9, 0xb0};
-    for (const auto& length : *lengths) {
-        QPen frame{QColor{0xf0, 0x9a, 0x3e, 170}, 1.0, Qt::DashLine};
-        painter.setPen(frame);
+    const QPointF beside{8.0, 8.0};
+    for (const auto& parameter : behavior->parameters) {
+        painter.setPen(QPen{QColor{0xf0, 0x9a, 0x3e, 170}, 1.0, Qt::DashLine});
         painter.setBrush(Qt::NoBrush);
-        for (const auto& stretch : length.stretches) {
-            painter.drawRect(QRectF{worldToScreen(stretch.frame.min), worldToScreen(stretch.frame.max)}.normalized());
+        for (const auto& action : parameter.actions) {
+            if (!action.takesEverything()) {
+                painter.drawRect(QRectF{worldToScreen(action.frame.min), worldToScreen(action.frame.max)}.normalized());
+            }
         }
-        const QPointF from = worldToScreen(length.start);
-        const QPointF to = worldToScreen(length.end);
+        const auto name = QString::fromStdString(parameter.name);
+        const QPointF from = worldToScreen(parameter.start);
+        const QPointF to = worldToScreen(parameter.end);
         painter.setPen(QPen{colour, 1.5});
+        if (parameter.kind == Kind::Place) {
+            painter.drawLine(from - QPointF{7.0, 0.0}, from + QPointF{7.0, 0.0});
+            painter.drawLine(from - QPointF{0.0, 7.0}, from + QPointF{0.0, 7.0});
+            drawDimensionBadge(painter, from + beside, name, false);
+            continue;
+        }
+        if (parameter.kind == Kind::Turn) {
+            const double radius = QLineF{from, to}.length();
+            painter.setPen(QPen{colour, 1.0, Qt::DotLine});
+            painter.drawEllipse(from, radius, radius);
+            painter.setPen(QPen{colour, 1.5});
+            painter.setBrush(colour);
+            painter.drawLine(from, to);
+            painter.drawEllipse(from, 2.5, 2.5);
+            painter.drawEllipse(to, 4.0, 4.0);
+            drawDimensionBadge(painter, to + beside, name, false);
+            continue;
+        }
+        if (parameter.kind == Kind::Flip) {
+            painter.setPen(QPen{colour, 1.5, Qt::DashDotLine});
+        }
         painter.drawLine(from, to);
         const QLineF line{from, to};
         if (line.length() < 1.0) {
+            continue;
+        }
+        if (parameter.kind == Kind::Flip) {
+            drawDimensionBadge(painter, line.center() + beside, name, false);
             continue;
         }
         const QPointF along{line.dx() / line.length(), line.dy() / line.length()};
@@ -403,18 +432,23 @@ void CanvasWidget::drawBlockLengths(QPainter& painter) const {
             painter.drawPolygon(QPolygonF{{tip, tip - along * (9.0 * side) + across * 4.0, tip - along * (9.0 * side) - across * 4.0}});
         };
         arrow(to, 1.0);
-        if (length.bothWays) {
+        if (parameter.bothWays) {
             arrow(from, -1.0);
         } else {
             painter.drawLine(from + across * 5.0, from - across * 5.0);
         }
         drawDimensionBadge(
-            painter, line.center() + QPointF{8.0, 8.0},
-            QStringLiteral("%1 = %2").arg(
-                QString::fromStdString(length.name), QString::fromStdString(core::model::formatLength(document_->units(), length.drawn()))
-            ),
+            painter, line.center() + beside,
+            QStringLiteral("%1 = %2").arg(name, QString::fromStdString(core::model::formatLength(document_->units(), parameter.drawn()))),
             false
         );
+    }
+    for (const auto& choice : behavior->choices) {
+        const QPointF at = worldToScreen(choice.position);
+        painter.setPen(QPen{colour, 1.5});
+        painter.setBrush(colour);
+        painter.drawPolygon(QPolygonF{{at + QPointF{-5.0, -3.0}, at + QPointF{5.0, -3.0}, at + QPointF{0.0, 5.0}}});
+        drawDimensionBadge(painter, at + QPointF{8.0, -24.0}, QString::fromStdString(choice.name), false);
     }
     painter.restore();
 }
@@ -436,15 +470,35 @@ void CanvasWidget::drawGrip(QPainter& painter, const GripHandle& grip, bool hot)
         painter.setPen(QPen{QColor{0xdf, 0xe1, 0xe5}, 1.0});
         painter.setBrush(QColor{0x35, 0x74, 0xf0});
     }
-    if (!grip.arrow) {
+    using Kind = core::model::BlockGrip::Kind;
+    if (!grip.block || grip.block->kind == Kind::Place) {
         painter.drawRect(gripRect);
         return;
     }
-    const QPointF along{grip.arrow->x, -grip.arrow->y}; // the screen counts down
+    const auto& direction = grip.block->direction;
+    const QPointF along{direction.x, -direction.y}; // the screen counts down
     const QPointF across{-along.y(), along.x()};
     const double reach = half * 1.6;
     painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.drawPolygon(QPolygonF{{gs + along * reach, gs - along * reach * 0.7 + across * reach, gs - along * reach * 0.7 - across * reach}});
+    switch (grip.block->kind) {
+        case Kind::Turn: painter.drawEllipse(gs, reach * 0.8, reach * 0.8); break;
+        case Kind::Flip: // to either side
+            for (const double side : {1.0, -1.0}) {
+                const QPointF tip = along * (reach * 1.5 * side);
+                const QPointF foot = along * (reach * 0.25 * side);
+                painter.drawPolygon(QPolygonF{{gs + tip, gs + foot + across * reach, gs + foot - across * reach}});
+            }
+            break;
+        case Kind::Choice:
+            painter.drawPolygon(QPolygonF{{gs + QPointF{-reach, -reach * 0.6}, gs + QPointF{reach, -reach * 0.6}, gs + QPointF{0.0, reach}}});
+            break;
+        case Kind::Length:
+        case Kind::Place:
+            painter.drawPolygon(
+                QPolygonF{{gs + along * reach, gs - along * reach * 0.7 + across * reach, gs - along * reach * 0.7 - across * reach}}
+            );
+            break;
+    }
     painter.setRenderHint(QPainter::Antialiasing, false);
 }
 
@@ -500,12 +554,17 @@ void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
             painter.drawLine(s1, s2);
 
             QString size = tl("%1").arg(activeGrip_->worldPos.distanceTo(targetWorld), 0, 'f', 4);
-            if (activeGrip_->arrow) { // the length it would have
+            using Kind = core::model::BlockGrip::Kind;
+            if (activeGrip_->block && activeGrip_->block->kind != Kind::Place) { // the value it would have
                 const auto changed = std::get<core::model::Insert>(moved(*entity));
-                const auto at = core::model::lengthGrips(changed).at(activeGrip_->gripIndex - 1).length;
+                const auto at = activeGrip_->block->at;
+                const double value = core::model::parameterValue(*changed.block, at).x;
                 size = QStringLiteral("%1 = %2").arg(
-                    QString::fromStdString(changed.block->traits.lengths[at].name),
-                    QString::fromStdString(core::model::formatLength(document_->units(), core::model::lengthOf(*changed.block, at)))
+                    QString::fromStdString(changed.block->traits.behavior.parameters.at(at).name),
+                    QString::fromStdString(
+                        activeGrip_->block->kind == Kind::Turn ? core::model::formatSpan(document_->units(), value)
+                                                               : core::model::formatLength(document_->units(), value)
+                    )
                 );
             }
             drawDimensionBadge(

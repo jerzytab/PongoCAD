@@ -525,18 +525,128 @@ std::optional<std::vector<model::Entity>> editGeometry(
 
 constexpr std::string_view kAttributeKey = "attribute:"; ///< followed by the tag
 
-constexpr std::string_view kLengthKey = "length:"; ///< followed by the name
+// Followed by the name of a parameter or of a list of sizes.
+constexpr std::string_view kParameterKey = "parameter:";
+constexpr std::string_view kAlongYKey = "parameter_y:"; ///< the other coordinate of a displacement
+constexpr std::string_view kChoiceKey = "choice:";
 
-/// The length of that name an insert is drawn with, with its place.
-std::optional<std::pair<std::size_t, double>> insertLength(const model::Entity& entity, std::string_view name) {
-    const auto& block = std::get<model::Insert>(entity.geometry).block;
-    const auto& lengths = block->traits.lengths;
-    const auto it = std::ranges::find(lengths, name, &model::BlockLength::name);
-    if (it == lengths.end()) {
-        return std::nullopt;
+const model::BlockDefinition& blockOf(const model::Entity& entity) {
+    return *std::get<model::Insert>(entity.geometry).block;
+}
+
+/// The place of the parameter of that name in the block of an insert.
+std::optional<std::size_t> parameterAt(const model::Entity& entity, std::string_view name) {
+    const auto& all = blockOf(entity).traits.behavior.parameters;
+    const auto it = std::ranges::find(all, name, &model::BlockParameter::name);
+    return it != all.end() ? std::optional{static_cast<std::size_t>(it - all.begin())} : std::nullopt;
+}
+
+const model::BlockChoice* choiceAt(const model::Entity& entity, std::string_view name) {
+    const auto& all = blockOf(entity).traits.behavior.choices;
+    const auto it = std::ranges::find(all, name, &model::BlockChoice::name);
+    return it != all.end() ? &*it : nullptr;
+}
+
+/// Rows for what inserts of a dynamic block have of their own, as far as all
+/// `entities` have it.
+std::vector<PropertyRow> parameterRows(const std::vector<const model::Entity*>& entities) {
+    std::vector<PropertyRow> out;
+    const auto& behavior = blockOf(*entities.front()).traits.behavior;
+    for (const auto& choice : behavior.choices) {
+        const auto same = [&](const auto* e) {
+            const auto* its = choiceAt(*e, choice.name);
+            return its != nullptr && *its == choice;
+        };
+        if (!std::ranges::all_of(entities, same)) {
+            continue;
+        }
+        PropertyRow row{std::string{kChoiceKey} + choice.name, "Block parameters", choice.name, PropertyKind::Choice, std::nullopt, false};
+        for (const auto& line : choice.rows) {
+            row.options.push_back(line.name);
+        }
+        const auto chosen = [&](const model::Entity& e) {
+            const auto at = model::chosenRow(blockOf(e), choice);
+            return at ? choice.rows[*at].name : std::string{};
+        };
+        if (const auto shared = common<std::string>(entities, chosen, std::equal_to<>{})) {
+            row.value = *shared;
+        }
+        out.push_back(std::move(row));
     }
-    const auto at = static_cast<std::size_t>(it - lengths.begin());
-    return std::pair{at, model::lengthOf(*block, at)};
+    for (const auto& parameter : behavior.parameters) {
+        const auto same = [&](const auto* e) {
+            const auto at = parameterAt(*e, parameter.name);
+            return at && blockOf(*e).traits.behavior.parameters[*at].kind == parameter.kind;
+        };
+        if (!std::ranges::all_of(entities, same)) {
+            continue;
+        }
+        const auto add = [&](std::string_view key, std::string label, PropertyKind kind, double model::BlockValue::* part) {
+            PropertyRow row{std::string{key} + parameter.name, "Block parameters", std::move(label), kind, std::nullopt, false};
+            const auto value = [&](const model::Entity& e) {
+                const double own = model::parameterValue(blockOf(e), *parameterAt(e, parameter.name)).*part;
+                return kind == PropertyKind::Span ? geo::Angle::fromRadians(own).degrees() : own;
+            };
+            if (const auto shared = common<double>(entities, value, sameNumber)) {
+                if (kind == PropertyKind::Flag) {
+                    row.value = *shared != 0.0;
+                } else {
+                    row.value = *shared;
+                }
+            }
+            out.push_back(std::move(row));
+        };
+        switch (parameter.kind) {
+            case model::BlockParameterKind::Length:
+                add(kParameterKey, parameter.name, PropertyKind::Number, &model::BlockValue::x);
+                break;
+            case model::BlockParameterKind::Turn: add(kParameterKey, parameter.name, PropertyKind::Span, &model::BlockValue::x); break;
+            case model::BlockParameterKind::Flip: add(kParameterKey, parameter.name, PropertyKind::Flag, &model::BlockValue::x); break;
+            case model::BlockParameterKind::Place:
+                add(kParameterKey, parameter.name + " X", PropertyKind::Number, &model::BlockValue::x);
+                add(kAlongYKey, parameter.name + " Y", PropertyKind::Number, &model::BlockValue::y);
+                break;
+        }
+    }
+    return out;
+}
+
+/// The block of an insert after one of parameterRows() was changed; nullptr
+/// when it cannot be.
+model::BlockPtr withParameter(const model::Entity& entity, std::string_view key, const PropertyValue& value) {
+    const auto* insert = std::get_if<model::Insert>(&entity.geometry);
+    if (insert == nullptr || !insert->block) {
+        return nullptr;
+    }
+    if (key.starts_with(kChoiceKey)) {
+        const auto* choice = choiceAt(entity, key.substr(kChoiceKey.size()));
+        const auto* typed = std::get_if<std::string>(&value);
+        if (choice == nullptr || typed == nullptr) {
+            return nullptr;
+        }
+        const auto row = std::ranges::find(choice->rows, *typed, &model::BlockChoice::Row::name);
+        return row != choice->rows.end() ? model::withRow(insert->block, *choice, static_cast<std::size_t>(row - choice->rows.begin()))
+                                         : nullptr;
+    }
+    const bool alongY = key.starts_with(kAlongYKey);
+    const auto at = parameterAt(entity, key.substr(alongY ? kAlongYKey.size() : kParameterKey.size()));
+    if (!at) {
+        return nullptr;
+    }
+    auto values = model::parameterValues(*insert->block);
+    const auto kind = insert->block->traits.behavior.parameters[*at].kind;
+    if (const auto* flag = std::get_if<bool>(&value); flag != nullptr && kind == model::BlockParameterKind::Flip) {
+        values[*at].x = *flag ? 1.0 : 0.0;
+        return model::withValues(insert->block, std::move(values));
+    }
+    const auto* number = std::get_if<double>(&value);
+    if (number == nullptr || !std::isfinite(*number) || kind == model::BlockParameterKind::Flip
+        || (kind == model::BlockParameterKind::Length && *number <= geo::kDefaultEps)) {
+        return nullptr;
+    }
+    (alongY ? values[*at].y : values[*at].x) =
+        kind == model::BlockParameterKind::Turn ? geo::Angle::fromDegrees(*number).radians() : *number;
+    return model::withValues(insert->block, std::move(values));
 }
 
 /// The attribute rows of a definition, by key; nullptr for other keys.
@@ -889,19 +999,8 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 if (std::ranges::all_of(entities, [](const auto* e) { return model::canBeLinked(e->geometry); })) {
                     sheet.rows.push_back(linkedRow(entities, "Block")); // strokes of a slope
                 }
-                // The lengths and attributes all of them have.
-                for (const auto& length : std::get<model::Insert>(entities.front()->geometry).block->traits.lengths) {
-                    if (std::ranges::any_of(entities, [&](const auto* e) { return !insertLength(*e, length.name); })) {
-                        continue;
-                    }
-                    PropertyRow value{std::string{kLengthKey} + length.name, "Lengths", length.name, PropertyKind::Number, std::nullopt, false};
-                    if (const auto shared = common<double>(
-                            entities, [&](const model::Entity& e) { return insertLength(e, length.name)->second; }, sameNumber
-                        )) {
-                        value.value = *shared;
-                    }
-                    sheet.rows.push_back(std::move(value));
-                }
+                // The parameters and attributes all of them have.
+                std::ranges::move(parameterRows(entities), std::back_inserter(sheet.rows));
                 for (const auto* definition : model::attributesOf(*std::get<model::Insert>(entities.front()->geometry).block)) {
                     const auto& tag = definition->content;
                     const auto rowKey = std::string{kAttributeKey} + tag;
@@ -1241,23 +1340,11 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     std::get<geo::Text>(e.geometry).setContent(content);
                 }
             });
-        } else if (key.starts_with(kLengthKey)) {
-            const auto name = key.substr(kLengthKey.size());
-            const auto* typed = std::get_if<double>(&value);
-            if (typed == nullptr || !std::isfinite(*typed) || *typed <= geo::kDefaultEps
-                || !std::holds_alternative<model::Insert>(entities.front()->geometry)
-                || std::ranges::any_of(entities, [&](const auto* e) { return !insertLength(*e, name); })) {
+        } else if (key.starts_with(kParameterKey) || key.starts_with(kAlongYKey) || key.starts_with(kChoiceKey)) {
+            if (std::ranges::any_of(entities, [&](const auto* e) { return withParameter(*e, key, value) == nullptr; })) {
                 return nullptr;
             }
-            after = withEach(entities, [&](model::Entity& e) {
-                auto& block = std::get<model::Insert>(e.geometry).block;
-                std::vector<double> lengths;
-                for (std::size_t i = 0; i < block->traits.lengths.size(); ++i) {
-                    lengths.push_back(model::lengthOf(*block, i));
-                }
-                lengths[insertLength(e, name)->first] = *typed;
-                block = model::withLengths(block, std::move(lengths));
-            });
+            after = withEach(entities, [&](model::Entity& e) { std::get<model::Insert>(e.geometry).block = withParameter(e, key, value); });
         } else if (key.starts_with(kAttributeKey)) {
             const auto tag = key.substr(kAttributeKey.size());
             const auto* typed = std::get_if<std::string>(&value);

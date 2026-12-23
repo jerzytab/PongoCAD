@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. The first part of dynamic blocks; other actions and visibility states come later.
+Accepted. The first part of dynamic blocks. [ADR 0074](0074-parameters-of-blocks.md) adds other parameters and actions and renames what is described here.
 
 ## Context
 

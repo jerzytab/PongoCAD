@@ -427,20 +427,20 @@ TEST_CASE("A script sets the lengths of an insert", "[automation][lengths]") {
     Bench b;
     model::Entity frame;
     frame.geometry = geo::Polyline::makeRectangle({0, 0}, {100, 20});
-    model::BlockLength width{"Szer", {0, 0}, {100, 0}};
+    model::BlockParameter width{"Szer", {0, 0}, {100, 0}};
     width.step = 10;
-    width.stretches = {{{{90, -5}, {110, 25}}, 1.0, false}};
+    width.actions = {{{{90, -5}, {110, 25}}, 1.0, false}};
     model::BlockTraits traits;
-    traits.lengths = {width};
+    traits.behavior.parameters = {width};
     REQUIRE(b.drawing.defineBlock(model::makeBlock("Okno", {}, {frame}, traits)));
     b.run(R"(
 import microcad as mc
 window = mc.insert_block("Okno", (0, 0))
-print(window.lengths)
-window.lengths = {"Szer": 158}
-print(window.lengths)
+print(window.parameters)
+window.parameters = {"Szer": 158}
+print(window.parameters)
 try:
-    window.lengths = {"Wys": 5}
+    window.parameters = {"Wys": 5}
 except mc.Error as error:
     print(error)
 )");
@@ -450,6 +450,47 @@ except mc.Error as error:
     CHECK(b.printed[1].startsWith(QStringLiteral("{'Szer': 160")));
     CHECK(b.printed[2].contains(QStringLiteral("Wys")));
     CHECK(b.drawing.entities()[0].boundingBox().width() == Catch::Approx(160));
+}
+
+TEST_CASE("A script sets every kind of parameter", "[automation][lengths]") {
+    using Kind = model::BlockParameterKind;
+    Bench b;
+    model::Entity line;
+    line.geometry = geo::LineSegment{{0, 0}, {100, 0}};
+    model::BlockTraits traits;
+    model::BlockParameter width{"Width", {0, 0}, {100, 0}};
+    width.actions = {{{{90, -5}, {110, 5}}, 1.0, false}};
+    traits.behavior.parameters = {width};
+    for (const auto kind : {Kind::Turn, Kind::Flip, Kind::Place}) {
+        model::BlockParameter p{kind == Kind::Turn ? "Turn" : kind == Kind::Flip ? "Side" : "Label", {0, 0}, {0, 100}};
+        p.kind = kind;
+        p.actions = {{model::BlockAction::everything(), 1.0, false, model::BlockActionKind::Move}};
+        traits.behavior.parameters.push_back(p);
+    }
+    traits.behavior.choices = {{"Size", {}, {"Width"}, {{"S", {100}}, {"L", {250}}}}};
+    REQUIRE(b.drawing.defineBlock(model::makeBlock("Bar", {}, {line}, traits)));
+    b.run(R"(
+import microcad as mc
+bar = mc.insert_block("Bar", (0, 0))
+own = bar.parameters
+own["Size"] = "L"
+own["Side"] = True
+own["Label"] = (5, 7)
+bar.parameters = own
+print(bar.parameters["Width"], bar.parameters["Size"], bar.parameters["Side"], bar.parameters["Label"])
+bar.parameters = {"Turn": 90, "Width": 40}
+print(round(bar.parameters["Turn"]), bar.parameters["Size"])
+try:
+    bar.parameters = {"Size": "XL"}
+except mc.Error as error:
+    print(error)
+)");
+    CHECK(b.failure.toStdString() == "");
+    REQUIRE(b.printed.size() == 3);
+    CHECK(b.printed[0].startsWith(QStringLiteral("250")));
+    CHECK(b.printed[0].contains(QStringLiteral("L True")));
+    CHECK(b.printed[1].startsWith(QStringLiteral("90 None")));
+    CHECK(b.printed[2].contains(QStringLiteral("XL")));
 }
 
 TEST_CASE("A script defines a block and inserts it with attributes", "[automation]") {

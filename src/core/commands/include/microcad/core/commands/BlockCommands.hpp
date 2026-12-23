@@ -46,17 +46,17 @@ private:
     std::string description_;
 };
 
-/// Replaces the lengths of the block being edited.
-class SetBlockLengthsCommand final : public Command {
+/// Replaces what is dynamic in the block being edited.
+class SetBlockBehaviorCommand final : public Command {
 public:
-    SetBlockLengthsCommand(model::BlockLengths lengths, std::string cmdDescription);
+    SetBlockBehaviorCommand(model::BlockBehavior behavior, std::string cmdDescription);
 
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;
     void undo(model::Document& document) override;
 
 private:
-    std::optional<model::BlockLengths> other_; ///< those not in the drawing now
+    std::optional<model::BlockBehavior> other_; ///< those not in the drawing now
     std::string description_;
 };
 

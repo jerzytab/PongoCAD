@@ -45,7 +45,12 @@ enum class ToolKind {
     IntersectRegions, ///< INTERSECT
     InsertBlock,    ///< INSERT
     BlockLength,    ///< BPARAMETER: a length that inserts of the block can have of their own
-    BlockStretch,   ///< BACTION: what such a length moves
+    BlockTurn,      ///< the same with an angle
+    BlockFlip,      ///< the same with a mirror axis
+    BlockPlace,     ///< the same with a displacement
+    BlockStretch,   ///< BACTION: what such a length stretches
+    BlockMove,      ///< the same for whole objects that move
+    BlockArray,     ///< the same for whole objects that are repeated
     DrawSign,       ///< a line or an outline that looks like InsertSource
     Opening,        ///< a gate that looks like InsertSource, in a fence
     Slope,          ///< SLOPE: strokes between two edges; may look like InsertSource

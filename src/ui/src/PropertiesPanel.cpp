@@ -271,6 +271,22 @@ QWidget* PropertiesPanel::makeEditor(
             });
             return combo;
         }
+        case tools::PropertyKind::Choice: {
+            auto* combo = new QComboBox{parent};
+            combo->setObjectName(name);
+            for (const auto& option : row.options) {
+                combo->addItem(QString::fromStdString(option));
+            }
+            const auto current = row.value ? QString::fromStdString(std::get<std::string>(*row.value)) : varies();
+            if (!row.value || current.isEmpty()) {
+                combo->setPlaceholderText(row.value ? tl("Custom") : current);
+                combo->setCurrentIndex(-1);
+            } else {
+                combo->setCurrentText(current);
+            }
+            connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) { emitEdit(chosen.toStdString()); });
+            return combo;
+        }
         case tools::PropertyKind::HatchPattern: {
             auto* combo = new QComboBox{parent};
             combo->setObjectName(name);

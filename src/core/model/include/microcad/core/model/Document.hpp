@@ -123,10 +123,10 @@ public:
     /// In the model, not shown at the current scale because it does not have it.
     [[nodiscard]] bool isHiddenByScale(const Entity& entity) const noexcept;
 
-    /// The lengths of the block whose contents this drawing holds while it is
+    /// What is dynamic in the block whose contents this drawing holds while it is
     /// edited; nullptr in other drawings. Files do not keep them.
-    [[nodiscard]] const BlockLengths* blockLengths() const noexcept;
-    void setBlockLengths(std::optional<BlockLengths> lengths);
+    [[nodiscard]] const BlockBehavior* blockBehavior() const noexcept;
+    void setBlockBehavior(std::optional<BlockBehavior> behavior);
 
     [[nodiscard]] const ProjectSettings& project() const noexcept;
     void setProject(ProjectSettings project) noexcept;
@@ -283,7 +283,7 @@ private:
     LineSettings lineSettings_{};
     DrawingUnits units_{};
     AnnotationSettings annotation_{};
-    std::optional<BlockLengths> blockLengths_{};
+    std::optional<BlockBehavior> blockBehavior_{};
     ProjectSettings project_{};
     TextStyles textStyles_{};
     TableStyles tableStyles_{};

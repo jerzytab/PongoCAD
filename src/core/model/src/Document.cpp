@@ -721,7 +721,7 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 return item.gripPoints();
             } else if constexpr (std::is_same_v<T, Insert>) {
                 std::vector<geometry::Vec2> grips{item.position};
-                for (const auto& grip : lengthGrips(item)) {
+                for (const auto& grip : blockGrips(item)) {
                     grips.push_back(grip.position);
                 }
                 return grips;
@@ -829,7 +829,7 @@ EntityGeometry applyGripMove(
             } else if constexpr (std::is_same_v<T, geometry::Text> || std::is_same_v<T, Insert>) {
                 if constexpr (std::is_same_v<T, Insert>) {
                     if (gripIndex > 0) {
-                        return withLengthPulled(item, gripIndex - 1, newPos);
+                        return withGripPulled(item, gripIndex - 1, newPos);
                     }
                 }
                 auto result = item;
@@ -1269,14 +1269,14 @@ const AnnotationSettings& Document::annotation() const noexcept {
     return annotation_;
 }
 
-const BlockLengths* Document::blockLengths() const noexcept {
-    return blockLengths_ ? &*blockLengths_ : nullptr;
+const BlockBehavior* Document::blockBehavior() const noexcept {
+    return blockBehavior_ ? &*blockBehavior_ : nullptr;
 }
 
-void Document::setBlockLengths(std::optional<BlockLengths> lengths) {
-    if (lengths != blockLengths_) {
+void Document::setBlockBehavior(std::optional<BlockBehavior> behavior) {
+    if (behavior != blockBehavior_) {
         ++revision_;
-        blockLengths_ = std::move(lengths);
+        blockBehavior_ = std::move(behavior);
     }
 }
 
@@ -1563,7 +1563,7 @@ bool Document::renameBlock(std::string_view name, std::string newName) {
         if (insert == nullptr || !insert->block || !sameName(insert->block->name, block->name)) {
             return false;
         }
-        insert->block = withLengthsOf(renamed, *insert->block);
+        insert->block = withValuesOf(renamed, *insert->block);
         return true;
     };
     auto table = blocks_;
@@ -1657,7 +1657,7 @@ void Document::matchStyles(EntityGeometry& geometry) {
         }
         const auto known = findBlock(insert->block->name);
         if (definitionOf(insert->block) != known) {
-            insert->block = withLengthsOf(known, *insert->block);
+            insert->block = withValuesOf(known, *insert->block);
         }
     }
 }

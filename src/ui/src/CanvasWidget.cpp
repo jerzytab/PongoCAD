@@ -19,6 +19,7 @@
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -78,7 +79,8 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"BCLOSE", CadIconId::BlockEditor},
         {"BPARAMETER", CadIconId::BlockEditor},
         {"BACTION", CadIconId::BlockEditor},
-        {"BLOCKLENGTHS", CadIconId::BlockEditor},
+        {"BLOCKPARAMETERS", CadIconId::BlockEditor},
+        {"BLOOKUPTABLE", CadIconId::BlockEditor},
         {"POINT", CadIconId::DrawPoint},
         {"MULTIPLE", CadIconId::DrawPoint},
         {"ELC", CadIconId::DrawEllipse},
@@ -1597,6 +1599,47 @@ std::optional<CanvasWidget::GripHandle> CanvasWidget::hitTestGripAtScreen(
     return bestGrip;
 }
 
+void CanvasWidget::changeGeometry(const core::model::Entity& entity, core::model::EntityGeometry geometry) {
+    auto updated = entity;
+    updated.geometry = std::move(geometry);
+    undoStack_->executeAndPush(
+        std::make_unique<core::commands::ModifyEntitiesCommand>(
+            std::vector<core::model::Entity>{entity}, std::vector<core::model::Entity>{std::move(updated)}, "Grip editing"
+        ),
+        *document_
+    );
+}
+
+void CanvasWidget::showBlockChoice(const GripHandle& grip, const QPoint& at) {
+    const auto* insert = std::get_if<core::model::Insert>(&document_->findEntity(grip.entityId)->geometry);
+    const auto& choice = insert->block->traits.behavior.choices.at(grip.block->at);
+    const auto current = core::model::chosenRow(*insert->block, choice);
+    auto* menu = new QMenu{this};
+    menu->setObjectName(QStringLiteral("blockChoice"));
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    for (std::size_t row = 0; row < choice.rows.size(); ++row) {
+        // The drawing may change while the menu is open.
+        const auto choose = [this, id = grip.entityId, list = grip.block->at, row] {
+            const auto* entity = document_ != nullptr ? document_->findEntity(id) : nullptr;
+            const auto* shown = entity != nullptr ? std::get_if<core::model::Insert>(&entity->geometry) : nullptr;
+            if (shown == nullptr || !shown->block || list >= shown->block->traits.behavior.choices.size()) {
+                return;
+            }
+            const auto& its = shown->block->traits.behavior.choices[list];
+            if (row < its.rows.size() && core::model::chosenRow(*shown->block, its) != row) {
+                auto changed = *shown;
+                changed.block = core::model::withRow(shown->block, its, row);
+                changeGeometry(*entity, std::move(changed));
+            }
+        };
+        auto name = QString::fromStdString(choice.rows[row].name);
+        auto* action = menu->addAction(name.replace(QLatin1Char{'&'}, QStringLiteral("&&")), this, choose);
+        action->setCheckable(true);
+        action->setChecked(current == row);
+    }
+    menu->popup(at);
+}
+
 void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shiftHeld) {
     selectionBoxActive_ = false;
     if (!document_) {
@@ -1764,19 +1807,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             // 1. If currently dragging a grip, commit the grip modification!
             if (activeGrip_.has_value() && document_ && undoStack_) {
                 if (const auto* entity = document_->findEntity(activeGrip_->entityId)) {
-                    const auto targetWorld = effectiveTargetWorldPoint();
-                    auto updated = *entity;
-                    updated.geometry = core::model::applyGripMove(
-                        entity->geometry, activeGrip_->gripIndex, targetWorld
-                    );
-                    undoStack_->executeAndPush(
-                        std::make_unique<core::commands::ModifyEntitiesCommand>(
-                            std::vector<core::model::Entity>{*entity},
-                            std::vector<core::model::Entity>{std::move(updated)},
-                            "Grip editing"
-                        ),
-                        *document_
-                    );
+                    changeGeometry(*entity, core::model::applyGripMove(entity->geometry, activeGrip_->gripIndex, effectiveTargetWorldPoint()));
                 }
                 activeGrip_.reset();
                 emit consoleMessageRequested(tl("Command:"));
@@ -1805,10 +1836,26 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             //    Check if user clicked on a grip of an already-selected entity
             if (!tool_) {
                 if (auto gripHit = hitTestGripAtScreen(clickPos)) {
+                    using Kind = core::model::BlockGrip::Kind;
+                    const auto kind = gripHit->block ? std::optional{gripHit->block->kind} : std::nullopt;
+                    if (kind == Kind::Flip) { // done at once
+                        const auto* entity = document_->findEntity(gripHit->entityId);
+                        changeGeometry(*entity, core::model::applyGripMove(entity->geometry, gripHit->gripIndex, gripHit->worldPos));
+                        hoveredGrip_.reset();
+                        event->accept();
+                        return;
+                    }
+                    if (kind == Kind::Choice) {
+                        showBlockChoice(*gripHit, event->globalPosition().toPoint());
+                        event->accept();
+                        return;
+                    }
                     activeGrip_ = *gripHit;
                     emit consoleMessageRequested(
-                        activeGrip_->arrow ? tl("** LENGTH ** Specify how far the end goes [or Esc to cancel]:")
-                                           : tl("** GRIP STRETCH ** Specify the new location [or Esc to cancel]:")
+                        kind == Kind::Length  ? tl("** LENGTH ** Specify how far the end goes [or Esc to cancel]:")
+                        : kind == Kind::Turn  ? tl("** TURN ** Specify the direction [or Esc to cancel]:")
+                        : kind == Kind::Place ? tl("** MOVE ** Specify the new location [or Esc to cancel]:")
+                                              : tl("** GRIP STRETCH ** Specify the new location [or Esc to cancel]:")
                     );
                     update();
                     event->accept();

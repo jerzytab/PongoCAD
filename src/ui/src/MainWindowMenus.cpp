@@ -1109,9 +1109,10 @@ void MainWindow::setupMenuBar() {
     auto* blokSub = menuRysuj->addMenu(tl("Bloc&k"));
     addMenuItem(blokSub, tl("&Make..."), QStringLiteral("BLOCK"), CadIconId::DrawMakeBlock);
     addMenuItem(blokSub, tl("&Edit Content"), QStringLiteral("BEDIT"), CadIconId::BlockEditor);
-    addMenuItem(blokSub, tl("Block &Length"), QStringLiteral("BPARAMETER"), CadIconId::BlockEditor);
-    addMenuItem(blokSub, tl("Block &Stretch"), QStringLiteral("BACTION"), CadIconId::BlockEditor);
-    addMenuItem(blokSub, tl("L&imits of Lengths..."), QStringLiteral("BLOCKLENGTHS"), CadIconId::BlockEditor);
+    addMenuItem(blokSub, tl("Block Para&meter"), QStringLiteral("BPARAMETER"), CadIconId::BlockEditor);
+    addMenuItem(blokSub, tl("Block &Action"), QStringLiteral("BACTION"), CadIconId::BlockEditor);
+    addMenuItem(blokSub, tl("Block Parame&ters..."), QStringLiteral("BLOCKPARAMETERS"), CadIconId::BlockEditor);
+    addMenuItem(blokSub, tl("List of Si&zes..."), QStringLiteral("BLOOKUPTABLE"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Manage &Blocks..."), QStringLiteral("BLOCKS"), CadIconId::DrawInsertBlock);
     addMenuItem(blokSub, tl("Save &Package..."), QStringLiteral("PACKAGE"), CadIconId::Library);
     addMenuItem(blokSub, tl("&Base"), QStringLiteral("BASE"));

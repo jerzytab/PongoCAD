@@ -2,7 +2,7 @@
 // MicroCAD sees IDxfReader / IDxfWriter (see DxfFactory.hpp).
 
 #include "DxfAnnotations.hpp"
-#include "DxfBlockLengths.hpp"
+#include "DxfDynamicBlocks.hpp"
 #include "DxfAttributes.hpp"
 #include "DxfLayerStates.hpp"
 #include "DxfViewLayers.hpp"
@@ -346,7 +346,7 @@ struct RawFile {
     std::vector<RawLayerState> layerStates;
     std::vector<RawLayerLook> layerLooks; ///< in viewports
     RawAnnotations annotations;
-    RawBlockLengths lengths;
+    RawDynamicBlocks dynamics;
     std::vector<std::pair<std::string, std::string>> references; ///< name, file
     std::unordered_map<std::uint64_t, model::InsertClip> clips;  ///< by insert
     std::unordered_map<std::uint64_t, model::InsertClip> imageClips; ///< by image
@@ -1225,15 +1225,16 @@ public:
             nameImages(block.entities);
         }
         for (std::size_t i = 0; i < blocks_.size(); ++i) {
-            if (!raw_.lengths.copies.contains(blocks_[i].name)) {
+            if (!raw_.dynamics.copies.contains(blocks_[i].name)) {
                 defineBlock(doc, blocks_[i].name);
             }
         }
         const auto spaces = defineLayouts(doc);
         std::vector<model::EntityId> linked;
         for (auto& pending : entities_) {
+            showOwnValues(doc, pending);
             if (auto* insert = std::get_if<model::Insert>(&pending.geometry);
-                insert != nullptr && !resolveInsert(doc, *insert)) {
+                insert != nullptr && !(defineBlock(doc, insert->blockName()) && resolveInsert(doc, *insert))) {
                 skip(std::string{shown("INSERT (missing block)")});
                 continue;
             }
@@ -1396,11 +1397,6 @@ private:
                 *annotation = own->second;
             }
         }
-        if (auto* insert = std::get_if<model::Insert>(&pending.geometry)) {
-            if (const auto own = raw_.lengths.inserts.find(handleOf(e)); own != raw_.lengths.inserts.end()) {
-                insert->block = own->second;
-            }
-        }
         pending.linked = linked || (model::canBeLinked(pending.geometry) && isMarked(e, kLinkedMark));
         pending.ordered = isMarked(e, kOrderedMark);
         if (std::holds_alternative<geo::Dimension>(pending.geometry)) {
@@ -1493,7 +1489,9 @@ private:
         }
         it->used = true;
         std::vector<model::Entity> entities;
+        std::vector<std::uint64_t> handles;
         for (auto& pending : it->entities) {
+            showOwnValues(doc, pending, depth + 1);
             if (auto* insert = std::get_if<model::Insert>(&pending.geometry);
                 insert != nullptr && !(defineBlock(doc, insert->blockName(), depth + 1) && resolveInsert(doc, *insert))) {
                 skip(std::string{shown("INSERT (missing block)")});
@@ -1504,8 +1502,50 @@ private:
                 linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale, {}
             });
             entities.back().ordered = pending.ordered;
+            handles.push_back(pending.handle);
         }
-        return doc.defineBlock(model::makeBlock(it->name, it->base, std::move(entities), traitsOf(it->name)));
+        auto traits = traitsOf(it->name);
+        if (const auto dynamic = raw_.dynamics.blocks.find(it->name); dynamic != raw_.dynamics.blocks.end()) {
+            traits.behavior = withFrames(dynamic->second, entities, handles).value_or(model::BlockBehavior{});
+        }
+        return doc.defineBlock(model::makeBlock(it->name, it->base, std::move(entities), std::move(traits)));
+    }
+
+    /// Makes an insert of a changed copy one of the dynamic block again, as long
+    /// as it looks the same that way.
+    void showOwnValues(model::Document& doc, PendingEntity& pending, int depth = 0) {
+        auto* insert = std::get_if<model::Insert>(&pending.geometry);
+        const auto own = insert != nullptr ? raw_.dynamics.inserts.find(pending.handle) : raw_.dynamics.inserts.end();
+        if (own == raw_.dynamics.inserts.end() || !defineBlock(doc, own->second.block, depth)) {
+            return;
+        }
+        const auto block = doc.findBlock(own->second.block);
+        const auto values = model::valuesShownAs(block->traits.behavior, own->second.shown);
+        const auto copy = std::ranges::find_if(blocks_, [&](const PendingBlock& b) { return sameName(b.name, insert->blockName()); });
+        if (!values || block->traits.behavior.empty() || copy == blocks_.end() || copy->used) {
+            return;
+        }
+        const auto made = model::withValues(block, *values);
+        const auto boxOf = [](const auto& entities) {
+            geo::BoundingBox box;
+            for (const auto& e : entities) {
+                // The others are measured with fonts and styles.
+                if (std::holds_alternative<geo::LineSegment>(e.geometry) || std::holds_alternative<geo::Polyline>(e.geometry)
+                    || std::holds_alternative<geo::Circle>(e.geometry) || std::holds_alternative<geo::Arc>(e.geometry)) {
+                    const auto its = model::Entity{{}, {}, {}, e.geometry, {}, {}, 1.0, {}}.boundingBox();
+                    box.expandToInclude(its.min);
+                    box.expandToInclude(its.max);
+                }
+            }
+            return box;
+        };
+        const auto here = boxOf(made->entities);
+        const auto there = boxOf(copy->entities);
+        const double slack = 1e-4 * std::max({1.0, there.width(), there.height()});
+        if (here.isValid() == there.isValid()
+            && (!here.isValid() || (here.min.distanceTo(there.min) < slack && here.max.distanceTo(there.max) < slack))) {
+            insert->block = made;
+        }
     }
 
     [[nodiscard]] model::BlockTraits traitsOf(const std::string& name) const {
@@ -1514,9 +1554,6 @@ private:
             out = record->traits;
         }
         out.annotative = raw_.annotations.blocks.contains(name);
-        if (const auto lengths = raw_.lengths.blocks.find(name); lengths != raw_.lengths.blocks.end()) {
-            out.lengths = lengths->second;
-        }
         const auto told = std::ranges::find(raw_.blockDescriptions, name, &std::pair<std::string, std::string>::first);
         if (told != raw_.blockDescriptions.end()) {
             out.description = told->second;
@@ -2330,7 +2367,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.layerStates = layerStatesIn(content);
     file.layerLooks = layerLooksIn(content);
     file.annotations = annotationsIn(content);
-    file.lengths = blockLengthsIn(content);
+    file.dynamics = dynamicBlocksIn(content);
     file.references = referencesIn(content);
     if (!file.references.empty()) {
         const auto variable = [&](std::string_view name) {
@@ -2353,7 +2390,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.clips = clipsIn(content);
     file.imageClips = imageClipsIn(content);
     if (!file.clips.empty() || !file.imageClips.empty() || !file.sortHandles.empty() || !file.annotations.objects.empty()
-        || !file.lengths.inserts.empty()) {
+        || !file.dynamics.blocks.empty()) {
         file.firstHandles = firstHandlesOfBlocks(content);
     }
     return file;
@@ -3497,7 +3534,7 @@ void completeFile(
     const std::vector<const model::Insert*>& inserts,
     const std::vector<const model::RasterImage*>& images,
     const std::vector<ViewContents>& views,
-    const std::vector<StretchedCopy>& copies
+    const std::vector<ChangedCopy>& copies
 ) {
     std::string content;
     {
@@ -3828,7 +3865,7 @@ void completeFile(
         }
     }
     out = withAnnotations(textsAsTables(textsAsAttributes(out)), document, annotations);
-    out = withBlockLengths(out, document, copies);
+    out = withDynamicBlocks(out, document, copies);
     std::ofstream file{path, std::ios::binary | std::ios::trunc};
     file.write(out.data(), static_cast<std::streamsize>(out.size()));
 }
@@ -3842,8 +3879,8 @@ public:
         const auto bound = model::withOwnReferences(drawing);
         const auto marked = withSymbolsOfLines(bound ? *bound : drawing);
         const auto& prepared = marked ? *marked : bound ? *bound : drawing;
-        std::vector<StretchedCopy> copies;
-        const auto stretched = withStretchedCopies(prepared, copies);
+        std::vector<ChangedCopy> copies;
+        const auto stretched = withChangedCopies(prepared, copies);
         const auto& document = stretched ? *stretched : prepared;
         const ScratchFile scratch;
         const auto entities = model::copiesInDrawOrder(document);

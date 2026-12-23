@@ -378,7 +378,7 @@ private:
 };
 
 /// BLOCK: adds a block definition or replaces the one with that name.
-/// Inserts with lengths of their own. Another definition of the block may not
+/// Inserts with sizes of their own. Another definition of the block may not
 /// allow them, so commands that change blocks keep these to undo.
 [[nodiscard]] std::vector<model::Entity> stretchedInserts(const model::Document& document);
 

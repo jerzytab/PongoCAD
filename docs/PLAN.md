@@ -115,3 +115,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the calculator ([ADR 0071](adr/0071-calculator.md))
   - annotative texts, dimensions, leaders and blocks ([ADR 0072](adr/0072-annotative-objects.md))
   - lengths of blocks that every insert can have of its own ([ADR 0073](adr/0073-lengths-of-blocks.md))
+  - parts of blocks that turn, are mirrored, move and are repeated, and lists of sizes ([ADR 0074](adr/0074-parameters-of-blocks.md))

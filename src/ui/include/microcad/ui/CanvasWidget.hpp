@@ -58,8 +58,8 @@ public:
         core::model::EntityId entityId{};
         std::size_t gripIndex{0};
         core::geometry::Vec2 worldPos{};
-        /// Of the length of a block the grip changes; shown as an arrow.
-        std::optional<core::geometry::Vec2> arrow{};
+        /// Set when it changes a parameter of a block, by which it is drawn.
+        std::optional<core::model::BlockGrip> block{};
     };
 
     explicit CanvasWidget(QWidget* parent = nullptr);
@@ -260,8 +260,11 @@ private:
     void drawGrips(QPainter& painter) const;
     void drawGrip(QPainter& painter, const GripHandle& grip, bool hot) const;
     [[nodiscard]] static std::vector<GripHandle> gripsOf(const core::model::Entity& entity);
-    /// The lengths of the block being edited, with the frames they stretch.
-    void drawBlockLengths(QPainter& painter) const;
+    /// The parameters of the block being edited, with the frames of their actions.
+    void drawBlockParameters(QPainter& painter) const;
+    void changeGeometry(const core::model::Entity& entity, core::model::EntityGeometry geometry);
+    /// The menu of a list of sizes; the chosen row changes the insert.
+    void showBlockChoice(const GripHandle& grip, const QPoint& at);
     [[nodiscard]] bool gripsShown() const noexcept;
     void drawSelectionWindow(QPainter& painter) const;
     void drawActiveToolPreview(QPainter& painter) const;

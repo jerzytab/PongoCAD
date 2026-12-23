@@ -41,15 +41,18 @@ std::vector<model::Layer> mergedLayers(const model::Document& drawing, const mod
     return layers;
 }
 
-model::BlockLengths movedLengths(model::BlockLengths lengths, const geometry::Vec2& by) {
-    for (auto& length : lengths) {
-        length.start += by;
-        length.end += by;
-        for (auto& stretch : length.stretches) {
-            stretch.frame = {stretch.frame.min + by, stretch.frame.max + by};
+model::BlockBehavior movedBehavior(model::BlockBehavior behavior, const geometry::Vec2& by) {
+    for (auto& parameter : behavior.parameters) {
+        parameter.start += by;
+        parameter.end += by;
+        for (auto& action : parameter.actions) {
+            action.frame = {action.frame.min + by, action.frame.max + by};
         }
     }
-    return lengths;
+    for (auto& choice : behavior.choices) {
+        choice.position += by;
+    }
+    return behavior;
 }
 
 } // namespace
@@ -91,19 +94,19 @@ void SetBlocksCommand::undo(model::Document& document) {
     }
 }
 
-SetBlockLengthsCommand::SetBlockLengthsCommand(model::BlockLengths lengths, std::string cmdDescription)
-    : other_{std::move(lengths)}, description_{std::move(cmdDescription)} {}
+SetBlockBehaviorCommand::SetBlockBehaviorCommand(model::BlockBehavior behavior, std::string cmdDescription)
+    : other_{std::move(behavior)}, description_{std::move(cmdDescription)} {}
 
-std::string_view SetBlockLengthsCommand::description() const noexcept {
+std::string_view SetBlockBehaviorCommand::description() const noexcept {
     return description_;
 }
 
-void SetBlockLengthsCommand::execute(model::Document& document) {
-    auto before = document.blockLengths() != nullptr ? std::optional{*document.blockLengths()} : std::nullopt;
-    document.setBlockLengths(std::exchange(other_, std::move(before)));
+void SetBlockBehaviorCommand::execute(model::Document& document) {
+    auto before = document.blockBehavior() != nullptr ? std::optional{*document.blockBehavior()} : std::nullopt;
+    document.setBlockBehavior(std::exchange(other_, std::move(before)));
 }
 
-void SetBlockLengthsCommand::undo(model::Document& document) {
+void SetBlockBehaviorCommand::undo(model::Document& document) {
     execute(document);
 }
 
@@ -240,7 +243,7 @@ model::Document blockContents(const model::Document& drawing, const model::Block
         entity.space = model::SpaceId::model();
     }
     result.restoreEntities(entities);
-    result.setBlockLengths(movedLengths(block.traits.lengths, geometry::Vec2{} - block.base));
+    result.setBlockBehavior(movedBehavior(block.traits.behavior, geometry::Vec2{} - block.base));
     return result;
 }
 
@@ -249,8 +252,8 @@ std::expected<std::unique_ptr<Command>, std::string> applyBlockContents(
 ) {
     const auto before = drawing.findBlock(name);
     auto traits = before ? before->traits : model::BlockTraits{};
-    if (const auto* lengths = contents.blockLengths()) {
-        traits.lengths = *lengths;
+    if (const auto* behavior = contents.blockBehavior()) {
+        traits.behavior = *behavior;
     }
     auto edited = model::makeBlock(name, {}, model::copiesInDrawOrder(contents), std::move(traits));
     if (contents.findBlock(name) || !drawing.canDefineBlock(edited)) {

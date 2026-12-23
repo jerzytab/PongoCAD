@@ -77,6 +77,27 @@ QString hex(const model::ColorRgb& c) {
     return QStringLiteral("#%1%2%3").arg(c.r, 2, 16, QLatin1Char('0')).arg(c.g, 2, 16, QLatin1Char('0')).arg(c.b, 2, 16, QLatin1Char('0'));
 }
 
+/// What an insert of a dynamic block has of its own, by names.
+QJsonObject parametersOf(const model::BlockDefinition& block) {
+    QJsonObject out;
+    const auto& behavior = block.traits.behavior;
+    for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {
+        const auto value = model::parameterValue(block, i);
+        const auto key = QString::fromStdString(behavior.parameters[i].name);
+        switch (behavior.parameters[i].kind) {
+            case model::BlockParameterKind::Length: out.insert(key, value.x); break;
+            case model::BlockParameterKind::Turn: out.insert(key, geo::Angle::fromRadians(value.x).degrees()); break;
+            case model::BlockParameterKind::Flip: out.insert(key, value.x != 0.0); break;
+            case model::BlockParameterKind::Place: out.insert(key, json(geo::Vec2{value.x, value.y})); break;
+        }
+    }
+    for (const auto& choice : behavior.choices) {
+        const auto row = model::chosenRow(block, choice);
+        out.insert(QString::fromStdString(choice.name), row ? QJsonValue{QString::fromStdString(choice.rows[*row].name)} : QJsonValue{QJsonValue::Null});
+    }
+    return out;
+}
+
 /// "#rrggbb"; null is "ByLayer".
 model::ColorRgb color(const QJsonValue& value) {
     if (value.isNull()) {
@@ -269,12 +290,8 @@ QJsonObject fields(const model::EntityGeometry& geometry) {
                {name("scale_y"), insert->scaleY},
                {name("rotation"), insert->rotation.degrees()},
                {name("attributes"), attributes}};
-        if (const auto& lengths = insert->block->traits.lengths; !lengths.empty()) {
-            QJsonObject own;
-            for (std::size_t i = 0; i < lengths.size(); ++i) {
-                own.insert(text(lengths[i].name), model::lengthOf(*insert->block, i));
-            }
-            out.insert(name("lengths"), own);
+        if (!insert->block->traits.behavior.empty()) {
+            out.insert(name("parameters"), parametersOf(*insert->block));
         }
     } else if (const auto* table = std::get_if<geo::Table>(&geometry)) {
         QJsonArray rows;
@@ -379,6 +396,57 @@ std::string cellText(const QJsonValue& value, char separator) {
         return written.replace(QLatin1Char('.'), QLatin1Char(separator)).toStdString();
     }
     return value.toString().toStdString();
+}
+
+/// Sets those that differ from what the insert has, the lists first.
+void setParameters(model::Insert& insert, const QJsonObject& wanted) {
+    const auto before = parametersOf(*insert.block);
+    const auto held = insert.block; // it is replaced below
+    const auto& behavior = held->traits.behavior;
+    for (const QString& key : wanted.keys()) {
+        if (!before.contains(key)) {
+            refuse(said("Block “%1” has no parameter “%2”").arg(text(insert.blockName()), key));
+        }
+    }
+    const auto changes = [&](const std::string& name) {
+        const auto key = text(name);
+        return wanted.contains(key) && wanted.value(key) != before.value(key);
+    };
+    for (const auto& choice : behavior.choices) {
+        if (!changes(choice.name)) {
+            continue;
+        }
+        const auto row = std::ranges::find(choice.rows, wanted.value(text(choice.name)).toString().toStdString(), &model::BlockChoice::Row::name);
+        if (row == choice.rows.end()) {
+            refuse(said("The list “%1” has no row “%2”").arg(text(choice.name), wanted.value(text(choice.name)).toVariant().toString()));
+        }
+        insert.block = model::withRow(insert.block, choice, static_cast<std::size_t>(row - choice.rows.begin()));
+    }
+    auto values = model::parameterValues(*insert.block);
+    for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {
+        const auto& p = behavior.parameters[i];
+        if (!changes(p.name)) {
+            continue;
+        }
+        const auto key = text(p.name);
+        const auto value = wanted.value(key);
+        switch (p.kind) {
+            case model::BlockParameterKind::Length:
+                values[i].x = number(value, key);
+                if (values[i].x <= geo::kDefaultEps) {
+                    refuse(said("“%1” has to be greater than zero").arg(key));
+                }
+                break;
+            case model::BlockParameterKind::Turn: values[i].x = geo::Angle::fromDegrees(number(value, key)).radians(); break;
+            case model::BlockParameterKind::Flip: values[i].x = value.toBool() ? 1.0 : 0.0; break;
+            case model::BlockParameterKind::Place: {
+                const auto by = point(value, key);
+                values[i] = {by.x, by.y};
+                break;
+            }
+        }
+    }
+    insert.block = model::withValues(insert.block, std::move(values));
 }
 
 void setCells(geo::Table& table, const QJsonValue& rows) {
@@ -522,24 +590,8 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         if (geo::isZero(insert->scaleX) || geo::isZero(insert->scaleY)) {
             refuse(said("The scale of a block cannot be zero"));
         }
-        if (const auto wanted = set.value(QStringLiteral("lengths")).toObject(); !wanted.isEmpty()) {
-            const auto& known = insert->block->traits.lengths;
-            std::vector<double> lengths;
-            for (std::size_t i = 0; i < known.size(); ++i) {
-                lengths.push_back(model::lengthOf(*insert->block, i));
-            }
-            for (const QString& length : wanted.keys()) {
-                const auto at = std::ranges::find(known, length.toStdString(), &model::BlockLength::name);
-                if (at == known.end()) {
-                    refuse(said("Block “%1” has no length “%2”").arg(text(insert->blockName()), length));
-                }
-                const double value = wanted.value(length).toDouble();
-                if (value <= geo::kDefaultEps) {
-                    refuse(said("A length has to be greater than zero"));
-                }
-                lengths[static_cast<std::size_t>(at - known.begin())] = value;
-            }
-            insert->block = model::withLengths(insert->block, std::move(lengths));
+        if (const auto wanted = set.value(QStringLiteral("parameters")).toObject(); !wanted.isEmpty()) {
+            setParameters(*insert, wanted);
         }
         const auto values = set.value(QStringLiteral("attributes")).toObject();
         const auto definitions = model::attributesOf(*insert->block);

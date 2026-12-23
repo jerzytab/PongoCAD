@@ -20,7 +20,7 @@ public:
         entity.layerId = matchedLayer(entity.layerId);
         entity.linetype = matchedLinetype(entity.linetype);
         if (auto* insert = std::get_if<model::Insert>(&entity.geometry); insert != nullptr && insert->block) {
-            insert->block = model::withLengthsOf(matchedBlock(model::definitionOf(insert->block)), *insert->block);
+            insert->block = model::withValuesOf(matchedBlock(model::definitionOf(insert->block)), *insert->block);
         }
     }
 

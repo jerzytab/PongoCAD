@@ -1,4 +1,4 @@
-// Lengths of dynamic blocks in both formats.
+// Dynamic blocks in both formats.
 
 #include <microcad/core/model/Block.hpp>
 #include <microcad/core/model/Document.hpp>
@@ -31,22 +31,22 @@ model::Entity part(model::EntityGeometry geometry) {
 
 /// Two blocks with lengths, one inside a third block, and their inserts.
 model::Document stretched() {
-    model::BlockLength width{"Szerokość", {0, 0}, {100, 0}};
+    model::BlockParameter width{"Szerokość", {0, 0}, {100, 0}};
     width.sizes = {80, 160};
-    width.stretches = {{{{90, -10}, {110, 60}}, 1.0, false}, {{{45, -10}, {55, 60}}, 0.5, false}, {{{0, 60}, {5, 70}}, -1.0, false}};
-    model::BlockLength height{"Height", {0, 0}, {0, 50}};
+    width.actions = {{{{90, -10}, {110, 60}}, 1.0, false}, {{{45, -10}, {55, 60}}, 0.5, false}, {{{0, 60}, {5, 70}}, -1.0, false}};
+    model::BlockParameter height{"Height", {0, 0}, {0, 50}};
     height.least = 30;
     height.most = 200;
     height.step = 10;
-    height.stretches = {{{{-10, 40}, {110, 60}}, 1.0, false}};
+    height.actions = {{{{-10, 40}, {110, 60}}, 1.0, false}};
     model::BlockTraits window;
-    window.lengths = {width, height};
+    window.behavior.parameters = {width, height};
 
-    model::BlockLength both{"Length", {-50, 0}, {50, 0}};
+    model::BlockParameter both{"Length", {-50, 0}, {50, 0}};
     both.bothWays = true;
-    both.stretches = {{{{40, -10}, {60, 10}}, 1.0, false}, {{{-60, -10}, {-40, 10}}, 1.0, true}};
+    both.actions = {{{{40, -10}, {60, 10}}, 1.0, false}, {{{-60, -10}, {-40, 10}}, 1.0, true}};
     model::BlockTraits bench;
-    bench.lengths = {both};
+    bench.behavior.parameters = {both};
 
     model::Document doc;
     REQUIRE(doc.defineBlock(model::makeBlock("Window", {}, {
@@ -74,17 +74,68 @@ model::Document stretched() {
     return doc;
 }
 
+/// A door with every kind of parameter and a rail with balusters.
+model::Document dynamic() {
+    using Kind = model::BlockParameterKind;
+    using Action = model::BlockActionKind;
+    const auto made = [](Kind kind, const char* name, geo::Vec2 start, geo::Vec2 end, std::vector<model::BlockAction> actions) {
+        model::BlockParameter p{name, start, end};
+        p.kind = kind;
+        p.actions = std::move(actions);
+        return p;
+    };
+    model::BlockTraits door;
+    auto turn = made(Kind::Turn, "Skrzydło", {0, 0}, {0, 90}, {{{{-5, 1}, {5, 95}}, 1.0, false, Action::Move}});
+    turn.least = -2.0;
+    turn.most = 0.5;
+    door.behavior.parameters = {
+        made(Kind::Length, "Width", {0, 0}, {90, 0}, {
+            {{{80, -20}, {100, 20}}, 1.0, false}, {{{40, -5}, {50, 105}}, 0.5, false}, {{{94, -3}, {99, 3}}, 1.0, false, Action::Move}
+        }),
+        turn,
+        made(Kind::Place, "Label", {120, 50}, {120, 50}, {{{{118, 48}, {140, 60}}, 1.0, false, Action::Move}}),
+        made(Kind::Flip, "Side", {45, 0}, {45, 100}, {{model::BlockAction::everything(), 1.0, false, Action::Move}}),
+    };
+    door.behavior.choices = {{"Size", {45, -30}, {"Width"}, {{"80", {80}}, {"9 & 0", {90}}, {"100", {100}}}}};
+
+    model::BlockTraits rail;
+    rail.behavior.parameters = {made(Kind::Length, "Length", {0, 0}, {100, 0}, {
+        {{{-5, -5}, {5, 89}}, 1.0, false, Action::Array, 25.0}, {{{95, 80}, {110, 100}}, 1.0, false}
+    })};
+
+    model::Document doc;
+    REQUIRE(doc.defineBlock(model::makeBlock("Door", {}, {
+        part(geo::LineSegment{{0, 0}, {90, 0}}), part(geo::LineSegment{{0, 2}, {0, 90}}), part(geo::Circle{{96, 0}, 1}),
+        part(geo::LineSegment{{120, 50}, {135, 50}}),
+    }, door)));
+    REQUIRE(doc.defineBlock(model::makeBlock("Rail", {}, {
+        part(geo::LineSegment{{0, 0}, {0, 88}}), part(geo::LineSegment{{0, 90}, {100, 90}}),
+    }, rail)));
+    const auto add = [&](const char* name, std::vector<model::BlockValue> values, const geo::Vec2& at) {
+        doc.addEntity(model::Insert{model::withValues(doc.findBlock(name), std::move(values)), at, 1, 1, {}}, model::LayerId{1});
+    };
+    add("Door", {}, {0, 0});
+    add("Door", {{90}, {-1.5}, {}, {}}, {0, 200});
+    add("Door", {{90}, {}, {}, {1}}, {0, 400});
+    add("Door", {{90}, {}, {-20, 12}, {}}, {300, 0});
+    add("Door", {{100}, {-0.5}, {7, 9}, {1}}, {300, 200});
+    add("Rail", {}, {600, 0});
+    add("Rail", {{210}}, {600, 200});
+    return doc;
+}
+
 void requireSame(const model::Document& a, const model::Document& b) {
     REQUIRE(a.blocks().size() == b.blocks().size());
     for (const auto& block : a.blocks()) {
         const auto same = b.findBlock(block->name);
         REQUIRE(same);
         INFO(block->name);
-        REQUIRE(same->traits.lengths.size() == block->traits.lengths.size());
-        for (std::size_t i = 0; i < block->traits.lengths.size(); ++i) {
-            const auto& x = block->traits.lengths[i];
-            const auto& y = same->traits.lengths[i];
+        REQUIRE(same->traits.behavior.parameters.size() == block->traits.behavior.parameters.size());
+        for (std::size_t i = 0; i < block->traits.behavior.parameters.size(); ++i) {
+            const auto& x = block->traits.behavior.parameters[i];
+            const auto& y = same->traits.behavior.parameters[i];
             CHECK(x.name == y.name);
+            CHECK(x.kind == y.kind);
             CHECK(x.start.distanceTo(y.start) < 1e-9);
             CHECK(x.end.distanceTo(y.end) < 1e-9);
             CHECK(x.least == Approx(y.least));
@@ -92,14 +143,21 @@ void requireSame(const model::Document& a, const model::Document& b) {
             CHECK(x.step == Approx(y.step));
             CHECK(x.sizes == y.sizes);
             CHECK(x.bothWays == y.bothWays);
-            REQUIRE(x.stretches.size() == y.stretches.size());
-            for (std::size_t k = 0; k < x.stretches.size(); ++k) {
-                CHECK(x.stretches[k].frame.min.distanceTo(y.stretches[k].frame.min) < 1e-9);
-                CHECK(x.stretches[k].frame.max.distanceTo(y.stretches[k].frame.max) < 1e-9);
-                CHECK(x.stretches[k].factor == Approx(y.stretches[k].factor));
-                CHECK(x.stretches[k].atStart == y.stretches[k].atStart);
+            REQUIRE(x.actions.size() == y.actions.size());
+            for (std::size_t k = 0; k < x.actions.size(); ++k) {
+                CHECK(x.actions[k].kind == y.actions[k].kind);
+                CHECK(x.actions[k].spacing == Approx(y.actions[k].spacing));
+                if (x.actions[k].kind == model::BlockActionKind::Stretch) { // DXF lists the objects of the others
+                    CHECK(x.actions[k].frame.min.distanceTo(y.actions[k].frame.min) < 1e-9);
+                    CHECK(x.actions[k].frame.max.distanceTo(y.actions[k].frame.max) < 1e-9);
+                }
+                CHECK(x.actions[k].factor == Approx(y.actions[k].factor));
+                CHECK(x.actions[k].atStart == y.actions[k].atStart);
             }
         }
+    }
+    for (const auto& block : a.blocks()) {
+        CHECK(b.findBlock(block->name)->traits.behavior.choices == block->traits.behavior.choices);
     }
     REQUIRE(a.entityCount() == b.entityCount());
     for (std::size_t i = 0; i < a.entityCount(); ++i) {
@@ -107,8 +165,11 @@ void requireSame(const model::Document& a, const model::Document& b) {
         const auto& y = std::get<model::Insert>(b.entities()[i].geometry);
         CHECK(x.blockName() == y.blockName());
         CHECK(model::definitionOf(y.block) == b.findBlock(y.blockName()));
-        for (std::size_t k = 0; k < x.block->traits.lengths.size(); ++k) {
-            CHECK(model::lengthOf(*x.block, k) == Approx(model::lengthOf(*y.block, k)));
+        for (std::size_t k = 0; k < x.block->traits.behavior.parameters.size(); ++k) {
+            const auto value = model::parameterValue(*x.block, k);
+            const auto same = model::parameterValue(*y.block, k);
+            CHECK(value.x == Approx(same.x).margin(1e-9));
+            CHECK(value.y == Approx(same.y).margin(1e-9));
         }
         const auto p = a.entities()[i].boundingBox();
         const auto q = b.entities()[i].boundingBox();
@@ -133,6 +194,29 @@ TEST_CASE("A drawing file keeps the lengths of blocks", "[io][native][lengths]")
     const auto back = native::deserialize(text);
     REQUIRE(back.has_value());
     requireSame(doc, *back);
+}
+
+TEST_CASE("A drawing file keeps every kind of parameter", "[io][native][lengths]") {
+    const auto doc = dynamic();
+    const auto text = native::serialize(doc);
+    CHECK(text.contains("37"));
+    const auto back = native::deserialize(text);
+    REQUIRE(back.has_value());
+    requireSame(doc, *back);
+}
+
+TEST_CASE("DXF keeps every kind of parameter", "[io][dxf][lengths]") {
+    const auto doc = dynamic();
+    const auto path = std::filesystem::temp_directory_path() / "microcad_block_parameters.dxf";
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto text = contentOf(path);
+    const auto back = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(back.has_value());
+    requireSame(doc, back->document);
+    for (const char* kind : {"BLOCKROTATEACTION", "BLOCKFLIPACTION", "BLOCKMOVEACTION", "BLOCKARRAYACTION", "BLOCKLOOKUPACTION"}) {
+        CHECK(text.contains(std::string{kind} + "\n  5\n"));
+    }
 }
 
 TEST_CASE("DXF keeps the lengths of blocks as AutoCAD does", "[io][dxf][lengths]") {
@@ -163,6 +247,6 @@ TEST_CASE("DXF keeps the lengths of blocks as AutoCAD does", "[io][dxf][lengths]
     REQUIRE(plain->document.entityCount() == doc.entityCount());
     const auto& insert = std::get<model::Insert>(plain->document.entities()[1].geometry);
     CHECK(insert.blockName().starts_with("*U"));
-    CHECK(insert.block->traits.lengths.empty());
+    CHECK(insert.block->traits.behavior.parameters.empty());
     CHECK(plain->document.entities()[1].boundingBox().width() == Approx(doc.entities()[1].boundingBox().width()));
 }

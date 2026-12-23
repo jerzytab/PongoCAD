@@ -1,0 +1,68 @@
+#pragma once
+
+// Dynamic blocks: the evaluation graphs AutoCAD keeps for blocks whose inserts
+// have values of their own, and what it keeps for each such insert.
+
+#include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/Document.hpp>
+
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace microcad::io::dxf {
+
+/// What a file says of dynamic blocks. Blocks with other parameters or actions
+/// too are left out: their inserts stay ordinary ones that look as they should.
+struct RawDynamicBlocks {
+    /// The objects AutoCAD has listed for an action that takes whole ones.
+    struct Selection {
+        std::size_t parameter{0};
+        std::size_t action{0};
+        std::set<std::uint64_t> objects{};       ///< handles
+        std::vector<core::geometry::Vec2> others{}; ///< points of the parameters and lists it takes
+    };
+    struct Definition {
+        core::model::BlockBehavior behavior{};
+        std::vector<Selection> selections{};
+    };
+    /// An insert that shows a changed copy of a block.
+    struct Own {
+        std::string block;
+        std::vector<core::model::ShownParameter> shown{};
+    };
+    std::map<std::string, Definition, std::less<>> blocks; ///< by names
+    std::unordered_map<std::uint64_t, Own> inserts;        ///< by handles
+    std::set<std::string, std::less<>> copies;             ///< blocks only such inserts show, if any
+};
+[[nodiscard]] RawDynamicBlocks dynamicBlocksIn(const std::string& dxf);
+
+/// The behavior with a frame for every list of objects; nullopt when no frame
+/// takes just those. `handles`: of the entities, by their places.
+[[nodiscard]] std::optional<core::model::BlockBehavior> withFrames(
+    const RawDynamicBlocks::Definition& definition, const std::vector<core::model::Entity>& entities,
+    const std::vector<std::uint64_t>& handles
+);
+
+/// A block written for inserts with values of their own.
+struct ChangedCopy {
+    std::string name; ///< "*U1", "*U2"...
+    std::string of;
+    std::vector<core::model::BlockValue> values;
+};
+/// The drawing with such blocks, and with inserts that show them; nullopt when
+/// there is nothing to change.
+[[nodiscard]] std::optional<core::model::Document> withChangedCopies(
+    const core::model::Document& document, std::vector<ChangedCopy>& copies
+);
+
+/// The finished file with what makes blocks dynamic and the values of their inserts.
+[[nodiscard]] std::string withDynamicBlocks(
+    const std::string& dxf, const core::model::Document& document, const std::vector<ChangedCopy>& copies
+);
+
+} // namespace microcad::io::dxf

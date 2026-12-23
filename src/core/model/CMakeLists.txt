@@ -2,7 +2,7 @@ add_library(microcad_core_model STATIC
     src/Annotations.cpp
     src/Associations.cpp
     src/Block.cpp
-    src/BlockLengths.cpp
+    src/BlockParameters.cpp
     src/Calculator.cpp
     src/Document.cpp
     src/DrawOrder.cpp

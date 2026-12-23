@@ -310,7 +310,9 @@ private:
     bool applyBlockEdit();
     /// Back to the drawing; changes not applied are lost.
     void leaveBlockEditor();
-    void editBlockLengths();
+    void editBlockParameters();
+    void editBlockChoice();
+    void setBlockBehavior(const core::model::BlockBehavior& behavior, const char* command);
     /// Asks about changes; false when the user cancels. True without an editor.
     [[nodiscard]] bool closeBlockEditor();
     /// The drawing itself, also while a block is edited.

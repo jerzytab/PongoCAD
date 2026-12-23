@@ -4,14 +4,17 @@
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/BlockLengthsDialog.hpp>
+#include <microcad/ui/BlockChoiceDialog.hpp>
+#include <microcad/ui/BlockParametersDialog.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/MainWindow.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <QAction>
 #include <QApplication>
+#include <QMenu>
 #include <QCheckBox>
 #include <QLabel>
 #include <QMouseEvent>
@@ -25,7 +28,7 @@ namespace geo = microcad::core::geometry;
 namespace model = microcad::core::model;
 namespace native = microcad::io::native;
 using Catch::Approx;
-using microcad::ui::BlockLengthsDialog;
+using microcad::ui::BlockParametersDialog;
 using microcad::ui::CanvasWidget;
 using microcad::ui::MainWindow;
 
@@ -74,6 +77,7 @@ struct Session {
         }
     }
     void press(const char* button) { window.findChild<QPushButton*>(QString::fromLatin1(button))->click(); }
+    void choose(const char* action) { window.findChild<QAction*>(QString::fromLatin1(action))->trigger(); }
     [[nodiscard]] model::Document saved() {
         run("ZAPISZ");
         auto loaded = native::loadFile(path);
@@ -92,17 +96,17 @@ TEST_CASE("A length added in the block editor is pulled on one insert", "[ui][bl
     const std::vector chosen{model::EntityId{1}};
     s.canvas->setSelection(chosen);
     s.run("EDYTORBLOKU");
-    s.press("BPARAMETER");
+    s.choose("addLength");
     s.type({"0,0", "100,0", "Szerokość"});
-    s.press("BACTION");
+    s.choose("addStretch");
     s.type({"90,-5", "110,25"});
     s.canvas->finishActiveTool(); // Enter: all of the change
     s.press("saveBlockEdit");
 
     const auto block = s.saved().findBlock("Okno");
-    REQUIRE(block->traits.lengths.size() == 1);
-    CHECK(block->traits.lengths[0].name == "Szerokość");
-    CHECK(block->traits.lengths[0].stretches.size() == 1);
+    REQUIRE(block->traits.behavior.parameters.size() == 1);
+    CHECK(block->traits.behavior.parameters[0].name == "Szerokość");
+    CHECK(block->traits.behavior.parameters[0].actions.size() == 1);
 
     s.run("ORTO"); // the pointer goes level
     s.canvas->zoomExtents();
@@ -121,40 +125,40 @@ TEST_CASE("A length added in the block editor is pulled on one insert", "[ui][bl
 }
 
 TEST_CASE("The window of lengths takes limits and sizes", "[ui][block][lengths]") {
-    model::BlockLength width{"Szerokość", {0, 0}, {100, 0}};
-    width.stretches = {{{{90, -5}, {110, 25}}, 1.0, false}, {{{-5, -5}, {5, 25}}, 1.0, false}};
-    model::BlockLength height{"Wysokość", {0, 0}, {0, 20}};
-    BlockLengthsDialog dialog{{width, height}};
-    auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("blockLengths"));
-    auto* error = dialog.findChild<QLabel*>(QStringLiteral("blockLengthsError"));
+    model::BlockParameter width{"Szerokość", {0, 0}, {100, 0}};
+    width.actions = {{{{90, -5}, {110, 25}}, 1.0, false}, {{{-5, -5}, {5, 25}}, 1.0, false}};
+    model::BlockParameter height{"Wysokość", {0, 0}, {0, 20}};
+    BlockParametersDialog dialog{{{width, height}}};
+    auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("blockParameters"));
+    auto* error = dialog.findChild<QLabel*>(QStringLiteral("blockParametersError"));
     REQUIRE(table->rowCount() == 2);
 
-    table->item(0, 2)->setText(QStringLiteral("dużo"));
+    table->item(0, 3)->setText(QStringLiteral("dużo"));
     dialog.accept();
     CHECK(dialog.result() != QDialog::Accepted);
     CHECK_FALSE(error->text().isEmpty());
 
-    table->item(0, 2)->setText(QStringLiteral("50,5"));
-    table->item(0, 3)->setText(QStringLiteral("40"));
+    table->item(0, 3)->setText(QStringLiteral("50,5"));
+    table->item(0, 4)->setText(QStringLiteral("40"));
     dialog.accept();
     CHECK(dialog.result() != QDialog::Accepted); // more than the most
 
-    table->item(0, 3)->setText(QStringLiteral("400"));
-    table->item(0, 5)->setText(QStringLiteral("120; 80"));
-    table->cellWidget(0, 6)->findChild<QCheckBox*>()->setChecked(true);
+    table->item(0, 4)->setText(QStringLiteral("400"));
+    table->item(0, 6)->setText(QStringLiteral("120; 80"));
+    table->cellWidget(0, 7)->findChild<QCheckBox*>()->setChecked(true);
     table->selectRow(1);
-    dialog.findChild<QPushButton*>(QStringLiteral("removeLength"))->click();
+    dialog.findChild<QPushButton*>(QStringLiteral("removeParameter"))->click();
     REQUIRE(table->rowCount() == 1);
     dialog.accept();
     REQUIRE(dialog.result() == QDialog::Accepted);
-    const auto& read = dialog.lengths();
+    const auto& read = dialog.behavior().parameters;
     REQUIRE(read.size() == 1);
     CHECK(read[0].least == Approx(50.5));
     CHECK(read[0].most == Approx(400));
     CHECK(read[0].sizes == std::vector{80.0, 120.0});
     CHECK(read[0].bothWays);
-    CHECK_FALSE(read[0].stretches[0].atStart);
-    CHECK(read[0].stretches[1].atStart); // the frame at the other end
+    CHECK_FALSE(read[0].actions[0].atStart);
+    CHECK(read[0].actions[1].atStart); // the frame at the other end
 }
 
 TEST_CASE("Commands of lengths need the block editor", "[ui][block][lengths]") {
@@ -172,14 +176,103 @@ TEST_CASE("Commands of lengths need the block editor", "[ui][block][lengths]") {
     s.type({"0,0", "100,0"});
     s.canvas->finishActiveTool(); // Enter: the offered name
     QTimer::singleShot(0, [] {
-        auto* dialog = qobject_cast<BlockLengthsDialog*>(QApplication::activeModalWidget());
+        auto* dialog = qobject_cast<BlockParametersDialog*>(QApplication::activeModalWidget());
         REQUIRE(dialog != nullptr);
-        dialog->findChild<QTableWidget*>(QStringLiteral("blockLengths"))->item(0, 4)->setText(QStringLiteral("10"));
+        dialog->findChild<QTableWidget*>(QStringLiteral("blockParameters"))->item(0, 5)->setText(QStringLiteral("10"));
         dialog->accept();
     });
     s.run("DŁUGOŚCIBLOKU");
     s.press("saveBlockEdit");
-    const auto lengths = s.saved().findBlock("Okno")->traits.lengths;
+    const auto lengths = s.saved().findBlock("Okno")->traits.behavior.parameters;
     REQUIRE(lengths.size() == 1);
     CHECK(lengths[0].step == Approx(10));
+}
+
+TEST_CASE("One click mirrors an insert and a menu sets its size", "[ui][block][lengths]") {
+    Session s;
+    const std::vector chosen{model::EntityId{1}};
+    s.canvas->setSelection(chosen);
+    s.run("EDYTORBLOKU");
+    s.choose("addLength");
+    s.type({"0,0", "100,0", "Szerokość"});
+    s.choose("addStretch");
+    s.type({"90,-5", "110,25"});
+    s.canvas->finishActiveTool();
+    s.choose("addFlip");
+    s.type({"30,0", "0,20"}); // counted from the first
+    s.canvas->finishActiveTool(); // the whole block
+    s.type({"Strona"});
+    CHECK_FALSE(s.canvas->grab().isNull());
+    QTimer::singleShot(0, [] {
+        auto* dialog = qobject_cast<microcad::ui::BlockChoiceDialog*>(QApplication::activeModalWidget());
+        REQUIRE(dialog != nullptr);
+        dialog->findChild<QPushButton*>(QStringLiteral("addChoiceRow"))->click();
+        dialog->findChild<QTableWidget*>(QStringLiteral("choiceRows"))->item(1, 1)->setText(QStringLiteral("60"));
+        dialog->accept();
+    });
+    s.run("LISTAROZMIARÓW");
+    s.press("saveBlockEdit");
+
+    s.run("ORTO");
+    s.canvas->zoomExtents();
+    const std::vector first{s.saved().entities()[0].id};
+    s.canvas->setSelection(first);
+    const double left = s.saved().entities()[0].boundingBox().min.x;
+    CHECK_FALSE(s.canvas->grab().isNull());
+    s.click({30, 0});
+    CHECK(s.saved().entities()[0].boundingBox().min.x == Approx(left - 40)); // mirrored about x = 30
+    s.click({30, 0});
+    CHECK(s.saved().entities()[0].boundingBox().min.x == Approx(left));
+
+    s.click({50, 0}); // the list, in the middle of the length
+    auto* menu = s.canvas->findChild<QMenu*>(QStringLiteral("blockChoice"));
+    REQUIRE(menu != nullptr);
+    REQUIRE(menu->actions().size() == 2);
+    CHECK(menu->actions()[0]->isChecked());
+    CHECK(menu->actions()[1]->text() == QStringLiteral("60"));
+    menu->actions()[1]->trigger();
+    menu->close();
+    CHECK(s.widthOf(0) == Approx(60));
+    s.run("COFNIJ");
+    CHECK(s.widthOf(0) == Approx(100));
+}
+
+TEST_CASE("The window of parameters keeps lists in step with names", "[ui][block][lengths]") {
+    model::BlockParameter width{"Width", {0, 0}, {100, 0}};
+    model::BlockParameter turn{"Turn", {0, 0}, {0, 90}};
+    turn.kind = model::BlockParameterKind::Turn;
+    model::BlockBehavior behavior{{width, turn}, {{"Size", {}, {"Width"}, {{"100", {100}}}}}};
+    BlockParametersDialog dialog{behavior};
+    auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("blockParameters"));
+    CHECK(table->cellWidget(1, 7) == nullptr);
+    table->item(0, 0)->setText(QStringLiteral("Size")); // taken by the list
+    dialog.accept();
+    CHECK(dialog.result() != QDialog::Accepted);
+    table->item(0, 0)->setText(QStringLiteral("Breadth"));
+    table->item(1, 3)->setText(QStringLiteral("-90"));
+    dialog.accept();
+    CHECK(dialog.result() != QDialog::Accepted); // a turn needs both limits
+    table->item(1, 4)->setText(QStringLiteral("0"));
+    dialog.accept();
+    REQUIRE(dialog.result() == QDialog::Accepted);
+    CHECK(dialog.behavior().choices.at(0).parameters.at(0) == "Breadth");
+    CHECK(dialog.behavior().parameters[1].least == Approx(-1.5707963));
+}
+
+TEST_CASE("The window of a list checks the sizes", "[ui][block][lengths]") {
+    model::BlockParameter width{"Width", {0, 0}, {100, 0}};
+    width.most = 200;
+    const model::BlockParameter height{"Height", {0, 0}, {0, 50}};
+    microcad::ui::BlockChoiceDialog dialog{{{width, height}, {}}};
+    auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("choiceRows"));
+    REQUIRE(table->rowCount() == 1);
+    table->item(0, 1)->setText(QStringLiteral("300"));
+    dialog.accept();
+    CHECK(dialog.result() != QDialog::Accepted); // more than the width allows
+    table->item(0, 1)->setText(QStringLiteral("90"));
+    dialog.accept();
+    REQUIRE(dialog.result() == QDialog::Accepted);
+    const auto& list = dialog.behavior().choices.at(0);
+    CHECK(list.rows.at(0).name == "90 × 50");
+    CHECK(list.position.distanceTo({50, 0}) < 1e-9);
 }

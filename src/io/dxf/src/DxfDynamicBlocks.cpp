@@ -1,0 +1,1273 @@
+#include "DxfDynamicBlocks.hpp"
+
+#include "DxfObjects.hpp"
+
+#include <microcad/core/geometry/Tolerance.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <numbers>
+#include <utility>
+
+namespace microcad::io::dxf {
+
+namespace {
+
+namespace geo = core::geometry;
+namespace model = core::model;
+using Kind = model::BlockParameterKind;
+using Action = model::BlockActionKind;
+
+constexpr std::string_view kGraph = "ACAD_ENHANCEDBLOCK";
+constexpr std::string_view kKeeper = "AcDbDynamicBlockRoundTripPurgePreventer";
+constexpr std::string_view kRepresentation = "AcDbBlockRepresentation";
+constexpr std::string_view kSource = "AcDbRepData";
+constexpr std::string_view kCache = "AppDataCache";
+constexpr std::string_view kValues = "ACAD_ENHANCEDBLOCKDATA";
+constexpr std::string_view kHistory = "ACAD_ENHANCEDBLOCKHISTORY";
+constexpr std::string_view kObjectTag = "AcDbBlockRepETag";
+constexpr std::string_view kCopyTag = "AcDbBlockRepBTag";
+constexpr std::string_view kTrueName = "AcDbDynamicBlockTrueName";
+
+/// An object of a block: the points a stretch may move, numbered as in AutoCAD.
+struct Shape {
+    std::string handle;
+    std::vector<geo::Vec2> points;
+    bool exact{false}; ///< surely those AutoCAD numbers
+};
+
+std::vector<geo::Vec2> pointsOf(const std::vector<Group>& record, std::string_view code) {
+    std::vector<geo::Vec2> out;
+    for (std::size_t i = 0; i + 1 < record.size(); ++i) {
+        if (record[i].code == code) {
+            out.emplace_back(number(record[i].value), number(record[i + 1].value));
+        }
+    }
+    return out;
+}
+
+Shape shapeOf(const std::vector<Group>& record) {
+    Shape out{std::string{first(record, "5")}, pointsOf(record, "10"), false};
+    if (isRecord(record, "LINE")) {
+        std::ranges::copy(pointsOf(record, "11"), std::back_inserter(out.points));
+        out.exact = true;
+    } else if (isRecord(record, "LWPOLYLINE")) {
+        out.exact = true;
+    } else if (isRecord(record, "ARC") && !out.points.empty()) {
+        const auto end = [&](std::string_view code) {
+            return out.points[0] + geo::Vec2::fromPolar(number(first(record, "40")), geo::Angle::fromDegrees(number(first(record, code))));
+        };
+        out.points = {end("50"), end("51")};
+    } else if (isRecord(record, "HATCH") && out.points.size() > 1) {
+        out.points = {out.points[1]}; // the first one is the elevation
+    } else if (isRecord(record, "DIMENSION") || isRecord(record, "SPLINE")) {
+        for (const auto* code : {"13", "14"}) {
+            std::ranges::copy(pointsOf(record, code), std::back_inserter(out.points));
+        }
+    } else if (out.points.size() > 1) {
+        out.points.resize(1);
+    }
+    return out;
+}
+
+/// Records that only go on with the one before.
+bool isPartOfAnother(const std::vector<Group>& record) {
+    return isRecord(record, "ATTRIB") || isRecord(record, "SEQEND") || isRecord(record, "VERTEX");
+}
+
+/// The objects of every block of a file, by the names of the blocks.
+class Shapes {
+public:
+    void see(const std::vector<Group>& record) {
+        if (isRecord(record, "SECTION")) {
+            inBlocks_ = first(record, "2") == "BLOCKS";
+        } else if (inBlocks_ && isRecord(record, "BLOCK")) {
+            current_ = &blocks_[std::string{trimmed(first(record, "2"))}];
+        } else if (isRecord(record, "ENDBLK")) {
+            current_ = nullptr;
+        } else if (inBlocks_ && current_ != nullptr && !isPartOfAnother(record)) {
+            current_->push_back(shapeOf(record));
+        }
+    }
+    [[nodiscard]] const std::vector<Shape>& of(std::string_view block) const {
+        static const std::vector<Shape> kNone;
+        const auto it = blocks_.find(block);
+        return it != blocks_.end() ? it->second : kNone;
+    }
+
+private:
+    std::map<std::string, std::vector<Shape>, std::less<>> blocks_;
+    std::vector<Shape>* current_{nullptr};
+    bool inBlocks_{false};
+};
+
+// ---------------------------------------------------------------- reading
+
+/// A record kept after the file has been gone through.
+using Kept = std::vector<std::pair<std::string, std::string>>;
+
+std::string_view firstOf(const Kept& record, std::string_view code) {
+    const auto it = std::ranges::find(record, code, [](const auto& g) -> std::string_view { return g.first; });
+    return it != record.end() ? std::string_view{it->second} : std::string_view{};
+}
+
+/// The groups after the marker of the class `name`, up to the next one.
+Kept partOf(const Kept& record, std::string_view name) {
+    auto from = std::ranges::find_if(record, [&](const auto& g) { return g.first == "100" && g.second == name; });
+    if (from != record.end()) {
+        ++from;
+    }
+    const auto to = std::find_if(from, record.end(), [](const auto& g) { return g.first == "100"; });
+    return {from, to};
+}
+
+std::vector<geo::Vec2> pointsOf(const Kept& record, std::string_view x) {
+    std::vector<geo::Vec2> out;
+    for (std::size_t i = 0; i + 1 < record.size(); ++i) {
+        if (record[i].first == x) {
+            out.emplace_back(number(record[i].second), number(record[i + 1].second));
+        }
+    }
+    return out;
+}
+
+struct ReadGraph {
+    RawDynamicBlocks::Definition definition;
+    std::vector<std::string> nodes; ///< the numbers of the parameters
+};
+
+/// How many frames of an action a file has, and whether MicroCAD does the same.
+struct GraphReader {
+    std::vector<const Kept*> nodes;
+    const std::vector<Shape>& shapes;
+    ReadGraph out{};
+
+    [[nodiscard]] static std::string_view kindOf(const Kept& node) { return node.front().second; }
+
+    bool read() {
+        for (const auto* node : nodes) {
+            if (kindOf(*node).ends_with("PARAMETER") && kindOf(*node) != "BLOCKLOOKUPPARAMETER" && !parameter(*node)) {
+                return false;
+            }
+        }
+        for (const auto* node : nodes) {
+            const auto kind = kindOf(*node);
+            if (kind == "BLOCKLOOKUPACTION" ? !choice(*node) : kind.ends_with("ACTION") && !action(*node)) {
+                return false;
+            }
+            static constexpr std::array<std::string_view, 7> kPassive{
+                "BLOCKLINEARGRIP", "BLOCKROTATIONGRIP", "BLOCKFLIPGRIP", "BLOCKXYGRIP", "BLOCKLOOKUPGRIP", "BLOCKGRIPLOCATIONCOMPONENT",
+                "BLOCKLOOKUPPARAMETER"
+            };
+            if (!kind.ends_with("ACTION") && !std::ranges::contains(out.nodes, firstOf(*node, "90")) && !std::ranges::contains(kPassive, kind)) {
+                return false;
+            }
+        }
+        return !out.definition.behavior.empty();
+    }
+
+    bool parameter(const Kept& node) {
+        auto& behavior = out.definition.behavior;
+        const auto kind = kindOf(node);
+        model::BlockParameter p;
+        if (kind == "BLOCKPOINTPARAMETER") {
+            const auto at = pointsOf(partOf(node, "AcDbBlock1PtParameter"), "1010");
+            if (at.empty()) {
+                return false;
+            }
+            p.kind = Kind::Place;
+            p.start = p.end = at[0];
+            p.name = firstOf(partOf(node, "AcDbBlockPointParameter"), "303");
+        } else {
+            const auto ends = partOf(node, "AcDbBlock2PtParameter");
+            const auto starts = pointsOf(ends, "1010");
+            const auto finishes = pointsOf(ends, "1011");
+            if (starts.empty() || finishes.empty() || starts[0].distanceTo(finishes[0]) <= geo::kDefaultEps) {
+                return false;
+            }
+            p.start = starts[0];
+            p.end = finishes[0];
+            const bool turn = kind == "BLOCKROTATIONPARAMETER";
+            const auto part = partOf(
+                node, turn ? "AcDbBlockRotationParameter" : kind == "BLOCKFLIPPARAMETER" ? "AcDbBlockFlipParameter" : "AcDbBlockLinearParameter"
+            );
+            p.name = firstOf(part, "305");
+            if (kind == "BLOCKFLIPPARAMETER") {
+                p.kind = Kind::Flip;
+            } else if (turn || kind == "BLOCKLINEARPARAMETER") {
+                p.kind = turn ? Kind::Turn : Kind::Length;
+                p.bothWays = !turn && firstOf(ends, "177") == "1";
+                if (!limits(p, part)) {
+                    return false;
+                }
+            } else {
+                return false;
+            }
+        }
+        if (p.name.empty() || behavior.has(p.name)) {
+            return false;
+        }
+        behavior.parameters.push_back(std::move(p));
+        out.nodes.emplace_back(firstOf(node, "90"));
+        return true;
+    }
+
+    static bool limits(model::BlockParameter& p, const Kept& part) {
+        const int which = std::atoi(std::string{firstOf(part, "96")}.c_str());
+        const auto limit = [&](int bit, std::string_view code) { return (which & bit) != 0 ? number(firstOf(part, code)) : 0.0; };
+        p.step = std::max(limit(4, "143"), 0.0);
+        p.least = limit(1, "141");
+        p.most = limit(2, "142");
+        if (p.kind == Kind::Length) {
+            p.least = std::max(p.least, 0.0);
+            p.most = std::max(p.most, 0.0);
+        }
+        if ((which & 8) != 0) {
+            for (const auto& [code, value] : part) {
+                if (code == "144") {
+                    p.sizes.push_back(number(value));
+                }
+            }
+        }
+        if (p.kind == Kind::Turn) {
+            if (p.most - p.least >= 2.0 * std::numbers::pi - 1e-9) {
+                p.least = p.most = 0.0;
+            }
+            // Angles are counted from another line than the one drawn.
+            const auto zero = pointsOf(part, "1011");
+            const bool apart = !zero.empty() && zero[0].distanceTo(p.start) > geo::kDefaultEps
+                && std::abs(std::remainder(((zero[0] - p.start).angle() - (p.end - p.start).angle()).radians(), 2.0 * std::numbers::pi)) > 1e-9;
+            return !apart || (p.least == p.most && p.sizes.empty() && p.step == 0.0);
+        }
+        return true;
+    }
+
+    /// The number of the parameter an action follows.
+    [[nodiscard]] std::optional<std::size_t> owner(std::string_view number) const {
+        const auto it = std::ranges::find(out.nodes, number);
+        return it != out.nodes.end() ? std::optional{static_cast<std::size_t>(it - out.nodes.begin())} : std::nullopt;
+    }
+
+    bool action(const Kept& node) {
+        const auto kind = kindOf(node);
+        const bool stretch = kind == "BLOCKSTRETCHACTION";
+        const bool array = kind == "BLOCKARRAYACTION";
+        const bool turn = kind == "BLOCKROTATEACTION";
+        const bool flip = kind == "BLOCKFLIPACTION";
+        if (!stretch && !array && !turn && !flip && kind != "BLOCKMOVEACTION") {
+            return false;
+        }
+        const auto part = partOf(
+            node, stretch ? "AcDbBlockStretchAction"
+                : array   ? "AcDbBlockArrayAction"
+                : turn    ? "AcDbBlockRotationAction"
+                : flip    ? "AcDbBlockFlipAction"
+                          : "AcDbBlockMoveAction"
+        );
+        const auto at = owner(firstOf(part, turn ? "94" : "92"));
+        if (!at) {
+            return false;
+        }
+        auto& p = out.definition.behavior.parameters[*at];
+        const auto wanted = turn ? Kind::Turn : flip ? Kind::Flip : p.kind;
+        if (p.kind != wanted || ((p.kind == Kind::Turn) != turn) || ((p.kind == Kind::Flip) != flip) || (array && p.kind != Kind::Length)) {
+            return false;
+        }
+        model::BlockAction made;
+        made.kind = stretch ? Action::Stretch : array ? Action::Array : Action::Move;
+        if (array) {
+            made.spacing = number(firstOf(part, "141"));
+            if (made.spacing <= geo::kDefaultEps) {
+                return false;
+            }
+        } else if (!turn && !flip) {
+            const auto by = firstOf(part, "301");
+            made.atStart = by == "BaseXDelta";
+            if (by != "EndXDelta" && by != "XDelta" && !(made.atStart && p.bothWays)) {
+                return false; // the start of a length can be pulled alone
+            }
+            made.factor = number(firstOf(part, "140"));
+            const double angle = std::abs(number(firstOf(part, "141")));
+            if (std::abs(angle - std::numbers::pi) < 1e-6) {
+                made.factor = -made.factor;
+            } else if (angle > 1e-6) {
+                return false;
+            }
+        }
+        if (stretch) {
+            if (!stretchFrame(part, made)) {
+                return false;
+            }
+        } else {
+            RawDynamicBlocks::Selection selection{*at, p.actions.size(), {}, {}};
+            for (const auto& [code, value] : partOf(node, "AcDbBlockAction")) {
+                if (code == "330") {
+                    const auto handle = handleOf(value);
+                    const auto other = std::ranges::find_if(nodes, [&](const Kept* n) { return handleOf(firstOf(*n, "5")) == handle; });
+                    if (other == nodes.end()) {
+                        selection.objects.insert(handle);
+                    } else if (kindOf(**other).ends_with("PARAMETER") && *other != nullptr && firstOf(**other, "90") != out.nodes[*at]) {
+                        std::ranges::copy(pointsOf(**other, "1010"), std::back_inserter(selection.others));
+                        const auto ends = pointsOf(partOf(**other, "AcDbBlock2PtParameter"), "1011");
+                        std::ranges::copy(ends, std::back_inserter(selection.others));
+                    }
+                }
+            }
+            out.definition.selections.push_back(std::move(selection));
+        }
+        p.actions.push_back(made);
+        return true;
+    }
+
+    /// AutoCAD lists the points, here the frame alone decides.
+    [[nodiscard]] bool stretchFrame(const Kept& part, model::BlockAction& made) const {
+        const auto corners = pointsOf(part, "1011");
+        if (corners.size() != 2) {
+            return false;
+        }
+        made.frame = geo::BoundingBox::fromTwoPoints(corners[0], corners[1]);
+        std::map<std::uint64_t, std::vector<std::size_t>> listed;
+        std::uint64_t object = 0;
+        for (const auto& [code, value] : part) {
+            if (code == "331") {
+                object = handleOf(value);
+                listed[object];
+            } else if (code == "94" && object != 0) {
+                listed[object].push_back(static_cast<std::size_t>(std::atoi(value.c_str())));
+            } else if (code == "75") {
+                break;
+            }
+        }
+        return std::ranges::all_of(shapes, [&](const Shape& shape) {
+            std::vector<std::size_t> inside;
+            for (std::size_t i = 0; i < shape.points.size(); ++i) {
+                if (made.frame.contains(shape.points[i])) {
+                    inside.push_back(i);
+                }
+            }
+            const auto it = listed.find(handleOf(shape.handle));
+            return it == listed.end() ? inside.empty() : !shape.exact || it->second == inside;
+        });
+    }
+
+    bool choice(const Kept& node) {
+        const auto part = partOf(node, "AcDbBlockLookupAction");
+        const auto rows = static_cast<std::size_t>(std::max(std::atoi(std::string{firstOf(part, "92")}.c_str()), 0));
+        std::vector<std::string> cells;
+        std::vector<std::string> columns; // the numbers of the parameters
+        std::size_t named = 0;            // the column with the names of the rows
+        for (const auto& [code, value] : part) {
+            if (code == "302") {
+                cells.push_back(value);
+            } else if (code == "94") {
+                columns.push_back(value);
+            } else if (code == "282" && value == "1") {
+                named = columns.size();
+            }
+        }
+        if (named == 0 || columns.size() < 2 || cells.size() != rows * columns.size()) {
+            return false;
+        }
+        const auto list = std::ranges::find_if(nodes, [&](const Kept* n) { return firstOf(*n, "90") == columns[named - 1]; });
+        const auto place = list != nodes.end() ? pointsOf(partOf(**list, "AcDbBlock1PtParameter"), "1010") : std::vector<geo::Vec2>{};
+        if (place.empty()) {
+            return false;
+        }
+        model::BlockChoice made{std::string{firstOf(partOf(**list, "AcDbBlockLookUpParameter"), "303")}, place[0]};
+        auto& behavior = out.definition.behavior;
+        for (std::size_t c = 0; c < columns.size(); ++c) {
+            const auto at = c + 1 != named ? owner(columns[c]) : std::nullopt;
+            if (c + 1 != named && (!at || behavior.parameters[*at].kind != Kind::Length)) {
+                return false;
+            }
+            if (at) {
+                made.parameters.push_back(behavior.parameters[*at].name);
+            }
+        }
+        for (std::size_t r = 0; r < rows; ++r) {
+            model::BlockChoice::Row row;
+            for (std::size_t c = 0; c < columns.size(); ++c) {
+                const auto& cell = cells[r * columns.size() + c];
+                if (cell.empty()) {
+                    return false;
+                }
+                if (c + 1 == named) {
+                    row.name = cell;
+                } else {
+                    row.values.push_back(number(cell));
+                }
+            }
+            made.rows.push_back(std::move(row));
+        }
+        if (made.name.empty() || made.rows.empty() || behavior.has(made.name)) {
+            return false;
+        }
+        behavior.choices.push_back(std::move(made));
+        return true;
+    }
+};
+
+} // namespace
+
+RawDynamicBlocks dynamicBlocksIn(const std::string& dxf) {
+    RawDynamicBlocks out;
+    if (!dxf.contains(kGraph)) {
+        return out;
+    }
+    struct Insert {
+        std::uint64_t handle;
+        std::uint64_t dictionary;
+        std::string name;
+    };
+    std::vector<Insert> inserts;
+    std::vector<std::pair<std::string, std::pair<std::uint64_t, std::uint64_t>>> records; // names, handles, dictionaries
+    std::unordered_map<std::uint64_t, std::map<std::string, std::uint64_t, std::less<>>> dictionaries;
+    std::unordered_map<std::uint64_t, Kept> objects;
+    Shapes shapes;
+    eachRecord(dxf, [&](const std::vector<Group>& record) {
+        shapes.see(record);
+        const auto kind = record.front().value;
+        if (kind == "INSERT") {
+            inserts.push_back({handleIn(record), dictionaryOf(record), std::string{trimmed(first(record, "2"))}});
+        } else if (kind == "BLOCK_RECORD") {
+            records.push_back({std::string{trimmed(first(record, "2"))}, {handleIn(record), dictionaryOf(record)}});
+            if (std::ranges::any_of(record, [](const Group& g) { return g.code == "1001" && trimmed(g.value) == kCopyTag; })) {
+                out.copies.emplace(records.back().first); // unless an insert shows it
+            }
+        } else if (kind == "DICTIONARY") {
+            auto& entries = dictionaries[handleIn(record)];
+            std::string_view name;
+            for (const auto& g : record) {
+                if (g.code == "3") {
+                    name = g.value;
+                } else if ((g.code == "350" || g.code == "360") && !name.empty()) {
+                    entries.emplace(name, handleOf(g.value));
+                    name = {};
+                }
+            }
+        } else if (kind == "ACAD_EVALUATION_GRAPH" || kind == "ACDB_BLOCKREPRESENTATION_DATA" || kind == "XRECORD"
+                   || (kind.starts_with("BLOCK") && kind != "BLOCK") || kind == "ACDB_DYNAMICBLOCKPROXYNODE") {
+            auto& kept = objects[handleIn(record)];
+            for (const auto& g : record) {
+                kept.emplace_back(g.code, trimmed(g.value));
+            }
+        }
+    });
+    const auto entry = [&](std::uint64_t dictionary, std::string_view name) -> std::uint64_t {
+        const auto known = dictionaries.find(dictionary);
+        if (known == dictionaries.end()) {
+            return 0;
+        }
+        const auto it = known->second.find(name);
+        return it != known->second.end() ? it->second : 0;
+    };
+    const auto object = [&](std::uint64_t handle) -> const Kept* {
+        const auto it = objects.find(handle);
+        return it != objects.end() ? &it->second : nullptr;
+    };
+
+    std::unordered_map<std::uint64_t, std::pair<std::string, ReadGraph>> graphs; // by the records of the blocks
+    for (const auto& [name, handles] : records) {
+        const auto* graph = object(entry(handles.second, kGraph));
+        if (graph == nullptr) {
+            continue;
+        }
+        std::vector<const Kept*> nodes;
+        bool whole = true;
+        for (const auto& [code, value] : *graph) {
+            if (code == "360") {
+                nodes.push_back(object(handleOf(value)));
+                whole = whole && nodes.back() != nullptr;
+            }
+        }
+        GraphReader reader{nodes, shapes.of(name)};
+        if (whole && reader.read()) {
+            out.blocks.emplace(name, reader.out.definition);
+            graphs.emplace(handles.first, std::pair{name, std::move(reader.out)});
+        }
+    }
+
+    std::set<std::string, std::less<>> others; // blocks shown by inserts that stay as they are
+    for (const auto& insert : inserts) {
+        const auto data = entry(insert.dictionary, kRepresentation);
+        const auto* source = data != 0 ? object(entry(data, kSource)) : nullptr;
+        const auto graph = source != nullptr ? graphs.find(handleOf(firstOf(*source, "340"))) : graphs.end();
+        const auto values = entry(entry(data, kCache), kValues);
+        if (graph == graphs.end() || !insert.name.starts_with('*')) {
+            others.insert(insert.name);
+            continue;
+        }
+        const auto& [name, read] = graph->second;
+        const auto& behavior = read.definition.behavior;
+        std::vector<model::BlockValue> drawn;
+        for (const auto& p : behavior.parameters) {
+            drawn.push_back(p.drawnValue());
+        }
+        auto shown = model::shownParameters(behavior, drawn);
+        for (std::size_t i = 0; i < shown.size(); ++i) {
+            const auto* state = object(entry(values, read.nodes[i]));
+            if (state == nullptr) {
+                continue; // as drawn
+            }
+            const auto points = pointsOf(*state, "10");
+            const bool place = behavior.parameters[i].kind == Kind::Place;
+            if (!points.empty() && (place || points.size() > 1)) {
+                shown[i].start = points[0];
+                shown[i].end = points[place ? 0 : 1];
+            }
+            if (behavior.parameters[i].kind == Kind::Flip) {
+                const auto last = std::ranges::find(state->rbegin(), state->rend(), std::string_view{"70"}, [](const auto& g) -> std::string_view { return g.first; });
+                shown[i].flipped = last != state->rend() && last->second == "1";
+            }
+        }
+        out.inserts.emplace(insert.handle, RawDynamicBlocks::Own{name, std::move(shown)});
+        out.copies.insert(insert.name);
+    }
+    for (const auto& name : others) {
+        out.copies.erase(name);
+    }
+    return out;
+}
+
+std::optional<model::BlockBehavior> withFrames(
+    const RawDynamicBlocks::Definition& definition, const std::vector<model::Entity>& entities, const std::vector<std::uint64_t>& handles
+) {
+    auto out = definition.behavior;
+    for (const auto& selection : definition.selections) {
+        auto& frame = out.parameters[selection.parameter].actions[selection.action].frame;
+        geo::BoundingBox box;
+        std::size_t taken = 0;
+        for (std::size_t i = 0; i < entities.size(); ++i) {
+            if (selection.objects.contains(handles[i])) {
+                const auto own = entities[i].boundingBox();
+                box.expandToInclude(own.min);
+                box.expandToInclude(own.max);
+                ++taken;
+            }
+        }
+        if (taken == entities.size() && taken > 0) {
+            frame = model::BlockAction::everything();
+            continue;
+        }
+        const auto fits = [&](geo::BoundingBox tried) {
+            const double slack = 1e-6 * std::max({1.0, tried.width(), tried.height()});
+            frame = {tried.min - geo::Vec2{slack, slack}, tried.max + geo::Vec2{slack, slack}};
+            for (std::size_t i = 0; i < entities.size(); ++i) {
+                if (model::isGeometryInsideWindow(entities[i].geometry, frame) != selection.objects.contains(handles[i])) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        auto wide = box; // with the parameters it takes along
+        for (const auto& p : selection.others) {
+            wide.expandToInclude(p);
+        }
+        if (!wide.isValid()) {
+            continue; // an action of nothing
+        }
+        if (!fits(wide) && (!box.isValid() || !fits(box))) {
+            return std::nullopt;
+        }
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------- writing
+
+std::optional<model::Document> withChangedCopies(const model::Document& document, std::vector<ChangedCopy>& copies) {
+    copies.clear();
+    std::vector<model::BlockPtr> made;
+    int last = 0;
+    const auto change = [&](std::vector<model::Entity>& entities) {
+        bool any = false;
+        for (auto& entity : entities) {
+            auto* insert = std::get_if<model::Insert>(&entity.geometry);
+            if (insert == nullptr || !insert->block || !insert->block->original) {
+                continue;
+            }
+            any = true;
+            const auto& shown = *insert->block;
+            const auto same = std::ranges::find_if(copies, [&](const auto& c) { return c.of == shown.name && c.values == shown.values; });
+            const auto at = static_cast<std::size_t>(same - copies.begin());
+            if (same == copies.end()) {
+                std::string name;
+                do {
+                    name = std::format("*U{}", ++last);
+                } while (document.findBlock(name));
+                auto traits = shown.traits;
+                traits.behavior = {};
+                copies.push_back({name, shown.name, shown.values});
+                made.push_back(model::makeBlock(std::move(name), shown.base, shown.entities, std::move(traits)));
+            }
+            insert->block = made[at];
+        }
+        return any;
+    };
+
+    auto entities = std::vector<model::Entity>{document.entities().begin(), document.entities().end()};
+    bool any = change(entities);
+    auto blocks = document.blocks();
+    for (auto& block : blocks) {
+        auto contents = block->entities;
+        if (change(contents)) {
+            any = true;
+            block = model::makeBlock(block->name, block->base, std::move(contents), block->traits);
+        }
+    }
+    if (!any) {
+        return std::nullopt;
+    }
+    for (std::size_t i = 0; i < made.size(); ++i) { // copies of blocks with such inserts inside
+        auto contents = made[i]->entities;
+        if (change(contents)) {
+            made[i] = model::makeBlock(made[i]->name, made[i]->base, std::move(contents), made[i]->traits);
+        }
+    }
+    blocks.insert(blocks.end(), made.begin(), made.end());
+    auto out = document;
+    out.setBlocks(std::move(blocks));
+    for (const auto& entity : entities) {
+        if (std::holds_alternative<model::Insert>(entity.geometry)) {
+            out.updateEntity(entity);
+        }
+    }
+    return out;
+}
+
+namespace {
+
+/// Numbers of the nodes of one graph.
+struct ParameterNodes {
+    int parameter{0};
+    int end{0};   ///< the grip; its place follows in the next two, of a flip its state in one more
+    int start{0}; ///< 0: none
+    std::vector<int> actions;
+};
+struct ChoiceNodes {
+    int parameter{0};
+    int grip{0};
+    int action{0};
+};
+struct Numbers {
+    std::vector<ParameterNodes> parameters;
+    std::vector<ChoiceNodes> choices;
+};
+
+Numbers numbersOf(const model::BlockBehavior& behavior) {
+    Numbers out;
+    int last = 0;
+    const auto next = [&](int more = 0) {
+        const int number = last + 1;
+        last = number + more;
+        return number;
+    };
+    for (const auto& p : behavior.parameters) {
+        ParameterNodes nodes;
+        nodes.parameter = next();
+        nodes.end = next(p.kind == Kind::Flip ? 3 : 2);
+        nodes.start = p.kind == Kind::Length && p.bothWays ? next(2) : 0;
+        for (std::size_t i = 0; i < p.actions.size(); ++i) {
+            nodes.actions.push_back(next());
+        }
+        out.parameters.push_back(std::move(nodes));
+    }
+    for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
+        ChoiceNodes nodes;
+        nodes.parameter = next();
+        nodes.grip = next(2);
+        nodes.action = next();
+        out.choices.push_back(nodes);
+    }
+    return out;
+}
+
+std::string id(int number) {
+    return std::to_string(number);
+}
+
+class DynamicWriter {
+public:
+    DynamicWriter(const model::Document& document, const std::vector<ChangedCopy>& copies) : document_{document}, copies_{copies} {}
+
+    std::string write(const std::string& dxf);
+
+private:
+    std::string next() { return hex(handle_++); }
+
+    [[nodiscard]] model::BlockPtr dynamicBlock(std::string_view name) const {
+        auto block = document_.findBlock(name);
+        return block && !block->traits.behavior.empty() ? block : nullptr;
+    }
+    [[nodiscard]] const ChangedCopy* copyNamed(std::string_view name) const {
+        const auto it = std::ranges::find(copies_, name, &ChangedCopy::name);
+        return it != copies_.end() ? &*it : nullptr;
+    }
+
+    /// Adds an entry to the extension dictionary of the record. Returns the
+    /// groups the record needs when it has no such dictionary.
+    std::string extend(const std::vector<Group>& record, const std::string& entry) {
+        if (const auto known = dictionaryOf(record); known != 0) {
+            extended_[hex(known)] += entry;
+            return {};
+        }
+        const auto own = next();
+        objects_ += dictionary(own, first(record, "5"), true) + entry;
+        return dictionaryLink(own);
+    }
+    static std::string withLink(const std::vector<Group>& record, const std::string& link) {
+        std::string out;
+        bool pending = true;
+        for (const auto& g : record) {
+            out += g.source;
+            if (g.code == "5" && std::exchange(pending, false)) {
+                out += link;
+            }
+        }
+        return out;
+    }
+
+    std::string blockRecord(const std::vector<Group>& record);
+    std::string insert(const std::vector<Group>& record, const ChangedCopy& copy);
+    void graph(const std::string& handle, const std::string& owner, const model::BlockDefinition& block);
+    std::string node(std::string_view kind, const std::string& handle, const std::string& graph, int number, std::string_view name = {});
+    [[nodiscard]] std::string classes() const;
+
+    const model::Document& document_;
+    const std::vector<ChangedCopy>& copies_;
+    Shapes shapes_;
+    std::map<std::string, std::string, std::less<>> records_; ///< handles of the blocks, by names
+    std::uint64_t handle_{0};
+    std::map<std::string, std::string, std::less<>> extended_; ///< entries for dictionaries that are there already
+    std::map<std::string, int, std::less<>> counts_;
+    std::string objects_;
+};
+
+/// The part every node of a graph begins with.
+std::string DynamicWriter::node(std::string_view kind, const std::string& handle, const std::string& graph, int number, std::string_view name) {
+    ++counts_[std::string{kind}];
+    const auto version = group(98, "33") + group(99, "427");
+    auto out = group(0, kind) + group(5, handle) + group(330, graph) + group(100, "AcDbEvalExpr") + group(90, std::to_string(number)) + version;
+    if (!name.empty()) {
+        out += group(100, "AcDbBlockElement") + group(300, name) + version + group(1071, "0");
+    }
+    return out;
+}
+
+void DynamicWriter::graph(const std::string& handle, const std::string& owner, const model::BlockDefinition& block) {
+    struct Edge {
+        int from;
+        int to;
+        int values;   ///< how many the second takes from the first
+        int pair{-1}; ///< the edge back, of two that depend on each other
+    };
+    const auto& behavior = block.traits.behavior;
+    const auto numbers = numbersOf(behavior);
+    std::vector<std::pair<int, std::string>> nodes; // numbers and handles
+    std::vector<Edge> edges;
+    std::string objects;
+    // Actions name the objects of the graph too, so their handles come first.
+    std::map<int, std::string> handles;
+    const auto reserve = [&](int number, int more = 0) {
+        for (int i = number; i <= number + more; ++i) {
+            handles[i] = next();
+        }
+    };
+    for (std::size_t i = 0; i < numbers.parameters.size(); ++i) {
+        const auto& own = numbers.parameters[i];
+        reserve(own.parameter);
+        reserve(own.end, behavior.parameters[i].kind == Kind::Flip ? 3 : 2);
+        if (own.start != 0) {
+            reserve(own.start, 2);
+        }
+        std::ranges::for_each(own.actions, [&](int number) { reserve(number); });
+    }
+    for (const auto& own : numbers.choices) {
+        reserve(own.parameter);
+        reserve(own.grip, 2);
+        reserve(own.action);
+    }
+    const auto place = [&](int number) {
+        nodes.emplace_back(number, handles.at(number));
+        return nodes.back().second;
+    };
+    const auto together = [&](int a, int b) {
+        const auto count = static_cast<int>(edges.size());
+        edges.push_back({a, b, 1, count + 1});
+        edges.push_back({b, a, 1, count});
+    };
+    const auto grip = [&](std::string_view kind, int number, int parameter, const geo::Vec2& at, std::string_view x, std::string_view y,
+                          const std::string& rest, std::string_view name = "Grip", int state = 0) {
+        objects += node(kind, place(number), handle, number, name) + group(100, "AcDbBlockGrip") + group(91, id(number + 1))
+            + group(92, id(number + 2)) + point(1010, at) + group(280, "1") + group(93, "-1") + rest;
+        const auto location = [&](int its, std::string_view what) {
+            objects += node("BLOCKGRIPLOCATIONCOMPONENT", place(its), handle, its) + group(100, "AcDbBlockGripExpr") + group(91, id(parameter))
+                + group(300, what);
+            edges.push_back({parameter, its, 1});
+        };
+        location(number + 1, x);
+        location(number + 2, y);
+        if (state != 0) {
+            location(state, "UpdatedFlip");
+        }
+        const bool simple = kind == "BLOCKFLIPGRIP" || kind == "BLOCKLOOKUPGRIP";
+        edges.push_back({number, parameter, simple ? 1 : 2});
+    };
+    const auto& shapes = shapes_.of(block.name);
+    const bool matched = shapes.size() == block.entities.size();
+    for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {
+        const auto& p = behavior.parameters[i];
+        const auto& own = numbers.parameters[i];
+        const auto name = std::format(
+            "{}{}", p.kind == Kind::Length ? "Linear" : p.kind == Kind::Turn ? "Rotation" : p.kind == Kind::Flip ? "Flip" : "Point", i + 1
+        );
+        const auto follows = [&](int first, int second, int code, int by, int x, int y) {
+            return group(first, "1") + group(code, id(by)) + group(x, "DisplacementX") + group(second, "1") + group(code + 1, id(by))
+                + group(y, "DisplacementY");
+        };
+        const auto common = group(100, "AcDbBlockParameter") + group(280, "1") + group(281, "0");
+        const auto twoPoints = [&](bool pulled) {
+            return common + group(100, "AcDbBlock2PtParameter") + point(1010, p.start) + point(1011, p.end) + group(170, "4")
+                + group(91, id(p.kind == Kind::Flip ? own.end : own.start)) + group(91, id(pulled ? own.end : 0)) + group(91, "0") + group(91, "0")
+                + (own.start != 0 ? follows(171, 172, 92, own.start, 301, 302) : group(171, "0") + group(172, "0"))
+                + (pulled ? follows(173, 174, 94, own.end, 303, 304) : group(173, "0") + group(174, "0")) + group(177, p.bothWays ? "1" : "0");
+        };
+        const auto limits = [&] {
+            const bool turn = p.kind == Kind::Turn;
+            const bool limited = p.most > p.least;
+            int which = !p.sizes.empty() ? 8 : 0;
+            if (which == 0) {
+                which = ((turn ? limited : p.least > 0.0) ? 1 : 0) | ((turn ? limited : p.most > 0.0) ? 2 : 0) | (p.step > 0.0 ? 4 : 0);
+            }
+            auto out = group(307, "") + group(96, id(which)) + group(141, p.least) + group(142, p.most) + group(143, p.step)
+                + group(175, std::to_string(p.sizes.size()));
+            for (const double size : p.sizes) {
+                out += group(144, size);
+            }
+            return out;
+        };
+        switch (p.kind) {
+            case Kind::Length: {
+                objects += node("BLOCKLINEARPARAMETER", place(own.parameter), handle, own.parameter, name) + twoPoints(true)
+                    + group(100, "AcDbBlockLinearParameter") + group(305, p.name) + group(306, "") + group(140, -p.drawn() / 10.0) + limits();
+                const auto arrow = [](const geo::Vec2& v) {
+                    return group(100, "AcDbBlockLinearGrip") + group(140, v.x) + group(141, v.y) + group(142, 0.0);
+                };
+                grip("BLOCKLINEARGRIP", own.end, own.parameter, p.end, "UpdatedEndX", "UpdatedEndY", arrow(p.end - p.start), "End Grip");
+                if (own.start != 0) {
+                    grip("BLOCKLINEARGRIP", own.start, own.parameter, p.start, "UpdatedBaseX", "UpdatedBaseY", arrow(p.start - p.end), "Base Grip");
+                }
+                break;
+            }
+            case Kind::Turn:
+                objects += node("BLOCKROTATIONPARAMETER", place(own.parameter), handle, own.parameter, name) + twoPoints(true)
+                    + group(100, "AcDbBlockRotationParameter") + group(305, p.name) + group(306, "") + point(1011, p.end)
+                    + group(140, p.drawn()) + limits();
+                grip("BLOCKROTATIONGRIP", own.end, own.parameter, p.end, "UpdatedEndX", "UpdatedEndY", group(100, "AcDbBlockRotationGrip"));
+                break;
+            case Kind::Flip: {
+                const auto axis = p.end - p.start;
+                objects += node("BLOCKFLIPPARAMETER", place(own.parameter), handle, own.parameter, name) + twoPoints(false)
+                    + group(100, "AcDbBlockFlipParameter") + group(305, p.name) + group(306, "") + group(307, "Not flipped")
+                    + group(308, "Flipped") + point(1012, p.start) + group(309, "UpdatedFlip") + group(96, id(own.end));
+                grip(
+                    "BLOCKFLIPGRIP", own.end, own.parameter, p.start, "UpdatedBaseX", "UpdatedBaseY",
+                    group(100, "AcDbBlockFlipGrip") + group(140, axis.x) + group(141, axis.y) + group(142, 0.0) + group(93, id(own.end + 3)),
+                    "Grip", own.end + 3
+                );
+                break;
+            }
+            case Kind::Place:
+                objects += node("BLOCKPOINTPARAMETER", place(own.parameter), handle, own.parameter, name) + common
+                    + group(100, "AcDbBlock1PtParameter") + point(1010, p.start) + group(93, id(own.end))
+                    + follows(170, 171, 91, own.end, 301, 302) + group(100, "AcDbBlockPointParameter") + group(303, p.name) + group(304, "")
+                    + point(1011, p.start);
+                grip("BLOCKXYGRIP", own.end, own.parameter, p.start, "UpdatedX", "UpdatedY", group(100, "AcDbBlockXYGrip"));
+                break;
+        }
+
+        for (std::size_t k = 0; k < p.actions.size(); ++k) {
+            const auto& action = p.actions[k];
+            const int number = own.actions[k];
+            const bool stretch = action.kind == Action::Stretch && (p.kind == Kind::Length || p.kind == Kind::Place);
+            const bool array = action.kind == Action::Array && p.kind == Kind::Length;
+            std::string listed;
+            std::string moved;
+            int count = 0;
+            for (std::size_t n = 0; n < shapes.size(); ++n) {
+                const auto& shape = shapes[n];
+                std::string inside;
+                std::size_t points = 0;
+                for (std::size_t at = 0; at < shape.points.size(); ++at) {
+                    if (action.frame.contains(shape.points[at])) {
+                        inside += group(94, std::to_string(at));
+                        ++points;
+                    }
+                }
+                const bool whole = matched ? model::isGeometryInsideWindow(block.entities[n].geometry, action.frame)
+                                           : points > 0 && points == shape.points.size();
+                if (stretch ? points > 0 : whole) {
+                    listed += group(330, shape.handle);
+                    moved += group(331, shape.handle) + group(74, std::to_string(points)) + inside;
+                    ++count;
+                }
+            }
+            // The parameters it takes along depend on it.
+            std::string others;
+            std::string pulled;
+            int taken = 0;
+            const auto take = [&](int parameter, std::initializer_list<int> grips, int points) {
+                others += group(91, id(parameter));
+                listed += group(330, handles.at(parameter));
+                ++count;
+                for (const int its : grips) {
+                    if (its != 0) {
+                        listed += group(330, handles.at(its));
+                        ++count;
+                    }
+                }
+                pulled += group(95, id(parameter)) + group(76, id(points)) + group(94, "0") + (points > 1 ? group(94, "1") : std::string{});
+                together(number, parameter);
+                ++taken;
+            };
+            const int objectCount = count;
+            if (!array) {
+                for (std::size_t n = 0; n < behavior.parameters.size(); ++n) {
+                    const auto& other = behavior.parameters[n];
+                    if (n != i && action.frame.contains(other.start) && action.frame.contains(other.end)) {
+                        take(numbers.parameters[n].parameter, {numbers.parameters[n].end, numbers.parameters[n].start}, other.kind == Kind::Place ? 1 : 2);
+                    }
+                }
+                for (std::size_t n = 0; n < behavior.choices.size(); ++n) {
+                    if (action.frame.contains(behavior.choices[n].position)) {
+                        take(numbers.choices[n].parameter, {numbers.choices[n].grip}, 1);
+                    }
+                }
+            }
+            const auto middle = action.takesEverything() ? p.start : action.frame.center();
+            const auto begin = [&](std::string_view kind, std::string_view what) {
+                return node(kind, place(number), handle, number, std::format("{}{}", what, number)) + group(100, "AcDbBlockAction")
+                    + group(70, id(taken)) + others + group(71, id(count)) + listed + point(1010, middle);
+            };
+            const auto by = id(own.parameter);
+            const std::string_view which = action.atStart ? "Base" : "End";
+            const auto deltas = group(92, by) + group(301, p.kind == Kind::Place ? "XDelta" : std::format("{}XDelta", which)) + group(93, by)
+                + group(302, p.kind == Kind::Place ? "YDelta" : std::format("{}YDelta", which));
+            const auto share = group(140, std::abs(action.factor)) + group(141, action.factor < 0.0 ? std::numbers::pi : 0.0) + group(280, "0");
+            int values = 2;
+            if (stretch) {
+                auto frame = action.frame;
+                if (action.takesEverything()) {
+                    constexpr double kFar = 1e9;
+                    frame = {{-kFar, -kFar}, {kFar, kFar}};
+                }
+                objects += begin("BLOCKSTRETCHACTION", "Stretch") + group(100, "AcDbBlockStretchAction") + deltas + group(72, "2")
+                    + group(1011, frame.max.x) + group(1021, frame.max.y) + group(1011, frame.min.x) + group(1021, frame.min.y)
+                    + group(73, id(objectCount)) + moved + group(75, id(taken)) + pulled + share;
+            } else if (array) {
+                values = 4;
+                objects += begin("BLOCKARRAYACTION", "Array") + group(100, "AcDbBlockArrayAction") + group(92, by) + group(93, by) + group(94, by)
+                    + group(95, by) + group(301, "Base") + group(302, "End") + group(303, "UpdatedBase") + group(304, "UpdatedEnd")
+                    + group(140, action.spacing) + group(141, action.spacing);
+            } else if (p.kind == Kind::Turn) {
+                values = 3;
+                objects += begin("BLOCKROTATEACTION", "Rotate") + group(100, "AcDbBlockActionWithBasePt") + group(92, by) + group(93, by)
+                    + group(301, "UpdatedBaseX") + group(302, "UpdatedBaseY") + point(1011, {}) + group(280, "1") + point(1012, {})
+                    + group(100, "AcDbBlockRotationAction") + group(94, by) + group(303, "AngleDelta");
+            } else if (p.kind == Kind::Flip) {
+                values = 4;
+                objects += begin("BLOCKFLIPACTION", "Flip") + group(100, "AcDbBlockFlipAction") + group(92, by) + group(93, by) + group(94, by)
+                    + group(95, by) + group(301, "Flip") + group(302, "UpdatedFlip") + group(303, "UpdatedBase") + group(304, "UpdatedEnd");
+            } else {
+                objects += begin("BLOCKMOVEACTION", "Move") + group(100, "AcDbBlockMoveAction") + deltas + share;
+            }
+            edges.push_back({own.parameter, number, values});
+        }
+    }
+    for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
+        const auto& choice = behavior.choices[i];
+        const auto& own = numbers.choices[i];
+        objects += node("BLOCKLOOKUPPARAMETER", place(own.parameter), handle, own.parameter, std::format("Lookup{}", i + 1))
+            + group(100, "AcDbBlockParameter") + group(280, "1") + group(281, "0") + group(100, "AcDbBlock1PtParameter")
+            + point(1010, choice.position) + group(93, id(own.grip)) + group(170, "0") + group(171, "0")
+            + group(100, "AcDbBlockLookUpParameter") + group(303, choice.name) + group(304, "") + group(94, id(own.action));
+        grip("BLOCKLOOKUPGRIP", own.grip, own.parameter, choice.position, "UpdatedX", "UpdatedY", group(100, "AcDbBlockLookUpGrip"));
+        objects += node("BLOCKLOOKUPACTION", place(own.action), handle, own.action, std::format("LookupTable{}", i + 1))
+            + group(100, "AcDbBlockAction") + group(70, "0") + group(71, "0") + point(1010, choice.position)
+            + group(100, "AcDbBlockLookupAction") + group(92, std::to_string(choice.rows.size()))
+            + group(93, std::to_string(choice.parameters.size() + 1)) + group(301, "");
+        for (const auto& row : choice.rows) {
+            for (const double value : row.values) {
+                objects += group(302, std::format("{}", value));
+            }
+            objects += group(302, row.name);
+        }
+        for (const auto& name : choice.parameters) {
+            const auto it = std::ranges::find(behavior.parameters, name, &model::BlockParameter::name);
+            const int length = numbers.parameters[static_cast<std::size_t>(it - behavior.parameters.begin())].parameter;
+            objects += group(303, "") + group(94, id(length)) + group(95, "40") + group(96, "2") + group(282, "0") + group(305, "Custom")
+                + group(281, "0") + group(304, "UpdatedDistance");
+            together(length, own.action);
+        }
+        objects += group(303, "") + group(94, id(own.parameter)) + group(95, "1") + group(96, "0") + group(282, "1") + group(305, "Custom")
+            + group(281, "1") + group(304, "lookupString") + group(280, "1");
+        together(own.action, own.parameter);
+    }
+
+    const auto at = [&](int number) {
+        const auto it = std::ranges::find(nodes, number, &std::pair<int, std::string>::first);
+        return static_cast<int>(it - nodes.begin());
+    };
+    ++counts_["ACAD_EVALUATION_GRAPH"];
+    auto out = group(0, "ACAD_EVALUATION_GRAPH") + group(5, handle) + group(102, "{ACAD_REACTORS") + group(330, owner) + group(102, "}")
+        + group(330, owner) + group(100, "AcDbEvalGraph") + group(96, std::to_string(nodes.size())) + group(97, std::to_string(nodes.size()));
+    // Every node names its first and last edge in and out, every edge its neighbours.
+    const auto neighbour = [&](std::size_t edge, int step, int Edge::* end) {
+        const auto count = static_cast<int>(edges.size());
+        for (int i = static_cast<int>(edge) + step; i >= 0 && i < count; i += step) {
+            if (edges[static_cast<std::size_t>(i)].*end == edges[edge].*end) {
+                return i;
+            }
+        }
+        return -1;
+    };
+    const auto link = [](int edge) { return group(92, std::to_string(edge)); };
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        std::array<int, 4> ends{-1, -1, -1, -1};
+        for (std::size_t e = 0; e < edges.size(); ++e) {
+            const auto edge = static_cast<int>(e);
+            if (edges[e].to == nodes[i].first) {
+                ends[0] = ends[0] < 0 ? edge : ends[0];
+                ends[1] = edge;
+            }
+            if (edges[e].from == nodes[i].first) {
+                ends[2] = ends[2] < 0 ? edge : ends[2];
+                ends[3] = edge;
+            }
+        }
+        out += group(91, std::to_string(i)) + group(93, "32") + group(95, std::to_string(nodes[i].first)) + group(360, nodes[i].second)
+            + link(ends[0]) + link(ends[1]) + link(ends[2]) + link(ends[3]);
+    }
+    for (std::size_t e = 0; e < edges.size(); ++e) {
+        out += group(92, std::to_string(e)) + group(93, edges[e].pair < 0 ? "0" : "4") + group(94, std::to_string(edges[e].values))
+            + group(91, std::to_string(at(edges[e].from))) + group(91, std::to_string(at(edges[e].to))) + link(neighbour(e, -1, &Edge::to))
+            + link(neighbour(e, 1, &Edge::to)) + link(neighbour(e, -1, &Edge::from)) + link(neighbour(e, 1, &Edge::from)) + link(edges[e].pair);
+    }
+    objects_ += out + objects;
+}
+
+std::string DynamicWriter::blockRecord(const std::vector<Group>& record) {
+    const auto name = trimmed(first(record, "2"));
+    if (const auto* copy = copyNamed(name)) {
+        return withLink(record, {}) + group(1001, kCopyTag) + group(1070, "1") + group(1005, records_[copy->of]);
+    }
+    const auto block = dynamicBlock(name);
+    if (!block) {
+        return withLink(record, {});
+    }
+    const auto graphHandle = next();
+    const auto keeper = next();
+    const auto link = extend(record, group(3, kGraph) + group(360, graphHandle) + group(3, kKeeper) + group(360, keeper));
+    // The dictionary is the last thing begun in objects_, or was in the file.
+    const auto owner = link.empty() ? hex(dictionaryOf(record)) : hex(handle_ - 1);
+    graph(graphHandle, owner, *block);
+    ++counts_["ACDB_DYNAMICBLOCKPURGEPREVENTER_VERSION"];
+    objects_ += group(0, "ACDB_DYNAMICBLOCKPURGEPREVENTER_VERSION") + group(5, keeper) + group(102, "{ACAD_REACTORS") + group(330, owner)
+        + group(102, "}") + group(330, owner) + group(100, "AcDbDynamicBlockPurgePreventer") + group(70, "1");
+    return withLink(record, link) + group(1001, kTrueName) + group(1000, name);
+}
+
+std::string DynamicWriter::insert(const std::vector<Group>& record, const ChangedCopy& copy) {
+    const auto block = dynamicBlock(copy.of);
+    const auto representation = next();
+    const auto source = next();
+    const auto cache = next();
+    const auto values = next();
+    const auto history = next();
+    const auto link = extend(record, group(3, kRepresentation) + group(360, representation));
+    const auto owner = link.empty() ? hex(dictionaryOf(record)) : hex(handle_ - 1);
+    ++counts_["ACDB_BLOCKREPRESENTATION_DATA"];
+    objects_ += dictionary(representation, owner, true) + group(3, kSource) + group(360, source) + group(3, kCache) + group(360, cache)
+        + group(0, "ACDB_BLOCKREPRESENTATION_DATA") + group(5, source) + group(330, representation) + group(100, "AcDbBlockRepresentationData")
+        + group(70, "1") + group(340, records_[copy.of]) + dictionary(cache, representation, true) + group(3, kValues) + group(360, values)
+        + group(3, kHistory) + group(360, history) + dictionary(values, cache, true);
+    std::string states;
+    auto past = group(0, "XRECORD") + group(5, history) + group(330, cache) + group(100, "AcDbXrecord") + group(280, "1") + group(1070, "2");
+    const auto state = [&](int number, const std::string& data, const std::string& mark) {
+        const auto handle = next();
+        objects_ += group(3, std::to_string(number)) + group(360, handle);
+        states += group(0, "XRECORD") + group(5, handle) + group(330, values) + group(100, "AcDbXrecord") + group(280, "1") + mark
+            + group(70, "25") + group(70, "104") + data;
+    };
+    const auto& behavior = block->traits.behavior;
+    const auto numbers = numbersOf(behavior);
+    const auto shown = model::shownParameters(behavior, copy.values);
+    const auto mark = [](std::string_view a, std::string_view b) { return group(1071, a) + group(1071, b); };
+    const auto normal = group(10, 0.0) + group(20, 0.0) + group(30, -1.0);
+    for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {
+        const auto& p = behavior.parameters[i];
+        const auto& own = numbers.parameters[i];
+        const auto ends = point(10, shown[i].start) + point(10, shown[i].end);
+        const auto label = group(300, p.name);
+        switch (p.kind) {
+            case Kind::Length:
+                state(own.parameter, ends, mark("18597260", "25303744"));
+                past += group(1071, id(own.parameter)) + label + group(40, copy.values[i].x);
+                break;
+            case Kind::Turn: {
+                const auto from = shown[i].start + (p.end - p.start);
+                state(own.parameter, ends + normal + point(10, from), mark("50242585", "68333042"));
+                past += group(1071, id(own.parameter)) + label + group(40, copy.values[i].x);
+                break;
+            }
+            case Kind::Flip:
+                state(own.parameter, ends + normal + group(70, shown[i].flipped ? "1" : "0"), mark("6887019", "9372877"));
+                past += group(1071, id(own.end)) + group(300, "GRIPFLIP") + group(70, shown[i].flipped ? "1" : "0");
+                break;
+            case Kind::Place: state(own.parameter, point(10, shown[i].start), mark("11324608", "15407465")); break;
+        }
+        for (std::size_t k = 0; k < own.actions.size(); ++k) {
+            const auto& action = p.actions[k];
+            const auto angle = group(40, action.factor < 0.0 ? std::numbers::pi : 0.0);
+            if (p.kind == Kind::Turn) {
+                state(own.actions[k], point(10, shown[i].start), mark("4195796", "5656503"));
+            } else if (p.kind == Kind::Flip || action.kind == Action::Array) {
+                continue; // nothing is kept
+            } else if (action.kind == Action::Stretch) {
+                state(own.actions[k], angle, mark("6895636", "9291323"));
+            } else {
+                state(own.actions[k], angle, mark("1553528", "2094574"));
+            }
+        }
+    }
+    auto drawn = *block; // to ask which rows are chosen
+    drawn.values = copy.values;
+    for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
+        const auto row = model::chosenRow(drawn, behavior.choices[i]);
+        const auto text = group(1, row ? std::string_view{behavior.choices[i].rows[*row].name} : std::string_view{"Custom"});
+        state(numbers.choices[i].parameter, point(10, behavior.choices[i].position) + text, mark("18605567", "25317787"));
+    }
+    objects_ += states + past;
+    return withLink(record, link);
+}
+
+std::string DynamicWriter::classes() const {
+    static const std::map<std::string_view, std::string_view> kNames{
+        {"ACAD_EVALUATION_GRAPH", "AcDbEvalGraph"},
+        {"BLOCKLINEARPARAMETER", "AcDbBlockLinearParameter"},
+        {"BLOCKLINEARGRIP", "AcDbBlockLinearGrip"},
+        {"BLOCKGRIPLOCATIONCOMPONENT", "AcDbBlockGripExpr"},
+        {"BLOCKSTRETCHACTION", "AcDbBlockStretchAction"},
+        {"BLOCKROTATIONPARAMETER", "AcDbBlockRotationParameter"},
+        {"BLOCKROTATIONGRIP", "AcDbBlockRotationGrip"},
+        {"BLOCKROTATEACTION", "AcDbBlockRotateAction"},
+        {"BLOCKFLIPPARAMETER", "AcDbBlockFlipParameter"},
+        {"BLOCKFLIPGRIP", "AcDbBlockFlipGrip"},
+        {"BLOCKFLIPACTION", "AcDbBlockFlipAction"},
+        {"BLOCKPOINTPARAMETER", "AcDbBlockPointParameter"},
+        {"BLOCKXYGRIP", "AcDbBlockXYGrip"},
+        {"BLOCKMOVEACTION", "AcDbBlockMoveAction"},
+        {"BLOCKARRAYACTION", "AcDbBlockArrayAction"},
+        {"BLOCKLOOKUPPARAMETER", "AcDbBlockLookupParameter"},
+        {"BLOCKLOOKUPGRIP", "AcDbBlockLookupGrip"},
+        {"BLOCKLOOKUPACTION", "AcDbBlockLookupAction"},
+        {"ACDB_DYNAMICBLOCKPURGEPREVENTER_VERSION", "AcDbDynamicBlockPurgePreventer"},
+        {"ACDB_BLOCKREPRESENTATION_DATA", "AcDbBlockRepresentationData"},
+    };
+    std::string out;
+    for (const auto& [name, count] : counts_) {
+        out += group(0, "CLASS") + group(1, name) + group(2, kNames.at(name)) + group(3, "ObjectDBX Classes") + group(90, "1153")
+            + group(91, std::to_string(count)) + group(280, "0") + group(281, "0");
+    }
+    return out;
+}
+
+std::string DynamicWriter::write(const std::string& dxf) {
+    eachRecord(dxf, [&](const std::vector<Group>& record) {
+        shapes_.see(record);
+        if (isRecord(record, "BLOCK_RECORD")) {
+            records_.emplace(trimmed(first(record, "2")), first(record, "5"));
+        }
+    });
+    std::string out;
+    out.reserve(dxf.size() + dxf.size() / 4);
+    std::size_t seed = 0; // where the next free handle and the classes go
+    std::size_t classesAt = 0;
+    std::string_view section;
+    std::string_view table;
+    std::string_view tableHandle;
+    const std::vector<Shape>* originals = nullptr; // of the block being written
+    std::size_t object = 0;
+    eachRecord(dxf, [&](const std::vector<Group>& record) {
+        const auto name = trimmed(first(record, "2"));
+        if (isRecord(record, "SECTION")) {
+            section = first(record, "2");
+            bool seedNext = false;
+            for (const auto& g : record) {
+                if (seedNext && g.code == "5") {
+                    handle_ = handleOf(g.value);
+                    seed = out.size();
+                    seedNext = false;
+                    continue; // written at the end
+                }
+                seedNext = g.code == "9" && g.value == "$HANDSEED";
+                out += g.source;
+            }
+            return;
+        }
+        if (isRecord(record, "ENDSEC") && section == "CLASSES") {
+            classesAt = out.size();
+        } else if (isRecord(record, "ENDSEC") && section == "OBJECTS") {
+            out += objects_;
+        } else if (isRecord(record, "TABLE")) {
+            table = first(record, "2");
+            tableHandle = first(record, "5");
+        } else if (isRecord(record, "ENDTAB") && table == "APPID") {
+            for (const auto application : {kObjectTag, kCopyTag, kTrueName}) {
+                out += group(0, "APPID") + group(5, next()) + group(330, tableHandle) + group(100, "AcDbSymbolTableRecord")
+                    + group(100, "AcDbRegAppTableRecord") + group(2, application) + group(70, "0");
+            }
+        } else if (isRecord(record, "BLOCK_RECORD")) {
+            out += blockRecord(record);
+            return;
+        } else if (isRecord(record, "BLOCK")) {
+            const auto* copy = copyNamed(name);
+            originals = copy != nullptr ? &shapes_.of(copy->of) : dynamicBlock(name) ? &shapes_.of(name) : nullptr;
+            if (copy != nullptr && shapes_.of(name).size() != originals->size()) {
+                originals = nullptr; // repeated objects have none
+            }
+            object = 0;
+        } else if (isRecord(record, "ENDBLK")) {
+            originals = nullptr;
+        } else if (isRecord(record, "DICTIONARY")) {
+            out += withLink(record, {});
+            if (const auto more = extended_.find(first(record, "5")); more != extended_.end()) {
+                out += more->second;
+            }
+            return;
+        }
+        const auto* copy = isRecord(record, "INSERT") ? copyNamed(name) : nullptr;
+        out += copy != nullptr ? insert(record, *copy) : withLink(record, {});
+        if (originals != nullptr && !isRecord(record, "BLOCK") && !isPartOfAnother(record)) {
+            if (object < originals->size()) { // the object it was made of
+                out += group(1001, kObjectTag) + group(1070, "1") + group(1071, std::to_string(object)) + group(1005, (*originals)[object].handle);
+            }
+            ++object;
+        }
+    });
+    out.insert(classesAt, classes());
+    out.insert(seed, group(5, hex(handle_)));
+    return out;
+}
+
+} // namespace
+
+std::string withDynamicBlocks(const std::string& dxf, const model::Document& document, const std::vector<ChangedCopy>& copies) {
+    if (std::ranges::all_of(document.blocks(), [](const auto& block) { return block->traits.behavior.empty(); })) {
+        return dxf;
+    }
+    return DynamicWriter{document, copies}.write(dxf);
+}
+
+} // namespace microcad::io::dxf

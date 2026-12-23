@@ -1,0 +1,181 @@
+#pragma once
+
+#include <microcad/core/geometry/BoundingBox.hpp>
+#include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/Insert.hpp>
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace microcad::core::model {
+
+/// What each insert of a dynamic block can have of its own.
+enum class BlockParameterKind {
+    Length, ///< the distance from the start to the end
+    Turn,   ///< an angle around the start; the end shows where its grip is
+    Flip,   ///< whether things are mirrored; the axis goes from the start to the end
+    Place   ///< how far something is from where it was drawn; its grip is at the start
+};
+
+enum class BlockActionKind {
+    Stretch, ///< the points in the frame move, as if by STRETCH
+    Move,    ///< objects wholly in the frame move, turn or are mirrored
+    Array    ///< objects wholly in the frame are repeated along a length
+};
+
+/// What a parameter does to the contents of the block.
+struct BlockAction {
+    geometry::BoundingBox frame{};
+    double factor{1.0};  ///< share of the change; 0.5 keeps something in the middle
+    bool atStart{false}; ///< follows the start of a length, which moves when it grows both ways
+    BlockActionKind kind{BlockActionKind::Stretch};
+    double spacing{0.0}; ///< of an array
+
+    /// The frame that has all there is, also what is added later.
+    [[nodiscard]] static geometry::BoundingBox everything() noexcept;
+    [[nodiscard]] bool takesEverything() const noexcept;
+
+    [[nodiscard]] bool operator==(const BlockAction& other) const noexcept {
+        const auto same = [](const geometry::Vec2& a, const geometry::Vec2& b) { return a.x == b.x && a.y == b.y; };
+        return same(frame.min, other.frame.min) && same(frame.max, other.frame.max) && factor == other.factor
+            && atStart == other.atStart && kind == other.kind && spacing == other.spacing;
+    }
+};
+
+/// The value of a parameter: a length, an angle in radians counted from the
+/// drawing, 1 for mirrored, or both coordinates of a displacement.
+struct BlockValue {
+    double x{0.0};
+    double y{0.0};
+
+    [[nodiscard]] bool operator==(const BlockValue&) const noexcept = default;
+};
+
+struct BlockParameter {
+    std::string name;
+    geometry::Vec2 start{}; ///< in the coordinates of the block, as is the end
+    geometry::Vec2 end{};
+    // Of lengths and turns:
+    double least{0.0}; ///< a turn has limits when they differ, a length when they are not 0
+    double most{0.0};
+    double step{0.0};  ///< 0: any; counted from what is drawn
+    std::vector<double> sizes{}; ///< the only ones allowed besides what is drawn; empty: any
+    bool bothWays{false}; ///< a length that grows from its middle
+    std::vector<BlockAction> actions{};
+    BlockParameterKind kind{BlockParameterKind::Length};
+
+    /// The length as drawn.
+    [[nodiscard]] double drawn() const noexcept { return start.distanceTo(end); }
+    [[nodiscard]] BlockValue drawnValue() const noexcept;
+    /// The allowed length or angle nearest to `wanted`.
+    [[nodiscard]] double allowed(double wanted) const noexcept;
+    [[nodiscard]] BlockValue allowed(const BlockValue& wanted) const noexcept;
+    /// Where the ends of a length are at the length `length`.
+    [[nodiscard]] geometry::Vec2 startAt(double length) const noexcept;
+    [[nodiscard]] geometry::Vec2 endAt(double length) const noexcept;
+    /// Tells by the frames which actions follow the start.
+    void settle() noexcept;
+
+    [[nodiscard]] bool operator==(const BlockParameter& other) const noexcept {
+        return name == other.name && start.x == other.start.x && start.y == other.start.y && end.x == other.end.x
+            && end.y == other.end.y && least == other.least && most == other.most && step == other.step && sizes == other.sizes
+            && bothWays == other.bothWays && actions == other.actions && kind == other.kind;
+    }
+};
+
+/// A list to choose from: each row sets several lengths at once ("lookup").
+struct BlockChoice {
+    struct Row {
+        std::string name;
+        std::vector<double> values; ///< as many as there are parameters
+
+        [[nodiscard]] bool operator==(const Row&) const noexcept = default;
+    };
+    std::string name;
+    geometry::Vec2 position{};           ///< of its grip
+    std::vector<std::string> parameters{}; ///< names of lengths
+    std::vector<Row> rows{};
+
+    [[nodiscard]] bool operator==(const BlockChoice& other) const noexcept {
+        return name == other.name && position.x == other.position.x && position.y == other.position.y
+            && parameters == other.parameters && rows == other.rows;
+    }
+};
+
+/// What makes a block dynamic.
+struct BlockBehavior {
+    std::vector<BlockParameter> parameters{};
+    std::vector<BlockChoice> choices{};
+
+    [[nodiscard]] bool empty() const noexcept { return parameters.empty() && choices.empty(); }
+    /// Whether the name is taken by a parameter or a list.
+    [[nodiscard]] bool has(std::string_view name) const noexcept;
+    /// Drops from the lists what names no length, and lists left empty.
+    void tidy();
+
+    [[nodiscard]] bool operator==(const BlockBehavior&) const noexcept = default;
+};
+
+/// The block as it is in the table: an insert with values of its own shows
+/// another one, of the same name, made by withValues().
+[[nodiscard]] std::shared_ptr<const BlockDefinition> definitionOf(const std::shared_ptr<const BlockDefinition>& block);
+
+/// The value that `block` is drawn with, of the parameter number `at`.
+[[nodiscard]] BlockValue parameterValue(const BlockDefinition& block, std::size_t at) noexcept;
+/// The same of a length.
+[[nodiscard]] double lengthOf(const BlockDefinition& block, std::size_t at) noexcept;
+/// All of them.
+[[nodiscard]] std::vector<BlockValue> parameterValues(const BlockDefinition& block);
+
+/// `block` drawn with other values, by the places of the parameters; missing
+/// ones stay as drawn. The definition itself when nothing differs.
+[[nodiscard]] std::shared_ptr<const BlockDefinition> withValues(
+    const std::shared_ptr<const BlockDefinition>& block, std::vector<BlockValue> values
+);
+/// For blocks that have lengths only; 0 leaves one as drawn.
+[[nodiscard]] std::shared_ptr<const BlockDefinition> withLengths(
+    const std::shared_ptr<const BlockDefinition>& block, const std::vector<double>& lengths
+);
+
+/// `block`, new in the table, with the values of the same names that `before` had.
+[[nodiscard]] std::shared_ptr<const BlockDefinition> withValuesOf(
+    const std::shared_ptr<const BlockDefinition>& block, const BlockDefinition& before
+);
+
+/// The row of a list that `block` is drawn with; nullopt for sizes that are not in it.
+[[nodiscard]] std::optional<std::size_t> chosenRow(const BlockDefinition& block, const BlockChoice& choice) noexcept;
+[[nodiscard]] std::shared_ptr<const BlockDefinition> withRow(
+    const std::shared_ptr<const BlockDefinition>& block, const BlockChoice& choice, std::size_t row
+);
+
+/// Where the points of a parameter are in a block drawn with its values, taken
+/// along by the other parameters. For files.
+struct ShownParameter {
+    geometry::Vec2 start{};
+    geometry::Vec2 end{}; ///< of a displacement: where it is now, like the start
+    bool flipped{false};
+};
+[[nodiscard]] std::vector<ShownParameter> shownParameters(const BlockBehavior& behavior, const std::vector<BlockValue>& values);
+/// The values that put the points there; nullopt when none do.
+[[nodiscard]] std::optional<std::vector<BlockValue>> valuesShownAs(
+    const BlockBehavior& behavior, const std::vector<ShownParameter>& shown
+);
+
+/// The points an insert can be changed by, in the drawing.
+struct BlockGrip {
+    enum class Kind { Length, Turn, Flip, Place, Choice };
+    Kind kind{Kind::Length};
+    std::size_t at{0};    ///< the number of the parameter or the list
+    bool atStart{false};
+    geometry::Vec2 position{};
+    geometry::Vec2 direction{1.0, 0.0}; ///< in which it pulls; of length 1
+};
+[[nodiscard]] std::vector<BlockGrip> blockGrips(const Insert& insert);
+/// With the grip of that number pulled to `to`, as near as the parameter
+/// allows. A flip changes to the other side; a list stays as it is.
+[[nodiscard]] Insert withGripPulled(const Insert& insert, std::size_t grip, const geometry::Vec2& to);
+
+} // namespace microcad::core::model

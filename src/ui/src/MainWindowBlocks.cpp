@@ -9,17 +9,20 @@
 #include <microcad/core/model/References.hpp>
 
 #include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/ui/BlockLengthsDialog.hpp>
+#include <microcad/ui/BlockChoiceDialog.hpp>
 #include <microcad/ui/BlockManagerDialog.hpp>
+#include <microcad/ui/BlockParametersDialog.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 
 #include <QAbstractButton>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 
+#include <algorithm>
 #include <utility>
 
 #include "Translated.hpp"
@@ -41,7 +44,8 @@ void MainWindow::registerBlockCommands() {
     });
     on("BPARAMETER", [this] { canvasWidget_->startDrawTool(tools::ToolKind::BlockLength); });
     on("BACTION", [this] { canvasWidget_->startDrawTool(tools::ToolKind::BlockStretch); });
-    on("BLOCKLENGTHS", [this] { editBlockLengths(); });
+    on("BLOCKPARAMETERS", [this] { editBlockParameters(); });
+    on("BLOOKUPTABLE", [this] { editBlockChoice(); });
     on("BCLOSE", [this] {
         if (!blockEdit_) {
             appendHistory(tl("BCLOSE No block is being edited."));
@@ -71,9 +75,33 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
         connect(button, &QPushButton::clicked, this, [this, name = std::string{name}] { commandHandlers_.at(name)(); });
         row->addWidget(button);
     };
-    command(tl("Add Length"), tl("A length that every insert of the block can have of its own"), "BPARAMETER");
-    command(tl("Add Stretch"), tl("Shows with a frame what moves when the length changes"), "BACTION");
-    command(tl("Lengths..."), tl("Limits, steps and sizes of the lengths"), "BLOCKLENGTHS");
+    // Each kind of its own starts its tool at once, without asking for it.
+    const auto tools = [&](const QString& text, const QString& hint, const char* name) {
+        auto* button = new QPushButton{text, blockEditBar_};
+        button->setObjectName(QLatin1String{name});
+        button->setToolTip(hint);
+        button->setFocusPolicy(Qt::NoFocus);
+        auto* menu = new QMenu{button};
+        menu->setToolTipsVisible(true);
+        button->setMenu(menu);
+        row->addWidget(button);
+        return [this, menu](const QString& item, const QString& what, const char* its, tools::ToolKind kind) {
+            auto* action = menu->addAction(item, this, [this, kind] { canvasWidget_->startDrawTool(kind); });
+            action->setObjectName(QLatin1String{its});
+            action->setToolTip(what);
+        };
+    };
+    const auto parameter = tools(tl("Add Parameter"), tl("What every insert of the block can have of its own"), "addBlockParameter");
+    parameter(tl("Length"), tl("An end that is pulled, e.g. the width of a window"), "addLength", tools::ToolKind::BlockLength);
+    parameter(tl("Rotation"), tl("Objects that turn around a point, e.g. the leaf of a door"), "addTurn", tools::ToolKind::BlockTurn);
+    parameter(tl("Mirror image"), tl("One click makes a left door a right one"), "addFlip", tools::ToolKind::BlockFlip);
+    parameter(tl("Displacement"), tl("Objects that can be put elsewhere, e.g. a label by its symbol"), "addPlace", tools::ToolKind::BlockPlace);
+    const auto action = tools(tl("Add Action"), tl("What changes with a parameter"), "addBlockAction");
+    action(tl("Stretch"), tl("Moves the points in a frame when the length changes"), "addStretch", tools::ToolKind::BlockStretch);
+    action(tl("Move"), tl("Moves whole objects when the length changes"), "addMove", tools::ToolKind::BlockMove);
+    action(tl("Array"), tl("Adds copies when the length grows, e.g. balusters"), "addArray", tools::ToolKind::BlockArray);
+    command(tl("Parameters..."), tl("Names, limits, steps and sizes of the parameters"), "BLOCKPARAMETERS");
+    command(tl("List of Sizes..."), tl("Ready sets of lengths to choose from, e.g. 90 × 200"), "BLOOKUPTABLE");
     row->addSpacing(16);
     auto* save = new QPushButton{tl("Save and Close"), blockEditBar_};
     save->setObjectName(QStringLiteral("saveBlockEdit"));
@@ -284,17 +312,38 @@ void MainWindow::editBlock(std::string name) {
     appendHistory(tl("BEDIT Change the content, then BSAVE (BS) and BCLOSE (BC)."));
 }
 
-void MainWindow::editBlockLengths() {
-    const auto* lengths = document_.blockLengths();
-    if (lengths == nullptr || lengths->empty()) {
-        appendHistory(lengths == nullptr ? tl("BLOCKLENGTHS Works while a block is edited: open one with BEDIT.")
-                                         : tl("BLOCKLENGTHS The block has no length yet: add one with BPARAMETER."));
+void MainWindow::editBlockParameters() {
+    const auto* behavior = document_.blockBehavior();
+    if (behavior == nullptr || behavior->parameters.empty()) {
+        appendHistory(behavior == nullptr ? tl("BLOCKPARAMETERS Works while a block is edited: open one with BEDIT.")
+                                          : tl("BLOCKPARAMETERS The block has no parameter yet: add one with BPARAMETER."));
         return;
     }
     canvasWidget_->cancelActiveTool();
-    BlockLengthsDialog dialog{*lengths, this};
-    if (dialog.exec() == QDialog::Accepted && dialog.lengths() != *document_.blockLengths()) {
-        undoStack_.executeAndPush(std::make_unique<core::commands::SetBlockLengthsCommand>(dialog.lengths(), "BLOCKLENGTHS"), document_);
+    BlockParametersDialog dialog{*behavior, this};
+    if (dialog.exec() == QDialog::Accepted) {
+        setBlockBehavior(dialog.behavior(), "BLOCKPARAMETERS");
+    }
+}
+
+void MainWindow::editBlockChoice() {
+    const auto* behavior = document_.blockBehavior();
+    const auto isLength = [](const auto& p) { return p.kind == core::model::BlockParameterKind::Length; };
+    if (behavior == nullptr || std::ranges::none_of(behavior->parameters, isLength)) {
+        appendHistory(behavior == nullptr ? tl("BLOOKUPTABLE Works while a block is edited: open one with BEDIT.")
+                                          : tl("BLOOKUPTABLE The block has no length yet: add one with BPARAMETER."));
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    BlockChoiceDialog dialog{*behavior, this};
+    if (dialog.exec() == QDialog::Accepted) {
+        setBlockBehavior(dialog.behavior(), "BLOOKUPTABLE");
+    }
+}
+
+void MainWindow::setBlockBehavior(const core::model::BlockBehavior& behavior, const char* command) {
+    if (behavior != *document_.blockBehavior()) {
+        undoStack_.executeAndPush(std::make_unique<core::commands::SetBlockBehaviorCommand>(behavior, command), document_);
     }
 }
 

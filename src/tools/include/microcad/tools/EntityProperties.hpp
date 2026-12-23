@@ -38,6 +38,7 @@ enum class PropertyKind {
     GradientShape,  ///< name of the shape of a gradient
     CustomColor,    ///< any colour, but neither ByLayer nor ByBlock
     Flag,
+    Choice, ///< one of `options`; empty when it is none of them
 };
 
 /// One value in a row; std::nullopt in a row's value means the selected
@@ -53,6 +54,7 @@ struct PropertyRow {
     PropertyKind kind{PropertyKind::Text};
     std::optional<PropertyValue> value;
     bool readOnly{false};
+    std::vector<std::string> options{}; ///< of a Choice
 };
 
 struct PropertySheet {

@@ -26,15 +26,15 @@ model::Entity entity(model::EntityGeometry geometry) {
     return out;
 }
 
-/// A window 100 by 50 with a bar in the middle: the width stretches its right
+/// A window 100 by 50 with a bar in the middle: the width actions its right
 /// side and takes the bar half the way, the height its top.
 model::BlockTraits windowTraits() {
-    model::BlockLength width{"Width", {0, 0}, {100, 0}};
-    width.stretches = {{{{90, -10}, {110, 60}}, 1.0, false}, {{{45, -10}, {55, 60}}, 0.5, false}};
-    model::BlockLength height{"Height", {0, 0}, {0, 50}};
-    height.stretches = {{{{-10, 40}, {110, 60}}, 1.0, false}};
+    model::BlockParameter width{"Width", {0, 0}, {100, 0}};
+    width.actions = {{{{90, -10}, {110, 60}}, 1.0, false}, {{{45, -10}, {55, 60}}, 0.5, false}};
+    model::BlockParameter height{"Height", {0, 0}, {0, 50}};
+    height.actions = {{{{-10, 40}, {110, 60}}, 1.0, false}};
     model::BlockTraits traits;
-    traits.lengths = {width, height};
+    traits.behavior.parameters = {width, height};
     return traits;
 }
 
@@ -80,7 +80,7 @@ TEST_CASE("A block is drawn with other lengths", "[model][blocks][lengths]") {
 }
 
 TEST_CASE("A length keeps to its limits, step and sizes", "[model][blocks][lengths]") {
-    model::BlockLength length{"Width", {0, 0}, {100, 0}};
+    model::BlockParameter length{"Width", {0, 0}, {100, 0}};
     CHECK(length.allowed(37.5) == Approx(37.5));
     CHECK(length.allowed(-5) == Approx(100)); // nothing can have no length
     length.least = 60;
@@ -111,8 +111,8 @@ TEST_CASE("Grips change the lengths of one insert", "[model][blocks][lengths]") 
     CHECK(near(std::get<model::Insert>(model::applyGripMove(pulled, 0, {0, 0})).position, {0, 0}));
 
     auto traits = windowTraits();
-    traits.lengths[0].bothWays = true;
-    traits.lengths[0].stretches.push_back({{{-10, -10}, {10, 60}}, 1.0, true});
+    traits.behavior.parameters[0].bothWays = true;
+    traits.behavior.parameters[0].actions.push_back({{{-10, -10}, {10, 60}}, 1.0, true});
     const auto block = model::makeBlock("Both", {}, window()->entities, traits);
     const auto both = std::get<model::Insert>(model::applyGripMove(model::Insert{block, {}, 1, 1, {}}, 1, {120, 0}));
     CHECK(model::lengthOf(*both.block, 0) == Approx(140));
@@ -167,27 +167,27 @@ TEST_CASE("The block editor edits lengths too", "[model][blocks][lengths]") {
     model::Document drawing;
     REQUIRE(drawing.defineBlock(model::makeBlock("Window", {10, 0}, window()->entities, windowTraits())));
     const auto id = drawing.addEntity(model::Insert{model::withLengths(drawing.findBlock("Window"), {160}), {}, 1, 1, {}}, model::LayerId{1});
-    CHECK(drawing.blockLengths() == nullptr);
+    CHECK(drawing.blockBehavior() == nullptr);
 
     auto contents = commands::blockContents(drawing, *drawing.findBlock("Window"));
-    REQUIRE(contents.blockLengths() != nullptr);
-    CHECK(near(contents.blockLengths()->at(0).start, {-10, 0}));
-    CHECK(near(contents.blockLengths()->at(0).stretches[0].frame.min, {80, -10}));
+    REQUIRE(contents.blockBehavior() != nullptr);
+    CHECK(near(contents.blockBehavior()->parameters.at(0).start, {-10, 0}));
+    CHECK(near(contents.blockBehavior()->parameters.at(0).actions[0].frame.min, {80, -10}));
 
     commands::UndoStack undo;
-    auto lengths = *contents.blockLengths();
-    lengths.pop_back();
-    lengths[0].most = 150;
-    undo.executeAndPush(std::make_unique<commands::SetBlockLengthsCommand>(lengths, "BACTION"), contents);
-    CHECK(contents.blockLengths()->size() == 1);
+    auto lengths = *contents.blockBehavior();
+    lengths.parameters.pop_back();
+    lengths.parameters[0].most = 150;
+    undo.executeAndPush(std::make_unique<commands::SetBlockBehaviorCommand>(lengths, "BACTION"), contents);
+    CHECK(contents.blockBehavior()->parameters.size() == 1);
     undo.undo(contents);
-    CHECK(contents.blockLengths()->size() == 2);
+    CHECK(contents.blockBehavior()->parameters.size() == 2);
     undo.redo(contents);
 
     auto change = commands::applyBlockContents(drawing, contents, "Window");
     REQUIRE(change.has_value());
     undo.executeAndPush(std::move(*change), drawing);
-    CHECK(drawing.findBlock("Window")->traits.lengths == lengths);
+    CHECK(drawing.findBlock("Window")->traits.behavior == lengths);
     CHECK(model::lengthOf(*insertIn(drawing, id).block, 0) == Approx(150));
     undo.undo(drawing);
     CHECK(model::lengthOf(*insertIn(drawing, id).block, 0) == Approx(160));

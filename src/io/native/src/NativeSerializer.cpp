@@ -387,11 +387,16 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     object.insert(QStringLiteral("attributes"), attributes);
                 }
                 if (g.block && g.block->original) {
-                    QJsonArray lengths;
-                    for (std::size_t i = 0; i < g.block->traits.lengths.size(); ++i) {
-                        lengths.append(QJsonObject{{"name", qstr(g.block->traits.lengths[i].name)}, {"length", model::lengthOf(*g.block, i)}});
+                    QJsonArray values;
+                    for (std::size_t i = 0; i < g.block->traits.behavior.parameters.size(); ++i) {
+                        const auto value = model::parameterValue(*g.block, i);
+                        QJsonObject own{{"name", qstr(g.block->traits.behavior.parameters[i].name)}, {"length", value.x}};
+                        if (value.y != 0.0) {
+                            own.insert("y", value.y);
+                        }
+                        values.append(own);
                     }
-                    object.insert(QStringLiteral("lengths"), lengths);
+                    object.insert(QStringLiteral("lengths"), values);
                 }
                 insertClip(object, g.clip);
                 return object;
@@ -585,26 +590,63 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
     return object;
 }
 
-QJsonArray lengthsArray(const model::BlockLengths& lengths) {
+constexpr std::array kParameterNames{"length", "turn", "flip", "place"};
+constexpr std::array kActionNames{"stretch", "move", "array"};
+
+/// What is said only of other things than lengths and stretches came with
+/// schema 37.
+QJsonArray parametersArray(const std::vector<model::BlockParameter>& parameters) {
     QJsonArray out;
-    for (const auto& length : lengths) {
+    for (const auto& p : parameters) {
         QJsonObject object{
-            {"name", qstr(length.name)}, {"start", point(length.start)}, {"end", point(length.end)}, {"least", length.least},
-            {"most", length.most}, {"step", length.step}, {"both_ways", length.bothWays},
+            {"name", qstr(p.name)}, {"start", point(p.start)}, {"end", point(p.end)}, {"least", p.least},
+            {"most", p.most}, {"step", p.step}, {"both_ways", p.bothWays},
         };
+        if (p.kind != model::BlockParameterKind::Length) {
+            object.insert("kind", kParameterNames[static_cast<std::size_t>(p.kind)]);
+        }
         QJsonArray sizes;
-        for (const double size : length.sizes) {
+        for (const double size : p.sizes) {
             sizes.append(size);
         }
-        QJsonArray stretches;
-        for (const auto& s : length.stretches) {
-            stretches.append(QJsonObject{
-                {"min", point(s.frame.min)}, {"max", point(s.frame.max)}, {"factor", s.factor}, {"at_start", s.atStart}
-            });
+        QJsonArray actions;
+        for (const auto& a : p.actions) {
+            QJsonObject action{{"factor", a.factor}, {"at_start", a.atStart}};
+            if (!a.takesEverything()) {
+                action.insert("min", point(a.frame.min));
+                action.insert("max", point(a.frame.max));
+            }
+            if (a.kind != model::BlockActionKind::Stretch) {
+                action.insert("kind", kActionNames[static_cast<std::size_t>(a.kind)]);
+            }
+            if (a.kind == model::BlockActionKind::Array) {
+                action.insert("spacing", a.spacing);
+            }
+            actions.append(action);
         }
         object.insert("sizes", sizes);
-        object.insert("stretches", stretches);
+        object.insert("stretches", actions);
         out.append(object);
+    }
+    return out;
+}
+
+QJsonArray choicesArray(const std::vector<model::BlockChoice>& choices) {
+    QJsonArray out;
+    for (const auto& choice : choices) {
+        QJsonArray names;
+        for (const auto& name : choice.parameters) {
+            names.append(qstr(name));
+        }
+        QJsonArray rows;
+        for (const auto& row : choice.rows) {
+            QJsonArray values;
+            for (const double value : row.values) {
+                values.append(value);
+            }
+            rows.append(QJsonObject{{"name", qstr(row.name)}, {"values", values}});
+        }
+        out.append(QJsonObject{{"name", qstr(choice.name)}, {"position", point(choice.position)}, {"parameters", names}, {"rows", rows}});
     }
     return out;
 }
@@ -634,8 +676,11 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
         if (traits.annotative) {
             object.insert("annotative", true);
         }
-        if (!traits.lengths.empty()) {
-            object.insert("lengths", lengthsArray(traits.lengths));
+        if (!traits.behavior.parameters.empty()) {
+            object.insert("lengths", parametersArray(traits.behavior.parameters));
+        }
+        if (!traits.behavior.choices.empty()) {
+            object.insert("choices", choicesArray(traits.behavior.choices));
         }
     }
     return object;
@@ -1672,40 +1717,74 @@ Result<model::InsertClip> readClip(const QJsonObject& object, const QString& whe
     return clip;
 }
 
-/// Files older than schema 36 have no lengths of blocks.
-Result<model::BlockLengths> readLengths(const QJsonArray& list, const QString& where) {
-    model::BlockLengths out;
-    for (const auto& item : list) {
+/// The place of the text in `names`; 0 when it is missing or unknown.
+std::size_t placeOf(const QJsonValue& value, std::span<const char* const> names) {
+    const auto it = std::ranges::find_if(names, [text = value.toString()](const char* name) { return text == QLatin1String{name}; });
+    return it != names.end() ? static_cast<std::size_t>(it - names.begin()) : 0;
+}
+
+/// Files older than schema 36 have no dynamic blocks.
+Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QString& where) {
+    model::BlockBehavior out;
+    for (const auto& item : block.value(QLatin1String{"lengths"}).toArray()) {
         const auto object = item.toObject();
         auto start = readPoint(object, "start", where);
         auto end = readPoint(object, "end", where);
         if (!start) return std::unexpected{start.error()};
         if (!end) return std::unexpected{end.error()};
         const auto value = [&](const char* key) { return object.value(QLatin1String{key}).toDouble(); };
-        model::BlockLength length{object.value(QLatin1String{"name"}).toString().toStdString(), *start, *end};
-        length.least = value("least");
-        length.most = value("most");
-        length.step = value("step");
-        length.bothWays = object.value(QLatin1String{"both_ways"}).toBool();
+        model::BlockParameter p{object.value(QLatin1String{"name"}).toString().toStdString(), *start, *end};
+        p.kind = static_cast<model::BlockParameterKind>(placeOf(object.value(QLatin1String{"kind"}), kParameterNames));
+        p.least = value("least");
+        p.most = value("most");
+        p.step = value("step");
+        p.bothWays = object.value(QLatin1String{"both_ways"}).toBool();
         for (const auto& size : object.value(QLatin1String{"sizes"}).toArray()) {
-            length.sizes.push_back(size.toDouble());
+            p.sizes.push_back(size.toDouble());
         }
-        for (const auto& stretch : object.value(QLatin1String{"stretches"}).toArray()) {
-            const auto own = stretch.toObject();
-            auto low = readPoint(own, "min", where);
-            auto high = readPoint(own, "max", where);
-            if (!low) return std::unexpected{low.error()};
-            if (!high) return std::unexpected{high.error()};
-            length.stretches.push_back({
-                geo::BoundingBox::fromTwoPoints(*low, *high), own.value(QLatin1String{"factor"}).toDouble(1.0),
-                own.value(QLatin1String{"at_start"}).toBool()
+        for (const auto& action : object.value(QLatin1String{"stretches"}).toArray()) {
+            const auto own = action.toObject();
+            auto frame = model::BlockAction::everything();
+            if (own.contains(QLatin1String{"min"})) {
+                auto low = readPoint(own, "min", where);
+                auto high = readPoint(own, "max", where);
+                if (!low) return std::unexpected{low.error()};
+                if (!high) return std::unexpected{high.error()};
+                frame = geo::BoundingBox::fromTwoPoints(*low, *high);
+            }
+            p.actions.push_back({
+                frame, own.value(QLatin1String{"factor"}).toDouble(1.0), own.value(QLatin1String{"at_start"}).toBool(),
+                static_cast<model::BlockActionKind>(placeOf(own.value(QLatin1String{"kind"}), kActionNames)),
+                own.value(QLatin1String{"spacing"}).toDouble()
             });
         }
-        if (length.name.empty() || length.drawn() <= geo::kDefaultEps || std::ranges::contains(out, length.name, &model::BlockLength::name)) {
-            return fail(said("%1: invalid length of a block").arg(where));
+        const bool needsBoth = p.kind != model::BlockParameterKind::Place;
+        if (p.name.empty() || (needsBoth && p.drawn() <= geo::kDefaultEps) || out.has(p.name)) {
+            return fail(said("%1: invalid parameter of a block").arg(where));
         }
-        out.push_back(std::move(length));
+        out.parameters.push_back(std::move(p));
     }
+    for (const auto& item : block.value(QLatin1String{"choices"}).toArray()) {
+        const auto object = item.toObject();
+        auto position = readPoint(object, "position", where);
+        if (!position) return std::unexpected{position.error()};
+        model::BlockChoice choice{object.value(QLatin1String{"name"}).toString().toStdString(), *position};
+        for (const auto& name : object.value(QLatin1String{"parameters"}).toArray()) {
+            choice.parameters.push_back(name.toString().toStdString());
+        }
+        for (const auto& line : object.value(QLatin1String{"rows"}).toArray()) {
+            model::BlockChoice::Row row{line[QLatin1String{"name"}].toString().toStdString(), {}};
+            for (const auto& value : line[QLatin1String{"values"}].toArray()) {
+                row.values.push_back(value.toDouble());
+            }
+            choice.rows.push_back(std::move(row));
+        }
+        if (choice.name.empty() || out.has(choice.name)) {
+            return fail(said("%1: invalid parameter of a block").arg(where));
+        }
+        out.choices.push_back(std::move(choice));
+    }
+    out.tidy();
     return out;
 }
 
@@ -1833,16 +1912,17 @@ Result<model::EntityGeometry> readGeometry(
             return fail(QStringLiteral("%1: block \"%2\" does not exist").arg(where, name));
         }
         if (const auto own = object.value(QStringLiteral("lengths")).toArray(); !own.isEmpty()) {
-            std::vector<double> lengths(block->traits.lengths.size(), 0.0);
+            const auto& known = block->traits.behavior.parameters;
+            auto values = model::parameterValues(*block);
             for (const auto& item : own) {
-                const auto it = std::ranges::find(
-                    block->traits.lengths, item[QStringLiteral("name")].toString().toStdString(), &model::BlockLength::name
-                );
-                if (it != block->traits.lengths.end()) {
-                    lengths[static_cast<std::size_t>(it - block->traits.lengths.begin())] = item[QStringLiteral("length")].toDouble();
+                const auto it = std::ranges::find(known, item[QStringLiteral("name")].toString().toStdString(), &model::BlockParameter::name);
+                if (it != known.end()) {
+                    values[static_cast<std::size_t>(it - known.begin())] = {
+                        item[QStringLiteral("length")].toDouble(), item[QStringLiteral("y")].toDouble()
+                    };
                 }
             }
-            block = model::withLengths(block, std::move(lengths));
+            block = model::withValues(block, std::move(values));
         }
         model::Insert insert{std::move(block), *position, *scaleX, *scaleY, geo::Angle::fromRadians(*rotation)};
         for (const auto& item : object.value(QStringLiteral("attributes")).toArray()) {
@@ -2210,9 +2290,9 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         traits.uniformScale = object.value(QLatin1String{"uniform_scale"}).toBool();
         traits.explodable = object.value(QLatin1String{"explodable"}).toBool(true);
         traits.annotative = object.value(QLatin1String{"annotative"}).toBool();
-        auto lengths = readLengths(object.value(QLatin1String{"lengths"}).toArray(), where);
-        if (!lengths) return std::unexpected{lengths.error()};
-        traits.lengths = std::move(*lengths);
+        auto behavior = readBehavior(object, where);
+        if (!behavior) return std::unexpected{behavior.error()};
+        traits.behavior = std::move(*behavior);
         const auto isIts = [sign = object.value(QLatin1String{"sign"}).toString()](const char* name) { return sign == QLatin1String{name}; };
         if (const auto known = std::ranges::find_if(kSignNames, isIts); known != kSignNames.end()) {
             traits.sign = static_cast<model::SignKind>(known - kSignNames.begin());
@@ -2374,8 +2454,16 @@ std::uint32_t neededVersion(const model::Document& document) {
             needed = std::max(needed, sign > model::SignKind::Slope ? 29U : sign == model::SignKind::Slope ? 28U : sign != model::SignKind::Symbol ? 27U : 26U);
         }
     }
-    if (std::ranges::any_of(document.blocks(), [](const auto& block) { return !block->traits.lengths.empty(); })) {
-        needed = std::max(needed, 36U);
+    for (const auto& block : document.blocks()) {
+        const auto& behavior = block->traits.behavior;
+        if (behavior.empty()) {
+            continue;
+        }
+        const bool stretchesOnly = behavior.choices.empty() && std::ranges::all_of(behavior.parameters, [](const auto& p) {
+            return p.kind == model::BlockParameterKind::Length
+                && std::ranges::all_of(p.actions, [](const auto& a) { return a.kind == model::BlockActionKind::Stretch; });
+        });
+        needed = std::max(needed, stretchesOnly ? 36U : 37U);
     }
     if (std::ranges::any_of(document.linetypes(), [](const model::Linetype& l) { return !l.pattern.marks.empty(); })) {
         needed = std::max(needed, 27U);

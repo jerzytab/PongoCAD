@@ -19,11 +19,11 @@ model::BlockPtr shelf() {
     model::Entity board;
     board.geometry = geo::LineSegment{{0, 0}, {100, 0}};
     board.layerId = model::LayerId{1};
-    model::BlockLength width{"Width", {0, 0}, {100, 0}};
+    model::BlockParameter width{"Width", {0, 0}, {100, 0}};
     width.most = 300;
-    width.stretches = {{{{90, -5}, {110, 5}}, 1.0, false}};
+    width.actions = {{{{90, -5}, {110, 5}}, 1.0, false}};
     model::BlockTraits traits;
-    traits.lengths = {width};
+    traits.behavior.parameters = {width};
     return model::makeBlock("Shelf", {}, {board}, traits);
 }
 
@@ -34,7 +34,7 @@ TEST_CASE("BPARAMETER adds a length to the block being edited", "[tools][block][
     CHECK(started(ToolKind::BlockLength, host)->isFinished()); // no block is edited
     CHECK(started(ToolKind::BlockStretch, host)->isFinished());
 
-    host.doc.setBlockLengths(model::BlockLengths{});
+    host.doc.setBlockBehavior(model::BlockBehavior{});
     CHECK(started(ToolKind::BlockStretch, host)->isFinished()); // nothing to stretch by
     auto tool = started(ToolKind::BlockLength, host);
     tool->onPoint(host, {0, 0});
@@ -44,8 +44,8 @@ TEST_CASE("BPARAMETER adds a length to the block being edited", "[tools][block][
     REQUIRE(tool->wantsText());
     tool->finish(host);
     CHECK(tool->isFinished());
-    REQUIRE(host.doc.blockLengths()->size() == 1);
-    const auto first = host.doc.blockLengths()->front();
+    REQUIRE(host.doc.blockBehavior()->parameters.size() == 1);
+    const auto first = host.doc.blockBehavior()->parameters.front();
     CHECK(first.end.distanceTo({80, 0}) < 1e-9);
     CHECK(first.name.ends_with(" 1"));
 
@@ -56,13 +56,13 @@ TEST_CASE("BPARAMETER adds a length to the block being edited", "[tools][block][
     CHECK_FALSE(tool->isFinished());
     tool->onText(host, " Height ");
     CHECK(tool->isFinished());
-    CHECK(host.doc.blockLengths()->back().name == "Height");
+    CHECK(host.doc.blockBehavior()->parameters.back().name == "Height");
 }
 
 TEST_CASE("BACTION tells what a length moves", "[tools][block][lengths]") {
     FakeHost host;
     host.doc.addEntity(geo::LineSegment{{0, 0}, {100, 0}});
-    host.doc.setBlockLengths(model::BlockLengths{{"Width", {0, 0}, {100, 0}}, {"Height", {0, 0}, {0, 50}}});
+    host.doc.setBlockBehavior(model::BlockBehavior{{{"Width", {0, 0}, {100, 0}}, {"Height", {0, 0}, {0, 50}}}});
     auto tool = started(ToolKind::BlockStretch, host);
     tool->onPoint(host, {60, 3}); // the width is nearer
     tool->onPoint(host, {200, 200});
@@ -72,14 +72,14 @@ TEST_CASE("BACTION tells what a length moves", "[tools][block][lengths]") {
     tool->onPoint(host, {110, 5});
     CHECK(tool->onNumber(host, 0.5, {}));
     CHECK(tool->isFinished());
-    const auto& lengths = *host.doc.blockLengths();
-    CHECK(lengths[1].stretches.empty());
-    REQUIRE(lengths[0].stretches.size() == 1);
-    CHECK(lengths[0].stretches[0].factor == Approx(0.5));
-    CHECK(lengths[0].stretches[0].frame.min.distanceTo({90, -5}) < 1e-9);
-    CHECK_FALSE(lengths[0].stretches[0].atStart);
+    const auto& lengths = host.doc.blockBehavior()->parameters;
+    CHECK(lengths[1].actions.empty());
+    REQUIRE(lengths[0].actions.size() == 1);
+    CHECK(lengths[0].actions[0].factor == Approx(0.5));
+    CHECK(lengths[0].actions[0].frame.min.distanceTo({90, -5}) < 1e-9);
+    CHECK_FALSE(lengths[0].actions[0].atStart);
     host.undo.undo(host.doc);
-    CHECK(host.doc.blockLengths()->front().stretches.empty());
+    CHECK(host.doc.blockBehavior()->parameters.front().actions.empty());
 }
 
 TEST_CASE("Properties show and change the lengths of inserts", "[tools][block][lengths][properties]") {
@@ -91,20 +91,128 @@ TEST_CASE("Properties show and change the lengths of inserts", "[tools][block][l
     };
     const auto shown = [&](std::span<const model::EntityId> of) {
         const auto sheet = microcad::tools::describeSelection(host.doc, of);
-        const auto row = std::ranges::find(sheet.rows, "length:Width", &microcad::tools::PropertyRow::key);
+        const auto row = std::ranges::find(sheet.rows, "parameter:Width", &microcad::tools::PropertyRow::key);
         REQUIRE(row != sheet.rows.end());
         return row->value ? std::get<double>(*row->value) : -1.0;
     };
     CHECK(shown(ids) == Approx(100));
-    host.execute(makePropertyChange(host.doc, std::array{ids[0]}, "length:Width", 160.0));
+    host.execute(makePropertyChange(host.doc, std::array{ids[0]}, "parameter:Width", 160.0));
     CHECK(shown(std::array{ids[0]}) == Approx(160));
     CHECK(shown(ids) == Approx(-1)); // they differ
     CHECK(host.doc.findEntity(ids[0])->boundingBox().width() == Approx(160));
     CHECK(host.doc.findEntity(ids[1])->boundingBox().width() == Approx(100));
 
-    CHECK(makePropertyChange(host.doc, std::array{ids[0]}, "length:Width", 160.0) == nullptr);
-    CHECK(makePropertyChange(host.doc, ids, "length:Width", -5.0) == nullptr);
-    CHECK(makePropertyChange(host.doc, ids, "length:Depth", 5.0) == nullptr);
-    host.execute(makePropertyChange(host.doc, ids, "length:Width", 900.0));
+    CHECK(makePropertyChange(host.doc, std::array{ids[0]}, "parameter:Width", 160.0) == nullptr);
+    CHECK(makePropertyChange(host.doc, ids, "parameter:Width", -5.0) == nullptr);
+    CHECK(makePropertyChange(host.doc, ids, "parameter:Depth", 5.0) == nullptr);
+    host.execute(makePropertyChange(host.doc, ids, "parameter:Width", 900.0));
     CHECK(shown(ids) == Approx(300)); // as much as the block allows
+}
+
+TEST_CASE("BPARAMETER adds what turns, is mirrored and moves", "[tools][block][lengths]") {
+    using Kind = model::BlockParameterKind;
+    FakeHost host;
+    host.doc.addEntity(geo::LineSegment{{0, 0}, {100, 0}});
+    host.doc.setBlockBehavior(model::BlockBehavior{});
+
+    auto tool = started(ToolKind::BlockLength, host);
+    CHECK(tool->onKeyword(host, "T"));
+    CHECK(tool->kind() == ToolKind::BlockTurn);
+    tool->onPoint(host, {0, 0});
+    tool->onPoint(host, {100, 0});
+    tool->onPoint(host, {200, 200});
+    tool->onPoint(host, {210, 210}); // no whole object there
+    CHECK_FALSE(tool->wantsText());
+    tool->onPoint(host, {-5, -5});
+    tool->onPoint(host, {105, 5});
+    tool->onText(host, "Leaf");
+    CHECK(tool->isFinished());
+
+    tool = started(ToolKind::BlockFlip, host);
+    tool->onPoint(host, {50, 0});
+    tool->onPoint(host, {50, 10});
+    tool->finish(host); // the whole block
+    REQUIRE(tool->wantsText());
+    tool->onText(host, "Side");
+
+    tool = started(ToolKind::BlockPlace, host);
+    tool->onPoint(host, {20, 30});
+    tool->finish(host);
+    tool->finish(host); // with the offered name
+
+    const auto& all = host.doc.blockBehavior()->parameters;
+    REQUIRE(all.size() == 3);
+    CHECK(all[0].kind == Kind::Turn);
+    CHECK(all[0].actions.at(0).frame.max.distanceTo({105, 5}) < 1e-9);
+    CHECK(all[1].kind == Kind::Flip);
+    CHECK(all[1].actions.at(0).takesEverything());
+    CHECK(all[2].kind == Kind::Place);
+    CHECK(all[2].start.distanceTo({20, 30}) < 1e-9);
+}
+
+TEST_CASE("BACTION repeats and moves whole objects", "[tools][block][lengths]") {
+    FakeHost host;
+    host.doc.addEntity(geo::LineSegment{{0, 0}, {0, 90}});
+    host.doc.setBlockBehavior(model::BlockBehavior{{{"Length", {0, 0}, {100, 0}}}});
+    auto tool = started(ToolKind::BlockStretch, host);
+    CHECK(tool->onKeyword(host, "A"));
+    tool->onPoint(host, {-5, -5});
+    tool->onPoint(host, {5, 50}); // only a part of the line
+    CHECK_FALSE(tool->onNumber(host, 25, {}));
+    tool->onPoint(host, {-5, -5});
+    tool->onPoint(host, {5, 95});
+    CHECK(tool->onNumber(host, -1, {}));
+    CHECK_FALSE(tool->isFinished());
+    CHECK(tool->onNumber(host, 25, {}));
+    CHECK(tool->isFinished());
+
+    tool = started(ToolKind::BlockMove, host);
+    tool->onPoint(host, {-5, -5});
+    tool->onPoint(host, {5, 95});
+    tool->finish(host);
+    const auto& actions = host.doc.blockBehavior()->parameters[0].actions;
+    REQUIRE(actions.size() == 2);
+    CHECK(actions[0].kind == model::BlockActionKind::Array);
+    CHECK(actions[0].spacing == Approx(25));
+    CHECK(actions[1].kind == model::BlockActionKind::Move);
+    CHECK(actions[1].factor == Approx(1));
+}
+
+TEST_CASE("Properties show every kind of parameter", "[tools][block][lengths][properties]") {
+    using Kind = model::BlockParameterKind;
+    FakeHost host;
+    auto traits = shelf()->traits;
+    for (const auto kind : {Kind::Turn, Kind::Flip, Kind::Place}) {
+        model::BlockParameter p{kind == Kind::Turn ? "Turn" : kind == Kind::Flip ? "Side" : "Label", {0, 0}, {100, 0}};
+        p.kind = kind;
+        p.actions = {{model::BlockAction::everything(), 1.0, false, model::BlockActionKind::Move}};
+        traits.behavior.parameters.push_back(p);
+    }
+    traits.behavior.choices = {{"Size", {}, {"Width"}, {{"S", {100}}, {"L", {250}}}}};
+    REQUIRE(host.doc.defineBlock(model::makeBlock("Shelf", {}, shelf()->entities, traits)));
+    const std::array ids{host.doc.addEntity(Insert{host.doc.findBlock("Shelf"), {}, 1, 1, {}})};
+    const auto valueOf = [&](const char* key) {
+        const auto sheet = microcad::tools::describeSelection(host.doc, ids);
+        const auto row = std::ranges::find(sheet.rows, key, &microcad::tools::PropertyRow::key);
+        REQUIRE(row != sheet.rows.end());
+        REQUIRE(row->value);
+        return *row->value;
+    };
+    using Value = microcad::tools::PropertyValue;
+    CHECK(valueOf("choice:Size") == Value{std::string{"S"}});
+    host.execute(makePropertyChange(host.doc, ids, "choice:Size", std::string{"L"}));
+    CHECK(std::get<double>(valueOf("parameter:Width")) == Approx(250));
+    host.execute(makePropertyChange(host.doc, ids, "parameter:Width", 120.0));
+    CHECK(valueOf("choice:Size") == Value{std::string{}});
+    CHECK(makePropertyChange(host.doc, ids, "choice:Size", std::string{"XL"}) == nullptr);
+
+    host.execute(makePropertyChange(host.doc, ids, "parameter:Turn", 90.0));
+    CHECK(std::get<double>(valueOf("parameter:Turn")) == Approx(90));
+    CHECK(host.doc.findEntity(ids[0])->boundingBox().height() == Approx(120));
+    host.execute(makePropertyChange(host.doc, ids, "parameter:Side", true));
+    CHECK(valueOf("parameter:Side") == Value{true});
+    CHECK(makePropertyChange(host.doc, ids, "parameter:Side", 1.0) == nullptr);
+    host.execute(makePropertyChange(host.doc, ids, "parameter_y:Label", -7.0));
+    CHECK(std::get<double>(valueOf("parameter:Label")) == Approx(0));
+    CHECK(std::get<double>(valueOf("parameter_y:Label")) == Approx(-7));
 }
