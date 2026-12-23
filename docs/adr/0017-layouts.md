@@ -31,6 +31,10 @@ and "Layout2" were dummies.
    LAYOUT objects and missing fields of VIEWPORT, which libdxfrw does not know, we add and
    read ourselves, as with hatches (ADR 0013). Margins are written as 0, because AutoCAD
    counts coordinates from the printable area and we from the corner of the sheet.
+9. **The order of layouts** is the order in the document. Their tabs are dragged with the mouse, as
+   in AutoCAD: a blue mark shows the new place, Esc or a drop far from the row leaves them as they
+   were. The model is always the first. A move is one undo step, and `.mcad` and DXF (group 71 of
+   LAYOUT) keep it.
 
 ## Consequences
 - Scales assume that the unit of the drawing is a millimetre.

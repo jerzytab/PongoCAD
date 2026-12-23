@@ -200,6 +200,9 @@ private:
     void switchToLayoutTab(int layoutIndex);
     /// Makes the tabs match the layouts of the document.
     void refreshLayoutTabs();
+    /// Shows where the dragged tab would go; far from the row it stays.
+    void dragLayoutTab(int index, const QPoint& globalPos);
+    void dropLayoutTab(int index, bool dropped);
     /// nullptr in the model.
     [[nodiscard]] const core::model::Layout* currentLayout() const;
     void addLayout();
@@ -407,6 +410,9 @@ private:
     int activeLayoutTabIndex_{0};
     std::vector<QToolButton*> layoutTabButtons_{};
     QHBoxLayout* layoutTabsRow_{nullptr};
+    QFrame* layoutDropMark_{nullptr};
+    /// Between which layouts the dragged one would go: before this one.
+    std::optional<std::size_t> layoutDropAt_{};
     core::model::Layout modelSheet_{}; ///< the paper last used to print the model
     QToolButton* statusModelOrPaperBtn_{nullptr};
     QWidget* startRecentList_{nullptr};

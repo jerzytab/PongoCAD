@@ -13,6 +13,7 @@
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFile>
+#include <QFrame>
 #include <QImage>
 #include <QKeyEvent>
 #include <QLabel>
@@ -267,6 +268,85 @@ TEST_CASE("Tabs follow the layouts of the drawing", "[ui][layout]") {
     CHECK_FALSE(canvas->isPaperSpace());
     tab(2)->click();
     CHECK(canvas->isPaperSpace());
+}
+
+TEST_CASE("Layouts are dragged to another place", "[ui][layout]") {
+    MainWindow window;
+    const auto run = [&](const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QString::fromLatin1(command)));
+    };
+    run("_NEW");
+    window.resize(1200, 700);
+    window.show();
+    for (int i = 0; i < 3; ++i) {
+        window.findChild<QToolButton*>(QStringLiteral("addLayoutTab"))->click();
+    }
+    QCoreApplication::processEvents();
+    const auto tab = [&](int i) { return window.findChild<QToolButton*>(QStringLiteral("layoutTab%1").arg(i)); };
+    const auto order = [&] {
+        QString out;
+        for (int i = 0; i < 4; ++i) {
+            out += tab(i)->text().back();
+        }
+        return out;
+    };
+    const auto send = [&](QToolButton* to, QEvent::Type type, const QPoint& global) {
+        QMouseEvent event{type, QPointF{to->mapFromGlobal(global)}, QPointF{global}, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                          type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier};
+        QCoreApplication::sendEvent(to, &event);
+    };
+    // Takes tab `from` and holds it over the given part of tab `to`.
+    const auto drag = [&](int from, int to, double part, int up = 0) {
+        QCoreApplication::processEvents(); // the row lays itself out
+        auto* taken = tab(from);
+        const QPoint start = taken->mapToGlobal(taken->rect().center());
+        const QPoint end = tab(to)->mapToGlobal(QPoint{static_cast<int>(tab(to)->width() * part), 10 - up});
+        send(taken, QEvent::MouseButtonPress, start);
+        send(taken, QEvent::MouseMove, (start + end) / 2);
+        send(taken, QEvent::MouseMove, end);
+        return end;
+    };
+    const auto isMarked = [&] {
+        const auto* mark = window.findChild<QFrame*>(QStringLiteral("layoutDropMark"));
+        return mark != nullptr && mark->isVisible();
+    };
+    REQUIRE(order() == QStringLiteral("l123"));
+
+    auto at = drag(3, 1, 0.2);
+    CHECK(isMarked());
+    CHECK(order() == QStringLiteral("l123")); // not yet
+    send(tab(3), QEvent::MouseButtonRelease, at);
+    CHECK_FALSE(isMarked());
+    CHECK(order() == QStringLiteral("l312"));
+    CHECK(tab(1)->styleSheet().contains(QStringLiteral("border-top: 2px"))); // still the current one
+
+    at = drag(1, 3, 0.9);
+    send(tab(1), QEvent::MouseButtonRelease, at);
+    CHECK(order() == QStringLiteral("l123"));
+    run("_U");
+    CHECK(order() == QStringLiteral("l312"));
+
+    at = drag(2, 0, 0.1); // the model stays the first
+    send(tab(2), QEvent::MouseButtonRelease, at);
+    CHECK(order() == QStringLiteral("l132"));
+
+    at = drag(1, 3, 0.9, 200); // far from the row
+    CHECK_FALSE(isMarked());
+    send(tab(1), QEvent::MouseButtonRelease, at);
+    CHECK(order() == QStringLiteral("l132"));
+
+    at = drag(1, 3, 0.9);
+    QKeyEvent escape{QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier};
+    QCoreApplication::sendEvent(tab(1), &escape);
+    CHECK_FALSE(isMarked());
+    send(tab(1), QEvent::MouseButtonRelease, at);
+    CHECK(order() == QStringLiteral("l132"));
+
+    at = drag(0, 3, 0.9);
+    send(tab(0), QEvent::MouseButtonRelease, at);
+    CHECK(order() == QStringLiteral("l132"));
+    tab(2)->click(); // a click still switches
+    CHECK(tab(2)->styleSheet().contains(QStringLiteral("border-top: 2px")));
 }
 
 TEST_CASE("Fitting to the sheet does not cut the lines at the edge", "[ui][layout][plot]") {

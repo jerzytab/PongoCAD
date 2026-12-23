@@ -413,6 +413,10 @@ private:
 /// Adds a layout with one sheet view that shows the whole model.
 [[nodiscard]] std::unique_ptr<Command> addLayout(const model::Document& document, model::Layout layout);
 
+/// Puts a layout at `position` among the others, 0 for the first; nullptr when
+/// it is there already.
+[[nodiscard]] std::unique_ptr<Command> moveLayout(const model::Document& document, model::SpaceId layout, std::size_t position);
+
 /// Removes a layout with everything on its sheet, in one step.
 [[nodiscard]] std::unique_ptr<Command> removeLayout(const model::Document& document, model::SpaceId layout);
 

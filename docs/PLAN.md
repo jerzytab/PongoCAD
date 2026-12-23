@@ -109,4 +109,5 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the settings tab ([ADR 0066](adr/0066-settings-tab.md))
   - language of the program and of commands ([ADR 0067](adr/0067-language.md))
   - keyboard shortcuts and their changes ([ADR 0068](adr/0068-keyboard-shortcuts.md))
+  - dragging layout tabs to another place ([ADR 0017](adr/0017-layouts.md))
   - linetypes and hatch patterns from `.lin` and `.pat` files ([ADR 0069](adr/0069-lin-and-pat-files.md))

@@ -110,6 +110,8 @@ add_library(microcad_ui STATIC
     src/MainWindowImages.cpp
     src/WorldFile.cpp
     src/ReadPicture.cpp
+    src/LayoutTabButton.hpp
+    src/LayoutTabButton.cpp
     src/LinetypeDialog.cpp
     src/MeasurePainter.hpp
     src/MeasurePainter.cpp

@@ -10,6 +10,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -1305,4 +1306,37 @@ TEST_CASE("Strokes of a slope find their edges after DXF", "[io][dxf][links][slo
     REQUIRE(back.size() == 3);
     REQUIRE(back[2].links);
     CHECK(back[2].links->slope == model::SlopeEdges{back[1].id, back[0].id});
+}
+
+TEST_CASE("DXF keeps the order of layouts after they are moved", "[io][dxf][layout]") {
+    microcad::core::model::Document doc;
+    double length = 10.0;
+    for (const char* name : {"A", "B", "C"}) {
+        auto layout = doc.makeLayout();
+        layout.name = name;
+        auto layouts = doc.layouts();
+        layouts.push_back(layout);
+        doc.setLayouts(layouts);
+        doc.setCurrentSpace(layout.id);
+        doc.addEntity(LineSegment{{0.0, 0.0}, {length, 0.0}});
+        length += 10.0;
+    }
+    auto moved = doc.layouts();
+    std::ranges::rotate(moved, moved.begin() + 2);
+    doc.setLayouts(moved);
+
+    const auto path = tempPath(u8"order.dxf");
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    const auto& layouts = imported->document.layouts();
+    REQUIRE(layouts.size() == 3);
+    // Each one still has its own line.
+    const std::array expected{std::pair{"C", 30.0}, std::pair{"A", 10.0}, std::pair{"B", 20.0}};
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        CHECK(layouts[i].name == expected[i].first);
+        const auto extents = imported->document.computeExtents(layouts[i].id);
+        CHECK(isClose(extents.max.x, expected[i].second));
+    }
 }

@@ -122,3 +122,33 @@ TEST_CASE("Blocks cannot hold sheet views", "[core][layout][block]") {
     const auto good = model::makeBlock("Dobry", {}, {d.doc.entities().front()});
     CHECK(d.doc.canDefineBlock(good));
 }
+
+TEST_CASE("Layouts change their order in one step", "[core][model][layout]") {
+    model::Document doc;
+    commands::UndoStack undo;
+    for (const char* name : {"A", "B", "C"}) {
+        auto layout = doc.makeLayout();
+        layout.name = name;
+        undo.executeAndPush(commands::addLayout(doc, layout), doc);
+    }
+    const auto order = [&] {
+        std::string out;
+        for (const auto& layout : doc.layouts()) {
+            out += layout.name;
+        }
+        return out;
+    };
+    const auto a = doc.layouts()[0].id;
+    doc.setCurrentSpace(a);
+    CHECK(commands::moveLayout(doc, a, 0) == nullptr);
+    CHECK(commands::moveLayout(doc, model::SpaceId::model(), 1) == nullptr);
+    undo.executeAndPush(commands::moveLayout(doc, a, 1), doc);
+    CHECK(order() == "BAC");
+    CHECK(doc.currentSpace() == a);
+    undo.executeAndPush(commands::moveLayout(doc, a, 9), doc);
+    CHECK(order() == "BCA");
+    undo.executeAndPush(commands::moveLayout(doc, a, 0), doc);
+    CHECK(order() == "ABC");
+    undo.undo(doc);
+    CHECK(order() == "BCA");
+}

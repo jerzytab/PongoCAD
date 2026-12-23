@@ -7,12 +7,14 @@
 #include <microcad/ui/Plot.hpp>
 #include <microcad/ui/PlotDialog.hpp>
 
+#include "LayoutTabButton.hpp"
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QMessageBox>
 #include <QPrinter>
@@ -60,10 +62,13 @@ void MainWindow::refreshLayoutTabs() {
     }
     while (layoutTabButtons_.size() < static_cast<std::size_t>(names.size())) {
         const int index = static_cast<int>(layoutTabButtons_.size());
-        auto* button = new QToolButton{layoutTabsRow_->parentWidget()};
+        LayoutTabButton::Dragging dragging;
+        if (index > 0) { // the model is always the first
+            dragging.moved = [this, index](const QPoint& at) { dragLayoutTab(index, at); };
+            dragging.ended = [this, index](bool dropped) { dropLayoutTab(index, dropped); };
+        }
+        auto* button = new LayoutTabButton{std::move(dragging), layoutTabsRow_->parentWidget()};
         button->setObjectName(QStringLiteral("layoutTab%1").arg(index));
-        button->setFixedHeight(22);
-        button->setCursor(Qt::PointingHandCursor);
         connect(button, &QToolButton::clicked, this, [this, index] { switchToLayoutTab(index); });
         layoutTabsRow_->insertWidget(index, button);
         layoutTabButtons_.push_back(button);
@@ -92,6 +97,57 @@ void MainWindow::refreshLayoutTabs() {
     }
     if (statusGridGroup_ != nullptr) {
         statusGridGroup_->setVisible(!onSheet && sbShowGrid_);
+    }
+}
+
+void MainWindow::dragLayoutTab(int index, const QPoint& globalPos) {
+    auto* row = layoutTabsRow_->parentWidget();
+    if (layoutDropMark_ == nullptr) {
+        layoutDropMark_ = new QFrame{row};
+        layoutDropMark_->setObjectName(QStringLiteral("layoutDropMark"));
+        layoutDropMark_->setStyleSheet(QStringLiteral("background-color: #3574f0;"));
+        layoutDropMark_->setAttribute(Qt::WA_TransparentForMouseEvents);
+    }
+    const QPoint at = row->mapFromGlobal(globalPos);
+    constexpr int kFar = 60; // pixels above or below the row
+    layoutDropAt_.reset();
+    if (at.y() < -kFar || at.y() > row->height() + kFar) {
+        layoutDropMark_->hide();
+        return;
+    }
+    std::size_t before = 0;
+    while (before + 1 < layoutTabButtons_.size() && layoutTabButtons_[before + 1]->geometry().center().x() < at.x()) {
+        ++before;
+    }
+    layoutDropAt_ = before;
+    // On both sides of the dragged tab it stays where it is.
+    const auto dragged = static_cast<std::size_t>(index - 1);
+    if (before == dragged || before == dragged + 1) {
+        layoutDropMark_->hide();
+        return;
+    }
+    constexpr int kWidth = 2; // as wide as the space between tabs
+    layoutDropMark_->setGeometry(layoutTabButtons_[before]->geometry().right() + 1, 0, kWidth, row->height());
+    if (before + 1 == layoutTabButtons_.size()) {
+        layoutDropMark_->move(row->width() - kWidth, 0); // there is no space after the last one
+    }
+    layoutDropMark_->raise();
+    layoutDropMark_->show();
+}
+
+void MainWindow::dropLayoutTab(int index, bool dropped) {
+    if (layoutDropMark_ != nullptr) {
+        layoutDropMark_->hide();
+    }
+    const auto before = std::exchange(layoutDropAt_, std::nullopt);
+    const auto from = static_cast<std::size_t>(index - 1);
+    if (!dropped || !before || from >= document_.layouts().size()) {
+        return;
+    }
+    const auto to = *before > from ? *before - 1 : *before;
+    if (auto change = core::commands::moveLayout(document_, document_.layouts()[from].id, to)) {
+        canvasWidget_->leaveSheetView();
+        undoStack_.executeAndPush(std::move(change), document_);
     }
 }
 

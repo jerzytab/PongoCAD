@@ -516,6 +516,24 @@ std::unique_ptr<Command> addLayout(const model::Document& document, model::Layou
     return command;
 }
 
+std::unique_ptr<Command> moveLayout(const model::Document& document, model::SpaceId layout, std::size_t position) {
+    auto layouts = document.layouts();
+    const auto from = std::ranges::find(layouts, layout, &model::Layout::id);
+    if (from == layouts.end()) {
+        return nullptr;
+    }
+    const auto to = layouts.begin() + static_cast<std::ptrdiff_t>(std::min(position, layouts.size() - 1));
+    if (from == to) {
+        return nullptr;
+    }
+    if (from < to) {
+        std::rotate(from, from + 1, to + 1);
+    } else {
+        std::rotate(to, from, from + 1);
+    }
+    return std::make_unique<SetLayoutsCommand>(std::move(layouts), "Order of layouts");
+}
+
 std::unique_ptr<Command> removeLayout(const model::Document& document, model::SpaceId layout) {
     std::vector<model::EntityId> onSheet;
     for (const auto& entity : document.entities()) {

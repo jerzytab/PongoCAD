@@ -767,6 +767,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
         if (centralStack_ &&
             centralStack_->currentWidget() == drawingPageWidget_ &&
             canvasWidget_ &&
+            QWidget::keyboardGrabber() == nullptr && // e.g. a layout tab being dragged
             QApplication::activePopupWidget() == nullptr &&
             QApplication::activeModalWidget() == nullptr) {
             QWidget* focused = QApplication::focusWidget();
