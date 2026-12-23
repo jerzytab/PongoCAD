@@ -3,10 +3,9 @@
 #include <microcad/ui/MainWindow.hpp>
 
 #include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/CommandLineDock.hpp>
 #include <microcad/ui/SettingsPage.hpp>
 
-#include <QShortcut>
-#include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QTimer>
@@ -21,6 +20,8 @@ namespace microcad::ui {
 
 void MainWindow::setupSettings() {
     commandHandlers_.insert_or_assign("OPTIONS", [this] { openSettings(); });
+    commandHandlers_.insert_or_assign("CLEANSCREENON", [this] { toggleCleanScreen(); });
+    commandHandlers_.insert_or_assign("COMMANDLINE", [this] { commandDock_->setVisible(commandDock_->isHidden()); });
     commandHandlers_.insert_or_assign("ORTHO", [this] {
         canvasWidget_->setOrthoEnabled(!canvasWidget_->isOrthoEnabled());
         appendHistory(canvasWidget_->isOrthoEnabled() ? tl("ORTHO Enabled") : tl("ORTHO Off"));
@@ -46,16 +47,14 @@ void MainWindow::showPreferences() {
     }
 }
 
-void MainWindow::addStatusToggle(QToolButton* button, Qt::Key key, std::function<bool(const CanvasPreferences&)> isOn) {
+void MainWindow::addStatusToggle(
+    QToolButton* button, const QString& action, const QString& title, std::function<bool(const CanvasPreferences&)> isOn
+) {
     button->setChecked(isOn(savedPreferences_));
     statusToggles_.push_back({button, std::move(isOn)});
-    if (key == Qt::Key_unknown) {
-        return;
-    }
-    connect(new QShortcut{QKeySequence{key}, this}, &QShortcut::activated, this, [this, button] {
-        if (centralStack_->currentWidget() == drawingPageWidget_) {
-            button->toggle();
-        }
+    keyHandlers_.emplace(action, [button] { button->toggle(); });
+    followKeys(action, [button, title, tip = button->toolTip()](const QString& keys) {
+        button->setToolTip(QString{tip}.replace(title + QStringLiteral("</div>"), withKeys(title, keys).toHtmlEscaped() + QStringLiteral("</div>")));
     });
 }
 
@@ -68,6 +67,7 @@ void MainWindow::openSettings() {
         connect(settingsPage_, &SettingsPage::programEdited, this, &MainWindow::applyProgramSettings);
         settingsPage_->setValues(savedPreferences_, program_);
     }
+    settingsPage_->setKeyActions(keyActionRows());
     settingsOpen_ = true;
     switchToSettingsTab();
 }
@@ -98,8 +98,12 @@ void MainWindow::applyProgramSettings(const ProgramSettings& program) {
     if (program_ == program) {
         return;
     }
+    const bool keysChanged = program_.shortcuts != program.shortcuts;
     program_ = program;
     program_.save();
+    if (keysChanged) {
+        applyShortcuts();
+    }
     startAutosave();
     showPreferences();
 }

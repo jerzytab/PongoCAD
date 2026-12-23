@@ -17,6 +17,14 @@ class QVBoxLayout;
 namespace microcad::ui {
 
 class ColorCombo;
+class ShortcutsPage;
+
+/// A line of the list of shortcuts.
+struct KeyActionRow {
+    QString action;  ///< as in Shortcuts
+    QString title;   ///< for the user
+    QString command; ///< its name as typed; empty when it is not a command
+};
 
 /// OPTIONS: the settings of the program in a tab. Every change works at once.
 class SettingsPage final : public QWidget {
@@ -27,6 +35,8 @@ public:
 
     /// Shows what holds now, e.g. after a change on the status bar.
     void setValues(const CanvasPreferences& preferences, const ProgramSettings& program);
+
+    void setKeyActions(std::vector<KeyActionRow> rows);
 
 signals:
     void preferencesEdited(const microcad::ui::CanvasPreferences& preferences);
@@ -41,10 +51,13 @@ private:
     void addPrecisionPage();
     void addFilesPage();
     void addScriptsPage();
+    void addShortcutsPage();
 
     template <typename Member>
     void addCheck(QVBoxLayout* layout, const char* name, const QString& text, const QString& hint, Member member);
     void addSize(QFormLayout* form, const char* name, const QString& text, int CanvasPreferences::* member, const PreferenceRange& range, const QString& suffix);
+    /// Shows the keys of `action` after the text of a check box.
+    void followKeys(const char* name, const char* action);
     void edited();
     void refresh();
     void restoreDefaults();
@@ -54,6 +67,7 @@ private:
     ProgramSettings program_{};
     bool filling_{false}; ///< the controls change, not the user
     std::vector<std::function<void()>> refreshers_{};
+    ShortcutsPage* shortcuts_{nullptr};
     QListWidget* list_{nullptr};
     QStackedWidget* pages_{nullptr};
 };

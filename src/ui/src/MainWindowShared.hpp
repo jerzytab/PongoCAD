@@ -19,4 +19,7 @@ namespace microcad::ui {
 /// Where file dialogs open: the last folder used.
 [[nodiscard]] QString startFolder();
 
+/// Menu text without the "&" mnemonic marker and the "..." suffix.
+[[nodiscard]] QString plainTitle(QString text);
+
 } // namespace microcad::ui

@@ -70,9 +70,14 @@ add_library(microcad_ui STATIC
     src/CanvasPreferences.cpp
     include/microcad/ui/ProgramSettings.hpp
     src/ProgramSettings.cpp
+    include/microcad/ui/Shortcuts.hpp
+    src/Shortcuts.cpp
+    src/ShortcutsPage.hpp
+    src/ShortcutsPage.cpp
     include/microcad/ui/SettingsPage.hpp
     src/SettingsPage.cpp
     src/MainWindowSettings.cpp
+    src/MainWindowShortcuts.cpp
     src/ColorCombo.hpp
     src/ColorCombo.cpp
     src/Translated.hpp

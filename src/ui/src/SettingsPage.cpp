@@ -2,6 +2,7 @@
 
 #include "ColorCombo.hpp"
 #include "OsnapModes.hpp"
+#include "ShortcutsPage.hpp"
 #include "Translated.hpp"
 
 #include <microcad/automation/PythonFinder.hpp>
@@ -134,6 +135,7 @@ SettingsPage::SettingsPage(QWidget* parent) : QWidget{parent} {
     addPrecisionPage();
     addFilesPage();
     addScriptsPage();
+    addShortcutsPage();
     addLanguagePage();
     connect(list_, &QListWidget::currentRowChanged, pages_, &QStackedWidget::setCurrentIndex);
     list_->setCurrentRow(0);
@@ -233,7 +235,8 @@ void SettingsPage::addLookPage() {
         "These colors apply to drawings without colors of their own. Set those in File → Drawing Properties."
     )));
     page->addWidget(heading(tl("Show")));
-    addCheck(page, "showGrid", tl("Grid (F7)"), {}, &CanvasPreferences::grid);
+    addCheck(page, "showGrid", tl("Drawing grid"), {}, &CanvasPreferences::grid);
+    followKeys("showGrid", "mode.grid");
     addCheck(page, "showLineweights", tl("Lineweights"), {}, &CanvasPreferences::lineweights);
     addCheck(page, "fadeLocked", tl("Objects on locked layers faded"), {}, &CanvasPreferences::lockedFaded);
     addCheck(page, "showViewCube", tl("View cube in the corner"), {}, &CanvasPreferences::viewCube);
@@ -266,15 +269,19 @@ void SettingsPage::addCursorPage() {
 void SettingsPage::addPrecisionPage() {
     auto* page = addPage(tl("Precision"), tl("The same switches as on the bottom bar. The program remembers them after closing."));
     page->addWidget(heading(tl("Cursor guides")));
-    addCheck(page, "ortho", tl("Ortho mode: only horizontal and vertical (F8)"), {}, &CanvasPreferences::ortho);
-    addCheck(page, "gridSnap", tl("Snap to grid nodes (F9)"), {}, [](CanvasPreferences& p) -> bool& {
+    addCheck(page, "ortho", tl("Ortho mode: only horizontal and vertical"), {}, &CanvasPreferences::ortho);
+    addCheck(page, "gridSnap", tl("Snap to grid nodes"), {}, [](CanvasPreferences& p) -> bool& {
         return p.snap.gridSnapEnabled;
     });
-    addCheck(page, "polar", tl("Polar tracking: guide lines at chosen angles (F10)"), {}, &CanvasPreferences::polar);
+    addCheck(page, "polar", tl("Polar tracking: guide lines at chosen angles"), {}, &CanvasPreferences::polar);
     addCheck(
-        page, "tracking", tl("Tracking from points of objects (F11)"),
+        page, "tracking", tl("Tracking from points of objects"),
         tl("Hold the cursor on a point for half a second and lines from that point will guide you."), &CanvasPreferences::tracking
     );
+    followKeys("ortho", "mode.ortho");
+    followKeys("gridSnap", "mode.snap");
+    followKeys("polar", "mode.polar");
+    followKeys("tracking", "mode.tracking");
     auto* form = addForm(page);
     auto* step = new QComboBox;
     step->setObjectName(QStringLiteral("polarStep"));
@@ -293,7 +300,8 @@ void SettingsPage::addPrecisionPage() {
     });
 
     page->addWidget(heading(tl("Object snap")));
-    addCheck(page, "osnap", tl("On (F3)"), {}, [](CanvasPreferences& p) -> bool& { return p.snap.osnapEnabled; });
+    addCheck(page, "osnap", tl("Snap to objects"), {}, [](CanvasPreferences& p) -> bool& { return p.snap.osnapEnabled; });
+    followKeys("osnap", "mode.osnap");
     auto* grid = new QGridLayout;
     grid->setContentsMargins(20, 0, 0, 0);
     grid->setHorizontalSpacing(28);
@@ -393,6 +401,28 @@ void SettingsPage::addScriptsPage() {
         used->setText(text);
     });
     page->addStretch(1);
+}
+
+void SettingsPage::addShortcutsPage() {
+    auto* page = addPage(tl("Keyboard Shortcuts"), tl("Choose an action, then press the keys that should start it."));
+    shortcuts_ = new ShortcutsPage;
+    page->addWidget(shortcuts_, 1);
+    connect(shortcuts_, &ShortcutsPage::edited, this, [this](const Shortcuts& now) {
+        program_.shortcuts = now;
+        edited();
+    });
+    refreshers_.emplace_back([this] { shortcuts_->setValue(program_.shortcuts); });
+}
+
+void SettingsPage::setKeyActions(std::vector<KeyActionRow> rows) {
+    shortcuts_->setActions(std::move(rows));
+}
+
+void SettingsPage::followKeys(const char* name, const char* action) {
+    auto* check = findChild<QCheckBox*>(QString::fromLatin1(name));
+    refreshers_.emplace_back([this, check, title = check->text(), id = QString::fromLatin1(action)] {
+        check->setText(withKeys(title, program_.shortcuts.text(id)));
+    });
 }
 
 void SettingsPage::addLanguagePage() {

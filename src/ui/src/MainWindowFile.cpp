@@ -76,6 +76,7 @@ void MainWindow::registerFileCommands() {
     on("QSAVE", [this] { (void)saveDrawing(); });
     on("SAVEAS", [this] { (void)saveDrawingAs(); });
     on("CLOSE", [this] { isSettingsShown() ? closeSettings() : void(closeDrawing(activeDocTabIndex_)); });
+    on("QUIT", [this] { close(); });
     on("CLOSEALL", [this] { closeDrawingsExcept(-1); });
 
     recentFiles_ = RecentFiles{QSettings{}.value(kRecentFilesKey).toStringList()};

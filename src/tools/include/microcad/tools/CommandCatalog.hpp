@@ -18,7 +18,6 @@ struct CommandInfo {
     std::string_view polishShort; ///< as in the Polish AutoCAD, e.g. "UT"
     /// Polish ones, or English when written with "_".
     std::array<std::string_view, 3> extraAliases{};
-    std::string_view keys{};      ///< shown instead of the short name, e.g. "Ctrl+N"
     bool suggested{true};         ///< listed by suggestCommands()
 };
 
@@ -28,8 +27,8 @@ struct CommandInfo {
 
 /// In the language of the program, e.g. "PRZETNIJ" or "TRIM".
 [[nodiscard]] std::string_view shownName(const CommandInfo& command) noexcept;
-/// The same with the short name, e.g. "TRIM (TR)".
-[[nodiscard]] std::string shownTitle(const CommandInfo& command);
+/// The same with the short name, e.g. "TRIM (TR)", or with its shortcut, e.g. "NEW (Ctrl+N)".
+[[nodiscard]] std::string shownTitle(const CommandInfo& command, std::string_view keys = {});
 
 /// Finds the command by any of its names, in either language: for names in the
 /// code, and to tell which are taken.

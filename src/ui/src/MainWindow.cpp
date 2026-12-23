@@ -205,6 +205,7 @@ MainWindow::MainWindow(QWidget* parent)
     refreshDimensionStyles();
     refreshTableStyles();
     setupScripts();
+    setupShortcuts();
 
     if (qApp) {
         qApp->installEventFilter(this);
@@ -859,11 +860,14 @@ void MainWindow::showDrawingControls(bool shown) {
         drawToolbar_, modifyToolbar_
     }) {
         if (tb) {
-            tb->setVisible(shown);
+            tb->setVisible(shown && !cleanScreen_);
         }
     }
-    if (commandDock_) {
-        commandDock_->setVisible(shown);
+    if (shown && std::exchange(consoleShown_, false)) {
+        commandDock_->show();
+    } else if (!shown && commandDock_ != nullptr && !commandDock_->isHidden()) {
+        consoleShown_ = true;
+        commandDock_->hide();
     }
     if (statusBar()) {
         statusBar()->setVisible(shown);
@@ -1137,9 +1141,6 @@ QString MainWindow::comingSoonToolTip(const QString& title) {
     );
 }
 
-namespace {
-
-/// Menu text without the "&" mnemonic marker and the "..." suffix.
 QString plainTitle(QString text) {
     text.remove(QLatin1Char('&'));
     if (text.endsWith(QStringLiteral("..."))) {
@@ -1147,8 +1148,6 @@ QString plainTitle(QString text) {
     }
     return text.trimmed();
 }
-
-} // namespace
 
 void MainWindow::bindCommand(QAction* action, const QString& commandName) {
     action->setProperty("mcadCommand", commandName);
@@ -1161,6 +1160,7 @@ void MainWindow::bindCommand(QAction* action, const QString& commandName) {
         }
         return;
     }
+    showKeys(action);
     action->setEnabled(isCommandUsable(commandName));
     connect(action, &QAction::triggered, this, [this, commandName] { recordCommand(commandName); });
 }

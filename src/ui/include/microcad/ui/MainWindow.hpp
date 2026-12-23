@@ -23,7 +23,9 @@
 #include <filesystem>
 #include <optional>
 #include <functional>
+#include <map>
 #include <memory>
+#include <utility>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -41,6 +43,7 @@ class QLabel;
 class QLineEdit;
 class QMenu;
 class QStackedWidget;
+class QShortcut;
 class QTabBar;
 class QTimer;
 class QToolBar;
@@ -53,6 +56,7 @@ class CommandLineDock;
 class LibraryPanel;
 class PropertiesPanel;
 class SettingsPage;
+struct KeyActionRow;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -136,14 +140,29 @@ private:
     void connectPreferences();
     /// Brings the status bar and the tab in step with savedPreferences_.
     void showPreferences();
-    /// `key` works while a drawing is shown.
-    void addStatusToggle(QToolButton* button, Qt::Key key, std::function<bool(const CanvasPreferences&)> isOn);
+    /// `action` is the id of its KeyAction; `title` starts the tooltip.
+    void addStatusToggle(
+        QToolButton* button, const QString& action, const QString& title, std::function<bool(const CanvasPreferences&)> isOn
+    );
     void openSettings();
     void closeSettings();
     void switchToSettingsTab();
     [[nodiscard]] bool isSettingsShown() const;
     void applyProgramSettings(const ProgramSettings& program);
     void startAutosave();
+    // Shortcuts (MainWindowShortcuts.cpp)
+    void setupShortcuts();
+    /// Brings the keys, the menus and the tooltips in step with program_.shortcuts.
+    void applyShortcuts();
+    void runShortcut(const QString& action);
+    /// Calls `show` with the keys of `action`, again whenever they change.
+    void followKeys(const QString& action, std::function<void(const QString& keys)> show);
+    /// In a menu, next to the text.
+    void showKeys(QAction* action);
+    /// What can be given a shortcut now.
+    [[nodiscard]] std::vector<KeyActionRow> keyActionRows() const;
+    void toggleCleanScreen();
+    void togglePalettes();
     // Drawings open at once (MainWindowDrawings.cpp)
     QWidget* createDrawingTabs(QWidget* parent);
     void refreshDrawingTabs();
@@ -367,6 +386,14 @@ private:
         std::function<bool(const CanvasPreferences&)> isOn;
     };
     std::vector<StatusToggle> statusToggles_{};
+    std::map<QString, std::function<void()>> keyHandlers_{}; ///< by the id of a KeyAction
+    std::vector<std::pair<QString, std::function<void(const QString&)>>> keyFollowers_{};
+    QList<QShortcut*> shortcuts_{};
+    bool cleanScreen_{false};
+    bool consoleTall_{false};
+    bool consoleShown_{true}; ///< while the start page hides it
+    QList<QWidget*> hiddenByCleanScreen_{};
+    QList<QWidget*> hiddenPalettes_{};
     QTabBar* drawingTabs_{nullptr}; ///< the start page, then the drawings, then the settings
     int activeDocTabIndex_{-1}; ///< -1 with no drawing open
     int activeLayoutTabIndex_{0};

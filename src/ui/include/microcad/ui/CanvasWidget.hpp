@@ -130,6 +130,8 @@ public:
     void setOwnCommands(std::vector<OwnCommand> commands) { ownCommands_ = std::move(commands); }
     /// Offered for what is typed now, the one Enter takes first.
     [[nodiscard]] QStringList suggestedCommands() const;
+    /// Tells the shortcut shown next to a suggested command.
+    void setCommandKeys(std::function<QString(const QString& command)> keys) { commandKeys_ = std::move(keys); }
     void finishActiveTool();
     void cancelActiveTool();
     /// Opens a text on the drawing for editing; false when it is not a text or
@@ -415,6 +417,7 @@ private:
     std::vector<DynamicSuggestion> dynamicSuggestions_{};
     std::vector<PromptOption> promptOptions_{};
     std::vector<OwnCommand> ownCommands_{};
+    std::function<QString(const QString&)> commandKeys_{};
 };
 
 } // namespace microcad::ui

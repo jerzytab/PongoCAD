@@ -24,7 +24,6 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
-#include <QShortcut>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTabBar>
@@ -121,19 +120,20 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
     plus->setObjectName(QStringLiteral("newDrawingTab"));
     plus->setText(QStringLiteral("+"));
     plus->setCursor(Qt::PointingHandCursor);
-    plus->setToolTip(formatRichToolTip(
-        tl("New Drawing"), tl("Starts an empty drawing in a new tab (Ctrl+N)."), {}
-    ));
+    followKeys(QStringLiteral("NEW"), [plus](const QString& keys) {
+        plus->setToolTip(formatRichToolTip(withKeys(tl("New Drawing"), keys), tl("Starts an empty drawing in a new tab."), {}));
+    });
     plus->setFixedSize(24, 22);
     connect(plus, &QToolButton::clicked, this, [this] { recordCommand(QStringLiteral("NEW")); });
     row->addWidget(plus);
     row->addStretch();
 
-    connect(new QShortcut{QKeySequence{Qt::CTRL | Qt::Key_Tab}, this}, &QShortcut::activated, this, [this] {
-        switchToNextTab(1);
-    });
-    connect(new QShortcut{QKeySequence{Qt::CTRL | Qt::SHIFT | Qt::Key_Tab}, this}, &QShortcut::activated, this, [this] {
-        switchToNextTab(-1);
+    keyHandlers_.emplace(QStringLiteral("go.nextDrawing"), [this] { switchToNextTab(1); });
+    keyHandlers_.emplace(QStringLiteral("go.previousDrawing"), [this] { switchToNextTab(-1); });
+    followKeys(QStringLiteral("CLOSE"), [this](const QString& keys) {
+        for (int i = 1; i < drawingTabs_->count(); ++i) {
+            drawingTabs_->tabButton(i, QTabBar::RightSide)->setToolTip(withKeys(tl("Close"), keys));
+        }
     });
     refreshDrawingTabs();
     return bar;
@@ -158,7 +158,7 @@ void MainWindow::refreshDrawingTabs() {
             "QToolButton { background: transparent; color: #868a91; border: none; border-radius: 3px; font-size: 13px; padding: 0; }"
             "QToolButton:hover { background-color: #4e5157; color: #ffffff; }"
         ));
-        close->setToolTip(tl("Close (Ctrl+F4)"));
+        close->setToolTip(withKeys(tl("Close"), program_.shortcuts.text(QStringLiteral("CLOSE"))));
         connect(close, &QToolButton::clicked, this, [this, close] {
             for (int i = 1; i < drawingTabs_->count(); ++i) {
                 if (drawingTabs_->tabButton(i, QTabBar::RightSide) == close) {
@@ -438,7 +438,7 @@ bool MainWindow::isCommandUsable(const QString& commandName) const {
     }
     const auto* info = tools::findCommand(tools::standardCommands(), commandName.trimmed().toUpper().toStdString());
     return info != nullptr && (info->name == "NEW" || info->name == "OPEN" || info->name == "ABOUT" || info->name == "SCRIPT"
-                               || info->name == "MARKETPLACE" || info->name == "OPTIONS");
+                               || info->name == "MARKETPLACE" || info->name == "OPTIONS" || info->name == "QUIT");
 }
 
 } // namespace microcad::ui

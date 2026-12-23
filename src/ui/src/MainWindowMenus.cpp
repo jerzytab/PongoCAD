@@ -18,7 +18,6 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QKeyEvent>
-#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
@@ -377,16 +376,12 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
         const QString& text,
         const QString& cmd,
         std::optional<CadIconId> iconId = std::nullopt,
-        const QKeySequence& shortcut = {},
         bool enabled = true
     ) {
         auto* act = menu.addAction(text);
         if (iconId.has_value()) {
             act->setIcon(CadIcons::icon(*iconId, 16));
             act->setIconVisibleInMenu(true);
-        }
-        if (!shortcut.isEmpty()) {
-            act->setShortcut(shortcut);
         }
         act->setEnabled(enabled);
         bindCommand(act, cmd);
@@ -415,11 +410,11 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     }
 
     menu.addSeparator();
-    addItem(tl("Cu&t"), QStringLiteral("CUTCLIP"), CadIconId::Cut, QKeySequence{QStringLiteral("Ctrl+X")});
-    addItem(tl("&Copy"), QStringLiteral("COPYCLIP"), CadIconId::CopyClip, QKeySequence{QStringLiteral("Ctrl+C")});
-    addItem(tl("Copy with &Base Point"), QStringLiteral("COPYBASE"), CadIconId::CopyBase, QKeySequence{QStringLiteral("Ctrl+Shift+C")});
-    addItem(tl("&Paste"), QStringLiteral("PASTECLIP"), CadIconId::PasteClip, QKeySequence{QStringLiteral("Ctrl+V")});
-    addItem(tl("Paste as Bloc&k"), QStringLiteral("PASTEBLOCK"), CadIconId::PasteBlock, QKeySequence{QStringLiteral("Ctrl+Shift+V")});
+    addItem(tl("Cu&t"), QStringLiteral("CUTCLIP"), CadIconId::Cut);
+    addItem(tl("&Copy"), QStringLiteral("COPYCLIP"), CadIconId::CopyClip);
+    addItem(tl("Copy with &Base Point"), QStringLiteral("COPYBASE"), CadIconId::CopyBase);
+    addItem(tl("&Paste"), QStringLiteral("PASTECLIP"), CadIconId::PasteClip);
+    addItem(tl("Paste as Bloc&k"), QStringLiteral("PASTEBLOCK"), CadIconId::PasteBlock);
     addItem(tl("Paste to Original Coor&dinates"), QStringLiteral("PASTEORIG"));
 
     if (!canvasWidget_->selectedEntityIds().empty()) {
@@ -441,7 +436,7 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
 
     menu.addSeparator();
     addItem(tl("&Undo Pan and Zoom"), QStringLiteral("UNDO"), CadIconId::Undo);
-    addItem(tl("&Redo"), QStringLiteral("REDO"), CadIconId::Redo, QKeySequence{QStringLiteral("Ctrl+Y")}, false);
+    addItem(tl("&Redo"), QStringLiteral("REDO"), CadIconId::Redo, false);
     addItem(tl("P&an"), QStringLiteral("PAN"), CadIconId::Pan);
     addItem(tl("Zoo&m"), QStringLiteral("ZOOM"), CadIconId::ZoomRealtime);
     addItem(QStringLiteral("&SteeringWheels"), QStringLiteral("NAVWHEEL"), CadIconId::SteeringWheels);
@@ -716,16 +711,12 @@ void MainWindow::setupMenuBar() {
         const QString& text,
         const QString& cmd,
         std::optional<CadIconId> iconId = std::nullopt,
-        const QKeySequence& shortcut = {},
         bool enabled = true
     ) -> QAction* {
         auto* act = new QAction{text, menu};
         if (iconId.has_value()) {
             act->setIcon(CadIcons::icon(*iconId, 16));
             act->setIconVisibleInMenu(true);
-        }
-        if (!shortcut.isEmpty()) {
-            act->setShortcut(shortcut);
         }
         act->setEnabled(enabled);
         bindCommand(act, cmd);
@@ -735,28 +726,28 @@ void MainWindow::setupMenuBar() {
 
     // 1. Plik
     auto* menuPlik = mb->addMenu(tl("&File"));
-    addMenuItem(menuPlik, tl("&New..."), QStringLiteral("NEW"), CadIconId::NewFile, QKeySequence{QStringLiteral("Ctrl+N")});
+    addMenuItem(menuPlik, tl("&New..."), QStringLiteral("NEW"), CadIconId::NewFile);
     addMenuItem(menuPlik, tl("Ne&w Sheet Set..."), QStringLiteral("NEWSHEETSET"));
-    addMenuItem(menuPlik, tl("&Open..."), QStringLiteral("OPEN"), CadIconId::OpenFile, QKeySequence{QStringLiteral("Ctrl+O")});
+    addMenuItem(menuPlik, tl("&Open..."), QStringLiteral("OPEN"), CadIconId::OpenFile);
     addMenuItem(menuPlik, tl("Open S&heet Set..."), QStringLiteral("OPENSHEETSET"));
     addMenuItem(menuPlik, tl("Load Mar&kup Set..."), QStringLiteral("OPENDWFMARKUP"), CadIconId::MarkupSet);
     addMenuItem(menuPlik, tl("&Close"), QStringLiteral("CLOSE"));
-    addMenuItem(menuPlik, tl("&Partial Load"), QStringLiteral("PARTIALOAD"), std::nullopt, {}, false);
+    addMenuItem(menuPlik, tl("&Partial Load"), QStringLiteral("PARTIALOAD"), std::nullopt, false);
     menuPlik->addSeparator();
     addMenuItem(menuPlik, tl("&Import..."), QStringLiteral("IMPORT"));
     menuPlik->addSeparator();
-    addMenuItem(menuPlik, tl("&Save"), QStringLiteral("QSAVE"), CadIconId::SaveFile, QKeySequence{QStringLiteral("Ctrl+S")});
-    addMenuItem(menuPlik, tl("Save &As..."), QStringLiteral("SAVEAS"), CadIconId::SaveAsFile, QKeySequence{QStringLiteral("Ctrl+Shift+S")});
+    addMenuItem(menuPlik, tl("&Save"), QStringLiteral("QSAVE"), CadIconId::SaveFile);
+    addMenuItem(menuPlik, tl("Save &As..."), QStringLiteral("SAVEAS"), CadIconId::SaveAsFile);
     addMenuItem(menuPlik, QStringLiteral("e&Transmit..."), QStringLiteral("ETRANSMIT"), CadIconId::ETransmit);
     addMenuItem(menuPlik, tl("Publish to &Web..."), QStringLiteral("PUBLISHTOWEB"), CadIconId::PublishWeb);
     addMenuItem(menuPlik, tl("&Export..."), QStringLiteral("EXPORTPDF"), CadIconId::ExportFile);
-    addMenuItem(menuPlik, tl("Export La&yout to Model..."), QStringLiteral("EXPORTLAYOUT"), CadIconId::ExportLayout, {}, false);
+    addMenuItem(menuPlik, tl("Export La&yout to Model..."), QStringLiteral("EXPORTLAYOUT"), CadIconId::ExportLayout, false);
     menuPlik->addSeparator();
     addMenuItem(menuPlik, tl("Pa&ge Setup Manager..."), QStringLiteral("PAGESETUP"), CadIconId::PageSetup);
     addMenuItem(menuPlik, tl("Plotter &Manager..."), QStringLiteral("PLOTTERMANAGER"), CadIconId::PlotterMgr);
     addMenuItem(menuPlik, tl("Plot St&yle Manager..."), QStringLiteral("STYLESMANAGER"), CadIconId::PlotStyleMgr);
     addMenuItem(menuPlik, tl("Plot Pre&view"), QStringLiteral("PREVIEW"), CadIconId::PrintPreview);
-    addMenuItem(menuPlik, tl("&Plot..."), QStringLiteral("PRINT"), CadIconId::PlotPrint, QKeySequence{QStringLiteral("Ctrl+P")});
+    addMenuItem(menuPlik, tl("&Plot..."), QStringLiteral("PRINT"), CadIconId::PlotPrint);
     addMenuItem(menuPlik, tl("Pu&blish..."), QStringLiteral("PUBLISH"), CadIconId::Publish);
     addMenuItem(menuPlik, tl("View Plot and Publish Details..."), QStringLiteral("VIEWPLOTDETAILS"), CadIconId::PublishDetails);
     menuPlik->addSeparator();
@@ -774,30 +765,29 @@ void MainWindow::setupMenuBar() {
     auto* recentMenu = menuPlik->addMenu(tl("&Recent Drawings"));
     connect(recentMenu, &QMenu::aboutToShow, this, [this, recentMenu] { populateRecentFilesMenu(recentMenu); });
     menuPlik->addSeparator();
-    auto* exitAction = addMenuItem(menuPlik, tl("E&xit"), QStringLiteral("QUIT"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+Q")});
-    connect(exitAction, &QAction::triggered, this, &QWidget::close);
+    addMenuItem(menuPlik, tl("E&xit"), QStringLiteral("QUIT"));
 
     // 2. Edycja
     auto* menuEdycja = mb->addMenu(tl("&Edit"));
-    addMenuItem(menuEdycja, tl("&Undo Pan and Zoom"), QStringLiteral("UNDO"), CadIconId::Undo, QKeySequence{QStringLiteral("Ctrl+Z")});
-    addMenuItem(menuEdycja, tl("&Redo"), QStringLiteral("REDO"), CadIconId::Redo, QKeySequence{QStringLiteral("Ctrl+Y")}, false);
+    addMenuItem(menuEdycja, tl("&Undo Pan and Zoom"), QStringLiteral("UNDO"), CadIconId::Undo);
+    addMenuItem(menuEdycja, tl("&Redo"), QStringLiteral("REDO"), CadIconId::Redo, false);
     menuEdycja->addSeparator();
-    addMenuItem(menuEdycja, tl("Cu&t"), QStringLiteral("CUTCLIP"), CadIconId::Cut, QKeySequence{QStringLiteral("Ctrl+X")});
-    addMenuItem(menuEdycja, tl("&Copy"), QStringLiteral("COPYCLIP"), CadIconId::CopyClip, QKeySequence{QStringLiteral("Ctrl+C")});
+    addMenuItem(menuEdycja, tl("Cu&t"), QStringLiteral("CUTCLIP"), CadIconId::Cut);
+    addMenuItem(menuEdycja, tl("&Copy"), QStringLiteral("COPYCLIP"), CadIconId::CopyClip);
     addMenuItem(menuEdycja, tl(
-        "Copy with &Base Point"), QStringLiteral("COPYBASE"), CadIconId::CopyBase, QKeySequence{QStringLiteral("Ctrl+Shift+C")});
+        "Copy with &Base Point"), QStringLiteral("COPYBASE"), CadIconId::CopyBase);
     addMenuItem(menuEdycja, tl("Copy &Link"), QStringLiteral("COPYLINK"), CadIconId::CopyLink);
-    addMenuItem(menuEdycja, tl("&Paste"), QStringLiteral("PASTECLIP"), CadIconId::PasteClip, QKeySequence{QStringLiteral("Ctrl+V")});
+    addMenuItem(menuEdycja, tl("&Paste"), QStringLiteral("PASTECLIP"), CadIconId::PasteClip);
     addMenuItem(menuEdycja, tl(
-        "Paste as Bloc&k"), QStringLiteral("PASTEBLOCK"), CadIconId::PasteBlock, QKeySequence{QStringLiteral("Ctrl+Shift+V")});
-    addMenuItem(menuEdycja, tl("Paste as &Hyperlink"), QStringLiteral("PASTEASHYPERLINK"), std::nullopt, {}, false);
+        "Paste as Bloc&k"), QStringLiteral("PASTEBLOCK"), CadIconId::PasteBlock);
+    addMenuItem(menuEdycja, tl("Paste as &Hyperlink"), QStringLiteral("PASTEASHYPERLINK"), std::nullopt, false);
     addMenuItem(menuEdycja, tl("Paste to Original Coor&dinates"), QStringLiteral("PASTEORIG"));
     addMenuItem(menuEdycja, tl("Paste &Special..."), QStringLiteral("PASTESPEC"), CadIconId::PasteSpecial);
     menuEdycja->addSeparator();
-    addMenuItem(menuEdycja, tl("Cle&ar"), QStringLiteral("ERASE"), CadIconId::ModErase, QKeySequence{QStringLiteral("Del")});
-    addMenuItem(menuEdycja, tl("Se&lect All"), QStringLiteral("SELECTALL"), CadIconId::SelectAll, QKeySequence{QStringLiteral("Ctrl+A")});
+    addMenuItem(menuEdycja, tl("Cle&ar"), QStringLiteral("ERASE"), CadIconId::ModErase);
+    addMenuItem(menuEdycja, tl("Se&lect All"), QStringLiteral("SELECTALL"), CadIconId::SelectAll);
     menuEdycja->addSeparator();
-    addMenuItem(menuEdycja, tl("&OLE Links..."), QStringLiteral("OLELINKS"), std::nullopt, {}, false);
+    addMenuItem(menuEdycja, tl("&OLE Links..."), QStringLiteral("OLELINKS"), std::nullopt, false);
     menuEdycja->addSeparator();
     addMenuItem(menuEdycja, tl("&Find..."), QStringLiteral("FIND"), CadIconId::FindText);
 
@@ -841,7 +831,7 @@ void MainWindow::setupMenuBar() {
 
     addMenuItem(menuWidok, tl("Pre&view"), QStringLiteral("VIEWPREVIEW"));
     menuWidok->addSeparator();
-    addMenuItem(menuWidok, tl("&Clean Screen"), QStringLiteral("CLEANSCREENON"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+0")});
+    addMenuItem(menuWidok, tl("&Clean Screen"), QStringLiteral("CLEANSCREENON"));
     menuWidok->addSeparator();
 
     auto* rzutnieSub = menuWidok->addMenu(tl("&Viewports"));
@@ -916,7 +906,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuWstaw, tl("&Clip Reference"), QStringLiteral("XCLIP"), CadIconId::ExternalRefs);
     addMenuItem(menuWstaw, tl("External Refere&nces..."), QStringLiteral("EXTERNALREFERENCES"), CadIconId::ExternalRefs);
     menuWstaw->addSeparator();
-    addMenuItem(menuWstaw, tl("&Hyperlink..."), QStringLiteral("HYPERLINK"), CadIconId::Hyperlink, QKeySequence{QStringLiteral("Ctrl+K")});
+    addMenuItem(menuWstaw, tl("&Hyperlink..."), QStringLiteral("HYPERLINK"), CadIconId::Hyperlink);
 
     // 5. Format
     auto* menuFormat = mb->addMenu(tl("F&ormat"));
@@ -959,7 +949,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuFormat, tl("&Dimension Style..."), QStringLiteral("DIMSTYLE"), CadIconId::DimStyle);
     addMenuItem(menuFormat, tl("Ta&ble Style..."), QStringLiteral("TABLESTYLE"), CadIconId::TableStyle);
     addMenuItem(menuFormat, tl("Mult&ileader Style"), QStringLiteral("MLEADERSTYLE"), CadIconId::MLeaderStyle);
-    addMenuItem(menuFormat, tl("Plot St&yle..."), QStringLiteral("PLOTSTYLE"), CadIconId::PlotStyleIcon, {}, false);
+    addMenuItem(menuFormat, tl("Plot St&yle..."), QStringLiteral("PLOTSTYLE"), CadIconId::PlotStyleIcon, false);
     addMenuItem(menuFormat, tl("&Point Style..."), QStringLiteral("PDMODE"), CadIconId::PointStyle);
     addMenuItem(menuFormat, tl("&Multiline Style..."), QStringLiteral("MLSTYLE"), CadIconId::MLineStyle);
     menuFormat->addSeparator();
@@ -979,30 +969,18 @@ void MainWindow::setupMenuBar() {
 
     auto* paletySub = menuNarzedzia->addMenu(tl("&Palettes"));
     addMenuItem(paletySub, tl(
-        "&Properties"), QStringLiteral("PROPERTIES"), CadIconId::PropertiesPalette, QKeySequence{QStringLiteral("Ctrl+1")});
+        "&Properties"), QStringLiteral("PROPERTIES"), CadIconId::PropertiesPalette);
     addMenuItem(paletySub, tl("&Library"), QStringLiteral("LIBRARY"), CadIconId::Library);
     addMenuItem(paletySub, tl("L&ayers"), QStringLiteral("LAYER"), CadIconId::LayerManager);
-    addMenuItem(paletySub, tl("&Tool Palettes"), QStringLiteral("TOOLPALETTES"), CadIconId::ToolPalettes, QKeySequence{QStringLiteral("Ctrl+3")});
-    addMenuItem(paletySub, QStringLiteral("&DesignCenter"), QStringLiteral("ADCENTER"), CadIconId::DesignCenter, QKeySequence{QStringLiteral("Ctrl+2")});
+    addMenuItem(paletySub, tl("&Tool Palettes"), QStringLiteral("TOOLPALETTES"), CadIconId::ToolPalettes);
+    addMenuItem(paletySub, QStringLiteral("&DesignCenter"), QStringLiteral("ADCENTER"), CadIconId::DesignCenter);
 
     auto* paskiNarzSub = menuNarzedzia->addMenu(tl("T&oolbars"));
     auto* autocadToolbarsMenu = paskiNarzSub->addMenu(QStringLiteral("&MicroCAD"));
     populateAutoCadToolbarsSubmenu(autocadToolbarsMenu);
 
-    auto* cmdLineToggleAct = addMenuItem(
-        menuNarzedzia,
-        tl("&Command Line"),
-        QStringLiteral("COMMANDLINE"),
-        CadIconId::CommandLineIcon,
-        QKeySequence{QStringLiteral("Ctrl+9")}
-    );
-    connect(cmdLineToggleAct, &QAction::triggered, this, [this]() {
-        if (commandDock_) {
-            commandDock_->setVisible(!commandDock_->isVisible());
-        }
-    });
-
-    addMenuItem(menuNarzedzia, tl("&Clean Screen"), QStringLiteral("CLEANSCREENON"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+0")});
+    addMenuItem(menuNarzedzia, tl("&Command Line"), QStringLiteral("COMMANDLINE"), CadIconId::CommandLineIcon);
+    addMenuItem(menuNarzedzia, tl("&Clean Screen"), QStringLiteral("CLEANSCREENON"));
     menuNarzedzia->addSeparator();
     addMenuItem(menuNarzedzia, tl("Spellin&g"), QStringLiteral("SPELL"), CadIconId::SpellCheck);
     addMenuItem(menuNarzedzia, tl("&Quick Select..."), QStringLiteral("QSELECT"), CadIconId::QuickSelect);
@@ -1256,7 +1234,7 @@ void MainWindow::setupMenuBar() {
 
     // 10. Okno
     auto* menuOkno = mb->addMenu(tl("&Window"));
-    addMenuItem(menuOkno, tl("&Close"), QStringLiteral("CLOSE"), std::nullopt, QKeySequence{QStringLiteral("Ctrl+F4")});
+    addMenuItem(menuOkno, tl("&Close"), QStringLiteral("CLOSE"));
     addMenuItem(menuOkno, tl("C&lose All"), QStringLiteral("CLOSEALL"));
     menuOkno->addSeparator();
 
@@ -1289,7 +1267,7 @@ void MainWindow::setupMenuBar() {
         menuWymiar->menuAction(),
         menuZmiana->menuAction()
     };
-    addMenuItem(menuPomoc, tl("&Help"), QStringLiteral("HELP"), CadIconId::HelpQuestion, QKeySequence{QStringLiteral("F1")});
+    addMenuItem(menuPomoc, tl("&Help"), QStringLiteral("HELP"), CadIconId::HelpQuestion);
     addMenuItem(menuPomoc, tl("&New Features Workshop"), QStringLiteral("WORKSHOP"));
     menuPomoc->addSeparator();
 

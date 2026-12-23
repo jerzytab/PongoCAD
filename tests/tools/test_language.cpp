@@ -122,7 +122,7 @@ TEST_CASE("Typed names of commands are in the language of the program", "[langua
     CHECK(shownName(*trim) == "TRIM");
     CHECK(shownTitle(*trim) == "TRIM (TR)");
     CHECK(shownTitle(*findCommand(commands, "RZUTNIA")) == "MVIEW (MV)");
-    CHECK(shownTitle(*findCommand(commands, "NOWY")) == "NEW (Ctrl+N)");
+    CHECK(shownTitle(*findCommand(commands, "NOWY"), "Ctrl+N") == "NEW (Ctrl+N)");
     CHECK(findCommand(commands, "UTNIJ") == trim); // to tell that it is taken
     CHECK(findTypedCommand(commands, "UTNIJ") == nullptr);
     CHECK(findTypedCommand(commands, "UT") == nullptr);

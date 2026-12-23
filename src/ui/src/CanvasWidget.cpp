@@ -1953,10 +1953,6 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
             cancelActiveTool();
             return true;
         }
-        if (key == Qt::Key_Delete && !selection_.empty()) {
-            eraseSelection();
-            return true;
-        }
         if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Space) {
             if (tool_) {
                 finishActiveTool();
@@ -2042,11 +2038,12 @@ void CanvasWidget::updateDynamicSuggestions() {
         const auto toQString = [](std::string_view s) {
             return QString::fromUtf8(s.data(), static_cast<qsizetype>(s.size()));
         };
+        const auto title = QString::fromStdString(tools::shownTitle(*info, commandKeys_ ? commandKeys_(toQString(info->name)).toStdString() : std::string{}));
         dynamicSuggestions_.push_back(DynamicSuggestion{
             query.startsWith(QLatin1Char{'_'}) ? QLatin1Char{'_'} + toQString(info->name) : shownCommand(*info),
             core::text::language() == core::text::Language::English
-                ? QString::fromStdString(tools::shownTitle(*info))
-                : QStringLiteral("%1   [_%2]").arg(QString::fromStdString(tools::shownTitle(*info)), toQString(info->name)),
+                ? title
+                : QStringLiteral("%1   [_%2]").arg(title, toQString(info->name)),
             static_cast<int>(commandIcon(info->name)),
             QRectF{}
         });

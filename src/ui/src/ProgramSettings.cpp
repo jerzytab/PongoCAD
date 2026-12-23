@@ -24,6 +24,7 @@ ProgramSettings ProgramSettings::load() {
         settings.value(kDxfKey, usual.saveAsDxf).toBool(),
         settings.value(kPythonKey).toString(),
         settings.value(kLanguageKey).toString() == kEnglish ? core::text::Language::English : core::text::Language::Polish,
+        Shortcuts::load(),
     };
 }
 
@@ -33,6 +34,7 @@ void ProgramSettings::save() const {
     settings.setValue(kDxfKey, saveAsDxf);
     settings.setValue(kLanguageKey, language == core::text::Language::English ? kEnglish : QStringLiteral("pl"));
     python.isEmpty() ? settings.remove(kPythonKey) : settings.setValue(kPythonKey, python);
+    shortcuts.save();
 }
 
 } // namespace microcad::ui

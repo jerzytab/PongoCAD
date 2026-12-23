@@ -50,3 +50,4 @@ None of the `core_*` modules nor `tools` depends on Qt, which keeps unit tests f
    - Command handlers are registered before the interface is built, and only under names from `tools::standardCommands()`.
 10. **Language** (ADR 0067):
    - Texts in the code are in English; `core_text` holds the Polish ones and the current language. Windows ask for them with `tl()`, tools with `msg()`.
+11. **Shortcuts** (ADR 0068): key combinations are only in `ui::Shortcuts`; no `setShortcut()` in menus. A new switch gets a `KeyAction` and a handler in `keyHandlers_`.

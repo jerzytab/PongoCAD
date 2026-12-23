@@ -605,11 +605,11 @@ void MainWindow::setupStatusBar() {
     modelLayout->addWidget(modelBtn);
     rsLayout->addWidget(statusModelGroup_);
 
-    // 3. Siatka (Grid - F7)
+    // 3. Siatka (Grid)
     QToolButton* gridBtn = nullptr;
     statusGridGroup_ = makeIconToggleGroup(
         CadIconId::StatusGrid,
-        tl("Grid Display (F7)"),
+        tl("Grid Display"),
         tl("Turns the grid in the drawing area on or off"),
         tl("The grid helps you find your way around and judge distances between objects."),
         true,
@@ -617,7 +617,7 @@ void MainWindow::setupStatusBar() {
         &gridBtn
     );
     if (gridBtn) {
-        addStatusToggle(gridBtn, Qt::Key_F7, [](const auto& p) { return p.grid; });
+        addStatusToggle(gridBtn, QStringLiteral("mode.grid"), tl("Grid Display"), [](const auto& p) { return p.grid; });
         connect(gridBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setGridVisible(checked);
@@ -629,7 +629,7 @@ void MainWindow::setupStatusBar() {
     QToolButton* snapBtn = nullptr;
     statusSnapGroup_ = makeIconToggleGroup(
         CadIconId::StatusSnapMode,
-        tl("Snap Mode (F9)"),
+        tl("Snap Mode"),
         tl("Limits cursor movement to set intervals of the grid or polar angles"),
         tl("The cursor jumps from one grid node to another."),
         false,
@@ -637,7 +637,7 @@ void MainWindow::setupStatusBar() {
         &snapBtn
     );
     if (snapBtn) {
-        addStatusToggle(snapBtn, Qt::Key_F9, [](const auto& p) { return p.snap.gridSnapEnabled; });
+        addStatusToggle(snapBtn, QStringLiteral("mode.snap"), tl("Snap Mode"), [](const auto& p) { return p.snap.gridSnapEnabled; });
         connect(snapBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setGridSnapEnabled(checked);
@@ -649,7 +649,7 @@ void MainWindow::setupStatusBar() {
     QToolButton* orthoBtn = nullptr;
     statusOrthoGroup_ = makeIconToggleGroup(
         CadIconId::StatusOrtho,
-        tl("Ortho Mode (F8)"),
+        tl("Ortho Mode"),
         tl("Limits cursor movement to the horizontal and vertical directions"),
         tl("Objects are drawn and moved only parallel to the X and Y axes (0°, 90°, 180°, 270°)."),
         false,
@@ -657,7 +657,7 @@ void MainWindow::setupStatusBar() {
         &orthoBtn
     );
     if (orthoBtn) {
-        addStatusToggle(orthoBtn, Qt::Key_F8, [](const auto& p) { return p.ortho; });
+        addStatusToggle(orthoBtn, QStringLiteral("mode.ortho"), tl("Ortho Mode"), [](const auto& p) { return p.ortho; });
         connect(orthoBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setOrthoEnabled(checked);
@@ -669,7 +669,7 @@ void MainWindow::setupStatusBar() {
     QToolButton* polarBtn = nullptr;
     statusPolarGroup_ = makeIconToggleGroup(
         CadIconId::StatusPolar,
-        tl("Polar Tracking (F10)"),
+        tl("Polar Tracking"),
         tl("Guides the cursor along set angle increments"),
         tl("Click the arrow to choose the increment (90°, 45°, 30°, 23°, 18°, 15°, 10°, 5°) or the tracking settings."),
         true,
@@ -677,7 +677,7 @@ void MainWindow::setupStatusBar() {
         &polarBtn
     );
     if (polarBtn) {
-        addStatusToggle(polarBtn, Qt::Key_F10, [](const auto& p) { return p.polar; });
+        addStatusToggle(polarBtn, QStringLiteral("mode.polar"), tl("Polar Tracking"), [](const auto& p) { return p.polar; });
         connect(polarBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setPolarTrackingEnabled(checked);
@@ -700,7 +700,7 @@ void MainWindow::setupStatusBar() {
     QToolButton* otrackBtn = nullptr;
     statusOTrackGroup_ = makeIconToggleGroup(
         CadIconId::StatusOTrack,
-        tl("Object Snap Tracking (F11)"),
+        tl("Object Snap Tracking"),
         tl("Tracks the cursor along alignment lines from OSNAP points"),
         tl(
             "Hold the cursor on an OSNAP point for half a second to acquire it (green cross); then horizontal, "
@@ -711,7 +711,7 @@ void MainWindow::setupStatusBar() {
         &otrackBtn
     );
     if (otrackBtn) {
-        addStatusToggle(otrackBtn, Qt::Key_F11, [](const auto& p) { return p.tracking; });
+        addStatusToggle(otrackBtn, QStringLiteral("mode.tracking"), tl("Object Snap Tracking"), [](const auto& p) { return p.tracking; });
         connect(otrackBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setObjectTrackingEnabled(checked);
@@ -723,7 +723,7 @@ void MainWindow::setupStatusBar() {
     QToolButton* osnapBtn = nullptr;
     statusOSnapGroup_ = makeIconToggleGroup(
         CadIconId::StatusOSnap,
-        tl("2D Object Snap (F3)"),
+        tl("2D Object Snap"),
         tl("Snaps the cursor to exact geometric points on 2D objects"),
         tl("Click the arrow to choose the active snap modes (Endpoint, Midpoint, Center, Intersection, Extension and others)."),
         true,
@@ -731,7 +731,7 @@ void MainWindow::setupStatusBar() {
         &osnapBtn
     );
     if (osnapBtn) {
-        addStatusToggle(osnapBtn, Qt::Key_F3, [](const auto& p) { return p.snap.osnapEnabled; });
+        addStatusToggle(osnapBtn, QStringLiteral("mode.osnap"), tl("2D Object Snap"), [](const auto& p) { return p.snap.osnapEnabled; });
         connect(osnapBtn, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setOsnapEnabled(checked);
@@ -750,7 +750,7 @@ void MainWindow::setupStatusBar() {
         &lineweightButton_
     );
     if (lineweightButton_) {
-        addStatusToggle(lineweightButton_, Qt::Key_unknown, [](const auto& p) { return p.lineweights; });
+        addStatusToggle(lineweightButton_, QStringLiteral("mode.lineweight"), tl("Lineweight"), [](const auto& p) { return p.lineweights; });
         connect(lineweightButton_, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setLineweightsShown(checked);
@@ -840,10 +840,10 @@ void MainWindow::setupStatusBar() {
         false
     );
 
-    // 17. Clean Screen (Ctrl+0)
+    // 17. Clean Screen
     statusCleanScreenGroup_ = makeIconToggleGroup(
         CadIconId::StatusCleanScreen,
-        tl("Clean Screen (Ctrl+0)"),
+        tl("Clean Screen"),
         tl("Enlarges the drawing area by hiding toolbars and docked windows"),
         tl("Clicking again brings all docked toolbars back."),
         false

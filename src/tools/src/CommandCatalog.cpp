@@ -41,7 +41,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"MVIEW", "MV", "RZUTNIA", "RZ", {"RZUTNIE1"}},
     {"LAYOUT", "", "NOWYUKŁAD", "", {"UKŁAD"}},
     {"PAGESETUP", "", "USTAWIENIASTRONY", "", {"STRONA"}},
-    {"PRINT", "", "DRUKUJ", "KR", {"_PLOT"}, "Ctrl+P"},
+    {"PRINT", "", "DRUKUJ", "KR", {"_PLOT"}},
     {"PREVIEW", "", "PODGLĄD", ""},
     {"EXPORTPDF", "PDF", "EKSPORTPDF", "PDF", {"EKSPORTUJ"}},
     {"POINT", "PO", "PUNKT", "PU"},
@@ -82,11 +82,11 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"ROTATE", "RO", "OBRÓĆ", "OB"},
     {"SCALE", "SC", "SKALA", "S"},
     {"STRETCH", "S", "ROZCIĄGNIJ", "ROZC"},
-    {"CUTCLIP", "", "WYTNIJ", "", {}, "Ctrl+X"},
-    {"COPYCLIP", "", "KOPIUJSCHOWEK", "", {}, "Ctrl+C"},
-    {"COPYBASE", "", "KOPIUJBAZ", "", {}, "Ctrl+Shift+C"},
-    {"PASTECLIP", "", "WKLEJ", "", {}, "Ctrl+V"},
-    {"PASTEBLOCK", "", "WKLEJBLOK", "", {}, "Ctrl+Shift+V"},
+    {"CUTCLIP", "", "WYTNIJ", ""},
+    {"COPYCLIP", "", "KOPIUJSCHOWEK", ""},
+    {"COPYBASE", "", "KOPIUJBAZ", ""},
+    {"PASTECLIP", "", "WKLEJ", ""},
+    {"PASTEBLOCK", "", "WKLEJBLOK", ""},
     {"PASTEORIG", "", "WKLEJORYG", ""},
     {"TRIM", "TR", "PRZETNIJ", "UT", {"UTNIJ"}},
     {"EXTEND", "EX", "WYDŁUŻ", "WYD", {"PRZEDŁUŻ", "PRZE"}},
@@ -142,19 +142,22 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"PAN", "P", "PAN", "P"},
     {"GRID", "", "SIATKA", ""},
     {"OSNAP", "OS", "OSNAP", "OS"},
-    {"ORTHO", "", "ORTO", "", {}, "F8"},
+    {"ORTHO", "", "ORTO", ""},
     {"QUICKCALC", "QC", "KALKULATOR", "QC"},
     {"OPTIONS", "OP", "OPCJE", "OP", {"USTAWIENIA", "_SETTINGS"}},
-    {"NEW", "", "NOWY", "", {}, "Ctrl+N"},
-    {"OPEN", "", "OTWÓRZ", "", {}, "Ctrl+O"},
-    {"QSAVE", "", "ZAPISZ", "", {"_SAVE"}, "Ctrl+S"},
-    {"SAVEAS", "", "ZAPISZJAKO", "", {}, "Ctrl+Shift+S"},
-    {"CLOSE", "", "ZAMKNIJ", "", {}, "Ctrl+F4"},
+    {"NEW", "", "NOWY", ""},
+    {"OPEN", "", "OTWÓRZ", ""},
+    {"QSAVE", "", "ZAPISZ", "", {"_SAVE"}},
+    {"SAVEAS", "", "ZAPISZJAKO", ""},
+    {"CLOSE", "", "ZAMKNIJ", ""},
+    {"QUIT", "", "KONIEC", "", {"_EXIT"}},
+    {"COMMANDLINE", "", "LINIAPOLECEŃ", ""},
+    {"CLEANSCREENON", "", "CZYSTYEKRAN", ""},
     {"CLOSEALL", "", "ZAMKNIJWSZYSTKO", ""},
     // Typed but not offered as suggestions.
-    {"UNDO", "U", "COFNIJ", "COF", {}, "", false},
-    {"REDO", "", "PONÓW", "", {}, "", false},
-    {"SELECTALL", "", "WYBIERZWSZYSTKO", "", {}, "", false},
+    {"UNDO", "U", "COFNIJ", "COF", {}, false},
+    {"REDO", "", "PONÓW", "", {}, false},
+    {"SELECTALL", "", "WYBIERZWSZYSTKO", "", {}, false},
 });
 
 /// `text` is without the "_" of a typed name; English names of the table have it.
@@ -186,9 +189,9 @@ std::string_view shownName(const CommandInfo& command) noexcept {
     return isEnglishProgram() ? command.name : command.polishName;
 }
 
-std::string shownTitle(const CommandInfo& command) {
+std::string shownTitle(const CommandInfo& command, std::string_view keys) {
     const auto shortName = isEnglishProgram() ? command.shortName : command.polishShort;
-    const auto inBrackets = command.keys.empty() ? shortName : command.keys;
+    const auto inBrackets = keys.empty() ? shortName : keys;
     std::string out{shownName(command)};
     if (!inBrackets.empty()) {
         out += " (" + std::string{inBrackets} + ")";
