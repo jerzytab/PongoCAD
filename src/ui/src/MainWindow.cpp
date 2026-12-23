@@ -1527,7 +1527,7 @@ void MainWindow::togglePropertiesPanel() {
     if (!propertiesPanel_) {
         return;
     }
-    propertiesPanel_->setVisible(!propertiesPanel_->isVisible());
+    propertiesPanel_->setVisible(!propertiesPanel_->isVisible() || isBehindTab(propertiesPanel_));
     if (propertiesPanel_->isVisible()) {
         propertiesPanel_->raise();
     }

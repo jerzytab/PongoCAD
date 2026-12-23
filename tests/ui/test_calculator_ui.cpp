@@ -13,6 +13,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMouseEvent>
+#include <QSettings>
 #include <QToolButton>
 
 using microcad::ui::CalculatorPanel;
@@ -193,6 +194,8 @@ TEST_CASE("QUICKCALC opens beside a running command", "[ui][calculator]") {
     CHECK_FALSE(panel->isHidden());
     CHECK(canvas->activeDrawTool() == running);
 
+    CHECK_FALSE(panel->isFloating());
+
     // The result goes to the running command.
     canvas->typeText(QStringLiteral("0,0"));
     press(*canvas, Qt::Key_Return);
@@ -200,4 +203,61 @@ TEST_CASE("QUICKCALC opens beside a running command", "[ui][calculator]") {
     panel->findChild<QToolButton*>(QStringLiteral("calcPaste"))->click();
     press(*canvas, Qt::Key_Return);
     CHECK(canvas->activeDrawTool() == microcad::ui::ActiveDrawTool::None); // drawn
+}
+
+TEST_CASE("The calculator is docked and remembers its place", "[ui][calculator]") {
+    QSettings{}.remove(QStringLiteral("calculator"));
+    const auto open = [](microcad::ui::MainWindow& window) {
+        window.resize(1200, 700);
+        window.show();
+        for (const char* command : {"NOWY", "KALKULATOR"}) {
+            QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+        }
+        QCoreApplication::processEvents();
+        return window.findChild<CalculatorPanel*>();
+    };
+    {
+        microcad::ui::MainWindow window;
+        auto* panel = open(window);
+        CHECK_FALSE(panel->isFloating());
+        CHECK(window.dockWidgetArea(panel) == Qt::RightDockWidgetArea);
+        CHECK(panel->minimumSizeHint().height() < 400); // else it could not be docked in a low window
+        panel->dockAt(Qt::LeftDockWidgetArea);
+        CHECK(window.dockWidgetArea(panel) == Qt::LeftDockWidgetArea);
+        CHECK_FALSE(panel->isHidden());
+        window.close();
+    }
+    {
+        microcad::ui::MainWindow window;
+        auto* panel = open(window);
+        CHECK(window.dockWidgetArea(panel) == Qt::LeftDockWidgetArea);
+        panel->undock();
+        CHECK(panel->isFloating());
+        window.close();
+    }
+    microcad::ui::MainWindow window;
+    auto* panel = open(window);
+    CHECK(panel->isFloating());
+    panel->dockAt(Qt::RightDockWidgetArea);
+    CHECK_FALSE(panel->isFloating());
+
+    // A tab beside the properties: each shortcut brings its own to the front, and only then closes it.
+    const auto run = [&](const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+        QCoreApplication::processEvents();
+    };
+    auto* properties = window.findChild<QDockWidget*>(QStringLiteral("PropertiesPanel"));
+    REQUIRE(properties != nullptr);
+    run("WŁAŚCIWOŚCI");
+    CHECK(window.tabifiedDockWidgets(panel).contains(properties));
+    CHECK(panel->visibleRegion().isEmpty());
+    run("KALKULATOR");
+    CHECK_FALSE(panel->isHidden());
+    CHECK_FALSE(panel->visibleRegion().isEmpty());
+    run("WŁAŚCIWOŚCI");
+    CHECK_FALSE(properties->isHidden());
+    run("KALKULATOR");
+    run("KALKULATOR");
+    CHECK(panel->isHidden());
+    QSettings{}.remove(QStringLiteral("calculator"));
 }

@@ -11,6 +11,9 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMainWindow>
+#include <QMenu>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -50,7 +53,7 @@ CalculatorPanel::CalculatorPanel(QWidget* parent) : QDockWidget{tl("Calculator")
     history_ = new QListWidget{body};
     history_->setObjectName(QStringLiteral("calcHistory"));
     history_->setFocusPolicy(Qt::NoFocus);
-    history_->setMinimumHeight(90);
+    history_->setMinimumHeight(48);
     history_->setTextElideMode(Qt::ElideMiddle);
     history_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     history_->setToolTip(tl("Double-click a line to count it again"));
@@ -79,8 +82,22 @@ CalculatorPanel::CalculatorPanel(QWidget* parent) : QDockWidget{tl("Calculator")
     message_->setMinimumHeight(message_->fontMetrics().height() * 2);
     layout->addWidget(message_);
 
-    layout->addWidget(createKeys());
-    layout->addWidget(createConversion());
+    // Scrolled, as a panel taller than the free space could not be docked at all.
+    scrolled_ = new QWidget{body};
+    auto* parts = new QVBoxLayout{scrolled_};
+    parts->setContentsMargins(0, 0, 0, 0);
+    parts->addWidget(createKeys());
+    parts->addWidget(createConversion());
+    parts->addStretch();
+    auto* scroll = new QScrollArea{body};
+    scroll->setObjectName(QStringLiteral("calcScroll"));
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setFocusPolicy(Qt::NoFocus);
+    scroll->setWidget(scrolled_);
+    scroll->setMinimumHeight(60);
+    layout->addWidget(scroll, 4);
     setWidget(body);
     setMinimumWidth(300);
     showPreview();
@@ -122,7 +139,66 @@ QWidget* CalculatorPanel::createTools() {
             emit pasteRequested(value->isPoint ? text.sliced(1).chopped(1) : text); // points are typed without brackets
         }
     });
+    row->addWidget(createPlaceButton(tools));
     return tools;
+}
+
+QToolButton* CalculatorPanel::createPlaceButton(QWidget* parent) {
+    auto* button = new QToolButton{parent};
+    button->setObjectName(QStringLiteral("calcPlace"));
+    button->setIcon(CadIcons::icon(CadIconId::ToolPalettes, 20));
+    button->setIconSize({20, 20});
+    button->setToolTip(tl("Where the calculator is. You can also drag its title bar to a side of the window."));
+    button->setFocusPolicy(Qt::NoFocus);
+    button->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu{button};
+    connect(menu->addAction(tl("Dock on the Left")), &QAction::triggered, this, [this] { dockAt(Qt::LeftDockWidgetArea); });
+    connect(menu->addAction(tl("Dock on the Right")), &QAction::triggered, this, [this] { dockAt(Qt::RightDockWidgetArea); });
+    connect(menu->addAction(tl("Undock")), &QAction::triggered, this, &CalculatorPanel::undock);
+    button->setMenu(menu);
+    return button;
+}
+
+void CalculatorPanel::dockAt(Qt::DockWidgetArea area) {
+    auto* window = qobject_cast<QMainWindow*>(parentWidget());
+    if (window == nullptr) {
+        return;
+    }
+    const bool wasHidden = isHidden();
+    QDockWidget* beside = nullptr;
+    for (auto* other : window->findChildren<QDockWidget*>(Qt::FindDirectChildrenOnly)) {
+        // A hidden one may be shown later; one that is shown goes first.
+        if (other != this && !other->isFloating() && window->dockWidgetArea(other) == area && (beside == nullptr || !other->isHidden())) {
+            beside = other;
+        }
+    }
+    setFloating(false);
+    if (beside != nullptr) {
+        window->tabifyDockWidget(beside, this); // half of the height each would be too little
+    } else {
+        window->addDockWidget(area, this);
+    }
+    if (!wasHidden) {
+        show();
+        raise();
+    }
+}
+
+void CalculatorPanel::undock() {
+    if (isFloating()) {
+        return;
+    }
+    setFloating(true);
+    // The history takes a part of the height that is added, so once is not enough.
+    for (int i = 0; i < 5; ++i) {
+        const int hidden = scrolled_->sizeHint().height() - scrolled_->parentWidget()->height();
+        if (hidden <= 0) {
+            break;
+        }
+        resize(width(), height() + hidden);
+        layout()->activate();
+        widget()->layout()->activate();
+    }
 }
 
 QToolButton* CalculatorPanel::addKey(QGridLayout& grid, int row, int column, const QString& label, const QString& toolTip) {

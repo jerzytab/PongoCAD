@@ -323,6 +323,9 @@ private:
     // Calculator (MainWindowCalculator.cpp)
     void setupCalculator();
     void toggleCalculator();
+    void saveCalculatorPlace() const;
+    /// Not hidden, but nobody sees it.
+    [[nodiscard]] bool isBehindTab(QDockWidget* panel) const;
     /// QUICKCALC typed or pressed while another command runs must not end it.
     bool runBesideTool(const QString& name);
     /// `what`: CalculatorPanel::FromDrawing.

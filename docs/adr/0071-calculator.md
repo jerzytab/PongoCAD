@@ -14,7 +14,8 @@ While drawing one often needs a sum, a half of a distance or a length in other u
    The evaluator of tables ([ADR 0024](0024-table-formulas-and-styles.md)) stays separate: it works on cells and ranges, this one on numbers and points.
 2. **Points** are written `[x, y]`. They can be added, subtracted and scaled, so `([0,0]+[10,20])/2` is the middle of a line. In a point every comma separates; elsewhere a comma
    between digits is a decimal sign.
-3. **The panel** floats over the drawing and can be docked. It shows the history, keys, the memory and conversion of lengths, areas, volumes and angles.
+3. **The panel** is docked on the right, on the left or floats over the drawing; the place is remembered. Beside another panel it becomes a tab. The keys scroll when there is
+   little space, because Qt does not dock a panel taller than the free space. It shows the history, keys, the memory and conversion of lengths, areas, volumes and angles.
 4. **Values from the drawing**: `CanvasWidget::requestPoints()` takes the next clicks, with object snaps, before they reach the running command, which waits. In a viewport that is
    open the points are those of the model. Esc or the right button gives up.
 5. **The result goes to the command line** through `CanvasWidget::typeText()`, as if it was typed. The user confirms it with Enter, so it can still be corrected.

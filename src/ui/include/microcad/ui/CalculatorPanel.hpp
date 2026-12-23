@@ -31,6 +31,10 @@ public:
     /// Below the expression, until the next key.
     void showMessage(const QString& text, bool error = false);
     void focusInput();
+    /// At a side of the main window, beside the panel already shown there.
+    void dockAt(Qt::DockWidgetArea area);
+    /// Over the drawing, as tall as all its contents.
+    void undock();
 
 signals:
     void fromDrawingRequested(microcad::ui::CalculatorPanel::FromDrawing what);
@@ -46,6 +50,7 @@ private:
     QWidget* createTools();
     QWidget* createKeys();
     QWidget* createConversion();
+    QToolButton* createPlaceButton(QWidget* parent);
     QToolButton* addKey(QGridLayout& grid, int row, int column, const QString& label, const QString& toolTip = {});
     /// Types `text`: over the last result when it begins a new expression.
     void type(const QString& text);
@@ -59,6 +64,7 @@ private:
 
     core::model::CalcMemory memory_{};
     bool resultShown_{false}; ///< the expression is the last result, untouched
+    QWidget* scrolled_{nullptr}; ///< the keys and the conversion
     QLineEdit* input_{nullptr};
     QLabel* message_{nullptr};
     QListWidget* history_{nullptr};

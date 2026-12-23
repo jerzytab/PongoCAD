@@ -59,7 +59,7 @@ void MainWindow::setupLibrary() {
 }
 
 void MainWindow::toggleLibrary() {
-    if (libraryPanel_->isHidden()) {
+    if (libraryPanel_->isHidden() || isBehindTab(libraryPanel_)) {
         showLibrary();
     } else {
         libraryPanel_->hide();
