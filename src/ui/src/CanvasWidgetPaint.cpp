@@ -273,6 +273,7 @@ void CanvasWidget::drawEntities(QPainter& painter) const {
             continue;
         }
         if (selection_.contains(entity->id)) {
+            objects.drawPictures(painter, *entity);
             objects.drawShape(painter, entity->geometry, glowPen);
             // A dashed object keeps its own pattern, only in the selection colour.
             const bool dashed = !document_->resolveEntityLinetype(*entity).pattern.dashes.empty();
@@ -301,7 +302,9 @@ void CanvasWidget::drawHoverHighlight(QPainter& painter) const {
     painter.setRenderHint(QPainter::Antialiasing, true);
     const QPen hoverGlow{QColor{0x54, 0x8a, 0xf7, 80}, 3.2};
     entityPainter().drawShape(painter, entity->geometry, hoverGlow);
-    entityPainter().draw(painter, *entity);
+    if (!EntityPainter::hasPictures(entity->geometry)) { // it would cover what lies on it
+        entityPainter().draw(painter, *entity);
+    }
     painter.restore();
 }
 

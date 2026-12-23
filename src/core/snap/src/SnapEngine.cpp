@@ -450,6 +450,12 @@ SnapResult SnapEngine::findBestSnap(
                             }
                         }
                     }
+                } else if constexpr (std::is_same_v<T, model::RasterImage>) {
+                    if (settings_.endpoint) {
+                        for (const auto& p : item.outline()) {
+                            considerExact(SnapType::Endpoint, p, cursorWorld.distanceTo(p));
+                        }
+                    }
                 } else if constexpr (std::is_same_v<T, geometry::Leader>) {
                     if (settings_.endpoint) {
                         for (const auto& p : item.points) {
@@ -588,6 +594,7 @@ SnapResult SnapEngine::findBestSnap(
             if (settings_.nearest && !std::holds_alternative<geometry::Text>(entity->geometry)
                 && !std::holds_alternative<model::Insert>(entity->geometry)
                 && !std::holds_alternative<model::SheetView>(entity->geometry)
+                && !std::holds_alternative<model::RasterImage>(entity->geometry)
                 && !std::holds_alternative<geometry::Dimension>(entity->geometry)
                 && !std::holds_alternative<geometry::Leader>(entity->geometry)
                 && !std::holds_alternative<geometry::Table>(entity->geometry)

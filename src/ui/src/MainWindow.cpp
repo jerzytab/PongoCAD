@@ -171,6 +171,7 @@ MainWindow::MainWindow(QWidget* parent)
     registerLayoutCommands();
     registerBlockCommands();
     registerReferenceCommands();
+    registerImageCommands();
 
     setupTopToolbarsRow1();
     addToolBarBreak(Qt::TopToolBarArea);
@@ -1436,6 +1437,7 @@ void MainWindow::setupPropertiesPanel() {
             }
             blockPickEnded(kind);
             referencePickEnded(kind);
+            imagePickEnded(kind);
             if (kind != tools::ToolKind::PickDirection || !unitsDraft_) {
                 return;
             }

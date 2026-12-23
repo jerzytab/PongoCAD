@@ -237,6 +237,8 @@ EntityGeometry translateGeometry(
                 auto result = item;
                 result.position += delta;
                 return result;
+            } else if constexpr (std::is_same_v<T, RasterImage>) {
+                return item.withPointsMoved([&](const geometry::Vec2& p) { return p + delta; });
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 auto result = item;
                 result.center += delta;
@@ -324,6 +326,8 @@ EntityGeometry rotateGeometry(
                 result.position = item.position.rotatedAround(basePoint, deltaAngle);
                 result.rotation = (item.rotation + deltaAngle).normalizedTwoPi();
                 return result;
+            } else if constexpr (std::is_same_v<T, RasterImage>) {
+                return item.withPointsMoved([&](const geometry::Vec2& p) { return p.rotatedAround(basePoint, deltaAngle); });
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 auto result = item;
                 result.center = item.center.rotatedAround(basePoint, deltaAngle);
@@ -410,6 +414,8 @@ EntityGeometry scaleGeometry(
                 result.scaleX *= safeFactor;
                 result.scaleY *= safeFactor;
                 return result;
+            } else if constexpr (std::is_same_v<T, RasterImage>) {
+                return item.withPointsMoved(scalePt);
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 auto result = item;
                 result.center = scalePt(item.center);
@@ -541,6 +547,8 @@ EntityGeometry mirrorGeometry(
                 result.rotation = (axis + axis - item.rotation).normalizedTwoPi();
                 result.scaleY = -item.scaleY;
                 return result;
+            } else if constexpr (std::is_same_v<T, RasterImage>) {
+                return item.withPointsMoved([&](const geometry::Vec2& p) { return reflectPointAcrossLine(p, axisP1, axisP2); });
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 auto result = item; // the view itself stays readable
                 result.center = reflectPointAcrossLine(item.center, axisP1, axisP2);
@@ -612,7 +620,8 @@ std::optional<EntityGeometry> offsetGeometry(
                                  std::is_same_v<T, geometry::Spline> ||
                                  std::is_same_v<T, geometry::Polyline> ||
                                  std::is_same_v<T, geometry::Ellipse> ||
-                                 std::is_same_v<T, Insert> || std::is_same_v<T, SheetView>) {
+                                 std::is_same_v<T, Insert> || std::is_same_v<T, SheetView> ||
+                                 std::is_same_v<T, RasterImage>) {
                 // Polylines may fall into parts, and a curve parallel to an ellipse or
                 // a spline is not one: see offsetObject().
                 return std::nullopt;
@@ -711,6 +720,8 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 return item.gripPoints();
             } else if constexpr (std::is_same_v<T, geometry::Text> || std::is_same_v<T, Insert>) {
                 return {item.position};
+            } else if constexpr (std::is_same_v<T, RasterImage>) {
+                return item.gripPoints();
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 const auto grips = item.gripPoints();
                 return {grips.begin(), grips.end()};
@@ -812,6 +823,8 @@ EntityGeometry applyGripMove(
                 auto result = item;
                 result.position = newPos;
                 return result;
+            } else if constexpr (std::is_same_v<T, RasterImage>) {
+                return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
@@ -934,6 +947,8 @@ bool doesGeometryCrossOrInsideBox(
                     && std::ranges::any_of(partsNear(whole, box), [&](const Entity& part) {
                            return doesGeometryCrossOrInsideBox(part.geometry, box);
                        });
+            } else if constexpr (std::is_same_v<T, RasterImage>) {
+                return doesGeometryCrossOrInsideBox(item.frame(), box);
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 return doesGeometryCrossOrInsideBox(item.outline(), box);
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {

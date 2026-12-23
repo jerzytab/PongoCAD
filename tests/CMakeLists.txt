@@ -59,6 +59,7 @@ add_executable(microcad_tests
     tools/test_region_tools.cpp
     tools/test_construction_lines.cpp
     tools/test_clip_tool.cpp
+    tools/test_images.cpp
     tools/test_draw_order_tool.cpp
     tools/test_layer_content_tools.cpp
     tools/test_layer_tools.cpp
@@ -108,6 +109,7 @@ if(TARGET MicroCAD::ui)
         ui/test_library_ui.cpp
         ui/test_marketplace_ui.cpp
         ui/test_references_ui.cpp
+        ui/test_images_ui.cpp
         ui/test_project_ui.cpp
         ui/test_hatch_ui.cpp
         ui/test_document_file.cpp
@@ -204,6 +206,7 @@ if(TARGET MicroCAD::io_native)
     catch_discover_tests(microcad_automation_tests DISCOVERY_MODE PRE_TEST)
 
     add_executable(microcad_io_tests
+        io/test_images.cpp
         io/native/test_native_serializer.cpp
         io/dxf/test_aci_colors.cpp
         io/dxf/test_dxf.cpp

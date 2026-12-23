@@ -223,6 +223,17 @@ QJsonObject splineObject(const geo::Spline& g) {
     return object;
 }
 
+void insertClip(QJsonObject& object, const model::InsertClip& clip) {
+    if (clip.isSet()) {
+        QJsonArray outline;
+        for (const auto& p : clip.outline) {
+            outline.append(point(p));
+        }
+        object.insert("clip", outline);
+        object.insert("clip_on", clip.on);
+    }
+}
+
 QJsonObject geometryObject(const model::EntityGeometry& geometry) {
     return std::visit(
         [](const auto& g) -> QJsonObject {
@@ -326,6 +337,20 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     object[QLatin1String{"align_h"}] = QLatin1String{kAlignH[static_cast<std::size_t>(*g.align)]};
                 }
                 return object;
+            } else if constexpr (std::is_same_v<T, model::RasterImage>) {
+                QJsonObject object{
+                    {"type", "image"}, {"pixels_wide", g.pixelsWide}, {"pixels_high", g.pixelsHigh},
+                    {"position", point(g.position)}, {"bottom", point(g.u)}, {"side", point(g.v)},
+                };
+                for (const auto& [key, value, usual] : {std::tuple{"brightness", g.brightness, model::RasterImage::kNormal},
+                                                        std::tuple{"contrast", g.contrast, model::RasterImage::kNormal},
+                                                        std::tuple{"fade", g.fade, 0}}) {
+                    if (value != usual) {
+                        object.insert(QLatin1String{key}, value);
+                    }
+                }
+                insertClip(object, g.clip);
+                return object;
             } else if constexpr (std::is_same_v<T, model::SheetView>) {
                 QJsonObject object{
                     {"type", "sheet_view"},
@@ -359,14 +384,7 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     }
                     object.insert(QStringLiteral("attributes"), attributes);
                 }
-                if (g.clip.isSet()) {
-                    QJsonArray outline;
-                    for (const auto& p : g.clip.outline) {
-                        outline.append(point(p));
-                    }
-                    object.insert(QStringLiteral("clip"), outline);
-                    object.insert(QStringLiteral("clip_on"), g.clip.on);
-                }
+                insertClip(object, g.clip);
                 return object;
             } else {
                 static_assert(std::is_same_v<T, geo::Text>);
@@ -480,8 +498,39 @@ QJsonObject linksObject(const model::Links& links) {
     return object;
 }
 
-QJsonObject entityObject(const model::Document& document, const model::Entity& entity) {
+QString qpath(const std::filesystem::path& path) {
+    return QString::fromStdU16String(path.generic_u16string());
+}
+
+/// A file the drawing only points at, also as seen from the folder of the
+/// drawing, so that both can be moved together.
+void insertFile(QJsonObject& object, const std::string& path, const std::filesystem::path& folder) {
+    const auto file = qstr(path);
+    object.insert("file", file);
+    const auto beside = folder.empty() ? std::filesystem::path{} : std::filesystem::path{file.toStdU16String()}.lexically_relative(folder);
+    if (!beside.empty()) { // on the same disk
+        object.insert("file_beside", qpath(beside));
+    }
+}
+
+std::string readFile(const QJsonObject& object, const std::filesystem::path& folder) {
+    const auto file = object.value(QLatin1String{"file"}).toString();
+    const auto beside = object.value(QLatin1String{"file_beside"}).toString();
+    if (!file.isEmpty() && !folder.empty() && !beside.isEmpty()) {
+        const auto moved = (folder / beside.toStdU16String()).lexically_normal();
+        std::error_code ec; // when both are gone, the folder of the drawing is still the likelier one
+        if (std::filesystem::exists(moved, ec) || !std::filesystem::exists(file.toStdU16String(), ec)) {
+            return qpath(moved).toStdString();
+        }
+    }
+    return file.toStdString();
+}
+
+QJsonObject entityObject(const model::Document& document, const model::Entity& entity, const std::filesystem::path& folder) {
     QJsonObject object = geometryObject(entity.geometry);
+    if (const auto* image = std::get_if<model::RasterImage>(&entity.geometry)) {
+        insertFile(object, image->file, folder);
+    }
     object.insert("id", idValue(entity.id.value));
     object.insert("layer", idValue(entity.layerId.value));
     object.insert("color", color(entity.color));
@@ -504,19 +553,10 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
     return object;
 }
 
-QString qpath(const std::filesystem::path& path) {
-    return QString::fromStdU16String(path.generic_u16string());
-}
-
 QJsonObject blockObject(const model::Document& document, const model::BlockDefinition& block, const std::filesystem::path& folder) {
     if (model::isReference(block)) {
-        const auto file = qstr(block.traits.file);
-        QJsonObject object{{"name", qstr(block.name)}, {"base", point(block.base)}, {"entities", QJsonArray{}}, {"file", file}};
-        const auto beside = folder.empty() ? std::filesystem::path{}
-                                           : std::filesystem::path{file.toStdU16String()}.lexically_relative(folder);
-        if (!beside.empty()) { // on the same disk
-            object.insert("file_beside", qpath(beside));
-        }
+        QJsonObject object{{"name", qstr(block.name)}, {"base", point(block.base)}, {"entities", QJsonArray{}}};
+        insertFile(object, block.traits.file, folder);
         if (block.traits.insertUnit != 0) {
             object.insert("unit", block.traits.insertUnit);
         }
@@ -524,7 +564,7 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
     }
     QJsonArray entities;
     for (const auto& entity : block.entities) {
-        entities.append(entityObject(document, entity));
+        entities.append(entityObject(document, entity, folder));
     }
     QJsonObject object{{"name", qstr(block.name)}, {"base", point(block.base)}, {"entities", entities}};
     if (const auto& traits = block.traits; traits != model::BlockTraits{}) {
@@ -1545,6 +1585,21 @@ Result<void> readDimensionStyles(const QJsonObject& root, model::Document& docum
     return {};
 }
 
+/// Files older than schema 31 have no clips.
+Result<model::InsertClip> readClip(const QJsonObject& object, const QString& where) {
+    model::InsertClip clip;
+    if (object.contains(QStringLiteral("clip"))) {
+        auto outline = readPoints(object, "clip", where);
+        if (!outline) return std::unexpected{outline.error()};
+        clip.outline = std::move(*outline);
+        if (!geo::isSimpleOutline(clip.outline)) {
+            return fail(QStringLiteral("%1: niepoprawna granica przycięcia").arg(where));
+        }
+        clip.on = object.value(QStringLiteral("clip_on")).toBool(true);
+    }
+    return clip;
+}
+
 Result<model::EntityGeometry> readGeometry(
     const QJsonObject& object, const model::Document& document, const QString& where
 ) {
@@ -1659,16 +1714,32 @@ Result<model::EntityGeometry> readGeometry(
             }
             model::setAttributeValue(insert, tag.toStdString(), item[QStringLiteral("value")].toString().toStdString());
         }
-        if (object.contains(QStringLiteral("clip"))) {
-            auto outline = readPoints(object, "clip", where);
-            if (!outline) return std::unexpected{outline.error()};
-            insert.clip.outline = std::move(*outline);
-            if (!geo::isSimpleOutline(insert.clip.outline)) {
-                return fail(QStringLiteral("%1: niepoprawna granica przycięcia").arg(where));
-            }
-            insert.clip.on = object.value(QStringLiteral("clip_on")).toBool(true);
-        }
+        auto clip = readClip(object, where);
+        if (!clip) return std::unexpected{clip.error()};
+        insert.clip = std::move(*clip);
         return insert;
+    }
+    if (type == QStringLiteral("image")) { // the file comes later
+        auto position = readPoint(object, "position", where);
+        auto bottom = readPoint(object, "bottom", where);
+        auto side = readPoint(object, "side", where);
+        auto clip = readClip(object, where);
+        if (!position) return std::unexpected{position.error()};
+        if (!bottom) return std::unexpected{bottom.error()};
+        if (!side) return std::unexpected{side.error()};
+        if (!clip) return std::unexpected{clip.error()};
+        const auto whole = [&](const char* key, int usual) { return object.value(QLatin1String{key}).toInt(usual); };
+        model::RasterImage image;
+        image.pixelsWide = whole("pixels_wide", 0);
+        image.pixelsHigh = whole("pixels_high", 0);
+        image.position = *position;
+        image.u = *bottom;
+        image.v = *side;
+        image.brightness = whole("brightness", model::RasterImage::kNormal);
+        image.contrast = whole("contrast", model::RasterImage::kNormal);
+        image.fade = whole("fade", 0);
+        image.clip = std::move(*clip);
+        return image;
     }
     if (type == QStringLiteral("sheet_view")) {
         auto center = readPoint(object, "center", where);
@@ -1943,6 +2014,12 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
             if (!entities.empty() && entity->id.value <= entities.back().id.value) {
                 return fail(QStringLiteral("%1: identyfikatory obiektów muszą rosnąć").arg(where));
             }
+            if (auto* image = std::get_if<model::RasterImage>(&entity->geometry)) {
+                image->file = readFile(list[i].toObject(), folder);
+                if (!image->isValid()) {
+                    return fail(QStringLiteral("%1: niepoprawny obraz").arg(where));
+                }
+            }
             entities.push_back(std::move(*entity));
         }
         return entities;
@@ -1967,18 +2044,8 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         if (const auto known = std::ranges::find_if(kSignNames, isIts); known != kSignNames.end()) {
             traits.sign = static_cast<model::SignKind>(known - kSignNames.begin());
         }
-        if (const auto file = object.value(QLatin1String{"file"}).toString(); !file.isEmpty()) {
-            traits.file = file.toStdString();
-            traits.explodable = false;
-            const auto beside = object.value(QLatin1String{"file_beside"}).toString();
-            if (!folder.empty() && !beside.isEmpty()) {
-                const auto moved = (folder / beside.toStdU16String()).lexically_normal();
-                std::error_code ec; // when both are gone, the folder of the drawing is still the likelier one
-                if (std::filesystem::exists(moved, ec) || !std::filesystem::exists(file.toStdU16String(), ec)) {
-                    traits.file = qpath(moved).toStdString();
-                }
-            }
-        }
+        traits.file = readFile(object, folder);
+        traits.explodable = traits.explodable && traits.file.empty();
         if (!model::DrawingUnits{.insertUnit = traits.insertUnit}.isValid()) {
             return fail(QStringLiteral("%1: nieznana jednostka bloku").arg(where));
         }
@@ -2094,6 +2161,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             if (const auto* insert = std::get_if<model::Insert>(&entity.geometry); insert != nullptr && insert->clip.isSet()) {
                 needed = std::max(needed, 31U);
             }
+            if (std::holds_alternative<model::RasterImage>(entity.geometry)) {
+                needed = std::max(needed, 33U);
+            }
             if (std::holds_alternative<geo::ConstructionLine>(entity.geometry)) {
                 needed = std::max(needed, 17U);
             } else if (std::holds_alternative<geo::Region>(entity.geometry)) {
@@ -2142,7 +2212,7 @@ std::string serialize(const model::Document& document, const std::filesystem::pa
     }
     QJsonArray entities;
     for (const auto& entity : document.entities()) {
-        entities.append(entityObject(document, entity));
+        entities.append(entityObject(document, entity, folder));
     }
 
     QJsonArray layouts;

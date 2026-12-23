@@ -6,9 +6,11 @@
 #include <microcad/io/native/NativeSerializer.hpp>
 
 #include <QDir>
+#include <QFileInfo>
 
 #include <algorithm>
 #include <cctype>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -107,6 +109,26 @@ void fillReferences(core::model::Document& document, std::vector<QString>& opene
     }
 }
 
+/// Pictures of the drawing and of what is attached to it.
+void findMissingImages(const core::model::Document& document, QStringList& missing) {
+    std::set<std::string> files;
+    const auto look = [&](const core::model::Entity& entity) {
+        if (const auto* image = std::get_if<core::model::RasterImage>(&entity.geometry)) {
+            files.insert(image->file);
+        }
+    };
+    std::ranges::for_each(document.entities(), look);
+    for (const auto& block : document.blocks()) {
+        std::ranges::for_each(block->entities, look);
+    }
+    for (const auto& file : files) {
+        const auto path = QString::fromStdString(file);
+        if (!QFileInfo::exists(path)) {
+            missing.append(QStringLiteral("„%1” (%2): nie ma tego obrazu").arg(QFileInfo{path}.fileName(), QDir::toNativeSeparators(path)));
+        }
+    }
+}
+
 } // namespace
 
 std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path) {
@@ -114,6 +136,7 @@ std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& p
     if (loaded) {
         std::vector opened{toQString(std::filesystem::absolute(path))};
         fillReferences(loaded->document, opened, loaded->missingReferences);
+        findMissingImages(loaded->document, loaded->missingReferences);
     }
     return loaded;
 }

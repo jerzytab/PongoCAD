@@ -11,6 +11,15 @@
 
 namespace microcad::core::commands {
 
+std::pair<std::vector<model::Layer>, model::LayerId> layersWithUnderlay(const model::Document& document) {
+    auto with = document;
+    const auto id = with.addLayer(std::string{kUnderlayLayer}, model::ColorRgb{255, 255, 255, false});
+    auto added = *with.findLayer(id);
+    added.locked = true;
+    with.updateLayer(added);
+    return {with.layers(), id};
+}
+
 SetReferenceCommand::SetReferenceCommand(
     std::string name, std::string file, std::shared_ptr<const model::Document> source, std::string cmdDescription
 )
@@ -71,12 +80,9 @@ void AttachReferenceCommand::execute(model::Document& document) {
         if (const auto* known = document.findLayerByName(kUnderlayLayer)) {
             layer = known->id;
         } else {
-            auto with = document;
-            layer = with.addLayer(std::string{kUnderlayLayer}, model::ColorRgb{255, 255, 255, false});
-            auto added = *with.findLayer(layer);
-            added.locked = true;
-            with.updateLayer(added);
-            run(std::make_unique<SetLayersCommand>(document.layers(), document.activeLayerId(), with.layers(), document.activeLayerId()));
+            auto [layers, id] = layersWithUnderlay(document);
+            layer = id;
+            run(std::make_unique<SetLayersCommand>(document.layers(), document.activeLayerId(), std::move(layers), document.activeLayerId()));
         }
     }
     std::vector<AddEntitiesCommand::NewEntitySpec> insert(1);

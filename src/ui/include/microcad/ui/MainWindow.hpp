@@ -224,6 +224,12 @@ private:
     void referencePickEnded(tools::ToolKind kind);
     void showMissingReferences(const QStringList& missing);
 
+    // Pictures under the drawing (MainWindowImages.cpp)
+    void registerImageCommands();
+    void askForImage();
+    void imagePickEnded(tools::ToolKind kind);
+    void attachImage(const core::model::RasterImage& image, bool locked);
+
     // Blocks (MainWindowBlocks.cpp)
     void registerBlockCommands();
     QWidget* createBlockEditBar(QWidget* parent);
@@ -417,6 +423,11 @@ private:
         core::commands::ReferencePlace place;
     };
     std::optional<ReferenceDraft> referenceDraft_{}; ///< while its place is picked
+    struct ImageDraft {
+        core::model::RasterImage image;
+        bool locked{true};
+    };
+    std::optional<ImageDraft> imageDraft_{}; ///< the same
     QToolButton* appLogoButton_{nullptr};
     QToolButton* helpDropdownButton_{nullptr};
     QLineEdit* searchEdit_{nullptr};

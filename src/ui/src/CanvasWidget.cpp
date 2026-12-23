@@ -2,6 +2,7 @@
 
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/ImageStore.hpp>
 #include <microcad/ui/TextEditor.hpp>
 #include <microcad/ui/Theme.hpp>
 #include <microcad/core/commands/Paste.hpp>
@@ -64,6 +65,9 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"ODNOŚNIKI", CadIconId::ExternalRefs},
         {"DOŁĄCZODNOŚNIK", CadIconId::ExternalRefs},
         {"PRZYTNIJODNOŚNIK", CadIconId::ExternalRefs},
+        {"DOŁĄCZOBRAZ", CadIconId::RasterImage},
+        {"DOPASUJOBRAZ", CadIconId::RasterImage},
+        {"PRZYTNIJOBRAZ", CadIconId::RasterImage},
         {"PACZKA", CadIconId::Library},
         {"MARKETPLACE", CadIconId::Marketplace},
         {"EDYTORBLOKU", CadIconId::BlockEditor},
@@ -174,6 +178,11 @@ CanvasWidget::CanvasWidget(QWidget* parent)
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setCursor(Qt::BlankCursor);
+
+    connect(&ImageStore::instance(), &ImageStore::loaded, this, [this] {
+        sceneCacheKey_.reset();
+        update();
+    });
 
     // Resting on an OSNAP point for half a second acquires it for tracking.
     acquireTimer_ = new QTimer{this};

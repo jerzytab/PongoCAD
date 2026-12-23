@@ -3,9 +3,11 @@
 #include "AngleSpinBox.hpp"
 
 #include <microcad/core/commands/BlockCommands.hpp>
+#include <microcad/core/commands/Images.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/io/dxf/ReferencePath.hpp>
 #include <microcad/ui/DocumentFile.hpp>
+#include <microcad/ui/ImageStore.hpp>
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -33,6 +35,7 @@ namespace model = core::model;
 namespace {
 
 enum Column { kName, kState, kInserts, kFile };
+constexpr int kImage = Qt::UserRole; ///< of kName: the file of a picture as stored; nothing for drawings
 
 QString text(const std::string& value) {
     return QString::fromStdString(value);
@@ -82,7 +85,8 @@ ReferencesDialog::ReferencesDialog(const model::Document& document, Load load, E
         column->addWidget(button);
         return button;
     };
-    add(QStringLiteral("Dołącz..."), "attachReference", [this] { leaveFor(Next::Attach); });
+    add(QStringLiteral("Dołącz rysunek..."), "attachReference", [this] { leaveFor(Next::Attach); });
+    add(QStringLiteral("Dołącz obraz..."), "attachImage", [this] { leaveFor(Next::AttachImage); });
     reload_ = add(QStringLiteral("Odśwież"), "reloadReference", [this] { reload(false); });
     reloadAll_ = add(QStringLiteral("Odśwież wszystkie"), "reloadReferences", [this] { reload(true); });
     change_ = add(QStringLiteral("Zmień plik..."), "changeReference", [this] { askForFile(); });
@@ -109,10 +113,22 @@ ReferencesDialog::ReferencesDialog(const model::Document& document, Load load, E
 
 std::string ReferencesDialog::chosen() const {
     const auto* item = list_->currentItem();
-    return item != nullptr ? item->text(kName).toStdString() : std::string{};
+    if (item == nullptr) {
+        return {};
+    }
+    const auto image = item->data(kName, kImage).toString();
+    return (image.isEmpty() ? item->text(kName) : image).toStdString();
+}
+
+bool ReferencesDialog::isImageChosen() const {
+    const auto* item = list_->currentItem();
+    return item != nullptr && !item->data(kName, kImage).toString().isEmpty();
 }
 
 QString ReferencesDialog::chosenFile() const {
+    if (isImageChosen()) {
+        return text(chosen());
+    }
     const auto block = document_.findBlock(chosen());
     return block ? readFrom(*block) : QString{};
 }
@@ -133,6 +149,19 @@ void ReferencesDialog::fill(const std::string& chosen) {
             list_->setCurrentItem(item);
         }
     }
+    for (const auto& image : core::commands::imageFiles(document_)) {
+        const auto stored = text(image.file);
+        const auto file = QDir::toNativeSeparators(stored);
+        auto* item = new QTreeWidgetItem{
+            list_, {QFileInfo{stored}.fileName(), QFileInfo::exists(stored) ? QStringLiteral("Obraz") : QStringLiteral("Brak pliku"),
+                    QString::number(image.images + image.inBlocks), file}
+        };
+        item->setData(kName, kImage, stored);
+        item->setToolTip(kFile, file);
+        if (image.file == chosen) {
+            list_->setCurrentItem(item);
+        }
+    }
     for (const int column : {kName, kState, kInserts}) {
         list_->resizeColumnToContents(column);
     }
@@ -141,8 +170,8 @@ void ReferencesDialog::fill(const std::string& chosen) {
     }
     status_->setText(
         list_->topLevelItemCount() == 0
-            ? QStringLiteral("Do tego rysunku nie dołączono jeszcze żadnego pliku. Dołączony rysunek .mcad albo .dxf widać jako podkład, "
-                             "a jego zmiany wczytuje Odśwież.")
+            ? QStringLiteral("Do tego rysunku nie dołączono jeszcze żadnego pliku. Dołączony rysunek .mcad albo .dxf i obraz widać jako podkład, "
+                             "a zmiany w ich plikach wczytuje Odśwież.")
             : QString{}
     );
     refresh();
@@ -150,6 +179,19 @@ void ReferencesDialog::fill(const std::string& chosen) {
 
 void ReferencesDialog::refresh() {
     const auto name = chosen();
+    if (isImageChosen()) {
+        const auto files = core::commands::imageFiles(document_);
+        const auto use = std::ranges::find(files, name, &core::commands::ImageUse::file);
+        const bool onDrawing = use != files.end() && use->images > 0;
+        reload_->setEnabled(true);
+        reloadAll_->setEnabled(true);
+        change_->setEnabled(true);
+        open_->setEnabled(false);
+        clip_->setEnabled(onDrawing);
+        detach_->setEnabled(onDrawing);
+        detach_->setToolTip(onDrawing ? QString{} : QStringLiteral("Ten obraz jest częścią bloku."));
+        return;
+    }
     const auto block = document_.findBlock(name);
     const bool nested = block && core::commands::blockUse(document_, name).inBlocks > 0;
     for (auto* button : {reload_, change_}) {
@@ -181,6 +223,15 @@ void ReferencesDialog::reload(bool all) {
     if (count > 0) {
         execute_(std::move(change));
     }
+    for (const auto& image : core::commands::imageFiles(document_)) {
+        if (all || image.file == name) {
+            if (const auto read = readImage(image.file, text(image.file)); read) {
+                ++count;
+            } else {
+                trouble.append(read.error());
+            }
+        }
+    }
     fill(name);
     if (count > 0) {
         trouble.prepend(QStringLiteral("Odświeżone podkłady: %1.").arg(count));
@@ -188,8 +239,29 @@ void ReferencesDialog::reload(bool all) {
     status_->setText(trouble.join(u'\n'));
 }
 
+std::expected<void, QString> ReferencesDialog::readImage(const std::string& image, const QString& file) {
+    const auto pixels = pictureSize(file);
+    ImageStore::instance().forget(file);
+    if (!pixels) {
+        return std::unexpected{pixels.error()};
+    }
+    if (auto change = core::commands::setImageFile(document_, image, file.toStdString(), pixels->width(), pixels->height())) {
+        execute_(std::move(change));
+    }
+    return {};
+}
+
 void ReferencesDialog::changeFile(const QString& file) {
     const auto name = chosen();
+    if (isImageChosen()) {
+        if (const auto read = readImage(name, file); !read) {
+            status_->setText(read.error());
+            return;
+        }
+        fill(file.toStdString());
+        status_->setText(QStringLiteral("Zamiast „%1” widać teraz „%2”.").arg(QFileInfo{text(name)}.fileName(), QFileInfo{file}.fileName()));
+        return;
+    }
     auto source = load_(file);
     if (!source) {
         status_->setText(source.error());
@@ -202,16 +274,18 @@ void ReferencesDialog::changeFile(const QString& file) {
 
 void ReferencesDialog::askForFile() {
     const QString file = QFileDialog::getOpenFileName(
-        this, QStringLiteral("Zmień plik podkładu"), chosenFile(), QStringLiteral("Rysunki (*.mcad *.dxf)")
+        this, QStringLiteral("Zmień plik podkładu"), chosenFile(), isImageChosen() ? imageFilter() : QStringLiteral("Rysunki (*.mcad *.dxf)")
     );
     if (!file.isEmpty()) {
-        changeFile(file);
+        changeFile(QDir::cleanPath(file));
     }
 }
 
 void ReferencesDialog::detach() {
-    if (auto change = core::commands::detachReference(document_, chosen())) {
-        const auto name = text(chosen());
+    const bool image = isImageChosen();
+    auto change = image ? core::commands::detachImage(document_, chosen()) : core::commands::detachReference(document_, chosen());
+    if (change) {
+        const auto name = image ? QFileInfo{chosenFile()}.fileName() : text(chosen());
         execute_(std::move(change));
         fill({});
         status_->setText(QStringLiteral("Odłączono „%1”. Sam plik został bez zmian.").arg(name));

@@ -49,6 +49,9 @@ public:
     void draw(QPainter& painter, const core::model::Entity& entity, const QPen& pen) const;
     /// Only the shape, with the pen as it is; the frame of a sheet view.
     void drawShape(QPainter& painter, const core::model::EntityGeometry& geometry, const QPen& pen) const;
+    /// Only the pictures: that object or what lies in its block.
+    void drawPictures(QPainter& painter, const core::model::Entity& entity) const;
+    [[nodiscard]] static bool hasPictures(const core::model::EntityGeometry& geometry);
     /// Calls draw(part) for what is seen of a block, with the painter clipped as the block is.
     template <typename Draw>
     void drawParts(QPainter& painter, const core::model::Entity& insert, Draw draw) const;
@@ -74,6 +77,9 @@ private:
     ) const;
     void drawArc(QPainter& painter, const core::geometry::Arc& arc) const;
     void drawHatch(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const;
+    void drawPicture(QPainter& painter, const core::model::RasterImage& image) const;
+    /// The name of the file, in place of a picture that is not there.
+    void drawMissing(QPainter& painter, const core::model::RasterImage& image, const QPen& pen) const;
     void drawEllipse(QPainter& painter, const core::geometry::Ellipse& ellipse) const;
     void drawText(QPainter& painter, const core::geometry::Text& text) const;
     [[nodiscard]] QPointF worldToScreen(const core::geometry::Vec2& world) const noexcept;

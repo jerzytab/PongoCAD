@@ -110,6 +110,11 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                 return lhs.degree == rhs.degree && lhs.closed == rhs.closed && samePoints(lhs.controls, rhs.controls)
                     && samePoints(lhs.fitPoints, rhs.fitPoints) && sameNumbers(lhs.knots, rhs.knots)
                     && sameNumbers(lhs.weights, rhs.weights);
+            } else if constexpr (std::is_same_v<T, core::model::RasterImage>) {
+                return samePoint(lhs.position, rhs.position, eps) && samePoint(lhs.u, rhs.u, eps) && samePoint(lhs.v, rhs.v, eps)
+                    && lhs.pixelsWide == rhs.pixelsWide && lhs.pixelsHigh == rhs.pixelsHigh && lhs.brightness == rhs.brightness
+                    && lhs.contrast == rhs.contrast && lhs.fade == rhs.fade && (lhs.clip.on == rhs.clip.on || !lhs.clip.isSet())
+                    && std::ranges::equal(lhs.clip.outline, rhs.clip.outline, [eps](const Vec2& p, const Vec2& q) { return samePoint(p, q, eps); });
             } else if constexpr (std::is_same_v<T, core::geometry::Region>) {
                 return std::ranges::equal(lhs.loops, rhs.loops, [eps](const auto& p, const auto& q) { return sameGeometry(p, q, eps); });
             } else if constexpr (std::is_same_v<T, core::geometry::Hatch>) {

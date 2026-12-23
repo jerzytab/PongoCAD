@@ -129,6 +129,8 @@ std::optional<EntityGeometry> stretchGeometry(const EntityGeometry& geom, double
                 }
                 out.setWidthFactor(item.shownWidthFactor() * along.length() / up);
                 return out;
+            } else if constexpr (std::is_same_v<T, RasterImage>) {
+                return item.withPointsMoved(stretch);
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 return item; // never inside a block
             } else if constexpr (std::is_same_v<T, geo::Table>) {

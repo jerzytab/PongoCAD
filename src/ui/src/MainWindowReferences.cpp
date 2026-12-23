@@ -47,9 +47,11 @@ void MainWindow::openReferences() {
         askForReference();
     } else if (dialog.next() == ReferencesDialog::Next::Open) {
         openDrawingFile(dialog.chosenFile());
+    } else if (dialog.next() == ReferencesDialog::Next::AttachImage) {
+        askForImage();
     } else if (dialog.next() == ReferencesDialog::Next::Clip) {
         canvasWidget_->toolSettings().clipReference = dialog.chosen();
-        canvasWidget_->startDrawTool(tools::ToolKind::ClipInsert);
+        canvasWidget_->startDrawTool(dialog.isImageChosen() ? tools::ToolKind::ClipImage : tools::ToolKind::ClipInsert);
     }
 }
 

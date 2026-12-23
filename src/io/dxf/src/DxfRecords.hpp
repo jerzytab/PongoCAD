@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace microcad::io::dxf {
@@ -92,6 +93,13 @@ inline bool isRecord(const std::vector<Group>& record, std::string_view type) {
 inline std::string_view first(const std::vector<Group>& record, std::string_view code) {
     const auto it = std::ranges::find(record, code, &Group::code);
     return it != record.end() ? it->value : std::string_view{};
+}
+
+inline std::uint64_t handleIn(const std::vector<Group>& record) {
+    const auto text = trimmed(first(record, "5"));
+    std::uint64_t handle = 0;
+    std::from_chars(text.data(), text.data() + text.size(), handle, 16);
+    return handle;
 }
 
 } // namespace microcad::io::dxf

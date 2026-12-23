@@ -84,6 +84,13 @@ add_library(microcad_ui STATIC
     src/MainWindowBlocks.cpp
     src/MainWindowReferences.cpp
     src/ReferencesDialog.cpp
+    include/microcad/ui/ImageStore.hpp
+    include/microcad/ui/AttachImageDialog.hpp
+    src/AttachImageDialog.cpp
+    src/ImageStore.cpp
+    src/MainWindowImages.cpp
+    src/WorldFile.cpp
+    src/ReadPicture.cpp
     src/LinetypeDialog.cpp
     src/MeasurePainter.hpp
     src/MeasurePainter.cpp
@@ -139,6 +146,10 @@ target_link_libraries(microcad_ui
         microcad_warnings
         microcad_sanitizers
 )
+
+if(WIN32)
+    target_link_libraries(microcad_ui PRIVATE windowscodecs ole32 uuid)
+endif()
 
 # Hand-drawn CAD icons (16 px grid, JetBrains New UI style), compiled in as
 # Qt resources under :/icons/cad/. CadIcons falls back to painted icons for

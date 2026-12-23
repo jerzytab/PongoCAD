@@ -247,6 +247,7 @@ Shape shapeOf(const EntityGeometry& geometry) {
             [](const geo::Spline&) { return Shape{}; },
             [](const Insert&) { return Shape{}; },
             [](const SheetView&) { return Shape{}; },
+            [](const RasterImage&) { return Shape{}; },
         },
         geometry
     );

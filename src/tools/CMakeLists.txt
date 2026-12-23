@@ -15,6 +15,7 @@ add_library(microcad_tools STATIC
     src/BoundaryTool.cpp
     src/ArrayTool.cpp
     src/ClipboardTools.cpp
+    src/AlignImageTool.cpp
     src/ClipTool.cpp
     src/DivideTool.cpp
     src/InquiryTools.cpp

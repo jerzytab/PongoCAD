@@ -5,6 +5,7 @@ add_library(microcad_core_commands STATIC
     src/Paste.cpp
     src/LineText.cpp
     src/Openings.cpp
+    src/Images.cpp
     src/References.cpp
     src/SignObjects.hpp
     src/WidePipes.cpp

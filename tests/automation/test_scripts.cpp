@@ -179,6 +179,33 @@ line.delete()
     CHECK(std::get<geo::Circle>(b.drawing.findEntity(circle)->geometry).radius == Catch::Approx(1));
 }
 
+TEST_CASE("A script places a picture", "[automation][images]") {
+    Bench b;
+    model::RasterImage image;
+    image.file = "C:/skan.png";
+    image.pixelsWide = 200;
+    image.pixelsHigh = 100;
+    image.u = {20, 0};
+    image.v = {0, 10};
+    b.drawing.addEntity(image);
+    b.run(R"(
+import microcad as mc
+image, = mc.entities("image")
+print(image.file, image.width, image.height)
+image.position = (5, 6)
+image.width = 40
+image.rotation = 90
+image.fade = 70
+)");
+    CHECK(b.failure.toStdString() == "");
+    CHECK(b.printed == QStringList{QStringLiteral("C:/skan.png 20.0 10.0")});
+    const auto& made = b.at<model::RasterImage>(0);
+    CHECK(geo::areClose(made.position, {5, 6}));
+    CHECK(geo::areClose(made.u, {0, 40}));
+    CHECK(geo::areClose(made.v, {-20, 0}));
+    CHECK(made.fade == 70);
+}
+
 TEST_CASE("An error leaves the drawing alone and tells the line", "[automation]") {
     Bench b;
     SECTION("of Python") {

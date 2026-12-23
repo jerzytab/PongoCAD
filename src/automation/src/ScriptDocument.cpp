@@ -196,6 +196,7 @@ struct TypeName {
     QString operator()(const geo::Region&) const { return QStringLiteral("region"); }
     QString operator()(const geo::ConstructionLine&) const { return QStringLiteral("construction_line"); }
     QString operator()(const model::Insert&) const { return QStringLiteral("insert"); }
+    QString operator()(const model::RasterImage&) const { return QStringLiteral("image"); }
     QString operator()(const model::SheetView&) const { return QStringLiteral("sheet_view"); }
 };
 
@@ -283,6 +284,13 @@ QJsonObject fields(const model::EntityGeometry& geometry) {
         out = {{name("pattern"), text(hatch->pattern.name)},
                {name("pattern_scale"), hatch->scale},
                {name("rotation"), hatch->rotation.degrees()}};
+    } else if (const auto* image = std::get_if<model::RasterImage>(&geometry)) {
+        out = {{name("file"), text(image->file)},
+               {name("position"), json(image->position)},
+               {name("width"), image->width()},
+               {name("height"), image->height()},
+               {name("rotation"), image->rotation().degrees()},
+               {name("fade"), image->fade}};
     } else if (const auto* view = std::get_if<model::SheetView>(&geometry)) {
         out = {{name("center"), json(view->center)},
                {name("width"), view->width},
@@ -537,6 +545,22 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         if (lines->empty() && !hatch->pattern.isSolid()) {
             refuse(QStringLiteral("Wzór kreskowania jest za rzadki dla tego obszaru: zmniejsz skalę"));
         }
+    } else if (auto* image = std::get_if<model::RasterImage>(&geometry)) {
+        with("position", point, image->position);
+        double wanted = image->width();
+        with("width", positive, wanted); // the proportions stay
+        const double factor = wanted / image->width();
+        auto turn = image->rotation();
+        with("rotation", angle, turn);
+        const auto by = turn - image->rotation();
+        image->u = image->u.rotated(by) * factor;
+        image->v = image->v.rotated(by) * factor;
+        double fade = image->fade;
+        with("fade", number, fade);
+        if (fade < 0.0 || fade > 100.0) {
+            refuse(QStringLiteral("Przyciemnienie musi być od 0 do 100"));
+        }
+        image->fade = static_cast<int>(std::lround(fade));
     } else if (auto* view = std::get_if<model::SheetView>(&geometry)) {
         with("center", point, view->center);
         with("width", positive, view->width);

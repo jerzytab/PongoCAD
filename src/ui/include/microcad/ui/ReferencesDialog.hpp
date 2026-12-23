@@ -20,7 +20,7 @@ class QTreeWidget;
 
 namespace microcad::ui {
 
-/// ODNOŚNIKI: the drawings attached to this one. Changes are made at once,
+/// ODNOŚNIKI: the drawings and pictures attached to this one. Changes are made at once,
 /// each as one undo step.
 class ReferencesDialog final : public QDialog {
     Q_OBJECT
@@ -29,14 +29,15 @@ public:
     using Source = std::shared_ptr<const core::model::Document>;
     using Load = std::function<std::expected<Source, QString>(const QString& file)>;
     using Execute = std::function<void(std::unique_ptr<core::commands::Command>)>;
-    enum class Next { Nothing, Attach, Open, Clip };
+    enum class Next { Nothing, Attach, AttachImage, Open, Clip };
 
     ReferencesDialog(const core::model::Document& document, Load load, Execute execute, QWidget* parent = nullptr);
 
     /// What to do after the dialog; Open is for chosenFile().
     [[nodiscard]] Next next() const noexcept { return next_; }
     [[nodiscard]] QString chosenFile() const;
-    [[nodiscard]] std::string chosen() const; ///< its name; empty: none
+    [[nodiscard]] std::string chosen() const; ///< its name, or the file of a picture; empty: none
+    [[nodiscard]] bool isImageChosen() const;
 
     /// Reads another file in place of the chosen one.
     void changeFile(const QString& file);
@@ -47,6 +48,8 @@ private:
     void reload(bool all);
     void askForFile();
     void detach();
+    /// Reads the picture again, or another one in its place; the error is for the user.
+    std::expected<void, QString> readImage(const std::string& image, const QString& file);
     void leaveFor(Next next);
 
     const core::model::Document& document_;

@@ -341,6 +341,45 @@ std::vector<GeometryProperty<model::Insert>> insertProperties() {
     };
 }
 
+std::vector<GeometryProperty<model::RasterImage>> imageProperties() {
+    using I = model::RasterImage;
+    // The picture keeps its proportions, as in AutoCAD.
+    const auto resize = [](I& i, double factor) {
+        if (!positive(factor)) {
+            return false;
+        }
+        i.u = i.u * factor;
+        i.v = i.v * factor;
+        return true;
+    };
+    const auto share = [](int I::*field) {
+        return [field](I& i, double v) {
+            i.*field = static_cast<int>(std::lround(std::clamp(v, 0.0, 100.0)));
+            return v >= 0.0 && v <= 100.0;
+        };
+    };
+    return {
+        {"position.x", "Położenie X", PropertyKind::Number, [](const I& i) { return i.position.x; },
+         [](I& i, double v) { i.position.x = v; return true; }},
+        {"position.y", "Położenie Y", PropertyKind::Number, [](const I& i) { return i.position.y; },
+         [](I& i, double v) { i.position.y = v; return true; }},
+        {"width", "Szerokość", PropertyKind::Number, [](const I& i) { return i.width(); },
+         [resize](I& i, double v) { return resize(i, v / i.width()); }},
+        {"height", "Wysokość", PropertyKind::Number, [](const I& i) { return i.height(); },
+         [resize](I& i, double v) { return resize(i, v / i.height()); }},
+        {"rotation", "Obrót", PropertyKind::Turn, [](const I& i) { return i.rotation().degrees(); },
+         [](I& i, double v) {
+             const auto turn = geo::Angle::fromDegrees(v) - i.rotation();
+             i.u = i.u.rotated(turn);
+             i.v = i.v.rotated(turn);
+             return true;
+         }},
+        {"brightness", "Jasność (0-100)", PropertyKind::Factor, [](const I& i) { return static_cast<double>(i.brightness); },
+         share(&I::brightness)},
+        {"fade", "Przyciemnienie (0-100)", PropertyKind::Factor, [](const I& i) { return static_cast<double>(i.fade); }, share(&I::fade)},
+    };
+}
+
 std::vector<GeometryProperty<model::SheetView>> sheetViewProperties() {
     using V = model::SheetView;
     return {
@@ -603,6 +642,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Spline&) { return std::string_view{"Splajn"}; },
             [](const model::Insert&) { return std::string_view{"Odniesienie do bloku"}; },
             [](const model::SheetView&) { return std::string_view{"Rzutnia"}; },
+            [](const model::RasterImage&) { return std::string_view{"Obraz"}; },
         },
         geometry
     );
@@ -746,6 +786,17 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 }
                 sheet.rows.push_back(std::move(row));
                 appendGeometryRows(sheet, entities, sheetViewProperties());
+            },
+            [&](const model::RasterImage&) {
+                PropertyRow row{"file", "Obraz", "Plik", PropertyKind::Text, std::nullopt, true};
+                if (const auto file = common<std::string>(
+                        entities, [](const model::Entity& e) { return std::get<model::RasterImage>(e.geometry).file; },
+                        std::equal_to<>{}
+                    )) {
+                    row.value = *file;
+                }
+                sheet.rows.push_back(std::move(row));
+                appendGeometryRows(sheet, entities, imageProperties());
             },
             [&](const model::Insert&) {
                 PropertyRow row{"block", "Blok", "Nazwa", PropertyKind::Text, std::nullopt, true};
@@ -1189,6 +1240,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     [&](const geo::Hatch&) { return editGeometry(entities, hatchProperties(), key, *number); },
                     [&](const model::Insert&) { return editGeometry(entities, insertProperties(), key, *number); },
                     [&](const model::SheetView&) { return editGeometry(entities, sheetViewProperties(), key, *number); },
+                    [&](const model::RasterImage&) { return editGeometry(entities, imageProperties(), key, *number); },
                 },
                 entities.front()->geometry
             );
@@ -1244,6 +1296,9 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Spline> || std::is_same_v<G, geo::Region>) {
                         return true; // nothing of these is edited here
+                    } else if constexpr (std::is_same_v<G, model::RasterImage>) {
+                        return geo::areClose(g.position, h.position, 1e-12) && geo::areClose(g.u, h.u, 1e-12)
+                            && geo::areClose(g.v, h.v, 1e-12) && g.brightness == h.brightness && g.fade == h.fade;
                     } else if constexpr (std::is_same_v<G, model::SheetView>) {
                         return geo::areClose(g.center, h.center, 1e-12) && geo::isClose(g.width, h.width, 1e-12)
                             && geo::isClose(g.height, h.height, 1e-12)
@@ -1329,6 +1384,8 @@ std::vector<model::EntityId> quickSelect(
                 return std::holds_alternative<geo::Region>(g);
             case QuickSelectType::Insert:
                 return std::holds_alternative<model::Insert>(g);
+            case QuickSelectType::Image:
+                return std::holds_alternative<model::RasterImage>(g);
         }
         return false;
     };

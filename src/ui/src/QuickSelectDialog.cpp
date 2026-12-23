@@ -63,6 +63,7 @@ QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool
     type_->addItem(QStringLiteral("Kreskowanie"), static_cast<int>(tools::QuickSelectType::Hatch));
     type_->addItem(QStringLiteral("Region"), static_cast<int>(tools::QuickSelectType::Region));
     type_->addItem(QStringLiteral("Blok"), static_cast<int>(tools::QuickSelectType::Insert));
+    type_->addItem(QStringLiteral("Obraz"), static_cast<int>(tools::QuickSelectType::Image));
     form->addRow(QStringLiteral("Typ obiektu:"), type_);
 
     layerOp_ = makeOperatorCombo(this);

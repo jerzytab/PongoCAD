@@ -1,4 +1,5 @@
-// PRZYTNIJODNOŚNIK: shows only a part of an underlay or of another block.
+// PRZYTNIJODNOŚNIK, PRZYTNIJOBRAZ: shows only a part of an underlay, of another
+// block or of a picture.
 
 #include "BuiltinTools.hpp"
 
@@ -21,11 +22,32 @@ namespace {
 namespace geo = core::geometry;
 namespace model = core::model;
 
-const model::Insert* insertOf(const model::Document& document, model::EntityId id) {
-    const auto* entity = document.findEntity(id);
-    const auto* insert = entity != nullptr ? std::get_if<model::Insert>(&entity->geometry) : nullptr;
-    return insert != nullptr && insert->block ? insert : nullptr;
-}
+/// What can be clipped: a block or a picture.
+class Clipped {
+public:
+    Clipped(const model::Document& document, model::EntityId id) {
+        const auto* entity = document.findEntity(id);
+        insert_ = entity != nullptr ? std::get_if<model::Insert>(&entity->geometry) : nullptr;
+        image_ = entity != nullptr ? std::get_if<model::RasterImage>(&entity->geometry) : nullptr;
+        if (insert_ != nullptr && !insert_->block) {
+            insert_ = nullptr;
+        }
+    }
+
+    explicit operator bool() const noexcept { return insert_ != nullptr || image_ != nullptr; }
+    [[nodiscard]] bool isImage() const noexcept { return image_ != nullptr; }
+    [[nodiscard]] bool isUnderlay() const noexcept { return image_ != nullptr || (insert_ != nullptr && model::isReference(*insert_->block)); }
+    [[nodiscard]] const model::InsertClip& clip() const noexcept { return image_ != nullptr ? image_->clip : insert_->clip; }
+    [[nodiscard]] std::vector<geo::Vec2> outline() const { return image_ != nullptr ? image_->clipOutline() : insert_->clipOutline(); }
+    [[nodiscard]] geo::Vec2 inside(const geo::Vec2& p) const { return image_ != nullptr ? image_->toImage(p) : insert_->toBlock(p); }
+    [[nodiscard]] std::string name() const { return image_ != nullptr ? image_->fileName() : insert_->blockName(); }
+    /// ToolSettings::clipReference
+    [[nodiscard]] const std::string& key() const { return image_ != nullptr ? image_->file : insert_->blockName(); }
+
+private:
+    const model::Insert* insert_{nullptr};
+    const model::RasterImage* image_{nullptr};
+};
 
 /// The corners of a closed shape, those of its curves close together.
 std::vector<geo::Vec2> outlineOf(const model::EntityGeometry& geometry) {
@@ -64,7 +86,9 @@ std::vector<geo::Vec2> rectangle(const geo::Vec2& a, const geo::Vec2& b) {
 
 class ClipTool final : public Tool {
 public:
-    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::ClipInsert; }
+    explicit ClipTool(ToolKind kind) : kind_{kind} {}
+
+    [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
     [[nodiscard]] bool acquiresPoints() const noexcept override {
         return stage_ == Stage::Rectangle || stage_ == Stage::Polygon;
     }
@@ -77,13 +101,12 @@ public:
         const auto& document = host.document();
         std::vector<model::EntityId> chosen;
         if (wanted.empty()) {
-            std::ranges::copy_if(host.selection(), std::back_inserter(chosen), [&](auto id) { return insertOf(document, id) != nullptr; });
+            std::ranges::copy_if(host.selection(), std::back_inserter(chosen), [&](auto id) { return takes({document, id}); });
         }
         if (chosen.empty()) { // a single underlay needs no pointing at
             for (const auto& entity : document.entities()) {
-                const auto* insert = insertOf(document, entity.id);
-                if (insert != nullptr && entity.space == document.currentSpace()
-                    && (wanted.empty() ? model::isReference(*insert->block) : insert->block->name == wanted)) {
+                const Clipped one{document, entity.id};
+                if (takes(one) && entity.space == document.currentSpace() && (wanted.empty() ? one.isUnderlay() : one.key() == wanted)) {
                     chosen.push_back(entity.id);
                 }
             }
@@ -98,10 +121,10 @@ public:
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         switch (stage_) {
             case Stage::Object:
-                if (const auto id = host.pickEntityOnAnyLayer(point); id && insertOf(host.document(), *id) != nullptr) {
+                if (const auto id = host.pickEntityOnAnyLayer(point); id && takes({host.document(), *id})) {
                     take(host, *id);
                 } else {
-                    host.prompt("PRZYTNIJODNOŚNIK Tu nie ma podkładu ani bloku.");
+                    say(host, kind_ == ToolKind::ClipImage ? "Tu nie ma obrazu." : "Tu nie ma podkładu ani bloku.");
                     ask(host, Stage::Object);
                 }
                 break;
@@ -109,7 +132,7 @@ public:
                 const auto id = host.pickEntityOnAnyLayer(point);
                 const auto* entity = id ? host.document().findEntity(*id) : nullptr;
                 if (entity == nullptr || !clipTo(host, outlineOf(entity->geometry))) {
-                    host.prompt("PRZYTNIJODNOŚNIK Granicą może być polilinia, okrąg albo elipsa, bez przecinających się boków.");
+                    say(host, "Granicą może być polilinia, okrąg albo elipsa, bez przecinających się boków.");
                     ask(host, Stage::Outline);
                 }
                 break;
@@ -117,10 +140,10 @@ public:
             case Stage::Rectangle:
                 points_.push_back(point);
                 if (points_.size() == 1) {
-                    host.prompt("PRZYTNIJODNOŚNIK Wskaż przeciwległy narożnik:");
+                    say(host, "Wskaż przeciwległy narożnik:");
                 } else if (!clipTo(host, rectangle(points_[0], points_[1]))) {
                     points_.pop_back();
-                    host.prompt("PRZYTNIJODNOŚNIK Prostokąt musi mieć szerokość i wysokość. Wskaż przeciwległy narożnik:");
+                    say(host, "Prostokąt musi mieć szerokość i wysokość. Wskaż przeciwległy narożnik:");
                 }
                 break;
             case Stage::Polygon:
@@ -139,21 +162,22 @@ public:
             askForCorner(host);
             return true;
         }
-        const auto* insert = insertOf(host.document(), object_);
-        if (stage_ != Stage::Rectangle || !points_.empty() || insert == nullptr) {
+        const Clipped object{host.document(), object_};
+        if (stage_ != Stage::Rectangle || !points_.empty() || !object) {
             return false;
         }
-        const bool has = insert->clip.isSet();
+        const auto clip = object.clip();
+        const bool has = clip.isSet();
         if (is("W", "WIELOBOK")) {
             ask(host, Stage::Polygon);
         } else if (is("O", "OBIEKT")) {
             ask(host, Stage::Outline);
         } else if (has && is("U", "USUŃ")) {
             change(host, {}, "Usunięto granicę, widać całość.");
-        } else if (has && insert->clip.on && is("N", "NIE")) {
-            change(host, {insert->clip.outline, false}, "Widać całość. Granica czeka: opcja Tak znów ją włączy.");
-        } else if (has && !insert->clip.on && is("T", "TAK")) {
-            change(host, {insert->clip.outline, true}, "Granica znów działa.");
+        } else if (has && clip.on && is("N", "NIE")) {
+            change(host, {clip.outline, false}, "Widać całość. Granica czeka: opcja Tak znów ją włączy.");
+        } else if (has && !clip.on && is("T", "TAK")) {
+            change(host, {clip.outline, true}, "Granica znów działa.");
         } else {
             return false;
         }
@@ -164,7 +188,7 @@ public:
         if (stage_ != Stage::Polygon || points_.empty()) {
             Tool::finish(host);
         } else if (!clipTo(host, points_)) {
-            host.prompt("PRZYTNIJODNOŚNIK Wielobok musi mieć co najmniej 3 wierzchołki, a jego boki nie mogą się przecinać.");
+            say(host, "Wielobok musi mieć co najmniej 3 wierzchołki, a jego boki nie mogą się przecinać.");
             askForCorner(host);
         }
     }
@@ -173,8 +197,8 @@ public:
         const model::Document& document, std::span<const model::EntityId> /*selection*/, const geo::Vec2& target
     ) const override {
         ToolPreview out;
-        if (const auto* insert = stage_ != Stage::Object ? insertOf(document, object_) : nullptr; insert != nullptr && insert->clip.isSet()) {
-            out.shapes.push_back({closedLine(insert->clipOutline()), PreviewStyle::Guide});
+        if (const Clipped object{document, object_}; stage_ != Stage::Object && object && object.clip().isSet()) {
+            out.shapes.push_back({closedLine(object.outline()), PreviewStyle::Guide});
         }
         if (!points_.empty()) {
             auto corners = points_;
@@ -187,6 +211,12 @@ public:
 private:
     enum class Stage { Object, Rectangle, Polygon, Outline };
 
+    [[nodiscard]] bool takes(const Clipped& object) const { return object && (kind_ == ToolKind::ClipInsert || object.isImage()); }
+
+    void say(ToolHost& host, const std::string& text) const {
+        host.prompt((kind_ == ToolKind::ClipImage ? "PRZYTNIJOBRAZ " : "PRZYTNIJODNOŚNIK ") + text);
+    }
+
     void take(ToolHost& host, model::EntityId id) {
         object_ = id;
         ask(host, Stage::Rectangle);
@@ -194,35 +224,39 @@ private:
 
     /// False when the corners make no outline.
     bool clipTo(ToolHost& host, std::vector<geo::Vec2> corners) {
-        const auto* insert = insertOf(host.document(), object_);
-        if (insert == nullptr) { // taken away by undo
+        const Clipped object{host.document(), object_};
+        if (!object) { // taken away by undo
             ask(host, Stage::Object);
             return true;
         }
-        std::ranges::transform(corners, corners.begin(), [&](const geo::Vec2& p) { return insert->toBlock(p); });
+        std::ranges::transform(corners, corners.begin(), [&](const geo::Vec2& p) { return object.inside(p); });
         if (!geo::isSimpleOutline(corners)) {
             return false;
         }
-        change(host, {std::move(corners), true}, std::format("Przycięto „{}”.", insert->blockName()));
+        change(host, {std::move(corners), true}, std::format("Przycięto „{}”.", object.name()));
         return true;
     }
 
     void change(ToolHost& host, model::InsertClip clip, const std::string& done) {
         const auto before = *host.document().findEntity(object_);
         auto after = before;
-        std::get<model::Insert>(after.geometry).clip = std::move(clip);
+        if (auto* image = std::get_if<model::RasterImage>(&after.geometry)) {
+            image->clip = std::move(clip);
+        } else {
+            std::get<model::Insert>(after.geometry).clip = std::move(clip);
+        }
         host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(
             std::vector{before}, std::vector{std::move(after)}, "PRZYTNIJODNOŚNIK"
         ));
-        host.prompt("PRZYTNIJODNOŚNIK " + done);
+        say(host, done);
         markFinished();
     }
 
     void askForCorner(ToolHost& host) const {
-        host.prompt(
-            points_.empty()       ? "PRZYTNIJODNOŚNIK Wskaż pierwszy wierzchołek wieloboku:"
-            : points_.size() < 3 ? "PRZYTNIJODNOŚNIK Wskaż następny wierzchołek lub [Cofnij (C)]:"
-                                 : "PRZYTNIJODNOŚNIK Wskaż następny wierzchołek lub [Cofnij (C)], Enter kończy:"
+        say(
+            host, points_.empty() ? "Wskaż pierwszy wierzchołek wieloboku:"
+            : points_.size() < 3 ? "Wskaż następny wierzchołek lub [Cofnij (C)]:"
+                                 : "Wskaż następny wierzchołek lub [Cofnij (C)], Enter kończy:"
         );
     }
 
@@ -230,28 +264,30 @@ private:
         stage_ = stage;
         points_.clear();
         if (stage == Stage::Object) {
-            host.prompt("PRZYTNIJODNOŚNIK Wybierz podkład lub blok:");
+            say(host, kind_ == ToolKind::ClipImage ? "Wybierz ramkę obrazu:" : "Wybierz podkład, blok lub ramkę obrazu:");
         } else if (stage == Stage::Outline) {
-            host.prompt("PRZYTNIJODNOŚNIK Wybierz polilinię, okrąg lub elipsę:");
+            say(host, "Wybierz polilinię, okrąg lub elipsę:");
         } else if (stage == Stage::Polygon) {
             askForCorner(host);
         } else {
-            const auto& insert = *insertOf(host.document(), object_);
-            host.prompt(std::format(
-                "PRZYTNIJODNOŚNIK „{}”: wskaż pierwszy narożnik widocznej części lub [Wielobok (W)/Obiekt (O){}]:", insert.blockName(),
-                !insert.clip.isSet() ? "" : insert.clip.on ? "/Nie przycinaj (N)/Usuń granicę (U)" : "/Tak, przycinaj (T)/Usuń granicę (U)"
+            const Clipped object{host.document(), object_};
+            const auto& clip = object.clip();
+            say(host, std::format(
+                "„{}”: wskaż pierwszy narożnik widocznej części lub [Wielobok (W)/Obiekt (O){}]:", object.name(),
+                !clip.isSet() ? "" : clip.on ? "/Nie przycinaj (N)/Usuń granicę (U)" : "/Tak, przycinaj (T)/Usuń granicę (U)"
             ));
         }
     }
 
+    ToolKind kind_;
     Stage stage_{Stage::Object};
     model::EntityId object_{};
 };
 
 } // namespace
 
-std::unique_ptr<Tool> makeClipTool() {
-    return std::make_unique<ClipTool>();
+std::unique_ptr<Tool> makeClipTool(ToolKind kind) {
+    return std::make_unique<ClipTool>(kind);
 }
 
 } // namespace microcad::tools::detail

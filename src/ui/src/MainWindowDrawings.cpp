@@ -291,6 +291,7 @@ void MainWindow::parkDrawing() {
     unitsDraft_.reset();
     blockDraft_.reset();
     referenceDraft_.reset();
+    imageDraft_.reset();
     canvasWidget_->finishTextEditing();
     canvasWidget_->leaveSheetView();
     canvasWidget_->cancelActiveTool();

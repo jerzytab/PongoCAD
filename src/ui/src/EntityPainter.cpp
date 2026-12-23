@@ -1,6 +1,7 @@
 #include <microcad/ui/EntityPainter.hpp>
 
 #include <microcad/ui/CanvasColors.hpp>
+#include <microcad/ui/ImageStore.hpp>
 
 #include "GradientBrush.hpp"
 
@@ -15,6 +16,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPolygonF>
+#include <QTransform>
 
 #include <algorithm>
 #include <array>
@@ -199,10 +201,6 @@ void EntityPainter::drawHatch(QPainter& painter, const core::geometry::Hatch& ha
     painter.drawLines(strokes);
 }
 
-namespace {
-
-} // namespace
-
 template <typename Draw>
 void EntityPainter::drawParts(QPainter& painter, const core::model::Entity& insert, Draw draw) const {
     const auto parts = core::model::clippedPartsNear(insert, visible_.inflated(view_.pixelsToWorld(8.0)));
@@ -210,6 +208,9 @@ void EntityPainter::drawParts(QPainter& painter, const core::model::Entity& inse
     std::ranges::iota(order, std::size_t{0});
     std::ranges::stable_partition(order, [&](std::size_t i) { // hatches first so that they cover nothing
         return std::holds_alternative<core::geometry::Hatch>(parts.entities[i].geometry) && !parts.entities[i].ordered;
+    });
+    std::ranges::stable_partition(order, [&](std::size_t i) { // and pictures before them
+        return std::holds_alternative<core::model::RasterImage>(parts.entities[i].geometry) && !parts.entities[i].ordered;
     });
     std::size_t current = 0;
     const auto clipTo = [&](std::size_t clip) {
@@ -314,6 +315,8 @@ void EntityPainter::drawShape(
                 painter.drawLine(p - QPointF{arm, -arm}, p + QPointF{arm, -arm});
             } else if constexpr (std::is_same_v<T, core::model::SheetView>) {
                 drawShape(painter, item.outline(), pen);
+            } else if constexpr (std::is_same_v<T, core::model::RasterImage>) {
+                drawShape(painter, item.frame(), pen);
             } else if constexpr (std::is_same_v<T, core::model::Insert>) {
                 core::model::Entity whole;
                 whole.geometry = item;
@@ -335,6 +338,136 @@ void EntityPainter::drawShape(
             }
         },
         geom
+    );
+}
+
+bool EntityPainter::hasPictures(const core::model::EntityGeometry& geometry) {
+    if (const auto* insert = std::get_if<core::model::Insert>(&geometry)) {
+        return insert->block && std::ranges::any_of(insert->block->entities, [](const auto& part) { return hasPictures(part.geometry); });
+    }
+    return std::holds_alternative<core::model::RasterImage>(geometry);
+}
+
+void EntityPainter::drawPictures(QPainter& painter, const core::model::Entity& entity) const {
+    if (const auto* image = std::get_if<core::model::RasterImage>(&entity.geometry)) {
+        drawPicture(painter, *image);
+    } else if (hasPictures(entity.geometry)) {
+        drawParts(painter, entity, [&](const auto& part) { drawPictures(painter, part); });
+    }
+}
+
+void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImage& image) const {
+    namespace geo = core::geometry;
+    const auto file = QString::fromStdString(image.file);
+    auto& store = ImageStore::instance();
+    const auto printed = style_.printing ? pictureSize(file) : std::expected<QSize, QString>{};
+    if (style_.printing ? !printed : store.state(file) != ImageStore::State::Ready) {
+        return;
+    }
+    const QSizeF size{style_.printing ? *printed : store.size(file)};
+
+    // What is seen of it, in its own pixels: their rows go down.
+    const auto pixel = [&](const geo::Vec2& p) {
+        const auto place = image.toImage(p);
+        return geo::Vec2{place.x * size.width(), (1.0 - place.y) * size.height()};
+    };
+    geo::BoundingBox seen;
+    for (const auto& corner : {visible_.min, geo::Vec2{visible_.max.x, visible_.min.y}, visible_.max, geo::Vec2{visible_.min.x, visible_.max.y}}) {
+        seen.expandToInclude(pixel(corner));
+    }
+    QRectF wanted = QRectF{QPointF{seen.min.x, seen.min.y}, QPointF{seen.max.x, seen.max.y}} & QRectF{QPointF{}, size};
+    if (image.isClipped()) {
+        geo::BoundingBox clip;
+        for (const auto& p : image.clip.outline) {
+            clip.expandToInclude({p.x * size.width(), (1.0 - p.y) * size.height()});
+        }
+        wanted &= QRectF{QPointF{clip.min.x, clip.min.y}, QPointF{clip.max.x, clip.max.y}};
+    }
+    const QRect part = wanted.toAlignedRect().adjusted(-1, -1, 1, 1) & QRect{QPoint{}, size.toSize()};
+    if (wanted.isEmpty() || part.isEmpty()) {
+        return;
+    }
+
+    const double ppu = view_.pixelsPerUnit();
+    const double across = image.width() * ppu / size.width(); // screen pixels in one of the picture
+    const double up = image.height() * ppu / size.height();
+    std::vector<ImageStore::Piece> pieces;
+    if (style_.printing) {
+        constexpr double kDotsPerMm = 300.0 / 25.4; // more only makes the file larger
+        const double sharp = style_.pixelsPerMm > 0.0 ? std::min(1.0, kDotsPerMm / style_.pixelsPerMm) : 1.0;
+        const double keep = std::min(1.0, std::max(across, up) * sharp);
+        const QSize most{std::max(1, qRound(part.width() * keep)), std::max(1, qRound(part.height() * keep))};
+        if (auto read = readPicture(file, part, most)) {
+            pieces.push_back({std::move(*read), QRectF{part}});
+        }
+    } else {
+        pieces = store.pieces(file, part, 1.0 / std::max(across, up));
+    }
+
+    painter.save();
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    if (image.isClipped()) {
+        QPolygonF outline;
+        for (const auto& p : image.clipOutline()) {
+            outline.append(worldToScreen(p));
+        }
+        QPainterPath path;
+        path.addPolygon(outline);
+        path.closeSubpath();
+        painter.setClipPath(path, Qt::IntersectClip);
+    }
+    painter.setOpacity(painter.opacity() * (1.0 - image.fade / 100.0));
+    // Measured from a corner of what is seen: far from it numbers lose their ends.
+    const auto screen = [&](double x, double y) {
+        return worldToScreen(image.toDrawing({x / size.width(), 1.0 - y / size.height()}));
+    };
+    const QPointF corner = screen(part.x(), part.y());
+    const QPointF right = (screen(part.x() + part.width(), part.y()) - corner) / part.width();
+    const QPointF down = (screen(part.x(), part.y() + part.height()) - corner) / part.height();
+    painter.setTransform(QTransform{right.x(), right.y(), down.x(), down.y(), corner.x(), corner.y()}, true);
+    for (std::size_t i = 0; i < pieces.size(); ++i) {
+        const auto& piece = pieces[i];
+        const QRectF here = piece.part & QRectF{part};
+        // Under a sharper one that covers it nothing is drawn: with a fade both would be seen.
+        const bool covered = std::ranges::any_of(pieces.begin() + static_cast<std::ptrdiff_t>(i) + 1, pieces.end(), [&](const auto& later) {
+            return later.part.contains(here);
+        });
+        if (here.isEmpty() || covered) {
+            continue;
+        }
+        const double sx = piece.image.width() / piece.part.width();
+        const double sy = piece.image.height() / piece.part.height();
+        QRectF from{(here.x() - piece.part.x()) * sx, (here.y() - piece.part.y()) * sy, here.width() * sx, here.height() * sy};
+        const QRectF to = here.translated(-part.x(), -part.y());
+        if (image.brightness == core::model::RasterImage::kNormal) {
+            painter.drawImage(to, piece.image, from);
+            continue;
+        }
+        const QRect whole = from.toAlignedRect() & piece.image.rect();
+        auto changed = piece.image.copy(whole);
+        const double change = (image.brightness - core::model::RasterImage::kNormal) / 50.0;
+        QPainter light{&changed};
+        light.setCompositionMode(QPainter::CompositionMode_SourceAtop);
+        QColor shade = change > 0.0 ? Qt::white : Qt::black;
+        shade.setAlphaF(static_cast<float>(std::abs(change)));
+        light.fillRect(changed.rect(), shade);
+        light.end();
+        painter.drawImage(to, changed, from.translated(-whole.x(), -whole.y()));
+    }
+    painter.restore();
+}
+
+void EntityPainter::drawMissing(QPainter& painter, const core::model::RasterImage& image, const QPen& pen) const {
+    const auto file = QString::fromStdString(image.file);
+    if (ImageStore::instance().state(file) != ImageStore::State::Missing) {
+        return;
+    }
+    const auto box = image.boundingBox();
+    const QRectF place = QRectF{worldToScreen(box.min), worldToScreen(box.max)}.normalized();
+    painter.setPen(pen);
+    painter.drawText(
+        place, Qt::AlignCenter | Qt::TextSingleLine,
+        painter.fontMetrics().elidedText(QStringLiteral("Brak obrazu: ") + QString::fromStdString(image.fileName()), Qt::ElideMiddle, qRound(place.width()) - 8)
     );
 }
 
@@ -455,6 +588,15 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity) c
         drawModelIn(painter, *view);
         if (style_.viewFrames && isLayerShown(entity)) {
             draw(painter, entity, entityPen(entity));
+        }
+        return;
+    }
+    if (const auto* image = std::get_if<core::model::RasterImage>(&entity.geometry)) {
+        drawPicture(painter, *image); // a locked layer changes nothing: it has its own fade
+        if (style_.viewFrames) {
+            const auto pen = entityPen(entity);
+            drawShape(painter, *image, pen);
+            drawMissing(painter, *image, pen);
         }
         return;
     }

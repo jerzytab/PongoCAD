@@ -10,12 +10,13 @@ namespace microcad::core::model {
 
 namespace {
 
-/// Hatches lie under everything else, or a solid one would cover its outline.
+/// Hatches lie under everything else, or a solid one would cover its outline,
+/// and pictures under them.
 int rankOf(const Entity& entity) noexcept {
     if (entity.ordered) {
         return 2;
     }
-    return std::holds_alternative<SheetView>(entity.geometry) ? 0
+    return std::holds_alternative<SheetView>(entity.geometry) || std::holds_alternative<RasterImage>(entity.geometry) ? 0
         : std::holds_alternative<geometry::Hatch>(entity.geometry) ? 1
                                                                    : 2;
 }

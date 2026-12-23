@@ -893,6 +893,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuWstaw, QStringLiteral("Podkładanie DW&F..."), QStringLiteral("DOŁĄCZDWF"), CadIconId::DwfUnderlay);
     addMenuItem(menuWstaw, QStringLiteral("Podkładanie D&GN..."), QStringLiteral("DOŁĄCZDGN"), CadIconId::DgnUnderlay);
     addMenuItem(menuWstaw, QStringLiteral("&Odniesienie do obrazu rastrowego..."), QStringLiteral("DOŁĄCZOBRAZ"), CadIconId::RasterImage);
+    addMenuItem(menuWstaw, QStringLiteral("Dopasu&j obraz dwoma punktami"), QStringLiteral("DOPASUJOBRAZ"), CadIconId::RasterImage);
     addMenuItem(menuWstaw, QStringLiteral("&Pole..."), QStringLiteral("WSTAWPOLE"), CadIconId::FieldText);
     menuWstaw->addSeparator();
 

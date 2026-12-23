@@ -180,7 +180,10 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::Measure:
             return detail::makeDivideTool(kind);
         case ToolKind::ClipInsert:
-            return detail::makeClipTool();
+        case ToolKind::ClipImage:
+            return detail::makeClipTool(kind);
+        case ToolKind::AlignImage:
+            return detail::makeAlignImageTool();
         case ToolKind::Slope:
             return detail::makeSlopeTool();
         case ToolKind::Opening:

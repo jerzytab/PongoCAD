@@ -5,6 +5,7 @@
 #include "DxfLayerStates.hpp"
 #include "DxfLineMarks.hpp"
 #include "DxfMultileaders.hpp"
+#include "DxfImages.hpp"
 #include "DxfReferences.hpp"
 #include "DxfRegions.hpp"
 #include "DxfTables.hpp"
@@ -338,6 +339,9 @@ struct RawFile {
     std::vector<RawLayerState> layerStates;
     std::vector<std::pair<std::string, std::string>> references; ///< name, file
     std::unordered_map<std::uint64_t, model::InsertClip> clips;  ///< by insert
+    std::unordered_map<std::uint64_t, model::InsertClip> imageClips; ///< by image
+    std::vector<std::uint64_t> firstHandles; ///< of the first object of every block, which libdxfrw loses
+    std::filesystem::path folder;                                ///< of the file
     std::vector<RawLinetype> linetypes;
     /// From SORTENTSTABLE objects: the handles that objects are sorted by,
     /// under their own, and the block records whose objects have them.
@@ -431,6 +435,8 @@ public:
     // draw dimensions ourselves.
     void addBlock(const DRW_Block& data) override {
         inBlock_ = true;
+        firstHandle_ = blocksSeen_ < raw_.firstHandles.size() ? raw_.firstHandles[blocksSeen_] : 0;
+        ++blocksSeen_;
         const auto startsWith = [&](std::string_view prefix) {
             return data.name.size() >= prefix.size() && sameName(std::string_view{data.name}.substr(0, prefix.size()), prefix);
         };
@@ -475,7 +481,7 @@ public:
         insert.scaleX = (geo::isZero(data.xscale) ? 1.0 : data.xscale) * flip;
         insert.scaleY = geo::isZero(data.yscale) ? 1.0 : data.yscale;
         insert.rotation = geo::Angle::fromRadians(data.angle * flip);
-        if (const auto clip = raw_.clips.find(data.handle); clip != raw_.clips.end()) {
+        if (const auto clip = raw_.clips.find(handleOf(data)); clip != raw_.clips.end()) {
             insert.clip = clip->second;
         }
         for (int row = 0; row < rows; ++row) {
@@ -978,12 +984,34 @@ public:
         }
     }
 
+    /// The file is known later, from linkImage().
+    void addImage(const DRW_Image* data) override {
+        model::RasterImage image;
+        image.file = std::to_string(data->ref);
+        image.pixelsWide = static_cast<int>(std::clamp(data->sizeu, 0.0, 1e9));
+        image.pixelsHigh = static_cast<int>(std::clamp(data->sizev, 0.0, 1e9));
+        image.position = point(data->basePoint);
+        image.u = point(data->secPoint) * data->sizeu;
+        image.v = point(data->vVector) * data->sizev;
+        const auto share = [](int value) { return std::clamp(value, 0, 100); };
+        image.brightness = share(data->brightness);
+        image.contrast = share(data->contrast);
+        image.fade = share(data->fade);
+        if (const auto clip = raw_.imageClips.find(handleOf(*data)); clip != raw_.imageClips.end()) {
+            image.clip = clip->second;
+        }
+        if (image.isValid()) {
+            add(*data, std::move(image));
+        } else {
+            skip("IMAGE");
+        }
+    }
+
     // Not supported yet: counted so the import report can name them.
     void addTrace(const DRW_Trace&) override { skip("TRACE"); }
     void add3dFace(const DRW_3Dface&) override { skip("3DFACE"); }
     void addSolid(const DRW_Solid&) override { skip("SOLID"); }
     void addDimOrdinate(const DRW_DimOrdinate*) override { skip("DIMENSION (współrzędne)"); }
-    void addImage(const DRW_Image*) override { skip("IMAGE"); }
 
     // Tables and objects MicroCAD has no use for yet.
     void addViewport(const DRW_Viewport& data) override {
@@ -1045,7 +1073,10 @@ public:
     }
     void addAppId(const DRW_AppId&) override {}
     void addKnot(const DRW_Entity&) override {}
-    void linkImage(const DRW_ImageDef*) override {}
+    void linkImage(const DRW_ImageDef* data) override {
+        const auto file = referencePath(plainFromText(data->name), raw_.folder).generic_u8string();
+        imageFiles_[std::to_string(data->handle)] = {file.begin(), file.end()};
+    }
     void addComment(const char*) override {}
     void addPlotSettings(const DRW_PlotSettings*) override {}
 
@@ -1132,6 +1163,10 @@ public:
         for (auto& block : blocks_) {
             measureOwnWay(block.entities);
         }
+        nameImages(entities_);
+        for (auto& block : blocks_) {
+            nameImages(block.entities);
+        }
         for (std::size_t i = 0; i < blocks_.size(); ++i) {
             defineBlock(doc, blocks_[i].name);
         }
@@ -1192,6 +1227,24 @@ private:
         std::vector<PendingEntity> entities;
         bool used{false};
     };
+
+    [[nodiscard]] std::uint64_t handleOf(const DRW_Entity& e) const { return e.handle != 0 ? e.handle : firstHandle_; }
+
+    void nameImages(std::vector<PendingEntity>& entities) {
+        std::erase_if(entities, [this](PendingEntity& entity) {
+            auto* image = std::get_if<model::RasterImage>(&entity.geometry);
+            if (image == nullptr) {
+                return false;
+            }
+            const auto file = imageFiles_.find(image->file);
+            if (file == imageFiles_.end()) {
+                skip("IMAGE (brak pliku)");
+                return true;
+            }
+            image->file = file->second;
+            return false;
+        });
+    }
 
     /// A name missing from the table falls back to the first style, usually
     /// "Standard".
@@ -1277,7 +1330,7 @@ private:
         }
         PendingEntity pending{
             std::move(geometry), layerFor(e.layer), entityColor(e),
-            e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0, {}, e.handle
+            e.lineType, fromDxfWeight(e.lWeight), e.ltypeScale > 0.0 ? e.ltypeScale : 1.0, {}, handleOf(e)
         };
         pending.linked = linked || (model::canBeLinked(pending.geometry) && isMarked(e, kLinkedMark));
         pending.ordered = isMarked(e, kOrderedMark);
@@ -1922,6 +1975,7 @@ private:
     ImportReport report_;
     std::vector<PendingBlock> blocks_;
     std::unordered_map<std::string, model::BlockPtr> namedBlocks_; ///< empty stand-ins
+    std::unordered_map<std::string, std::string> imageFiles_;      ///< by handles of their definitions
     bool inBlock_{false};
     bool collecting_{false}; ///< the contents of this block are kept
     std::vector<RawHatch> rawHatches_;
@@ -1929,6 +1983,8 @@ private:
     std::size_t hatchesSeen_{0};
     RawFile raw_;
     std::size_t viewportsSeen_{0};
+    std::size_t blocksSeen_{0};
+    std::uint64_t firstHandle_{0}; ///< see RawFile::firstHandles
     std::string sheet_; ///< the paper space block being read
 };
 
@@ -2218,6 +2274,10 @@ RawFile prepareFile(const std::filesystem::path& path) {
         }
     }
     file.clips = clipsIn(content);
+    file.imageClips = imageClipsIn(content);
+    if (!file.clips.empty() || !file.imageClips.empty() || !file.sortHandles.empty()) {
+        file.firstHandles = firstHandlesOfBlocks(content);
+    }
     return file;
 }
 
@@ -2235,8 +2295,9 @@ public:
         }
 
         auto raw = prepareFile(scratch.path());
+        raw.folder = std::filesystem::absolute(filePath, ec).parent_path();
         for (auto& reference : raw.references) {
-            const auto file = referencePath(reference.second, std::filesystem::absolute(filePath, ec).parent_path()).generic_u8string();
+            const auto file = referencePath(reference.second, raw.folder).generic_u8string();
             reference.second = {file.begin(), file.end()};
         }
         Collector collector{std::move(raw)};
@@ -2290,6 +2351,7 @@ public:
     [[nodiscard]] const std::vector<const geo::Leader*>& leaders() const noexcept { return leaders_; }
     /// For every INSERT written, in file order: null for the pictures of tables.
     [[nodiscard]] const std::vector<const model::Insert*>& inserts() const noexcept { return inserts_; }
+    [[nodiscard]] const std::vector<const model::RasterImage*>& images() const noexcept { return images_; }
     /// Height of the model shown by every viewport written, in file order.
     [[nodiscard]] const std::vector<ViewContents>& views() const noexcept { return views_; }
 
@@ -2816,6 +2878,28 @@ private:
         writeAttribute(entity, {}, {.kind = PackedAttribute::Kind::End});
     }
 
+    void write(const model::Entity& entity, const model::RasterImage& g) {
+        DRW_Image out;
+        setCommon(out, entity);
+        out.basePoint = coord(g.position);
+        out.secPoint = coord(g.u / g.pixelsWide);
+        out.vVector = coord(g.v / g.pixelsHigh);
+        out.sizeu = g.pixelsWide;
+        out.sizev = g.pixelsHigh;
+        out.clip = g.isClipped() ? 1 : 0;
+        out.brightness = g.brightness;
+        out.contrast = g.contrast;
+        out.fade = g.fade;
+        if (auto* definition = writer_.writeImage(&out, textFromPlain(g.file))) {
+            definition->u = g.pixelsWide;
+            definition->v = g.pixelsHigh;
+            definition->up = definition->vp = 1.0;
+            definition->loaded = 1;
+            definition->resolution = 0;
+            images_.push_back(&g); // completeFile() adds the clip
+        }
+    }
+
     /// An insert of the picture; textsAsTables() adds the cells to it.
     void write(const model::Entity& entity, const geo::Table& g) {
         DRW_Insert out;
@@ -3021,6 +3105,7 @@ private:
     std::vector<const geo::Spline*> splines_;
     std::vector<const geo::Leader*> leaders_;
     std::vector<const model::Insert*> inserts_;
+    std::vector<const model::RasterImage*> images_;
     std::vector<const geo::Table*> tables_;
     std::unordered_map<const geo::Table*, std::string> tableBlocks_;
     int dimensionsWritten_{0};
@@ -3253,6 +3338,7 @@ void completeFile(
     const std::vector<const geo::Spline*>& splines,
     const std::vector<const geo::Leader*>& leaders,
     const std::vector<const model::Insert*>& inserts,
+    const std::vector<const model::RasterImage*>& images,
     const std::vector<ViewContents>& views
 ) {
     std::string content;
@@ -3308,6 +3394,14 @@ void completeFile(
     std::string_view layerTable; // its handle
     model::BlockPtr block; // of a BLOCK or its record
     const std::uint64_t firstStateHandle = firstLayoutHandle + (layouts.empty() ? 0 : layouts.size() + 2);
+    std::size_t image = 0;
+    std::string_view imageDictionary; // its handle
+    bool inImages = false;            // the next one is that handle
+    std::vector<std::string> imageNames; // in it: two files may have the same name
+    std::set<std::string_view> imageFiles;
+    for (const auto* one : images) {
+        imageFiles.insert(one->file);
+    }
     std::size_t insert = 0;
     const auto hasClip = [](const model::Insert* one) { return one != nullptr && one->clip.isSet(); };
     const auto clipCount = static_cast<std::size_t>(std::ranges::count_if(inserts, hasClip));
@@ -3356,6 +3450,9 @@ void completeFile(
                     out += group(11, p.x) + group(21, p.y) + group(31, 0.0);
                 }
             }
+            if (record == "IMAGE" && image <= images.size()) {
+                out += imageClipGroups(*images[image - 1]);
+            }
             if (record == "LEADER" && leader > 0 && leader <= leaders.size()) {
                 const auto along = geo::Vec2::fromPolar(1.0, leaders[leader - 1]->parts().text.rotation);
                 if (!leaders[leader - 1]->text.empty()) {
@@ -3366,6 +3463,9 @@ void completeFile(
             }
             if (section == "CLASSES" && value == "ENDSEC" && clipCount > 0) {
                 out += clipClass(clipCount);
+            }
+            if (section == "CLASSES" && value == "ENDSEC" && !images.empty()) {
+                out += imageClasses(images.size(), imageFiles.size());
             }
             if (section == "OBJECTS" && value == "ENDSEC") {
                 out += clips;
@@ -3398,6 +3498,7 @@ void completeFile(
             spline += value == "SPLINE" ? 1U : 0U;
             leader += value == "LEADER" ? 1U : 0U;
             insert += value == "INSERT" ? 1U : 0U;
+            image += value == "IMAGE" ? 1U : 0U;
             pointsCounted = false;
             if (region != nullptr) {
                 out += "  0\nREGION\n";
@@ -3468,6 +3569,25 @@ void completeFile(
             if (std::ranges::contains(layoutRecords, recordHandle)) {
                 continue;
             }
+        } else if (record == "IMAGE" && code == "70") {
+            out += " 70\n     7\n"; // shown, also when turned, and clipped
+            continue;
+        } else if (record == "DICTIONARY" && (code == "5" || (code == "350" && inImages))) {
+            if (code == "350") {
+                imageDictionary = value;
+                inImages = false;
+            }
+            recordHandle = value;
+        } else if (record == "DICTIONARY" && code == "3" && value == "ACAD_IMAGE_DICT") {
+            inImages = true;
+        } else if (record == "DICTIONARY" && code == "3" && !imageDictionary.empty() && recordHandle == imageDictionary) {
+            std::string name{value};
+            for (int i = 2; std::ranges::contains(imageNames, name); ++i) {
+                name = std::format("{}_{}", value, i);
+            }
+            out += "  3\n" + name + '\n';
+            imageNames.push_back(std::move(name));
+            continue;
         } else if (record == "DICTIONARY" && code == "3" && value == "ACAD_GROUP") {
             out += "  3\nACAD_PLOTSTYLENAME\n350\nE\n";
             if (!layouts.empty()) {
@@ -3553,6 +3673,7 @@ public:
         std::vector<const geo::Spline*> splines;
         std::vector<const geo::Leader*> leaders;
         std::vector<const model::Insert*> inserts;
+        std::vector<const model::RasterImage*> images;
         std::vector<ViewContents> views;
         {
             dxfRW writer{scratch.narrow().c_str()};
@@ -3568,6 +3689,7 @@ public:
             splines = emitter.splines();
             leaders = emitter.leaders();
             inserts = emitter.inserts();
+            images = emitter.images();
             views = emitter.views();
         }
         // dxfRW::write reports success even when it could not open the file.
@@ -3575,7 +3697,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail("Nie można utworzyć pliku tymczasowego DXF");
         }
-        completeFile(scratch.path(), document, linetypeScales, hatches, marks, regions, splines, leaders, inserts, views);
+        completeFile(scratch.path(), document, linetypeScales, hatches, marks, regions, splines, leaders, inserts, images, views);
         // Next to the old file, then in its place: it stays whole if this fails.
         // (copy_file() of the runtime that comes with Qt cannot overwrite.)
         auto fresh = filePath;

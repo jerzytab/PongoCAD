@@ -7,12 +7,15 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace microcad::core::commands {
 
 /// The layer of underlays placed with ReferencePlace::locked.
 inline constexpr std::string_view kUnderlayLayer = "Podkład";
+/// The layers with that one added, locked, and its id. For a drawing without it.
+[[nodiscard]] std::pair<std::vector<model::Layer>, model::LayerId> layersWithUnderlay(const model::Document& document);
 
 /// Attaches the drawing as `name`, or shows its present contents there.
 class SetReferenceCommand final : public Command {
