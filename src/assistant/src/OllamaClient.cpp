@@ -1,5 +1,6 @@
 #include <microcad/assistant/OllamaClient.hpp>
 
+#include "Calls.hpp"
 #include "Faults.hpp"
 #include "Said.hpp"
 
@@ -8,6 +9,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 
+#include <algorithm>
 #include <utility>
 
 namespace microcad::assistant {
@@ -17,6 +19,7 @@ namespace {
 /// Of the whole chat. The usual 4096 is hardly more than the instructions;
 /// more takes more memory.
 constexpr int kContextTokens = 8192;
+constexpr int kDrawingTokens = 16384; ///< the tools and what they answer take a lot
 
 /// A line of JSON for each piece.
 class OllamaReader final : public AnswerReader {
@@ -30,7 +33,13 @@ public:
             if (piece.contains(QStringLiteral("error"))) {
                 problem_ = explain(Fault::Other, piece.value(QStringLiteral("error")).toString());
             }
-            added += piece.value(QStringLiteral("message")).toObject().value(QStringLiteral("content")).toString();
+            const auto message = piece.value(QStringLiteral("message")).toObject();
+            added += message.value(QStringLiteral("content")).toString();
+            thinking_ += message.value(QStringLiteral("thinking")).toString();
+            for (const auto& call : message.value(QStringLiteral("tool_calls")).toArray()) {
+                const auto function = call[QStringLiteral("function")];
+                calls_.push_back({makeCallId(), function[QStringLiteral("name")].toString(), function[QStringLiteral("arguments")].toObject()});
+            }
             if (piece.value(QStringLiteral("done")).toBool()) {
                 finished_ = true;
                 cut_ = piece.value(QStringLiteral("done_reason")).toString() == QStringLiteral("length");
@@ -46,6 +55,10 @@ public:
     [[nodiscard]] ChatMessage answer(Ending unfinished) const override {
         ChatMessage out{.author = Author::Assistant, .text = text_, .model = model_};
         out.ending = !finished_ ? unfinished : cut_ ? Ending::TooLong : Ending::Complete;
+        if (out.ending == Ending::Complete && !calls_.empty()) {
+            out.calls = calls_;
+            out.blocks = {QJsonObject{{QStringLiteral("thinking"), thinking_}}};
+        }
         return out;
     }
 
@@ -53,14 +66,63 @@ private:
     LineCutter lines_{};
     QString model_;
     QString text_{};
+    QString thinking_{};
+    std::vector<ToolCall> calls_{};
     QString problem_{};
     bool finished_{false};
     bool cut_{false};
 };
 
-/// Such models only compare texts.
-bool canChat(const QJsonObject& model) {
-    return !model.value(QStringLiteral("details")).toObject().value(QStringLiteral("family")).toString().contains(QStringLiteral("bert"));
+const char* aboutModel(bool remote, bool draws) {
+    if (remote) {
+        return draws ? "Works on the servers of Ollama" : "Works on the servers of Ollama, cannot draw";
+    }
+    return draws ? "Works on this computer" : "Works on this computer, cannot draw";
+}
+
+QJsonObject messageOf(const QString& role, const QString& text) {
+    return {{QStringLiteral("role"), role}, {QStringLiteral("content"), text}};
+}
+
+QJsonObject answerMessage(const ChatMessage& message, bool withCalls) {
+    auto out = messageOf(QStringLiteral("assistant"), message.text);
+    if (withCalls && !message.calls.empty()) {
+        QJsonArray calls;
+        for (const auto& call : message.calls) {
+            calls.append(QJsonObject{
+                {QStringLiteral("function"), QJsonObject{{QStringLiteral("name"), call.name}, {QStringLiteral("arguments"), call.arguments}}}
+            });
+        }
+        out.insert(QStringLiteral("tool_calls"), calls);
+        if (const auto thinking = message.blocks.at(0)[QStringLiteral("thinking")]; message.provider == QStringLiteral("ollama") && thinking.isString()) {
+            out.insert(QStringLiteral("thinking"), thinking);
+        }
+    }
+    return out;
+}
+
+void addResults(QJsonArray& messages, const ChatMessage& message, bool pictures) {
+    for (const auto& result : message.results) {
+        auto one = messageOf(QStringLiteral("tool"), result.failed ? QStringLiteral("Error: ") + result.text : result.text);
+        one.insert(QStringLiteral("tool_name"), result.name);
+        messages.append(one);
+        if (pictures && !result.picture.isEmpty()) {
+            auto seen = messageOf(QStringLiteral("user"), QStringLiteral("(The picture asked for, from the program.)"));
+            seen.insert(QStringLiteral("images"), QJsonArray{pictureText(result)});
+            messages.append(seen);
+        }
+    }
+}
+
+QJsonArray toolsOf(const Conversation& conversation) {
+    QJsonArray out;
+    for (const auto& tool : conversation.tools) {
+        const QJsonObject function{
+            {QStringLiteral("name"), tool.name}, {QStringLiteral("description"), tool.description}, {QStringLiteral("parameters"), tool.parameters}
+        };
+        out.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("function")}, {QStringLiteral("function"), function}});
+    }
+    return out;
 }
 
 } // namespace
@@ -84,41 +146,85 @@ std::vector<ChatEffort> OllamaClient::efforts(const QString& /*model*/) const { 
 
 ChatChoice OllamaClient::valid(ChatChoice choice) const { return validFrom(*this, std::move(choice), {}); }
 
+OllamaClient::Skills OllamaClient::skillsOf(const QString& model) const {
+    const auto found = skills_.find(model);
+    return found != skills_.end() ? found->second : Skills{};
+}
+
 void OllamaClient::refreshModels() {
-    get(QStringLiteral("api/tags"), {}, [this](QNetworkReply& reply) {
-        models_.clear();
-        for (const auto& entry : QJsonDocument::fromJson(reply.readAll()).object().value(QStringLiteral("models")).toArray()) {
-            const auto model = entry.toObject();
-            const auto name = model.value(QStringLiteral("name")).toString();
-            if (!name.isEmpty() && canChat(model)) {
-                const bool remote = !model.value(QStringLiteral("remote_host")).toString().isEmpty();
-                models_.push_back({name, name, remote ? "Works on the servers of Ollama" : "Works on this computer"});
-            }
-        }
-        emit modelsChanged();
+    if (unknown_ > 0) {
+        return; // it is being done
+    }
+    unknown_ = 1;
+    request(QStringLiteral("api/tags"), {}, {}, [this](QNetworkReply& reply) {
+        unknown_ = 0;
+        readModels(QJsonDocument::fromJson(reply.readAll()).object());
     });
 }
 
-QJsonObject OllamaClient::requestBody(const Conversation& conversation, const ChatChoice& choice) {
-    const auto message = [](const QString& role, const QString& text) {
-        return QJsonObject{{QStringLiteral("role"), role}, {QStringLiteral("content"), text}};
-    };
-    QJsonArray messages{message(QStringLiteral("system"), conversation.instructions)};
+void OllamaClient::readModels(const QJsonObject& listed) {
+    const auto entries = listed.value(QStringLiteral("models")).toArray();
+    found_.clear();
+    unknown_ = static_cast<int>(entries.size());
+    if (unknown_ == 0) {
+        models_.clear();
+        emit modelsChanged();
+    }
+    for (const auto& entry : entries) {
+        readSkills(entry[QStringLiteral("name")].toString(), !entry[QStringLiteral("remote_host")].toString().isEmpty());
+    }
+}
+
+void OllamaClient::readSkills(const QString& model, bool remote) {
+    request(QStringLiteral("api/show"), {{QStringLiteral("model"), model}}, {}, [this, model, remote](QNetworkReply& reply) {
+        const auto skills = QJsonDocument::fromJson(reply.readAll()).object().value(QStringLiteral("capabilities")).toArray();
+        const Skills its{skills.contains(QStringLiteral("tools")), skills.contains(QStringLiteral("vision"))};
+        if (skills.isEmpty() || skills.contains(QStringLiteral("completion"))) { // others only compare texts
+            skills_[model] = its;
+            found_.push_back({model, model, aboutModel(remote, its.tools)});
+        }
+        if (--unknown_ == 0) {
+            std::ranges::sort(found_, {}, &ChatModel::id);
+            models_ = std::move(found_);
+            emit modelsChanged();
+        }
+    });
+}
+
+QJsonObject OllamaClient::requestBody(const Conversation& conversation, const ChatChoice& choice, const Skills& skills) {
+    const bool draws = skills.tools && !conversation.tools.empty();
+    auto instructions = conversation.instructions;
+    if (!draws && !conversation.tools.empty()) {
+        instructions += QStringLiteral("\n\nNow you have no tools: you can neither see nor change the drawing. Say so when asked to draw.");
+    }
+    QJsonArray messages{messageOf(QStringLiteral("system"), instructions)};
     for (const auto& one : conversation.messages) {
-        if (!one.leftOut && !one.text.isEmpty()) {
-            messages.append(message(one.author == Author::User ? QStringLiteral("user") : QStringLiteral("assistant"), one.text));
+        if (one.leftOut) {
+            continue;
+        }
+        if (draws) {
+            addResults(messages, one, skills.pictures);
+        }
+        if (one.author == Author::Assistant && (!one.text.isEmpty() || (draws && !one.calls.empty()))) {
+            messages.append(answerMessage(one, draws));
+        } else if (one.author == Author::User && !one.text.isEmpty()) {
+            messages.append(messageOf(QStringLiteral("user"), draws ? sentText(one) : one.text));
         }
     }
-    return {
+    QJsonObject body{
         {QStringLiteral("model"), choice.model},
         {QStringLiteral("messages"), messages},
         {QStringLiteral("stream"), true},
-        {QStringLiteral("options"), QJsonObject{{QStringLiteral("num_ctx"), kContextTokens}}},
+        {QStringLiteral("options"), QJsonObject{{QStringLiteral("num_ctx"), draws ? kDrawingTokens : kContextTokens}}},
     };
+    if (draws) {
+        body.insert(QStringLiteral("tools"), toolsOf(conversation));
+    }
+    return body;
 }
 
 WebProvider::Question OllamaClient::questionFor(const Conversation& conversation, const ChatChoice& choice) const {
-    return {QStringLiteral("api/chat"), requestBody(conversation, choice)};
+    return {QStringLiteral("api/chat"), requestBody(conversation, choice, skillsOf(choice.model))};
 }
 
 std::unique_ptr<AnswerReader> OllamaClient::readerFor(const ChatChoice& choice) const { return std::make_unique<OllamaReader>(choice.model); }

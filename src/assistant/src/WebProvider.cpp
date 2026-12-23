@@ -33,7 +33,7 @@ WebProvider::WebProvider(QUrl address, QObject* parent)
 
 WebProvider::~WebProvider() { dropReply(); }
 
-QNetworkRequest WebProvider::request(const QString& path, const QString& key) const {
+QNetworkRequest WebProvider::requestFor(const QString& path, const QString& key) const {
     // Not resolved(): a ":" in the path would be taken for the end of a scheme.
     QNetworkRequest request{QUrl{address_.toString() + path}};
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("MicroCAD"));
@@ -58,7 +58,7 @@ void WebProvider::ask(const Conversation& conversation, const ChatChoice& choice
     const auto chosen = valid(choice);
     const auto question = questionFor(conversation, chosen);
     reader_ = readerFor(chosen);
-    reply_ = network_->post(request(question.path, key), QJsonDocument{question.body}.toJson(QJsonDocument::Compact));
+    reply_ = network_->post(requestFor(question.path, key), QJsonDocument{question.body}.toJson(QJsonDocument::Compact));
     connect(reply_, &QNetworkReply::readyRead, this, &WebProvider::readReply);
     connect(reply_, &QNetworkReply::finished, this, &WebProvider::finishReply);
 }
@@ -122,10 +122,12 @@ void WebProvider::dropReply() {
     }
 }
 
-void WebProvider::get(const QString& path, const QString& key, std::function<void(QNetworkReply& reply)> done) {
-    auto asked = request(path, key);
+void WebProvider::request(
+    const QString& path, const QJsonObject& body, const QString& key, std::function<void(QNetworkReply& reply)> done
+) {
+    auto asked = requestFor(path, key);
     asked.setTransferTimeout(kCheckPatienceMs);
-    auto* reply = network_->get(asked);
+    auto* reply = body.isEmpty() ? network_->get(asked) : network_->post(asked, QJsonDocument{body}.toJson(QJsonDocument::Compact));
     connect(reply, &QNetworkReply::finished, this, [reply, done = std::move(done)] {
         reply->deleteLater();
         done(*reply);
@@ -137,7 +139,7 @@ void WebProvider::checkKey(const QString& key, std::function<void(QString proble
         done(said("A secure connection to the server could not be made."));
         return;
     }
-    get(checkPath(), key, [this, done = std::move(done)](QNetworkReply& reply) {
+    request(checkPath(), {}, key, [this, done = std::move(done)](QNetworkReply& reply) {
         done(statusOf(reply) == 200 ? QString{} : explainReply(reply));
     });
 }

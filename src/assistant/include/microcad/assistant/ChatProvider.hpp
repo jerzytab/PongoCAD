@@ -56,6 +56,9 @@ public:
     [[nodiscard]] virtual std::vector<ChatEffort> efforts(const QString& model) const = 0;
     /// The given choice, with what this provider does not have changed to the usual.
     [[nodiscard]] virtual ChatChoice valid(ChatChoice choice) const = 0;
+    /// Whether the model can draw, and see what it has drawn.
+    [[nodiscard]] virtual bool usesTools(const QString& /*model*/) const { return true; }
+    [[nodiscard]] virtual bool seesPictures(const QString& /*model*/) const { return true; }
     /// Looks for the models again where they can change; ends with modelsChanged().
     virtual void refreshModels() {}
 

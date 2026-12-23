@@ -216,3 +216,43 @@ TEST_CASE("A model or an effort that is not offered gives way to the usual one",
     CHECK(client.valid({}) == ChatChoice{QStringLiteral("claude"), QStringLiteral("claude-opus-5-6"), QStringLiteral("medium")});
     CHECK(client.valid({{}, QStringLiteral("claude-haiku-5-5"), QStringLiteral("none")}) == ChatChoice{QStringLiteral("claude"), QStringLiteral("claude-haiku-5-5"), QStringLiteral("medium")});
 }
+
+TEST_CASE("Claude calls tools and gets the results", "[assistant][claude][tools]") {
+    ClaudeStream stream;
+    const auto calls = event(R"({"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t1","name":"add","input":{}}})")
+        + event(R"({"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"n\""}})")
+        + event(R"({"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":":1}"}})")
+        + event(R"({"type":"content_block_stop","index":1})");
+    SECTION("done") {
+        stream.read(kStart + kThinking + calls + ending("tool_use"));
+        const auto calling = stream.answer(Ending::Interrupted);
+        REQUIRE(calling.calls.size() == 1);
+        CHECK(calling.calls[0] == ToolCall{QStringLiteral("t1"), QStringLiteral("add"), {{QStringLiteral("n"), 1}}});
+        CHECK(calling.blocks.size() == 2);
+
+        auto chat = Conversation::begin(QStringLiteral("i"), {{QStringLiteral("add"), QStringLiteral("Adds."), {}}});
+        chat.add({.text = QStringLiteral("?")});
+        chat.add(calling);
+        chat.messages.back().provider = QStringLiteral("claude");
+        ChatMessage done;
+        done.results = {{QStringLiteral("t1"), QStringLiteral("add"), QStringLiteral("No layer"), true, QByteArrayLiteral("png")}};
+        chat.add(done);
+        const auto body = ClaudeClient::requestBody(chat, {{}, QStringLiteral("claude-opus-5-6"), QStringLiteral("low")});
+        CHECK(body[QStringLiteral("tools")][0][QStringLiteral("name")].toString() == QStringLiteral("add"));
+        const auto messages = body[QStringLiteral("messages")];
+        CHECK(messages[1][QStringLiteral("content")].toArray() == calling.blocks);
+        const auto result = messages[2][QStringLiteral("content")][0];
+        CHECK(result[QStringLiteral("tool_use_id")].toString() == QStringLiteral("t1"));
+        CHECK(result[QStringLiteral("is_error")].toBool());
+        CHECK(result[QStringLiteral("content")][1][QStringLiteral("source")][QStringLiteral("data")].toString() == QStringLiteral("cG5n"));
+        // Read back from the disk it is the same.
+        CHECK(conversationFromJson(toJson(chat)) == chat);
+    }
+    SECTION("cut off, so it is not done") {
+        stream.read(kStart + kThinking + calls + ending("max_tokens"));
+        const auto cut = stream.answer(Ending::Interrupted);
+        CHECK(cut.ending == Ending::TooLong);
+        CHECK(cut.calls.empty());
+        CHECK(cut.blocks.size() == 1);
+    }
+}

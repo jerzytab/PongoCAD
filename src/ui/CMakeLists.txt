@@ -8,6 +8,8 @@ add_library(microcad_ui STATIC
     include/microcad/ui/LayerCombo.hpp
     include/microcad/ui/CalculatorPanel.hpp
     include/microcad/ui/ChatPanel.hpp
+    include/microcad/ui/ChatTools.hpp
+    include/microcad/ui/DrawingDraft.hpp
     include/microcad/ui/LibraryPanel.hpp
     include/microcad/ui/MakePackageDialog.hpp
     include/microcad/ui/MarketClient.hpp
@@ -65,6 +67,11 @@ add_library(microcad_ui STATIC
     src/ChatPage.hpp
     src/ChatPage.cpp
     src/ChatPanel.cpp
+    src/ChatDraftBar.hpp
+    src/ChatDraftBar.cpp
+    src/ChatToolSpecs.hpp
+    src/ChatToolSpecs.cpp
+    src/DrawingDraft.cpp
     src/DockPlace.hpp
     src/DockPlace.cpp
     src/LibraryPanel.cpp

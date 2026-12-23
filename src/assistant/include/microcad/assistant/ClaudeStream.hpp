@@ -26,6 +26,7 @@ private:
 
     EventCutter events_{};
     QJsonArray blocks_{};
+    QString input_{}; ///< of the tool being called, not whole yet
     QString model_{};
     QString stopReason_{};
     QString problem_{};

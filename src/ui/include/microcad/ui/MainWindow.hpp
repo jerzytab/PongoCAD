@@ -56,6 +56,8 @@ class LayerCombo;
 class CommandLineDock;
 class CalculatorPanel;
 class ChatPanel;
+class DrawingDraft;
+struct DraftState;
 struct ChatServices;
 class LibraryPanel;
 class PropertiesPanel;
@@ -472,6 +474,7 @@ private:
         std::uint64_t savedRevision{0};
         Viewport viewport;
         tools::LayerIsolation layerIsolation{}; ///< of the drawing
+        std::shared_ptr<DraftState> chatDraft{};
     };
     std::optional<BlockEdit> blockEdit_{};
     QFrame* blockEditBar_{nullptr};
@@ -500,6 +503,7 @@ private:
         tools::LayerIsolation layerIsolation{};
         std::string insertBlock{};
         CanvasWidget::Views views{};
+        std::shared_ptr<DraftState> chatDraft{};
     };
     std::deque<ParkedDrawing> drawings_{}; ///< by tab; the entry of the shown one is empty
     RecentFiles recentFiles_{};
@@ -514,6 +518,7 @@ private:
     bool calculatorWasShown_{false}; ///< later its place is the user's
     bool calculatorShown_{false}; ///< while the start page hides the panel
     std::unique_ptr<ChatServices> chatServices_{};
+    std::shared_ptr<DrawingDraft> chatDraft_{}; ///< what the model has drawn
     ChatPanel* chatPanel_{nullptr};
     bool chatWasShown_{false};
     bool chatShown_{false}; ///< while the start page hides the panel

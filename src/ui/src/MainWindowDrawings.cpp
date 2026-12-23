@@ -9,6 +9,7 @@
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 
+#include <microcad/ui/DrawingDraft.hpp>
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
@@ -308,6 +309,7 @@ void MainWindow::parkDrawing() {
     canvasWidget_->cancelActiveTool();
     canvasWidget_->setTypedInput({});
 
+    auto draft = chatDraft_->take(); // while the drawing is still here
     auto& settings = canvasWidget_->toolSettings();
     drawings_[static_cast<std::size_t>(activeDocTabIndex_)] = ParkedDrawing{
         .document = std::exchange(document_, {}),
@@ -323,6 +325,7 @@ void MainWindow::parkDrawing() {
         .layerIsolation = std::exchange(settings.layerIsolation, {}),
         .insertBlock = std::exchange(settings.insertBlock, {}),
         .views = canvasWidget_->views(),
+        .chatDraft = std::move(draft),
     };
     activeDocTabIndex_ = -1;
 }
@@ -346,6 +349,7 @@ void MainWindow::unparkDrawing(int docIndex) {
     showBlockEditBar();
     canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
     canvasWidget_->setViews(std::move(parked.views));
+    chatDraft_->restore(std::move(parked.chatDraft));
     onDocumentChanged();
 }
 

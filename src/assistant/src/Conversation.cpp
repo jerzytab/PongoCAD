@@ -33,6 +33,70 @@ Ending endingNamed(const QString& name) {
     return found != kEndings.end() ? found->first : Ending::Complete;
 }
 
+const QString kId = QStringLiteral("id");
+const QString kName = QStringLiteral("name");
+
+QJsonArray toolsToJson(const std::vector<ToolSpec>& tools) {
+    QJsonArray out;
+    for (const auto& tool : tools) {
+        out.append(QJsonObject{
+            {kName, tool.name}, {QStringLiteral("description"), tool.description}, {QStringLiteral("parameters"), tool.parameters}
+        });
+    }
+    return out;
+}
+
+std::vector<ToolSpec> toolsFrom(const QJsonArray& json) {
+    std::vector<ToolSpec> out;
+    for (const auto& tool : json) {
+        out.push_back({
+            tool[kName].toString(), tool[QStringLiteral("description")].toString(), tool[QStringLiteral("parameters")].toObject()
+        });
+    }
+    return out;
+}
+
+QJsonArray callsToJson(const std::vector<ToolCall>& calls) {
+    QJsonArray out;
+    for (const auto& call : calls) {
+        out.append(QJsonObject{{kId, call.id}, {kName, call.name}, {QStringLiteral("arguments"), call.arguments}});
+    }
+    return out;
+}
+
+std::vector<ToolCall> callsFrom(const QJsonArray& json) {
+    std::vector<ToolCall> out;
+    for (const auto& call : json) {
+        out.push_back({call[kId].toString(), call[kName].toString(), call[QStringLiteral("arguments")].toObject()});
+    }
+    return out;
+}
+
+QJsonArray resultsToJson(const std::vector<ToolResult>& results) {
+    QJsonArray out;
+    for (const auto& result : results) {
+        QJsonObject json{
+            {kId, result.id}, {kName, result.name}, {QStringLiteral("text"), result.text}, {QStringLiteral("failed"), result.failed}
+        };
+        if (!result.picture.isEmpty()) {
+            json.insert(QStringLiteral("picture"), QString::fromLatin1(result.picture.toBase64()));
+        }
+        out.append(json);
+    }
+    return out;
+}
+
+std::vector<ToolResult> resultsFrom(const QJsonArray& json) {
+    std::vector<ToolResult> out;
+    for (const auto& result : json) {
+        out.push_back({
+            result[kId].toString(), result[kName].toString(), result[QStringLiteral("text")].toString(),
+            result[QStringLiteral("failed")].toBool(), QByteArray::fromBase64(result[QStringLiteral("picture")].toString().toLatin1())
+        });
+    }
+    return out;
+}
+
 QString titleFrom(const QString& text) {
     const QString line = text.trimmed().section(QLatin1Char{'\n'}, 0, 0).simplified();
     return line.size() <= kTitleLength ? line : line.first(kTitleLength - 1).trimmed() + QChar{0x2026};
@@ -40,8 +104,8 @@ QString titleFrom(const QString& text) {
 
 } // namespace
 
-Conversation Conversation::begin(QString instructions) {
-    return {QUuid::createUuid().toString(QUuid::WithoutBraces), {}, QDateTime::currentDateTimeUtc(), std::move(instructions), {}};
+Conversation Conversation::begin(QString instructions, std::vector<ToolSpec> tools) {
+    return {QUuid::createUuid().toString(QUuid::WithoutBraces), {}, QDateTime::currentDateTimeUtc(), std::move(instructions), std::move(tools), {}};
 }
 
 void Conversation::add(ChatMessage message) {
@@ -55,7 +119,7 @@ void Conversation::add(ChatMessage message) {
 void Conversation::leaveOutLastQuestion() {
     for (auto& message : std::views::reverse(messages)) {
         message.leftOut = true;
-        if (message.author == Author::User) {
+        if (message.author == Author::User && message.results.empty()) {
             return;
         }
     }
@@ -63,6 +127,10 @@ void Conversation::leaveOutLastQuestion() {
 
 bool Conversation::endsWithQuestion() const {
     return !messages.empty() && messages.back().author == Author::User && !messages.back().leftOut;
+}
+
+QString sentText(const ChatMessage& message) {
+    return message.context.isEmpty() ? message.text : message.text + QStringLiteral("\n\n") + message.context;
 }
 
 QJsonObject toJson(const Conversation& conversation) {
@@ -78,6 +146,15 @@ QJsonObject toJson(const Conversation& conversation) {
             json.insert(QStringLiteral("model"), message.model);
             json.insert(QStringLiteral("ending"), nameOf(message.ending));
         }
+        if (!message.calls.empty()) {
+            json.insert(QStringLiteral("calls"), callsToJson(message.calls));
+        }
+        if (!message.results.empty()) {
+            json.insert(QStringLiteral("results"), resultsToJson(message.results));
+        }
+        if (!message.context.isEmpty()) {
+            json.insert(QStringLiteral("context"), message.context);
+        }
         if (message.leftOut) {
             json.insert(QStringLiteral("leftOut"), true);
         }
@@ -89,6 +166,7 @@ QJsonObject toJson(const Conversation& conversation) {
         {QStringLiteral("title"), conversation.title},
         {QStringLiteral("changed"), conversation.changed.toString(Qt::ISODateWithMs)},
         {QStringLiteral("instructions"), conversation.instructions},
+        {QStringLiteral("tools"), toolsToJson(conversation.tools)},
         {QStringLiteral("messages"), messages},
     };
 }
@@ -102,6 +180,7 @@ std::optional<Conversation> conversationFromJson(const QJsonObject& json) {
         json.value(QStringLiteral("title")).toString(),
         QDateTime::fromString(json.value(QStringLiteral("changed")).toString(), Qt::ISODateWithMs),
         json.value(QStringLiteral("instructions")).toString(),
+        toolsFrom(json.value(QStringLiteral("tools")).toArray()),
         {},
     };
     for (const auto& value : json.value(QStringLiteral("messages")).toArray()) {
@@ -115,6 +194,9 @@ std::optional<Conversation> conversationFromJson(const QJsonObject& json) {
             message.value(QStringLiteral("model")).toString(),
             endingNamed(message.value(QStringLiteral("ending")).toString()),
             message.value(QStringLiteral("leftOut")).toBool(),
+            callsFrom(message.value(QStringLiteral("calls")).toArray()),
+            resultsFrom(message.value(QStringLiteral("results")).toArray()),
+            message.value(QStringLiteral("context")).toString(),
         });
     }
     if (out.id.isEmpty() || !out.changed.isValid()) {

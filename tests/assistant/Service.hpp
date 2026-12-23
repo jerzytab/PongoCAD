@@ -12,6 +12,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 
+#include <functional>
 #include <optional>
 
 namespace microcad::assistant::testing {
@@ -30,6 +31,7 @@ struct Service {
     QByteArray received;
     QByteArray status{"200 OK"};
     QByteArray answer;
+    std::function<QByteArray(const QByteArray& request)> answerTo{}; ///< instead, for each of several requests
     bool leaveOpen{false};
 
     Service() {
@@ -37,11 +39,15 @@ struct Service {
         QObject::connect(&server, &QTcpServer::newConnection, &server, [this] {
             auto* socket = server.nextPendingConnection();
             QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, socket] {
+                if (answerTo && socket->property("begun").isNull()) {
+                    received.clear();
+                    socket->setProperty("begun", true);
+                }
                 received += socket->readAll();
                 if (!isWhole()) {
                     return;
                 }
-                socket->write("HTTP/1.1 " + status + "\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n" + answer);
+                socket->write("HTTP/1.1 " + status + "\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n" + (answerTo ? answerTo(received) : answer));
                 if (!leaveOpen) {
                     socket->disconnectFromHost();
                 }

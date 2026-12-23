@@ -976,6 +976,7 @@ void ScriptDocument::settle() {
     if (after.empty()) {
         return;
     }
+    std::ranges::transform(after, std::back_inserter(touched_), &model::Entity::id);
     auto follow = std::make_unique<core::commands::FollowCommand>(work_, std::move(after));
     follow->execute(work_);
     changes_->add(std::move(follow));
@@ -1155,6 +1156,7 @@ ScriptDocument::Answer ScriptDocument::update(const QJsonObject& params) {
         entity.geometry = withFields(std::move(entity.geometry), set);
     }
     if (!after.empty()) {
+        std::ranges::transform(after, std::back_inserter(touched_), &model::Entity::id);
         apply(std::make_unique<core::commands::ModifyEntitiesCommand>(std::move(*before), std::move(after)));
     }
     return QJsonValue{};
@@ -1168,6 +1170,7 @@ ScriptDocument::Answer ScriptDocument::remove(const QJsonObject& params) {
     std::vector<model::EntityId> ids;
     std::ranges::transform(*objects, std::back_inserter(ids), &model::Entity::id);
     if (!ids.empty()) {
+        touched_.insert(touched_.end(), ids.begin(), ids.end());
         apply(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(ids)));
     }
     return QJsonValue{};
@@ -1217,6 +1220,7 @@ ScriptDocument::Answer ScriptDocument::transform(const QJsonObject& params) {
     for (auto& entity : after) {
         entity.geometry = change(entity.geometry);
         ids.append(static_cast<qint64>(entity.id.value));
+        touched_.push_back(entity.id);
     }
     apply(std::make_unique<core::commands::ModifyEntitiesCommand>(std::move(*before), std::move(after)));
     return ids;

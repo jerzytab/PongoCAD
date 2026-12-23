@@ -84,6 +84,13 @@ public:
         answering = false;
         emit answered(message(ending));
     }
+    /// The answer asks for tools.
+    void call(const std::vector<ToolCall>& calls) {
+        answering = false;
+        auto out = message(Ending::Complete);
+        out.calls = calls;
+        emit answered(out);
+    }
     void fail(const QString& problem) {
         answering = false;
         emit failed(problem, message(Ending::Interrupted));
@@ -104,13 +111,45 @@ private:
     QString soFar;
 };
 
+/// Notes what it was asked for.
+class FakeTools final : public ui::ChatTools {
+public:
+    [[nodiscard]] std::vector<ToolSpec> specs() const override { return {{QStringLiteral("draw"), QStringLiteral("Draws."), {}}}; }
+    [[nodiscard]] QString title(const QString& tool) const override { return tool.toUpper(); }
+    [[nodiscard]] QString beginTurn() override { return QStringLiteral("[state]"); }
+    [[nodiscard]] ToolResult run(const ToolCall& call, bool) override {
+        done.append(call.name);
+        text = QStringLiteral("New: 1");
+        emit changed();
+        return {call.id, call.name, QStringLiteral("ok"), call.name == QStringLiteral("bad")};
+    }
+    void endTurn() override { ++ended; }
+    [[nodiscard]] QString waiting() const override { return text; }
+    [[nodiscard]] bool canApply() const override { return !text.isEmpty(); }
+    void apply() override { ++applied; clear(); }
+    void discard() override { clear(); }
+    void show() override {}
+
+    QStringList done;
+    QString text;
+    int ended{0};
+    int applied{0};
+
+private:
+    void clear() {
+        text.clear();
+        emit changed();
+    }
+};
+
 struct Chat {
     QTemporaryDir folder;
     std::shared_ptr<FakeProvider> provider{std::make_shared<FakeProvider>()};
     std::shared_ptr<MemoryKeyStore> keys{std::make_shared<MemoryKeyStore>()};
     std::shared_ptr<FakeProvider> second{std::make_shared<FakeProvider>(QStringLiteral("second"))};
     std::shared_ptr<FakeProvider> local{std::make_shared<FakeProvider>(QStringLiteral("local"), false)};
-    ui::ChatServices services{{provider, second, local}, keys, ChatHistory{folder.path()}};
+    std::shared_ptr<FakeTools> tools{std::make_shared<FakeTools>()};
+    ui::ChatServices services{{provider, second, local}, keys, ChatHistory{folder.path()}, tools};
     ui::ChatPanel panel{services, [] { return QStringLiteral("instructions"); }};
 
     explicit Chat(bool ready = true) {
@@ -448,4 +487,60 @@ TEST_CASE("AICHAT opens the chat beside a drawing and does not end a command", "
     auto* on = window.findChild<QCheckBox*>(QStringLiteral("chatOn"));
     REQUIRE(on != nullptr);
     CHECK(on->isVisible());
+}
+
+TEST_CASE("The model draws in steps and the user decides at the end", "[ui][chat][draft]") {
+    Chat chat;
+    const auto* bar = chat.part<QFrame>("chatDraft");
+    CHECK_FALSE(bar->isVisible());
+    chat.ask(QStringLiteral("Draw a line"));
+    CHECK(chat.provider->asked.back().tools.size() == 1);
+    CHECK(chat.provider->asked.back().messages.back().context == QStringLiteral("[state]"));
+
+    chat.provider->say(QStringLiteral("I am drawing."));
+    chat.provider->call({{QStringLiteral("1"), QStringLiteral("draw"), {}}, {QStringLiteral("2"), QStringLiteral("bad"), {}}});
+    CHECK(chat.tools->done == QStringList{QStringLiteral("draw"), QStringLiteral("bad")});
+    REQUIRE(chat.provider->asked.size() == 2); // it goes on by itself
+    const auto& messages = chat.provider->asked.back().messages;
+    REQUIRE(messages.size() == 3);
+    CHECK(messages[1].calls.size() == 2);
+    REQUIRE(messages[2].results.size() == 2);
+    CHECK(messages[2].results[1].failed);
+
+    CHECK(bar->isVisible());
+    auto* apply = chat.part<QPushButton>("chatDraftApply");
+    CHECK_FALSE(apply->isEnabled()); // it is still drawing
+    chat.provider->say(QStringLiteral("Done."));
+    chat.provider->finish();
+    CHECK(apply->isEnabled());
+    CHECK(chat.tools->ended == 1);
+    apply->click();
+    CHECK(chat.tools->applied == 1);
+    CHECK_FALSE(bar->isVisible());
+}
+
+TEST_CASE("Stopping a drawing model leaves what it has drawn", "[ui][chat][draft]") {
+    Chat chat;
+    chat.ask(QStringLiteral("Draw"));
+    chat.provider->call({{QStringLiteral("1"), QStringLiteral("draw"), {}}});
+    press(chat.part<QPlainTextEdit>("chatInput"), Qt::Key_Escape);
+    CHECK_FALSE(chat.provider->isAnswering());
+    CHECK(chat.part<QPushButton>("chatDraftApply")->isEnabled());
+    CHECK(chat.provider->asked.size() == 2);
+    chat.panel.setOn(false);
+    CHECK(chat.tools->text.isEmpty());
+}
+
+TEST_CASE("A model that never ends is stopped", "[ui][chat][draft]") {
+    Chat chat;
+    chat.ask(QStringLiteral("Draw"));
+    int rounds = 0;
+    while (chat.provider->isAnswering() && rounds < 1000) {
+        chat.provider->call({{QStringLiteral("1"), QStringLiteral("draw"), {}}});
+        ++rounds;
+    }
+    CHECK(rounds == 40);
+    CHECK(chat.part<QFrame>("chatProblem")->isVisible());
+    chat.part<QPushButton>("chatAgain")->click();
+    CHECK(chat.provider->isAnswering());
 }

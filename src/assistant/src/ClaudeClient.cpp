@@ -2,10 +2,12 @@
 
 #include <microcad/assistant/ClaudeStream.hpp>
 
+#include "Calls.hpp"
 #include "Efforts.hpp"
 
 #include <QJsonArray>
 #include <QNetworkRequest>
+#include <QRegularExpression>
 
 #include <array>
 #include <utility>
@@ -30,11 +32,64 @@ const std::array<ChatModel, 4>& allModels() {
 /// Haiku has no other model to pass a refused question to.
 bool hasFallback(const QString& model) { return model != QStringLiteral("claude-haiku-5-5"); }
 
+QJsonObject textBlock(const QString& text) { return {{QStringLiteral("type"), QStringLiteral("text")}, {QStringLiteral("text"), text}}; }
+
+/// The service takes only some characters; other ones may have any.
+QString idFor(QString id) {
+    static const QRegularExpression kOther{QStringLiteral("[^a-zA-Z0-9_-]")};
+    return id.replace(kOther, QStringLiteral("_"));
+}
+
+QJsonObject resultBlock(const ToolResult& result) {
+    QJsonArray content{textBlock(result.text)};
+    if (!result.picture.isEmpty()) {
+        const QJsonObject source{
+            {QStringLiteral("type"), QStringLiteral("base64")},
+            {QStringLiteral("media_type"), QStringLiteral("image/png")},
+            {QStringLiteral("data"), pictureText(result)},
+        };
+        content.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("image")}, {QStringLiteral("source"), source}});
+    }
+    return {
+        {QStringLiteral("type"), QStringLiteral("tool_result")},
+        {QStringLiteral("tool_use_id"), idFor(result.id)},
+        {QStringLiteral("content"), content},
+        {QStringLiteral("is_error"), result.failed},
+    };
+}
+
 QJsonArray contentOf(const ChatMessage& message) {
     if (message.author == Author::Assistant && message.provider == kClaude) {
         return message.blocks;
     }
-    return {QJsonObject{{QStringLiteral("type"), QStringLiteral("text")}, {QStringLiteral("text"), message.text}}};
+    QJsonArray out;
+    for (const auto& result : message.results) {
+        out.append(resultBlock(result));
+    }
+    if (const auto text = sentText(message); !text.trimmed().isEmpty()) {
+        out.append(textBlock(text));
+    }
+    for (const auto& call : message.calls) {
+        out.append(QJsonObject{
+            {QStringLiteral("type"), QStringLiteral("tool_use")},
+            {QStringLiteral("id"), idFor(call.id)},
+            {QStringLiteral("name"), call.name},
+            {QStringLiteral("input"), call.arguments},
+        });
+    }
+    return out;
+}
+
+QJsonArray toolsOf(const Conversation& conversation) {
+    QJsonArray out;
+    for (const auto& tool : conversation.tools) {
+        out.append(QJsonObject{
+            {QStringLiteral("name"), tool.name},
+            {QStringLiteral("description"), tool.description},
+            {QStringLiteral("input_schema"), tool.parameters},
+        });
+    }
+    return out;
 }
 
 } // namespace
@@ -86,6 +141,9 @@ QJsonObject ClaudeClient::requestBody(const Conversation& conversation, const Ch
         // The beginning of a chat is sent with every question; this makes it cheaper.
         {QStringLiteral("cache_control"), QJsonObject{{QStringLiteral("type"), QStringLiteral("ephemeral")}}},
     };
+    if (!conversation.tools.empty()) {
+        body.insert(QStringLiteral("tools"), toolsOf(conversation));
+    }
     if (hasFallback(choice.model)) {
         body.insert(QStringLiteral("fallbacks"), QStringLiteral("default"));
     }

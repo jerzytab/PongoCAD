@@ -20,7 +20,7 @@ bool isPrivate(const QString& type) {
 }
 
 /// The blocks as they are to be sent back.
-QJsonArray replayable(const QJsonArray& blocks, bool finished) {
+QJsonArray replayable(const QJsonArray& blocks, bool finished, bool wantsTools) {
     qsizetype lastFallback = -1;
     for (qsizetype i = 0; i < blocks.size(); ++i) {
         if (typeOf(blocks.at(i)) == QStringLiteral("fallback")) {
@@ -33,6 +33,9 @@ QJsonArray replayable(const QJsonArray& blocks, bool finished) {
         const bool isText = type == QStringLiteral("text");
         if (isText && blocks.at(i).toObject().value(QStringLiteral("text")).toString().trimmed().isEmpty()) {
             continue; // the service does not take an empty text
+        }
+        if (type == QStringLiteral("tool_use") && !wantsTools) {
+            continue; // cut off, and nothing will answer it
         }
         if (finished ? !(i < lastFallback && isPrivate(type)) : isText) {
             out.append(blocks.at(i));
@@ -102,6 +105,9 @@ QString ClaudeStream::readEvent(const QByteArray& data) {
             {QStringLiteral("signature_delta"), QStringLiteral("signature")},
         }};
         const auto delta = event.value(QStringLiteral("delta")).toObject();
+        if (typeOf(delta) == QStringLiteral("input_json_delta")) {
+            input_ += delta.value(QStringLiteral("partial_json")).toString();
+        }
         for (const auto& [name, member] : kDeltas) {
             if (typeOf(delta) == name) {
                 const auto added = delta.value(member).toString();
@@ -111,6 +117,11 @@ QString ClaudeStream::readEvent(const QByteArray& data) {
                 return member == QStringLiteral("text") ? added : QString{};
             }
         }
+    } else if (type == QStringLiteral("content_block_stop") && !input_.isEmpty() && index >= 0 && index < blocks_.size()) {
+        auto block = blocks_.at(index).toObject();
+        block.insert(QStringLiteral("input"), QJsonDocument::fromJson(input_.toUtf8()).object());
+        blocks_.replace(index, block);
+        input_.clear();
     } else if (type == QStringLiteral("message_delta")) {
         stopReason_ = event.value(QStringLiteral("delta")).toObject().value(QStringLiteral("stop_reason")).toString(stopReason_);
     } else if (type == QStringLiteral("message_stop")) {
@@ -132,10 +143,14 @@ void ClaudeStream::setBlock(int index, const QJsonObject& block) {
 ChatMessage ClaudeStream::answer(Ending unfinished) const {
     ChatMessage out{.author = Author::Assistant, .model = model_};
     out.ending = finished_ ? endingFor(stopReason_) : unfinished;
-    out.blocks = replayable(blocks_, finished_);
+    out.blocks = replayable(blocks_, finished_, stopReason_ == QStringLiteral("tool_use"));
     for (const auto& block : out.blocks) {
         if (typeOf(block) == QStringLiteral("text")) {
             out.text += block.toObject().value(QStringLiteral("text")).toString();
+        } else if (typeOf(block) == QStringLiteral("tool_use")) {
+            out.calls.push_back({
+                block[QStringLiteral("id")].toString(), block[QStringLiteral("name")].toString(), block[QStringLiteral("input")].toObject()
+            });
         }
     }
     return out;

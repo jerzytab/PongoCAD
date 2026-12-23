@@ -316,6 +316,7 @@ void CanvasWidget::setDocumentAndUndoStack(
     trackingHit_.reset();
     currentSnap_ = {};
     walkedLayers_.reset();
+    draftLook_.reset();
     space_ = document != nullptr ? document->currentSpace() : core::model::SpaceId::model();
     otherViews_.clear();
     activeView_.reset();
@@ -1488,6 +1489,18 @@ void CanvasWidget::zoomExtents() {
         viewport_.resetView();
     }
     placeTextEditor();
+    update();
+}
+
+void CanvasWidget::zoomTo(const core::geometry::BoundingBox& box) {
+    const bool small = box.width() + box.height() <= core::geometry::kDefaultEps;
+    viewport_.zoomToBox(small ? box.inflated(10.0) : box);
+    placeTextEditor();
+    update();
+}
+
+void CanvasWidget::setDraftLook(std::optional<DraftLook> look) {
+    draftLook_ = std::move(look);
     update();
 }
 

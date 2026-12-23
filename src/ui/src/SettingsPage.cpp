@@ -409,7 +409,7 @@ void SettingsPage::addScriptsPage() {
 
 void SettingsPage::addChatPage(const ChatServices& chat) {
     chatPage_ = list_->count();
-    auto* page = addPage(tl("AI Chat"), tl("Questions to a language model in a panel beside the drawing."));
+    auto* page = addPage(tl("AI Chat"), tl("A language model that answers and draws, in a panel beside the drawing."));
     auto* settings = new ChatPage{chat};
     page->addWidget(settings);
     page->addStretch(1);

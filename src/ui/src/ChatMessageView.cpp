@@ -202,6 +202,13 @@ void ChatMessageView::showText(const QString& text) {
     }
 }
 
+void ChatMessageView::showSteps(const QString& steps) {
+    text_->hide();
+    note_->setStyleSheet(QStringLiteral("color: #868a91;"));
+    note_->setText(steps);
+    note_->show();
+}
+
 void ChatMessageView::showMessage(const assistant::ChatMessage& message, const QString& modelName) {
     showText(message.text);
     text_->setVisible(!message.text.isEmpty());
@@ -211,7 +218,7 @@ void ChatMessageView::showMessage(const assistant::ChatMessage& message, const Q
     note_->setText(noteFor(message.ending));
     note_->setVisible(!note_->text().isEmpty());
     model_->setText(modelName);
-    foot_->setVisible(!message.text.isEmpty());
+    foot_->setVisible(!message.text.isEmpty() && message.calls.empty()); // otherwise more is coming
 }
 
 } // namespace microcad::ui

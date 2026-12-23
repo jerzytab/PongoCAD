@@ -43,6 +43,13 @@ class TextEditor;
 /// Kept for the UI code; the tools themselves live in the tools module.
 using ActiveDrawTool = tools::ToolKind;
 
+/// Changes that wait for the user's decision, seen over the drawing.
+struct DraftLook {
+    const core::model::Document* drawing{nullptr}; ///< with the changes made; must outlive this
+    std::vector<core::model::EntityId> changed{};  ///< new or different there
+    std::vector<core::model::EntityId> gone{};     ///< removed there, or how the different ones are now
+};
+
 class CanvasWidget final : public QWidget {
     Q_OBJECT
 
@@ -196,6 +203,9 @@ public:
 
     void panByScreenDelta(double dx, double dy);
     void zoomExtents();
+    void zoomTo(const core::geometry::BoundingBox& box);
+    /// Shown until another drawing is set.
+    void setDraftLook(std::optional<DraftLook> look);
     void rotateView90(int deltaQuarterTurns);
 
     bool handleDynamicKeyPress(QKeyEvent* event);
@@ -270,6 +280,7 @@ private:
     [[nodiscard]] bool gripsShown() const noexcept;
     void drawSelectionWindow(QPainter& painter) const;
     void drawActiveToolPreview(QPainter& painter) const;
+    void drawDraft(QPainter& painter) const;
     void drawPolarTrackingGuide(QPainter& painter) const;
     void drawOsnapMarker(QPainter& painter) const;
     /// A badge being typed into, or with a value that holds.
@@ -446,6 +457,7 @@ private:
     QString dynamicInputText_{};
     QString typedText_{}; ///< the line being typed into a text tool
     mutable GlyphPainter glyphs_{};
+    std::optional<DraftLook> draftLook_{};
     int dynamicSelectedIndex_{0};
     std::vector<DynamicSuggestion> dynamicSuggestions_{};
     std::vector<PromptOption> promptOptions_{};

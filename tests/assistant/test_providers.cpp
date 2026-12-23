@@ -168,8 +168,15 @@ TEST_CASE("OpenAI says why there is no answer", "[assistant][openai]") {
 TEST_CASE("Ollama has the models of this computer", "[assistant][ollama]") {
     Service service;
     OllamaClient client{nullptr, service.address()};
-    service.answer = R"({"models":[{"name":"gemma:4b","details":{"family":"gemma"}},{"name":"embed","details":{"family":"nomic-bert"}},)"
-                     R"({"name":"big:cloud","remote_host":"https://ollama.com","details":{"family":"x"}}]})";
+    service.answerTo = [](const QByteArray& request) -> QByteArray {
+        if (request.startsWith("GET /api/tags ")) {
+            return R"({"models":[{"name":"gemma:4b"},{"name":"embed"},{"name":"big:cloud","remote_host":"https://ollama.com"}]})";
+        }
+        if (request.contains("embed")) {
+            return R"({"capabilities":["embedding"]})";
+        }
+        return request.contains("gemma") ? R"({"capabilities":["completion","tools"]})" : R"({"capabilities":["completion","vision"]})";
+    };
     CHECK(client.models().empty());
     CHECK(client.valid({{}, QStringLiteral("gemma:4b"), {}}).model == QStringLiteral("gemma:4b")); // not known yet
     int changes = 0;
@@ -177,8 +184,11 @@ TEST_CASE("Ollama has the models of this computer", "[assistant][ollama]") {
     client.refreshModels();
     REQUIRE(eventually([&] { return changes == 1; }));
     REQUIRE(client.models().size() == 2);
-    CHECK(client.models()[0].id == QStringLiteral("gemma:4b"));
-    CHECK(QString::fromLatin1(client.models()[1].about).contains(QStringLiteral("servers")));
+    CHECK(QString::fromLatin1(client.models()[0].about) == QStringLiteral("Works on the servers of Ollama, cannot draw"));
+    CHECK(client.models()[1].id == QStringLiteral("gemma:4b"));
+    CHECK(client.usesTools(QStringLiteral("gemma:4b")));
+    CHECK_FALSE(client.seesPictures(QStringLiteral("gemma:4b")));
+    CHECK(client.seesPictures(QStringLiteral("big:cloud")));
 }
 
 TEST_CASE("Ollama answers in lines", "[assistant][ollama]") {
@@ -204,6 +214,104 @@ TEST_CASE("Ollama answers in lines", "[assistant][ollama]") {
         service.server.close();
         CHECK(problemOf(client).contains(QStringLiteral("Ollama is not running")));
     }
+}
+
+namespace {
+
+/// A drawing asked for, a call that is done, and one with a picture.
+Conversation drawing(const ChatMessage& calling) {
+    auto chat = Conversation::begin(QStringLiteral("Draw."), {{
+        QStringLiteral("add"), QStringLiteral("Adds."), {{QStringLiteral("type"), QStringLiteral("object")}}
+    }});
+    chat.add({.text = QStringLiteral("A line"), .context = QStringLiteral("[state]")});
+    chat.add(calling);
+    ChatMessage done;
+    for (const auto& call : calling.calls) {
+        done.results.push_back({call.id, call.name, QStringLiteral("ok"), false, QByteArrayLiteral("png")});
+    }
+    chat.add(done);
+    return chat;
+}
+
+ChatMessage foreignCall() {
+    ChatMessage out{.author = Author::Assistant, .provider = QStringLiteral("elsewhere")};
+    out.calls = {{QStringLiteral("made_1"), QStringLiteral("add"), {{QStringLiteral("n"), 1}}}};
+    return out;
+}
+
+const QJsonObject kOne{{QStringLiteral("n"), 1}};
+
+} // namespace
+
+TEST_CASE("Gemini calls tools", "[assistant][gemini][tools]") {
+    Service service;
+    GeminiClient client{nullptr, service.address()};
+    service.answer = data(R"({"candidates":[{"content":{"parts":[{"functionCall":{"id":"x1","name":"add","args":{"n":1}},"thoughtSignature":"abc"}]}}]})")
+        + data(R"({"candidates":[{"content":{"parts":[{"functionCall":{"name":"add","args":{"n":2}}}]},"finishReason":"STOP"}]})");
+    const auto calling = answerOf(client, asking(QStringLiteral("?")), {{}, QStringLiteral("gemini-helium"), {}});
+    REQUIRE(calling.calls.size() == 2);
+    CHECK(calling.calls[0] == ToolCall{QStringLiteral("x1"), QStringLiteral("add"), kOne});
+    CHECK_FALSE(calling.calls[1].id.isEmpty());
+
+    const auto body = GeminiClient::requestBody(drawing(calling), {{}, QStringLiteral("gemini-helium"), QStringLiteral("low")});
+    CHECK(body[QStringLiteral("tools")][0][QStringLiteral("functionDeclarations")].toArray().size() == 1);
+    const auto contents = body[QStringLiteral("contents")];
+    CHECK(contents[0][QStringLiteral("parts")][0][QStringLiteral("text")].toString() == QStringLiteral("A line\n\n[state]"));
+    CHECK(contents[1][QStringLiteral("parts")].toArray() == calling.blocks);
+    const auto results = contents[2][QStringLiteral("parts")];
+    CHECK(contents[2][QStringLiteral("role")].toString() == QStringLiteral("user"));
+    const auto first = results[0][QStringLiteral("functionResponse")];
+    CHECK(first[QStringLiteral("id")].toString() == QStringLiteral("x1"));
+    CHECK(first[QStringLiteral("parts")][0][QStringLiteral("inlineData")][QStringLiteral("data")].toString() == QStringLiteral("cG5n"));
+    CHECK(results[1][QStringLiteral("functionResponse")][QStringLiteral("id")].isUndefined()); // the service gave none
+
+    // A call of another model has no signature, and the service wants one.
+    const auto foreign = GeminiClient::requestBody(drawing(foreignCall()), {{}, QStringLiteral("gemini-helium"), {}});
+    CHECK(foreign[QStringLiteral("contents")][1][QStringLiteral("parts")][0][QStringLiteral("thoughtSignature")].isString());
+}
+
+TEST_CASE("OpenAI calls tools", "[assistant][openai][tools]") {
+    Service service;
+    OpenAiClient client{nullptr, service.address()};
+    service.answer = data(R"({"type":"response.output_item.done","item":{"type":"function_call","call_id":"c1","name":"add","arguments":"{\"n\":1}"}})")
+        + data(R"({"type":"response.completed","response":{}})");
+    const auto calling = answerOf(client, asking(QStringLiteral("?")));
+    REQUIRE(calling.calls.size() == 1);
+    CHECK(calling.calls[0] == ToolCall{QStringLiteral("c1"), QStringLiteral("add"), kOne});
+
+    const auto body = OpenAiClient::requestBody(drawing(calling), {});
+    CHECK(body[QStringLiteral("tools")][0][QStringLiteral("name")].toString() == QStringLiteral("add"));
+    const auto input = body[QStringLiteral("input")];
+    CHECK(input[1].toObject() == calling.blocks[0].toObject());
+    CHECK(input[2][QStringLiteral("call_id")].toString() == QStringLiteral("c1"));
+    CHECK(input[2][QStringLiteral("output")][1][QStringLiteral("image_url")].toString() == QStringLiteral("data:image/png;base64,cG5n"));
+
+    const auto foreign = OpenAiClient::requestBody(drawing(foreignCall()), {}).value(QStringLiteral("input"));
+    CHECK(foreign[1][QStringLiteral("arguments")].toString() == QStringLiteral("{\"n\":1}"));
+}
+
+TEST_CASE("Ollama calls tools when the model can", "[assistant][ollama][tools]") {
+    Service service;
+    OllamaClient client{nullptr, service.address()};
+    const ChatChoice choice{{}, QStringLiteral("gemma:4b"), {}};
+    service.answer = "{\"message\":{\"content\":\"\",\"thinking\":\"hm\",\"tool_calls\":[{\"function\":{\"name\":\"add\",\"arguments\":{\"n\":1}}}]},\"done\":false}\n"
+                     "{\"message\":{\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\"}\n";
+    const auto calling = answerOf(client, asking(QStringLiteral("?")), choice);
+    REQUIRE(calling.calls.size() == 1);
+    CHECK(calling.calls[0].arguments == kOne);
+
+    const auto body = OllamaClient::requestBody(drawing(calling), choice, {true, true});
+    CHECK(body[QStringLiteral("tools")][0][QStringLiteral("function")][QStringLiteral("name")].toString() == QStringLiteral("add"));
+    const auto messages = body[QStringLiteral("messages")];
+    CHECK(messages[2][QStringLiteral("thinking")].toString() == QStringLiteral("hm"));
+    CHECK(messages[2][QStringLiteral("tool_calls")][0][QStringLiteral("function")][QStringLiteral("arguments")].toObject() == kOne);
+    CHECK(messages[3][QStringLiteral("role")].toString() == QStringLiteral("tool"));
+    CHECK(messages[4][QStringLiteral("images")][0].toString() == QStringLiteral("cG5n"));
+
+    const auto plain = OllamaClient::requestBody(drawing(calling), choice, {});
+    CHECK_FALSE(plain.contains(QStringLiteral("tools")));
+    REQUIRE(plain[QStringLiteral("messages")].toArray().size() == 2);
+    CHECK(plain[QStringLiteral("messages")][1][QStringLiteral("content")].toString() == QStringLiteral("A line")); // nor of the drawing
 }
 
 TEST_CASE("Every model has the usual effort", "[assistant]") {

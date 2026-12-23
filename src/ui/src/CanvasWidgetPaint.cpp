@@ -59,6 +59,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     drawHoverHighlight(painter);
     drawSelectionGrips(painter);
     drawSelectionWindow(painter);
+    drawDraft(painter);
     drawActiveToolPreview(painter);
     drawPointRequest(painter);
     drawPolarTrackingGuide(painter);
@@ -751,6 +752,34 @@ void CanvasWidget::drawFieldBadge(QPainter& painter, const QPointF& screenPos, c
         painter.setBrush(Qt::NoBrush);
         painter.drawArc(QRectF{lock.x() + 1.5, lock.y() - 4.0, 5.0, 7.0}, 0, 180 * 16);
         painter.fillRect(QRectF{lock.x(), lock.y(), 8.0, 6.0}, QColor{0xce, 0xd0, 0xd6});
+    }
+    painter.restore();
+}
+
+void CanvasWidget::drawDraft(QPainter& painter) const {
+    if (!draftLook_ || document_ == nullptr) {
+        return;
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    const QPen goneGlow{QColor{0xdb, 0x5c, 0x5c, 150}, 4.0};
+    const QPen newGlow{QColor{0x35, 0x74, 0xf0, 120}, 5.0};
+    const auto now = entityPainter();
+    for (const auto id : draftLook_->gone) {
+        if (const auto* entity = document_->findEntity(id); entity != nullptr && entity->space == space_ && now.isLayerShown(*entity)) {
+            now.drawShape(painter, entity->geometry, goneGlow);
+        }
+    }
+    DrawStyle style;
+    style.lineweights = prefs_.lineweights;
+    style.background = colors().background;
+    style.onPaper = isPaperSpace();
+    const EntityPainter then{*draftLook_->drawing, viewport_, glyphs_, style};
+    for (const auto id : draftLook_->changed) {
+        if (const auto* entity = draftLook_->drawing->findEntity(id); entity != nullptr && entity->space == space_ && then.isLayerShown(*entity)) {
+            then.drawShape(painter, entity->geometry, newGlow);
+            then.draw(painter, *entity);
+        }
     }
     painter.restore();
 }

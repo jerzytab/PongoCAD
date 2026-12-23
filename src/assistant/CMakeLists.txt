@@ -11,6 +11,7 @@ add_library(microcad_assistant STATIC
     include/microcad/assistant/OpenAiClient.hpp
     include/microcad/assistant/WebProvider.hpp
     src/AnswerReader.cpp
+    src/Calls.hpp
     src/ChatHistory.cpp
     src/ClaudeClient.cpp
     src/ClaudeStream.cpp

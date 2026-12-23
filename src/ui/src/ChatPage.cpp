@@ -50,7 +50,7 @@ ChatPage::ChatPage(ChatServices services, QWidget* parent) : QWidget{parent}, se
     layout->addWidget(on_);
     layout->addWidget(note(tl(
         "The questions and the whole chat are sent over the internet to the provider you choose, "
-        "which may charge your account for the answers. The chat does not see your drawings or files. Do not write in it what must stay secret."
+        "which may charge your account for the answers. With each question goes a short description of the open drawing, with the names of its layers and blocks, and while the model draws it also reads objects and gets pictures of the drawing. It cannot read files. Do not use the chat with a drawing that must stay secret."
     )));
     addProviderPart(*layout);
     addKeyPart(*layout);

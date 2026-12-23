@@ -1,5 +1,6 @@
 #include <microcad/assistant/OpenAiClient.hpp>
 
+#include "Calls.hpp"
 #include "Efforts.hpp"
 #include "Faults.hpp"
 
@@ -15,6 +16,7 @@ namespace microcad::assistant {
 namespace {
 
 const QString kOpenAi = QStringLiteral("openai");
+const QString kCallId = QStringLiteral("call_id");
 
 const std::array<ChatModel, 4>& allModels() {
     static const std::array<ChatModel, 4> kModels{{
@@ -90,6 +92,7 @@ public:
         out.ending = finished_ ? ending_ : unfinished;
         if (out.ending == Ending::Complete) {
             out.blocks = items_; // a part of an answer goes back as plain text
+            out.calls = calls_;
         }
         return out;
     }
@@ -102,7 +105,14 @@ private:
             return event.value(QStringLiteral("delta")).toString(); // a refusal is in words here
         }
         if (type == QStringLiteral("response.output_item.done")) {
-            items_.append(event.value(QStringLiteral("item")));
+            const auto item = event.value(QStringLiteral("item")).toObject();
+            items_.append(item);
+            if (typeOf(item) == QStringLiteral("function_call")) {
+                calls_.push_back({
+                    item.value(kCallId).toString(), item.value(QStringLiteral("name")).toString(),
+                    QJsonDocument::fromJson(item.value(QStringLiteral("arguments")).toString().toUtf8()).object()
+                });
+            }
         } else if (type == QStringLiteral("response.completed")) {
             finished_ = true;
         } else if (type == QStringLiteral("response.incomplete")) {
@@ -131,21 +141,69 @@ private:
     EventCutter events_{};
     QString model_;
     QJsonArray items_{};
+    std::vector<ToolCall> calls_{};
     QString text_{};
     QString problem_{};
     Ending ending_{Ending::Complete};
     bool finished_{false};
 };
 
+QJsonValue outputOf(const ToolResult& result) {
+    const auto text = result.failed ? QStringLiteral("Error: ") + result.text : result.text;
+    if (result.picture.isEmpty()) {
+        return text;
+    }
+    return QJsonArray{
+        QJsonObject{{QStringLiteral("type"), QStringLiteral("input_text")}, {QStringLiteral("text"), text}},
+        QJsonObject{
+            {QStringLiteral("type"), QStringLiteral("input_image")},
+            {QStringLiteral("image_url"), QStringLiteral("data:image/png;base64,") + pictureText(result)},
+        },
+    };
+}
+
+void addResults(QJsonArray& input, const ChatMessage& message) {
+    for (const auto& result : message.results) {
+        input.append(QJsonObject{
+            {QStringLiteral("type"), QStringLiteral("function_call_output")}, {kCallId, result.id}, {QStringLiteral("output"), outputOf(result)}
+        });
+    }
+}
+
+QJsonArray toolsOf(const Conversation& conversation) {
+    QJsonArray out;
+    for (const auto& tool : conversation.tools) {
+        out.append(QJsonObject{
+            {QStringLiteral("type"), QStringLiteral("function")},
+            {QStringLiteral("name"), tool.name},
+            {QStringLiteral("description"), tool.description},
+            {QStringLiteral("parameters"), tool.parameters},
+            {QStringLiteral("strict"), false}, // it would want every property each time
+        });
+    }
+    return out;
+}
+
 void addMessage(QJsonArray& input, const ChatMessage& message) {
+    addResults(input, message);
     if (message.provider == kOpenAi && !message.blocks.isEmpty()) {
         for (const auto& item : message.blocks) {
             input.append(item); // the thinking too, which only the service can read
         }
-    } else if (!message.text.isEmpty()) {
+        return;
+    }
+    if (const auto text = sentText(message); !text.isEmpty()) {
         input.append(QJsonObject{
             {QStringLiteral("role"), message.author == Author::User ? QStringLiteral("user") : QStringLiteral("assistant")},
-            {QStringLiteral("content"), message.text},
+            {QStringLiteral("content"), text},
+        });
+    }
+    for (const auto& call : message.calls) {
+        input.append(QJsonObject{
+            {QStringLiteral("type"), QStringLiteral("function_call")},
+            {kCallId, call.id},
+            {QStringLiteral("name"), call.name},
+            {QStringLiteral("arguments"), compactText(call.arguments)},
         });
     }
 }
@@ -182,7 +240,7 @@ QJsonObject OpenAiClient::requestBody(const Conversation& conversation, const Ch
             addMessage(input, message);
         }
     }
-    return {
+    QJsonObject body{
         {QStringLiteral("model"), choice.model},
         {QStringLiteral("instructions"), conversation.instructions},
         {QStringLiteral("input"), input},
@@ -191,6 +249,10 @@ QJsonObject OpenAiClient::requestBody(const Conversation& conversation, const Ch
         // Otherwise the service keeps the answers for a month.
         {QStringLiteral("store"), false},
     };
+    if (!conversation.tools.empty()) {
+        body.insert(QStringLiteral("tools"), toolsOf(conversation));
+    }
+    return body;
 }
 
 WebProvider::Question OpenAiClient::questionFor(const Conversation& conversation, const ChatChoice& choice) const {

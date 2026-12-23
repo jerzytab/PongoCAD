@@ -38,6 +38,9 @@ public:
     /// Objects added so far to the space shown, to be seen before they are in
     /// the drawing.
     [[nodiscard]] std::vector<const core::model::Entity*> added(std::size_t most) const;
+    /// Objects changed or removed so far, some perhaps many times; those that
+    /// only follow others are there after upToDate().
+    [[nodiscard]] std::span<const core::model::EntityId> touched() const noexcept { return touched_; }
     [[nodiscard]] const core::model::Document& document() const noexcept { return work_; }
 
 private:
@@ -86,6 +89,7 @@ private:
     core::model::SpaceId shown_{}; ///< the space the user looks at
     std::unique_ptr<core::commands::CompositeCommand> changes_;
     std::vector<core::model::Entity> added_; ///< not yet in changes_
+    std::vector<core::model::EntityId> touched_;
     std::uint64_t firstNew_{0};
     bool linked_{false}; ///< something follows other objects
     bool unsettled_{false};

@@ -1,5 +1,6 @@
 #include <microcad/assistant/GeminiClient.hpp>
 
+#include "Calls.hpp"
 #include "Efforts.hpp"
 #include "Faults.hpp"
 
@@ -17,6 +18,7 @@ namespace {
 
 const QString kGemini = QStringLiteral("gemini");
 const QString kText = QStringLiteral("text");
+const QString kCall = QStringLiteral("functionCall");
 
 const std::array<ChatModel, 6>& allModels() {
     static const std::array<ChatModel, 6> kModels{{
@@ -78,6 +80,7 @@ public:
         out.ending = isFinished() && problem_.isEmpty() ? ending() : unfinished;
         if (out.ending == Ending::Complete) {
             out.blocks = parts_; // a part of an answer goes back as plain text
+            out.calls = calls_;
         }
         return out;
     }
@@ -123,6 +126,10 @@ private:
 
     /// Pieces of a text become one part again; one with a signature must stay as it came.
     QString addPart(const QJsonObject& part) {
+        if (const auto call = part.value(kCall).toObject(); !call.isEmpty()) {
+            const auto id = call.value(QStringLiteral("id")).toString();
+            calls_.push_back({id.isEmpty() ? makeCallId() : id, call.value(QStringLiteral("name")).toString(), call.value(QStringLiteral("args")).toObject()});
+        }
         const bool thought = part.value(QStringLiteral("thought")).toBool();
         const auto added = part.value(kText).toString();
         const auto last = parts_.isEmpty() ? QJsonObject{} : parts_.last().toObject();
@@ -138,17 +145,67 @@ private:
     EventCutter events_{};
     QString model_;
     QJsonArray parts_{};
+    std::vector<ToolCall> calls_{};
     QString text_{};
     QString reason_{};
     QString problem_{};
 };
+
+/// Only the ids that came from the service go back to it.
+QJsonObject withId(QJsonObject json, const QString& id) {
+    if (!id.startsWith(kMadeId)) {
+        json.insert(QStringLiteral("id"), id);
+    }
+    return json;
+}
+
+QJsonObject resultPart(const ToolResult& result) {
+    QJsonObject response{{result.failed ? QStringLiteral("error") : QStringLiteral("result"), result.text}};
+    QJsonObject out{{QStringLiteral("name"), result.name}};
+    if (!result.picture.isEmpty()) {
+        const auto name = QStringLiteral("drawing.png");
+        response.insert(QStringLiteral("picture"), QJsonObject{{QStringLiteral("$ref"), name}});
+        const QJsonObject data{
+            {QStringLiteral("mimeType"), QStringLiteral("image/png")}, {QStringLiteral("displayName"), name}, {QStringLiteral("data"), pictureText(result)}
+        };
+        out.insert(QStringLiteral("parts"), QJsonArray{QJsonObject{{QStringLiteral("inlineData"), data}}});
+    }
+    out.insert(QStringLiteral("response"), response);
+    return {{QStringLiteral("functionResponse"), withId(out, result.id)}};
+}
+
+QJsonArray toolsOf(const Conversation& conversation) {
+    QJsonArray functions;
+    for (const auto& tool : conversation.tools) {
+        functions.append(QJsonObject{
+            {QStringLiteral("name"), tool.name}, {QStringLiteral("description"), tool.description}, {QStringLiteral("parameters"), tool.parameters}
+        });
+    }
+    return {QJsonObject{{QStringLiteral("functionDeclarations"), functions}}};
+}
 
 /// Signatures of thoughts are of the model that made them.
 QJsonArray partsOf(const ChatMessage& message, const QString& model) {
     if (message.provider == kGemini && message.model == model && !message.blocks.isEmpty()) {
         return message.blocks;
     }
-    return message.text.isEmpty() ? QJsonArray{} : QJsonArray{QJsonObject{{kText, message.text}}};
+    QJsonArray out;
+    for (const auto& result : message.results) {
+        out.append(resultPart(result));
+    }
+    if (const auto text = sentText(message); !text.isEmpty()) {
+        out.append(QJsonObject{{kText, text}});
+    }
+    bool first = true;
+    for (const auto& call : message.calls) {
+        QJsonObject part{{kCall, withId({{QStringLiteral("name"), call.name}, {QStringLiteral("args"), call.arguments}}, call.id)}};
+        if (std::exchange(first, false)) {
+            // The value the service gives for calls that this model did not make.
+            part.insert(QStringLiteral("thoughtSignature"), QStringLiteral("skip_thought_signature_validator"));
+        }
+        out.append(part);
+    }
+    return out;
 }
 
 } // namespace
@@ -199,11 +256,15 @@ QJsonObject GeminiClient::requestBody(const Conversation& conversation, const Ch
     }
     const QJsonArray instructions{QJsonObject{{kText, conversation.instructions}}};
     const QJsonObject thinking{{QStringLiteral("thinkingLevel"), choice.effort.toUpper()}};
-    return {
+    QJsonObject body{
         {QStringLiteral("systemInstruction"), QJsonObject{{QStringLiteral("parts"), instructions}}},
         {QStringLiteral("contents"), contents},
         {QStringLiteral("generationConfig"), QJsonObject{{QStringLiteral("thinkingConfig"), thinking}}},
     };
+    if (!conversation.tools.empty()) {
+        body.insert(QStringLiteral("tools"), toolsOf(conversation));
+    }
+    return body;
 }
 
 WebProvider::Question GeminiClient::questionFor(const Conversation& conversation, const ChatChoice& choice) const {

@@ -72,6 +72,7 @@
 #include <optional>
 #include <utility>
 
+#include <microcad/ui/DrawingDraft.hpp>
 #include "LineStyleWidgets.hpp"
 #include "Translated.hpp"
 #include "MainWindowShared.hpp"
@@ -156,7 +157,10 @@ QString darkPopupMenuStyleSheet() {
 }
 
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow() {
+    // An answer that is stopped now still looks at the drawing, which goes before the widgets.
+    const std::unique_ptr<ChatPanel> first{std::exchange(chatPanel_, nullptr)};
+}
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow{parent} {
@@ -231,6 +235,9 @@ void MainWindow::onDocumentChanged() {
     refreshTableStyles();
     if (canvasWidget_) {
         canvasWidget_->syncWithDocument();
+    }
+    if (chatDraft_) {
+        chatDraft_->drawingChanged();
     }
     refreshLayoutTabs();
     refreshBlockLooks();

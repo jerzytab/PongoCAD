@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -21,6 +22,34 @@ enum class Ending {
     Interrupted, ///< by an error on the way
 };
 
+/// Something the program can do for the model.
+struct ToolSpec {
+    QString name{};
+    QString description{};
+    QJsonObject parameters{}; ///< JSON Schema, only what all the providers know
+
+    bool operator==(const ToolSpec&) const = default;
+};
+
+/// The model asks for it to be done.
+struct ToolCall {
+    QString id{};
+    QString name{};
+    QJsonObject arguments{};
+
+    bool operator==(const ToolCall&) const = default;
+};
+
+struct ToolResult {
+    QString id{}; ///< of the call
+    QString name{};
+    QString text{};
+    bool failed{false};
+    QByteArray picture{}; ///< a PNG file; often none
+
+    bool operator==(const ToolResult&) const = default;
+};
+
 struct ChatMessage {
     Author author{Author::User};
     QString text{};
@@ -32,6 +61,10 @@ struct ChatMessage {
     Ending ending{Ending::Complete};
     /// Shown, but not sent any more: a refused question would only be refused again.
     bool leftOut{false};
+    /// Of an answer that is complete; the results follow in the next message.
+    std::vector<ToolCall> calls{};
+    std::vector<ToolResult> results{}; ///< the program answers, not the user
+    QString context{}; ///< sent with a question, but not shown
 
     bool operator==(const ChatMessage&) const = default;
 };
@@ -44,16 +77,20 @@ struct Conversation {
     QDateTime changed{};
     /// What the assistant is told about the program; fixed when the chat begins.
     QString instructions{};
+    std::vector<ToolSpec> tools{}; ///< fixed too
     std::vector<ChatMessage> messages{};
 
     bool operator==(const Conversation&) const = default;
 
-    [[nodiscard]] static Conversation begin(QString instructions);
+    [[nodiscard]] static Conversation begin(QString instructions, std::vector<ToolSpec> tools = {});
     void add(ChatMessage message);
     /// The last question and what was answered to it will not be sent again.
     void leaveOutLastQuestion();
     [[nodiscard]] bool endsWithQuestion() const;
 };
+
+/// The question with its context.
+[[nodiscard]] QString sentText(const ChatMessage& message);
 
 [[nodiscard]] QJsonObject toJson(const Conversation& conversation);
 /// Nothing when it is not a chat this program can read.

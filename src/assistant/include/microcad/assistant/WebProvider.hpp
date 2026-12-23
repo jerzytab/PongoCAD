@@ -45,11 +45,11 @@ protected:
     [[nodiscard]] virtual QString explainRefusal(int status, const QJsonObject& body) const = 0;
     [[nodiscard]] virtual QString explainFailure(const QNetworkReply& reply) const;
 
-    /// Gets a file of the service; without a body when it failed.
-    void get(const QString& path, const QString& key, std::function<void(QNetworkReply& reply)> done);
+    /// Asks for something small, with a body when there is one to send.
+    void request(const QString& path, const QJsonObject& body, const QString& key, std::function<void(QNetworkReply& reply)> done);
 
 private:
-    [[nodiscard]] QNetworkRequest request(const QString& path, const QString& key) const;
+    [[nodiscard]] QNetworkRequest requestFor(const QString& path, const QString& key) const;
     [[nodiscard]] QString explainReply(QNetworkReply& reply) const;
     void readReply();
     void finishReply();

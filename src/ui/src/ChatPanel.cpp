@@ -1,5 +1,6 @@
 #include <microcad/ui/ChatPanel.hpp>
 
+#include "ChatDraftBar.hpp"
 #include "ChatInput.hpp"
 #include "ChatMessageView.hpp"
 #include "DockPlace.hpp"
@@ -29,6 +30,7 @@ namespace microcad::ui {
 
 namespace {
 
+constexpr int kMostRounds = 40; ///< each one is paid for
 constexpr int kFewChats = 6;
 constexpr int kDrawEveryMs = 50;
 constexpr int kIdRole = Qt::UserRole;
@@ -107,6 +109,10 @@ ChatPanel::ChatPanel(ChatServices services, std::function<QString()> instruction
     pages_->addWidget(recentPage_ = createRecentPage());
     pages_->addWidget(createChatPage());
     layout->addWidget(pages_, 1);
+    if (services_.tools) {
+        layout->addWidget(draft_ = new ChatDraftBar{*services_.tools, body});
+        connect(services_.tools.get(), &ChatTools::changed, this, &ChatPanel::showDraft);
+    }
     layout->addWidget(createInputBox());
     setWidget(body);
     setMinimumWidth(300);
@@ -288,7 +294,7 @@ QWidget* ChatPanel::createInputBox() {
     layout->setSpacing(2);
     input_ = new ChatInput{inputBox_};
     input_->setObjectName(QStringLiteral("chatInput"));
-    input_->setPlaceholderText(tl("Ask a question. Enter sends it, Shift+Enter begins a new line."));
+    input_->setPlaceholderText(tl("Ask, or say what to draw. Enter sends it, Shift+Enter begins a new line."));
     input_->setStyleSheet(QStringLiteral("QPlainTextEdit { background: transparent; border: none; padding: 0; }"));
     input_->installEventFilter(this);
     connect(input_, &ChatInput::sent, this, &ChatPanel::send);
@@ -419,7 +425,7 @@ void ChatPanel::stop() {
 
 QString ChatPanel::whatIsMissing() const {
     if (!on_) {
-        return tl("Ask a language model about MicroCAD, calculations and standards. AI Chat is off, and nothing is sent anywhere until you turn it on.");
+        return tl("Tell a language model what to draw, or ask about MicroCAD, calculations and standards. AI Chat is off, and nothing is sent anywhere until you turn it on.");
     }
     const auto& info = services_.provider(choice_.provider).info();
     return info.needsKey ? tl("Choose a provider in the settings and enter your API key to begin.")
@@ -432,6 +438,9 @@ void ChatPanel::setOn(bool on) {
     }
     if (!on) {
         stop();
+        if (services_.tools) {
+            services_.tools->discard(); // there would be nowhere to decide
+        }
     }
     refresh();
 }
@@ -473,6 +482,13 @@ void ChatPanel::showState() {
     send_->setToolTip(answering ? tl("Stop (Esc)") : tl("Send (Enter)"));
     send_->setEnabled(answering || !input_->toPlainText().trimmed().isEmpty());
     waiting_->setVisible(answering && arrived_.isEmpty());
+    showDraft();
+}
+
+void ChatPanel::showDraft() {
+    if (draft_ != nullptr) {
+        draft_->showWaiting(isAnswering() || running_);
+    }
 }
 
 void ChatPanel::fillRecent() {
@@ -550,8 +566,16 @@ void ChatPanel::showMessages() {
 }
 
 ChatMessageView* ChatPanel::addView(const assistant::ChatMessage& message) {
-    auto* view = new ChatMessageView{message.author, chatPage_->widget()};
-    view->showMessage(message, nameOfModel(message.model));
+    if (message.text.isEmpty() && !message.calls.empty()) {
+        return nullptr; // the results tell what it was
+    }
+    const bool steps = !message.results.empty();
+    auto* view = new ChatMessageView{steps ? assistant::Author::Assistant : message.author, chatPage_->widget()};
+    if (steps) {
+        view->showSteps(stepsOf(message));
+    } else {
+        view->showMessage(message, nameOfModel(message.model));
+    }
     views_->insertWidget(views_->indexOf(waiting_), view);
     view->show();
     return view;
@@ -569,8 +593,12 @@ void ChatPanel::send() {
     }
     if (chat_.messages.empty()) {
         chat_.instructions = instructions_();
+        if (services_.tools) {
+            chat_.tools = services_.tools->specs();
+        }
     }
-    chat_.add({.text = question});
+    const bool draws = services_.tools && !chat_.tools.empty();
+    chat_.add({.text = question, .context = draws ? services_.tools->beginTurn() : QString{}});
     addView(chat_.messages.back());
     input_->clear();
     ask();
@@ -587,17 +615,55 @@ void ChatPanel::askAgain() {
 }
 
 void ChatPanel::ask() {
+    rounds_ = 0;
+    asked_ = &services_.provider(choice_.provider);
+    askedChoice_ = choice_;
+    recentShown_ = false;
+    followsEnd_ = true;
+    request();
+}
+
+void ChatPanel::request() {
     save();
     showProblem({});
     arrived_.clear();
     coming_ = nullptr;
-    recentShown_ = false;
-    followsEnd_ = true;
     askedAt_.start();
     waiting_->setText(tl("Thinking..."));
     waitTimer_->start();
-    asked_ = &services_.provider(choice_.provider);
-    asked_->ask(chat_, choice_, services_.keys->read(choice_.provider));
+    asked_->ask(chat_, askedChoice_, services_.keys->read(askedChoice_.provider));
+    showState();
+}
+
+QString ChatPanel::stepsOf(const assistant::ChatMessage& message) const {
+    QStringList out;
+    for (const auto& result : message.results) {
+        const auto title = services_.tools ? services_.tools->title(result.name) : result.name;
+        const auto step = result.failed ? tl("%1 (did not work)").arg(title) : title;
+        if (out.isEmpty() || out.back() != step) {
+            out.append(step);
+        }
+    }
+    return out.join(QStringLiteral(" \u00b7 "));
+}
+
+void ChatPanel::runTools(const assistant::ChatMessage& answer) {
+    const bool pictures = asked_->seesPictures(askedChoice_.model);
+    assistant::ChatMessage done;
+    running_ = true; // each call changes what waits for the user
+    for (const auto& call : answer.calls) {
+        done.results.push_back(services_.tools->run(call, pictures));
+    }
+    running_ = false;
+    chat_.add(done);
+    addView(done);
+    if (++rounds_ < kMostRounds) {
+        request();
+        return;
+    }
+    services_.tools->endTurn();
+    save();
+    showProblem(tl("The model has taken many steps already and has not finished. Try again to let it go on."));
     showState();
 }
 
@@ -619,7 +685,7 @@ void ChatPanel::finishAnswer(const assistant::ChatMessage& answer, const QString
     waitTimer_->stop();
     arrived_.clear();
     const bool refused = answer.ending == assistant::Ending::Refused;
-    if (!answer.text.isEmpty() || refused) {
+    if (!answer.text.isEmpty() || !answer.calls.empty() || refused) {
         chat_.add(answer);
         if (refused) {
             chat_.leaveOutLastQuestion();
@@ -627,10 +693,19 @@ void ChatPanel::finishAnswer(const assistant::ChatMessage& answer, const QString
         if (coming_ == nullptr) {
             coming_ = addView(answer);
         }
-        coming_->showMessage(answer, nameOfModel(answer.model));
+        if (coming_ != nullptr) {
+            coming_->showMessage(answer, nameOfModel(answer.model));
+        }
         save();
     }
     coming_ = nullptr;
+    if (services_.tools && !answer.calls.empty()) {
+        runTools(answer);
+        return;
+    }
+    if (services_.tools) {
+        services_.tools->endTurn();
+    }
     showProblem(problem.isEmpty() && chat_.endsWithQuestion() ? tl("This question has no answer.") : problem);
     showState();
 }

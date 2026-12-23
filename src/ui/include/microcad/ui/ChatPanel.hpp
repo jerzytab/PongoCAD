@@ -4,6 +4,8 @@
 #include <microcad/assistant/ChatProvider.hpp>
 #include <microcad/assistant/KeyStore.hpp>
 
+#include <microcad/ui/ChatTools.hpp>
+
 #include <QDockWidget>
 #include <QElapsedTimer>
 
@@ -24,6 +26,7 @@ class QVBoxLayout;
 
 namespace microcad::ui {
 
+class ChatDraftBar;
 class ChatInput;
 class ChatMessageView;
 
@@ -32,6 +35,7 @@ struct ChatServices {
     std::vector<std::shared_ptr<assistant::ChatProvider>> providers{}; ///< the usual one first, at least one
     std::shared_ptr<assistant::KeyStore> keys{};
     assistant::ChatHistory history;
+    std::shared_ptr<ChatTools> tools{}; ///< none: the chat only talks
 
     /// The usual one when there is none with this name.
     [[nodiscard]] assistant::ChatProvider& provider(const QString& id) const;
@@ -57,6 +61,7 @@ public:
     void refresh();
     void forgetAllChats();
     void focusInput();
+    [[nodiscard]] ChatTools* tools() const noexcept { return services_.tools.get(); }
 
 signals:
     void choiceMade(const microcad::assistant::ChatChoice& choice);
@@ -93,14 +98,21 @@ private:
 
     void newChat();
     void openChat(const QString& id);
+    /// Does what the model has asked for and gives it the results.
+    void runTools(const assistant::ChatMessage& answer);
+    [[nodiscard]] QString stepsOf(const assistant::ChatMessage& message) const;
+    void showDraft();
     /// Views of all the messages, made anew.
     void showMessages();
+    /// None for a message that has nothing to show.
     ChatMessageView* addView(const assistant::ChatMessage& message);
     /// `problem`: what to say above the button that asks again; none: hidden.
     void showProblem(const QString& problem);
 
     void send();
     void ask();
+    /// The same model goes on with what the chat has now.
+    void request();
     void askAgain();
     void showArrived();
     void finishAnswer(const assistant::ChatMessage& answer, const QString& problem);
@@ -112,8 +124,11 @@ private:
     assistant::Conversation chat_;
     assistant::ChatChoice wanted_{}; ///< by the user
     assistant::ChatChoice choice_{}; ///< used
+    assistant::ChatChoice askedChoice_{};
+    int rounds_{0}; ///< of tools since the question
     assistant::ChatProvider* asked_{nullptr}; ///< last; another may be chosen while it answers
     bool on_{false};
+    bool running_{false}; ///< the tools
     bool recentShown_{true};
     bool allShown_{false};      ///< of the recent chats, not only the first ones
     bool followsEnd_{true};     ///< until the user scrolls up
@@ -137,6 +152,7 @@ private:
     QLabel* waiting_{nullptr};
     QFrame* problem_{nullptr};
     QLabel* problemText_{nullptr};
+    ChatDraftBar* draft_{nullptr};
     QFrame* inputBox_{nullptr};
     ChatInput* input_{nullptr};
     QToolButton* model_{nullptr};

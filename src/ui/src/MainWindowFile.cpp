@@ -11,6 +11,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/DocumentFile.hpp>
 
+#include <microcad/ui/DrawingDraft.hpp>
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
@@ -124,6 +125,7 @@ void MainWindow::replaceDocument(
 ) {
     blockEdit_.reset();
     showBlockEditBar();
+    chatDraft_->restore(nullptr);
     document_ = std::move(document);
     undoStack_.clear();
     undoStack_.setChangeListener([this] { onDocumentChanged(); });
