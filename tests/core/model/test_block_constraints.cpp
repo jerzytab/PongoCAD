@@ -347,3 +347,19 @@ TEST_CASE("Many constraints are solved quickly", "[constraints]") {
     INFO(took);
     CHECK(took < 5.0);
 }
+
+TEST_CASE("The middle of an arc can be held", "[constraints]") {
+    const auto degrees = [](double value) { return geometry::Angle::fromDegrees(value); };
+    model::BlockBehavior behavior;
+    behavior.constraints = {
+        {Tie::Fixed, {at(1, Spot::Centre)}}, {Tie::Fixed, {at(1, Spot::Start)}}, {Tie::Fixed, {at(1, Spot::End)}},
+        {Tie::Coincident, {at(2, Spot::Start), at(1, Spot::Middle)}}, {Tie::Vertical, {at(2)}}
+    };
+    behavior.parameters = {dimension("Stem", Measure::Distance, {at(2, Spot::Start), at(2, Spot::End)})};
+    const auto block = blockOf({geometry::Arc{{0, 0}, 10, degrees(0), degrees(180)}, geometry::LineSegment{{0, 10}, {0, 40}}}, behavior);
+    REQUIRE(block);
+    const auto longer = model::withValues(block, {{50}});
+    REQUIRE(longer);
+    checkPoint(lineOf(longer, 1).start, {0, 10});
+    checkPoint(lineOf(longer, 1).end, {0, 60});
+}

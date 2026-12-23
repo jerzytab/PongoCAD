@@ -106,6 +106,9 @@ std::optional<Vec2> pointAt(const Entity& entity, const ConstraintPlace& place) 
                 const auto ends = endsOf(entity, place.part);
                 return geometry::midpoint(ends->first, ends->second);
             }
+            if (arc != nullptr && place.part == 0) {
+                return arc->midPoint();
+            }
             break;
         case Spot::Centre:
             if (const auto round = roundOf(entity, place.part)) {
@@ -805,6 +808,12 @@ private:
     }
     [[nodiscard]] DualPoint pointOf(const Equation::Place& p, std::size_t by) const noexcept {
         const auto& body = bodies_[p.body];
+        if (body.isRound() && p.spot == Spot::Middle) { // of an arc: across its chord
+            const auto across = pointFrom(body.first + 5, by) - pointFrom(body.first + 3, by);
+            const auto centre = pointFrom(body.first, by);
+            const auto share = get(body.radius(), by) / lengthOf(across);
+            return {centre.x + across.y * share, centre.y - across.x * share};
+        }
         if (body.isRound()) {
             return pointFrom(body.first + (p.spot == Spot::Start ? 3 : p.spot == Spot::End ? 5 : 0), by);
         }

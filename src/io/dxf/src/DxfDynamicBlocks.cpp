@@ -1,8 +1,11 @@
 #include "DxfDynamicBlocks.hpp"
 
+#include "DxfConstraints.hpp"
 #include "DxfObjects.hpp"
 
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/BlockFormulas.hpp>
+#include <microcad/core/model/ConstraintSolver.hpp>
 
 #include <algorithm>
 #include <array>
@@ -20,6 +23,7 @@ using Kind = model::BlockParameterKind;
 using Action = model::BlockActionKind;
 
 constexpr std::string_view kGraph = "ACAD_ENHANCEDBLOCK";
+constexpr std::string_view kNetwork = "ACAD_ASSOCNETWORK";
 constexpr std::string_view kKeeper = "AcDbDynamicBlockRoundTripPurgePreventer";
 constexpr std::string_view kRepresentation = "AcDbBlockRepresentation";
 constexpr std::string_view kSource = "AcDbRepData";
@@ -38,8 +42,10 @@ struct Shape {
     std::vector<geo::Vec2> points;
     bool exact{false}; ///< surely those AutoCAD numbers
     std::uint32_t hiddenIn{0}; ///< see kLooksGroup
+    std::vector<std::uint32_t> vertices{}; ///< identifiers of the vertices of a polyline
 };
 
+using dxf::pointsOf;
 std::vector<geo::Vec2> pointsOf(const std::vector<Group>& record, std::string_view code) {
     std::vector<geo::Vec2> out;
     for (std::size_t i = 0; i + 1 < record.size(); ++i) {
@@ -57,6 +63,11 @@ Shape shapeOf(const std::vector<Group>& record) {
         out.exact = true;
     } else if (isRecord(record, "LWPOLYLINE")) {
         out.exact = true;
+        for (const auto& g : record) {
+            if (g.code == "91") {
+                out.vertices.push_back(static_cast<std::uint32_t>(number(g.value)));
+            }
+        }
     } else if (isRecord(record, "ARC") && !out.points.empty()) {
         const auto end = [&](std::string_view code) {
             return out.points[0] + geo::Vec2::fromPolar(number(first(record, "40")), geo::Angle::fromDegrees(number(first(record, code))));
@@ -109,32 +120,11 @@ private:
 
 // ---------------------------------------------------------------- reading
 
-/// A record kept after the file has been gone through.
-using Kept = std::vector<std::pair<std::string, std::string>>;
-
-std::string_view firstOf(const Kept& record, std::string_view code) {
-    const auto it = std::ranges::find(record, code, [](const auto& g) -> std::string_view { return g.first; });
-    return it != record.end() ? std::string_view{it->second} : std::string_view{};
-}
-
-/// The groups after the marker of the class `name`, up to the next one.
-Kept partOf(const Kept& record, std::string_view name) {
-    auto from = std::ranges::find_if(record, [&](const auto& g) { return g.first == "100" && g.second == name; });
-    if (from != record.end()) {
-        ++from;
-    }
-    const auto to = std::find_if(from, record.end(), [](const auto& g) { return g.first == "100"; });
-    return {from, to};
-}
-
-std::vector<geo::Vec2> pointsOf(const Kept& record, std::string_view x) {
-    std::vector<geo::Vec2> out;
-    for (std::size_t i = 0; i + 1 < record.size(); ++i) {
-        if (record[i].first == x) {
-            out.emplace_back(number(record[i].second), number(record[i + 1].second));
-        }
-    }
-    return out;
+/// Whether a formula is just a number.
+bool isNumber(const std::string& formula) {
+    char* end = nullptr;
+    static_cast<void>(std::strtod(formula.c_str(), &end));
+    return *end == '\0';
 }
 
 /// Whether an object can be seen in a look in which something works that is
@@ -156,6 +146,7 @@ struct GraphReader {
     std::vector<const Kept*> nodes;
     const std::vector<Shape>& shapes;
     const std::unordered_map<std::uint64_t, std::string>& variables; ///< names, by handles
+    const RawConstraints& ties;
     ReadGraph out{};
     std::vector<double> drawnAs{}; ///< what the file calls the angle that is drawn, by parameters
     bool failed{false};
@@ -176,6 +167,9 @@ struct GraphReader {
         }
         if (auto& line = out.definition.behavior.alignment) {
             line->offIn = offIn(*numbered(alignmentNode));
+        }
+        if (!tie()) {
+            return false;
         }
         for (const auto* node : nodes) {
             const auto kind = kindOf(*node);
@@ -286,6 +280,9 @@ struct GraphReader {
             p.start = p.end = at[0];
             p.name = firstOf(partOf(node, "AcDbBlockPointParameter"), "303");
         } else {
+            if (kind.ends_with("CONSTRAINTPARAMETER")) {
+                return measured(node);
+            }
             const auto ends = partOf(node, "AcDbBlock2PtParameter");
             const auto starts = pointsOf(ends, "1010");
             const auto finishes = pointsOf(ends, "1011");
@@ -319,6 +316,97 @@ struct GraphReader {
             }
         }
         return add(node, std::move(p), drawn);
+    }
+
+    static model::BlockParameter parameterOf(const RawMeasure& dimension) {
+        model::BlockParameter p;
+        p.name = dimension.name;
+        p.measure = dimension.measure;
+        p.kind = p.measure->kind == model::MeasureKind::Angle ? Kind::Turn : Kind::Length;
+        p.formula = dimension.formula;
+        return p;
+    }
+
+    /// One that shows a dimension of the constraints.
+    bool measured(const Kept& node) {
+        const auto dimension = std::ranges::find(ties.measures, handleOf(firstOf(node, "5")), &RawMeasure::sign);
+        if (dimension == ties.measures.end()) {
+            return false;
+        }
+        auto p = parameterOf(*dimension);
+        // One that inserts do not show is only a size of the block itself.
+        if (p.formula.empty() || (isNumber(p.formula) && firstOf(partOf(node, "AcDbBlockParameter"), "280") != "0")) {
+            p.formula.clear();
+        }
+        for (const auto* name : {"Linear", "Aligned", "Radial", "Diametric", "Angular"}) {
+            if (const auto part = partOf(node, std::format("AcDbBlock{}ConstraintParameter", name)); !firstOf(part, "305").empty()) {
+                return limits(p, part, "96", 141, {}) && add(node, std::move(p));
+            }
+        }
+        return false;
+    }
+
+    /// Takes over the constraints, and the dimensions that only the block has
+    /// as parameters that no insert can change.
+    bool tie() {
+        auto& definition = out.definition;
+        auto& behavior = definition.behavior;
+        for (const auto& dimension : ties.measures) {
+            if (const auto it = std::ranges::find(behavior.parameters, dimension.name, &model::BlockParameter::name); it != behavior.parameters.end()) {
+                continue; // read with the parameters
+            }
+            if (behavior.has(dimension.name)) {
+                return false;
+            }
+            definition.signs.insert(dimension.sign);
+            behavior.parameters.push_back(parameterOf(dimension));
+            if (dimension.formula.empty()) {
+                behavior.parameters.back().formula = std::format("{}", dimension.value);
+            }
+            out.nodes.emplace_back();
+            drawnAs.push_back(0.0);
+        }
+        behavior.constraints = ties.constraints;
+        behavior.variables = ties.variables;
+        for (const auto& p : behavior.parameters) {
+            const auto it = std::ranges::find(ties.measures, p.name, &RawMeasure::name);
+            definition.told.push_back(p.measure && it != ties.measures.end() ? it->value : 0.0);
+        }
+        const auto help = [&](const std::vector<model::ConstraintPlace>& places) {
+            for (const auto& place : places) {
+                const auto shape = std::ranges::find_if(shapes, [&](const Shape& s) { return handleOf(s.handle) == place.object.value; });
+                if (shape != shapes.end() && shape->hiddenIn != 0 && !definition.sorted.contains(place.object.value)) {
+                    definition.helpers.insert(place.object.value);
+                }
+            }
+        };
+        std::ranges::for_each(ties.constraints, help, &model::BlockConstraint::places);
+        std::ranges::for_each(ties.measures, [&](const auto& dimension) { help(dimension.measure.places); });
+        // Of what each insert has of its own formulas see only dimensions.
+        const bool isOwn = std::ranges::any_of(nodes, [&](const Kept* node) {
+            const auto variable = variables.find(handleOf(firstOf(partOf(*node, "AcDbBlockUserParameter"), "330")));
+            return variable != variables.end() && std::ranges::contains(ties.variables, variable->second, &model::BlockVariable::name);
+        });
+        return !isOwn && std::ranges::all_of(behavior.constraints, [&](auto& c) { return numberSides(c.places); })
+            && std::ranges::all_of(behavior.parameters, [&](auto& p) { return !p.measure || numberSides(p.measure->places); });
+    }
+
+    /// Sides of polylines get their numbers instead of identifiers.
+    [[nodiscard]] bool numberSides(std::vector<model::ConstraintPlace>& places) const {
+        for (auto& place : places) {
+            const auto shape = std::ranges::find_if(shapes, [&](const Shape& s) { return handleOf(s.handle) == place.object.value; });
+            if (shape == shapes.end()) {
+                return false;
+            }
+            if (!shape->vertices.empty()) {
+                const auto vertex = std::ranges::find(shape->vertices, place.part);
+                if (vertex == shape->vertices.end()) {
+                    return false;
+                }
+                place.part = static_cast<std::uint32_t>(vertex - shape->vertices.begin());
+            }
+        }
+        return true;
     }
 
     bool add(const Kept& node, model::BlockParameter p, double drawn = 0.0) {
@@ -830,7 +918,7 @@ struct GraphReader {
 
 RawDynamicBlocks dynamicBlocksIn(const std::string& dxf) {
     RawDynamicBlocks out;
-    if (!dxf.contains(kGraph)) {
+    if (!dxf.contains(kGraph) && !dxf.contains(kNetwork)) {
         return out;
     }
     struct Insert {
@@ -865,10 +953,12 @@ RawDynamicBlocks dynamicBlocksIn(const std::string& dxf) {
                     name = {};
                 }
             }
-        } else if (kind == "ACDBASSOCVARIABLE") {
+        }
+        if (kind == "ACDBASSOCVARIABLE") {
             variables.emplace(handleIn(record), trimmed(first(record, "1")));
-        } else if (kind == "ACAD_EVALUATION_GRAPH" || kind == "ACDB_BLOCKREPRESENTATION_DATA" || kind == "XRECORD"
-                   || (kind.starts_with("BLOCK") && kind != "BLOCK") || kind == "ACDB_DYNAMICBLOCKPROXYNODE") {
+        }
+        if (kind == "ACAD_EVALUATION_GRAPH" || kind == "ACDB_BLOCKREPRESENTATION_DATA" || kind == "XRECORD"
+                   || (kind.starts_with("BLOCK") && kind != "BLOCK") || kind.starts_with("ACDBASSOC") || kind == "ACDB_DYNAMICBLOCKPROXYNODE") {
             auto& kept = objects[handleIn(record)];
             for (const auto& g : record) {
                 kept.emplace_back(g.code, trimmed(g.value));
@@ -891,18 +981,23 @@ RawDynamicBlocks dynamicBlocksIn(const std::string& dxf) {
     std::unordered_map<std::uint64_t, std::pair<std::string, ReadGraph>> graphs; // by the records of the blocks
     for (const auto& [name, handles] : records) {
         const auto* graph = object(entry(handles.second, kGraph));
-        if (graph == nullptr) {
+        const auto* network = object(entry(entry(handles.second, kNetwork), kNetwork));
+        if (graph == nullptr && network == nullptr) {
             continue;
         }
         std::vector<const Kept*> nodes;
         bool whole = true;
-        for (const auto& [code, value] : *graph) {
+        for (const auto& [code, value] : graph != nullptr ? *graph : Kept{}) {
             if (code == "360") {
                 nodes.push_back(object(handleOf(value)));
                 whole = whole && nodes.back() != nullptr;
             }
         }
-        GraphReader reader{nodes, shapes.of(name), variables};
+        const auto ties = network != nullptr ? constraintsIn(*network, object) : RawConstraints{};
+        if (!ties) {
+            continue;
+        }
+        GraphReader reader{nodes, shapes.of(name), variables, *ties};
         if (whole && reader.read()) {
             reader.out.looks = reader.visibilityNode;
             out.blocks.emplace(name, reader.out.definition);
@@ -941,6 +1036,17 @@ RawDynamicBlocks dynamicBlocksIn(const std::string& dxf) {
                 continue; // as drawn
             }
             const auto points = pointsOf(*state, "10");
+            const auto& measure = behavior.parameters[i].measure;
+            if (measure && points.size() > 1) { // which may go across what it measures
+                const auto across = points[1] - points[0];
+                const double size = measure->kind == model::MeasureKind::Horizontal ? std::abs(across.x)
+                    : measure->kind == model::MeasureKind::Vertical                 ? std::abs(across.y)
+                                                                                    : across.length();
+                if (measure->kind != model::MeasureKind::Angle) {
+                    shown[i].end = shown[i].start + geo::Vec2{size, 0.0};
+                }
+                continue;
+            }
             const bool place = behavior.parameters[i].kind == Kind::Place;
             if (!points.empty() && (place || points.size() > 1)) {
                 shown[i].start = points[0];
@@ -976,10 +1082,89 @@ std::uint32_t RawDynamicBlocks::Definition::hiddenIn(std::uint64_t handle) const
     return out;
 }
 
+namespace {
+
+/// Puts ids of the entities in the places of constraints. False when some do
+/// not fit or a size in the file is not the one that is drawn.
+bool tieTo(
+    model::BlockBehavior& behavior, const RawDynamicBlocks::Definition& definition, const std::vector<model::Entity>& entities,
+    const std::vector<std::uint64_t>& handles
+) {
+    const auto rename = [&](std::vector<model::ConstraintPlace>& places) {
+        for (auto& place : places) {
+            const auto it = std::ranges::find(handles, place.object.value);
+            if (it == handles.end()) {
+                return false;
+            }
+            place.object = entities[static_cast<std::size_t>(it - handles.begin())].id;
+        }
+        return true;
+    };
+    const model::EntityLookup find = [&](model::EntityId id) -> const model::Entity* {
+        const auto it = std::ranges::find(entities, id, &model::Entity::id);
+        return it != entities.end() ? &*it : nullptr;
+    };
+    // Neighbouring sides of a polyline always meet.
+    const auto isOneCorner = [&](const model::BlockConstraint& c) {
+        if (c.kind != model::ConstraintKind::Coincident || c.places[0].object != c.places[1].object) {
+            return false;
+        }
+        const auto* object = find(c.places[0].object);
+        const auto* polyline = object != nullptr ? std::get_if<geo::Polyline>(&object->geometry) : nullptr;
+        const auto corner = [&](const model::ConstraintPlace& p) { return (p.part + (p.spot == model::ConstraintSpot::End ? 1U : 0U)) % polyline->vertices.size(); };
+        const auto isEnd = [](const model::ConstraintPlace& p) { return p.spot == model::ConstraintSpot::Start || p.spot == model::ConstraintSpot::End; };
+        return polyline != nullptr && std::ranges::all_of(c.places, isEnd) && corner(c.places[0]) == corner(c.places[1]);
+    };
+    for (auto& constraint : behavior.constraints) {
+        if (!rename(constraint.places)) {
+            return false;
+        }
+    }
+    std::erase_if(behavior.constraints, isOneCorner);
+    if (!std::ranges::all_of(behavior.constraints, [&](const auto& c) { return model::canHold(c, find); })) {
+        return false;
+    }
+    for (auto& p : behavior.parameters) {
+        if (p.measure && !(rename(p.measure->places) && model::canMeasure(*p.measure, find))) {
+            return false;
+        }
+    }
+    model::measureAll(behavior, find);
+    for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {
+        auto& p = behavior.parameters[i];
+        if (!p.measure) {
+            continue;
+        }
+        const double told = definition.told[i];
+        if (p.kind == Kind::Length) {
+            if (std::abs(p.drawnValue().x - told) > 1e-3 * std::max(1.0, told)) {
+                return false;
+            }
+            continue;
+        }
+        // An angle may be another one of the four between two lines.
+        constexpr double kSlack = 0.01;
+        const double drawn = geo::Angle::fromRadians(p.drawnValue().x).degrees();
+        if (std::abs(drawn - told) > kSlack) {
+            const double whole = std::abs(180.0 - drawn - told) < kSlack ? 180.0 : 360.0;
+            if (std::abs(whole - drawn - told) > kSlack || p.formula.empty()) {
+                return false;
+            }
+            p.formula = std::format("{} - ({})", whole, p.formula);
+        }
+    }
+    return !behavior.hasFormulas() || model::withFormulas(behavior, {}).has_value();
+}
+
+} // namespace
+
 std::optional<model::BlockBehavior> withFrames(
     const RawDynamicBlocks::Definition& definition, const std::vector<model::Entity>& entities, const std::vector<std::uint64_t>& handles
 ) {
     auto out = definition.behavior;
+    if (!tieTo(out, definition, entities, handles)) {
+        return std::nullopt;
+    }
     for (const auto& selection : definition.selections) {
         const auto& p = out.parameters[selection.parameter];
         const auto off = p.offIn | p.actions[selection.action].offIn;
@@ -1184,8 +1369,10 @@ Numbers numbersOf(const model::BlockBehavior& behavior) {
             nodes.actions.clear();
         } else {
             nodes.parameter = next();
-            nodes.end = next(p.kind == Kind::Flip ? 3 : 2);
-            nodes.start = p.kind == Kind::Length && p.bothWays && !behavior.partnerOf(n) ? next(2) : 0;
+            // Not all dimensions have grips there.
+            const bool pulled = !p.measure || (p.kind == Kind::Length && p.formula.empty() && p.measure->places.size() > 1);
+            nodes.end = pulled ? next(p.kind == Kind::Flip ? 3 : 2) : 0;
+            nodes.start = p.kind == Kind::Length && !p.measure && p.bothWays && !behavior.partnerOf(n) ? next(2) : 0;
         }
         for (std::size_t i = 0; i < p.actions.size(); ++i) {
             nodes.actions.push_back(twinOf(behavior, n, i) ? 0 : next());
@@ -1221,10 +1408,27 @@ std::string id(int number) {
     return std::to_string(number);
 }
 
-/// Blocks with constraints are written as plain ones: each insert keeps its
-/// shape, but AutoCAD cannot change it.
+/// The others are written as plain ones: each insert keeps its shape, but
+/// AutoCAD cannot change it.
 bool isDynamic(const model::BlockDefinition& block) {
-    return !block.traits.behavior.empty() && !block.traits.behavior.ties();
+    return !block.traits.behavior.empty() && (!block.traits.behavior.ties() || canWriteConstraints(block));
+}
+
+/// Whether there is more in it than constraints, which need no graph.
+bool hasGraph(const model::BlockBehavior& behavior) {
+    return !behavior.parameters.empty() || !behavior.choices.empty() || !behavior.looks.empty() || behavior.alignment;
+}
+
+std::string_view shownAs(model::MeasureKind kind) {
+    switch (kind) {
+        case model::MeasureKind::Distance: return "Aligned";
+        case model::MeasureKind::Horizontal: return "Horizontal";
+        case model::MeasureKind::Vertical: return "Vertical";
+        case model::MeasureKind::Radius: return "Radial";
+        case model::MeasureKind::Diameter: return "Diametric";
+        case model::MeasureKind::Angle: break;
+    }
+    return "Angular";
 }
 
 class DynamicWriter {
@@ -1238,11 +1442,12 @@ private:
 
     [[nodiscard]] model::BlockPtr dynamicBlock(std::string_view name) const {
         auto block = document_.findBlock(name);
-        return block && isDynamic(*block) ? block : nullptr;
+        const bool matched = block && (!block->traits.behavior.ties() || shapes_.of(name).size() == block->entities.size());
+        return matched && isDynamic(*block) ? block : nullptr;
     }
     [[nodiscard]] const ChangedCopy* copyNamed(std::string_view name) const {
         const auto it = std::ranges::find(copies_, name, &ChangedCopy::name);
-        return it != copies_.end() ? &*it : nullptr;
+        return it != copies_.end() && dynamicBlock(it->of) ? &*it : nullptr;
     }
 
     /// Adds an entry to the extension dictionary of the record. Returns the
@@ -1270,7 +1475,15 @@ private:
 
     std::string blockRecord(const std::vector<Group>& record);
     std::string insert(const std::vector<Group>& record, const ChangedCopy& copy);
-    void graph(const std::string& handle, const std::string& owner, const model::BlockDefinition& block);
+    /// Gives handles of the parameters. `dependencies`: what joins those with a measure with the network.
+    std::vector<std::string> graph(
+        const std::string& handle, const std::string& owner, const model::BlockDefinition& block, const std::vector<std::string>& dependencies
+    );
+    void network(
+        const std::string& dictionaryHandle, const std::string& owner, const model::BlockDefinition& block, std::vector<std::string> parameters,
+        std::vector<std::string> dependencies
+    );
+    [[nodiscard]] std::string blockObject(const std::vector<Group>& record) const;
     std::string node(std::string_view kind, const std::string& handle, const std::string& graph, int number, std::string_view name = {});
     [[nodiscard]] std::string classes() const;
 
@@ -1282,6 +1495,11 @@ private:
     std::map<std::string, std::string, std::less<>> extended_; ///< entries for dictionaries that are there already
     std::map<std::string, int, std::less<>> counts_;
     std::string objects_;
+    std::map<std::string, std::string, std::less<>> reactors_; ///< of objects that constraints hold, by handles
+    std::vector<std::string> networks_; ///< of the blocks
+    std::string rootNetwork_;           ///< of the drawing; empty: none so far
+    std::string rootDictionary_;
+    std::string named_; ///< the handle of the dictionary of the whole drawing
 };
 
 /// The part every node of a graph begins with.
@@ -1295,7 +1513,9 @@ std::string DynamicWriter::node(std::string_view kind, const std::string& handle
     return out;
 }
 
-void DynamicWriter::graph(const std::string& handle, const std::string& owner, const model::BlockDefinition& block) {
+std::vector<std::string> DynamicWriter::graph(
+    const std::string& handle, const std::string& owner, const model::BlockDefinition& block, const std::vector<std::string>& dependencies
+) {
     struct Edge {
         int from;
         int to;
@@ -1303,6 +1523,7 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         int pair{-1}; ///< the edge back, of two that depend on each other
     };
     const auto& behavior = block.traits.behavior;
+    const auto names = networkNames(behavior);
     const auto numbers = numbersOf(behavior);
     std::vector<std::pair<int, std::string>> nodes; // numbers and handles
     std::vector<Edge> edges;
@@ -1318,7 +1539,9 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         const auto& own = numbers.parameters[i];
         if (!isSecond(behavior, i)) {
             reserve(own.parameter);
-            reserve(own.end, behavior.parameters[i].kind == Kind::Flip ? 3 : 2);
+            if (own.end != 0) {
+                reserve(own.end, behavior.parameters[i].kind == Kind::Flip ? 3 : 2);
+            }
         }
         if (own.start != 0) {
             reserve(own.start, 2);
@@ -1382,7 +1605,7 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
             return group(first, "1") + group(code, id(by)) + group(x, "DisplacementX") + group(second, "1") + group(code + 1, id(by))
                 + group(y, "DisplacementY");
         };
-        const auto common = group(100, "AcDbBlockParameter") + group(280, "1") + group(281, "0");
+        const auto common = group(100, "AcDbBlockParameter") + group(280, p.formula.empty() ? "1" : "0") + group(281, "0");
         const auto twoPoints = [&](bool pulled) {
             return common + group(100, "AcDbBlock2PtParameter") + point(1010, p.start) + point(1011, behavior.gripOf(i)) + group(170, "4")
                 + group(91, id(p.kind == Kind::Flip ? own.end : own.start)) + group(91, id(pulled ? own.end : 0)) + group(91, "0") + group(91, "0")
@@ -1423,7 +1646,30 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
                 grip("BLOCKXYGRIP", own.end, own.parameter, corner, "UpdatedEndX", "UpdatedEndY", group(100, "AcDbBlockXYGrip"), "End Grip");
             }
         }
-        const bool single = !behavior.partnerOf(i) && !isSecond(behavior, i);
+        const bool single = !behavior.partnerOf(i) && !isSecond(behavior, i) && !p.measure;
+        if (p.measure) {
+            const bool turn = p.kind == Kind::Turn;
+            const auto shown = shownAs(p.measure->kind);
+            const auto kind = std::format("BLOCK{}CONSTRAINTPARAMETER", turn ? "ANGULAR" : p.measure->kind == model::MeasureKind::Distance ? "ALIGNED"
+                    : p.measure->kind == model::MeasureKind::Horizontal ? "HORIZONTAL" : p.measure->kind == model::MeasureKind::Vertical ? "VERTICAL"
+                    : p.measure->kind == model::MeasureKind::Radius ? "RADIAL" : "DIAMETRIC");
+            const bool straight = own.end != 0;
+            auto begin = node(kind, place(own.parameter), handle, own.parameter, names->parameters[i]);
+            const auto after = group(5, handles.at(own.parameter));
+            begin.insert(begin.find(after) + after.size(), group(102, "{ACAD_REACTORS") + group(330, dependencies[i]) + group(102, "}"));
+            const bool linear = p.measure->kind == model::MeasureKind::Horizontal || p.measure->kind == model::MeasureKind::Vertical
+                || p.measure->kind == model::MeasureKind::Distance;
+            objects += begin + twoPoints(straight) + group(100, "AcDbBlockConstraintParameter") + group(330, dependencies[i])
+                + group(100, std::format("AcDbBlock{}ConstraintParameter", linear ? "Linear" : shown))
+                + (turn ? point(1011, p.start) + point(1012, p.end) : std::string{}) + group(305, names->parameters[i]) + group(306, "")
+                + group(140, -p.drawn() / 10.0) + (turn ? group(280, "0") : std::string{}) + limits()
+                + (linear ? group(100, std::format("AcDbBlock{}ConstraintParameter", shown)) : std::string{});
+            if (straight) {
+                const auto way = (p.end - p.start).normalized();
+                grip("BLOCKLINEARGRIP", own.end, own.parameter, p.end, "UpdatedEndX", "UpdatedEndY",
+                     group(100, "AcDbBlockLinearGrip") + group(140, way.x) + group(141, way.y) + group(142, 0.0), "End Grip");
+            }
+        }
         if (single) switch (p.kind) {
             case Kind::Length: {
                 objects += node("BLOCKLINEARPARAMETER", place(own.parameter), handle, own.parameter, name) + twoPoints(true)
@@ -1529,7 +1775,7 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
                 for (std::size_t n = 0; n < behavior.parameters.size(); ++n) {
                     const auto& other = behavior.parameters[n];
                     const bool own = n == i || behavior.partnerOf(n) == i || behavior.partnerOf(i) == n;
-                    if (!own && !isSecond(behavior, n) && action.frame.contains(other.start) && action.frame.contains(behavior.gripOf(n))) {
+                    if (!own && !isSecond(behavior, n) && !other.measure && action.frame.contains(other.start) && action.frame.contains(behavior.gripOf(n))) {
                         take(numbers.parameters[n].parameter, {numbers.parameters[n].end, numbers.parameters[n].start}, other.kind == Kind::Place ? 1 : 2);
                     }
                 }
@@ -1707,7 +1953,7 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
         for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {
             const auto& p = behavior.parameters[i];
             const auto& own = numbers.parameters[i];
-            const int grips = own.start != 0 ? own.start + 2 : own.end + (p.kind == Kind::Flip ? 3 : 2);
+            const int grips = own.start != 0 ? own.start + 2 : own.end != 0 ? own.end + (p.kind == Kind::Flip ? 3 : 2) : own.parameter;
             turnOff(own.parameter, grips, p.offIn);
             for (std::size_t k = 0; k < p.actions.size(); ++k) {
                 turnOff(own.actions[k], own.actions[k], p.offIn | p.actions[k].offIn);
@@ -1783,6 +2029,64 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
             + link(neighbour(e, 1, &Edge::to)) + link(neighbour(e, -1, &Edge::from)) + link(neighbour(e, 1, &Edge::from)) + link(edges[e].pair);
     }
     objects_ += out + objects;
+
+    std::vector<std::string> parameters;
+    for (const auto& own : numbers.parameters) {
+        parameters.push_back(handles.at(own.parameter));
+    }
+    return parameters;
+}
+
+/// What a block with constraints needs: its network, in a dictionary of its own.
+void DynamicWriter::network(
+    const std::string& dictionaryHandle, const std::string& owner, const model::BlockDefinition& block, std::vector<std::string> parameters,
+    std::vector<std::string> dependencies
+) {
+    if (rootNetwork_.empty()) {
+        rootNetwork_ = next();
+        rootDictionary_ = next();
+        extended_[named_] += group(3, kNetwork) + group(350, rootDictionary_);
+    }
+    const auto handle = next();
+    networks_.push_back(handle);
+    objects_ += dictionary(dictionaryHandle, owner, false) + group(3, kNetwork) + group(350, handle);
+    NetworkPlan plan{block, {}, std::move(parameters), std::move(dependencies), handle, dictionaryHandle, rootNetwork_, static_cast<int>(networks_.size()), [&] { return next(); }};
+    std::ranges::transform(shapes_.of(block.name), std::back_inserter(plan.objects), &Shape::handle);
+    auto written = networkOf(plan);
+    objects_ += written.records;
+    reactors_.merge(written.reactors);
+    for (const auto& [kind, count] : written.counts) {
+        counts_[kind] += count;
+    }
+}
+
+/// An object of a block: with what follows it, and a polyline with numbers of its vertices.
+std::string DynamicWriter::blockObject(const std::vector<Group>& record) const {
+    const auto it = reactors_.find(first(record, "5"));
+    if (it == reactors_.end()) {
+        return withLink(record, {});
+    }
+    if (!isRecord(record, "LWPOLYLINE")) {
+        return withLink(record, it->second);
+    }
+    std::string out;
+    int vertex = 0;
+    bool open = false;
+    for (const auto& g : record) {
+        const bool ofVertex = g.code == "20" || g.code == "40" || g.code == "41" || g.code == "42";
+        if (open && !ofVertex) {
+            out += group(91, std::to_string(++vertex));
+            open = false;
+        }
+        open = open || g.code == "10";
+        if (g.code != "91") {
+            out += g.source;
+        }
+        if (g.code == "5") {
+            out += it->second;
+        }
+    }
+    return open ? out + group(91, std::to_string(++vertex)) : out;
 }
 
 std::string DynamicWriter::blockRecord(const std::vector<Group>& record) {
@@ -1794,12 +2098,26 @@ std::string DynamicWriter::blockRecord(const std::vector<Group>& record) {
     if (!block) {
         return withLink(record, {});
     }
+    const auto& behavior = block->traits.behavior;
+    const bool graphed = hasGraph(behavior);
     const auto graphHandle = next();
     const auto keeper = next();
-    const auto link = extend(record, group(3, kGraph) + group(360, graphHandle) + group(3, kKeeper) + group(360, keeper));
+    const auto ties = next();
+    const auto link = extend(
+        record, (behavior.ties() ? group(3, kNetwork) + group(360, ties) : std::string{})
+                    + (graphed ? group(3, kGraph) + group(360, graphHandle) + group(3, kKeeper) + group(360, keeper) : std::string{})
+    );
     // The dictionary is the last thing begun in objects_, or was in the file.
     const auto owner = link.empty() ? hex(dictionaryOf(record)) : hex(handle_ - 1);
-    graph(graphHandle, owner, *block);
+    std::vector<std::string> dependencies;
+    std::ranges::transform(behavior.parameters, std::back_inserter(dependencies), [&](const auto& p) { return p.measure ? next() : std::string{}; });
+    const auto parameters = graphed ? graph(graphHandle, owner, *block, dependencies) : std::vector<std::string>{};
+    if (behavior.ties()) {
+        network(ties, owner, *block, parameters, dependencies);
+    }
+    if (!graphed) {
+        return withLink(record, link);
+    }
     ++counts_["ACDB_DYNAMICBLOCKPURGEPREVENTER_VERSION"];
     objects_ += group(0, "ACDB_DYNAMICBLOCKPURGEPREVENTER_VERSION") + group(5, keeper) + group(102, "{ACAD_REACTORS") + group(330, owner)
         + group(102, "}") + group(330, owner) + group(100, "AcDbDynamicBlockPurgePreventer") + group(70, "1");
@@ -1830,6 +2148,7 @@ std::string DynamicWriter::insert(const std::vector<Group>& record, const Change
     };
     const auto& behavior = block->traits.behavior;
     const auto numbers = numbersOf(behavior);
+    const auto names = networkNames(behavior);
     const auto shown = model::shownParameters(
         behavior.workingIn(behavior.looks.empty() ? 0U : behavior.looks.all[copy.look].bit), copy.values
     );
@@ -1839,7 +2158,17 @@ std::string DynamicWriter::insert(const std::vector<Group>& record, const Change
         const auto& p = behavior.parameters[i];
         const auto& own = numbers.parameters[i];
         const auto ends = point(10, shown[i].start) + point(10, shown[i].end);
-        const auto label = group(300, p.name);
+        const auto label = group(300, names->parameters[i]);
+        if (p.measure) {
+            static constexpr std::array<std::array<std::string_view, 2>, 3> kMarks{
+                {{"105960582", "676247459"}, {"758938381", "1206874891"}, {"517989848", "1481701003"}}
+            };
+            const auto kind = p.measure->kind;
+            const auto& its = kMarks[kind == model::MeasureKind::Horizontal ? 0U : kind == model::MeasureKind::Vertical ? 1U : 2U];
+            state(own.parameter, ends + normal, mark(its[0], its[1]));
+            past += group(1071, id(own.parameter)) + label + group(40, copy.values[i].x);
+            continue;
+        }
         const bool polar = behavior.turnOf(i).has_value();
         if (behavior.partnerOf(i) || isSecond(behavior, i)) {
             if (polar) {
@@ -1936,10 +2265,24 @@ std::string DynamicWriter::classes() const {
         {"BLOCKVISIBILITYGRIP", "AcDbBlockVisibilityGrip"},
         {"ACDB_DYNAMICBLOCKPURGEPREVENTER_VERSION", "AcDbDynamicBlockPurgePreventer"},
         {"ACDB_BLOCKREPRESENTATION_DATA", "AcDbBlockRepresentationData"},
+        {"BLOCKHORIZONTALCONSTRAINTPARAMETER", "AcDbBlockHorizontalConstraintParameter"},
+        {"BLOCKVERTICALCONSTRAINTPARAMETER", "AcDbBlockVerticalConstraintParameter"},
+        {"BLOCKALIGNEDCONSTRAINTPARAMETER", "AcDbBlockAlignedConstraintParameter"},
+        {"BLOCKRADIALCONSTRAINTPARAMETER", "AcDbBlockRadialConstraintParameter"},
+        {"BLOCKDIAMETRICCONSTRAINTPARAMETER", "AcDbBlockDiametricConstraintParameter"},
+        {"BLOCKANGULARCONSTRAINTPARAMETER", "AcDbBlockAngularConstraintParameter"},
+        {"BLOCKPARAMDEPENDENCYBODY", "AcDbBlockParameterDependencyBody"},
+        {"ACDBASSOCNETWORK", "AcDbAssocNetwork"},
+        {"ACDBASSOCVARIABLE", "AcDbAssocVariable"},
+        {"ACDBASSOCDEPENDENCY", "AcDbAssocDependency"},
+        {"ACDBASSOCVALUEDEPENDENCY", "AcDbAssocValueDependency"},
+        {"ACDBASSOCGEOMDEPENDENCY", "AcDbAssocGeomDependency"},
+        {"ACDBASSOC2DCONSTRAINTGROUP", "AcDbAssoc2dConstraintGroup"},
     };
     std::string out;
     for (const auto& [name, count] : counts_) {
-        out += group(0, "CLASS") + group(1, name) + group(2, kNames.at(name)) + group(3, "ObjectDBX Classes") + group(90, "1153")
+        out += group(0, "CLASS") + group(1, name) + group(2, kNames.at(name)) + group(3, "ObjectDBX Classes")
+            + group(90, name.starts_with("ACDBASSOC") ? "1025" : name == "BLOCKPARAMDEPENDENCYBODY" ? "1" : "1153")
             + group(91, std::to_string(count)) + group(280, "0") + group(281, "0");
     }
     return out;
@@ -1950,6 +2293,8 @@ std::string DynamicWriter::write(const std::string& dxf) {
         shapes_.see(record);
         if (isRecord(record, "BLOCK_RECORD")) {
             records_.emplace(trimmed(first(record, "2")), first(record, "5"));
+        } else if (isRecord(record, "DICTIONARY") && named_.empty()) {
+            named_ = first(record, "5");
         }
     });
     std::string out;
@@ -1983,6 +2328,10 @@ std::string DynamicWriter::write(const std::string& dxf) {
             classesAt = out.size();
         } else if (isRecord(record, "ENDSEC") && section == "OBJECTS") {
             out += objects_;
+            if (!networks_.empty()) {
+                out += dictionary(rootDictionary_, named_, false) + group(3, kNetwork) + group(350, rootNetwork_)
+                    + dxf::rootNetwork(rootNetwork_, rootDictionary_, networks_);
+            }
         } else if (isRecord(record, "TABLE")) {
             table = first(record, "2");
             tableHandle = first(record, "5");
@@ -2015,7 +2364,7 @@ std::string DynamicWriter::write(const std::string& dxf) {
         const auto* copy = isRecord(record, "INSERT") ? copyNamed(name) : nullptr;
         // Only the objects of blocks with looks have the group so far.
         const auto at = out.size();
-        out += copy != nullptr ? insert(record, *copy) : withLink(record, {});
+        out += copy != nullptr ? insert(record, *copy) : blockObject(record);
         if (originals != nullptr && object < originals->size() && (*originals)[object].hiddenIn != 0 && !isRecord(record, "BLOCK")
             && !isPartOfAnother(record)) {
             const auto written = std::format("{}\n{}\n", kLooksGroup, (*originals)[object].hiddenIn);

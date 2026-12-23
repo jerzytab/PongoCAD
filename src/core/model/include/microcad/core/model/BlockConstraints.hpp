@@ -15,7 +15,7 @@ enum class ConstraintSpot {
     Curve,  ///< the line, circle or arc itself
     Start,
     End,
-    Middle, ///< of a line
+    Middle, ///< of a line or an arc
     Centre  ///< of a circle, an arc or an ellipse; where a point, a text or an insert lies
 };
 

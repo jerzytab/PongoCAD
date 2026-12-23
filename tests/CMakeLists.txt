@@ -238,6 +238,7 @@ if(TARGET MicroCAD::io_native)
         io/native/test_native_serializer.cpp
         io/dxf/test_aci_colors.cpp
         io/dxf/test_dxf.cpp
+        io/dxf/test_dxf_constraints.cpp
         io/dxf/test_dxf_text.cpp
         io/dxf/test_dxf_regions.cpp
         io/package/test_package.cpp

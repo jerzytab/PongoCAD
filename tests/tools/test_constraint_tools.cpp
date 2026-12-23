@@ -2,11 +2,15 @@
 
 #include <microcad/core/model/Block.hpp>
 #include <microcad/core/model/BlockTies.hpp>
+#include <microcad/tools/EntityProperties.hpp>
 
 #include <catch2/catch_approx.hpp>
 
 #include <algorithm>
 #include <numbers>
+#include <string_view>
+#include <tuple>
+#include <vector>
 
 using namespace microcad::test;
 using Catch::Approx;
@@ -170,4 +174,32 @@ TEST_CASE("DIMCONSTRAINT takes a formula instead of a value", "[tools][constrain
     REQUIRE(host.doc.blockBehavior()->parameters.size() == 2);
     CHECK(host.doc.blockBehavior()->parameters[1].formula == "Width/4");
     CHECK(std::get<geo::Circle>(host.doc.findEntity(hole)->geometry).radius == Approx(25.0));
+}
+
+TEST_CASE("Properties leave out dimensions that never change", "[tools][constraints][properties]") {
+    FakeHost host;
+    model::Entity ring;
+    ring.id = model::EntityId{1};
+    ring.geometry = geo::Circle{{0, 0}, 10};
+    auto pin = ring;
+    pin.id = model::EntityId{2};
+    model::BlockTraits traits;
+    for (const auto& [id, name, formula] : {std::tuple{1ULL, "R", ""}, std::tuple{2ULL, "Half", "R/2"}, std::tuple{2ULL, "Pin", "5"}}) {
+        model::BlockParameter p;
+        p.name = name;
+        p.measure = model::BlockMeasure{p.name == "Pin" ? Measure::Diameter : Measure::Radius, {{model::EntityId{id}, 0, model::ConstraintSpot::Curve}}};
+        p.formula = formula;
+        traits.behavior.parameters.push_back(p);
+    }
+    traits.behavior.parameters[2].measure->places[0].object = model::EntityId{3};
+    auto axle = ring;
+    axle.id = model::EntityId{3};
+    const auto block = model::makeBlock("Ring", {}, {ring, pin, axle}, traits);
+    REQUIRE(block->traits.behavior.parameters.size() == 3);
+    const auto id = add(host, model::Insert{block, {}, 1, 1, {}});
+    const auto sheet = microcad::tools::describeSelection(host.doc, std::vector{id});
+    const auto shown = [&](std::string_view name) { return std::ranges::any_of(sheet.rows, [&](const auto& row) { return row.label == name; }); };
+    CHECK(shown("R"));
+    CHECK(shown("Half"));
+    CHECK_FALSE(shown("Pin"));
 }

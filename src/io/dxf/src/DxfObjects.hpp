@@ -13,6 +13,7 @@
 #include <format>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace microcad::io::dxf {
@@ -43,6 +44,34 @@ inline std::string group(int code, const char* value) {
 
 inline std::string point(int code, const core::geometry::Vec2& p) {
     return group(code, p.x) + group(code + 10, p.y) + group(code + 20, 0.0);
+}
+
+/// A record kept after the file has been gone through.
+using Kept = std::vector<std::pair<std::string, std::string>>;
+
+inline std::string_view firstOf(const Kept& record, std::string_view code) {
+    const auto it = std::ranges::find(record, code, [](const auto& g) -> std::string_view { return g.first; });
+    return it != record.end() ? std::string_view{it->second} : std::string_view{};
+}
+
+/// The groups after the marker of the class `name`, up to the next one.
+inline Kept partOf(const Kept& record, std::string_view name) {
+    auto from = std::ranges::find_if(record, [&](const auto& g) { return g.first == "100" && g.second == name; });
+    if (from != record.end()) {
+        ++from;
+    }
+    const auto to = std::find_if(from, record.end(), [](const auto& g) { return g.first == "100"; });
+    return {from, to};
+}
+
+inline std::vector<core::geometry::Vec2> pointsOf(const Kept& record, std::string_view x) {
+    std::vector<core::geometry::Vec2> out;
+    for (std::size_t i = 0; i + 1 < record.size(); ++i) {
+        if (record[i].first == x) {
+            out.emplace_back(number(record[i].second), number(record[i + 1].second));
+        }
+    }
+    return out;
 }
 
 /// The extension dictionary of a record; 0 when it has none.

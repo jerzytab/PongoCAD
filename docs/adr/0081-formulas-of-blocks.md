@@ -23,4 +23,4 @@ Dimensions that shape a block ([ADR 0080](0080-constraints-in-blocks.md)) were a
 
 - Only dimensions have formulas; lengths that move frames ([ADR 0073](0073-lengths-of-blocks.md)) do not.
 - A variable is the same for all inserts. What each should have of its own has to be a dimension.
-- DXF still gets such a block as a plain one.
+- DXF got such a block as a plain one until [ADR 0082](0082-constraints-in-dxf.md).

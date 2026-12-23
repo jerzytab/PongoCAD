@@ -865,6 +865,9 @@ std::optional<std::vector<BlockValue>> valuesShownAs(const BlockBehavior& behavi
     }
     const auto check = shownParameters(behavior, values);
     for (std::size_t i = 0; i < all.size(); ++i) {
+        if (all[i].measure) {
+            continue; // the objects put it anywhere
+        }
         const double slack = 1e-6 * std::max(1.0, all[i].drawn());
         const auto off = shown[i].start - check[i].start;
         // Something else may leave a length in place that it takes along here.

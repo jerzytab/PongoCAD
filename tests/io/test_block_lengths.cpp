@@ -669,14 +669,16 @@ TEST_CASE("Files keep constraints and measured parameters", "[io][native][dxf][l
     CHECK(same->findBlock("Drilled")->traits == drilled->traits);
     CHECK(model::lengthOf(*std::get<model::Insert>(same->entities().front().geometry).block, 1) == Approx(12.5));
 
-    // DXF has the shape only, until it can tell the constraints too.
+    // DXF has them too.
     const auto path = std::filesystem::temp_directory_path() / "microcad_block_constraints.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto read = dxf::makeDxfReader()->readFile(path);
     std::filesystem::remove(path);
     REQUIRE(read.has_value());
     const auto& reopened = read->document;
-    CHECK(reopened.findBlock("Plate")->traits.behavior.empty());
-    const auto& plain = std::get<model::Insert>(reopened.entities().front().geometry);
-    CHECK(plain.boundingBox().max.x == Approx(260));
+    CHECK(reopened.findBlock("Plate")->traits.behavior.constraints.size() == 6);
+    const auto& wide = std::get<model::Insert>(reopened.entities().front().geometry);
+    CHECK(wide.boundingBox().max.x == Approx(260));
+    CHECK(model::lengthOf(*wide.block, 0) == Approx(250));
+    CHECK(model::lengthOf(*wide.block, 1) == Approx(12));
 }

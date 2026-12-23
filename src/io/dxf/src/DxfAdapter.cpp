@@ -1476,6 +1476,19 @@ private:
         return spaces;
     }
 
+    static constexpr std::string_view kHelperLayer = "Construction";
+    /// Turned off: for lines that only constraints need.
+    static model::LayerId helperLayer(model::Document& doc) {
+        if (const auto* known = doc.findLayerByName(kHelperLayer)) {
+            return known->id;
+        }
+        const auto id = doc.addLayer(std::string{kHelperLayer}, {128, 128, 128});
+        auto layer = *doc.findLayer(id);
+        layer.visible = false;
+        doc.updateLayer(layer);
+        return id;
+    }
+
     /// Adds the named block to the document, those inside it first. False if
     /// the file has no such block or it cannot be drawn.
     bool defineBlock(model::Document& doc, const std::string& name, int depth = 0) {
@@ -1493,7 +1506,11 @@ private:
         const auto dynamic = raw_.dynamics.blocks.find(it->name);
         const auto* looks = dynamic != raw_.dynamics.blocks.end() && !dynamic->second.behavior.looks.empty() ? &dynamic->second : nullptr;
         for (auto& pending : it->entities) {
-            if (looks == nullptr && raw_.dynamics.hidden.contains(pending.handle)) {
+            const bool ofFile = dynamic != raw_.dynamics.blocks.end();
+            if (ofFile && dynamic->second.helpers.contains(pending.handle)) {
+                pending.layer = helperLayer(doc);
+            } else if ((looks == nullptr && raw_.dynamics.hidden.contains(pending.handle))
+                       || (ofFile && dynamic->second.signs.contains(pending.handle))) {
                 continue;
             }
             showOwnValues(doc, pending, depth + 1);
@@ -1507,6 +1524,7 @@ private:
                 linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale, {}
             });
             entities.back().ordered = pending.ordered;
+            entities.back().id = model::EntityId{entities.size()};
             if (looks != nullptr) {
                 entities.back().hiddenIn = looks->hiddenIn(pending.handle);
             }
@@ -1584,7 +1602,8 @@ private:
             return box;
         };
         auto seen = made->entities;
-        std::erase_if(seen, [&](const model::Entity& e) { return made->hides(e); });
+        const auto* helpers = doc.findLayerByName(kHelperLayer); // the copy has them hidden
+        std::erase_if(seen, [&](const model::Entity& e) { return made->hides(e) || (helpers != nullptr && e.layerId == helpers->id); });
         const auto here = boxOf(seen);
         auto shown = copy->entities;
         std::erase_if(shown, [&](const PendingEntity& e) { return raw_.dynamics.hidden.contains(e.handle); });

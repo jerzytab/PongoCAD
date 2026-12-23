@@ -24,4 +24,4 @@ Actions of parameters (ADR 0073, 0074) move what lies in a frame. A steel sectio
 - Constraints hold only inside blocks, not between objects of a drawing.
 - Arc sides of polylines are joined by their ends only; ellipses, texts, points and nested blocks by their centre or position; splines and hatches not at all. A hatch needs an action of the dimension.
 - One constraint cannot be removed alone: DELCONSTRAINT takes all of the selected objects.
-- DXF gets such a block as a plain one, and each insert with the shape it has. Reading and writing constraints is a stage of its own, as are formulas between dimensions.
+- DXF got such a block as a plain one until [ADR 0082](0082-constraints-in-dxf.md). Formulas between dimensions came in [ADR 0081](0081-formulas-of-blocks.md).

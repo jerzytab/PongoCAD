@@ -50,6 +50,7 @@ add_library(microcad_io_dxf STATIC
     src/DxfAdapter.cpp
     src/DxfAnnotations.cpp
     src/DxfAttributes.cpp
+    src/DxfConstraints.cpp
     src/DxfDynamicBlocks.cpp
     src/DxfLayerStates.cpp
     src/DxfLineMarks.cpp

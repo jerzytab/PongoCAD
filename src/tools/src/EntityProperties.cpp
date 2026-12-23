@@ -9,6 +9,7 @@
 #include <microcad/core/model/Associations.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <array>
 #include <cmath>
 #include <format>
@@ -551,6 +552,15 @@ const model::BlockChoice* choiceAt(const model::Entity& entity, std::string_view
 
 /// Rows for what inserts of a dynamic block have of their own, as far as all
 /// `entities` have it.
+/// Whether the formula is a size that never changes. Blocks of AutoCAD have
+/// many of them, and there is nothing to choose in an insert.
+bool isPlainNumber(const std::string& formula) {
+    double value = 0.0;
+    const auto* end = formula.data() + formula.size();
+    const auto [stop, error] = std::from_chars(formula.data(), end, value);
+    return error == std::errc{} && stop == end;
+}
+
 std::vector<PropertyRow> parameterRows(const std::vector<const model::Entity*>& entities) {
     std::vector<PropertyRow> out;
     const auto& behavior = blockOf(*entities.front()).traits.behavior;
@@ -603,7 +613,7 @@ std::vector<PropertyRow> parameterRows(const std::vector<const model::Entity*>& 
                 return false;
             }
             const auto& its = blockOf(*e).traits.behavior.parameters[*at];
-            return its.kind == parameter.kind && (its.offIn & model::lookBit(blockOf(*e))) == 0;
+            return its.kind == parameter.kind && (its.offIn & model::lookBit(blockOf(*e))) == 0 && !isPlainNumber(its.formula);
         };
         if (!std::ranges::all_of(entities, same)) {
             continue;

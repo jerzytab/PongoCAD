@@ -38,6 +38,9 @@ struct RawDynamicBlocks {
         std::vector<Selection> selections{};
         std::vector<std::set<std::uint64_t>> seen{}; ///< handles of the objects of every look
         std::set<std::uint64_t> sorted{};            ///< the objects the looks tell apart
+        std::set<std::uint64_t> signs{};             ///< the objects that only show a dimension of a size
+        std::set<std::uint64_t> helpers{};           ///< objects only constraints need: AutoCAD shows them in its block editor
+        std::vector<double> told{};                  ///< values of measured parameters in the file, by their places
 
         [[nodiscard]] std::uint32_t hiddenIn(std::uint64_t handle) const;
     };
@@ -55,8 +58,9 @@ struct RawDynamicBlocks {
 };
 [[nodiscard]] RawDynamicBlocks dynamicBlocksIn(const std::string& dxf);
 
-/// The behavior with a frame for every list of objects; nullopt when no frame
-/// takes just those. `handles`: of the entities, by their places.
+/// The behavior with a frame for every list of objects, and with constraints
+/// that name the entities by their ids; nullopt when no frame takes just those
+/// or when they do not fit. `handles`: of the entities, by their places.
 [[nodiscard]] std::optional<core::model::BlockBehavior> withFrames(
     const RawDynamicBlocks::Definition& definition, const std::vector<core::model::Entity>& entities,
     const std::vector<std::uint64_t>& handles
