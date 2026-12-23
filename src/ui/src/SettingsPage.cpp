@@ -396,8 +396,7 @@ void SettingsPage::addScriptsPage() {
 
 void SettingsPage::addLanguagePage() {
     using core::text::Language;
-    // Both names, to be found by those who do not know the language set now.
-    auto* page = addPage(QStringLiteral("Język / Language"), tl("Menu, okna, komendy i konsola w wybranym języku."));
+    auto* page = addPage(tl("Język"), tl("Menu, okna, komendy i konsola w wybranym języku."));
     auto* form = addForm(page);
     auto* combo = new QComboBox;
     combo->setObjectName(QStringLiteral("language"));
@@ -405,9 +404,7 @@ void SettingsPage::addLanguagePage() {
     combo->addItem(QStringLiteral("Polski"));
     combo->addItem(QStringLiteral("English"));
     form->addRow(tl("Język programu:"), combo);
-    auto* restart = new QLabel{QStringLiteral(
-        "Zamknij i uruchom MicroCAD ponownie, aby zmienić język.\nClose and start MicroCAD again to change the language."
-    )};
+    auto* restart = new QLabel{tl("Zamknij i uruchom MicroCAD ponownie, aby zmienić język.")};
     restart->setObjectName(QStringLiteral("languageRestart"));
     page->addWidget(restart);
     connect(combo, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -419,7 +416,7 @@ void SettingsPage::addLanguagePage() {
         restart->setVisible(program_.language != core::text::language());
     });
     page->addWidget(note(tl(
-        "Angielskie nazwy komend działają zawsze, np. TRIM albo _TRIM. Angielską opcję wpiszesz po podkreślniku, np. _C."
+        "Nazwy i opcje komend są w języku programu. Angielskie działają zawsze po podkreślniku, np. komenda _TRIM i opcja _C."
     )));
     page->addStretch(1);
 }

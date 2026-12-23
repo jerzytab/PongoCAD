@@ -190,6 +190,8 @@ private:
     void populateLockPositionSubmenu(QMenu* lockMenu, bool toolbarVariant);
     void applyLockState();
     void recordCommand(const QString& commandName);
+    /// By any of its names; what the user types has its own rules.
+    void runCommand(const QString& upper);
 
     // Keep toolbar controls in step with the document (also after undo/redo).
     void onDocumentChanged();

@@ -593,7 +593,10 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Język programu:", "Language of the program:"},
     {"Język", "Language"},
     {"Menu, okna, komendy i konsola w wybranym języku.", "Menus, windows, commands and the console in the chosen language."},
-    {"Angielskie nazwy komend działają zawsze, np. TRIM albo _TRIM. Angielską opcję wpiszesz po podkreślniku, np. _C.", "Both the English and the Polish command names work. An option typed after an underscore, e.g. _C, is always the English one."},
+    {"Nazwy i opcje komend są w języku programu. Angielskie działają zawsze po podkreślniku, np. komenda _TRIM i opcja _C.", "Command names and options are in the language of the program. The English ones always work after an underscore, e.g. the command _TRIM and the option _C."},
+    {"Zamknij i uruchom MicroCAD ponownie, aby zmienić język.", "Close and start MicroCAD again to change the language."},
+    {"„%1” to angielska nazwa polecenia. Wpisz %2 albo _%1.", "“%1” is the English name of a command. Type %2 or _%1."},
+    {"„%1” to polska nazwa polecenia. Wpisz %2.", "“%1” is the Polish name of a command. Type %2."},
 });
 
 } // namespace

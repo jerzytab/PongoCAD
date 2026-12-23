@@ -813,7 +813,10 @@ void MainWindow::recordCommand(const QString& commandName) {
     if (commandDock_) {
         commandDock_->triggerCommand(commandName);
     }
-    onCommandSubmitted(commandName);
+    if (canvasWidget_) {
+        canvasWidget_->finishTextEditing();
+    }
+    runCommand(commandName);
 }
 
 void MainWindow::switchToStartTab() {
@@ -1075,11 +1078,25 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
             commandDock_->triggerCommand(upper);
         }
     } else {
+        const auto commands = tools::standardCommands();
+        const auto name = upper.toStdString();
+        if (const auto* known = tools::findCommand(commands, name); known != nullptr && tools::findTypedCommand(commands, name) == nullptr) {
+            appendHistory(
+                (core::text::language() == core::text::Language::English
+                     ? tl("„%1” to polska nazwa polecenia. Wpisz %2.")
+                     : tl("„%1” to angielska nazwa polecenia. Wpisz %2 albo _%1."))
+                    .arg(upper, shownCommand(*known))
+            );
+            return;
+        }
         lastCommand_ = upper;
         recentCommands_.removeAll(upper);
         recentCommands_.prepend(upper);
     }
+    runCommand(upper);
+}
 
+void MainWindow::runCommand(const QString& upper) {
     const auto* info = tools::findCommand(tools::standardCommands(), upper.toStdString());
     if (info != nullptr) {
         const auto handler = commandHandlers_.find(std::string{info->name});

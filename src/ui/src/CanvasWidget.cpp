@@ -2046,7 +2046,7 @@ void CanvasWidget::updateDynamicSuggestions() {
             query.startsWith(QLatin1Char{'_'}) ? QLatin1Char{'_'} + toQString(info->englishName) : shownCommand(*info),
             core::text::language() == core::text::Language::English
                 ? QString::fromStdString(tools::shownTitle(*info))
-                : QStringLiteral("%1   [%2]").arg(toQString(info->displayTitle), toQString(info->englishName)),
+                : QStringLiteral("%1   [_%2]").arg(toQString(info->displayTitle), toQString(info->englishName)),
             static_cast<int>(commandIcon(info->name)),
             QRectF{}
         });

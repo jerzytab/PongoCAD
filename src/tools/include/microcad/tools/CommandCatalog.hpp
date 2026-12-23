@@ -13,9 +13,10 @@ namespace microcad::tools {
 /// All names are upper case UTF-8; callers upper-case user input first.
 struct CommandInfo {
     std::string_view name;         ///< canonical Polish name, e.g. "LINIA"
-    std::string_view shortAlias;   ///< e.g. "L"
+    std::string_view shortAlias;   ///< e.g. "L"; the same in every language
     std::string_view englishName;  ///< e.g. "LINE"
     std::string_view displayTitle; ///< shown in suggestions, e.g. "LINIA (L)"
+    /// Polish ones, or English when written with "_"; up to three letters in both.
     std::array<std::string_view, 2> extraAliases{};
     bool suggested{true};          ///< listed by suggestCommands()
 
@@ -44,15 +45,22 @@ struct CommandInfo {
 /// The same with the short name, e.g. "TRIM (TR)".
 [[nodiscard]] std::string shownTitle(const CommandInfo& command);
 
-/// Finds the command whose name or any alias equals `upperText` exactly. All
-/// names work in every language; after "_" only the English ones.
+/// Finds the command by any of its names, in either language: for names in the
+/// code, and to tell which are taken.
 [[nodiscard]] const CommandInfo* findCommand(
     std::span<const CommandInfo> commands,
     std::string_view upperText
 ) noexcept;
 
-/// Suggestions for a partially typed command: prefix matches on any name
-/// first, then substring matches on the Polish or English name.
+/// The same for what the user typed: names in the language of the program, or
+/// the English ones after "_".
+[[nodiscard]] const CommandInfo* findTypedCommand(
+    std::span<const CommandInfo> commands,
+    std::string_view upperText
+) noexcept;
+
+/// Suggestions for a partially typed command, by the same names: the one typed
+/// whole first, then those that start with it, then those that have it inside.
 [[nodiscard]] std::vector<const CommandInfo*> suggestCommands(
     std::span<const CommandInfo> commands,
     std::string_view upperQuery,

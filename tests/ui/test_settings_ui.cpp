@@ -164,6 +164,13 @@ TEST_CASE("The language is chosen in the settings and used by the console", "[ui
         desk.find<QComboBox>("language")->setCurrentIndex(1);
         CHECK_FALSE(restart->isHidden());
         CHECK(core::text::language() == Language::Polish); // until the next start
+        desk.run("NOWY");
+        const auto* dock = desk.window.findChild<ui::CommandLineDock*>();
+        desk.run("TRIM");
+        CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::None);
+        CHECK(dock->history().contains(QStringLiteral("„TRIM” to angielska nazwa polecenia. Wpisz PRZETNIJ albo _TRIM.")));
+        desk.run("_TRIM");
+        CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::Trim);
     }
     CHECK(ui::ProgramSettings::load().language == Language::English);
     core::text::setLanguage(Language::English);
@@ -185,6 +192,18 @@ TEST_CASE("The language is chosen in the settings and used by the console", "[ui
         CHECK(desk.canvas->suggestedCommands().value(0) == QStringLiteral("_TRIM"));
         desk.run("_TRIM");
         CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::Trim);
+        desk.canvas->cancelActiveTool();
+        desk.run("PRZETNIJ");
+        CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::None);
+        CHECK(dock->history().contains(QStringLiteral("Type TRIM.")));
+        const auto actions = desk.window.findChildren<QAction*>(); // these know the names in the code
+        const auto line = std::ranges::find_if(actions, [](const auto* a) { return a->property("mcadCommand") == QStringLiteral("LINIA"); });
+        REQUIRE((line != actions.end()));
+        (*line)->trigger();
+        CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::Line);
+        desk.canvas->cancelActiveTool();
+        desk.run(""); // again
+        CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::Line);
     }
     core::text::setLanguage(Language::Polish);
 }
@@ -246,8 +265,7 @@ TEST_CASE("Nothing in the window stays in Polish", "[ui][settings][language]") {
             const auto utf8 = text.toStdString();
             INFO(utf8);
             CHECK(core::text::english(utf8).value_or(utf8) == utf8);
-            // Both languages on purpose.
-            if (text.contains(polish) && !text.contains(QStringLiteral("anguage")) && !text.contains(QStringLiteral("Podkład"))) {
+            if (text.contains(polish) && !text.contains(QStringLiteral("Podkład"))) {
                 CHECK_FALSE(text.contains(polish));
             }
         }

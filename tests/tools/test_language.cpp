@@ -93,13 +93,22 @@ bool isPolish(const std::string& text) {
 
 } // namespace
 
-TEST_CASE("Command names work in every language", "[language]") {
+TEST_CASE("Typed names of commands are in the language of the program", "[language]") {
     const auto commands = standardCommands();
     const auto* trim = findCommand(commands, "PRZETNIJ");
     REQUIRE(trim != nullptr);
     CHECK(findCommand(commands, "TRIM") == trim);
     CHECK(findCommand(commands, "UTNIJ") == trim);
     CHECK(findCommand(commands, "_TRIM") == trim);
+    CHECK(findTypedCommand(commands, "PRZETNIJ") == trim);
+    CHECK(findTypedCommand(commands, "UTNIJ") == trim);
+    CHECK(findTypedCommand(commands, "TR") == trim);
+    CHECK(findTypedCommand(commands, "_TRIM") == trim);
+    CHECK(findTypedCommand(commands, "TRIM") == nullptr);
+    CHECK(findTypedCommand(commands, "XREF") == nullptr);
+    CHECK(findTypedCommand(commands, "_XREF") != nullptr);
+    CHECK(findTypedCommand(commands, "MV") != nullptr);
+    CHECK(findTypedCommand(commands, "") == nullptr);
     CHECK(findCommand(commands, "_TR") == trim);
     CHECK(findCommand(commands, "_PRZETNIJ") == nullptr);
     CHECK(findCommand(commands, "_") == nullptr);
@@ -110,7 +119,13 @@ TEST_CASE("Command names work in every language", "[language]") {
     CHECK(shownTitle(*trim) == "TRIM (TR)");
     CHECK(shownTitle(*findCommand(commands, "RZUTNIA")) == "MVIEW"); // RZ is of the Polish name
     CHECK(shownTitle(*findCommand(commands, "NOWY")) == "NEW (Ctrl+N)");
-    CHECK(findCommand(commands, "UTNIJ") == trim);
+    CHECK(findCommand(commands, "UTNIJ") == trim); // in the code
+    CHECK(findTypedCommand(commands, "UTNIJ") == nullptr);
+    for (const char* name : {"TRIM", "_TRIM", "TR"}) {
+        CHECK(findTypedCommand(commands, name) == trim);
+    }
+    CHECK(findTypedCommand(commands, "MV") != nullptr);
+    CHECK(findTypedCommand(commands, "XREF") != nullptr);
 }
 
 TEST_CASE("No name means two commands", "[language]") {
@@ -118,7 +133,7 @@ TEST_CASE("No name means two commands", "[language]") {
     for (const auto& info : standardCommands()) {
         for (const auto name : std::set<std::string_view>{info.name, info.shortAlias, info.englishName, info.extraAliases[0], info.extraAliases[1]}) {
             INFO(name);
-            CHECK((name.empty() || seen.insert(name).second));
+            CHECK((name.empty() || seen.insert(name.substr(name.starts_with('_') ? 1 : 0)).second));
         }
     }
 }
@@ -250,8 +265,7 @@ TEST_CASE("Texts of windows are translated and asked for", "[language]") {
         const auto name = file.filename().string();
         const auto code = readFile(file);
         for (const auto& text : literalsOf(code)) {
-            // The sample of a font, and the two texts shown in both languages.
-            if (isPolish(text) && !text.contains("AaBb") && !text.contains("anguage")) {
+            if (isPolish(text) && !text.contains("AaBb")) { // but for the sample of a font
                 INFO(name << ": " << text);
                 CHECK(!englishText(text).empty());
             }

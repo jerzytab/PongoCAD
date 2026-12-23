@@ -1,20 +1,23 @@
 #include <microcad/core/text/Language.hpp>
 #include <microcad/tools/CommandCatalog.hpp>
 
+#include <algorithm>
+#include <utility>
+
 namespace microcad::tools {
 
 namespace {
 
 constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"LINIA", "L", "LINE", "LINIA (L)"},
-    {"PLINIA", "PL", "PLINE", "PLINIA (PL)", {"POLYLINE"}},
+    {"PLINIA", "PL", "PLINE", "PLINIA (PL)", {"_POLYLINE"}},
     {"PROSTA", "XL", "XLINE", "PROSTA (XL)"},
-    {"PÓŁPROSTA", "RAY", "RAY", "PÓŁPROSTA (RAY)", {"PROMIEŃ"}},
+    {"PÓŁPROSTA", "", "RAY", "PÓŁPROSTA", {"PROMIEŃ"}},
     {"WIELOBOK", "POL", "POLYGON", "WIELOBOK (POL)"},
     {"PROSTOKĄT", "REC", "RECTANG", "PROSTOKĄT (REC)"},
     {"ŁUK", "A", "ARC", "ŁUK (A)"},
     {"OKRĄG", "C", "CIRCLE", "OKRĄG (C)"},
-    {"CHMURKA", "REVCLOUD", "REVCLOUD", "CHMURKA (REVCLOUD)"},
+    {"CHMURKA", "", "REVCLOUD", "CHMURKA"},
     {"SPLAJN", "SPL", "SPLINE", "SPLAJN (SPL)"},
     {"ELIPSA", "EL", "ELLIPSE", "ELIPSA (EL)"},
     {"ELIPSAŚRODEK", "ELC", "ELC", "ELIPSAŚRODEK (ELC)"},
@@ -23,10 +26,10 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"WSTAW", "I", "INSERT", "WSTAW (I)"},
     {"DEFATR", "ATT", "ATTDEF", "DEFATR (ATT)"},
     {"BLOKI", "BL", "BLOCKS", "BLOKI (BL)"},
-    {"ODNOŚNIKI", "XR", "EXTERNALREFERENCES", "ODNOŚNIKI (XR)", {"XREF", "ODNOŚNIK"}},
+    {"ODNOŚNIKI", "XR", "EXTERNALREFERENCES", "ODNOŚNIKI (XR)", {"_XREF", "ODNOŚNIK"}},
     {"DOŁĄCZODNOŚNIK", "XA", "XATTACH", "DOŁĄCZODNOŚNIK (XA)"},
     {"PRZYTNIJODNOŚNIK", "XC", "XCLIP", "PRZYTNIJODNOŚNIK (XC)"},
-    {"DOŁĄCZOBRAZ", "IAT", "IMAGEATTACH", "DOŁĄCZOBRAZ (IAT)", {"OBRAZ", "IMAGE"}},
+    {"DOŁĄCZOBRAZ", "IAT", "IMAGEATTACH", "DOŁĄCZOBRAZ (IAT)", {"OBRAZ", "_IMAGE"}},
     {"DOPASUJOBRAZ", "DOP", "FITIMAGE", "DOPASUJOBRAZ (DOP)", {"KALIBRUJOBRAZ"}},
     {"PRZYTNIJOBRAZ", "ICL", "IMAGECLIP", "PRZYTNIJOBRAZ (ICL)"},
     {"BIBLIOTEKA", "BIB", "LIBRARY", "BIBLIOTEKA (BIB)"},
@@ -36,10 +39,10 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"ZAPISZBLOK", "BS", "BSAVE", "ZAPISZBLOK (BS)"},
     {"ZAMKNIJBLOK", "BC", "BCLOSE", "ZAMKNIJBLOK (BC)"},
     {"RZUTNIA", "RZ", "MVIEW", "RZUTNIA (RZ)", {"MV", "RZUTNIE1"}},
-    {"NOWYUKŁAD", "UKŁAD", "LAYOUT", "NOWYUKŁAD"},
-    {"USTAWIENIASTRONY", "STRONA", "PAGESETUP", "USTAWIENIASTRONY"},
-    {"DRUKUJ", "PLOT", "PRINT", "DRUKUJ (Ctrl+P)"},
-    {"PODGLĄD", "PREVIEW", "PREVIEW", "PODGLĄD"},
+    {"NOWYUKŁAD", "", "LAYOUT", "NOWYUKŁAD", {"UKŁAD"}},
+    {"USTAWIENIASTRONY", "", "PAGESETUP", "USTAWIENIASTRONY", {"STRONA"}},
+    {"DRUKUJ", "", "PRINT", "DRUKUJ (Ctrl+P)", {"_PLOT"}},
+    {"PODGLĄD", "", "PREVIEW", "PODGLĄD"},
     {"EKSPORTPDF", "PDF", "EXPORTPDF", "EKSPORTPDF (PDF)", {"EKSPORTUJ"}},
     {"PUNKT", "PO", "POINT", "PUNKT (PO)"},
     {"PUNKTYWIELE", "POM", "MULTIPLE", "PUNKTYWIELE (POM)"},
@@ -57,18 +60,18 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"LISTA", "LI", "LIST", "LISTA (LI)", {"LS"}},
     {"OBWIEDNIA", "BO", "BOUNDARY", "OBWIEDNIA (BO)"},
     {"PORZĄDEKRYS", "DR", "DRAWORDER", "PORZĄDEKRYS (DR)"},
-    {"NAWIERZCH", "BRINGTOFRONT", "BRINGTOFRONT", "NAWIERZCH"},
-    {"NASPÓD", "SENDTOBACK", "SENDTOBACK", "NASPÓD"},
-    {"NADOBIEKT", "BRINGABOVE", "BRINGABOVE", "NADOBIEKT"},
-    {"PODOBIEKT", "SENDUNDER", "SENDUNDER", "PODOBIEKT"},
+    {"NAWIERZCH", "", "BRINGTOFRONT", "NAWIERZCH"},
+    {"NASPÓD", "", "SENDTOBACK", "NASPÓD"},
+    {"NADOBIEKT", "", "BRINGABOVE", "NADOBIEKT"},
+    {"PODOBIEKT", "", "SENDUNDER", "PODOBIEKT"},
     {"REGION", "REG", "REGION", "REGION (REG)"},
     {"SUMA", "UNI", "UNION", "SUMA (UNI)"},
     {"RÓŻNICA", "SU", "SUBTRACT", "RÓŻNICA (SU)"},
     {"ILOCZYN", "IN", "INTERSECT", "ILOCZYN (IN)"},
     {"TABELA", "TB", "TABLE", "TABELA (TB)"},
-    {"TABEDYCJA", "TABEDIT", "TABLEDIT", "TABEDYCJA"},
+    {"TABEDYCJA", "", "TABLEDIT", "TABEDYCJA", {"_TABEDIT"}},
     {"WTEKST", "T", "MTEXT", "WTEKST (T)"},
-    {"TEKSTEDYCJA", "TED", "TEXTEDIT", "TEKSTEDYCJA (TED)", {"ODREDAGUJ", "DDEDIT"}},
+    {"TEKSTEDYCJA", "TED", "TEXTEDIT", "TEKSTEDYCJA (TED)", {"ODREDAGUJ", "_DDEDIT"}},
     {"TEKST", "DT", "TEXT", "TEKST (DT)"},
     {"WYMAŻ", "E", "ERASE", "WYMAŻ (E)", {"USUŃ"}},
     {"KOPIUJ", "CO", "COPY", "KOPIUJ (CO)"},
@@ -79,12 +82,12 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"OBRÓĆ", "RO", "ROTATE", "OBRÓĆ (RO)"},
     {"SKALA", "SC", "SCALE", "SKALA (SC)"},
     {"ROZCIĄGNIJ", "S", "STRETCH", "ROZCIĄGNIJ (S)"},
-    {"WYTNIJ", "CUTCLIP", "CUTCLIP", "WYTNIJ (Ctrl+X)"},
-    {"KOPIUJSCHOWEK", "COPYCLIP", "COPYCLIP", "KOPIUJSCHOWEK (Ctrl+C)"},
-    {"KOPIUJBAZ", "COPYBASE", "COPYBASE", "KOPIUJBAZ (Ctrl+Shift+C)"},
-    {"WKLEJ", "PASTECLIP", "PASTECLIP", "WKLEJ (Ctrl+V)"},
-    {"WKLEJBLOK", "PASTEBLOCK", "PASTEBLOCK", "WKLEJBLOK (Ctrl+Shift+V)"},
-    {"WKLEJORYG", "PASTEORIG", "PASTEORIG", "WKLEJORYG"},
+    {"WYTNIJ", "", "CUTCLIP", "WYTNIJ (Ctrl+X)"},
+    {"KOPIUJSCHOWEK", "", "COPYCLIP", "KOPIUJSCHOWEK (Ctrl+C)"},
+    {"KOPIUJBAZ", "", "COPYBASE", "KOPIUJBAZ (Ctrl+Shift+C)"},
+    {"WKLEJ", "", "PASTECLIP", "WKLEJ (Ctrl+V)"},
+    {"WKLEJBLOK", "", "PASTEBLOCK", "WKLEJBLOK (Ctrl+Shift+V)"},
+    {"WKLEJORYG", "", "PASTEORIG", "WKLEJORYG"},
     {"PRZETNIJ", "TR", "TRIM", "PRZETNIJ (TR)", {"UTNIJ"}},
     {"WYDŁUŻ", "EX", "EXTEND", "WYDŁUŻ (EX)", {"PRZEDŁUŻ"}},
     {"PRZERWIJ", "BR", "BREAK", "PRZERWIJ (BR)"},
@@ -93,7 +96,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"FAZUJ", "CHA", "CHAMFER", "FAZUJ (CHA)"},
     {"ZAOKRĄGL", "F", "FILLET", "ZAOKRĄGL (F)", {"ZAOKRĄGLIJ"}},
     {"ROZBIJ", "X", "EXPLODE", "ROZBIJ (X)"},
-    {"WYMIAR", "DIM", "DIM", "WYMIAR (DIM)"},
+    {"WYMIAR", "", "DIM", "WYMIAR"},
     {"WYMLINIOWY", "DLI", "DIMLINEAR", "WYMLINIOWY (DLI)", {"WYMLIN", "WYMZESP"}},
     {"WYMNORMALNY", "DAL", "DIMALIGNED", "WYMNORMALNY (DAL)", {"WYMNORM"}},
     {"WYMPROMIEŃ", "DRA", "DIMRADIUS", "WYMPROMIEŃ (DRA)", {"WYMPROM"}},
@@ -101,69 +104,80 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"WYMKĄT", "DAN", "DIMANGULAR", "WYMKĄT (DAN)"},
     {"WYMBAZA", "DBA", "DIMBASELINE", "WYMBAZA (DBA)"},
     {"WYMSZEREG", "DCO", "DIMCONTINUE", "WYMSZEREG (DCO)", {"WYMKONT"}},
-    {"WLODN", "MLD", "MLEADER", "WLODN (MLD)", {"LEADER", "LE"}},
+    {"WLODN", "MLD", "MLEADER", "WLODN (MLD)", {"_LEADER", "LE"}},
     {"STYL", "ST", "STYLE", "STYL (ST)"},
-    {"O_PROGRAMIE", "INFORMACJE", "ABOUT", "INFORMACJE (O_PROGRAMIE)"},
-    {"STYLWYM", "D", "DIMSTYLE", "STYLWYM (D)", {"DDIM"}},
+    {"O_PROGRAMIE", "", "ABOUT", "O_PROGRAMIE", {"INFORMACJE"}},
+    {"STYLWYM", "D", "DIMSTYLE", "STYLWYM (D)", {"_DDIM"}},
     {"STYLTABELI", "TS", "TABLESTYLE", "STYLTABELI (TS)"},
     {"WARSTWA", "LA", "LAYER", "WARSTWA (LA)"},
-    {"WARSTWABIEŻ", "LAYMCUR", "LAYMCUR", "WARSTWABIEŻ (LAYMCUR)"},
+    {"WARSTWABIEŻ", "", "LAYMCUR", "WARSTWABIEŻ"},
     {"SKRYPT", "SCR", "SCRIPT", "SKRYPT (SCR)"},
-    {"WARSTWAPOPRZ", "LAYERP", "LAYERP", "WARSTWAPOPRZ (LAYERP)"},
-    {"WYŁĄCZWARSTWĘ", "LAYOFF", "LAYOFF", "WYŁĄCZWARSTWĘ (LAYOFF)"},
-    {"WŁĄCZWSZYSTKIE", "LAYON", "LAYON", "WŁĄCZWSZYSTKIE (LAYON)"},
-    {"ZAMROŹWARSTWĘ", "LAYFRZ", "LAYFRZ", "ZAMROŹWARSTWĘ (LAYFRZ)"},
-    {"ROZMROŹWSZYSTKIE", "LAYTHW", "LAYTHW", "ROZMROŹWSZYSTKIE (LAYTHW)"},
-    {"ZABLOKUJWARSTWĘ", "LAYLCK", "LAYLCK", "ZABLOKUJWARSTWĘ (LAYLCK)"},
-    {"ODBLOKUJWARSTWĘ", "LAYULK", "LAYULK", "ODBLOKUJWARSTWĘ (LAYULK)"},
-    {"IZOLUJWARSTWĘ", "LAYISO", "LAYISO", "IZOLUJWARSTWĘ (LAYISO)", {"WARIZO"}},
-    {"ODIZOLUJWARSTWĘ", "LAYUNISO", "LAYUNISO", "ODIZOLUJWARSTWĘ (LAYUNISO)"},
-    {"ZMIEŃNAWARSTWĘBIEŻ", "LAYCUR", "LAYCUR", "ZMIEŃNAWARSTWĘBIEŻ (LAYCUR)"},
-    {"DOPASUJWARSTWĘ", "LAYMCH", "LAYMCH", "DOPASUJWARSTWĘ (LAYMCH)"},
-    {"SCALWARSTWY", "LAYMRG", "LAYMRG", "SCALWARSTWY (LAYMRG)"},
-    {"USUŃWARSTWĘ", "LAYDEL", "LAYDEL", "USUŃWARSTWĘ (LAYDEL)"},
-    {"KOPIUJNAWARSTWĘ", "COPYTOLAYER", "COPYTOLAYER", "KOPIUJNAWARSTWĘ (COPYTOLAYER)"},
-    {"IZOLUJWRZUTNI", "LAYVPI", "LAYVPI", "IZOLUJWRZUTNI (LAYVPI)"},
-    {"SPACERWARSTW", "LAYWALK", "LAYWALK", "SPACERWARSTW (LAYWALK)"},
-    {"STANWARSTW", "LAYERSTATE", "LAYERSTATE", "STANWARSTW (LAYERSTATE)"},
-    {"PRZYGASZANIE", "LAYLOCKFADECTL", "LAYLOCKFADECTL", "PRZYGASZANIE (LAYLOCKFADECTL)"},
+    {"WARSTWAPOPRZ", "", "LAYERP", "WARSTWAPOPRZ"},
+    {"WYŁĄCZWARSTWĘ", "", "LAYOFF", "WYŁĄCZWARSTWĘ"},
+    {"WŁĄCZWSZYSTKIE", "", "LAYON", "WŁĄCZWSZYSTKIE"},
+    {"ZAMROŹWARSTWĘ", "", "LAYFRZ", "ZAMROŹWARSTWĘ"},
+    {"ROZMROŹWSZYSTKIE", "", "LAYTHW", "ROZMROŹWSZYSTKIE"},
+    {"ZABLOKUJWARSTWĘ", "", "LAYLCK", "ZABLOKUJWARSTWĘ"},
+    {"ODBLOKUJWARSTWĘ", "", "LAYULK", "ODBLOKUJWARSTWĘ"},
+    {"IZOLUJWARSTWĘ", "", "LAYISO", "IZOLUJWARSTWĘ", {"WARIZO"}},
+    {"ODIZOLUJWARSTWĘ", "", "LAYUNISO", "ODIZOLUJWARSTWĘ"},
+    {"ZMIEŃNAWARSTWĘBIEŻ", "", "LAYCUR", "ZMIEŃNAWARSTWĘBIEŻ"},
+    {"DOPASUJWARSTWĘ", "", "LAYMCH", "DOPASUJWARSTWĘ"},
+    {"SCALWARSTWY", "", "LAYMRG", "SCALWARSTWY"},
+    {"USUŃWARSTWĘ", "", "LAYDEL", "USUŃWARSTWĘ"},
+    {"KOPIUJNAWARSTWĘ", "", "COPYTOLAYER", "KOPIUJNAWARSTWĘ"},
+    {"IZOLUJWRZUTNI", "", "LAYVPI", "IZOLUJWRZUTNI"},
+    {"SPACERWARSTW", "", "LAYWALK", "SPACERWARSTW"},
+    {"STANWARSTW", "", "LAYERSTATE", "STANWARSTW"},
+    {"PRZYGASZANIE", "", "LAYLOCKFADECTL", "PRZYGASZANIE"},
     {"JEDN", "JED", "UNITS", "JEDN (JED)", {"JEDNOSTKI", "UN"}},
-    {"WŁAŚCIWOŚCIRYS", "DWGPROPS", "DWGPROPS", "WŁAŚCIWOŚCIRYS (DWGPROPS)", {"WŁAŚCIWOŚCIPROJEKTU", "TŁO"}},
+    {"WŁAŚCIWOŚCIRYS", "", "DWGPROPS", "WŁAŚCIWOŚCIRYS", {"WŁAŚCIWOŚCIPROJEKTU", "TŁO"}},
     {"RODZAJLINII", "LT", "LINETYPE", "RODZAJLINII (LT)", {"RODZLIN"}},
     {"SKALARL", "LTS", "LTSCALE", "SKALARL (LTS)"},
-    {"SZERLINII", "LW", "LWEIGHT", "SZERLINII (LW)", {"LWDISPLAY"}},
+    {"SZERLINII", "LW", "LWEIGHT", "SZERLINII (LW)", {"_LWDISPLAY"}},
     {"WŁAŚCIWOŚCI", "PR", "PROPERTIES", "WŁAŚCIWOŚCI (PR)", {"WŁ"}},
     {"SZYBKIWYBÓR", "", "QSELECT", "SZYBKIWYBÓR", {"SZYBWYB"}},
     {"DOPASUJ", "MA", "MATCHPROP", "DOPASUJ (MA)", {"UZGODNIJ"}},
     {"ZOOM", "Z", "ZOOM", "ZOOM (Z)", {"ZE", "ZOOMZAKRES"}},
     {"PAN", "P", "PAN", "PAN (P)"},
-    {"SIATKA", "GRID", "GRID", "SIATKA (GRID)"},
+    {"SIATKA", "", "GRID", "SIATKA"},
     {"OSNAP", "OS", "OSNAP", "OSNAP (OS)"},
-    {"ORTO", "ORTHO", "ORTHO", "ORTO (F8)"},
+    {"ORTO", "", "ORTHO", "ORTO (F8)"},
     {"KALKULATOR", "QC", "QUICKCALC", "KALKULATOR (QC)"},
-    {"OPCJE", "OP", "OPTIONS", "OPCJE (OP)", {"USTAWIENIA", "SETTINGS"}},
-    {"NOWY", "NEW", "NEW", "NOWY (Ctrl+N)"},
-    {"OTWÓRZ", "OPEN", "OPEN", "OTWÓRZ (Ctrl+O)"},
-    {"ZAPISZ", "QSAVE", "QSAVE", "ZAPISZ (Ctrl+S)", {"SAVE"}},
-    {"ZAPISZJAKO", "SAVEAS", "SAVEAS", "ZAPISZJAKO (Ctrl+Shift+S)"},
-    {"ZAMKNIJ", "CLOSE", "CLOSE", "ZAMKNIJ (Ctrl+F4)"},
-    {"ZAMKNIJWSZYSTKO", "CLOSEALL", "CLOSEALL", "ZAMKNIJWSZYSTKO"},
+    {"OPCJE", "OP", "OPTIONS", "OPCJE (OP)", {"USTAWIENIA", "_SETTINGS"}},
+    {"NOWY", "", "NEW", "NOWY (Ctrl+N)"},
+    {"OTWÓRZ", "", "OPEN", "OTWÓRZ (Ctrl+O)"},
+    {"ZAPISZ", "", "QSAVE", "ZAPISZ (Ctrl+S)", {"_SAVE"}},
+    {"ZAPISZJAKO", "", "SAVEAS", "ZAPISZJAKO (Ctrl+Shift+S)"},
+    {"ZAMKNIJ", "", "CLOSE", "ZAMKNIJ (Ctrl+F4)"},
+    {"ZAMKNIJWSZYSTKO", "", "CLOSEALL", "ZAMKNIJWSZYSTKO"},
     // Typed but not offered as suggestions.
     {"COFNIJ", "U", "UNDO", "COFNIJ (U)", {}, false},
-    {"PONÓW", "REDO", "REDO", "PONÓW", {}, false},
-    {"WYBIERZWSZYSTKO", "SELECTALL", "SELECTALL", "WYBIERZWSZYSTKO", {}, false},
+    {"PONÓW", "", "REDO", "PONÓW", {}, false},
+    {"WYBIERZWSZYSTKO", "", "SELECTALL", "WYBIERZWSZYSTKO", {}, false},
 });
 
-bool matchesAnyName(const CommandInfo& info, std::string_view text) noexcept {
-    if (text == info.name || text == info.shortAlias || text == info.englishName) {
-        return true;
-    }
-    for (const auto alias : info.extraAliases) {
-        if (!alias.empty() && text == alias) {
-            return true;
-        }
-    }
-    return false;
+/// `text` without the "_" of a typed name; other names have it when they are English.
+bool isOtherName(const CommandInfo& info, std::string_view text, bool inEnglish) noexcept {
+    return std::ranges::any_of(info.extraAliases, [&](std::string_view alias) {
+        constexpr std::size_t kLongestShort = 3; // such as MV, the same in both languages
+        const bool isEnglish = alias.starts_with('_');
+        return !alias.empty() && alias.substr(isEnglish ? 1 : 0) == text && (isEnglish == inEnglish || alias.size() <= kLongestShort);
+    });
+}
+
+bool hasName(const CommandInfo& info, std::string_view text, bool inEnglish) noexcept {
+    return !text.empty()
+        && (text == (inEnglish ? info.englishName : info.name) || text == info.shortAlias || isOtherName(info, text, inEnglish));
+}
+
+bool isEnglishProgram() noexcept {
+    return core::text::language() == core::text::Language::English;
+}
+
+const CommandInfo* findNamed(std::span<const CommandInfo> commands, std::string_view text, bool inEnglish) noexcept {
+    const auto found = std::ranges::find_if(commands, [&](const auto& info) { return hasName(info, text, inEnglish); });
+    return found != commands.end() ? &*found : nullptr;
 }
 
 /// Short names made of the Polish one, e.g. RZ of RZUTNIA, are not.
@@ -178,18 +192,14 @@ bool isShortOfEnglish(const CommandInfo& info) noexcept {
     return at == info.shortAlias.size();
 }
 
-bool isEnglishName(const CommandInfo& info, std::string_view text) noexcept {
-    return !text.empty() && (text == info.englishName || (text == info.shortAlias && text != info.name));
-}
-
 } // namespace
 
 std::string_view shownName(const CommandInfo& command) noexcept {
-    return core::text::language() == core::text::Language::English ? command.englishName : command.name;
+    return isEnglishProgram() ? command.englishName : command.name;
 }
 
 std::string shownTitle(const CommandInfo& command) {
-    if (core::text::language() == core::text::Language::Polish) {
+    if (!isEnglishProgram()) {
         return std::string{command.displayTitle};
     }
     std::string out{command.englishName};
@@ -207,19 +217,16 @@ std::span<const CommandInfo> standardCommands() noexcept {
 }
 
 const CommandInfo* findCommand(std::span<const CommandInfo> commands, std::string_view upperText) noexcept {
-    if (upperText.empty()) {
-        return nullptr;
+    if (upperText.starts_with('_')) {
+        return findNamed(commands, upperText.substr(1), true);
     }
-    const bool inEnglish = upperText.starts_with('_');
-    if (inEnglish) {
-        upperText.remove_prefix(1);
-    }
-    for (const auto& info : commands) {
-        if (inEnglish ? isEnglishName(info, upperText) : matchesAnyName(info, upperText)) {
-            return &info;
-        }
-    }
-    return nullptr;
+    const auto* polish = findNamed(commands, upperText, false);
+    return polish != nullptr ? polish : findNamed(commands, upperText, true);
+}
+
+const CommandInfo* findTypedCommand(std::span<const CommandInfo> commands, std::string_view upperText) noexcept {
+    const bool underscore = upperText.starts_with('_');
+    return findNamed(commands, upperText.substr(underscore ? 1 : 0), underscore || isEnglishProgram());
 }
 
 std::vector<const CommandInfo*> suggestCommands(
@@ -227,36 +234,37 @@ std::vector<const CommandInfo*> suggestCommands(
     std::string_view upperQuery,
     std::size_t maxResults
 ) {
-    std::vector<const CommandInfo*> prefixMatches;
-    std::vector<const CommandInfo*> substringMatches;
-    if (upperQuery.starts_with('_')) {
+    const bool underscore = upperQuery.starts_with('_');
+    const bool inEnglish = underscore || isEnglishProgram();
+    if (underscore) {
         upperQuery.remove_prefix(1);
     }
     if (upperQuery.empty()) {
-        return prefixMatches;
+        return {};
     }
 
+    std::vector<const CommandInfo*> wholeMatches; // so that Enter after M starts MOVE
+    std::vector<const CommandInfo*> prefixMatches;
+    std::vector<const CommandInfo*> substringMatches;
     for (const auto& info : commands) {
+        const auto name = inEnglish ? info.englishName : info.name;
         if (!info.suggested) {
             continue;
         }
-        const bool isPrefix =
-            info.name.starts_with(upperQuery) ||
-            info.shortAlias.starts_with(upperQuery) ||
-            info.englishName.starts_with(upperQuery);
-        if (isPrefix) {
+        if (hasName(info, upperQuery, inEnglish)) {
+            wholeMatches.push_back(&info);
+        } else if (name.starts_with(upperQuery) || info.shortAlias.starts_with(upperQuery)) {
             prefixMatches.push_back(&info);
-        } else if (info.name.find(upperQuery) != std::string_view::npos ||
-                   info.englishName.find(upperQuery) != std::string_view::npos) {
+        } else if (name.contains(upperQuery)) {
             substringMatches.push_back(&info);
         }
     }
 
-    prefixMatches.insert(prefixMatches.end(), substringMatches.begin(), substringMatches.end());
-    if (prefixMatches.size() > maxResults) {
-        prefixMatches.resize(maxResults);
-    }
-    return prefixMatches;
+    auto out = std::move(wholeMatches);
+    out.insert(out.end(), prefixMatches.begin(), prefixMatches.end());
+    out.insert(out.end(), substringMatches.begin(), substringMatches.end());
+    out.resize(std::min(out.size(), maxResults));
+    return out;
 }
 
 } // namespace microcad::tools

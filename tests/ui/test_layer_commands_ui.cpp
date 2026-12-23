@@ -93,15 +93,15 @@ struct Session {
 TEST_CASE("Layer commands work with clicks and go back one by one", "[ui][layers]") {
     Session s;
     REQUIRE(s.state() == "0:0AB#");
-    s.run("LAYULK");
+    s.run("_LAYULK");
     s.click({220, 0}); // on a locked layer
     CHECK(s.state() == "0:0AB");
-    s.run("LAYMCUR");
+    s.run("_LAYMCUR");
     s.click({120, 0});
     CHECK(s.state() == "A:0AB");
     s.click({220, 0});
     REQUIRE(s.canvas->selectedEntityIds().size() == 1);
-    s.run("LAYISO");
+    s.run("_LAYISO");
     CHECK(s.state() == "B:B");
 
     s.run("WARSTWAPOPRZ");
@@ -442,12 +442,12 @@ TEST_CASE("Layer states are saved, restored and undone", "[ui][layers]") {
     CHECK(doc->layerStates().front().name == "Całość");
     CHECK(doc->layerStates().front().description == "wszystko widać");
 
-    s.run("LAYOFF");
+    s.run("_LAYOFF");
     s.click({120, 0});
-    s.run("LAYULK");
+    s.run("_LAYULK");
     s.click({220, 0});
     REQUIRE(s.state() == "0:0B");
-    inDialog<LayerStateDialog>(s, "LAYERSTATE", [](auto& dialog) {
+    inDialog<LayerStateDialog>(s, "_LAYERSTATE", [](auto& dialog) {
         CHECK(dialog.template findChild<QTableWidget*>()->item(0, 2)->text() == QStringLiteral("Nie"));
         dialog.template findChild<QCheckBox*>(QStringLiteral("partLocked"))->setChecked(false);
         press(dialog, "stateRestore");

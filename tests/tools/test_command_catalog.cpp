@@ -30,10 +30,13 @@ TEST_CASE("Command catalog resolves every kind of name to the canonical command"
 TEST_CASE("Command catalog has no alias shared by two commands", "[tools][commands]") {
     std::set<std::string_view> seen;
     for (const auto& info : standardCommands()) {
-        std::set<std::string_view> own{info.name, info.shortAlias, info.englishName};
+        std::set<std::string_view> own{info.name, info.englishName};
+        if (!info.shortAlias.empty()) {
+            own.insert(info.shortAlias);
+        }
         for (const auto alias : info.extraAliases) {
             if (!alias.empty()) {
-                own.insert(alias);
+                own.insert(alias.substr(alias.starts_with('_') ? 1 : 0));
             }
         }
         for (const auto alias : own) {
@@ -41,6 +44,16 @@ TEST_CASE("Command catalog has no alias shared by two commands", "[tools][comman
             CHECK(seen.insert(alias).second);
         }
     }
+}
+
+TEST_CASE("A command typed whole is suggested first", "[tools][commands]") {
+    const auto commands = standardCommands();
+    CHECK(suggestCommands(commands, "M", 7).front()->name == "PRZESUŃ");
+    CHECK(suggestCommands(commands, "USUŃ", 7).front()->name == "WYMAŻ");
+    CHECK(suggestCommands(commands, "_SAVE", 7).front()->name == "ZAPISZ");
+    CHECK(suggestCommands(commands, "TRIM", 7).empty());
+    CHECK(suggestCommands(commands, "_TRI", 7).front()->name == "PRZETNIJ");
+    CHECK(suggestCommands(commands, "_PRZET", 7).empty());
 }
 
 TEST_CASE("Command suggestions prefer prefixes and respect the limit", "[tools][commands]") {
