@@ -1,0 +1,28 @@
+# ADR 0090: User coordinate system
+
+- Status: accepted
+- Date: 2026-12-23
+
+## Context
+
+A building that stands askew on a map is hard to draw when lengths, angles and Ortho follow only the axes of the world. AutoCAD has the UCS for this. MicroCAD is 2D, so a UCS is only an origin and a direction of the X axis.
+
+## Decision
+
+1. Objects always keep world coordinates. The UCS changes how the user gives and reads them; tools get world points as before.
+2. The UCS belongs to the drawing (`Document::ucsState()`), is changed by a command that can be undone, and is saved in `.mcad` since schema 45. The last ten systems, for the option Previous, are not saved.
+3. `Document::ucs()` gives the system of the current space. Sheets have only the world system.
+4. Typed input is converted in one place, `applyTypedInput()`. `*x,y`, `@*dx,dy` and `@*d<a` are of the world.
+5. A typed direction is turned by the UCS before a tool gets it, so tools keep directions of the world too.
+6. Tools that take a width and a height (rectangle, rectangular cloud, rectangular array) lay them along the UCS. Otherwise a typed size would not be the size drawn.
+7. Scripts in Python and the AI chat stay in world coordinates.
+
+8. Systems can be saved under names (`UcsState::named`, in the same schema 45). The toolbar "UCS" has a list with the current one; the label below the view cube and a right click on the icon of the axes open the same choice as a menu.
+9. "Rotate around X" and "around Y" of AutoCAD are 3D. In their place the direction of the X or the Y axis is shown with a point.
+10. `PLAN` ("Current UCS" on the toolbar) turns the view until the X axis is level. The view turns by any angle (`Viewport::turnTo()`), keeps it when zooming, and is not saved in the file. The selection window and the window of STRETCH are level on the screen: objects are turned to the window, not the window to the objects.
+
+## Consequences
+
+- Linear dimensions, texts, hatches and inserted blocks still take their direction from the world: stage 2.
+- The exchange through DXF: stage 3. Until then saving to DXF tells that the UCS is not kept.
+- 3D options of AutoCAD (Z axis, X, Y, Face, View) are left out.

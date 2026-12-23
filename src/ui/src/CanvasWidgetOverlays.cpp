@@ -31,6 +31,12 @@
 
 namespace microcad::ui {
 
+namespace {
+
+constexpr double kAxisLength = 42.0; ///< of the UCS icon, in pixels
+
+} // namespace
+
 void CanvasWidget::drawViewportHeader(QPainter& painter) const {
     painter.save();
     QFont font = painter.font();
@@ -44,40 +50,60 @@ void CanvasWidget::drawViewportHeader(QPainter& painter) const {
     painter.restore();
 }
 
+std::pair<double, double> CanvasWidget::ucsDirectionOnScreen() const {
+    const auto [c, s] = viewport_.levelDirection();
+    const auto x = document_ != nullptr ? document_->ucs().directionToWorld({1.0, 0.0}) : core::geometry::Vec2{1.0, 0.0};
+    // The view turned to the UCS is to be level to the pixel.
+    const auto exact = [](double v) { return std::abs(v) < 1e-12 ? 0.0 : v; };
+    return {exact(c * x.x + s * x.y), exact(s * x.x - c * x.y)};
+}
+
+QPointF CanvasWidget::ucsIconPlace() const {
+    // As with UCSICON = ORigin in AutoCAD.
+    constexpr double kMargin = kAxisLength + 24.0;
+    constexpr double kCorner = 52.0;
+    const auto origin = worldToScreen(document_ != nullptr ? document_->ucs().origin : core::geometry::Vec2{});
+    const QRectF inside = QRectF{rect()}.adjusted(kMargin, kMargin, -kMargin, -kMargin);
+    return inside.contains(origin) ? QPointF{std::round(origin.x()), std::round(origin.y())} : QPointF{kCorner, height() - kCorner};
+}
+
+bool CanvasWidget::isOnUcsIcon(const QPointF& screen) const {
+    if (isPaperSpace() || document_ == nullptr) {
+        return false;
+    }
+    constexpr double kReach = 7.0;
+    const auto [c, s] = ucsDirectionOnScreen();
+    const auto from = screen - ucsIconPlace();
+    const double alongX = from.x() * c + from.y() * s;
+    const double alongY = from.x() * s - from.y() * c;
+    const auto near = [](double along, double beside) { return along > -kReach && along < kAxisLength + 2.0 * kReach && std::abs(beside) < kReach; };
+    return near(alongX, alongY) || near(alongY, alongX);
+}
+
+QRectF CanvasWidget::ucsLabelRect() const noexcept {
+    return {static_cast<double>(width()) - 104.0, 113.0, 72.0, 18.0};
+}
+
 void CanvasWidget::drawUcsIcon(QPainter& painter) const {
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, false);
 
-    const double w = static_cast<double>(width());
-    const double h = static_cast<double>(height());
-    const double axisLen = 42.0;
-    const double margin = axisLen + 24.0;
+    const auto ucs = document_ != nullptr ? document_->ucs() : core::model::Ucs{};
+    const double baseX = ucsIconPlace().x();
+    const double baseY = ucsIconPlace().y();
+    const double axisLen = kAxisLength;
 
-    // AutoCAD UCSICON = ORigin behavior (Screenshots 1 & 2):
-    // When World Origin (0,0) is visible inside viewport margins, draw UCS icon at (0,0).
-    // When panned so (0,0) is outside the viewport, park the UCS icon at bottom-left corner!
-    const QPointF originScreen = worldToScreen({0.0, 0.0});
-    const bool originInsideViewport =
-        originScreen.x() >= margin &&
-        originScreen.x() <= (w - margin) &&
-        originScreen.y() >= margin &&
-        originScreen.y() <= (h - margin);
-
-    const double baseX = originInsideViewport ? std::round(originScreen.x()) : 52.0;
-    const double baseY = originInsideViewport ? std::round(originScreen.y()) : (h - 52.0);
-
-    const int q = viewport_.quarterTurns();
-    const double c = (q == 0) ? 1.0 : ((q == 2) ? -1.0 : 0.0);
-    const double s = (q == 1) ? 1.0 : ((q == 3) ? -1.0 : 0.0);
-
-    // Screen unit vectors for +X and +Y
+    // +X on the screen is (c, s), and +Y is (s, -c).
+    const auto [c, s] = ucsDirectionOnScreen();
+    painter.setRenderHint(QPainter::Antialiasing, c != 0.0 && s != 0.0);
     const QPointF xEnd{baseX + c * axisLen, baseY + s * axisLen};
     const QPointF yEnd{baseX + s * axisLen, baseY - c * axisLen};
 
     painter.setPen(QPen{isOnLight() ? CadPalette::kGray4 : CadPalette::kGray11, 1.0});
 
-    // Origin square
-    painter.drawRect(QRectF{baseX - 4.0, baseY - 4.0, 8.0, 8.0});
+    if (ucs.isWorld()) { // the square tells the world system, as in AutoCAD
+        painter.drawRect(QRectF{baseX - 4.0, baseY - 4.0, 8.0, 8.0});
+    }
 
     // X and Y axes rotated with the view
     painter.drawLine(QPointF{baseX, baseY}, xEnd);
@@ -106,13 +132,11 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
     const double centerY = 68.0;
     const double outerRadius = 40.0;
     const double innerRadius = 29.0;
-    const int q = viewport_.quarterTurns();
-    const double rotDeg = static_cast<double>(q) * 90.0;
 
     // Rotated Compass ring + Center "TOP" cube face
     painter.save();
     painter.translate(centerX, centerY);
-    painter.rotate(rotDeg);
+    painter.rotate(viewport_.rotation().degrees());
 
     painter.setPen(QPen{QColor{0x6f, 0x73, 0x7a, hoveringViewCube_ ? 235 : 180}, 1.2});
     painter.setBrush(QColor{0x4e, 0x51, 0x57, hoveringViewCube_ ? 195 : 140});
@@ -209,18 +233,23 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
         }
     }
 
-    // "GUW" dropdown pill below compass
-    const QRectF guwRect{centerX - 19.0, centerY + outerRadius + 6.0, 38.0, 14.0};
+    // The name of the current UCS; a click opens a menu.
+    const auto label = ucsLabelRect();
     painter.setPen(QPen{QColor{0x6f, 0x73, 0x7a}, 1.0});
-    painter.setBrush(QColor{0x5a, 0x5d, 0x63, 190});
-    painter.drawRoundedRect(guwRect, 2.0, 2.0);
+    painter.setBrush(QColor{0x5a, 0x5d, 0x63, label.contains(currentMousePos_) ? 255 : 190});
+    painter.drawRoundedRect(label, 3.0, 3.0);
 
-    QFont guwFont = painter.font();
-    guwFont.setPixelSize(8);
-    guwFont.setBold(false);
-    painter.setFont(guwFont);
+    QFont labelFont = painter.font();
+    labelFont.setPixelSize(10);
+    labelFont.setBold(false);
+    painter.setFont(labelFont);
     painter.setPen(QColor{0xdf, 0xe1, 0xe5});
-    painter.drawText(guwRect, Qt::AlignCenter, tl("WCS ▾"));
+    const bool isWorld = document_ == nullptr || document_->ucs().isWorld();
+    const auto name = isWorld ? QString{} : QString::fromStdString(document_->ucsState().nameOfCurrent());
+    const auto arrow = QStringLiteral(" ▾");
+    const auto shown = isWorld ? tl("WCS ▾") : name.isEmpty() ? tl("UCS ▾")
+        : painter.fontMetrics().elidedText(name, Qt::ElideRight, static_cast<int>(label.width()) - 20) + arrow;
+    painter.drawText(label, Qt::AlignCenter, shown);
 
     painter.restore();
 }
@@ -339,9 +368,14 @@ void CanvasWidget::drawCrosshair(QPainter& painter) const {
         (tool_ || activeGrip_.has_value() || request_);
 
     if (!pickboxOnlyMode) {
-        // Horizontal and vertical crosshair lines ('+')
-        painter.drawLine(QPointF{cx - armLen, cy}, QPointF{cx + armLen, cy});
-        painter.drawLine(QPointF{cx, cy - armLen}, QPointF{cx, cy + armLen});
+        // Crosshair lines ('+') along the axes of the UCS
+        const auto [c, s] = ucsDirectionOnScreen();
+        painter.setRenderHint(QPainter::Antialiasing, c != 0.0 && s != 0.0);
+        const QPointF alongX{c * armLen, s * armLen};
+        const QPointF alongY{s * armLen, -c * armLen};
+        painter.drawLine(QPointF{cx, cy} - alongX, QPointF{cx, cy} + alongX);
+        painter.drawLine(QPointF{cx, cy} - alongY, QPointF{cx, cy} + alongY);
+        painter.setRenderHint(QPainter::Antialiasing, false);
     }
 
     if (!pointAcquisitionMode) {

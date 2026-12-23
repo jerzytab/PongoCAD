@@ -101,7 +101,7 @@ std::vector<TrackingRay> raysOf(std::span<const TrackedPoint> points, const Trac
         if (options.alignment) {
             for (double deg = 0.0; deg < 360.0 - 1e-9; deg += step) {
                 rays.push_back(TrackingRay{
-                    p.point, Vec2::fromPolar(1.0, geo::Angle::fromDegrees(deg)), TrackingKind::Alignment
+                    p.point, Vec2::fromPolar(1.0, geo::Angle::fromDegrees(options.axisDegrees + deg)), TrackingKind::Alignment
                 });
             }
         }

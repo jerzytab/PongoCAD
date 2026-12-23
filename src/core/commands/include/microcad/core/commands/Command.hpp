@@ -297,6 +297,20 @@ private:
     model::ProjectSettings previousProject_{};
 };
 
+/// UCS: another coordinate system of the model.
+class SetUcsCommand final : public Command {
+public:
+    explicit SetUcsCommand(model::UcsState state) noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::UcsState newState_;
+    model::UcsState previousState_{};
+};
+
 /// LAYERSTATE: replaces the saved states of layers.
 class SetLayerStatesCommand final : public Command {
 public:

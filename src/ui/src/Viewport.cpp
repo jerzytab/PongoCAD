@@ -14,24 +14,6 @@ constexpr double kOriginMarginPx = 60.0;
 constexpr core::geometry::Vec2 kDefaultPan{50.0, 15.0};
 constexpr double kDefaultPixelsPerUnit = 2.4;
 
-struct QuarterTurn {
-    double c;
-    double s;
-};
-
-QuarterTurn rotationFor(int quarterTurns) noexcept {
-    switch (quarterTurns) {
-        case 1:
-            return {0.0, 1.0};
-        case 2:
-            return {-1.0, 0.0};
-        case 3:
-            return {0.0, -1.0};
-        default:
-            return {1.0, 0.0};
-    }
-}
-
 } // namespace
 
 void Viewport::setScreenSize(const QSizeF& size) noexcept {
@@ -54,13 +36,13 @@ core::geometry::Vec2 Viewport::screenToWorld(const QPointF& screenPos) const noe
     const QPointF origin = originScreen();
     const double u = (screenPos.x() - origin.x()) / pixelsPerUnit_;
     const double v = (origin.y() - screenPos.y()) / pixelsPerUnit_;
-    const auto [c, s] = rotationFor(quarterTurns_);
+    const auto [c, s] = level_;
     return {c * u - s * v, s * u + c * v};
 }
 
 QPointF Viewport::worldToScreen(const core::geometry::Vec2& worldPos) const noexcept {
     const QPointF origin = originScreen();
-    const auto [c, s] = rotationFor(quarterTurns_);
+    const auto [c, s] = level_;
     const double u = c * worldPos.x + s * worldPos.y;
     const double v = -s * worldPos.x + c * worldPos.y;
     return {origin.x() + u * pixelsPerUnit_, origin.y() - v * pixelsPerUnit_};
@@ -74,8 +56,12 @@ double Viewport::pixelsToWorld(double pixels) const noexcept {
     return pixels / pixelsPerUnit_;
 }
 
-int Viewport::quarterTurns() const noexcept {
-    return quarterTurns_;
+core::geometry::Angle Viewport::rotation() const noexcept {
+    return level_.angle().normalizedTwoPi();
+}
+
+const core::geometry::Vec2& Viewport::levelDirection() const noexcept {
+    return level_;
 }
 
 void Viewport::panByScreenDelta(double dx, double dy) noexcept {
@@ -98,15 +84,16 @@ void Viewport::zoomAt(const QPointF& anchorScreen, double factor) noexcept {
 
 void Viewport::zoomToBox(const core::geometry::BoundingBox& box) noexcept {
     ++revision_;
-    quarterTurns_ = 0;
     if (!box.isValid()) {
         resetView();
         return;
     }
     const double w = std::max(100.0, screenSize_.width() - 80.0);
     const double h = std::max(100.0, screenSize_.height() - 80.0);
-    const double boxW = std::max(10.0, box.width());
-    const double boxH = std::max(10.0, box.height());
+    const double across = std::abs(level_.x);
+    const double along = std::abs(level_.y);
+    const double boxW = std::max(10.0, across * box.width() + along * box.height()); // as it lies on the screen
+    const double boxH = std::max(10.0, along * box.width() + across * box.height());
     pixelsPerUnit_ = std::clamp(std::min(w / boxW, h / boxH) * 0.82, 1e-6, 1e6);
 
     panOffsetWorld_ = {0.0, 0.0};
@@ -115,7 +102,7 @@ void Viewport::zoomToBox(const core::geometry::BoundingBox& box) noexcept {
 
 void Viewport::fitBox(const core::geometry::BoundingBox& box, double margin) noexcept {
     ++revision_;
-    quarterTurns_ = 0;
+    level_ = {1.0, 0.0};
     const double across = (screenSize_.width() - 2.0 * margin) / std::max(box.width(), 1e-9);
     const double up = (screenSize_.height() - 2.0 * margin) / std::max(box.height(), 1e-9);
     pixelsPerUnit_ = std::clamp(std::min(across, up), 1e-6, 1e6);
@@ -125,17 +112,30 @@ void Viewport::fitBox(const core::geometry::BoundingBox& box, double margin) noe
 
 void Viewport::showAt(const core::geometry::Vec2& world, const QPointF& screen, double pixelsPerUnit) noexcept {
     ++revision_;
-    quarterTurns_ = 0;
+    level_ = {1.0, 0.0};
     pixelsPerUnit_ = std::clamp(pixelsPerUnit, kMinPixelsPerUnit, kMaxPixelsPerUnit);
     panOffsetWorld_ = {0.0, 0.0};
     keepWorldPointAt(world, screen);
 }
 
 void Viewport::rotateQuarterTurns(int delta) noexcept {
+    auto level = level_;
+    for (int i = ((delta % 4) + 4) % 4; i > 0; --i) {
+        level = {-level.y, level.x};
+    }
+    turnToDirection(level);
+}
+
+void Viewport::turnTo(core::geometry::Angle level) noexcept {
+    const auto exact = [](double v) { return std::abs(v) < 1e-12 ? 0.0 : v; }; // cos 90 is not quite 0
+    turnToDirection({exact(std::cos(level.radians())), exact(std::sin(level.radians()))});
+}
+
+void Viewport::turnToDirection(const core::geometry::Vec2& level) noexcept {
     ++revision_;
     const QPointF centerScreen{screenSize_.width() * 0.5, screenSize_.height() * 0.5};
     const auto centerWorld = screenToWorld(centerScreen);
-    quarterTurns_ = ((quarterTurns_ + delta) % 4 + 4) % 4;
+    level_ = level;
     keepWorldPointAt(centerWorld, centerScreen);
 }
 
@@ -143,7 +143,6 @@ void Viewport::resetView() noexcept {
     ++revision_;
     panOffsetWorld_ = kDefaultPan;
     pixelsPerUnit_ = kDefaultPixelsPerUnit;
-    quarterTurns_ = 0;
 }
 
 core::geometry::BoundingBox Viewport::visibleWorldBounds() const noexcept {

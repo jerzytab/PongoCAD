@@ -30,6 +30,8 @@ public:
     std::vector<model::EntityId> selected;
     std::vector<std::string> prompts;
     ToolSettings toolSettings;
+    geo::Angle level{};
+    [[nodiscard]] geo::Angle levelDirection() const override { return level; }
 
     [[nodiscard]] const model::Document& document() const override { return doc; }
     [[nodiscard]] std::span<const model::EntityId> selection() const override { return selected; }

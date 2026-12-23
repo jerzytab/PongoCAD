@@ -1,5 +1,6 @@
 #pragma once
 
+#include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
 
@@ -12,8 +13,8 @@ namespace microcad::ui {
 
 /// World <-> screen transform of the model-space canvas.
 ///
-/// World units have Y up; screen pixels have Y down. The view can be rotated
-/// in 90 degree steps. This is the only place that converts between the two
+/// World units have Y up; screen pixels have Y down. The view can be turned
+/// by any angle. This is the only place that converts between the two
 /// (see docs/architecture.md). Depends on QtCore only, so it is unit-tested
 /// without a QApplication.
 class Viewport {
@@ -30,20 +31,25 @@ public:
     [[nodiscard]] double pixelsPerUnit() const noexcept;
     /// World length of `pixels` screen pixels (pick boxes, snap aperture).
     [[nodiscard]] double pixelsToWorld(double pixels) const noexcept;
-    /// Normalised quarter turns in [0, 3].
-    [[nodiscard]] int quarterTurns() const noexcept;
+    /// The direction in the drawing that is level on the screen, in [0, 360).
+    [[nodiscard]] core::geometry::Angle rotation() const noexcept;
+    /// The same as a unit vector; exact when the view is turned by right angles.
+    [[nodiscard]] const core::geometry::Vec2& levelDirection() const noexcept;
 
     void panByScreenDelta(double dx, double dy) noexcept;
     /// Zooms by `factor`, keeping the world point under `anchorScreen` fixed.
     void zoomAt(const QPointF& anchorScreen, double factor) noexcept;
-    /// Fits `box` into the screen with a margin and resets the rotation.
+    /// Fits `box` into the screen with a margin; the rotation stays.
     void zoomToBox(const core::geometry::BoundingBox& box) noexcept;
-    /// Fits any box, however small, into the screen less a margin in pixels.
+    /// Fits any box, however small, into the screen less a margin in pixels, unrotated.
     void fitBox(const core::geometry::BoundingBox& box, double margin) noexcept;
     /// Puts a world point at a screen point, at a zoom, unrotated.
     void showAt(const core::geometry::Vec2& world, const QPointF& screen, double pixelsPerUnit) noexcept;
     /// Rotates by quarter turns around the screen centre.
     void rotateQuarterTurns(int delta) noexcept;
+    /// Makes a direction of the drawing level, around the screen centre.
+    void turnTo(core::geometry::Angle level) noexcept;
+    /// The first pan and zoom; the rotation stays.
     void resetView() noexcept;
 
     /// Spacing of minor grid lines: 10 * 5^k world units, the smallest such
@@ -58,11 +64,12 @@ public:
 
 private:
     [[nodiscard]] QPointF originScreen() const noexcept;
+    void turnToDirection(const core::geometry::Vec2& level) noexcept;
     void keepWorldPointAt(const core::geometry::Vec2& world, const QPointF& screen) noexcept;
 
     core::geometry::Vec2 panOffsetWorld_{50.0, 15.0};
     double pixelsPerUnit_{2.4};
-    int quarterTurns_{0};
+    core::geometry::Vec2 level_{1.0, 0.0}; ///< a unit vector
     QSizeF screenSize_{};
     std::uint64_t revision_{0};
 };

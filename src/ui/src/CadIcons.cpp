@@ -116,6 +116,18 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::DrawInsertBlock: return "draw-insert-block";
         case CadIconId::DrawMakeBlock: return "draw-make-block";
         case CadIconId::Library: return "library";
+        case CadIconId::NamedUcs: return "ucs-named";
+        case CadIconId::UcsNew: return "ucs-new";
+        case CadIconId::UcsPlan: return "ucs-plan";
+        case CadIconId::UcsWorld: return "ucs-world";
+        case CadIconId::UcsPrevious: return "ucs-previous";
+        case CadIconId::UcsObject: return "ucs-object";
+        case CadIconId::UcsView: return "ucs-view";
+        case CadIconId::UcsOrigin: return "ucs-origin";
+        case CadIconId::UcsAxisX: return "ucs-axis-x";
+        case CadIconId::UcsAxisY: return "ucs-axis-y";
+        case CadIconId::UcsAngle: return "ucs-angle";
+        case CadIconId::UcsSave: return "ucs-save";
         case CadIconId::Chat: return "chat";
         case CadIconId::ChatNew: return "chat-new";
         case CadIconId::PanelClose: return "panel-close";

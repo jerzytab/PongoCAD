@@ -371,7 +371,8 @@ TEST_CASE("The code knows commands by their English names", "[language]") {
     }
     for (const auto& file : std::filesystem::recursive_directory_iterator{MICROCAD_SOURCE}) {
         const auto name = file.path().filename().string();
-        if (file.path().extension() != ".cpp" || name == "CommandCatalog.cpp" || name == "TableFormula.cpp") {
+        if (file.path().extension() != ".cpp" || name == "CommandCatalog.cpp" || name == "TableFormula.cpp"
+            || name == "PolishWindows.cpp") { // "LUW" is also the name of a toolbar
             continue;
         }
         for (const auto& text : literalsOf(readFile(file.path()))) {

@@ -1312,6 +1312,19 @@ void Document::setProject(ProjectSettings project) noexcept {
     project_ = std::move(project);
 }
 
+Ucs Document::ucs() const noexcept {
+    return currentSpace_.isModel() ? ucs_.current : Ucs{};
+}
+
+const UcsState& Document::ucsState() const noexcept {
+    return ucs_;
+}
+
+void Document::setUcsState(UcsState state) noexcept {
+    ++revision_;
+    ucs_ = std::move(state);
+}
+
 namespace {
 
 /// The new name, or the same one.

@@ -417,6 +417,21 @@ void SetProjectCommand::undo(model::Document& document) {
     document.setProject(previousProject_);
 }
 
+SetUcsCommand::SetUcsCommand(model::UcsState state) noexcept : newState_{std::move(state)} {}
+
+std::string_view SetUcsCommand::description() const noexcept {
+    return "UCS";
+}
+
+void SetUcsCommand::execute(model::Document& document) {
+    previousState_ = document.ucsState();
+    document.setUcsState(newState_);
+}
+
+void SetUcsCommand::undo(model::Document& document) {
+    document.setUcsState(previousState_);
+}
+
 SetDrawOrderCommand::SetDrawOrderCommand(std::vector<model::DrawPlace> places) noexcept : newPlaces_{std::move(places)} {}
 
 std::string_view SetDrawOrderCommand::description() const noexcept {

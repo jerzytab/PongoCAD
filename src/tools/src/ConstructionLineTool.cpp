@@ -141,9 +141,9 @@ public:
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         if (stage_ == Stage::Base && !ray_) {
             if (keyword == "H") {
-                fix(host, {1.0, 0.0});
+                fix(host, host.document().ucs().directionToWorld({1.0, 0.0}));
             } else if (keyword == "V") {
-                fix(host, {0.0, 1.0});
+                fix(host, host.document().ucs().directionToWorld({0.0, 1.0}));
             } else if (keyword == "A") {
                 ask(host, Stage::Angle);
             } else if (keyword == "B") {
@@ -194,7 +194,7 @@ public:
         if (const auto line = lineAt(target)) {
             out.shapes.push_back({*line, PreviewStyle::Rubber});
 
-            out.labels.push_back({target, 18.0, -24.0, core::model::formatDirection(document.units(), line->direction.angle().radians()), false});
+            out.labels.push_back({target, 18.0, -24.0, core::model::formatDirection(document, line->direction.angle().radians()), false});
         }
         const bool guided = stage_ == Stage::FirstArm || stage_ == Stage::Angle || stage_ == Stage::Distance || bisects_;
         if (guided && !points_.empty()) {
@@ -240,7 +240,7 @@ private:
                 host.prompt(shown ? Message{"XLINE Specify the second point of the angle:"}
                             : relative_ ? Message{"XLINE Enter the angle from the selected line <0>:"}
                                        : msg("XLINE Enter the angle of the line or [Reference] <{}>:",
-                                             core::model::formatDirection(host.document().units(), 0.0)));
+                                             core::model::formatDirection(host.document(), 0.0)));
                 break;
             }
             case Stage::PickReference:

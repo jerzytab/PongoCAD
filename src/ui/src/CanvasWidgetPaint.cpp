@@ -89,122 +89,57 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
 }
 
 void CanvasWidget::drawGrid(QPainter& painter) const {
-    painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, false);
-
     const double w = static_cast<double>(width());
     const double h = static_cast<double>(height());
     if (w <= 0.0 || h <= 0.0 || viewport_.pixelsPerUnit() <= 0.0) {
-        painter.restore();
         return;
     }
+    const auto ucs = document_ != nullptr ? document_->ucs() : core::model::Ucs{};
+    const auto toScreen = [&](double x, double y) { return worldToScreen(ucs.toWorld({x, y})); };
 
-    // AutoCAD 2027 adaptive infinite 5x5 grid:
-    // Each major grid cell is subdivided into 5x5 minor cells.
-    // As you zoom out, 5 minor cells merge into 1 minor cell of the next level (factor of 5^k).
-    // As you zoom in, each cell subdivides infinitely into 5x5 smaller cells.
-    const double minorStepWorld = viewport_.gridMinorStep();
+    // What is seen, in the UCS.
+    core::geometry::BoundingBox seen;
+    for (const auto& corner : {QPointF{0.0, 0.0}, QPointF{w, 0.0}, QPointF{0.0, h}, QPointF{w, h}}) {
+        seen.expandToInclude(ucs.fromWorld(screenToWorld(corner)));
+    }
 
-    const auto c00 = screenToWorld(QPointF{0.0, 0.0});
-    const auto c10 = screenToWorld(QPointF{w, 0.0});
-    const auto c01 = screenToWorld(QPointF{0.0, h});
-    const auto c11 = screenToWorld(QPointF{w, h});
+    // Level lines are drawn sharp, on whole pixels.
+    const auto direction = ucsDirectionOnScreen();
+    const bool level = direction.first == 0.0 || direction.second == 0.0;
+    const auto placed = [level](const QPointF& p) { return level ? QPointF{std::round(p.x()), std::round(p.y())} : p; };
+    const auto lineAtX = [&](double x, double from, double to) { painter.drawLine(placed(toScreen(x, from)), placed(toScreen(x, to))); };
+    const auto lineAtY = [&](double y, double from, double to) { painter.drawLine(placed(toScreen(from, y)), placed(toScreen(to, y))); };
 
-    const double worldLeft = std::min({c00.x, c10.x, c01.x, c11.x});
-    const double worldRight = std::max({c00.x, c10.x, c01.x, c11.x});
-    const double worldBottom = std::min({c00.y, c10.y, c01.y, c11.y});
-    const double worldTop = std::max({c00.y, c10.y, c01.y, c11.y});
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, !level);
 
-    const auto startIdxX = static_cast<std::int64_t>(std::floor(worldLeft / minorStepWorld));
-    const auto endIdxX = static_cast<std::int64_t>(std::ceil(worldRight / minorStepWorld));
-    const auto startIdxY = static_cast<std::int64_t>(std::floor(worldBottom / minorStepWorld));
-    const auto endIdxY = static_cast<std::int64_t>(std::ceil(worldTop / minorStepWorld));
-
-    const int q = viewport_.quarterTurns();
-    const bool xLinesVertical = (q % 2 == 0);
-
+    // As in AutoCAD: every fifth line is major, and five cells join into one of
+    // the next level when zooming out.
+    const double step = viewport_.gridMinorStep();
     const auto look = colors();
-    const QPen minorPen{look.gridMinor, 1.0};
-    const QPen majorPen{look.gridMajor, 1.0};
-
-    auto drawConstantXLine = [&](double wx) {
-        const QPointF pt = worldToScreen({wx, 0.0});
-        if (xLinesVertical) {
-            const double sx = std::round(pt.x());
-            painter.drawLine(QPointF{sx, 0.0}, QPointF{sx, h});
-        } else {
-            const double sy = std::round(pt.y());
-            painter.drawLine(QPointF{0.0, sy}, QPointF{w, sy});
-        }
-    };
-
-    auto drawConstantYLine = [&](double wy) {
-        const QPointF pt = worldToScreen({0.0, wy});
-        if (xLinesVertical) {
-            const double sy = std::round(pt.y());
-            painter.drawLine(QPointF{0.0, sy}, QPointF{w, sy});
-        } else {
-            const double sx = std::round(pt.x());
-            painter.drawLine(QPointF{sx, 0.0}, QPointF{sx, h});
-        }
-    };
-
-    // 1. Draw Minor Grid Lines (non-multiples of 5)
-    painter.setPen(minorPen);
-    for (std::int64_t ix = startIdxX; ix <= endIdxX; ++ix) {
-        if (ix % 5 == 0) {
-            continue;
-        }
-        drawConstantXLine(static_cast<double>(ix) * minorStepWorld);
-    }
-    for (std::int64_t iy = startIdxY; iy <= endIdxY; ++iy) {
-        if (iy % 5 == 0) {
-            continue;
-        }
-        drawConstantYLine(static_cast<double>(iy) * minorStepWorld);
+    for (const bool major : {false, true}) {
+        painter.setPen(QPen{major ? look.gridMajor : look.gridMinor, 1.0});
+        const auto each = [&](double from, double to, const auto& draw) {
+            const auto last = static_cast<std::int64_t>(std::ceil(to / step));
+            for (auto i = static_cast<std::int64_t>(std::floor(from / step)); i <= last; ++i) {
+                if ((i % 5 == 0) == major) {
+                    draw(static_cast<double>(i) * step);
+                }
+            }
+        };
+        each(seen.min.x, seen.max.x, [&](double x) { lineAtX(x, seen.min.y, seen.max.y); });
+        each(seen.min.y, seen.max.y, [&](double y) { lineAtY(y, seen.min.x, seen.max.x); });
     }
 
-    // 2. Draw Major Grid Lines (every 5th line, anchored at World 0,0)
-    painter.setPen(majorPen);
-    for (std::int64_t ix = startIdxX; ix <= endIdxX; ++ix) {
-        if (ix % 5 != 0) {
-            continue;
-        }
-        drawConstantXLine(static_cast<double>(ix) * minorStepWorld);
+    // The positive axes, from the origin.
+    if (seen.min.y <= 0.0 && seen.max.y >= 0.0 && seen.max.x > 0.0) {
+        painter.setPen(QPen{QColor{0x6e, 0x2c, 0x2f}, 1.0});
+        lineAtY(0.0, std::max(0.0, seen.min.x), seen.max.x);
     }
-    for (std::int64_t iy = startIdxY; iy <= endIdxY; ++iy) {
-        if (iy % 5 != 0) {
-            continue;
-        }
-        drawConstantYLine(static_cast<double>(iy) * minorStepWorld);
+    if (seen.min.x <= 0.0 && seen.max.x >= 0.0 && seen.max.y > 0.0) {
+        painter.setPen(QPen{QColor{0x2b, 0x66, 0x35}, 1.0});
+        lineAtX(0.0, std::max(0.0, seen.min.y), seen.max.y);
     }
-
-    // 3. Draw World Origin (0,0) Colored Positive X (Red) and Y (Green) Axes (rotated by q * 90 deg)
-    const QPointF originScreen = worldToScreen({0.0, 0.0});
-    const double ox = std::round(originScreen.x());
-    const double oy = std::round(originScreen.y());
-
-    auto drawPositiveAxisRay = [&](int dirMode, const QColor& color) {
-        // dirMode: 0 = right, 1 = down, 2 = left, 3 = up
-        painter.setPen(QPen{color, 1.0});
-        if (dirMode == 0 && oy >= 0.0 && oy <= h && ox < w) {
-            painter.drawLine(QPointF{std::max(0.0, ox), oy}, QPointF{w, oy});
-        } else if (dirMode == 1 && ox >= 0.0 && ox <= w && oy < h) {
-            painter.drawLine(QPointF{ox, std::max(0.0, oy)}, QPointF{ox, h});
-        } else if (dirMode == 2 && oy >= 0.0 && oy <= h && ox > 0.0) {
-            painter.drawLine(QPointF{0.0, oy}, QPointF{std::min(w, ox), oy});
-        } else if (dirMode == 3 && ox >= 0.0 && ox <= w && oy > 0.0) {
-            painter.drawLine(QPointF{ox, 0.0}, QPointF{ox, std::min(h, oy)});
-        }
-    };
-
-    // For q=0: +X is right (0), +Y is up (3)
-    // For q=1 (90 CW): +X is down (1), +Y is right (0)
-    // For q=2 (180): +X is left (2), +Y is down (1)
-    // For q=3 (90 CCW): +X is up (3), +Y is left (2)
-    drawPositiveAxisRay(q, QColor{0x6e, 0x2c, 0x2f});
-    drawPositiveAxisRay((q + 3) % 4, QColor{0x2b, 0x66, 0x35});
-
     painter.restore();
 }
 
@@ -840,7 +775,7 @@ namespace {
 
 QString shownDirection(const core::model::Document& document, double degrees) {
     const double radians = core::geometry::Angle::fromDegrees(degrees).radians();
-    return QString::fromStdString(core::model::formatDirection(document.units(), radians));
+    return QString::fromStdString(core::model::formatDirection(document, radians));
 }
 
 } // namespace

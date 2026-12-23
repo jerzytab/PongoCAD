@@ -20,6 +20,7 @@ namespace microcad::tools::detail {
 [[nodiscard]] std::unique_ptr<Tool> makeEditTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeTextTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeLeaderTool();
+[[nodiscard]] std::unique_ptr<Tool> makeUcsTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeTableTool();
 [[nodiscard]] std::unique_ptr<Tool> makeDimensionTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeHatchTool(ToolKind kind);
@@ -76,10 +77,16 @@ inline constexpr std::size_t kMaxGhosts = 2000;
 }
 
 /// A dashed rectangle.
-inline void addFrame(ToolPreview& preview, const core::geometry::BoundingBox& box) {
+/// `level` turns the box around 0,0.
+inline void addFrame(ToolPreview& preview, const core::geometry::BoundingBox& box, core::geometry::Angle level = {}) {
     core::geometry::Polyline frame;
     frame.closed = true;
     frame.vertices = {box.min, core::geometry::Vec2{box.max.x, box.min.y}, box.max, core::geometry::Vec2{box.min.x, box.max.y}};
+    if (level.radians() != 0.0) {
+        for (auto& vertex : frame.vertices) {
+            vertex.position = vertex.position.rotated(level);
+        }
+    }
     preview.shapes.push_back(PreviewShape{std::move(frame), PreviewStyle::Guide});
 }
 

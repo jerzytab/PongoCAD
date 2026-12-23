@@ -40,7 +40,7 @@ void addPolarFields(
         geo::midpoint(base, target), 10.0, -24.0, shownLength(document, base.distanceTo(target)), true, PreviewField::Length
     });
     out.labels.push_back({
-        target, 18.0, -24.0, core::model::formatDirection(document.units(), (target - base).angle().radians()), false,
+        target, 18.0, -24.0, core::model::formatDirection(document, (target - base).angle().radians()), false,
         PreviewField::Angle
     });
 }
@@ -501,7 +501,7 @@ public:
         }
         const auto cornerA = points_.front();
         if (!geo::areClose(cornerA, point)) {
-            addEntity(host, geo::Polyline::makeRectangle(cornerA, point), "RECTANG");
+            addEntity(host, host.document().ucs().rectangle(cornerA, point), "RECTANG");
         }
         done(host);
     }
@@ -518,17 +518,20 @@ public:
         if (points_.empty()) {
             return out;
         }
-        const auto p1 = points_.front();
-        out.fieldBase = p1;
-        out.shapes.push_back(PreviewShape{geo::Polyline::makeRectangle(p1, target), PreviewStyle::Rubber});
-        addGuide(out, p1, target);
+        const auto ucs = document.ucs();
+        const auto base = points_.front();
+        out.fieldBase = base;
+        out.shapes.push_back(PreviewShape{ucs.rectangle(base, target), PreviewStyle::Rubber});
+        addGuide(out, base, target);
+        const auto p1 = ucs.fromWorld(base);
+        const auto p2 = ucs.fromWorld(target);
         out.labels.push_back(PreviewLabel{
-            geo::Vec2{(p1.x + target.x) * 0.5, std::max(p1.y, target.y)},
-            -28.0, -24.0, shownLength(document, std::abs(target.x - p1.x)), true, PreviewField::Width
+            ucs.toWorld({(p1.x + p2.x) * 0.5, std::max(p1.y, p2.y)}),
+            -28.0, -24.0, shownLength(document, std::abs(p2.x - p1.x)), true, PreviewField::Width
         });
         out.labels.push_back(PreviewLabel{
-            geo::Vec2{std::max(p1.x, target.x), (p1.y + target.y) * 0.5},
-            8.0, -10.0, shownLength(document, std::abs(target.y - p1.y)), false, PreviewField::Height
+            ucs.toWorld({std::max(p1.x, p2.x), (p1.y + p2.y) * 0.5}),
+            8.0, -10.0, shownLength(document, std::abs(p2.y - p1.y)), false, PreviewField::Height
         });
         return out;
     }

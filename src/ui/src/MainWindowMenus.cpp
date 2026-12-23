@@ -97,7 +97,7 @@ void MainWindow::populateAutoCadToolbarsSubmenu(QMenu* autoCadMenu) {
         {tl("Solid Editing"), nullptr},
         {tl("Refedit"), nullptr},
         {tl("Object Snap"), nullptr},
-        {tl("UCS"), nullptr},
+        {tl("UCS"), ucsToolbar_},
         {tl("UCS II"), nullptr},
         {tl("Modeling"), nullptr},
         {tl("3D Navigation"), nullptr},
@@ -222,6 +222,7 @@ void MainWindow::applyLockState() {
     const std::vector<QToolBar*> bars{
         standardToolbar_,
         stylesToolbar_,
+        ucsToolbar_,
         workspacesToolbar_,
         drawOrderToolbar_,
         layersToolbar_,
@@ -851,6 +852,10 @@ void MainWindow::setupMenuBar() {
     addMenuItem(widoki3dSub, tl("&Front"), QStringLiteral("VIEWFRONT"));
     addMenuItem(widoki3dSub, tl("B&ack"), QStringLiteral("VIEWBACK"));
 
+    auto* planSub = menuWidok->addMenu(tl("P&lan View"));
+    addMenuItem(planSub, tl("&Current UCS"), QStringLiteral("PLAN"), CadIconId::UcsPlan);
+    addMenuItem(planSub, tl("&World UCS"), QStringLiteral("PLANWORLD"), CadIconId::UcsWorld);
+
     addMenuItem(menuWidok, tl("Create Ca&mera"), QStringLiteral("CAMERA"), CadIconId::CreateCamera);
     menuWidok->addSeparator();
 
@@ -1032,9 +1037,7 @@ void MainWindow::setupMenuBar() {
 
     menuNarzedzia->addSeparator();
     auto* nowyLuwSub = menuNarzedzia->addMenu(tl("New &UCS"));
-    addMenuItem(nowyLuwSub, tl("&World"), QStringLiteral("UCSWORLD"));
-    addMenuItem(nowyLuwSub, tl("&Origin"), QStringLiteral("UCSORIGIN"));
-    addMenuItem(nowyLuwSub, tl("&3 Point"), QStringLiteral("UCS3P"));
+    fillUcsMenu(nowyLuwSub, false);
 
     addMenuItem(menuNarzedzia, tl("N&amed UCS..."), QStringLiteral("UCSMAN"), CadIconId::NamedUcs);
     menuNarzedzia->addSeparator();

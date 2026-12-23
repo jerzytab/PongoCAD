@@ -40,6 +40,22 @@ TEST_CASE("Stretch: window, base, target", "[tools][stretch]") {
     CHECK(geo::areClose(lineAt(host, 0).end, {10, 0}));
 }
 
+TEST_CASE("Stretch: the window lies as the view does", "[tools][stretch]") {
+    FakeHost host;
+    host.level = geo::Angle::fromDegrees(30.0);
+    const auto at = [&](double x, double y) { return geo::Vec2{x, y}.rotated(host.level); };
+    host.doc.addEntity(geo::LineSegment{at(0, 0), at(100, 0)});
+    host.doc.addEntity(geo::LineSegment{at(0, 10), at(100, 10)}); // in a window along the world axes too
+    auto tool = started(host, ToolKind::Stretch);
+    tool->onPoint(host, at(80, -5));
+    tool->onPoint(host, at(120, 5));
+    tool->onPoint(host, at(100, 0));
+    tool->onPoint(host, at(120, 0));
+    CHECK(geo::areClose(lineAt(host, 0).start, at(0, 0), 1e-9));
+    CHECK(geo::areClose(lineAt(host, 0).end, at(120, 0), 1e-9));
+    CHECK(geo::areClose(lineAt(host, 1).end, at(100, 10), 1e-9));
+}
+
 TEST_CASE("Stretch asks again when the window is empty and leaves locked layers", "[tools][stretch]") {
     FakeHost host;
     auto layer = *host.doc.findLayer(model::LayerId{2});

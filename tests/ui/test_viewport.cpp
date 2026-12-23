@@ -5,6 +5,8 @@
 #include <microcad/core/geometry/Vec2.hpp>
 #include <microcad/ui/Viewport.hpp>
 
+#include <QRectF>
+
 #include <cmath>
 
 namespace {
@@ -37,7 +39,7 @@ TEST_CASE("Viewport round-trips points in every rotation", "[ui][viewport]") {
         CHECK(areClose(vp.screenToWorld(vp.worldToScreen(world)), world, 1e-6));
         vp.rotateQuarterTurns(1);
     }
-    CHECK(vp.quarterTurns() == 0);
+    CHECK(areClose(vp.levelDirection(), Vec2{1.0, 0.0}, 0.0));
 }
 
 TEST_CASE("Viewport keeps world Y up and screen Y down", "[ui][viewport]") {
@@ -70,13 +72,13 @@ TEST_CASE("Viewport pan moves the image with the mouse", "[ui][viewport]") {
     CHECK(samePoint(vp.worldToScreen(world), before + QPointF{15.0, -8.0}));
 }
 
-TEST_CASE("Viewport zoomToBox centres the box and resets rotation", "[ui][viewport]") {
+TEST_CASE("Viewport zoomToBox centres the box and keeps the rotation", "[ui][viewport]") {
     auto vp = makeViewport();
     vp.rotateQuarterTurns(1);
 
     const BoundingBox box{Vec2{1000.0, 2000.0}, Vec2{1400.0, 2100.0}};
     vp.zoomToBox(box);
-    CHECK(vp.quarterTurns() == 0);
+    CHECK(isClose(vp.rotation().degrees(), 90.0));
     CHECK(samePoint(vp.worldToScreen(box.center()), QPointF{400.0, 300.0}));
 
     const auto corner = vp.worldToScreen(box.max);
@@ -92,7 +94,7 @@ TEST_CASE("Viewport rotation keeps the screen centre fixed", "[ui][viewport]") {
     const QPointF centre{400.0, 300.0};
     const auto before = vp.screenToWorld(centre);
     vp.rotateQuarterTurns(-1);
-    CHECK(vp.quarterTurns() == 3);
+    CHECK(isClose(vp.rotation().degrees(), 270.0));
     CHECK(areClose(vp.screenToWorld(centre), before, 1e-9));
 }
 
@@ -140,4 +142,25 @@ TEST_CASE("Viewport revision changes with every view change", "[ui][viewport]") 
     CHECK_FALSE(changed()); // reads do not count
     (void)vp.screenToWorld(QPointF{1.0, 1.0});
     CHECK_FALSE(changed());
+}
+
+TEST_CASE("Viewport turns by any angle and fits a box as it then lies", "[ui][viewport]") {
+    auto vp = makeViewport();
+    const auto level = microcad::core::geometry::Angle::fromDegrees(30.0);
+    const QPointF centre{400.0, 300.0};
+    const auto before = vp.screenToWorld(centre);
+    vp.turnTo(level);
+    CHECK(areClose(vp.screenToWorld(centre), before, 1e-9));
+    const auto a = vp.worldToScreen(Vec2{});
+    const auto b = vp.worldToScreen(Vec2{10.0, 0.0}.rotated(level));
+    CHECK(isClose(a.y(), b.y(), 1e-6));
+    CHECK(b.x() > a.x());
+    CHECK(areClose(vp.screenToWorld(vp.worldToScreen(Vec2{12.5, -7.0})), Vec2{12.5, -7.0}, 1e-9));
+
+    vp.zoomToBox(BoundingBox{Vec2{0.0, 0.0}, Vec2{1000.0, 100.0}});
+    for (const auto& corner : {Vec2{0.0, 0.0}, Vec2{1000.0, 0.0}, Vec2{0.0, 100.0}, Vec2{1000.0, 100.0}}) {
+        CHECK(QRectF{0.0, 0.0, 800.0, 600.0}.contains(vp.worldToScreen(corner)));
+    }
+    vp.turnTo(microcad::core::geometry::Angle::fromDegrees(90.0));
+    CHECK(areClose(vp.levelDirection(), Vec2{0.0, 1.0}, 0.0));
 }

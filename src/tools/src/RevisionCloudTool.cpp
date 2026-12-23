@@ -55,7 +55,7 @@ public:
             ask(host);
             return;
         }
-        add(host, geo::Polyline::makeRectangle(points_.front(), point));
+        add(host, host.document().ucs().rectangle(points_.front(), point));
     }
 
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
@@ -117,7 +117,7 @@ public:
     }
 
     [[nodiscard]] ToolPreview preview(
-        const model::Document& /*document*/, std::span<const model::EntityId> /*selection*/, const geo::Vec2& target
+        const model::Document& document, std::span<const model::EntityId> /*selection*/, const geo::Vec2& target
     ) const override {
         ToolPreview out;
         if (points_.empty()) {
@@ -131,7 +131,7 @@ public:
             }
             outline = outlineThrough(points);
         } else {
-            outline = geo::Polyline::makeRectangle(points_.front(), target);
+            outline = document.ucs().rectangle(points_.front(), target);
         }
         auto cloud = geo::makeRevisionCloud(outline, arcLength_, inward_);
         if (!cloud.vertices.empty()) {

@@ -355,6 +355,7 @@ void MainWindow::editBlock(std::string name) {
     undoStack_.setChangeListener([this] { onDocumentChanged(); });
     showBlockEditBar();
     canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
+    canvasWidget_->turnView({}); // a block is edited in its own directions
     canvasWidget_->zoomExtents();
     layerHistory_.clear(); // that of the drawing
     switchToDrawingTab(activeDocTabIndex_);

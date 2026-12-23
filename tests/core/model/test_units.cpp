@@ -84,7 +84,7 @@ TEST_CASE("Angles in every format", "[model][units]") {
     // A full turn is none; a negative direction goes round.
     CHECK(formatDirection(angles(DecimalDegrees, 2), 359.9999 * kDegree) == "0.00°");
     CHECK(formatDirection(angles(DegreesMinutesSeconds, 0), 359.9 * kDegree) == "0°");
-    CHECK(formatDirection({}, -45.0 * kDegree) == "315.00°");
+    CHECK(formatDirection(DrawingUnits{}, -45.0 * kDegree) == "315.00°");
     CHECK(formatSpan({}, -45.0 * kDegree) == "-45.00°");
 }
 

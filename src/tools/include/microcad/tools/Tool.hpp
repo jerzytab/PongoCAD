@@ -1,6 +1,7 @@
 #pragma once
 
 #include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
 #include <microcad/core/model/BlockConstraints.hpp>
 #include <microcad/core/model/Document.hpp>
@@ -64,6 +65,15 @@ enum class ToolKind {
     DrawSign,       ///< a line or an outline that looks like InsertSource
     Opening,        ///< a gate that looks like InsertSource, in a fence
     Slope,          ///< SLOPE: strokes between two edges; may look like InsertSource
+    Ucs,            ///< UCS
+    UcsOrigin,      ///< its options, for the menu
+    UcsObject,
+    UcsRotate,
+    UcsAxisX,
+    UcsAxisY,
+    UcsView,
+    UcsPrevious,
+    UcsWorld,
     PickDirection,  ///< two points for the zero direction of UNITS
     PickPoint,      ///< a point for a dialog
     PickObjects,    ///< a selection for a dialog
@@ -225,6 +235,8 @@ public:
     /// Opens a text on the drawing to be typed; what is typed becomes an object.
     virtual void editText(const core::geometry::Text& text) = 0;
     virtual void clearSelection() = 0;
+    /// The direction in the drawing that is level on the screen.
+    [[nodiscard]] virtual core::geometry::Angle levelDirection() const { return {}; }
     [[nodiscard]] virtual ToolSettings& settings() = 0;
     /// `base` is the point of the objects that PASTECLIP puts under the cursor.
     /// False when the clipboard cannot be written.

@@ -9,18 +9,21 @@
 
 namespace microcad::tools {
 
-/// "x,y"
+/// "x,y" in the UCS, "*x,y" in the world system
 struct AbsolutePointInput {
     core::geometry::Vec2 point;
+    bool world{false};
 };
-/// "@dx,dy"
+/// "@dx,dy", or "@*dx,dy" along the world axes
 struct RelativePointInput {
     core::geometry::Vec2 delta;
+    bool world{false};
 };
 /// "dist<angle" or "@dist<angle" (always relative to the last point)
 struct PolarInput {
     double distance{0.0};
     double angleDegrees{0.0}; ///< counterclockwise from the X axis
+    bool world{false};        ///< "@*dist<angle"
 };
 /// "12.5"; degrees counterclockwise when an angle was asked for
 struct NumberInput {

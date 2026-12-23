@@ -36,6 +36,7 @@ add_library(microcad_tools STATIC
     src/Message.cpp
     src/Tool.cpp
     src/ToolInput.cpp
+    src/UcsTool.cpp
 )
 add_library(MicroCAD::tools ALIAS microcad_tools)
 

@@ -26,7 +26,7 @@ namespace geo = core::geometry;
 namespace model = core::model;
 
 std::string direction(const model::Document& document, const geo::Vec2& from, const geo::Vec2& to) {
-    return model::formatDirection(document.units(), (to - from).angle().radians());
+    return model::formatDirection(document, (to - from).angle().radians());
 }
 
 /// DIST: between two points, or along many.
@@ -47,7 +47,7 @@ public:
             return;
         }
         const auto& document = host.document();
-        const auto delta = point - points_.front();
+        const auto delta = document.ucs().directionFromWorld(point - points_.front());
         host.prompt(msg(
             "Distance = {}, angle = {}, delta X = {}, delta Y = {}", shownLength(document, delta.length()),
             direction(document, points_.front(), point), shownLength(document, delta.x), shownLength(document, delta.y)
@@ -426,7 +426,8 @@ public:
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         const auto& document = host.document();
-        host.prompt(msg("X = {}, Y = {}", shownLength(document, point.x), shownLength(document, point.y)));
+        const auto shown = document.ucs().fromWorld(point);
+        host.prompt(msg("X = {}, Y = {}", shownLength(document, shown.x), shownLength(document, shown.y)));
         markFinished();
     }
 };

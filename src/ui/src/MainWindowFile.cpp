@@ -142,6 +142,7 @@ void MainWindow::replaceDocument(
         canvasWidget_->toolSettings().layerIsolation = {};
         canvasWidget_->toolSettings().insertBlock.clear();
         refreshPropertiesPanel();
+        canvasWidget_->turnView({});
         canvasWidget_->zoomExtents();
     }
     layerHistory_.clear();
@@ -284,6 +285,9 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     }
     if (formatForPath(path) == FileFormat::Dxf && drawing().project() != core::model::ProjectSettings{}) {
         appendHistory(tl("A DXF file does not keep project properties such as the background color. An .mcad file does."));
+    }
+    if (formatForPath(path) == FileFormat::Dxf && !drawing().ucsState().current.isWorld()) {
+        appendHistory(tl("A DXF file does not keep the user coordinate system. An .mcad file does."));
     }
     return true;
 }

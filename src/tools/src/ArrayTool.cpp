@@ -49,9 +49,10 @@ public:
     [[nodiscard]] bool treatsPairAsRelative() const noexcept override { return stage_ == Stage::Spacing; }
 
     void start(ToolHost& host) override {
+        ucs_ = host.document().ucs();
         for (const auto id : host.selection()) {
             if (const auto* entity = host.document().findEntity(id)) {
-                bounds_.expandToInclude(entity->boundingBox());
+                bounds_.expandToInclude(inUcs(*entity));
             }
         }
         if (const auto* only = bounds_.isValid() || host.selection().empty() ? nullptr : host.document().findEntity(host.selection().front())) {
@@ -61,7 +62,7 @@ public:
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        const auto offset = point - bounds_.min;
+        const auto offset = ucs_.fromWorld(point) - bounds_.min;
         if (stage_ == Stage::Spacing) {
             setSpacing(host, offset);
         } else if (stage_ == Stage::RowSpacing) {
@@ -199,14 +200,14 @@ public:
         ToolPreview out;
         std::vector<Placement> placements;
         if (stage_ == Stage::Spacing || stage_ == Stage::RowSpacing) {
-            const auto offset = target - bounds_.min;
+            const auto offset = ucs_.fromWorld(target) - bounds_.min;
             const geo::Vec2 spacing{stage_ == Stage::Spacing ? offset.x : spacing_.x, offset.y};
             placements = grid(spacing);
             out.labels.push_back(PreviewLabel{
                 target, 18.0, -24.0,
                 std::format("{} × {}   {} × {}", columns_, rows_, shownLength(document, spacing.x), shownLength(document, spacing.y)), true
             });
-            addGuide(out, bounds_.min, target);
+            addGuide(out, ucs_.toWorld(bounds_.min), target);
         } else if (stage_ == Stage::Angle || stage_ == Stage::Turn) {
             placements = circle();
         }
@@ -295,7 +296,7 @@ private:
             ask(host, Stage::Columns);
             return;
         }
-        points_.assign(1, bounds_.min);
+        points_.assign(1, ucs_.toWorld(bounds_.min));
         ask(host, Stage::Spacing);
     }
 
@@ -320,6 +321,16 @@ private:
         apply(host);
     }
 
+    [[nodiscard]] geo::BoundingBox inUcs(const model::Entity& entity) const {
+        if (!ucs_.isTurned()) {
+            const auto box = entity.boundingBox();
+            return {ucs_.fromWorld(box.min), ucs_.fromWorld(box.max)};
+        }
+        auto turned = entity;
+        turned.geometry = model::translateGeometry(model::rotateGeometry(entity.geometry, ucs_.origin, -ucs_.angle), -ucs_.origin);
+        return turned.boundingBox();
+    }
+
     /// Half of the object's size left free between the copies.
     [[nodiscard]] geo::Vec2 usualSpacing() const {
         const auto spaced = [](double size) { return size > geo::kDefaultEps ? 1.5 * size : 10.0; };
@@ -332,7 +343,7 @@ private:
         for (int row = 0; row < rows_; ++row) {
             for (int column = 0; column < columns_; ++column) {
                 if (row > 0 || column > 0) {
-                    out.push_back(Placement{{}, {}, {column * spacing.x, row * spacing.y}});
+                    out.push_back(Placement{{}, {}, ucs_.directionToWorld({column * spacing.x, row * spacing.y})});
                 }
             }
         }
@@ -349,7 +360,7 @@ private:
             if (turnItems_) {
                 out.push_back(Placement{centre_, turn, {}});
             } else {
-                const auto middle = bounds_.center();
+                const auto middle = ucs_.toWorld(bounds_.center());
                 out.push_back(Placement{{}, {}, middle.rotatedAround(centre_, turn) - middle});
             }
         }
@@ -376,7 +387,8 @@ private:
     }
 
     Stage stage_{Stage::Kind};
-    geo::BoundingBox bounds_{};
+    model::Ucs ucs_{};
+    geo::BoundingBox bounds_{}; ///< in the UCS
     int columns_{1};
     int rows_{1};
     geo::Vec2 spacing_{};

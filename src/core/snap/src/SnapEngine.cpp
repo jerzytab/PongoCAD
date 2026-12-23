@@ -651,10 +651,12 @@ SnapResult SnapEngine::findBestSnap(
 
     // 3. Grid Snap (F9) fallback when enabled
     if (settings_.gridSnapEnabled && gridStepWorld > geometry::kDefaultEps) {
-        const geometry::Vec2 snappedGrid{
-            std::round(cursorWorld.x / gridStepWorld) * gridStepWorld,
-            std::round(cursorWorld.y / gridStepWorld) * gridStepWorld
-        };
+        const auto ucs = document.ucs();
+        const auto cursor = ucs.fromWorld(cursorWorld);
+        const auto snappedGrid = ucs.toWorld({
+            std::round(cursor.x / gridStepWorld) * gridStepWorld,
+            std::round(cursor.y / gridStepWorld) * gridStepWorld
+        });
         return SnapResult{
             SnapType::Grid,
             snappedGrid,

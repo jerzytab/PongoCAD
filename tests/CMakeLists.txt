@@ -77,6 +77,7 @@ add_executable(microcad_tests
     tools/test_boundary_tool.cpp
     tools/test_spline_tool.cpp
     tools/test_entity_properties.cpp
+    tools/test_ucs.cpp
     tools/test_units_input.cpp
     tools/test_inquiry_tools.cpp
 )
@@ -120,6 +121,7 @@ if(TARGET MicroCAD::ui)
         ui/test_scripts_ui.cpp
         ui/test_text_editor.cpp
         ui/test_layer_commands_ui.cpp
+        ui/test_ucs_ui.cpp
         ui/test_units_ui.cpp
         ui/test_style_names.cpp
         ui/test_about.cpp

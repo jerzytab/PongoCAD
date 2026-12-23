@@ -204,7 +204,7 @@ private:
             case Stage::Rotation:
                 host.prompt(msg(
                     "{} Specify the angle <{}>:", name(),
-                    model::formatDirection(host.document().units(), geo::Angle::fromDegrees(rotationSetting(host)).radians())
+                    model::formatDirection(host.document(), geo::Angle::fromDegrees(rotationSetting(host)).radians())
                 ));
                 break;
         }

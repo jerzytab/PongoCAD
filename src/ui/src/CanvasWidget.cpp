@@ -31,6 +31,7 @@
 #include <QTimer>
 #include <QWheelEvent>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <ranges>
@@ -54,6 +55,9 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"LINE", CadIconId::DrawLine},
         {"PLINE", CadIconId::DrawPolyline},
         {"UNITS", CadIconId::UnitsIcon},
+        {"UCS", CadIconId::UcsNew},
+        {"PLAN", CadIconId::UcsPlan},
+        {"UCSMAN", CadIconId::NamedUcs},
         {"XLINE", CadIconId::DrawXLine},
         {"RAY", CadIconId::DrawRay},
         {"POLYGON", CadIconId::DrawPolygon},
@@ -850,6 +854,10 @@ public:
         return canvas_.toolSettings_;
     }
 
+    [[nodiscard]] core::geometry::Angle levelDirection() const override {
+        return canvas_.viewport_.rotation();
+    }
+
 private:
     CanvasWidget& canvas_;
 };
@@ -1110,13 +1118,15 @@ core::geometry::Vec2 CanvasWidget::effectiveTargetWorldPoint() const {
         return free;
     }
     polarGuideActive_ = false;
+    const auto ucs = document_->ucs();
     const auto toCursor = free - fields_.base;
     if (fields_.kinds[0] == tools::PreviewField::Width) {
         // A positive size goes to the side of the cursor.
         const auto side = [](std::optional<double> size, double cursor) {
             return !size ? cursor : cursor < 0.0 ? -*size : *size;
         };
-        return fields_.base + core::geometry::Vec2{side(first, toCursor.x), side(second, toCursor.y)};
+        const auto across = ucs.directionFromWorld(toCursor);
+        return fields_.base + ucs.directionToWorld({side(first, across.x), side(second, across.y)});
     }
     auto direction = second ? core::geometry::Vec2::fromPolar(1.0, core::geometry::Angle::fromRadians(*second)) : toCursor.normalized();
     if (core::geometry::isZero(direction.lengthSquared())) {
@@ -1133,7 +1143,7 @@ std::optional<double> CanvasWidget::fieldValue(std::size_t index) const {
     }
     const auto text = fields_.texts[index].toStdString();
     if (kind == tools::PreviewField::Angle) {
-        return core::model::parseDirection(document_->units(), text);
+        return core::model::parseDirection(*document_, text);
     }
     const auto length = core::model::parseLength(document_->units(), text);
     const bool usable = length && (kind == tools::PreviewField::Length ? *length > core::geometry::kDefaultEps
@@ -1295,19 +1305,16 @@ core::geometry::Vec2 CanvasWidget::freeTargetWorldPoint() const noexcept {
     if (baseOpt.has_value()) {
         const auto& base = *baseOpt;
         if (prefs_.ortho) {
-            const double dx = rawWorld.x - base.x;
-            const double dy = rawWorld.y - base.y;
-            if (std::abs(dx) >= std::abs(dy)) {
-                rawWorld.y = base.y;
-            } else {
-                rawWorld.x = base.x;
-            }
+            const auto ucs = document_ ? document_->ucs() : core::model::Ucs{};
+            const auto delta = ucs.directionFromWorld(rawWorld - base);
+            const bool alongX = std::abs(delta.x) >= std::abs(delta.y);
+            rawWorld = base + ucs.directionToWorld(alongX ? core::geometry::Vec2{delta.x, 0.0} : core::geometry::Vec2{0.0, delta.y});
         } else if (prefs_.polar && prefs_.polarStep > 0.0) {
             const auto delta = rawWorld - base;
             const double dist = delta.length();
             if (dist > core::geometry::kDefaultEps) {
                 // Multiples are counted from the zero direction of the drawing.
-                const double zero = document_ ? document_->units().zeroDirection : 0.0;
+                const double zero = document_ ? document_->units().zeroDirection + document_->ucs().angle.degrees() : 0.0;
                 const double rawDeg =
                     (delta.angle() - core::geometry::Angle::fromDegrees(zero)).normalizedTwoPi().degrees();
                 const double nearestMultiple =
@@ -1513,6 +1520,19 @@ void CanvasWidget::rotateView90(int deltaQuarterTurns) {
     update();
 }
 
+void CanvasWidget::turnView(core::geometry::Angle level) {
+    if (isPaperSpace()) {
+        return;
+    }
+    viewport_.turnTo(level);
+    placeTextEditor();
+    update();
+}
+
+QRectF CanvasWidget::viewCubeFaceRect() const noexcept {
+    return {static_cast<double>(width()) - 87.0, 49.0, 38.0, 38.0};
+}
+
 QRectF CanvasWidget::viewCubeHoverZone() const noexcept {
     const double w = static_cast<double>(width());
     return QRectF{w - 134.0, 4.0, 130.0, 134.0};
@@ -1712,22 +1732,38 @@ void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shi
     }
 
     const auto endWorld = screenToWorld(endScreenPos);
-    const auto box = core::geometry::BoundingBox::fromTwoPoints(selectionBoxStartWorld_, endWorld);
+    // The window is level on the screen, so in a turned view the objects are
+    // turned to it.
+    const auto unturned = -viewport_.rotation();
+    const bool isTurned = viewport_.levelDirection().x * viewport_.levelDirection().y != 0.0;
+    const auto onScreen = [&](const core::geometry::Vec2& p) { return isTurned ? p.rotated(unturned) : p; };
+    const auto box = core::geometry::BoundingBox::fromTwoPoints(onScreen(selectionBoxStartWorld_), onScreen(endWorld));
+    const auto reach = isTurned
+        ? core::geometry::BoundingBox::fromPoints(std::array{
+              selectionBoxStartWorld_, endWorld,
+              screenToWorld({selectionBoxStartScreen_.x(), endScreenPos.y()}),
+              screenToWorld({endScreenPos.x(), selectionBoxStartScreen_.y()})
+          })
+        : box;
     const bool isWindowMode = (endScreenPos.x() >= selectionBoxStartScreen_.x());
 
     std::size_t newlyMatched = 0;
     std::vector<core::model::EntityId> deselected;
     // Both window and crossing matches must touch the box, so the index
     // query yields every possible match.
-    for (const auto* entity : document_->queryEntities(box)) {
+    for (const auto* entity : document_->queryEntities(reach)) {
         if (const auto* layer = document_->findLayer(entity->layerId)) {
             if (!layer->visible || layer->frozen || layer->locked) {
                 continue;
             }
         }
-        const bool matched = isWindowMode
-            ? core::model::isGeometryInsideWindow(entity->geometry, box)
-            : core::model::doesGeometryCrossOrInsideBox(entity->geometry, box);
+        const auto matches = [&](const core::model::EntityGeometry& geometry) {
+            return isWindowMode ? core::model::isGeometryInsideWindow(geometry, box)
+                                : core::model::doesGeometryCrossOrInsideBox(geometry, box);
+        };
+        const bool matched = matches(
+            isTurned ? core::model::rotateGeometry(entity->geometry, {}, unturned) : entity->geometry
+        );
 
         if (matched) {
             ++newlyMatched;
@@ -1761,7 +1797,11 @@ void CanvasWidget::contextMenuEvent(QContextMenuEvent* event) {
         event->accept();
         return;
     }
-    emit canvasContextMenuRequested(event->globalPos());
+    if (isOnUcsIcon(event->pos())) {
+        emit ucsMenuRequested(event->globalPos());
+    } else {
+        emit canvasContextMenuRequested(event->globalPos());
+    }
     event->accept();
 }
 
@@ -1782,7 +1822,9 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         if (hoveringViewCube_) {
             const bool overArrow =
                 rollLeftButtonRect().contains(currentMousePos_) ||
-                rollRightButtonRect().contains(currentMousePos_);
+                rollRightButtonRect().contains(currentMousePos_) ||
+                ucsLabelRect().contains(currentMousePos_) ||
+                viewCubeFaceRect().contains(currentMousePos_);
             setCursor(overArrow ? Qt::PointingHandCursor : Qt::ArrowCursor);
         } else {
             setCursor(Qt::BlankCursor);
@@ -1835,6 +1877,16 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         if (!isPaperSpace() && hoveringViewCube_) {
             if (rollLeftButtonRect().contains(clickPos)) {
                 rotateView90(-1);
+                event->accept();
+                return;
+            }
+            if (viewCubeFaceRect().contains(clickPos)) {
+                turnView({});
+                event->accept();
+                return;
+            }
+            if (ucsLabelRect().contains(clickPos)) {
+                emit ucsMenuRequested(mapToGlobal(ucsLabelRect().bottomLeft()).toPoint());
                 event->accept();
                 return;
             }
@@ -2186,6 +2238,7 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
             ch == QLatin1Char('.') ||
             ch == QLatin1Char(',') ||
             ch == QLatin1Char('@') ||
+            ch == QLatin1Char('*') ||
             ch == QLatin1Char('/') || ch == QLatin1Char('\'') || ch == QLatin1Char('"') ||
             ch == QChar{0x00b0} || // a degree sign
             ch == QLatin1Char('<');
@@ -2225,7 +2278,7 @@ void CanvasWidget::updateDynamicSuggestions() {
         return;
     }
     if (query.at(0).isDigit() || query.startsWith(QLatin1Char('@')) || query.startsWith(QLatin1Char('-')) ||
-        query.startsWith(QLatin1Char('+'))) {
+        query.startsWith(QLatin1Char('+')) || query.startsWith(QLatin1Char('*'))) {
         return;
     }
 
@@ -2421,6 +2474,7 @@ void CanvasWidget::updateTracking(const core::geometry::Vec2& rawWorld, double a
     options.alignment = prefs_.tracking;
     options.extension = settings.extension;
     options.polarStepDegrees = prefs_.polar ? prefs_.polarStep : 0.0;
+    options.axisDegrees = document_->ucs().angle.degrees();
     if (settings.parallel) {
         options.parallelTo = heldCurves_;
         options.from = referencePoint();

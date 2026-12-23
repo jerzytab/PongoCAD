@@ -4,6 +4,7 @@
 
 #include <microcad/core/commands/Command.hpp>
 
+#include <array>
 #include <format>
 #include <utility>
 #include <vector>
@@ -37,12 +38,13 @@ public:
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         switch (stage_) {
             case Stage::FirstCorner:
+                level_ = host.levelDirection();
                 corner_ = point;
                 stage_ = Stage::SecondCorner;
                 host.prompt("STRETCH Specify the opposite corner:");
                 break;
             case Stage::SecondCorner: {
-                window_ = geo::BoundingBox::fromTwoPoints(corner_, point);
+                window_ = windowTo(point);
                 const auto count = affected(host.document()).size();
                 if (count == 0) {
                     stage_ = Stage::FirstCorner;
@@ -82,7 +84,7 @@ public:
         if (stage_ == Stage::FirstCorner) {
             return out;
         }
-        addFrame(out, stage_ == Stage::SecondCorner ? geo::BoundingBox::fromTwoPoints(corner_, target) : window_);
+        addFrame(out, stage_ == Stage::SecondCorner ? windowTo(target) : window_, level_);
         if (stage_ != Stage::Target) {
             return out;
         }
@@ -95,7 +97,7 @@ public:
             ids.resize(kMaxGhosts);
         }
         addChanged(out, document, ids, [&](const model::Entity& entity) {
-            return model::stretchGeometry(entity.geometry, window_, delta).value_or(entity.geometry);
+            return stretched(entity.geometry, delta).value_or(entity.geometry);
         });
         addGuide(out, points_.front(), target);
         addPolarFields(out, document, points_.front(), target);
@@ -105,10 +107,33 @@ public:
 private:
     enum class Stage { FirstCorner, SecondCorner, Base, Target };
 
+    [[nodiscard]] geo::BoundingBox windowTo(const geo::Vec2& corner) const {
+        return geo::BoundingBox::fromTwoPoints(corner_.rotated(-level_), corner.rotated(-level_));
+    }
+
+    /// What the window covers, in the drawing.
+    [[nodiscard]] geo::BoundingBox reach() const {
+        return geo::BoundingBox::fromPoints(std::array{
+            window_.min.rotated(level_), window_.max.rotated(level_),
+            geo::Vec2{window_.min.x, window_.max.y}.rotated(level_), geo::Vec2{window_.max.x, window_.min.y}.rotated(level_)
+        });
+    }
+
+    [[nodiscard]] std::optional<model::EntityGeometry> stretched(const model::EntityGeometry& geometry, const geo::Vec2& delta) const {
+        if (level_.radians() == 0.0) {
+            return model::stretchGeometry(geometry, window_, delta);
+        }
+        auto out = model::stretchGeometry(model::rotateGeometry(geometry, {}, -level_), window_, delta.rotated(-level_));
+        if (out) {
+            out = model::rotateGeometry(*out, {}, level_);
+        }
+        return out;
+    }
+
     [[nodiscard]] std::vector<const model::Entity*> affected(const model::Document& document) const {
         std::vector<const model::Entity*> out;
-        for (const auto* entity : document.queryEntities(window_)) {
-            if (isEditable(document, *entity) && model::stretchGeometry(entity->geometry, window_, {})) {
+        for (const auto* entity : document.queryEntities(reach())) {
+            if (isEditable(document, *entity) && stretched(entity->geometry, {})) {
                 out.push_back(entity);
             }
         }
@@ -119,7 +144,7 @@ private:
         std::vector<model::Entity> before;
         std::vector<model::Entity> after;
         for (const auto* entity : affected(host.document())) {
-            if (auto geometry = model::stretchGeometry(entity->geometry, window_, delta)) {
+            if (auto geometry = stretched(entity->geometry, delta)) {
                 before.push_back(*entity);
                 after.push_back(*entity);
                 after.back().geometry = std::move(*geometry);
@@ -137,7 +162,8 @@ private:
 
     Stage stage_{Stage::FirstCorner};
     geo::Vec2 corner_{};
-    geo::BoundingBox window_{};
+    geo::BoundingBox window_{}; ///< turned back by level_
+    geo::Angle level_{};        ///< of the window, as the view lay
 };
 
 /// The look of the source, and for objects of the same kind also their style.

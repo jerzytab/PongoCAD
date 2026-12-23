@@ -258,7 +258,7 @@ private:
     void afterHeight(ToolHost& host) {
         stage_ = Stage::Rotation;
         host.prompt(msg(
-            "{} Specify the rotation angle <{}>:", name(), core::model::formatDirection(host.document().units(), 0.0)
+            "{} Specify the rotation angle <{}>:", name(), core::model::formatDirection(host.document(), 0.0)
         ));
     }
 
@@ -359,7 +359,7 @@ public:
             stage_ = Stage::Rotation;
             host.prompt(msg(
                 "MTEXT Specify the rotation angle <{}>:",
-                core::model::formatDirection(host.document().units(), text_.rotation.degrees())
+                core::model::formatDirection(host.document(), text_.rotation.degrees())
             ));
         } else if (keyword == "W") {
             stage_ = Stage::Width;

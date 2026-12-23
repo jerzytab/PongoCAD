@@ -186,6 +186,7 @@ MainWindow::MainWindow(QWidget* parent)
     readOwnHatchPatterns();
 
     setupTopToolbarsRow1();
+    setupUcsToolbar();
     addToolBarBreak(Qt::TopToolBarArea);
     setupTopToolbarsRow2();
     setupLeftDrawToolbar();
@@ -233,6 +234,7 @@ void MainWindow::onDocumentChanged() {
     refreshTextStyles();
     refreshDimensionStyles();
     refreshTableStyles();
+    refreshUcsControls();
     if (canvasWidget_) {
         canvasWidget_->syncWithDocument();
     }
@@ -900,7 +902,7 @@ void MainWindow::showDrawingControls(bool shown) {
         }
     }
     for (QToolBar* tb : {
-        standardToolbar_, stylesToolbar_, workspacesToolbar_,
+        standardToolbar_, stylesToolbar_, ucsToolbar_, workspacesToolbar_,
         drawOrderToolbar_, layersToolbar_, propertiesToolbar_,
         drawToolbar_, modifyToolbar_
     }) {
@@ -975,6 +977,12 @@ void MainWindow::setupCentralWorkspace() {
         this,
         &MainWindow::showCanvasContextMenu
     );
+    connect(canvasWidget_, &CanvasWidget::ucsMenuRequested, this, [this](const QPoint& at) {
+        auto* menu = new QMenu{this};
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        fillUcsMenu(menu, true);
+        menu->popup(at);
+    });
     connect(
         canvasWidget_,
         &CanvasWidget::dynamicCommandSubmitted,
@@ -1127,7 +1135,8 @@ void MainWindow::onCursorWorldPositionChanged(double worldX, double worldY) {
         const auto shown = [&](double value) {
             return QString::fromStdString(core::model::formatLength(document_.units(), value));
         };
-        coordsLabel_->setText(QStringLiteral("%1, %2, %3").arg(shown(worldX), shown(worldY), shown(0.0)));
+        const auto inUcs = document_.ucs().fromWorld(cursorWorld_);
+        coordsLabel_->setText(QStringLiteral("%1, %2, %3").arg(shown(inUcs.x), shown(inUcs.y), shown(0.0)));
     }
 }
 
@@ -1430,6 +1439,19 @@ void MainWindow::registerCommandHandlers() {
     on("AICHAT", [this] { toggleChat(); });
     on("PACKAGE", [this] { makePackage(); });
     on("MARKETPLACE", [this] { openMarketplace(); });
+    on("UCS", tool(ActiveDrawTool::Ucs));
+    on("UCSORIGIN", tool(ActiveDrawTool::UcsOrigin));
+    on("UCSOBJECT", tool(ActiveDrawTool::UcsObject));
+    on("UCSROTATE", tool(ActiveDrawTool::UcsRotate));
+    on("UCSAXISX", tool(ActiveDrawTool::UcsAxisX));
+    on("UCSAXISY", tool(ActiveDrawTool::UcsAxisY));
+    on("UCSVIEW", tool(ActiveDrawTool::UcsView));
+    on("UCSSAVE", [this] { saveUcs(); });
+    on("PLAN", [this] { showPlan(document_.ucs().angle); });
+    on("PLANWORLD", [this] { showPlan({}); });
+    on("UCSMAN", [this] { openNamedUcs(); });
+    on("UCSPREVIOUS", tool(ActiveDrawTool::UcsPrevious));
+    on("UCSWORLD", tool(ActiveDrawTool::UcsWorld));
     on("UNITS", [this] { openUnitsDialog(); });
     on("DWGPROPS", [this] { openProjectDialog(); });
     on("LINETYPE", [this] { openLinetypeDialog(false); });

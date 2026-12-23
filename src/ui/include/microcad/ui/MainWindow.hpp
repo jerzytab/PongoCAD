@@ -387,6 +387,17 @@ private:
     void openLayerManager();
     void openLayerWalk();
     void openLayerStates();
+    void setupUcsToolbar();
+    void refreshUcsControls();
+    /// With the saved systems and their commands when `all`; else only ways to make a new one.
+    void fillUcsMenu(QMenu* menu, bool all);
+    void useUcs(const core::model::Ucs& ucs);
+    /// False, said on the console, when a sheet is open.
+    bool canChangeUcs();
+    void saveUcs();
+    /// PLAN: turns the view until a direction is level.
+    void showPlan(core::geometry::Angle level);
+    void openNamedUcs();
     void openQuickSelect();
     void togglePropertiesPanel();
     /// Shows the current selection in PROPERTIES on the next event-loop turn
@@ -559,6 +570,8 @@ private:
     // Top row 1 toolbars
     QToolBar* standardToolbar_{nullptr};
     QToolBar* stylesToolbar_{nullptr};
+    QToolBar* ucsToolbar_{nullptr};
+    QComboBox* ucsCombo_{nullptr};
 
     // Top row 2 toolbars
     QToolBar* workspacesToolbar_{nullptr};

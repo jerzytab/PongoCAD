@@ -88,6 +88,7 @@ struct TrackingOptions {
     bool alignment{true};          ///< OTRACK rays from every acquired point
     bool extension{true};          ///< the Extension OSNAP mode
     double polarStepDegrees{0.0};  ///< 0: only 0/90/180/270
+    double axisDegrees{0.0};       ///< the X axis the steps are counted from
     /// The Parallel mode: rays from `from` along each of the lines.
     std::span<const HeldCurve> parallelTo{};
     std::optional<geometry::Vec2> from{};

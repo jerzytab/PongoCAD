@@ -196,6 +196,16 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeSlopeTool();
         case ToolKind::Opening:
             return detail::makeOpeningTool();
+        case ToolKind::Ucs:
+        case ToolKind::UcsOrigin:
+        case ToolKind::UcsObject:
+        case ToolKind::UcsRotate:
+        case ToolKind::UcsAxisX:
+        case ToolKind::UcsAxisY:
+        case ToolKind::UcsView:
+        case ToolKind::UcsPrevious:
+        case ToolKind::UcsWorld:
+            return detail::makeUcsTool(kind);
         case ToolKind::PickDirection:
             return detail::makePickDirectionTool();
         case ToolKind::PickPoint:

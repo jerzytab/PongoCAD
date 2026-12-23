@@ -10,6 +10,7 @@
 #include <microcad/core/model/Layout.hpp>
 #include <microcad/core/model/Annotations.hpp>
 #include <microcad/core/model/ProjectSettings.hpp>
+#include <microcad/core/model/Ucs.hpp>
 #include <microcad/core/model/Units.hpp>
 
 #include <cstddef>
@@ -141,6 +142,11 @@ public:
 
     [[nodiscard]] const ProjectSettings& project() const noexcept;
     void setProject(ProjectSettings project) noexcept;
+    /// Of the current space: sheets have only the world system.
+    [[nodiscard]] Ucs ucs() const noexcept;
+    /// Of the model.
+    [[nodiscard]] const UcsState& ucsState() const noexcept;
+    void setUcsState(UcsState state) noexcept;
 
     // Text styles, kept like the dimension styles below. A dimension style
     // has a copy of the text style it uses.
@@ -298,6 +304,7 @@ private:
     std::uint32_t shownLook_{0};
     bool othersShown_{false};
     ProjectSettings project_{};
+    UcsState ucs_{};
     TextStyles textStyles_{};
     TableStyles tableStyles_{};
     DimensionStyles dimensionStyles_{};

@@ -207,6 +207,8 @@ public:
     /// Shown until another drawing is set.
     void setDraftLook(std::optional<DraftLook> look);
     void rotateView90(int deltaQuarterTurns);
+    /// PLAN: makes a direction of the drawing level on the screen. Sheets stay upright.
+    void turnView(core::geometry::Angle level);
 
     bool handleDynamicKeyPress(QKeyEvent* event);
     /// Command-line text for the running command: coordinates, an option or a
@@ -231,6 +233,8 @@ signals:
     void preferencesChanged();
     void cursorWorldPositionChanged(double worldX, double worldY);
     void canvasContextMenuRequested(const QPoint& globalPos);
+    /// From the label below the view cube or the icon of the axes.
+    void ucsMenuRequested(const QPoint& globalPos);
     void dynamicCommandSubmitted(const QString& commandText);
     void consoleMessageRequested(const QString& message);
     /// Just before the running command gets it; empty when it had no use for it.
@@ -301,6 +305,13 @@ private:
     void drawPaperSpaceUcsIcon(QPainter& painter) const;
     void drawViewportHeader(QPainter& painter) const;
     void drawUcsIcon(QPainter& painter) const;
+    /// Across and down, of the X axis of the UCS; Y is a quarter turn to the left.
+    [[nodiscard]] std::pair<double, double> ucsDirectionOnScreen() const;
+    /// Where the icon of the axes stands; in the corner when the origin is not seen.
+    [[nodiscard]] QPointF ucsIconPlace() const;
+    [[nodiscard]] bool isOnUcsIcon(const QPointF& screen) const;
+    [[nodiscard]] QRectF ucsLabelRect() const noexcept;
+    [[nodiscard]] QRectF viewCubeFaceRect() const noexcept;
     void drawViewCube(QPainter& painter) const;
     void drawCrosshair(QPainter& painter) const;
     void drawDynamicInput(QPainter& painter);

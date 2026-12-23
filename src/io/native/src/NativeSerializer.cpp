@@ -959,6 +959,18 @@ Result<geo::Vec2> readPoint(const QJsonObject& object, const char* key, const QS
     return geo::Vec2{array[0].toDouble(), array[1].toDouble()};
 }
 
+Result<model::Ucs> readUcs(const QJsonObject& object, const QString& where) {
+    const auto origin = readPoint(object, "origin", where);
+    if (!origin) return std::unexpected{origin.error()};
+    const auto angle = number(object, "angle", where);
+    if (!angle) return std::unexpected{angle.error()};
+    return model::Ucs{*origin, geo::Angle::fromRadians(*angle)};
+}
+
+QJsonObject ucsObject(const model::Ucs& ucs) {
+    return {{"origin", QJsonArray{ucs.origin.x, ucs.origin.y}}, {"angle", ucs.angle.radians()}};
+}
+
 Result<std::uint8_t> channel(const QJsonObject& object, const char* key, const QString& where) {
     auto value = number(object, key, where);
     if (!value) {
@@ -2598,6 +2610,22 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         }
         document.setProject(std::move(project));
     }
+    model::UcsState ucs; // since schema 45
+    if (const auto value = root.value(QStringLiteral("ucs")); !value.isUndefined()) {
+        const auto read = readUcs(value.toObject(), QStringLiteral("ucs"));
+        if (!read) return std::unexpected{read.error()};
+        ucs.current = *read;
+    }
+    for (const auto& value : root.value(QStringLiteral("named_ucs")).toArray()) {
+        const auto object = value.toObject();
+        const auto name = object.value(QStringLiteral("name")).toString();
+        const auto read = readUcs(object, QStringLiteral("named_ucs"));
+        if (!read) return std::unexpected{read.error()};
+        if (!name.isEmpty()) {
+            ucs.named.push_back({name.toStdString(), *read});
+        }
+    }
+    document.setUcsState(std::move(ucs));
     return document;
 }
 
@@ -2703,6 +2731,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     }
     if (document.project() != model::ProjectSettings{}) {
         needed = std::max(needed, 32U);
+    }
+    if (!document.ucsState().current.isWorld() || !document.ucsState().named.empty()) {
+        needed = std::max(needed, 45U);
     }
     const auto annotative = [](const auto& holder) { return holder.annotative; };
     if (document.annotation() != model::AnnotationSettings{} || std::ranges::any_of(document.textStyles().styles, annotative)
@@ -2821,6 +2852,18 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
             }
         }
         root.insert("project", object);
+    }
+    if (const auto& ucs = document.ucsState().current; !ucs.isWorld()) {
+        root.insert("ucs", ucsObject(ucs));
+    }
+    if (const auto& named = document.ucsState().named; !named.empty()) {
+        QJsonArray array;
+        for (const auto& saved : named) {
+            auto object = ucsObject(saved.ucs);
+            object.insert("name", QString::fromStdString(saved.name));
+            array.append(object);
+        }
+        root.insert("named_ucs", array);
     }
     return root;
 }
