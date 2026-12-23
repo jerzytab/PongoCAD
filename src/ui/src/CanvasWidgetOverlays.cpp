@@ -327,16 +327,16 @@ void CanvasWidget::drawCrosshair(QPainter& painter) const {
     //    - when selecting objects for a Modify command (awaitingToolSelection_ or Erase),
     //    - when picking an object to Offset (Offset without target yet),
     //    - when dragging a Window/Crossing selection box (selectionBoxActive_).
-    const bool pickboxOnlyMode =
-        selectionBoxActive_ ||
+    const bool pickboxOnlyMode = !request_ &&
+        (selectionBoxActive_ ||
         awaitingToolSelection_ ||
-        (tool_ && !tool_->acquiresPoints());
+        (tool_ && !tool_->acquiresPoints()));
 
     // 2) Point-acquisition mode ('+' crosshair arms only, no central square):
     //    - when actively specifying points in a Draw/Modify tool or dragging a grip.
     const bool pointAcquisitionMode =
         !pickboxOnlyMode &&
-        (tool_ || activeGrip_.has_value());
+        (tool_ || activeGrip_.has_value() || request_);
 
     if (!pickboxOnlyMode) {
         // Horizontal and vertical crosshair lines ('+')
@@ -354,6 +354,35 @@ void CanvasWidget::drawCrosshair(QPainter& painter) const {
         });
     }
 
+    painter.restore();
+}
+
+void CanvasWidget::drawPointRequest(QPainter& painter) const {
+    if (!request_) {
+        return;
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    QPen guide{QColor{0xf0, 0x9a, 0x3e, 210}, 1.0, Qt::DashLine};
+    guide.setDashPattern({5.0, 4.0});
+    painter.setPen(guide);
+    const auto& points = request_->points;
+    const auto target = worldToScreen(effectiveTargetWorldPoint());
+    for (std::size_t i = 0; i < points.size(); i += 2) { // every two points are a line
+        painter.drawLine(worldToScreen(points[i]), i + 1 < points.size() ? worldToScreen(points[i + 1]) : target);
+    }
+    if (cursorInside_) {
+        const QString prompt = request_->prompts.at(std::ssize(points));
+        QRectF box{currentMousePos_ + QPointF{14.0, 14.0}, QSizeF{painter.fontMetrics().horizontalAdvance(prompt) + 14.0, 22.0}};
+        if (box.right() > width()) {
+            box.moveRight(currentMousePos_.x() - 14.0);
+        }
+        painter.setPen(QPen{QColor{0x5a, 0x5d, 0x63}, 1.0});
+        painter.setBrush(QColor{0x2b, 0x2d, 0x30, 235});
+        painter.drawRoundedRect(box, 3.0, 3.0);
+        painter.setPen(QColor{0xdf, 0xe1, 0xe5});
+        painter.drawText(box, Qt::AlignCenter, prompt);
+    }
     painter.restore();
 }
 

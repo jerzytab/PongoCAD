@@ -59,6 +59,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     drawSelectionGrips(painter);
     drawSelectionWindow(painter);
     drawActiveToolPreview(painter);
+    drawPointRequest(painter);
     drawPolarTrackingGuide(painter);
     drawObjectTracking(painter);
     drawOsnapMarker(painter);
@@ -553,7 +554,7 @@ void CanvasWidget::drawFieldBadge(QPainter& painter, const QPointF& screenPos, c
 }
 
 void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
-    if (!tool_ || awaitingToolSelection_ || !document_) {
+    if (!tool_ || awaitingToolSelection_ || !document_ || request_) {
         return;
     }
     const auto preview = tool_->preview(*document_, selection_.ids(), effectiveTargetWorldPoint());

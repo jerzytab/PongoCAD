@@ -200,6 +200,14 @@ public:
     /// Command-line text for the running command: coordinates, an option or a
     /// line of text. False when no command can use it.
     bool submitToolInput(const QString& input);
+    /// Types for the user, e.g. a result of the calculator; Enter is left to them.
+    void typeText(const QString& text);
+
+    /// Points for something beside the running command, which waits meanwhile:
+    /// one for every prompt. In an open sheet view they are of the model. `done`
+    /// gets none when the user gives up.
+    void requestPoints(const QStringList& prompts, std::function<void(const std::vector<core::geometry::Vec2>&)> done);
+    void cancelPointRequest();
     /// What the running command asks to choose from; offered while typing.
     /// Letters typed for a command. They are shown beside the cursor unless a
     /// command line shows them; the names they may mean are listed either way.
@@ -400,6 +408,15 @@ private:
     mutable bool polarGuideActive_{false};
     mutable double polarGuideAngleDeg_{0.0};
     mutable core::geometry::Vec2 polarGuideBaseWorld_{};
+
+    struct PointRequest {
+        QStringList prompts;
+        std::vector<core::geometry::Vec2> points; ///< as clicked
+        std::function<void(const std::vector<core::geometry::Vec2>&)> done;
+    };
+    std::optional<PointRequest> request_{};
+    void addRequestedPoint();
+    void drawPointRequest(QPainter& painter) const;
 
     struct PointFields {
         std::array<tools::PreviewField, 2> kinds{}; ///< None: closed

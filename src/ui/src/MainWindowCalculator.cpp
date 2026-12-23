@@ -1,0 +1,124 @@
+// QUICKCALC: the calculator beside the drawing and the running command.
+
+#include <microcad/ui/MainWindow.hpp>
+
+#include "Translated.hpp"
+
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/ui/CalculatorPanel.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/CommandLineDock.hpp>
+
+#include <QStackedWidget>
+
+#include <cmath>
+#include <utility>
+
+namespace microcad::ui {
+
+namespace geo = core::geometry;
+namespace model = core::model;
+
+void MainWindow::setupCalculator() {
+    calculatorPanel_ = new CalculatorPanel{this};
+    addDockWidget(Qt::RightDockWidgetArea, calculatorPanel_);
+    calculatorPanel_->setFloating(true);
+    calculatorPanel_->hide();
+    connect(calculatorPanel_, &CalculatorPanel::fromDrawingRequested, this, [this](CalculatorPanel::FromDrawing what) {
+        getForCalculator(static_cast<int>(what));
+    });
+    connect(calculatorPanel_, &CalculatorPanel::pasteRequested, this, [this](const QString& text) {
+        if (centralStack_->currentWidget() != drawingPageWidget_) {
+            return;
+        }
+        canvasWidget_->typeText(text);
+        activateWindow();
+        giveKeyboardToDrawing();
+    });
+    connect(calculatorPanel_, &CalculatorPanel::leftWithEscape, this, [this] {
+        activateWindow();
+        giveKeyboardToDrawing();
+    });
+}
+
+void MainWindow::toggleCalculator() {
+    if (!calculatorPanel_->isHidden()) {
+        canvasWidget_->cancelPointRequest();
+        calculatorPanel_->hide();
+        giveKeyboardToDrawing();
+        return;
+    }
+    if (!std::exchange(calculatorWasShown_, true)) {
+        calculatorPanel_->adjustSize();
+        const auto corner = canvasWidget_->mapToGlobal(QPoint{canvasWidget_->width(), 0});
+        calculatorPanel_->move(corner - QPoint{calculatorPanel_->width() + 40, -40});
+    }
+    calculatorPanel_->show();
+    calculatorPanel_->raise();
+    calculatorPanel_->focusInput();
+}
+
+bool MainWindow::runBesideTool(const QString& name) {
+    if (canvasWidget_ == nullptr || canvasWidget_->activeDrawTool() == ActiveDrawTool::None) {
+        return false;
+    }
+    const auto commands = tools::standardCommands();
+    const auto typed = name.trimmed().toUpper();
+    const auto plain = (typed.startsWith(QLatin1Char{'\''}) ? typed.sliced(1) : typed).toStdString(); // 'QC, as in AutoCAD
+    const auto* command = tools::findTypedCommand(commands, plain);
+    if (plain != "QUICKCALC" && (command == nullptr || command->name != "QUICKCALC")) {
+        return false;
+    }
+    toggleCalculator();
+    return true;
+}
+
+void MainWindow::getForCalculator(int what) {
+    using enum CalculatorPanel::FromDrawing;
+    const auto kind = static_cast<CalculatorPanel::FromDrawing>(what);
+    if (centralStack_->currentWidget() != drawingPageWidget_) {
+        calculatorPanel_->showMessage(tl("Open a drawing first."), true);
+        return;
+    }
+    QStringList prompts;
+    if (kind == Point) {
+        prompts = {tl("Calculator: click the point")};
+    } else if (kind == Intersection) {
+        prompts = {tl("Calculator: first point of the first line"), tl("Calculator: second point of the first line"),
+                   tl("Calculator: first point of the second line"), tl("Calculator: second point of the second line")};
+    } else {
+        prompts = {tl("Calculator: click the first point"), tl("Calculator: click the second point")};
+    }
+    calculatorPanel_->showMessage(tl("Click in the drawing. Esc gives up."));
+    canvasWidget_->requestPoints(prompts, [this, kind](const std::vector<geo::Vec2>& points) {
+        if (points.empty()) {
+            calculatorPanel_->showMessage({});
+            return;
+        }
+        calculatorPanel_->showMessage({});
+        const auto& first = points.front();
+        const auto& last = points.back();
+        if (kind == Point) {
+            calculatorPanel_->insertValue({first.x, first.y, true});
+        } else if (kind == Distance) {
+            calculatorPanel_->insertValue({(last - first).length(), 0.0, false});
+        } else if (kind == Angle) {
+            const auto turn = (last - first).angle().normalizedTwoPi().degrees();
+            calculatorPanel_->insertValue({turn, 0.0, false});
+        } else {
+            const auto one = points[1] - points[0];
+            const auto two = points[3] - points[2];
+            const double across = one.cross(two);
+            if (std::abs(across) <= geo::kDefaultEps * one.length() * two.length()) {
+                calculatorPanel_->showMessage(tl("The lines are parallel."), true);
+                return;
+            }
+            const auto at = points[0] + one * ((points[2] - points[0]).cross(two) / across);
+            calculatorPanel_->insertValue({at.x, at.y, true});
+        }
+    });
+    activateWindow();
+    giveKeyboardToDrawing();
+}
+
+} // namespace microcad::ui

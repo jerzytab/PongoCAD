@@ -53,6 +53,7 @@ namespace microcad::ui {
 
 class LayerCombo;
 class CommandLineDock;
+class CalculatorPanel;
 class LibraryPanel;
 class PropertiesPanel;
 class SettingsPage;
@@ -319,6 +320,14 @@ private:
     /// The answer to "folder", "files" or "save"; none when given up.
     [[nodiscard]] QStringList scriptPaths(const QJsonObject& question);
 
+    // Calculator (MainWindowCalculator.cpp)
+    void setupCalculator();
+    void toggleCalculator();
+    /// QUICKCALC typed or pressed while another command runs must not end it.
+    bool runBesideTool(const QString& name);
+    /// `what`: CalculatorPanel::FromDrawing.
+    void getForCalculator(int what);
+
     // Packages (MainWindowLibrary.cpp)
     void setupLibrary();
     void toggleLibrary();
@@ -473,6 +482,9 @@ private:
     PropertiesPanel* propertiesPanel_{nullptr};
     std::unique_ptr<io::package::PackageLibrary> library_{};
     LibraryPanel* libraryPanel_{nullptr};
+    CalculatorPanel* calculatorPanel_{nullptr};
+    bool calculatorWasShown_{false}; ///< later its place is the user's
+    bool calculatorShown_{false}; ///< while the start page hides the panel
     bool libraryLoaded_{false}; ///< read when first needed
     bool libraryWasShown_{false}; ///< later its width is the user's
     bool libraryShown_{false};  ///< while the start page hides the panel

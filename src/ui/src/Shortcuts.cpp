@@ -70,6 +70,7 @@ constexpr std::array kDefaults{
     Default{"CLEANSCREENON", "Ctrl+0"},
     Default{"PROPERTIES", "Ctrl+1"},
     Default{"LIBRARY", "Ctrl+2"}, // in place of DesignCenter
+    Default{"QUICKCALC", "Ctrl+8"},
     Default{"COMMANDLINE", "Ctrl+9"},
 };
 

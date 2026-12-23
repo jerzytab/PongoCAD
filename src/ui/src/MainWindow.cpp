@@ -17,6 +17,7 @@
 #include <microcad/ui/InsertBlockDialog.hpp>
 #include <microcad/ui/LinetypeDialog.hpp>
 #include <microcad/ui/UnitsDialog.hpp>
+#include <microcad/ui/CalculatorPanel.hpp>
 #include <microcad/ui/LibraryPanel.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
 #include <microcad/ui/QuickSelectDialog.hpp>
@@ -185,6 +186,7 @@ MainWindow::MainWindow(QWidget* parent)
     setupCommandDock();
     setupPropertiesPanel();
     setupLibrary();
+    setupCalculator();
     setupMenuBar();
     setupStatusBar();
 
@@ -831,7 +833,7 @@ QString MainWindow::formatRichToolTip(
 }
 
 void MainWindow::recordCommand(const QString& commandName) {
-    if (commandName.isEmpty()) {
+    if (commandName.isEmpty() || runBesideTool(commandName)) {
         return;
     }
     lastCommand_ = commandName;
@@ -901,6 +903,14 @@ void MainWindow::showDrawingControls(bool shown) {
     if (statusBar()) {
         statusBar()->setVisible(shown);
     }
+    if (calculatorPanel_ != nullptr) {
+        if (shown && std::exchange(calculatorShown_, false)) {
+            calculatorPanel_->show();
+        } else if (!shown && !calculatorPanel_->isHidden()) {
+            calculatorShown_ = true;
+            calculatorPanel_->hide();
+        }
+    }
     if (libraryPanel_ == nullptr) {
         return;
     }
@@ -948,6 +958,9 @@ void MainWindow::setupCentralWorkspace() {
         &CanvasWidget::dynamicCommandSubmitted,
         this,
         [this](const QString& cmd) {
+            if (runBesideTool(cmd)) {
+                return;
+            }
             if (commandDock_ && !cmd.isEmpty()) {
                 commandDock_->clearPrompt();
                 commandDock_->appendHistory(tl("Command: %1").arg(cmd));
@@ -1024,6 +1037,9 @@ void MainWindow::setupCommandDock() {
     connect(commandDock_, &CommandLineDock::commandSubmitted, this, [this](const QString& text) {
         // Coordinates, options and text belong to the running command.
         if (canvasWidget_ == nullptr || !canvasWidget_->submitToolInput(text)) {
+            if (runBesideTool(text)) {
+                return;
+            }
             if (!text.isEmpty()) {
                 commandDock_->clearPrompt();
                 commandDock_->appendHistory(tl("Command: %1").arg(text));
@@ -1388,6 +1404,7 @@ void MainWindow::registerCommandHandlers() {
     });
     on("PROPERTIES", [this] { togglePropertiesPanel(); });
     on("LIBRARY", [this] { toggleLibrary(); });
+    on("QUICKCALC", [this] { toggleCalculator(); });
     on("PACKAGE", [this] { makePackage(); });
     on("MARKETPLACE", [this] { openMarketplace(); });
     on("UNITS", [this] { openUnitsDialog(); });

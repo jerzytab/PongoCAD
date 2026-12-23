@@ -286,6 +286,7 @@ void CanvasWidget::setDocumentAndUndoStack(
     core::model::Document* document,
     core::commands::UndoStack* undoStack
 ) noexcept {
+    cancelPointRequest();
     document_ = document;
     undoStack_ = undoStack;
     closeTextEditor(); // the text belongs to the previous drawing
@@ -339,6 +340,7 @@ void CanvasWidget::showSpace(core::model::SpaceId space) {
         return;
     }
     if (space != space_) {
+        cancelPointRequest();
         finishTextEditing();
         leaveSheetView();
         cancelActiveTool();
@@ -721,6 +723,9 @@ void CanvasWidget::setPolarStepDegrees(double degrees) {
 }
 
 bool CanvasWidget::isPointAcquisitionActive() const noexcept {
+    if (request_) {
+        return true;
+    }
     if (selectionBoxActive_ || awaitingToolSelection_) {
         return false;
     }
@@ -731,6 +736,9 @@ bool CanvasWidget::isPointAcquisitionActive() const noexcept {
 }
 
 std::optional<core::geometry::Vec2> CanvasWidget::referencePoint() const {
+    if (request_) {
+        return request_->points.empty() ? std::nullopt : std::optional{request_->points.back()};
+    }
     if (tool_) {
         return tool_->lastPoint();
     }
@@ -855,6 +863,7 @@ void CanvasWidget::updateTool(const std::function<void(tools::Tool&, tools::Tool
 }
 
 void CanvasWidget::startTool(std::unique_ptr<tools::Tool> tool) {
+    cancelPointRequest();
     finishTextEditing();
     leaveSheetView();
     pruneInvalidSelections();
@@ -1067,6 +1076,9 @@ void CanvasWidget::cancelActiveTool() {
 
 core::geometry::Vec2 CanvasWidget::effectiveTargetWorldPoint() const {
     const auto free = freeTargetWorldPoint();
+    if (request_) {
+        return free; // the fields are of the waiting command
+    }
     const auto first = fieldValue(0);
     const auto second = fieldValue(1);
     if (!first && !second) {
@@ -1247,7 +1259,9 @@ core::geometry::Vec2 CanvasWidget::freeTargetWorldPoint() const noexcept {
     }
 
     std::optional<core::geometry::Vec2> baseOpt{};
-    if (tool_ && !awaitingToolSelection_) {
+    if (request_) {
+        baseOpt = referencePoint();
+    } else if (tool_ && !awaitingToolSelection_) {
         baseOpt = tool_->trackingBase();
     } else if (activeGrip_.has_value()) {
         baseOpt = activeGrip_->worldPos;
@@ -1328,6 +1342,50 @@ bool CanvasWidget::submitToolInput(const QString& input) {
     emit toolInputTyped(input);
     withActiveTool([line = input.toStdString()](tools::Tool& t, tools::ToolHost& host) { t.onText(host, line); });
     return true;
+}
+
+void CanvasWidget::typeText(const QString& text) {
+    if (textEditor_ != nullptr) {
+        return;
+    }
+    if (tool_ && !awaitingToolSelection_ && tool_->wantsText()) {
+        setTypedText(typedText_ + text);
+    } else if (fields_.kinds[0] != tools::PreviewField::None) {
+        auto& field = fields_.texts[fields_.active];
+        field = std::exchange(fields_.fresh, false) ? text : field + text;
+        update();
+    } else {
+        setTypedInput(dynamicInputText_ + text);
+    }
+}
+
+void CanvasWidget::requestPoints(const QStringList& prompts, std::function<void(const std::vector<core::geometry::Vec2>&)> done) {
+    cancelPointRequest();
+    selectionBoxActive_ = false;
+    request_ = PointRequest{prompts, {}, std::move(done)};
+    updateActiveSnap();
+    update();
+}
+
+void CanvasWidget::cancelPointRequest() {
+    if (const auto given = std::exchange(request_, std::nullopt)) {
+        given->done({});
+        update();
+    }
+}
+
+void CanvasWidget::addRequestedPoint() {
+    request_->points.push_back(effectiveTargetWorldPoint());
+    if (std::ssize(request_->points) == request_->prompts.size()) {
+        auto given = *std::exchange(request_, std::nullopt);
+        if (activeView_) {
+            const auto& view = std::get<core::model::SheetView>(activeView_->geometry);
+            std::ranges::transform(given.points, given.points.begin(), [&](const auto& p) { return view.toModel(p); });
+        }
+        updateActiveSnap();
+        given.done(given.points);
+    }
+    update();
 }
 
 void CanvasWidget::setTypedText(const QString& text) {
@@ -1580,6 +1638,11 @@ void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shi
 }
 
 void CanvasWidget::contextMenuEvent(QContextMenuEvent* event) {
+    if (request_) {
+        cancelPointRequest();
+        event->accept();
+        return;
+    }
     if (awaitingToolSelection_ ||
         (tool_ && tool_->lastPoint().has_value())) {
         finishActiveTool();
@@ -1650,6 +1713,11 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         const QPointF clickPos = event->position();
         currentMousePos_ = clickPos;
         updateActiveSnap();
+        if (request_ && !hoveringViewCube_) {
+            addRequestedPoint();
+            event->accept();
+            return;
+        }
 
         // Check ViewCube 90-degree rotation buttons when hovering ViewCube in Model Space
         if (!isPaperSpace() && hoveringViewCube_) {
@@ -1799,6 +1867,10 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
+    if (request_) {
+        mousePressEvent(event); // two quick clicks
+        return;
+    }
     if (event->button() == Qt::LeftButton && document_ && !tool_ && !activeView_) {
         const auto id = hitTestEntityAtScreen(event->position());
         const auto* entity = id ? document_->findEntity(*id) : nullptr;
@@ -1889,6 +1961,16 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
 bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
     if (!event || textEditor_ != nullptr) { // the keys are for the text
         return false;
+    }
+
+    if (request_) {
+        if (event->modifiers() & Qt::ControlModifier) {
+            return false;
+        }
+        if (event->key() == Qt::Key_Escape) {
+            cancelPointRequest();
+        }
+        return !event->text().isEmpty(); // not for the waiting command
     }
 
     if (tool_ && !awaitingToolSelection_ && tool_->wantsText()) {

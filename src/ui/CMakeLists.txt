@@ -6,6 +6,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/CommandPrompt.hpp
     include/microcad/ui/DocumentFile.hpp
     include/microcad/ui/LayerCombo.hpp
+    include/microcad/ui/CalculatorPanel.hpp
     include/microcad/ui/LibraryPanel.hpp
     include/microcad/ui/MakePackageDialog.hpp
     include/microcad/ui/MarketClient.hpp
@@ -50,6 +51,7 @@ add_library(microcad_ui STATIC
     src/DocumentFile.cpp
     src/LayerCombo.cpp
     src/LayerIcons.cpp
+    src/CalculatorPanel.cpp
     src/LibraryPanel.cpp
     src/MakePackageDialog.cpp
     src/MarketClient.cpp
@@ -101,6 +103,7 @@ add_library(microcad_ui STATIC
     src/BlockManagerDialog.cpp
     src/MakeBlockDialog.cpp
     src/MainWindowBlocks.cpp
+    src/MainWindowCalculator.cpp
     src/MainWindowReferences.cpp
     src/ReferencesDialog.cpp
     include/microcad/ui/ImageStore.hpp

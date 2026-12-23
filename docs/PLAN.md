@@ -112,3 +112,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - dragging layout tabs to another place ([ADR 0017](adr/0017-layouts.md))
   - linetypes and hatch patterns from `.lin` and `.pat` files ([ADR 0069](adr/0069-lin-and-pat-files.md))
   - colour, linetype and lineweight of layers in single viewports ([ADR 0070](adr/0070-layers-in-viewports.md))
+  - the calculator ([ADR 0071](adr/0071-calculator.md))

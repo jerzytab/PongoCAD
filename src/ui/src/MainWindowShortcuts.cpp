@@ -4,6 +4,7 @@
 
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/CommandLineDock.hpp>
+#include <microcad/ui/CalculatorPanel.hpp>
 #include <microcad/ui/LibraryPanel.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
 #include <microcad/ui/SettingsPage.hpp>
@@ -162,7 +163,7 @@ void MainWindow::toggleCleanScreen() {
         }
         return;
     }
-    QList<QWidget*> hidden{propertiesPanel_, libraryPanel_};
+    QList<QWidget*> hidden{propertiesPanel_, libraryPanel_, calculatorPanel_};
     for (auto* bar : findChildren<QToolBar*>(Qt::FindDirectChildrenOnly)) {
         hidden.append(bar);
     }
@@ -174,7 +175,7 @@ void MainWindow::toggleCleanScreen() {
 }
 
 void MainWindow::togglePalettes() {
-    QList<QWidget*> shown{propertiesPanel_, libraryPanel_};
+    QList<QWidget*> shown{propertiesPanel_, libraryPanel_, calculatorPanel_};
     shown.removeIf([](const QWidget* widget) { return widget->isHidden(); });
     if (shown.isEmpty()) {
         for (auto* widget : std::exchange(hiddenPalettes_, {})) {
