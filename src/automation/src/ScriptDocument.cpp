@@ -8,6 +8,8 @@
 #include <microcad/core/model/HatchBoundary.hpp>
 #include <microcad/core/model/Measure.hpp>
 
+#include "Said.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -42,7 +44,7 @@ QString text(std::string_view value) {
 double number(const QJsonValue& value, const QString& name) {
     const double read = value.toDouble(std::nan(""));
     if (!std::isfinite(read)) {
-        refuse(QStringLiteral("„%1” ma być liczbą").arg(name));
+        refuse(said("„%1” ma być liczbą").arg(name));
     }
     return read;
 }
@@ -50,7 +52,7 @@ double number(const QJsonValue& value, const QString& name) {
 double positive(const QJsonValue& value, const QString& name) {
     const double read = number(value, name);
     if (read <= geo::kDefaultEps) {
-        refuse(QStringLiteral("„%1” ma być większe od zera").arg(name));
+        refuse(said("„%1” ma być większe od zera").arg(name));
     }
     return read;
 }
@@ -58,7 +60,7 @@ double positive(const QJsonValue& value, const QString& name) {
 geo::Vec2 point(const QJsonValue& value, const QString& name) {
     const auto pair = value.toArray();
     if (pair.size() != 2) {
-        refuse(QStringLiteral("„%1” ma być punktem (x, y)").arg(name));
+        refuse(said("„%1” ma być punktem (x, y)").arg(name));
     }
     return {number(pair[0], name), number(pair[1], name)};
 }
@@ -84,7 +86,7 @@ model::ColorRgb color(const QJsonValue& value) {
     bool ok = false;
     const uint rgb = read.size() == 7 && read.startsWith(QLatin1Char('#')) ? read.mid(1).toUInt(&ok, 16) : 0;
     if (!ok) {
-        refuse(QStringLiteral("Nieznany kolor: %1").arg(read));
+        refuse(said("Nieznany kolor: %1").arg(read));
     }
     return {static_cast<std::uint8_t>(rgb >> 16U), static_cast<std::uint8_t>((rgb >> 8U) & 0xffU), static_cast<std::uint8_t>(rgb & 0xffU)};
 }
@@ -101,7 +103,7 @@ model::LinetypeId linetypeNamed(const model::Document& document, const QJsonValu
     }
     const auto* linetype = document.findLinetypeByName(name.toString().toStdString());
     if (linetype == nullptr) {
-        refuse(QStringLiteral("Nie ma rodzaju linii „%1”").arg(name.toString()));
+        refuse(said("Nie ma rodzaju linii „%1”").arg(name.toString()));
     }
     return linetype->id;
 }
@@ -118,7 +120,7 @@ geo::LineMark lineMark(const QJsonObject& object) {
     const QString words = object.value(QStringLiteral("text")).toString();
     const auto strokes = object.value(QStringLiteral("strokes")).toArray();
     if (words.isEmpty() == strokes.isEmpty() || words.size() > kLongestText || strokes.size() > kMostOfMarks) {
-        refuse(QStringLiteral("Znaczek w linii potrzebuje tekstu albo kresek"));
+        refuse(said("Znaczek w linii potrzebuje tekstu albo kresek"));
     }
     if (!words.isEmpty()) {
         mark.text = words.toStdString();
@@ -129,7 +131,7 @@ geo::LineMark lineMark(const QJsonObject& object) {
     for (const auto& stroke : strokes) {
         const auto points = stroke.toArray();
         if (points.size() < 2 || points.size() > kMostOfMarks) {
-            refuse(QStringLiteral("Kreska znaczka potrzebuje co najmniej dwóch punktów"));
+            refuse(said("Kreska znaczka potrzebuje co najmniej dwóch punktów"));
         }
         auto& line = mark.strokes.emplace_back();
         for (const auto& p : points) {
@@ -144,7 +146,7 @@ geo::HatchPattern hatchPattern(const QJsonValue& value) {
     if (!value.isObject()) {
         const auto* known = geo::findHatchPattern(value.toString().toStdString());
         if (known == nullptr) {
-            refuse(QStringLiteral("Nie ma wzoru kreskowania „%1”").arg(value.toString()));
+            refuse(said("Nie ma wzoru kreskowania „%1”").arg(value.toString()));
         }
         return *known;
     }
@@ -152,7 +154,7 @@ geo::HatchPattern hatchPattern(const QJsonValue& value) {
     made.name = value[QStringLiteral("name")].toString().trimmed().toStdString();
     made.description = value[QStringLiteral("description")].toString().toStdString();
     if (made.name.empty() || geo::findHatchPattern(made.name) != nullptr) {
-        refuse(QStringLiteral("Własny wzór kreskowania potrzebuje własnej nazwy"));
+        refuse(said("Własny wzór kreskowania potrzebuje własnej nazwy"));
     }
     for (const auto& item : value[QStringLiteral("lines")].toArray()) {
         geo::HatchLine line;
@@ -163,12 +165,12 @@ geo::HatchPattern hatchPattern(const QJsonValue& value) {
             line.dashes.push_back(number(dash, QStringLiteral("dashes")));
         }
         if (geo::isZero(line.offset.y)) {
-            refuse(QStringLiteral("Linie wzoru kreskowania leżą jedna na drugiej"));
+            refuse(said("Linie wzoru kreskowania leżą jedna na drugiej"));
         }
         made.lines.push_back(std::move(line));
     }
     if (made.lines.empty()) {
-        refuse(QStringLiteral("Wzór kreskowania nie ma linii"));
+        refuse(said("Wzór kreskowania nie ma linii"));
     }
     return made;
 }
@@ -308,7 +310,7 @@ double viewScale(const QJsonValue& value) {
     }
     const auto scale = model::parseScale(value.toString().toStdString());
     if (!scale) {
-        refuse(QStringLiteral("Nieznana skala: %1").arg(value.toString()));
+        refuse(said("Nieznana skala: %1").arg(value.toString()));
     }
     return *scale;
 }
@@ -321,7 +323,7 @@ void setSheet(model::Layout& layout, const QJsonObject& set) {
             return text(std::string{size.name}).compare(paper.toString(), Qt::CaseInsensitive) == 0;
         });
         if (at == sizes.end()) {
-            refuse(QStringLiteral("Nieznany papier „%1”: podaj A4, A3, A2, A1, A0 albo wymiary w milimetrach").arg(paper.toString()));
+            refuse(said("Nieznany papier „%1”: podaj A4, A3, A2, A1, A0 albo wymiary w milimetrach").arg(paper.toString()));
         }
         const bool landscape = set.value(QStringLiteral("landscape")).toBool(true);
         layout.width = landscape ? at->height : at->width;
@@ -341,10 +343,10 @@ void setSheet(model::Layout& layout, const QJsonObject& set) {
     constexpr double kSmallest = 10.0; // as in USTAWIENIASTRONY
     constexpr double kLargest = 5000.0;
     if (std::min(layout.width, layout.height) < kSmallest || std::max(layout.width, layout.height) > kLargest) {
-        refuse(QStringLiteral("Bok arkusza ma mieć od 10 do 5000 mm"));
+        refuse(said("Bok arkusza ma mieć od 10 do 5000 mm"));
     }
     if (layout.margin < 0.0 || 2.0 * layout.margin >= std::min(layout.width, layout.height)) {
-        refuse(QStringLiteral("Margines nie pasuje do arkusza"));
+        refuse(said("Margines nie pasuje do arkusza"));
     }
 }
 
@@ -352,13 +354,13 @@ void setLayoutName(model::Layout& layout, const QString& given, const model::Doc
     const QString name = given.trimmed();
     static const QString kForbidden = QStringLiteral("<>/\\\":;?*|,=`");
     if (name.isEmpty() || std::ranges::any_of(name, [](QChar c) { return kForbidden.contains(c); })) {
-        refuse(QStringLiteral("„%1” nie może być nazwą układu").arg(name));
+        refuse(said("„%1” nie może być nazwą układu").arg(name));
     }
     const auto same = [&](const model::Layout& other) {
         return other.id != layout.id && text(other.name).compare(name, Qt::CaseInsensitive) == 0;
     };
     if (name.compare(QStringLiteral("Model"), Qt::CaseInsensitive) == 0 || std::ranges::any_of(document.layouts(), same)) {
-        refuse(QStringLiteral("Układ „%1” już istnieje").arg(name));
+        refuse(said("Układ „%1” już istnieje").arg(name));
     }
     layout.name = name.toStdString();
 }
@@ -375,12 +377,12 @@ std::string cellText(const QJsonValue& value, char separator) {
 void setCells(geo::Table& table, const QJsonValue& rows) {
     const auto given = rows.toArray();
     if (static_cast<std::size_t>(given.size()) != table.rows.size()) {
-        refuse(QStringLiteral("Tabela ma %1 wierszy, a podano %2").arg(table.rows.size()).arg(given.size()));
+        refuse(said("Tabela ma %1 wierszy, a podano %2").arg(table.rows.size()).arg(given.size()));
     }
     for (std::size_t r = 0; r < table.rows.size(); ++r) {
         const auto row = given[static_cast<qsizetype>(r)].toArray();
         if (static_cast<std::size_t>(row.size()) > table.columns.size()) {
-            refuse(QStringLiteral("Wiersz %1 ma więcej komórek niż tabela kolumn").arg(r + 1));
+            refuse(said("Wiersz %1 ma więcej komórek niż tabela kolumn").arg(r + 1));
         }
         for (std::size_t c = 0; c < table.columns.size(); ++c) {
             table.cell(r, c) = cellText(row.at(static_cast<qsizetype>(c)), table.style.decimalSeparator);
@@ -425,7 +427,7 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
     const auto known = fields(geometry);
     for (const QString& key : set.keys()) {
         if (!known.contains(key) || isFixed(key)) {
-            refuse(QStringLiteral("Obiekt „%1” nie ma właściwości „%2”, którą można ustawić").arg(std::visit(TypeName{}, geometry), key));
+            refuse(said("Obiekt „%1” nie ma właściwości „%2”, którą można ustawić").arg(std::visit(TypeName{}, geometry), key));
         }
     }
     const auto with = [&](const char* key, auto read, auto& target) {
@@ -438,7 +440,7 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         with("start", point, line->start);
         with("end", point, line->end);
         if (geo::areClose(line->start, line->end)) {
-            refuse(QStringLiteral("Linia ma zerową długość"));
+            refuse(said("Linia ma zerową długość"));
         }
     } else if (auto* circle = std::get_if<geo::Circle>(&geometry)) {
         with("center", point, circle->center);
@@ -462,14 +464,14 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         }
         const auto bulges = set.value(QStringLiteral("bulges")).toArray();
         if (static_cast<std::size_t>(bulges.size()) > polyline->vertices.size()) {
-            refuse(QStringLiteral("„bulges” ma więcej wartości niż jest punktów"));
+            refuse(said("„bulges” ma więcej wartości niż jest punktów"));
         }
         for (qsizetype i = 0; i < bulges.size(); ++i) {
             polyline->vertices[static_cast<std::size_t>(i)].bulge = number(bulges[i], QStringLiteral("bulges"));
         }
         polyline->closed = set.value(QStringLiteral("closed")).toBool(polyline->closed);
         if (polyline->vertices.size() < 2) {
-            refuse(QStringLiteral("Polilinia potrzebuje co najmniej dwóch punktów"));
+            refuse(said("Polilinia potrzebuje co najmniej dwóch punktów"));
         }
     } else if (auto* at = std::get_if<geo::Point>(&geometry)) {
         with("position", point, at->position);
@@ -478,7 +480,7 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         with("major_axis", point, ellipse->majorAxis);
         with("ratio", positive, ellipse->ratio);
         if (geo::isZero(ellipse->majorAxis.length())) {
-            refuse(QStringLiteral("Elipsa ma zerową oś"));
+            refuse(said("Elipsa ma zerową oś"));
         }
         *ellipse = ellipse->normalized();
     } else if (auto* words = std::get_if<geo::Text>(&geometry)) {
@@ -489,7 +491,7 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
             words->setContent(set.value(QStringLiteral("text")).toString().toStdString());
         }
         if (words->content.empty()) {
-            refuse(QStringLiteral("Tekst jest pusty"));
+            refuse(said("Tekst jest pusty"));
         }
     } else if (auto* dimension = std::get_if<geo::Dimension>(&geometry)) {
         with("first", point, dimension->first);
@@ -503,7 +505,7 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         const bool angular = dimension->kind == geo::DimensionKind::Angular;
         if (angular ? geo::areClose(dimension->vertex, dimension->first) || geo::areClose(dimension->vertex, dimension->second)
                     : geo::areClose(dimension->first, dimension->second)) {
-            refuse(QStringLiteral("Wymiar potrzebuje dwóch różnych punktów"));
+            refuse(said("Wymiar potrzebuje dwóch różnych punktów"));
         }
     } else if (auto* insert = std::get_if<model::Insert>(&geometry); insert != nullptr && insert->block) {
         with("position", point, insert->position);
@@ -511,7 +513,7 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         with("scale_y", number, insert->scaleY);
         with("rotation", angle, insert->rotation);
         if (geo::isZero(insert->scaleX) || geo::isZero(insert->scaleY)) {
-            refuse(QStringLiteral("Skala bloku nie może być zerem"));
+            refuse(said("Skala bloku nie może być zerem"));
         }
         const auto values = set.value(QStringLiteral("attributes")).toObject();
         const auto definitions = model::attributesOf(*insert->block);
@@ -519,7 +521,7 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
             const auto has = [&](const auto* its) { return text(its->content).compare(tag, Qt::CaseInsensitive) == 0; };
             const auto at = std::ranges::find_if(definitions, has);
             if (at == definitions.end()) {
-                refuse(QStringLiteral("Blok „%1” nie ma atrybutu „%2”").arg(text(insert->blockName()), tag));
+                refuse(said("Blok „%1” nie ma atrybutu „%2”").arg(text(insert->blockName()), tag));
             }
             model::setAttributeValue(*insert, (*at)->content, values.value(tag).toString().toStdString());
         }
@@ -540,10 +542,10 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         constexpr std::size_t kMostLines = 100'000; // as in KRESKOWANIE
         const auto lines = hatch->patternLines(kMostLines);
         if (!lines) {
-            refuse(QStringLiteral("Wzór kreskowania jest za gęsty dla tego obszaru: zwiększ skalę"));
+            refuse(said("Wzór kreskowania jest za gęsty dla tego obszaru: zwiększ skalę"));
         }
         if (lines->empty() && !hatch->pattern.isSolid()) {
-            refuse(QStringLiteral("Wzór kreskowania jest za rzadki dla tego obszaru: zmniejsz skalę"));
+            refuse(said("Wzór kreskowania jest za rzadki dla tego obszaru: zmniejsz skalę"));
         }
     } else if (auto* image = std::get_if<model::RasterImage>(&geometry)) {
         with("position", point, image->position);
@@ -558,7 +560,7 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         double fade = image->fade;
         with("fade", number, fade);
         if (fade < 0.0 || fade > 100.0) {
-            refuse(QStringLiteral("Przyciemnienie musi być od 0 do 100"));
+            refuse(said("Przyciemnienie musi być od 0 do 100"));
         }
         image->fade = static_cast<int>(std::lround(fade));
     } else if (auto* view = std::get_if<model::SheetView>(&geometry)) {
@@ -585,7 +587,7 @@ geo::Dimension newDimension(QJsonObject& object, const model::Document& document
     const auto kind = object.take(QStringLiteral("kind")).toString().toStdString();
     const auto known = std::ranges::find(kDimensionKinds, kind, [](const auto& pair) { return pair.second; });
     if (known == kDimensionKinds.end()) {
-        refuse(QStringLiteral("Nieznany rodzaj wymiaru"));
+        refuse(said("Nieznany rodzaj wymiaru"));
     }
     geo::Dimension made;
     made.kind = known->first;
@@ -597,7 +599,7 @@ model::Insert newInsert(QJsonObject& object, const model::Document& document) {
     const QString name = object.take(QStringLiteral("block")).toString();
     auto block = document.findBlock(name.toStdString());
     if (!block) {
-        refuse(QStringLiteral("Nie ma bloku „%1”").arg(name));
+        refuse(said("Nie ma bloku „%1”").arg(name));
     }
     model::Insert made;
     made.block = std::move(block);
@@ -611,7 +613,7 @@ geo::Table newTable(QJsonObject& object, const model::Document& document) {
         columns = std::max(columns, row.toArray().size());
     }
     if (columns == 0) {
-        refuse(QStringLiteral("Tabela jest pusta"));
+        refuse(said("Tabela jest pusta"));
     }
     const auto& style = document.currentTableStyle();
     auto made = geo::Table::make(static_cast<std::size_t>(columns), static_cast<std::size_t>(rows.toArray().size()), 1.0, 1.0);
@@ -625,7 +627,7 @@ geo::Table newTable(QJsonObject& object, const model::Document& document) {
     setCells(made, rows);
     if (const auto widths = object.take(QStringLiteral("column_widths")); widths.isArray()) {
         if (widths.toArray().size() != columns) {
-            refuse(QStringLiteral("„column_widths” ma mieć tyle wartości, ile tabela kolumn (%1)").arg(columns));
+            refuse(said("„column_widths” ma mieć tyle wartości, ile tabela kolumn (%1)").arg(columns));
         }
         for (qsizetype c = 0; c < columns; ++c) {
             made.columns[static_cast<std::size_t>(c)] = positive(widths[c], QStringLiteral("column_widths"));
@@ -641,13 +643,13 @@ geo::Hatch newHatch(QJsonObject& object, const model::Document& document) {
     if (const auto inside = object.take(QStringLiteral("point")); inside.isArray()) {
         auto loops = model::HatchBoundary{document}.around(point(inside, QStringLiteral("point")));
         if (!loops) {
-            refuse(QStringLiteral("Wokół tego punktu nie ma zamkniętego obszaru"));
+            refuse(said("Wokół tego punktu nie ma zamkniętego obszaru"));
         }
         made.loops = std::move(*loops);
     } else {
         made.loops = model::outlinesOf(document, idsIn(object.take(QStringLiteral("around"))));
         if (made.loops.empty()) {
-            refuse(QStringLiteral("Podane obiekty nie zamykają żadnego obszaru"));
+            refuse(said("Podane obiekty nie zamykają żadnego obszaru"));
         }
     }
     return made;
@@ -656,7 +658,7 @@ geo::Hatch newHatch(QJsonObject& object, const model::Document& document) {
 /// Shows the whole model, unless told otherwise.
 model::SheetView newSheetView(QJsonObject& object, const model::Document& document) {
     if (document.currentSpace().isModel()) {
-        refuse(QStringLiteral("Rzutnię wstawia się na arkuszu: użyj „with układ:”"));
+        refuse(said("Rzutnię wstawia się na arkuszu: użyj „with układ:”"));
     }
     model::SheetView made;
     made.width = positive(object.value(QStringLiteral("width")), QStringLiteral("width"));
@@ -696,7 +698,7 @@ model::EntityGeometry newGeometry(QJsonObject& object, const model::Document& do
         made.style = document.currentTextStyle();
         const QString tag = object.take(QStringLiteral("tag")).toString();
         if (!model::isValidAttributeTag(tag.toStdString())) {
-            refuse(QStringLiteral("„%1” nie może być nazwą atrybutu: potrzebne jest jedno słowo").arg(tag));
+            refuse(said("„%1” nie może być nazwą atrybutu: potrzebne jest jedno słowo").arg(tag));
         }
         made.setContent(tag.toStdString());
         made.attribute = geo::AttributeDefinition{};
@@ -719,7 +721,7 @@ model::EntityGeometry newGeometry(QJsonObject& object, const model::Document& do
     if (type == QStringLiteral("sheet_view")) {
         return newSheetView(object, document);
     }
-    refuse(QStringLiteral("Skrypt nie może jeszcze dodać obiektu „%1”").arg(type));
+    refuse(said("Skrypt nie może jeszcze dodać obiektu „%1”").arg(type));
 }
 
 } // namespace
@@ -792,7 +794,7 @@ ScriptDocument::Answer ScriptDocument::call(const QString& method, const QJsonOb
     } catch (const BadRequest& bad) {
         return std::unexpected{bad.message};
     }
-    return std::unexpected{QStringLiteral("Nieznane żądanie: %1").arg(method)};
+    return std::unexpected{said("Nieznane żądanie: %1").arg(method)};
 }
 
 std::unique_ptr<core::commands::Command> ScriptDocument::takeChanges() {
@@ -846,7 +848,7 @@ std::expected<std::vector<ScriptFiles::Page>, QString> ScriptDocument::pages(con
             }
         }
         if (out.empty()) {
-            return std::unexpected{QStringLiteral("Nie wybrano żadnego arkusza do pliku PDF")};
+            return std::unexpected{said("Nie wybrano żadnego arkusza do pliku PDF")};
         }
         return out;
     } catch (const BadRequest& bad) {
@@ -906,7 +908,7 @@ std::expected<model::LayerId, QString> ScriptDocument::layerNamed(const QJsonVal
     if (const auto* layer = work_.findLayerByName(wanted.toStdString())) {
         return layer->id;
     }
-    return std::unexpected{QStringLiteral("Nie ma warstwy „%1”").arg(wanted)};
+    return std::unexpected{said("Nie ma warstwy „%1”").arg(wanted)};
 }
 
 ScriptDocument::Answer ScriptDocument::entities(const QJsonObject& params) const {
@@ -991,10 +993,10 @@ std::expected<std::vector<model::Entity>, QString> ScriptDocument::changeable(co
     for (const auto& id : params.value(QStringLiteral("ids")).toArray()) {
         const auto* entity = work_.findEntity(model::EntityId{static_cast<std::uint64_t>(id.toInteger())});
         if (entity == nullptr) {
-            return std::unexpected{QStringLiteral("Tego obiektu nie ma już w rysunku (id %1)").arg(id.toInteger())};
+            return std::unexpected{said("Tego obiektu nie ma już w rysunku (id %1)").arg(id.toInteger())};
         }
         if (const auto* layer = work_.findLayer(entity->layerId); layer != nullptr && layer->locked) {
-            return std::unexpected{QStringLiteral("Warstwa „%1” jest zablokowana").arg(text(layer->name))};
+            return std::unexpected{said("Warstwa „%1” jest zablokowana").arg(text(layer->name))};
         }
         out.push_back(*entity);
     }
@@ -1009,7 +1011,7 @@ model::LinetypeId ScriptDocument::linetypeWithText(const model::Entity& entity, 
     const auto linetype = work_.resolveEntityLinetype(entity);
     const auto wanted = words.toStdString();
     if (!core::commands::lineTextOf(linetype) || !core::commands::isValidLineText(wanted)) {
-        refuse(QStringLiteral("Rodzaj linii „%1” nie przyjmie opisu „%2”").arg(text(linetype.name), words));
+        refuse(said("Rodzaj linii „%1” nie przyjmie opisu „%2”").arg(text(linetype.name), words));
     }
     auto changed = core::commands::withLineText(work_, linetype, wanted);
     if (changed.id == model::LinetypeId{}) {
@@ -1090,11 +1092,11 @@ ScriptDocument::Answer ScriptDocument::transform(const QJsonObject& params) {
         const auto a = point(value("a"), QStringLiteral("a"));
         const auto b = point(value("b"), QStringLiteral("b"));
         if (geo::areClose(a, b)) {
-            return std::unexpected{QStringLiteral("Oś odbicia ma zerową długość")};
+            return std::unexpected{said("Oś odbicia ma zerową długość")};
         }
         change = [a, b](const auto& g) { return model::mirrorGeometry(g, a, b); };
     } else {
-        return std::unexpected{QStringLiteral("Nieznane przekształcenie: %1").arg(kind)};
+        return std::unexpected{said("Nieznane przekształcenie: %1").arg(kind)};
     }
 
     QJsonArray ids;
@@ -1120,7 +1122,7 @@ ScriptDocument::Answer ScriptDocument::transform(const QJsonObject& params) {
 ScriptDocument::Answer ScriptDocument::measure(const QJsonObject& params) const {
     const auto* entity = work_.findEntity(model::EntityId{static_cast<std::uint64_t>(params.value(QStringLiteral("id")).toInteger())});
     if (entity == nullptr) {
-        return std::unexpected{QStringLiteral("Tego obiektu nie ma już w rysunku")};
+        return std::unexpected{said("Tego obiektu nie ma już w rysunku")};
     }
     QJsonObject out;
     const auto box = std::visit([](const auto& g) { return g.boundingBox(); }, entity->geometry);
@@ -1139,7 +1141,7 @@ ScriptDocument::Answer ScriptDocument::measure(const QJsonObject& params) const 
 model::Layout ScriptDocument::layoutNamedBy(const QJsonValue& id) const {
     const auto* layout = work_.findLayout(model::SpaceId{static_cast<std::uint64_t>(id.toInteger())});
     if (layout == nullptr) {
-        refuse(QStringLiteral("Tego układu nie ma już w rysunku"));
+        refuse(said("Tego układu nie ma już w rysunku"));
     }
     return *layout;
 }
@@ -1218,13 +1220,13 @@ ScriptDocument::Answer ScriptDocument::blocks() const {
 ScriptDocument::Answer ScriptDocument::defineBlock(const QJsonObject& params) {
     const QString name = params.value(QStringLiteral("name")).toString().trimmed();
     if (!model::isValidBlockName(name.toStdString())) {
-        return std::unexpected{QStringLiteral("„%1” nie może być nazwą bloku").arg(name)};
+        return std::unexpected{said("„%1” nie może być nazwą bloku").arg(name)};
     }
     if (work_.findBlock(name.toStdString()) && !params.value(QStringLiteral("replace")).toBool()) {
-        return std::unexpected{QStringLiteral("Blok „%1” już istnieje").arg(name)};
+        return std::unexpected{said("Blok „%1” już istnieje").arg(name)};
     }
     if (const auto known = work_.findBlock(name.toStdString()); known && !known->traits.file.empty()) {
-        return std::unexpected{QStringLiteral("„%1” to podkład z pliku, a nie blok").arg(name)};
+        return std::unexpected{said("„%1” to podkład z pliku, a nie blok").arg(name)};
     }
     const auto objects = changeable(params);
     if (!objects) {
@@ -1232,7 +1234,7 @@ ScriptDocument::Answer ScriptDocument::defineBlock(const QJsonObject& params) {
     }
     if (objects->empty() ||
         std::ranges::any_of(*objects, [](const auto& e) { return std::holds_alternative<model::SheetView>(e.geometry); })) {
-        return std::unexpected{QStringLiteral("Blok potrzebuje obiektów, a rzutnia nie może być jednym z nich")};
+        return std::unexpected{said("Blok potrzebuje obiektów, a rzutnia nie może być jednym z nich")};
     }
     std::vector<model::EntityId> ids;
     std::ranges::transform(*objects, std::back_inserter(ids), &model::Entity::id);
@@ -1245,24 +1247,24 @@ ScriptDocument::Answer ScriptDocument::defineBlock(const QJsonObject& params) {
     const auto sign = params.value(QStringLiteral("sign")).toString(QStringLiteral("symbol")).toStdString();
     const auto kind = std::ranges::find(kSigns, sign, [](const auto& pair) { return pair.second; });
     if (kind == kSigns.end()) {
-        return std::unexpected{QStringLiteral("Nieznany rodzaj znaku: %1").arg(text(sign))};
+        return std::unexpected{said("Nieznany rodzaj znaku: %1").arg(text(sign))};
     }
     traits.sign = kind->first;
     if (traits.sign != model::SignKind::Symbol &&
         std::ranges::none_of(contents, [](const auto& e) { return std::holds_alternative<geo::Polyline>(e.geometry); })) {
-        return std::unexpected{QStringLiteral("Znak liniowy lub powierzchniowy potrzebuje polilinii, która pokaże, jak go rysować")};
+        return std::unexpected{said("Znak liniowy lub powierzchniowy potrzebuje polilinii, która pokaże, jak go rysować")};
     }
     if (traits.sign == model::SignKind::Slope) {
         const auto polylines = std::ranges::count_if(contents, [](const auto& e) { return std::holds_alternative<geo::Polyline>(e.geometry); });
         if (polylines < 2 || std::ranges::none_of(contents, [](const auto& e) { return std::holds_alternative<geo::LineSegment>(e.geometry); })) {
-            return std::unexpected{QStringLiteral("Znak skarpy potrzebuje dwóch polilinii, górnej i dolnej, oraz linii, która pokaże kreskę")};
+            return std::unexpected{said("Znak skarpy potrzebuje dwóch polilinii, górnej i dolnej, oraz linii, która pokaże kreskę")};
         }
     }
     auto block = model::makeBlock(
         name.toStdString(), point(params.value(QStringLiteral("base")), QStringLiteral("base")), std::move(contents), std::move(traits)
     );
     if (!work_.canDefineBlock(block)) {
-        return std::unexpected{QStringLiteral("Blok „%1” nie może zawierać samego siebie").arg(name)};
+        return std::unexpected{said("Blok „%1” nie może zawierać samego siebie").arg(name)};
     }
     apply(std::make_unique<core::commands::DefineBlockCommand>(std::move(block)));
     apply(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(ids)));
@@ -1280,20 +1282,20 @@ ScriptDocument::Answer ScriptDocument::defineLinetype(const QJsonObject& params)
     made.name = params.value(QStringLiteral("name")).toString().trimmed().toStdString();
     made.description = params.value(QStringLiteral("description")).toString().toStdString();
     if (made.name.empty() || made.name == "Continuous") {
-        return std::unexpected{QStringLiteral("„%1” nie może być nazwą rodzaju linii").arg(text(made.name))};
+        return std::unexpected{said("„%1” nie może być nazwą rodzaju linii").arg(text(made.name))};
     }
     if (work_.findLinetypeByName(made.name) != nullptr && !params.value(QStringLiteral("replace")).toBool()) {
-        return std::unexpected{QStringLiteral("Rodzaj linii „%1” już istnieje").arg(text(made.name))};
+        return std::unexpected{said("Rodzaj linii „%1” już istnieje").arg(text(made.name))};
     }
     for (const auto& dash : params.value(QStringLiteral("pattern")).toArray()) {
         made.pattern.dashes.push_back(number(dash, QStringLiteral("pattern")));
     }
     if (!(geo::patternLength(made.pattern.dashes) > geo::kDefaultEps) || made.pattern.dashes.front() < 0.0) {
-        return std::unexpected{QStringLiteral("Wzór linii zaczyna się od kreski albo kropki i ma jakąś długość")};
+        return std::unexpected{said("Wzór linii zaczyna się od kreski albo kropki i ma jakąś długość")};
     }
     const auto marks = params.value(QStringLiteral("marks")).toArray();
     if (marks.size() > kMostOfMarks) {
-        return std::unexpected{QStringLiteral("Rodzaj linii może mieć najwyżej %1 znaczków").arg(kMostOfMarks)};
+        return std::unexpected{said("Rodzaj linii może mieć najwyżej %1 znaczków").arg(kMostOfMarks)};
     }
     for (const auto& mark : marks) {
         made.pattern.marks.push_back(lineMark(mark.toObject()));
@@ -1324,14 +1326,14 @@ ScriptDocument::Answer ScriptDocument::layers() const {
 ScriptDocument::Answer ScriptDocument::setLayer(const QJsonObject& params) {
     const std::string name = params.value(QStringLiteral("name")).toString().trimmed().toStdString();
     if (name.empty()) {
-        return std::unexpected{QStringLiteral("Warstwa musi mieć nazwę")};
+        return std::unexpected{said("Warstwa musi mieć nazwę")};
     }
     auto table = work_.layers();
     const auto* known = work_.findLayerByName(name);
     const auto id = known != nullptr ? known->id : model::LayerId{std::ranges::max(table, {}, &model::Layer::id).id.value + 1};
     if (known == nullptr) {
         if (!params.value(QStringLiteral("create")).toBool()) {
-            return std::unexpected{QStringLiteral("Nie ma warstwy „%1”").arg(text(name))};
+            return std::unexpected{said("Nie ma warstwy „%1”").arg(text(name))};
         }
         table.push_back(model::Layer{id, name});
     }
@@ -1349,7 +1351,7 @@ ScriptDocument::Answer ScriptDocument::setLayer(const QJsonObject& params) {
     } else if (!its.isUndefined()) {
         const auto hundredths = qRound(its.toDouble(-1.0) * 100.0);
         if (!std::ranges::contains(model::kLineweights, hundredths)) {
-            return std::unexpected{QStringLiteral("Nie ma takiej szerokości linii. Są na przykład 0.13, 0.18, 0.25, 0.35, 0.5 i 0.7 mm")};
+            return std::unexpected{said("Nie ma takiej szerokości linii. Są na przykład 0.13, 0.18, 0.25, 0.35, 0.5 i 0.7 mm")};
         }
         layer.lineweight = model::Lineweight{hundredths};
     }
@@ -1358,7 +1360,7 @@ ScriptDocument::Answer ScriptDocument::setLayer(const QJsonObject& params) {
     }
     const auto active = set.value(QStringLiteral("current")).toBool() ? id : work_.activeLayerId();
     if (layer.frozen && active == id) {
-        return std::unexpected{QStringLiteral("Warstwa bieżąca nie może być zamrożona")};
+        return std::unexpected{said("Warstwa bieżąca nie może być zamrożona")};
     }
     if (table != work_.layers() || active != work_.activeLayerId()) {
         apply(std::make_unique<core::commands::SetLayersCommand>(work_.layers(), work_.activeLayerId(), std::move(table), active));

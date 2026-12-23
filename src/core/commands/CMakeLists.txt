@@ -24,6 +24,7 @@ target_link_libraries(microcad_core_commands
     PUBLIC
         MicroCAD::core_model
     PRIVATE
+        MicroCAD::core_text
         microcad_warnings
         microcad_sanitizers
 )

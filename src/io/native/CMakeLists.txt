@@ -14,6 +14,7 @@ target_link_libraries(microcad_io_native
         MicroCAD::core_model
         Qt6::Core
     PRIVATE
+        MicroCAD::core_text
         microcad_warnings
         microcad_sanitizers
 )

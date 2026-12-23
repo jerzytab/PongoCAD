@@ -30,6 +30,7 @@ target_link_libraries(microcad_automation
         MicroCAD::tools
         Qt6::Core
     PRIVATE
+        MicroCAD::core_text
         microcad_warnings
         microcad_sanitizers
 )

@@ -2,7 +2,7 @@
 
 ## Status
 
-Przyjęta. Etapy 1 i 2 z 3: komendy, konsola, menu, paski, panele, okna i podpowiedzi.
+Przyjęta.
 
 ## Kontekst
 
@@ -30,8 +30,12 @@ a polska wersja przyjmuje angielskie nazwy tylko z podkreślnikiem.
    i narzędziom bez Qt. Nie wolno ich trzymać w stałych globalnych, bo te powstają, zanim znany
    jest język. Test otwiera okna po angielsku i szuka w nich polskich tekstów.
 
+8. **Błędy plików, paczek i skryptów** tłumaczy miejsce, w którym powstają (`core::text::shown()`,
+   w modułach z Qt `said()`), bo potem mają już wstawione nazwy i liczby. Biblioteka `microcad`
+   dla Pythona dostaje słownik razem z zadaniem i pyta go przez `say()`.
+
 ## Konsekwencje
 
-- Etap 3 to komunikaty skryptów, błędy plików i paczek. Do tego czasu są one po polsku także
-  w wersji angielskiej.
-- Pytania skryptów zostają w języku ich autora.
+- Pytania skryptów i opisy paczek zostają w języku ich autora. Tłumaczone są tylko domyślne
+  pytania biblioteki `microcad` oraz Tak i Nie.
+- Słowa z systemu i z Pythona (np. powód błędu zapisu) są w ich własnym języku.

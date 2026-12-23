@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace microcad::core::text {
@@ -22,6 +23,13 @@ struct Translation {
 [[nodiscard]] std::span<const Translation> consoleTranslations() noexcept;
 /// What windows, menus and panels show (EnglishWindows.cpp).
 [[nodiscard]] std::span<const Translation> windowTranslations() noexcept;
+/// Errors of files, packages and scripts (EnglishMessages.cpp).
+[[nodiscard]] std::span<const Translation> messageTranslations() noexcept;
+
+/// A text of the program in its language; as given when there is no translation.
+[[nodiscard]] std::string_view shown(std::string_view polish);
+/// The same with `value` in the place of "%1".
+[[nodiscard]] std::string shown(std::string_view polish, std::string_view value);
 
 /// Nothing when there is no translation.
 [[nodiscard]] std::optional<std::string_view> english(std::string_view polish);

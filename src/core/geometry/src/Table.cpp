@@ -3,6 +3,8 @@
 #include <microcad/core/geometry/TableFormula.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
+#include <microcad/core/text/Language.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -151,7 +153,7 @@ std::vector<std::string> Table::shownCells() const {
     for (std::size_t i = 0; i < out.size(); ++i) {
         if (isFormula(out[i])) {
             const auto value = valueOf({i / columns.size(), i % columns.size()});
-            results[i] = value.kind == CellValue::Kind::Number ? written(value.number, style) : "#BŁĄD!";
+            results[i] = value.kind == CellValue::Kind::Number ? written(value.number, style) : std::string{text::shown("#BŁĄD!")};
         }
     }
     for (std::size_t i = 0; i < out.size(); ++i) {

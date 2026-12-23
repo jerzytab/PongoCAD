@@ -32,6 +32,7 @@ target_include_directories(microcad_core_geometry
 
 target_link_libraries(microcad_core_geometry
     PRIVATE
+        MicroCAD::core_text
         microcad_warnings
         microcad_sanitizers
 )

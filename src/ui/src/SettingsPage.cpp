@@ -421,7 +421,6 @@ void SettingsPage::addLanguagePage() {
     page->addWidget(note(tl(
         "Angielskie nazwy komend działają zawsze, np. TRIM albo _TRIM. Angielską opcję wpiszesz po podkreślniku, np. _C."
     )));
-    page->addWidget(note(tl("Komunikaty skryptów i błędy plików są na razie tylko po polsku.")));
     page->addStretch(1);
 }
 

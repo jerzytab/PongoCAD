@@ -1,5 +1,6 @@
 add_library(microcad_core_text STATIC
     src/EnglishConsole.cpp
+    src/EnglishMessages.cpp
     src/EnglishWindows.cpp
     src/Language.cpp
 )

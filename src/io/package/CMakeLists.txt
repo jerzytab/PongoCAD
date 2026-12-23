@@ -16,6 +16,7 @@ target_link_libraries(microcad_io_package
         MicroCAD::core_model
         Qt6::Core
     PRIVATE
+        MicroCAD::core_text
         MicroCAD::core_commands
         MicroCAD::io_native
         microcad_warnings

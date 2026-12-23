@@ -2,6 +2,8 @@
 
 #include <microcad/core/model/DrawOrder.hpp>
 
+#include <microcad/core/text/Language.hpp>
+
 #include "Names.hpp"
 
 #include <algorithm>
@@ -202,7 +204,7 @@ void putMissingReference(Document& host, const std::string& name, const std::str
     Entity entity;
     geometry::Text text;
     text.height = 2.5;
-    text.setContent("Brak pliku podkładu: " + file);
+    text.setContent(std::string{core::text::shown("Brak pliku podkładu: ")} + file);
     entity.geometry = std::move(text);
     entity.layerId = kLayerZero;
     auto traits = traitsOf(host, name, file);

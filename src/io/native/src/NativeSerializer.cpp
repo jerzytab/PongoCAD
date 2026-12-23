@@ -6,6 +6,8 @@
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/References.hpp>
 
+#include "Said.hpp"
+
 #include <QByteArray>
 #include <QFile>
 #include <QJsonArray>
@@ -687,7 +689,7 @@ std::unexpected<NativeError> fail(const QString& message) {
 Result<QJsonValue> field(const QJsonObject& object, const char* key, const QString& where) {
     const auto it = object.find(QLatin1String{key});
     if (it == object.end()) {
-        return fail(QStringLiteral("%1: brak pola \"%2\"").arg(where, QLatin1String{key}));
+        return fail(said("%1: brak pola \"%2\"").arg(where, QLatin1String{key}));
     }
     return *it;
 }
@@ -698,7 +700,7 @@ Result<double> number(const QJsonObject& object, const char* key, const QString&
         return std::unexpected{value.error()};
     }
     if (!value->isDouble()) {
-        return fail(QStringLiteral("%1: pole \"%2\" nie jest liczbą").arg(where, QLatin1String{key}));
+        return fail(said("%1: pole \"%2\" nie jest liczbą").arg(where, QLatin1String{key}));
     }
     return value->toDouble();
 }
@@ -709,7 +711,7 @@ Result<std::uint64_t> id(const QJsonObject& object, const char* key, const QStri
         return std::unexpected{value.error()};
     }
     if (*value < 1.0 || *value != static_cast<double>(static_cast<std::uint64_t>(*value))) {
-        return fail(QStringLiteral("%1: niepoprawny identyfikator \"%2\"").arg(where, QLatin1String{key}));
+        return fail(said("%1: niepoprawny identyfikator \"%2\"").arg(where, QLatin1String{key}));
     }
     return static_cast<std::uint64_t>(*value);
 }
@@ -720,7 +722,7 @@ Result<bool> boolean(const QJsonObject& object, const char* key, const QString& 
         return std::unexpected{value.error()};
     }
     if (!value->isBool()) {
-        return fail(QStringLiteral("%1: pole \"%2\" nie jest wartością logiczną").arg(where, QLatin1String{key}));
+        return fail(said("%1: pole \"%2\" nie jest wartością logiczną").arg(where, QLatin1String{key}));
     }
     return value->toBool();
 }
@@ -732,7 +734,7 @@ Result<geo::Vec2> readPoint(const QJsonObject& object, const char* key, const QS
     }
     const QJsonArray array = value->toArray();
     if (!value->isArray() || array.size() != 2 || !array[0].isDouble() || !array[1].isDouble()) {
-        return fail(QStringLiteral("%1: pole \"%2\" nie jest punktem [x, y]").arg(where, QLatin1String{key}));
+        return fail(said("%1: pole \"%2\" nie jest punktem [x, y]").arg(where, QLatin1String{key}));
     }
     return geo::Vec2{array[0].toDouble(), array[1].toDouble()};
 }
@@ -743,7 +745,7 @@ Result<std::uint8_t> channel(const QJsonObject& object, const char* key, const Q
         return std::unexpected{value.error()};
     }
     if (*value < 0.0 || *value > 255.0) {
-        return fail(QStringLiteral("%1: składowa koloru \"%2\" poza zakresem 0-255").arg(where, QLatin1String{key}));
+        return fail(said("%1: składowa koloru \"%2\" poza zakresem 0-255").arg(where, QLatin1String{key}));
     }
     return static_cast<std::uint8_t>(*value);
 }
@@ -789,7 +791,7 @@ Result<LineStyle> readLineStyle(
     if (const auto name = object.value(QLatin1String{"linetype"}); !name.isUndefined()) {
         const auto* linetype = document.findLinetypeByName(name.toString().toStdString());
         if (linetype == nullptr) {
-            return fail(QStringLiteral("%1: nieznany rodzaj linii \"%2\"").arg(where, name.toString()));
+            return fail(said("%1: nieznany rodzaj linii \"%2\"").arg(where, name.toString()));
         }
         style.linetype = linetype->id;
     }
@@ -799,7 +801,7 @@ Result<LineStyle> readLineStyle(
         } else if (weight.isDouble() && std::ranges::contains(model::kLineweights, weight.toInt(-1))) {
             style.lineweight = model::Lineweight{weight.toInt()};
         } else {
-            return fail(QStringLiteral("%1: niepoprawna szerokość linii").arg(where));
+            return fail(said("%1: niepoprawna szerokość linii").arg(where));
         }
     }
     return style;
@@ -812,7 +814,7 @@ Result<double> readLinetypeScale(const QJsonObject& object, const QString& where
         return 1.0;
     }
     if (!value.isDouble() || value.toDouble() <= 0.0) {
-        return fail(QStringLiteral("%1: skala rodzaju linii musi być dodatnia").arg(where));
+        return fail(said("%1: skala rodzaju linii musi być dodatnia").arg(where));
     }
     return value.toDouble();
 }
@@ -821,7 +823,7 @@ Result<double> readLinetypeScale(const QJsonObject& object, const QString& where
 Result<std::vector<geo::LineMark>> readLineMarks(const QJsonArray& list, const QString& where) {
     constexpr qsizetype kMost = 1000; // of marks, and of strokes and points in each
     constexpr qsizetype kLongestText = 200;
-    const auto bad = [&] { return fail(QStringLiteral("%1: niepoprawny symbol w linii").arg(where)); };
+    const auto bad = [&] { return fail(said("%1: niepoprawny symbol w linii").arg(where)); };
     if (list.size() > kMost) {
         return bad();
     }
@@ -862,12 +864,12 @@ Result<void> readLinetypes(const QJsonObject& root, model::Document& document) {
         const QJsonObject object = list[i].toObject();
         const QString name = object.value(QLatin1String{"name"}).toString();
         if (name.isEmpty()) {
-            return fail(QStringLiteral("%1: rodzaj linii musi mieć nazwę").arg(where));
+            return fail(said("%1: rodzaj linii musi mieć nazwę").arg(where));
         }
         geo::LinePattern pattern;
         for (const auto& element : object.value(QLatin1String{"pattern"}).toArray()) {
             if (!element.isDouble()) {
-                return fail(QStringLiteral("%1: niepoprawny wzór").arg(where));
+                return fail(said("%1: niepoprawny wzór").arg(where));
             }
             pattern.dashes.push_back(element.toDouble());
         }
@@ -900,7 +902,7 @@ Result<model::Layer> readLayer(const QJsonObject& object, const model::Document&
     if (!layerId) return std::unexpected{layerId.error()};
     if (!name) return std::unexpected{name.error()};
     if (!name->isString() || name->toString().isEmpty()) {
-        return fail(QStringLiteral("%1: warstwa musi mieć nazwę").arg(where));
+        return fail(said("%1: warstwa musi mieć nazwę").arg(where));
     }
     if (!layerColor) return std::unexpected{layerColor.error()};
     if (!visible) return std::unexpected{visible.error()};
@@ -927,7 +929,7 @@ Result<geo::Polyline> readPolyline(const QJsonObject& object, const QString& whe
     if (!closed) return std::unexpected{closed.error()};
     if (!vertices) return std::unexpected{vertices.error()};
     if (!vertices->isArray()) {
-        return fail(QStringLiteral("%1: \"vertices\" nie jest listą").arg(where));
+        return fail(said("%1: \"vertices\" nie jest listą").arg(where));
     }
     geo::Polyline polyline;
     polyline.closed = *closed;
@@ -942,7 +944,7 @@ Result<geo::Polyline> readPolyline(const QJsonObject& object, const QString& whe
         polyline.vertices.emplace_back(*position, *bulge);
     }
     if (polyline.vertices.size() < 2) {
-        return fail(QStringLiteral("%1: polilinia musi mieć co najmniej 2 wierzchołki").arg(where));
+        return fail(said("%1: polilinia musi mieć co najmniej 2 wierzchołki").arg(where));
     }
     return polyline;
 }
@@ -952,7 +954,7 @@ Result<std::vector<geo::Vec2>> readPoints(const QJsonObject& object, const char*
     for (const auto& value : object.value(QLatin1String{key}).toArray()) {
         const QJsonArray array = value.toArray();
         if (array.size() != 2 || !array[0].isDouble() || !array[1].isDouble()) {
-            return fail(QStringLiteral("%1: lista \"%2\" ma błędny punkt").arg(where, QLatin1String{key}));
+            return fail(said("%1: lista \"%2\" ma błędny punkt").arg(where, QLatin1String{key}));
         }
         out.emplace_back(array[0].toDouble(), array[1].toDouble());
     }
@@ -963,7 +965,7 @@ Result<std::vector<double>> readNumbers(const QJsonObject& object, const char* k
     std::vector<double> out;
     for (const auto& value : object.value(QLatin1String{key}).toArray()) {
         if (!value.isDouble()) {
-            return fail(QStringLiteral("%1: lista \"%2\" ma błędną liczbę").arg(where, QLatin1String{key}));
+            return fail(said("%1: lista \"%2\" ma błędną liczbę").arg(where, QLatin1String{key}));
         }
         out.push_back(value.toDouble());
     }
@@ -1008,7 +1010,7 @@ Result<geo::Ellipse> readEllipse(const QJsonObject& object, const QString& where
     if (!start) return std::unexpected{start.error()};
     if (!end) return std::unexpected{end.error()};
     if (major->length() <= 0.0 || *ratio <= 0.0 || *ratio > 1.0) {
-        return fail(QStringLiteral("%1: niepoprawne osie elipsy").arg(where));
+        return fail(said("%1: niepoprawne osie elipsy").arg(where));
     }
     return geo::Ellipse{*center, *major, *ratio, geo::Angle::fromRadians(*start), geo::Angle::fromRadians(*end)};
 }
@@ -1026,7 +1028,7 @@ Result<std::size_t> oneOf(
             return i;
         }
     }
-    return fail(QStringLiteral("%1: nieznana wartość \"%2\" pola \"%3\"").arg(where, name, QLatin1String{key}));
+    return fail(said("%1: nieznana wartość \"%2\" pola \"%3\"").arg(where, name, QLatin1String{key}));
 }
 
 /// The style named under `key`. Files older than schema 7 name none: Standard.
@@ -1039,7 +1041,7 @@ Result<geo::TextStyle> readTextStyleName(
     const QString name = object.value(QLatin1String{key}).toString();
     const auto* style = document.findTextStyle(name.toStdString());
     if (style == nullptr) {
-        return fail(QStringLiteral("%1: nieznany styl tekstu \"%2\"").arg(where, name));
+        return fail(said("%1: nieznany styl tekstu \"%2\"").arg(where, name));
     }
     return *style;
 }
@@ -1047,7 +1049,7 @@ Result<geo::TextStyle> readTextStyleName(
 Result<double> readWidthFactor(const QJsonObject& object, const QString& where) {
     auto factor = number(object, "width_factor", where);
     if (factor && *factor <= 0.0) {
-        return fail(QStringLiteral("%1: współczynnik szerokości tekstu musi być dodatni").arg(where));
+        return fail(said("%1: współczynnik szerokości tekstu musi być dodatni").arg(where));
     }
     return factor;
 }
@@ -1057,7 +1059,7 @@ Result<geo::Angle> readOblique(const QJsonObject& object, const QString& where) 
     if (!radians) return std::unexpected{radians.error()};
     const auto angle = geo::Angle::fromRadians(*radians);
     if (std::abs(angle.degrees()) > geo::kMaxObliqueDegrees + geo::kDefaultEps) {
-        return fail(QStringLiteral("%1: za duże pochylenie tekstu").arg(where));
+        return fail(said("%1: za duże pochylenie tekstu").arg(where));
     }
     return angle;
 }
@@ -1079,7 +1081,7 @@ Result<std::vector<geo::TextRun>> readRuns(const QJsonObject& object, const std:
         if (!from) return std::unexpected{from.error()};
         if (!to) return std::unexpected{to.error()};
         if (!letterAt(*from) || !letterAt(*to)) {
-            return fail(QStringLiteral("%1: format poza treścią tekstu").arg(where));
+            return fail(said("%1: format poza treścią tekstu").arg(where));
         }
         geo::TextRun run{static_cast<std::size_t>(*from), static_cast<std::size_t>(*to), {}};
         auto& format = run.format;
@@ -1097,7 +1099,7 @@ Result<std::vector<geo::TextRun>> readRuns(const QJsonObject& object, const std:
         format.heightFactor = source.value(QLatin1String{"height_factor"}).toDouble(1.0);
         format.tracking = source.value(QLatin1String{"tracking"}).toDouble(1.0);
         if (format.heightFactor <= 0.0 || format.tracking <= 0.0) {
-            return fail(QStringLiteral("%1: wysokość i odstępy liter muszą być dodatnie").arg(where));
+            return fail(said("%1: wysokość i odstępy liter muszą być dodatnie").arg(where));
         }
         if (source.contains(QLatin1String{"color"})) {
             auto rgb = readColor(source, where);
@@ -1137,7 +1139,7 @@ Result<std::vector<geo::ParagraphFormat>> readParagraphs(const QJsonObject& obje
         }
         format.indent = source.value(QLatin1String{"indent"}).toDouble(0.0);
         if (format.indent < 0.0) {
-            return fail(QStringLiteral("%1: ujemne wcięcie listy").arg(where));
+            return fail(said("%1: ujemne wcięcie listy").arg(where));
         }
         out.push_back(format);
     }
@@ -1158,10 +1160,10 @@ Result<geo::Text> readText(const QJsonObject& object, const model::Document& doc
     if (!alignH) return std::unexpected{alignH.error()};
     if (!alignV) return std::unexpected{alignV.error()};
     if (*height <= 0.0) {
-        return fail(QStringLiteral("%1: wysokość tekstu musi być dodatnia").arg(where));
+        return fail(said("%1: wysokość tekstu musi być dodatnia").arg(where));
     }
     if (!content->isString()) {
-        return fail(QStringLiteral("%1: \"content\" nie jest tekstem").arg(where));
+        return fail(said("%1: \"content\" nie jest tekstem").arg(where));
     }
     geo::Text text{
         *position, *height, geo::Angle::fromRadians(*rotation), content->toString().toStdString(),
@@ -1189,12 +1191,12 @@ Result<geo::Text> readText(const QJsonObject& object, const model::Document& doc
     text.columnWidth = object.value(QLatin1String{"column_width"}).toDouble(0.0);
     text.spacingFactor = object.value(QLatin1String{"spacing"}).toDouble(1.0);
     if (text.columnWidth < 0.0 || text.spacingFactor <= 0.0) {
-        return fail(QStringLiteral("%1: niepoprawna szerokość ramki lub odstęp wierszy").arg(where));
+        return fail(said("%1: niepoprawna szerokość ramki lub odstęp wierszy").arg(where));
     }
     // Files older than schema 10 have no attributes.
     if (const auto attribute = object.value(QLatin1String{"attribute"}); !attribute.isUndefined()) {
         if (!attribute.isObject() || text.content.empty()) {
-            return fail(QStringLiteral("%1: niepoprawny atrybut bloku").arg(where));
+            return fail(said("%1: niepoprawny atrybut bloku").arg(where));
         }
         const auto fields = attribute.toObject();
         text.attribute = geo::AttributeDefinition{
@@ -1216,7 +1218,7 @@ Result<std::vector<geo::Polyline>> readLoops(const QJsonObject& object, const QS
         out.push_back(std::move(*loop));
     }
     if (out.empty()) {
-        return fail(QStringLiteral("%1: obiekt nie ma konturu").arg(where));
+        return fail(said("%1: obiekt nie ma konturu").arg(where));
     }
     return out;
 }
@@ -1229,7 +1231,7 @@ Result<geo::Hatch> readHatch(const QJsonObject& object, const QString& where) {
     if (!rotation) return std::unexpected{rotation.error()};
     if (!origin) return std::unexpected{origin.error()};
     if (*scale <= 0.0) {
-        return fail(QStringLiteral("%1: skala kreskowania musi być dodatnia").arg(where));
+        return fail(said("%1: skala kreskowania musi być dodatnia").arg(where));
     }
     geo::Hatch hatch;
     hatch.scale = *scale;
@@ -1257,7 +1259,7 @@ Result<geo::Hatch> readHatch(const QJsonObject& object, const QString& where) {
         geo::HatchLine line{geo::Angle::fromRadians(*angle), *base, *offset, {}};
         for (const auto& dash : source.value(QLatin1String{"dashes"}).toArray()) {
             if (!dash.isDouble()) {
-                return fail(QStringLiteral("%1: \"dashes\" zawiera coś innego niż liczby").arg(lineWhere));
+                return fail(said("%1: \"dashes\" zawiera coś innego niż liczby").arg(lineWhere));
             }
             line.dashes.push_back(dash.toDouble());
         }
@@ -1315,14 +1317,14 @@ Result<geo::Dimension> readDimension(const QJsonObject& object, const model::Doc
         auto factor = number(object, "view_factor", where);
         if (!factor) return std::unexpected{factor.error()};
         if (*factor <= 0.0) {
-            return fail(QStringLiteral("%1: mnożnik wymiaru musi być dodatni").arg(where));
+            return fail(said("%1: mnożnik wymiaru musi być dodatni").arg(where));
         }
         d.viewFactor = *factor;
     }
     const QString styleName = object.value(QLatin1String{"style"}).toString();
     const auto* style = document.findDimensionStyle(styleName.toStdString());
     if (style == nullptr) {
-        return fail(QStringLiteral("%1: nieznany styl wymiarowania \"%2\"").arg(where, styleName));
+        return fail(said("%1: nieznany styl wymiarowania \"%2\"").arg(where, styleName));
     }
     d.style = *style;
     return d;
@@ -1332,7 +1334,7 @@ Result<geo::TableStyle> readTableStyle(const QJsonObject& object, const model::D
     geo::TableStyle style;
     style.name = object.value(QLatin1String{"name"}).toString().toStdString();
     if (style.name.empty()) {
-        return fail(QStringLiteral("%1: styl tabeli musi mieć nazwę").arg(where));
+        return fail(said("%1: styl tabeli musi mieć nazwę").arg(where));
     }
     for (const auto& [key, target] : {
              std::pair{"title_height", &style.titleHeight}, std::pair{"header_height", &style.headerHeight},
@@ -1341,7 +1343,7 @@ Result<geo::TableStyle> readTableStyle(const QJsonObject& object, const model::D
         auto value = number(object, key, where);
         if (!value) return std::unexpected{value.error()};
         if (*value < 0.0 || (target != &style.margin && *value <= 0.0)) {
-            return fail(QStringLiteral("%1: niedozwolona wartość pola \"%2\"").arg(where, QLatin1String{key}));
+            return fail(said("%1: niedozwolona wartość pola \"%2\"").arg(where, QLatin1String{key}));
         }
         *target = *value;
     }
@@ -1410,7 +1412,7 @@ Result<void> readTableLook(const QJsonObject& object, const model::Document& doc
     const QString name = object.value(QLatin1String{"style"}).toString();
     const auto* style = document.findTableStyle(name.toStdString());
     if (style == nullptr) {
-        return fail(QStringLiteral("%1: nieznany styl tabeli \"%2\"").arg(where, name));
+        return fail(said("%1: nieznany styl tabeli \"%2\"").arg(where, name));
     }
     table.style = *style;
     table.header = object.value(QLatin1String{"header"}).toBool();
@@ -1444,7 +1446,7 @@ Result<geo::Table> readTable(const QJsonObject& object, const model::Document& d
         return std::unexpected{look.error()};
     }
     if (!table.isValid()) {
-        return fail(QStringLiteral("%1: niepoprawne wymiary lub komórki tabeli").arg(where));
+        return fail(said("%1: niepoprawne wymiary lub komórki tabeli").arg(where));
     }
     return table;
 }
@@ -1459,14 +1461,14 @@ Result<geo::Leader> readLeader(const QJsonObject& object, const model::Document&
         leader.points.push_back(*point);
     }
     if (leader.points.size() < 2) {
-        return fail(QStringLiteral("%1: linia odniesienia musi mieć co najmniej dwa punkty").arg(where));
+        return fail(said("%1: linia odniesienia musi mieć co najmniej dwa punkty").arg(where));
     }
     leader.text = object.value(QLatin1String{"text"}).toString().toStdString();
     leader.rotation = geo::Angle::fromRadians(*rotation);
     const QString styleName = object.value(QLatin1String{"style"}).toString();
     const auto* style = document.findDimensionStyle(styleName.toStdString());
     if (style == nullptr) {
-        return fail(QStringLiteral("%1: nieznany styl wymiarowania \"%2\"").arg(where, styleName));
+        return fail(said("%1: nieznany styl wymiarowania \"%2\"").arg(where, styleName));
     }
     leader.style = *style;
     return leader;
@@ -1478,7 +1480,7 @@ Result<geo::DimensionStyle> readDimensionStyle(
     geo::DimensionStyle style;
     style.name = object.value(QLatin1String{"name"}).toString().toStdString();
     if (style.name.empty()) {
-        return fail(QStringLiteral("%1: styl wymiarowania musi mieć nazwę").arg(where));
+        return fail(said("%1: styl wymiarowania musi mieć nazwę").arg(where));
     }
     struct Size {
         const char* key;
@@ -1498,7 +1500,7 @@ Result<geo::DimensionStyle> readDimensionStyle(
         auto value = number(object, size.key, where);
         if (!value) return std::unexpected{value.error()};
         if (*value < 0.0 || (size.positive && *value <= 0.0)) {
-            return fail(QStringLiteral("%1: niedozwolona wartość pola \"%2\"").arg(where, QLatin1String{size.key}));
+            return fail(said("%1: niedozwolona wartość pola \"%2\"").arg(where, QLatin1String{size.key}));
         }
         size.target = *value;
     }
@@ -1512,7 +1514,7 @@ Result<geo::DimensionStyle> readDimensionStyle(
     if (!trimZeros) return std::unexpected{trimZeros.error()};
     if (!arrow) return std::unexpected{arrow.error()};
     if (separator != QStringLiteral(",") && separator != QStringLiteral(".")) {
-        return fail(QStringLiteral("%1: separator dziesiętny musi być przecinkiem lub kropką").arg(where));
+        return fail(said("%1: separator dziesiętny musi być przecinkiem lub kropką").arg(where));
     }
     style.decimals = static_cast<int>(std::clamp(*decimals, 0.0, 8.0));
     style.angleDecimals = static_cast<int>(std::clamp(*angleDecimals, 0.0, 8.0));
@@ -1541,7 +1543,7 @@ Result<void> readTextStyles(const QJsonObject& root, model::Document& document) 
         style.name = object.value(QLatin1String{"name"}).toString().toStdString();
         style.font = object.value(QLatin1String{"font"}).toString().toStdString();
         if (style.name.empty() || style.font.empty()) {
-            return fail(QStringLiteral("%1: styl tekstu musi mieć nazwę i czcionkę").arg(where));
+            return fail(said("%1: styl tekstu musi mieć nazwę i czcionkę").arg(where));
         }
         auto height = number(object, "fixed_height", where);
         auto factor = readWidthFactor(object, where);
@@ -1550,7 +1552,7 @@ Result<void> readTextStyles(const QJsonObject& root, model::Document& document) 
         if (!factor) return std::unexpected{factor.error()};
         if (!oblique) return std::unexpected{oblique.error()};
         if (*height < 0.0) {
-            return fail(QStringLiteral("%1: wysokość tekstu nie może być ujemna").arg(where));
+            return fail(said("%1: wysokość tekstu nie może być ujemna").arg(where));
         }
         style.fixedHeight = *height;
         style.widthFactor = *factor;
@@ -1593,7 +1595,7 @@ Result<model::InsertClip> readClip(const QJsonObject& object, const QString& whe
         if (!outline) return std::unexpected{outline.error()};
         clip.outline = std::move(*outline);
         if (!geo::isSimpleOutline(clip.outline)) {
-            return fail(QStringLiteral("%1: niepoprawna granica przycięcia").arg(where));
+            return fail(said("%1: niepoprawna granica przycięcia").arg(where));
         }
         clip.on = object.value(QStringLiteral("clip_on")).toBool(true);
     }
@@ -1645,7 +1647,7 @@ Result<model::EntityGeometry> readGeometry(
         if (!base) return std::unexpected{base.error()};
         if (!direction) return std::unexpected{direction.error()};
         if (direction->length() <= geo::kDefaultEps) {
-            return fail(QStringLiteral("%1: linia bez kierunku").arg(where));
+            return fail(said("%1: linia bez kierunku").arg(where));
         }
         return geo::ConstructionLine{*base, direction->normalized(), type == QStringLiteral("ray")};
     }
@@ -1699,7 +1701,7 @@ Result<model::EntityGeometry> readGeometry(
         if (!scaleY) return std::unexpected{scaleY.error()};
         if (!rotation) return std::unexpected{rotation.error()};
         if (geo::isZero(*scaleX) || geo::isZero(*scaleY)) {
-            return fail(QStringLiteral("%1: skala bloku nie może być zerem").arg(where));
+            return fail(said("%1: skala bloku nie może być zerem").arg(where));
         }
         const QString name = object.value(QStringLiteral("block")).toString();
         auto block = document.findBlock(name.toStdString());
@@ -1710,7 +1712,7 @@ Result<model::EntityGeometry> readGeometry(
         for (const auto& item : object.value(QStringLiteral("attributes")).toArray()) {
             const auto tag = item[QStringLiteral("tag")].toString();
             if (tag.isEmpty()) {
-                return fail(QStringLiteral("%1: atrybut bloku bez nazwy").arg(where));
+                return fail(said("%1: atrybut bloku bez nazwy").arg(where));
             }
             model::setAttributeValue(insert, tag.toStdString(), item[QStringLiteral("value")].toString().toStdString());
         }
@@ -1753,20 +1755,20 @@ Result<model::EntityGeometry> readGeometry(
         if (!height) return std::unexpected{height.error()};
         if (!scale) return std::unexpected{scale.error()};
         if (*width <= 0.0 || *height <= 0.0 || *scale <= 0.0) {
-            return fail(QStringLiteral("%1: wymiary i skala rzutni muszą być dodatnie").arg(where));
+            return fail(said("%1: wymiary i skala rzutni muszą być dodatnie").arg(where));
         }
         model::SheetView view{*center, *width, *height, *viewCenter, *scale};
         for (const auto& layer : object.value(QStringLiteral("frozen_layers")).toArray()) {
             const auto value = layer.toInteger(0);
             if (value <= 0) {
-                return fail(QStringLiteral("%1: niepoprawna lista warstw zamrożonych w rzutni").arg(where));
+                return fail(said("%1: niepoprawna lista warstw zamrożonych w rzutni").arg(where));
             }
             view.frozenLayers.push_back(model::LayerId{static_cast<std::uint64_t>(value)});
         }
         std::ranges::sort(view.frozenLayers, {}, &model::LayerId::value);
         return view;
     }
-    return fail(QStringLiteral("%1: nieznany typ obiektu \"%2\"").arg(where, type));
+    return fail(said("%1: nieznany typ obiektu \"%2\"").arg(where, type));
 }
 
 /// Null for anything odd: links only say what follows what, so a drawing is
@@ -1875,12 +1877,12 @@ Result<model::Entity> readEntity(const QJsonObject& object, const model::Documen
 }
 
 Result<QJsonArray> array(const QJsonObject& object, const char* key) {
-    auto value = field(object, key, QStringLiteral("plik"));
+    auto value = field(object, key, said("plik"));
     if (!value) {
         return std::unexpected{value.error()};
     }
     if (!value->isArray()) {
-        return fail(QStringLiteral("plik: \"%1\" nie jest listą").arg(QLatin1String{key}));
+        return fail(said("plik: \"%1\" nie jest listą").arg(QLatin1String{key}));
     }
     return value->toArray();
 }
@@ -1911,7 +1913,7 @@ Result<void> readLayouts(const QJsonObject& root, model::Document& document) {
             return l.id == layout.id || l.name == layout.name;
         });
         if (layout.id.isModel() || layout.name.empty() || repeated || *width <= 0.0 || *height <= 0.0 || *margin < 0.0) {
-            return fail(QStringLiteral("%1: niepoprawny układ").arg(where));
+            return fail(said("%1: niepoprawny układ").arg(where));
         }
         layouts.push_back(std::move(layout));
     }
@@ -1930,7 +1932,7 @@ Result<void> readLayerStates(const QJsonObject& root, model::Document& document)
         state.name = object.value(QLatin1String{"name"}).toString().toStdString();
         state.description = object.value(QLatin1String{"description"}).toString().toStdString();
         if (state.name.empty() || std::ranges::contains(states, state.name, &model::LayerState::name)) {
-            return fail(QStringLiteral("%1: stan warstw musi mieć własną nazwę").arg(where));
+            return fail(said("%1: stan warstw musi mieć własną nazwę").arg(where));
         }
         auto active = id(object, "active_layer", where);
         auto layers = array(object, "layers");
@@ -1952,14 +1954,14 @@ Result<void> readLayerStates(const QJsonObject& root, model::Document& document)
 
 Result<model::Document> readDocument(const QJsonObject& root, const std::filesystem::path& folder) {
     if (root.value(QStringLiteral("format")).toString() != qstr(kFormatName)) {
-        return fail(QStringLiteral("To nie jest rysunek MicroCAD"));
+        return fail(said("To nie jest rysunek MicroCAD"));
     }
-    auto version = number(root, "schema_version", QStringLiteral("plik"));
+    auto version = number(root, "schema_version", said("plik"));
     if (!version) {
         return std::unexpected{version.error()};
     }
     if (*version > static_cast<double>(kCurrentSchemaVersion)) {
-        return fail(QStringLiteral("Plik zapisano nowszą wersją MicroCAD (format %1, obsługiwany %2)")
+        return fail(said("Plik zapisano nowszą wersją MicroCAD (format %1, obsługiwany %2)")
                         .arg(*version)
                         .arg(kCurrentSchemaVersion));
     }
@@ -1993,7 +1995,7 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         layers.push_back(std::move(*layer));
     }
     if (layers.empty()) {
-        return fail(QStringLiteral("Rysunek musi mieć co najmniej jedną warstwę"));
+        return fail(said("Rysunek musi mieć co najmniej jedną warstwę"));
     }
     const auto hasLayer = [&layers](std::uint64_t layerId) {
         return std::ranges::any_of(layers, [layerId](const model::Layer& l) { return l.id.value == layerId; });
@@ -2012,7 +2014,7 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
                 return fail(QStringLiteral("%1: warstwa %2 nie istnieje").arg(where).arg(entity->layerId.value));
             }
             if (!entities.empty() && entity->id.value <= entities.back().id.value) {
-                return fail(QStringLiteral("%1: identyfikatory obiektów muszą rosnąć").arg(where));
+                return fail(said("%1: identyfikatory obiektów muszą rosnąć").arg(where));
             }
             if (auto* image = std::get_if<model::RasterImage>(&entity->geometry)) {
                 image->file = readFile(list[i].toObject(), folder);
@@ -2047,25 +2049,25 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         traits.file = readFile(object, folder);
         traits.explodable = traits.explodable && traits.file.empty();
         if (!model::DrawingUnits{.insertUnit = traits.insertUnit}.isValid()) {
-            return fail(QStringLiteral("%1: nieznana jednostka bloku").arg(where));
+            return fail(said("%1: nieznana jednostka bloku").arg(where));
         }
         if (document.findBlock(name) || !document.defineBlock(model::makeBlock(name, *base, std::move(*contents), std::move(traits)))) {
-            return fail(QStringLiteral("%1: niepoprawna definicja bloku").arg(where));
+            return fail(said("%1: niepoprawna definicja bloku").arg(where));
         }
     }
     auto entities = readEntities(*entitiesJson, QStringLiteral("entities"));
     if (!entities) return std::unexpected{entities.error()};
 
-    auto activeLayer = id(root, "active_layer", QStringLiteral("plik"));
+    auto activeLayer = id(root, "active_layer", said("plik"));
     auto activeColor = readColor(root.value(QStringLiteral("active")).toObject(), QStringLiteral("active"));
     if (!activeLayer) return std::unexpected{activeLayer.error()};
     if (!hasLayer(*activeLayer)) {
-        return fail(QStringLiteral("plik: aktywna warstwa %1 nie istnieje").arg(*activeLayer));
+        return fail(said("plik: aktywna warstwa %1 nie istnieje").arg(*activeLayer));
     }
     if (!activeColor) return std::unexpected{activeColor.error()};
     const QJsonObject active = root.value(QStringLiteral("active")).toObject();
     auto activeStyle = readLineStyle(active, document, {}, QStringLiteral("active"));
-    auto scale = readLinetypeScale(root, QStringLiteral("plik"));
+    auto scale = readLinetypeScale(root, said("plik"));
     if (!activeStyle) return std::unexpected{activeStyle.error()};
     if (!scale) return std::unexpected{scale.error()};
 
@@ -2083,10 +2085,10 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
             std::erase_if(view->frozenLayers, [&](auto layer) { return document.findLayer(layer) == nullptr; });
         }
         if (onSheet && document.findLayout(entity.space) == nullptr) {
-            return fail(QStringLiteral("obiekt %1: układ nie istnieje").arg(entity.id.value));
+            return fail(said("obiekt %1: układ nie istnieje").arg(entity.id.value));
         }
         if (!onSheet && std::holds_alternative<model::SheetView>(entity.geometry)) {
-            return fail(QStringLiteral("obiekt %1: rzutnia leży poza układem").arg(entity.id.value));
+            return fail(said("obiekt %1: rzutnia leży poza układem").arg(entity.id.value));
         }
     }
     document.restoreEntities(*entities);
@@ -2104,7 +2106,7 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
             object.value(QStringLiteral("insert")).toInt(-1)
         };
         if (!units.isValid()) {
-            return fail(QStringLiteral("niepoprawne jednostki rysunku"));
+            return fail(said("niepoprawne jednostki rysunku"));
         }
         document.setUnits(units);
     }
@@ -2117,7 +2119,7 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
             if (!object.contains(name)) {
                 continue;
             }
-            const auto rgb = readColor(QJsonObject{{QStringLiteral("color"), object.value(name)}}, QStringLiteral("właściwości projektu"));
+            const auto rgb = readColor(QJsonObject{{QStringLiteral("color"), object.value(name)}}, said("właściwości projektu"));
             if (!rgb) {
                 return std::unexpected{rgb.error()};
             }
@@ -2324,7 +2326,7 @@ std::expected<model::Document, NativeError> deserialize(std::string_view json, c
                         .arg(parseError.errorString()));
     }
     if (!parsed.isObject()) {
-        return fail(QStringLiteral("To nie jest rysunek MicroCAD"));
+        return fail(said("To nie jest rysunek MicroCAD"));
     }
     return readDocument(parsed.object(), folder);
 }
@@ -2332,15 +2334,15 @@ std::expected<model::Document, NativeError> deserialize(std::string_view json, c
 std::expected<void, NativeError> saveFile(const model::Document& document, const std::filesystem::path& filePath) {
     QSaveFile file{QString::fromStdU16String(filePath.u16string())};
     if (!file.open(QIODevice::WriteOnly)) {
-        return fail(QStringLiteral("Nie można zapisać pliku: %1").arg(file.errorString()));
+        return fail(said("Nie można zapisać pliku: %1").arg(file.errorString()));
     }
     const std::string json = serialize(document, std::filesystem::absolute(filePath).parent_path());
     if (file.write(json.data(), static_cast<qint64>(json.size())) != static_cast<qint64>(json.size())) {
         file.cancelWriting();
-        return fail(QStringLiteral("Błąd zapisu pliku: %1").arg(file.errorString()));
+        return fail(said("Błąd zapisu pliku: %1").arg(file.errorString()));
     }
     if (!file.commit()) {
-        return fail(QStringLiteral("Nie można zapisać pliku: %1").arg(file.errorString()));
+        return fail(said("Nie można zapisać pliku: %1").arg(file.errorString()));
     }
     return {};
 }
@@ -2348,7 +2350,7 @@ std::expected<void, NativeError> saveFile(const model::Document& document, const
 std::expected<model::Document, NativeError> loadFile(const std::filesystem::path& filePath) {
     QFile file{QString::fromStdU16String(filePath.u16string())};
     if (!file.open(QIODevice::ReadOnly)) {
-        return fail(QStringLiteral("Nie można otworzyć pliku: %1").arg(file.errorString()));
+        return fail(said("Nie można otworzyć pliku: %1").arg(file.errorString()));
     }
     const QByteArray content = file.readAll();
     return deserialize(

@@ -72,6 +72,7 @@ target_link_libraries(microcad_io_dxf
     PUBLIC
         MicroCAD::core_model
     PRIVATE
+        MicroCAD::core_text
         microcad_libdxfrw
         microcad_warnings
         microcad_sanitizers

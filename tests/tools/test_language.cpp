@@ -83,6 +83,14 @@ bool isSentence(const std::string& text) {
     return text.contains(' ') && std::regex_search(text, word);
 }
 
+/// By its letters; names of commands, all in capitals, do not count.
+bool isPolish(const std::string& text) {
+    return std::ranges::any_of(
+               std::to_array<std::string_view>({"ą", "ć", "ę", "ł", "ń", "ó", "ś", "ź", "ż", "Ł", "Ś", "Ż"}),
+               [&](std::string_view letter) { return text.contains(letter); }
+           ) && std::ranges::any_of(text, [](char c) { return c >= 'a' && c <= 'z'; });
+}
+
 } // namespace
 
 TEST_CASE("Command names work in every language", "[language]") {
@@ -160,16 +168,19 @@ TEST_CASE("Names from the drawing are not translated", "[language]") {
 
 TEST_CASE("Translations have the same values and choices", "[language]") {
     std::set<std::string_view> seen;
-    for (const auto& [polish, english] : core::text::windowTranslations()) {
-        INFO(polish);
-        CHECK(seen.insert(polish).second);
-        auto before = placeholders(polish);
-        auto after = placeholders(english);
-        std::ranges::sort(before);
-        std::ranges::sort(after);
-        CHECK(before == after);
-        CHECK(polish.starts_with(' ') == english.starts_with(' '));
-        CHECK(polish.ends_with("...") == english.ends_with("..."));
+    for (const auto table : {core::text::windowTranslations(), core::text::messageTranslations()}) {
+        for (const auto& [polish, english] : table) {
+            INFO(polish);
+            CHECK(seen.insert(polish).second);
+            auto before = placeholders(polish);
+            auto after = placeholders(english);
+            std::ranges::sort(before);
+            std::ranges::sort(after);
+            CHECK(before == after);
+            CHECK(polish.starts_with(' ') == english.starts_with(' '));
+            CHECK(polish.ends_with(' ') == english.ends_with(' '));
+            CHECK(polish.ends_with("...") == english.ends_with("..."));
+        }
     }
     for (const auto& [polish, english] : core::text::consoleTranslations()) {
         INFO(polish);
@@ -239,12 +250,8 @@ TEST_CASE("Texts of windows are translated and asked for", "[language]") {
         const auto name = file.filename().string();
         const auto code = readFile(file);
         for (const auto& text : literalsOf(code)) {
-            const bool isPolish = std::ranges::any_of(
-                std::to_array<std::string_view>({"ą", "ć", "ę", "ł", "ń", "ó", "ś", "ź", "ż", "Ł", "Ś", "Ż"}),
-                [&](std::string_view letter) { return text.contains(letter); }
-            ) && std::ranges::any_of(text, [](char c) { return c >= 'a' && c <= 'z'; });
             // The sample of a font, and the two texts shown in both languages.
-            if (isPolish && !text.contains("AaBb") && !text.contains("anguage")) {
+            if (isPolish(text) && !text.contains("AaBb") && !text.contains("anguage")) {
                 INFO(name << ": " << text);
                 CHECK(!englishText(text).empty());
             }
@@ -256,6 +263,50 @@ TEST_CASE("Texts of windows are translated and asked for", "[language]") {
             CHECK((!english || *english == text));
         }
     }
+}
+
+TEST_CASE("Errors of files, packages and scripts are translated", "[language]") {
+    // Asked for by said(), shown() or, in Python, say(); joined with the text before the quote.
+    static const std::regex kAsked{R"re(\b(?:_?say|said|shown)\(\s*("(?:[^"\\\n]|\\.)*"))re"};
+    const std::filesystem::path source{MICROCAD_SOURCE};
+    int asked = 0;
+    for (const char* folder : {"automation/src", "automation/python/microcad", "io/native/src", "io/package/src", "io/dxf/src"}) {
+        for (const auto& file : std::filesystem::directory_iterator{source / folder}) {
+            if (!file.is_regular_file()) {
+                continue;
+            }
+            const auto name = file.path().filename().string();
+            const auto code = readFile(file.path());
+            std::set<std::string> translated;
+            for (std::sregex_iterator it{code.begin(), code.end(), kAsked}, end; it != end; ++it) {
+                const auto at = static_cast<std::size_t>(it->position(1));
+                const auto text = literalsOf(code.substr(at, 1000)).front();
+                INFO(name << ": " << text);
+                CHECK(core::text::english(text).has_value());
+                translated.insert(text);
+                ++asked;
+            }
+            if (name.ends_with(".py")) {
+                static const std::regex kRaw{R"re((?:Error|print)\(f?"[^"]*")re"};
+                CHECK_FALSE(std::regex_search(code, kRaw));
+                continue;
+            }
+            for (const auto& text : literalsOf(code)) {
+                if (isPolish(text)) {
+                    INFO(name << " shows it as it is: " << text);
+                    CHECK(translated.contains(text));
+                }
+            }
+        }
+    }
+    CHECK(asked > 200);
+}
+
+TEST_CASE("Errors with names in them are in the language of the program", "[language]") {
+    CHECK(core::text::shown("Blok „%1” już istnieje", "Okno") == "Blok „Okno” już istnieje");
+    const InEnglish english;
+    CHECK(core::text::shown("Blok „%1” już istnieje", "Okno") == "Block “Okno” already exists");
+    CHECK(core::text::shown("Okno 5") == "Okno 5");
 }
 
 TEST_CASE("Names kept by the core are translated", "[language]") {

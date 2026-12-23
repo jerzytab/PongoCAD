@@ -594,7 +594,6 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Język", "Language"},
     {"Menu, okna, komendy i konsola w wybranym języku.", "Menus, windows, commands and the console in the chosen language."},
     {"Angielskie nazwy komend działają zawsze, np. TRIM albo _TRIM. Angielską opcję wpiszesz po podkreślniku, np. _C.", "Both the English and the Polish command names work. An option typed after an underscore, e.g. _C, is always the English one."},
-    {"Komunikaty skryptów i błędy plików są na razie tylko po polsku.", "Messages of scripts and file errors are in Polish only for now."},
 });
 
 } // namespace

@@ -12,12 +12,22 @@ import inspect
 import io
 import json
 import os
+import re
 import sys
 import traceback
 import types
 import typing
 
 PROTOCOL = 1
+
+
+texts: dict[str, str] = {}  # of the program in its language, when that is not Polish
+
+
+def say(text: str, *values: object) -> str:
+    """A message in the language of MicroCAD, with values for %1, %2..."""
+    text = texts.get(text, text)
+    return re.sub(r"%([1-9])", lambda place: str(values[int(place[1]) - 1]), text)
 
 
 class Error(Exception):
@@ -69,7 +79,7 @@ class Host:
     def add(self, entity: object, values: dict) -> None:
         """`entity` gets its id when it is needed."""
         if self._out is None:
-            raise Error("Ten skrypt działa tylko uruchomiony z MicroCAD-a")
+            raise Error(say("Ten skrypt działa tylko uruchomiony z MicroCAD-a"))
         self._waiting.append((entity, values))
         if len(self._waiting) >= self.MOST_WAITING:
             self.send_added()
@@ -83,11 +93,11 @@ class Host:
 
     def _call(self, method: str, params: dict) -> typing.Any:
         if self._out is None:
-            raise Error("Ten skrypt działa tylko uruchomiony z MicroCAD-a")
+            raise Error(say("Ten skrypt działa tylko uruchomiony z MicroCAD-a"))
         try:
             self.send({"call": method, "params": params})
         except (TypeError, ValueError) as error:
-            raise Error(f"Nieprawidłowa wartość: {error}") from None
+            raise Error(say("Nieprawidłowa wartość: %1", error)) from None
         answer = self.receive()
         if "error" in answer:
             raise Error(answer["error"])
@@ -186,7 +196,7 @@ def ask_parameters(command: Command) -> dict[str, object]:
         elif kind is str:
             given[name] = mc.ask_text(label, default=default)
         else:
-            raise Error(f"Parametr „{name}” ma typ, o który MicroCAD nie umie zapytać: {kind}")
+            raise Error(say("Parametr „%1” ma typ, o który MicroCAD nie umie zapytać: %2", name, kind))
     return given
 
 
@@ -196,7 +206,7 @@ def describe(error: BaseException, path: str) -> dict:
     """The error in the words of the script: its own line, not ours."""
     line, code = None, None
     if isinstance(error, SyntaxError):
-        line, code, message = error.lineno, error.text, f"Błąd składni: {error.msg}"
+        line, code, message = error.lineno, error.text, say("Błąd składni: %1", error.msg)
         if error.filename != path:
             line, code = None, None
     else:
@@ -224,7 +234,7 @@ def run(job: dict) -> dict:
     microcad._start(job["drawing"])
     console = Console()
     sys.stdout = console
-    builtins.input = lambda prompt="": __import__("microcad").ask_text(str(prompt) or "Podaj tekst")
+    builtins.input = lambda prompt="": __import__("microcad").ask_text(str(prompt))
     # At the end, so that a file of the user does not hide a module of Python.
     sys.path.append(os.path.dirname(path))
     sys.argv = [path]
@@ -236,7 +246,7 @@ def run(job: dict) -> dict:
         if job["command"]:
             command = commands.get(job["command"])
             if command is None:
-                raise Error(f"W pliku nie ma już polecenia {job['command']}")
+                raise Error(say("W pliku nie ma już polecenia %1", job['command']))
             command.function(**ask_parameters(command))
         host.send_added()
     except SystemExit as error:
@@ -253,6 +263,7 @@ def run(job: dict) -> dict:
 def main() -> None:
     host.open()
     job = host.receive()
+    texts.update(job.get("texts", {}))
     if job["protocol"] != PROTOCOL:
         host.send({"failed": {"message": "Biblioteka microcad nie pasuje do tej wersji MicroCAD-a", "line": None, "code": ""}})
     elif job["job"] == "scan":

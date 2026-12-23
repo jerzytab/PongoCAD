@@ -2,6 +2,8 @@
 
 #include <microcad/core/geometry/Tolerance.hpp>
 
+#include <microcad/core/text/Language.hpp>
+
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -315,7 +317,11 @@ std::string formatLength(const DrawingUnits& units, double value, Zeros zeros) {
 
 std::string formatArea(const DrawingUnits& units, double value) {
     if (units.length == LengthFormat::Engineering || units.length == LengthFormat::Architectural) {
-        return std::format("{} cal² ({} stóp²)", decimal(value, 4, Zeros::Keep), decimal(value / 144.0, 4, Zeros::Keep));
+        const bool english = text::language() == text::Language::English;
+        return std::format(
+            "{} {} ({} {})", decimal(value, 4, Zeros::Keep), english ? "sq. in" : "cal²",
+            decimal(value / 144.0, 4, Zeros::Keep), english ? "sq. ft" : "stóp²"
+        );
     }
     return formatLength(units, value);
 }

@@ -2,6 +2,8 @@
 
 #include <microcad/core/model/References.hpp>
 
+#include <microcad/core/text/Language.hpp>
+
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -153,7 +155,7 @@ std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const mode
         return std::unexpected{"Nazwa nie może być pusta ani zawierać znaków < > / \\ \" : ; ? * | , = `"};
     }
     if (const auto known = document.findBlock(request.name); known && model::isReference(*known)) {
-        return std::unexpected{"\"" + request.name + "\" to podkład z pliku. Wybierz inną nazwę bloku."};
+        return std::unexpected{text::shown("„%1” to podkład z pliku. Wybierz inną nazwę bloku.", request.name)};
     }
     const auto ids = blockableObjects(document, request.objects);
     if (ids.empty()) {
@@ -165,7 +167,7 @@ std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const mode
     }
     auto block = model::makeBlock(request.name, request.base, std::move(entities), request.traits);
     if (!document.canDefineBlock(block)) {
-        return std::unexpected{"Blok \"" + request.name + "\" nie może zawierać samego siebie ani mieć tylu obiektów."};
+        return std::unexpected{text::shown("Blok „%1” nie może zawierać samego siebie ani mieć tylu obiektów.", request.name)};
     }
     auto change = std::make_unique<CompositeCommand>("BLOK");
     change->add(std::make_unique<DefineBlockCommand>(block));
@@ -202,7 +204,7 @@ std::expected<std::unique_ptr<Command>, std::string> applyBlockContents(
     const auto before = drawing.findBlock(name);
     auto edited = model::makeBlock(name, {}, model::copiesInDrawOrder(contents), before ? before->traits : model::BlockTraits{});
     if (contents.findBlock(name) || !drawing.canDefineBlock(edited)) {
-        return std::unexpected{"Blok \"" + name + "\" nie może zawierać samego siebie ani mieć tylu obiektów."};
+        return std::unexpected{text::shown("Blok „%1” nie może zawierać samego siebie ani mieć tylu obiektów.", name)};
     }
     for (const auto& linetype : contents.linetypes()) {
         if (drawing.findLinetypeByName(linetype.name) == nullptr) {

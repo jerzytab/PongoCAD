@@ -2,6 +2,7 @@
 
 #include <microcad/core/model/SlopeStrokes.hpp>
 #include <microcad/core/model/Associations.hpp>
+#include <microcad/core/text/Language.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -20,6 +21,13 @@ using microcad::test::requireSameDrawing;
 
 // Every value must survive exactly: the native format is lossless.
 constexpr double kExact = 0.0;
+
+struct InEnglish {
+    InEnglish() { microcad::core::text::setLanguage(microcad::core::text::Language::English); }
+    ~InEnglish() { microcad::core::text::setLanguage(microcad::core::text::Language::Polish); }
+    InEnglish(const InEnglish&) = delete;
+    InEnglish& operator=(const InEnglish&) = delete;
+};
 
 std::filesystem::path tempPath(const std::string& name) {
     return std::filesystem::temp_directory_path() / ("microcad_test_" + name);
@@ -43,6 +51,17 @@ TEST_CASE("Native format keeps every entity, layer and id exactly", "[io][native
     requireSameDrawing(original, *loaded, true, kExact);
     CHECK(loaded->activeLayerId() == original.activeLayerId());
     CHECK(loaded->activeColor() == original.activeColor());
+}
+
+TEST_CASE("Errors of a drawing file are in the language of the program", "[io][native][language]") {
+    const auto drawing = makeSampleDrawing();
+    const auto text = native::serialize(drawing);
+    const InEnglish english;
+    CHECK(native::deserialize("{}").error().message == "This is not a MicroCAD drawing");
+    const auto noLayers = native::deserialize(replaceFirst(text, "\"layers\"", "\"none\""));
+    REQUIRE_FALSE(noLayers.has_value());
+    CHECK(noLayers.error().message.starts_with("file: "));
+    CHECK(native::serialize(drawing) == text); // what is saved does not depend on it
 }
 
 TEST_CASE("Native format: new entities after loading get fresh ids", "[io][native]") {

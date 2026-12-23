@@ -3,6 +3,8 @@
 #include <microcad/core/commands/Paste.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
 
+#include "Said.hpp"
+
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -155,14 +157,14 @@ std::expected<Package, PackageError> deserialize(std::string_view json) {
     const auto root =
         QJsonDocument::fromJson(QByteArray::fromRawData(json.data(), static_cast<qsizetype>(json.size())), &parse).object();
     if (parse.error != QJsonParseError::NoError || root.value(QStringLiteral("format")).toString() != text(kFormatName)) {
-        return fail(QStringLiteral("To nie jest paczka MicroCAD-a."));
+        return fail(said("To nie jest paczka MicroCAD-a."));
     }
     const int version = root.value(QStringLiteral("version")).toInt();
     if (version > kFormatVersion) {
-        return fail(QStringLiteral("Paczka jest z nowszej wersji MicroCAD-a."));
+        return fail(said("Paczka jest z nowszej wersji MicroCAD-a."));
     }
     if (version < 1) {
-        return fail(QStringLiteral("Paczka jest uszkodzona: brak wersji formatu."));
+        return fail(said("Paczka jest uszkodzona: brak wersji formatu."));
     }
 
     Package out;
@@ -173,18 +175,18 @@ std::expected<Package, PackageError> deserialize(std::string_view json) {
          }) {
         const QString value = root.value(key).toString();
         if (value.size() > kLongestText) {
-            return fail(QStringLiteral("Paczka jest uszkodzona: za długi opis („%1”).").arg(key));
+            return fail(said("Paczka jest uszkodzona: za długi opis („%1”).").arg(key));
         }
         *field = value.trimmed().toStdString();
     }
     if (!isValidId(out.id) || out.name.empty() || !isValidVersion(out.version)) {
-        return fail(QStringLiteral("Paczka jest uszkodzona: zły identyfikator, nazwa lub wersja."));
+        return fail(said("Paczka jest uszkodzona: zły identyfikator, nazwa lub wersja."));
     }
 
     if (const auto signs = root.value(QStringLiteral("mapSigns")); !signs.isUndefined()) {
         const MapSigns read{signs[QStringLiteral("scale")].toInt(), signs[QStringLiteral("elsewhere")].toDouble()};
         if (read.scale < 1 || read.scale > 10'000'000 || !(read.elsewhere >= 0.01 && read.elsewhere <= 100.0)) {
-            return fail(QStringLiteral("Paczka jest uszkodzona: zła skala znaków."));
+            return fail(said("Paczka jest uszkodzona: zła skala znaków."));
         }
         out.mapSigns = read;
     }
@@ -192,24 +194,24 @@ std::expected<Package, PackageError> deserialize(std::string_view json) {
     const auto drawing = QJsonDocument{root.value(QStringLiteral("drawing")).toObject()}.toJson(QJsonDocument::Compact);
     auto read = native::deserialize(std::string_view{drawing.constData(), static_cast<std::size_t>(drawing.size())});
     if (!read) {
-        return fail(QStringLiteral("Paczka jest uszkodzona: %1").arg(text(read.error().message)));
+        return fail(said("Paczka jest uszkodzona: %1").arg(text(read.error().message)));
     }
     out.drawing = std::move(*read);
 
     const auto scripts = root.value(QStringLiteral("scripts")).toArray();
     if (scripts.size() > kMostScripts) {
-        return fail(QStringLiteral("Paczka jest uszkodzona: za dużo skryptów."));
+        return fail(said("Paczka jest uszkodzona: za dużo skryptów."));
     }
     std::set<QString> names;
     for (const auto& script : scripts) {
         const QString name = script[QStringLiteral("name")].toString();
         if (!isValidScriptName(name) || !names.insert(name.toLower()).second) {
-            return fail(QStringLiteral("Paczka jest uszkodzona: zła nazwa skryptu."));
+            return fail(said("Paczka jest uszkodzona: zła nazwa skryptu."));
         }
         out.scripts.push_back({name.toStdString(), script[QStringLiteral("text")].toString().toStdString()});
     }
     if (out.scripts.empty() && symbolsOf(out).empty()) {
-        return fail(QStringLiteral("Paczka jest pusta."));
+        return fail(said("Paczka jest pusta."));
     }
     return out;
 }
@@ -222,7 +224,7 @@ std::expected<void, PackageError> saveFile(const Package& package, const std::fi
     }
     QSaveFile file{QString::fromStdU16String(path.u16string())};
     if (!file.open(QIODevice::WriteOnly) || file.write(json.data(), static_cast<qint64>(json.size())) < 0 || !file.commit()) {
-        return fail(QStringLiteral("Nie można zapisać paczki: %1").arg(file.errorString()));
+        return fail(said("Nie można zapisać paczki: %1").arg(file.errorString()));
     }
     return {};
 }
@@ -230,10 +232,10 @@ std::expected<void, PackageError> saveFile(const Package& package, const std::fi
 std::expected<Package, PackageError> loadFile(const std::filesystem::path& path) {
     QFile file{QString::fromStdU16String(path.u16string())};
     if (!file.open(QIODevice::ReadOnly)) {
-        return fail(QStringLiteral("Nie można otworzyć pliku: %1").arg(file.errorString()));
+        return fail(said("Nie można otworzyć pliku: %1").arg(file.errorString()));
     }
     if (file.size() > kLargestFile) {
-        return fail(QStringLiteral("Plik jest za duży na paczkę."));
+        return fail(said("Plik jest za duży na paczkę."));
     }
     const QByteArray content = file.readAll();
     return deserialize(std::string_view{content.constData(), static_cast<std::size_t>(content.size())});

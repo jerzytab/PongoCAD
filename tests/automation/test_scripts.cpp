@@ -3,6 +3,7 @@
 #include <microcad/automation/PythonFinder.hpp>
 #include <microcad/automation/ScriptLibrary.hpp>
 #include <microcad/automation/ScriptRun.hpp>
+#include <microcad/core/text/Language.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -27,6 +28,13 @@ namespace model = microcad::core::model;
 namespace {
 
 constexpr int kTimeoutMs = 20000;
+
+struct InEnglish {
+    InEnglish() { microcad::core::text::setLanguage(microcad::core::text::Language::English); }
+    ~InEnglish() { microcad::core::text::setLanguage(microcad::core::text::Language::Polish); }
+    InEnglish(const InEnglish&) = delete;
+    InEnglish& operator=(const InEnglish&) = delete;
+};
 
 QString python() {
     const auto found = automation::findPython();
@@ -240,6 +248,28 @@ TEST_CASE("An error leaves the drawing alone and tells the line", "[automation]"
     }
     CHECK_FALSE(b.finished);
     CHECK(b.drawing.entities().empty());
+}
+
+TEST_CASE("Scripts get errors and questions in the language of the program", "[automation][language]") {
+    const InEnglish english;
+    Bench b;
+    SECTION("from the library") {
+        b.run("import microcad as mc\nmc.add_circle((0, 0), -1)\n");
+        CHECK(b.failure.toStdString() == "Script error in line 2: “radius” has to be greater than zero");
+    }
+    SECTION("from the program") {
+        b.run("import microcad as mc\nmc.define_block('a|b', [mc.add_point((0, 0))])\n");
+        CHECK(b.failure.toStdString() == "Script error in line 2: “a|b” cannot be the name of a block");
+    }
+    SECTION("questions") {
+        b.answers = {0, QJsonArray{1, 2}};
+        b.run("import microcad as mc\nprint(mc.ask_yes_no('Czy', default=False))\nmc.ask_point()\n");
+        CHECK(b.failure.toStdString() == "");
+        REQUIRE(b.questions.size() == 2);
+        CHECK(b.questions[0][QStringLiteral("prompt")].toString().toStdString() == "Czy [Yes (Y)/No (N)] <No>:");
+        CHECK(b.questions[1][QStringLiteral("prompt")].toString().toStdString() == "Pick a point:");
+        CHECK(b.printed.front() == QStringLiteral("True"));
+    }
 }
 
 TEST_CASE("Other output of a script does not break the protocol", "[automation]") {

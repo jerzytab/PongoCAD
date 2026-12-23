@@ -23,7 +23,7 @@ import typing
 from collections.abc import Callable, Iterable, Iterator, Sequence
 
 from ._engine import Command as _Command
-from ._engine import Error, commands as _commands, host as _host
+from ._engine import Error, commands as _commands, host as _host, say as _say
 
 __all__ = [
     "Block", "Drawing", "Entity", "Error", "HatchLine", "HatchPattern", "Layer", "Layout", "LineMark", "Point", "add_aligned_dimension", "add_angular_dimension", "add_arc",
@@ -112,7 +112,7 @@ def _color(value: Color) -> str | None:
         return _COLORS.get(value.lower(), value)
     red, green, blue = value
     if not all(isinstance(part, int) and 0 <= part <= 255 for part in value):
-        raise Error(f"Nieznany kolor: {value}")
+        raise Error(_say("Nieznany kolor: %1", value))
     return f"#{red:02x}{green:02x}{blue:02x}"
 
 
@@ -160,7 +160,7 @@ class Entity:
     def id(self) -> int:
         # The same number is another object in another drawing.
         if self._home != _host.drawing:
-            raise Error("Ten obiekt jest z innego rysunku niż ten, na którym skrypt teraz pracuje")
+            raise Error(_say("Ten obiekt jest z innego rysunku niż ten, na którym skrypt teraz pracuje"))
         return self._key()[1]
 
     def _key(self) -> tuple[int, int]:
@@ -174,7 +174,7 @@ class Entity:
         if self._values is None or old:
             found = _host.call("entities", ids=[self.id])
             if not found:
-                raise Error(f"Tego obiektu nie ma już w rysunku (id {self.id})")
+                raise Error(_say("Tego obiektu nie ma już w rysunku (id %1)", self.id))
             self._remember(found[0])
         return self._values
 
@@ -190,7 +190,7 @@ class Entity:
             raise AttributeError(name)
         values = self._read()
         if name not in values:
-            raise AttributeError(f"Obiekt „{values['type']}” nie ma właściwości „{name}”")
+            raise AttributeError(_say("Obiekt „%1” nie ma właściwości „%2”", values['type'], name))
         return _read(name, values[name])
 
     def __setattr__(self, name: str, value: object) -> None:
@@ -229,7 +229,7 @@ class Entity:
     def _measured(self, name: str) -> typing.Any:
         values = _host.call("measure", id=self.id)
         if name not in values:
-            raise Error(f"Obiekt „{self.type}” nie ma „{name}”")
+            raise Error(_say("Obiekt „%1” nie ma „%2”", self.type, name))
         return _read(name, values[name])
 
     def _transformed(self, kind: str, copy: bool, **values: object) -> Entity:
@@ -313,7 +313,7 @@ def _known_layer(layer: str | Layer) -> str:
     name = _layer_name(layer)
     if (_host.drawing, name) not in _layers_seen: # a script cannot delete layers
         if name not in layers:
-            raise Error(f"Nie ma warstwy „{name}”")
+            raise Error(_say("Nie ma warstwy „%1”", name))
         _layers_seen.add((_host.drawing, name))
     return name
 
@@ -321,7 +321,7 @@ def _known_layer(layer: str | Layer) -> str:
 def _known_color(color: Color) -> str | None:
     value = _color(color)
     if value is not None and not _HEX.fullmatch(value):
-        raise Error(f"Nieznany kolor: {value}")
+        raise Error(_say("Nieznany kolor: %1", value))
     return value
 
 
@@ -331,14 +331,14 @@ def _number(name: str, value: float) -> float:
     except (TypeError, ValueError):
         read = math.nan
     if not math.isfinite(read):
-        raise Error(f"„{name}” ma być liczbą")
+        raise Error(_say("„%1” ma być liczbą", name))
     return read
 
 
 def _positive(name: str, value: float) -> float:
     read = _number(name, value)
     if read <= _EPS:
-        raise Error(f"„{name}” ma być większe od zera")
+        raise Error(_say("„%1” ma być większe od zera", name))
     return read
 
 
@@ -346,7 +346,7 @@ def _place(name: str, value: Sequence[float]) -> list[float]:
     try:
         x, y = value
     except (TypeError, ValueError):
-        raise Error(f"„{name}” ma być punktem (x, y)") from None
+        raise Error(_say("„%1” ma być punktem (x, y)", name)) from None
     return [_number(name, x), _number(name, y)]
 
 
@@ -355,7 +355,7 @@ def _place(name: str, value: Sequence[float]) -> list[float]:
 def add_line(start: Sequence[float], end: Sequence[float], *, layer: str | Layer | None = None, color: Color = None) -> Entity:
     a, b = _place("start", start), _place("end", end)
     if abs(a[0] - b[0]) <= _EPS and abs(a[1] - b[1]) <= _EPS:
-        raise Error("Linia ma zerową długość")
+        raise Error(_say("Linia ma zerową długość"))
     return _add_soon({"type": "line", "start": a, "end": b}, layer, color)
 
 
@@ -382,9 +382,9 @@ def add_polyline(
     places = [_place("points", point) for point in points]
     bends = [_number("bulges", bulge) for bulge in bulges]
     if len(places) < 2:
-        raise Error("Polilinia potrzebuje co najmniej dwóch punktów")
+        raise Error(_say("Polilinia potrzebuje co najmniej dwóch punktów"))
     if len(bends) > len(places):
-        raise Error("„bulges” ma więcej wartości niż jest punktów")
+        raise Error(_say("„bulges” ma więcej wartości niż jest punktów"))
     return _add_soon({"type": "polyline", "points": places, "bulges": bends, "closed": bool(closed)}, layer, color)
 
 
@@ -409,7 +409,7 @@ def add_ellipse(
     """major_axis goes from the centre to an end; ratio is minor / major."""
     axis = _place("major_axis", major_axis)
     if math.hypot(*axis) <= _EPS:
-        raise Error("Elipsa ma zerową oś")
+        raise Error(_say("Elipsa ma zerową oś"))
     return _add_soon({
         "type": "ellipse", "center": _place("center", center), "major_axis": axis, "ratio": _positive("ratio", ratio),
     }, layer, color)
@@ -420,7 +420,7 @@ def add_text(
     *, layer: str | Layer | None = None, color: Color = None,
 ) -> Entity:
     if not str(text):
-        raise Error("Tekst jest pusty")
+        raise Error(_say("Tekst jest pusty"))
     return _add_soon({
         "type": "text", "text": str(text), "position": _place("position", position),
         "height": _positive("height", height), "rotation": _number("rotation", rotation),
@@ -463,7 +463,7 @@ def add_aligned_dimension(
 
 def _round_dimension(kind: str, circle: Entity, text_point: Sequence[float], text: str, layer: typing.Any, color: Color) -> Entity:
     if circle.type not in ("circle", "arc"):
-        raise Error("Promień i średnicę ma okrąg albo łuk")
+        raise Error(_say("Promień i średnicę ma okrąg albo łuk"))
     center, at = circle.center, Point(*_place("text_point", text_point))
     away = at - center
     arm = (away / away.length if away.length > _EPS else Point(1.0, 0.0)) * circle.radius
@@ -683,12 +683,12 @@ class Layer:
             if values["name"].casefold() == self.name.casefold():
                 if name in values:
                     return values[name]
-                raise AttributeError(f"Warstwa nie ma właściwości „{name}”")
-        raise Error(f"Nie ma warstwy „{self.name}”")
+                raise AttributeError(_say("Warstwa nie ma właściwości „%1”", name))
+        raise Error(_say("Nie ma warstwy „%1”", self.name))
 
     def __setattr__(self, name: str, value: object) -> None:
         if name not in ("color", "visible", "frozen", "locked", "printed", "current", "lineweight", "linetype"):
-            raise AttributeError(f"Warstwa nie ma właściwości „{name}”, którą można ustawić")
+            raise AttributeError(_say("Warstwa nie ma właściwości „%1”, którą można ustawić", name))
         _host.call("set_layer", name=self.name, set={name: _color(value) if name == "color" else value})  # type: ignore[arg-type]
 
     def __repr__(self) -> str:
@@ -710,7 +710,7 @@ class Layers:
 
     def __getitem__(self, name: str) -> Layer:
         if name not in self:
-            raise Error(f"Nie ma warstwy „{name}”")
+            raise Error(_say("Nie ma warstwy „%1”", name))
         return Layer(name)
 
     @property
@@ -768,7 +768,7 @@ class Layout(_Space):
 
     def _here(self) -> int:
         if self._home != _host.drawing:
-            raise Error("Ten układ jest z innego rysunku niż ten, na którym skrypt teraz pracuje")
+            raise Error(_say("Ten układ jest z innego rysunku niż ten, na którym skrypt teraz pracuje"))
         return self._id
 
     def _read(self) -> dict[str, typing.Any]:
@@ -776,7 +776,7 @@ class Layout(_Space):
         for values in _host.call("layouts"):
             if values["id"] == id:
                 return values
-        raise Error("Tego układu nie ma już w rysunku")
+        raise Error(_say("Tego układu nie ma już w rysunku"))
 
     @property
     def name(self) -> str:
@@ -889,14 +889,14 @@ class Drawing:
 
     def _check(self) -> None:
         if _drawings[-1] is not self:
-            raise Error("Skrypt pracuje teraz na innym rysunku")
+            raise Error(_say("Skrypt pracuje teraz na innym rysunku"))
 
     def close(self) -> None:
         """Changes that were not saved are lost. The drawing opened before is
         worked on again."""
         self._check()
         if len(_drawings) == 1:
-            raise Error("Rysunku otwartego w MicroCAD-zie skrypt nie może zamknąć")
+            raise Error(_say("Rysunku otwartego w MicroCAD-zie skrypt nie może zamknąć"))
         _host.call("close_drawing")
         _drawings.pop()
         _host.drawing = _drawings[-1]._number
@@ -906,7 +906,7 @@ class Drawing:
         or .dxf, tells the format."""
         self._check()
         if path is None and self.path is None:
-            raise Error("Ten rysunek nie ma jeszcze pliku: podaj ścieżkę")
+            raise Error(_say("Ten rysunek nie ma jeszcze pliku: podaj ścieżkę"))
         _host.call("save_drawing", path=str(self.path if path is None else _full(path)))
 
     def export_pdf(
@@ -938,7 +938,7 @@ def _start(job: dict[str, str]) -> None:
 
 def _only_shown() -> None:
     if len(_drawings) > 1:
-        raise Error("Obiekty można wybierać tylko w rysunku otwartym w MicroCAD-zie")
+        raise Error(_say("Obiekty można wybierać tylko w rysunku otwartym w MicroCAD-zie"))
 
 
 def _full(path: Path) -> pathlib.Path:
@@ -948,7 +948,7 @@ def _full(path: Path) -> pathlib.Path:
         return full
     shown = _drawings[0].path
     if shown is None:
-        raise Error(f"Podaj pełną ścieżkę zamiast „{path}”: otwarty rysunek nie jest jeszcze zapisany")
+        raise Error(_say("Podaj pełną ścieżkę zamiast „%1”: otwarty rysunek nie jest jeszcze zapisany", path))
     return shown.parent / full
 
 
@@ -998,25 +998,25 @@ def _shown(value: float | None) -> str:
     return "" if value is None else f"{value:.10g}"
 
 
-def ask_point(prompt: str = "Wskaż punkt", *, base: Sequence[float] | None = None) -> Point:
+def ask_point(prompt: str = "", *, base: Sequence[float] | None = None) -> Point:
     """A point clicked or typed; with `base` a line is drawn from there."""
-    return _read_point(_ask("point", prompt, base=None if base is None else _point(base)))
+    return _read_point(_ask("point", prompt or _say("Wskaż punkt"), base=None if base is None else _point(base)))
 
 
-def ask_number(prompt: str = "Podaj liczbę", *, default: float | None = None) -> float:
-    return float(_ask("number", prompt, default, _shown(default)))
+def ask_number(prompt: str = "", *, default: float | None = None) -> float:
+    return float(_ask("number", prompt or _say("Podaj liczbę"), default, _shown(default)))
 
 
-def ask_integer(prompt: str = "Podaj liczbę całkowitą", *, default: int | None = None) -> int:
+def ask_integer(prompt: str = "", *, default: int | None = None) -> int:
     while True:
-        value = ask_number(prompt, default=default)
+        value = ask_number(prompt or _say("Podaj liczbę całkowitą"), default=default)
         if value.is_integer():
             return int(value)
-        print("To ma być liczba całkowita.")
+        print(_say("To ma być liczba całkowita."))
 
 
-def ask_text(prompt: str = "Podaj tekst", *, default: str | None = None) -> str:
-    return _ask("text", prompt, default, default or "")
+def ask_text(prompt: str = "", *, default: str | None = None) -> str:
+    return _ask("text", prompt or _say("Podaj tekst"), default, default or "")
 
 
 _Choice = typing.TypeVar("_Choice")
@@ -1036,28 +1036,29 @@ def ask_choice(prompt: str, options: Sequence[_Choice], *, default: _Choice | No
 
 
 def ask_yes_no(prompt: str, *, default: bool | None = None) -> bool:
-    return ask_choice(prompt, ("Tak", "Nie"), default=None if default is None else "Tak" if default else "Nie") == "Tak"
+    yes, no = _say("Tak"), _say("Nie")
+    return ask_choice(prompt, (yes, no), default=None if default is None else yes if default else no) == yes
 
 
-def ask_selection(prompt: str = "Wybierz obiekty") -> list[Entity]:
+def ask_selection(prompt: str = "") -> list[Entity]:
     """Objects the user selects. The first question takes those selected before."""
     _only_shown()
-    ids = _ask("objects", prompt)
+    ids = _ask("objects", prompt or _say("Wybierz obiekty"))
     return [Entity(values["id"], values) for values in _host.call("entities", ids=ids)]
 
 
-def ask_folder(prompt: str = "Wybierz folder") -> pathlib.Path:
+def ask_folder(prompt: str = "") -> pathlib.Path:
     """Giving up the window ends the command, as Esc does."""
-    return pathlib.Path(_ask("folder", prompt)[0])
+    return pathlib.Path(_ask("folder", prompt or _say("Wybierz folder"))[0])
 
 
-def ask_files(prompt: str = "Wybierz rysunki", *, filter: str = "Rysunki (*.mcad *.dxf)") -> list[pathlib.Path]:
-    return [pathlib.Path(path) for path in _ask("files", prompt, filter=filter)]
+def ask_files(prompt: str = "", *, filter: str = "") -> list[pathlib.Path]:
+    return [pathlib.Path(path) for path in _ask("files", prompt or _say("Wybierz rysunki"), filter=filter or _say("Rysunki (*.mcad *.dxf)"))]
 
 
-def ask_save_file(prompt: str = "Zapisz jako", *, name: str = "", filter: str = "") -> pathlib.Path:
+def ask_save_file(prompt: str = "", *, name: str = "", filter: str = "") -> pathlib.Path:
     """The window asks before a file is replaced."""
-    return pathlib.Path(_ask("save", prompt, name=name, filter=filter)[0])
+    return pathlib.Path(_ask("save", prompt or _say("Zapisz jako"), name=name, filter=filter)[0])
 
 
 # --- Commands ---------------------------------------------------------------

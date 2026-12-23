@@ -85,6 +85,7 @@ target_link_libraries(microcad_tests
 )
 
 target_compile_definitions(microcad_tests PRIVATE
+    MICROCAD_SOURCE="${CMAKE_SOURCE_DIR}/src"
     MICROCAD_TOOLS_SOURCE="${CMAKE_SOURCE_DIR}/src/tools/src"
     MICROCAD_UI_HEADERS="${CMAKE_SOURCE_DIR}/src/ui/include/microcad/ui"
     MICROCAD_UI_SOURCE="${CMAKE_SOURCE_DIR}/src/ui/src"
@@ -201,6 +202,7 @@ if(TARGET MicroCAD::io_native)
     target_link_libraries(microcad_automation_tests
         PRIVATE
             MicroCAD::automation
+            MicroCAD::core_text
             Catch2::Catch2
             microcad_warnings
             microcad_sanitizers
@@ -231,6 +233,7 @@ if(TARGET MicroCAD::io_native)
             MicroCAD::io_native
             MicroCAD::io_dxf
             MicroCAD::io_package
+            MicroCAD::core_text
             Catch2::Catch2WithMain
             microcad_warnings
             microcad_sanitizers
