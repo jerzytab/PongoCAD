@@ -49,6 +49,7 @@ void MainWindow::registerBlockCommands() {
     on("BVSTATE", [this] { editBlockLooks(); });
     on("BVSHOW", [this] { showSelectedInLook(true); });
     on("BVHIDE", [this] { showSelectedInLook(false); });
+    on("BLISTGRIP", [this] { canvasWidget_->startDrawTool(tools::ToolKind::BlockListGrip); });
     on("BVMODE", [this] { toggleOtherLooks(); });
     on("BCLOSE", [this] {
         if (!blockEdit_) {

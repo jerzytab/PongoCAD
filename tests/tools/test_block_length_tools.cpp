@@ -240,3 +240,46 @@ TEST_CASE("INSERT and Properties choose the look of a block", "[tools][block][lo
     CHECK(host.doc.findEntity(ids[0])->boundingBox().height() == Approx(0));
     CHECK(makePropertyChange(host.doc, ids, "look:View", std::string{"Back"}) == nullptr);
 }
+
+TEST_CASE("Properties leave out what is off in the look shown", "[tools][block][looks][properties]") {
+    FakeHost host;
+    auto traits = shelf()->traits;
+    traits.behavior.looks = {"View", {0, 20}, {{"Top", 1}, {"Front", 2}}};
+    traits.behavior.parameters[0].offIn = 2;
+    traits.behavior.choices = {{"Size", {0, 30}, {"Width"}, {{"100", {100}}}, 1}};
+    const auto block = model::makeBlock("Shelf", {}, shelf()->entities, traits);
+    const auto has = [&](std::size_t look, const char* key) {
+        const std::array ids{host.doc.addEntity(Insert{model::withLook(block, look), {0, 0}, 1, 1, {}})};
+        return std::ranges::contains(microcad::tools::describeSelection(host.doc, ids).rows, key, &microcad::tools::PropertyRow::key);
+    };
+    CHECK(has(0, "parameter:Width"));
+    CHECK_FALSE(has(0, "choice:Size"));
+    CHECK_FALSE(has(1, "parameter:Width"));
+    CHECK(has(1, "choice:Size"));
+}
+
+TEST_CASE("BLISTGRIP moves the grip of a list", "[tools][block][looks]") {
+    FakeHost host;
+    CHECK(started(ToolKind::BlockListGrip, host)->isFinished()); // no block is edited
+    host.doc.setBlockBehavior(shelf()->traits.behavior);
+    CHECK(started(ToolKind::BlockListGrip, host)->isFinished()); // no list
+    auto behavior = shelf()->traits.behavior;
+    behavior.looks = {"View", {0, 20}, {{"Top", 1}, {"Front", 2}}};
+    host.doc.setBlockBehavior(behavior);
+    auto tool = started(ToolKind::BlockListGrip, host); // just one
+    CHECK(tool->acquiresPoints());
+    tool->onPoint(host, {5, 60});
+    CHECK(tool->isFinished());
+    CHECK(host.doc.blockBehavior()->looks.position.distanceTo({5, 60}) < 1e-9);
+
+    behavior.choices = {{"Size", {50, -20}, {"Width"}, {{"100", {100}}}, 1}};
+    host.doc.setBlockBehavior(behavior);
+    tool = started(ToolKind::BlockListGrip, host);
+    CHECK_FALSE(tool->acquiresPoints());
+    tool->onPoint(host, {48, -18});
+    tool->onPoint(host, {70, -40});
+    CHECK(host.doc.blockBehavior()->choices[0].position.distanceTo({70, -40}) < 1e-9);
+    CHECK(host.doc.blockBehavior()->looks.position.distanceTo({0, 20}) < 1e-9);
+    host.doc.setShownLook(1); // the list is off, so just one is left
+    CHECK(started(ToolKind::BlockListGrip, host)->acquiresPoints());
+}

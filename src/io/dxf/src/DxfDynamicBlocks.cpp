@@ -135,6 +135,13 @@ std::vector<geo::Vec2> pointsOf(const Kept& record, std::string_view x) {
     return out;
 }
 
+/// Whether an object can be seen in a look in which something works that is
+/// off in the looks `off`. The others need not agree with the file.
+bool meets(const model::BlockBehavior& behavior, std::uint32_t off, std::uint32_t hidden) {
+    const auto working = behavior.looks.bits() & ~off;
+    return behavior.looks.empty() || (working & ~hidden) != 0;
+}
+
 struct ReadGraph {
     RawDynamicBlocks::Definition definition;
     std::vector<std::string> nodes; ///< the numbers of the parameters
@@ -148,7 +155,7 @@ struct GraphReader {
     ReadGraph out{};
     bool failed{false};
     std::string visibilityNode{}; ///< the number of the parameter with the looks
-    std::vector<std::set<std::uint64_t>> active{}; ///< handles of what works in every look
+    std::vector<std::set<std::uint64_t>> active{}; ///< handles of the parameters and actions that work, by looks
 
     [[nodiscard]] static std::string_view kindOf(const Kept& node) { return node.front().second; }
 
@@ -157,6 +164,9 @@ struct GraphReader {
             if (kindOf(*node).ends_with("PARAMETER") && kindOf(*node) != "BLOCKLOOKUPPARAMETER" && !own(*node) && !parameter(*node)) {
                 return false;
             }
+        }
+        for (std::size_t i = 0; i < out.nodes.size(); ++i) {
+            out.definition.behavior.parameters[i].offIn = offIn(*numbered(out.nodes[i]));
         }
         for (const auto* node : nodes) {
             const auto kind = kindOf(*node);
@@ -171,7 +181,7 @@ struct GraphReader {
                 return false;
             }
         }
-        return !failed && looksHoldEverywhere() && !out.definition.behavior.empty();
+        return !failed && !out.definition.behavior.empty();
     }
 
     /// Reads the looks, or a base point that changes nothing.
@@ -216,15 +226,18 @@ struct GraphReader {
         return !looks.empty() && !looks.name.empty();
     }
 
-    /// AutoCAD can turn parameters and actions off in some looks. Here they
-    /// work in all of them.
-    [[nodiscard]] bool looksHoldEverywhere() const {
-        return std::ranges::all_of(nodes, [&](const Kept* node) {
-            const auto kind = kindOf(*node);
-            const bool works = kind.ends_with("ACTION")
-                || (kind.ends_with("PARAMETER") && kind != "BLOCKVISIBILITYPARAMETER" && kind != "BLOCKBASEPOINTPARAMETER");
-            return !works || std::ranges::all_of(active, [&](const auto& on) { return on.contains(handleOf(firstOf(*node, "5"))); });
-        });
+    [[nodiscard]] const Kept* numbered(std::string_view number) const {
+        const auto it = std::ranges::find_if(nodes, [&](const Kept* n) { return firstOf(*n, "90") == number; });
+        return it != nodes.end() ? *it : nullptr;
+    }
+
+    /// The looks a parameter or an action is turned off in.
+    [[nodiscard]] std::uint32_t offIn(const Kept& node) const {
+        std::uint32_t off = 0;
+        for (std::size_t i = 0; i < active.size(); ++i) {
+            off |= active[i].contains(handleOf(firstOf(node, "5"))) ? 0U : out.definition.behavior.looks.all[i].bit;
+        }
+        return off;
     }
 
     bool parameter(const Kept& node) {
@@ -335,6 +348,7 @@ struct GraphReader {
             return false;
         }
         model::BlockAction made;
+        made.offIn = offIn(node);
         made.kind = stretch ? Action::Stretch : array ? Action::Array : Action::Move;
         if (array) {
             made.spacing = number(firstOf(part, "141"));
@@ -356,7 +370,7 @@ struct GraphReader {
             }
         }
         if (stretch) {
-            if (!stretchFrame(part, made)) {
+            if (!stretchFrame(part, made, p.offIn | made.offIn)) {
                 return false;
             }
         } else {
@@ -381,7 +395,7 @@ struct GraphReader {
     }
 
     /// AutoCAD lists the points, here the frame alone decides.
-    [[nodiscard]] bool stretchFrame(const Kept& part, model::BlockAction& made) const {
+    [[nodiscard]] bool stretchFrame(const Kept& part, model::BlockAction& made, std::uint32_t off) const {
         const auto corners = pointsOf(part, "1011");
         if (corners.size() != 2) {
             return false;
@@ -400,6 +414,9 @@ struct GraphReader {
             }
         }
         return std::ranges::all_of(shapes, [&](const Shape& shape) {
+            if (!meets(out.definition.behavior, off, out.definition.hiddenIn(handleOf(shape.handle)))) {
+                return true;
+            }
             std::vector<std::size_t> inside;
             for (std::size_t i = 0; i < shape.points.size(); ++i) {
                 if (made.frame.contains(shape.points[i])) {
@@ -429,12 +446,13 @@ struct GraphReader {
         if (named == 0 || columns.size() < 2 || cells.size() != rows * columns.size()) {
             return false;
         }
-        const auto list = std::ranges::find_if(nodes, [&](const Kept* n) { return firstOf(*n, "90") == columns[named - 1]; });
-        const auto place = list != nodes.end() ? pointsOf(partOf(**list, "AcDbBlock1PtParameter"), "1010") : std::vector<geo::Vec2>{};
+        const auto* list = numbered(columns[named - 1]);
+        const auto place = list != nullptr ? pointsOf(partOf(*list, "AcDbBlock1PtParameter"), "1010") : std::vector<geo::Vec2>{};
         if (place.empty()) {
             return false;
         }
-        model::BlockChoice made{std::string{firstOf(partOf(**list, "AcDbBlockLookUpParameter"), "303")}, place[0]};
+        model::BlockChoice made{std::string{firstOf(partOf(*list, "AcDbBlockLookUpParameter"), "303")}, place[0]};
+        made.offIn = offIn(node) | offIn(*list);
         auto& behavior = out.definition.behavior;
         for (std::size_t c = 0; c < columns.size(); ++c) {
             const auto at = c + 1 != named ? owner(columns[c]) : std::nullopt;
@@ -617,10 +635,18 @@ std::optional<model::BlockBehavior> withFrames(
 ) {
     auto out = definition.behavior;
     for (const auto& selection : definition.selections) {
+        const auto& p = out.parameters[selection.parameter];
+        const auto off = p.offIn | p.actions[selection.action].offIn;
+        const auto counts = [&](std::size_t i) { return meets(out, off, entities[i].hiddenIn); };
         auto& frame = out.parameters[selection.parameter].actions[selection.action].frame;
         geo::BoundingBox box;
         std::size_t taken = 0;
+        std::size_t all = 0;
         for (std::size_t i = 0; i < entities.size(); ++i) {
+            if (!counts(i)) {
+                continue;
+            }
+            ++all;
             if (selection.objects.contains(handles[i])) {
                 const auto own = entities[i].boundingBox();
                 box.expandToInclude(own.min);
@@ -628,7 +654,7 @@ std::optional<model::BlockBehavior> withFrames(
                 ++taken;
             }
         }
-        if (taken == entities.size() && taken > 0) {
+        if (taken == all && taken > 0) {
             frame = model::BlockAction::everything();
             continue;
         }
@@ -636,15 +662,15 @@ std::optional<model::BlockBehavior> withFrames(
             const double slack = 1e-6 * std::max({1.0, tried.width(), tried.height()});
             frame = {tried.min - geo::Vec2{slack, slack}, tried.max + geo::Vec2{slack, slack}};
             for (std::size_t i = 0; i < entities.size(); ++i) {
-                if (model::isGeometryInsideWindow(entities[i].geometry, frame) != selection.objects.contains(handles[i])) {
+                if (counts(i) && model::isGeometryInsideWindow(entities[i].geometry, frame) != selection.objects.contains(handles[i])) {
                     return false;
                 }
             }
             return true;
         };
         auto wide = box; // with the parameters it takes along
-        for (const auto& p : selection.others) {
-            wide.expandToInclude(p);
+        for (const auto& other : selection.others) {
+            wide.expandToInclude(other);
         }
         if (!wide.isValid()) {
             continue; // an action of nothing
@@ -1123,10 +1149,36 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
             return std::pair{count, its};
         };
         const auto [all, everything] = listed(331, 0);
-        std::string working; // in every look
-        for (const auto& [number, its] : handles) {
-            working += group(333, its);
+        // The nodes of a parameter or a list follow each other, its actions last.
+        std::map<int, std::uint32_t> off; // by numbers
+        const auto turnOff = [&](int from, int to, std::uint32_t bits) {
+            for (int i = from; i <= to; ++i) {
+                off[i] |= bits;
+            }
+        };
+        for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {
+            const auto& p = behavior.parameters[i];
+            const auto& own = numbers.parameters[i];
+            const int grips = own.start != 0 ? own.start + 2 : own.end + (p.kind == Kind::Flip ? 3 : 2);
+            turnOff(own.parameter, grips, p.offIn);
+            for (std::size_t k = 0; k < p.actions.size(); ++k) {
+                turnOff(own.actions[k], own.actions[k], p.offIn | p.actions[k].offIn);
+            }
         }
+        for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
+            turnOff(numbers.choices[i].parameter, numbers.choices[i].action, behavior.choices[i].offIn);
+        }
+        const auto workingIn = [&](std::uint32_t bit) {
+            std::string its;
+            int count = 0;
+            for (const auto& [number, theirs] : handles) {
+                if ((off[number] & bit) == 0) {
+                    its += group(333, theirs);
+                    ++count;
+                }
+            }
+            return std::pair{count, its};
+        };
         objects += node("BLOCKVISIBILITYPARAMETER", place(numbers.looks), handle, numbers.looks, "Visibility") + group(100, "AcDbBlockParameter")
             + group(280, "1") + group(281, "0") + group(100, "AcDbBlock1PtParameter") + point(1010, looks.position)
             + group(93, id(numbers.looksGrip)) + group(170, "0") + group(171, "0") + group(100, "AcDbBlockVisibilityParameter")
@@ -1134,7 +1186,8 @@ void DynamicWriter::graph(const std::string& handle, const std::string& owner, c
             + group(92, std::to_string(looks.all.size()));
         for (const auto& look : looks.all) {
             const auto [count, seen] = listed(332, look.bit);
-            objects += group(303, look.name) + group(94, id(count)) + seen + group(95, std::to_string(handles.size())) + working;
+            const auto [works, working] = workingIn(look.bit);
+            objects += group(303, look.name) + group(94, id(count)) + seen + group(95, id(works)) + working;
         }
         grip("BLOCKVISIBILITYGRIP", numbers.looksGrip, numbers.looks, looks.position, "UpdatedX", "UpdatedY", group(100, "AcDbBlockVisibilityGrip"));
     }
@@ -1226,7 +1279,9 @@ std::string DynamicWriter::insert(const std::vector<Group>& record, const Change
     };
     const auto& behavior = block->traits.behavior;
     const auto numbers = numbersOf(behavior);
-    const auto shown = model::shownParameters(behavior, copy.values);
+    const auto shown = model::shownParameters(
+        behavior.workingIn(behavior.looks.empty() ? 0U : behavior.looks.all[copy.look].bit), copy.values
+    );
     const auto mark = [](std::string_view a, std::string_view b) { return group(1071, a) + group(1071, b); };
     const auto normal = group(10, 0.0) + group(20, 0.0) + group(30, -1.0);
     for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {

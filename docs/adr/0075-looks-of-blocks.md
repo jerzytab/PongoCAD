@@ -22,12 +22,11 @@ AutoCAD has visibility states for this, and most of its sample blocks use them.
 5. **Commands** are named as in AutoCAD: BVSTATE opens the window of looks, BVSHOW and BVHIDE move the selected objects in and out of the look, BVMODE shows the others.
 6. **An insert** changes its look from the menu of its grip, in Properties, in a script (`parameters`) and in the window of INSERT. It keeps the look by name when the block changes.
 7. **The drawing file** needs schema 38 only when a block has looks.
-8. **DXF** has a `BLOCKVISIBILITYPARAMETER` that lists the objects of every state. In AutoCAD a state can also turn parameters and actions off.
-   MicroCAD has no such thing, so a block that uses it is read as an ordinary one that looks right. A base point parameter at the base point is left out when read.
+8. **DXF** has a `BLOCKVISIBILITYPARAMETER` that lists the objects of every state. What a state turns off is told in [ADR 0076](0076-parameters-off-in-looks.md).
+   A base point parameter at the base point is left out when read.
    Objects a DXF file marks as not seen (group 60) are no longer drawn in blocks without looks.
 
 ## Consequences
 
 - Code that goes through `BlockDefinition::entities` to show something has to ask `hides()`.
-- The grip of the list is put above the block when the looks are made; it cannot be moved in the editor.
-- Parameters work in every look.
+- The grip of the list is put above the block when the looks are made; BLISTGRIP moves it.

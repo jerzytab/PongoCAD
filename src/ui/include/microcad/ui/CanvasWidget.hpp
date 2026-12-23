@@ -322,6 +322,8 @@ private:
     [[nodiscard]] std::optional<core::model::EntityId> hitTestEntityAtScreen(
         const QPointF& screenPos, bool lockedToo = false
     ) const;
+    /// In the block editor: the place of the list whose grip is there.
+    [[nodiscard]] std::optional<core::geometry::Vec2> blockListAt(const QPointF& screenPos) const;
     [[nodiscard]] std::optional<GripHandle> hitTestGripAtScreen(
         const QPointF& screenPos
     ) const;

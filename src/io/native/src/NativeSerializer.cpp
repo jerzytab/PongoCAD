@@ -604,6 +604,13 @@ constexpr std::array kActionNames{"stretch", "move", "array"};
 
 /// What is said only of other things than lengths and stretches came with
 /// schema 37.
+/// Bits of the looks something does not work in; since schema 39.
+void insertOff(QJsonObject& object, std::uint32_t looks) {
+    if (looks != 0) {
+        object.insert("off_in", static_cast<qint64>(looks));
+    }
+}
+
 QJsonArray parametersArray(const std::vector<model::BlockParameter>& parameters) {
     QJsonArray out;
     for (const auto& p : parameters) {
@@ -631,10 +638,12 @@ QJsonArray parametersArray(const std::vector<model::BlockParameter>& parameters)
             if (a.kind == model::BlockActionKind::Array) {
                 action.insert("spacing", a.spacing);
             }
+            insertOff(action, a.offIn);
             actions.append(action);
         }
         object.insert("sizes", sizes);
         object.insert("stretches", actions);
+        insertOff(object, p.offIn);
         out.append(object);
     }
     return out;
@@ -655,7 +664,9 @@ QJsonArray choicesArray(const std::vector<model::BlockChoice>& choices) {
             }
             rows.append(QJsonObject{{"name", qstr(row.name)}, {"values", values}});
         }
-        out.append(QJsonObject{{"name", qstr(choice.name)}, {"position", point(choice.position)}, {"parameters", names}, {"rows", rows}});
+        QJsonObject object{{"name", qstr(choice.name)}, {"position", point(choice.position)}, {"parameters", names}, {"rows", rows}};
+        insertOff(object, choice.offIn);
+        out.append(object);
     }
     return out;
 }
@@ -1742,6 +1753,9 @@ std::size_t placeOf(const QJsonValue& value, std::span<const char* const> names)
 /// Files older than schema 36 have no dynamic blocks.
 Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QString& where) {
     model::BlockBehavior out;
+    const auto offIn = [](const QJsonObject& object) {
+        return static_cast<std::uint32_t>(object.value(QLatin1String{"off_in"}).toInteger());
+    };
     for (const auto& item : block.value(QLatin1String{"lengths"}).toArray()) {
         const auto object = item.toObject();
         auto start = readPoint(object, "start", where);
@@ -1755,6 +1769,7 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
         p.most = value("most");
         p.step = value("step");
         p.bothWays = object.value(QLatin1String{"both_ways"}).toBool();
+        p.offIn = offIn(object);
         for (const auto& size : object.value(QLatin1String{"sizes"}).toArray()) {
             p.sizes.push_back(size.toDouble());
         }
@@ -1771,7 +1786,7 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
             p.actions.push_back({
                 frame, own.value(QLatin1String{"factor"}).toDouble(1.0), own.value(QLatin1String{"at_start"}).toBool(),
                 static_cast<model::BlockActionKind>(placeOf(own.value(QLatin1String{"kind"}), kActionNames)),
-                own.value(QLatin1String{"spacing"}).toDouble()
+                own.value(QLatin1String{"spacing"}).toDouble(), offIn(own)
             });
         }
         const bool needsBoth = p.kind != model::BlockParameterKind::Place;
@@ -1785,6 +1800,7 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
         auto position = readPoint(object, "position", where);
         if (!position) return std::unexpected{position.error()};
         model::BlockChoice choice{object.value(QLatin1String{"name"}).toString().toStdString(), *position};
+        choice.offIn = offIn(object);
         for (const auto& name : object.value(QLatin1String{"parameters"}).toArray()) {
             choice.parameters.push_back(name.toString().toStdString());
         }
@@ -2505,7 +2521,11 @@ std::uint32_t neededVersion(const model::Document& document) {
             return p.kind == model::BlockParameterKind::Length
                 && std::ranges::all_of(p.actions, [](const auto& a) { return a.kind == model::BlockActionKind::Stretch; });
         });
-        needed = std::max(needed, !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
+        const auto off = [](const auto& what) { return what.offIn != 0; };
+        const bool someOff = std::ranges::any_of(behavior.choices, off) || std::ranges::any_of(behavior.parameters, [&](const auto& p) {
+            return off(p) || std::ranges::any_of(p.actions, off);
+        });
+        needed = std::max(needed, someOff ? 39U : !behavior.looks.empty() ? 38U : stretchesOnly ? 36U : 37U);
     }
     if (std::ranges::any_of(document.linetypes(), [](const model::Linetype& l) { return !l.pattern.marks.empty(); })) {
         needed = std::max(needed, 27U);

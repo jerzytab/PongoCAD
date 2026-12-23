@@ -344,6 +344,32 @@ void BlockBehavior::tidy() {
     std::erase_if(choices, [](const BlockChoice& choice) { return choice.parameters.empty() || choice.rows.empty(); });
 }
 
+BlockBehavior BlockBehavior::workingIn(std::uint32_t look) const {
+    auto out = *this;
+    for (auto& parameter : out.parameters) {
+        std::erase_if(parameter.actions, [&](const BlockAction& action) { return ((parameter.offIn | action.offIn) & look) != 0; });
+    }
+    return out;
+}
+
+void BlockBehavior::changeLooks(std::uint32_t kept, std::uint32_t added, std::uint32_t like) noexcept {
+    const auto change = [&](std::uint32_t& off) { off = (off & kept) | ((off & like) != 0 ? added : 0U); };
+    for (auto& parameter : parameters) {
+        change(parameter.offIn);
+        for (auto& action : parameter.actions) {
+            change(action.offIn);
+        }
+    }
+    for (auto& choice : choices) {
+        change(choice.offIn);
+    }
+}
+
+std::uint32_t lookBit(const BlockDefinition& block) noexcept {
+    const auto& all = block.traits.behavior.looks.all;
+    return block.look < all.size() ? all[block.look].bit : 0U;
+}
+
 BlockPtr definitionOf(const BlockPtr& block) {
     return block && block->original ? block->original : block;
 }
@@ -395,9 +421,10 @@ BlockPtr variantOf(const BlockPtr& block, std::vector<BlockValue> values, std::s
     if (definition != block && block->values == values && block->look == look) {
         return block;
     }
-    const Worker work{behavior, values};
     std::vector<Entity> entities;
     const auto bit = behavior.looks.empty() ? 0U : behavior.looks.all[look].bit;
+    const auto working = behavior.workingIn(bit);
+    const Worker work{working, values};
     for (const auto& entity : definition->entities) {
         if ((entity.hiddenIn & bit) == 0) {
             auto seen = entity;
@@ -557,7 +584,8 @@ std::vector<BlockGrip> blockGrips(const Insert& insert) {
     if (!insert.block || insert.block->traits.behavior.empty()) {
         return out;
     }
-    const auto& behavior = insert.block->traits.behavior;
+    const auto look = lookBit(*insert.block);
+    const auto behavior = insert.block->traits.behavior.workingIn(look);
     const auto values = parameterValues(*insert.block);
     const auto carries = carriesOf(behavior, values);
     const auto add = [&](BlockGrip::Kind kind, std::size_t at, bool atStart, const Carry& carry, const Vec2& position, const Vec2& towards) {
@@ -567,6 +595,9 @@ std::vector<BlockGrip> blockGrips(const Insert& insert) {
     for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {
         const auto& p = behavior.parameters[i];
         const auto& carry = carries.parameters[i];
+        if ((p.offIn & look) != 0) {
+            continue;
+        }
         switch (p.kind) {
             case Kind::Length:
                 add(BlockGrip::Kind::Length, i, false, carry, p.endAt(values[i].x), along(p));
@@ -590,7 +621,9 @@ std::vector<BlockGrip> blockGrips(const Insert& insert) {
         }
     }
     for (std::size_t i = 0; i < behavior.choices.size(); ++i) {
-        add(BlockGrip::Kind::Choice, i, false, carries.choices[i], behavior.choices[i].position, {0.0, -1.0});
+        if ((behavior.choices[i].offIn & look) == 0) {
+            add(BlockGrip::Kind::Choice, i, false, carries.choices[i], behavior.choices[i].position, {0.0, -1.0});
+        }
     }
     if (!behavior.looks.empty()) {
         add(BlockGrip::Kind::Look, 0, false, carries.looks, behavior.looks.position, {0.0, -1.0});
@@ -606,7 +639,7 @@ Insert withGripPulled(const Insert& insert, std::size_t grip, const Vec2& to) {
     const auto at = grips[grip].at;
     const auto& p = insert.block->traits.behavior.parameters[at];
     auto values = parameterValues(*insert.block);
-    const auto reached = carriesOf(insert.block->traits.behavior, values).parameters[at].back(insert.toBlock(to));
+    const auto reached = carriesOf(insert.block->traits.behavior.workingIn(lookBit(*insert.block)), values).parameters[at].back(insert.toBlock(to));
     switch (p.kind) {
         case Kind::Length: {
             const auto from = p.bothWays ? geometry::midpoint(p.start, p.end) : p.start;

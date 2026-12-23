@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/Tolerance.hpp>
 
+#include "LooksButton.hpp"
 #include "Translated.hpp"
 
 #include <QCheckBox>
@@ -71,13 +72,14 @@ BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior
     table_ = new QTableWidget{0, ColumnCount, this};
     table_->setObjectName(QStringLiteral("blockParameters"));
     table_->setHorizontalHeaderLabels(
-        {tl("Name"), tl("Kind"), tl("Drawn"), tl("Least"), tl("Most"), tl("Step"), tl("Sizes"), tl("Both Ways"), tl("Actions")}
+        {tl("Name"), tl("Kind"), tl("Drawn"), tl("Least"), tl("Most"), tl("Step"), tl("Sizes"), tl("Both Ways"), tl("Looks"), tl("Actions")}
     );
     table_->verticalHeader()->hide();
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     table_->horizontalHeader()->setSectionResizeMode(Sizes, QHeaderView::Stretch);
+    table_->setColumnHidden(Looks, behavior_.looks.empty());
     layout->addWidget(table_);
 
     error_ = new QLabel{this};
@@ -108,7 +110,7 @@ BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior
     if (!behavior_.parameters.empty()) {
         table_->selectRow(0);
     }
-    resize(900, 340);
+    resize(behavior_.looks.empty() ? 900 : 1020, 340);
 }
 
 void BlockParametersDialog::fill() {
@@ -141,6 +143,8 @@ void BlockParametersDialog::fill() {
         put(Sizes, sizes.join(QStringLiteral("; ")), turn || length);
         put(Actions, QString::number(p.actions.size()), false);
         put(BothWays, {}, false);
+        put(Looks, {}, false);
+        table_->setCellWidget(row, Looks, new LooksButton{behavior_.looks, p.offIn, table_});
         table_->removeCellWidget(row, BothWays);
         if (length) {
             auto* both = new QCheckBox{table_};
@@ -176,6 +180,7 @@ bool BlockParametersDialog::read() {
         if (name.empty() || std::find_if(read.parameters.begin(), before, taken) != before || std::ranges::any_of(read.choices, taken)) {
             return wrong(row, Name, tl("Every parameter needs a name of its own."));
         }
+        p.offIn = static_cast<const LooksButton*>(table_->cellWidget(row, Looks))->offIn();
         renamed[p.name] = name;
         p.name = name;
         const bool turn = p.kind == BlockParameterKind::Turn;

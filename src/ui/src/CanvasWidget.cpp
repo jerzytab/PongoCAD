@@ -84,6 +84,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"BVSTATE", CadIconId::BlockEditor},
         {"BVSHOW", CadIconId::BlockEditor},
         {"BVHIDE", CadIconId::BlockEditor},
+        {"BLISTGRIP", CadIconId::BlockEditor},
         {"BVMODE", CadIconId::BlockEditor},
         {"POINT", CadIconId::DrawPoint},
         {"MULTIPLE", CadIconId::DrawPoint},
@@ -1603,6 +1604,21 @@ std::optional<CanvasWidget::GripHandle> CanvasWidget::hitTestGripAtScreen(
     return bestGrip;
 }
 
+std::optional<core::geometry::Vec2> CanvasWidget::blockListAt(const QPointF& screenPos) const {
+    const auto* behavior = document_ != nullptr ? document_->blockBehavior() : nullptr;
+    if (behavior == nullptr || isPaperSpace()) {
+        return std::nullopt;
+    }
+    constexpr double kReach = 7.0;
+    const auto hit = [&](const core::geometry::Vec2& position) { return QLineF{worldToScreen(position), screenPos}.length() <= kReach; };
+    for (const auto& choice : behavior->choices) {
+        if ((document_->othersShown() || (choice.offIn & document_->shownLook()) == 0) && hit(choice.position)) {
+            return choice.position;
+        }
+    }
+    return !behavior->looks.empty() && hit(behavior->looks.position) ? std::optional{behavior->looks.position} : std::nullopt;
+}
+
 void CanvasWidget::changeGeometry(const core::model::Entity& entity, core::model::EntityGeometry geometry) {
     auto updated = entity;
     updated.geometry = std::move(geometry);
@@ -1848,6 +1864,14 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             // 4. In normal selection mode or awaitingToolSelection_:
             //    Check if user clicked on a grip of an already-selected entity
             if (!tool_) {
+                if (const auto list = blockListAt(clickPos)) { // in the block editor
+                    startDrawTool(tools::ToolKind::BlockListGrip);
+                    if (tool_ && !tool_->acquiresPoints()) { // it asks which one
+                        withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { t.onPoint(host, *list); });
+                    }
+                    event->accept();
+                    return;
+                }
                 if (auto gripHit = hitTestGripAtScreen(clickPos)) {
                     using Kind = core::model::BlockGrip::Kind;
                     const auto kind = gripHit->block ? std::optional{gripHit->block->kind} : std::nullopt;

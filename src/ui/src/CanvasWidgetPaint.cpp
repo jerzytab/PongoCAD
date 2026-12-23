@@ -385,14 +385,25 @@ void CanvasWidget::drawBlockParameters(QPainter& painter) const {
     painter.setRenderHint(QPainter::Antialiasing, true);
     const QColor colour{0x4e, 0xc9, 0xb0};
     const QPointF beside{8.0, 8.0};
+    // What is off in the look shown is seen just like the objects of others.
+    const auto isSeen = [&](std::uint32_t offIn) {
+        const bool off = (offIn & document_->shownLook()) != 0;
+        constexpr double kFaded = 0.35;
+        painter.setOpacity(off ? kFaded : 1.0);
+        return !off || document_->othersShown();
+    };
     for (const auto& parameter : behavior->parameters) {
+        if (!isSeen(parameter.offIn)) {
+            continue;
+        }
         painter.setPen(QPen{QColor{0xf0, 0x9a, 0x3e, 170}, 1.0, Qt::DashLine});
         painter.setBrush(Qt::NoBrush);
         for (const auto& action : parameter.actions) {
-            if (!action.takesEverything()) {
+            if (!action.takesEverything() && isSeen(parameter.offIn | action.offIn)) {
                 painter.drawRect(QRectF{worldToScreen(action.frame.min), worldToScreen(action.frame.max)}.normalized());
             }
         }
+        (void)isSeen(parameter.offIn);
         const auto name = QString::fromStdString(parameter.name);
         const QPointF from = worldToScreen(parameter.start);
         const QPointF to = worldToScreen(parameter.end);
@@ -453,8 +464,11 @@ void CanvasWidget::drawBlockParameters(QPainter& painter) const {
         drawDimensionBadge(painter, at + QPointF{8.0, -24.0}, QString::fromStdString(name), false);
     };
     for (const auto& choice : behavior->choices) {
-        drawList(choice.position, choice.name);
+        if (isSeen(choice.offIn)) {
+            drawList(choice.position, choice.name);
+        }
     }
+    painter.setOpacity(1.0);
     if (!behavior->looks.empty()) {
         drawList(behavior->looks.position, behavior->looks.name);
     }

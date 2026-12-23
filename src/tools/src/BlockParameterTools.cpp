@@ -41,6 +41,11 @@ std::string_view trimmed(std::string_view text) {
     return first == std::string_view::npos ? std::string_view{} : text.substr(first, text.find_last_not_of(" \t") - first + 1);
 }
 
+/// Whether what is off in the looks `offIn` is drawn in the block editor now.
+bool isSeen(const model::Document& document, std::uint32_t offIn) {
+    return document.othersShown() || (offIn & document.shownLook()) == 0;
+}
+
 /// Whether an action of that kind would change any object.
 bool takesAny(const model::Document& document, const geo::BoundingBox& frame, Action action) {
     return std::ranges::any_of(document.queryEntities(frame), [&](const auto* e) {
@@ -276,7 +281,7 @@ public:
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         switch (stage_) {
             case Stage::Parameter:
-                choose(host, nearest(host.document().blockBehavior()->parameters, point));
+                choose(host, nearest(host.document(), point));
                 break;
             case Stage::FirstCorner:
                 points_.push_back(point);
@@ -340,7 +345,7 @@ public:
             return out;
         }
         const auto& all = behavior->parameters;
-        const auto at = stage_ == Stage::Parameter ? nearest(all, target) : at_;
+        const auto at = stage_ == Stage::Parameter ? nearest(document, target) : at_;
         if (at < all.size()) {
             out.shapes.push_back({geo::LineSegment{all[at].start, all[at].end}, PreviewStyle::Rubber});
         }
@@ -355,10 +360,14 @@ public:
 private:
     enum class Stage { Parameter, FirstCorner, SecondCorner, Amount };
 
-    static std::size_t nearest(const std::vector<model::BlockParameter>& all, const geo::Vec2& point) {
+    static std::size_t nearest(const model::Document& document, const geo::Vec2& point) {
+        const auto& all = document.blockBehavior()->parameters;
         std::size_t best = 0;
         double distance = std::numeric_limits<double>::infinity();
         for (std::size_t i = 0; i < all.size(); ++i) {
+            if (!isSeen(document, all[i].offIn)) {
+                continue;
+            }
             const double d = geo::LineSegment{all[i].start, all[i].end}.distanceToPoint(point);
             if (d < distance) {
                 distance = d;
@@ -427,6 +436,98 @@ private:
     geo::BoundingBox frame_{};
 };
 
+/// BLISTGRIP: a list, unless there is just one, and the new place of its grip.
+class BlockListGripTool final : public Tool {
+public:
+    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::BlockListGrip; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return chosen_.has_value(); }
+    [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override { return chosen_ ? lastPoint() : std::nullopt; }
+    [[nodiscard]] bool treatsPairAsRelative() const noexcept override { return chosen_.has_value(); }
+
+    void start(ToolHost& host) override {
+        const auto* behavior = host.document().blockBehavior();
+        const auto lists = behavior != nullptr ? listsOf(host.document()) : std::vector<List>{};
+        if (lists.empty()) {
+            host.prompt(
+                behavior == nullptr ? "BLISTGRIP Works while a block is edited: open one with BEDIT."
+                                    : "BLISTGRIP The block shows no list: add one with BLOOKUPTABLE or BVSTATE."
+            );
+            markFinished();
+        } else if (lists.size() == 1) {
+            choose(host, lists.front());
+        } else {
+            host.prompt("BLISTGRIP Click the grip of the list:");
+        }
+    }
+
+    void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (host.document().blockBehavior() == nullptr) {
+            Tool::finish(host);
+            return;
+        }
+        if (!chosen_) {
+            const auto lists = listsOf(host.document());
+            if (lists.empty()) { // undone meanwhile
+                Tool::finish(host);
+                return;
+            }
+            choose(host, *std::ranges::min_element(lists, {}, [&](const List& list) { return list.position.distanceTo(point); }));
+            return;
+        }
+        auto behavior = *host.document().blockBehavior();
+        const auto choice = std::ranges::find(behavior.choices, *chosen_, &model::BlockChoice::name);
+        if (choice != behavior.choices.end()) {
+            choice->position = point;
+        } else if (!behavior.looks.empty() && behavior.looks.name == *chosen_) {
+            behavior.looks.position = point;
+        } else { // undone meanwhile
+            Tool::finish(host);
+            return;
+        }
+        host.execute(std::make_unique<core::commands::SetBlockBehaviorCommand>(std::move(behavior), "BLISTGRIP"));
+        host.prompt(msg("BLISTGRIP The grip of “{}” has a new place.", *chosen_));
+        markFinished();
+    }
+
+    [[nodiscard]] ToolPreview preview(
+        const model::Document& /*document*/, std::span<const model::EntityId> /*selection*/, const geo::Vec2& target
+    ) const override {
+        ToolPreview out;
+        if (chosen_) {
+            out.shapes.push_back({geo::LineSegment{points_.front(), target}, PreviewStyle::Rubber});
+        }
+        return out;
+    }
+
+private:
+    struct List {
+        std::string name;
+        geo::Vec2 position;
+    };
+
+    static std::vector<List> listsOf(const model::Document& document) {
+        const auto& behavior = *document.blockBehavior();
+        std::vector<List> out;
+        for (const auto& choice : behavior.choices) {
+            if (isSeen(document, choice.offIn)) {
+                out.push_back({choice.name, choice.position});
+            }
+        }
+        if (!behavior.looks.empty()) {
+            out.push_back({behavior.looks.name, behavior.looks.position});
+        }
+        return out;
+    }
+
+    void choose(ToolHost& host, const List& list) {
+        chosen_ = list.name;
+        points_.push_back(list.position);
+        host.prompt(msg("BLISTGRIP “{}”: specify the new place of the grip:", list.name));
+    }
+
+    std::optional<std::string> chosen_;
+};
+
 } // namespace
 
 std::unique_ptr<Tool> makeBlockParameterTool(Kind kind) {
@@ -435,6 +536,10 @@ std::unique_ptr<Tool> makeBlockParameterTool(Kind kind) {
 
 std::unique_ptr<Tool> makeBlockActionTool(Action kind) {
     return std::make_unique<BlockActionTool>(kind);
+}
+
+std::unique_ptr<Tool> makeBlockListGripTool() {
+    return std::make_unique<BlockListGripTool>();
 }
 
 } // namespace microcad::tools::detail

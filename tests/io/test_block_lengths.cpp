@@ -161,6 +161,41 @@ model::Document looks() {
     return doc;
 }
 
+/// A door that turns only from above and has its list only from the front.
+model::Document partlyOff() {
+    model::BlockParameter width{"Width", {0, 0}, {90, 0}};
+    width.actions = {{{{80, -10}, {100, 300}}, 1.0, false}, {{{40, -5}, {50, 5}}, 0.5, false}};
+    width.actions[1].offIn = 1;
+    model::BlockParameter leaf{"Leaf", {0, 0}, {0, 90}};
+    leaf.kind = model::BlockParameterKind::Turn;
+    leaf.actions = {{{{-5, 1}, {5, 95}}, 1.0, false, model::BlockActionKind::Move}};
+    leaf.offIn = 2;
+    model::BlockTraits traits;
+    traits.behavior.parameters = {width, leaf};
+    traits.behavior.choices = {{"Size", {45, -30}, {"Width"}, {{"90", {90}}, {"120", {120}}}, 1}};
+    traits.behavior.looks = {"View", {45, 250}, {{"Top", 1}, {"Front", 2}}};
+    const auto seen = [](model::EntityGeometry geometry, std::uint32_t hiddenIn) {
+        auto out = part(std::move(geometry));
+        out.hiddenIn = hiddenIn;
+        return out;
+    };
+    model::Document doc;
+    REQUIRE(doc.defineBlock(model::makeBlock("Door", {}, {
+        seen(geo::LineSegment{{0, 2}, {0, 90}}, 2), seen(geo::LineSegment{{0, 0}, {90, 0}}, 0), seen(geo::LineSegment{{90, 0}, {90, 200}}, 1),
+        seen(geo::LineSegment{{0, 3}, {0, 80}}, 1), // where the leaf is, but it does not turn
+    }, traits)));
+    const auto add = [&](std::vector<model::BlockValue> values, std::size_t look, const geo::Vec2& at) {
+        const auto block = model::withLook(model::withValues(doc.findBlock("Door"), std::move(values)), look);
+        doc.addEntity(model::Insert{block, at, 1, 1, {}}, model::LayerId{1});
+    };
+    add({}, 0, {0, 0});
+    add({}, 1, {300, 0});
+    add({{120}, {-1.0}}, 0, {600, 0});
+    add({{120}, {}}, 1, {900, 0});
+    add({{120}, {-1.0}}, 1, {1200, 0}); // the turn is only remembered
+    return doc;
+}
+
 /// The names of the looks that show each object of a block.
 std::vector<std::vector<std::string>> seenIn(const model::BlockDefinition& block) {
     std::vector<std::vector<std::string>> out;
@@ -194,6 +229,7 @@ void requireSame(const model::Document& a, const model::Document& b) {
             CHECK(x.step == Approx(y.step));
             CHECK(x.sizes == y.sizes);
             CHECK(x.bothWays == y.bothWays);
+            CHECK(x.offIn == y.offIn);
             REQUIRE(x.actions.size() == y.actions.size());
             for (std::size_t k = 0; k < x.actions.size(); ++k) {
                 CHECK(x.actions[k].kind == y.actions[k].kind);
@@ -204,6 +240,7 @@ void requireSame(const model::Document& a, const model::Document& b) {
                 }
                 CHECK(x.actions[k].factor == Approx(y.actions[k].factor));
                 CHECK(x.actions[k].atStart == y.actions[k].atStart);
+                CHECK(((x.actions[k].offIn | x.offIn) == (y.actions[k].offIn | y.offIn)));
             }
         }
     }
@@ -332,4 +369,22 @@ TEST_CASE("DXF keeps the looks of blocks", "[io][dxf][lengths][looks]") {
     CHECK_FALSE(text.contains("\n60\n3\n"));
     CHECK(back->document.blocks().size() == doc.blocks().size()); // no "*U1" is left
     requireSame(doc, back->document);
+}
+
+TEST_CASE("Files keep what is turned off in some looks", "[io][native][dxf][lengths][looks]") {
+    const auto doc = partlyOff();
+    const auto text = native::serialize(doc);
+    CHECK(text.contains("39"));
+    CHECK_FALSE(native::serialize(looks()).contains("off_in"));
+    const auto back = native::deserialize(text);
+    REQUIRE(back.has_value());
+    requireSame(doc, *back);
+
+    const auto path = std::filesystem::temp_directory_path() / "microcad_block_off.dxf";
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    const auto read = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(read.has_value());
+    CHECK(read->document.blocks().size() == 1);
+    requireSame(doc, read->document);
 }

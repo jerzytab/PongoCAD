@@ -1528,14 +1528,16 @@ private:
             return;
         }
         const auto block = doc.findBlock(own->second.block);
-        const auto values = model::valuesShownAs(block->traits.behavior, own->second.shown);
+        const auto& behavior = block->traits.behavior;
+        const auto& known = behavior.looks.all;
+        const auto found = std::ranges::find(known, own->second.look, &model::BlockLooks::Look::name);
+        const auto look = found != known.end() ? static_cast<std::size_t>(found - known.begin()) : 0;
+        const auto values = model::valuesShownAs(behavior.workingIn(known.empty() ? 0U : known[look].bit), own->second.shown);
         const auto copy = std::ranges::find_if(blocks_, [&](const PendingBlock& b) { return sameName(b.name, insert->blockName()); });
-        if (!values || block->traits.behavior.empty() || copy == blocks_.end() || copy->used) {
+        if (!values || behavior.empty() || copy == blocks_.end() || copy->used) {
             return;
         }
-        const auto& known = block->traits.behavior.looks.all;
-        const auto look = std::ranges::find(known, own->second.look, &model::BlockLooks::Look::name);
-        const auto made = model::withLook(model::withValues(block, *values), look != known.end() ? static_cast<std::size_t>(look - known.begin()) : 0);
+        const auto made = model::withLook(model::withValues(block, *values), look);
         const auto boxOf = [](const auto& entities) {
             geo::BoundingBox box;
             for (const auto& e : entities) {

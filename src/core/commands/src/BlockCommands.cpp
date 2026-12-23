@@ -237,6 +237,7 @@ std::unique_ptr<Command> changeBlockLooks(const model::Document& contents, model
     const auto added = looks.bits() & ~known;
     const auto kept = looks.bits() & known;
     behavior.looks = std::move(looks);
+    behavior.changeLooks(kept, added, like);
     auto change = std::make_unique<CompositeCommand>("BVSTATE");
     change->add(std::make_unique<SetBlockBehaviorCommand>(std::move(behavior), "BVSTATE"));
     std::vector<model::Entity> before;

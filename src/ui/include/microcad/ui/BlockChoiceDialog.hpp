@@ -13,6 +13,8 @@ class QTableWidget;
 
 namespace microcad::ui {
 
+class LooksButton;
+
 /// BLOOKUPTABLE: the list of sizes of the block being edited. Each row sets
 /// the chosen lengths at once; without rows the block has no list.
 class BlockChoiceDialog final : public QDialog {
@@ -35,6 +37,7 @@ private:
     std::vector<core::model::BlockParameter> lengths_; ///< by columns, after the name
     QLineEdit* name_{nullptr};
     std::vector<QCheckBox*> used_;
+    LooksButton* looks_{nullptr}; ///< only when the block has looks
     QTableWidget* table_{nullptr};
     QLabel* error_{nullptr};
 };

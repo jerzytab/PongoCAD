@@ -641,6 +641,10 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Objects hidden in the look: %1.", "Obiekty ukryte w wyglądzie: %1."},
     {"Objects of other looks are shown faded.", "Obiekty z innych wyglądów są pokazane jako wyblakłe."},
     {"Objects of other looks are not shown.", "Obiekty z innych wyglądów nie są pokazane."},
+    {"Click the grip of the list:", "Kliknij uchwyt listy:"},
+    {"The block shows no list: add one with BLOOKUPTABLE or BVSTATE.", "Blok nie pokazuje żadnej listy: dodaj ją poleceniem LISTAROZMIARÓW lub WYGLĄDYBLOKU."},
+    {"The grip of “{}” has a new place.", "Uchwyt listy „{}” ma nowe miejsce."},
+    {"“{}”: specify the new place of the grip:", "„{}”: wskaż nowe miejsce uchwytu:"},
 });
 
 } // namespace

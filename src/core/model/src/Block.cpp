@@ -314,6 +314,7 @@ BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Ent
     block->traits = std::move(traits);
     block->entities = std::move(entities);
     const auto looks = block->traits.behavior.looks.bits();
+    block->traits.behavior.changeLooks(looks, 0, 0);
     std::uint64_t id = 1;
     for (auto& entity : block->entities) {
         entity.hiddenIn &= looks;

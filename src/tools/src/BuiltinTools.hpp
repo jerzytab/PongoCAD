@@ -26,6 +26,7 @@ namespace microcad::tools::detail {
 [[nodiscard]] std::unique_ptr<Tool> makeInsertBlockTool();
 [[nodiscard]] std::unique_ptr<Tool> makeBlockParameterTool(core::model::BlockParameterKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeBlockActionTool(core::model::BlockActionKind kind);
+[[nodiscard]] std::unique_ptr<Tool> makeBlockListGripTool();
 [[nodiscard]] std::unique_ptr<Tool> makeSheetViewTool();
 [[nodiscard]] std::unique_ptr<Tool> makeRegionTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeRevisionCloudTool();

@@ -1839,6 +1839,10 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Shows them faded, so that they can be selected too", "Pokazuje je jako wyblakłe, aby można było je też zaznaczyć"},
     {"The look shown; new objects belong to it alone", "Pokazany wygląd; nowe obiekty należą tylko do niego"},
     {"All looks", "Wszystkie wyglądy"},
+    {"Works in looks:", "Działa w wyglądach:"},
+    {"%1 of %2", "%1 z %2"},
+    {"Move Grip of a List", "Przesuń uchwyt listy"},
+    {"Where inserts have the grip that opens the list; its mark can be clicked too", "Miejsce uchwytu, który otwiera listę we wstawieniach; można też kliknąć jego znak"},
 });
 
 } // namespace

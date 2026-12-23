@@ -566,7 +566,7 @@ std::vector<PropertyRow> parameterRows(const std::vector<const model::Entity*>& 
     for (const auto& choice : behavior.choices) {
         const auto same = [&](const auto* e) {
             const auto* its = choiceAt(*e, choice.name);
-            return its != nullptr && *its == choice;
+            return its != nullptr && *its == choice && (its->offIn & model::lookBit(blockOf(*e))) == 0;
         };
         if (!std::ranges::all_of(entities, same)) {
             continue;
@@ -587,7 +587,11 @@ std::vector<PropertyRow> parameterRows(const std::vector<const model::Entity*>& 
     for (const auto& parameter : behavior.parameters) {
         const auto same = [&](const auto* e) {
             const auto at = parameterAt(*e, parameter.name);
-            return at && blockOf(*e).traits.behavior.parameters[*at].kind == parameter.kind;
+            if (!at) {
+                return false;
+            }
+            const auto& its = blockOf(*e).traits.behavior.parameters[*at];
+            return its.kind == parameter.kind && (its.offIn & model::lookBit(blockOf(*e))) == 0;
         };
         if (!std::ranges::all_of(entities, same)) {
             continue;

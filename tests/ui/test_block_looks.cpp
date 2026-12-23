@@ -3,7 +3,9 @@
 
 #include <microcad/core/model/Block.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
+#include <microcad/ui/BlockChoiceDialog.hpp>
 #include <microcad/ui/BlockLooksDialog.hpp>
+#include <microcad/ui/BlockParametersDialog.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/InsertBlockDialog.hpp>
 #include <microcad/ui/MainWindow.hpp>
@@ -13,6 +15,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QLabel>
 #include <QLineEdit>
@@ -21,8 +24,10 @@
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QSettings>
+#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QToolButton>
 
 #include <array>
 
@@ -235,4 +240,48 @@ TEST_CASE("The window of INSERT offers the looks of the block", "[ui][block][loo
     dialog.findChild<QListWidget*>(QStringLiteral("insertBlocks"))->setCurrentRow(1);
     CHECK(look->isHidden());
     CHECK(dialog.settings().insertLook.empty());
+}
+
+TEST_CASE("The windows choose the looks a parameter and a list work in", "[ui][block][looks]") {
+    model::BlockBehavior behavior;
+    behavior.parameters = {{"Width", {0, 0}, {90, 0}}, {"Height", {0, 0}, {0, 200}}};
+    {
+        microcad::ui::BlockParametersDialog plain{behavior};
+        auto* table = plain.findChild<QTableWidget*>(QStringLiteral("blockParameters"));
+        CHECK(table->isColumnHidden(table->columnCount() - 2));
+    }
+    behavior.looks = {"View", {5, 6}, {{"Top", 1}, {"Front", 2}}};
+    behavior.parameters[1].offIn = 1;
+    microcad::ui::BlockParametersDialog dialog{behavior};
+    auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("blockParameters"));
+    const int column = table->columnCount() - 2;
+    CHECK_FALSE(table->isColumnHidden(column));
+    const auto button = [&](int row) { return qobject_cast<QToolButton*>(table->cellWidget(row, column)); };
+    CHECK(button(1)->text() == QStringLiteral("Front"));
+    const auto before = button(0)->text();
+    button(0)->findChildren<QCheckBox*>()[1]->setChecked(false);
+    CHECK(button(0)->text() == QStringLiteral("Top"));
+    CHECK(before != button(0)->text());
+    dialog.accept();
+    CHECK(dialog.behavior().parameters[0].offIn == 2);
+    CHECK(dialog.behavior().parameters[1].offIn == 1);
+
+    microcad::ui::BlockChoiceDialog list{behavior};
+    list.findChild<QToolButton*>(QStringLiteral("choiceLooks"))->findChildren<QCheckBox*>()[0]->setChecked(false);
+    list.accept();
+    REQUIRE(list.behavior().choices.size() == 1);
+    CHECK(list.behavior().choices[0].offIn == 1);
+}
+
+TEST_CASE("Clicking the mark of a list in the block editor moves its grip", "[ui][block][looks]") {
+    Session s;
+    const std::vector chosen{model::EntityId{1}};
+    s.canvas->setSelection(chosen);
+    s.run("EDYTORBLOKU");
+    s.looks([](BlockLooksDialog&) {});
+    s.canvas->zoomExtents();
+    s.click({50, 30}); // over the rectangle of 100 by 20
+    s.type({"20,15"}); // from where it was
+    s.press("saveBlockEdit");
+    CHECK(s.saved().findBlock("Okno")->traits.behavior.looks.position.distanceTo({70, 45}) < 1e-6);
 }

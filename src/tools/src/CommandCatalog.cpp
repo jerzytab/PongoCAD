@@ -45,6 +45,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"BVSTATE", "BVS", "WYGLĄDYBLOKU", "WYB", {"BWSTAN"}},
     {"BVSHOW", "", "POKAŻWWYGLĄDZIE", "", {"BWPOKAŻ"}},
     {"BVHIDE", "", "UKRYJWWYGLĄDZIE", "", {"BWUKRYJ"}},
+    {"BLISTGRIP", "", "UCHWYTLISTY", ""},
     {"BVMODE", "", "INNEWYGLĄDY", ""},
     {"MVIEW", "MV", "RZUTNIA", "RZ", {"RZUTNIE1"}},
     {"LAYOUT", "", "NOWYUKŁAD", "", {"UKŁAD"}},

@@ -242,6 +242,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeBlockActionTool(core::model::BlockActionKind::Move);
         case ToolKind::BlockArray:
             return detail::makeBlockActionTool(core::model::BlockActionKind::Array);
+        case ToolKind::BlockListGrip:
+            return detail::makeBlockListGripTool();
         case ToolKind::SheetView:
             return detail::makeSheetViewTool();
         case ToolKind::InsertBlock:

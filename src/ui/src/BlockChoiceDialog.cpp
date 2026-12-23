@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/Tolerance.hpp>
 
+#include "LooksButton.hpp"
 #include "Translated.hpp"
 
 #include <QCheckBox>
@@ -64,6 +65,13 @@ BlockChoiceDialog::BlockChoiceDialog(model::BlockBehavior behavior, QWidget* par
         top->addWidget(box);
         used_.push_back(box);
         headers << name;
+    }
+    if (!behavior_.looks.empty()) {
+        top->addSpacing(12);
+        top->addWidget(new QLabel{tl("Works in looks:"), this});
+        looks_ = new LooksButton{behavior_.looks, list != nullptr ? list->offIn : 0U, this};
+        looks_->setObjectName(QStringLiteral("choiceLooks"));
+        top->addWidget(looks_);
     }
     layout->addLayout(top);
 
@@ -150,6 +158,7 @@ void BlockChoiceDialog::accept() {
         list.position = behavior.choices.front().position;
         behavior.choices.erase(behavior.choices.begin());
     }
+    list.offIn = looks_ != nullptr ? looks_->offIn() : 0U;
     if (list.name.empty() || behavior.has(list.name)) {
         wrong(tl("The list needs a name of its own."));
         name_->setFocus();

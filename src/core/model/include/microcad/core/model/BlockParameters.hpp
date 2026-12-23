@@ -34,6 +34,7 @@ struct BlockAction {
     bool atStart{false}; ///< follows the start of a length, which moves when it grows both ways
     BlockActionKind kind{BlockActionKind::Stretch};
     double spacing{0.0}; ///< of an array
+    std::uint32_t offIn{0}; ///< bits of the looks in which it does nothing
 
     /// The frame that has all there is, also what is added later.
     [[nodiscard]] static geometry::BoundingBox everything() noexcept;
@@ -42,7 +43,7 @@ struct BlockAction {
     [[nodiscard]] bool operator==(const BlockAction& other) const noexcept {
         const auto same = [](const geometry::Vec2& a, const geometry::Vec2& b) { return a.x == b.x && a.y == b.y; };
         return same(frame.min, other.frame.min) && same(frame.max, other.frame.max) && factor == other.factor
-            && atStart == other.atStart && kind == other.kind && spacing == other.spacing;
+            && atStart == other.atStart && kind == other.kind && spacing == other.spacing && offIn == other.offIn;
     }
 };
 
@@ -67,6 +68,7 @@ struct BlockParameter {
     bool bothWays{false}; ///< a length that grows from its middle
     std::vector<BlockAction> actions{};
     BlockParameterKind kind{BlockParameterKind::Length};
+    std::uint32_t offIn{0}; ///< bits of the looks in which it cannot be changed and does nothing
 
     /// The length as drawn.
     [[nodiscard]] double drawn() const noexcept { return start.distanceTo(end); }
@@ -83,7 +85,7 @@ struct BlockParameter {
     [[nodiscard]] bool operator==(const BlockParameter& other) const noexcept {
         return name == other.name && start.x == other.start.x && start.y == other.start.y && end.x == other.end.x
             && end.y == other.end.y && least == other.least && most == other.most && step == other.step && sizes == other.sizes
-            && bothWays == other.bothWays && actions == other.actions && kind == other.kind;
+            && bothWays == other.bothWays && actions == other.actions && kind == other.kind && offIn == other.offIn;
     }
 };
 
@@ -99,10 +101,11 @@ struct BlockChoice {
     geometry::Vec2 position{};           ///< of its grip
     std::vector<std::string> parameters{}; ///< names of lengths
     std::vector<Row> rows{};
+    std::uint32_t offIn{0}; ///< bits of the looks without this list
 
     [[nodiscard]] bool operator==(const BlockChoice& other) const noexcept {
         return name == other.name && position.x == other.position.x && position.y == other.position.y
-            && parameters == other.parameters && rows == other.rows;
+            && parameters == other.parameters && rows == other.rows && offIn == other.offIn;
     }
 };
 
@@ -143,6 +146,11 @@ struct BlockBehavior {
     [[nodiscard]] bool has(std::string_view name) const noexcept;
     /// Drops from the lists what names no length, and lists left empty.
     void tidy();
+    /// The same with only the actions that work in the look with that bit; 0: all of them.
+    [[nodiscard]] BlockBehavior workingIn(std::uint32_t look) const;
+    /// Takes over the looks of the objects and of what is turned off: keeps
+    /// the bits `kept` and gives the `added` ones to what has the bit `like`.
+    void changeLooks(std::uint32_t kept, std::uint32_t added, std::uint32_t like) noexcept;
 
     [[nodiscard]] bool operator==(const BlockBehavior&) const noexcept = default;
 };
@@ -157,6 +165,9 @@ struct BlockBehavior {
 [[nodiscard]] double lengthOf(const BlockDefinition& block, std::size_t at) noexcept;
 /// All of them.
 [[nodiscard]] std::vector<BlockValue> parameterValues(const BlockDefinition& block);
+
+/// The bit of the look `block` is drawn in; 0 when it has just one.
+[[nodiscard]] std::uint32_t lookBit(const BlockDefinition& block) noexcept;
 
 /// `block` in the look number `look`, with the same values.
 [[nodiscard]] std::shared_ptr<const BlockDefinition> withLook(const std::shared_ptr<const BlockDefinition>& block, std::size_t look);
@@ -183,7 +194,7 @@ struct BlockBehavior {
 );
 
 /// Where the points of a parameter are in a block drawn with its values, taken
-/// along by the other parameters. For files.
+/// along by the other parameters that work. For files.
 struct ShownParameter {
     geometry::Vec2 start{};
     geometry::Vec2 end{}; ///< of a displacement: where it is now, like the start

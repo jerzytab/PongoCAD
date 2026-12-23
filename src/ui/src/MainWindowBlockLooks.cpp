@@ -42,6 +42,7 @@ void MainWindow::addBlockLookControls(QHBoxLayout& row) {
     add(tl("Show Selected Objects"), tl("The selected objects are seen in the look shown now"), "BVSHOW");
     add(tl("Hide Selected Objects"), tl("The selected objects are not seen in the look shown now"), "BVHIDE");
     menu->addSeparator();
+    add(tl("Move Grip of a List"), tl("Where inserts have the grip that opens the list; its mark can be clicked too"), "BLISTGRIP");
     auto* others = add(tl("Objects of Other Looks"), tl("Shows them faded, so that they can be selected too"), "BVMODE");
     others->setCheckable(true);
     connect(menu, &QMenu::aboutToShow, this, [this, others] { others->setChecked(document_.othersShown()); });

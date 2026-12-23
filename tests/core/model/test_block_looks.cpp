@@ -176,3 +176,67 @@ TEST_CASE("A block has only as many looks as there are bits", "[model][blocks][l
     }
     CHECK(looks.freeBit() == 0);
 }
+
+TEST_CASE("Parameters and lists are turned off in some looks", "[model][blocks][looks][parameters]") {
+    using Kind = model::BlockGrip::Kind;
+    auto traits = door()->traits;
+    model::BlockParameter leaf{"Leaf", {0, 0}, {0, 90}};
+    leaf.kind = model::BlockParameterKind::Turn;
+    leaf.actions = {{model::BlockAction::everything(), 1.0, false, model::BlockActionKind::Move}};
+    leaf.offIn = kFront;
+    traits.behavior.parameters.push_back(leaf);
+    traits.behavior.choices = {{"Size", {45, -30}, {"Width"}, {{"80", {80}}, {"100", {100}}}, kTop}};
+    const auto block = model::makeBlock("Door", {}, door()->entities, traits);
+    const auto grips = [](const model::BlockPtr& shown, Kind kind) {
+        return std::ranges::count(model::blockGrips(model::Insert{shown, {}, 1, 1, {}}), kind, &model::BlockGrip::kind);
+    };
+    CHECK(grips(block, Kind::Turn) == 1);
+    CHECK(grips(block, Kind::Choice) == 0);
+    const auto front = model::withLook(block, 1);
+    CHECK(grips(front, Kind::Turn) == 0);
+    CHECK(grips(front, Kind::Choice) == 1);
+
+    // The turn is remembered, but it is seen only from above.
+    const auto turned = model::withValues(block, {{90}, {1.0}});
+    CHECK(heightOf(turned) != Approx(90));
+    const auto other = model::withLook(turned, 1);
+    CHECK(heightOf(other) == Approx(200));
+    CHECK(model::parameterValue(*other, 1).x == Approx(1.0));
+    CHECK(heightOf(model::withLook(other, 0)) == Approx(heightOf(turned)));
+
+    // The grips left have the numbers they are pulled by.
+    const model::Insert insert{front, {}, 1, 1, {}};
+    const auto all = model::blockGrips(insert);
+    const auto length = std::ranges::find(all, Kind::Length, &model::BlockGrip::kind);
+    const auto pulled = model::withGripPulled(insert, static_cast<std::size_t>(length - all.begin()), {120, 0});
+    CHECK(model::parameterValue(*pulled.block, 0).x == Approx(120));
+
+    // An action can be off alone.
+    traits.behavior.parameters[0].actions[0].offIn = kFront;
+    const auto stiff = model::withLengths(model::makeBlock("Door", {}, door()->entities, traits), {120});
+    CHECK(model::Insert{stiff, {}, 1, 1, {}}.boundingBox().width() == Approx(120));
+    CHECK(model::Insert{model::withLook(stiff, 1), {}, 1, 1, {}}.boundingBox().width() == Approx(90));
+
+    // A look that is gone takes its bit along.
+    traits.behavior.looks.all.pop_back();
+    CHECK(model::makeBlock("Door", {}, door()->entities, traits)->traits.behavior.parameters[1].offIn == 0);
+}
+
+TEST_CASE("A new look has the parameters of the one shown", "[commands][blocks][looks][parameters]") {
+    model::Document drawing;
+    auto traits = door()->traits;
+    traits.behavior.parameters[0].offIn = kFront;
+    REQUIRE(drawing.defineBlock(model::makeBlock("Door", {}, door()->entities, traits)));
+    auto contents = commands::blockContents(drawing, *drawing.findBlock("Door"));
+    commands::UndoStack undo;
+    auto looks = contents.blockBehavior()->looks;
+    looks.all.push_back({"Plain", 4});
+    undo.executeAndPush(commands::changeBlockLooks(contents, looks, kFront), contents);
+    CHECK(contents.blockBehavior()->parameters[0].offIn == (kFront | 4));
+    looks.all.push_back({"Other", 8});
+    undo.executeAndPush(commands::changeBlockLooks(contents, looks, kTop), contents);
+    CHECK(contents.blockBehavior()->parameters[0].offIn == (kFront | 4));
+    undo.undo(contents);
+    undo.undo(contents);
+    CHECK(contents.blockBehavior()->parameters[0].offIn == kFront);
+}

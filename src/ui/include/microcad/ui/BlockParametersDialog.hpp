@@ -23,7 +23,7 @@ public:
     void accept() override;
 
 private:
-    enum Column { Name, Kind, Drawn, Least, Most, Step, Sizes, BothWays, Actions, ColumnCount };
+    enum Column { Name, Kind, Drawn, Least, Most, Step, Sizes, BothWays, Looks, Actions, ColumnCount };
 
     void fill();
     /// Takes over what the table says; false when something in it is wrong.

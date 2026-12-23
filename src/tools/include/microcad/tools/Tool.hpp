@@ -51,6 +51,7 @@ enum class ToolKind {
     BlockStretch,   ///< BACTION: what such a length stretches
     BlockMove,      ///< the same for whole objects that move
     BlockArray,     ///< the same for whole objects that are repeated
+    BlockListGrip,  ///< BLISTGRIP: where inserts have the grip of a list
     DrawSign,       ///< a line or an outline that looks like InsertSource
     Opening,        ///< a gate that looks like InsertSource, in a fence
     Slope,          ///< SLOPE: strokes between two edges; may look like InsertSource
