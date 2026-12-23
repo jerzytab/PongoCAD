@@ -167,6 +167,65 @@ TEST_CASE("The model sees what it has drawn", "[ui][chat][draft]") {
     CHECK(desk.draft.run(callOf("look_at_drawing", "{}"), false).failed); // for a model that sees no pictures
 }
 
+TEST_CASE("The program counts the sums in coordinates", "[ui][chat][draft]") {
+    Desk desk;
+    desk.done("add_objects", R"j({"objects":[
+        {"type":"polyline","points":["0,0","80-2*5, 0","[70, 100/2]"],"bulges":["tan(90/4)","0"],"closed":true},
+        {"type":"circle","center":"-10, 5*sin(30)","radius":"1e1/4"},
+        {"type":"line","start":["0", 1],"end":[2.5, 1]}
+    ]})j");
+    const auto id = [&](std::size_t index) { return static_cast<qint64>(desk.document.entities()[index].id.value); };
+    desk.draft.apply();
+    REQUIRE(desk.document.entities().size() == 4);
+    const auto& shape = std::get<core::geometry::Polyline>(desk.document.entities()[1].geometry);
+    CHECK(shape.vertices[1].position.x == Catch::Approx(70.0));
+    CHECK(shape.vertices[2].position.y == Catch::Approx(50.0));
+    CHECK(shape.vertices[0].bulge == Catch::Approx(0.41421356));
+    const auto& circle = std::get<core::geometry::Circle>(desk.document.entities()[2].geometry);
+    CHECK(circle.center.x == Catch::Approx(-10.0));
+    CHECK(circle.center.y == Catch::Approx(2.5));
+    CHECK(circle.radius == Catch::Approx(2.5));
+
+    const auto about = [&](qint64 object, const char* more) {
+        auto out = json(more);
+        out.insert(QStringLiteral("ids"), QJsonArray{object});
+        return out;
+    };
+    CHECK_FALSE(desk.draft.run({{}, QStringLiteral("change_objects"), about(id(2), R"({"set":{"radius":"2*3"}})")}, true).failed);
+    CHECK_FALSE(desk.draft.run({{}, QStringLiteral("transform_objects"), about(id(2), R"({"kind":"move","by":"5+5, 0","more":true})")}, true).failed);
+    desk.draft.apply();
+    CHECK(std::get<core::geometry::Circle>(desk.document.entities()[2].geometry).center.x == Catch::Approx(0.0).margin(1e-9));
+    CHECK(std::get<core::geometry::Circle>(desk.document.entities()[2].geometry).radius == Catch::Approx(6.0));
+
+    const auto wrong = desk.run("add_objects", R"({"objects":[{"type":"line","start":"0,0","end":"5"}]})");
+    CHECK(wrong.failed);
+    CHECK(wrong.text.contains(QStringLiteral("\"end\"")));
+}
+
+TEST_CASE("What was drawn is shown to the model at once", "[ui][chat][draft]") {
+    Desk desk;
+    const auto shown = [&](std::vector<assistant::ToolCall> calls) {
+        std::vector<assistant::ToolResult> results;
+        for (const auto& call : calls) {
+            results.push_back(desk.draft.run(call, true));
+        }
+        desk.draft.showDrawn(calls, results);
+        std::string out;
+        for (const auto& result : results) {
+            out += result.picture.isEmpty() ? '-' : 'P';
+        }
+        return out;
+    };
+    const auto line = callOf("add_objects", kLine);
+    const auto more = callOf("add_objects", R"({"more":true,"objects":[{"type":"line","start":"0,0","end":"5,5"}]})");
+    CHECK(shown({line}) == "P");
+    CHECK(shown({line, line, callOf("set_layer", R"({"name":"Osie"})")}) == "-P-"); // once is enough
+    CHECK(shown({more}) == "-");
+    CHECK(shown({line, callOf("look_at_drawing", "{}")}) == "-P");
+    CHECK(shown({callOf("calculate", R"({"expressions":["2+3"]})")}) == "-");
+    CHECK(shown({line, callOf("remove_objects", R"({"ids":[999]})")}) == "--"); // it has to be done again anyway
+}
+
 TEST_CASE("A draft follows what the user draws meanwhile", "[ui][chat][draft]") {
     Desk desk;
     const auto made = desk.done("add_objects", kLine).value(QStringLiteral("ids"))[0].toInteger();

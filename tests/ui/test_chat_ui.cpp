@@ -128,6 +128,7 @@ public:
     [[nodiscard]] QString title(const QString& tool) const override { return tool.toUpper(); }
     [[nodiscard]] QString detail(const ToolCall& call, const ToolResult&) const override { return call.arguments.value(QStringLiteral("what")).toString(); }
     [[nodiscard]] QString beginTurn() override { return QStringLiteral("[state]"); }
+    void showDrawn(const std::vector<assistant::ToolCall>&, std::vector<assistant::ToolResult>& results) override { results.front().picture = "seen"; }
     [[nodiscard]] ToolResult run(const ToolCall& call, bool) override {
         done.append(call.name);
         text = QStringLiteral("New: 1");
@@ -528,6 +529,7 @@ TEST_CASE("The model draws in steps and the user decides at the end", "[ui][chat
     REQUIRE(messages.size() == 3);
     CHECK(messages[1].calls.size() == 2);
     REQUIRE(messages[2].results.size() == 2);
+    CHECK(messages[2].results[0].picture.isEmpty() != chat.provider->sees); // of what was drawn
     CHECK(messages[2].results[1].failed);
 
     CHECK(bar->isVisible());

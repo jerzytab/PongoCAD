@@ -27,6 +27,9 @@ public:
     [[nodiscard]] virtual QString beginTurn() = 0;
     /// `pictures`: the model can see them.
     [[nodiscard]] virtual assistant::ToolResult run(const assistant::ToolCall& call, bool pictures) = 0;
+    /// Adds a picture of what these calls have drawn, for a model that can see it:
+    /// to ask for one would send the whole chat once more.
+    virtual void showDrawn(const std::vector<assistant::ToolCall>& calls, std::vector<assistant::ToolResult>& results) = 0;
     /// The model has said all it had to.
     virtual void endTurn() = 0;
 

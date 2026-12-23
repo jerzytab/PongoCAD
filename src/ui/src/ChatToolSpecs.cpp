@@ -12,137 +12,105 @@ namespace {
 constexpr const char* kTools = R"json([
 {
   "name": "read_drawing",
-  "description": "Lists objects of the drawing with their ids and geometry, together with your changes that wait for the user. Without filters it lists everything; big drawings are cut, so filter them.",
+  "description": "Lists objects with their ids and geometry, your waiting changes included. Filter big drawings.",
   "parameters": {"type": "object", "properties": {
-    "selected": {"type": "boolean", "description": "Only the objects the user has selected"},
+    "selected": {"type": "boolean", "description": "Only what the user has selected"},
     "layer": {"type": "string"},
-    "type": {"type": "string", "description": "line, circle, arc, polyline, point, ellipse, text, dimension, insert, table, hatch..."},
-    "area": {"type": "array", "items": {"type": "number"}, "description": "[x1, y1, x2, y2]: only what reaches into it"},
-    "ids": {"type": "array", "items": {"type": "integer"}, "description": "Ids of the objects"},
-    "limit": {"type": "integer", "description": "At most so many objects; usually 150"}
+    "type": {"type": "string"},
+    "area": {"type": "array", "items": {"type": "number"}, "description": "[x1, y1, x2, y2]"},
+    "ids": {"type": "array", "items": {"type": "integer"}},
+    "limit": {"type": "integer", "description": "Usually 150"}
   }}
 },
 {
   "name": "look_at_drawing",
-  "description": "Gives a picture of the drawing with your changes in it. Look at what you have drawn before you say it is done, and correct what is wrong.",
+  "description": "Gives a picture of the drawing or of an area of it. After you draw you get one anyway.",
   "parameters": {"type": "object", "properties": {
-    "area": {"type": "array", "items": {"type": "number"}, "description": "[x1, y1, x2, y2]; without it your new objects or, when there are none, the whole drawing"}
+    "area": {"type": "array", "items": {"type": "number"}, "description": "[x1, y1, x2, y2]"}
   }}
 },
 {
   "name": "add_objects",
-  "description": "Draws new objects and gives their ids, in the same order. Angles are in degrees, counterclockwise from the X axis. A point is [x, y]. Fields by type:\n- line: start, end\n- circle: center, radius\n- arc: center, radius, start_angle, end_angle (always goes counterclockwise)\n- polyline: points, closed, bulges (one for each segment: tan of a quarter of the arc's angle, positive counterclockwise, 0 for a straight one)\n- ellipse: center, major_axis (vector from the center to an end), ratio (minor / major)\n- point: position\n- text: text, position (left end of the baseline), height, rotation\n- dimension: kind and, when the measured value is not to be shown, text. linear: first, second, line_point (the dimension line goes through it), rotation (0 measures horizontally, 90 vertically). aligned: first, second, line_point. radius: first = the center, second = a point on the circle, line_point = where the text goes. diameter: first and second = opposite points on the circle, line_point = where the text goes. angular: vertex, first, second, line_point\n- insert: block (one of the drawing), position, scale_x, scale_y, rotation, attributes\n- hatch: around (ids of objects that enclose the area) or point (inside a closed area), pattern (SOLID, ANSI31...), pattern_scale, rotation\n- table: cells (rows of texts), position (upper left corner), title, header (whether the first row is one), text_scale",
+  "description": "Draws objects; gives their ids in the same order and a picture. A number may be a sum the program counts exactly: \"80/2\", \"5*sin(30)\". A point is \"x, y\": \"80-2*5, 0\". Angles are in degrees, counterclockwise from X. Fields by type:\n- line: start, end\n- circle: center, radius\n- arc: center, radius, start_angle, end_angle (counterclockwise)\n- polyline: points, closed, bulges (one for each segment: tan(angle of the arc / 4), positive counterclockwise, 0 straight)\n- ellipse: center, major_axis (vector from the center to an end), ratio (minor / major)\n- point: position\n- text: text, position (left end of the baseline), height, rotation\n- dimension: kind; text only to replace the measured value. linear: first, second, line_point (on the dimension line), rotation (0 measures horizontally, 90 vertically). aligned: first, second, line_point. radius: first = center, second = on the circle, line_point = the text. diameter: first, second = opposite points on the circle, line_point = the text. angular: vertex, first, second, line_point\n- insert: block, position, scale_x, scale_y, rotation\n- hatch: around (ids of the objects that enclose it) or point (inside a closed area), pattern (SOLID, ANSI31...), pattern_scale, rotation\n- table: cells (rows of texts), position (upper left corner), title, header (whether the first row is one), text_scale",
   "parameters": {"type": "object", "properties": {
     "objects": {"type": "array", "items": {"type": "object", "properties": {
       "type": {"type": "string", "enum": ["line", "circle", "arc", "polyline", "ellipse", "point", "text", "dimension", "insert", "hatch", "table"]},
-      "layer": {"type": "string", "description": "An existing layer; without it the current one"},
-      "color": {"type": "string", "description": "#rrggbb; without it the color of the layer"},
-      "linetype": {"type": "string", "description": "A loaded one; without it that of the layer"},
-      "linetype_scale": {"type": "number"},
-      "start": {"type": "array", "items": {"type": "number"}},
-      "end": {"type": "array", "items": {"type": "number"}},
-      "center": {"type": "array", "items": {"type": "number"}},
-      "radius": {"type": "number"},
-      "start_angle": {"type": "number"},
-      "end_angle": {"type": "number"},
-      "points": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
-      "bulges": {"type": "array", "items": {"type": "number"}},
+      "layer": {"type": "string", "description": "An existing one; without it the current one"},
+      "color": {"type": "string", "description": "#rrggbb; without it that of the layer"},
+      "linetype": {"type": "string", "description": "A loaded one"},
+      "linetype_scale": {"type": "string"},
+      "start": {"type": "string"}, "end": {"type": "string"}, "center": {"type": "string"}, "radius": {"type": "string"}, "start_angle": {"type": "string"}, "end_angle": {"type": "string"},
+      "points": {"type": "array", "items": {"type": "string"}},
+      "bulges": {"type": "array", "items": {"type": "string"}},
       "closed": {"type": "boolean"},
-      "major_axis": {"type": "array", "items": {"type": "number"}},
-      "ratio": {"type": "number"},
-      "position": {"type": "array", "items": {"type": "number"}},
-      "text": {"type": "string"},
-      "height": {"type": "number"},
-      "rotation": {"type": "number"},
+      "major_axis": {"type": "string"}, "ratio": {"type": "string"}, "position": {"type": "string"}, "text": {"type": "string"}, "height": {"type": "string"}, "rotation": {"type": "string"},
       "kind": {"type": "string", "enum": ["linear", "aligned", "radius", "diameter", "angular"]},
-      "first": {"type": "array", "items": {"type": "number"}},
-      "second": {"type": "array", "items": {"type": "number"}},
-      "vertex": {"type": "array", "items": {"type": "number"}},
-      "line_point": {"type": "array", "items": {"type": "number"}},
-      "block": {"type": "string"},
-      "scale_x": {"type": "number"},
-      "scale_y": {"type": "number"},
+      "first": {"type": "string"}, "second": {"type": "string"}, "vertex": {"type": "string"}, "line_point": {"type": "string"},
+      "block": {"type": "string"}, "scale_x": {"type": "string"}, "scale_y": {"type": "string"},
       "around": {"type": "array", "items": {"type": "integer"}},
-      "point": {"type": "array", "items": {"type": "number"}},
-      "pattern": {"type": "string"},
-      "pattern_scale": {"type": "number"},
+      "point": {"type": "string"}, "pattern": {"type": "string"}, "pattern_scale": {"type": "string"},
       "cells": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}},
       "title": {"type": "boolean"},
       "header": {"type": "boolean"},
-      "text_scale": {"type": "number"}
-    }, "required": ["type"]}}
+      "text_scale": {"type": "string"}
+    }, "required": ["type"]}},
+    "more": {"type": "boolean", "description": "You will draw more before you need the picture"}
   }, "required": ["objects"]}
 },
 {
   "name": "change_objects",
-  "description": "Changes fields of existing objects, all of them the same way. The fields are those of add_objects and read_drawing; give only the ones to change.",
+  "description": "Changes fields of objects, of all of them the same way: those of add_objects, only the ones to change.",
   "parameters": {"type": "object", "properties": {
-    "ids": {"type": "array", "items": {"type": "integer"}, "description": "Ids of the objects"},
+    "ids": {"type": "array", "items": {"type": "integer"}},
     "set": {"type": "object", "properties": {
       "layer": {"type": "string"},
       "color": {"type": "string", "description": "#rrggbb or bylayer"},
       "linetype": {"type": "string", "description": "A loaded one or bylayer"},
-      "linetype_scale": {"type": "number"},
-      "start": {"type": "array", "items": {"type": "number"}},
-      "end": {"type": "array", "items": {"type": "number"}},
-      "center": {"type": "array", "items": {"type": "number"}},
-      "radius": {"type": "number"},
-      "start_angle": {"type": "number"},
-      "end_angle": {"type": "number"},
-      "points": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
-      "bulges": {"type": "array", "items": {"type": "number"}},
+      "linetype_scale": {"type": "string"},
+      "start": {"type": "string"}, "end": {"type": "string"}, "center": {"type": "string"}, "radius": {"type": "string"}, "start_angle": {"type": "string"}, "end_angle": {"type": "string"},
+      "points": {"type": "array", "items": {"type": "string"}},
+      "bulges": {"type": "array", "items": {"type": "string"}},
       "closed": {"type": "boolean"},
-      "major_axis": {"type": "array", "items": {"type": "number"}},
-      "ratio": {"type": "number"},
-      "position": {"type": "array", "items": {"type": "number"}},
-      "text": {"type": "string"},
-      "height": {"type": "number"},
-      "rotation": {"type": "number"},
-      "first": {"type": "array", "items": {"type": "number"}},
-      "second": {"type": "array", "items": {"type": "number"}},
-      "vertex": {"type": "array", "items": {"type": "number"}},
-      "line_point": {"type": "array", "items": {"type": "number"}},
-      "scale_x": {"type": "number"},
-      "scale_y": {"type": "number"},
-      "pattern": {"type": "string"},
-      "pattern_scale": {"type": "number"}
-    }}
+      "major_axis": {"type": "string"}, "ratio": {"type": "string"}, "position": {"type": "string"}, "text": {"type": "string"}, "height": {"type": "string"}, "rotation": {"type": "string"},
+      "first": {"type": "string"}, "second": {"type": "string"}, "vertex": {"type": "string"}, "line_point": {"type": "string"},
+      "scale_x": {"type": "string"}, "scale_y": {"type": "string"}, "pattern": {"type": "string"}, "pattern_scale": {"type": "string"}
+    }},
+    "more": {"type": "boolean"}
   }, "required": ["ids", "set"]}
 },
 {
   "name": "transform_objects",
-  "description": "Moves (by), rotates (about, angle), scales (about, factor) or mirrors (in the line from a to b) objects, or copies of them.",
+  "description": "Moves (by), rotates (about, angle), scales (about, factor) or mirrors (in the line from a to b) objects or copies of them.",
   "parameters": {"type": "object", "properties": {
-    "ids": {"type": "array", "items": {"type": "integer"}, "description": "Ids of the objects"},
+    "ids": {"type": "array", "items": {"type": "integer"}},
     "kind": {"type": "string", "enum": ["move", "rotate", "scale", "mirror"]},
-    "by": {"type": "array", "items": {"type": "number"}, "description": "[dx, dy]"},
-    "about": {"type": "array", "items": {"type": "number"}},
-    "angle": {"type": "number"},
-    "factor": {"type": "number"},
-    "a": {"type": "array", "items": {"type": "number"}},
-    "b": {"type": "array", "items": {"type": "number"}},
-    "copy": {"type": "boolean", "description": "Leaves the originals and gives the ids of the copies"}
+    "by": {"type": "string"}, "about": {"type": "string"}, "angle": {"type": "string"}, "factor": {"type": "string"}, "a": {"type": "string"}, "b": {"type": "string"},
+    "copy": {"type": "boolean", "description": "Leaves the originals and gives the ids of the copies"},
+    "more": {"type": "boolean"}
   }, "required": ["ids", "kind"]}
 },
 {
   "name": "remove_objects",
   "description": "Removes objects.",
-  "parameters": {"type": "object", "properties": {"ids": {"type": "array", "items": {"type": "integer"}, "description": "Ids of the objects"}}, "required": ["ids"]}
+  "parameters": {"type": "object", "properties": {
+    "ids": {"type": "array", "items": {"type": "integer"}},
+    "more": {"type": "boolean"}
+  }, "required": ["ids"]}
 },
 {
   "name": "set_layer",
-  "description": "Makes a layer or changes an existing one.",
+  "description": "Makes a layer or changes one.",
   "parameters": {"type": "object", "properties": {
     "name": {"type": "string"},
     "color": {"type": "string", "description": "#rrggbb"},
     "linetype": {"type": "string", "description": "A loaded one"},
-    "lineweight": {"type": "number", "description": "In millimetres, e.g. 0.13, 0.25, 0.5"},
-    "current": {"type": "boolean", "description": "New objects go to it from now on"}
+    "lineweight": {"type": "number", "description": "Millimetres: 0.13, 0.25, 0.5..."},
+    "current": {"type": "boolean", "description": "New objects go to it"}
   }, "required": ["name"]}
 },
 {
   "name": "calculate",
-  "description": "Counts expressions exactly: + - * / ^, brackets, pi, sqrt, sin, cos, tan, asin, acos, atan and so on; angles in degrees. Use it for anything you cannot count in your head for sure.",
+  "description": "Counts expressions: + - * / ^, brackets, pi, sqrt, sin, cos, tan, asin, acos, atan; angles in degrees. Only when you must know a value before you draw; the other tools count for themselves.",
   "parameters": {"type": "object", "properties": {
     "expressions": {"type": "array", "items": {"type": "string"}}
   }, "required": ["expressions"]}

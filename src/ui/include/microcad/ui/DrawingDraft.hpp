@@ -39,6 +39,7 @@ public:
     [[nodiscard]] QString detail(const assistant::ToolCall& call, const assistant::ToolResult& result) const override;
     [[nodiscard]] QString beginTurn() override;
     [[nodiscard]] assistant::ToolResult run(const assistant::ToolCall& call, bool pictures) override;
+    void showDrawn(const std::vector<assistant::ToolCall>& calls, std::vector<assistant::ToolResult>& results) override;
     void endTurn() override;
     [[nodiscard]] QString waiting() const override { return waiting_; }
     [[nodiscard]] bool canApply() const override;

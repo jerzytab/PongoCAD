@@ -72,6 +72,7 @@ add_library(microcad_ui STATIC
     src/ChatDraftBar.hpp
     src/ChatDraftBar.cpp
     src/ChatToolSpecs.hpp
+    src/ChatNumbers.cpp
     src/ChatToolSpecs.cpp
     src/DrawingDraft.cpp
     src/DockPlace.hpp

@@ -776,6 +776,9 @@ void ChatPanel::runTools(const assistant::ChatMessage& answer) {
     for (const auto& call : answer.calls) {
         done.results.push_back(services_.tools->run(call, pictures));
     }
+    if (pictures) {
+        services_.tools->showDrawn(answer.calls, done.results);
+    }
     running_ = false;
     chat_.add(done);
     addView(done);

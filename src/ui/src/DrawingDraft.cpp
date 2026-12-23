@@ -1,5 +1,6 @@
 #include <microcad/ui/DrawingDraft.hpp>
 
+#include "ChatNumbers.hpp"
 #include "ChatToolSpecs.hpp"
 #include "Translated.hpp"
 
@@ -53,6 +54,7 @@ constexpr qsizetype kMostNames = 60;
 constexpr QSize kPicture{1024, 768};
 const QString kIds = QStringLiteral("ids");
 const QString kObjects = QStringLiteral("objects");
+const QString kMore = QStringLiteral("more");
 const QString kAround = QStringLiteral("around");
 const QString kByLayer = QStringLiteral("bylayer");
 
@@ -242,6 +244,13 @@ QString describe(const model::Document& drawing) {
     return lines.join(QLatin1Char{'\n'});
 }
 
+bool changesObjects(const QString& tool) {
+    static const std::array kTools{
+        QStringLiteral("add_objects"), QStringLiteral("change_objects"), QStringLiteral("transform_objects"), QStringLiteral("remove_objects"),
+    };
+    return std::ranges::contains(kTools, tool);
+}
+
 /// "2 x line, circle", in the order in which they came.
 QString kindsOf(const QJsonArray& objects) {
     static constexpr std::array<std::pair<const char*, const char*>, 11> kNames{{
@@ -381,7 +390,11 @@ DrawingDraft::Answer DrawingDraft::perform(const assistant::ToolCall& call) {
     if (call.name == QStringLiteral("add_objects")) {
         QJsonArray objects;
         for (const auto& object : params.value(kObjects).toArray()) {
-            objects.append(withByLayer(withoutEmpty(object.toObject())));
+            const auto fields = withNumbers(withoutEmpty(object.toObject()));
+            if (!fields) {
+                return std::unexpected{QStringLiteral("Object %1, %2").arg(objects.size() + 1).arg(fields.error())};
+            }
+            objects.append(withByLayer(*fields));
         }
         if (objects.isEmpty()) {
             return std::unexpected{QStringLiteral("There is nothing in \"objects\".")};
@@ -389,11 +402,19 @@ DrawingDraft::Answer DrawingDraft::perform(const assistant::ToolCall& call) {
         return change(QStringLiteral("add"), {{kObjects, objects}});
     }
     if (call.name == QStringLiteral("change_objects")) {
-        const auto set = withByLayer(params.value(QStringLiteral("set")).toObject());
-        return change(QStringLiteral("update"), {{kIds, params.value(kIds)}, {QStringLiteral("set"), set}});
+        const auto set = withNumbers(params.value(QStringLiteral("set")).toObject());
+        if (!set) {
+            return std::unexpected{set.error()};
+        }
+        return change(QStringLiteral("update"), {{kIds, params.value(kIds)}, {QStringLiteral("set"), withByLayer(*set)}});
     }
     if (call.name == QStringLiteral("transform_objects")) {
-        return change(QStringLiteral("transform"), params);
+        auto wanted = withNumbers(withoutEmpty(params));
+        if (!wanted) {
+            return std::unexpected{wanted.error()};
+        }
+        wanted->remove(kMore);
+        return change(QStringLiteral("transform"), *wanted);
     }
     if (call.name == QStringLiteral("remove_objects")) {
         return change(QStringLiteral("remove"), {{kIds, params.value(kIds)}});
@@ -482,6 +503,21 @@ assistant::ToolResult DrawingDraft::look(const assistant::ToolCall& call, bool p
     out.text = QStringLiteral("The picture shows %1.").arg(boxText(view.visibleWorldBounds()));
     out.picture = pictureOf(drawing, view);
     return out;
+}
+
+void DrawingDraft::showDrawn(const std::vector<assistant::ToolCall>& calls, std::vector<assistant::ToolResult>& results) {
+    if (!state_ || std::ranges::any_of(results, &assistant::ToolResult::failed)
+        || std::ranges::contains(calls, QStringLiteral("look_at_drawing"), &assistant::ToolCall::name)) {
+        return;
+    }
+    const auto last = std::ranges::find_if(calls.rbegin(), calls.rend(), changesObjects, &assistant::ToolCall::name);
+    if (last == calls.rend() || last->arguments.value(kMore).toBool()) {
+        return;
+    }
+    auto& result = results[static_cast<std::size_t>(std::distance(calls.begin(), last.base()) - 1)];
+    const auto seen = look({}, true);
+    result.text += QLatin1Char{'\n'} + seen.text;
+    result.picture = seen.picture;
 }
 
 void DrawingDraft::endTurn() {
