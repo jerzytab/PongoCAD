@@ -442,16 +442,10 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     }
 
     menu.addSeparator();
-    addItem(tl("&Undo Pan and Zoom"), QStringLiteral("UNDO"), CadIconId::Undo);
+    addItem(tl("&Undo"), QStringLiteral("UNDO"), CadIconId::Undo);
     addItem(tl("&Redo"), QStringLiteral("REDO"), CadIconId::Redo, false);
     addItem(tl("P&an"), QStringLiteral("PAN"), CadIconId::Pan);
     addItem(tl("Zoo&m"), QStringLiteral("ZOOM"), CadIconId::ZoomRealtime);
-    addItem(QStringLiteral("&SteeringWheels"), QStringLiteral("NAVWHEEL"), CadIconId::SteeringWheels);
-
-    menu.addSeparator();
-    auto* rejSub = menu.addMenu(tl("Action Recor&der"));
-    auto* recAct = rejSub->addAction(tl("&Record"));
-    bindCommand(recAct, QStringLiteral("ACTRECORD"));
 
     menu.addSeparator();
     addItem(tl("&Quick Select..."), QStringLiteral("QSELECT"), CadIconId::QuickSelect);
@@ -603,25 +597,20 @@ void MainWindow::setupMenuBar() {
 
     // 2. Edycja
     auto* menuEdycja = mb->addMenu(tl("&Edit"));
-    addMenuItem(menuEdycja, tl("&Undo Pan and Zoom"), QStringLiteral("UNDO"), CadIconId::Undo);
+    addMenuItem(menuEdycja, tl("&Undo"), QStringLiteral("UNDO"), CadIconId::Undo);
     addMenuItem(menuEdycja, tl("&Redo"), QStringLiteral("REDO"), CadIconId::Redo, false);
     menuEdycja->addSeparator();
     addMenuItem(menuEdycja, tl("Cu&t"), QStringLiteral("CUTCLIP"), CadIconId::Cut);
     addMenuItem(menuEdycja, tl("&Copy"), QStringLiteral("COPYCLIP"), CadIconId::CopyClip);
     addMenuItem(menuEdycja, tl(
         "Copy with &Base Point"), QStringLiteral("COPYBASE"), CadIconId::CopyBase);
-    addMenuItem(menuEdycja, tl("Copy &Link"), QStringLiteral("COPYLINK"), CadIconId::CopyLink);
     addMenuItem(menuEdycja, tl("&Paste"), QStringLiteral("PASTECLIP"), CadIconId::PasteClip);
     addMenuItem(menuEdycja, tl(
         "Paste as Bloc&k"), QStringLiteral("PASTEBLOCK"), CadIconId::PasteBlock);
-    addMenuItem(menuEdycja, tl("Paste as &Hyperlink"), QStringLiteral("PASTEASHYPERLINK"), std::nullopt, false);
     addMenuItem(menuEdycja, tl("Paste to Original Coor&dinates"), QStringLiteral("PASTEORIG"));
-    addMenuItem(menuEdycja, tl("Paste &Special..."), QStringLiteral("PASTESPEC"), CadIconId::PasteSpecial);
     menuEdycja->addSeparator();
     addMenuItem(menuEdycja, tl("Cle&ar"), QStringLiteral("ERASE"), CadIconId::ModErase);
     addMenuItem(menuEdycja, tl("Se&lect All"), QStringLiteral("SELECTALL"), CadIconId::SelectAll);
-    menuEdycja->addSeparator();
-    addMenuItem(menuEdycja, tl("&OLE Links..."), QStringLiteral("OLELINKS"), std::nullopt, false);
     menuEdycja->addSeparator();
     addMenuItem(menuEdycja, tl("&Find..."), QStringLiteral("FIND"), CadIconId::FindText);
 

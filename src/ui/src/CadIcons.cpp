@@ -754,8 +754,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             break;
         }
         case CadIconId::CopyClip:
-        case CadIconId::CopyBase:
-        case CadIconId::CopyLink: {
+        case CadIconId::CopyBase: {
             drawPaperSheet(p, 3.0, 2.5, 9.5, 11.5);
             drawPaperSheet(p, 7.0, 5.5, 9.5, 11.5);
             if (id == CadIconId::CopyBase) {
@@ -764,8 +763,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             break;
         }
         case CadIconId::PasteClip:
-        case CadIconId::PasteBlock:
-        case CadIconId::PasteSpecial: {
+        case CadIconId::PasteBlock: {
             p.setPen(QPen{QColor{0xf2, 0xc5, 0x5c}, 1.1});
             p.setBrush(QColor{0xe0, 0x88, 0x55});
             p.drawRoundedRect(QRectF{3.0, 3.5, 11.0, 13.5}, 1.5, 1.5);

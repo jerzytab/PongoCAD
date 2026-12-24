@@ -68,6 +68,7 @@ constexpr std::array kDefaults{
     Default{"PASTEBLOCK", "Ctrl+Shift+V"},
     Default{"ERASE", "Del"},
     Default{"SELECTALL", "Ctrl+A"},
+    Default{"FIND", "Ctrl+Shift+F"}, // AutoCAD gives Ctrl+F to snapping
     Default{"CLEANSCREENON", "Ctrl+0"},
     Default{"PROPERTIES", "Ctrl+1"},
     Default{"LIBRARY", "Ctrl+2"}, // in place of DesignCenter

@@ -43,6 +43,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/BlockParametersDialog.hpp
     include/microcad/ui/BlockManagerDialog.hpp
     include/microcad/ui/PurgeDialog.hpp
+    include/microcad/ui/FindDialog.hpp
     include/microcad/ui/Transmit.hpp
     include/microcad/ui/TransmitDialog.hpp
     include/microcad/ui/ReferencesDialog.hpp
@@ -152,6 +153,7 @@ add_library(microcad_ui STATIC
     src/BlockParametersDialog.cpp
     src/BlockManagerDialog.cpp
     src/PurgeDialog.cpp
+    src/FindDialog.cpp
     src/MainWindowUtilities.cpp
     src/Transmit.cpp
     src/TransmitDialog.cpp

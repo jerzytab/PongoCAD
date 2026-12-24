@@ -696,6 +696,10 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      "Start the command.",
      ""},
     // View and selection
+    {"FIND", "View and selection",
+     "Finds a text anywhere in the drawing and can put another in its place.",
+     "Type the text. The list shows every place, also in tables, dimensions, leaders, attributes and blocks.|Click a place to see it in the drawing.|Type the new text and replace one place or all of them.|Measured values, fields, results of formulas and texts inside blocks can be found but not replaced.",
+     ""},
     {"ZOOM", "View and selection",
      "Shows the whole drawing.",
      "The mouse wheel zooms in and out at the cursor.",

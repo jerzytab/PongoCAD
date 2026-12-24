@@ -2,6 +2,7 @@
 
 #include <microcad/automation/ScriptLibrary.hpp>
 #include <microcad/core/commands/Command.hpp>
+#include <microcad/core/commands/FindText.hpp>
 #include <microcad/core/commands/References.hpp>
 #include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/Document.hpp>
@@ -347,6 +348,8 @@ private:
     void registerUtilityCommands();
     void askForTransmit();
     void auditDrawing();
+    void openFind();
+    void showFound(const core::commands::TextMatch& match);
     /// The selected insert, or a choice from the manager.
     void editSelectedBlock();
     /// Opens the contents of a block in place of the drawing.

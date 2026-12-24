@@ -1,4 +1,4 @@
-// MainWindow: sending a drawing with its files and looking for faults in it.
+// MainWindow: sending a drawing with its files and looking for faults and texts in it.
 
 #include <microcad/ui/MainWindow.hpp>
 
@@ -6,6 +6,7 @@
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/DocumentFile.hpp>
+#include <microcad/ui/FindDialog.hpp>
 #include <microcad/ui/TransmitDialog.hpp>
 
 #include "MainWindowShared.hpp"
@@ -18,7 +19,9 @@
 #include <QMessageBox>
 #include <QPushButton>
 
+#include <algorithm>
 #include <memory>
+#include <span>
 #include <utility>
 
 namespace microcad::ui {
@@ -29,6 +32,7 @@ void MainWindow::registerUtilityCommands() {
     };
     on("ETRANSMIT", [this] { askForTransmit(); });
     on("AUDIT", [this] { auditDrawing(); });
+    on("FIND", [this] { openFind(); });
 }
 
 void MainWindow::askForTransmit() {
@@ -64,6 +68,66 @@ void MainWindow::askForTransmit() {
     }
     rememberFolder(path);
     appendHistory(tl("Saved: %1").arg(QDir::toNativeSeparators(path)));
+}
+
+void MainWindow::openFind() {
+    canvasWidget_->finishTextEditing();
+    auto* dialog = findChild<FindDialog*>();
+    if (dialog == nullptr) {
+        dialog = new FindDialog{
+            {
+                .find = [this](const core::commands::TextQuery& query) {
+                    return activeDocTabIndex_ < 0 ? std::vector<core::commands::TextMatch>{} : core::commands::findTexts(document_, query);
+                },
+                .show = [this](const core::commands::TextMatch& match) { showFound(match); },
+                .replace = [this](std::span<const core::commands::TextMatch> matches, const std::string& with) {
+                    canvasWidget_->finishTextEditing();
+                    canvasWidget_->cancelActiveTool();
+                    if (auto change = core::commands::replaceTexts(document_, matches, with)) {
+                        undoStack_.executeAndPush(std::move(change), document_);
+                    }
+                },
+                .nameOfSpace = [this](core::model::SpaceId space) {
+                    const auto* layout = document_.findLayout(space);
+                    return layout == nullptr ? QStringLiteral("Model") : QString::fromStdString(layout->name);
+                },
+                .state = [this] { return std::pair{activeDocTabIndex_, document_.revision()}; },
+            },
+            this
+        };
+        // In the corner, where it covers the least of the drawing.
+        const auto corner = canvasWidget_->mapToGlobal(QPoint{canvasWidget_->width(), 0});
+        constexpr int kGap = 12;
+        dialog->move(corner + QPoint{-dialog->width() - kGap, kGap});
+    } else {
+        dialog->refresh();
+    }
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
+    dialog->startTyping();
+}
+
+void MainWindow::showFound(const core::commands::TextMatch& match) {
+    const auto* entity = document_.findEntity(match.entity);
+    if (entity == nullptr) {
+        return; // erased in the meantime
+    }
+    const auto id = entity->id;
+    const auto* layer = document_.findLayer(entity->layerId);
+    const bool locked = layer != nullptr && layer->locked;
+    canvasWidget_->cancelActiveTool();
+    canvasWidget_->leaveSheetView();
+    const auto& layouts = document_.layouts();
+    const auto layout = std::ranges::find(layouts, match.space, &core::model::Layout::id);
+    switchToLayoutTab(match.space.isModel() ? 0 : static_cast<int>(layout - layouts.begin()) + 1);
+    // With some of what is around, or one would not know where it is.
+    constexpr double kAround = 1.5;
+    canvasWidget_->zoomTo(match.area.inflated(std::max(match.area.width(), match.area.height()) * kAround));
+    if (!locked) { // an underlay cannot be chosen in the drawing either
+        canvasWidget_->setSelection(std::span{&id, 1});
+        refreshPropertiesPanel();
+    }
 }
 
 void MainWindow::auditDrawing() {
