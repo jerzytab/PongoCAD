@@ -8,6 +8,7 @@
 #include <microcad/core/model/Entity.hpp>
 #include <microcad/core/model/Ids.hpp>
 #include <microcad/core/snap/SnapEngine.hpp>
+#include <microcad/core/snap/TouchingLine.hpp>
 #include <microcad/tools/Message.hpp>
 
 #include <memory>
@@ -326,6 +327,10 @@ public:
     virtual void start(ToolHost& host);
 
     virtual void onPoint(ToolHost& host, const core::geometry::Vec2& point) = 0;
+    /// True when the next point may be given as a curve to touch, by onTouch():
+    /// where exactly is found when the other end is known.
+    [[nodiscard]] virtual bool acceptsTouch() const noexcept { return false; }
+    virtual void onTouch(ToolHost& /*host*/, const core::snap::Touch& /*touch*/) {}
     /// A typed number (length, radius, angle, factor, distance). `cursor` is
     /// the current target point, used for direction. Returns false if the
     /// number means nothing to the tool in its current state.
@@ -367,17 +372,21 @@ public:
     [[nodiscard]] std::optional<core::geometry::Vec2> lastPoint() const noexcept;
     /// How far from the cursor an object still counts as pointed at; changes with the view.
     void setPickReach(double world) noexcept { pickReach_ = world; }
+    /// What a click would give to onTouch() now; for the preview.
+    void setPointedTouch(std::optional<core::snap::Touch> touch) { pointedTouch_ = std::move(touch); }
     [[nodiscard]] bool isFinished() const noexcept;
 
 protected:
     void markFinished() noexcept;
     [[nodiscard]] double pickReach() const noexcept { return pickReach_; }
+    [[nodiscard]] const std::optional<core::snap::Touch>& pointedTouch() const noexcept { return pointedTouch_; }
 
     std::vector<core::geometry::Vec2> points_;
 
 private:
     bool finished_{false};
     double pickReach_{0.0};
+    std::optional<core::snap::Touch> pointedTouch_{};
 };
 
 [[nodiscard]] std::unique_ptr<Tool> makeTool(ToolKind kind);

@@ -18,7 +18,28 @@ QString osnapLabel(tools::SnapFlag flag) {
 
 bool CanvasWidget::canSnapOnce(tools::SnapFlag flag) const {
     const bool fromPoint = flag == &SnapSettings::perpendicular || flag == &SnapSettings::tangent || flag == &SnapSettings::parallel;
-    return isPointAcquisitionActive() && (!fromPoint || referencePoint());
+    return isPointAcquisitionActive() && (!fromPoint || referencePoint() || canTouch(flag));
+}
+
+bool CanvasWidget::canTouch(tools::SnapFlag flag) const {
+    return !request_ && tool_ && tool_->acceptsTouch() && (flag == &SnapSettings::perpendicular || flag == &SnapSettings::tangent);
+}
+
+bool CanvasWidget::updateTouch(const core::geometry::Vec2& rawWorld, double apertureWorld) {
+    touch_.reset();
+    if (onceSnap_ && canTouch(*onceSnap_)) {
+        const bool tangent = *onceSnap_ == &SnapSettings::tangent;
+        using enum core::snap::Touch::Kind;
+        touch_ = core::snap::touchAt(*document_, rawWorld, apertureWorld, tangent ? Tangent : Perpendicular);
+        if (touch_) {
+            using core::snap::SnapType;
+            currentSnap_ = {tangent ? SnapType::Tangent : SnapType::Perpendicular, touch_->curve.at, rawWorld.distanceTo(touch_->curve.at)};
+        }
+    }
+    if (tool_) {
+        tool_->setPointedTouch(touch_);
+    }
+    return touch_.has_value();
 }
 
 void CanvasWidget::snapOnce(tools::SnapFlag flag) {

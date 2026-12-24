@@ -1,5 +1,6 @@
 add_library(microcad_core_snap STATIC
     src/SnapEngine.cpp
+    src/TouchingLine.cpp
     src/Tracking.cpp
 )
 add_library(MicroCAD::core_snap ALIAS microcad_core_snap)

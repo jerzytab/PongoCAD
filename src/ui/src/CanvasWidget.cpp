@@ -788,6 +788,13 @@ void CanvasWidget::updateActiveSnap() {
     const auto rawWorld = screenToWorld(currentMousePos_);
     const double apertureWorld = viewport_.pixelsToWorld(prefs_.snapAperture);
 
+    if (updateTouch(rawWorld, apertureWorld)) {
+        trackingHit_.reset();
+        acquireTimer_->stop();
+        pendingAcquire_.reset();
+        return;
+    }
+
     const double minorStepWorld = viewport_.gridMinorStep();
 
     core::snap::SnapEngine engine;
@@ -886,6 +893,8 @@ void CanvasWidget::withActiveTool(const std::function<void(tools::Tool&, tools::
     pruneInvalidSelections();
     clearFields(); // they are of one point
     onceSnap_.reset();
+    touch_.reset();
+    tool_->setPointedTouch({});
     tool_->setPickReach(viewport_.pixelsToWorld(pickReach()));
     ToolHostAdapter host{*this};
     action(*tool_, host);
@@ -2053,7 +2062,10 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             // 3. If in active drawing/modify tool (not awaiting object selection), commit point
             if (tool_ && !awaitingToolSelection_) {
                 const auto point = effectiveTargetWorldPoint();
-                withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { t.onPoint(host, point); });
+                const auto touch = touch_;
+                withActiveTool([&](tools::Tool& t, tools::ToolHost& host) {
+                    touch ? t.onTouch(host, *touch) : t.onPoint(host, point);
+                });
                 event->accept();
                 return;
             }

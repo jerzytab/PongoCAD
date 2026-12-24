@@ -216,7 +216,7 @@ public:
         } else if (const auto* circle = std::get_if<geo::Circle>(&geometry)) {
             offer(*circle, circle->closestPoint(cursor_));
         } else if (const auto* arc = std::get_if<geo::Arc>(&geometry)) {
-            offer(geo::Circle{arc->center, arc->radius}, arc->closestPoint(cursor_));
+            offer(geo::Circle{arc->center, arc->radius}, arc->closestPoint(cursor_), *arc);
         } else if (std::holds_alternative<geo::Polyline>(geometry) || std::holds_alternative<geo::Region>(geometry)) {
             for (const auto& piece : model::explodeGeometry(geometry)) {
                 look(piece);
@@ -226,10 +226,10 @@ public:
     [[nodiscard]] const std::optional<HeldCurve>& found() const noexcept { return found_; }
 
 private:
-    void offer(const auto& shape, const Vec2& at) {
+    void offer(const auto& shape, const Vec2& at, const std::optional<geo::Arc>& arc = {}) {
         if (const double distance = at.distanceTo(cursor_); distance <= reach_ && (!shows_ || shows_(at))) {
             reach_ = distance;
-            found_ = HeldCurve{shape, at};
+            found_ = HeldCurve{shape, at, arc};
         }
     }
 

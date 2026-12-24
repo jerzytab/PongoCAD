@@ -79,10 +79,11 @@ TEST_CASE("One point can be free of snapping, or typed", "[ui][snap][once]") {
 
 TEST_CASE("Perpendicular needs a point to go from", "[ui][snap][once]") {
     Desk desk;
-    desk.canvas.startDrawTool(ToolKind::Line);
+    desk.canvas.startDrawTool(ToolKind::Polyline);
     REQUIRE(desk.canvas.submitToolInput(QStringLiteral("PRO"))); // not a rectangle
-    CHECK(desk.canvas.activeDrawTool() == ToolKind::Line);
+    CHECK(desk.canvas.activeDrawTool() == ToolKind::Polyline);
     CHECK(desk.said.contains(QStringLiteral("od drugiego punktu")));
+    desk.canvas.startDrawTool(ToolKind::Line);
     REQUIRE(desk.canvas.submitToolInput(QStringLiteral("30,40")));
     REQUIRE(desk.canvas.submitToolInput(QStringLiteral("PRO")));
     desk.click({30.0, 0.0}, {3.0, 2.0});
@@ -133,4 +134,34 @@ TEST_CASE("Extension and a dragged grip take one kind of points too", "[ui][snap
     desk.click({50.0, 0.0}, {4.0, 4.0});
     CHECK(geo::areClose(desk.last().start, {50.0, 0.0}));
     CHECK_FALSE(desk.canvas.submitToolInput(QStringLiteral("SYM"))); // no point is asked for
+}
+
+TEST_CASE("A line is drawn tangent to two circles", "[ui][snap][once]") {
+    Desk desk;
+    const auto layer = desk.doc.activeLayerId();
+    desk.doc.addEntity(geo::Circle{{0.0, 60.0}, 20.0}, layer);
+    desk.doc.addEntity(geo::Circle{{100.0, 60.0}, 20.0}, layer);
+    desk.canvas.startDrawTool(ToolKind::Line);
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("STY")));
+    desk.click({50.0, 0.0}); // a straight line cannot be touched so
+    CHECK(desk.said.contains(QStringLiteral("Nie ma tu takiego punktu")));
+    desk.click({10.0, 60.0 + 17.32});
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("STY")));
+    desk.click({90.0, 60.0 + 17.32});
+    REQUIRE(desk.doc.entityCount() == 4);
+    CHECK(geo::areClose(desk.last().start, {0.0, 80.0}, 1e-9));
+    CHECK(geo::areClose(desk.last().end, {100.0, 80.0}, 1e-9));
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("100,120"))); // goes on as usual
+    CHECK(geo::areClose(desk.last().start, {100.0, 80.0}, 1e-9));
+
+    // Taken back before the second end is known, and typed ends.
+    desk.canvas.startDrawTool(ToolKind::Line);
+    desk.canvas.snapOnce(&SnapSettings::perpendicular);
+    desk.click({40.0, 0.0});
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("C")));
+    desk.canvas.snapOnce(&SnapSettings::perpendicular);
+    desk.click({40.0, 0.0});
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("70,30")));
+    CHECK(geo::areClose(desk.last().start, {70.0, 0.0}, 1e-9));
+    CHECK(geo::areClose(desk.last().end, {70.0, 30.0}, 1e-9));
 }

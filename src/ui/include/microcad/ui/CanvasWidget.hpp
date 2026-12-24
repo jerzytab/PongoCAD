@@ -196,7 +196,8 @@ public:
     /// point do not count; another choice, or Esc, ends it. Nothing happens when
     /// no point is asked for.
     void snapOnce(tools::SnapFlag flag);
-    /// Perpendicular, tangent and parallel need a point to go from.
+    /// Perpendicular, tangent and parallel need a point to go from, unless the
+    /// command can find it later.
     [[nodiscard]] bool canSnapOnce(tools::SnapFlag flag) const;
     [[nodiscard]] bool isOsnapEnabled() const noexcept;
     void setOsnapEnabled(bool enabled);
@@ -469,6 +470,11 @@ private:
     core::snap::SnapEngine snapEngine_{};
     core::snap::SnapResult currentSnap_{};
     std::optional<tools::SnapFlag> onceSnap_{};
+    /// The curve a line would begin at, without a point yet.
+    std::optional<core::snap::Touch> touch_{};
+    [[nodiscard]] bool canTouch(tools::SnapFlag flag) const;
+    /// Finds touch_, and shows it as the point under the cursor.
+    bool updateTouch(const core::geometry::Vec2& rawWorld, double apertureWorld);
     bool snapOnceByWord(const QString& word);
     [[nodiscard]] core::snap::SnapSettings snapNow() const;
     /// True, and says so, when the point under the cursor is not of the kind chosen for it.

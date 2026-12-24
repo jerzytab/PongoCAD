@@ -29,7 +29,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
     // Drawing
     {"LINE", "Drawing",
      "Draws straight segments one after another. Each of them is a separate object.",
-     "Specify the first point: click or type coordinates.|Specify the next points. A number alone is a length in the direction of the cursor.|Enter ends.",
+     "Specify the first point: click or type coordinates.|Specify the next points. A number alone is a length in the direction of the cursor.|TAN or PER typed before the first point, and a click on a circle or an arc - the line begins tangent or perpendicular to it. The place is found when the other end is known, which may be tangent too.|Enter ends.",
      "{LINE} > 0,0 > @1000,0 > Enter = a level line 1000 long"},
     {"PLINE", "Drawing",
      "Draws segments joined into one object, which has a common length and, when closed, an area.",

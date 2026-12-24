@@ -54,6 +54,7 @@ private:
 struct HeldCurve {
     std::variant<geometry::LineSegment, geometry::Circle> shape;
     geometry::Vec2 at{}; ///< where the cursor was, on it
+    std::optional<geometry::Arc> arc{}; ///< the part of the circle that is drawn, if not all
 
     /// The same curve, wherever it was touched.
     [[nodiscard]] bool sameAs(const HeldCurve& other) const;

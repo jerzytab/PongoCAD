@@ -53,6 +53,7 @@ add_executable(microcad_tests
     core/commands/test_purge.cpp
     core/commands/test_style_names.cpp
     core/snap/test_snap_engine.cpp
+    core/snap/test_touching_line.cpp
     core/snap/test_tracking.cpp
     core/index/test_spatial_index.cpp
     tools/test_command_catalog.cpp

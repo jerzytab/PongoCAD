@@ -73,8 +73,22 @@ protected:
 class LineTool final : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Line; }
+    [[nodiscard]] bool acceptsTouch() const noexcept override { return points_.empty(); }
+
+    void onTouch(ToolHost& host, const core::snap::Touch& touch) override {
+        if (first_) {
+            drawFromTouch(host, touch);
+        } else {
+            first_ = touch;
+            ask(host);
+        }
+    }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (first_) {
+            drawFromTouch(host, point);
+            return;
+        }
         std::optional<core::model::EntityId> segment;
         if (const auto last = lastPoint(); last && !geo::areClose(*last, point)) {
             addEntity(host, geo::LineSegment{*last, point}, "LINE");
@@ -89,6 +103,11 @@ public:
         if (keyword == "C" && points_.size() >= 3) {
             onPoint(host, points_.front());
             finish(host);
+            return true;
+        }
+        if (keyword == "U" && first_) {
+            first_.reset();
+            ask(host);
             return true;
         }
         if (keyword != "U" || points_.empty()) {
@@ -122,6 +141,12 @@ public:
         const geo::Vec2& target
     ) const override {
         ToolPreview out;
+        if (first_) {
+            if (const auto line = pointedTouch() ? touchingLine(*first_, *pointedTouch()) : touchingLine(*first_, target)) {
+                out.shapes.push_back(PreviewShape{*line, PreviewStyle::Rubber});
+            }
+            return out;
+        }
         const auto last = lastPoint();
         if (!last) {
             return out;
@@ -133,14 +158,27 @@ public:
     }
 
 private:
+    /// The first line, now that both of its ends can be found.
+    void drawFromTouch(ToolHost& host, const std::variant<geo::Vec2, core::snap::Touch>& to) {
+        const auto line = touchingLine(*first_, to);
+        if (!line) {
+            host.prompt("LINE There is no such line from the chosen object.");
+            return;
+        }
+        first_.reset();
+        onPoint(host, line->start);
+        onPoint(host, line->end);
+    }
+
     void ask(ToolHost& host) const {
         host.prompt(
-            points_.empty()       ? "LINE Specify the first point:"
+            points_.empty() && !first_ ? "LINE Specify the first point:"
             : points_.size() < 3 ? "LINE Specify the next point or [Undo (U)]:"
                                   : "LINE Specify the next point or [Close (C)/Undo (U)]:"
         );
     }
 
+    std::optional<core::snap::Touch> first_{}; ///< instead of the first point
     std::vector<std::optional<core::model::EntityId>> segments_{}; ///< drawn to each of the points
 };
 

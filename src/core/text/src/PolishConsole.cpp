@@ -152,6 +152,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"under", "pod"},
     {"The objects are already there.", "Obiekty już są w tym miejscu."},
     {"Objects moved: {}", "Przesunięto obiektów: {}"},
+    {"There is no such line from the chosen object.", "Nie ma takiej linii od wskazanego obiektu."},
     {"Specify the next point or [Undo (U)]:", "Określ następny punkt lub [Cofaj (C)]:"},
     {"Specify the next point or [Close (C)/Undo (U)]:", "Określ następny punkt lub [Zamknij (Z)/Cofaj (C)]:"},
     {"Specify the next point or [Close (C)/Finish (Enter)]:", "Określ następny punkt lub [Zamknij (Z)/Zakończ (Enter)]:"},
