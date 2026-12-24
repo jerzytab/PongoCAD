@@ -4,6 +4,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/PurgeDialog.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -14,6 +15,7 @@
 #include <QEnterEvent>
 #include <QFile>
 #include <QLabel>
+#include <QPushButton>
 #include <QLineEdit>
 #include <QPointer>
 #include <QScrollArea>
@@ -21,6 +23,7 @@
 #include <QTabBar>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QTreeWidget>
 
 namespace geo = microcad::core::geometry;
 namespace model = microcad::core::model;
@@ -219,4 +222,56 @@ TEST_CASE("All layouts go into one PDF", "[ui][menu]") {
     QFile pdf{office.path("all.pdf")};
     REQUIRE(pdf.open(QIODevice::ReadOnly));
     CHECK(pdf.readAll().contains("/Count 2"));
+}
+
+TEST_CASE("PURGE deletes what is checked", "[ui][menu]") {
+    Office office;
+    model::Document document;
+    const auto inside = document.addLayer("Inside", model::ColorRgb{255, 0, 0});
+    model::Entity part;
+    part.id = model::EntityId{1};
+    part.layerId = inside;
+    part.geometry = geo::Circle{geo::Vec2{0, 0}, 5};
+    REQUIRE(document.defineBlock(model::makeBlock("Window", {}, {part})));
+    REQUIRE(native::saveFile(document, std::filesystem::path{office.path("purge.mcad").toStdU16String()}));
+    REQUIRE(office.window.openDrawingFile(office.path("purge.mcad")));
+
+    const auto purge = [&](auto act) {
+        bool seen = false;
+        QTimer::singleShot(0, [&] {
+            auto* dialog = office.window.findChild<microcad::ui::PurgeDialog*>();
+            REQUIRE(dialog != nullptr);
+            seen = true;
+            act(*dialog, *dialog->findChild<QTreeWidget*>());
+        });
+        office.run("CZYŚĆ");
+        CHECK(seen);
+    };
+    const auto summary = [](const QDialog& dialog) { return dialog.findChild<QLabel*>(QStringLiteral("purgeSummary"))->text(); };
+
+    purge([&](QDialog& dialog, QTreeWidget& tree) {
+        REQUIRE(tree.topLevelItemCount() == 2);
+        CHECK(tree.topLevelItem(0)->text(0) == QStringLiteral("Bloki (1)"));
+        CHECK(tree.topLevelItem(1)->childCount() == 5); // four of every new drawing
+        CHECK(summary(dialog) == QString::fromUtf8("Do usunięcia: 6"));
+        tree.topLevelItem(0)->setCheckState(0, Qt::Unchecked);
+        QCoreApplication::processEvents();
+        CHECK(summary(dialog) == QString::fromUtf8("Do usunięcia: 4\nZaznaczone, ale używane przez coś, co zostaje: 1"));
+        dialog.findChild<QPushButton*>(QStringLiteral("purge"))->click();
+    });
+    purge([&](QDialog& dialog, QTreeWidget& tree) {
+        REQUIRE(tree.topLevelItemCount() == 2);
+        CHECK(tree.topLevelItem(1)->child(0)->text(0) == QStringLiteral("Inside"));
+        dialog.findChild<QPushButton*>(QStringLiteral("purge"))->click();
+    });
+    purge([&](QDialog& dialog, QTreeWidget& tree) {
+        CHECK(tree.topLevelItemCount() == 0);
+        CHECK_FALSE(dialog.findChild<QPushButton*>(QStringLiteral("purge"))->isEnabled());
+        dialog.reject();
+    });
+    office.run("COFNIJ");
+    purge([&](QDialog& dialog, QTreeWidget& tree) {
+        CHECK(tree.topLevelItemCount() == 2);
+        dialog.reject();
+    });
 }

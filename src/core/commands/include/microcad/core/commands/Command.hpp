@@ -249,6 +249,21 @@ private:
     std::optional<model::Linetype> before_{};
 };
 
+/// Leaves out linetypes that nothing uses. The others keep their ids.
+class SetLinetypesCommand final : public Command {
+public:
+    explicit SetLinetypesCommand(std::vector<model::Linetype> linetypes, std::string cmdDescription = "PURGE");
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::Linetype> newLinetypes_;
+    std::vector<model::Linetype> previousLinetypes_{};
+    std::string description_;
+};
+
 /// Sets the linetype, lineweight (CELTYPE, CELWEIGHT) and pattern scale (LTSCALE).
 class SetLineSettingsCommand final : public Command {
 public:

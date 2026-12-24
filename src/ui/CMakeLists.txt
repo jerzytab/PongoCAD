@@ -42,6 +42,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/BlockLooksDialog.hpp
     include/microcad/ui/BlockParametersDialog.hpp
     include/microcad/ui/BlockManagerDialog.hpp
+    include/microcad/ui/PurgeDialog.hpp
     include/microcad/ui/ReferencesDialog.hpp
     include/microcad/ui/MakeBlockDialog.hpp
     include/microcad/ui/LinetypeDialog.hpp
@@ -147,6 +148,7 @@ add_library(microcad_ui STATIC
     src/LooksButton.cpp
     src/BlockParametersDialog.cpp
     src/BlockManagerDialog.cpp
+    src/PurgeDialog.cpp
     src/MakeBlockDialog.cpp
     src/MainWindowBlocks.cpp
     src/MainWindowBlockLooks.cpp

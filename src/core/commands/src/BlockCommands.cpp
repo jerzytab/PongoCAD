@@ -212,7 +212,7 @@ std::vector<std::string> unusedBlocks(const model::Document& document) {
     return names;
 }
 
-std::unique_ptr<Command> removeBlocks(const model::Document& document, std::vector<std::string> names) {
+std::vector<std::string> removableBlocks(const model::Document& document, std::vector<std::string> names) {
     const auto unused = unusedBlocks(document);
     std::erase_if(names, [&](const std::string& name) { return std::ranges::find(unused, name) == unused.end(); });
     // Those inside a block that stays must stay too.
@@ -225,6 +225,11 @@ std::unique_ptr<Command> removeBlocks(const model::Document& document, std::vect
             changed = std::erase_if(names, [&](const auto& name) { return model::usesBlock(*block, name); }) > 0 || changed;
         }
     }
+    return names;
+}
+
+std::unique_ptr<Command> removeBlocks(const model::Document& document, std::vector<std::string> names) {
+    names = removableBlocks(document, std::move(names));
     if (names.empty()) {
         return nullptr;
     }

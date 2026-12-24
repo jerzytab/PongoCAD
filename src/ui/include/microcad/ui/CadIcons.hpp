@@ -20,6 +20,7 @@ enum class CadIconId {
     FileSheets,
     FileClose,
     FileCloseAll,
+    FilePurge,
     PlotPrint,
     PrintPreview,
     Publish,

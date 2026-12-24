@@ -53,6 +53,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
     static constexpr Entry kIcons[] = {
         {"LINE", CadIconId::DrawLine},
         {"IMPORT", CadIconId::FileImport},
+        {"PURGE", CadIconId::FilePurge},
         {"EXPORTDXF", CadIconId::FileDxf},
         {"PUBLISH", CadIconId::FileSheets},
         {"PLINE", CadIconId::DrawPolyline},

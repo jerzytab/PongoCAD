@@ -105,6 +105,7 @@ void MainWindow::showApplicationMenu() {
                 {CadIconId::DrawingProps, tl("Drawing Properties"), tl("Background color and other settings kept in the drawing."), command("DWGPROPS")},
                 {CadIconId::UnitsIcon, tl("Units"), tl("Sets how lengths and angles are written and how precisely."), command("UNITS")},
                 {CadIconId::ExternalRefs, tl("External References"), tl("Lists attached drawings and images. Reloads them and finds moved files."), command("EXTERNALREFERENCES")},
+                {CadIconId::FilePurge, tl("Purge"), tl("Deletes blocks, layers, styles and linetypes that nothing uses."), command("PURGE")},
             },
         }},
         {CadIconId::FileClose, tl("Close"), command("CLOSE"), {

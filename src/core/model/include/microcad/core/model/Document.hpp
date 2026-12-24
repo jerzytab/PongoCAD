@@ -98,8 +98,8 @@ public:
     /// `looks`: of the layers in the sheet view through which the entity is seen.
     [[nodiscard]] ColorRgb resolveEntityColor(const Entity& entity, std::span<const LayerLook> looks = {}) const noexcept;
 
-    // Linetypes. The table only grows, so it needs no undo: an unused entry
-    // changes nothing in the drawing.
+    // Linetypes, sorted by ids. Only PURGE takes them away; adding one needs no
+    // undo, as an unused entry changes nothing in the drawing.
     [[nodiscard]] const std::vector<Linetype>& linetypes() const noexcept;
     /// nullptr for "ByLayer" and unknown ids.
     [[nodiscard]] const Linetype* findLinetype(LinetypeId id) const noexcept;
@@ -109,6 +109,10 @@ public:
     /// "Continuous" cannot be changed.
     LinetypeId defineLinetype(std::string name, std::string description, geometry::LinePattern pattern);
     LinetypeId defineLinetype(std::string name, std::string description, std::vector<double> dashes);
+
+    /// Replaces the table by some of its entries, or by what it was before.
+    /// "Continuous" has to be the first.
+    void setLinetypes(std::vector<Linetype> linetypes);
 
     [[nodiscard]] const LineSettings& lineSettings() const noexcept;
     void setLineSettings(const LineSettings& settings) noexcept;

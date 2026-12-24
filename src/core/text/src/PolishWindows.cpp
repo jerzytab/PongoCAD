@@ -433,7 +433,7 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"&Recover...", "&Odzyskaj..."},
     {"Recover Drawing with &Xrefs...", "Odzyskaj z rysunkami &Xref..."},
     {"&Drawing Recovery Manager...", "&Menedżer odzyskiwania rysunku..."},
-    {"&Purge...", "&Usuń..."},
+    {"&Purge...", "&Wyczyść..."},
     {"Sen&d...", "&Wyślij..."},
     {"Drawing Propert&ies...", "Właściwoś&ci projektu..."},
     {"&Recent Drawings", "Ostatnie &rysunki"},
@@ -2215,6 +2215,16 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Imported: %1 (%2 objects)", "Zaimportowano: %1 (obiektów: %2)"},
     {"PUBLISH There are no layouts in this drawing. Add one with the + button.", "PUBLISH Ten rysunek nie ma układów. Dodasz układ przyciskiem +."},
     {"Saved: %1 (pages: %2)", "Zapisano: %1 (stron: %2)"},
+    {"Purge", "Wyczyść"},
+    {"Deletes blocks, layers, styles and linetypes that nothing uses.", "Usuwa bloki, warstwy, style i rodzaje linii, których nic nie używa."},
+    {"Purge the Drawing", "Czyszczenie rysunku"},
+    {"Nothing in the drawing uses these. Clear the box of what should stay.", "Nic w rysunku tego nie używa. Odznacz to, co ma zostać."},
+    {"Delete Checked", "Usuń zaznaczone"},
+    {"The drawing has nothing unused.", "W rysunku nie ma nic nieużywanego."},
+    {"To delete: %1", "Do usunięcia: %1"},
+    {"Checked, but used by something that stays: %1", "Zaznaczone, ale używane przez coś, co zostaje: %1"},
+    {"PURGE Close the block editor first.", "PURGE Najpierw zamknij edytor bloku."},
+    {"PURGE Deleted unused items: %1. UNDO brings them back.", "PURGE Usunięto nieużywane elementy: %1. COFNIJ je przywraca."},
 });
 
 } // namespace

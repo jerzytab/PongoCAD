@@ -342,6 +342,7 @@ private:
     /// Shown while a block is edited.
     void showBlockEditBar();
     void openBlockManager();
+    void purgeDrawing();
     /// The selected insert, or a choice from the manager.
     void editSelectedBlock();
     /// Opens the contents of a block in place of the drawing.

@@ -403,6 +403,23 @@ void DefineLinetypeCommand::undo(model::Document& document) {
     }
 }
 
+SetLinetypesCommand::SetLinetypesCommand(std::vector<model::Linetype> linetypes, std::string cmdDescription)
+    : newLinetypes_{std::move(linetypes)}
+    , description_{std::move(cmdDescription)} {}
+
+std::string_view SetLinetypesCommand::description() const noexcept {
+    return description_;
+}
+
+void SetLinetypesCommand::execute(model::Document& document) {
+    previousLinetypes_ = document.linetypes();
+    document.setLinetypes(newLinetypes_);
+}
+
+void SetLinetypesCommand::undo(model::Document& document) {
+    document.setLinetypes(previousLinetypes_);
+}
+
 SetLineSettingsCommand::SetLineSettingsCommand(model::LineSettings settings, std::string cmdDescription)
     : newSettings_{settings}
     , description_{std::move(cmdDescription)} {}

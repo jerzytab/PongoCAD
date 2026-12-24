@@ -50,6 +50,7 @@ add_executable(microcad_tests
     tools/test_slope_tool.cpp
     core/commands/test_paste.cpp
     core/commands/test_block_commands.cpp
+    core/commands/test_purge.cpp
     core/commands/test_style_names.cpp
     core/snap/test_snap_engine.cpp
     core/snap/test_tracking.cpp

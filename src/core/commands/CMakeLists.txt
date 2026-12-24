@@ -3,6 +3,7 @@ add_library(microcad_core_commands STATIC
     src/BlockCommands.cpp
     src/LayerCommands.cpp
     src/Paste.cpp
+    src/Purge.cpp
     src/LineText.cpp
     src/Openings.cpp
     src/Images.cpp

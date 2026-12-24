@@ -1216,8 +1216,8 @@ const std::vector<Linetype>& Document::linetypes() const noexcept {
 }
 
 const Linetype* Document::findLinetype(LinetypeId id) const noexcept {
-    // Ids are positions in the table, starting at 1.
-    return id.value >= 1 && id.value <= linetypes_.size() ? &linetypes_[id.value - 1] : nullptr;
+    const auto it = std::ranges::lower_bound(linetypes_, id.value, {}, [](const Linetype& l) { return l.id.value; });
+    return it != linetypes_.end() && it->id == id ? &*it : nullptr;
 }
 
 const Linetype* Document::findLinetypeByName(std::string_view name) const noexcept {
@@ -1231,18 +1231,25 @@ LinetypeId Document::defineLinetype(std::string name, std::string description, s
 
 LinetypeId Document::defineLinetype(std::string name, std::string description, geometry::LinePattern pattern) {
     ++revision_;
-    if (const auto* existing = findLinetypeByName(name)) {
+    const auto existing = std::ranges::find_if(linetypes_, [&](const Linetype& l) { return sameName(l.name, name); });
+    if (existing != linetypes_.end()) {
         if (existing->id != LinetypeId::continuous()) {
-            auto& entry = linetypes_[existing->id.value - 1];
-            entry.description = std::move(description);
-            entry.pattern = std::move(pattern);
-            return entry.id;
+            existing->description = std::move(description);
+            existing->pattern = std::move(pattern);
         }
         return existing->id;
     }
-    const LinetypeId id{static_cast<std::uint32_t>(linetypes_.size() + 1)};
+    const LinetypeId id{linetypes_.back().id.value + 1};
     linetypes_.push_back(Linetype{id, std::move(name), std::move(description), std::move(pattern)});
     return id;
+}
+
+void Document::setLinetypes(std::vector<Linetype> linetypes) {
+    if (linetypes.empty() || linetypes.front().id != LinetypeId::continuous()) {
+        return;
+    }
+    ++revision_;
+    linetypes_ = std::move(linetypes);
 }
 
 const LineSettings& Document::lineSettings() const noexcept {

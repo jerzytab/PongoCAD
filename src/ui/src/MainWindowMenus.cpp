@@ -604,7 +604,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(narzedziaRysMenu, tl("&Recover..."), QStringLiteral("RECOVER"));
     addMenuItem(narzedziaRysMenu, tl("Recover Drawing with &Xrefs..."), QStringLiteral("RECOVERALL"));
     addMenuItem(narzedziaRysMenu, tl("&Drawing Recovery Manager..."), QStringLiteral("DRAWINGRECOVERY"));
-    addMenuItem(narzedziaRysMenu, tl("&Purge..."), QStringLiteral("PURGE"));
+    addMenuItem(narzedziaRysMenu, tl("&Purge..."), QStringLiteral("PURGE"), CadIconId::FilePurge);
 
     addMenuItem(menuPlik, tl("Sen&d..."), QStringLiteral("EMAIL"));
     addMenuItem(menuPlik, tl("Drawing Propert&ies..."), QStringLiteral("DWGPROPS"), CadIconId::DrawingProps);

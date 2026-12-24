@@ -446,12 +446,14 @@ void MainWindow::refreshLineControls() {
     const QSignalBlocker blockType{linetypeCombo_};
     const QSignalBlocker blockWeight{lineweightCombo_};
     const auto& settings = document_.lineSettings();
-    // Linetypes are only ever added; "ByLayer" is the one extra item. A
-    // different document may also have the same number of other ones.
+    // "ByLayer" is the one extra item. Another drawing may have other ones, or
+    // the same under other ids.
     const auto& linetypes = document_.linetypes();
     bool current = linetypeCombo_->count() == static_cast<int>(linetypes.size()) + 1;
     for (std::size_t i = 0; current && i < linetypes.size(); ++i) {
-        current = linetypeCombo_->itemText(static_cast<int>(i) + 1) == QString::fromStdString(linetypes[i].name);
+        const int item = static_cast<int>(i) + 1;
+        current = linetypeCombo_->itemText(item) == QString::fromStdString(linetypes[i].name)
+            && linetypeOfItem(linetypeCombo_, item) == linetypes[i].id;
     }
     if (!current) {
         fillLinetypeCombo(linetypeCombo_, document_);

@@ -9,7 +9,7 @@
 
 namespace microcad::core::model {
 
-/// Linetype of an entity: a row of Document::linetypes(), or its layer's.
+/// Linetype of an entity: an entry of Document::linetypes(), or its layer's.
 struct LinetypeId {
     std::uint32_t value{0};
 

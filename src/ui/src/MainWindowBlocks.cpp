@@ -11,6 +11,7 @@
 #include <microcad/core/commands/BlockCommands.hpp>
 #include <microcad/ui/BlockChoiceDialog.hpp>
 #include <microcad/ui/BlockManagerDialog.hpp>
+#include <microcad/ui/PurgeDialog.hpp>
 #include <microcad/ui/BlockParametersDialog.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 
@@ -36,6 +37,7 @@ void MainWindow::registerBlockCommands() {
         commandHandlers_.insert_or_assign(std::string{name}, std::move(handler));
     };
     on("BLOCKS", [this] { openBlockManager(); });
+    on("PURGE", [this] { purgeDrawing(); });
     on("BEDIT", [this] { editSelectedBlock(); });
     on("BSAVE", [this] {
         if (!blockEdit_) {
@@ -180,6 +182,23 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     connect(discard, &QPushButton::clicked, this, [this] { leaveBlockEditor(); });
     showBlockEditBar();
     return blockEditBar_;
+}
+
+void MainWindow::purgeDrawing() {
+    if (blockEdit_) {
+        appendHistory(tl("PURGE Close the block editor first."));
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    PurgeDialog dialog{document_, this};
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    const auto going = core::commands::removableItems(document_, dialog.chosen());
+    if (auto change = core::commands::removeItems(document_, going)) {
+        undoStack_.executeAndPush(std::move(change), document_);
+        appendHistory(tl("PURGE Deleted unused items: %1. UNDO brings them back.").arg(going.count()));
+    }
 }
 
 void MainWindow::openBlockManager() {

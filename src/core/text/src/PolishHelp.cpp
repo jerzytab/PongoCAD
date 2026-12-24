@@ -613,6 +613,8 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Choose the folder and the name. You go on working in your own file.", "Wybierz folder i nazwę. Dalej pracujesz w swoim pliku."},
     {"Saves all layouts of the drawing in one PDF file. Every layout is a page of its own size.", "Zapisuje wszystkie układy rysunku w jednym pliku PDF. Każdy układ to strona we własnym rozmiarze."},
     {"Put the tabs of layouts in order.|Start the command and choose the name of the file.", "Ustaw zakładki układów w kolejności.|Uruchom polecenie i wybierz nazwę pliku."},
+    {"Deletes what the drawing keeps without using it: blocks, layers, linetypes and styles.", "Usuwa to, co rysunek przechowuje, choć nic tego nie używa: bloki, warstwy, rodzaje linii i style."},
+    {"Clear the box of what should stay.|Delete the rest. {UNDO} brings it back.", "Odznacz to, co ma zostać.|Usuń resztę. {UNDO} przywraca usunięte."},
 });
 
 } // namespace

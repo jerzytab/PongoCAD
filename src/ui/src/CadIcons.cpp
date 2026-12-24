@@ -143,6 +143,7 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::FileExport: return "file-export";
         case CadIconId::FileSheets: return "file-sheets";
         case CadIconId::FileClose: return "file-close";
+        case CadIconId::FilePurge: return "file-purge";
         case CadIconId::FileCloseAll: return "file-close-all";
         case CadIconId::Package: return "package";
         case CadIconId::PackageAll: return "package-all";

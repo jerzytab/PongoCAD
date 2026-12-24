@@ -92,8 +92,10 @@ struct BlockUse {
 /// Blocks no insert of the drawing shows, not even inside another block.
 [[nodiscard]] std::vector<std::string> unusedBlocks(const model::Document& document);
 
-/// Removes those of the named blocks that nothing uses once all of them are
-/// gone; nullptr when there are none.
+/// Those of the named blocks that nothing uses once all of them are gone.
+[[nodiscard]] std::vector<std::string> removableBlocks(const model::Document& document, std::vector<std::string> names);
+
+/// Removes removableBlocks(); nullptr when there are none.
 [[nodiscard]] std::unique_ptr<Command> removeBlocks(const model::Document& document, std::vector<std::string> names);
 
 /// What BLOCK was asked for.
