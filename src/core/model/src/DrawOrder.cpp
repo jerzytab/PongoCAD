@@ -10,15 +10,13 @@ namespace microcad::core::model {
 
 namespace {
 
-/// Hatches lie under everything else, or a solid one would cover its outline,
-/// and pictures under them.
+/// Hatches lie under everything else, and pictures under them.
 int rankOf(const Entity& entity) noexcept {
     if (entity.ordered) {
         return 2;
     }
     return std::holds_alternative<SheetView>(entity.geometry) || std::holds_alternative<RasterImage>(entity.geometry) ? 0
-        : std::holds_alternative<geometry::Hatch>(entity.geometry) ? 1
-                                                                   : 2;
+        : isGroundHatch(entity.geometry) ? 1 : 2;
 }
 
 std::uint64_t keyOf(const Entity& entity) noexcept {
@@ -26,6 +24,11 @@ std::uint64_t keyOf(const Entity& entity) noexcept {
 }
 
 } // namespace
+
+bool isGroundHatch(const EntityGeometry& geometry) noexcept {
+    const auto* hatch = std::get_if<geometry::Hatch>(&geometry);
+    return hatch != nullptr && !hatch->cover;
+}
 
 bool isDrawnBefore(const Entity& a, const Entity& b) noexcept {
     if (const int first = rankOf(a), second = rankOf(b); first != second) {

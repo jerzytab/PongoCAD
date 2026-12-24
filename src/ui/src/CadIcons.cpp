@@ -433,13 +433,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             drawVertex(p, 10.0, 10.0, kAccentBlue);
             break;
         }
-        case CadIconId::DrawMLine: {
-            drawContrastedLine(p, QPointF{3.5, 6.0}, QPointF{14.0, 16.5});
-            drawContrastedLine(p, QPointF{6.5, 3.5}, QPointF{16.5, 13.5});
-            drawVertex(p, 3.5, 6.0);
-            drawVertex(p, 14.0, 16.5);
-            break;
-        }
         case CadIconId::UnitsIcon: {
             p.setPen(QPen{kPaperBorder, 1.1});
             p.setBrush(kPaperFill);
@@ -515,26 +508,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             drawContrastedLine(p, QPointF{16.5, 3.5}, QPointF{12.5, 4.2});
             drawContrastedLine(p, QPointF{16.5, 3.5}, QPointF{15.8, 7.5});
             drawVertex(p, 4.0, 15.5);
-            break;
-        }
-        case CadIconId::Draw3DPoly: {
-            p.setPen(QPen{kPaperBorder, 1.0});
-            p.drawPolygon(QPolygonF{
-                QPointF{2.5, 15.5}, QPointF{11.5, 15.5}, QPointF{15.5, 11.5}, QPointF{6.5, 11.5}
-            });
-            drawContrastedLine(p, QPointF{7.5, 13.5}, QPointF{7.5, 5.0});
-            drawContrastedLine(p, QPointF{7.5, 5.0}, QPointF{14.0, 5.0});
-            drawVertex(p, 7.5, 13.5);
-            drawVertex(p, 7.5, 5.0);
-            drawVertex(p, 14.0, 5.0);
-            break;
-        }
-        case CadIconId::DrawHelix: {
-            p.setPen(QPen{kGeomShadow, 1.4});
-            p.setBrush(Qt::NoBrush);
-            p.drawEllipse(QPointF{10.0, 6.0}, 5.5, 2.2);
-            p.drawEllipse(QPointF{10.0, 10.0}, 5.5, 2.2);
-            p.drawEllipse(QPointF{10.0, 14.0}, 5.5, 2.2);
             break;
         }
         case CadIconId::DrawDonut: {

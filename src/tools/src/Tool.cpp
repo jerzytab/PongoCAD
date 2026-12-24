@@ -221,6 +221,10 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeRegionTool(kind);
         case ToolKind::RevisionCloud:
             return detail::makeRevisionCloudTool();
+        case ToolKind::Donut:
+            return detail::makeDonutTool();
+        case ToolKind::Wipeout:
+            return detail::makeWipeoutTool();
         case ToolKind::PolylineEdit:
             return detail::makePolylineEditTool();
         case ToolKind::Stretch:

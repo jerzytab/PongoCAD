@@ -1427,6 +1427,8 @@ void MainWindow::registerCommandHandlers() {
     on("ELA", tool(ActiveDrawTool::EllipseArc));
     on("SPLINE", tool(ActiveDrawTool::Spline));
     on("REVCLOUD", tool(ActiveDrawTool::RevisionCloud));
+    on("DONUT", tool(ActiveDrawTool::Donut));
+    on("WIPEOUT", tool(ActiveDrawTool::Wipeout));
     on("TEXT", tool(ActiveDrawTool::TextSingle));
     on("MTEXT", tool(ActiveDrawTool::TextMultiline));
     on("ATTDEF", tool(ActiveDrawTool::DefineAttribute));

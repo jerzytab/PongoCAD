@@ -18,6 +18,8 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"ARC", "A", "ŁUK", "U"},
     {"CIRCLE", "C", "OKRĄG", "O"},
     {"REVCLOUD", "", "CHMURKA", ""},
+    {"DONUT", "DO", "PIERŚCIEŃ", "PIE"},
+    {"WIPEOUT", "WI", "PRZYKRYCIE", "PRZY"},
     {"SPLINE", "SPL", "SPLAJN", "SPL"},
     {"ELLIPSE", "EL", "ELIPSA", "E"},
     {"ELC", "", "ELIPSAŚRODEK", "ELS"},

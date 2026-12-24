@@ -195,7 +195,7 @@ model::Entity matched(const model::Entity& source, model::Entity target) {
             to->align = table->align;
         }
     } else if (const auto* hatch = std::get_if<geo::Hatch>(&source.geometry)) {
-        if (auto* to = std::get_if<geo::Hatch>(&target.geometry)) {
+        if (auto* to = std::get_if<geo::Hatch>(&target.geometry); to != nullptr && !to->cover && !hatch->cover) {
             to->pattern = hatch->pattern;
             to->scale = hatch->scale;
             to->rotation = hatch->rotation;

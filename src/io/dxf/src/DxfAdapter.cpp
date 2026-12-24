@@ -7,6 +7,7 @@
 #include "DxfLayerStates.hpp"
 #include "DxfViewLayers.hpp"
 #include "DxfWidths.hpp"
+#include "DxfWipeouts.hpp"
 #include "DxfLineMarks.hpp"
 #include "DxfLeaderStyles.hpp"
 #include "DxfMultileaders.hpp"
@@ -345,6 +346,7 @@ struct RawFile {
     std::vector<RawHatch> hatches; ///< in file order
     std::vector<Multileader> multileaders;
     std::vector<geo::Region> regions;
+    std::vector<geo::Hatch> wipeouts;
     std::vector<RawViewport> viewports; ///< in file order
     std::vector<RawLayout> layouts;
     std::vector<RawBlockRecord> blockRecords;
@@ -606,6 +608,12 @@ public:
         if (const auto index = regionIndex(data.text)) {
             if (*index < raw_.regions.size()) {
                 add(data, raw_.regions[*index]);
+            }
+            return;
+        }
+        if (const auto index = wipeoutIndex(data.text)) {
+            if (*index < raw_.wipeouts.size()) {
+                add(data, raw_.wipeouts[*index]);
             }
             return;
         }
@@ -2534,7 +2542,9 @@ RawFile prepareFile(const std::filesystem::path& path) {
     auto cleaned = content.find("Embedded Object") != std::string::npos ? withoutEmbeddedObjects(content) : content;
     std::vector<Multileader> multileaders;
     std::vector<geo::Region> regions;
+    std::vector<geo::Hatch> wipeouts;
     cleaned = regionsAsTexts(tablesAsTexts(attributesAsTexts(multileadersAsTexts(widthsAtVertices(cleaned), multileaders))), regions);
+    cleaned = wipeoutsAsTexts(cleaned, wipeouts);
     if (renamed || cleaned != content) {
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
@@ -2542,6 +2552,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     auto file = rawFileOf(content);
     file.multileaders = std::move(multileaders);
     file.regions = std::move(regions);
+    file.wipeouts = std::move(wipeouts);
     file.layerStates = layerStatesIn(content);
     file.layerLooks = layerLooksIn(content);
     file.annotations = annotationsIn(content);
@@ -4134,7 +4145,7 @@ void completeFile(
             }
         }
     }
-    out = withHyperlinks(std::move(out), hyperlinks);
+    out = withHyperlinks(withWipeouts(std::move(out), hatches), hyperlinks);
     out = withAnnotations(textsAsTables(textsAsAttributes(out)), document, annotations);
     out = withDynamicBlocks(out, document, copies, tied);
     std::ofstream file{path, std::ios::binary | std::ios::trunc};

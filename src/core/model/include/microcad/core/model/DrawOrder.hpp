@@ -25,6 +25,10 @@ void sortForDrawing(std::vector<const Entity*>& entities);
 /// Ids of objects that are gone are left out.
 [[nodiscard]] std::vector<EntityId> inDrawOrder(const Document& document, std::span<const EntityId> ids);
 
+/// Hatches lie under everything else, or a solid one would cover its outline.
+/// Not wipeouts, which are there to cover.
+[[nodiscard]] bool isGroundHatch(const EntityGeometry& geometry) noexcept;
+
 enum class DrawMove : std::uint8_t {
     Front,
     Back,

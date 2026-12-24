@@ -585,22 +585,13 @@ void MainWindow::setupMenuBar() {
     // 7. Rysuj
     auto* menuRysuj = mb->addMenu(tl("&Draw"));
 
-    auto* modelowanieSub = menuRysuj->addMenu(tl("&Modeling"));
-    addMenuItem(modelowanieSub, tl("&Box"), QStringLiteral("BOX"));
-    addMenuItem(modelowanieSub, tl("&Cylinder"), QStringLiteral("CYLINDER"));
-    addMenuItem(modelowanieSub, tl("&Sphere"), QStringLiteral("SPHERE"));
-
-    menuRysuj->addSeparator();
     addMenuItem(menuRysuj, tl("&Line"), QStringLiteral("LINE"), CadIconId::DrawLine);
     addMenuItem(menuRysuj, tl("&Ray"), QStringLiteral("RAY"), CadIconId::DrawRay);
     addMenuItem(menuRysuj, tl("Cons&truction Line"), QStringLiteral("XLINE"), CadIconId::DrawXLine);
-    addMenuItem(menuRysuj, tl("&Multiline"), QStringLiteral("MLINE"), CadIconId::DrawMLine);
     menuRysuj->addSeparator();
     addMenuItem(menuRysuj, tl("&Polyline"), QStringLiteral("PLINE"), CadIconId::DrawPolyline);
-    addMenuItem(menuRysuj, tl("&3D Polyline"), QStringLiteral("3DPOLY"), CadIconId::Draw3DPoly);
     addMenuItem(menuRysuj, tl("Pol&ygon"), QStringLiteral("POLYGON"), CadIconId::DrawPolygon);
     addMenuItem(menuRysuj, tl("Rectan&gle"), QStringLiteral("RECTANG"), CadIconId::DrawRectangle);
-    addMenuItem(menuRysuj, tl("&Helix"), QStringLiteral("HELIX"), CadIconId::DrawHelix);
     menuRysuj->addSeparator();
 
     auto* lukSub = menuRysuj->addMenu(tl("&Arc"));
@@ -652,7 +643,6 @@ void MainWindow::setupMenuBar() {
     addMenuItem(blokSub, tl("Looks of the Bloc&k..."), QStringLiteral("BVSTATE"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Manage &Blocks..."), QStringLiteral("BLOCKS"), CadIconId::DrawInsertBlock);
     addMenuItem(blokSub, tl("Save &Package..."), QStringLiteral("PACKAGE"), CadIconId::Library);
-    addMenuItem(blokSub, tl("&Base"), QStringLiteral("BASE"));
     addMenuItem(blokSub, tl("&Define Attribute"), QStringLiteral("ATTDEF"));
 
     menuRysuj->addSeparator();

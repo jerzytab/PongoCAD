@@ -237,6 +237,16 @@ void EntityPainter::drawHatch(QPainter& painter, const core::geometry::Hatch& ha
         color.setAlpha(alpha);
         return color;
     };
+    if (hatch.cover) {
+        // Drawn again when selected or pointed at: what lies on it has to stay visible.
+        if (!glow && pen.style() != Qt::DashLine) {
+            painter.fillPath(area(), style_.background);
+        }
+        if (style_.viewFrames) {
+            painter.strokePath(area(), pen);
+        }
+        return;
+    }
     if (const auto fill = hatch.gradientFill(); fill && !glow) {
         // Selected: see-through, as below.
         const int alpha = pen.style() == Qt::DashLine ? 120 : 255;
@@ -290,7 +300,7 @@ void EntityPainter::drawParts(QPainter& painter, const core::model::Entity& inse
     std::vector<std::size_t> order(parts.entities.size());
     std::ranges::iota(order, std::size_t{0});
     std::ranges::stable_partition(order, [&](std::size_t i) { // hatches first so that they cover nothing
-        return std::holds_alternative<core::geometry::Hatch>(parts.entities[i].geometry) && !parts.entities[i].ordered;
+        return core::model::isGroundHatch(parts.entities[i].geometry) && !parts.entities[i].ordered;
     });
     std::ranges::stable_partition(order, [&](std::size_t i) { // and pictures before them
         return std::holds_alternative<core::model::RasterImage>(parts.entities[i].geometry) && !parts.entities[i].ordered;

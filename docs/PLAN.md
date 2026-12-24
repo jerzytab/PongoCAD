@@ -144,3 +144,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the Insert menu without 3D and old formats, layouts from other drawings and hyperlinks ([ADR 0102](adr/0102-insert-menu.md))
   - the Format menu without dead entries, leader styles, the look of points, own scales and RENAME ([ADR 0103](adr/0103-format-menu.md))
   - the Tools menu without dead entries, lists of blocks, lengths and areas ([ADR 0104](adr/0104-data-extraction.md))
+  - rings, wipeouts and the Draw menu without 3D ([ADR 0105](adr/0105-donuts-and-wipeouts.md))

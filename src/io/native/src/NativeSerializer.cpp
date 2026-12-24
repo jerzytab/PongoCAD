@@ -218,6 +218,9 @@ QJsonObject hatchObject(const geo::Hatch& g) {
         {"rotation_rad", g.rotation.radians()},
         {"origin", point(g.origin)},
     };
+    if (g.cover) {
+        object.insert("cover", true);
+    }
     if (g.gradient) {
         const auto rgb = [](const geo::Rgb& c) { return color(model::ColorRgb{c.r, c.g, c.b}); };
         object.insert("gradient", QJsonObject{
@@ -1661,6 +1664,7 @@ Result<geo::Hatch> readHatch(const QJsonObject& object, const QString& where) {
         };
         hatch.pattern = {};
     }
+    hatch.cover = object.value(QLatin1String{"cover"}).toBool(false);
     return hatch;
 }
 
@@ -2977,8 +2981,8 @@ std::uint32_t neededVersion(const model::Document& document) {
                 needed = std::max(needed, 17U);
             } else if (std::holds_alternative<geo::Region>(entity.geometry)) {
                 needed = std::max(needed, 16U);
-            } else if (const auto* hatch = std::get_if<geo::Hatch>(&entity.geometry); hatch != nullptr && hatch->gradient) {
-                needed = std::max(needed, 15U);
+            } else if (const auto* hatch = std::get_if<geo::Hatch>(&entity.geometry); hatch != nullptr && (hatch->gradient || hatch->cover)) {
+                needed = std::max(needed, hatch->cover ? 55U : 15U);
             }
         }
     };

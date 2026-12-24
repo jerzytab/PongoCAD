@@ -141,6 +141,9 @@ Rows measureObjects(
     }
     Rows rows;
     for (const auto* entity : entities) {
+        if (const auto* hatch = std::get_if<core::geometry::Hatch>(&entity->geometry); hatch != nullptr && hatch->cover) {
+            continue;
+        }
         const auto length = model::curveLength(entity->geometry);
         auto area = model::measureArea(entity->geometry);
         if (area && !area->closed) {

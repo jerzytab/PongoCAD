@@ -835,7 +835,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Dimension& d) { return dimensionName(d.kind); },
             [](const geo::Table&) { return std::string_view{"Table"}; },
             [](const geo::Leader&) { return std::string_view{"Leader"}; },
-            [](const geo::Hatch& h) { return std::string_view{h.gradient ? "Gradient" : "Hatch"}; },
+            [](const geo::Hatch& h) { return std::string_view{h.cover ? "Wipeout" : h.gradient ? "Gradient" : "Hatch"}; },
             [](const geo::Region&) { return std::string_view{"Region"}; },
             [](const geo::ConstructionLine& c) { return std::string_view{c.ray ? "Ray" : "Construction line"}; },
             [](const geo::Spline&) { return std::string_view{"Spline"}; },
@@ -1128,6 +1128,12 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 appendGeometryRows(sheet, entities, ucs, textProperties());
             },
             [&](const geo::Hatch&) {
+                if (std::ranges::any_of(entities, [](const auto* e) { return std::get<geo::Hatch>(e->geometry).cover; })) {
+                    auto properties = hatchProperties();
+                    std::erase_if(properties, [](const auto& p) { return p.key != std::string_view{"area"}; });
+                    appendGeometryRows(sheet, entities, ucs, properties);
+                    return;
+                }
                 if (std::ranges::all_of(entities, [](const auto* e) { return std::get<geo::Hatch>(e->geometry).gradient.has_value(); })) {
                     appendGradientRows(sheet, entities);
                     auto properties = hatchProperties();
@@ -1601,7 +1607,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && geo::isClose(g.shownWidthFactor(), h.shownWidthFactor(), 1e-12)
                             && geo::isClose(g.shownOblique().radians(), h.shownOblique().radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Hatch>) {
-                        return g.gradient == h.gradient && g.pattern.name == h.pattern.name && geo::isClose(g.scale, h.scale, 1e-12)
+                        return g.cover == h.cover && g.gradient == h.gradient && g.pattern.name == h.pattern.name && geo::isClose(g.scale, h.scale, 1e-12)
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Spline> || std::is_same_v<G, geo::Region>) {
                         return true; // nothing of these is edited here
@@ -1690,7 +1696,7 @@ std::vector<model::EntityId> quickSelect(
             case QuickSelectType::Leader:
                 return std::holds_alternative<geo::Leader>(g);
             case QuickSelectType::Hatch:
-                return std::holds_alternative<geo::Hatch>(g);
+                return model::isGroundHatch(g);
             case QuickSelectType::Region:
                 return std::holds_alternative<geo::Region>(g);
             case QuickSelectType::Insert:

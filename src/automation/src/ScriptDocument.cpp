@@ -222,7 +222,7 @@ struct TypeName {
     QString operator()(const geo::Dimension&) const { return QStringLiteral("dimension"); }
     QString operator()(const geo::Leader&) const { return QStringLiteral("leader"); }
     QString operator()(const geo::Table&) const { return QStringLiteral("table"); }
-    QString operator()(const geo::Hatch&) const { return QStringLiteral("hatch"); }
+    QString operator()(const geo::Hatch& hatch) const { return hatch.cover ? QStringLiteral("wipeout") : QStringLiteral("hatch"); }
     QString operator()(const geo::Spline&) const { return QStringLiteral("spline"); }
     QString operator()(const geo::Region&) const { return QStringLiteral("region"); }
     QString operator()(const geo::ConstructionLine&) const { return QStringLiteral("construction_line"); }
@@ -314,7 +314,7 @@ QJsonObject fields(const model::EntityGeometry& geometry) {
                {name("rotation"), table->rotation.degrees()},
                {name("text_scale"), table->scale},
                {name("cells"), rows}};
-    } else if (const auto* hatch = std::get_if<geo::Hatch>(&geometry)) {
+    } else if (const auto* hatch = std::get_if<geo::Hatch>(&geometry); hatch != nullptr && !hatch->cover) {
         out = {{name("pattern"), text(hatch->pattern.name)},
                {name("pattern_scale"), hatch->scale},
                {name("rotation"), hatch->rotation.degrees()}};
@@ -633,7 +633,7 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         if (set.contains(QStringLiteral("cells"))) {
             setCells(*table, set.value(QStringLiteral("cells")));
         }
-    } else if (auto* hatch = std::get_if<geo::Hatch>(&geometry)) {
+    } else if (auto* hatch = std::get_if<geo::Hatch>(&geometry); hatch != nullptr && !hatch->cover) {
         if (set.contains(QStringLiteral("pattern"))) {
             hatch->pattern = hatchPattern(set.value(QStringLiteral("pattern")));
             hatch->gradient.reset();

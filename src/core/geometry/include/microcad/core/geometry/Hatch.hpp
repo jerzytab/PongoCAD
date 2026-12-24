@@ -89,6 +89,8 @@ struct Hatch {
     Vec2 origin{};
     /// Fills the area instead of a pattern, which is solid then.
     std::optional<HatchGradient> gradient{};
+    /// A wipeout: hides what is drawn before it instead of filling the area. The pattern is solid then.
+    bool cover{false};
 
     [[nodiscard]] bool contains(const Vec2& point) const;
     /// For each loop: does it bound a hole, being inside an odd number of others?

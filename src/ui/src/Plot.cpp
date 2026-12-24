@@ -80,6 +80,7 @@ void paintPage(
     style.monochrome = layout.monochrome;
     style.viewFrames = false;
     style.printing = true;
+    style.background = Qt::white;
     GlyphPainter glyphs;
     const EntityPainter objects{document, sheet, glyphs, style};
 

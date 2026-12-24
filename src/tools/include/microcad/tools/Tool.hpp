@@ -37,6 +37,8 @@ enum class ToolKind {
     EllipseArc,
     Spline,
     RevisionCloud,  ///< REVCLOUD
+    Donut,          ///< DONUT
+    Wipeout,        ///< WIPEOUT
     TextSingle,
     TextMultiline,
     DefineAttribute, ///< ATTDEF: a text that inserts of the block replace
@@ -204,6 +206,9 @@ struct ToolSettings {
     bool boundaryAsRegion{false}; ///< not polylines
     bool boundaryIslands{true};   ///< outlines within the area too
     bool splineByFit{true};    ///< through the points, not pulled by them
+    double donutInside{10.0};     ///< diameter
+    double donutOutside{20.0};    ///< diameter
+    bool wipeoutRectangle{false}; ///< not a polygon
     double cloudArcLength{0.0}; ///< 0: by the size of the cloud
     bool cloudInward{false};
     int polygonSides{4};

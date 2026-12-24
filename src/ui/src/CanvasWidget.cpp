@@ -81,6 +81,8 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"ARC", CadIconId::DrawArc},
         {"CIRCLE", CadIconId::DrawCircle},
         {"REVCLOUD", CadIconId::DrawRevCloud},
+        {"DONUT", CadIconId::DrawDonut},
+        {"WIPEOUT", CadIconId::DrawWipeout},
         {"SPLINE", CadIconId::DrawSpline},
         {"ELLIPSE", CadIconId::DrawEllipse},
         {"BLOCK", CadIconId::DrawMakeBlock},
@@ -1936,6 +1938,12 @@ std::optional<core::model::EntityId> CanvasWidget::hitTest(
             if (!layer->visible || layer->frozen || (layer->locked && !lockedToo)) {
                 continue;
             }
+        }
+        if (const auto* hatch = std::get_if<core::geometry::Hatch>(&entity->geometry); hatch != nullptr && hatch->cover && hatch->contains(worldPt)) {
+            bestDist = pickTolWorld; // what is under it cannot be seen
+            bestId = entity->id;
+            bestIsHatch = true;
+            continue;
         }
         double d = entity->distanceToPoint(worldPt);
         bool isHatch = std::holds_alternative<core::geometry::Hatch>(entity->geometry);
