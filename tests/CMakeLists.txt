@@ -54,6 +54,7 @@ add_executable(microcad_tests
     tools/test_slope_tool.cpp
     core/commands/test_paste.cpp
     core/commands/test_block_commands.cpp
+    core/commands/test_audit.cpp
     core/commands/test_purge.cpp
     core/commands/test_style_names.cpp
     core/snap/test_snap_engine.cpp
@@ -135,6 +136,7 @@ if(TARGET MicroCAD::ui)
     ui/test_snap_once.cpp
         ui/test_drawing_tabs.cpp
         ui/test_application_menu.cpp
+        ui/test_transmit.cpp
         ui/test_scripts_ui.cpp
         ui/test_text_editor.cpp
         ui/test_layer_commands_ui.cpp

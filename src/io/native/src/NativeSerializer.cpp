@@ -584,11 +584,12 @@ QString qpath(const std::filesystem::path& path) {
 }
 
 /// A file the drawing only points at, also as seen from the folder of the
-/// drawing, so that both can be moved together.
+/// drawing, so that both can be moved together. A bare name is already that.
 void insertFile(QJsonObject& object, const std::string& path, const std::filesystem::path& folder) {
     const auto file = qstr(path);
     object.insert("file", file);
-    const auto beside = folder.empty() ? std::filesystem::path{} : std::filesystem::path{file.toStdU16String()}.lexically_relative(folder);
+    const std::filesystem::path whole{file.toStdU16String()};
+    const auto beside = whole.is_relative() ? whole : folder.empty() ? std::filesystem::path{} : whole.lexically_relative(folder);
     if (!beside.empty()) { // on the same disk
         object.insert("file_beside", qpath(beside));
     }

@@ -56,6 +56,8 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"LINE", CadIconId::DrawLine},
         {"IMPORT", CadIconId::FileImport},
         {"PURGE", CadIconId::FilePurge},
+        {"AUDIT", CadIconId::FileAudit},
+        {"ETRANSMIT", CadIconId::ETransmit},
         {"EXPORTDXF", CadIconId::FileDxf},
         {"PUBLISH", CadIconId::FileSheets},
         {"PLINE", CadIconId::DrawPolyline},

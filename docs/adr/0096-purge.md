@@ -23,4 +23,4 @@ not go at all, because their ids were places in the table.
 
 ## Consequences
 
-- Objects of zero length and empty texts are not purged.
+- Objects of zero length and empty texts are not purged; `AUDIT` finds them ([ADR 0099](0099-file-menu.md)).

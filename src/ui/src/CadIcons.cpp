@@ -144,6 +144,8 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::FileSheets: return "file-sheets";
         case CadIconId::FileClose: return "file-close";
         case CadIconId::FilePurge: return "file-purge";
+        case CadIconId::FileAudit: return "file-audit";
+        case CadIconId::ETransmit: return "file-transmit";
         case CadIconId::FileCloseAll: return "file-close-all";
         case CadIconId::Package: return "package";
         case CadIconId::PackageAll: return "package-all";
@@ -304,8 +306,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             }
             break;
         }
-        case CadIconId::PlotPrint:
-        case CadIconId::PlotterMgr: {
+        case CadIconId::PlotPrint: {
             drawPaperSheet(p, 6.0, 2.0, 8.0, 6.0);
             p.setPen(QPen{kPaperBorder, 1.1});
             p.setBrush(QColor{0x43, 0x45, 0x4a});
@@ -323,9 +324,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.drawLine(QPointF{15.2, 14.8}, QPointF{18.0, 17.5});
             break;
         }
-        case CadIconId::Publish:
-        case CadIconId::PublishDetails:
-        case CadIconId::PublishWeb: {
+        case CadIconId::Publish: {
             drawPaperSheet(p, 3.5, 2.5, 11.0, 14.0);
             p.setPen(QPen{kAccentBlue, 1.6, Qt::SolidLine, Qt::RoundCap});
             p.drawLine(QPointF{9.0, 13.0}, QPointF{16.5, 13.0});
@@ -333,14 +332,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.drawLine(QPointF{13.5, 15.5}, QPointF{16.5, 13.0});
             break;
         }
-        case CadIconId::MarkupSet: {
-            drawPaperSheet(p, 4.5, 3.0, 11.5, 14.0);
-            p.setPen(Qt::NoPen);
-            p.setBrush(kAccentGold);
-            p.drawRect(QRectF{3.0, 2.5, 5.5, 5.5});
-            break;
-        }
-        case CadIconId::ETransmit:
         case CadIconId::GeoLocation: {
             p.setPen(QPen{kAccentBlue, 1.2});
             p.setBrush(QColor{0x54, 0x8a, 0xf7});
@@ -350,8 +341,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.drawEllipse(QPointF{12.0, 12.0}, 2.5, 2.0);
             break;
         }
-        case CadIconId::ExportFile:
-        case CadIconId::ExportLayout: {
+        case CadIconId::ExportFile: {
             drawPaperSheet(p, 3.5, 2.5, 11.5, 14.5);
             p.setPen(QPen{kAccentBlue, 1.8, Qt::SolidLine, Qt::RoundCap});
             p.drawLine(QPointF{8.0, 12.0}, QPointF{16.5, 12.0});
@@ -360,7 +350,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             break;
         }
         case CadIconId::PageSetup:
-        case CadIconId::PlotStyleMgr:
         case CadIconId::DrawingProps:
         case CadIconId::LayerProps:
         case CadIconId::LayerStateMgr: {

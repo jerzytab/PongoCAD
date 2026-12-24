@@ -208,6 +208,7 @@ MainWindow::MainWindow(QWidget* parent)
     registerLayoutCommands();
     registerAnnotationCommands();
     registerBlockCommands();
+    registerUtilityCommands();
     registerReferenceCommands();
     registerImageCommands();
     setupSettings();

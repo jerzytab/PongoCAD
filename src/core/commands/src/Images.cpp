@@ -67,22 +67,17 @@ std::vector<ImageUse> imageFiles(const model::Document& document) {
     return out;
 }
 
-std::unique_ptr<Command> setImageFile(
-    const model::Document& document, std::string_view file, const std::string& newFile, int pixelsWide, int pixelsHigh
-) {
+namespace {
+
+/// `edit(image)` changes every picture of the file, or gives false to leave it.
+template <typename Edit>
+std::unique_ptr<Command> changeImages(const model::Document& document, std::string_view file, Edit edit) {
     const auto changed = [&](const model::Entity& entity) -> std::optional<model::Entity> {
-        const auto* image = imageOf(entity, file);
-        if (image == nullptr || (newFile == file && image->pixelsWide == pixelsWide && image->pixelsHigh == pixelsHigh)) {
+        if (imageOf(entity, file) == nullptr) {
             return std::nullopt;
         }
         auto after = entity;
-        auto& its = std::get<model::RasterImage>(after.geometry);
-        const double was = static_cast<double>(its.pixelsHigh) / its.pixelsWide;
-        its.file = newFile;
-        its.pixelsWide = pixelsWide;
-        its.pixelsHigh = pixelsHigh;
-        its.v = its.v * (static_cast<double>(pixelsHigh) / pixelsWide / was);
-        return after;
+        return edit(std::get<model::RasterImage>(after.geometry)) ? std::optional{std::move(after)} : std::nullopt;
     };
     auto change = std::make_unique<CompositeCommand>("EXTERNALREFERENCES");
     bool any = false;
@@ -122,6 +117,31 @@ std::unique_ptr<Command> setImageFile(
         any = true;
     }
     return any ? std::move(change) : nullptr;
+}
+
+} // namespace
+
+std::unique_ptr<Command> setImageFile(
+    const model::Document& document, std::string_view file, const std::string& newFile, int pixelsWide, int pixelsHigh
+) {
+    return changeImages(document, file, [&](model::RasterImage& image) {
+        if (newFile == file && image.pixelsWide == pixelsWide && image.pixelsHigh == pixelsHigh) {
+            return false;
+        }
+        const double was = static_cast<double>(image.pixelsHigh) / image.pixelsWide;
+        image.file = newFile;
+        image.pixelsWide = pixelsWide;
+        image.pixelsHigh = pixelsHigh;
+        image.v = image.v * (static_cast<double>(pixelsHigh) / pixelsWide / was);
+        return true;
+    });
+}
+
+std::unique_ptr<Command> renameImageFile(const model::Document& document, std::string_view file, const std::string& newFile) {
+    return changeImages(document, file, [&](model::RasterImage& image) {
+        image.file = newFile;
+        return newFile != file;
+    });
 }
 
 std::unique_ptr<Command> detachImage(const model::Document& document, std::string_view file) {

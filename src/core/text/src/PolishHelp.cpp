@@ -619,6 +619,10 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Choose the folder and the name. You go on working in your own file.", "Wybierz folder i nazwę. Dalej pracujesz w swoim pliku."},
     {"Saves all layouts of the drawing in one PDF file. Every layout is a page of its own size.", "Zapisuje wszystkie układy rysunku w jednym pliku PDF. Każdy układ to strona we własnym rozmiarze."},
     {"Put the tabs of layouts in order.|Start the command and choose the name of the file.", "Ustaw zakładki układów w kolejności.|Uruchom polecenie i wybierz nazwę pliku."},
+    {"Looks for objects without any size, empty texts, doubles lying exactly on each other and missing files.", "Szuka obiektów bez żadnego rozmiaru, pustych tekstów, duplikatów leżących dokładnie na sobie i brakujących plików."},
+    {"Read what was found.|Delete the objects or leave them. {UNDO} brings them back.|Objects on locked layers and inside blocks are not checked.", "Przeczytaj, co znaleziono.|Usuń obiekty albo je zostaw. {UNDO} przywraca usunięte.|Obiekty na zablokowanych warstwach i wewnątrz bloków nie są sprawdzane."},
+    {"Packs the drawing with the drawings and images attached to it into one .zip file, ready to send.", "Pakuje rysunek razem z dołączonymi rysunkami i obrazami do jednego pliku .zip, gotowego do wysłania."},
+    {"Look through the list of files.|Add a DXF copy or a PDF if you like.|Choose where to save the package.|The other person unpacks it to any folder and opens the drawing.", "Przejrzyj listę plików.|Jeśli chcesz, dodaj kopię DXF albo PDF.|Wskaż, gdzie zapisać paczkę.|Odbiorca rozpakowuje ją do dowolnego folderu i otwiera rysunek."},
     {"Deletes what the drawing keeps without using it: blocks, layers, linetypes and styles.", "Usuwa to, co rysunek przechowuje, choć nic tego nie używa: bloki, warstwy, rodzaje linii i style."},
     {"Clear the box of what should stay.|Delete the rest. {UNDO} brings it back.", "Odznacz to, co ma zostać.|Usuń resztę. {UNDO} przywraca usunięte."},
 });

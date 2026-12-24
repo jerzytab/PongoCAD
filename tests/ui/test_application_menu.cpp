@@ -127,7 +127,7 @@ TEST_CASE("A row of the application menu shows its options", "[ui][menu]") {
     CHECK(office.options() == list({"Drukuj", "(Ustawienia strony)"})); // the model has no page
     office.point("Opublikuj");
     office.wait(250);
-    CHECK(office.options() == list({"(Wszystkie układy w jednym PDF)", "Paczka"}));
+    CHECK(office.options() == list({"(Wszystkie układy w jednym PDF)", "Spakuj do wysłania", "Paczka"}));
     office.point("Zapisz");
     office.wait(250);
     CHECK(office.options().isEmpty()); // back to recent drawings

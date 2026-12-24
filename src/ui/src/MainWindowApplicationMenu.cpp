@@ -86,6 +86,7 @@ void MainWindow::showApplicationMenu() {
                  !hasDrawing || !drawing().layouts().empty() ? tl("Saves every layout as a page of one PDF file.")
                                                               : tl("This drawing has no layouts yet. Add one with + beside the Model tab."),
                  hasDrawing && !drawing().layouts().empty() ? command("PUBLISH") : nullptr},
+                {CadIconId::ETransmit, tl("Pack to Send"), tl("Packs the drawing with its attached files into one .zip."), command("ETRANSMIT")},
                 {CadIconId::Package, tl("Package"), tl("Packs blocks of the drawing and scripts into a file for the library or the Marketplace."), command("PACKAGE")},
             },
         }, true},
@@ -105,6 +106,7 @@ void MainWindow::showApplicationMenu() {
                 {CadIconId::DrawingProps, tl("Drawing Properties"), tl("Background color and other settings kept in the drawing."), command("DWGPROPS")},
                 {CadIconId::UnitsIcon, tl("Units"), tl("Sets how lengths and angles are written and how precisely."), command("UNITS")},
                 {CadIconId::ExternalRefs, tl("External References"), tl("Lists attached drawings and images. Reloads them and finds moved files."), command("EXTERNALREFERENCES")},
+                {CadIconId::FileAudit, tl("Audit"), tl("Finds objects without size, doubles and missing files."), command("AUDIT")},
                 {CadIconId::FilePurge, tl("Purge"), tl("Deletes blocks, layers, styles and linetypes that nothing uses."), command("PURGE")},
             },
         }},

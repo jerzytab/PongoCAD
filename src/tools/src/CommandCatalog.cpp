@@ -66,6 +66,8 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"EXPORTDXF", "", "EKSPORTDXF", "", {"_DXFOUT"}},
     {"IMPORT", "", "IMPORTUJ", "", {"_DXFIN"}},
     {"PURGE", "PU", "CZYŚĆ", "CZ", {"OCZYŚĆ", "WYCZYŚĆ"}},
+    {"AUDIT", "", "SPRAWDŹ", "", {"TESTUJ"}},
+    {"ETRANSMIT", "", "SPAKUJ", ""},
     {"PUBLISH", "", "OPUBLIKUJ", "", {"PUBLIKUJ"}},
     {"POINT", "PO", "PUNKT", "PU"},
     {"MULTIPLE", "", "PUNKTYWIELE", "PUW"},

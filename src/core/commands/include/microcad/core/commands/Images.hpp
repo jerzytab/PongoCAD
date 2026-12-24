@@ -30,6 +30,11 @@ struct ImageUse {
     const model::Document& document, std::string_view file, const std::string& newFile, int pixelsWide, int pixelsHigh
 );
 
+/// Points at another place of the very same file wherever `file` is seen.
+[[nodiscard]] std::unique_ptr<Command> renameImageFile(
+    const model::Document& document, std::string_view file, const std::string& newFile
+);
+
 /// Removes the pictures of the file, but for those in blocks. nullptr when there are none.
 [[nodiscard]] std::unique_ptr<Command> detachImage(const model::Document& document, std::string_view file);
 

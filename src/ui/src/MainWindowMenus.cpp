@@ -573,40 +573,27 @@ void MainWindow::setupMenuBar() {
     // 1. Plik
     auto* menuPlik = mb->addMenu(tl("&File"));
     addMenuItem(menuPlik, tl("&New..."), QStringLiteral("NEW"), CadIconId::NewFile);
-    addMenuItem(menuPlik, tl("Ne&w Sheet Set..."), QStringLiteral("NEWSHEETSET"));
     addMenuItem(menuPlik, tl("&Open..."), QStringLiteral("OPEN"), CadIconId::OpenFile);
-    addMenuItem(menuPlik, tl("Open S&heet Set..."), QStringLiteral("OPENSHEETSET"));
-    addMenuItem(menuPlik, tl("Load Mar&kup Set..."), QStringLiteral("OPENDWFMARKUP"), CadIconId::MarkupSet);
     addMenuItem(menuPlik, tl("&Close"), QStringLiteral("CLOSE"));
-    addMenuItem(menuPlik, tl("&Partial Load"), QStringLiteral("PARTIALOAD"), std::nullopt, false);
     menuPlik->addSeparator();
     addMenuItem(menuPlik, tl("&Import..."), QStringLiteral("IMPORT"), CadIconId::FileImport);
     menuPlik->addSeparator();
     addMenuItem(menuPlik, tl("&Save"), QStringLiteral("QSAVE"), CadIconId::SaveFile);
     addMenuItem(menuPlik, tl("Save &As..."), QStringLiteral("SAVEAS"), CadIconId::SaveAsFile);
-    addMenuItem(menuPlik, QStringLiteral("e&Transmit..."), QStringLiteral("ETRANSMIT"), CadIconId::ETransmit);
-    addMenuItem(menuPlik, tl("Publish to &Web..."), QStringLiteral("PUBLISHTOWEB"), CadIconId::PublishWeb);
+    addMenuItem(menuPlik, tl("Pac&k to Send..."), QStringLiteral("ETRANSMIT"), CadIconId::ETransmit);
     addMenuItem(menuPlik, tl("&Export to PDF..."), QStringLiteral("EXPORTPDF"), CadIconId::FilePdf);
     addMenuItem(menuPlik, tl("Export to D&XF..."), QStringLiteral("EXPORTDXF"), CadIconId::FileDxf);
-    addMenuItem(menuPlik, tl("Export La&yout to Model..."), QStringLiteral("EXPORTLAYOUT"), CadIconId::ExportLayout, false);
     menuPlik->addSeparator();
     addMenuItem(menuPlik, tl("Pa&ge Setup Manager..."), QStringLiteral("PAGESETUP"), CadIconId::PageSetup);
-    addMenuItem(menuPlik, tl("Plotter &Manager..."), QStringLiteral("PLOTTERMANAGER"), CadIconId::PlotterMgr);
-    addMenuItem(menuPlik, tl("Plot St&yle Manager..."), QStringLiteral("STYLESMANAGER"), CadIconId::PlotStyleMgr);
     addMenuItem(menuPlik, tl("Plot Pre&view"), QStringLiteral("PREVIEW"), CadIconId::PrintPreview);
     addMenuItem(menuPlik, tl("&Plot..."), QStringLiteral("PRINT"), CadIconId::PlotPrint);
     addMenuItem(menuPlik, tl("All Layouts to P&DF..."), QStringLiteral("PUBLISH"), CadIconId::FileSheets);
-    addMenuItem(menuPlik, tl("View Plot and Publish Details..."), QStringLiteral("VIEWPLOTDETAILS"), CadIconId::PublishDetails);
     menuPlik->addSeparator();
 
     auto* narzedziaRysMenu = menuPlik->addMenu(tl("Drawing &Utilities"));
-    addMenuItem(narzedziaRysMenu, tl("&Audit"), QStringLiteral("AUDIT"));
-    addMenuItem(narzedziaRysMenu, tl("&Recover..."), QStringLiteral("RECOVER"));
-    addMenuItem(narzedziaRysMenu, tl("Recover Drawing with &Xrefs..."), QStringLiteral("RECOVERALL"));
-    addMenuItem(narzedziaRysMenu, tl("&Drawing Recovery Manager..."), QStringLiteral("DRAWINGRECOVERY"));
+    addMenuItem(narzedziaRysMenu, tl("&Audit..."), QStringLiteral("AUDIT"), CadIconId::FileAudit);
     addMenuItem(narzedziaRysMenu, tl("&Purge..."), QStringLiteral("PURGE"), CadIconId::FilePurge);
 
-    addMenuItem(menuPlik, tl("Sen&d..."), QStringLiteral("EMAIL"));
     addMenuItem(menuPlik, tl("Drawing Propert&ies..."), QStringLiteral("DWGPROPS"), CadIconId::DrawingProps);
     menuPlik->addSeparator();
     auto* recentMenu = menuPlik->addMenu(tl("&Recent Drawings"));

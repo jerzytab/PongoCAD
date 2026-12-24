@@ -344,6 +344,9 @@ private:
     void showBlockEditBar();
     void openBlockManager();
     void purgeDrawing();
+    void registerUtilityCommands();
+    void askForTransmit();
+    void auditDrawing();
     /// The selected insert, or a choice from the manager.
     void editSelectedBlock();
     /// Opens the contents of a block in place of the drawing.

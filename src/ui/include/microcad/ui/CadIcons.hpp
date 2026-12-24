@@ -21,6 +21,7 @@ enum class CadIconId {
     FileClose,
     FileCloseAll,
     FilePurge,
+    FileAudit,
     PlotPrint,
     PrintPreview,
     Publish,
@@ -41,15 +42,9 @@ enum class CadIconId {
     WorkspaceGear,
 
     // Plik, Edycja, Widok, Wstaw Menu Icons
-    MarkupSet,
     ETransmit,
-    PublishWeb,
     ExportFile,
-    ExportLayout,
     PageSetup,
-    PlotterMgr,
-    PlotStyleMgr,
-    PublishDetails,
     DrawingProps,
     CopyBase,
     CopyLink,
