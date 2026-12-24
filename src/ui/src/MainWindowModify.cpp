@@ -306,6 +306,7 @@ QMenu* MainWindow::addModifyMenu(QMenuBar* bar) {
     addMenuItem(menu, tl("&Join"), QStringLiteral("JOIN"), CadIconId::ModJoin);
     addMenuItem(menu, tl("&Chamfer"), QStringLiteral("CHAMFER"), CadIconId::ModChamfer);
     addMenuItem(menu, tl("&Fillet"), QStringLiteral("FILLET"), CadIconId::ModFillet);
+    addMenuItem(menu, tl("&Blend Curves"), QStringLiteral("BLEND"), CadIconId::ModBlend);
 
     menu->addSeparator();
     auto* regions = menu->addMenu(tl("Regio&n Editing"));

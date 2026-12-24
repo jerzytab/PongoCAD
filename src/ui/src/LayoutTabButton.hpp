@@ -17,6 +17,8 @@ public:
 
     /// Without `dragging` the tab stays where it is.
     LayoutTabButton(Dragging dragging, QWidget* parent);
+    /// Held during the click that is being reported.
+    [[nodiscard]] Qt::KeyboardModifiers keys() const noexcept { return keys_; }
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;
@@ -33,6 +35,7 @@ private:
     Dragging dragging_;
     QPoint pressedAt_{};
     State state_{State::Idle};
+    Qt::KeyboardModifiers keys_{};
 };
 
 } // namespace microcad::ui

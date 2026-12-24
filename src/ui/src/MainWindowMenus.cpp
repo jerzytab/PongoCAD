@@ -278,16 +278,18 @@ void MainWindow::showLayoutTabsMenu(const QPoint& globalPos, const QWidget* butt
     addItem(tl("From &Template..."), QStringLiteral("LAYOUTTEMPLATE"), CadIconId::LayoutFromTemplate);
     menu.addSeparator();
     addItem(tl("Pag&e Setup Manager..."), QStringLiteral("PAGESETUP"), CadIconId::PageSetup);
-    addItem(tl("Select &All Layouts"), QStringLiteral("SELECTLAYOUTS"), CadIconId::OptionsCheck);
-    addItem(tl("All Layouts to P&DF..."), QStringLiteral("PUBLISH"), CadIconId::FileSheets);
-    menu.addSeparator();
-    addItem(tl("Dock Ab&ove Status Bar"), QStringLiteral("LAYOUTABOVEBAR"), CadIconId::SetByLayer);
-    addItem(tl("•  Dock Inline with Status Bar"), QStringLiteral("LAYOUTINBAR"), CadIconId::SetByLayer, true, true);
+    const auto selected = selectedLayouts().size();
+    addItem(tl("Select &All Layouts"), QStringLiteral("SELECTLAYOUTS"), CadIconId::OptionsCheck)
+        ->setEnabled(!document_.layouts().empty());
+    if (selected > 0) {
+        addItem(tl("&Print Selected Layouts..."), QStringLiteral("PRINT"), CadIconId::PlotPrint);
+    }
+    addItem(selected > 0 ? tl("Selected Layouts to P&DF...") : tl("All Layouts to P&DF..."), QStringLiteral("PUBLISH"), CadIconId::FileSheets);
     menu.addSeparator();
 
-    if (currentLayout() != nullptr) {
-        auto* remove = menu.addAction(tl("&Delete Layout"));
-        connect(remove, &QAction::triggered, this, &MainWindow::removeCurrentLayout);
+    if (selected > 0 || currentLayout() != nullptr) {
+        auto* remove = menu.addAction(selected > 0 ? tl("&Delete Selected Layouts (%1)").arg(selected) : tl("&Delete Layout"));
+        connect(remove, &QAction::triggered, this, &MainWindow::removeLayouts);
         menu.addSeparator();
     }
     QStringList tabTitles{QStringLiteral("Model")};

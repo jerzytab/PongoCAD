@@ -151,3 +151,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - frames, transparency and quality of images, leaders with many arrows and viewports of any shape ([ADR 0109](adr/0109-frames-arrows-and-viewport-shapes.md))
   - multilines with their styles, joints and gaps ([ADR 0110](adr/0110-multilines.md))
   - two drawings at once, tidied Window and Help menus ([ADR 0111](adr/0111-two-drawings-at-once.md))
+  - blending curves, printing and deleting selected layouts ([ADR 0112](adr/0112-blend-and-selected-layouts.md))

@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -576,7 +577,8 @@ private:
 /// it is there already.
 [[nodiscard]] std::unique_ptr<Command> moveLayout(const model::Document& document, model::SpaceId layout, std::size_t position);
 
-/// Removes a layout with everything on its sheet, in one step.
+/// Removes layouts with everything on their sheets, in one step.
+[[nodiscard]] std::unique_ptr<Command> removeLayouts(const model::Document& document, std::span<const model::SpaceId> removed);
 [[nodiscard]] std::unique_ptr<Command> removeLayout(const model::Document& document, model::SpaceId layout);
 
 /// Dimensions, hatches and tied objects follow what a command changes, as a part of it.

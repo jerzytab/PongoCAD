@@ -136,6 +136,8 @@ public:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private slots:
+    /// The selected ones, or the current one.
+    void removeLayouts();
     void onCursorWorldPositionChanged(double worldX, double worldY);
     void onCommandSubmitted(const QString& commandText);
     void showApplicationMenu();
@@ -276,7 +278,10 @@ private:
     void addLayout();
     void openPageSetup();
     void applyPageSetup(const core::model::Layout& changed);
-    void removeCurrentLayout();
+    /// Selected tabs, in the order of the tabs.
+    [[nodiscard]] std::vector<core::model::Layout> selectedLayouts() const;
+    void selectAllLayouts();
+    void clickLayoutTab(int index, Qt::KeyboardModifiers keys);
     /// The print dialog, with a PDF file or the default printer chosen first.
     void plot(bool toPdf);
     void showRecentFileContextMenu(const QString& path, const QPoint& globalPos);
@@ -609,6 +614,7 @@ private:
     int activeDocTabIndex_{-1}; ///< -1 with no drawing open
     int activeLayoutTabIndex_{0};
     std::vector<QToolButton*> layoutTabButtons_{};
+    std::vector<core::model::SpaceId> selectedLayouts_{}; ///< printed and deleted together
     QHBoxLayout* layoutTabsRow_{nullptr};
     QFrame* layoutDropMark_{nullptr};
     /// Between which layouts the dragged one would go: before this one.

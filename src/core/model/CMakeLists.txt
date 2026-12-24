@@ -12,6 +12,7 @@ add_library(microcad_core_model STATIC
     src/Calculator.cpp
     src/Document.cpp
     src/DrawOrder.cpp
+    src/Blend.cpp
     src/EditGeometry.cpp
     src/Fields.cpp
     src/PolylineEdit.cpp

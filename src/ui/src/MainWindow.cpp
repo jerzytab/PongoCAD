@@ -1524,6 +1524,7 @@ void MainWindow::registerCommandHandlers() {
     on("LENGTHEN", tool(ActiveDrawTool::Lengthen));
     on("FILLET", tool(ActiveDrawTool::Fillet));
     on("CHAMFER", tool(ActiveDrawTool::Chamfer));
+    on("BLEND", tool(ActiveDrawTool::Blend));
     on("BREAK", tool(ActiveDrawTool::Break));
     on("BREAKATPOINT", tool(ActiveDrawTool::BreakAtPoint));
     on("JOIN", tool(ActiveDrawTool::Join));

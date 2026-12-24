@@ -158,6 +158,7 @@ enum class ToolKind {
     Lengthen,
     Fillet,
     Chamfer,
+    Blend,
     Break,
     BreakAtPoint,
     Join,
@@ -245,6 +246,7 @@ struct ToolSettings {
     double lengthenPercent{100.0};
     double lengthenTotal{1.0};
     double filletRadius{0.0};
+    bool blendSmooth{false}; ///< BLEND keeps the curvature, too
     double chamferFirstDistance{0.0};
     double chamferSecondDistance{0.0};
     double textHeight{2.5};

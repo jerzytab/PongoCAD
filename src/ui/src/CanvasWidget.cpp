@@ -182,6 +182,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"IMAGEADJUST", CadIconId::RasterImage},
         {"CHAMFER", CadIconId::ModChamfer},
         {"FILLET", CadIconId::ModFillet},
+        {"BLEND", CadIconId::ModBlend},
         {"EXPLODE", CadIconId::ModExplode},
         {"DIM", CadIconId::DimLinear},
         {"DIMLINEAR", CadIconId::DimLinear},

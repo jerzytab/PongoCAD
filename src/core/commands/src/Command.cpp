@@ -6,6 +6,7 @@
 #include <microcad/core/model/BlockTies.hpp>
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <utility>
 
@@ -812,14 +813,19 @@ std::unique_ptr<Command> moveLayout(const model::Document& document, model::Spac
 }
 
 std::unique_ptr<Command> removeLayout(const model::Document& document, model::SpaceId layout) {
+    return removeLayouts(document, std::array{layout});
+}
+
+std::unique_ptr<Command> removeLayouts(const model::Document& document, std::span<const model::SpaceId> removed) {
+    const auto isRemoved = [&](model::SpaceId space) { return std::ranges::find(removed, space) != removed.end(); };
     std::vector<model::EntityId> onSheet;
     for (const auto& entity : document.entities()) {
-        if (entity.space == layout) {
+        if (isRemoved(entity.space)) {
             onSheet.push_back(entity.id);
         }
     }
     auto layouts = document.layouts();
-    std::erase_if(layouts, [&](const model::Layout& l) { return l.id == layout; });
+    std::erase_if(layouts, [&](const model::Layout& l) { return isRemoved(l.id); });
     auto change = std::make_unique<CompositeCommand>("Layout deletion");
     change->add(std::make_unique<RemoveEntitiesCommand>(std::move(onSheet)));
     change->add(std::make_unique<SetLayoutsCommand>(std::move(layouts)));

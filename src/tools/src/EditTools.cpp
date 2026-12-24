@@ -1,4 +1,4 @@
-// Everyday editing: TRIM, EXTEND, LENGTHEN, FILLET, CHAMFER, BREAK,
+// Everyday editing: TRIM, EXTEND, LENGTHEN, FILLET, CHAMFER, BLEND, BREAK,
 // BREAKATPOINT, JOIN. The geometry is in core_model (EditGeometry.hpp);
 // these tools pick objects, ask for values and make the undoable command.
 
@@ -6,6 +6,7 @@
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Blend.hpp>
 #include <microcad/core/model/EditGeometry.hpp>
 #include <microcad/core/model/Measure.hpp>
 
@@ -358,6 +359,99 @@ private:
     double value_{0.0}; ///< angles in degrees
     std::optional<Dragged> dragged_;
     int changes_{0};
+};
+
+// --- BLEND ------------------------------------------------------------------
+
+/// Two objects, each picked near an end; a spline joins the ends.
+class BlendTool final : public Tool {
+public:
+    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Blend; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
+
+    void start(ToolHost& host) override { ask(host); }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (asksContinuity_ && (keyword == "T" || keyword == "S")) {
+            host.settings().blendSmooth = keyword == "S";
+            asksContinuity_ = false;
+        } else if (!asksContinuity_ && !first_ && keyword == "C") {
+            asksContinuity_ = true;
+        } else {
+            return false;
+        }
+        ask(host);
+        return true;
+    }
+
+    /// Enter keeps the continuity as it is.
+    void finish(ToolHost& host) override {
+        if (std::exchange(asksContinuity_, false)) {
+            ask(host);
+        } else {
+            Tool::finish(host);
+        }
+    }
+
+    void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (asksContinuity_) {
+            ask(host);
+            return;
+        }
+        const auto* entity = pickOrExplain(host, point, "BLEND");
+        if (entity == nullptr) {
+            return;
+        }
+        if (!first_) {
+            if (model::canBlend(entity->geometry)) {
+                first_ = Pick{entity->id, point};
+            } else {
+                host.prompt("BLEND Only open lines, arcs, polylines and curves have ends to join.");
+            }
+            ask(host);
+            return;
+        }
+        const auto* firstEntity = host.document().findEntity(first_->id);
+        if (firstEntity == nullptr) {
+            first_.reset();
+            ask(host);
+            return;
+        }
+        auto blend = model::blendCurves(
+            firstEntity->geometry, first_->point, entity->geometry, point,
+            host.settings().blendSmooth ? model::BlendContinuity::Smooth : model::BlendContinuity::Tangent
+        );
+        if (!blend) {
+            host.prompt(msg("BLEND {}", Message::ofProgram(blend.error().message)));
+            ask(host);
+            return;
+        }
+        auto spec = AddEntitiesCommand::NewEntitySpec::like(*firstEntity, std::move(*blend));
+        spec.source.reset(); // no piece of the first
+        host.execute(std::make_unique<AddEntitiesCommand>(std::vector{std::move(spec)}, "BLEND"));
+        host.prompt("Command:");
+        markFinished();
+    }
+
+private:
+    struct Pick {
+        model::EntityId id;
+        geo::Vec2 point;
+    };
+
+    void ask(ToolHost& host) const {
+        const Message now = host.settings().blendSmooth ? "smooth" : "tangent";
+        if (asksContinuity_) {
+            host.prompt(msg("BLEND How the curve goes on [Tangent (T)/Smooth, with the same bend (S)] <{}>:", now));
+        } else if (first_) {
+            host.prompt("BLEND Select the second object near its end:");
+        } else {
+            host.prompt(msg("BLEND Continuity: {}. Select the first object near its end or [Continuity (C)]:", now));
+        }
+    }
+
+    std::optional<Pick> first_;
+    bool asksContinuity_{false};
 };
 
 // --- FILLET / CHAMFER -------------------------------------------------------
@@ -782,6 +876,8 @@ std::unique_ptr<Tool> makeEditTool(ToolKind kind) {
             return std::make_unique<FilletTool>();
         case ToolKind::Chamfer:
             return std::make_unique<ChamferTool>();
+        case ToolKind::Blend:
+            return std::make_unique<BlendTool>();
         case ToolKind::Break:
             return std::make_unique<BreakTool>(false);
         case ToolKind::BreakAtPoint:

@@ -36,6 +36,7 @@ void MainWindow::registerLayoutCommands() {
     on("PREVIEW", [this] { plot(false); }); // the dialog is the preview
     on("EXPORTPDF", [this] { plot(true); });
     on("PUBLISH", [this] { askForPublishing(); });
+    on("SELECTLAYOUTS", [this] { selectAllLayouts(); });
 }
 
 const core::model::Layout* MainWindow::currentLayout() const {
@@ -55,6 +56,7 @@ void MainWindow::refreshLayoutTabs() {
         names << QString::fromStdString(layout.name);
     }
     activeLayoutTabIndex_ = current;
+    std::erase_if(selectedLayouts_, [this](core::model::SpaceId id) { return document_.findLayout(id) == nullptr; });
 
     while (layoutTabButtons_.size() > static_cast<std::size_t>(names.size())) {
         // One of them may be the sender of the click handled now.
@@ -71,7 +73,7 @@ void MainWindow::refreshLayoutTabs() {
         }
         auto* button = new LayoutTabButton{std::move(dragging), layoutTabsRow_->parentWidget()};
         button->setObjectName(QStringLiteral("layoutTab%1").arg(index));
-        connect(button, &QToolButton::clicked, this, [this, index] { switchToLayoutTab(index); });
+        connect(button, &QToolButton::clicked, this, [this, button, index] { clickLayoutTab(index, button->keys()); });
         layoutTabsRow_->insertWidget(index, button);
         layoutTabButtons_.push_back(button);
     }
@@ -84,8 +86,17 @@ void MainWindow::refreshLayoutTabs() {
         "QToolButton { background-color: transparent; color: #ced0d6; border: none; padding: 0 8px; font-size: 11px; }"
         "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
     );
+    const QString selectedStyle = QStringLiteral(
+        "QToolButton { background-color: #2e436e; color: #dfe1e5; border: none; padding: 0 8px; font-size: 11px; }"
+    );
+    const QString activeSelectedStyle = QStringLiteral(
+        "QToolButton { background-color: #2e436e; color: #dfe1e5; border: none; border-top: 2px solid #3574f0;"
+        " padding: 0 10px; font-size: 11px; }"
+    );
     for (std::size_t i = 0; i < layoutTabButtons_.size(); ++i) {
-        const auto& style = static_cast<int>(i) == current ? activeStyle : inactiveStyle;
+        const bool active = static_cast<int>(i) == current;
+        const bool selected = i > 0 && std::ranges::contains(selectedLayouts_, document_.layouts()[i - 1].id);
+        const auto& style = selected ? (active ? activeSelectedStyle : selectedStyle) : active ? activeStyle : inactiveStyle;
         // "&" would mark a shortcut.
         layoutTabButtons_[i]->setText(QString{names[static_cast<qsizetype>(i)]}.replace(QLatin1Char('&'), QStringLiteral("&&")));
         if (layoutTabButtons_[i]->styleSheet() != style) {
@@ -101,6 +112,44 @@ void MainWindow::refreshLayoutTabs() {
         statusGridGroup_->setVisible(!onSheet && sbShowGrid_);
     }
     refreshAnnotation();
+}
+
+std::vector<core::model::Layout> MainWindow::selectedLayouts() const {
+    auto out = document_.layouts();
+    std::erase_if(out, [this](const core::model::Layout& l) { return !std::ranges::contains(selectedLayouts_, l.id); });
+    return out;
+}
+
+void MainWindow::selectAllLayouts() {
+    selectedLayouts_.clear();
+    for (const auto& layout : document_.layouts()) {
+        selectedLayouts_.push_back(layout.id);
+    }
+    refreshLayoutTabs();
+    appendHistory(selectedLayouts_.empty() ? tl("There are no layouts in this drawing.") : tl("Selected layouts: %1").arg(selectedLayouts_.size()));
+}
+
+void MainWindow::clickLayoutTab(int index, Qt::KeyboardModifiers keys) {
+    const auto& layouts = document_.layouts();
+    if (index == 0 || static_cast<std::size_t>(index) > layouts.size() || !(keys & (Qt::ControlModifier | Qt::ShiftModifier))) {
+        selectedLayouts_.clear();
+        switchToLayoutTab(index);
+        return;
+    }
+    if (selectedLayouts_.empty() && currentLayout() != nullptr) {
+        selectedLayouts_.push_back(currentLayout()->id);
+    }
+    const auto clicked = layouts[static_cast<std::size_t>(index) - 1].id;
+    if (keys & Qt::ShiftModifier) {
+        const int from = std::max(activeLayoutTabIndex_, 1); // the model is not printed with the others
+        selectedLayouts_.clear();
+        for (int i = std::min(from, index); i <= std::max(from, index); ++i) {
+            selectedLayouts_.push_back(layouts[static_cast<std::size_t>(i) - 1].id);
+        }
+    } else if (std::erase(selectedLayouts_, clicked) == 0) {
+        selectedLayouts_.push_back(clicked);
+    }
+    refreshLayoutTabs();
 }
 
 void MainWindow::dragLayoutTab(int index, const QPoint& globalPos) {
@@ -162,6 +211,7 @@ void MainWindow::switchToLayoutTab(int layoutIndex) {
         refreshLayoutTabs();
         return;
     }
+    selectedLayouts_.clear();
     const QString name = index == 0 ? QStringLiteral("Model") : QString::fromStdString(layouts[index - 1].name);
     canvasWidget_->showSpace(space);
     refreshLayoutTabs();
@@ -222,10 +272,14 @@ void MainWindow::applyPageSetup(const core::model::Layout& changed) {
     }
 }
 
-void MainWindow::removeCurrentLayout() {
-    if (const auto* layout = currentLayout()) {
+void MainWindow::removeLayouts() {
+    auto removed = selectedLayouts_;
+    if (removed.empty() && currentLayout() != nullptr) {
+        removed.push_back(currentLayout()->id);
+    }
+    if (!removed.empty()) {
         canvasWidget_->leaveSheetView();
-        undoStack_.executeAndPush(core::commands::removeLayout(document_, layout->id), document_);
+        undoStack_.executeAndPush(core::commands::removeLayouts(document_, removed), document_);
     }
 }
 
@@ -248,6 +302,7 @@ void MainWindow::askForPublishing() {
 }
 
 bool MainWindow::publishLayouts(const QString& path) {
+    const auto selected = selectedLayouts_; // applying a block may forget them
     canvasWidget_->finishTextEditing();
     if (!applyBlockEdit()) { // the sheets show the block as it is now
         return false;
@@ -256,7 +311,9 @@ bool MainWindow::publishLayouts(const QString& path) {
     updateFields(fieldFacts(filePath_));
     std::vector<PlotPage> pages;
     for (const auto& layout : drawing().layouts()) {
-        pages.push_back({layout, std::nullopt});
+        if (selected.empty() || std::ranges::contains(selected, layout.id)) {
+            pages.push_back({layout, std::nullopt});
+        }
     }
     if (const auto done = writePdf(path, drawing(), pages); !done) {
         QMessageBox::warning(this, tl("Publish"), done.error());
@@ -268,10 +325,15 @@ bool MainWindow::publishLayouts(const QString& path) {
 }
 
 void MainWindow::plot(bool toPdf) {
+    const auto together = selectedLayouts();
+    if (toPdf && !together.empty()) {
+        askForPublishing();
+        return;
+    }
     canvasWidget_->leaveSheetView();
     canvasWidget_->finishTextEditing();
     updateFields(fieldFacts(filePath_));
-    const auto* layout = currentLayout();
+    const auto* layout = together.empty() ? currentLayout() : &together.front();
     core::model::Layout sheet;
     if (layout != nullptr) {
         sheet = *layout;
@@ -280,7 +342,14 @@ void MainWindow::plot(bool toPdf) {
         sheet.name = documentDisplayName().toStdString();
     }
     PlotDialog dialog{document_, sheet, layout == nullptr, toPdf, this};
+    if (!together.empty()) {
+        dialog.setWindowTitle(tl("Plot Selected Layouts (%1)").arg(together.size()));
+    }
     if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    if (!together.empty() && dialog.printerName().isEmpty()) {
+        askForPublishing();
         return;
     }
     const auto page = dialog.page();
@@ -313,7 +382,15 @@ void MainWindow::plot(bool toPdf) {
         printer.setPrinterName(printerName);
         printer.setCopyCount(dialog.copies());
         printer.setDocName(documentDisplayName());
-        done = printPage(printer, document_, page);
+        if (together.empty()) {
+            done = printPage(printer, document_, page);
+        }
+        for (const auto& each : together) { // the sheets may differ in size
+            done = printPage(printer, document_, {each, std::nullopt});
+            if (!done) {
+                break;
+            }
+        }
         message = tl("Sent to printer: %1").arg(printerName);
     }
     if (!done) {

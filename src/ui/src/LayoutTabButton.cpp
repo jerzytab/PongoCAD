@@ -48,7 +48,9 @@ void LayoutTabButton::mouseReleaseEvent(QMouseEvent* event) {
             return;
         }
     }
+    keys_ = event->modifiers();
     QToolButton::mouseReleaseEvent(event);
+    keys_ = {};
 }
 
 void LayoutTabButton::keyPressEvent(QKeyEvent* event) {

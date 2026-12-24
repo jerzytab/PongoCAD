@@ -83,7 +83,7 @@ TEST_CASE("Every command control without a working command is greyed out", "[ui]
     }
     // Menus and toolbars are actually tagged.
     CHECK(checkedActions > 200);
-    CHECK(greyedOut < checkedActions);
+    CHECK(greyedOut == 0); // nothing is promised for later
 }
 
 TEST_CASE("Quick tools and the search are above the menus", "[ui][honest]") {

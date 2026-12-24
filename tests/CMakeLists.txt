@@ -77,6 +77,7 @@ add_executable(microcad_tests
     tools/test_modify_tools.cpp
     tools/test_frames_and_leaders.cpp
     tools/test_multilines.cpp
+    tools/test_blend.cpp
     tools/test_leader_tool.cpp
     tools/test_lengthen_tool.cpp
     tools/test_table_tool.cpp

@@ -544,3 +544,62 @@ TEST_CASE("Clicking near the model on a sheet dimensions it", "[ui][layout][dime
     CHECK(std::get<geo::Dimension>(last.geometry).measuredText() == "1000");
     CHECK(last.links);
 }
+
+TEST_CASE("Selected layouts are published and deleted together", "[ui][layout][tabs]") {
+    MainWindow window;
+    const auto run = [&](const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QString::fromUtf8(command)));
+    };
+    run("_NEW");
+    window.resize(1200, 700);
+    window.show();
+    for (int i = 0; i < 4; ++i) {
+        window.findChild<QToolButton*>(QStringLiteral("addLayoutTab"))->click();
+    }
+    QCoreApplication::processEvents();
+    const auto tab = [&](int i) { return window.findChild<QToolButton*>(QStringLiteral("layoutTab%1").arg(i)); };
+    const auto click = [&](int i, Qt::KeyboardModifiers keys) {
+        const QPointF at{5, 5};
+        QMouseEvent down{QEvent::MouseButtonPress, at, tab(i)->mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, keys};
+        QMouseEvent up{QEvent::MouseButtonRelease, at, tab(i)->mapToGlobal(at), Qt::LeftButton, Qt::NoButton, keys};
+        QCoreApplication::sendEvent(tab(i), &down);
+        QCoreApplication::sendEvent(tab(i), &up);
+    };
+    const auto selected = [&] {
+        QString out;
+        for (int i = 1; tab(i) != nullptr && i <= 4; ++i) {
+            out += tab(i)->isVisible() && tab(i)->styleSheet().contains(QStringLiteral("#2e436e")) ? QLatin1Char('x') : QLatin1Char('-');
+        }
+        return out;
+    };
+    const QTemporaryDir folder;
+    const auto pages = [&] {
+        const auto path = folder.filePath(QStringLiteral("a.pdf"));
+        REQUIRE(window.publishLayouts(path));
+        QFile file{path};
+        REQUIRE(file.open(QIODevice::ReadOnly));
+        return file.readAll().count("/Type /Page\n");
+    };
+
+    CHECK(selected() == QStringLiteral("----"));
+    CHECK(pages() == 4);
+    run("ZAZNACZUKŁADY");
+    CHECK(selected() == QStringLiteral("xxxx"));
+    click(1, Qt::ControlModifier);
+    CHECK(selected() == QStringLiteral("-xxx"));
+    CHECK(pages() == 3);
+    click(1, Qt::NoModifier); // ends it and shows the layout
+    CHECK(selected() == QStringLiteral("----"));
+    click(3, Qt::ShiftModifier);
+    CHECK(selected() == QStringLiteral("xxx-"));
+    click(2, Qt::ControlModifier);
+    CHECK(selected() == QStringLiteral("x-x-"));
+
+    QMetaObject::invokeMethod(&window, "removeLayouts");
+    QCoreApplication::processEvents();
+    CHECK(pages() == 2);
+    run("_U"); // one step
+    QCoreApplication::processEvents();
+    CHECK(pages() == 4);
+    CHECK(selected() == QStringLiteral("----"));
+}

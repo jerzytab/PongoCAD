@@ -149,6 +149,7 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::Lengthen:
         case ToolKind::Fillet:
         case ToolKind::Chamfer:
+        case ToolKind::Blend:
         case ToolKind::Break:
         case ToolKind::BreakAtPoint:
         case ToolKind::Join:
