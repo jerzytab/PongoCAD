@@ -37,19 +37,6 @@ constexpr double kAxisLength = 42.0; ///< of the UCS icon, in pixels
 
 } // namespace
 
-void CanvasWidget::drawViewportHeader(QPainter& painter) const {
-    painter.save();
-    QFont font = painter.font();
-    font.setPixelSize(11);
-    painter.setFont(font);
-    painter.setPen(isOnLight() ? QColor{0x5a, 0x5d, 0x63} : QColor{0x9d, 0xa0, 0xa8});
-    painter.drawText(
-        QPointF{10.0, 18.0},
-        tl("[-][Top][2D Wireframe]")
-    );
-    painter.restore();
-}
-
 std::pair<double, double> CanvasWidget::ucsDirectionOnScreen() const {
     const auto [c, s] = viewport_.levelDirection();
     const auto x = document_ != nullptr ? document_->ucs().directionToWorld({1.0, 0.0}) : core::geometry::Vec2{1.0, 0.0};

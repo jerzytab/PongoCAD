@@ -18,6 +18,8 @@
 
 #include <QClipboard>
 #include <QContextMenuEvent>
+#include <QHelpEvent>
+#include <QToolTip>
 #include <QCursor>
 #include <QFont>
 #include <QFontMetricsF>
@@ -198,6 +200,8 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"REDRAW", CadIconId::Redraw},
         {"VIEW", CadIconId::NamedViews},
         {"MVIEW", CadIconId::SheetView},
+        {"LAYOUTTEMPLATE", CadIconId::LayoutFromTemplate},
+        {"HYPERLINK", CadIconId::Hyperlink},
         {"PAN", CadIconId::Pan},
         {"GRID", CadIconId::StatusGrid},
         {"OSNAP", CadIconId::StatusOSnap},
@@ -1546,6 +1550,7 @@ void CanvasWidget::giveUpRequest() {
 }
 
 void CanvasWidget::cancelPointRequest() {
+    endPanning();
     if (const auto given = std::exchange(request_, std::nullopt)) {
         onceSnap_.reset();
         if (given->object) {
@@ -2210,6 +2215,14 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             return;
         }
 
+        if (event->modifiers() == Qt::ControlModifier && !tool_ && !activeGrip_ && !selectionBoxActive_) {
+            if (const auto hit = hitTestEntityAtScreen(clickPos); hit && hyperlinkAt(*hit)) {
+                emit hyperlinkRequested(*hit);
+                event->accept();
+                return;
+            }
+        }
+
         // Check ViewCube 90-degree rotation buttons when hovering ViewCube in Model Space
         if (!isPaperSpace() && hoveringViewCube_) {
             if (rollLeftButtonRect().contains(clickPos)) {
@@ -2488,7 +2501,31 @@ bool CanvasWidget::event(QEvent* event) {
             return true;
         }
     }
+    if (event->type() == QEvent::ToolTip) {
+        const auto* help = static_cast<QHelpEvent*>(event);
+        const auto link = hoveredEntityId_ && !tool_ && !request_ ? hyperlinkAt(*hoveredEntityId_) : nullptr;
+        if (link) {
+            // The address is always told: the description may say something else.
+            QStringList lines;
+            for (const auto* text : {&link->description, &link->address, &link->place}) {
+                if (!text->empty()) {
+                    lines << QString::fromStdString(*text).toHtmlEscaped();
+                }
+            }
+            lines << QStringLiteral("<i>%1</i>").arg(tl("Ctrl+click opens it"));
+            QToolTip::showText(help->globalPos(), lines.join(QStringLiteral("<br>")), this);
+        } else {
+            QToolTip::hideText();
+        }
+        event->accept();
+        return true;
+    }
     return QWidget::event(event);
+}
+
+std::shared_ptr<const core::model::Hyperlink> CanvasWidget::hyperlinkAt(core::model::EntityId id) const {
+    const auto* entity = document_ != nullptr ? document_->findEntity(id) : nullptr;
+    return entity != nullptr ? entity->hyperlink : nullptr;
 }
 
 void CanvasWidget::keyPressEvent(QKeyEvent* event) {

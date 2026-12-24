@@ -119,3 +119,113 @@ TEST_CASE("Pasting on a sheet puts the objects there", "[commands][paste]") {
     PasteCommand{objects, {}}.execute(target);
     CHECK(target.entities().front().space == layout.id);
 }
+
+TEST_CASE("A layout of another drawing comes with its sheet", "[commands][paste][layout]") {
+    auto source = std::make_shared<model::Document>();
+    model::DrawingUnits units = source->units();
+    units.insertUnit = 6; // metres
+    source->setUnits(units);
+    auto sheet = source->makeLayout();
+    sheet.name = "A3";
+    sheet.width = 420.0;
+    source->setLayouts({sheet});
+    const auto frame = source->addLayer("Ramka", {});
+    const auto notes = source->addLayer("Uwagi", {});
+    const auto walls = source->addLayer("Mury", {});
+    source->addEntity(geo::LineSegment{{0, 0}, {5, 5}}, walls); // stays in its model
+    source->setCurrentSpace(sheet.id);
+    source->addEntity(geo::LineSegment{{10, 10}, {410, 10}}, frame);
+    model::SheetView view;
+    view.center = {200, 150};
+    view.width = 100;
+    view.height = 100;
+    view.viewCenter = {2.0, 3.0};
+    view.scale = 10.0; // 1:100 in metres
+    view.frozenLayers = {notes, walls};
+    view.setLook({walls, model::ColorRgb{1, 2, 3}, {}, {}});
+    source->addEntity(view, frame);
+
+    model::Document target;
+    units = target.units();
+    units.insertUnit = 4; // millimetres
+    target.setUnits(units);
+    target.addLayer("Domowa", {});
+    const auto mury = target.addLayer("Mury", {});
+    auto own = target.makeLayout();
+    own.name = "a3";
+    target.setLayouts({own});
+    const auto viewIn = [&] {
+        for (const auto& entity : target.entities()) {
+            if (const auto* v = std::get_if<model::SheetView>(&entity.geometry)) {
+                return *v;
+            }
+        }
+        return model::SheetView{};
+    };
+    SECTION("nothing where it looked: the middle of the model") {
+        target.addEntity(geo::LineSegment{{90000, 90000}, {90200, 90000}});
+        auto command = PasteCommand::ofLayout(source, sheet.id);
+        command->execute(target);
+        REQUIRE(target.layouts().size() == 2);
+        const auto added = target.layouts()[1];
+        CHECK(added.name == "A3 (2)");
+        CHECK(geo::isClose(added.width, 420.0));
+        CHECK(target.currentSpace().isModel());
+        CHECK(target.entityCount() == 3);
+        CHECK(target.findLayerByName("Ramka") != nullptr);
+        CHECK(target.findLayerByName("Uwagi") == nullptr);
+        const auto shown = viewIn();
+        CHECK(geo::isClose(shown.scale, 0.01));
+        CHECK(geo::areClose(shown.viewCenter, {90100, 90000}));
+        CHECK(shown.frozenLayers == std::vector{mury});
+        REQUIRE(shown.looks.size() == 1);
+        CHECK(shown.looks[0].layer == mury);
+        for (const auto& entity : target.entities()) {
+            CHECK((entity.space.isModel() || entity.space == added.id));
+        }
+
+        command->undo(target);
+        CHECK(target.layouts().size() == 1);
+        CHECK(target.entityCount() == 1);
+        CHECK(target.findLayerByName("Ramka") == nullptr);
+        command->execute(target);
+        CHECK(target.layouts().size() == 2);
+        CHECK(target.entityCount() == 3);
+        CHECK(viewIn().frozenLayers == std::vector{mury});
+    }
+    SECTION("the same place when there is something in it") {
+        target.addEntity(geo::LineSegment{{0, 0}, {4000, 4000}});
+        PasteCommand::ofLayout(source, sheet.id)->execute(target);
+        CHECK(geo::areClose(viewIn().viewCenter, {2000, 3000}));
+    }
+}
+
+TEST_CASE("Hyperlinks go with copies and can be undone", "[commands][paste][hyperlink]") {
+    model::Document doc;
+    const auto line = doc.addEntity(geo::LineSegment{{0, 0}, {10, 0}});
+    const auto locked = doc.addLayer("Zamknięta", {});
+    auto layer = *doc.findLayer(locked);
+    layer.locked = true;
+    doc.updateLayer(layer);
+    const auto fixed = doc.addEntity(geo::Circle{{0, 0}, 1.0}, locked);
+    const std::vector both{line, fixed};
+    const auto link = std::make_shared<const model::Hyperlink>(model::Hyperlink{"plan.pdf", "", "Plan"});
+    auto change = setHyperlink(doc, both, link);
+    REQUIRE(change);
+    change->execute(doc);
+    CHECK(doc.findEntity(line)->hyperlink == link);
+    CHECK(doc.findEntity(fixed)->hyperlink == nullptr);
+    CHECK(setHyperlink(doc, both, std::make_shared<const model::Hyperlink>(*link)) == nullptr);
+
+    AddEntitiesCommand copy{std::vector{AddEntitiesCommand::NewEntitySpec::like(*doc.findEntity(line), geo::LineSegment{{0, 5}, {10, 5}})}};
+    copy.execute(doc);
+    CHECK(copy.createdEntities().front().hyperlink == link);
+
+    model::Document other;
+    PasteCommand{std::make_shared<const model::Document>(copyOfObjects(doc, std::vector{line})), {}}.execute(other);
+    REQUIRE(other.entityCount() == 1);
+    CHECK(other.entities().front().hyperlink == link);
+
+    change->undo(doc);
+    CHECK(doc.findEntity(line)->hyperlink == nullptr);
+}

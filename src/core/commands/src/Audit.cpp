@@ -81,7 +81,7 @@ std::vector<double> shapeOf(const model::EntityGeometry& geometry) {
 AuditFindings findFaults(const model::Document& document) {
     AuditFindings found;
     using Look = std::tuple<
-        std::size_t, std::uint64_t, std::uint64_t, std::uint64_t, int, double, std::uint32_t, std::vector<double>>;
+        std::size_t, std::uint64_t, std::uint64_t, std::uint64_t, int, double, std::uint32_t, std::string, std::vector<double>>;
     std::map<Look, std::vector<model::ColorRgb>> seen;
     for (const auto& entity : document.entities()) {
         if (const auto* layer = document.findLayer(entity.layerId); layer != nullptr && layer->locked) {
@@ -95,9 +95,10 @@ AuditFindings findFaults(const model::Document& document) {
         if (shape.empty()) {
             continue;
         }
+        const auto opens = entity.hyperlink ? entity.hyperlink->address + '#' + entity.hyperlink->place : std::string{};
         auto& colors = seen[Look{
             entity.geometry.index(), entity.space.value, entity.layerId.value, entity.linetype.value, entity.lineweight.hundredths,
-            entity.linetypeScale, entity.hiddenIn, std::move(shape)
+            entity.linetypeScale, entity.hiddenIn, opens, std::move(shape)
         }];
         if (std::ranges::find(colors, entity.color) != colors.end()) {
             found.doubles.push_back(entity.id);

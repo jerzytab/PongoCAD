@@ -58,6 +58,8 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"VPORTS3", "", "RZUTNIE3", "", {}, false},
     {"VPORTS4", "", "RZUTNIE4", "", {}, false},
     {"LAYOUT", "", "NOWYUKŁAD", "", {"UKŁAD"}},
+    {"LAYOUTTEMPLATE", "", "UKŁADZSZABLONU", ""},
+    {"HYPERLINK", "", "HIPERŁĄCZE", ""},
     {"CANNOSCALE", "", "SKALAOPISU", ""},
     {"ANNOALLVISIBLE", "", "OPISYWIDOCZNE", ""},
     {"ANNOAUTOSCALE", "", "OPISYAUTOSKALA", ""},

@@ -9,6 +9,7 @@
 #include "DxfWidths.hpp"
 #include "DxfLineMarks.hpp"
 #include "DxfMultileaders.hpp"
+#include "DxfHyperlinks.hpp"
 #include "DxfImages.hpp"
 #include "DxfReferences.hpp"
 #include "DxfRegions.hpp"
@@ -1284,6 +1285,11 @@ public:
                 std::move(pending.geometry), pending.layer, pending.color,
                 linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale
             );
+            if (pending.hyperlink) {
+                auto own = *doc.findEntity(id);
+                own.hyperlink = std::move(pending.hyperlink);
+                doc.updateEntity(own);
+            }
             if (!raw_.dynamics.drawing.spaces.empty()) {
                 ids.try_emplace(pending.handle, id);
             }
@@ -1325,6 +1331,7 @@ private:
         bool linked{false};    ///< a dimension or hatch that follows what it is on
         std::optional<double> lengthFactor{}; ///< of a dimension, instead of that of its style
         bool ordered{false};   ///< see model::Entity
+        std::shared_ptr<const model::Hyperlink> hyperlink{};
     };
 
     struct PendingBlock {
@@ -1445,6 +1452,7 @@ private:
         }
         pending.linked = linked || (model::canBeLinked(pending.geometry) && isMarked(e, kLinkedMark));
         pending.ordered = isMarked(e, kOrderedMark);
+        pending.hyperlink = hyperlinkOf(e);
         if (std::holds_alternative<geo::Dimension>(pending.geometry)) {
             pending.lengthFactor = ownLengthFactor(e);
         }
@@ -1570,6 +1578,7 @@ private:
                 linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale, {}
             });
             entities.back().ordered = pending.ordered;
+            entities.back().hyperlink = pending.hyperlink;
             entities.back().id = model::EntityId{entities.size()};
             if (looks != nullptr) {
                 entities.back().hiddenIn = looks->hiddenIn(pending.handle);
@@ -2583,6 +2592,7 @@ public:
     [[nodiscard]] const std::vector<double>& linetypeScales() const noexcept { return linetypeScales_; }
     /// The same for the looks that leave the entity out.
     [[nodiscard]] const std::vector<std::uint32_t>& hiddenIn() const noexcept { return hiddenIn_; }
+    [[nodiscard]] const std::vector<std::shared_ptr<const model::Hyperlink>>& hyperlinks() const noexcept { return hyperlinks_; }
     /// The same for the ids of the objects of the drawing.
     [[nodiscard]] const std::vector<std::optional<model::EntityId>>& ids() const noexcept { return ids_; }
     /// The same for the numbers of annotative objects.
@@ -2835,6 +2845,13 @@ public:
         const bool marked = std::ranges::any_of(entities_, isMarked)
             || std::ranges::any_of(document_.blocks(), [&](const auto& b) { return std::ranges::any_of(b->entities, isMarked); });
         const bool symbols = std::ranges::any_of(document_.linetypes(), [](const auto& l) { return !patternData(l.pattern).empty(); });
+        const auto opens = [](const model::Entity& e) { return e.hyperlink != nullptr; };
+        if (std::ranges::any_of(entities_, opens)
+            || std::ranges::any_of(document_.blocks(), [&](const auto& b) { return std::ranges::any_of(b->entities, opens); })) {
+            DRW_AppId application;
+            application.name = kHyperlinkApplication;
+            writer_.writeAppId(&application);
+        }
         if (!tableBlocks_.empty() || marked || symbols) {
             DRW_AppId application;
             application.name = kTableApplication;
@@ -2919,6 +2936,7 @@ private:
         out.lWeight = DRW_LW_Conv::dxfInt2lineWidth(entity.lineweight.hundredths);
         linetypeScales_.push_back(entity.linetypeScale);
         hiddenIn_.push_back(entity.space.isModel() ? entity.hiddenIn : 0U);
+        hyperlinks_.push_back(entity.hyperlink);
         ids_.push_back(isOfDrawing(entity) ? std::optional{entity.id} : std::nullopt);
         annotated_.emplace_back();
     }
@@ -3301,6 +3319,7 @@ private:
         out.lWeight = DRW_LW_Conv::widthByBlock;
         linetypeScales_.push_back(1.0);
         hiddenIn_.push_back(0);
+        hyperlinks_.emplace_back();
         ids_.emplace_back();
         annotated_.emplace_back();
     }
@@ -3451,6 +3470,7 @@ private:
     std::vector<const geo::Hatch*> hatches_;
     std::vector<Marks> marks_;
     std::vector<std::uint32_t> hiddenIn_;
+    std::vector<std::shared_ptr<const model::Hyperlink>> hyperlinks_;
     std::vector<std::optional<model::EntityId>> ids_;
     std::vector<const geo::Region*> regions_;
     std::vector<const geo::Spline*> splines_;
@@ -3687,6 +3707,7 @@ void completeFile(
     const model::Document& document,
     const std::vector<double>& scales,
     const std::vector<std::uint32_t>& hiddenIn,
+    const std::vector<std::shared_ptr<const model::Hyperlink>>& hyperlinks,
     const std::vector<std::optional<model::EntityId>>& ids,
     const std::vector<std::optional<std::size_t>>& annotated,
     const std::vector<WrittenAnnotation>& annotations,
@@ -4061,6 +4082,9 @@ void completeFile(
             if (ids[next] && marked.contains(*ids[next])) {
                 out += tieMark(*ids[next]);
             }
+            if (hyperlinks[next]) {
+                out += hyperlinkMark(next);
+            }
             if (annotated[next]) {
                 out += annotationMark(*annotated[next]);
             }
@@ -4070,6 +4094,7 @@ void completeFile(
             }
         }
     }
+    out = withHyperlinks(std::move(out), hyperlinks);
     out = withAnnotations(textsAsTables(textsAsAttributes(out)), document, annotations);
     out = withDynamicBlocks(out, document, copies, tied);
     std::ofstream file{path, std::ios::binary | std::ios::trunc};
@@ -4092,6 +4117,7 @@ public:
         const auto entities = model::copiesInDrawOrder(document);
         std::vector<double> linetypeScales;
         std::vector<std::uint32_t> hiddenIn;
+        std::vector<std::shared_ptr<const model::Hyperlink>> hyperlinks;
         std::vector<std::optional<model::EntityId>> ids;
         std::vector<std::optional<std::size_t>> annotated;
         std::vector<WrittenAnnotation> annotations;
@@ -4112,6 +4138,7 @@ public:
             }
             linetypeScales = emitter.linetypeScales();
             hiddenIn = emitter.hiddenIn();
+            hyperlinks = emitter.hyperlinks();
             ids = emitter.ids();
             annotated = emitter.annotated();
             annotations = emitter.annotations();
@@ -4129,7 +4156,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail(std::string{shown("A temporary DXF file cannot be created")});
         }
-        completeFile(scratch.path(), document, linetypeScales, hiddenIn, ids, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, views, copies, tiedSpaces(document, sheetBlock));
+        completeFile(scratch.path(), document, linetypeScales, hiddenIn, hyperlinks, ids, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, views, copies, tiedSpaces(document, sheetBlock));
         // Next to the old file, then in its place: it stays whole if this fails.
         // (copy_file() of the runtime that comes with Qt cannot overwrite.)
         auto fresh = filePath;

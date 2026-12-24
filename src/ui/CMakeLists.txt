@@ -17,6 +17,8 @@ add_library(microcad_ui STATIC
     include/microcad/ui/LayerManagerDialog.hpp
     include/microcad/ui/LayerStateDialog.hpp
     include/microcad/ui/NamedUcsDialog.hpp
+    include/microcad/ui/HyperlinkDialog.hpp
+    include/microcad/ui/HyperlinkTarget.hpp
     include/microcad/ui/NamedViewsDialog.hpp
     include/microcad/ui/LayerWalkDialog.hpp
     include/microcad/ui/DimensionStyleDialog.hpp
@@ -98,6 +100,9 @@ add_library(microcad_ui STATIC
     src/LayerStateDialog.cpp
     src/NamedUcsDialog.cpp
     src/NamedViewsDialog.cpp
+    src/HyperlinkDialog.cpp
+    src/HyperlinkTarget.cpp
+    src/MainWindowInsert.cpp
     src/MainWindowViews.cpp
     src/MainWindowUcs.cpp
     src/LayerWalkDialog.cpp

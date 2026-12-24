@@ -140,6 +140,7 @@ if(TARGET MicroCAD::ui)
         ui/test_transmit.cpp
         ui/test_find.cpp
         ui/test_views.cpp
+        ui/test_insert.cpp
         ui/test_scripts_ui.cpp
         ui/test_text_editor.cpp
         ui/test_layer_commands_ui.cpp
@@ -182,6 +183,7 @@ if(TARGET MicroCAD::ui)
     target_compile_definitions(microcad_ui_tests PRIVATE MICROCAD_PACKAGES="${CMAKE_SOURCE_DIR}/docs/paczki")
     # Next to the app so the Qt DLLs it deploys are found on Windows.
     set_target_properties(microcad_ui_tests PROPERTIES
+        AUTOMOC ON # a slot in test_insert.cpp
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
     if(TARGET microcad_app)

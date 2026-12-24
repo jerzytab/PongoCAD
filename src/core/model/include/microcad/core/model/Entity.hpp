@@ -13,6 +13,7 @@
 #include <microcad/core/geometry/Text.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
 #include <microcad/core/model/Color.hpp>
+#include <microcad/core/model/Hyperlink.hpp>
 #include <microcad/core/model/Ids.hpp>
 #include <microcad/core/model/Insert.hpp>
 #include <microcad/core/model/Layout.hpp>
@@ -151,6 +152,7 @@ struct Entity {
     bool ordered{false};
     /// Bits of the looks of its block that do not show it; see BlockLooks.
     std::uint32_t hiddenIn{0};
+    std::shared_ptr<const Hyperlink> hyperlink{}; ///< null: opens nothing
 
     [[nodiscard]] geometry::BoundingBox boundingBox() const noexcept {
         return std::visit(

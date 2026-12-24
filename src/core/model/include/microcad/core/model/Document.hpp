@@ -222,6 +222,7 @@ public:
     void setLayouts(std::vector<Layout> layouts);
     /// A new layout with a free id and name; not added yet.
     [[nodiscard]] Layout makeLayout() const;
+    [[nodiscard]] const Layout* findLayoutByName(std::string_view name) const noexcept;
     /// The space where objects are added, picked and searched. Not a change of the drawing.
     [[nodiscard]] SpaceId currentSpace() const noexcept;
     /// Ignores a layout that does not exist.

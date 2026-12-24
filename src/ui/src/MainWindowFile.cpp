@@ -44,10 +44,6 @@ namespace {
 const QString kRecentFilesKey = QStringLiteral("files/recent");
 const QString kLastFolderKey = QStringLiteral("files/lastFolder");
 
-QString openFilter() {
-    return tl("Drawings (*.mcad *.dxf);;MicroCAD drawing (*.mcad);;AutoCAD DXF (*.dxf)");
-}
-
 QString nativeFilter() {
     return tl("MicroCAD drawing (*.mcad)");
 }
@@ -57,6 +53,10 @@ QString dxfFilter() {
 }
 
 } // namespace
+
+QString openFilter() {
+    return tl("Drawings (*.mcad *.dxf);;MicroCAD drawing (*.mcad);;AutoCAD DXF (*.dxf)");
+}
 
 QString startFolder() {
     const QString last = QSettings{}.value(kLastFolderKey).toString();

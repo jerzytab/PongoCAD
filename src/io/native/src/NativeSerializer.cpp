@@ -645,6 +645,18 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
     if (!entity.space.isModel()) {
         object.insert("space", idValue(entity.space.value));
     }
+    if (entity.hyperlink) {
+        QJsonObject link;
+        for (const auto& [key, text] : {
+                 std::pair{"address", &entity.hyperlink->address}, std::pair{"place", &entity.hyperlink->place},
+                 std::pair{"description", &entity.hyperlink->description},
+             }) {
+            if (!text->empty()) {
+                link.insert(QLatin1String{key}, QString::fromStdString(*text));
+            }
+        }
+        object.insert("hyperlink", link);
+    }
     return object;
 }
 
@@ -2482,6 +2494,12 @@ Result<model::Entity> readEntity(const QJsonObject& object, const model::Documen
     if (model::canBeLinked(entity.geometry) && object.contains(QLatin1String{"links"})) {
         entity.links = readLinks(object.value(QLatin1String{"links"}).toObject());
     }
+    if (const auto link = object.value(QLatin1String{"hyperlink"}).toObject(); !link.isEmpty()) { // since schema 53
+        const auto text = [&](const char* key) { return link.value(QLatin1String{key}).toString().toStdString(); };
+        if (model::Hyperlink read{text("address"), text("place"), text("description")}; read.isSet()) {
+            entity.hyperlink = std::make_shared<const model::Hyperlink>(std::move(read));
+        }
+    }
     return entity;
 }
 
@@ -2810,6 +2828,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     std::uint32_t needed = 14;
     const auto look = [&](const auto& entities) {
         for (const auto& entity : entities) {
+            if (entity.hyperlink) {
+                needed = std::max(needed, 53U);
+            }
             if (entity.drawKey != 0 || entity.ordered) {
                 needed = std::max(needed, 19U);
             }

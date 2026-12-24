@@ -365,6 +365,14 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
             menu.addSeparator();
         }
     }
+    if (const auto selection = canvasWidget_->selectedEntityIds(); selection.size() == 1) {
+        if (const auto* entity = document_.findEntity(selection.front()); entity != nullptr && entity->hyperlink) {
+            auto* open = menu.addAction(CadIcons::icon(CadIconId::Hyperlink, 16), tl("Open &Hyperlink"));
+            open->setIconVisibleInMenu(true);
+            connect(open, &QAction::triggered, this, [this, link = entity->hyperlink] { openHyperlink(*link); });
+            menu.addSeparator();
+        }
+    }
     if (!lastCommand_.isEmpty()) {
         addItem(tl("&Repeat %1").arg(shownCommand(lastCommand_)), lastCommand_);
     }
@@ -402,7 +410,7 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
 
     menu.addSeparator();
     addItem(tl("&Undo"), QStringLiteral("UNDO"), CadIconId::Undo);
-    addItem(tl("&Redo"), QStringLiteral("REDO"), CadIconId::Redo, false);
+    addItem(tl("&Redo"), QStringLiteral("REDO"), CadIconId::Redo, undoStack_.canRedo());
     addItem(tl("P&an"), QStringLiteral("PAN"), CadIconId::Pan);
     addItem(tl("Zoo&m"), QStringLiteral("ZOOM"), CadIconId::ZoomExtents);
 
@@ -568,36 +576,7 @@ void MainWindow::setupMenuBar() {
 
     auto* menuWidok = addViewMenu(mb);
 
-    // 4. Wstaw
-    auto* menuWstaw = mb->addMenu(tl("&Insert"));
-    addMenuItem(menuWstaw, tl("&Block..."), QStringLiteral("INSERT"), CadIconId::DrawInsertBlock);
-    addMenuItem(menuWstaw, tl("From L&ibrary"), QStringLiteral("LIBRARY"), CadIconId::Library);
-    addMenuItem(menuWstaw, tl("&Marketplace..."), QStringLiteral("MARKETPLACE"), CadIconId::Marketplace);
-    addMenuItem(menuWstaw, tl("D&WG Reference..."), QStringLiteral("DWGATTACH"), CadIconId::DwgRef);
-    addMenuItem(menuWstaw, tl("DW&F Underlay..."), QStringLiteral("DWFATTACH"), CadIconId::DwfUnderlay);
-    addMenuItem(menuWstaw, tl("D&GN Underlay..."), QStringLiteral("DGNATTACH"), CadIconId::DgnUnderlay);
-    addMenuItem(menuWstaw, tl("Raster &Image Reference..."), QStringLiteral("IMAGEATTACH"), CadIconId::RasterImage);
-    addMenuItem(menuWstaw, tl("&Fit Image with Two Points"), QStringLiteral("FITIMAGE"), CadIconId::RasterImage);
-    addMenuItem(menuWstaw, tl("Fiel&d..."), QStringLiteral("FIELD"), CadIconId::FieldText);
-    menuWstaw->addSeparator();
-
-    auto* ukladSub = menuWstaw->addMenu(tl("&Layout"));
-    addMenuItem(ukladSub, tl("&New Layout"), QStringLiteral("LAYOUT"), CadIconId::NewLayout);
-    addMenuItem(ukladSub, tl("Layout from &Template..."), QStringLiteral("LAYOUTTEMPLATE"), CadIconId::LayoutFromTemplate);
-    addMenuItem(ukladSub, tl("&Create Layout Wizard"), QStringLiteral("LAYOUTWIZARD"));
-
-    menuWstaw->addSeparator();
-    addMenuItem(menuWstaw, QStringLiteral("&3D Studio..."), QStringLiteral("3DSIN"), CadIconId::Import3ds);
-    addMenuItem(menuWstaw, tl("&ACIS File..."), QStringLiteral("ACISIN"), CadIconId::ImportSat);
-    addMenuItem(menuWstaw, tl("Drawing &Exchange Binary (DXB)..."), QStringLiteral("DXBIN"), CadIconId::ImportDxb);
-    addMenuItem(menuWstaw, tl("&Windows Metafile..."), QStringLiteral("WMFIN"), CadIconId::ImportWmf);
-    addMenuItem(menuWstaw, tl("&OLE Object..."), QStringLiteral("INSERTOBJ"), CadIconId::OleObject);
-    menuWstaw->addSeparator();
-    addMenuItem(menuWstaw, tl("A&ttach Reference..."), QStringLiteral("XATTACH"), CadIconId::ExternalRefs);
-    addMenuItem(menuWstaw, tl("&Clip Reference"), QStringLiteral("XCLIP"), CadIconId::ExternalRefs);
-    addMenuItem(menuWstaw, tl("External Refere&nces..."), QStringLiteral("EXTERNALREFERENCES"), CadIconId::ExternalRefs);
-    menuWstaw->addSeparator();
-    addMenuItem(menuWstaw, tl("&Hyperlink..."), QStringLiteral("HYPERLINK"), CadIconId::Hyperlink);
+    auto* menuWstaw = addInsertMenu(mb);
 
     // 5. Format
     auto* menuFormat = mb->addMenu(tl("F&ormat"));

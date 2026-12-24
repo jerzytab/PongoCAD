@@ -37,3 +37,17 @@ TEST_CASE("Named views are saved, but those of removed layouts are not", "[io][n
     in.close();
     std::filesystem::remove(path);
 }
+
+TEST_CASE("Hyperlinks are saved", "[io][native][hyperlink]") {
+    model::Document doc;
+    auto line = *doc.findEntity(doc.addEntity(geo::LineSegment{{0, 0}, {1, 1}}));
+    line.hyperlink = std::make_shared<const model::Hyperlink>(model::Hyperlink{"https://example.com/ą?a=1&b=2", "Hala", "Opis"});
+    doc.updateEntity(line);
+    const auto path = std::filesystem::temp_directory_path() / "microcad_test_links.mcad";
+    REQUIRE(native::saveFile(doc, path));
+    const auto read = native::loadFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(read);
+    REQUIRE(read->entities().front().hyperlink);
+    CHECK(*read->entities().front().hyperlink == *line.hyperlink);
+}

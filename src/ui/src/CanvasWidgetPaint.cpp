@@ -73,7 +73,6 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
             drawPaperSpaceUcsIcon(painter);
         }
     } else {
-        drawViewportHeader(painter);
         if (prefs_.axes) {
             drawUcsIcon(painter);
         }

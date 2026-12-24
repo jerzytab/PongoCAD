@@ -86,13 +86,14 @@ public:
         std::optional<std::uint32_t> hiddenIn{};
         /// What it is a copy of: fields and constraints of what is copied together are about the copies.
         std::optional<model::EntityId> source{};
+        std::shared_ptr<const model::Hyperlink> hyperlink{};
 
         /// New geometry that looks like an existing object: same layer,
         /// colour and line style.
         [[nodiscard]] static NewEntitySpec like(const model::Entity& style, model::EntityGeometry geometry) {
             return NewEntitySpec{
                 std::move(geometry), style.layerId, style.color, style.linetype, style.lineweight, style.linetypeScale,
-                style.links, std::nullopt, style.ordered, style.hiddenIn, style.id
+                style.links, std::nullopt, style.ordered, style.hiddenIn, style.id, style.hyperlink
             };
         }
     };
@@ -486,6 +487,11 @@ private:
     std::vector<std::unique_ptr<Command>> commands_;
     std::string description_;
 };
+
+/// Makes the objects open something; null takes that away. nullptr when nothing changes. Objects on locked layers stay as they are.
+[[nodiscard]] std::unique_ptr<Command> setHyperlink(
+    const model::Document& document, std::span<const model::EntityId> ids, std::shared_ptr<const model::Hyperlink> hyperlink
+);
 
 /// Adds a layout with one sheet view that shows the whole model.
 [[nodiscard]] std::unique_ptr<Command> addLayout(const model::Document& document, model::Layout layout);

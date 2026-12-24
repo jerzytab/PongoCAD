@@ -192,3 +192,55 @@ TEST_CASE("Named views of the model go through DXF", "[io][dxf][view]") {
     CHECK(geo::isClose(views[0].area.level.degrees(), 30.0, 1e-9));
     CHECK(geo::areClose(views[1].area.center, {5, 6}));
 }
+
+TEST_CASE("Hyperlinks go through DXF", "[io][dxf][hyperlink]") {
+    model::Document doc;
+    const auto link = [](std::string address, std::string place, std::string description) {
+        return std::make_shared<const model::Hyperlink>(model::Hyperlink{std::move(address), std::move(place), std::move(description)});
+    };
+    const auto add = [&](model::EntityGeometry shape, std::shared_ptr<const model::Hyperlink> opens) {
+        auto entity = *doc.findEntity(doc.addEntity(std::move(shape)));
+        entity.hyperlink = std::move(opens);
+        doc.updateEntity(entity);
+    };
+    model::Entity part;
+    part.geometry = geo::Circle{{0, 0}, 1.0};
+    part.hyperlink = link("czesc.pdf", "", "");
+    const auto block = model::makeBlock("ŚRUBA", {0, 0}, {part});
+    add(geo::LineSegment{{0, 0}, {10, 0}}, link("https://example.com/%20a?b=1&c=%C5%82", "", ""));
+    add(geo::Polyline{{{{0, 0}, 0}, {{5, 5}, 0}}, false}, link("rysunki/Łazienka.mcad", "Widok 1", ""));
+    add(geo::Circle{{0, 0}, 3.0}, nullptr);
+    geo::Text label;
+    label.setContent("abc");
+    add(label, link("", "Układ1", "Opis z \"cudzysłowem\""));
+    add(model::Insert{block, {15, 12}, 1.0, 1.0, {}}, link("C:\\Dane\\karta.pdf", "", "Karta"));
+    add(geo::Dimension{measured(0.0)}, link("a", "b", "c"));
+    std::string letters;
+    for (int i = 0; i < 200; ++i) {
+        letters += "ż";
+    }
+    add(geo::Circle{{9, 9}, 3.0}, link(letters, "", "")); // too long for the format
+    add(geo::Circle{{9, 9}, 4.0}, link("a", "", 'x' + letters));
+    const auto text = written(doc);
+    CHECK(text.contains("PE_URL"));
+    const auto read = imported();
+    const auto before = doc.entities();
+    const auto after = read.document.entities();
+    REQUIRE(after.size() == before.size());
+    CHECK(after[after.size() - 2].hyperlink == nullptr);
+    REQUIRE(after.back().hyperlink);
+    CHECK(after.back().hyperlink->description == 'x' + letters.substr(0, 254));
+    for (std::size_t i = 0; i + 2 < before.size(); ++i) {
+        CAPTURE(i);
+        REQUIRE((after[i].hyperlink != nullptr) == (before[i].hyperlink != nullptr));
+        if (before[i].hyperlink) {
+            CHECK(after[i].hyperlink->address == before[i].hyperlink->address);
+            CHECK(after[i].hyperlink->place == before[i].hyperlink->place);
+            CHECK(after[i].hyperlink->description == before[i].hyperlink->description);
+        }
+    }
+    const auto definition = read.document.findBlock("ŚRUBA");
+    REQUIRE(definition);
+    REQUIRE(definition->entities.front().hyperlink);
+    CHECK(definition->entities.front().hyperlink->address == "czesc.pdf");
+}

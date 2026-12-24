@@ -85,6 +85,10 @@ public:
     /// Adds the objects of a .mcad or .dxf file to the current space, where
     /// they are in the file, in the units of this drawing.
     bool importFile(const QString& path);
+    /// Adds layouts of another drawing, with everything on them; asks which when there are several.
+    bool addLayoutsOf(const QString& path);
+    /// Asks first when it is not a page or a drawing of this computer.
+    void openHyperlink(const core::model::Hyperlink& link);
     /// Saves a copy; the drawing stays with its own file.
     bool exportDxf(const QString& path);
     /// Every layout as a page of one PDF.
@@ -464,6 +468,15 @@ private:
     void showNamedView(const core::model::NamedView& view);
     void fillNamedViewsMenu(QMenu* menu);
     QMenu* addViewMenu(QMenuBar* bar);
+    void registerInsertCommands();
+    void askForLayoutTemplate();
+    void askForHyperlink();
+    void editHyperlink(const std::vector<core::model::EntityId>& ids);
+    /// Goes to a named view or a layout of this drawing.
+    void showPlace(const QString& name);
+    /// Empty when the drawing has not been saved.
+    [[nodiscard]] QString drawingFolder() const;
+    QMenu* addInsertMenu(QMenuBar* bar);
     QAction* addMenuItem(QMenu* menu, const QString& text, const QString& command, std::optional<CadIconId> icon = std::nullopt);
     void openQuickSelect();
     void togglePropertiesPanel();

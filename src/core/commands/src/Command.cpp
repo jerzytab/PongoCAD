@@ -103,6 +103,11 @@ std::vector<model::Entity> addAll(
             own.hiddenIn = *spec.hiddenIn;
             document.updateEntity(own);
         }
+        if (spec.hyperlink) {
+            auto own = *document.findEntity(id);
+            own.hyperlink = spec.hyperlink;
+            document.updateEntity(own);
+        }
         if (spec.ordered) {
             document.setDrawPlaces(std::vector{model::DrawPlace{id, id.value, true}});
         }
@@ -665,6 +670,25 @@ void SetLayoutsCommand::execute(model::Document& document) {
 
 void SetLayoutsCommand::undo(model::Document& document) {
     document.setLayouts(previousLayouts_);
+}
+
+std::unique_ptr<Command> setHyperlink(
+    const model::Document& document, std::span<const model::EntityId> ids, std::shared_ptr<const model::Hyperlink> hyperlink
+) {
+    const auto valueOf = [](const auto& link) { return link ? *link : model::Hyperlink{}; };
+    std::vector<model::Entity> before;
+    std::vector<model::Entity> after;
+    for (const auto id : ids) {
+        const auto* entity = document.findEntity(id);
+        const auto* layer = entity != nullptr ? document.findLayer(entity->layerId) : nullptr;
+        if (entity == nullptr || (layer != nullptr && layer->locked) || valueOf(entity->hyperlink) == valueOf(hyperlink)) {
+            continue;
+        }
+        before.push_back(*entity);
+        after.push_back(*entity);
+        after.back().hyperlink = hyperlink;
+    }
+    return before.empty() ? nullptr : std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after), "HYPERLINK");
 }
 
 std::unique_ptr<Command> addLayout(const model::Document& document, model::Layout layout) {

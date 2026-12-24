@@ -33,6 +33,8 @@ void closeWithButton(QWidget& popup, const QWidget& button);
 /// Where file dialogs open: the last folder used.
 [[nodiscard]] QString startFolder();
 void rememberFolder(const QString& filePath);
+/// Of the drawings MicroCAD reads.
+[[nodiscard]] QString openFilter();
 
 /// Menu text without the "&" mnemonic marker and the "..." suffix.
 [[nodiscard]] QString plainTitle(QString text);

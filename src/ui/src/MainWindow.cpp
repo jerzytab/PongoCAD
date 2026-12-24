@@ -1045,6 +1045,11 @@ void MainWindow::setupCentralWorkspace() {
         &MainWindow::showCanvasContextMenu
     );
     connect(canvasWidget_, &CanvasWidget::snapMenuRequested, this, &MainWindow::showSnapOnceMenu);
+    connect(canvasWidget_, &CanvasWidget::hyperlinkRequested, this, [this](core::model::EntityId id) {
+        if (const auto* entity = document_.findEntity(id); entity != nullptr && entity->hyperlink) {
+            openHyperlink(core::model::Hyperlink{*entity->hyperlink}); // it may close this drawing
+        }
+    }, Qt::QueuedConnection);
     connect(canvasWidget_, &CanvasWidget::viewTurned, this, [this] { updateDocumentTitle(); });
     connect(canvasWidget_, &CanvasWidget::ucsMenuRequested, this, [this](const QPoint& at) {
         auto* menu = new QMenu{this};
@@ -1592,6 +1597,7 @@ void MainWindow::registerCommandHandlers() {
         }
     });
     registerViewCommands();
+    registerInsertCommands();
 }
 
 } // namespace microcad::ui

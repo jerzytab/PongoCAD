@@ -303,6 +303,8 @@ signals:
     void tableEditRequested(core::model::EntityId id);
     /// From the editor of texts: a new field, or the one to change.
     void fieldRequested(const core::geometry::TextField& field);
+    /// Ctrl and a click on an object that opens something.
+    void hyperlinkRequested(core::model::EntityId id);
     /// The running tool is done or was given up.
     void toolEnded(tools::ToolKind kind);
     /// The set of selected objects changed (emitted before the next repaint).
@@ -369,7 +371,7 @@ private:
     /// The frame and scale of the sheet view whose model is being moved.
     void drawActiveView(QPainter& painter) const;
     void drawPaperSpaceUcsIcon(QPainter& painter) const;
-    void drawViewportHeader(QPainter& painter) const;
+    [[nodiscard]] std::shared_ptr<const core::model::Hyperlink> hyperlinkAt(core::model::EntityId id) const;
     void drawUcsIcon(QPainter& painter) const;
     /// Across and down, of the X axis of the UCS; Y is a quarter turn to the left.
     [[nodiscard]] std::pair<double, double> ucsDirectionOnScreen() const;

@@ -37,14 +37,24 @@ public:
         std::string cmdDescription = "PASTECLIP"
     );
 
+    /// Adds a layout of `source` with everything on its sheet. Its viewports show the model of the
+    /// target: what they showed there, or its middle at the same scale when there is nothing.
+    [[nodiscard]] static std::unique_ptr<PasteCommand> ofLayout(std::shared_ptr<const model::Document> source, model::SpaceId layout);
+
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;
     void undo(model::Document& document) override;
 
 private:
+    /// Adds the layout to the document; gives where its objects go.
+    model::SpaceId addSheet(model::Document& document);
+
     std::shared_ptr<const model::Document> objects_;
     geometry::Vec2 offset_;
     std::string description_;
+    model::SpaceId from_{model::SpaceId::model()}; ///< a layout is added when this is one
+    std::vector<model::Layout> layoutsBefore_{};
+    std::vector<model::Layout> layoutsAfter_{};
     std::vector<model::Entity> added_{};
     std::vector<model::Layer> layersBefore_{};
     std::vector<model::Layer> layersAfter_{};

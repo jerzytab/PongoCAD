@@ -76,28 +76,6 @@ void drawLayerStackBase(QPainter& p) {
     drawPlane(8.0, kPaperFill);
 }
 
-void drawFileBadge(QPainter& p, const QString& badgeText, const QColor& badgeColor) {
-    drawPaperSheet(p, 4.0, 2.0, 12.0, 15.0);
-    p.save();
-    p.setPen(QPen{kAccentBlue, 1.5, Qt::SolidLine, Qt::RoundCap});
-    p.drawLine(QPointF{2.0, 6.0}, QPointF{8.0, 6.0});
-    p.drawLine(QPointF{6.0, 4.0}, QPointF{8.0, 6.0});
-    p.drawLine(QPointF{6.0, 8.0}, QPointF{8.0, 6.0});
-
-    QRectF badgeRect{3.0, 11.0, 14.0, 6.5};
-    p.setPen(Qt::NoPen);
-    p.setBrush(badgeColor);
-    p.drawRoundedRect(badgeRect, 1.0, 1.0);
-
-    QFont f = p.font();
-    f.setPixelSize(6);
-    f.setBold(true);
-    p.setFont(f);
-    p.setPen(Qt::white);
-    p.drawText(badgeRect, Qt::AlignCenter, badgeText);
-    p.restore();
-}
-
 // Ids drawn as SVG files in icons/cad/ (16 px grid). Others are painted below.
 const char* svgIconName(CadIconId id) {
     switch (id) {
@@ -894,34 +872,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.restore();
             break;
         }
-        case CadIconId::DwgRef: {
-            drawFileBadge(p, QStringLiteral("DWG"), QColor{0x54, 0x8a, 0xf7});
-            break;
-        }
-        case CadIconId::DwfUnderlay: {
-            drawFileBadge(p, QStringLiteral("DWF"), QColor{0xdb, 0x5c, 0x5c});
-            break;
-        }
-        case CadIconId::DgnUnderlay: {
-            drawFileBadge(p, QStringLiteral("DGN"), QColor{0x5f, 0xb8, 0x65});
-            break;
-        }
-        case CadIconId::Import3ds: {
-            drawFileBadge(p, QStringLiteral("3DS"), QColor{0x54, 0x8a, 0xf7});
-            break;
-        }
-        case CadIconId::ImportSat: {
-            drawFileBadge(p, QStringLiteral("SAT"), QColor{0x54, 0x8a, 0xf7});
-            break;
-        }
-        case CadIconId::ImportDxb: {
-            drawFileBadge(p, QStringLiteral("DXB"), QColor{0xdb, 0x5c, 0x5c});
-            break;
-        }
-        case CadIconId::ImportWmf: {
-            drawFileBadge(p, QStringLiteral("WMF"), QColor{0xce, 0xd0, 0xd6});
-            break;
-        }
         case CadIconId::RasterImage: {
             p.setPen(QPen{kPaperBorder, 1.1});
             p.setBrush(QColor{0x54, 0x8a, 0xf7});
@@ -950,12 +900,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.setPen(QPen{kGeomShadow, 1.1});
             p.setBrush(QColor{0x43, 0x45, 0x4a});
             p.drawPolygon(QPolygonF{QPointF{5.0, 6.0}, QPointF{5.0, 14.0}, QPointF{13.0, 14.0}});
-            break;
-        }
-        case CadIconId::OleObject: {
-            drawPaperSheet(p, 3.0, 3.0, 14.0, 14.0);
-            p.fillRect(QRectF{5.0, 5.0, 5.0, 5.0}, kAccentBlue);
-            p.fillRect(QRectF{10.0, 10.0, 5.0, 5.0}, kAccentGold);
             break;
         }
         case CadIconId::ExternalRefs: {

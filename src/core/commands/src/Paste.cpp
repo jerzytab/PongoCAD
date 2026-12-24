@@ -26,7 +26,34 @@ public:
         }
     }
 
+    /// Layers not shown or shown otherwise in a viewport, when the target has them.
+    void matchLayersOf(model::SheetView& view) {
+        std::vector<model::LayerId> frozen;
+        for (const auto id : view.frozenLayers) {
+            if (const auto known = namesake(id)) {
+                frozen.push_back(*known);
+            }
+        }
+        std::ranges::sort(frozen);
+        view.frozenLayers = std::move(frozen);
+        for (auto look : std::exchange(view.looks, {})) {
+            if (const auto known = namesake(look.layer)) {
+                look.layer = *known;
+                if (look.linetype) {
+                    look.linetype = matchedLinetype(*look.linetype);
+                }
+                view.setLook(look);
+            }
+        }
+    }
+
 private:
+    [[nodiscard]] std::optional<model::LayerId> namesake(model::LayerId id) const {
+        const auto* layer = from_.findLayer(id);
+        const auto* same = layer != nullptr ? to_.findLayerByName(layer->name) : nullptr;
+        return same != nullptr ? std::optional{same->id} : std::nullopt;
+    }
+
     model::LayerId matchedLayer(model::LayerId id) {
         if (const auto known = layers_.find(id.value); known != layers_.end()) {
             return known->second;
@@ -87,10 +114,16 @@ model::EntityId addMatched(TableMatcher& tables, model::Document& to, model::Ent
     tables.match(entity);
     auto links = std::move(entity.links);
     const bool ordered = entity.ordered;
+    const auto hyperlink = entity.hyperlink;
     const auto id = to.addEntity(
         std::move(entity.geometry), entity.layerId, entity.color, entity.linetype, entity.lineweight, entity.linetypeScale
     );
     to.setLinks(id, std::move(links)); // until relinkCopies()
+    if (hyperlink) {
+        auto own = *to.findEntity(id);
+        own.hyperlink = hyperlink;
+        to.updateEntity(own);
+    }
     if (ordered) {
         to.setDrawPlaces(std::vector{model::DrawPlace{id, id.value, true}});
     }
@@ -112,6 +145,16 @@ void redirectFields(model::Document& document, const std::map<model::EntityId, m
         });
         document.updateEntity(text);
     }
+}
+
+/// A viewport of another drawing, for the model of this one.
+model::SheetView viewOf(model::SheetView view, const geometry::BoundingBox& model, double unit) {
+    view.viewCenter = view.viewCenter * unit;
+    view.scale /= unit;
+    if (model.isValid() && !view.modelBox().intersects(model)) {
+        view.viewCenter = model.center();
+    }
+    return view;
 }
 
 /// No layers but "0": the default ones of a new drawing would win over those
@@ -199,12 +242,38 @@ PasteCommand::PasteCommand(
 )
     : objects_{std::move(objects)}, offset_{offset}, description_{std::move(cmdDescription)} {}
 
+std::unique_ptr<PasteCommand> PasteCommand::ofLayout(std::shared_ptr<const model::Document> source, model::SpaceId layout) {
+    auto command = std::make_unique<PasteCommand>(std::move(source), geometry::Vec2{}, "LAYOUTTEMPLATE");
+    command->from_ = layout;
+    return command;
+}
+
+model::SpaceId PasteCommand::addSheet(model::Document& document) {
+    const auto* source = objects_->findLayout(from_);
+    if (source == nullptr) {
+        return document.currentSpace();
+    }
+    layoutsBefore_ = document.layouts();
+    auto layout = *source;
+    layout.id = document.makeLayout().id;
+    for (int i = 2; document.findLayoutByName(layout.name) != nullptr; ++i) {
+        layout.name = source->name + " (" + std::to_string(i) + ")";
+    }
+    layoutsAfter_ = layoutsBefore_;
+    layoutsAfter_.push_back(layout);
+    document.setLayouts(layoutsAfter_);
+    return layout.id;
+}
+
 std::string_view PasteCommand::description() const noexcept {
     return description_;
 }
 
 void PasteCommand::execute(model::Document& document) {
-    if (!added_.empty()) { // redo: the same ids as before
+    if (!added_.empty() || !layoutsAfter_.empty()) { // redo: the same ids as before
+        if (!layoutsAfter_.empty()) {
+            document.setLayouts(layoutsAfter_);
+        }
         document.setLayers(layersAfter_, document.activeLayerId());
         document.restoreEntities(added_);
         document.setTies(tiesAfter_);
@@ -217,24 +286,35 @@ void PasteCommand::execute(model::Document& document) {
     blocksBefore_ = document.blocks();
     tiesBefore_ = document.ties();
 
+    const auto current = document.currentSpace();
+    const auto extents = document.computeExtents(model::SpaceId::model());
+    const double unit = model::insertScale(objects_->units(), document.units());
+    document.setCurrentSpace(addSheet(document));
     TableMatcher tables{*objects_, document};
     model::CopyMap copyOf;
     for (const auto* object : model::entitiesInDrawOrder(*objects_)) {
         const auto& entity = *object;
-        if (entity.space != model::SpaceId::model() || std::holds_alternative<model::SheetView>(entity.geometry)) {
+        const auto* view = std::get_if<model::SheetView>(&entity.geometry);
+        if (entity.space != from_ || (view != nullptr && from_.isModel())) {
             continue;
         }
         auto moved = entity;
-        moved.geometry = model::translateGeometry(entity.geometry, offset_);
+        moved.geometry = view != nullptr ? viewOf(*view, extents, unit) : model::translateGeometry(entity.geometry, offset_);
         const auto id = addMatched(tables, document, std::move(moved));
         copyOf.emplace(entity.id, id);
         if (const auto* added = document.findEntity(id)) {
             added_.push_back(*added);
         }
     }
+    document.setCurrentSpace(current);
     std::vector<model::EntityId> ids;
     for (const auto& entity : added_) {
         ids.push_back(entity.id);
+        if (std::holds_alternative<model::SheetView>(entity.geometry)) { // now that all layers are there
+            auto view = entity;
+            tables.matchLayersOf(std::get<model::SheetView>(view.geometry));
+            document.updateEntity(view);
+        }
     }
     model::relinkCopies(document, ids);
     redirectFields(document, copyOf);
@@ -266,6 +346,9 @@ void PasteCommand::undo(model::Document& document) {
     }
     if (document.textStyles() != textStylesBefore_) {
         document.setTextStyles(textStylesBefore_);
+    }
+    if (!layoutsAfter_.empty()) {
+        document.setLayouts(layoutsBefore_);
     }
     if (document.layers().size() != layersBefore_.size()) {
         document.setLayers(layersBefore_, document.activeLayerId());

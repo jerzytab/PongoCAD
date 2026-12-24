@@ -1769,6 +1769,11 @@ void Document::setLayouts(std::vector<Layout> layouts) {
     }
 }
 
+const Layout* Document::findLayoutByName(std::string_view name) const noexcept {
+    const auto it = std::ranges::find_if(layouts_, [&](const Layout& l) { return sameName(l.name, name); });
+    return it != layouts_.end() ? &*it : nullptr;
+}
+
 Layout Document::makeLayout() const {
     Layout layout;
     for (const auto& other : layouts_) {
@@ -1779,7 +1784,7 @@ Layout Document::makeLayout() const {
     int number = 1;
     do {
         layout.name = word + std::to_string(number++);
-    } while (std::ranges::any_of(layouts_, [&](const Layout& l) { return sameName(l.name, layout.name); }));
+    } while (findLayoutByName(layout.name) != nullptr);
     return layout;
 }
 

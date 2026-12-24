@@ -166,6 +166,10 @@ TEST_CASE("PAN moves the view with the left button until Esc", "[ui][view]") {
     CHECK(desk.canvas->selectedEntityIds().empty());
     desk.type(QString{QChar{27}});
     CHECK_FALSE(desk.canvas->isPanningByHand());
+    desk.run("PAN");
+    desk.run("LINIA");
+    CHECK_FALSE(desk.canvas->isPanningByHand());
+    desk.type(QString{QChar{27}});
     desk.run("ZOOMPOPRZEDNI");
     desk.run("ZOOMPOPRZEDNI");
     CHECK(same(desk.seen(), whole));
