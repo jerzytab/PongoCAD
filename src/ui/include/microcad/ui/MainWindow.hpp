@@ -122,7 +122,8 @@ private slots:
     void onCommandSubmitted(const QString& commandText);
     void showApplicationMenu();
     void showHelpDropdownMenu();
-    void showLayoutTabsMenu(const QPoint& globalPos);
+    void showLayoutTabsMenu(const QPoint& globalPos, const QWidget* button = nullptr);
+    void moveDrawing(int from, int to);
     void showCanvasContextMenu(const QPoint& globalPos);
     void addDrawOrderActions(QMenu* menu);
     void showToolbarIconContextMenu(QToolBar* toolbar, const QPoint& localPos);

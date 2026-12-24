@@ -12,6 +12,8 @@
 #include <QDir>
 #include <QFrame>
 #include <QMessageBox>
+#include <QMouseEvent>
+#include <QPointer>
 #include <QPushButton>
 #include <QSettings>
 #include <QStandardPaths>
@@ -165,6 +167,75 @@ TEST_CASE("Files open in tabs, each once", "[ui][tabs]") {
     REQUIRE(stored.has_value());
     CHECK(stored->entityCount() == 2);
     CHECK(native::loadFile(std::filesystem::path{second.toStdU16String()})->entityCount() == 2);
+}
+
+TEST_CASE("Tabs of drawings are dragged to another place", "[ui][tabs]") {
+    Desk desk;
+    desk.window.resize(1300, 700);
+    desk.window.show();
+    REQUIRE(desk.window.openDrawingFile(desk.file("a.mcad", 1)));
+    REQUIRE(desk.window.openDrawingFile(desk.file("b.mcad", 2)));
+    REQUIRE(desk.window.openDrawingFile(desk.file("c.mcad", 3)));
+    desk.run(QStringLiteral("OPCJE"));
+    const auto drag = [&](int tab, int byPixels) {
+        const QPointF from = desk.tabs->tabRect(tab).center();
+        const auto send = [&](QEvent::Type type, double x, Qt::MouseButton button, Qt::MouseButtons buttons) {
+            const QPointF at{x, from.y()};
+            QMouseEvent event{type, at, desk.tabs->mapToGlobal(at), button, buttons, Qt::NoModifier};
+            QCoreApplication::sendEvent(desk.tabs, &event);
+        };
+        send(QEvent::MouseButtonPress, from.x(), Qt::LeftButton, Qt::LeftButton);
+        for (int step = 1; step <= 20; ++step) {
+            send(QEvent::MouseMove, from.x() + byPixels * step / 20.0, Qt::NoButton, Qt::LeftButton);
+        }
+        send(QEvent::MouseButtonRelease, from.x() + byPixels, Qt::LeftButton, Qt::NoButton);
+    };
+    drag(3, -2000); // not before the start page
+    CHECK(desk.names() == list({"Początek", "c.mcad", "a.mcad", "b.mcad", "Ustawienia"}));
+    CHECK(desk.tabs->currentIndex() == 1);
+    CHECK(desk.objects() == 3);
+    drag(2, 2000); // nor after the settings
+    CHECK(desk.names() == list({"Początek", "c.mcad", "b.mcad", "a.mcad", "Ustawienia"}));
+    CHECK(desk.objects() == 1);
+    drag(4, -2000);
+    drag(0, 2000);
+    CHECK(desk.names() == list({"Początek", "c.mcad", "b.mcad", "a.mcad", "Ustawienia"}));
+
+    // Every tab still shows and closes its own drawing.
+    desk.tabs->setCurrentIndex(2);
+    CHECK(desk.objects() == 2);
+    desk.tabs->moveTab(1, 3); // while another one is shown
+    CHECK(desk.names() == list({"Początek", "b.mcad", "a.mcad", "c.mcad", "Ustawienia"}));
+    CHECK(desk.tabs->currentIndex() == 1);
+    CHECK(desk.window.windowTitle().contains(QStringLiteral("b.mcad")));
+    desk.pressClose(2);
+    CHECK(desk.names() == list({"Początek", "b.mcad", "c.mcad", "Ustawienia"}));
+    CHECK(desk.objects() == 2);
+    desk.tabs->setCurrentIndex(2);
+    CHECK(desk.objects() == 3);
+}
+
+TEST_CASE("A second click on its button only closes the application menu", "[ui][tabs]") {
+    Desk desk;
+    desk.window.resize(1300, 700);
+    desk.window.show();
+    auto* button = desk.window.findChild<QToolButton*>(QStringLiteral("applicationMenuButton"));
+    REQUIRE(button != nullptr);
+    // Whether the press that closes the menu goes also to what is under it: only on Windows Qt does it for real.
+    const auto passesOn = [&](const QPoint& global) {
+        button->click();
+        const QPointer popup{QApplication::activePopupWidget()};
+        REQUIRE(popup);
+        CHECK(popup->objectName() == QStringLiteral("applicationMenu"));
+        const QPointF at = popup->mapFromGlobal(QPointF{global});
+        QMouseEvent press{QEvent::MouseButtonPress, at, QPointF{global}, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+        QCoreApplication::sendEvent(popup, &press);
+        REQUIRE(popup);
+        CHECK_FALSE(popup->isVisible());
+        return !popup->testAttribute(Qt::WA_NoMouseReplay);
+    };
+    CHECK_FALSE(passesOn(button->mapToGlobal(button->rect().center())));
+    CHECK(passesOn(desk.window.mapToGlobal(QPoint{1000, 650})));
 }
 
 TEST_CASE("Tabs close, with a question only about changes", "[ui][tabs]") {

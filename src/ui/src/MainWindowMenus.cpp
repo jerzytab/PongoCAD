@@ -289,11 +289,12 @@ void MainWindow::showHelpDropdownMenu() {
     addItem(tl("About MicroCAD"), QStringLiteral("ABOUT"));
 
     if (helpDropdownButton_) {
+        closeWithButton(menu, *helpDropdownButton_);
         menu.exec(helpDropdownButton_->mapToGlobal(QPoint{0, helpDropdownButton_->height()}));
     }
 }
 
-void MainWindow::showLayoutTabsMenu(const QPoint& globalPos) {
+void MainWindow::showLayoutTabsMenu(const QPoint& globalPos, const QWidget* button) {
     // Dark popup menu for bottom-left Model / Layout1 / Layout2 bar (1:1 as in Screenshot 1)
     QMenu menu{this};
     menu.setStyleSheet(darkPopupMenuStyleSheet());
@@ -354,6 +355,9 @@ void MainWindow::showLayoutTabsMenu(const QPoint& globalPos) {
         });
     }
 
+    if (button != nullptr) {
+        closeWithButton(menu, *button);
+    }
     menu.exec(globalPos);
 }
 
@@ -463,6 +467,7 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
 void MainWindow::showApplicationMenu() {
     auto* popup = new QDialog{this, Qt::Popup | Qt::FramelessWindowHint};
     popup->setAttribute(Qt::WA_DeleteOnClose, true);
+    popup->setObjectName(QStringLiteral("applicationMenu"));
     popup->setFixedSize(620, 560);
     popup->setStyleSheet(QStringLiteral(
         "QDialog { background-color: #393b40; border: 1px solid #5a5d63; }"
@@ -616,6 +621,7 @@ void MainWindow::showApplicationMenu() {
     mainLayout->addLayout(bottomRow);
 
     if (appLogoButton_) {
+        closeWithButton(*popup, *appLogoButton_);
         popup->move(appLogoButton_->mapToGlobal(QPoint{0, appLogoButton_->height()}));
     }
     popup->show();
@@ -630,6 +636,7 @@ void MainWindow::setupMenuBar() {
     qatLayout->setSpacing(2);
 
     appLogoButton_ = new QToolButton{qatWidget};
+    appLogoButton_->setObjectName(QStringLiteral("applicationMenuButton"));
     appLogoButton_->setIcon(CadIcons::icon(CadIconId::AppLogoA, 18));
     appLogoButton_->setIconSize(QSize{18, 18});
     appLogoButton_->setText(QStringLiteral("▾"));

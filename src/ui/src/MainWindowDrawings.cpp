@@ -25,6 +25,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTabBar>
@@ -32,6 +33,7 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <functional>
 #include <system_error>
 #include <utility>
 
@@ -39,12 +41,42 @@ namespace microcad::ui {
 
 namespace {
 
-/// QTabBar asks for room for its arrows even with a single short tab, which
-/// leaves a gap before the plus.
+/// The tabs of drawings can be dragged to another place, but only among
+/// themselves: the start page stays the first and the settings the last.
 class DrawingTabBar final : public QTabBar {
 public:
     using QTabBar::QTabBar;
+    /// QTabBar asks for room for its arrows even with a single short tab, which
+    /// leaves a gap before the plus.
     [[nodiscard]] QSize minimumSizeHint() const override { return {1, sizeHint().height()}; }
+
+    std::function<int()> drawings; ///< how many tabs after the first one are of drawings
+
+protected:
+    void mousePressEvent(QMouseEvent* event) override {
+        const int tab = tabAt(event->position().toPoint());
+        const int last = drawings();
+        setMovable(event->button() == Qt::LeftButton && last > 1 && tab >= 1 && tab <= last);
+        if (isMovable()) {
+            const auto x = event->position().x();
+            least_ = x - (tabRect(tab).left() - tabRect(1).left());
+            most_ = x + (tabRect(last).right() - tabRect(tab).right());
+        }
+        QTabBar::mousePressEvent(event);
+    }
+    void mouseMoveEvent(QMouseEvent* event) override {
+        if (!isMovable() || !(event->buttons() & Qt::LeftButton)) {
+            QTabBar::mouseMoveEvent(event);
+            return;
+        }
+        const QPointF at{std::clamp(event->position().x(), least_, most_), event->position().y()};
+        QMouseEvent within{event->type(), at, mapToGlobal(at), event->button(), event->buttons(), event->modifiers(), event->pointingDevice()};
+        QTabBar::mouseMoveEvent(&within);
+    }
+
+private:
+    qreal least_{0.0}; ///< where the cursor holds the dragged tab at the first place
+    qreal most_{0.0};
 };
 
 /// "&" would mark a shortcut.
@@ -88,11 +120,15 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
         QMenu menu{this};
         menu.setStyleSheet(darkPopupMenuStyleSheet());
         fillDrawingList(&menu);
+        closeWithButton(menu, *menuButton);
         menu.exec(menuButton->mapToGlobal(QPoint{0, menuButton->height()}));
     });
     row->addWidget(menuButton);
 
-    drawingTabs_ = new DrawingTabBar{bar};
+    auto* tabs = new DrawingTabBar{bar};
+    tabs->drawings = [this] { return static_cast<int>(drawings_.size()); };
+    connect(tabs, &QTabBar::tabMoved, this, [this](int from, int to) { moveDrawing(from - 1, to - 1); });
+    drawingTabs_ = tabs;
     drawingTabs_->setObjectName(QStringLiteral("drawingTabs"));
     drawingTabs_->setExpanding(false);
     drawingTabs_->setDrawBase(false);
@@ -186,6 +222,22 @@ void MainWindow::refreshDrawingTabs() {
     }
     const bool onStart = centralStack_ == nullptr || centralStack_->currentWidget() == startPageWidget_;
     drawingTabs_->setCurrentIndex(onStart ? 0 : isSettingsShown() ? count + 1 : activeDocTabIndex_ + 1);
+}
+
+void MainWindow::moveDrawing(int from, int to) {
+    const auto first = drawings_.begin();
+    if (from < to) {
+        std::rotate(first + from, first + from + 1, first + to + 1);
+    } else {
+        std::rotate(first + to, first + from, first + from + 1);
+    }
+    if (activeDocTabIndex_ == from) {
+        activeDocTabIndex_ = to;
+    } else if (from < activeDocTabIndex_ && activeDocTabIndex_ <= to) {
+        --activeDocTabIndex_;
+    } else if (to <= activeDocTabIndex_ && activeDocTabIndex_ < from) {
+        ++activeDocTabIndex_;
+    }
 }
 
 void MainWindow::fillDrawingList(QMenu* menu) {

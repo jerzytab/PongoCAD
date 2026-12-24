@@ -52,6 +52,8 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMouseEvent>
+#include <QPointer>
 #include <QMenuBar>
 #include <QPainter>
 #include <QPushButton>
@@ -123,6 +125,31 @@ int colorComboIndexFor(const core::model::ColorRgb& color) {
     return 0;
 }
 
+
+namespace {
+
+class ButtonOfPopup final : public QObject {
+public:
+    ButtonOfPopup(QWidget& popup, const QWidget& button) : QObject{&popup}, button_{&button} { popup.installEventFilter(this); }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        if (event->type() == QEvent::MouseButtonPress && button_ != nullptr) {
+            const auto at = button_->mapFromGlobal(static_cast<QMouseEvent*>(event)->globalPosition().toPoint());
+            static_cast<QWidget*>(watched)->setAttribute(Qt::WA_NoMouseReplay, button_->rect().contains(at));
+        }
+        return false;
+    }
+
+private:
+    QPointer<const QWidget> button_;
+};
+
+} // namespace
+
+void closeWithButton(QWidget& popup, const QWidget& button) {
+    new ButtonOfPopup{popup, button}; // the popup owns it
+}
 
 QString darkPopupMenuStyleSheet() {
     return QStringLiteral(R"(

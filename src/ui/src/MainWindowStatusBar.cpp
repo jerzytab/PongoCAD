@@ -131,6 +131,7 @@ void execPopupAboveButton(QMenu& menu, QWidget* anchor, bool alignRightEdge = fa
         menu.exec(QCursor::pos());
         return;
     }
+    closeWithButton(menu, *anchor);
     const QPoint topLeftGlobal = anchor->mapToGlobal(QPoint{0, 0});
     int x = topLeftGlobal.x();
     if (alignRightEdge) {
@@ -439,7 +440,7 @@ void MainWindow::setupStatusBar() {
         "QToolButton:hover { color: #548af7; }"
     ));
     connect(hamburgerBtn, &QToolButton::clicked, this, [this, hamburgerBtn]() {
-        showLayoutTabsMenu(hamburgerBtn->mapToGlobal(QPoint{0, -310}));
+        showLayoutTabsMenu(hamburgerBtn->mapToGlobal(QPoint{0, -310}), hamburgerBtn);
     });
     ltLayout->addWidget(hamburgerBtn);
 
