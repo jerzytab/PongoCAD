@@ -3,6 +3,8 @@
 // Dynamic blocks: the evaluation graphs AutoCAD keeps for blocks whose inserts
 // have values of their own, and what it keeps for each such insert.
 
+#include "DxfDrawingConstraints.hpp"
+
 #include <microcad/core/model/Block.hpp>
 #include <microcad/core/model/Document.hpp>
 
@@ -55,6 +57,7 @@ struct RawDynamicBlocks {
     std::unordered_map<std::uint64_t, Own> inserts;        ///< by handles
     std::set<std::string, std::less<>> copies;             ///< blocks only such inserts show, if any
     std::unordered_set<std::uint64_t> hidden;              ///< handles of objects of blocks that are not to be seen
+    RawDrawingTies drawing{};
 };
 [[nodiscard]] RawDynamicBlocks dynamicBlocksIn(const std::string& dxf);
 
@@ -79,9 +82,11 @@ struct ChangedCopy {
     const core::model::Document& document, std::vector<ChangedCopy>& copies
 );
 
-/// The finished file with what makes blocks dynamic and the values of their inserts.
+/// The finished file with what makes blocks dynamic, the values of their inserts
+/// and the constraints between the objects of the drawing.
 [[nodiscard]] std::string withDynamicBlocks(
-    const std::string& dxf, const core::model::Document& document, const std::vector<ChangedCopy>& copies
+    const std::string& dxf, const core::model::Document& document, const std::vector<ChangedCopy>& copies,
+    const std::vector<TiedSpace>& spaces
 );
 
 } // namespace microcad::io::dxf

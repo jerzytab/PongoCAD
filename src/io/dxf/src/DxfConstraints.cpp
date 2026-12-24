@@ -39,6 +39,14 @@ class Cursor {
 public:
     explicit Cursor(const Kept& record) : record_{record} {}
 
+    [[nodiscard]] std::size_t place() const noexcept { return at_; }
+    /// Goes on from `from` to where `isNext` says that something else begins, or to the end.
+    void moveOn(std::size_t from, const std::function<bool(const Kept&, std::size_t)>& isNext) {
+        at_ = from;
+        while (at_ < record_.size() && !isNext(record_, at_)) {
+            ++at_;
+        }
+    }
     [[nodiscard]] bool isAt(std::string_view code) const { return at_ < record_.size() && record_[at_].first == code; }
     const std::string& take(std::string_view code) {
         need(isAt(code));
@@ -192,7 +200,7 @@ Variable variableIn(const Kept& record) {
 
 class GroupReader {
 public:
-    GroupReader(const Kept& group, const Variables& variables, const Find& find) : variables_{variables}, find_{find} {
+    GroupReader(const Kept& group, const Variables& variables, const Find& find, Unknown unknown) : variables_{variables}, find_{find}, unknown_{unknown} {
         const auto part = partOf(group, "AcDbAssocAction"); // it has no marker of its own
         Cursor at{part};
         while (!at.isAt("70")) {
@@ -216,7 +224,7 @@ public:
                 node.kind = kind;
                 at.skip("70");
                 readTies(at, node);
-                readData(at, node);
+                data(at, node, [](const Kept& all, std::size_t i) { return all[i].first == "1"; });
             }
             return;
         }
@@ -228,19 +236,25 @@ public:
             order.push_back(at.count("90"));
             nodes_[order.back()].kind = kind;
         }
-        for (const int id : order) {
-            auto& node = nodes_[id];
-            need(at.count("90") == id);
+        for (std::size_t i = 0; i < order.size(); ++i) {
+            auto& node = nodes_[order[i]];
+            need(at.count("90") == order[i]);
             readTies(at, node);
             at.skip("70");
-            readData(at, node);
+            const auto following = i + 1 < order.size() ? std::to_string(order[i + 1]) : std::string{};
+            data(at, node, [&](const Kept& all, std::size_t j) { return all[j].second == following && isHead(all, j); });
         }
     }
 
     void read(RawConstraints& out) {
         for (const auto& [id, node] : nodes_) {
-            if (node.kind.ends_with("Constraint")) {
+            if (!node.kind.ends_with("Constraint")) {
+                continue;
+            }
+            try {
                 constraint(node, out);
+            } catch (const NotKnown&) {
+                need(unknown_ == Unknown::Skip);
             }
         }
     }
@@ -248,7 +262,26 @@ public:
 private:
     const Variables& variables_;
     const Find& find_;
+    Unknown unknown_;
     std::map<int, Node> nodes_;
+
+    /// Whether a number, a list of numbers and 70 are there: a node of the newer format.
+    [[nodiscard]] static bool isHead(const Kept& all, std::size_t i) {
+        if (i + 2 >= all.size() || all[i].first != "90" || all[i + 1].first != "90") {
+            return false;
+        }
+        const auto end = i + 2 + static_cast<std::size_t>(std::max(0, std::atoi(all[i + 1].second.c_str())));
+        return end < all.size() && all[end].first == "70";
+    }
+    void data(Cursor& at, Node& node, const std::function<bool(const Kept&, std::size_t)>& isNext) const {
+        const auto from = at.place();
+        try {
+            readData(at, node);
+        } catch (const NotKnown&) {
+            need(unknown_ == Unknown::Skip);
+            at.moveOn(from, isNext);
+        }
+    }
 
     [[nodiscard]] const Kept& object(std::uint64_t handle) const {
         const auto* found = find_(handle);
@@ -401,7 +434,18 @@ private:
 
 } // namespace
 
-std::optional<RawConstraints> constraintsIn(const Kept& network, const Find& find) {
+std::optional<RawConstraints> constraintsIn(const Kept& network, const Find& find, Unknown unknown) {
+    const bool skips = unknown == Unknown::Skip;
+    // Runs what may meet something not known; false when it did and that is skipped.
+    const auto attempt = [&](const auto& run) {
+        try {
+            run();
+            return true;
+        } catch (const NotKnown&) {
+            need(skips);
+            return false;
+        }
+    };
     try {
         const auto part = partOf(network, "AcDbAssocNetwork");
         RawConstraints out;
@@ -411,18 +455,20 @@ std::optional<RawConstraints> constraintsIn(const Kept& network, const Find& fin
             if (code != "360") {
                 continue;
             }
-            const auto* record = find(handleOf(value));
-            need(record != nullptr);
-            const auto& kind = record->front().second;
-            if (kind == "ACDBASSOCVARIABLE") {
-                variables.emplace(handleOf(value), variableIn(*record));
-            } else {
-                need(kind == "ACDBASSOC2DCONSTRAINTGROUP");
-                groups.push_back(record);
-            }
+            attempt([&] {
+                const auto* record = find(handleOf(value));
+                need(record != nullptr);
+                const auto& kind = record->front().second;
+                if (kind == "ACDBASSOCVARIABLE") {
+                    variables.emplace(handleOf(value), variableIn(*record));
+                } else {
+                    need(kind == "ACDBASSOC2DCONSTRAINTGROUP");
+                    groups.push_back(record);
+                }
+            });
         }
         for (const auto* group : groups) {
-            GroupReader{*group, variables, find}.read(out);
+            attempt([&] { GroupReader{*group, variables, find, unknown}.read(out); });
         }
 
         std::set<std::string> known;
@@ -443,12 +489,65 @@ std::optional<RawConstraints> constraintsIn(const Kept& network, const Find& fin
             return its.name;
         };
         for (auto& measure : out.measures) {
-            measure.formula = withNames(measure.formula, nameFor);
+            if (!attempt([&] { measure.formula = withNames(measure.formula, nameFor); })) {
+                measure.formula.clear();
+            }
+        }
+        if (skips) { // the user may have made some that nothing needs
+            for (const auto& [handle, variable] : variables) {
+                attempt([&] { static_cast<void>(nameFor(variable.name)); });
+            }
         }
         return out;
     } catch (const NotKnown&) {
         return std::nullopt;
     }
+}
+
+std::optional<std::uint32_t> sideOf(const std::vector<std::uint32_t>& identifiers, std::uint32_t vertex) {
+    if (identifiers.empty()) {
+        return vertex > 0 ? std::optional{vertex - 1} : std::nullopt;
+    }
+    const auto it = std::ranges::find(identifiers, vertex);
+    return it != identifiers.end() ? std::optional{static_cast<std::uint32_t>(it - identifiers.begin())} : std::nullopt;
+}
+
+model::BlockParameter parameterOf(const RawMeasure& dimension) {
+    model::BlockParameter p;
+    p.name = dimension.name;
+    p.measure = dimension.measure;
+    p.kind = p.measure->kind == Measure::Angle ? model::BlockParameterKind::Turn : model::BlockParameterKind::Length;
+    p.formula = dimension.formula;
+    return p;
+}
+
+bool isOneCorner(const model::BlockConstraint& c, const model::EntityLookup& find) {
+    if (c.kind != Constraint::Coincident || c.places[0].object != c.places[1].object) {
+        return false;
+    }
+    const auto* object = find(c.places[0].object);
+    const auto* polyline = object != nullptr ? std::get_if<geo::Polyline>(&object->geometry) : nullptr;
+    const auto corner = [&](const model::ConstraintPlace& p) { return (p.part + (p.spot == Spot::End ? 1U : 0U)) % polyline->vertices.size(); };
+    const auto isEnd = [](const model::ConstraintPlace& p) { return p.spot == Spot::Start || p.spot == Spot::End; };
+    return polyline != nullptr && std::ranges::all_of(c.places, isEnd) && corner(c.places[0]) == corner(c.places[1]);
+}
+
+bool meetsTold(model::BlockParameter& p, double told) {
+    if (p.kind != model::BlockParameterKind::Turn) {
+        return std::abs(p.drawnValue().x - told) <= 1e-3 * std::max(1.0, told);
+    }
+    // An angle may be another one of the four between two lines.
+    constexpr double kSlack = 0.01;
+    const double drawn = geo::Angle::fromRadians(p.drawnValue().x).degrees();
+    if (std::abs(drawn - told) <= kSlack) {
+        return true;
+    }
+    const double whole = std::abs(180.0 - drawn - told) < kSlack ? 180.0 : 360.0;
+    if (std::abs(whole - drawn - told) > kSlack || p.formula.empty()) {
+        return false;
+    }
+    p.formula = std::format("{} - ({})", whole, p.formula);
+    return true;
 }
 
 // ---------------------------------------------------------------- writing
@@ -566,6 +665,28 @@ std::optional<NetworkNames> networkNames(const model::BlockBehavior& behavior) {
     return std::nullopt;
 }
 
+bool canBeTied(const model::EntityGeometry& geometry) {
+    const auto* polyline = std::get_if<geo::Polyline>(&geometry);
+    return std::holds_alternative<geo::LineSegment>(geometry) || std::holds_alternative<geo::Circle>(geometry)
+        || std::holds_alternative<geo::Arc>(geometry)
+        || (polyline != nullptr && std::ranges::all_of(polyline->vertices, [](const auto& v) { return geo::isZero(v.bulge); }));
+}
+
+namespace {
+
+/// The value a file has: angles in degrees.
+double valueIn(const model::BlockParameter& p) {
+    const double value = p.drawnValue().x;
+    return p.kind == model::BlockParameterKind::Turn ? geo::Angle::fromRadians(value).degrees() : value;
+}
+
+} // namespace
+
+std::string shownDimension(const NetworkNames& names, const model::BlockBehavior& behavior, std::size_t parameter) {
+    const auto& formula = names.formulas[parameter];
+    return names.parameters[parameter] + "=" + (formula.empty() ? std::format("{:.6g}", valueIn(behavior.parameters[parameter])) : formula);
+}
+
 bool canWriteConstraints(const model::BlockDefinition& block) {
     const auto& behavior = block.traits.behavior;
     const auto known = [&](const std::vector<model::ConstraintPlace>& places) {
@@ -573,11 +694,7 @@ bool canWriteConstraints(const model::BlockDefinition& block) {
             if (place.object.value < 1 || place.object.value > block.entities.size()) {
                 return false;
             }
-            const auto& geometry = block.entities[place.object.value - 1].geometry;
-            const auto* polyline = std::get_if<geo::Polyline>(&geometry);
-            return std::holds_alternative<geo::LineSegment>(geometry) || std::holds_alternative<geo::Circle>(geometry)
-                || std::holds_alternative<geo::Arc>(geometry)
-                || (polyline != nullptr && std::ranges::all_of(polyline->vertices, [](const auto& v) { return geo::isZero(v.bulge); }));
+            return canBeTied(block.entities[place.object.value - 1].geometry);
         });
     };
     return std::ranges::all_of(behavior.constraints, known, &model::BlockConstraint::places)
@@ -612,17 +729,18 @@ public:
                 measure(i);
             }
         }
-        const auto text = groupRecord(its);
+        const bool ties = !nodes_.empty(); // a drawing may have just variables
+        const auto text = ties ? groupRecord(its) : std::string{};
         variables();
 
-        const auto count = std::ranges::count_if(variables_, [](const auto& v) { return !v.empty(); });
+        const auto count = std::ranges::count_if(variables_, [](const auto& v) { return !v.empty(); }) + (ties ? 1 : 0);
         std::string listed;
         for (const auto& variable : variables_) {
             listed += variable.empty() ? std::string{} : group(360, variable);
         }
         out_.records += action("ACDBASSOCNETWORK", plan_.handle, plan_.owner, plan_.parent, plan_.index, 0, plan_.owner)
-            + group(100, "AcDbAssocNetwork") + number(90, 0) + number(90, static_cast<int>(count) + 1) + number(90, static_cast<int>(count) + 1)
-            + listed + group(360, its) + number(90, 0) + text;
+            + group(100, "AcDbAssocNetwork") + number(90, 0) + number(90, static_cast<int>(count)) + number(90, static_cast<int>(count))
+            + listed + (ties ? group(360, its) : std::string{}) + number(90, 0) + text;
         writeDependencies();
         return std::move(out_);
     }
@@ -823,9 +941,7 @@ private:
     }
 
     [[nodiscard]] double valueOf(std::size_t parameter) const {
-        const auto& p = behavior_.parameters[parameter];
-        const double value = p.drawnValue().x;
-        return p.kind == model::BlockParameterKind::Turn ? geo::Angle::fromRadians(value).degrees() : value;
+        return valueIn(behavior_.parameters[parameter]);
     }
 
     void measure(std::size_t at) {
@@ -839,13 +955,15 @@ private:
         // The parameter that shows it.
         const auto& handle = plan_.dependencies[at];
         const auto body = plan_.next();
-        dependencies_.push_back({"ACDBASSOCDEPENDENCY", {handle, plan_.parameters[at]}, {}, "0101", body});
+        dependencies_.push_back({"ACDBASSOCDEPENDENCY", {handle, plan_.parameters[at]}, {}, plan_.ofDrawing ? "0111" : "0101", body});
         ofGroup_.push_back(handle);
-        ++out_.counts["BLOCKPARAMDEPENDENCYBODY"];
-        out_.records += group(0, "BLOCKPARAMDEPENDENCYBODY") + group(5, body) + group(330, handle)
+        const std::string bodyKind = plan_.ofDrawing ? "ASSOCDIMDEPENDENCYBODY" : "BLOCKPARAMDEPENDENCYBODY";
+        ++out_.counts[bodyKind];
+        out_.records += group(0, bodyKind) + group(5, body) + group(330, handle)
             + group(100, "AcDbAssocDependencyBody") + number(90, 1) + group(100, "AcDbImpAssocDimDependencyBodyBase") + number(90, 1)
-            + group(1, std::format("{}={:.6g}", names_.parameters[at], valueOf(at))) + group(100, "AcDbBlockParameterDependencyBody")
-            + number(90, 0);
+            + (plan_.ofDrawing ? group(1, shownDimension(names_, behavior_, at)) + group(100, "AcDbAssocDimDependencyBody") + number(90, 1)
+                               : group(1, std::format("{}={:.6g}", names_.parameters[at], valueOf(at)))
+                       + group(100, "AcDbBlockParameterDependencyBody") + number(90, 0));
         const auto shown = group(340, value) + group(340, handle);
         const auto fixed = [&](const geo::Vec2& way) { return shown + number(280, 1) + dxf::point(10, way); };
         switch (its.kind) {

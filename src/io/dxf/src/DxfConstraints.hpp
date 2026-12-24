@@ -7,6 +7,7 @@
 
 #include <microcad/core/model/Block.hpp>
 #include <microcad/core/model/BlockParameters.hpp>
+#include <microcad/core/model/ConstraintSolver.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -34,8 +35,25 @@ struct RawConstraints {
     std::vector<core::model::BlockVariable> variables{}; ///< those that formulas need
 };
 
-/// nullopt when there is something MicroCAD does not have. `find` gives records by handles.
-[[nodiscard]] std::optional<RawConstraints> constraintsIn(const Kept& network, const std::function<const Kept*(std::uint64_t)>& find);
+enum class Unknown {
+    Refuse, ///< a block has to change just as in AutoCAD
+    Skip
+};
+/// nullopt when there is something MicroCAD does not have and it is not to be
+/// skipped. `find` gives records by handles.
+[[nodiscard]] std::optional<RawConstraints> constraintsIn(
+    const Kept& network, const std::function<const Kept*(std::uint64_t)>& find, Unknown unknown = Unknown::Refuse
+);
+
+/// The number of the side of a polyline that begins at a vertex. `identifiers`:
+/// of the vertices; empty: the file has none, and they are numbered from 1.
+[[nodiscard]] std::optional<std::uint32_t> sideOf(const std::vector<std::uint32_t>& identifiers, std::uint32_t vertex);
+[[nodiscard]] core::model::BlockParameter parameterOf(const RawMeasure& dimension);
+/// Whether it says that neighbouring sides of a polyline meet, as they always do.
+[[nodiscard]] bool isOneCorner(const core::model::BlockConstraint& constraint, const core::model::EntityLookup& find);
+/// Whether a measured parameter has the value the file tells. The formula of an
+/// angle is changed when the file has another one of the four between two lines.
+[[nodiscard]] bool meetsTold(core::model::BlockParameter& parameter, double told);
 
 // ---------------------------------------------------------------- writing
 
@@ -50,6 +68,10 @@ struct NetworkNames {
 /// nullopt when a formula needs something AutoCAD does not have.
 [[nodiscard]] std::optional<NetworkNames> networkNames(const core::model::BlockBehavior& behavior);
 
+/// What AutoCAD writes next to a dimension.
+[[nodiscard]] std::string shownDimension(const NetworkNames& names, const core::model::BlockBehavior& behavior, std::size_t parameter);
+
+[[nodiscard]] bool canBeTied(const core::model::EntityGeometry& geometry);
 /// Whether AutoCAD has all the constraints and dimensions of the block. It is
 /// not known how it keeps those of texts, points, inserts and bent sides.
 [[nodiscard]] bool canWriteConstraints(const core::model::BlockDefinition& block);
@@ -64,6 +86,7 @@ struct NetworkPlan {
     std::string parent; ///< the network of the drawing
     int index{1};       ///< which one there it is
     std::function<std::string()> next; ///< gives free handles
+    bool ofDrawing{false}; ///< its dimensions are objects instead of parameters
 };
 struct WrittenNetwork {
     std::string records;

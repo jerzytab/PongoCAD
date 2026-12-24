@@ -276,6 +276,7 @@ if(TARGET MicroCAD::io_native)
         io/dxf/test_aci_colors.cpp
         io/dxf/test_dxf.cpp
         io/dxf/test_dxf_constraints.cpp
+        io/dxf/test_dxf_drawing_constraints.cpp
         io/dxf/test_dxf_text.cpp
         io/dxf/test_dxf_ucs.cpp
         io/dxf/test_dxf_regions.cpp
@@ -289,6 +290,7 @@ if(TARGET MicroCAD::io_native)
     target_link_libraries(microcad_io_tests
         PRIVATE
             MicroCAD::io_native
+            MicroCAD::core_commands
             MicroCAD::io_dxf
             MicroCAD::io_package
             MicroCAD::io_patterns
