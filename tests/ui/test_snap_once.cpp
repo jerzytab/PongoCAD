@@ -165,3 +165,18 @@ TEST_CASE("A line is drawn tangent to two circles", "[ui][snap][once]") {
     CHECK(geo::areClose(desk.last().start, {70.0, 0.0}, 1e-9));
     CHECK(geo::areClose(desk.last().end, {70.0, 30.0}, 1e-9));
 }
+
+TEST_CASE("A circle tangent to objects takes only objects", "[ui][snap][once]") {
+    Desk desk;
+    desk.doc.addEntity(geo::LineSegment{{0.0, 0.0}, {0.0, 75.0}}, desk.doc.activeLayerId());
+    desk.canvas.startDrawTool(ToolKind::Circle);
+    desk.canvas.toolSettings().circleWay = microcad::tools::CircleWay::TwoTangents;
+    desk.canvas.startDrawTool(ToolKind::Circle);
+    desk.click({60.0, 60.0});
+    CHECK(desk.said.contains(QStringLiteral("Nie ma tu linii")));
+    desk.click({30.0, 0.0});
+    desk.click({0.0, 30.0});
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("20")));
+    REQUIRE(desk.doc.entityCount() == 3);
+    CHECK(geo::areClose(std::get<geo::Circle>(desk.doc.entities().back().geometry).center, {20.0, 20.0}, 1e-9));
+}

@@ -942,11 +942,17 @@ void MainWindow::setupMenuBar() {
 
     auto* okragSub = menuRysuj->addMenu(tl("&Circle"));
     addMenuItem(okragSub, tl("Center, &Radius"), QStringLiteral("CIRCLE"), CadIconId::DrawCircle);
-    addMenuItem(okragSub, tl("Center, &Diameter"), QStringLiteral("CIRCLE"));
-    addMenuItem(okragSub, tl("&2 Points"), QStringLiteral("CIRCLE"));
-    addMenuItem(okragSub, tl("&3 Point"), QStringLiteral("CIRCLE"));
-    addMenuItem(okragSub, tl("&Tan, Tan, Radius"), QStringLiteral("CIRCLE"));
-    addMenuItem(okragSub, tl("T&an, Tan, Tan"), QStringLiteral("CIRCLE"));
+    const auto addCircle = [&](const QString& text, tools::CircleWay way) {
+        auto* action = okragSub->addAction(text);
+        // Before bindCommand(), so that the command starts knowing it.
+        connect(action, &QAction::triggered, this, [this, way] { canvasWidget_->toolSettings().circleWay = way; });
+        bindCommand(action, QStringLiteral("CIRCLE"));
+    };
+    addCircle(tl("Center, &Diameter"), tools::CircleWay::CenterDiameter);
+    addCircle(tl("&2 Points"), tools::CircleWay::TwoPoints);
+    addCircle(tl("&3 Point"), tools::CircleWay::ThreePoints);
+    addCircle(tl("&Tan, Tan, Radius"), tools::CircleWay::TwoTangents);
+    addCircle(tl("T&an, Tan, Tan"), tools::CircleWay::ThreeTangents);
 
     addMenuItem(menuRysuj, tl("&Donut"), QStringLiteral("DONUT"), CadIconId::DrawDonut);
     addMenuItem(menuRysuj, tl("Spl&ine"), QStringLiteral("SPLINE"), CadIconId::DrawSpline);

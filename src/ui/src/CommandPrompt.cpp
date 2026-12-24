@@ -14,7 +14,7 @@ using Part = CommandPrompt::Part;
 /// "Nazwa (N)", "pIon", "Enter = koniec", or common words.
 std::vector<Part> optionParts(const QString& item) {
     static const QRegularExpression withKey{
-        QStringLiteral("^(\\S.*?) \\((\\p{Lu}{1,3})\\)(.*)$"), QRegularExpression::UseUnicodePropertiesOption
+        QStringLiteral("^(\\S.*?) \\((\\d?\\p{Lu}{1,3})\\)(.*)$"), QRegularExpression::UseUnicodePropertiesOption
     };
     static const QRegularExpression capitals{QStringLiteral("\\p{Lu}+"), QRegularExpression::UseUnicodePropertiesOption};
     if (item.contains(QStringLiteral("Enter"))) {

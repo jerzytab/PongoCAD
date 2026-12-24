@@ -22,12 +22,21 @@ bool CanvasWidget::canSnapOnce(tools::SnapFlag flag) const {
 }
 
 bool CanvasWidget::canTouch(tools::SnapFlag flag) const {
-    return !request_ && tool_ && tool_->acceptsTouch() && (flag == &SnapSettings::perpendicular || flag == &SnapSettings::tangent);
+    return !request_ && tool_ && tool_->touchUse() == tools::TouchUse::LineEnd && (flag == &SnapSettings::perpendicular || flag == &SnapSettings::tangent);
+}
+
+bool CanvasWidget::asksForTouched() const {
+    return !request_ && tool_ && !awaitingToolSelection_ && tool_->touchUse() == tools::TouchUse::Objects;
 }
 
 bool CanvasWidget::updateTouch(const core::geometry::Vec2& rawWorld, double apertureWorld) {
     touch_.reset();
-    if (onceSnap_ && canTouch(*onceSnap_)) {
+    if (asksForTouched()) {
+        if (const auto curve = core::snap::curveAt(*document_, rawWorld, apertureWorld)) {
+            touch_ = core::snap::Touch{core::snap::Touch::Kind::Tangent, *curve};
+            currentSnap_ = {core::snap::SnapType::Tangent, curve->at, rawWorld.distanceTo(curve->at)};
+        }
+    } else if (onceSnap_ && canTouch(*onceSnap_)) {
         const bool tangent = *onceSnap_ == &SnapSettings::tangent;
         using enum core::snap::Touch::Kind;
         touch_ = core::snap::touchAt(*document_, rawWorld, apertureWorld, tangent ? Tangent : Perpendicular);
@@ -39,11 +48,11 @@ bool CanvasWidget::updateTouch(const core::geometry::Vec2& rawWorld, double aper
     if (tool_) {
         tool_->setPointedTouch(touch_);
     }
-    return touch_.has_value();
+    return touch_ || asksForTouched();
 }
 
 void CanvasWidget::snapOnce(tools::SnapFlag flag) {
-    if (!isPointAcquisitionActive()) {
+    if (!isPointAcquisitionActive() || asksForTouched()) { // the latter is always tangent
         return;
     }
     if (!canSnapOnce(flag)) {
@@ -76,6 +85,10 @@ SnapSettings CanvasWidget::snapNow() const {
 }
 
 bool CanvasWidget::missesOnceSnap() {
+    if (asksForTouched() && !touch_) {
+        emit consoleMessageRequested(tl("There is no line, circle or arc here."));
+        return true;
+    }
     const bool found = trackingHit_ || (currentSnap_.isValid() && currentSnap_.type != core::snap::SnapType::Grid);
     if (!onceSnap_ || *onceSnap_ == nullptr || found) {
         return false;

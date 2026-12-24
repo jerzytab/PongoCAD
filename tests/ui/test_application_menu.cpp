@@ -275,3 +275,26 @@ TEST_CASE("PURGE deletes what is checked", "[ui][menu]") {
         dialog.reject();
     });
 }
+
+TEST_CASE("The Draw menu begins a circle in the chosen way", "[ui][menu]") {
+    Office office;
+    office.run("NOWY");
+    const auto choose = [&](const char* text) {
+        const auto actions = office.window.findChildren<QAction*>();
+        const auto found = std::ranges::find_if(actions, [&](const QAction* a) { return a->text() == QString::fromUtf8(text); });
+        const bool isThere = found != actions.end();
+        REQUIRE(isThere);
+        (*found)->trigger();
+        REQUIRE(office.canvas->activeDrawTool() == microcad::tools::ToolKind::Circle);
+    };
+    choose("Styczny, styczny, s&tyczny");
+    CHECK_FALSE(office.canvas->submitToolInput(QStringLiteral("5"))); // objects first
+    choose("Środek, &średnica");
+    REQUIRE(office.canvas->submitToolInput(QStringLiteral("0,0")));
+    REQUIRE(office.canvas->submitToolInput(QStringLiteral("10")));
+    CHECK(office.canvas->toolSettings().circleRadius == 5.0);
+    choose("Środek, &promień");
+    REQUIRE(office.canvas->submitToolInput(QStringLiteral("0,0")));
+    REQUIRE(office.canvas->submitToolInput(QStringLiteral("10")));
+    CHECK(office.canvas->toolSettings().circleRadius == 10.0);
+}

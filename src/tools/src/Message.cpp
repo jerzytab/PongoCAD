@@ -134,7 +134,10 @@ std::vector<PromptChoices::Choice> PromptChoices::parse(std::string_view prompt)
             Choice choice;
             auto name = item;
             for (auto at = item.find(" ("); at != std::string_view::npos && choice.key.empty(); at = item.find(" (", at + 1)) {
-                const auto key = capitalsFrom(item, at + 2);
+                // "3 points (3P)": in brackets a digit may come first.
+                const bool digit = at + 2 < item.size() && item[at + 2] >= '0' && item[at + 2] <= '9';
+                const auto letters = capitalsFrom(item, at + (digit ? 3 : 2));
+                const auto key = letters.empty() ? letters : std::string{item.substr(at + 2, digit ? 1 : 0)} + letters;
                 if (!key.empty() && item.substr(at + 2 + key.size()).starts_with(')')) {
                     choice.key = key;
                     name = item.substr(0, at);

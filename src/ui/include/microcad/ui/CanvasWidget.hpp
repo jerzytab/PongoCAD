@@ -470,10 +470,13 @@ private:
     core::snap::SnapEngine snapEngine_{};
     core::snap::SnapResult currentSnap_{};
     std::optional<tools::SnapFlag> onceSnap_{};
-    /// The curve a line would begin at, without a point yet.
+    /// The curve given in place of a point.
     std::optional<core::snap::Touch> touch_{};
     [[nodiscard]] bool canTouch(tools::SnapFlag flag) const;
-    /// Finds touch_, and shows it as the point under the cursor.
+    /// The command wants objects to be tangent to, not points.
+    [[nodiscard]] bool asksForTouched() const;
+    /// Finds touch_, and shows it as the point under the cursor. False when
+    /// other points may be looked for.
     bool updateTouch(const core::geometry::Vec2& rawWorld, double apertureWorld);
     bool snapOnceByWord(const QString& word);
     [[nodiscard]] core::snap::SnapSettings snapNow() const;

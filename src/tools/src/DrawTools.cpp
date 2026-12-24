@@ -3,6 +3,7 @@
 
 #include "BuiltinTools.hpp"
 
+#include <microcad/core/snap/TouchingCircle.hpp>
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/commands/LineText.hpp>
 #include <microcad/core/commands/Paste.hpp>
@@ -73,7 +74,7 @@ protected:
 class LineTool final : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Line; }
-    [[nodiscard]] bool acceptsTouch() const noexcept override { return points_.empty(); }
+    [[nodiscard]] TouchUse touchUse() const noexcept override { return points_.empty() ? TouchUse::LineEnd : TouchUse::None; }
 
     void onTouch(ToolHost& host, const core::snap::Touch& touch) override {
         if (first_) {
@@ -737,31 +738,84 @@ private:
     bool inscribed_{true};
 };
 
+/// From the center, through points, or touching other objects.
 class CircleTool final : public SingleShotTool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Circle; }
+    [[nodiscard]] TouchUse touchUse() const noexcept override {
+        return touched_.size() < touchCount() ? TouchUse::Objects : TouchUse::None;
+    }
+
+    void start(ToolHost& host) override {
+        way_ = std::exchange(host.settings().circleWay, CircleWay::CenterRadius);
+        ask(host);
+    }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        if (points_.empty()) {
-            points_.push_back(point);
-            host.prompt("Specify the radius of the circle:");
+        if (touchUse() == TouchUse::Objects) { // typed; an object is wanted
+            ask(host);
             return;
         }
-        const auto center = points_.front();
-        const double radius = center.distanceTo(point);
-        if (radius > geo::kDefaultEps) {
-            addEntity(host, geo::Circle{center, radius}, "CIRCLE");
+        if (points_.size() + 1 < pointCount()) {
+            points_.push_back(point);
+            ask(host);
+        } else if (const auto circle = circleTo(point)) {
+            place(host, *circle);
+        } else {
+            refuse(host);
         }
-        done(host);
+    }
+
+    void onTouch(ToolHost& host, const core::snap::Touch& touch) override {
+        touched_.push_back(touch.curve);
+        if (way_ != CircleWay::ThreeTangents || touched_.size() < touchCount()) {
+            ask(host);
+        } else if (const auto circle = touchingCircle(touched_[0], touched_[1], touched_[2])) {
+            place(host, *circle);
+        } else {
+            touched_.pop_back();
+            refuse(host);
+        }
     }
 
     bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
-        if (points_.empty() || value <= geo::kDefaultEps) {
+        if (value <= geo::kDefaultEps) {
             return false;
         }
-        addEntity(host, geo::Circle{points_.front(), value}, "CIRCLE");
-        done(host);
+        if (isFromCenter() && !points_.empty()) {
+            place(host, {points_.front(), way_ == CircleWay::CenterDiameter ? 0.5 * value : value});
+            return true;
+        }
+        if (way_ != CircleWay::TwoTangents || touchUse() == TouchUse::Objects) {
+            return false;
+        }
+        placeBetween(host, value);
         return true;
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (isFromCenter() && points_.empty()) {
+            way_ = keyword == "2P" ? CircleWay::TwoPoints
+                : keyword == "3P"  ? CircleWay::ThreePoints
+                : keyword == "TTR" ? CircleWay::TwoTangents
+                                   : CircleWay::ThreeTangents;
+        } else if (way_ == CircleWay::CenterRadius && keyword == "D") {
+            way_ = CircleWay::CenterDiameter;
+        } else {
+            return false;
+        }
+        ask(host);
+        return true;
+    }
+
+    /// Enter takes the radius used before.
+    void finish(ToolHost& host) override {
+        const double before = host.settings().circleRadius;
+        if (way_ == CircleWay::TwoTangents && touchUse() == TouchUse::None && points_.empty() && before > 0.0) {
+            placeBetween(host, before);
+        } else {
+            Tool::finish(host);
+        }
     }
 
     [[nodiscard]] ToolPreview preview(
@@ -770,21 +824,123 @@ public:
         const geo::Vec2& target
     ) const override {
         ToolPreview out;
+        std::optional<geo::Circle> circle;
+        if (touchUse() == TouchUse::Objects) {
+            if (way_ == CircleWay::ThreeTangents && touched_.size() == 2 && pointedTouch()) {
+                circle = touchingCircle(touched_[0], touched_[1], pointedTouch()->curve);
+            }
+        } else if (points_.size() + 1 == pointCount()) {
+            circle = circleTo(target);
+        }
+        if (circle) {
+            out.shapes.push_back(PreviewShape{*circle, PreviewStyle::Rubber});
+        }
         if (points_.empty()) {
             return out;
         }
-        const auto center = points_.front();
-        const double radius = center.distanceTo(target);
-        if (radius <= geo::kDefaultEps) {
-            return out;
+        const auto last = points_.back();
+        if (points_.size() == 2) {
+            addGuide(out, points_.front(), last);
         }
-        out.shapes.push_back(PreviewShape{geo::Circle{center, radius}, PreviewStyle::Rubber});
-        addGuide(out, center, target);
-        out.labels.push_back(
-            PreviewLabel{geo::midpoint(center, target), 8.0, -22.0, shownLength(document, radius), true}
-        );
+        addGuide(out, last, target);
+        if (const double shown = last.distanceTo(target); circle && way_ != CircleWay::ThreePoints) {
+            out.labels.push_back(PreviewLabel{geo::midpoint(last, target), 8.0, -22.0, shownLength(document, shown), true});
+        }
         return out;
     }
+
+private:
+    [[nodiscard]] bool isFromCenter() const noexcept {
+        return way_ == CircleWay::CenterRadius || way_ == CircleWay::CenterDiameter;
+    }
+    [[nodiscard]] std::size_t touchCount() const noexcept {
+        return way_ == CircleWay::TwoTangents ? 2 : way_ == CircleWay::ThreeTangents ? 3 : 0;
+    }
+    /// With two tangents, the distance of two points is the radius.
+    [[nodiscard]] std::size_t pointCount() const noexcept { return way_ == CircleWay::ThreePoints ? 3 : 2; }
+
+    /// The circle that the last of the points gives.
+    [[nodiscard]] std::optional<geo::Circle> circleTo(const geo::Vec2& point) const {
+        const double distance = points_.back().distanceTo(point);
+        if (distance <= geo::kDefaultEps) {
+            return std::nullopt;
+        }
+        switch (way_) {
+            case CircleWay::CenterRadius:
+                return geo::Circle{points_.front(), distance};
+            case CircleWay::CenterDiameter:
+                return geo::Circle{points_.front(), 0.5 * distance};
+            case CircleWay::TwoPoints:
+                return geo::Circle{geo::midpoint(points_.front(), point), 0.5 * distance};
+            case CircleWay::ThreePoints:
+                if (const auto arc = geo::Arc::fromThreePoints(points_[0], points_[1], point)) {
+                    return geo::Circle{arc->center, arc->radius};
+                }
+                return std::nullopt;
+            case CircleWay::TwoTangents:
+                return touchingCircle(touched_[0], touched_[1], distance);
+            case CircleWay::ThreeTangents:
+                break;
+        }
+        return std::nullopt;
+    }
+
+    void place(ToolHost& host, const geo::Circle& circle) {
+        host.settings().circleRadius = circle.radius;
+        addEntity(host, circle, "CIRCLE");
+        done(host);
+    }
+
+    void placeBetween(ToolHost& host, double radius) {
+        if (const auto circle = touchingCircle(touched_[0], touched_[1], radius)) {
+            place(host, *circle);
+        } else {
+            refuse(host);
+        }
+    }
+
+    void refuse(ToolHost& host) const {
+        host.prompt("CIRCLE There is no such circle.");
+        ask(host);
+    }
+
+    void ask(ToolHost& host) const {
+        const auto at = points_.size();
+        if (touchUse() == TouchUse::Objects) {
+            host.prompt(
+                touched_.empty()       ? "CIRCLE Click the first line, circle or arc to touch:"
+                : touched_.size() == 1 ? "CIRCLE Click the second line, circle or arc to touch:"
+                                       : "CIRCLE Click the third line, circle or arc to touch:"
+            );
+        } else if (way_ == CircleWay::TwoTangents) {
+            const double before = host.settings().circleRadius;
+            if (at > 0) {
+                host.prompt("CIRCLE Specify the second point, as far as the radius:");
+            } else if (before > 0.0) {
+                host.prompt(msg("CIRCLE Specify the radius of the circle <{}>:", shownLength(host.document(), before)));
+            } else {
+                host.prompt("CIRCLE Specify the radius of the circle:");
+            }
+        } else if (!isFromCenter()) {
+            host.prompt(
+                way_ == CircleWay::TwoPoints
+                    ? (at == 0 ? "CIRCLE Specify the first end of the diameter:" : "CIRCLE Specify the second end of the diameter:")
+                    : at == 0 ? "CIRCLE Specify the first point on the circle:"
+                    : at == 1 ? "CIRCLE Specify the second point on the circle:"
+                              : "CIRCLE Specify the third point on the circle:"
+            );
+        } else if (at == 0) {
+            host.prompt("CIRCLE Specify the center of the circle or [3 points (3P)/2 points (2P)/Tan tan radius (TTR)/Tan tan tan (TTT)]:");
+        } else {
+            host.prompt(
+                way_ == CircleWay::CenterRadius ? "CIRCLE Specify the radius of the circle or [Diameter (D)]:"
+                                                : "CIRCLE Specify the diameter of the circle:"
+            );
+        }
+    }
+
+    CircleWay way_{CircleWay::CenterRadius};
+    std::vector<core::snap::HeldCurve> touched_{};
 };
 
 /// Three-point arc: start, a point on the arc, end.

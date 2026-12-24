@@ -163,7 +163,12 @@ struct InsertSource {
     double unitMillimetres{0.0}; ///< length of a drawing unit in the terrain, for map signs; 0 otherwise
 };
 
+/// How CIRCLE makes one.
+enum class CircleWay { CenterRadius, CenterDiameter, TwoPoints, ThreePoints, TwoTangents, ThreeTangents };
+
 struct ToolSettings {
+    CircleWay circleWay{CircleWay::CenterRadius}; ///< of the next CIRCLE only
+    double circleRadius{0.0};                     ///< of the last one; 0 before the first
     double offsetDistance{15.0};
     double filletRadius{0.0};
     double chamferFirstDistance{0.0};
@@ -254,6 +259,12 @@ protected:
     virtual void show(std::string_view line) = 0;
 };
 
+enum class TouchUse {
+    None,
+    LineEnd, ///< of a line, when the user asks for a tangent or a perpendicular
+    Objects  ///< nothing but objects to be tangent to
+};
+
 /// onNumber() always gets degrees counterclockwise for the last two.
 enum class NumberKind {
     Length,    ///< or a count or a factor
@@ -327,9 +338,9 @@ public:
     virtual void start(ToolHost& host);
 
     virtual void onPoint(ToolHost& host, const core::geometry::Vec2& point) = 0;
-    /// True when the next point may be given as a curve to touch, by onTouch():
-    /// where exactly is found when the other end is known.
-    [[nodiscard]] virtual bool acceptsTouch() const noexcept { return false; }
+    /// Whether onTouch() may get a curve in place of the next point: where
+    /// exactly it is touched is found later.
+    [[nodiscard]] virtual TouchUse touchUse() const noexcept { return TouchUse::None; }
     virtual void onTouch(ToolHost& /*host*/, const core::snap::Touch& /*touch*/) {}
     /// A typed number (length, radius, angle, factor, distance). `cursor` is
     /// the current target point, used for direction. Returns false if the

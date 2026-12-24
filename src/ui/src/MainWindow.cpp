@@ -1382,7 +1382,7 @@ void MainWindow::registerCommandHandlers() {
         loadScripts(QFileDialog::getOpenFileNames(this, tl("Load Script"), {}, tl("Python scripts (*.py)")));
     });
     on("LINE", tool(ActiveDrawTool::Line, tl("LINE Specify the first point:")));
-    on("CIRCLE", tool(ActiveDrawTool::Circle, tl("CIRCLE Specify the center of the circle:")));
+    on("CIRCLE", tool(ActiveDrawTool::Circle));
     on("PLINE", tool(ActiveDrawTool::Polyline, tl("PLINE Specify the start point:")));
     on("XLINE", tool(ActiveDrawTool::ConstructionLine));
     on("RAY", tool(ActiveDrawTool::Ray));

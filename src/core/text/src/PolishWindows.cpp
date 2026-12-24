@@ -2230,6 +2230,7 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"For the next point: %1", "Dla następnego punktu: %1"},
     {"There is no such point here: %1", "Nie ma tu takiego punktu: %1"},
     {"%1 - for one point", "%1 - na jeden punkt"},
+    {"There is no line, circle or arc here.", "Nie ma tu linii, okręgu ani łuku."},
 });
 
 } // namespace
