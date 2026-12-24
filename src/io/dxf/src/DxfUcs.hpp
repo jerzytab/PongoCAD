@@ -4,6 +4,7 @@
 // ones, always writes an unturned view of the world and hides group 51 of dimensions.
 
 #include <microcad/core/geometry/Angle.hpp>
+#include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/Ucs.hpp>
 
 #include <cstddef>
@@ -13,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace microcad::io::dxf {
@@ -36,10 +38,17 @@ struct RawUcs {
 /// Document::viewRotation() from the active VPORT.
 [[nodiscard]] core::geometry::Angle viewRotationIn(const std::string& dxf);
 
-/// The group of the active VPORT as it should be for the drawing; none for
-/// those that libdxfrw writes well.
-[[nodiscard]] std::optional<std::string> viewportGroup(
-    std::string_view code, const core::model::Ucs& ucs, core::geometry::Angle viewRotation
-);
+/// What the active VPORT should say of the drawing: its UCS, and the view with
+/// all of the model in it, turned as it was left.
+class ActiveView {
+public:
+    explicit ActiveView(const core::model::Document& document);
+
+    /// None for groups that libdxfrw writes well.
+    [[nodiscard]] std::optional<std::string> group(std::string_view code) const;
+
+private:
+    std::vector<std::pair<int, double>> values_;
+};
 
 } // namespace microcad::io::dxf

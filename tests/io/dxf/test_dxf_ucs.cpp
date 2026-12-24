@@ -1,6 +1,7 @@
 // UCS through DXF: the current one, the named ones and what dimensions keep of it.
 
 #include <microcad/core/geometry/Dimension.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/Ucs.hpp>
@@ -113,6 +114,25 @@ TEST_CASE("DXF keeps the turn of the view", "[io][dxf][ucs]") {
     doc.setViewRotation(geo::Angle::fromDegrees(30.0));
     static_cast<void>(written(doc));
     CHECK(geo::isClose(imported().document.viewRotation().degrees(), 30.0, 1e-9));
+}
+
+TEST_CASE("Other programs open the drawing with all of it in view", "[io][dxf][ucs]") {
+    model::Document doc;
+    // 200 by 10 along a line turned by 90 degrees, seen level.
+    doc.addEntity(geo::LineSegment{{1000.0, 2000.0}, {1010.0, 2200.0}});
+    doc.setViewRotation(geo::Angle::fromDegrees(90.0));
+    const auto text = written(doc);
+    std::filesystem::remove(kPath);
+    const auto view = text.substr(text.find("AcDbViewportTableRecord"));
+    const auto value = [&](const std::string& code) {
+        const auto at = view.find("\n" + code + "\n");
+        REQUIRE(at != std::string::npos);
+        return std::stod(view.substr(at + code.size() + 2));
+    };
+    CHECK(geo::isClose(value(" 12"), 2100.0, 1e-9));
+    CHECK(geo::isClose(value(" 22"), -1005.0, 1e-9));
+    CHECK(value(" 40") * value(" 41") > 200.0);
+    CHECK(value(" 40") * value(" 41") < 240.0);
 }
 
 TEST_CASE("Only the first active view counts, and only one from above", "[io][dxf][ucs]") {

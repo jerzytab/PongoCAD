@@ -3613,7 +3613,7 @@ std::string_view handleOfTextStyle(std::string_view dxf, std::string_view name) 
 /// - turns packed texts into block attributes;
 /// - puts the texts and symbols into linetypes;
 /// - adds the scales of annotative objects;
-/// - adds the named coordinate systems and the current one and the turn of the view;
+/// - adds the named coordinate systems and the current one with the view of the whole model;
 /// - names the subclass of three-point angular dimensions, which it forgets;
 /// - names the font of TrueType text styles the way AutoCAD does;
 /// - puts the handle of the text style in group 340 of dimension styles and
@@ -3708,6 +3708,7 @@ void completeFile(
     LayerLookWriter looks{content, document, std::move(viewLooks)};
     looks.setFirstHandle(firstClipHandle + clipCount * kClipHandles);
     const auto& ucs = document.ucsState();
+    const ActiveView activeView{document};
     const std::uint64_t firstUcsHandle = firstClipHandle + clipCount * kClipHandles + looks.handleCount();
     const auto handleOfLinetype = [&](std::string_view name) {
         const auto known = std::ranges::find_if(linetypeHandles, [&](const auto& l) { return sameName(l.first, name); });
@@ -3830,7 +3831,7 @@ void completeFile(
             out += codeLine;
             out += std::format("{:6}\n", ucs.named.size());
             continue;
-        } else if (const auto system = record == "VPORT" ? viewportGroup(code, ucs.current, document.viewRotation()) : std::nullopt) {
+        } else if (const auto system = record == "VPORT" ? activeView.group(code) : std::nullopt) {
             out += *system;
             continue;
         } else if (record == "DIMENSION" && code == "3" && mark < marks.size()) {

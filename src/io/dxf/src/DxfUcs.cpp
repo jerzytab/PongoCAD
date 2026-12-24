@@ -167,14 +167,34 @@ geo::Angle viewRotationIn(const std::string& dxf) {
     return out.value_or(geo::Angle{});
 }
 
-std::optional<std::string> viewportGroup(std::string_view code, const model::Ucs& ucs, geo::Angle viewRotation) {
+ActiveView::ActiveView(const model::Document& document) {
+    const auto& ucs = document.ucsState().current;
+    const auto level = document.viewRotation();
     const auto [x, y] = directionsOf(ucs);
-    const std::pair<int, double> values[] = {
+    values_ = {
         {110, ucs.origin.x}, {120, ucs.origin.y}, {111, x.x}, {121, x.y}, {112, y.x}, {122, y.y},
-        {51, (-viewRotation).normalizedTwoPi().degrees()},
+        {51, (-level).normalizedTwoPi().degrees()},
     };
-    const auto it = std::ranges::find_if(values, [&](const auto& v) { return std::to_string(v.first) == code; });
-    return it != std::end(values) ? std::optional{numberGroup(it->first, it->second)} : std::nullopt;
+    const auto extents = document.computeExtents(model::SpaceId::model());
+    if (!extents.isValid()) {
+        return;
+    }
+    geo::BoundingBox seen; // as it lies on the screen
+    for (const auto& corner : {extents.min, extents.max, geo::Vec2{extents.min.x, extents.max.y}, geo::Vec2{extents.max.x, extents.min.y}}) {
+        seen.expandToInclude(corner.rotated(-level));
+    }
+    // The window it will be opened in is not known; this one is narrower than most.
+    constexpr double kRatio = 1.6;
+    constexpr double kMargin = 1.15;
+    const double height = std::max(seen.height(), seen.width() / kRatio) * kMargin;
+    values_.insert(values_.end(), {
+        {12, seen.center().x}, {22, seen.center().y}, {40, height > geo::kDefaultEps ? height : 10.0}, {41, kRatio},
+    });
+}
+
+std::optional<std::string> ActiveView::group(std::string_view code) const {
+    const auto it = std::ranges::find_if(values_, [&](const auto& v) { return std::to_string(v.first) == code; });
+    return it != values_.end() ? std::optional{numberGroup(it->first, it->second)} : std::nullopt;
 }
 
 } // namespace microcad::io::dxf
