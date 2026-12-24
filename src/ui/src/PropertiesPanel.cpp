@@ -10,6 +10,7 @@
 
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Ucs.hpp>
 
 #include <QCheckBox>
 #include <QColorDialog>
@@ -37,11 +38,12 @@ QString formatNumber(double value) {
     return QString::number(value, 'f', 4);
 }
 
-QString shown(const core::model::DrawingUnits& units, tools::PropertyKind kind, double value) {
+QString shown(const core::model::Document& document, tools::PropertyKind kind, double value) {
+    const auto& units = document.units();
     const double radians = value * core::geometry::kPi / 180.0;
     switch (kind) {
-        case tools::PropertyKind::Angle: return QString::fromStdString(core::model::formatDirection(units, radians));
-        case tools::PropertyKind::Turn: return QString::fromStdString(core::model::formatTurn(units, radians));
+        case tools::PropertyKind::Angle: return QString::fromStdString(core::model::formatDirection(document, radians));
+        case tools::PropertyKind::Turn: return QString::fromStdString(core::model::formatTurn(document, radians));
         case tools::PropertyKind::Span: return QString::fromStdString(core::model::formatSpan(units, radians));
         case tools::PropertyKind::Number: return QString::fromStdString(core::model::formatLength(units, value));
         case tools::PropertyKind::Count: return QString::number(value, 'f', 0);
@@ -49,13 +51,14 @@ QString shown(const core::model::DrawingUnits& units, tools::PropertyKind kind, 
     }
 }
 
-/// The opposite; accepts both "12.5" and "12,5".
-std::optional<double> parseShown(const core::model::DrawingUnits& units, tools::PropertyKind kind, QString typed) {
+/// The opposite; accepts both "12.5" and "12,5". `ucs`: degrees the UCS is turned by.
+std::optional<double> parseShown(const core::model::DrawingUnits& units, double ucs, tools::PropertyKind kind, QString typed) {
     const auto text = typed.replace(QLatin1Char(','), QLatin1Char('.')).toStdString();
     const auto degrees = [](double radians) { return radians * 180.0 / core::geometry::kPi; };
+    const auto inWorld = [&](double radians) { return degrees(radians) + ucs; };
     switch (kind) {
-        case tools::PropertyKind::Angle: return core::model::parseDirection(units, text).transform(degrees);
-        case tools::PropertyKind::Turn: return core::model::parseTurn(units, text).transform(degrees);
+        case tools::PropertyKind::Angle: return core::model::parseDirection(units, text).transform(inWorld);
+        case tools::PropertyKind::Turn: return core::model::parseTurn(units, text).transform(inWorld);
         case tools::PropertyKind::Span: return core::model::parseSpan(units, text).transform(degrees);
         default: return core::model::parseLength(units, text);
     }
@@ -369,7 +372,7 @@ QWidget* PropertiesPanel::makeEditor(
         case tools::PropertyKind::Angle: {
             QString text = varies();
             if (row.value) {
-                text = shown(document.units(), row.kind, std::get<double>(*row.value));
+                text = shown(document, row.kind, std::get<double>(*row.value));
             }
             if (row.readOnly) {
                 auto* label = new QLabel{text, parent};
@@ -381,16 +384,16 @@ QWidget* PropertiesPanel::makeEditor(
             auto* edit = new QLineEdit{parent};
             edit->setObjectName(name);
             if (row.value) {
-                edit->setText(shown(document.units(), row.kind, std::get<double>(*row.value)));
+                edit->setText(shown(document, row.kind, std::get<double>(*row.value)));
             } else {
                 edit->setPlaceholderText(varies());
             }
-            connect(edit, &QLineEdit::editingFinished, edit, [edit, emitEdit, units = document.units(), kind = row.kind] {
+            connect(edit, &QLineEdit::editingFinished, edit, [edit, emitEdit, units = document.units(), ucs = document.ucs().angle.degrees(), kind = row.kind] {
                 if (!edit->isModified()) {
                     return;
                 }
                 edit->setModified(false);
-                if (const auto value = parseShown(units, kind, edit->text())) {
+                if (const auto value = parseShown(units, ucs, kind, edit->text())) {
                     emitEdit(*value);
                 }
             });

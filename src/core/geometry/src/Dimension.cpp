@@ -110,10 +110,15 @@ void addTick(DimensionParts& out, const Vec2& at, const Vec2& along, const Sizes
     out.lines.emplace_back(at - half, at + half);
 }
 
+/// readableAngle() for one who looks along `level`.
+Angle readableFrom(Angle level, Angle angle) noexcept {
+    return readableAngle(angle - level) + level;
+}
+
 /// Text above the line at `anchor`, readable from below or from the left.
 /// `lift` is extra room between them.
-void setText(DimensionParts& out, const Vec2& anchor, const Vec2& along, double lift, const Sizes& s) {
-    const auto rotation = readableAngle(along.angle());
+void setText(DimensionParts& out, const Vec2& anchor, const Vec2& along, double lift, Angle level, const Sizes& s) {
+    const auto rotation = readableFrom(level, along.angle());
     const auto above = Vec2::fromPolar(1.0, rotation).perpCcw();
     const double extraLines = static_cast<double>(out.text.lines().size() - 1) * out.text.lineSpacing();
     out.textAnchor = anchor;
@@ -155,7 +160,7 @@ void addLinear(DimensionParts& out, const Dimension& d, const Sizes& s) {
         addArrow(out, at(0.0), body, s);
         addArrow(out, at(span.length), -body, s);
     }
-    setText(out, at(layout.text), span.along, 0.0, s);
+    setText(out, at(layout.text), span.along, 0.0, d.level, s);
 }
 
 void addRadial(DimensionParts& out, const Dimension& d, const Sizes& s) {
@@ -186,13 +191,13 @@ void addRadial(DimensionParts& out, const Dimension& d, const Sizes& s) {
             addArrow(out, at(0.0), outside ? -along : along, s);
         }
     }
-    setText(out, at(text), along, 0.0, s);
+    setText(out, at(text), along, 0.0, d.level, s);
 }
 
 void addAngular(DimensionParts& out, const Dimension& d, const Sizes& s) {
     const auto sector = sectorOf(d);
     if (sector.radius <= kDefaultEps) {
-        setText(out, d.vertex, Vec2{1.0, 0.0}, 0.0, s);
+        setText(out, d.vertex, Vec2::fromPolar(1.0, d.level), 0.0, d.level, s);
         return;
     }
     // Lengths along the arc, from its counter-clockwise start.
@@ -236,13 +241,13 @@ void addAngular(DimensionParts& out, const Dimension& d, const Sizes& s) {
 
     const auto outward = radial(layout.text);
     const auto tangent = outward.perpCcw();
-    const auto above = Vec2::fromPolar(1.0, readableAngle(tangent.angle())).perpCcw();
+    const auto above = Vec2::fromPolar(1.0, readableFrom(d.level, tangent.angle())).perpCcw();
     // Inside the arc, its ends rise towards the text.
     double lift = 0.0;
     if (above.dot(outward) < 0.0 && 0.5 * width < sector.radius) {
         lift = sector.radius - std::sqrt(sector.radius * sector.radius - 0.25 * width * width);
     }
-    setText(out, at(layout.text), tangent, lift, s);
+    setText(out, at(layout.text), tangent, lift, d.level, s);
 }
 
 std::string written(double value, int decimals, const DimensionStyle& style) {

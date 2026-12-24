@@ -40,6 +40,7 @@ public:
         const auto& style = host.document().currentTextStyle();
         text_.style = style;
         text_.annotation = core::model::newAnnotation(host.document(), style.annotative);
+        text_.rotation = host.document().ucs().angle;
         text_.height = (style.fixedHeight > 0.0 ? style.fixedHeight : host.settings().textHeight) * text_.annotation.unitsPerMm();
         if (kind_ == ToolKind::DefineAttribute) {
             text_.attribute.emplace();
@@ -258,7 +259,7 @@ private:
     void afterHeight(ToolHost& host) {
         stage_ = Stage::Rotation;
         host.prompt(msg(
-            "{} Specify the rotation angle <{}>:", name(), core::model::formatDirection(host.document(), 0.0)
+            "{} Specify the rotation angle <{}>:", name(), core::model::formatDirection(host.document(), text_.rotation.radians())
         ));
     }
 
@@ -305,6 +306,7 @@ public:
         const auto& style = host.document().currentTextStyle();
         text_.style = style;
         text_.annotation = core::model::newAnnotation(host.document(), style.annotative);
+        text_.rotation = host.document().ucs().angle;
         text_.height = (style.fixedHeight > 0.0 ? style.fixedHeight : host.settings().textHeight) * text_.annotation.unitsPerMm();
         host.prompt("MTEXT Specify the first corner of the text frame:");
     }
@@ -359,7 +361,7 @@ public:
             stage_ = Stage::Rotation;
             host.prompt(msg(
                 "MTEXT Specify the rotation angle <{}>:",
-                core::model::formatDirection(host.document(), text_.rotation.degrees())
+                core::model::formatDirection(host.document(), text_.rotation.radians())
             ));
         } else if (keyword == "W") {
             stage_ = Stage::Width;

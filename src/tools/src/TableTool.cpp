@@ -22,6 +22,7 @@ public:
             return;
         }
         table_ = *host.settings().table;
+        table_.rotation = (table_.rotation + host.document().ucs().angle).normalizedTwoPi();
         host.prompt("TABLE Specify the top left corner:");
     }
 

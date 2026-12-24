@@ -9,6 +9,7 @@
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/SeenThrough.hpp>
+#include <microcad/core/model/Ucs.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -25,8 +26,15 @@ namespace {
 namespace geo = core::geometry;
 namespace model = core::model;
 
-/// Horizontal or vertical, whichever way the cursor left the box of the points.
-geo::Angle directionTowards(const geo::Vec2& a, const geo::Vec2& b, const geo::Vec2& cursor) {
+geo::Angle directionOf(const model::Ucs& ucs, bool vertical) {
+    return (ucs.angle + geo::Angle::fromDegrees(vertical ? 90.0 : 0.0)).normalizedTwoPi();
+}
+
+/// Along the X or the Y axis, whichever way the cursor left the box of the points.
+geo::Angle directionTowards(const model::Ucs& ucs, const geo::Vec2& first, const geo::Vec2& second, const geo::Vec2& at) {
+    const auto a = ucs.fromWorld(first);
+    const auto b = ucs.fromWorld(second);
+    const auto cursor = ucs.fromWorld(at);
     const auto outside = [](double v, double p, double q) {
         return std::max({std::min(p, q) - v, v - std::max(p, q), 0.0});
     };
@@ -36,7 +44,7 @@ geo::Angle directionTowards(const geo::Vec2& a, const geo::Vec2& b, const geo::V
     if (geo::isZero(sideways) && geo::isZero(upwards)) {
         vertical = std::abs(b.y - a.y) > std::abs(b.x - a.x);
     }
-    return geo::Angle::fromDegrees(vertical ? 90.0 : 0.0);
+    return directionOf(ucs, vertical);
 }
 
 class DimensionTool final : public Tool {
@@ -53,6 +61,7 @@ public:
     }
 
     void start(ToolHost& host) override {
+        ucs_ = host.document().ucs();
         if (kind_ == ToolKind::DimLinear || kind_ == ToolKind::DimAligned) {
             ask(host, Stage::First);
         } else {
@@ -87,9 +96,9 @@ public:
             return false;
         }
         if (keyword == "H") {
-            direction_ = geo::Angle{};
+            direction_ = directionOf(ucs_, false);
         } else if (keyword == "V") {
-            direction_ = geo::Angle::fromDegrees(90.0);
+            direction_ = directionOf(ucs_, true);
         } else if (keyword == "R") {
             ask(host, Stage::Direction);
             return true;
@@ -304,19 +313,21 @@ private:
     /// DIM takes the diameter of a circle, the radius of an arc and the
     /// true length of a slanted line.
     void measureRound(ToolHost& host, const geo::Vec2& center, double radius, bool whole) {
+        const auto side = ucs_.directionToWorld({radius, 0.0});
         if (kind_ == ToolKind::DimLinear || kind_ == ToolKind::DimAligned) {
-            measureChord(host, center - geo::Vec2{radius, 0.0}, center + geo::Vec2{radius, 0.0});
+            measureChord(host, center - side, center + side);
             return;
         }
         const bool diameter = kind_ == ToolKind::DimDiameter || (kind_ == ToolKind::Dimension && whole);
         shape_.kind = diameter ? geo::DimensionKind::Diameter : geo::DimensionKind::Radius;
-        shape_.first = diameter ? center - geo::Vec2{radius, 0.0} : center;
-        shape_.second = center + geo::Vec2{radius, 0.0};
+        shape_.first = diameter ? center - side : center;
+        shape_.second = center + side;
         ask(host, Stage::Place);
     }
 
     void measureChord(ToolHost& host, const geo::Vec2& a, const geo::Vec2& b) {
-        const bool slanted = !geo::isClose(a.x, b.x) && !geo::isClose(a.y, b.y);
+        const auto across = ucs_.directionFromWorld(b - a);
+        const bool slanted = !geo::isZero(across.x) && !geo::isZero(across.y);
         const bool aligned = kind_ == ToolKind::DimAligned || (kind_ == ToolKind::Dimension && slanted);
         shape_.kind = aligned ? geo::DimensionKind::Aligned : geo::DimensionKind::Linear;
         shape_.first = a;
@@ -355,7 +366,7 @@ private:
         if (d.kind == geo::DimensionKind::Linear) {
             d.rotation = rotation ? *rotation
                 : direction_      ? *direction_
-                                  : directionTowards(d.first, d.second, point);
+                                  : directionTowards(ucs_, d.first, d.second, point);
         }
         d.placeLine(point);
         return d;
@@ -363,6 +374,7 @@ private:
 
     [[nodiscard]] static geo::Dimension measured(const model::Document& document, geo::Dimension d) {
         d.style = document.currentDimensionStyle();
+        d.level = document.ucs().angle;
         d.annotation = model::newAnnotation(document, d.style.annotative);
         d.viewFactor = model::viewFactorOf(document, d, document.currentSpace());
         return d;
@@ -376,6 +388,7 @@ private:
 
     ToolKind kind_;
     Stage stage_{Stage::First};
+    model::Ucs ucs_{};
     geo::Dimension shape_{};
     std::optional<geo::Angle> direction_;
     geo::LineSegment firstLine_{};

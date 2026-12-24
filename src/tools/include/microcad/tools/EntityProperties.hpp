@@ -21,11 +21,11 @@ namespace microcad::tools {
 enum class PropertyKind {
     Text,   ///< read-only text (object type, count)
     Content, ///< editable text; "\P" stands for a line break
-    Number, ///< a length or coordinate
+    Number, ///< a length, or a coordinate in the current UCS
     Factor, ///< a ratio or an area
     Count,  ///< a whole number
-    Angle,  ///< a direction; degrees counterclockwise from the X axis
-    Turn,   ///< a rotation; degrees counterclockwise
+    Angle,  ///< a direction; degrees counterclockwise from the X axis of the world
+    Turn,   ///< a rotation; degrees counterclockwise, in the world
     Span,   ///< any other angle; degrees
     Layer,
     Color,

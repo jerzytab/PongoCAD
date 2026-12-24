@@ -111,6 +111,7 @@ private:
         geo::Leader out;
         out.points = points_;
         out.text = text_;
+        out.rotation = document.ucs().angle;
         out.style = document.currentDimensionStyle();
         out.annotation = core::model::newAnnotation(document, out.style.annotative);
         return out;

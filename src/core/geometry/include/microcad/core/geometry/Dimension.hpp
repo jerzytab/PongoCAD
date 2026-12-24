@@ -93,6 +93,9 @@ struct Dimension {
     /// up to date.
     DimensionStyle style{};
     Annotation annotation{};
+    /// The X axis it was drawn along: the text is to be read from below or
+    /// from the left of it.
+    Angle level{};
 
     /// The angle between two lines, in the sector where `at` lies.
     /// nullopt when they are parallel.

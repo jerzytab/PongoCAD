@@ -144,7 +144,7 @@ private:
         std::vector<core::commands::AddEntitiesCommand::NewEntitySpec> specs;
         for (const auto& [point, direction] : places) {
             if (block_) {
-                const auto turned = align_ ? direction.angle().normalizedTwoPi() : geo::Angle{};
+                const auto turned = align_ ? direction.angle().normalizedTwoPi() : host.document().ucs().angle;
                 specs.push_back({.geometry = model::Insert{block_, point, 1.0, 1.0, turned, {}}});
             } else {
                 specs.push_back({.geometry = geo::Point{point}});

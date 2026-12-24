@@ -20,9 +20,11 @@ A building that stands askew on a map is hard to draw when lengths, angles and O
 8. Systems can be saved under names (`UcsState::named`, in the same schema 45). The toolbar "UCS" has a list with the current one; the label below the view cube and a right click on the icon of the axes open the same choice as a menu.
 9. "Rotate around X" and "around Y" of AutoCAD are 3D. In their place the direction of the X or the Y axis is shown with a point.
 10. `PLAN` ("Current UCS" on the toolbar) turns the view until the X axis is level. The view turns by any angle (`Viewport::turnTo()`), keeps it when zooming, and is not saved in the file. The selection window and the window of STRETCH are level on the screen: objects are turned to the window, not the window to the objects.
+11. New linear dimensions, texts, tables, leaders, hatches and inserts take their direction from the UCS; the tools add its angle, and rotations in dialogs are counted from its X axis. A dimension remembers the X axis it was drawn along (`Dimension::level`, schema 46), because its text has to be read from below in that system, not in the world. A block made in a turned UCS is upright inside.
+12. The Properties palette and LIST show coordinates and directions of the UCS. The rows keep directions of the world; only their text is converted.
 
 ## Consequences
 
-- Linear dimensions, texts, hatches and inserted blocks still take their direction from the world: stage 2.
+- Horizontal and vertical constraints are of the world.
 - The exchange through DXF: stage 3. Until then saving to DXF tells that the UCS is not kept.
 - 3D options of AutoCAD (Z axis, X, Y, Face, View) are left out.

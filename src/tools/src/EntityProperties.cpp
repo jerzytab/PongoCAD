@@ -7,6 +7,7 @@
 #include <microcad/core/model/Annotations.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/core/model/Associations.hpp>
+#include <microcad/core/model/Ucs.hpp>
 
 #include <algorithm>
 #include <charconv>
@@ -483,16 +484,37 @@ bool sameNumber(double a, double b) {
     return geo::isClose(a, b, 1e-9);
 }
 
+/// A coordinate, which the UCS changes. Directions are kept in the world and
+/// change only when shown.
+bool isCoordinate(std::string_view key) {
+    return (key.ends_with(".x") || key.ends_with(".y")) && !key.starts_with("scale.");
+}
+
+model::EntityGeometry inUcs(const model::EntityGeometry& geometry, const model::Ucs& ucs) {
+    return model::rotateGeometry(model::translateGeometry(geometry, -ucs.origin), {}, -ucs.angle);
+}
+
+model::EntityGeometry outOfUcs(const model::EntityGeometry& geometry, const model::Ucs& ucs) {
+    return model::translateGeometry(model::rotateGeometry(geometry, {}, ucs.angle), ucs.origin);
+}
+
 template <typename G>
 void appendGeometryRows(
     PropertySheet& sheet,
     const std::vector<const model::Entity*>& entities,
+    const model::Ucs& ucs,
     const std::vector<GeometryProperty<G>>& properties
 ) {
     for (const auto& property : properties) {
-        const auto value = common<double>(
-            entities, [&](const model::Entity& e) { return property.get(std::get<G>(e.geometry)); }, sameNumber
-        );
+        const bool turned = isCoordinate(property.key) && !ucs.isWorld();
+        const auto read = [&](const model::Entity& e) {
+            if (!turned) {
+                return property.get(std::get<G>(e.geometry));
+            }
+            const double value = property.get(std::get<G>(inUcs(e.geometry, ucs)));
+            return std::abs(value) < 1e-9 ? 0.0 : value; // never "-0.0000"
+        };
+        const auto value = common<double>(entities, read, sameNumber);
         PropertyRow row{property.key, "Geometry", property.label, property.kind, std::nullopt, !property.set};
         if (value) {
             row.value = *value;
@@ -505,6 +527,7 @@ void appendGeometryRows(
 template <typename G>
 std::optional<std::vector<model::Entity>> editGeometry(
     const std::vector<const model::Entity*>& entities,
+    const model::Ucs& ucs,
     const std::vector<GeometryProperty<G>>& properties,
     std::string_view key,
     double value
@@ -516,8 +539,15 @@ std::optional<std::vector<model::Entity>> editGeometry(
     std::vector<model::Entity> after;
     for (const auto* entity : entities) {
         auto updated = *entity;
+        const bool turned = isCoordinate(key) && !ucs.isWorld();
+        if (turned) {
+            updated.geometry = inUcs(updated.geometry, ucs);
+        }
         if (!it->set(std::get<G>(updated.geometry), value)) {
             return std::nullopt;
+        }
+        if (turned) {
+            updated.geometry = outOfUcs(updated.geometry, ucs);
         }
         after.push_back(std::move(updated));
     }
@@ -879,6 +909,7 @@ std::optional<std::vector<double>> scalesFrom(std::string_view text) {
 } // namespace
 
 PropertySheet describeSelection(const model::Document& document, std::span<const model::EntityId> selection) {
+    const auto ucs = document.ucs();
     const auto entities = entitiesOf(document, selection);
     PropertySheet sheet;
     if (entities.empty()) {
@@ -1007,13 +1038,13 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     };
     std::visit(
         Overloaded{
-            [&](const geo::LineSegment&) { appendGeometryRows(sheet, entities, lineProperties()); },
-            [&](const geo::Circle&) { appendGeometryRows(sheet, entities, circleProperties()); },
-            [&](const geo::Arc&) { appendGeometryRows(sheet, entities, arcProperties()); },
-            [&](const geo::Point&) { appendGeometryRows(sheet, entities, pointProperties()); },
-            [&](const geo::Ellipse&) { appendGeometryRows(sheet, entities, ellipseProperties()); },
-            [&](const geo::ConstructionLine&) { appendGeometryRows(sheet, entities, constructionLineProperties()); },
-            [&](const geo::Spline&) { appendGeometryRows(sheet, entities, splineProperties()); },
+            [&](const geo::LineSegment&) { appendGeometryRows(sheet, entities, ucs, lineProperties()); },
+            [&](const geo::Circle&) { appendGeometryRows(sheet, entities, ucs, circleProperties()); },
+            [&](const geo::Arc&) { appendGeometryRows(sheet, entities, ucs, arcProperties()); },
+            [&](const geo::Point&) { appendGeometryRows(sheet, entities, ucs, pointProperties()); },
+            [&](const geo::Ellipse&) { appendGeometryRows(sheet, entities, ucs, ellipseProperties()); },
+            [&](const geo::ConstructionLine&) { appendGeometryRows(sheet, entities, ucs, constructionLineProperties()); },
+            [&](const geo::Spline&) { appendGeometryRows(sheet, entities, ucs, splineProperties()); },
             [&](const model::SheetView&) {
                 PropertyRow row{"view_scale", "Viewport", "Scale", PropertyKind::Content, std::nullopt, false};
                 if (const auto scale = common<double>(
@@ -1023,7 +1054,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     row.value = model::scaleText(*scale);
                 }
                 sheet.rows.push_back(std::move(row));
-                appendGeometryRows(sheet, entities, sheetViewProperties());
+                appendGeometryRows(sheet, entities, ucs, sheetViewProperties());
             },
             [&](const model::RasterImage&) {
                 PropertyRow row{"file", "Image", "File", PropertyKind::Text, std::nullopt, true};
@@ -1034,7 +1065,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     row.value = *file;
                 }
                 sheet.rows.push_back(std::move(row));
-                appendGeometryRows(sheet, entities, imageProperties());
+                appendGeometryRows(sheet, entities, ucs, imageProperties());
             },
             [&](const model::Insert&) {
                 PropertyRow row{"block", "Block", "Name", PropertyKind::Text, std::nullopt, true};
@@ -1065,7 +1096,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     }
                     sheet.rows.push_back(std::move(value));
                 }
-                appendGeometryRows(sheet, entities, insertProperties());
+                appendGeometryRows(sheet, entities, ucs, insertProperties());
             },
             [&](const geo::Text&) {
                 if (std::ranges::all_of(entities, [](const auto* e) { return isDefinition(*e); })) {
@@ -1097,7 +1128,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     sheet.rows.push_back(contentRow("Text", "Contents"));
                 }
                 sheet.rows.push_back(textStyleRow("Text"));
-                appendGeometryRows(sheet, entities, textProperties());
+                appendGeometryRows(sheet, entities, ucs, textProperties());
             },
             [&](const geo::Hatch&) {
                 if (std::ranges::all_of(entities, [](const auto* e) { return std::get<geo::Hatch>(e->geometry).gradient.has_value(); })) {
@@ -1105,7 +1136,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     auto properties = hatchProperties();
                     std::erase_if(properties, [](const auto& p) { return p.key == std::string_view{"scale"}; });
                     sheet.rows.push_back(linkedRow(entities, "Gradient"));
-                    appendGeometryRows(sheet, entities, properties);
+                    appendGeometryRows(sheet, entities, ucs, properties);
                     return;
                 }
                 PropertyRow row{"pattern", "Pattern", "Pattern", PropertyKind::HatchPattern, std::nullopt, false};
@@ -1117,9 +1148,9 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 }
                 sheet.rows.push_back(std::move(row));
                 sheet.rows.push_back(linkedRow(entities, "Pattern"));
-                appendGeometryRows(sheet, entities, hatchProperties());
+                appendGeometryRows(sheet, entities, ucs, hatchProperties());
             },
-            [&](const geo::Region&) { appendGeometryRows(sheet, entities, regionProperties()); },
+            [&](const geo::Region&) { appendGeometryRows(sheet, entities, ucs, regionProperties()); },
             [&](const geo::Table&) {
                 PropertyRow style{"table_style", "Table", "Table style", PropertyKind::TableStyle, std::nullopt, false};
                 if (const auto name = common<std::string>(
@@ -1141,12 +1172,12 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 };
                 flagRow("title", "Title", &geo::Table::title);
                 flagRow("header", "Header", &geo::Table::header);
-                appendGeometryRows(sheet, entities, tableProperties());
+                appendGeometryRows(sheet, entities, ucs, tableProperties());
             },
             [&](const geo::Leader&) {
                 sheet.rows.push_back(styleRow("Leader"));
                 sheet.rows.push_back(contentRow("Leader", "Text"));
-                appendGeometryRows(sheet, entities, leaderProperties());
+                appendGeometryRows(sheet, entities, ucs, leaderProperties());
             },
             [&](const geo::Dimension& d) {
                 sheet.rows.push_back(styleRow("Dimension"));
@@ -1165,7 +1196,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 }
                 sheet.rows.push_back(std::move(valueRow));
                 sheet.rows.push_back(linkedRow(entities, "Dimension"));
-                appendGeometryRows(sheet, entities, dimensionProperties(d));
+                appendGeometryRows(sheet, entities, ucs, dimensionProperties(d));
             },
             [&](const geo::Polyline&) {
                 const auto closed = common<bool>(
@@ -1177,7 +1208,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     closedRow.value = *closed;
                 }
                 sheet.rows.push_back(std::move(closedRow));
-                appendGeometryRows(sheet, entities, polylineProperties(closed.value_or(false)));
+                appendGeometryRows(sheet, entities, ucs, polylineProperties(closed.value_or(false)));
             },
         },
         entities.front()->geometry
@@ -1197,8 +1228,8 @@ std::string valueText(const model::Document& document, const PropertyRow& row) {
                 const double radians = geo::Angle::fromDegrees(value).radians();
                 switch (row.kind) {
                     case PropertyKind::Number: return model::formatLength(units, value);
-                    case PropertyKind::Angle: return model::formatDirection(units, radians);
-                    case PropertyKind::Turn: return model::formatTurn(units, radians);
+                    case PropertyKind::Angle: return model::formatDirection(document, radians);
+                    case PropertyKind::Turn: return model::formatTurn(document, radians);
                     case PropertyKind::Span: return model::formatSpan(units, radians);
                     case PropertyKind::Count: return std::format("{:.0f}", value);
                     default: break;
@@ -1496,23 +1527,23 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
             }
             after = std::visit(
                 Overloaded{
-                    [&](const geo::LineSegment&) { return editGeometry(entities, lineProperties(), key, *number); },
-                    [&](const geo::Circle&) { return editGeometry(entities, circleProperties(), key, *number); },
-                    [&](const geo::Arc&) { return editGeometry(entities, arcProperties(), key, *number); },
-                    [&](const geo::Point&) { return editGeometry(entities, pointProperties(), key, *number); },
-                    [&](const geo::Ellipse&) { return editGeometry(entities, ellipseProperties(), key, *number); },
-                    [&](const geo::ConstructionLine&) { return editGeometry(entities, constructionLineProperties(), key, *number); },
-                    [&](const geo::Spline&) { return editGeometry(entities, splineProperties(), key, *number); },
-                    [&](const geo::Text&) { return editGeometry(entities, textProperties(), key, *number); },
+                    [&](const geo::LineSegment&) { return editGeometry(entities, document.ucs(), lineProperties(), key, *number); },
+                    [&](const geo::Circle&) { return editGeometry(entities, document.ucs(), circleProperties(), key, *number); },
+                    [&](const geo::Arc&) { return editGeometry(entities, document.ucs(), arcProperties(), key, *number); },
+                    [&](const geo::Point&) { return editGeometry(entities, document.ucs(), pointProperties(), key, *number); },
+                    [&](const geo::Ellipse&) { return editGeometry(entities, document.ucs(), ellipseProperties(), key, *number); },
+                    [&](const geo::ConstructionLine&) { return editGeometry(entities, document.ucs(), constructionLineProperties(), key, *number); },
+                    [&](const geo::Spline&) { return editGeometry(entities, document.ucs(), splineProperties(), key, *number); },
+                    [&](const geo::Text&) { return editGeometry(entities, document.ucs(), textProperties(), key, *number); },
                     [&](const geo::Polyline&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
-                    [&](const geo::Dimension& d) { return editGeometry(entities, dimensionProperties(d), key, *number); },
-                    [&](const geo::Table&) { return editGeometry(entities, tableProperties(), key, *number); },
-                    [&](const geo::Leader&) { return editGeometry(entities, leaderProperties(), key, *number); },
-                    [&](const geo::Region&) { return editGeometry(entities, regionProperties(), key, *number); },
-                    [&](const geo::Hatch&) { return editGeometry(entities, hatchProperties(), key, *number); },
-                    [&](const model::Insert&) { return editGeometry(entities, insertProperties(), key, *number); },
-                    [&](const model::SheetView&) { return editGeometry(entities, sheetViewProperties(), key, *number); },
-                    [&](const model::RasterImage&) { return editGeometry(entities, imageProperties(), key, *number); },
+                    [&](const geo::Dimension& d) { return editGeometry(entities, document.ucs(), dimensionProperties(d), key, *number); },
+                    [&](const geo::Table&) { return editGeometry(entities, document.ucs(), tableProperties(), key, *number); },
+                    [&](const geo::Leader&) { return editGeometry(entities, document.ucs(), leaderProperties(), key, *number); },
+                    [&](const geo::Region&) { return editGeometry(entities, document.ucs(), regionProperties(), key, *number); },
+                    [&](const geo::Hatch&) { return editGeometry(entities, document.ucs(), hatchProperties(), key, *number); },
+                    [&](const model::Insert&) { return editGeometry(entities, document.ucs(), insertProperties(), key, *number); },
+                    [&](const model::SheetView&) { return editGeometry(entities, document.ucs(), sheetViewProperties(), key, *number); },
+                    [&](const model::RasterImage&) { return editGeometry(entities, document.ucs(), imageProperties(), key, *number); },
                 },
                 entities.front()->geometry
             );

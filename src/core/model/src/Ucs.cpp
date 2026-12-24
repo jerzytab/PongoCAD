@@ -157,6 +157,10 @@ std::string formatDirection(const Document& document, double radians) {
     return formatDirection(document.units(), radians - document.ucs().angle.radians());
 }
 
+std::string formatTurn(const Document& document, double radians) {
+    return formatTurn(document.units(), radians - document.ucs().angle.radians());
+}
+
 std::optional<double> parseDirection(const Document& document, std::string_view text) {
     return parseDirection(document.units(), text).transform([&](double radians) {
         return radians + document.ucs().angle.radians();

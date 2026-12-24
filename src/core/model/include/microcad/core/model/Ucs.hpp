@@ -66,5 +66,7 @@ struct UcsState {
 /// `radians` are of the world, here and in the result of parseDirection().
 [[nodiscard]] std::string formatDirection(const Document& document, double radians);
 [[nodiscard]] std::optional<double> parseDirection(const Document& document, std::string_view text);
+/// The same for how far something is turned.
+[[nodiscard]] std::string formatTurn(const Document& document, double radians);
 
 } // namespace microcad::core::model

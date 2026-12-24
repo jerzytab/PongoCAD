@@ -262,6 +262,14 @@ std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const mode
             }
         }
     }
+    // The block is upright in the UCS it was drawn in, so that inserting it there
+    // gives back what is seen.
+    const auto turn = document.ucs().angle;
+    if (document.ucs().isTurned()) {
+        for (auto& entity : entities) {
+            entity.geometry = model::rotateGeometry(entity.geometry, request.base, -turn);
+        }
+    }
     auto block = model::makeBlock(request.name, request.base, std::move(entities), request.traits);
     if (!document.canDefineBlock(block)) {
         return std::unexpected{text::shown("Block “%1” cannot contain itself or have that many objects.", request.name)};
@@ -271,7 +279,7 @@ std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const mode
     if (request.afterwards == BlockRequest::Objects::Convert) {
         std::vector<AddEntitiesCommand::NewEntitySpec> insert(1);
         const double scale = annotation.unitsPerMm();
-        model::Insert made{std::move(block), request.base, scale, scale, {}};
+        model::Insert made{std::move(block), request.base, scale, scale, turn};
         made.annotation = annotation;
         insert.front().geometry = std::move(made);
         change->add(std::make_unique<ReplaceEntitiesCommand>(ids, std::move(insert), "BLOCK"));

@@ -168,7 +168,7 @@ struct ToolSettings {
     double textHeight{2.5};
     std::string hatchPattern{"ANSI31"};
     double hatchScale{1.0};
-    double hatchRotation{0.0}; ///< degrees
+    double hatchRotation{0.0}; ///< degrees from the X axis of the UCS, as the two below
     core::geometry::HatchGradient gradient{};
     double gradientRotation{0.0}; ///< degrees
     bool boundaryAsRegion{false}; ///< not polylines

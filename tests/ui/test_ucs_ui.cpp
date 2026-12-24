@@ -6,6 +6,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/NamedUcsDialog.hpp>
+#include <microcad/ui/PropertiesPanel.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,6 +14,7 @@
 #include <QComboBox>
 #include <QImage>
 #include <QKeyEvent>
+#include <QLineEdit>
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QTableWidget>
@@ -124,9 +126,17 @@ TEST_CASE("The UCS is saved in the drawing", "[ui][ucs]") {
     CHECK_FALSE(QByteArray::fromStdString(native::serialize(doc)).contains("\"ucs\""));
     const model::Ucs ucs{{1.5, -2.0}, geo::Angle::fromDegrees(30.0)};
     doc.setUcsState({ucs, {model::Ucs{}}, {{"Hala", ucs}, {"Plac", {}}}});
+    geo::Dimension measured;
+    measured.second = {10.0, 5.0};
+    measured.linePoint = {0.0, 20.0};
+    measured.style = doc.currentDimensionStyle();
+    measured.level = ucs.angle;
+    doc.addEntity(measured);
     const auto loaded = native::deserialize(native::serialize(doc));
     REQUIRE(loaded);
     CHECK(loaded->ucsState().current == ucs);
+    REQUIRE(loaded->entityCount() == 1);
+    CHECK(geo::isClose(std::get<geo::Dimension>(loaded->entities()[0].geometry).level.degrees(), 30.0, 1e-9));
     CHECK(loaded->ucsState().previous.empty());
     CHECK(loaded->ucsState().named == doc.ucsState().named);
 }
@@ -226,4 +236,25 @@ TEST_CASE("PLAN turns the view to the current UCS", "[ui][ucs]") {
     CHECK(geo::isClose(canvas->viewport().rotation().degrees(), 30.0));
     run(QStringLiteral("PLANGLOBALNY"));
     CHECK(canvas->viewport().rotation().degrees() == 0.0);
+}
+
+TEST_CASE("The palette shows and takes angles of the UCS", "[ui][ucs]") {
+    model::Document doc;
+    doc.setUcsState({{{}, geo::Angle::fromDegrees(30.0)}, {}, {}});
+    geo::Text text;
+    text.content = "A";
+    text.rotation = geo::Angle::fromDegrees(30.0);
+    const std::vector ids{doc.addEntity(text)};
+    microcad::ui::PropertiesPanel panel;
+    std::vector<double> typed;
+    panel.setEditCallback([&](const std::string&, const microcad::tools::PropertyValue& value) { typed.push_back(std::get<double>(value)); });
+    panel.showSheet(doc, microcad::tools::describeSelection(doc, ids));
+    auto* rotation = qobject_cast<QLineEdit*>(panel.editorFor("rotation"));
+    REQUIRE(rotation != nullptr);
+    CHECK(rotation->text().toStdString() == model::formatDirection(doc.units(), 0.0));
+    rotation->setText(QStringLiteral("15"));
+    rotation->setModified(true);
+    emit rotation->editingFinished();
+    REQUIRE(typed.size() == 1);
+    CHECK(geo::isClose(typed[0], 45.0, 1e-9));
 }

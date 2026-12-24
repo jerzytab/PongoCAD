@@ -2,6 +2,9 @@
 
 #include "fake_host.hpp"
 
+#include <microcad/core/commands/BlockCommands.hpp>
+#include <microcad/tools/EntityProperties.hpp>
+#include <microcad/core/geometry/Dimension.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Ucs.hpp>
 #include <microcad/core/snap/SnapEngine.hpp>
@@ -220,4 +223,123 @@ TEST_CASE("Tracking and the grid follow the UCS", "[tools][ucs][snap]") {
     engine.setSettings({.gridSnapEnabled = true});
     const auto snapped = engine.findBestSnap(doc, {3 + 10 * kHalf + 0.1, 10 * kHalf}, 1.0, std::nullopt, 10.0);
     CHECK(geo::areClose(snapped.point, {3 + 10 * kHalf, 10 * kHalf}, 1e-9));
+}
+
+TEST_CASE("Linear dimensions lie along the UCS and read from its X axis", "[tools][ucs]") {
+    FakeHost host;
+    use(host, system(0, 0, 30));
+    const auto turn = geo::Angle::fromDegrees(30);
+    const auto at = [&](double x, double y) { return geo::Vec2{x, y}.rotated(turn); };
+    const auto measured = [&](geo::Vec2 from, geo::Vec2 to, geo::Vec2 line) {
+        const auto tool = started(ToolKind::DimLinear, host);
+        tool->onPoint(host, from);
+        tool->onPoint(host, to);
+        tool->onPoint(host, line);
+        return geometryOf<geo::Dimension>(host.doc.entities().back());
+    };
+    const auto level = measured(at(0, 0), at(100, 40), at(50, 80));
+    CHECK(geo::isClose(level.value(), 100.0, 1e-9));
+    CHECK(geo::isClose(level.parts().text.rotation.degrees(), 30.0, 1e-9));
+    const auto upright = measured(at(0, 0), at(100, 40), at(150, 20));
+    CHECK(geo::isClose(upright.value(), 40.0, 1e-9));
+    CHECK(geo::isClose(upright.parts().text.rotation.degrees(), 120.0, 1e-9)); // from the left, not from the right
+
+    const auto tool = started(ToolKind::DimLinear, host);
+    tool->onPoint(host, at(0, 0));
+    tool->onPoint(host, at(100, 40));
+    REQUIRE(tool->onKeyword(host, "V"));
+    tool->onPoint(host, at(50, 80));
+    CHECK(geo::isClose(geometryOf<geo::Dimension>(host.doc.entities().back()).value(), 40.0, 1e-9));
+}
+
+TEST_CASE("Texts, tables, leaders, hatches and blocks are upright in the UCS", "[tools][ucs]") {
+    FakeHost host;
+    use(host, system(10, 20, 30));
+    SECTION("text") {
+        const auto tool = started(ToolKind::TextSingle, host);
+        tool->onPoint(host, {0, 0});
+        REQUIRE(typed(*tool, host, "5"));
+        CHECK(host.prompts.back().contains("<" + model::formatDirection(host.doc.units(), 0.0) + ">"));
+        tool->finish(host);
+        tool->onText(host, "A");
+        CHECK(geo::isClose(geometryOf<geo::Text>(host.doc.entities()[0]).rotation.degrees(), 30.0, 1e-9));
+    }
+    SECTION("text in a frame") {
+        const auto tool = started(ToolKind::TextMultiline, host);
+        tool->onPoint(host, {0, 0});
+        REQUIRE(tool->onKeyword(host, "R"));
+        CHECK(host.prompts.back().contains("<" + model::formatDirection(host.doc.units(), 0.0) + ">"));
+        tool->finish(host);
+        tool->onPoint(host, geo::Vec2{50, -20}.rotated(geo::Angle::fromDegrees(30)));
+        REQUIRE(host.opened.size() == 1);
+        CHECK(geo::isClose(host.opened[0].rotation.degrees(), 30.0, 1e-9));
+        CHECK(geo::isClose(host.opened[0].columnWidth, 50.0, 1e-9));
+    }
+    SECTION("table") {
+        host.toolSettings.table = std::make_shared<geo::Table>(geo::Table::make(2, 2, 20, 8));
+        started(ToolKind::Table, host)->onPoint(host, {0, 0});
+        CHECK(geo::isClose(geometryOf<geo::Table>(host.doc.entities()[0]).rotation.degrees(), 30.0, 1e-9));
+    }
+    SECTION("hatch") {
+        host.toolSettings.hatchPattern = "ANSI31";
+        host.selected = {host.doc.addEntity(geo::Circle{{0, 0}, 50})};
+        started(ToolKind::Hatch, host);
+        REQUIRE(host.doc.entityCount() == 2);
+        const auto& hatch = geometryOf<geo::Hatch>(host.doc.entities()[1]);
+        CHECK(geo::isClose(hatch.rotation.degrees(), 30.0, 1e-9));
+        CHECK(geo::areClose(hatch.origin, {10, 20}));
+        const auto tool = started(ToolKind::Hatch, host);
+        REQUIRE(tool->onKeyword(host, "A"));
+        REQUIRE(typed(*tool, host, "45")); // of the UCS
+        CHECK(geo::isClose(host.toolSettings.hatchRotation, 45.0, 1e-9));
+    }
+    SECTION("a block made and inserted in one system looks the same") {
+        const geo::LineSegment line{{10, 20}, geo::Vec2{10, 20} + geo::Vec2{100, 0}.rotated(geo::Angle::fromDegrees(30))};
+        const auto id = host.doc.addEntity(line);
+        microcad::core::commands::BlockRequest request;
+        request.name = "Dom";
+        request.base = {10, 20};
+        request.objects = {id};
+        auto change = microcad::core::commands::makeBlockCommand(host.doc, request);
+        REQUIRE(change);
+        host.execute(std::move(*change));
+        const auto& inside = geometryOf<geo::LineSegment>(host.doc.findBlock("Dom")->entities[0]);
+        CHECK(std::abs(inside.end.y - inside.start.y) < 1e-9);
+        CHECK(geo::areClose(host.doc.entities()[0].boundingBox().max, line.end, 1e-9));
+
+        host.toolSettings.insertBlock = "Dom";
+        started(ToolKind::InsertBlock, host)->onPoint(host, {10, 20});
+        CHECK(geo::areClose(host.doc.entities()[1].boundingBox().max, line.end, 1e-9));
+    }
+}
+
+TEST_CASE("Properties and LIST show coordinates and directions of the UCS", "[tools][ucs]") {
+    FakeHost host;
+    use(host, system(100, 50, 90));
+    const auto id = host.doc.addEntity(geo::LineSegment{{100, 60}, {80, 60}});
+    const std::vector ids{id};
+    const auto sheet = describeSelection(host.doc, ids);
+    const auto shown = [&](std::string_view key) {
+        const auto row = std::ranges::find(sheet.rows, key, &PropertyRow::key);
+        REQUIRE(row != sheet.rows.end());
+        return valueText(host.doc, *row);
+    };
+    const auto length = [&](double value) { return model::formatLength(host.doc.units(), value); };
+    CHECK(shown("start.x") == length(10));
+    CHECK(shown("start.y") == length(0));
+    CHECK(shown("end.y") == length(20));
+    CHECK(shown("delta.x") == length(0));
+    CHECK(shown("angle") == model::formatDirection(host.doc.units(), geo::kHalfPi));
+
+    auto change = makePropertyChange(host.doc, ids, "start.x", PropertyValue{15.0});
+    REQUIRE(change);
+    host.execute(std::move(change));
+    CHECK(geo::areClose(geometryOf<geo::LineSegment>(host.doc.entities()[0]).start, {100, 65}, 1e-9));
+    CHECK(geo::areClose(geometryOf<geo::LineSegment>(host.doc.entities()[0]).end, {80, 60}, 1e-9));
+
+    geo::Polyline path;
+    path.vertices = {geo::Vec2{100, 50}, geo::Vec2{100, 57}};
+    host.selected = {host.doc.addEntity(path)};
+    started(ToolKind::List, host);
+    CHECK(host.toolSettings.listing.contains(length(7) + ", " + length(0)));
 }

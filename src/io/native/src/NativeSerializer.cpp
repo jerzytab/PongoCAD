@@ -298,6 +298,9 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 if (!geo::isClose(g.viewFactor, 1.0)) {
                     object.insert("view_factor", g.viewFactor);
                 }
+                if (g.level.radians() != 0.0) { // since schema 46
+                    object.insert("level_rad", g.level.radians());
+                }
                 return object;
             } else if constexpr (std::is_same_v<T, geo::Leader>) {
                 QJsonArray points;
@@ -1552,6 +1555,11 @@ Result<geo::Dimension> readDimension(const QJsonObject& object, const model::Doc
             return fail(said("%1: the dimension factor has to be positive").arg(where));
         }
         d.viewFactor = *factor;
+    }
+    if (object.contains(QLatin1String{"level_rad"})) {
+        auto level = number(object, "level_rad", where);
+        if (!level) return std::unexpected{level.error()};
+        d.level = geo::Angle::fromRadians(*level);
     }
     const QString styleName = object.value(QLatin1String{"style"}).toString();
     const auto* style = document.findDimensionStyle(styleName.toStdString());

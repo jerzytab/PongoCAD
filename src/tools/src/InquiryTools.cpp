@@ -483,7 +483,8 @@ private:
             constexpr std::size_t kMostVertices = 200;
             for (std::size_t i = 0; i < std::min(line->vertices.size(), kMostVertices); ++i) {
                 const auto& vertex = line->vertices[i];
-                auto text = std::format("{}, {}", shownLength(document, vertex.position.x), shownLength(document, vertex.position.y));
+                const auto place = document.ucs().fromWorld(vertex.position);
+                auto text = std::format("{}, {}", shownLength(document, place.x), shownLength(document, place.y));
                 const auto next = line->vertices[(i + 1) % line->vertices.size()].position;
                 const bool hasNext = line->closed || i + 1 < line->vertices.size();
                 if (const auto arc = hasNext ? geo::bulgeToArc(vertex.position, next, vertex.bulge) : std::nullopt) {

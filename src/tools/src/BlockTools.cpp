@@ -264,7 +264,7 @@ private:
         const double scaleY = chosen_.insertScaleY * scale;
         model::Insert insert{
             block, point, scaleX, block->traits.uniformScale ? std::copysign(scaleX, scaleY) : scaleY,
-            geo::Angle::fromDegrees(chosen_.insertRotation).normalizedTwoPi(), {}
+            (geo::Angle::fromDegrees(chosen_.insertRotation) + document.ucs().angle).normalizedTwoPi(), {}
         };
         insert.annotation = annotation;
         const auto turned = model::alignedInDrawing(document, insert, point, pickReach());

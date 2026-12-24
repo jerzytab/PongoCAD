@@ -95,7 +95,7 @@ public:
             }
             host.settings().hatchScale = value;
         } else if (stage_ == Stage::Rotation) {
-            rotationSetting(host) = value;
+            rotationSetting(host) = value - host.document().ucs().angle.degrees();
         } else {
             return false;
         }
@@ -204,7 +204,7 @@ private:
             case Stage::Rotation:
                 host.prompt(msg(
                     "{} Specify the angle <{}>:", name(),
-                    model::formatDirection(host.document(), geo::Angle::fromDegrees(rotationSetting(host)).radians())
+                    model::formatDirection(host.document(), style_.rotation.radians())
                 ));
                 break;
         }
@@ -212,16 +212,19 @@ private:
 
     void readSettings(ToolHost& host) {
         const auto& settings = host.settings();
+        const auto ucs = host.document().ucs();
+        const auto turned = [&](double degrees) { return (geo::Angle::fromDegrees(degrees) + ucs.angle).normalizedTwoPi(); };
+        style_.origin = ucs.origin;
         if (isGradient()) {
             style_.gradient = settings.gradient;
-            style_.rotation = geo::Angle::fromDegrees(settings.gradientRotation).normalizedTwoPi();
+            style_.rotation = turned(settings.gradientRotation);
             return;
         }
         if (const auto* pattern = geo::findHatchPattern(settings.hatchPattern)) {
             style_.pattern = *pattern;
         }
         style_.scale = settings.hatchScale;
-        style_.rotation = geo::Angle::fromDegrees(settings.hatchRotation).normalizedTwoPi();
+        style_.rotation = turned(settings.hatchRotation);
     }
 
     [[nodiscard]] geo::Hatch makeHatch(std::vector<geo::Polyline> loops) const {
