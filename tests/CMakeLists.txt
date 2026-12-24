@@ -71,6 +71,7 @@ add_executable(microcad_tests
     tools/test_construction_lines.cpp
     tools/test_clip_tool.cpp
     tools/test_images.cpp
+    tools/test_command_help.cpp
     tools/test_language.cpp
     tools/test_draw_order_tool.cpp
     tools/test_layer_content_tools.cpp
@@ -139,6 +140,7 @@ if(TARGET MicroCAD::ui)
         ui/test_images_ui.cpp
         ui/test_project_ui.cpp
         ui/test_fields_ui.cpp
+        ui/test_help.cpp
         ui/test_settings_ui.cpp
         ui/test_shortcuts.cpp
         ui/test_patterns_ui.cpp

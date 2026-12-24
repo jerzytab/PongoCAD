@@ -30,6 +30,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/GradientDialog.hpp
     include/microcad/ui/ObjectScaleDialog.hpp
     include/microcad/ui/FieldDialog.hpp
+    include/microcad/ui/HelpView.hpp
     include/microcad/ui/ProjectDialog.hpp
     include/microcad/ui/HatchDialog.hpp
     include/microcad/ui/InsertBlockDialog.hpp
@@ -121,6 +122,7 @@ add_library(microcad_ui STATIC
     src/GradientDialog.cpp
     src/MainWindowProject.cpp
     src/FieldDialog.cpp
+    src/HelpView.cpp
     src/ProjectDialog.cpp
     src/HatchDialog.cpp
     src/InsertBlockDialog.cpp
@@ -149,6 +151,7 @@ add_library(microcad_ui STATIC
     src/AttachImageDialog.cpp
     src/ImageStore.cpp
     src/MainWindowFields.cpp
+    src/MainWindowHelp.cpp
     src/MainWindowImages.cpp
     src/WorldFile.cpp
     src/ReadPicture.cpp

@@ -278,7 +278,6 @@ void MainWindow::showHelpDropdownMenu() {
     };
 
     addItem(tl("Help"), QStringLiteral("HELP"));
-    addItem(tl("Download Offline Help"), QStringLiteral("HELPOFFLINE"));
     menu.addSeparator();
     addItem(tl("Send Feedback"), QStringLiteral("FEEDBACK"));
     addItem(tl("Download Language Packs"), QStringLiteral("LANGUAGEPACKS"));
@@ -402,7 +401,9 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
             menu.addSeparator();
         }
     }
-    addItem(tl("&Repeat %1").arg(shownCommand(lastCommand_)), lastCommand_);
+    if (!lastCommand_.isEmpty()) {
+        addItem(tl("&Repeat %1").arg(shownCommand(lastCommand_)), lastCommand_);
+    }
 
     auto* recentSub = menu.addMenu(tl("Recent &Input"));
     for (const QString& recentCmd : recentCommands_) {
@@ -1333,9 +1334,9 @@ void MainWindow::setupMenuBar() {
         "  font-size: 11px;"
         "}"
     ));
-    // No help system yet.
-    searchEdit_->setEnabled(false);
-    searchEdit_->setToolTip(comingSoonToolTip(tl("Search Help")));
+    searchEdit_->setObjectName(QStringLiteral("menuHelpSearch"));
+    searchEdit_->setToolTip(tl("Search Help"));
+    connect(searchEdit_, &QLineEdit::returnPressed, this, [this] { searchHelp(searchEdit_->text()); });
     rightLayout->addWidget(searchEdit_);
 
     connect(searchCollapseBtn_, &QToolButton::clicked, this, [this]() {
@@ -1368,7 +1369,7 @@ void MainWindow::setupMenuBar() {
     helpDropdownButton_->setToolTip(formatRichToolTip(
         tl("Help"),
         tl("MicroCAD help menu"),
-        tl("Click to open the manual, download offline help, language packs or the performance analyzer."),
+        tl("Descriptions of commands, language packs and the performance analyzer."),
         QStringLiteral("HELP")
     ));
     connect(helpDropdownButton_, &QToolButton::clicked, this, &MainWindow::showHelpDropdownMenu);

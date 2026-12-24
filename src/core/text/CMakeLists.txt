@@ -1,5 +1,6 @@
 add_library(microcad_core_text STATIC
     src/PolishConsole.cpp
+    src/PolishHelp.cpp
     src/PolishMessages.cpp
     src/PolishWindows.cpp
     src/Language.cpp

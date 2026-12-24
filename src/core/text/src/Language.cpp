@@ -13,7 +13,7 @@ using Table = std::unordered_map<std::string_view, std::string_view>;
 
 Table tableOf(std::string_view Translation::* from, std::string_view Translation::* to) {
     Table out;
-    for (const auto table : {consoleTranslations(), windowTranslations(), messageTranslations()}) {
+    for (const auto table : {consoleTranslations(), windowTranslations(), messageTranslations(), helpTranslations()}) {
         for (const auto& each : table) {
             out.emplace(each.*from, each.*to);
         }

@@ -125,3 +125,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - compressed `.mcad` files; older ones still open ([ADR 0089](adr/0089-compressed-drawings.md))
   - the user coordinate system, stage 1 ([ADR 0090](adr/0090-user-coordinate-system.md))
   - fields: texts and cells of tables that update themselves ([ADR 0091](adr/0091-fields.md))
+  - help about commands under F1 ([ADR 0092](adr/0092-help.md))

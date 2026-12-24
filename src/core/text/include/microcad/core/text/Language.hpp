@@ -25,6 +25,8 @@ struct Translation {
 [[nodiscard]] std::span<const Translation> windowTranslations() noexcept;
 /// Errors of files, packages and scripts (PolishMessages.cpp).
 [[nodiscard]] std::span<const Translation> messageTranslations() noexcept;
+/// What HELP says about commands (PolishHelp.cpp).
+[[nodiscard]] std::span<const Translation> helpTranslations() noexcept;
 
 /// A text of the program in its language; as given when there is no translation.
 [[nodiscard]] std::string_view shown(std::string_view polish);

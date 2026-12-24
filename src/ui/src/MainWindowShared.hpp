@@ -6,6 +6,9 @@
 
 #include <QString>
 
+class QAction;
+class QMenu;
+
 
 namespace microcad::ui {
 
@@ -21,5 +24,8 @@ namespace microcad::ui {
 
 /// Menu text without the "&" mnemonic marker and the "..." suffix.
 [[nodiscard]] QString plainTitle(QString text);
+
+/// E.g. "Dimension › Linear": the item alone would not tell.
+[[nodiscard]] QString titleInMenu(const QAction& action, const QMenu& menu);
 
 } // namespace microcad::ui

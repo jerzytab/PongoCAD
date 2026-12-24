@@ -1,5 +1,6 @@
 add_library(microcad_tools STATIC
     src/CommandCatalog.cpp
+    src/CommandHelp.cpp
     src/BuiltinTools.hpp
     src/DrawOrderTool.cpp
     src/DrawTools.cpp

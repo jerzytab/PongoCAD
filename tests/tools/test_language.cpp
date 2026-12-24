@@ -217,7 +217,7 @@ TEST_CASE("Names from the drawing are not translated", "[language]") {
 
 TEST_CASE("Translations have the same values and choices", "[language]") {
     std::set<std::string_view> seen;
-    for (const auto table : {core::text::windowTranslations(), core::text::messageTranslations()}) {
+    for (const auto table : {core::text::windowTranslations(), core::text::messageTranslations(), core::text::helpTranslations()}) {
         for (const auto& [english, polish] : table) {
             INFO(english);
             CHECK(seen.insert(english).second);

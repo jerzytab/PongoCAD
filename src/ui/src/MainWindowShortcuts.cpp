@@ -36,18 +36,17 @@ const char* const kCommandProperty = "mcadCommand";
 bool worksEverywhere(const QString& action) {
     static constexpr std::array kNames{
         "NEW", "OPEN", "QSAVE", "SAVEAS", "CLOSE", "CLOSEALL", "PRINT", "EXPORTPDF", "PAGESETUP", "DWGPROPS",
-        "QUIT", "ABOUT", "SCRIPT", "MARKETPLACE", "OPTIONS", "go.nextDrawing", "go.previousDrawing"
+        "QUIT", "ABOUT", "SCRIPT", "MARKETPLACE", "OPTIONS", "HELP", "go.nextDrawing", "go.previousDrawing"
     };
     return std::ranges::any_of(kNames, [&](const char* name) { return action == QLatin1String{name}; });
 }
 
-/// E.g. "Dimension › Linear": the item alone would not tell.
+} // namespace
+
 QString titleInMenu(const QAction& action, const QMenu& menu) {
     const QString title = plainTitle(action.text());
     return menu.title().isEmpty() ? title : plainTitle(menu.title()) + QStringLiteral(" › ") + title;
 }
-
-} // namespace
 
 void MainWindow::setupShortcuts() {
     const auto on = [this](const char* action, std::function<void()> handler) {
@@ -154,6 +153,14 @@ std::vector<KeyActionRow> MainWindow::keyActionRows() const {
         return without != otherWithout ? otherWithout : a.title.localeAwareCompare(b.title) < 0;
     });
     return rows;
+}
+
+const QAction* MainWindow::menuActionOf(const QString& command) const {
+    const auto actions = findChildren<QAction*>();
+    const auto found = std::ranges::find_if(actions, [&](const QAction* action) {
+        return action->property(kCommandProperty).toString() == command && qobject_cast<QMenu*>(action->parent()) != nullptr;
+    });
+    return found != actions.end() ? *found : nullptr;
 }
 
 void MainWindow::toggleCleanScreen() {

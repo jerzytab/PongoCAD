@@ -64,6 +64,7 @@ class LibraryPanel;
 class PropertiesPanel;
 class SettingsPage;
 struct KeyActionRow;
+class HelpView;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -179,8 +180,21 @@ private:
     void showKeys(QAction* action);
     /// What can be given a shortcut now.
     [[nodiscard]] std::vector<KeyActionRow> keyActionRows() const;
+    /// Where a command is in the menus; nullptr when it is not there.
+    [[nodiscard]] const QAction* menuActionOf(const QString& command) const;
     void toggleCleanScreen();
     void togglePalettes();
+    // Help (MainWindowHelp.cpp)
+    void setupHelp();
+    HelpView* createHelpView(QWidget* parent);
+    /// About the running or typed command, otherwise the contents. Hides the
+    /// panel when it shows that already.
+    void toggleHelp();
+    void searchHelp(const QString& text);
+    void showHelpPanel();
+    /// The same in a window of its own, as `dialog` blocks the panel.
+    void toggleHelpOver(QWidget& dialog);
+    [[nodiscard]] QString commandForHelp() const;
     // Drawings open at once (MainWindowDrawings.cpp)
     QWidget* createDrawingTabs(QWidget* parent);
     void refreshDrawingTabs();
@@ -541,6 +555,11 @@ private:
     std::unique_ptr<io::package::PackageLibrary> library_{};
     LibraryPanel* libraryPanel_{nullptr};
     CalculatorPanel* calculatorPanel_{nullptr};
+    QDockWidget* helpPanel_{nullptr};
+    HelpView* helpView_{nullptr};
+    bool helpWasShown_{false};
+    QString startingCommand_{}; ///< the one whose handler works now, e.g. in its window
+    QString toolCommand_{};     ///< the one that started the active tool
     bool calculatorWasShown_{false}; ///< later its place is the user's
     bool calculatorShown_{false}; ///< while the start page hides the panel
     std::unique_ptr<ChatServices> chatServices_{};
@@ -603,9 +622,8 @@ private:
     bool lockDockedWindows_{false};
 
     // Recent commands for Canvas right-click menu
-    QString lastCommand_{QStringLiteral("HELP")};
+    QString lastCommand_{};
     QStringList recentCommands_{
-        QStringLiteral("HELP"),
         QStringLiteral("LINE"),
         QStringLiteral("CIRCLE"),
         QStringLiteral("PLINE"),

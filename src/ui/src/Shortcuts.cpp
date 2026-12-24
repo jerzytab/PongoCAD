@@ -37,6 +37,7 @@ struct Default {
 
 /// As in AutoCAD, for what MicroCAD has.
 constexpr std::array kDefaults{
+    Default{"HELP", "F1"},
     Default{"mode.osnap", "F3; Ctrl+F"},
     Default{"mode.grid", "F7; Ctrl+G"},
     Default{"mode.ortho", "F8"},

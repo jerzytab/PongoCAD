@@ -102,14 +102,18 @@ void MainWindow::toggleCalculator() {
 }
 
 bool MainWindow::runBesideTool(const QString& name) {
-    if (canvasWidget_ == nullptr || canvasWidget_->activeDrawTool() == ActiveDrawTool::None) {
-        return false;
-    }
     const auto commands = tools::standardCommands();
     const auto typed = name.trimmed().toUpper();
     const auto plain = (typed.startsWith(QLatin1Char{'\''}) ? typed.sliced(1) : typed).toStdString(); // 'QC, as in AutoCAD
     const auto* command = tools::findTypedCommand(commands, plain);
     const auto is = [&](std::string_view wanted) { return plain == wanted || (command != nullptr && command->name == wanted); };
+    if (is("HELP")) { // also without a tool: it is not a command to repeat with Enter
+        toggleHelp();
+        return true;
+    }
+    if (canvasWidget_ == nullptr || canvasWidget_->activeDrawTool() == ActiveDrawTool::None) {
+        return false;
+    }
     if (is("QUICKCALC")) {
         toggleCalculator();
         return true;

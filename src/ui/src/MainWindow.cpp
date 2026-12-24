@@ -14,6 +14,7 @@
 #include <microcad/ui/DimensionStyleDialog.hpp>
 #include <microcad/ui/GradientDialog.hpp>
 #include <microcad/ui/HatchDialog.hpp>
+#include <microcad/ui/HelpView.hpp>
 #include <microcad/ui/InsertBlockDialog.hpp>
 #include <microcad/ui/LinetypeDialog.hpp>
 #include <microcad/ui/UnitsDialog.hpp>
@@ -196,6 +197,7 @@ MainWindow::MainWindow(QWidget* parent)
     setupPropertiesPanel();
     setupLibrary();
     setupCalculator();
+    setupHelp();
     setupChat();
     setupMenuBar();
     setupStatusBar();
@@ -816,6 +818,14 @@ void MainWindow::editSelectedTable() {
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if (event && event->type() == QEvent::KeyPress) {
+        // A QShortcut of this window does not work over a dialog.
+        auto* dialog = QApplication::activeModalWidget();
+        const QKeySequence keys{static_cast<QKeyEvent*>(event)->keyCombination()};
+        if (dialog != nullptr && QApplication::activePopupWidget() == nullptr
+            && program_.shortcuts.actionWith(keys) == QLatin1String{"HELP"}) {
+            toggleHelpOver(*dialog);
+            return true;
+        }
         if (centralStack_ &&
             centralStack_->currentWidget() == drawingPageWidget_ &&
             canvasWidget_ &&
@@ -1215,7 +1225,18 @@ void MainWindow::runCommand(const QString& upper) {
             if (commandDock_) {
                 commandDock_->setCommand(shownCommand(*info));
             }
+            if (info->name == "HELP") {
+                handler->second(); // about the command that goes on
+                return;
+            }
+            const QString name = QString::fromLatin1(info->name.data(), static_cast<qsizetype>(info->name.size()));
+            const QString outer = std::exchange(startingCommand_, name);
             handler->second();
+            startingCommand_ = outer;
+            toolCommand_ = canvasWidget_->activeDrawTool() != ActiveDrawTool::None ? name : QString{};
+            if (!toolCommand_.isEmpty() && helpView_->isAncestorOf(QApplication::focusWidget())) {
+                giveKeyboardToDrawing(); // a button of a toolbar leaves it in the help
+            }
             return;
         }
     }
@@ -1579,6 +1600,7 @@ void MainWindow::setupPropertiesPanel() {
             layerCombo_->setFrozenInView(layersFrozenInView());
         });
         connect(canvasWidget_, &CanvasWidget::toolEnded, this, [this](tools::ToolKind kind) {
+            toolCommand_.clear();
             if (kind == tools::ToolKind::List) {
                 showListing(QString::fromStdString(canvasWidget_->toolSettings().listing));
                 return;
