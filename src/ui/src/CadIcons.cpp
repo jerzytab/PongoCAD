@@ -156,6 +156,7 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::DrawRegion: return "draw-region";
         case CadIconId::DrawTable: return "draw-table";
         case CadIconId::DrawMText: return "draw-mtext";
+        case CadIconId::DrawField: return "draw-field";
         case CadIconId::ModErase: return "mod-erase";
         case CadIconId::ModCopy: return "mod-copy";
         case CadIconId::ModMirror: return "mod-mirror";

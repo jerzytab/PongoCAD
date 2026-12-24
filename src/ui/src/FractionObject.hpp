@@ -13,13 +13,14 @@
 
 namespace microcad::ui {
 
-/// A fraction in the text editor: one letter for the cursor, drawn as on the drawing.
+/// A fraction or a field in the text editor: one letter for the cursor, drawn as on the drawing.
 class FractionObject final : public QObject, public QTextObjectInterface {
     Q_OBJECT
     Q_INTERFACES(QTextObjectInterface)
 
 public:
     static constexpr int kType = QTextFormat::UserObject + 1;
+    static constexpr int kFieldType = kType + 1;
     /// The fraction alone, level, its height in pixels.
     using TextOf = std::function<core::geometry::Text(const QTextFormat&)>;
 
@@ -33,6 +34,9 @@ public:
     void drawObject(QPainter* painter, const QRectF& rect, QTextDocument*, int, const QTextFormat& format) override {
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);
+        if (format.objectType() == kFieldType) {
+            painter->fillRect(rect.adjusted(0.0, -0.3 * rect.height(), 0.0, 0.3 * rect.height()), kFieldGround);
+        }
         const auto color = format.foreground().color();
         painter->setPen(QPen{color, 1.2});
         auto text = textOf_(format);

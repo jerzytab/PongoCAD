@@ -133,7 +133,33 @@ void EntityPainter::drawPatternPath(
 }
 
 void EntityPainter::drawText(QPainter& painter, const core::geometry::Text& text) const {
+    drawFieldGround(painter, text);
     glyphs_.draw(painter, text, view_.pixelsPerUnit(), [this](const auto& p) { return worldToScreen(p); });
+}
+
+void EntityPainter::drawFieldGround(QPainter& painter, const core::geometry::Text& text) const {
+    const auto isField = [](const auto& run) { return run.format.field.has_value(); };
+    if (style_.printing || std::ranges::none_of(text.runs, isField)) {
+        return;
+    }
+    const auto right = core::geometry::Vec2::fromPolar(1.0, text.rotation);
+    for (const auto& line : text.layout()) {
+        for (const auto& piece : line.pieces) {
+            if (!piece.format.field || piece.rule) {
+                continue;
+            }
+            const auto bottom = piece.origin - right.perpCcw() * (0.3 * piece.height);
+            const auto up = right.perpCcw() * (1.6 * piece.height);
+            const auto along = right * piece.width;
+            QPolygonF ground;
+            for (const auto& p : {bottom, bottom + along, bottom + along + up, bottom + up}) {
+                ground.append(worldToScreen(p));
+            }
+            QPainterPath path;
+            path.addPolygon(ground);
+            painter.fillPath(path, kFieldGround);
+        }
+    }
 }
 
 void EntityPainter::drawHatch(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const {
@@ -617,6 +643,7 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity) c
     if (const auto* text = std::get_if<core::geometry::Text>(&entity.geometry); text != nullptr && !text->runs.empty()) {
         painter.setPen(entityPen(entity));
         painter.setBrush(Qt::NoBrush);
+        drawFieldGround(painter, *text);
         glyphs_.draw(
             painter, *text, view_.pixelsPerUnit(), [this](const auto& p) { return worldToScreen(p); },
             [&, faded = isFaded(entity)](const auto& rgb) { return shownColor(rgb, faded); }

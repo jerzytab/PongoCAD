@@ -43,6 +43,7 @@ signals:
     void sideChosen(microcad::core::geometry::TextSide side);
     void listChosen(microcad::core::geometry::TextList list);
     void fractionRequested();
+    void fieldRequested();
     void brushToggled(bool on);
     void spacingChosen(double factor);
     void caseChosen(bool upper);

@@ -464,6 +464,8 @@ void TextFormatBar::fillSecondRow(QHBoxLayout* row) {
         menu->addAction(tl(name) + shown, this, [this, symbol] { emit symbolChosen(symbol); });
     }
     symbols->setMenu(menu);
+    addButton(row, "field", tl("Insert a field: letters that update themselves"), [this] { emit fieldRequested(); })
+        ->setIcon(CadIcons::icon(CadIconId::DrawField));
     row->addWidget(separator());
 
     oblique_ = addNumber(

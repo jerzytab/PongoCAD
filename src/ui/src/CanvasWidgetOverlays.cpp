@@ -356,10 +356,10 @@ void CanvasWidget::drawCrosshair(QPainter& painter) const {
     //    - when selecting objects for a Modify command (awaitingToolSelection_ or Erase),
     //    - when picking an object to Offset (Offset without target yet),
     //    - when dragging a Window/Crossing selection box (selectionBoxActive_).
-    const bool pickboxOnlyMode = !request_ &&
+    const bool pickboxOnlyMode = asksForObject() || (!request_ &&
         (selectionBoxActive_ ||
         awaitingToolSelection_ ||
-        (tool_ && !tool_->acquiresPoints()));
+        (tool_ && !tool_->acquiresPoints())));
 
     // 2) Point-acquisition mode ('+' crosshair arms only, no central square):
     //    - when actively specifying points in a Draw/Modify tool or dragging a grip.

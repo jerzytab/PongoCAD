@@ -82,6 +82,8 @@ private:
     void drawMissing(QPainter& painter, const core::model::RasterImage& image, const QPen& pen) const;
     void drawEllipse(QPainter& painter, const core::geometry::Ellipse& ellipse) const;
     void drawText(QPainter& painter, const core::geometry::Text& text) const;
+    /// So that one sees which letters write themselves. Not printed.
+    void drawFieldGround(QPainter& painter, const core::geometry::Text& text) const;
     [[nodiscard]] QPointF worldToScreen(const core::geometry::Vec2& world) const noexcept;
 
     const core::model::Document& document_;

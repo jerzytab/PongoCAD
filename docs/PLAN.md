@@ -124,3 +124,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the AI chat, stage 1: asking Claude beside the drawing ([ADR 0083](adr/0083-ai-chat.md)); with Gemini, OpenAI and Ollama to choose from ([ADR 0084](adr/0084-chat-providers.md)); stage 2: drawing what the user asks for, as a proposal to take or discard ([ADR 0085](adr/0085-drawing-from-the-chat.md)); stage 3: drawing from photos and sketches with dimensions ([ADR 0086](adr/0086-pictures-in-the-chat.md)); stage 4: the cost of answers and own instructions ([ADR 0087](adr/0087-cost-and-own-instructions-in-the-chat.md)); fewer tokens for the same drawing ([ADR 0088](adr/0088-fewer-tokens-in-the-chat.md))
   - compressed `.mcad` files; older ones still open ([ADR 0089](adr/0089-compressed-drawings.md))
   - the user coordinate system, stage 1 ([ADR 0090](adr/0090-user-coordinate-system.md))
+  - fields: texts and cells of tables that update themselves ([ADR 0091](adr/0091-fields.md))

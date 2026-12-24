@@ -3,6 +3,7 @@
 #include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/References.hpp>
 
@@ -78,6 +79,30 @@ constexpr std::array kDimensionArrows{"closed_filled", "oblique"};
 constexpr std::array kTableBorders{"all", "frame", "none"};
 constexpr std::array kSignNames{"symbol", "line", "area", "area_along", "slope", "opening", "area_corners"};
 
+constexpr std::array kFieldKinds{
+    "date", "save_date", "file_name", "file_path", "title", "author", "notes", "sheet_name", "sheet_number", "sheet_count", "object"
+};
+constexpr std::array kObjectValues{"area", "length", "radius", "diameter", "x", "y", "layer"};
+
+QJsonObject fieldObject(const geo::TextField& field) {
+    QJsonObject out{{"kind", QLatin1String{kFieldKinds[static_cast<std::size_t>(field.kind)]}}};
+    if (!field.format.empty()) {
+        out.insert(QStringLiteral("format"), qstr(field.format));
+    }
+    if (!field.extension) {
+        out.insert(QStringLiteral("extension"), false);
+    }
+    if (field.kind == geo::TextFieldKind::Object) {
+        out.insert(QStringLiteral("object"), idValue(field.object));
+        out.insert(QStringLiteral("value"), QLatin1String{kObjectValues[static_cast<std::size_t>(field.value)]});
+        out.insert(QStringLiteral("factor"), field.factor);
+        if (field.decimals) {
+            out.insert(QStringLiteral("decimals"), *field.decimals);
+        }
+    }
+    return out;
+}
+
 struct TextLineField {
     const char* key;
     bool geo::TextFormat::*member;
@@ -121,6 +146,9 @@ QJsonArray runsArray(const geo::Text& text) {
         }
         if (!geo::isClose(format.tracking, 1.0)) {
             object.insert(QStringLiteral("tracking"), format.tracking);
+        }
+        if (format.field) { // since schema 48
+            object.insert(QStringLiteral("field"), fieldObject(*format.field));
         }
         out.append(object);
     }
@@ -340,6 +368,16 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"scale", g.scale},
                     {"style", qstr(g.style.name)},
                 };
+                if (!g.fields.empty()) { // since schema 48
+                    QJsonArray fields;
+                    for (const auto& [row, column, field] : g.fields) {
+                        auto cell = fieldObject(field);
+                        cell.insert(QStringLiteral("row"), static_cast<int>(row));
+                        cell.insert(QStringLiteral("column"), static_cast<int>(column));
+                        fields.append(cell);
+                    }
+                    object.insert(QStringLiteral("fields"), fields);
+                }
                 if (g.align) {
                     object[QLatin1String{"align_h"}] = QLatin1String{kAlignH[static_cast<std::size_t>(*g.align)]};
                 }
@@ -1299,6 +1337,26 @@ Result<geo::Angle> readOblique(const QJsonObject& object, const QString& where) 
     return angle;
 }
 
+Result<geo::TextField> readField(const QJsonObject& object, const QString& where) {
+    geo::TextField field;
+    auto kind = oneOf(object, "kind", kFieldKinds, where);
+    if (!kind) return std::unexpected{kind.error()};
+    field.kind = static_cast<geo::TextFieldKind>(*kind);
+    field.format = object.value(QLatin1String{"format"}).toString().toStdString();
+    field.extension = object.value(QLatin1String{"extension"}).toBool(true);
+    if (field.kind == geo::TextFieldKind::Object) {
+        auto value = oneOf(object, "value", kObjectValues, where);
+        if (!value) return std::unexpected{value.error()};
+        field.value = static_cast<geo::TextObjectValue>(*value);
+        field.object = static_cast<std::uint64_t>(std::max(0.0, object.value(QLatin1String{"object"}).toDouble()));
+        field.factor = object.value(QLatin1String{"factor"}).toDouble(1.0);
+        if (object.contains(QLatin1String{"decimals"})) {
+            field.decimals = object.value(QLatin1String{"decimals"}).toInt();
+        }
+    }
+    return field;
+}
+
 /// Files older than schema 24 have no formats of parts.
 Result<std::vector<geo::TextRun>> readRuns(const QJsonObject& object, const std::string& content, const QString& where) {
     std::vector<geo::TextRun> out;
@@ -1350,6 +1408,11 @@ Result<std::vector<geo::TextRun>> readRuns(const QJsonObject& object, const std:
             auto oblique = readOblique(source, where);
             if (!oblique) return std::unexpected{oblique.error()};
             format.oblique = *oblique;
+        }
+        if (source.contains(QLatin1String{"field"})) {
+            auto field = readField(source.value(QLatin1String{"field"}).toObject(), where);
+            if (!field) return std::unexpected{field.error()};
+            format.field = std::move(*field);
         }
         out.push_back(std::move(run));
     }
@@ -1687,6 +1750,17 @@ Result<geo::Table> readTable(const QJsonObject& object, const model::Document& d
     }
     if (!table.isValid()) {
         return fail(said("%1: invalid sizes or cells of a table").arg(where));
+    }
+    for (const auto& value : object.value(QLatin1String{"fields"}).toArray()) {
+        const auto source = value.toObject();
+        auto field = readField(source, where);
+        if (!field) return std::unexpected{field.error()};
+        const int row = source.value(QLatin1String{"row"}).toInt(-1);
+        const int column = source.value(QLatin1String{"column"}).toInt(-1);
+        if (row < 0 || column < 0 || row >= std::ssize(table.rows) || column >= std::ssize(table.columns)) {
+            return fail(said("%1: invalid sizes or cells of a table").arg(where));
+        }
+        table.setField(static_cast<std::size_t>(row), static_cast<std::size_t>(column), std::move(*field));
     }
     return table;
 }
@@ -2661,6 +2735,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             }
             if (dimension != nullptr && dimension->level.radians() != 0.0) {
                 needed = std::max(needed, 46U);
+            }
+            if (model::hasFields(entity.geometry)) {
+                needed = std::max(needed, 48U);
             }
             if (const auto* text = std::get_if<geo::Text>(&entity.geometry); text != nullptr
                 && (!text->runs.empty() || text->columnWidth > 0.0 || !geo::isClose(text->spacingFactor, 1.0))) {

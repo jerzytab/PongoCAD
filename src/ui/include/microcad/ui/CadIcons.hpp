@@ -260,6 +260,7 @@ enum class CadIconId {
     DrawRegion,
     DrawTable,
     DrawMText,
+    DrawField,
 
     // Right Toolbar: Zmiana (Modify - 18 tools)
     ModErase,

@@ -14,6 +14,9 @@ class QPainter;
 
 namespace microcad::ui {
 
+/// Behind letters that are a field, on the screen only.
+inline constexpr QColor kFieldGround{128, 134, 146, 90};
+
 /// Draws model texts with the pen of the painter. Glyphs are fitted to the
 /// widths the model has for the font, so a missing font only changes the
 /// letters, never the size of the text. Remembers outlines between calls.

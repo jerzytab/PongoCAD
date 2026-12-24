@@ -720,6 +720,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Nothing new was found: no joined ends, level lines or right angles without a constraint.", "Nie znaleziono nic nowego: nie ma połączonych końców, poziomych linii ani kątów prostych bez wiązania."},
     {"The selected objects have no constraints.", "Wybrane obiekty nie mają wiązań."},
     {"Constraints added: {}.", "Dodane wiązania: {}."},
+    {"Specify the place of the text:", "Określ miejsce tekstu:"},
     {"Constraints and dimensions removed: {}.", "Usunięte wiązania i wymiary: {}."},
 });
 

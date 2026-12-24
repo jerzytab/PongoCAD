@@ -229,6 +229,8 @@ void MainWindow::removeCurrentLayout() {
 
 void MainWindow::plot(bool toPdf) {
     canvasWidget_->leaveSheetView();
+    canvasWidget_->finishTextEditing();
+    updateFields(fieldFacts(filePath_));
     const auto* layout = currentLayout();
     core::model::Layout sheet;
     if (layout != nullptr) {

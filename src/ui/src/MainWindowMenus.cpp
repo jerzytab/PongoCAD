@@ -1148,6 +1148,8 @@ void MainWindow::setupMenuBar() {
     auto* tekstSub = menuRysuj->addMenu(tl("Te&xt"));
     addMenuItem(tekstSub, tl("&Multiline Text..."), QStringLiteral("MTEXT"), CadIconId::DrawMText);
     addMenuItem(tekstSub, tl("&Single Line Text"), QStringLiteral("TEXT"));
+    addMenuItem(tekstSub, tl("&Field..."), QStringLiteral("FIELD"), CadIconId::DrawField);
+    addMenuItem(tekstSub, tl("&Update Fields"), QStringLiteral("UPDATEFIELD"));
 
     // 8. Wymiar
     auto* menuWymiar = mb->addMenu(tl("Dime&nsion"));

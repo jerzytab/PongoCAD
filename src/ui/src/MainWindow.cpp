@@ -730,6 +730,7 @@ void MainWindow::startInsertingTable() {
         table = *settings.table;
         table.rotation = {};
         std::ranges::for_each(table.cells, [](std::string& cell) { cell.clear(); });
+        table.fields.clear();
         const auto* style = document_.findTableStyle(table.style.name);
         table.style = style != nullptr ? *style : document_.currentTableStyle();
     } else {
@@ -740,21 +741,36 @@ void MainWindow::startInsertingTable() {
         table.style = style;
         table.title = table.header = true;
     }
-    TableDialog dialog{document_, std::move(table), TableDialog::Purpose::Place, this};
-    if (dialog.exec() == QDialog::Accepted) {
-        settings.table = std::make_shared<const core::geometry::Table>(dialog.table());
-        canvasWidget_->startDrawTool(ActiveDrawTool::Table);
-    }
+    openTableDialog(std::move(table), std::nullopt);
 }
 
-void MainWindow::editTable(core::model::EntityId id) {
-    const auto* entity = document_.findEntity(id);
-    const auto* table = entity != nullptr ? std::get_if<core::geometry::Table>(&entity->geometry) : nullptr;
-    if (table == nullptr) {
+void MainWindow::openTableDialog(
+    core::geometry::Table table, std::optional<core::model::EntityId> id, const std::optional<core::geometry::CellField>& draft
+) {
+    TableDialog dialog{document_, std::move(table), id ? TableDialog::Purpose::Edit : TableDialog::Purpose::Place, this};
+    if (!blockEdit_) {
+        dialog.offerFields(fieldFacts(filePath_), draft);
+    }
+    const int result = dialog.exec();
+    if (result == TableDialog::kPickObject) {
+        canvasWidget_->requestObject(tl("Select the object"), [this, id, table = dialog.table(), field = dialog.fieldDraft()](auto object) mutable {
+            field.field.object = object ? object->value : field.field.object;
+            // Not from within the click on the object.
+            QMetaObject::invokeMethod(this, [this, id, table, field] { openTableDialog(table, id, field); }, Qt::QueuedConnection);
+        });
         return;
     }
-    TableDialog dialog{document_, *table, TableDialog::Purpose::Edit, this};
-    if (dialog.exec() != QDialog::Accepted || dialog.table() == *table) {
+    if (result != QDialog::Accepted) {
+        return;
+    }
+    if (!id) {
+        canvasWidget_->toolSettings().table = std::make_shared<const core::geometry::Table>(dialog.table());
+        canvasWidget_->startDrawTool(ActiveDrawTool::Table);
+        return;
+    }
+    const auto* entity = document_.findEntity(*id);
+    const auto* before = entity != nullptr ? std::get_if<core::geometry::Table>(&entity->geometry) : nullptr;
+    if (before == nullptr || dialog.table() == *before) {
         return;
     }
     auto after = *entity;
@@ -765,6 +781,14 @@ void MainWindow::editTable(core::model::EntityId id) {
         ),
         document_
     );
+}
+
+void MainWindow::editTable(core::model::EntityId id) {
+    const auto* entity = document_.findEntity(id);
+    const auto* table = entity != nullptr ? std::get_if<core::geometry::Table>(&entity->geometry) : nullptr;
+    if (table != nullptr) {
+        openTableDialog(*table, id);
+    }
 }
 
 void MainWindow::editSelectedText() {
@@ -1016,6 +1040,7 @@ void MainWindow::setupCentralWorkspace() {
         editBlock(name.toStdString());
     });
     connect(canvasWidget_, &CanvasWidget::tableEditRequested, this, &MainWindow::editTable);
+    connect(canvasWidget_, &CanvasWidget::fieldRequested, this, &MainWindow::insertField);
 
     auto* vScroll = new QScrollBar{Qt::Vertical, drawingPageWidget_};
     vScroll->setRange(-2000, 2000);
@@ -1355,6 +1380,11 @@ void MainWindow::registerCommandHandlers() {
     on("TABLE", [this] { startInsertingTable(); });
     on("TABLEDIT", [this] { editSelectedTable(); });
     on("TEXTEDIT", [this] { editSelectedText(); });
+    on("FIELD", [this] { insertField(core::geometry::TextField{core::geometry::TextFieldKind::Object}); });
+    on("UPDATEFIELD", [this] {
+        canvasWidget_->finishTextEditing();
+        appendHistory(tl("UPDATEFIELD Texts with new values: %1.").arg(updateFields(fieldFacts(filePath_))));
+    });
     on("MVIEW", tool(ActiveDrawTool::SheetView));
     on("DIM", tool(ActiveDrawTool::Dimension));
     on("DIMLINEAR", tool(ActiveDrawTool::DimLinear));
@@ -1556,6 +1586,7 @@ void MainWindow::setupPropertiesPanel() {
             blockPickEnded(kind);
             referencePickEnded(kind);
             imagePickEnded(kind);
+            fieldPickEnded(kind);
             if (kind != tools::ToolKind::PickDirection || !unitsDraft_) {
                 return;
             }

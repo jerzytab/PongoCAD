@@ -1,5 +1,8 @@
 #include <microcad/ui/TableDialog.hpp>
 
+#include <microcad/ui/FieldDialog.hpp>
+#include <microcad/ui/GlyphPainter.hpp>
+
 #include "Translated.hpp"
 
 #include <microcad/core/geometry/TableFormula.hpp>
@@ -15,6 +18,7 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QTableWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -35,7 +39,7 @@ constexpr std::size_t kMostRows = 1000;
 TableDialog::TableDialog(
     const core::model::Document& document, core::geometry::Table table, Purpose purpose, QWidget* parent
 )
-    : QDialog{parent}, table_{std::move(table)} {
+    : QDialog{parent}, document_{document}, table_{std::move(table)} {
     const bool placing = purpose == Purpose::Place;
     setWindowTitle(placing ? tl("Insert Table") : tl("Edit Table"));
     auto* layout = new QVBoxLayout{this};
@@ -47,6 +51,7 @@ TableDialog::TableDialog(
         button->setAutoDefault(false);
         connect(button, &QPushButton::clicked, this, action);
         changes->addWidget(button);
+        return button;
     };
     addButton("tableAddRow", tl("Add Row"), [this] {
         reshape([this](std::size_t row, std::size_t) {
@@ -90,6 +95,14 @@ TableDialog::TableDialog(
     addButton("tableSplit", tl("Split Cells"), [this] {
         reshape([this](std::size_t row, std::size_t column) { table_.split(row, column); }, 0, 0);
     });
+    fieldButton_ = addButton("tableField", tl("Field..."), [this] {
+        const auto row = static_cast<std::size_t>(std::max(grid_->currentRow(), 0));
+        const auto column = static_cast<std::size_t>(std::max(grid_->currentColumn(), 0));
+        const auto* known = table_.fieldAt(row, column);
+        chooseField({row, column, known != nullptr ? *known : core::geometry::TextField{core::geometry::TextFieldKind::Object}});
+    });
+    fieldButton_->setToolTip(tl("The cell shows for example the area of an object and follows its changes"));
+    fieldButton_->hide();
     changes->addStretch(1);
     layout->addLayout(changes);
 
@@ -166,7 +179,14 @@ TableDialog::TableDialog(
         if (!filling_) {
             auto typed = item->text();
             typed.replace(kNewLine, QStringLiteral("\n"));
-            table_.cell(static_cast<std::size_t>(item->row()), static_cast<std::size_t>(item->column())) = typed.toStdString();
+            const auto row = static_cast<std::size_t>(item->row());
+            const auto column = static_cast<std::size_t>(item->column());
+            table_.cell(row, column) = typed.toStdString();
+            if (table_.fieldAt(row, column) != nullptr) {
+                table_.setField(row, column, std::nullopt); // letters of the user now
+                // Not while the grid is still taking them.
+                QTimer::singleShot(0, this, [this] { fillGrid(grid_->currentRow(), grid_->currentColumn()); });
+            }
             showSizes();
         }
     });
@@ -218,7 +238,12 @@ void TableDialog::fillGrid(int row, int column) {
     for (int r = 0; r < grid_->rowCount(); ++r) {
         for (int c = 0; c < grid_->columnCount(); ++c) {
             auto text = QString::fromStdString(table_.cell(static_cast<std::size_t>(r), static_cast<std::size_t>(c)));
-            grid_->setItem(r, c, new QTableWidgetItem{text.replace(QLatin1Char{'\n'}, kNewLine)});
+            auto* item = new QTableWidgetItem{text.replace(QLatin1Char{'\n'}, kNewLine)};
+            if (table_.fieldAt(static_cast<std::size_t>(r), static_cast<std::size_t>(c)) != nullptr) {
+                item->setBackground(kFieldGround);
+                item->setToolTip(tl("A field: it updates itself"));
+            }
+            grid_->setItem(r, c, item);
         }
     }
     if (table_.title && grid_->columnCount() > 1) {
@@ -235,6 +260,30 @@ void TableDialog::fillGrid(int row, int column) {
     );
     filling_ = false;
     showSizes();
+}
+
+void TableDialog::offerFields(core::model::FieldFacts facts, const std::optional<core::geometry::CellField>& draft) {
+    facts_ = std::move(facts);
+    fieldButton_->show();
+    if (draft) {
+        QTimer::singleShot(0, this, [this, draft = *draft] { chooseField(draft); }); // over this window
+    }
+}
+
+void TableDialog::chooseField(const core::geometry::CellField& draft) {
+    FieldDialog dialog{document_, facts_, draft.field, this};
+    const int result = dialog.exec();
+    if (result == FieldDialog::kPickObject) {
+        fieldDraft_ = {draft.row, draft.column, dialog.field()};
+        done(kPickObject);
+    } else if (result == QDialog::Accepted) {
+        table_.setField(draft.row, draft.column, dialog.field());
+        table_.cell(draft.row, draft.column) =
+            core::model::cellFieldValue(document_, document_.currentSpace(), table_, dialog.field(), &facts_).value_or(dialog.letters());
+    }
+    if (result != FieldDialog::kPickObject) {
+        fillGrid(static_cast<int>(draft.row), static_cast<int>(draft.column));
+    }
 }
 
 void TableDialog::showSizes() {

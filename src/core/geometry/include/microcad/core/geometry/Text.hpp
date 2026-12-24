@@ -8,6 +8,8 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -51,6 +53,36 @@ struct AttributeDefinition {
 /// "0^1" (one over the other, without a line).
 enum class TextScript { None, Super, Sub, Stack };
 
+enum class TextFieldKind {
+    Date,     ///< when the drawing was last opened, saved, printed or refreshed
+    SaveDate,
+    FileName,
+    FilePath,
+    Title,    ///< this and the next two: from the properties of the drawing
+    Author,
+    Notes,
+    SheetName,
+    SheetNumber,
+    SheetCount,
+    Object    ///< a value of an object
+};
+
+enum class TextObjectValue { Area, Length, Radius, Diameter, X, Y, Layer };
+
+/// What a part of a text tells about. The letters are written by the model
+/// (see model/Fields.hpp); the text only keeps them together.
+struct TextField {
+    TextFieldKind kind{TextFieldKind::Date};
+    std::string format{};     ///< of a date, e.g. "dd.MM.yyyy"
+    bool extension{true};     ///< of the name of a file
+    std::uint64_t object{0};  ///< its id in the drawing
+    TextObjectValue value{TextObjectValue::Area};
+    std::optional<int> decimals{}; ///< none: as in the units of the drawing
+    double factor{1.0};            ///< e.g. from square millimetres to metres
+
+    [[nodiscard]] bool operator==(const TextField&) const = default;
+};
+
 /// How a part of a text differs from the rest of it.
 struct TextFormat {
     bool bold{false};
@@ -65,6 +97,7 @@ struct TextFormat {
     std::optional<double> widthFactor{}; ///< instead of the text's
     std::optional<Angle> oblique{};      ///< instead of the text's
     double tracking{1.0};                ///< times the usual distance between letters
+    std::optional<TextField> field{};    ///< the run is one field
 
     [[nodiscard]] bool isPlain() const noexcept { return *this == TextFormat{}; }
     [[nodiscard]] bool operator==(const TextFormat& other) const noexcept;
@@ -148,7 +181,7 @@ struct Text {
     void setWidthFactor(double factor) noexcept;
     void setOblique(Angle angle) noexcept;
 
-    /// Puts the runs in order, joins equal neighbours and drops what is plain
+    /// Puts the runs in order, joins equal neighbours (but not fields) and drops what is plain
     /// or outside the content.
     void setRuns(std::vector<TextRun> newRuns);
     [[nodiscard]] ParagraphFormat paragraph(std::size_t index) const;
@@ -157,8 +190,12 @@ struct Text {
     /// A height of all letters goes to the text itself, like the width factor and
     /// the slant most of them have when every letter has its own.
     void adoptCommonFormat();
-    /// Other words; the formats stay with the letters that stay.
+    /// Other words; the formats stay with the letters that stay. A field whose
+    /// letters change is a field no more.
     void setContent(std::string newContent);
+    /// Writes in every field the letters given for it, unless none are given.
+    /// True when any was changed.
+    bool writeFields(const std::function<std::optional<std::string>(const TextField&)>& lettersOf);
 
     /// The lines as shown, wrapped to the column width.
     [[nodiscard]] std::vector<std::string_view> lines() const;

@@ -1,3 +1,4 @@
+#include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/Block.hpp>
 
 #include <microcad/core/geometry/Outline.hpp>
@@ -315,6 +316,8 @@ BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Ent
     block->base = base;
     block->traits = std::move(traits);
     block->entities = std::move(entities);
+    // All inserts show the same letters, and the objects are another drawing's.
+    std::ranges::for_each(block->entities, dropFields, &Entity::geometry);
     const auto looks = block->traits.behavior.looks.bits();
     block->traits.behavior.changeLooks(looks, 0, 0);
     if (auto& behavior = block->traits.behavior; behavior.ties()) {

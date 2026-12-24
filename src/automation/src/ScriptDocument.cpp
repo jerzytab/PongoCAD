@@ -3,6 +3,7 @@
 
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/DrawOrder.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
@@ -972,14 +973,17 @@ void ScriptDocument::settle() {
     if (!std::exchange(unsettled_, false)) {
         return;
     }
-    auto after = model::followers(work_, work_.takeChanges());
-    if (after.empty()) {
-        return;
-    }
-    std::ranges::transform(after, std::back_inserter(touched_), &model::Entity::id);
-    auto follow = std::make_unique<core::commands::FollowCommand>(work_, std::move(after));
-    follow->execute(work_);
-    changes_->add(std::move(follow));
+    const auto put = [this](std::vector<model::Entity> after) {
+        if (after.empty()) {
+            return;
+        }
+        std::ranges::transform(after, std::back_inserter(touched_), &model::Entity::id);
+        auto follow = std::make_unique<core::commands::FollowCommand>(work_, std::move(after));
+        follow->execute(work_);
+        changes_->add(std::move(follow));
+    };
+    put(model::followers(work_, work_.takeChanges()));
+    put(model::textsWithNewFields(work_));
 }
 
 void ScriptDocument::closeAdded() {

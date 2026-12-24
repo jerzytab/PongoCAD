@@ -224,6 +224,14 @@ public:
     /// gets none when the user gives up.
     void requestPoints(const QStringList& prompts, std::function<void(const std::vector<core::geometry::Vec2>&)> done);
     void cancelPointRequest();
+    /// The same for one object, also seen through a view of a sheet. A text
+    /// being edited is out of the way meanwhile. `done` gets nothing after Esc,
+    /// and is not called when something else begins.
+    void requestObject(const QString& prompt, std::function<void(std::optional<core::model::EntityId>)> done);
+
+    [[nodiscard]] bool isEditingText() const noexcept { return textEditor_ != nullptr; }
+    /// In place of what is selected in the text being edited.
+    void insertField(const core::geometry::TextField& field, const std::string& letters);
     /// What the running command asks to choose from; offered while typing.
     /// Letters typed for a command. They are shown beside the cursor unless a
     /// command line shows them; the names they may mean are listed either way.
@@ -247,6 +255,8 @@ signals:
     /// Double click on an insert.
     void blockEditRequested(const QString& blockName);
     void tableEditRequested(core::model::EntityId id);
+    /// From the editor of texts: a new field, or the one to change.
+    void fieldRequested(const core::geometry::TextField& field);
     /// The running tool is done or was given up.
     void toolEnded(tools::ToolKind kind);
     /// The set of selected objects changed (emitted before the next repaint).
@@ -456,9 +466,13 @@ private:
         QStringList prompts;
         std::vector<core::geometry::Vec2> points; ///< as clicked
         std::function<void(const std::vector<core::geometry::Vec2>&)> done;
+        std::function<void(std::optional<core::model::EntityId>)> object{}; ///< in place of points
     };
     std::optional<PointRequest> request_{};
     void addRequestedPoint();
+    void giveUpRequest();
+    void showTextEditorAgain();
+    [[nodiscard]] bool asksForObject() const noexcept { return request_ && request_->object; }
     void drawPointRequest(QPainter& painter) const;
 
     struct PointFields {

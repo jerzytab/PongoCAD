@@ -1,10 +1,12 @@
 #include <microcad/core/commands/Command.hpp>
 
 #include <microcad/core/commands/BlockCommands.hpp>
+#include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/BlockTies.hpp>
 
 #include <algorithm>
+#include <map>
 #include <utility>
 
 namespace microcad::core::commands {
@@ -26,6 +28,36 @@ model::StyleRenames reversed(const model::StyleRenames& renames) {
         back.emplace_back(to, from);
     }
     return back;
+}
+
+/// A text copied together with the object it tells about tells about the copy:
+/// the second copy of the text about the second one of the object, and so on.
+void redirectCopiedFields(
+    model::Document& document, const std::vector<AddEntitiesCommand::NewEntitySpec>& specs, const std::vector<model::EntityId>& ids
+) {
+    if (std::ranges::none_of(specs, model::hasFields, &AddEntitiesCommand::NewEntitySpec::geometry)) {
+        return;
+    }
+    std::map<model::EntityId, std::vector<model::EntityId>> copies;
+    std::vector<std::size_t> turn(specs.size()); // which copy of its source each one is
+    for (std::size_t i = 0; i < specs.size(); ++i) {
+        if (specs[i].source && !specs[i].keeps) {
+            auto& same = copies[*specs[i].source];
+            turn[i] = same.size();
+            same.push_back(ids[i]);
+        }
+    }
+    for (std::size_t i = 0; i < specs.size(); ++i) {
+        if (!specs[i].source || specs[i].keeps || !model::hasFields(specs[i].geometry)) {
+            continue;
+        }
+        auto text = *document.findEntity(ids[i]);
+        model::redirectFields(text.geometry, [&](model::EntityId id) -> std::optional<model::EntityId> {
+            const auto known = copies.find(id);
+            return known != copies.end() && turn[i] < known->second.size() ? known->second[turn[i]] : id;
+        });
+        document.updateEntity(text);
+    }
 }
 
 /// Objects with `keeps` take the id of one of `replaced`.
@@ -66,6 +98,7 @@ std::vector<model::Entity> addAll(
     if (copiesFollow) {
         model::relinkCopies(document, ids);
     }
+    redirectCopiedFields(document, specs, ids);
     std::vector<model::Entity> added;
     added.reserve(ids.size());
     for (const auto id : ids) {
@@ -675,6 +708,9 @@ void UndoStack::executeAndPush(std::unique_ptr<Command> command, model::Document
     }
     if (auto kept = model::keepTies(document, changes, polylines)) {
         afterwards(changeBlock(document, std::move(kept->entities), std::move(kept->behavior), "BPARAMETER"));
+    }
+    if (auto texts = model::textsWithNewFields(document); !texts.empty()) {
+        afterwards(std::make_unique<FollowCommand>(document, std::move(texts)));
     }
     history_.push_back(std::move(command));
     currentIndex_ = history_.size();

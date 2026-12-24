@@ -27,6 +27,7 @@
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/model/Associations.hpp>
+#include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/SlopeStrokes.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
 #include <microcad/core/model/References.hpp>
@@ -3065,6 +3066,12 @@ private:
             }, [&] { annotate(g); });
             return;
         }
+        if (model::hasFields(entity.geometry)) { // DXF gets the letters
+            auto plain = entity;
+            model::dropFields(plain.geometry);
+            write(plain, std::get<geo::Text>(plain.geometry));
+            return;
+        }
         if (!fitsText(g)) {
             DRW_MText out;
             setCommon(out, entity);
@@ -3214,6 +3221,7 @@ private:
         writer_.writeBlock(&block);
         table.position = {};
         table.rotation = {};
+        table.fields.clear();
         const auto parts = table.parts();
         for (const auto& line : parts.lines) {
             DRW_Line out;

@@ -113,6 +113,7 @@ public:
     /// What stands before the paragraph, "" for none.
     std::function<QString(const QTextBlock&)> markerOf{};
     std::function<void()> released{}; ///< the mouse, maybe after selecting
+    std::function<bool(const QPoint&)> openedAt{}; ///< double click; true when there was something to open
 
 protected:
     void insertFromMimeData(const QMimeData* source) override {
@@ -140,6 +141,11 @@ protected:
         QTextEdit::mouseReleaseEvent(event);
         if (released) {
             released();
+        }
+    }
+    void mouseDoubleClickEvent(QMouseEvent* event) override {
+        if (!openedAt || !openedAt(event->position().toPoint())) {
+            QTextEdit::mouseDoubleClickEvent(event);
         }
     }
     void wheelEvent(QWheelEvent* event) override { event->ignore(); }
@@ -191,22 +197,23 @@ TextEditor::TextEditor(geo::Text text, std::vector<geo::TextStyle> styles, Look 
         return QString::fromStdString(geo::listMarker(list, number));
     };
     letters->released = [this] { applyBrush(); };
+    letters->openedAt = [this](const QPoint& at) { return openField(at); };
     edit_ = letters;
-    edit_->document()->documentLayout()->registerHandler(FractionObject::kType, new FractionObject{
-        [this](const QTextFormat& format) {
-            geo::Text out;
-            out.content = format.stringProperty(kFractionProperty).toStdString();
-            out.style = text_.style;
-            out.widthFactor = text_.shownWidthFactor();
-            out.oblique = text_.shownOblique();
-            out.height = text_.height * scale_;
-            auto look = format.property(kFormatProperty).value<geo::TextFormat>();
-            look.color.reset(); // the pen has it
-            out.setRuns({{0, out.content.size(), look}});
-            return out;
-        },
-        edit_
-    });
+    const auto drawnAlone = [this](const QTextFormat& format) {
+        geo::Text out;
+        out.content = format.stringProperty(kFractionProperty).toStdString();
+        out.style = text_.style;
+        out.widthFactor = text_.shownWidthFactor();
+        out.oblique = text_.shownOblique();
+        out.height = text_.height * scale_;
+        auto look = format.property(kFormatProperty).value<geo::TextFormat>();
+        look.color.reset(); // the pen has it
+        out.setRuns({{0, out.content.size(), look}});
+        return out;
+    };
+    auto* parts = new FractionObject{drawnAlone, edit_};
+    edit_->document()->documentLayout()->registerHandler(FractionObject::kType, parts);
+    edit_->document()->documentLayout()->registerHandler(FractionObject::kFieldType, parts);
     edit_->setObjectName(QStringLiteral("textEdit"));
     edit_->setFrameShape(QFrame::NoFrame);
     edit_->setStyleSheet(QStringLiteral(
@@ -280,6 +287,7 @@ TextEditor::TextEditor(geo::Text text, std::vector<geo::TextStyle> styles, Look 
         edit_->textCursor().insertText(symbol, edit_->currentCharFormat());
         focus();
     });
+    connect(bar_, &TextFormatBar::fieldRequested, this, &TextEditor::requestField);
     connect(bar_, &TextFormatBar::undoRequested, edit_, &QTextEdit::undo);
     connect(bar_, &TextFormatBar::redoRequested, edit_, &QTextEdit::redo);
     connect(bar_, &TextFormatBar::accepted, this, &TextEditor::accept);
@@ -327,7 +335,9 @@ QWidget* TextEditor::bar() const noexcept {
 QTextCharFormat TextEditor::shown(const geo::TextFormat& format) const {
     const auto& family = format.font ? *format.font : text_.style.font;
     QTextCharFormat out;
-    out.setProperty(kFormatProperty, QVariant::fromValue(format));
+    auto kept = format;
+    kept.field.reset(); // only insertField() makes one
+    out.setProperty(kFormatProperty, QVariant::fromValue(kept));
     const QFont font = fontOf(family);
     out.setFontFamilies(font.families());
     const double pixels = text_.height * format.heightFactor * scale_ / capHeightOf(family);
@@ -353,6 +363,9 @@ QTextCharFormat TextEditor::shown(const geo::TextFormat& format) const {
 }
 
 QTextCharFormat TextEditor::shownLike(const QTextCharFormat& old, geo::TextFormat format) const {
+    if (old.objectType() == FractionObject::kFieldType) {
+        return shownField(old.stringProperty(kFractionProperty), std::move(format), *formatAt(old).field);
+    }
     if (old.objectType() != FractionObject::kType) {
         if (format.script == geo::TextScript::Stack) {
             format.script = geo::TextScript::None;
@@ -364,6 +377,55 @@ QTextCharFormat TextEditor::shownLike(const QTextCharFormat& old, geo::TextForma
     out.setObjectType(FractionObject::kType);
     out.setProperty(kFractionProperty, old.property(kFractionProperty));
     return out;
+}
+
+QTextCharFormat TextEditor::shownField(const QString& letters, geo::TextFormat format, geo::TextField field) const {
+    if (format.script == geo::TextScript::Stack) {
+        format.script = geo::TextScript::None;
+    }
+    auto out = shown(format);
+    format.field = std::move(field);
+    out.setObjectType(FractionObject::kFieldType);
+    out.setProperty(kFractionProperty, letters);
+    out.setProperty(kFormatProperty, QVariant::fromValue(format));
+    return out;
+}
+
+void TextEditor::insertField(const geo::TextField& field, const std::string& letters) {
+    auto cursor = edit_->textCursor();
+    cursor.insertText(QString{QChar::ObjectReplacementCharacter}, shownField(QString::fromStdString(letters), shownFormat(), field));
+    edit_->setTextCursor(cursor);
+    leaveFraction();
+}
+
+std::optional<geo::TextField> TextEditor::fieldAt(int place) const {
+    if (place < 0 || edit_->document()->characterAt(place) != QChar::ObjectReplacementCharacter) {
+        return std::nullopt;
+    }
+    QTextCursor hand{edit_->document()};
+    hand.setPosition(place + 1); // the format before a cursor is the one it has
+    return formatAt(hand.charFormat()).field;
+}
+
+void TextEditor::requestField() {
+    const auto cursor = edit_->textCursor();
+    const bool one = cursor.selectionEnd() == cursor.selectionStart() + 1;
+    emit fieldRequested((one ? fieldAt(cursor.selectionStart()) : std::nullopt).value_or(geo::TextField{geo::TextFieldKind::Object}));
+}
+
+bool TextEditor::openField(const QPoint& at) {
+    const int near = edit_->cursorForPosition(at).position();
+    for (const int place : {near, near - 1}) {
+        if (fieldAt(place)) {
+            auto cursor = edit_->textCursor();
+            cursor.setPosition(place);
+            cursor.setPosition(place + 1, QTextCursor::KeepAnchor);
+            edit_->setTextCursor(cursor);
+            requestField();
+            return true;
+        }
+    }
+    return false;
 }
 
 geo::ParagraphFormat TextEditor::paragraphAt(const QTextBlock& block) const {
@@ -380,6 +442,10 @@ void TextEditor::load() {
     const auto insert = [&](std::size_t from, std::size_t to, const geo::TextFormat& format) {
         const auto letters = all.substr(from, to - from);
         const auto shownLetters = QString::fromUtf8(letters.data(), static_cast<qsizetype>(letters.size()));
+        if (format.field) {
+            cursor.insertText(QString{QChar::ObjectReplacementCharacter}, shownField(shownLetters, format, *format.field));
+            return;
+        }
         if (format.script != geo::TextScript::Stack) {
             cursor.insertText(toEditor(shownLetters), shown(format));
             return;
@@ -448,6 +514,14 @@ geo::Text TextEditor::text() const {
                     const auto start = out.content.size();
                     out.content += letters;
                     runs.push_back({start, out.content.size(), format});
+                }
+                continue;
+            }
+            if (format.field) {
+                const auto letters = fragment.charFormat().stringProperty(kFractionProperty).toStdString();
+                for (int i = 0; i < fragment.length(); ++i) {
+                    runs.push_back({out.content.size(), out.content.size() + letters.size(), format});
+                    out.content += letters;
                 }
                 continue;
             }
@@ -631,7 +705,7 @@ void TextEditor::toggleFraction() {
 void TextEditor::leaveFraction() {
     const auto cursor = edit_->textCursor();
     const auto now = edit_->currentCharFormat();
-    if (!busy_ && !cursor.hasSelection() && now.objectType() == FractionObject::kType) {
+    if (!busy_ && !cursor.hasSelection() && (now.objectType() == FractionObject::kType || now.objectType() == FractionObject::kFieldType)) {
         edit_->setCurrentCharFormat(shownLike({}, formatAt(now)));
     }
 }
@@ -812,6 +886,13 @@ void TextEditor::place(double pixelsPerUnit) {
     }
 }
 
+void TextEditor::hide() {
+    if (box_ && bar_) {
+        box_->hide();
+        bar_->hide();
+    }
+}
+
 void TextEditor::focus() {
     edit_->setFocus(Qt::OtherFocusReason);
 }
@@ -825,7 +906,8 @@ geo::TextFormat TextEditor::shownFormat() const {
     }
     auto format = formatAt(edit_->currentCharFormat());
     // The button takes apart the fraction just before the cursor.
-    if (cursor.position() > 0 && edit_->document()->characterAt(cursor.position() - 1) == QChar::ObjectReplacementCharacter) {
+    if (cursor.position() > 0 && edit_->document()->characterAt(cursor.position() - 1) == QChar::ObjectReplacementCharacter
+        && !fieldAt(cursor.position() - 1)) {
         format.script = geo::TextScript::Stack;
     }
     return format;

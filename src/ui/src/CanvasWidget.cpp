@@ -122,6 +122,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"TABLEDIT", CadIconId::DrawTable},
         {"MTEXT", CadIconId::DrawMText},
         {"TEXTEDIT", CadIconId::DrawMText},
+        {"FIELD", CadIconId::DrawField},
         {"TEXT", CadIconId::DrawMText},
         {"ERASE", CadIconId::ModErase},
         {"COPY", CadIconId::ModCopy},
@@ -749,7 +750,7 @@ void CanvasWidget::setPolarStepDegrees(double degrees) {
 
 bool CanvasWidget::isPointAcquisitionActive() const noexcept {
     if (request_) {
-        return true;
+        return !request_->object;
     }
     if (selectionBoxActive_ || awaitingToolSelection_) {
         return false;
@@ -967,14 +968,22 @@ void CanvasWidget::openTextEditor(const core::geometry::Text& text, std::optiona
         closeTextEditor();
         emit consoleMessageRequested(tl("Command: *Cancel*"));
     });
+    connect(textEditor_, &TextEditor::fieldRequested, this, &CanvasWidget::fieldRequested);
     setCursor(Qt::ArrowCursor);
     placeTextEditor();
     textEditor_->focus();
     update();
 }
 
-void CanvasWidget::placeTextEditor() {
+void CanvasWidget::insertField(const core::geometry::TextField& field, const std::string& letters) {
     if (textEditor_ != nullptr) {
+        textEditor_->insertField(field, letters);
+        textEditor_->focus();
+    }
+}
+
+void CanvasWidget::placeTextEditor() {
+    if (textEditor_ != nullptr && !request_) {
         textEditor_->place(viewport_.pixelsPerUnit());
     }
 }
@@ -1399,14 +1408,62 @@ void CanvasWidget::requestPoints(const QStringList& prompts, std::function<void(
     update();
 }
 
+void CanvasWidget::requestObject(const QString& prompt, std::function<void(std::optional<core::model::EntityId>)> done) {
+    cancelPointRequest();
+    selectionBoxActive_ = false;
+    request_ = PointRequest{{prompt}, {}, {}, std::move(done)};
+    if (textEditor_ != nullptr) {
+        textEditor_->hide();
+        setCursor(Qt::BlankCursor);
+    }
+    setFocus();
+    updateActiveSnap();
+    update();
+}
+
+void CanvasWidget::giveUpRequest() {
+    const auto object = request_ ? request_->object : nullptr;
+    cancelPointRequest();
+    if (object) {
+        object(std::nullopt);
+    }
+}
+
 void CanvasWidget::cancelPointRequest() {
     if (const auto given = std::exchange(request_, std::nullopt)) {
-        given->done({});
+        if (given->object) {
+            hoveredEntityId_.reset();
+            showTextEditorAgain();
+        } else {
+            given->done({});
+        }
         update();
     }
 }
 
+void CanvasWidget::showTextEditorAgain() {
+    if (textEditor_ != nullptr) {
+        setCursor(Qt::ArrowCursor);
+        placeTextEditor();
+        textEditor_->focus();
+    }
+}
+
 void CanvasWidget::addRequestedPoint() {
+    if (request_->object) {
+        auto object = hitTestEntityAtScreen(currentMousePos_, true);
+        const auto* entity = object ? document_->findEntity(*object) : nullptr;
+        if (entity == nullptr || std::holds_alternative<core::model::SheetView>(entity->geometry)) {
+            const auto seen = pickThroughView(screenToWorld(currentMousePos_));
+            object = seen ? std::optional{seen->object} : object;
+        }
+        if (object) {
+            const auto done = request_->object;
+            cancelPointRequest();
+            done(object);
+        }
+        return;
+    }
     request_->points.push_back(effectiveTargetWorldPoint());
     if (std::ssize(request_->points) == request_->prompts.size()) {
         auto given = *std::exchange(request_, std::nullopt);
@@ -1799,7 +1856,7 @@ void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shi
 
 void CanvasWidget::contextMenuEvent(QContextMenuEvent* event) {
     if (request_) {
-        cancelPointRequest();
+        giveUpRequest();
         event->accept();
         return;
     }
@@ -1818,7 +1875,7 @@ void CanvasWidget::contextMenuEvent(QContextMenuEvent* event) {
 }
 
 void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
-    if (textEditor_ != nullptr && !isPanning_) {
+    if (textEditor_ != nullptr && !isPanning_ && !request_) {
         event->accept();
         return;
     }
@@ -1844,14 +1901,14 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 
         // Update hovered grip and hovered entity when in selection mode
         if (!selectionBoxActive_ && !activeGrip_.has_value() &&
-            (!tool_ || awaitingToolSelection_ || !tool_->acquiresPoints())) {
-            if (!tool_) {
+            (!tool_ || awaitingToolSelection_ || !tool_->acquiresPoints() || asksForObject())) {
+            if (!tool_ && !asksForObject()) {
                 hoveredGrip_ = hitTestGripAtScreen(currentMousePos_);
             } else {
                 hoveredGrip_.reset();
             }
             if (!hoveredGrip_.has_value()) {
-                hoveredEntityId_ = hitTestEntityAtScreen(currentMousePos_);
+                hoveredEntityId_ = hitTestEntityAtScreen(currentMousePos_, asksForObject());
             } else {
                 hoveredEntityId_.reset();
             }
@@ -1870,7 +1927,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mousePressEvent(QMouseEvent* event) {
-    if (textEditor_ != nullptr && event->button() == Qt::LeftButton) {
+    if (textEditor_ != nullptr && !request_ && event->button() == Qt::LeftButton) {
         finishTextEditing(); // a click beside the text only ends the editing
         event->accept();
         return;
@@ -2150,7 +2207,7 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
 }
 
 bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
-    if (!event || textEditor_ != nullptr) { // the keys are for the text
+    if (!event || (textEditor_ != nullptr && !request_)) { // the keys are for the text
         return false;
     }
 
@@ -2159,7 +2216,7 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
             return false;
         }
         if (event->key() == Qt::Key_Escape) {
-            cancelPointRequest();
+            giveUpRequest();
         }
         return !event->text().isEmpty(); // not for the waiting command
     }

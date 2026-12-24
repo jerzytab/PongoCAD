@@ -43,6 +43,7 @@ public:
 
     /// Shows the editor, or follows the view after it changed.
     void place(double pixelsPerUnit);
+    void hide(); ///< until place()
     void focus();
     /// Off the screen at once; to be deleted later.
     void close();
@@ -60,9 +61,13 @@ public:
     /// Makes the selected letters ("1/2", "1#2", "0^1"), or those before the
     /// cursor, one fraction; a fraction becomes letters again.
     void toggleFraction();
+    /// In place of the selection, one letter for the cursor.
+    void insertField(const core::geometry::TextField& field, const std::string& letters);
     void accept();
 
 signals:
+    /// A new one, or the one that is selected.
+    void fieldRequested(const core::geometry::TextField& field);
     void accepted();
     void cancelled();
 
@@ -84,8 +89,15 @@ private:
     void insertFraction(QTextCursor& cursor, const QString& letters, core::geometry::TextFormat format) const;
     [[nodiscard]] core::geometry::ParagraphFormat paragraphAt(const QTextBlock& block) const;
     [[nodiscard]] QTextCharFormat shown(const core::geometry::TextFormat& format) const;
-    /// The same letter or fraction in another format.
+    [[nodiscard]] QTextCharFormat shownField(
+        const QString& letters, core::geometry::TextFormat format, core::geometry::TextField field
+    ) const;
+    /// The same letter, fraction or field in another format.
     [[nodiscard]] QTextCharFormat shownLike(const QTextCharFormat& old, core::geometry::TextFormat format) const;
+    /// The field written at a place of the document.
+    [[nodiscard]] std::optional<core::geometry::TextField> fieldAt(int place) const;
+    void requestField();
+    bool openField(const QPoint& at); ///< in the editor; false when there is none
     /// At the cursor or where the selection begins.
     [[nodiscard]] core::geometry::TextFormat shownFormat() const;
     [[nodiscard]] core::geometry::TextFormat formatAt(const QTextCharFormat& format) const;

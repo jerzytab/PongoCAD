@@ -36,6 +36,7 @@ add_executable(microcad_tests
     core/model/test_layer_states.cpp
     core/model/test_layouts.cpp
     core/model/test_document.cpp
+    core/model/test_fields.cpp
     core/model/test_edit_geometry.cpp
     core/model/test_line_style.cpp
     core/model/test_selection_set.cpp
@@ -137,6 +138,7 @@ if(TARGET MicroCAD::ui)
         ui/test_references_ui.cpp
         ui/test_images_ui.cpp
         ui/test_project_ui.cpp
+        ui/test_fields_ui.cpp
         ui/test_settings_ui.cpp
         ui/test_shortcuts.cpp
         ui/test_patterns_ui.cpp
@@ -265,6 +267,7 @@ if(TARGET MicroCAD::io_native)
         io/test_block_lengths.cpp
         io/test_images.cpp
         io/native/test_native_serializer.cpp
+        io/native/test_native_fields.cpp
         io/dxf/test_aci_colors.cpp
         io/dxf/test_dxf.cpp
         io/dxf/test_dxf_constraints.cpp

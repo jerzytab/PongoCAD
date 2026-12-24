@@ -190,6 +190,11 @@ bool MainWindow::openDrawingFile(const QString& path) {
     // Saving over a DXF would drop what MicroCAD could not read, so such a
     // drawing is not tied to its file: the next save asks for a new name.
     const bool keepPath = skipped.isEmpty();
+    // Before it is shown: dates and names of files are not a change of the user.
+    const auto facts = fieldFacts(toPath(path));
+    if (auto texts = core::model::textsWithNewFields(loaded->document, &facts); !texts.empty()) {
+        core::commands::FollowCommand{loaded->document, std::move(texts)}.execute(loaded->document);
+    }
     addDrawing(
         std::move(loaded->document), keepPath ? std::optional{toPath(path)} : std::nullopt, QFileInfo{path}.completeBaseName()
     );
@@ -261,6 +266,9 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     if (canvasWidget_) {
         canvasWidget_->leaveSheetView();
     }
+    auto facts = fieldFacts(path);
+    facts.saving = true;
+    updateFields(facts);
     if (auto saved = ui::saveDrawing(drawing(), path); !saved) {
         QMessageBox::warning(
             this,
@@ -282,6 +290,10 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
             return core::model::isReference(*block) && !io::dxf::isDwg(toPath(QString::fromStdString(block->traits.file)));
         })) {
         appendHistory(tl("In a DXF file .mcad and .dxf underlays are saved as plain blocks, without a link to the files."));
+    }
+    if (formatForPath(path) == FileFormat::Dxf
+        && std::ranges::any_of(drawing().entities(), core::model::hasFields, &core::model::Entity::geometry)) {
+        appendHistory(tl("In a DXF file fields are saved as plain text. An .mcad file keeps them."));
     }
     if (formatForPath(path) == FileFormat::Dxf && drawing().project() != core::model::ProjectSettings{}) {
         appendHistory(tl("A DXF file does not keep project properties such as the background color. An .mcad file does."));

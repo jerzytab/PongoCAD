@@ -3,6 +3,7 @@
 #include <microcad/automation/ScriptLibrary.hpp>
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/commands/References.hpp>
+#include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/LayerHistory.hpp>
 #include <microcad/io/package/PackageLibrary.hpp>
@@ -281,6 +282,17 @@ private:
     void startInsertingBlock();
     void startInsertingTable();
     void editTable(core::model::EntityId id);
+    /// A new table without `id`; `draft` is a field whose object has been picked.
+    void openTableDialog(
+        core::geometry::Table table, std::optional<core::model::EntityId> id,
+        const std::optional<core::geometry::CellField>& draft = std::nullopt
+    );
+    /// FIELD: into the text being edited, or as a new text.
+    void insertField(const core::geometry::TextField& draft);
+    void fieldPickEnded(tools::ToolKind kind);
+    [[nodiscard]] static core::model::FieldFacts fieldFacts(const std::optional<std::filesystem::path>& path);
+    /// How many texts and tables have changed.
+    int updateFields(const core::model::FieldFacts& facts);
     void editSelectedTable();
     void editSelectedText();
 
@@ -562,6 +574,7 @@ private:
         bool locked{true};
     };
     std::optional<ImageDraft> imageDraft_{}; ///< the same
+    std::optional<std::pair<core::geometry::TextField, std::string>> fieldDraft_{}; ///< while the place of its text is picked
     QToolButton* appLogoButton_{nullptr};
     QToolButton* helpDropdownButton_{nullptr};
     QLineEdit* searchEdit_{nullptr};

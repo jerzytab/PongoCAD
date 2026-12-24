@@ -101,7 +101,7 @@ bool Table::isValid() const {
 
 bool Table::operator==(const Table& o) const noexcept {
     return position.x == o.position.x && position.y == o.position.y && rotation.radians() == o.rotation.radians()
-        && columns == o.columns && rows == o.rows && cells == o.cells && merged == o.merged && title == o.title
+        && columns == o.columns && rows == o.rows && cells == o.cells && merged == o.merged && fields == o.fields && title == o.title
         && header == o.header && scale == o.scale && align == o.align && style == o.style;
 }
 
@@ -164,6 +164,36 @@ std::vector<std::string> Table::shownCells() const {
     return out;
 }
 
+const TextField* Table::fieldAt(std::size_t row, std::size_t column) const noexcept {
+    const auto it = std::ranges::find_if(fields, [&](const CellField& f) { return f.row == row && f.column == column; });
+    return it != fields.end() ? &it->field : nullptr;
+}
+
+void Table::setField(std::size_t row, std::size_t column, std::optional<TextField> field) {
+    std::erase_if(fields, [&](const CellField& f) { return f.row == row && f.column == column; });
+    if (field) {
+        fields.push_back({row, column, std::move(*field)});
+    }
+}
+
+bool Table::writeFields(const std::function<std::optional<std::string>(const TextField&)>& lettersOf) {
+    bool changed = false;
+    for (const auto& f : fields) {
+        auto fresh = lettersOf(f.field);
+        if (fresh && *fresh != cell(f.row, f.column)) {
+            cell(f.row, f.column) = std::move(*fresh);
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+void Table::moveField(std::size_t fromRow, std::size_t fromColumn, std::size_t row, std::size_t column) {
+    const auto* field = fieldAt(fromRow, fromColumn);
+    setField(row, column, field != nullptr ? std::optional{*field} : std::nullopt);
+    setField(fromRow, fromColumn, std::nullopt);
+}
+
 void Table::moveReferences(bool byRows, std::size_t at, bool inserted) {
     for (auto& text : cells) {
         if (isFormula(text)) {
@@ -173,6 +203,14 @@ void Table::moveReferences(bool byRows, std::size_t at, bool inserted) {
     for (auto& block : merged) {
         adjust(byRows ? block.row : block.column, byRows ? block.rows : block.columns, at, inserted);
     }
+    std::erase_if(fields, [&](CellField& f) {
+        auto& place = byRows ? f.row : f.column;
+        const bool gone = !inserted && place == at;
+        if (!gone && place >= at) {
+            place = inserted ? place + 1 : place - 1;
+        }
+        return gone;
+    });
     std::erase_if(merged, [](const CellBlock& b) { return b.rows == 0 || b.columns == 0 || b.rows * b.columns == 1; });
 }
 
@@ -198,6 +236,9 @@ void Table::insertColumn(std::size_t at) {
         std::swap(cell(0, 0), cell(0, 1));
     }
     moveReferences(false, at, true);
+    if (title && at == 0) {
+        moveField(0, 1, 0, 0);
+    }
 }
 
 void Table::removeRow(std::size_t at) {
@@ -208,6 +249,7 @@ void Table::removeRow(std::size_t at) {
     for (const auto& block : merged) {
         if (block.row == at && block.rows > 1) {
             cell(at + 1, block.column) = std::move(cell(at, block.column));
+            moveField(at, block.column, at + 1, block.column);
         }
     }
     const auto first = cells.begin() + static_cast<std::ptrdiff_t>(at * columns.size());
@@ -225,10 +267,12 @@ void Table::removeColumn(std::size_t at) {
     }
     if (title && at == 0) {
         cell(0, 1) = std::move(cell(0, 0)); // the title is not of this column
+        moveField(0, 0, 0, 1);
     }
     for (const auto& block : merged) {
         if (block.column == at && block.columns > 1) {
             cell(block.row, at + 1) = std::move(cell(block.row, at));
+            moveField(block.row, at, block.row, at + 1);
         }
     }
     for (std::size_t row = rows.size(); row-- > 0;) {
@@ -284,14 +328,20 @@ void Table::merge(CellBlock block) {
         }
     }
     std::string together;
+    std::optional<TextField> field; // stays when it is all there is
+    std::size_t texts = 0;
     for (std::size_t r = block.row; r < block.row + block.rows; ++r) {
         for (std::size_t c = block.column; c < block.column + block.columns; ++c) {
             auto text = std::exchange(cell(r, c), {});
             if (!isBlank(text)) {
+                const auto* own = fieldAt(r, c);
+                field = ++texts == 1 && own != nullptr ? std::optional{*own} : std::nullopt;
                 together += (together.empty() ? "" : "\n") + text;
             }
         }
     }
+    std::erase_if(fields, [&](const CellField& f) { return block.contains(f.row, f.column); });
+    setField(block.row, block.column, std::move(field));
     cell(block.row, block.column) = std::move(together);
     merged.push_back(block);
     std::ranges::sort(merged, {}, [](const CellBlock& b) { return std::pair{b.row, b.column}; });
@@ -410,6 +460,11 @@ TableParts Table::parts() const {
             continue;
         }
         auto text = textOf(b, content);
+        if (const auto* field = fieldAt(b.row, b.column)) {
+            TextFormat format;
+            format.field = *field;
+            text.setRuns({{0, text.content.size(), std::move(format)}});
+        }
         const double left = x[b.column];
         const double right = x[b.column + b.columns];
         const double across = text.alignH == TextAlignH::Left ? left + margin()

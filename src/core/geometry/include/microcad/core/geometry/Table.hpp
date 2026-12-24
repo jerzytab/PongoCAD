@@ -7,6 +7,7 @@
 #include <microcad/core/geometry/Vec2.hpp>
 
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -48,6 +49,15 @@ struct CellBlock {
     }
 };
 
+/// A cell whose text is written by the model, see TextField.
+struct CellField {
+    std::size_t row{0};
+    std::size_t column{0};
+    TextField field{};
+
+    [[nodiscard]] bool operator==(const CellField&) const = default;
+};
+
 /// What there is to draw of a table.
 struct TableParts {
     std::vector<LineSegment> lines;
@@ -64,6 +74,7 @@ struct Table {
     std::vector<double> rows{};       ///< heights; at least, see rowHeights()
     std::vector<std::string> cells{}; ///< row by row, columns.size() in each
     std::vector<CellBlock> merged{};  ///< besides the title; none overlap
+    std::vector<CellField> fields{};  ///< one a cell at most
     bool title{false};                ///< the first row is one wide cell
     bool header{false};               ///< the next one names the columns
     double scale{1.0};                ///< of the sizes in the style
@@ -82,6 +93,11 @@ struct Table {
     /// What is drawn: results in place of formulas ("#ERROR!" without one), and
     /// nothing in cells covered by a merged one.
     [[nodiscard]] std::vector<std::string> shownCells() const;
+
+    [[nodiscard]] const TextField* fieldAt(std::size_t row, std::size_t column) const noexcept;
+    void setField(std::size_t row, std::size_t column, std::optional<TextField> field);
+    /// As Text::writeFields().
+    bool writeFields(const std::function<std::optional<std::string>(const TextField&)>& lettersOf);
 
     /// The new row or column takes the size of the one before it. Formulas and
     /// merged cells follow what they refer to.
@@ -127,6 +143,8 @@ private:
     [[nodiscard]] std::vector<double> heightsFor(
         const std::vector<CellBlock>& blocks, const std::vector<std::string>& shown
     ) const;
+    /// The field of a cell goes with its text to another one.
+    void moveField(std::size_t fromRow, std::size_t fromColumn, std::size_t row, std::size_t column);
     void moveReferences(bool rows, std::size_t at, bool inserted);
 };
 

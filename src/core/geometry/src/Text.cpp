@@ -420,7 +420,7 @@ bool TextFormat::operator==(const TextFormat& other) const noexcept {
         return a.has_value() == b.has_value() && (!a || isClose(number(*a), number(*b)));
     };
     return bold == other.bold && italic == other.italic && underline == other.underline && overline == other.overline
-        && strikethrough == other.strikethrough && script == other.script && font == other.font && color == other.color
+        && strikethrough == other.strikethrough && script == other.script && field == other.field && font == other.font && color == other.color
         && isClose(heightFactor, other.heightFactor) && isClose(tracking, other.tracking)
         && same(widthFactor, other.widthFactor, [](double v) { return v; })
         && same(oblique, other.oblique, [](Angle v) { return v.radians(); });
@@ -572,7 +572,7 @@ void Text::setRuns(std::vector<TextRun> newRuns) {
             if (run.from >= run.to) {
                 continue;
             }
-            if (run.from == runs.back().to && run.format == runs.back().format) {
+            if (run.from == runs.back().to && run.format == runs.back().format && !run.format.field) {
                 runs.back().to = run.to;
                 continue;
             }
@@ -657,12 +657,44 @@ void Text::setContent(std::string newContent) {
     }
     auto moved = runs;
     for (auto& run : moved) {
+        if (run.format.field) {
+            if (run.to <= same) {
+                continue; // letters typed after a field are not a part of it
+            }
+            if (run.from < oldEnd) {
+                run.format.field.reset();
+            }
+        }
         run.from = run.from <= same ? run.from : std::max(run.from, oldEnd) - oldEnd + newEnd;
         run.to = run.to >= oldEnd ? run.to - oldEnd + newEnd : std::min(run.to, same);
     }
     content = std::move(newContent);
     setRuns(std::move(moved));
     setParagraphs(std::move(kept));
+}
+
+bool Text::writeFields(const std::function<std::optional<std::string>(const TextField&)>& lettersOf) {
+    std::string written;
+    std::size_t at = 0;
+    bool changed = false;
+    auto moved = runs;
+    for (auto& run : moved) {
+        written.append(content, at, run.from - at);
+        at = run.to;
+        const auto old = std::string_view{content}.substr(run.from, run.to - run.from);
+        const auto fresh = run.format.field ? lettersOf(*run.format.field) : std::nullopt;
+        const bool other = fresh && !fresh->empty() && *fresh != old;
+        changed = changed || other;
+        run.from = written.size();
+        written += other ? std::string_view{*fresh} : old;
+        run.to = written.size();
+    }
+    if (changed) {
+        written.append(content, at);
+        content = std::move(written);
+        setRuns(std::move(moved));
+    }
+    return changed;
 }
 
 std::vector<std::string_view> Text::lines() const {

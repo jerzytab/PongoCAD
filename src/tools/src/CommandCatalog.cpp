@@ -88,6 +88,8 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"TABLE", "TB", "TABELA", "TB"},
     {"TABLEDIT", "", "TABEDYCJA", "", {"_TABEDIT"}},
     {"MTEXT", "T", "WTEKST", "WT", {"T"}},
+    {"FIELD", "", "WSTAWPOLE", ""},
+    {"UPDATEFIELD", "", "AKTUALIZUJPOLE", ""},
     {"TEXTEDIT", "TED", "TEKSTEDYCJA", "EDT", {"ODREDAGUJ", "_DDEDIT"}},
     {"TEXT", "DT", "TEKST", "DT"},
     {"ERASE", "E", "WYMAŻ", "WY", {"USUŃ"}},

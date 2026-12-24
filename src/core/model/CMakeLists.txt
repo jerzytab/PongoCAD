@@ -11,6 +11,7 @@ add_library(microcad_core_model STATIC
     src/Document.cpp
     src/DrawOrder.cpp
     src/EditGeometry.cpp
+    src/Fields.cpp
     src/HatchBoundary.cpp
     src/LayerHistory.cpp
     src/LayerState.cpp

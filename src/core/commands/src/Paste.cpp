@@ -1,5 +1,6 @@
 #include <microcad/core/commands/Paste.hpp>
 
+#include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/Associations.hpp>
 
 #include <algorithm>
@@ -95,6 +96,23 @@ model::EntityId addMatched(TableMatcher& tables, model::Document& to, model::Ent
     return id;
 }
 
+/// Fields of the copies tell about the copies. What was left behind cannot be
+/// told about from here: such a field becomes letters.
+void redirectFields(model::Document& document, const std::map<model::EntityId, model::EntityId>& copies) {
+    for (const auto& [from, to] : copies) {
+        const auto* entity = document.findEntity(to);
+        if (entity == nullptr || !model::hasFields(entity->geometry)) {
+            continue;
+        }
+        auto text = *entity;
+        model::redirectFields(text.geometry, [&](model::EntityId id) {
+            const auto known = copies.find(id);
+            return known != copies.end() ? std::optional{known->second} : std::nullopt;
+        });
+        document.updateEntity(text);
+    }
+}
+
 /// No layers but "0": the default ones of a new drawing would win over those
 /// that come with the objects.
 model::Document emptyDrawing() {
@@ -112,14 +130,17 @@ model::Document copyOfObjects(const model::Document& source, std::span<const mod
     result.setDimensionStyles(source.dimensionStyles());
     result.setTableStyles(source.tableStyles());
     std::vector<model::EntityId> copies;
+    std::map<model::EntityId, model::EntityId> copyOf;
     TableMatcher tables{source, result};
     for (const auto id : model::inDrawOrder(source, ids)) {
         const auto* entity = source.findEntity(id);
         if (entity != nullptr && !std::holds_alternative<model::SheetView>(entity->geometry)) {
             copies.push_back(addMatched(tables, result, *entity));
+            copyOf.emplace(id, copies.back());
         }
     }
     model::relinkCopies(result, copies);
+    redirectFields(result, copyOf);
     return result;
 }
 
@@ -182,6 +203,7 @@ void PasteCommand::execute(model::Document& document) {
     blocksBefore_ = document.blocks();
 
     TableMatcher tables{*objects_, document};
+    std::map<model::EntityId, model::EntityId> copyOf;
     for (const auto* object : model::entitiesInDrawOrder(*objects_)) {
         const auto& entity = *object;
         if (entity.space != model::SpaceId::model() || std::holds_alternative<model::SheetView>(entity.geometry)) {
@@ -190,6 +212,7 @@ void PasteCommand::execute(model::Document& document) {
         auto moved = entity;
         moved.geometry = model::translateGeometry(entity.geometry, offset_);
         const auto id = addMatched(tables, document, std::move(moved));
+        copyOf.emplace(entity.id, id);
         if (const auto* added = document.findEntity(id)) {
             added_.push_back(*added);
         }
@@ -199,8 +222,9 @@ void PasteCommand::execute(model::Document& document) {
         ids.push_back(entity.id);
     }
     model::relinkCopies(document, ids);
+    redirectFields(document, copyOf);
     for (auto& entity : added_) {
-        entity.links = document.findEntity(entity.id)->links;
+        entity = *document.findEntity(entity.id);
     }
     layersAfter_ = document.layers();
 }
