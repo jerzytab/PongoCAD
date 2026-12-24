@@ -96,6 +96,9 @@ add_library(microcad_ui STATIC
     src/DimensionStyleDialog.cpp
     src/TextStyleDialog.cpp
     src/TitleBar.cpp
+    src/ApplicationMenu.cpp
+    src/ApplicationMenu.hpp
+    src/MainWindowApplicationMenu.cpp
     src/TitleBar.hpp
     src/WindowFrame.cpp
     src/WindowFrame.hpp

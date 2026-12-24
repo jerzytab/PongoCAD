@@ -3,6 +3,7 @@
 
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
+#include "MainWindowShared.hpp"
 
 #include <microcad/core/model/BlockAlignment.hpp>
 #include <microcad/core/text/Language.hpp>
@@ -43,8 +44,6 @@
 
 namespace microcad::ui {
 
-namespace {
-
 // Toolbar icon for each command of tools::standardCommands().
 CadIconId commandIcon(std::string_view name) noexcept {
     struct Entry {
@@ -53,6 +52,9 @@ CadIconId commandIcon(std::string_view name) noexcept {
     };
     static constexpr Entry kIcons[] = {
         {"LINE", CadIconId::DrawLine},
+        {"IMPORT", CadIconId::FileImport},
+        {"EXPORTDXF", CadIconId::FileDxf},
+        {"PUBLISH", CadIconId::FileSheets},
         {"PLINE", CadIconId::DrawPolyline},
         {"UNITS", CadIconId::UnitsIcon},
         {"UCS", CadIconId::UcsNew},
@@ -197,8 +199,6 @@ CadIconId commandIcon(std::string_view name) noexcept {
     }
     return CadIconId::OptionsCheck;
 }
-
-} // namespace
 
 CanvasWidget::CanvasWidget(QWidget* parent)
     : QWidget{parent} {

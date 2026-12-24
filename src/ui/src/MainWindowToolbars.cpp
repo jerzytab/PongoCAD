@@ -98,8 +98,8 @@ void MainWindow::setupTopToolbarsRow1() {
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::Publish),
         tl("Publish"),
-        tl("Publishes drawings to a sheet set or a multi-page file"),
-        tl("Lets you prepare a set of documentation to share."),
+        tl("Saves all layouts of the drawing in one PDF file"),
+        tl("Every layout is a page of its own size, in the order of the tabs."),
         QStringLiteral("PUBLISH")
     );
     standardToolbar_->addSeparator();

@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 namespace microcad::ui {
 
@@ -34,6 +35,7 @@ void MainWindow::registerLayoutCommands() {
     on("PRINT", [this] { plot(false); });
     on("PREVIEW", [this] { plot(false); }); // the dialog is the preview
     on("EXPORTPDF", [this] { plot(true); });
+    on("PUBLISH", [this] { askForPublishing(); });
 }
 
 const core::model::Layout* MainWindow::currentLayout() const {
@@ -225,6 +227,44 @@ void MainWindow::removeCurrentLayout() {
         canvasWidget_->leaveSheetView();
         undoStack_.executeAndPush(core::commands::removeLayout(document_, layout->id), document_);
     }
+}
+
+void MainWindow::askForPublishing() {
+    if (drawing().layouts().empty()) {
+        appendHistory(tl("PUBLISH There are no layouts in this drawing. Add one with the + button."));
+        return;
+    }
+    const QString name = QFileInfo{documentDisplayName()}.completeBaseName();
+    QString path = QFileDialog::getSaveFileName(
+        this, tl("Save PDF"), QDir{startFolder()}.filePath(name + QStringLiteral(".pdf")), tl("PDF document (*.pdf)")
+    );
+    if (path.isEmpty()) {
+        return;
+    }
+    if (QFileInfo{path}.suffix().compare(QStringLiteral("pdf"), Qt::CaseInsensitive) != 0) {
+        path += QStringLiteral(".pdf");
+    }
+    publishLayouts(path);
+}
+
+bool MainWindow::publishLayouts(const QString& path) {
+    canvasWidget_->finishTextEditing();
+    if (!applyBlockEdit()) { // the sheets show the block as it is now
+        return false;
+    }
+    canvasWidget_->leaveSheetView();
+    updateFields(fieldFacts(filePath_));
+    std::vector<PlotPage> pages;
+    for (const auto& layout : drawing().layouts()) {
+        pages.push_back({layout, std::nullopt});
+    }
+    if (const auto done = writePdf(path, drawing(), pages); !done) {
+        QMessageBox::warning(this, tl("Publish"), done.error());
+        return false;
+    }
+    rememberFolder(path);
+    appendHistory(tl("Saved: %1 (pages: %2)").arg(QDir::toNativeSeparators(path)).arg(pages.size()));
+    return true;
 }
 
 void MainWindow::plot(bool toPdf) {

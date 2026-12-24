@@ -3,7 +3,9 @@
 
 #include <microcad/ui/MainWindow.hpp>
 
+#include <microcad/core/commands/Paste.hpp>
 #include <microcad/core/model/References.hpp>
+#include <microcad/core/model/Units.hpp>
 
 #include <microcad/io/dxf/ReferencePath.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
@@ -33,6 +35,7 @@
 #include <chrono>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace microcad::ui {
 
@@ -53,10 +56,6 @@ QString dxfFilter() {
     return tl("AutoCAD 2007 DXF (*.dxf)");
 }
 
-void rememberFolder(const QString& filePath) {
-    QSettings{}.setValue(kLastFolderKey, QFileInfo{filePath}.absolutePath());
-}
-
 } // namespace
 
 QString startFolder() {
@@ -68,6 +67,10 @@ QString startFolder() {
 }
 
 
+void rememberFolder(const QString& filePath) {
+    QSettings{}.setValue(kLastFolderKey, QFileInfo{filePath}.absolutePath());
+}
+
 void MainWindow::registerFileCommands() {
     const auto on = [this](std::string_view name, std::function<void()> handler) {
         commandHandlers_.insert_or_assign(std::string{name}, std::move(handler));
@@ -78,6 +81,8 @@ void MainWindow::registerFileCommands() {
     on("SAVEAS", [this] { (void)saveDrawingAs(); });
     on("CLOSE", [this] { isSettingsShown() ? closeSettings() : void(closeDrawing(activeDocTabIndex_)); });
     on("QUIT", [this] { close(); });
+    on("IMPORT", [this] { askForImport(); });
+    on("EXPORTDXF", [this] { askForDxfExport(); });
     on("CLOSEALL", [this] { closeDrawingsExcept(-1); });
 
     recentFiles_ = RecentFiles{QSettings{}.value(kRecentFilesKey).toStringList()};
@@ -227,14 +232,21 @@ bool MainWindow::saveDrawing() {
     return saveDrawingTo(*filePath_);
 }
 
-bool MainWindow::saveDrawingAs() {
+bool MainWindow::saveDrawingAs(std::optional<FileFormat> only) {
     canvasWidget_->finishTextEditing();
     if (!applyBlockEdit()) { // the file holds the drawing with the block as it is now
         return false;
     }
-    QString selectedFilter = program_.saveAsDxf && !filePath_ ? dxfFilter() : nativeFilter();
+    const bool dxfFirst = only ? *only == FileFormat::Dxf : program_.saveAsDxf && !filePath_;
+    QString selectedFilter = dxfFirst ? dxfFilter() : nativeFilter();
     QString suggested = QDir{startFolder()}.filePath(documentDisplayName());
-    if (QFileInfo{suggested}.suffix().isEmpty()) {
+    if (only) {
+        const QFileInfo now{suggested};
+        if (formatForPath(toPath(suggested)) && formatForPath(toPath(suggested)) != only) {
+            suggested = now.dir().filePath(now.completeBaseName());
+        }
+    }
+    if (!formatForPath(toPath(suggested))) {
         suggested += selectedFilter == dxfFilter()
             ? QStringLiteral(".dxf")
             : QString::fromUtf8(io::native::kFileExtension.data(), static_cast<qsizetype>(io::native::kFileExtension.size()));
@@ -243,7 +255,7 @@ bool MainWindow::saveDrawingAs() {
         this,
         tl("Save Drawing As"),
         suggested,
-        nativeFilter() + QStringLiteral(";;") + dxfFilter(),
+        only ? selectedFilter : nativeFilter() + QStringLiteral(";;") + dxfFilter(),
         &selectedFilter
     );
     if (path.isEmpty()) {
@@ -286,18 +298,105 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     discardAutosave();
     updateDocumentTitle();
     appendHistory(tl("Saved: %1").arg(QDir::toNativeSeparators(pathText)));
-    if (formatForPath(path) == FileFormat::Dxf && std::ranges::any_of(drawing().blocks(), [](const auto& block) {
+    if (formatForPath(path) == FileFormat::Dxf) {
+        tellWhatDxfLoses();
+    }
+    return true;
+}
+
+void MainWindow::tellWhatDxfLoses() {
+    if (std::ranges::any_of(drawing().blocks(), [](const auto& block) {
             return core::model::isReference(*block) && !io::dxf::isDwg(toPath(QString::fromStdString(block->traits.file)));
         })) {
         appendHistory(tl("In a DXF file .mcad and .dxf underlays are saved as plain blocks, without a link to the files."));
     }
-    if (formatForPath(path) == FileFormat::Dxf
-        && std::ranges::any_of(drawing().entities(), core::model::hasFields, &core::model::Entity::geometry)) {
+    if (std::ranges::any_of(drawing().entities(), core::model::hasFields, &core::model::Entity::geometry)) {
         appendHistory(tl("In a DXF file fields are saved as plain text. An .mcad file keeps them."));
     }
-    if (formatForPath(path) == FileFormat::Dxf && drawing().project() != core::model::ProjectSettings{}) {
+    if (drawing().project() != core::model::ProjectSettings{}) {
         appendHistory(tl("A DXF file does not keep project properties such as the background color. An .mcad file does."));
     }
+}
+
+void MainWindow::askForDxfExport() {
+    canvasWidget_->finishTextEditing();
+    const QString name = QFileInfo{documentDisplayName()}.completeBaseName();
+    QString path = QFileDialog::getSaveFileName(this, tl("Export to DXF"), QDir{startFolder()}.filePath(name + QStringLiteral(".dxf")), dxfFilter());
+    if (path.isEmpty()) {
+        return;
+    }
+    if (formatForPath(toPath(path)) != FileFormat::Dxf) {
+        path += QStringLiteral(".dxf");
+    }
+    exportDxf(path);
+}
+
+bool MainWindow::exportDxf(const QString& path) {
+    canvasWidget_->finishTextEditing();
+    if (!applyBlockEdit()) {
+        return false;
+    }
+    canvasWidget_->leaveSheetView();
+    updateFields(fieldFacts(filePath_));
+    const auto saved = findOpenDrawing(toPath(path)) >= 0
+        ? std::unexpected{tl("This file is open in MicroCAD. Choose another name or use Save.")}
+        : ui::saveDrawing(drawing(), toPath(path));
+    if (!saved) {
+        QMessageBox::warning(this, tl("Export to DXF"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), saved.error()));
+        return false;
+    }
+    rememberFolder(path);
+    appendHistory(tl("Saved: %1").arg(QDir::toNativeSeparators(path)));
+    tellWhatDxfLoses();
+    return true;
+}
+
+void MainWindow::askForImport() {
+    canvasWidget_->cancelActiveTool();
+    const QString path = QFileDialog::getOpenFileName(this, tl("Import Objects of a Drawing"), startFolder(), openFilter());
+    if (!path.isEmpty()) {
+        importFile(path);
+    }
+}
+
+bool MainWindow::importFile(const QString& path) {
+    canvasWidget_->finishTextEditing();
+    // Refuses a file that would bring this drawing into itself.
+    const auto loaded = loadUnderlay(toPath(path), filePath_.value_or(std::filesystem::path{}));
+    if (!loaded) {
+        QMessageBox::warning(this, tl("Import"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), loaded.error()));
+        return false;
+    }
+    rememberFolder(path);
+    std::vector<core::model::EntityId> ids;
+    for (const auto& entity : loaded->document.entities()) {
+        if (entity.space == core::model::SpaceId{}) {
+            ids.push_back(entity.id);
+        }
+    }
+    if (ids.empty()) {
+        appendHistory(tl("IMPORT There are no objects in the model of this file."));
+        return false;
+    }
+    auto objects = core::commands::copyOfObjects(loaded->document, ids);
+    if (const double scale = core::model::insertScale(loaded->document.units(), document_.units()); scale != 1.0) {
+        objects = core::commands::scaledObjects(objects, scale);
+    }
+    const bool wasEmpty = document_.entityCount() == 0;
+    undoStack_.executeAndPush(
+        std::make_unique<core::commands::PasteCommand>(
+            std::make_shared<const core::model::Document>(std::move(objects)), core::geometry::Vec2{}, "IMPORT"
+        ),
+        document_
+    );
+    if (wasEmpty) {
+        canvasWidget_->zoomExtents();
+    }
+    appendHistory(tl("Imported: %1 (%2 objects)").arg(QDir::toNativeSeparators(path)).arg(ids.size()));
+    if (const QString skipped = loaded->importReport ? describeSkipped(*loaded->importReport) : QString{}; !skipped.isEmpty()) {
+        appendHistory(skipped);
+    }
+    showMissingReferences(loaded->missingReferences);
     return true;
 }
 

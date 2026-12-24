@@ -128,3 +128,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - help about commands under F1 ([ADR 0092](adr/0092-help.md))
   - constraints between objects of a drawing, geometric ones, dimensions with formulas and variables, copying and trimming, DXF ([ADR 0093](adr/0093-constraints-in-drawings.md))
   - own title bar with quick tools and the search ([ADR 0094](adr/0094-own-title-bar.md))
+  - the application menu with options of every row, import of objects, a copy in DXF, all layouts in one PDF ([ADR 0095](adr/0095-application-menu.md))

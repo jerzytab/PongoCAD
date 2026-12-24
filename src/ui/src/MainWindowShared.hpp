@@ -4,7 +4,11 @@
 
 #include <microcad/core/model/Entity.hpp>
 
+#include <microcad/ui/CadIcons.hpp>
+
 #include <QString>
+
+#include <string_view>
 
 class QAction;
 class QMenu;
@@ -23,8 +27,12 @@ void closeWithButton(QWidget& popup, const QWidget& button);
 [[nodiscard]] core::model::ColorRgb colorForComboIndex(int idx);
 [[nodiscard]] int colorComboIndexFor(const core::model::ColorRgb& color);
 
+/// Of commands of the catalog.
+[[nodiscard]] CadIconId commandIcon(std::string_view name) noexcept;
+
 /// Where file dialogs open: the last folder used.
 [[nodiscard]] QString startFolder();
+void rememberFolder(const QString& filePath);
 
 /// Menu text without the "&" mnemonic marker and the "..." suffix.
 [[nodiscard]] QString plainTitle(QString text);

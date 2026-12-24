@@ -136,6 +136,14 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::ChatSend: return "chat-send";
         case CadIconId::ChatStop: return "chat-stop";
         case CadIconId::Marketplace: return "marketplace";
+        case CadIconId::FileDrawing: return "file-drawing";
+        case CadIconId::FileDxf: return "file-dxf";
+        case CadIconId::FilePdf: return "file-pdf";
+        case CadIconId::FileImport: return "file-import";
+        case CadIconId::FileExport: return "file-export";
+        case CadIconId::FileSheets: return "file-sheets";
+        case CadIconId::FileClose: return "file-close";
+        case CadIconId::FileCloseAll: return "file-close-all";
         case CadIconId::Package: return "package";
         case CadIconId::PackageAll: return "package-all";
         case CadIconId::PackageInstalled: return "package-installed";

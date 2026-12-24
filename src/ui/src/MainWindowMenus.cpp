@@ -326,7 +326,7 @@ void MainWindow::showLayoutTabsMenu(const QPoint& globalPos, const QWidget* butt
     menu.addSeparator();
     addItem(tl("Pag&e Setup Manager..."), QStringLiteral("PAGESETUP"), CadIconId::PageSetup);
     addItem(tl("Select &All Layouts"), QStringLiteral("SELECTLAYOUTS"), CadIconId::OptionsCheck);
-    addItem(tl("Publis&h Selected Layouts..."), QStringLiteral("PUBLISH"), CadIconId::PlotPrint, false);
+    addItem(tl("All Layouts to P&DF..."), QStringLiteral("PUBLISH"), CadIconId::FileSheets);
     menu.addSeparator();
     addItem(tl("Dock Ab&ove Status Bar"), QStringLiteral("LAYOUTABOVEBAR"), CadIconId::SetByLayer);
     addItem(tl("•  Dock Inline with Status Bar"), QStringLiteral("LAYOUTINBAR"), CadIconId::SetByLayer, true, true);
@@ -464,169 +464,6 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
 }
 
 
-void MainWindow::showApplicationMenu() {
-    auto* popup = new QDialog{this, Qt::Popup | Qt::FramelessWindowHint};
-    popup->setAttribute(Qt::WA_DeleteOnClose, true);
-    popup->setObjectName(QStringLiteral("applicationMenu"));
-    popup->setFixedSize(620, 560);
-    popup->setStyleSheet(QStringLiteral(
-        "QDialog { background-color: #393b40; border: 1px solid #5a5d63; }"
-        "QLabel { color: #dfe1e5; font-family: 'Segoe UI', sans-serif; }"
-    ));
-
-    auto* mainLayout = new QVBoxLayout{popup};
-    mainLayout->setContentsMargins(6, 6, 6, 6);
-    mainLayout->setSpacing(6);
-
-    auto* topSearchRow = new QHBoxLayout{};
-    topSearchRow->addStretch();
-    auto* searchEdit = new QLineEdit{popup};
-    searchEdit->setPlaceholderText(tl("Search commands..."));
-    searchEdit->setFixedSize(410, 26);
-    searchEdit->setStyleSheet(QStringLiteral(
-        "QLineEdit {"
-        "  background-color: #393b40;"
-        "  color: #ffffff;"
-        "  border: 1px solid #3574f0;"
-        "  padding: 2px 8px;"
-        "  font-size: 12px;"
-        "}"
-    ));
-    topSearchRow->addWidget(searchEdit);
-    mainLayout->addLayout(topSearchRow);
-
-    auto* centerFrame = new QFrame{popup};
-    centerFrame->setStyleSheet(QStringLiteral("QFrame { border: 1px solid #4e5157; }"));
-    auto* colsLayout = new QHBoxLayout{centerFrame};
-    colsLayout->setContentsMargins(0, 0, 0, 0);
-    colsLayout->setSpacing(0);
-
-    auto* leftCol = new QWidget{centerFrame};
-    leftCol->setFixedWidth(185);
-    leftCol->setStyleSheet(QStringLiteral("background-color: #2b2d30; border-right: 1px solid #4e5157;"));
-    auto* leftLayout = new QVBoxLayout{leftCol};
-    leftLayout->setContentsMargins(4, 8, 4, 8);
-    leftLayout->setSpacing(2);
-
-    auto addAppMenuRow = [&](CadIconId iconId, const QString& label, const QString& cmd, bool hasSubArrow) {
-        auto* btn = new QToolButton{leftCol};
-        btn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        btn->setIcon(CadIcons::icon(iconId, 28));
-        btn->setIconSize(QSize{28, 28});
-        btn->setText(hasSubArrow ? QStringLiteral("  %1   ▸").arg(label) : QStringLiteral("  %1").arg(label));
-        btn->setFixedHeight(38);
-        btn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        btn->setStyleSheet(QStringLiteral(
-            "QToolButton {"
-            "  background: transparent; color: #dfe1e5; border: none;"
-            "  text-align: left; padding-left: 6px; font-size: 12px;"
-            "}"
-            "QToolButton:hover { background-color: #43454a; color: #ffffff; }"
-        ));
-        connect(btn, &QToolButton::clicked, popup, &QWidget::close);
-        bindCommand(btn, cmd);
-        leftLayout->addWidget(btn);
-    };
-
-    addAppMenuRow(CadIconId::NewFile, tl("New"), QStringLiteral("NEW"), true);
-    addAppMenuRow(CadIconId::OpenFile, tl("Open"), QStringLiteral("OPEN"), true);
-    addAppMenuRow(CadIconId::SaveFile, tl("Save"), QStringLiteral("QSAVE"), false);
-    addAppMenuRow(CadIconId::SaveAsFile, tl("Save As"), QStringLiteral("SAVEAS"), true);
-    addAppMenuRow(CadIconId::DwgRef, tl("Import"), QStringLiteral("IMPORT"), true);
-    addAppMenuRow(CadIconId::ExportFile, tl("Export"), QStringLiteral("EXPORTPDF"), true);
-
-    auto* sep1 = new QFrame{leftCol};
-    sep1->setFrameShape(QFrame::HLine);
-    sep1->setStyleSheet(QStringLiteral("color: #4e5157;"));
-    leftLayout->addWidget(sep1);
-
-    addAppMenuRow(CadIconId::Publish, tl("Publish"), QStringLiteral("PUBLISH"), true);
-    addAppMenuRow(CadIconId::PlotPrint, tl("Plot"), QStringLiteral("PRINT"), true);
-    addAppMenuRow(CadIconId::DrawingProps, tl("Drawing\n  Utilities"), QStringLiteral("DWGUTILITIES"), true);
-
-    auto* sep2 = new QFrame{leftCol};
-    sep2->setFrameShape(QFrame::HLine);
-    sep2->setStyleSheet(QStringLiteral("color: #4e5157;"));
-    leftLayout->addWidget(sep2);
-
-    addAppMenuRow(CadIconId::LayerDelete, tl("Close"), QStringLiteral("CLOSE"), true);
-    leftLayout->addStretch();
-
-    auto* rightCol = new QWidget{centerFrame};
-    rightCol->setStyleSheet(QStringLiteral("background-color: #393b40; border: none;"));
-    auto* rightLayout = new QVBoxLayout{rightCol};
-    rightLayout->setContentsMargins(14, 12, 14, 12);
-    rightLayout->setSpacing(8);
-
-    auto* headerLabel = new QLabel{tl("📄  Recent Documents"), rightCol};
-    headerLabel->setStyleSheet(QStringLiteral("font-size: 12px; font-weight: bold; color: #dfe1e5;"));
-    rightLayout->addWidget(headerLabel);
-
-    auto* subHeaderLabel = new QLabel{tl("By Ordered List ▾"), rightCol};
-    subHeaderLabel->setStyleSheet(QStringLiteral("font-size: 11px; color: #b4b8bf; margin-bottom: 6px;"));
-    rightLayout->addWidget(subHeaderLabel);
-
-    const QStringList recentFiles = recentFiles_.paths();
-
-    for (const QString& fileName : recentFiles) {
-        auto* rowBtn = new QToolButton{rightCol};
-        rowBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        rowBtn->setIcon(CadIcons::icon(CadIconId::DwgRef, 20));
-        rowBtn->setIconSize(QSize{20, 20});
-        rowBtn->setText(QStringLiteral("  %1").arg(QFileInfo{fileName}.fileName()));
-        rowBtn->setToolTip(QDir::toNativeSeparators(fileName));
-        rowBtn->setFixedHeight(28);
-        rowBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        rowBtn->setStyleSheet(QStringLiteral(
-            "QToolButton { background: transparent; color: #dfe1e5; border: none; text-align: left; font-size: 12px; }"
-            "QToolButton:hover { background-color: #4e5157; color: #ffffff; }"
-        ));
-        connect(rowBtn, &QToolButton::clicked, popup, [this, popup, fileName]() {
-            popup->close();
-            openDrawingFile(fileName);
-        });
-        rightLayout->addWidget(rowBtn);
-    }
-    rightLayout->addStretch();
-
-    colsLayout->addWidget(leftCol);
-    colsLayout->addWidget(rightCol, 1);
-    mainLayout->addWidget(centerFrame, 1);
-
-    auto* bottomRow = new QHBoxLayout{};
-    bottomRow->addStretch();
-
-    const QString bottomBtnStyle = QStringLiteral(
-        "QPushButton {"
-        "  background-color: #43454a; color: #dfe1e5; border: 1px solid #6f737a;"
-        "  padding: 4px 12px; font-size: 12px;"
-        "}"
-        "QPushButton:hover { background-color: #4e5157; border: 1px solid #9da0a8; }"
-    );
-
-    auto* optionsBtn = new QPushButton{tl("Options"), popup};
-    optionsBtn->setStyleSheet(bottomBtnStyle);
-    connect(optionsBtn, &QPushButton::clicked, popup, &QWidget::close);
-    bindCommand(optionsBtn, QStringLiteral("OPTIONS"));
-
-    auto* exitBtn = new QPushButton{tl("Exit MicroCAD"), popup};
-    exitBtn->setStyleSheet(bottomBtnStyle);
-    connect(exitBtn, &QPushButton::clicked, this, [this, popup]() {
-        popup->close();
-        close();
-    });
-
-    bottomRow->addWidget(optionsBtn);
-    bottomRow->addWidget(exitBtn);
-    mainLayout->addLayout(bottomRow);
-
-    if (appLogoButton_) {
-        closeWithButton(*popup, *appLogoButton_);
-        popup->move(appLogoButton_->mapToGlobal(QPoint{0, appLogoButton_->height()}));
-    }
-    popup->show();
-}
-
 void MainWindow::setupMenuBar() {
     auto* mb = new QMenuBar;
 
@@ -743,13 +580,14 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuPlik, tl("&Close"), QStringLiteral("CLOSE"));
     addMenuItem(menuPlik, tl("&Partial Load"), QStringLiteral("PARTIALOAD"), std::nullopt, false);
     menuPlik->addSeparator();
-    addMenuItem(menuPlik, tl("&Import..."), QStringLiteral("IMPORT"));
+    addMenuItem(menuPlik, tl("&Import..."), QStringLiteral("IMPORT"), CadIconId::FileImport);
     menuPlik->addSeparator();
     addMenuItem(menuPlik, tl("&Save"), QStringLiteral("QSAVE"), CadIconId::SaveFile);
     addMenuItem(menuPlik, tl("Save &As..."), QStringLiteral("SAVEAS"), CadIconId::SaveAsFile);
     addMenuItem(menuPlik, QStringLiteral("e&Transmit..."), QStringLiteral("ETRANSMIT"), CadIconId::ETransmit);
     addMenuItem(menuPlik, tl("Publish to &Web..."), QStringLiteral("PUBLISHTOWEB"), CadIconId::PublishWeb);
-    addMenuItem(menuPlik, tl("&Export..."), QStringLiteral("EXPORTPDF"), CadIconId::ExportFile);
+    addMenuItem(menuPlik, tl("&Export to PDF..."), QStringLiteral("EXPORTPDF"), CadIconId::FilePdf);
+    addMenuItem(menuPlik, tl("Export to D&XF..."), QStringLiteral("EXPORTDXF"), CadIconId::FileDxf);
     addMenuItem(menuPlik, tl("Export La&yout to Model..."), QStringLiteral("EXPORTLAYOUT"), CadIconId::ExportLayout, false);
     menuPlik->addSeparator();
     addMenuItem(menuPlik, tl("Pa&ge Setup Manager..."), QStringLiteral("PAGESETUP"), CadIconId::PageSetup);
@@ -757,7 +595,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuPlik, tl("Plot St&yle Manager..."), QStringLiteral("STYLESMANAGER"), CadIconId::PlotStyleMgr);
     addMenuItem(menuPlik, tl("Plot Pre&view"), QStringLiteral("PREVIEW"), CadIconId::PrintPreview);
     addMenuItem(menuPlik, tl("&Plot..."), QStringLiteral("PRINT"), CadIconId::PlotPrint);
-    addMenuItem(menuPlik, tl("Pu&blish..."), QStringLiteral("PUBLISH"), CadIconId::Publish);
+    addMenuItem(menuPlik, tl("All Layouts to P&DF..."), QStringLiteral("PUBLISH"), CadIconId::FileSheets);
     addMenuItem(menuPlik, tl("View Plot and Publish Details..."), QStringLiteral("VIEWPLOTDETAILS"), CadIconId::PublishDetails);
     menuPlik->addSeparator();
 

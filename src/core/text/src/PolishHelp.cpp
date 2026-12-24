@@ -607,6 +607,12 @@ constexpr auto kTranslations = std::to_array<Translation>({
      "Lokalizacja chwyta końce, środki i przecięcia, dzięki czemu linie naprawdę się stykają. Włącza się ją na pasku stanu na dole."},
     {"The arrow beside the button, or {OSNAP} - chooses which points are caught|Tracking - hold the cursor on a point for a moment, then move away level or upright from it|{ORTHO} - lines go only along the axes",
      "Strzałka obok przycisku lub {OSNAP} - wybiera, które punkty chwytać|Śledzenie - przytrzymaj chwilę kursor na punkcie, a potem odsuń go poziomo lub pionowo|{ORTHO} - linie idą tylko wzdłuż osi"},
+    {"Adds the objects of another drawing, .mcad or .dxf, to the current one.", "Dodaje obiekty z innego rysunku, .mcad albo .dxf, do bieżącego."},
+    {"Choose the file. The objects come where they are in it, with their layers and blocks.", "Wybierz plik. Obiekty trafią w to samo miejsce co w nim, razem z warstwami i blokami."},
+    {"Saves a copy of the drawing as DXF, for AutoCAD and other programs.", "Zapisuje kopię rysunku jako DXF, dla AutoCAD-a i innych programów."},
+    {"Choose the folder and the name. You go on working in your own file.", "Wybierz folder i nazwę. Dalej pracujesz w swoim pliku."},
+    {"Saves all layouts of the drawing in one PDF file. Every layout is a page of its own size.", "Zapisuje wszystkie układy rysunku w jednym pliku PDF. Każdy układ to strona we własnym rozmiarze."},
+    {"Put the tabs of layouts in order.|Start the command and choose the name of the file.", "Ustaw zakładki układów w kolejności.|Uruchom polecenie i wybierz nazwę pliku."},
 });
 
 } // namespace

@@ -78,6 +78,13 @@ public:
 
     /// Opens a .mcad or .dxf drawing in a tab, or shows the tab where it is.
     bool openDrawingFile(const QString& path);
+    /// Adds the objects of a .mcad or .dxf file to the current space, where
+    /// they are in the file, in the units of this drawing.
+    bool importFile(const QString& path);
+    /// Saves a copy; the drawing stays with its own file.
+    bool exportDxf(const QString& path);
+    /// Every layout as a page of one PDF.
+    bool publishLayouts(const QString& path);
     /// Offers to restore the autosave copy left by a session that did not
     /// close normally. Called by main() once the window is shown.
     void offerAutosaveRecovery();
@@ -443,7 +450,13 @@ private:
     void newDrawing();
     void openDrawing();
     bool saveDrawing();
-    bool saveDrawingAs();
+    /// `only`: offers just this format.
+    bool saveDrawingAs(std::optional<FileFormat> only = std::nullopt);
+    void askForImport();
+    void askForDxfExport();
+    void askForPublishing();
+    /// Says in the console what a DXF file does not keep of this drawing.
+    void tellWhatDxfLoses();
     bool saveDrawingTo(const std::filesystem::path& path);
     /// false when the user cancels; true after saving or discarding.
     [[nodiscard]] bool confirmDiscardChanges();

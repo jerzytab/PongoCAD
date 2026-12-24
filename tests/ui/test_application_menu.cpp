@@ -1,0 +1,222 @@
+// The menu under the logo and what it imports, exports and publishes.
+
+#include <microcad/io/native/NativeSerializer.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/DocumentFile.hpp>
+#include <microcad/ui/MainWindow.hpp>
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <QAbstractButton>
+#include <QApplication>
+#include <QDialog>
+#include <QEnterEvent>
+#include <QFile>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPointer>
+#include <QScrollArea>
+#include <QSettings>
+#include <QTabBar>
+#include <QTemporaryDir>
+#include <QTimer>
+
+namespace geo = microcad::core::geometry;
+namespace model = microcad::core::model;
+namespace native = microcad::io::native;
+
+namespace {
+
+struct Office {
+    QTemporaryDir folder;
+    microcad::ui::MainWindow window;
+    microcad::ui::CanvasWidget* canvas{window.findChild<microcad::ui::CanvasWidget*>()};
+    QPointer<QDialog> menu{};
+
+    Office() {
+        QSettings{}.remove(QStringLiteral("files/recent"));
+        window.resize(1300, 800);
+        window.show();
+    }
+    ~Office() { QSettings{}.remove(QStringLiteral("files/recent")); }
+    void run(const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+    }
+    void open() {
+        QMetaObject::invokeMethod(&window, "showApplicationMenu", Qt::DirectConnection);
+        menu = window.findChild<QDialog*>(QStringLiteral("applicationMenu"));
+        REQUIRE(menu);
+    }
+    [[nodiscard]] QWidget* page() const { return menu->findChild<QScrollArea*>(QStringLiteral("applicationMenuPage"))->widget(); }
+    [[nodiscard]] QStringList options() const {
+        QStringList out;
+        for (const auto* button : page()->findChildren<QAbstractButton*>()) {
+            out << (button->isEnabled() ? button->text() : QStringLiteral("(%1)").arg(button->text()));
+        }
+        return out;
+    }
+    [[nodiscard]] QAbstractButton* button(const QWidget* in, const char* text) const {
+        for (auto* one : in->findChildren<QAbstractButton*>()) {
+            if (one->text() == QString::fromUtf8(text)) {
+                return one;
+            }
+        }
+        FAIL("no button " << text);
+        return nullptr;
+    }
+    void point(const char* row) {
+        QEnterEvent enter{QPointF{5, 5}, QPointF{5, 5}, QPointF{5, 5}};
+        QCoreApplication::sendEvent(button(menu, row), &enter);
+    }
+    static void wait(int ms) {
+        QEventLoop loop;
+        QTimer::singleShot(ms, &loop, &QEventLoop::quit);
+        loop.exec();
+    }
+    [[nodiscard]] QString path(const char* name) const { return folder.filePath(QString::fromUtf8(name)); }
+    QString drawing(const char* name, model::DrawingUnits units = {}) {
+        model::Document document;
+        document.setUnits(units);
+        const auto layer = document.addLayer("Walls", model::ColorRgb{255, 0, 0});
+        document.addEntity(geo::Circle{geo::Vec2{10, 0}, 5}, layer);
+        document.addEntity(geo::LineSegment{geo::Vec2{0, 0}, geo::Vec2{10, 0}}, layer);
+        REQUIRE(native::saveFile(document, std::filesystem::path{path(name).toStdU16String()}));
+        return path(name);
+    }
+    [[nodiscard]] int objects() {
+        canvas->selectAll();
+        const auto count = static_cast<int>(canvas->selectedEntityIds().size());
+        canvas->clearSelection();
+        return count;
+    }
+};
+
+QStringList list(std::initializer_list<const char*> texts) {
+    QStringList out;
+    for (const char* text : texts) {
+        out << QString::fromUtf8(text);
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("A row of the application menu shows its options", "[ui][menu]") {
+    Office office;
+    office.run("NOWY");
+    office.open();
+    office.point("Eksportuj");
+    CHECK(office.options().isEmpty()); // not at once: the cursor may only pass
+    office.wait(250);
+    CHECK(office.options() == list({"PDF", "DXF"}));
+    office.point("Zamknij");
+    QEnterEvent enter{QPointF{5, 5}, QPointF{5, 5}, QPointF{5, 5}};
+    QCoreApplication::sendEvent(office.page()->parentWidget()->parentWidget(), &enter); // on the way to an option
+    office.wait(250);
+    CHECK(office.options() == list({"PDF", "DXF"}));
+
+    office.button(office.menu, "Import")->click(); // has no command of its own
+    CHECK(office.menu->isVisible());
+    CHECK(office.options() == list({"Obiekty z rysunku", "Rysunek jako podkład", "Obraz"}));
+    office.point("Drukuj");
+    office.wait(250);
+    CHECK(office.options() == list({"Drukuj", "(Ustawienia strony)"})); // the model has no page
+    office.point("Opublikuj");
+    office.wait(250);
+    CHECK(office.options() == list({"(Wszystkie układy w jednym PDF)", "Paczka"}));
+    office.point("Zapisz");
+    office.wait(250);
+    CHECK(office.options().isEmpty()); // back to recent drawings
+}
+
+TEST_CASE("Options of the application menu work", "[ui][menu]") {
+    Office office;
+    auto* tabs = office.window.findChild<QTabBar*>(QStringLiteral("drawingTabs"));
+    office.open();
+    office.point("Zapisz jako");
+    office.wait(250);
+    CHECK(office.options() == list({"(Rysunek MicroCAD)", "(Rysunek DXF)"})); // there is no drawing
+    office.point("Nowy");
+    office.wait(250);
+    office.button(office.page(), "Rysunek")->click();
+    CHECK(tabs->count() == 2);
+    office.run("NOWY");
+    CHECK(tabs->count() == 3);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    CHECK_FALSE(office.menu);
+
+    office.open();
+    office.point("Zamknij");
+    office.wait(250);
+    office.button(office.page(), "Wszystkie rysunki")->click();
+    CHECK(tabs->count() == 1);
+
+    REQUIRE(office.window.openDrawingFile(office.drawing("house.mcad")));
+    office.run("ZAMKNIJ");
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    office.open();
+    CHECK(office.options() == list({"house.mcad"}));
+    office.button(office.page(), "house.mcad")->click();
+    CHECK(tabs->count() == 2);
+}
+
+TEST_CASE("The application menu finds commands", "[ui][menu]") {
+    Office office;
+    office.run("NOWY");
+    office.open();
+    auto* search = office.menu->findChild<QLineEdit*>();
+    search->setText(QStringLiteral("okr"));
+    REQUIRE_FALSE(office.options().isEmpty());
+    CHECK(office.options().front().startsWith(QString::fromUtf8("OKRĄG")));
+    search->setText(QStringLiteral("qqqq"));
+    CHECK(office.options().isEmpty());
+    search->setText(QStringLiteral("okrąg"));
+    QMetaObject::invokeMethod(search, "returnPressed");
+    CHECK(office.canvas->activeDrawTool() == microcad::tools::ToolKind::Circle);
+}
+
+TEST_CASE("Objects of a file are imported into the drawing", "[ui][menu]") {
+    Office office;
+    office.run("NOWY");
+    model::DrawingUnits metres;
+    metres.insertUnit = 6; // metres
+    REQUIRE(office.window.importFile(office.drawing("metres.mcad", metres))); // into millimetres
+    CHECK(office.objects() == 2);
+    CHECK(office.window.findChild<QTabBar*>(QStringLiteral("drawingTabs"))->count() == 2);
+    REQUIRE(office.window.exportDxf(office.path("out.dxf")));
+    CHECK(QFile::exists(office.path("out.dxf")));
+    CHECK_FALSE(office.window.windowTitle().contains(QStringLiteral("out"))); // only a copy
+    CHECK(office.window.isWindowModified());
+
+    const auto copy = microcad::ui::loadDrawing(microcad::ui::toPath(office.path("out.dxf")));
+    REQUIRE(copy);
+    CHECK(copy->document.findLayerByName("Walls") != nullptr);
+    int circles = 0;
+    for (const auto& entity : copy->document.entities()) {
+        if (const auto* circle = std::get_if<geo::Circle>(&entity.geometry)) {
+            ++circles;
+            CHECK(circle->radius == Catch::Approx(5000.0));
+            CHECK(circle->center.x == Catch::Approx(10000.0));
+        }
+    }
+    CHECK(circles == 1);
+    office.run("COFNIJ");
+    CHECK(office.objects() == 0);
+}
+
+TEST_CASE("All layouts go into one PDF", "[ui][menu]") {
+    Office office;
+    office.run("NOWY");
+    office.run("NOWYUKŁAD");
+    office.run("NOWYUKŁAD");
+    office.open();
+    office.point("Opublikuj");
+    office.wait(250);
+    CHECK(office.options().contains(QStringLiteral("Wszystkie układy w jednym PDF")));
+    office.menu->close();
+    REQUIRE(office.window.publishLayouts(office.path("all.pdf")));
+    QFile pdf{office.path("all.pdf")};
+    REQUIRE(pdf.open(QIODevice::ReadOnly));
+    CHECK(pdf.readAll().contains("/Count 2"));
+}
