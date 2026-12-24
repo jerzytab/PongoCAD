@@ -94,6 +94,8 @@ ReferencesDialog::ReferencesDialog(const model::Document& document, Load load, E
     open_ = add(tl("Open File"), "openReference", [this] { leaveFor(Next::Open); });
     clip_ = add(tl("Clip"), "clipReference", [this] { leaveFor(Next::Clip); });
     clip_->setToolTip(tl("Show only a chosen part of the underlay"));
+    bind_ = add(tl("Bind"), "bindReference", [this] { bind(); });
+    bind_->setToolTip(tl("Makes the underlay a block of this drawing, which no longer needs its file"));
     column->addStretch(1);
     detach_ = add(tl("Detach"), "detachReference", [this] { detach(); });
 
@@ -190,6 +192,7 @@ void ReferencesDialog::refresh() {
         change_->setEnabled(true);
         open_->setEnabled(false);
         clip_->setEnabled(onDrawing);
+        bind_->setEnabled(false);
         detach_->setEnabled(onDrawing);
         detach_->setToolTip(onDrawing ? QString{} : tl("This image is part of a block."));
         return;
@@ -200,6 +203,7 @@ void ReferencesDialog::refresh() {
         button->setEnabled(block != nullptr);
     }
     open_->setEnabled(block && QFileInfo::exists(chosenFile()));
+    bind_->setEnabled(block && !block->traits.fileMissing);
     clip_->setEnabled(block && core::commands::blockUse(document_, name).inserts > 0);
     reloadAll_->setEnabled(list_->topLevelItemCount() > 0);
     detach_->setEnabled(block && !nested);
@@ -291,6 +295,15 @@ void ReferencesDialog::detach() {
         execute_(std::move(change));
         fill({});
         status_->setText(tl("“%1” detached. The file itself was not changed.").arg(name));
+    }
+}
+
+void ReferencesDialog::bind() {
+    const auto name = chosen();
+    if (auto change = core::commands::bindReference(document_, name)) {
+        execute_(std::move(change));
+        fill({});
+        status_->setText(tl("“%1” is now a block of this drawing.").arg(text(name)));
     }
 }
 

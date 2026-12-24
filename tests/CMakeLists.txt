@@ -54,6 +54,7 @@ add_executable(microcad_tests
     tools/test_slope_tool.cpp
     core/commands/test_paste.cpp
     core/commands/test_block_commands.cpp
+    core/commands/test_block_attributes.cpp
     core/commands/test_audit.cpp
     core/commands/test_find_text.cpp
     core/commands/test_purge.cpp
@@ -73,6 +74,7 @@ add_executable(microcad_tests
     tools/test_donut_wipeout.cpp
     tools/test_special_dimensions.cpp
     tools/test_dimension_editing.cpp
+    tools/test_modify_tools.cpp
     tools/test_leader_tool.cpp
     tools/test_lengthen_tool.cpp
     tools/test_table_tool.cpp
@@ -149,6 +151,7 @@ if(TARGET MicroCAD::ui)
         ui/test_tools_menu.cpp
         ui/test_draw_menu.cpp
         ui/test_dimension_menu.cpp
+        ui/test_modify_menu.cpp
         ui/test_insert.cpp
         ui/test_scripts_ui.cpp
         ui/test_text_editor.cpp

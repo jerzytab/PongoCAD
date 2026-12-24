@@ -1,6 +1,6 @@
 #include <microcad/core/model/Ucs.hpp>
 
-#include "Names.hpp"
+#include <microcad/core/model/Names.hpp>
 
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Document.hpp>

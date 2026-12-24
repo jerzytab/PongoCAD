@@ -4,6 +4,7 @@
 #include <microcad/ui/ImageStore.hpp>
 
 #include "GradientBrush.hpp"
+#include "PictureLook.hpp"
 #include "Translated.hpp"
 
 #include <microcad/core/geometry/Dashes.hpp>
@@ -628,20 +629,12 @@ void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImag
         const double sy = piece.image.height() / piece.part.height();
         QRectF from{(here.x() - piece.part.x()) * sx, (here.y() - piece.part.y()) * sy, here.width() * sx, here.height() * sy};
         const QRectF to = here.translated(-part.x(), -part.y());
-        if (image.brightness == core::model::RasterImage::kNormal) {
+        if (image.brightness == core::model::RasterImage::kNormal && image.contrast == core::model::RasterImage::kNormal) {
             painter.drawImage(to, piece.image, from);
             continue;
         }
         const QRect whole = from.toAlignedRect() & piece.image.rect();
-        auto changed = piece.image.copy(whole);
-        const double change = (image.brightness - core::model::RasterImage::kNormal) / 50.0;
-        QPainter light{&changed};
-        light.setCompositionMode(QPainter::CompositionMode_SourceAtop);
-        QColor shade = change > 0.0 ? Qt::white : Qt::black;
-        shade.setAlphaF(static_cast<float>(std::abs(change)));
-        light.fillRect(changed.rect(), shade);
-        light.end();
-        painter.drawImage(to, changed, from.translated(-whole.x(), -whole.y()));
+        painter.drawImage(to, withLook(piece.image.copy(whole), image.brightness, image.contrast), from.translated(-whole.x(), -whole.y()));
     }
     painter.restore();
 }

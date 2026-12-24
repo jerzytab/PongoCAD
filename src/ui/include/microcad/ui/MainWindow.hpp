@@ -69,6 +69,7 @@ class PropertiesPanel;
 class SettingsPage;
 struct KeyActionRow;
 class HelpView;
+class HatchDialog;
 class TitleBar;
 
 class MainWindow final : public QMainWindow {
@@ -246,6 +247,9 @@ private:
     void setAnnotationScale(double scale);
     void refreshAnnotation();
     void openObjectScales();
+    [[nodiscard]] std::vector<core::model::Entity> selectedAnnotative() const;
+    /// Gives the selected objects the current annotation scale, or takes it away.
+    void changeCurrentScale(bool add);
     /// 0 is the model, then the layouts in order.
     void switchToLayoutTab(int layoutIndex);
     /// Makes the tabs match the layouts of the document.
@@ -471,6 +475,29 @@ private:
     void extractDrawingData();
     void saveList(const std::string& csv);
     QMenu* addToolsMenu(QMenuBar* bar);
+    void registerModifyCommands();
+    QMenu* addModifyMenu(QMenuBar* bar);
+    void addObjectMenu(QMenu& modify);
+    /// Runs it at once, or after the user has selected something.
+    void withSelected(std::function<void()> action);
+    void selectionPicked(tools::ToolKind kind);
+    /// The selected objects of that kind; says so when there are none.
+    template <typename Geometry>
+    [[nodiscard]] std::vector<core::model::Entity> selectedOf(const QString& whenNone);
+    void editHatches();
+    void applyHatchChange(
+        std::vector<core::model::Entity> before, const tools::ToolSettings& was, const tools::ToolSettings& now
+    );
+    /// Its buttons that load and remove patterns.
+    void connectPatternFiles(HatchDialog& dialog);
+    void adjustImages();
+    void editAttributeValues();
+    void replaceAttributeValues();
+    void manageBlockAttributes();
+    void describeBlock();
+    void bindReferences();
+    /// The name of the block of the first selected insert; empty: none.
+    [[nodiscard]] std::string selectedBlock() const;
     void registerFormatCommands();
     void openCurrentColor();
     void openPointStyle();
@@ -668,6 +695,7 @@ private:
         bool locked{true};
     };
     std::optional<ImageDraft> imageDraft_{}; ///< the same
+    std::function<void()> selectionAction_{}; ///< waits for the user to select objects
     std::optional<std::pair<core::geometry::TextField, std::string>> fieldDraft_{}; ///< while the place of its text is picked
     TitleBar* titleBar_{nullptr};
     QToolButton* appLogoButton_{nullptr};

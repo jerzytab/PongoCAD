@@ -72,6 +72,10 @@ private:
 /// elsewhere. nullptr when there is none of that name, or another block has it inside.
 [[nodiscard]] std::unique_ptr<Command> detachReference(const model::Document& document, std::string_view name);
 
+/// Makes the reference a block of the drawing, which no longer needs its file.
+/// nullptr when there is none of that name or its file could not be read.
+[[nodiscard]] std::unique_ptr<Command> bindReference(const model::Document& document, std::string_view name);
+
 /// A name not yet used by a block, like `wanted`.
 [[nodiscard]] std::string freeReferenceName(const model::Document& document, std::string_view wanted);
 

@@ -26,7 +26,7 @@ struct RasterImage {
     geometry::Vec2 u{1.0, 0.0};    ///< the whole bottom side
     geometry::Vec2 v{0.0, 1.0};    ///< the whole left side, upwards
     int brightness{kNormal};       ///< 0-100
-    int contrast{kNormal};         ///< 0-100; only kept for other programs
+    int contrast{kNormal};         ///< 0-100
     int fade{0};                   ///< 0-100: how far it goes to the background
     InsertClip clip{};             ///< in places of the picture, so that it follows it
 

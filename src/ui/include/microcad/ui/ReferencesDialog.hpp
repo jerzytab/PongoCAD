@@ -48,6 +48,7 @@ private:
     void reload(bool all);
     void askForFile();
     void detach();
+    void bind();
     /// Reads the picture again, or another one in its place; the error is for the user.
     std::expected<void, QString> readImage(const std::string& image, const QString& file);
     void leaveFor(Next next);
@@ -63,6 +64,7 @@ private:
     QPushButton* reloadAll_{nullptr};
     QPushButton* change_{nullptr};
     QPushButton* open_{nullptr};
+    QPushButton* bind_{nullptr};
     QPushButton* detach_{nullptr};
 };
 

@@ -383,6 +383,8 @@ std::vector<GeometryProperty<model::RasterImage>> imageProperties() {
          }},
         {"brightness", "Brightness (0-100)", PropertyKind::Factor, [](const I& i) { return static_cast<double>(i.brightness); },
          share(&I::brightness)},
+        {"contrast", "Contrast (0-100)", PropertyKind::Factor, [](const I& i) { return static_cast<double>(i.contrast); },
+         share(&I::contrast)},
         {"fade", "Fade (0-100)", PropertyKind::Factor, [](const I& i) { return static_cast<double>(i.fade); }, share(&I::fade)},
     };
 }
@@ -1616,7 +1618,8 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                         return true; // nothing of these is edited here
                     } else if constexpr (std::is_same_v<G, model::RasterImage>) {
                         return geo::areClose(g.position, h.position, 1e-12) && geo::areClose(g.u, h.u, 1e-12)
-                            && geo::areClose(g.v, h.v, 1e-12) && g.brightness == h.brightness && g.fade == h.fade;
+                            && geo::areClose(g.v, h.v, 1e-12) && g.brightness == h.brightness && g.contrast == h.contrast
+                            && g.fade == h.fade;
                     } else if constexpr (std::is_same_v<G, model::SheetView>) {
                         return geo::areClose(g.center, h.center, 1e-12) && geo::isClose(g.width, h.width, 1e-12)
                             && geo::isClose(g.height, h.height, 1e-12)

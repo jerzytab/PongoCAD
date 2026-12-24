@@ -1,5 +1,7 @@
 #include <microcad/core/model/SeenThrough.hpp>
 
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Annotations.hpp>
 #include <microcad/core/model/DrawOrder.hpp>
 
 #include <algorithm>
@@ -15,6 +17,49 @@ EntityGeometry geometryOnSheet(const EntityGeometry& geometry, const SheetView& 
     if (auto* annotation = annotationOf(out)) {
         annotation->shown /= view.scale; // in units of the sheet now
     }
+    return out;
+}
+
+namespace {
+
+/// Arrows and letters of dimensions and leaders have the size of the style.
+/// Only an annotation scale of its own can give one object another.
+void keepSize(geo::Annotation& annotation, double styleScale, double factor) {
+    if (!annotation.isOn() && !geo::isClose(factor, 1.0)) {
+        annotation.scales = {1.0 / (styleScale * factor)};
+        annotation.shown = annotation.scales.front();
+    }
+}
+
+/// What scaling leaves alone, because within one space it should not change.
+void resizeWithSpace(EntityGeometry& geometry, double factor, double shownAt) {
+    if (auto* annotation = annotationOf(geometry); annotation != nullptr && annotation->isOn()) {
+        annotation->scales = {shownAt};
+        annotation->shown = shownAt;
+    }
+    if (auto* dimension = std::get_if<geo::Dimension>(&geometry)) {
+        if (dimension->kind != geo::DimensionKind::Angular) {
+            dimension->viewFactor /= factor;
+        }
+        keepSize(dimension->annotation, dimension->style.scale, factor);
+    } else if (auto* leader = std::get_if<geo::Leader>(&geometry)) {
+        keepSize(leader->annotation, leader->style.scale, factor);
+    }
+}
+
+} // namespace
+
+EntityGeometry movedToSheet(const EntityGeometry& geometry, const SheetView& view) {
+    auto seen = geometry;
+    showAtScale(seen, view.scale);
+    auto out = translateGeometry(scaleGeometry(seen, {}, view.scale), view.toSheet({}));
+    resizeWithSpace(out, view.scale, 1.0);
+    return out;
+}
+
+EntityGeometry movedToModel(const EntityGeometry& geometry, const SheetView& view) {
+    auto out = scaleGeometry(translateGeometry(geometry, -view.toSheet({})), {}, 1.0 / view.scale);
+    resizeWithSpace(out, 1.0 / view.scale, view.scale);
     return out;
 }
 

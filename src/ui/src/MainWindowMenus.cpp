@@ -354,12 +354,18 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
         const auto* entity = document_.findEntity(selection.front());
         if (entity != nullptr && std::holds_alternative<core::model::Insert>(entity->geometry)) {
             addItem(tl("Edit &Block"), QStringLiteral("BEDIT"), CadIconId::BlockEditor);
+            if (!core::model::attributesOf(*std::get<core::model::Insert>(entity->geometry).block).empty()) {
+                addItem(tl("Edit &Attributes..."), QStringLiteral("EATTEDIT"));
+            }
             menu.addSeparator();
         } else if (entity != nullptr && std::holds_alternative<core::geometry::Table>(entity->geometry)) {
             addItem(tl("Edit &Table..."), QStringLiteral("TABLEDIT"), CadIconId::DrawTable);
             menu.addSeparator();
         } else if (entity != nullptr && std::holds_alternative<core::geometry::Text>(entity->geometry)) {
             addItem(tl("Edit Te&xt..."), QStringLiteral("TEXTEDIT"), CadIconId::DrawMText);
+            menu.addSeparator();
+        } else if (entity != nullptr && std::holds_alternative<core::geometry::Hatch>(entity->geometry)) {
+            addItem(tl("Edit &Hatch..."), QStringLiteral("HATCHEDIT"), CadIconId::DrawHatch);
             menu.addSeparator();
         }
     }
@@ -710,57 +716,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuWymiar, tl("Reassociate Dime&nsion"), QStringLiteral("DIMREASSOCIATE"), CadIconId::DimReassociate);
 
     // 9. Zmiana
-    auto* menuZmiana = mb->addMenu(tl("&Modify"));
-    addMenuItem(menuZmiana, tl("&Properties"), QStringLiteral("PROPERTIES"), CadIconId::PropertiesPalette);
-    addMenuItem(menuZmiana, tl("&Match Properties"), QStringLiteral("MATCHPROP"), CadIconId::MatchProperties);
-    addMenuItem(menuZmiana, tl("Change to B&yLayer"), QStringLiteral("SETBYLAYER"), CadIconId::SetByLayer);
-
-    auto* obiektSub = menuZmiana->addMenu(tl("&Object"));
-    addMenuItem(obiektSub, tl("&Polyline"), QStringLiteral("PEDIT"), CadIconId::ModPolyline);
-    addMenuItem(obiektSub, tl("&Spline"), QStringLiteral("SPLINEDIT"));
-    addMenuItem(obiektSub, tl("Hatc&h..."), QStringLiteral("HATCHEDIT"));
-
-    auto* przytnijSub = menuZmiana->addMenu(tl("&Clip"));
-    addMenuItem(przytnijSub, tl("&Image"), QStringLiteral("IMAGECLIP"));
-    addMenuItem(przytnijSub, tl("&Reference"), QStringLiteral("REFCLIP"));
-
-    menuZmiana->addSeparator();
-    auto* skalaOpisSub = menuZmiana->addMenu(tl("Annotative &Object Scale"));
-    addMenuItem(skalaOpisSub, tl("&Add/Delete Scales..."), QStringLiteral("OBJECTSCALE"));
-
-    menuZmiana->addSeparator();
-    addMenuItem(menuZmiana, tl("&Erase"), QStringLiteral("ERASE"), CadIconId::ModErase);
-    addMenuItem(menuZmiana, tl("&Copy"), QStringLiteral("COPY"), CadIconId::ModCopy);
-    addMenuItem(menuZmiana, tl("M&irror"), QStringLiteral("MIRROR"), CadIconId::ModMirror);
-    addMenuItem(menuZmiana, tl("Off&set"), QStringLiteral("OFFSET"), CadIconId::ModOffset);
-    addMenuItem(menuZmiana, tl("&Array..."), QStringLiteral("ARRAY"), CadIconId::ModArray);
-    menuZmiana->addSeparator();
-    addMenuItem(menuZmiana, tl("Mo&ve"), QStringLiteral("MOVE"), CadIconId::ModMove);
-    addMenuItem(menuZmiana, tl("&Rotate"), QStringLiteral("ROTATE"), CadIconId::ModRotate);
-    addMenuItem(menuZmiana, tl("Sca&le"), QStringLiteral("SCALE"), CadIconId::ModScale);
-    addMenuItem(menuZmiana, tl("Stretc&h"), QStringLiteral("STRETCH"), CadIconId::ModStretch);
-    addMenuItem(menuZmiana, tl("Len&gthen"), QStringLiteral("LENGTHEN"), CadIconId::ModLengthen);
-    menuZmiana->addSeparator();
-    addMenuItem(menuZmiana, tl("&Trim"), QStringLiteral("TRIM"), CadIconId::ModTrim);
-    addMenuItem(menuZmiana, tl("Exten&d"), QStringLiteral("EXTEND"), CadIconId::ModExtend);
-    addMenuItem(menuZmiana, tl("Brea&k"), QStringLiteral("BREAK"), CadIconId::ModBreak);
-    addMenuItem(menuZmiana, tl("&Join"), QStringLiteral("JOIN"), CadIconId::ModJoin);
-    addMenuItem(menuZmiana, tl("&Chamfer"), QStringLiteral("CHAMFER"), CadIconId::ModChamfer);
-    addMenuItem(menuZmiana, tl("&Fillet"), QStringLiteral("FILLET"), CadIconId::ModFillet);
-    menuZmiana->addSeparator();
-
-    auto* operacje3dSub = menuZmiana->addMenu(tl("&3D Operations"));
-    addMenuItem(operacje3dSub, tl("&3D Rotate"), QStringLiteral("ROTATE3D"));
-    addMenuItem(operacje3dSub, tl("3D &Mirror"), QStringLiteral("MIRROR3D"));
-
-    auto* edycjaRegionowSub = menuZmiana->addMenu(tl("Regio&n Editing"));
-    addMenuItem(edycjaRegionowSub, tl("&Union"), QStringLiteral("UNION"));
-    addMenuItem(edycjaRegionowSub, tl("&Subtract"), QStringLiteral("SUBTRACT"));
-    addMenuItem(edycjaRegionowSub, tl("&Intersect"), QStringLiteral("INTERSECT"));
-
-    menuZmiana->addSeparator();
-    addMenuItem(menuZmiana, tl("Cha&nge Space"), QStringLiteral("CHSPACE"), CadIconId::ChangeSpace);
-    addMenuItem(menuZmiana, tl("E&xplode"), QStringLiteral("EXPLODE"), CadIconId::ModExplode);
+    auto* menuZmiana = addModifyMenu(mb);
 
     // Parametryczne
     auto* menuParametric = mb->addMenu(tl("Para&metric"));

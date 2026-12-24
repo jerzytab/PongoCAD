@@ -147,3 +147,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - rings, wipeouts and the Draw menu without 3D ([ADR 0105](adr/0105-donuts-and-wipeouts.md))
   - dimensions of arc lengths, coordinates and far centres, many at once, and marks of centres ([ADR 0106](adr/0106-special-dimensions.md))
   - changing dimensions already drawn: spacing, breaks, places of texts, slanted lines, style and objects followed ([ADR 0107](adr/0107-editing-dimensions.md))
+  - the Modify menu laid out as in AutoCAD, with editing of splines, hatches, images, attributes and texts, binding of references and moving objects between a sheet and the model ([ADR 0108](adr/0108-modify-menu.md))

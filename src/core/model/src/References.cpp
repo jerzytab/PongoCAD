@@ -4,7 +4,7 @@
 
 #include <microcad/core/text/Language.hpp>
 
-#include "Names.hpp"
+#include <microcad/core/model/Names.hpp>
 
 #include <algorithm>
 #include <map>
@@ -162,6 +162,31 @@ bool isOpenedElsewhere(const BlockDefinition& reference) {
     return file.size() > 4 && sameName(std::string_view{file}.substr(file.size() - 4), ".dwg");
 }
 
+/// "mapa|DROGI" with `own` in place of "|".
+std::string ownName(std::string layer, std::string_view own) {
+    for (auto at = layer.find('|'); at != std::string::npos; at = layer.find('|')) {
+        layer.replace(at, 1, own);
+    }
+    return layer;
+}
+
+/// "$0$", or with the next number when names of the drawing already begin so.
+std::string freeOwn(const Document& document, const std::string& name) {
+    const auto taken = [](const std::string& prefix) {
+        return [&prefix](const std::string& other) {
+            return other.size() >= prefix.size() && sameName(std::string_view{other}.substr(0, prefix.size()), prefix);
+        };
+    };
+    for (int i = 0;; ++i) {
+        auto own = '$' + std::to_string(i) + '$';
+        const auto prefix = name + own;
+        if (std::ranges::none_of(document.layers(), taken(prefix), &Layer::name)
+            && std::ranges::none_of(document.blocks(), taken(prefix), [](const BlockPtr& block) { return block->name; })) {
+            return own;
+        }
+    }
+}
+
 } // namespace
 
 bool isReferenceLayer(const Document& document, std::string_view layerName) noexcept {
@@ -214,6 +239,22 @@ void putMissingReference(Document& host, const std::string& name, const std::str
     host.defineBlock(makeBlock(name, {}, {entity}, std::move(traits)));
 }
 
+std::optional<OwnReference> withOwnReference(const Document& document, std::string_view name) {
+    const auto reference = document.findBlock(name);
+    if (!reference || !isReference(*reference) || reference->traits.fileMissing) {
+        return std::nullopt;
+    }
+    const auto own = freeOwn(document, reference->name);
+    OwnReference out{document.layers(), document.blocks()};
+    for (auto& layer : out.layers) {
+        if (document.findBlock(layer.name.substr(0, layer.name.find('|'))) == reference && layer.name.contains('|')) {
+            layer.name = ownName(std::move(layer.name), own);
+        }
+    }
+    std::ranges::replace(out.blocks, reference, Binder{document, reference->name + own}.bound(*reference, reference->name));
+    return out;
+}
+
 std::optional<Document> withOwnReferences(const Document& document) {
     auto blocks = document.blocks();
     if (std::ranges::none_of(blocks, [](const BlockPtr& block) { return isReference(*block); })) {
@@ -224,9 +265,7 @@ std::optional<Document> withOwnReferences(const Document& document) {
     for (auto& layer : layers) {
         if (const auto of = document.findBlock(layer.name.substr(0, layer.name.find('|')));
             isReferenceLayer(document, layer.name) && !isOpenedElsewhere(*of)) {
-            for (auto at = layer.name.find('|'); at != std::string::npos; at = layer.name.find('|')) {
-                layer.name.replace(at, 1, kOwn);
-            }
+            layer.name = ownName(std::move(layer.name), kOwn);
         }
     }
     out.setLayers(std::move(layers), document.activeLayerId());

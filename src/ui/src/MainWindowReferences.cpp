@@ -5,6 +5,8 @@
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
+#include <microcad/core/commands/References.hpp>
+#include <microcad/core/model/References.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/ReferencesDialog.hpp>
@@ -22,7 +24,27 @@ namespace microcad::ui {
 void MainWindow::registerReferenceCommands() {
     commandHandlers_.insert_or_assign("EXTERNALREFERENCES", [this] { openReferences(); });
     commandHandlers_.insert_or_assign("XATTACH", [this] { askForReference(); });
+    commandHandlers_.insert_or_assign("XBIND", [this] { withSelected([this] { bindReferences(); }); });
     commandHandlers_.insert_or_assign("XCLIP", [this] { canvasWidget_->startDrawTool(tools::ToolKind::ClipInsert); });
+}
+
+void MainWindow::bindReferences() {
+    std::vector<std::string> names;
+    for (const auto& entity : selectedOf<core::model::Insert>(tl("XBIND There are no underlays among the selected objects."))) {
+        const auto& block = *std::get<core::model::Insert>(entity.geometry).block;
+        if (core::model::isReference(block) && !std::ranges::contains(names, block.name)) {
+            names.push_back(block.name);
+        }
+    }
+    for (const auto& name : names) {
+        const auto shown = QString::fromStdString(name);
+        if (auto change = core::commands::bindReference(document_, name)) {
+            undoStack_.executeAndPush(std::move(change), document_);
+            appendHistory(tl("XBIND “%1” is now a block of this drawing.").arg(shown));
+        } else {
+            appendHistory(tl("XBIND “%1” cannot be bound, because its file is missing.").arg(shown));
+        }
+    }
 }
 
 void MainWindow::openReferences() {

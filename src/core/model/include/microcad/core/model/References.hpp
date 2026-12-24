@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace microcad::core::model {
 
@@ -36,5 +37,13 @@ void putMissingReference(Document& host, const std::string& name, const std::str
 /// such files read them again.
 /// Nothing for a drawing without references.
 [[nodiscard]] std::optional<Document> withOwnReferences(const Document& document);
+
+/// The tables of the drawing when one of its references is a block of its own.
+struct OwnReference {
+    std::vector<Layer> layers;
+    std::vector<BlockPtr> blocks;
+};
+/// XBIND. Nothing when there is no such reference or its file could not be read.
+[[nodiscard]] std::optional<OwnReference> withOwnReference(const Document& document, std::string_view name);
 
 } // namespace microcad::core::model

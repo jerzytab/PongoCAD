@@ -111,6 +111,7 @@ add_library(microcad_ui STATIC
     src/HyperlinkDialog.cpp
     src/LeaderStyleDialog.cpp
     src/MainWindowFormat.cpp
+    src/MainWindowModify.cpp
     src/MainWindowTools.cpp
     src/PointStyleDialog.cpp
     src/RenameDialog.cpp
@@ -191,6 +192,11 @@ add_library(microcad_ui STATIC
     include/microcad/ui/ImageStore.hpp
     include/microcad/ui/AttachImageDialog.hpp
     src/AttachImageDialog.cpp
+    include/microcad/ui/ImageAdjustDialog.hpp
+    src/ImageAdjustDialog.cpp
+    src/PictureLook.cpp
+    include/microcad/ui/AttributeDialogs.hpp
+    src/AttributeDialogs.cpp
     src/ImageStore.cpp
     src/MainWindowFields.cpp
     src/MainWindowHelp.cpp

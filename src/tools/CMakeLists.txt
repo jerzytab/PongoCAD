@@ -30,6 +30,9 @@ add_library(microcad_tools STATIC
     src/OpeningTool.cpp
     src/PickDirectionTool.cpp
     src/PolylineEditTool.cpp
+    src/SplineEditTool.cpp
+    src/SelectedObjectsTool.cpp
+    src/ChangeSpaceTool.cpp
     src/QuickMeasureTool.cpp
     src/RegionTools.cpp
     src/ConstructionLineTool.cpp

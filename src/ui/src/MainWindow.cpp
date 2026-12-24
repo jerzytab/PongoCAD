@@ -723,11 +723,7 @@ void MainWindow::openTableStyleDialog() {
     }
 }
 
-void MainWindow::startHatching() {
-    if (!canvasWidget_) {
-        return;
-    }
-    HatchDialog dialog{canvasWidget_->toolSettings(), this, document_.units()};
+void MainWindow::connectPatternFiles(HatchDialog& dialog) {
     connect(&dialog, &HatchDialog::loadRequested, this, [this, &dialog] {
         const auto loaded = loadHatchPatterns(&dialog);
         if (!loaded.empty()) {
@@ -738,6 +734,14 @@ void MainWindow::startHatching() {
         removeHatchPattern(name, &dialog);
         dialog.refresh(core::geometry::hatchPatterns().front().name);
     });
+}
+
+void MainWindow::startHatching() {
+    if (!canvasWidget_) {
+        return;
+    }
+    HatchDialog dialog{canvasWidget_->toolSettings(), this, document_.units()};
+    connectPatternFiles(dialog);
     if (dialog.exec() == QDialog::Accepted) {
         canvasWidget_->toolSettings() = dialog.settings();
         canvasWidget_->startDrawTool(ActiveDrawTool::Hatch);
@@ -1461,7 +1465,7 @@ void MainWindow::registerCommandHandlers() {
     on("INSERT", [this] { startInsertingBlock(); });
     on("TABLE", [this] { startInsertingTable(); });
     on("TABLEDIT", [this] { editSelectedTable(); });
-    on("TEXTEDIT", [this] { editSelectedText(); });
+    on("TEXTEDIT", [this] { withSelected([this] { editSelectedText(); }); });
     on("FIELD", [this] { insertField(core::geometry::TextField{core::geometry::TextFieldKind::Object}); });
     on("UPDATEFIELD", [this] {
         canvasWidget_->finishTextEditing();
@@ -1514,6 +1518,12 @@ void MainWindow::registerCommandHandlers() {
     on("BREAKATPOINT", tool(ActiveDrawTool::BreakAtPoint));
     on("JOIN", tool(ActiveDrawTool::Join));
     on("PEDIT", tool(ActiveDrawTool::PolylineEdit));
+    on("SPLINEDIT", tool(ActiveDrawTool::SplineEdit));
+    on("SETBYLAYER", tool(ActiveDrawTool::SetByLayer));
+    on("SCALETEXT", tool(ActiveDrawTool::ScaleText));
+    on("JUSTIFYTEXT", tool(ActiveDrawTool::JustifyText));
+    on("MLEADERALIGN", tool(ActiveDrawTool::AlignLeaders));
+    on("CHSPACE", tool(ActiveDrawTool::ChangeSpace));
     on("STRETCH", tool(ActiveDrawTool::Stretch));
     on("MATCHPROP", tool(ActiveDrawTool::MatchProperties));
     on("ARRAY", tool(ActiveDrawTool::Array));
@@ -1641,6 +1651,7 @@ void MainWindow::registerCommandHandlers() {
     registerViewCommands();
     registerInsertCommands();
     registerFormatCommands();
+    registerModifyCommands();
     registerToolsCommands();
 }
 
@@ -1687,6 +1698,7 @@ void MainWindow::setupPropertiesPanel() {
             referencePickEnded(kind);
             imagePickEnded(kind);
             fieldPickEnded(kind);
+            selectionPicked(kind);
             if (kind != tools::ToolKind::PickDirection || !unitsDraft_) {
                 return;
             }

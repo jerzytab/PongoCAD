@@ -54,7 +54,9 @@ void MainWindow::registerAnnotationCommands() {
             );
         }
     });
-    on("OBJECTSCALE", [this] { openObjectScales(); });
+    on("OBJECTSCALE", [this] { withSelected([this] { openObjectScales(); }); });
+    on("AIOBJECTSCALEADD", [this] { withSelected([this] { changeCurrentScale(true); }); });
+    on("AIOBJECTSCALEREMOVE", [this] { withSelected([this] { changeCurrentScale(false); }); });
 }
 
 bool MainWindow::annotationWorksHere() {
@@ -98,7 +100,7 @@ void MainWindow::refreshAnnotation() {
     statusAnnoScaleGroup_->setVisible(used && sbShowAnnoScale_);
 }
 
-void MainWindow::openObjectScales() {
+std::vector<model::Entity> MainWindow::selectedAnnotative() const {
     std::vector<model::Entity> before;
     if (canvasWidget_ != nullptr) {
         for (const auto id : canvasWidget_->selectedEntityIds()) {
@@ -112,6 +114,46 @@ void MainWindow::openObjectScales() {
             }
         }
     }
+    return before;
+}
+
+void MainWindow::changeCurrentScale(bool add) {
+    const double current = model::currentScale(document_);
+    std::vector<model::Entity> before;
+    std::vector<model::Entity> after;
+    for (const auto& entity : selectedAnnotative()) {
+        auto scales = model::annotationOf(entity.geometry)->scales;
+        const auto same = [&](double scale) { return core::geometry::isSameScale(scale, current); };
+        if (std::ranges::any_of(scales, same) == add) {
+            continue;
+        }
+        if (add) {
+            scales.push_back(current);
+        } else {
+            std::erase_if(scales, same);
+        }
+        // The last one stays: without it the object would no longer be annotative.
+        if (auto changed = entity; !scales.empty() && model::setScales(changed.geometry, scales, current)) {
+            before.push_back(entity);
+            after.push_back(std::move(changed));
+        }
+    }
+    const auto count = after.size();
+    if (count > 0) {
+        undoStack_.executeAndPush(
+            std::make_unique<core::commands::ModifyEntitiesCommand>(
+                std::move(before), std::move(after), add ? "AIOBJECTSCALEADD" : "AIOBJECTSCALEREMOVE"
+            ),
+            document_
+        );
+    }
+    const auto scale = QString::fromStdString(model::scaleText(current));
+    appendHistory(add ? tl("AIOBJECTSCALEADD Scale %1 added to objects: %2").arg(scale).arg(count)
+                      : tl("AIOBJECTSCALEREMOVE Scale %1 taken from objects: %2").arg(scale).arg(count));
+}
+
+void MainWindow::openObjectScales() {
+    auto before = selectedAnnotative();
     if (before.empty()) {
         appendHistory(tl("OBJECTSCALE Select texts, dimensions or blocks first."));
         return;

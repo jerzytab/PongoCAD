@@ -93,13 +93,15 @@ GradientDialog::GradientDialog(
     form->addRow(QString{}, centered_);
     layout->addLayout(form);
 
-    layout->addWidget(new QLabel{
+    hint_ = new QLabel{
         tl(
             "After confirming, pick a point inside an area.\nObjects selected before are filled at once."),
         this
-    });
+    };
+    layout->addWidget(hint_);
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Ok)->setText(tl("Fill"));
+    ok_ = buttons->button(QDialogButtonBox::Ok);
+    ok_->setText(tl("Fill"));
     buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -145,6 +147,12 @@ void GradientDialog::refresh() {
         button->setIcon(CadIcons::colorSwatchIcon(shown(color)));
         button->setText(QStringLiteral("%1, %2, %3").arg(color.r).arg(color.g).arg(color.b));
     }
+}
+
+void GradientDialog::setEditing() {
+    setWindowTitle(tl("Edit Gradient"));
+    hint_->hide();
+    ok_->setText(tl("Change"));
 }
 
 tools::ToolSettings GradientDialog::settings() const {

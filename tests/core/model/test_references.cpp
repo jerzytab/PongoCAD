@@ -259,3 +259,31 @@ TEST_CASE("Points of an underlay can be snapped to", "[model][reference][snap]")
     REQUIRE(found.type == snap::SnapType::Endpoint);
     CHECK(found.point.distanceTo({1100.0, 10.0}) < 1e-9);
 }
+
+TEST_CASE("A bound reference is a block of the drawing", "[model][reference]") {
+    Document document;
+    AttachReferenceCommand{"mapa", "mapa.mcad", shared(map()), {{}, 1.0, {}, false}}.execute(document);
+    document.addLayer("mapa$0$inna", {}); // $0$ is taken
+    const auto roads = document.findLayerByName("mapa|DROGI")->id;
+    commands::UndoStack undo;
+    auto bind = commands::bindReference(document, "mapa");
+    REQUIRE(bind);
+    undo.executeAndPush(std::move(bind), document);
+
+    CHECK_FALSE(isReference(*document.findBlock("mapa")));
+    CHECK(document.findLayer(roads)->name == "mapa$1$DROGI");
+    CHECK(document.findBlock("mapa$1$Studnia"));
+    CHECK(insertIn(document).block->entities.size() == 5);
+    CHECK_FALSE(commands::bindReference(document, "mapa"));
+
+    undo.undo(document);
+    CHECK(isReference(*document.findBlock("mapa")));
+    CHECK(document.findLayer(roads)->name == "mapa|DROGI");
+    CHECK_FALSE(document.findBlock("mapa$1$Studnia"));
+}
+
+TEST_CASE("A reference without its file cannot be bound", "[model][reference]") {
+    Document document;
+    putMissingReference(document, "mapa", "mapa.mcad");
+    CHECK_FALSE(commands::bindReference(document, "mapa"));
+}

@@ -12,6 +12,7 @@
 #include <string>
 
 class QDoubleSpinBox;
+class QLabel;
 class QListWidget;
 class QPushButton;
 
@@ -33,6 +34,8 @@ public:
 
     /// The settings given, with the values chosen here.
     [[nodiscard]] tools::ToolSettings settings() const;
+    /// Those already drawn are to be changed.
+    void setEditing();
     /// Lists the patterns there are now and chooses the one with this name.
     void refresh(const std::string& choose);
 
@@ -41,6 +44,8 @@ signals:
     void removeRequested(const QString& name);
 
 private:
+    QLabel* hint_{nullptr};
+    QPushButton* ok_{nullptr};
     tools::ToolSettings settings_;
     QListWidget* patterns_{nullptr};
     QPushButton* remove_{nullptr};

@@ -227,6 +227,15 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeWipeoutTool();
         case ToolKind::PolylineEdit:
             return detail::makePolylineEditTool();
+        case ToolKind::SplineEdit:
+            return detail::makeSplineEditTool();
+        case ToolKind::SetByLayer:
+        case ToolKind::ScaleText:
+        case ToolKind::JustifyText:
+        case ToolKind::AlignLeaders:
+            return detail::makeSelectedObjectsTool(kind);
+        case ToolKind::ChangeSpace:
+            return detail::makeChangeSpaceTool();
         case ToolKind::Stretch:
             return detail::makeStretchTool();
         case ToolKind::MatchProperties:

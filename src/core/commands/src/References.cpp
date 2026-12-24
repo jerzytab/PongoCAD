@@ -131,6 +131,17 @@ std::unique_ptr<Command> detachReference(const model::Document& document, std::s
     return change;
 }
 
+std::unique_ptr<Command> bindReference(const model::Document& document, std::string_view name) {
+    auto own = model::withOwnReference(document, name);
+    if (!own) {
+        return nullptr;
+    }
+    auto change = std::make_unique<CompositeCommand>("XBIND");
+    change->add(std::make_unique<SetLayersCommand>(document.layers(), document.activeLayerId(), std::move(own->layers), document.activeLayerId()));
+    change->add(std::make_unique<SetBlocksCommand>(std::move(own->blocks)));
+    return change;
+}
+
 std::string freeReferenceName(const model::Document& document, std::string_view wanted) {
     std::string base{wanted};
     std::ranges::replace_if(base, [](char c) { return std::string_view{"<>/\\\":;?*|,=`"}.contains(c); }, '_');

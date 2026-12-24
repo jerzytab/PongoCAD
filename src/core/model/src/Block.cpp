@@ -13,7 +13,7 @@
 #include <optional>
 #include <utility>
 
-#include "Names.hpp"
+#include <microcad/core/model/Names.hpp>
 
 namespace microcad::core::model {
 

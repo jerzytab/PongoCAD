@@ -83,6 +83,9 @@ private:
     const model::Document& contents, std::span<const model::EntityId> ids, std::uint32_t looks, bool shown
 );
 
+/// Says in words what the block is for; nullptr when there is none of that name.
+[[nodiscard]] std::unique_ptr<Command> describeBlock(const model::Document& document, std::string_view name, std::string words);
+
 struct BlockUse {
     std::size_t inserts{0}; ///< in the drawing, all spaces
     std::size_t inBlocks{0}; ///< other blocks that contain it directly

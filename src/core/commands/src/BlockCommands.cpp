@@ -111,6 +111,18 @@ void SetBlocksCommand::undo(model::Document& document) {
     }
 }
 
+std::unique_ptr<Command> describeBlock(const model::Document& document, std::string_view name, std::string words) {
+    const auto known = document.findBlock(name);
+    if (!known) {
+        return nullptr;
+    }
+    auto traits = known->traits;
+    traits.description = std::move(words);
+    auto blocks = document.blocks();
+    std::ranges::replace(blocks, known, model::makeBlock(known->name, known->base, known->entities, std::move(traits)));
+    return std::make_unique<SetBlocksCommand>(std::move(blocks), "BLOCKDESC");
+}
+
 SetBlockBehaviorCommand::SetBlockBehaviorCommand(model::BlockBehavior behavior, std::string cmdDescription)
     : other_{std::move(behavior)}, description_{std::move(cmdDescription)} {}
 

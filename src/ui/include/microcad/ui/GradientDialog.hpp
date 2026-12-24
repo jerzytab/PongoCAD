@@ -9,6 +9,7 @@
 
 class QCheckBox;
 class QDoubleSpinBox;
+class QLabel;
 class QListWidget;
 class QPushButton;
 
@@ -30,9 +31,13 @@ public:
 
     /// The settings given, with the values chosen here.
     [[nodiscard]] tools::ToolSettings settings() const;
+    /// Those already drawn are to be changed.
+    void setEditing();
     void setColors(const core::geometry::Rgb& first, const core::geometry::Rgb& second);
 
 private:
+    QLabel* hint_{nullptr};
+    QPushButton* ok_{nullptr};
     void chooseColor(core::geometry::Rgb& color);
     /// Draws the samples again with the values chosen.
     void refresh();

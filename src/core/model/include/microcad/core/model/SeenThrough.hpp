@@ -16,6 +16,11 @@ namespace microcad::core::model {
 /// Model geometry where the view shows it on the sheet.
 [[nodiscard]] EntityGeometry geometryOnSheet(const EntityGeometry& geometry, const SheetView& view);
 
+/// The object as part of the other space, looking the same through the view
+/// (CHSPACE). Annotative ones keep only the scale of that view.
+[[nodiscard]] EntityGeometry movedToSheet(const EntityGeometry& geometry, const SheetView& view);
+[[nodiscard]] EntityGeometry movedToModel(const EntityGeometry& geometry, const SheetView& view);
+
 /// The views of the space that reach into the box, topmost first. Those on
 /// hidden layers too: that hides the frame only.
 [[nodiscard]] std::vector<const Entity*> viewsAt(const Document& document, const geometry::BoundingBox& box, SpaceId space);

@@ -108,13 +108,15 @@ HatchDialog::HatchDialog(
     form->addRow(tl("Angle:"), rotation_);
     layout->addLayout(form);
 
-    layout->addWidget(new QLabel{
+    hint_ = new QLabel{
         tl(
             "After confirming, pick a point inside an area.\nObjects selected before are hatched at once."),
         this
-    });
+    };
+    layout->addWidget(hint_);
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
-    buttons->button(QDialogButtonBox::Ok)->setText(tl("Create Hatch"));
+    ok_ = buttons->button(QDialogButtonBox::Ok);
+    ok_->setText(tl("Create Hatch"));
     buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -141,6 +143,12 @@ void HatchDialog::refresh(const std::string& choose) {
     if (patterns_->currentItem() != nullptr) {
         patterns_->scrollToItem(patterns_->currentItem());
     }
+}
+
+void HatchDialog::setEditing() {
+    setWindowTitle(tl("Edit Hatch"));
+    hint_->hide();
+    ok_->setText(tl("Change"));
 }
 
 tools::ToolSettings HatchDialog::settings() const {

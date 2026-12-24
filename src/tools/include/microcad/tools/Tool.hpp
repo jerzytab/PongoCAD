@@ -156,6 +156,12 @@ enum class ToolKind {
     BreakAtPoint,
     Join,
     PolylineEdit,
+    SplineEdit,
+    SetByLayer,
+    ScaleText,
+    JustifyText,
+    AlignLeaders,
+    ChangeSpace,
     Stretch,
     MatchProperties,
     TwoSheetViews, ///< MVIEW with that number chosen already

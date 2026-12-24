@@ -1,6 +1,7 @@
 add_library(microcad_core_commands STATIC
     src/Command.cpp
     src/Audit.cpp
+    src/BlockAttributes.cpp
     src/BlockCommands.cpp
     src/FindText.cpp
     src/LayerCommands.cpp
