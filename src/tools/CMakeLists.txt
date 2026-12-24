@@ -10,6 +10,7 @@ add_library(microcad_tools STATIC
     src/TextTools.cpp
     src/DimensionTools.cpp
     src/QuickDimensionTool.cpp
+    src/DimensionEditTools.cpp
     src/CenterMarkTool.cpp
     src/LayerContentTools.cpp
     src/LayerTools.cpp

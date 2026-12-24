@@ -25,6 +25,7 @@ namespace microcad::tools::detail {
 [[nodiscard]] std::unique_ptr<Tool> makeDimensionTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeQuickDimensionTool();
 [[nodiscard]] std::unique_ptr<Tool> makeCenterMarkTool();
+[[nodiscard]] std::unique_ptr<Tool> makeDimensionEditTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeHatchTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeInsertBlockTool();
 /// Two values with one grip: a width and a height, or a length and an angle.

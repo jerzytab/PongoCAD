@@ -123,6 +123,9 @@ template <typename Move>
     for (auto* point : {&d.first, &d.second, &d.vertex, &d.linePoint}) {
         *point = move(*point);
     }
+    for (auto& gap : d.breaks) {
+        gap = {move(gap.start), move(gap.end)};
+    }
     return d;
 }
 
@@ -318,6 +321,9 @@ EntityGeometry rotateGeometry(
                     return p.rotatedAround(basePoint, deltaAngle);
                 });
                 result.rotation = (item.rotation + deltaAngle).normalizedTwoPi();
+                if (result.textAngle) {
+                    result.textAngle = (*item.textAngle + deltaAngle).normalizedTwoPi();
+                }
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 auto result = item;
@@ -539,8 +545,16 @@ EntityGeometry mirrorGeometry(
                     return reflectPointAcrossLine(p, axisP1, axisP2);
                 };
                 auto result = withPointsMoved(item, reflect);
-                const auto along = reflect(geometry::Vec2::fromPolar(1.0, item.rotation)) - reflect({});
-                result.rotation = geometry::readableAngle(along.angle()).normalizedTwoPi();
+                const auto turned = [&](geometry::Angle angle) {
+                    return geometry::readableAngle((reflect(geometry::Vec2::fromPolar(1.0, angle)) - reflect({})).angle()).normalizedTwoPi();
+                };
+                result.rotation = turned(item.rotation);
+                if (result.textAngle) {
+                    result.textAngle = turned(*item.textAngle);
+                }
+                if (item.slant.radians() != 0.0) {
+                    result.slant = geometry::Angle::fromRadians(std::numbers::pi) - item.slant;
+                }
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 return mirrorText(item, axisP1, axisP2);

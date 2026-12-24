@@ -123,6 +123,9 @@ std::optional<EntityGeometry> stretchGeometry(const EntityGeometry& geom, double
                 for (auto* p : {&out.first, &out.second, &out.vertex, &out.linePoint}) {
                     *p = stretch(*p);
                 }
+                for (auto& gap : out.breaks) {
+                    gap = {stretch(gap.start), stretch(gap.end)};
+                }
                 out.rotation = stretch(geo::Vec2::fromPolar(1.0, item.rotation)).angle().normalizedTwoPi();
                 return out;
             } else if constexpr (std::is_same_v<T, geo::Text>) {

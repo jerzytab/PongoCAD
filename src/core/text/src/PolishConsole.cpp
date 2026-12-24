@@ -824,6 +824,22 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Points now: {}", "Punkty teraz: {}"},
     {"Specify the place of the text:", "Określ miejsce tekstu:"},
     {"Constraints and dimensions removed: {}.", "Usunięte wiązania i wymiary: {}."},
+    {"{} There are no dimensions among the selected objects.", "{} Wśród zaznaczonych obiektów nie ma wymiarów."},
+    {"{} Specify the second point of the direction:", "{} Określ drugi punkt kierunku:"},
+    {"Enter the angle of the text or specify two points [Enter = along the dimension line]:", "Podaj kąt tekstu lub wskaż dwa punkty [Enter = wzdłuż linii wymiarowej]:"},
+    {"Enter the angle of the extension lines or specify two points [Enter = perpendicular]:", "Podaj kąt pomocniczych linii wymiarowych lub wskaż dwa punkty [Enter = prostopadle]:"},
+    {"Only linear and aligned dimensions can be slanted, and not along their own line.", "Pochylić można tylko wymiary liniowe i normalne, i nie wzdłuż ich własnej linii."},
+    {"Select the object that crosses the dimension or [Remove breaks (R)] [Enter = all that cross]:", "Wskaż obiekt przecinający wymiar lub [Usuń przerwy (U)] [Enter = wszystkie przecinające]:"},
+    {"Nothing crosses the lines of these dimensions.", "Nic nie przecina linii tych wymiarów."},
+    {"It has to be a linear or an angular dimension. Select the one that stays in place:", "To musi być wymiar liniowy lub kątowy. Wskaż ten, który zostaje na miejscu:"},
+    {"Enter the distance between dimension lines, 0 puts them in one line [Enter = automatic]:", "Podaj odstęp między liniami wymiarowymi, 0 ustawia je w jednej linii [Enter = automatycznie]:"},
+    {"Select the dimension that stays in place:", "Wskaż wymiar, który zostaje na miejscu:"},
+    {"Select a dimension:", "Wskaż wymiar:"},
+    {"Specify the angle vertex [Enter = as it is]:", "Określ wierzchołek kąta [Enter = bez zmian]:"},
+    {"Specify the first point measured [Enter = as it is]:", "Określ pierwszy mierzony punkt [Enter = bez zmian]:"},
+    {"Specify the second point measured [Enter = as it is]:", "Określ drugi mierzony punkt [Enter = bez zmian]:"},
+    {"The dimension follows the object.", "Wymiar podąża za obiektem."},
+    {"There is no object at these points to follow.", "W tych punktach nie ma obiektu, za którym wymiar mógłby podążać."},
 });
 
 } // namespace

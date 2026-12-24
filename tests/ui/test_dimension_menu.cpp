@@ -11,19 +11,30 @@
 #include <QMenuBar>
 #include <QTemporaryDir>
 
-#include <algorithm>
-
 using namespace microcad::ui;
 
-TEST_CASE("The Dimension menu has the new commands", "[ui][dimension][menu]") {
+namespace {
+
+/// Below `menu`; the entries that cannot be used, without ampersands.
+QStringList greyed(const QMenu& menu) {
+    QStringList out;
+    for (const auto* action : menu.actions()) {
+        if (action->menu() != nullptr) {
+            out += greyed(*action->menu());
+        } else if (!action->isSeparator() && !action->isEnabled()) {
+            out << action->text();
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("Nothing is greyed out in the Dimension menu", "[ui][dimension][menu]") {
     const QTemporaryDir folder;
     const auto path = folder.filePath(QStringLiteral("dimensions.mcad"));
     REQUIRE(microcad::io::native::saveFile({}, toPath(path)));
     MainWindow window;
     REQUIRE(window.openDrawingFile(path));
-    const auto actions = window.findChild<QMenuBar*>()->actions()[7]->menu()->actions();
-    const auto usable = std::ranges::count_if(actions, [](const QAction* action) {
-        return !action->isSeparator() && action->menu() == nullptr && action->isEnabled();
-    });
-    CHECK(usable == 15);
+    CHECK(greyed(*window.findChild<QMenuBar*>()->actions()[7]->menu()).isEmpty());
 }

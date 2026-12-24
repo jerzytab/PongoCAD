@@ -338,6 +338,9 @@ geo::Dimension mapped(geo::Dimension d, const auto& place) {
     for (auto* p : {&d.first, &d.second, &d.vertex, &d.linePoint}) {
         *p = place(*p);
     }
+    for (auto& gap : d.breaks) {
+        gap = {place(gap.start), place(gap.end)};
+    }
     return d;
 }
 

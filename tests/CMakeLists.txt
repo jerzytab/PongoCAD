@@ -72,6 +72,7 @@ add_executable(microcad_tests
     tools/test_data_extraction.cpp
     tools/test_donut_wipeout.cpp
     tools/test_special_dimensions.cpp
+    tools/test_dimension_editing.cpp
     tools/test_leader_tool.cpp
     tools/test_lengthen_tool.cpp
     tools/test_table_tool.cpp
@@ -311,6 +312,7 @@ if(TARGET MicroCAD::io_native)
         io/dxf/test_dxf_regions.cpp
         io/dxf/test_dxf_wipeouts.cpp
         io/dxf/test_dxf_round_dimensions.cpp
+        io/dxf/test_dxf_dimension_details.cpp
         io/package/test_package.cpp
         io/package/test_marketplace.cpp
         io/patterns/test_pattern_files.cpp

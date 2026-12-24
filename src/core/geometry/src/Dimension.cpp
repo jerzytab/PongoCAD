@@ -28,7 +28,11 @@ struct Sizes {
     double beyond;
     double gap;
     bool ticks;
+    std::optional<Angle> textAngle{};
 };
+
+/// How far a break may be from the line it is in.
+constexpr double kBreakReach = 1e-5;
 
 Vec2 directionOr(const Vec2& v, const Vec2& fallback) noexcept {
     return v.length() > kDefaultEps ? v.normalized() : fallback;
@@ -44,8 +48,15 @@ struct Span {
 Span linearSpan(const Dimension& d) noexcept {
     const auto axis = d.kind == DimensionKind::Aligned ? directionOr(d.second - d.first, Vec2{1.0, 0.0})
                                                        : Vec2::fromPolar(1.0, d.rotation);
-    const auto from = d.linePoint + axis * (d.first - d.linePoint).dot(axis);
-    const auto to = d.linePoint + axis * (d.second - d.linePoint).dot(axis);
+    const auto up = axis.perpCcw();
+    // How far extension lines go aside on their way to the dimension line.
+    const double aside = d.slant.radians() == 0.0 ? 0.0 : 1.0 / std::tan(d.slant.radians());
+    const auto foot = [&](const Vec2& p) {
+        const double height = (d.linePoint - p).dot(up);
+        return p + up * height + axis * (height * aside);
+    };
+    const auto from = foot(d.first);
+    const auto to = foot(d.second);
     return Span{from, directionOr(to - from, axis), from.distanceTo(to)};
 }
 
@@ -115,6 +126,14 @@ Angle readableFrom(Angle level, Angle angle) noexcept {
     return readableAngle(angle - level) + level;
 }
 
+double widthOf(const Text& text) {
+    double width = 0.0;
+    for (const auto line : text.lines()) {
+        width = std::max(width, text.lineWidth(line));
+    }
+    return width;
+}
+
 /// Text above the line at `anchor`, readable from below or from the left.
 /// `lift` is extra room between them.
 void setText(DimensionParts& out, const Vec2& anchor, const Vec2& along, double lift, Angle level, const Sizes& s) {
@@ -123,15 +142,13 @@ void setText(DimensionParts& out, const Vec2& anchor, const Vec2& along, double 
     const double extraLines = static_cast<double>(out.text.lines().size() - 1) * out.text.lineSpacing();
     out.textAnchor = anchor;
     out.text.rotation = rotation.normalizedTwoPi();
-    out.text.position = anchor + above * (s.gap + lift + 0.5 * (s.text + extraLines));
-}
-
-double widthOf(const Text& text) {
-    double width = 0.0;
-    for (const auto line : text.lines()) {
-        width = std::max(width, text.lineWidth(line));
+    double room = s.text + extraLines;
+    if (s.textAngle) {
+        const double turn = (*s.textAngle - rotation).radians();
+        room = std::abs(room * std::cos(turn)) + std::abs(widthOf(out.text) * std::sin(turn));
+        out.text.rotation = s.textAngle->normalizedTwoPi();
     }
-    return width;
+    out.text.position = anchor + above * (s.gap + lift + 0.5 * room);
 }
 
 void addExtension(DimensionParts& out, const Vec2& object, const Vec2& foot, const Sizes& s) {
@@ -149,8 +166,14 @@ void addLinear(DimensionParts& out, const Dimension& d, const Sizes& s) {
     const auto textAt = d.textShift ? std::optional{0.5 * span.length + *d.textShift} : std::nullopt;
     const auto layout = fit(span.length, widthOf(out.text), textAt, s);
 
-    addExtension(out, d.first, at(0.0), s);
-    addExtension(out, d.second, at(span.length), s);
+    auto slanted = s;
+    if (d.slant.radians() != 0.0) {
+        // The sizes are measured across the dimension line.
+        slanted.offset /= std::sin(d.slant.radians());
+        slanted.beyond /= std::sin(d.slant.radians());
+    }
+    addExtension(out, d.first, at(0.0), slanted);
+    addExtension(out, d.second, at(span.length), slanted);
     out.lines.emplace_back(at(layout.from), at(layout.to));
     if (s.ticks) {
         addTick(out, at(0.0), span.along, s);
@@ -338,6 +361,68 @@ void addJogged(DimensionParts& out, const Dimension& d, const Sizes& s) {
     setText(out, at(text) + (text > line.jog ? line.aside : Vec2{}), -line.inwards, 0.0, d.level, s);
 }
 
+/// Without the part between `a` and `b`, when they are on the line.
+void cutLine(std::vector<LineSegment>& out, const LineSegment& line, const Vec2& a, const Vec2& b) {
+    const double length = line.start.distanceTo(line.end);
+    const auto along = directionOr(line.end - line.start, Vec2{1.0, 0.0});
+    const auto isOn = [&](const Vec2& p) { return std::abs((p - line.start).cross(along)) <= kBreakReach; };
+    const double atA = (a - line.start).dot(along);
+    const double atB = (b - line.start).dot(along);
+    const double from = std::min(atA, atB);
+    const double to = std::max(atA, atB);
+    if (!isOn(a) || !isOn(b) || to <= 0.0 || from >= length) {
+        out.push_back(line);
+        return;
+    }
+    if (from > kDefaultEps) {
+        out.emplace_back(line.start, line.start + along * from);
+    }
+    if (to < length - kDefaultEps) {
+        out.emplace_back(line.start + along * to, line.end);
+    }
+}
+
+void cutArc(std::vector<Arc>& out, const Arc& arc, const Vec2& a, const Vec2& b) {
+    const auto isOn = [&](const Vec2& p) { return std::abs(p.distanceTo(arc.center) - arc.radius) <= kBreakReach; };
+    if (!isOn(a) || !isOn(b)) {
+        out.push_back(arc);
+        return;
+    }
+    auto first = (a - arc.center).angle();
+    auto last = (b - arc.center).angle();
+    if (ccwSweepRadians(first, last) > std::numbers::pi) {
+        std::swap(first, last);
+    }
+    const double sweep = arc.sweepAngle().radians();
+    const double gap = ccwSweepRadians(first, last);
+    double from = ccwSweepRadians(arc.startAngle, first);
+    if (from + gap > kTwoPi) {
+        from -= kTwoPi; // begins before the arc does
+    }
+    const double to = from + gap;
+    if (to <= 0.0 || from >= sweep) {
+        out.push_back(arc);
+        return;
+    }
+    if (from > kDefaultEps) {
+        out.emplace_back(arc.center, arc.radius, arc.startAngle, (arc.startAngle + Angle::fromRadians(from)).normalizedTwoPi());
+    }
+    if (to < sweep - kDefaultEps) {
+        out.emplace_back(arc.center, arc.radius, (arc.startAngle + Angle::fromRadians(to)).normalizedTwoPi(), arc.endAngle);
+    }
+}
+
+void cutBreaks(DimensionParts& parts, const std::vector<LineSegment>& breaks) {
+    for (const auto& gap : breaks) {
+        for (const auto& line : std::exchange(parts.lines, {})) {
+            cutLine(parts.lines, line, gap.start, gap.end);
+        }
+        for (const auto& arc : std::exchange(parts.arcs, {})) {
+            cutArc(parts.arcs, arc, gap.start, gap.end);
+        }
+    }
+}
+
 std::string written(double value, int decimals, const DimensionStyle& style) {
     auto text = std::format("{:.{}f}", value, std::clamp(decimals, 0, 8));
     if (const auto dot = text.find('.'); dot != std::string::npos) {
@@ -411,6 +496,10 @@ bool Dimension::isRadial() const noexcept {
     return kind == DimensionKind::Radius || kind == DimensionKind::Diameter || kind == DimensionKind::JoggedRadius;
 }
 
+bool Dimension::isStraight() const noexcept {
+    return kind == DimensionKind::Linear || kind == DimensionKind::Aligned;
+}
+
 bool Dimension::isRound() const noexcept {
     return kind == DimensionKind::Angular || kind == DimensionKind::ArcLength;
 }
@@ -419,7 +508,9 @@ double Dimension::value() const noexcept {
     switch (kind) {
         case DimensionKind::Linear:
         case DimensionKind::Aligned:
-            return linearSpan(*this).length * style.lengthFactor * viewFactor;
+            return (kind == DimensionKind::Aligned ? first.distanceTo(second)
+                                                   : std::abs((second - first).dot(Vec2::fromPolar(1.0, rotation))))
+                * style.lengthFactor * viewFactor;
         case DimensionKind::Radius:
         case DimensionKind::Diameter:
         case DimensionKind::JoggedRadius:
@@ -454,7 +545,8 @@ std::string Dimension::displayedText() const {
 }
 
 DimensionParts Dimension::parts() const {
-    const Sizes sizes{style, annotation};
+    Sizes sizes{style, annotation};
+    sizes.textAngle = textAngle;
     DimensionParts out;
     out.text.style = style.textStyle;
     out.text.height = sizes.text;
@@ -481,6 +573,7 @@ DimensionParts Dimension::parts() const {
             addJogged(out, *this, sizes);
             break;
     }
+    cutBreaks(out, breaks);
     return out;
 }
 
@@ -573,6 +666,47 @@ void Dimension::placeText(const Vec2& point) {
             break;
         }
     }
+}
+
+void Dimension::alignText(TextAlignH side) {
+    if (!isStraight() && !isRound()) {
+        return;
+    }
+    if (side == TextAlignH::Center) {
+        textShift = 0.0;
+        return;
+    }
+    double length = 0.0;
+    Vec2 towardsSecond;
+    if (isStraight()) {
+        const auto span = linearSpan(*this);
+        length = span.length;
+        towardsSecond = span.along;
+    } else {
+        const auto sector = sectorOf(*this);
+        length = sector.radius * sector.sweep;
+        const auto middle = Vec2::fromPolar(1.0, Angle::fromRadians(sector.start + 0.5 * sector.sweep));
+        towardsSecond = middle.perpCcw() * (sector.endsAtSecond ? 1.0 : -1.0);
+    }
+    const Sizes s{style, annotation};
+    const double margin = (s.ticks ? 0.0 : s.arrow) + s.gap + 0.5 * widthOf(parts().text);
+    const auto reading = Vec2::fromPolar(1.0, readableFrom(level, towardsSecond.angle()));
+    const bool atSecond = (reading.dot(towardsSecond) > 0.0) == (side == TextAlignH::Right);
+    textShift = std::max(0.0, 0.5 * length - margin) * (atSecond ? 1.0 : -1.0);
+}
+
+bool Dimension::slantTo(Angle direction) noexcept {
+    constexpr double kLeast = std::numbers::pi / 180.0; // flatter ones would go on nearly for ever
+    if (!isStraight()) {
+        return false;
+    }
+    const auto axis = kind == DimensionKind::Aligned ? (second - first).angle() : rotation;
+    double turn = std::fmod((direction - axis).normalizedTwoPi().radians(), std::numbers::pi);
+    if (turn < kLeast || turn > std::numbers::pi - kLeast) {
+        return false;
+    }
+    slant = isClose(turn, 0.5 * std::numbers::pi) ? Angle{} : Angle::fromRadians(turn);
+    return true;
 }
 
 Vec2 Dimension::jogPoint() const noexcept {

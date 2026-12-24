@@ -299,6 +299,17 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeQuickDimensionTool();
         case ToolKind::CenterMark:
             return detail::makeCenterMarkTool();
+        case ToolKind::DimSpace:
+        case ToolKind::DimBreak:
+        case ToolKind::DimTextHome:
+        case ToolKind::DimTextAngle:
+        case ToolKind::DimTextLeft:
+        case ToolKind::DimTextCenter:
+        case ToolKind::DimTextRight:
+        case ToolKind::DimOblique:
+        case ToolKind::DimUpdate:
+        case ToolKind::DimReassociate:
+            return detail::makeDimensionEditTool(kind);
         case ToolKind::ObjectSnap:
             return detail::makeObjectSnapTool();
         case ToolKind::Leader:

@@ -101,6 +101,14 @@ struct Dimension {
     /// Linear, Aligned, Angular: text moved along the dimension line, from its
     /// middle towards `second`. nullopt: placed automatically.
     std::optional<double> textShift{};
+    /// Of the text, in the drawing. nullopt: along the dimension line.
+    std::optional<Angle> textAngle{};
+    /// Linear, Aligned: of the extension lines from the dimension line, between
+    /// 0 and half a turn. 0: they are perpendicular. Does not change the value.
+    Angle slant{};
+    /// Gaps in the lines, for what crosses them. One that is on none of the
+    /// lines, e.g. after a move, leaves them whole.
+    std::vector<LineSegment> breaks{};
     /// On a sheet, measuring the model through a view: model units in a unit of
     /// the sheet. Multiplies lengths on top of the style's factor.
     double viewFactor{1.0};
@@ -124,6 +132,8 @@ struct Dimension {
     [[nodiscard]] bool isRadial() const noexcept;
     /// Angular, ArcLength: measures along an arc round the vertex.
     [[nodiscard]] bool isRound() const noexcept;
+    /// Linear, Aligned.
+    [[nodiscard]] bool isStraight() const noexcept;
 
     /// Length (times the factors) or angle in degrees.
     [[nodiscard]] double value() const noexcept;
@@ -144,6 +154,11 @@ struct Dimension {
     void placeLine(const Vec2& point) noexcept;
     /// Moves the text along the line to the place nearest `point`.
     void placeText(const Vec2& point);
+    /// Moves the text to an end of the dimension line, as one who reads it sees
+    /// them, or to its middle. Only where the text can be moved (textShift).
+    void alignText(TextAlignH side);
+    /// Extension lines in this direction. False when they cannot have it.
+    bool slantTo(Angle direction) noexcept;
     /// Moves the jog to the place nearest `point`.
     void placeJog(const Vec2& point) noexcept;
     [[nodiscard]] Vec2 jogPoint() const noexcept;

@@ -707,7 +707,7 @@ void MainWindow::setupMenuBar() {
     menuWymiar->addSeparator();
     addMenuItem(menuWymiar, tl("Dimension &Style..."), QStringLiteral("DIMSTYLE"), CadIconId::DimStyle);
     addMenuItem(menuWymiar, tl("&Update"), QStringLiteral("DIMUPDATE"), CadIconId::DimUpdate);
-    addMenuItem(menuWymiar, tl("Reassociate Dime&nsions"), QStringLiteral("DIMREASSOCIATE"), CadIconId::DimReassociate);
+    addMenuItem(menuWymiar, tl("Reassociate Dime&nsion"), QStringLiteral("DIMREASSOCIATE"), CadIconId::DimReassociate);
 
     // 9. Zmiana
     auto* menuZmiana = mb->addMenu(tl("&Modify"));

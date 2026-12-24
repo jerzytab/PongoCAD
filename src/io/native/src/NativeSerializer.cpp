@@ -340,6 +340,19 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 if (g.textShift) {
                     object.insert("text_shift", *g.textShift);
                 }
+                if (g.textAngle) {
+                    object.insert("text_angle_rad", g.textAngle->radians());
+                }
+                if (g.slant.radians() != 0.0) {
+                    object.insert("slant_rad", g.slant.radians());
+                }
+                if (!g.breaks.empty()) {
+                    QJsonArray gaps;
+                    for (const auto& gap : g.breaks) {
+                        gaps.append(QJsonObject{{"from", point(gap.start)}, {"to", point(gap.end)}});
+                    }
+                    object.insert("breaks", gaps);
+                }
                 if (!geo::isClose(g.viewFactor, 1.0)) {
                     object.insert("view_factor", g.viewFactor);
                 }
@@ -1720,6 +1733,24 @@ Result<geo::Dimension> readDimension(const QJsonObject& object, const model::Doc
         }
         d.viewFactor = *factor;
     }
+    if (object.contains(QLatin1String{"text_angle_rad"})) {
+        auto angle = number(object, "text_angle_rad", where);
+        if (!angle) return std::unexpected{angle.error()};
+        d.textAngle = geo::Angle::fromRadians(*angle);
+    }
+    if (object.contains(QLatin1String{"slant_rad"})) {
+        auto slant = number(object, "slant_rad", where);
+        if (!slant) return std::unexpected{slant.error()};
+        const auto axis = d.kind == geo::DimensionKind::Aligned ? (d.second - d.first).angle() : d.rotation;
+        d.slantTo(axis + geo::Angle::fromRadians(*slant));
+    }
+    for (const auto& gap : object.value(QLatin1String{"breaks"}).toArray()) {
+        auto from = readPoint(gap.toObject(), "from", where);
+        auto to = readPoint(gap.toObject(), "to", where);
+        if (!from) return std::unexpected{from.error()};
+        if (!to) return std::unexpected{to.error()};
+        d.breaks.emplace_back(*from, *to);
+    }
     if (object.contains(QLatin1String{"level_rad"})) {
         auto level = number(object, "level_rad", where);
         if (!level) return std::unexpected{level.error()};
@@ -2959,6 +2990,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             }
             if (dimension != nullptr && dimension->kind > geo::DimensionKind::Angular) {
                 needed = std::max(needed, 56U);
+            }
+            if (dimension != nullptr && (dimension->textAngle || dimension->slant.radians() != 0.0 || !dimension->breaks.empty())) {
+                needed = std::max(needed, 57U);
             }
             if (dimension != nullptr && dimension->level.radians() != 0.0) {
                 needed = std::max(needed, 46U);

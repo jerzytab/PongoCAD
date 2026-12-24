@@ -15,6 +15,7 @@
 #include "DxfImages.hpp"
 #include "DxfReferences.hpp"
 #include "DxfRoundDimensions.hpp"
+#include "DxfDimensionBreaks.hpp"
 #include "DxfRegions.hpp"
 #include "DxfTables.hpp"
 #include "DxfUcs.hpp"
@@ -289,6 +290,23 @@ std::optional<double> ownLengthFactor(const DRW_Entity& e) {
     return std::nullopt;
 }
 
+/// Whether the text is at one end of the dimension line though the style has it
+/// in the middle: AutoCAD puts it there by DIMJUST.
+bool ownTextPlace(const DRW_Entity& e) {
+    constexpr int kTextPlace = 280;
+    bool style = false;
+    bool next = false;
+    for (const auto& item : e.extData) {
+        if (item->type() == DRW_Variant::STRING) {
+            style = item->code() == 1001 ? false : style || *item->content.s == "DSTYLE";
+        } else if (style && next && item->type() == DRW_Variant::INTEGER) {
+            return item->content.i == 1 || item->content.i == 2;
+        }
+        next = !next && item->type() == DRW_Variant::INTEGER && item->content.i == kTextPlace;
+    }
+    return false;
+}
+
 /// The block of the layout used last; its objects are among the entities.
 constexpr std::string_view kPaperSpace = "*Paper_Space";
 
@@ -349,6 +367,7 @@ struct RawFile {
     std::vector<geo::Region> regions;
     std::vector<geo::Hatch> wipeouts;
     RoundDimensions rounds;
+    std::unordered_map<std::uint64_t, std::vector<geo::LineSegment>> breaks; ///< by dimension
     std::vector<RawViewport> viewports; ///< in file order
     std::vector<RawLayout> layouts;
     std::vector<RawBlockRecord> blockRecords;
@@ -814,6 +833,7 @@ public:
         d.second = point(data->getDef2Point());
         d.linePoint = point(data->getDimPoint());
         d.rotation = geo::Angle::fromDegrees(data->getAngle()).normalizedTwoPi();
+        slant(d, *data, data->getOblique());
         addDimension(*data, std::move(d));
     }
 
@@ -822,6 +842,7 @@ public:
         d.first = point(data->getDef1Point());
         d.second = point(data->getDef2Point());
         d.linePoint = point(data->getDimPoint());
+        slant(d, *data, DRW_DimLinear{*data}.getOblique());
         addDimension(*data, std::move(d));
     }
 
@@ -1764,13 +1785,40 @@ private:
         if (d.text == "<>" || raw_.dynamics.drawing.named.contains(handleOf(data))) { // which has the name of its constraint
             d.text.clear();
         }
+        if (data.getDir() != 0.0) {
+            d.textAngle = (d.level + geo::Angle::fromDegrees(data.getDir())).normalizedTwoPi();
+        }
+        if (const auto gaps = raw_.breaks.find(handleOf(data)); gaps != raw_.breaks.end()) {
+            d.breaks = gaps->second;
+        }
         return d;
+    }
+
+    /// The extension lines lead to the point of the dimension line. AutoCAD
+    /// tells of a slant only by this point; in other files it may be any point
+    /// of the line, and then the text is elsewhere.
+    static void slant(geo::Dimension& d, const DRW_Dimension& data, double oblique) {
+        const auto way = d.linePoint - d.second;
+        const auto axis = d.kind == geo::DimensionKind::Aligned ? (d.second - d.first).angle() : d.rotation;
+        const auto along = geo::Vec2::fromPolar(1.0, axis);
+        const double aside = way.dot(along);
+        if (geo::isClose(aside, 0.0, 1e-6)) {
+            if (oblique != 0.0) {
+                d.slantTo(axis + geo::Angle::fromDegrees(oblique));
+            }
+            return;
+        }
+        const auto middle = geo::midpoint(d.first, d.second);
+        const double wanted = middle.dot(along) + (d.linePoint - middle).dot(along.perpCcw()) * aside / way.dot(along.perpCcw());
+        if (oblique != 0.0 || geo::isClose(point(data.getTextPoint()).dot(along), wanted, 1e-4)) {
+            d.slantTo(way.angle());
+        }
     }
 
     void addDimension(const DRW_Dimension& data, geo::Dimension d) {
         // Radii are always placed by their text, others when moved by hand.
         constexpr int kTextMoved = 128;
-        if (d.isRadial() || (data.type & kTextMoved) != 0) {
+        if (d.isRadial() || (data.type & kTextMoved) != 0 || ownTextPlace(data)) {
             d.placeText(point(data.getTextPoint()));
         }
         add(data, std::move(d));
@@ -2580,6 +2628,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.regions = std::move(regions);
     file.wipeouts = std::move(wipeouts);
     file.rounds = std::move(rounds);
+    file.breaks = dimensionBreaksIn(content);
     file.layerStates = layerStatesIn(content);
     file.layerLooks = layerLooksIn(content);
     file.annotations = annotationsIn(content);
@@ -2598,7 +2647,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.clips = clipsIn(content);
     file.imageClips = imageClipsIn(content);
     if (!file.clips.empty() || !file.imageClips.empty() || !file.sortHandles.empty() || !file.annotations.objects.empty()
-        || !file.rounds.empty() || !file.dynamics.blocks.empty() || !file.dynamics.drawing.spaces.empty() || !file.dimensionLevels.empty()) {
+        || !file.rounds.empty() || !file.breaks.empty() || !file.dynamics.blocks.empty() || !file.dynamics.drawing.spaces.empty() || !file.dimensionLevels.empty()) {
         file.firstHandles = firstHandlesOfBlocks(content);
     }
     return file;
@@ -3487,6 +3536,9 @@ private:
             out.setTextPoint(coord(g.parts().text.position));
             out.setStyle(g.style.name);
             out.setText(mtextFromPlain(g.text));
+            if (g.textAngle) {
+                out.setDir((*g.textAngle - (g.kind == geo::DimensionKind::Ordinate ? ordinateLevel(g) : g.level)).normalizedTwoPi().degrees());
+            }
             writer_.writeDimension(&out);
             double factor = 0.0;
             if (!geo::isClose(g.viewFactor, 1.0)) {
@@ -3937,8 +3989,11 @@ void completeFile(
             if (record == "HATCH" && hatch <= hatches.size() && hatches[hatch - 1]->gradient) {
                 out += hatchGradientGroups(*hatches[hatch - 1]);
             }
-            if (record == "DIMENSION" && mark < marks.size() && marks[mark].dimension->kind == geo::DimensionKind::ArcLength) {
-                out += arcLengthGroups(*marks[mark].dimension);
+            if (record == "DIMENSION" && mark < marks.size()) {
+                if (marks[mark].dimension->kind == geo::DimensionKind::ArcLength) {
+                    out += arcLengthGroups(*marks[mark].dimension);
+                }
+                out += breakMarks(*marks[mark].dimension);
             }
             if ((record == "HATCH" || record == "DIMENSION") && mark < marks.size()) {
                 out += markGroups(marks[mark++]);
@@ -4040,7 +4095,11 @@ void completeFile(
             out += *system;
             continue;
         } else if (record == "DIMENSION" && code == "3" && mark < marks.size()) {
-            out += dimensionLevelGroup(marks[mark].level); // before the style, as in AutoCAD
+            // Before the style, as in AutoCAD, which takes a slant nowhere else.
+            if (const double slant = marks[mark].dimension->slant.degrees(); slant != 0.0) {
+                out += std::format(" 52\n{}\n", slant);
+            }
+            out += dimensionLevelGroup(marks[mark].level);
         } else if (record == "TABLE" && code == "5" && tableName == "LAYER" && !document.layerStates().empty()) {
             layerTable = value;
             out += codeLine;
@@ -4206,7 +4265,7 @@ void completeFile(
     }
     out = withHyperlinks(withWipeouts(std::move(out), hatches), hyperlinks);
     out = withAnnotations(textsAsTables(textsAsAttributes(out)), document, annotations);
-    out = withRoundDimensions(withDynamicBlocks(out, document, copies, tied));
+    out = withDimensionBreaks(withRoundDimensions(withDynamicBlocks(out, document, copies, tied)));
     std::ofstream file{path, std::ios::binary | std::ios::trunc};
     file.write(out.data(), static_cast<std::streamsize>(out.size()));
 }

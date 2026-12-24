@@ -1485,6 +1485,16 @@ void MainWindow::registerCommandHandlers() {
     on("DIMJOGGED", tool(ActiveDrawTool::DimJogged));
     on("QDIM", tool(ActiveDrawTool::QuickDimension));
     on("DIMCENTER", tool(ActiveDrawTool::CenterMark));
+    on("DIMSPACE", tool(ActiveDrawTool::DimSpace));
+    on("DIMBREAK", tool(ActiveDrawTool::DimBreak));
+    on("DIMOBLIQUE", tool(ActiveDrawTool::DimOblique));
+    on("DIMTEXTHOME", tool(ActiveDrawTool::DimTextHome));
+    on("DIMTEXTANGLE", tool(ActiveDrawTool::DimTextAngle));
+    on("DIMTEXTLEFT", tool(ActiveDrawTool::DimTextLeft));
+    on("DIMTEXTCENTER", tool(ActiveDrawTool::DimTextCenter));
+    on("DIMTEXTRIGHT", tool(ActiveDrawTool::DimTextRight));
+    on("DIMUPDATE", tool(ActiveDrawTool::DimUpdate));
+    on("DIMREASSOCIATE", tool(ActiveDrawTool::DimReassociate));
     on("ABOUT", [this] { AboutDialog{this}.exec(); });
     on("STYLE", [this] { openTextStyleDialog(); });
     on("TABLESTYLE", [this] { openTableStyleDialog(); });

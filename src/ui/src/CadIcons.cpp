@@ -551,16 +551,36 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         case CadIconId::DimLinear:
         case CadIconId::DimBaseline:
         case CadIconId::DimContinue:
-        case CadIconId::DimSpace:
-        case CadIconId::DimBreak:
-        case CadIconId::DimOblique:
         case CadIconId::DimReassociate: {
             drawContrastedLine(p, QPointF{3.5, 4.5}, QPointF{3.5, 15.5}, kGeomShadow, 1.2);
             drawContrastedLine(p, QPointF{16.5, 4.5}, QPointF{16.5, 15.5}, kGeomShadow, 1.2);
             drawContrastedLine(p, QPointF{3.5, 10.0}, QPointF{16.5, 10.0}, kAccentBlue, 1.6);
             if (id == CadIconId::DimBaseline || id == CadIconId::DimContinue) {
                 drawContrastedLine(p, QPointF{10.0, 4.5}, QPointF{10.0, 15.5}, kGeomShadow, 1.2);
+            } else if (id == CadIconId::DimReassociate) {
+                drawVertex(p, 3.5, 15.5, kAccentGold);
+                drawVertex(p, 16.5, 15.5, kAccentGold);
             }
+            break;
+        }
+        case CadIconId::DimSpace: {
+            drawContrastedLine(p, QPointF{3.5, 3.0}, QPointF{3.5, 17.0}, kGeomShadow, 1.2);
+            drawContrastedLine(p, QPointF{16.5, 3.0}, QPointF{16.5, 17.0}, kGeomShadow, 1.2);
+            for (const double y : {5.0, 10.0, 15.0}) {
+                drawContrastedLine(p, QPointF{3.5, y}, QPointF{16.5, y}, kAccentBlue, 1.5);
+            }
+            break;
+        }
+        case CadIconId::DimBreak: {
+            drawContrastedLine(p, QPointF{3.0, 10.0}, QPointF{7.0, 10.0}, kAccentBlue, 1.6);
+            drawContrastedLine(p, QPointF{13.0, 10.0}, QPointF{17.0, 10.0}, kAccentBlue, 1.6);
+            drawContrastedLine(p, QPointF{10.0, 3.5}, QPointF{10.0, 16.5}, kGeomShadow, 1.4);
+            break;
+        }
+        case CadIconId::DimOblique: {
+            drawContrastedLine(p, QPointF{2.5, 16.0}, QPointF{7.0, 4.5}, kGeomShadow, 1.2);
+            drawContrastedLine(p, QPointF{12.5, 16.0}, QPointF{17.0, 4.5}, kGeomShadow, 1.2);
+            drawContrastedLine(p, QPointF{6.0, 7.0}, QPointF{16.0, 7.0}, kAccentBlue, 1.6);
             break;
         }
         case CadIconId::DimAligned: {
@@ -634,7 +654,11 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             } else if (id == CadIconId::DimTextRight) {
                 xPos = 13.5;
             }
-            drawVertex(p, xPos, 10.5, kAccentBlue);
+            if (id == CadIconId::DimTextAngle) {
+                drawContrastedLine(p, QPointF{7.5, 13.5}, QPointF{12.5, 7.5}, kAccentBlue, 2.0);
+            } else {
+                drawVertex(p, xPos, 10.5, kAccentBlue);
+            }
             break;
         }
         case CadIconId::SetByLayer:

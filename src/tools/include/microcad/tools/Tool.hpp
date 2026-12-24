@@ -128,6 +128,16 @@ enum class ToolKind {
     DimJogged,      ///< radius of an arc whose centre is far away
     QuickDimension, ///< QDIM: a chain along everything selected
     CenterMark,     ///< DIMCENTER
+    DimSpace,       ///< equal distances between dimension lines
+    DimBreak,       ///< gaps where other objects cross
+    DimTextHome,
+    DimTextAngle,
+    DimTextLeft,
+    DimTextCenter,
+    DimTextRight,
+    DimOblique,     ///< slanted extension lines
+    DimUpdate,      ///< to the current style
+    DimReassociate, ///< with other points or another circle
     Leader,         ///< MLEADER: an arrow with a note
     Table,          ///< TABLE: places ToolSettings::table
     Move,

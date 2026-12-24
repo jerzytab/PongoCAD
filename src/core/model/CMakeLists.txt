@@ -1,6 +1,7 @@
 add_library(microcad_core_model STATIC
     src/Annotations.cpp
     src/Associations.cpp
+    src/DimensionBreaks.cpp
     src/Block.cpp
     src/BlockAlignment.cpp
     src/BlockParameters.cpp
