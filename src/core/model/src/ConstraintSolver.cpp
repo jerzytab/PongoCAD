@@ -1175,6 +1175,12 @@ std::vector<Island> islandsOf(const BlockBehavior& behavior, const ConstraintReq
     for (const auto id : request.steady) {
         wanted.insert(rootOf(id));
     }
+    for (std::size_t i = 0; request.nearSteady && request.measures && i < std::min(behavior.parameters.size(), request.values.size()); ++i) {
+        const auto& p = behavior.parameters[i];
+        if (p.measure && !p.measure->places.empty() && request.values[i].x != p.drawnValue().x) {
+            wanted.insert(rootOf(p.measure->places.front().object));
+        }
+    }
     std::vector<Island> out;
     std::map<EntityId, std::size_t> numbers;
     const auto islandAt = [&](const std::vector<ConstraintPlace>& places) -> Island* {

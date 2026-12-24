@@ -43,6 +43,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"GEOMCONSTRAINT", "GCON", "WIĄZANIEGEOM", "WIG", {"WIĄZANIE", "WIĄZGEOM"}},
     {"DIMCONSTRAINT", "DCON", "WIĄZANIEWYM", "WIW", {"WIĄZWYM"}},
     {"AUTOCONSTRAIN", "", "WIĄZANIAAUTO", "WIA", {"AUTOWIĄZANIE"}},
+    {"PARAMETERS", "PAR", "PARAMETRY", "PAR"},
     {"CONSTRAINTBAR", "CBAR", "PASEKWIĄZAŃ", "PWI"},
     {"DELCONSTRAINT", "DELCON", "USUŃWIĄZANIA", "WIU", {"USUŃWIĄZANIE"}},
     {"BLOCKPARAMETERS", "", "PARAMETRYBLOKU", "", {"DŁUGOŚCIBLOKU"}},

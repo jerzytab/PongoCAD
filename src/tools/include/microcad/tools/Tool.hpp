@@ -380,5 +380,7 @@ private:
 /// GEOMCONSTRAINT and DIMCONSTRAINT; nullopt: ask for the kind.
 [[nodiscard]] std::unique_ptr<Tool> makeConstraintTool(std::optional<core::model::ConstraintKind> what);
 [[nodiscard]] std::unique_ptr<Tool> makeMeasureTool(std::optional<core::model::MeasureKind> what);
+/// Asks for another value or formula of the dimension of that name.
+[[nodiscard]] std::unique_ptr<Tool> makeMeasureValueTool(std::string name);
 
 } // namespace microcad::tools

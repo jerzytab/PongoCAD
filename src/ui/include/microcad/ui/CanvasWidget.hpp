@@ -54,7 +54,7 @@ class CanvasWidget final : public QWidget {
     Q_OBJECT
 
 public:
-    /// CONSTRAINTBAR: whether the drawing shows the signs of its constraints.
+    /// CONSTRAINTBAR: whether the drawing shows its constraints and the dimensions that set the shape.
     [[nodiscard]] bool constraintsShown() const noexcept { return constraintsShown_; }
     void setConstraintsShown(bool shown) {
         constraintsShown_ = shown;
@@ -299,7 +299,10 @@ private:
     void drawBlockParameters(QPainter& painter) const;
     /// The signs of the constraints of the drawing or of the block being edited.
     void drawConstraints(QPainter& painter) const;
-    void drawBlockMeasure(QPainter& painter, const core::model::BlockParameter& parameter) const;
+    /// A dimension that sets the shape, on the side away from `middle` (on the screen).
+    void drawMeasure(QPainter& painter, const core::model::BlockParameter& parameter, const QPointF& middle) const;
+    /// The name of such a dimension shown there; empty: none.
+    [[nodiscard]] std::string measureAt(const QPointF& screenPos) const;
     void changeGeometry(const core::model::Entity& entity, core::model::EntityGeometry geometry);
     /// The menu of a list of sizes; the chosen row changes the insert.
     void showBlockChoice(const GripHandle& grip, const QPoint& at);
@@ -311,7 +314,9 @@ private:
     void drawOsnapMarker(QPainter& painter) const;
     /// A badge being typed into, or with a value that holds.
     void drawFieldBadge(QPainter& painter, const QPointF& screenPos, const QString& text, bool active, bool selected) const;
-    void drawDimensionBadge(
+    [[nodiscard]] static QSizeF dimensionBadgeSize(const QString& text);
+    /// Tells where it has put the text.
+    QRectF drawDimensionBadge(
         QPainter& painter,
         const QPointF& screenPos,
         const QString& text,
@@ -502,6 +507,7 @@ private:
     std::vector<OwnCommand> ownCommands_{};
     std::function<QString(const QString&)> commandKeys_{};
     bool constraintsShown_{true};
+    mutable std::vector<std::pair<QRectF, std::string>> measureBadges_{}; ///< as painted last, with their names
 };
 
 } // namespace microcad::ui

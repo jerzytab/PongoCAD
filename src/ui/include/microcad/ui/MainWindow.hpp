@@ -347,6 +347,8 @@ private:
     /// Back to the drawing; changes not applied are lost.
     void leaveBlockEditor();
     void editBlockParameters();
+    /// PARAMETERS: the dimensions and variables of the drawing, or of the block being edited.
+    void editParameters();
     void editBlockChoice();
     // Its looks (MainWindowBlockLooks.cpp)
     void addBlockLookControls(QHBoxLayout& row);

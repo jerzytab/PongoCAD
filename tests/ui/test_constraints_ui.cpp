@@ -2,6 +2,7 @@
 
 #include <microcad/core/model/Document.hpp>
 #include <microcad/io/native/NativeSerializer.hpp>
+#include <microcad/ui/BlockParametersDialog.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/MainWindow.hpp>
 
@@ -11,8 +12,11 @@
 #include <QAction>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QSettings>
+#include <QTableWidget>
 #include <QTemporaryDir>
+#include <QTimer>
 
 #include <algorithm>
 
@@ -20,6 +24,7 @@ namespace geo = microcad::core::geometry;
 namespace model = microcad::core::model;
 namespace native = microcad::io::native;
 using Catch::Approx;
+using microcad::ui::BlockParametersDialog;
 using microcad::ui::CanvasWidget;
 using microcad::ui::MainWindow;
 
@@ -114,6 +119,49 @@ TEST_CASE("The menu ties lines of a drawing", "[ui][constraints]") {
     s.click({100, 40});
     s.canvas->cancelActiveTool();
     CHECK(s.line(1).length() == Approx(100));
+}
+
+TEST_CASE("A dimension of a drawing is added, double-clicked and put in the window", "[ui][constraints][formulas]") {
+    Session s;
+    s.run("WIĄZANIEWYM");
+    s.click({40, 0});
+    REQUIRE(s.canvas->submitToolInput(QStringLiteral("80")));
+    REQUIRE(s.canvas->submitToolInput(QStringLiteral("Szer")));
+    CHECK(s.line(0).length() == Approx(80));
+    s.canvas->zoomExtents();
+    (void)s.canvas->grab();
+
+    // The dimension lies beside the line; look for it as the user would.
+    const QPointF middle = s.canvas->worldToScreen(geo::midpoint(s.line(0).start, s.line(0).end));
+    for (int down = -60; down <= 60 && s.canvas->activeDrawTool() == microcad::ui::ActiveDrawTool::None; down += 6) {
+        const QPointF at = middle + QPointF{0.0, static_cast<double>(down)};
+        QMouseEvent twice{QEvent::MouseButtonDblClick, at, s.canvas->mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+        QCoreApplication::sendEvent(s.canvas, &twice);
+    }
+    REQUIRE(s.canvas->activeDrawTool() != microcad::ui::ActiveDrawTool::None);
+    REQUIRE(s.canvas->submitToolInput(QStringLiteral("120")));
+    CHECK(s.line(0).length() == Approx(120));
+
+    QTimer::singleShot(0, [&] {
+        auto* dialog = s.window.findChild<BlockParametersDialog*>();
+        REQUIRE(dialog != nullptr);
+        dialog->findChild<QPushButton*>(QStringLiteral("addVariable"))->click();
+        auto* variables = dialog->findChild<QTableWidget*>(QStringLiteral("blockVariables"));
+        variables->item(0, 0)->setText(QStringLiteral("n"));
+        variables->item(0, 1)->setText(QStringLiteral("70"));
+        auto* table = dialog->findChild<QTableWidget*>(QStringLiteral("blockParameters"));
+        CHECK(table->item(0, 2)->text() == QStringLiteral("120"));
+        table->item(0, 3)->setText(QStringLiteral("2 * n"));
+        dialog->findChild<QPushButton*>(QStringLiteral("applyParameters"))->click();
+        CHECK(s.line(0).length() == Approx(140)); // the window is still open
+        variables->item(0, 1)->setText(QStringLiteral("45"));
+        dialog->accept();
+    });
+    s.run("PARAMETRY");
+    CHECK(s.line(0).length() == Approx(90));
+    const auto doc = s.saved();
+    REQUIRE(doc.ties().variables.size() == 1);
+    CHECK(doc.ties().parameters.at(0).formula == "2 * n");
 }
 
 TEST_CASE("CONSTRAINTBAR hides the signs only", "[ui][constraints]") {

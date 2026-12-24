@@ -52,10 +52,11 @@ void MainWindow::registerBlockCommands() {
     on("DELCONSTRAINT", [this] { canvasWidget_->startDrawTool(tools::ToolKind::RemoveConstraints); });
     on("CONSTRAINTBAR", [this] {
         canvasWidget_->setConstraintsShown(!canvasWidget_->constraintsShown());
-        appendHistory(canvasWidget_->constraintsShown() ? tl("CONSTRAINTBAR Signs of constraints are shown.")
-                                                        : tl("CONSTRAINTBAR Signs of constraints are hidden. The constraints still hold."));
+        appendHistory(canvasWidget_->constraintsShown() ? tl("CONSTRAINTBAR Constraints and their dimensions are shown.")
+                                                        : tl("CONSTRAINTBAR Constraints and their dimensions are hidden. They still hold."));
     });
     on("BLOCKPARAMETERS", [this] { editBlockParameters(); });
+    on("PARAMETERS", [this] { editParameters(); });
     on("BLOOKUPTABLE", [this] { editBlockChoice(); });
     on("BVSTATE", [this] { editBlockLooks(); });
     on("BVSHOW", [this] { showSelectedInLook(true); });
@@ -399,6 +400,35 @@ void MainWindow::editBlockParameters() {
     }
 }
 
+void MainWindow::editParameters() {
+    if (document_.blockBehavior() != nullptr) {
+        editBlockParameters();
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    BlockParametersDialog dialog{document_.ties(), this, BlockParametersDialog::Of::Drawing};
+    const auto apply = [&] {
+        if (dialog.values().empty()) {
+            setBlockBehavior(dialog.behavior(), "PARAMETERS");
+            return true;
+        }
+        auto change = core::commands::tieBlock(document_, dialog.behavior(), dialog.values(), {}, "PARAMETERS");
+        if (!change) {
+            dialog.showError(tl(change.error().c_str())); // what has been typed can still be corrected
+            return false;
+        }
+        undoStack_.executeAndPush(std::move(*change), document_);
+        return true;
+    };
+    connect(&dialog, &BlockParametersDialog::applyRequested, this, [&] {
+        if (apply()) {
+            dialog.reload(document_.ties());
+        }
+    });
+    while (dialog.exec() == QDialog::Accepted && !apply()) {
+    }
+}
+
 void MainWindow::editBlockChoice() {
     const auto* behavior = document_.blockBehavior();
     if (behavior == nullptr || !BlockChoiceDialog::canSet(*behavior)) {
@@ -414,7 +444,7 @@ void MainWindow::editBlockChoice() {
 }
 
 void MainWindow::setBlockBehavior(const core::model::BlockBehavior& behavior, const char* command) {
-    if (behavior != *document_.blockBehavior()) {
+    if (behavior != document_.ties()) {
         undoStack_.executeAndPush(std::make_unique<core::commands::SetBlockBehaviorCommand>(behavior, command), document_);
     }
 }

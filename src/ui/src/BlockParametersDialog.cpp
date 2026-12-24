@@ -83,12 +83,14 @@ QString textIn(const QTableWidget& table, int row, int column) {
 
 } // namespace
 
-BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior, QWidget* parent)
+BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior, QWidget* parent, Of of)
     : QDialog{parent}, original_{behavior}, behavior_{std::move(behavior)} {
-    setWindowTitle(tl("Parameters of the Block"));
+    const bool ofBlock = of == Of::Block;
+    setWindowTitle(ofBlock ? tl("Parameters of the Block") : tl("Parameters of the Drawing"));
     auto* layout = new QVBoxLayout{this};
     auto* hint = new QLabel{
-        tl("Every insert of the block can have these values of its own. An empty field sets no limit; sizes are separated by semicolons, angles are in degrees."),
+        !ofBlock ? tl("Dimensions that set the shape: another value or formula changes the objects. Angles are in degrees.")
+                 : tl("Every insert of the block can have these values of its own. An empty field sets no limit; sizes are separated by semicolons, angles are in degrees."),
         this
     };
     hint->setWordWrap(true);
@@ -97,7 +99,7 @@ BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior
     table_ = new QTableWidget{0, ColumnCount, this};
     table_->setObjectName(QStringLiteral("blockParameters"));
     table_->setHorizontalHeaderLabels(
-        {tl("Name"), tl("Kind"), tl("Drawn"), tl("Formula"), tl("Least"), tl("Most"), tl("Step"), tl("Sizes"), tl("Both Ways"), tl("Looks"), tl("Actions")}
+        {tl("Name"), tl("Kind"), ofBlock ? tl("Drawn") : tl("Value"), tl("Formula"), tl("Least"), tl("Most"), tl("Step"), tl("Sizes"), tl("Both Ways"), tl("Looks"), tl("Actions")}
     );
     table_->verticalHeader()->hide();
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -105,8 +107,15 @@ BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior
     table_->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     table_->horizontalHeader()->setSectionResizeMode(Sizes, QHeaderView::Stretch);
     table_->setColumnHidden(Looks, behavior_.looks.empty());
+    if (!ofBlock) {
+        for (const int column : {Least, Most, Step, Sizes, BothWays, Actions}) {
+            table_->setColumnHidden(column, true);
+        }
+        table_->horizontalHeader()->setSectionResizeMode(Name, QHeaderView::Stretch);
+        table_->horizontalHeader()->setSectionResizeMode(Formula, QHeaderView::Stretch);
+    }
     layout->addWidget(table_, 3);
-    const bool counts = !behavior_.variables.empty() || std::ranges::any_of(behavior_.parameters, [](const auto& p) { return p.measure.has_value(); });
+    const bool counts = !ofBlock || !behavior_.variables.empty() || std::ranges::any_of(behavior_.parameters, [](const auto& p) { return p.measure.has_value(); });
     table_->setColumnHidden(Formula, !counts);
     connect(table_, &QTableWidget::itemChanged, this, [this](QTableWidgetItem* item) {
         if (item->column() == Name) {
@@ -176,9 +185,19 @@ BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior
     connect(clear_, &QPushButton::clicked, this, &BlockParametersDialog::removeActions);
     row->addWidget(remove_);
     row->addWidget(clear_);
+    clear_->setVisible(ofBlock);
     row->addStretch(1);
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
     buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
+    if (!ofBlock) {
+        auto* apply = buttons->addButton(tl("Apply"), QDialogButtonBox::ApplyRole);
+        apply->setObjectName(QStringLiteral("applyParameters"));
+        connect(apply, &QPushButton::clicked, this, [this] {
+            if (read()) {
+                emit applyRequested();
+            }
+        });
+    }
     connect(buttons, &QDialogButtonBox::accepted, this, &BlockParametersDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     row->addWidget(buttons);
@@ -188,7 +207,20 @@ BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior
     if (!behavior_.parameters.empty()) {
         table_->selectRow(0);
     }
-    resize((behavior_.looks.empty() ? 900 : 1020) + (counts ? 100 : 0), counts ? 480 : 340);
+    if (ofBlock) {
+        resize((behavior_.looks.empty() ? 900 : 1020) + (counts ? 100 : 0), counts ? 480 : 340);
+    } else {
+        resize(640, 480);
+    }
+}
+
+void BlockParametersDialog::reload(core::model::BlockBehavior behavior) {
+    original_ = behavior;
+    behavior_ = std::move(behavior);
+    values_.clear();
+    const int row = table_->currentRow();
+    fill();
+    table_->selectRow(row);
 }
 
 void BlockParametersDialog::showError(const QString& text) {

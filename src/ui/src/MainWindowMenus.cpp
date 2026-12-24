@@ -1257,6 +1257,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuParametric, tl("&Show or Hide Signs"), QStringLiteral("CONSTRAINTBAR"));
     menuParametric->addSeparator();
     addMenuItem(menuParametric, tl("&Dimension That Sets the Shape"), QStringLiteral("DIMCONSTRAINT"), CadIconId::BlockEditor);
+    addMenuItem(menuParametric, tl("&Parameters..."), QStringLiteral("PARAMETERS"), CadIconId::BlockEditor);
     menuParametric->addSeparator();
     addMenuItem(menuParametric, tl("&Remove from Selected"), QStringLiteral("DELCONSTRAINT"));
 

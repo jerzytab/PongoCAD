@@ -89,6 +89,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"AUTOCONSTRAIN", CadIconId::BlockEditor},
         {"DELCONSTRAINT", CadIconId::BlockEditor},
         {"CONSTRAINTBAR", CadIconId::BlockEditor},
+        {"PARAMETERS", CadIconId::BlockEditor},
         {"BLOCKPARAMETERS", CadIconId::BlockEditor},
         {"BLOOKUPTABLE", CadIconId::BlockEditor},
         {"BVSTATE", CadIconId::BlockEditor},
@@ -2118,6 +2119,15 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
 void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
     if (request_) {
         mousePressEvent(event); // two quick clicks
+        return;
+    }
+    if (const auto name = measureAt(event->position()); event->button() == Qt::LeftButton && document_ && !tool_ && !name.empty()) {
+        // A table of a block sets the value itself.
+        const auto isSet = std::ranges::any_of(document_->ties().choices, [&](const auto& c) { return std::ranges::contains(c.parameters, name); });
+        if (!isSet) {
+            startTool(tools::makeMeasureValueTool(name));
+        }
+        event->accept();
         return;
     }
     if (event->button() == Qt::LeftButton && document_ && !tool_ && !activeView_) {

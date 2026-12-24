@@ -1,4 +1,4 @@
-// CanvasWidget painting: constraints, and dimensions of the block being edited.
+// CanvasWidget painting: constraints and the dimensions that set the shape.
 
 #include <microcad/core/model/BlockTies.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <numbers>
 #include <set>
 #include <utility>
@@ -81,10 +82,63 @@ core::geometry::Vec2 middleOf(const model::Entity& entity, const model::Constrai
     return {(box.min.x + box.max.x) / 2.0, box.max.y};
 }
 
+/// The middles of the groups of objects tied together.
+class Middles {
+public:
+    explicit Middles(const model::Document& document) {
+        const auto& ties = document.ties();
+        if (std::ranges::none_of(ties.parameters, [](const auto& p) { return p.measure.has_value(); })) {
+            return; // nobody asks
+        }
+        for (const auto& constraint : ties.constraints) {
+            join(constraint.places);
+        }
+        for (const auto& p : ties.parameters) {
+            if (p.measure) {
+                join(p.measure->places);
+            }
+        }
+        for (const auto& [id, parent] : up_) {
+            if (const auto* entity = document.findEntity(id)) {
+                boxes_[rootOf(id)].expandToInclude(entity->boundingBox());
+            }
+        }
+    }
+
+    [[nodiscard]] core::geometry::Vec2 of(model::EntityId id) const { return boxes_.at(rootOf(id)).center(); }
+
+private:
+    [[nodiscard]] model::EntityId rootOf(model::EntityId id) const {
+        while (up_.at(id) != id) {
+            id = up_.at(id);
+        }
+        return id;
+    }
+    void join(const std::vector<model::ConstraintPlace>& places) {
+        for (const auto& place : places) {
+            up_.try_emplace(place.object, place.object);
+        }
+        for (const auto& place : places) {
+            const auto to = rootOf(places.front().object);
+            up_[rootOf(place.object)] = to;
+            up_[place.object] = to; // shorter ways
+        }
+    }
+
+    std::map<model::EntityId, model::EntityId> up_{};
+    std::map<model::EntityId, core::geometry::BoundingBox> boxes_{};
+};
+
 } // namespace
 
+std::string CanvasWidget::measureAt(const QPointF& screenPos) const {
+    const auto it = std::ranges::find_if(measureBadges_, [&](const auto& badge) { return badge.first.contains(screenPos); });
+    return it != measureBadges_.end() ? it->second : std::string{};
+}
+
 void CanvasWidget::drawConstraints(QPainter& painter) const {
-    if (document_ == nullptr || document_->ties().constraints.empty()) {
+    measureBadges_.clear();
+    if (document_ == nullptr || !document_->ties().ties()) {
         return;
     }
     const bool isBlock = document_->blockBehavior() != nullptr;
@@ -144,10 +198,22 @@ void CanvasWidget::drawConstraints(QPainter& painter) const {
             painter.restore();
         }
     }
+    if (!isBlock) { // drawBlockParameters() has those of a block
+        const Middles middles{*document_};
+        for (const auto& p : document_->ties().parameters) {
+            const auto isShown = [&](const auto& place) {
+                const auto* entity = document_->findEntity(place.object);
+                return entity != nullptr && isSeen(*entity);
+            };
+            if (p.measure && !p.measure->places.empty() && std::ranges::all_of(p.measure->places, isShown)) {
+                drawMeasure(painter, p, worldToScreen(middles.of(p.measure->places.front().object)));
+            }
+        }
+    }
     painter.restore();
 }
 
-void CanvasWidget::drawBlockMeasure(QPainter& painter, const model::BlockParameter& parameter) const {
+void CanvasWidget::drawMeasure(QPainter& painter, const model::BlockParameter& parameter, const QPointF& middleOfAll) const {
     const auto& measure = *parameter.measure;
     const bool isAngle = measure.kind == model::MeasureKind::Angle;
     const double value = parameter.drawnValue().x;
@@ -175,18 +241,16 @@ void CanvasWidget::drawBlockMeasure(QPainter& painter, const model::BlockParamet
         painter.setBrush(Qt::NoBrush);
         painter.drawArc(QRectF{from - QPointF{radius, radius}, from + QPointF{radius, radius}}, qRound(end * kStep), qRound(-measure.angle * kStep));
         const double middle = end - measure.angle / 2.0;
-        drawDimensionBadge(painter, from + QPointF{std::cos(middle), -std::sin(middle)} * (radius + 8.0), text, false);
+        const auto box = drawDimensionBadge(painter, from + QPointF{std::cos(middle), -std::sin(middle)} * (radius + 8.0), text, false);
+        measureBadges_.emplace_back(box, parameter.name);
         return;
     }
     const QPointF along{line.dx() / line.length(), line.dy() / line.length()};
+    QPointF badge = to + QPointF{8.0, -10.0};
     const bool isRound = measure.kind == model::MeasureKind::Radius || measure.kind == model::MeasureKind::Diameter;
-    if (!isRound) { // aside, away from the middle of the block
+    if (!isRound) { // aside
         QPointF across{-along.y(), along.x()};
-        core::geometry::BoundingBox box;
-        for (const auto& entity : document_->entities()) {
-            box.expandToInclude(entity.boundingBox());
-        }
-        const QPointF outwards = line.center() - worldToScreen(box.center());
+        const QPointF outwards = line.center() - middleOfAll;
         if (QPointF::dotProduct(outwards, across) < 0.0) {
             across = -across;
         }
@@ -196,12 +260,21 @@ void CanvasWidget::drawBlockMeasure(QPainter& painter, const model::BlockParamet
             *end += across * kAside;
         }
         arrow(from, -along);
+        // The text goes on outwards, so that it does not cover the object.
+        const QSizeF size = dimensionBadgeSize(text);
+        const QPointF nearest = (from + to) / 2.0 + across * 6.0;
+        badge = nearest - QPointF{size.width() * (1.0 - across.x()), size.height() * (1.0 - across.y())} / 2.0;
+        if (nearest.x() > 0.0) {
+            badge.setX(std::max(badge.x(), 4.0));
+        }
     } else if (measure.kind == model::MeasureKind::Diameter) {
         arrow(from, -along);
     }
     painter.drawLine(from, to);
     arrow(to, along);
-    drawDimensionBadge(painter, (isRound ? to : (from + to) / 2.0) + QPointF{8.0, -10.0}, text, false);
+    measureBadges_.emplace_back(
+        drawDimensionBadge(painter, badge, text, false), parameter.name
+    );
 }
 
 } // namespace microcad::ui

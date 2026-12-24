@@ -654,6 +654,23 @@ TEST_CASE("Constraints of a drawing are kept in the file", "[constraints][native
     CHECK(loaded->ties() == ties);
     CHECK(loaded->blockBehavior() == nullptr);
 
+    CHECK(text.contains(R"("schema_version": 49)")); // no dimension yet
+
+    model::BlockParameter width;
+    width.name = "W";
+    width.measure = model::BlockMeasure{model::MeasureKind::Distance, {{one, 0, model::ConstraintSpot::Start}, {one, 0, model::ConstraintSpot::End}}};
+    width.formula = "2 * v";
+    width.end = {10, 0};
+    ties.parameters = {width};
+    ties.variables = {{"v", "5"}};
+    doc.setTies(ties);
+    const auto measured = native::deserialize(native::serialize(doc));
+    REQUIRE(measured);
+    CHECK(measured->ties() == ties);
+
+    ties.parameters.clear();
+    ties.variables.clear();
+    doc.setTies(ties);
     doc.removeEntity(other); // what names nothing is left out
     const auto broken = native::deserialize(native::serialize(doc));
     REQUIRE(broken);

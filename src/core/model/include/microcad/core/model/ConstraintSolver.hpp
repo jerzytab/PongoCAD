@@ -42,7 +42,7 @@ struct ConstraintRequest {
     bool measures{true};               ///< whether the values must hold, not only the constraints
     std::vector<Entity> before{};      ///< steady ones as they were: what was not moved in them gives way first
     std::vector<EntityId> still{};     ///< objects that must not change
-    bool nearSteady{false};            ///< whether only what is tied to the steady objects is looked at
+    bool nearSteady{false};            ///< whether only what is tied to the steady objects, or gets another value, is looked at
 };
 /// The objects that have to change so that everything in `behavior` holds. The
 /// others stay, and what need not move does not. nullopt when it cannot be.

@@ -1,6 +1,6 @@
 // GEOMCONSTRAINT, DIMCONSTRAINT, AUTOCONSTRAIN and DELCONSTRAINT: what holds
-// between the objects of the drawing or of the block being edited, and in a
-// block the dimensions they fit themselves to.
+// between the objects of the drawing or of the block being edited, and the
+// dimensions they fit themselves to.
 
 #include "BuiltinTools.hpp"
 
@@ -11,6 +11,7 @@
 #include <microcad/core/model/Units.hpp>
 
 #include <algorithm>
+#include <format>
 #include <numbers>
 #include <string>
 #include <string_view>
@@ -28,12 +29,25 @@ using Spot = model::ConstraintSpot;
 
 constexpr double kDegree = std::numbers::pi / 180.0;
 
-bool isEditingBlock(ToolHost& host, std::string_view command) {
-    if (host.document().blockBehavior() != nullptr) {
+/// Whether a dimension can have the value; tells why not.
+bool canBe(ToolHost& host, double value, bool isAngle) {
+    if (value > geo::kDefaultEps && (!isAngle || value < 180.0)) {
         return true;
     }
-    host.prompt(msg("{} Works while a block is edited: open one with BEDIT.", command));
+    host.prompt(isAngle ? "DIMCONSTRAINT The angle has to be between 0 and 180 degrees:" : "DIMCONSTRAINT The value has to be greater than zero:");
     return false;
+}
+
+std::string trimmed(std::string_view line) {
+    const auto first = line.find_first_not_of(" \t");
+    return first == std::string_view::npos ? std::string{} : std::string{line.substr(first, line.find_last_not_of(" \t") - first + 1)};
+}
+
+/// A length or an angle in degrees as the drawing writes them.
+std::optional<double> numberIn(const ToolHost& host, const std::string& typed, bool isAngle) {
+    const auto& units = host.document().units();
+    const auto number = isAngle ? model::parseSpan(units, typed) : model::parseLength(units, typed);
+    return number ? std::optional{*number} : std::nullopt;
 }
 
 /// Picks points and lines of objects, and shows which one a click would take.
@@ -254,13 +268,7 @@ public:
         return what_ == Measure::Angle ? NumberKind::Turn : NumberKind::Length;
     }
 
-    void start(ToolHost& host) override {
-        if (isEditingBlock(host, "DIMCONSTRAINT")) {
-            ask(host);
-        } else {
-            markFinished();
-        }
-    }
+    void start(ToolHost& host) override { ask(host); }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
         constexpr std::pair<std::string_view, Measure> kAll[] = {
@@ -323,8 +331,7 @@ public:
             return false;
         }
         const bool isAngle = what_ == Measure::Angle;
-        if (value <= geo::kDefaultEps || (isAngle && value >= 180.0)) {
-            host.prompt(isAngle ? "DIMCONSTRAINT The angle has to be between 0 and 180 degrees:" : "DIMCONSTRAINT The value has to be greater than zero:");
+        if (!canBe(host, value, isAngle)) {
             return true;
         }
         const double wanted = isAngle ? value * kDegree : value;
@@ -339,21 +346,24 @@ public:
     }
 
     void onText(ToolHost& host, std::string_view line) override {
-        const auto first = line.find_first_not_of(" \t");
-        const auto typed = first == std::string_view::npos ? std::string{} : std::string{line.substr(first, line.find_last_not_of(" \t") - first + 1)};
+        const auto typed = trimmed(line);
         if (stage_ == Stage::Value) {
             onValue(host, typed);
             return;
         }
         auto name = typed.empty() ? freeName(host) : typed;
-        if (host.document().blockBehavior()->has(name)) {
+        if (host.document().ties().has(name)) {
             host.prompt(msg("DIMCONSTRAINT “{}” is used already. Type another name:", name));
             return;
         }
         made_.name = std::move(name);
         if (auto change = changed(host, value_)) {
             host.execute(std::move(*change));
-            host.prompt(msg("DIMCONSTRAINT Dimension “{}” added: inserts of the block can have values of their own.", made_.name));
+            host.prompt(
+                host.document().blockBehavior() != nullptr
+                    ? msg("DIMCONSTRAINT Dimension “{}” added: inserts of the block can have values of their own.", made_.name)
+                    : msg("DIMCONSTRAINT Dimension “{}” added. Double-click it to change its value.", made_.name)
+            );
         } else {
             host.prompt(msg("DIMCONSTRAINT {}", Message::ofProgram(change.error())));
         }
@@ -401,8 +411,7 @@ private:
 
     /// A number as it is written in the drawing, or a formula.
     void onValue(ToolHost& host, const std::string& typed) {
-        const auto& units = host.document().units();
-        const auto number = what_ == Measure::Angle ? model::parseSpan(units, typed) : model::parseLength(units, typed);
+        const auto number = numberIn(host, typed, what_ == Measure::Angle);
         if (typed.empty()) {
             askForName(host);
         } else if (number) {
@@ -419,9 +428,9 @@ private:
         }
     }
 
-    /// The block with the dimension at that value.
+    /// The change that adds the dimension at that value.
     [[nodiscard]] std::expected<std::unique_ptr<core::commands::Command>, std::string> changed(const ToolHost& host, double value) const {
-        auto behavior = *host.document().blockBehavior();
+        auto behavior = host.document().ties();
         behavior.parameters.push_back(made_);
         std::vector<model::BlockValue> values;
         for (const auto& p : behavior.parameters) {
@@ -440,7 +449,7 @@ private:
                          : what_ == Measure::Vertical   ? msg("Height {}", i)
                                                         : msg("Length {}", i))
                             .shown();
-            if (!host.document().blockBehavior()->has(name)) {
+            if (!host.document().ties().has(name)) {
                 return name;
             }
         }
@@ -482,6 +491,75 @@ private:
     Stage stage_{Stage::Places};
     model::BlockParameter made_{};
     double value_{0.0};
+};
+
+/// Gives a dimension that is there another value or formula.
+class MeasureValueTool final : public Tool {
+public:
+    explicit MeasureValueTool(std::string name) : name_{std::move(name)} {}
+
+    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::DimensionalConstraint; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
+    [[nodiscard]] bool wantsText() const noexcept override { return true; }
+    [[nodiscard]] NumberKind numberKind() const noexcept override { return isAngle_ ? NumberKind::Turn : NumberKind::Length; }
+    void onPoint(ToolHost& /*host*/, const geo::Vec2& /*point*/) override {}
+
+    void start(ToolHost& host) override {
+        const auto& all = host.document().ties().parameters;
+        const auto it = std::ranges::find(all, name_, &model::BlockParameter::name);
+        if (it == all.end() || !it->measure) {
+            markFinished();
+            return;
+        }
+        isAngle_ = it->kind == model::BlockParameterKind::Turn;
+        const double value = it->drawnValue().x;
+        now_ = it->formula.empty() ? std::format("{:.6g}", isAngle_ ? value / kDegree : value) : it->formula;
+        ask(host);
+    }
+
+    bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
+        if (canBe(host, value, isAngle_)) {
+            change(host, {}, isAngle_ ? value * kDegree : value);
+        }
+        return true;
+    }
+
+    void onText(ToolHost& host, std::string_view line) override {
+        const auto typed = trimmed(line);
+        if (typed.empty()) {
+            markFinished();
+        } else if (const auto number = numberIn(host, typed, isAngle_)) {
+            (void)onNumber(host, *number, {});
+        } else {
+            change(host, typed, std::nullopt);
+        }
+    }
+
+private:
+    void ask(ToolHost& host) const { host.prompt(msg("DIMCONSTRAINT Type a new value or a formula of “{}” <{}>:", name_, now_)); }
+
+    void change(ToolHost& host, std::string formula, std::optional<double> value) {
+        auto behavior = host.document().ties();
+        std::vector<model::BlockValue> values;
+        for (auto& p : behavior.parameters) {
+            values.push_back(p.drawnValue());
+            if (p.name == name_) {
+                p.formula = formula;
+                values.back().x = value.value_or(values.back().x);
+            }
+        }
+        if (auto made = core::commands::tieBlock(host.document(), std::move(behavior), std::move(values), {}, "DIMCONSTRAINT")) {
+            host.execute(std::move(*made));
+            markFinished();
+        } else {
+            host.prompt(msg("DIMCONSTRAINT {}", Message::ofProgram(made.error())));
+            ask(host);
+        }
+    }
+
+    std::string name_;
+    std::string now_{};
+    bool isAngle_{false};
 };
 
 /// AUTOCONSTRAIN and DELCONSTRAINT.
@@ -537,6 +615,10 @@ std::unique_ptr<Tool> makeConstraintTool(std::optional<Tie> what) {
 
 std::unique_ptr<Tool> makeMeasureTool(std::optional<Measure> what) {
     return std::make_unique<MeasureTool>(what);
+}
+
+std::unique_ptr<Tool> makeMeasureValueTool(std::string name) {
+    return std::make_unique<MeasureValueTool>(std::move(name));
 }
 
 namespace detail {

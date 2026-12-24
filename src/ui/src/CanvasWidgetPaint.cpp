@@ -329,6 +329,11 @@ void CanvasWidget::drawBlockParameters(QPainter& painter) const {
         painter.setOpacity(off ? kFaded : 1.0);
         return !off || document_->othersShown();
     };
+    core::geometry::BoundingBox box;
+    for (const auto& entity : document_->entities()) {
+        box.expandToInclude(entity.boundingBox());
+    }
+    const QPointF middle = worldToScreen(box.center());
     for (std::size_t i = 0; i < behavior->parameters.size(); ++i) {
         const auto& parameter = behavior->parameters[i];
         if (!isSeen(parameter.offIn)) {
@@ -350,7 +355,7 @@ void CanvasWidget::drawBlockParameters(QPainter& painter) const {
         }
         (void)isSeen(parameter.offIn);
         if (parameter.measure) {
-            drawBlockMeasure(painter, parameter);
+            drawMeasure(painter, parameter, middle);
             continue;
         }
         const auto name = QString::fromStdString(parameter.name);
@@ -618,21 +623,31 @@ void CanvasWidget::drawSelectionWindow(QPainter& painter) const {
     painter.restore();
 }
 
-void CanvasWidget::drawDimensionBadge(
+namespace {
+
+QFont badgeFont() {
+    QFont font{QStringLiteral("Consolas")};
+    font.setPixelSize(11);
+    font.setBold(true);
+    return font;
+}
+
+} // namespace
+
+QSizeF CanvasWidget::dimensionBadgeSize(const QString& text) {
+    return {QFontMetricsF{badgeFont()}.horizontalAdvance(text) + 12.0, 20.0};
+}
+
+QRectF CanvasWidget::drawDimensionBadge(
     QPainter& painter,
     const QPointF& screenPos,
     const QString& text,
     bool highlightBlue
 ) const {
     painter.save();
-    QFont font{QStringLiteral("Consolas")};
-    font.setPixelSize(11);
-    font.setBold(true);
-    painter.setFont(font);
-
-    const QFontMetricsF fm{font};
-    const double textW = fm.horizontalAdvance(text) + 12.0;
-    const double boxH = 20.0;
+    painter.setFont(badgeFont());
+    const double textW = dimensionBadgeSize(text).width();
+    const double boxH = dimensionBadgeSize(text).height();
     // Kept inside the canvas: near the right or bottom edge it flips to the
     // other side of the cursor.
     double left = screenPos.x();
@@ -652,6 +667,7 @@ void CanvasWidget::drawDimensionBadge(
     painter.setPen(QColor{0xff, 0xff, 0xff});
     painter.drawText(boxRect, Qt::AlignCenter, text);
     painter.restore();
+    return boxRect;
 }
 
 void CanvasWidget::drawFieldBadge(QPainter& painter, const QPointF& screenPos, const QString& text, bool active, bool selected) const {

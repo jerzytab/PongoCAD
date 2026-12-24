@@ -36,8 +36,6 @@ geo::LineSegment lineIn(const FakeHost& host, model::EntityId id) {
 
 TEST_CASE("GEOMCONSTRAINT ties objects of the block being edited", "[tools][constraints]") {
     FakeHost host;
-    CHECK(started(ToolKind::DimensionalConstraint, host)->isFinished());
-
     host.doc.setBlockBehavior(model::BlockBehavior{});
     const auto base = add(host, geo::LineSegment{{0, 0}, {100, 0}});
     const auto slanted = add(host, geo::LineSegment{{10, 30}, {90, 50}});
@@ -157,6 +155,46 @@ TEST_CASE("DIMCONSTRAINT adds a dimension that objects fit themselves to", "[too
     CHECK(tool->onNumber(host, 40, {}));
     tool->onText(host, "Hole");
     CHECK(std::get<geo::Circle>(host.doc.findEntity(hole)->geometry).radius == Approx(20.0));
+}
+
+TEST_CASE("Dimensions set the shape of a drawing without a block", "[tools][constraints][formulas]") {
+    FakeHost host;
+    const auto base = add(host, geo::LineSegment{{0, 0}, {100, 0}});
+    const auto side = add(host, geo::LineSegment{{0, 50}, {0, 90}});
+    auto tool = started(ToolKind::DimensionalConstraint, host);
+    tool->onPoint(host, {60, 0});
+    tool->onText(host, "150");
+    tool->onText(host, "W");
+    CHECK(tool->isFinished());
+    tool = started(ToolKind::DimensionalConstraint, host);
+    tool->onPoint(host, {0, 65});
+    tool->onText(host, "W / 3");
+    tool->onText(host, "H");
+    CHECK(host.doc.blockBehavior() == nullptr);
+    REQUIRE(host.doc.ties().parameters.size() == 2);
+    CHECK(lineIn(host, side).length() == Approx(50));
+
+    // Another value: what counts from it follows, though it is not tied to it.
+    tool = begun(host, microcad::tools::makeMeasureValueTool("W"));
+    CHECK(tool->wantsText());
+    CHECK(host.prompts.back().find("150") != std::string::npos);
+    tool->onText(host, "-1");
+    CHECK_FALSE(tool->isFinished());
+    tool->onText(host, "W + 1"); // depends on itself
+    CHECK_FALSE(tool->isFinished());
+    tool->onText(host, "300");
+    CHECK(tool->isFinished());
+    CHECK(lineIn(host, base).length() == Approx(300));
+    CHECK(lineIn(host, side).length() == Approx(100));
+
+    tool = begun(host, microcad::tools::makeMeasureValueTool("H"));
+    tool->finish(host); // stays as it is
+    CHECK(host.doc.ties().parameters[1].formula == "W / 3");
+    tool = begun(host, microcad::tools::makeMeasureValueTool("H"));
+    CHECK(tool->onNumber(host, 20, {})); // a number in place of the formula
+    CHECK(host.doc.ties().parameters[1].formula.empty());
+    CHECK(lineIn(host, side).length() == Approx(20));
+    CHECK(begun(host, microcad::tools::makeMeasureValueTool("X"))->isFinished());
 }
 
 TEST_CASE("AUTOCONSTRAIN finds and DELCONSTRAINT removes", "[tools][constraints]") {

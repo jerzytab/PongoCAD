@@ -673,10 +673,22 @@ QJsonArray placesArray(const std::vector<model::ConstraintPlace>& places) {
     return out;
 }
 
+bool hasParameters(const model::BlockBehavior& ties) noexcept {
+    return !ties.parameters.empty() || !ties.variables.empty();
+}
+
 QJsonArray constraintsArray(const std::vector<model::BlockConstraint>& constraints) {
     QJsonArray out;
     for (const auto& c : constraints) {
         out.append(QJsonObject{{"kind", kConstraintNames[static_cast<std::size_t>(c.kind)]}, {"places", placesArray(c.places)}});
+    }
+    return out;
+}
+
+QJsonArray variablesArray(const std::vector<model::BlockVariable>& variables) {
+    QJsonArray out;
+    for (const auto& v : variables) {
+        out.append(QJsonObject{{"name", qstr(v.name)}, {"formula", qstr(v.formula)}});
     }
     return out;
 }
@@ -829,11 +841,7 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
             object.insert("constraints", constraintsArray(traits.behavior.constraints));
         }
         if (!traits.behavior.variables.empty()) { // since schema 44
-            QJsonArray all;
-            for (const auto& v : traits.behavior.variables) {
-                all.append(QJsonObject{{"name", qstr(v.name)}, {"formula", qstr(v.formula)}});
-            }
-            object.insert("variables", all);
+            object.insert("variables", variablesArray(traits.behavior.variables));
         }
     }
     return object;
@@ -2655,8 +2663,13 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         }
     }
     document.restoreEntities(*entities);
-    model::BlockBehavior ties; // since schema 49
-    ties.constraints = readConstraints(root);
+    auto measured = readBehavior(root.value(QLatin1String{"parameters"}).toObject(), said("file")); // since schema 50
+    if (!measured) return std::unexpected{measured.error()};
+    model::BlockBehavior ties;
+    ties.parameters = std::move(measured->parameters);
+    ties.variables = std::move(measured->variables);
+    std::erase_if(ties.parameters, [](const auto& p) { return !p.measure; });
+    ties.constraints = readConstraints(root); // since schema 49
     model::dropBroken(ties, model::lookupIn(document));
     model::measureAll(ties, model::lookupIn(document));
     document.setTies(std::move(ties));
@@ -2848,6 +2861,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     if (document.blockBehavior() == nullptr && !document.ties().constraints.empty()) {
         needed = std::max(needed, 49U);
     }
+    if (document.blockBehavior() == nullptr && hasParameters(document.ties())) {
+        needed = std::max(needed, 50U);
+    }
     const auto annotative = [](const auto& holder) { return holder.annotative; };
     if (document.annotation() != model::AnnotationSettings{} || std::ranges::any_of(document.textStyles().styles, annotative)
         || std::ranges::any_of(document.dimensionStyles().styles, annotative)
@@ -2971,6 +2987,10 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
     }
     if (document.blockBehavior() == nullptr && !document.ties().constraints.empty()) {
         root.insert("constraints", constraintsArray(document.ties().constraints));
+    }
+    if (document.blockBehavior() == nullptr && hasParameters(document.ties())) {
+        const auto& ties = document.ties();
+        root.insert("parameters", QJsonObject{{"lengths", parametersArray(ties.parameters)}, {"variables", variablesArray(ties.variables)}});
     }
     if (const auto& ucs = document.ucsState().current; !ucs.isWorld()) {
         root.insert("ucs", ucsObject(ucs));

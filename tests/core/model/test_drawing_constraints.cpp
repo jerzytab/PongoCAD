@@ -207,6 +207,49 @@ TEST_CASE("A copy without objects has no constraints", "[constraints]") {
     CHECK(commands::blockContents(f.doc, *model::makeBlock("B", {}, f.doc.entities(), {})).ties().constraints.empty());
 }
 
+TEST_CASE("Dimensions of a drawing keep their values and formulas", "[constraints][formulas]") {
+    Frame f;
+    const auto lone = f.add(geometry::LineSegment{{500, 0}, {550, 0}});
+    const auto far = f.add(geometry::LineSegment{{800, 0}, {900, 3}});
+    const auto measure = [](std::string name, model::EntityId id, std::string formula) {
+        model::BlockParameter p;
+        p.name = std::move(name);
+        p.measure = model::BlockMeasure{model::MeasureKind::Distance, {{id, 0, Spot::Start}, {id, 0, Spot::End}}};
+        p.formula = std::move(formula);
+        return p;
+    };
+    auto ties = f.doc.ties();
+    ties.parameters = {measure("W", f.sides[0], ""), measure("L", lone, "W / n")};
+    ties.variables = {{"n", "2"}};
+    ties.constraints.push_back({Tie::Horizontal, {{far}}}); // not met; nobody asks about it
+    const auto set = [&](double width) {
+        auto change = commands::tieBlock(f.doc, ties, {{width}, {0}}, {}, "DIMCONSTRAINT");
+        REQUIRE(change);
+        f.undo.executeAndPush(std::move(*change), f.doc);
+        ties = f.doc.ties();
+    };
+    set(200);
+    CHECK_THAT(f.line(f.sides[2]).length(), WithinAbs(200, 1e-6)); // still a rectangle
+    CHECK_THAT(f.line(lone).length(), WithinAbs(100, 1e-6));
+    checkPoint(f.line(far).end, {900, 3});
+
+    // An edit moves the side, its length stays.
+    const auto from = f.line(f.sides[0]).start;
+    f.put(f.sides[0], geometry::LineSegment{from, from + Vec2{260, 0}});
+    CHECK_THAT(f.line(f.sides[0]).length(), WithinAbs(200, 1e-6));
+
+    f.undo.undo(f.doc);
+    f.undo.undo(f.doc);
+    CHECK(f.doc.ties().parameters.empty());
+    CHECK_THAT(f.line(lone).length(), WithinAbs(50, 1e-6));
+    f.undo.redo(f.doc);
+
+    // Without what it counts from, a formula goes on with the number.
+    f.undo.executeAndPush(std::make_unique<commands::RemoveEntitiesCommand>(std::vector{f.sides[0]}), f.doc);
+    REQUIRE(f.doc.ties().parameters.size() == 1);
+    CHECK_THAT(f.line(lone).length(), WithinAbs(100, 1e-6));
+}
+
 TEST_CASE("Many separate groups do not slow the editing down", "[constraints]") {
     Drawing d;
     for (int i = 0; i < 1000; ++i) {

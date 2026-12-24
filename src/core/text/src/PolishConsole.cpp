@@ -713,6 +713,8 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"The value has to be greater than zero:", "Wartość musi być większa od zera:"},
     {"“{}” is used already. Type another name:", "Nazwa „{}” jest już zajęta. Wpisz inną:"},
     {"Dimension “{}” added: inserts of the block can have values of their own.", "Dodano wymiar „{}”: każde wstawienie bloku może mieć własną wartość."},
+    {"Dimension “{}” added. Double-click it to change its value.", "Dodano wymiar „{}”. Kliknij go dwukrotnie, żeby zmienić wartość."},
+    {"Type a new value or a formula of “{}” <{}>:", "Wpisz nową wartość lub formułę wymiaru „{}” <{}>:"},
     {"Radius {}", "Promień {}"},
     {"Diameter {}", "Średnica {}"},
     {"Click the second line:", "Kliknij drugą linię:"},

@@ -154,7 +154,7 @@ std::expected<std::unique_ptr<Command>, std::string> tieBlock(
     }
     model::ConstraintRequest request;
     request.values = std::move(counted->values);
-    request.nearSteady = contents.blockBehavior() == nullptr && !steady.empty();
+    request.nearSteady = contents.blockBehavior() == nullptr;
     request.steady = std::move(steady);
     request.still = model::lockedOf(contents, behavior);
     auto moved = model::solveConstraints(behavior, find, request);
