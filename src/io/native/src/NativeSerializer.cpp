@@ -3,6 +3,7 @@
 #include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
 #include <microcad/core/model/BlockTies.hpp>
 #include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/Associations.hpp>
@@ -176,7 +177,11 @@ QJsonArray paragraphsArray(const geo::Text& text) {
 QJsonArray verticesArray(const geo::Polyline& polyline) {
     QJsonArray vertices;
     for (const auto& v : polyline.vertices) {
-        vertices.append(QJsonObject{{"position", point(v.position)}, {"bulge", v.bulge}});
+        QJsonObject vertex{{"position", point(v.position)}, {"bulge", v.bulge}};
+        if (v.startWidth > 0.0 || v.endWidth > 0.0) { // since schema 51
+            vertex.insert(QStringLiteral("widths"), QJsonArray{v.startWidth, v.endWidth});
+        }
+        vertices.append(vertex);
     }
     return vertices;
 }
@@ -1227,7 +1232,8 @@ Result<geo::Polyline> readPolyline(const QJsonObject& object, const QString& whe
         auto bulge = number(vertex, "bulge", vertexWhere);
         if (!position) return std::unexpected{position.error()};
         if (!bulge) return std::unexpected{bulge.error()};
-        polyline.vertices.emplace_back(*position, *bulge);
+        const auto widths = vertex.value(QLatin1String{"widths"}).toArray();
+        polyline.vertices.emplace_back(*position, *bulge, std::max(widths[0].toDouble(), 0.0), std::max(widths[1].toDouble(), 0.0));
     }
     if (polyline.vertices.size() < 2) {
         return fail(said("%1: a polyline needs at least 2 vertices").arg(where));
@@ -2765,6 +2771,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             }
             if (model::hasFields(entity.geometry)) {
                 needed = std::max(needed, 48U);
+            }
+            if (const auto* line = std::get_if<geo::Polyline>(&entity.geometry); line != nullptr && geo::isWide(*line)) {
+                needed = std::max(needed, 51U);
             }
             if (const auto* text = std::get_if<geo::Text>(&entity.geometry); text != nullptr
                 && (!text->runs.empty() || text->columnWidth > 0.0 || !geo::isClose(text->spacingFactor, 1.0))) {

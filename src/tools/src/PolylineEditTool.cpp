@@ -4,6 +4,7 @@
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
 #include <microcad/core/model/EditGeometry.hpp>
 #include <microcad/core/model/PolylineEdit.hpp>
 
@@ -79,6 +80,14 @@ public:
     }
 
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
+        const auto line = doing_ == Doing::Width && value >= 0.0 ? current(host.document()) : std::nullopt;
+        if (line) {
+            auto wide = *line;
+            geo::setWidth(wide, value);
+            doing_ = Doing::Menu;
+            replace(host, std::move(wide), {*id_});
+            return true;
+        }
         if (!heldAt_) {
             return false;
         }
@@ -113,6 +122,7 @@ public:
             doing_ = keyword == "J" ? Doing::Join
                 : keyword == "A"    ? Doing::AddVertex
                 : keyword == "M"    ? Doing::MoveVertex
+                : keyword == "W"    ? Doing::Width
                                     : Doing::DeleteVertex;
             ask(host);
         }
@@ -154,7 +164,7 @@ public:
     }
 
 private:
-    enum class Doing { Choose, Menu, Join, AddVertex, MoveVertex, DeleteVertex };
+    enum class Doing { Choose, Menu, Join, AddVertex, MoveVertex, DeleteVertex, Width };
 
     [[nodiscard]] std::optional<geo::Polyline> current(const model::Document& document) const {
         const auto* entity = id_ ? document.findEntity(*id_) : nullptr;
@@ -242,8 +252,8 @@ private:
                 const auto line = current(host.document());
                 host.prompt(
                     line && line->closed
-                        ? "PEDIT Choose an option [Open (O)/Join (J)/Add vertex (A)/Move vertex (M)/Delete vertex (D)/Fit arcs (F)/Straighten (S)/Reverse (R)/Undo (U)] [Enter = done]:"
-                        : "PEDIT Choose an option [Close (C)/Join (J)/Add vertex (A)/Move vertex (M)/Delete vertex (D)/Fit arcs (F)/Straighten (S)/Reverse (R)/Undo (U)] [Enter = done]:"
+                        ? "PEDIT Choose an option [Open (O)/Join (J)/Width (W)/Add vertex (A)/Move vertex (M)/Delete vertex (D)/Fit arcs (F)/Straighten (S)/Reverse (R)/Undo (U)] [Enter = done]:"
+                        : "PEDIT Choose an option [Close (C)/Join (J)/Width (W)/Add vertex (A)/Move vertex (M)/Delete vertex (D)/Fit arcs (F)/Straighten (S)/Reverse (R)/Undo (U)] [Enter = done]:"
                 );
                 break;
             }
@@ -258,6 +268,9 @@ private:
                 break;
             case Doing::DeleteVertex:
                 host.prompt("PEDIT Click near the vertex to delete [Enter = back]:");
+                break;
+            case Doing::Width:
+                host.prompt("PEDIT Type the width of all segments, 0 = a thin line [Enter = back]:");
                 break;
         }
     }

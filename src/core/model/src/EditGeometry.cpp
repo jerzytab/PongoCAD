@@ -5,6 +5,7 @@
 #include <microcad/core/geometry/Intersections.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/core/model/Measure.hpp>
 
@@ -49,6 +50,8 @@ struct Segment {
     Vec2 a;
     Vec2 b;
     double bulge{0.0};
+    double startWidth{0.0}; // of polylines
+    double endWidth{0.0};
 
     [[nodiscard]] bool isArc() const noexcept { return !geo::isZero(bulge, 1e-12); }
     /// Signed included angle: > 0 counter-clockwise.
@@ -90,14 +93,15 @@ struct Segment {
     }
 
     [[nodiscard]] Segment sub(double t0, double t1) const noexcept {
-        Segment out{pointAt(t0), pointAt(t1), 0.0};
+        const auto widthAt = [&](double t) { return std::lerp(startWidth, endWidth, std::clamp(t, 0.0, 1.0)); };
+        Segment out{pointAt(t0), pointAt(t1), 0.0, widthAt(t0), widthAt(t1)};
         if (isArc()) {
             out.bulge = std::tan(sweep() * (t1 - t0) / 4.0);
         }
         return out;
     }
 
-    [[nodiscard]] Segment reversed() const noexcept { return Segment{b, a, -bulge}; }
+    [[nodiscard]] Segment reversed() const noexcept { return Segment{b, a, -bulge, endWidth, startWidth}; }
 
     [[nodiscard]] double length() const noexcept {
         return isArc() ? radius() * std::abs(sweep()) : a.distanceTo(b);
@@ -231,7 +235,7 @@ Shape shapeOf(const EntityGeometry& geometry) {
                 const std::size_t count = g.closed ? n : (n == 0 ? 0 : n - 1);
                 for (std::size_t i = 0; i < count; ++i) {
                     const auto& v = g.vertices[i];
-                    shape.path.segments.push_back(Segment{v.position, g.vertices[(i + 1) % n].position, v.bulge});
+                    shape.path.segments.push_back(Segment{v.position, g.vertices[(i + 1) % n].position, v.bulge, v.startWidth, v.endWidth});
                 }
                 return shape;
             },
@@ -271,7 +275,7 @@ std::optional<EntityGeometry> geometryOf(const Shape& shape, const Path& piece) 
             geo::Polyline out;
             out.closed = piece.closed;
             for (const auto& seg : piece.segments) {
-                out.vertices.emplace_back(seg.a, seg.bulge);
+                out.vertices.emplace_back(seg.a, seg.bulge, seg.startWidth, seg.endWidth);
             }
             if (!piece.closed) {
                 out.vertices.emplace_back(piece.back(), 0.0);
@@ -721,6 +725,9 @@ std::expected<std::vector<EntityGeometry>, EditError> trimGeometry(
 std::vector<EntityGeometry> offsetObject(const EntityGeometry& target, double distance, const Vec2& sidePoint) {
     if (const auto* line = std::get_if<geo::Polyline>(&target)) {
         auto moved = geo::offsetPolyline(*line, distance, sidePoint);
+        if (const double width = geo::commonWidth(*line).value_or(0.0); width > 0.0) {
+            std::ranges::for_each(moved, [&](auto& part) { geo::setWidth(part, width); });
+        }
         return {std::make_move_iterator(moved.begin()), std::make_move_iterator(moved.end())};
     }
     if (const auto* region = std::get_if<geo::Region>(&target)) {
@@ -1185,7 +1192,8 @@ EntityGeometry chainGeometry(const Path& chain, double tolerance) {
     const auto& segs = chain.segments;
     const bool closed = segs.size() > 1 && chain.front().distanceTo(chain.back()) <= tolerance;
 
-    if (!closed) {
+    const bool isWide = std::ranges::any_of(segs, [](const Segment& s) { return s.startWidth > 0.0 || s.endWidth > 0.0; });
+    if (!closed && !isWide) {
         // Collinear lines -> one line.
         const Vec2 overall = chain.back() - chain.front();
         const bool straight = std::ranges::all_of(segs, [&](const Segment& s) {
@@ -1217,7 +1225,7 @@ EntityGeometry chainGeometry(const Path& chain, double tolerance) {
     geo::Polyline poly;
     poly.closed = closed;
     for (const auto& s : segs) {
-        poly.vertices.emplace_back(s.a, s.bulge);
+        poly.vertices.emplace_back(s.a, s.bulge, s.startWidth, s.endWidth);
     }
     if (!closed) {
         poly.vertices.emplace_back(chain.back(), 0.0);
@@ -2011,8 +2019,8 @@ PolylineCornerResult cutCorners(const geo::Polyline& poly, CornerFn corner) {
             out.vertices.push_back(v);
             continue;
         }
-        out.vertices.emplace_back(in, cuts[i]->bulge);
-        out.vertices.emplace_back(outPoint, v.bulge);
+        out.vertices.emplace_back(in, cuts[i]->bulge, poly.vertices[(i + n - 1) % n].endWidth, v.startWidth);
+        out.vertices.emplace_back(outPoint, v.bulge, v.startWidth, v.endWidth);
     }
     result.polyline = std::move(out);
     return result;
@@ -2102,12 +2110,12 @@ std::expected<PolylineCornerResult, EditError> chamferPolyline(
         }
         const Segment next = rest(sides[i]);
         if (isCut[i]) {
-            const Vec2 before = rest(sides[(i + n - 1) % n]).b;
-            if (before.distanceTo(next.a) > kLengthEps) {
-                out.vertices.emplace_back(before, 0.0);
+            const Segment before = rest(sides[(i + n - 1) % n]);
+            if (before.b.distanceTo(next.a) > kLengthEps) {
+                out.vertices.emplace_back(before.b, 0.0, before.endWidth, next.startWidth);
             }
         }
-        out.vertices.emplace_back(next.a, next.bulge);
+        out.vertices.emplace_back(next.a, next.bulge, next.startWidth, next.endWidth);
     }
     result.polyline = std::move(out);
     return result;

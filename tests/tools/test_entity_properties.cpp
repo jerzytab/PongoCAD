@@ -228,3 +228,15 @@ TEST_CASE("The text of a line is a property", "[tools][properties][linetext]") {
     CHECK(std::get<std::string>(shown({a})->value.value()) == "w100");
     CHECK_FALSE(shown({a, b})->value.has_value()); // they differ
 }
+
+TEST_CASE("The width of polylines in properties", "[tools][properties][width]") {
+    model::Document doc;
+    geo::Polyline line;
+    line.vertices = {{{0.0, 0.0}, 0.0, 1.0, 1.0}, {{5.0, 0.0}, 0.0, 3.0, 0.0}, {{9.0, 0.0}}};
+    const std::vector ids{doc.addEntity(line)};
+    REQUIRE(rowOf(describeSelection(doc, ids), "globalWidth") != nullptr);
+    CHECK_FALSE(rowOf(describeSelection(doc, ids), "globalWidth")->value.has_value()); // it varies
+    apply(doc, ids, "globalWidth", 2.0);
+    CHECK(geo::isClose(numberOf(describeSelection(doc, ids), "globalWidth"), 2.0));
+    CHECK(makePropertyChange(doc, ids, "globalWidth", -1.0) == nullptr);
+}

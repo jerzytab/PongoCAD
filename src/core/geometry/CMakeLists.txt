@@ -22,6 +22,7 @@ add_library(microcad_core_geometry STATIC
     src/Slope.cpp
     src/Spline.cpp
     src/SplineOffset.cpp
+    src/WidePolyline.cpp
 )
 add_library(MicroCAD::core_geometry ALIAS microcad_core_geometry)
 

@@ -7,6 +7,7 @@
 #include <cmath>
 #include <iterator>
 #include <limits>
+#include <numeric>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -57,14 +58,15 @@ Nearest nearestSegment(const Polyline& line, const Vec2& point) {
 }
 
 /// Without vertices on top of the one before, that have no direction.
-std::vector<Vec2> distinctPoints(const Polyline& line) {
-    std::vector<Vec2> out;
+std::vector<geo::PolylineVertex> distinctVertices(const Polyline& line) {
+    std::vector<geo::PolylineVertex> out;
     for (const auto& vertex : line.vertices) {
-        if (out.empty() || !geo::areClose(out.back(), vertex.position)) {
-            out.push_back(vertex.position);
+        if (!out.empty() && geo::areClose(out.back().position, vertex.position)) {
+            out.pop_back(); // the later one begins the segment that goes on
         }
+        out.push_back(vertex);
     }
-    if (line.closed && out.size() > 1 && geo::areClose(out.front(), out.back())) {
+    if (line.closed && out.size() > 1 && geo::areClose(out.front().position, out.back().position)) {
         out.pop_back();
     }
     return out;
@@ -87,12 +89,15 @@ Vec2 mirrored(const Vec2& tangent, const Vec2& chord) {
 }
 
 /// One arc, or two that meet smoothly, leaving and arriving in the given directions.
-void addArcs(std::vector<geo::PolylineVertex>& out, const Vec2& from, const Vec2& leaving, const Vec2& to, const Vec2& arriving) {
+void addArcs(
+    std::vector<geo::PolylineVertex>& out, const geo::PolylineVertex& start, const Vec2& leaving, const Vec2& to, const Vec2& arriving
+) {
+    const Vec2& from = start.position;
     const auto chord = to - from;
     const double first = angleBetween(leaving, chord);
     const double second = angleBetween(chord, arriving);
     if (geo::isZero(first - second, 1e-9)) {
-        out.emplace_back(from, std::abs(first) < kStraight ? 0.0 : std::tan(0.5 * first));
+        out.emplace_back(from, std::abs(first) < kStraight ? 0.0 : std::tan(0.5 * first), start.startWidth, start.endWidth);
         return;
     }
     // The joint of the two arcs, whose tangents at `from` and `to` are equally long.
@@ -103,12 +108,13 @@ void addArcs(std::vector<geo::PolylineVertex>& out, const Vec2& from, const Vec2
     const double root = std::sqrt(b * b + a * c);
     const double reach = b >= 0.0 ? c / (b + root) : (root - b) / a;
     if (!std::isfinite(reach)) { // leaves straight away from the end
-        out.emplace_back(from);
+        out.emplace_back(from, 0.0, start.startWidth, start.endWidth);
         return;
     }
     const auto joint = geo::midpoint(from, to) + (leaving - arriving) * (0.5 * reach);
-    out.emplace_back(from, bulgeOf(leaving, joint - from));
-    out.emplace_back(joint, bulgeOf(to - joint, arriving));
+    const double width = std::midpoint(start.startWidth, start.endWidth);
+    out.emplace_back(from, bulgeOf(leaving, joint - from), start.startWidth, width);
+    out.emplace_back(joint, bulgeOf(to - joint, arriving), width, start.endWidth);
 }
 
 } // namespace
@@ -133,7 +139,9 @@ std::optional<Polyline> closedPolyline(Polyline line) {
     if (line.vertices.size() > 2 && geo::areClose(line.vertices.front().position, line.vertices.back().position)) {
         line.vertices.pop_back();
     } else if (!line.closed) {
-        line.vertices.back().bulge = 0.0;
+        // The new segment is as wide as the last one ends.
+        const double width = line.vertices.size() > 1 ? line.vertices[line.vertices.size() - 2].endWidth : 0.0;
+        line.vertices.back() = {line.vertices.back().position, 0.0, width, width};
     }
     const bool isRound = std::ranges::any_of(line.vertices, [](const auto& v) { return std::abs(v.bulge) > kStraight; });
     if (line.vertices.size() < 3 && !isRound) {
@@ -155,9 +163,12 @@ Polyline reversedPolyline(const Polyline& line) {
     const std::size_t count = line.vertices.size();
     for (std::size_t i = 0; i < count; ++i) {
         const std::size_t old = count - 1 - i;
-        // The bulge belongs to the vertex a segment begins at, now its other end.
-        const double bulge = old > 0 ? line.vertices[old - 1].bulge : line.closed ? line.vertices.back().bulge : 0.0;
-        out.vertices.emplace_back(line.vertices[old].position, -bulge);
+        // The bulge and the widths belong to the vertex a segment begins at, now its other end.
+        const auto& segment = line.vertices[(old + count - 1) % count];
+        const bool isThere = old > 0 || line.closed;
+        out.vertices.emplace_back(
+            line.vertices[old].position, isThere ? -segment.bulge : 0.0, isThere ? segment.endWidth : 0.0, isThere ? segment.startWidth : 0.0
+        );
     }
     return out;
 }
@@ -178,14 +189,17 @@ std::optional<Polyline> withVertexAt(const Polyline& line, const Vec2& point) {
             return arc ? geo::areClose(on, end) : (point - end).dot(end - other) > 0.0;
         };
         if (at == 0 && isPast(from.position, to)) {
-            out.vertices.insert(out.vertices.begin(), geo::PolylineVertex{point});
+            out.vertices.insert(out.vertices.begin(), geo::PolylineVertex{point, 0.0, from.startWidth, from.startWidth});
             return out;
         }
         if (at + 2 == line.vertices.size() && isPast(to, from.position)) {
+            out.vertices.back() = {to, 0.0, from.endWidth, from.endWidth};
             out.vertices.emplace_back(point);
             return out;
         }
     }
+    const auto widthUpTo = [&](double part) { return std::lerp(from.startWidth, from.endWidth, part); };
+    double part = from.position.distanceTo(on) / (from.position.distanceTo(on) + on.distanceTo(to));
     geo::PolylineVertex added{on};
     if (arc) {
         if (geo::areClose(on, from.position) || geo::areClose(on, to)) {
@@ -194,9 +208,12 @@ std::optional<Polyline> withVertexAt(const Polyline& line, const Vec2& point) {
         const double whole = 4.0 * std::atan(from.bulge);
         const auto turned = ((on - arc->center).angle() - (from.position - arc->center).angle()) * (whole < 0.0 ? -1.0 : 1.0);
         const double first = std::copysign(turned.normalizedTwoPi().radians(), whole);
+        part = first / whole;
         out.vertices[at].bulge = std::tan(first / 4.0);
         added.bulge = std::tan((whole - first) / 4.0);
     }
+    added.startWidth = out.vertices[at].endWidth = widthUpTo(part);
+    added.endWidth = from.endWidth;
     out.vertices.insert(std::next(out.vertices.begin(), static_cast<std::ptrdiff_t>(at) + 1), added);
     return out;
 }
@@ -222,6 +239,7 @@ std::optional<Polyline> withoutVertex(const Polyline& line, std::size_t at) {
         const bool isOneArc = first && second && in.bulge * gone.bulge > 0.0
             && geo::areClose(first->center, second->center, 1e-6 * first->radius) && std::abs(sweep) < 0.5 * geo::kPi - 1e-6;
         out.vertices[before].bulge = isOneArc ? std::tan(sweep) : 0.0;
+        out.vertices[before].endWidth = gone.endWidth;
     }
     out.vertices.erase(std::next(out.vertices.begin(), static_cast<std::ptrdiff_t>(at)));
     if (!out.closed) {
@@ -231,29 +249,30 @@ std::optional<Polyline> withoutVertex(const Polyline& line, std::size_t at) {
 }
 
 std::optional<Polyline> fittedWithArcs(const Polyline& line) {
-    const auto points = distinctPoints(line);
-    const std::size_t count = points.size();
+    const auto vertices = distinctVertices(line);
+    const std::size_t count = vertices.size();
+    const auto at = [&](std::size_t i) -> const Vec2& { return vertices[i % count].position; };
     if (count < 3) {
         return std::nullopt;
     }
     std::vector<Vec2> tangents(count);
     for (std::size_t i = 0; i < count; ++i) {
         if (line.closed || (i > 0 && i + 1 < count)) {
-            tangents[i] = tangentThrough(points[(i + count - 1) % count], points[i], points[(i + 1) % count]);
+            tangents[i] = tangentThrough(at(i + count - 1), at(i), at(i + 1));
         }
     }
     if (!line.closed) {
-        tangents.front() = mirrored(tangents[1], points[1] - points[0]);
-        tangents.back() = mirrored(tangents[count - 2], points[count - 1] - points[count - 2]);
+        tangents.front() = mirrored(tangents[1], at(1) - at(0));
+        tangents.back() = mirrored(tangents[count - 2], at(count - 1) - at(count - 2));
     }
     Polyline out;
     out.closed = line.closed;
     for (std::size_t i = 0; i + (line.closed ? 0u : 1u) < count; ++i) {
         const std::size_t next = (i + 1) % count;
-        addArcs(out.vertices, points[i], tangents[i], points[next], tangents[next]);
+        addArcs(out.vertices, vertices[i], tangents[i], at(next), tangents[next]);
     }
     if (!line.closed) {
-        out.vertices.emplace_back(points.back());
+        out.vertices.emplace_back(vertices.back().position);
     }
     return out;
 }

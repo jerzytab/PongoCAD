@@ -142,10 +142,13 @@ struct PolylineVertex {
     Vec2 position{};
     /// DXF bulge = tan(included_angle / 4). 0.0 means straight segment; >0 CCW arc; <0 CW arc.
     double bulge{0.0};
+    /// Of the segment beginning here, in units of the drawing: see WidePolyline.hpp.
+    double startWidth{0.0};
+    double endWidth{0.0};
 
     constexpr PolylineVertex() noexcept = default;
-    constexpr PolylineVertex(const Vec2& pos, double b = 0.0) noexcept
-        : position{pos}, bulge{b} {}
+    constexpr PolylineVertex(const Vec2& pos, double b = 0.0, double start = 0.0, double end = 0.0) noexcept
+        : position{pos}, bulge{b}, startWidth{start}, endWidth{end} {}
 };
 
 /// Converts a segment with non-zero bulge from p1 to p2 into a CCW Arc.
@@ -161,6 +164,7 @@ struct Polyline {
     bool closed{false};
 
     [[nodiscard]] std::size_t segmentCount() const noexcept;
+    /// With the width of the segments.
     [[nodiscard]] BoundingBox boundingBox() const noexcept;
     [[nodiscard]] Vec2 closestPoint(const Vec2& point) const noexcept;
     [[nodiscard]] double distanceToPoint(const Vec2& point) const noexcept;

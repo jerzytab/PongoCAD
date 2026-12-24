@@ -6,6 +6,7 @@
 #include "DxfAttributes.hpp"
 #include "DxfLayerStates.hpp"
 #include "DxfViewLayers.hpp"
+#include "DxfWidths.hpp"
 #include "DxfLineMarks.hpp"
 #include "DxfMultileaders.hpp"
 #include "DxfImages.hpp"
@@ -33,6 +34,7 @@
 #include <microcad/core/model/References.hpp>
 #include <microcad/core/geometry/Text.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
 
 #include <microcad/core/text/Language.hpp>
 
@@ -534,7 +536,11 @@ public:
         geo::Polyline polyline;
         polyline.closed = (data.flags & 0x01) != 0;
         for (const auto& v : data.vertlist) {
-            polyline.vertices.emplace_back(geo::Vec2{v->x, v->y}, v->bulge * bulgeSign);
+            const bool isConstant = data.width > 0.0;
+            polyline.vertices.emplace_back(
+                geo::Vec2{v->x, v->y}, v->bulge * bulgeSign, isConstant ? data.width : std::max(v->stawidth, 0.0),
+                isConstant ? data.width : std::max(v->endwidth, 0.0)
+            );
         }
         addPolylineEntity(data, std::move(polyline), "LWPOLYLINE");
     }
@@ -549,7 +555,12 @@ public:
         geo::Polyline polyline;
         polyline.closed = (data.flags & 0x01) != 0;
         for (const auto& v : data.vertlist) {
-            polyline.vertices.emplace_back(point(v->basePoint), v->bulge);
+            // Left in binary files only: see widthsAtVertices().
+            const bool hasOwn = v->stawidth > 0.0 || v->endwidth > 0.0;
+            polyline.vertices.emplace_back(
+                point(v->basePoint), v->bulge, std::max(hasOwn ? v->stawidth : data.defstawidth, 0.0),
+                std::max(hasOwn ? v->endwidth : data.defendwidth, 0.0)
+            );
         }
         addPolylineEntity(data, std::move(polyline), "POLYLINE");
     }
@@ -2474,7 +2485,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     auto cleaned = content.find("Embedded Object") != std::string::npos ? withoutEmbeddedObjects(content) : content;
     std::vector<Multileader> multileaders;
     std::vector<geo::Region> regions;
-    cleaned = regionsAsTexts(tablesAsTexts(attributesAsTexts(multileadersAsTexts(cleaned, multileaders))), regions);
+    cleaned = regionsAsTexts(tablesAsTexts(attributesAsTexts(multileadersAsTexts(widthsAtVertices(cleaned), multileaders))), regions);
     if (renamed || cleaned != content) {
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
@@ -2993,8 +3004,15 @@ private:
         if (document_.resolveEntityLinetype(entity).pattern.runsThroughCorners()) {
             out.flags |= 0x80; // PLINEGEN
         }
+        const auto width = geo::commonWidth(g);
+        out.width = width.value_or(0.0);
         for (const auto& v : g.vertices) {
-            out.addVertex(DRW_Vertex2D{v.position.x, v.position.y, v.bulge});
+            DRW_Vertex2D vertex{v.position.x, v.position.y, v.bulge};
+            if (!width) {
+                vertex.stawidth = v.startWidth;
+                vertex.endwidth = v.endWidth;
+            }
+            out.addVertex(vertex);
         }
         out.vertexnum = static_cast<int>(out.vertlist.size());
         writer_.writeLWPolyline(&out);
@@ -3762,11 +3780,15 @@ void completeFile(
         const auto known = std::ranges::find_if(linetypeHandles, [&](const auto& l) { return sameName(l.first, name); });
         return known != linetypeHandles.end() ? known->second : std::string_view{};
     };
+    VertexWidths widths;
     while (at < content.size()) {
         const auto codeLine = nextLine();
         const auto valueLine = at < content.size() ? nextLine() : std::string_view{};
         const auto code = trimmed(codeLine);
         const auto value = trimmed(valueLine);
+        if (record == "LWPOLYLINE" && region == nullptr) {
+            out += widths.before(code);
+        }
         if (record == "SECTION" && code == "2") {
             section = value;
         }
@@ -3866,6 +3888,8 @@ void completeFile(
             }
         } else if (region != nullptr && (ownGroups = ownGroups || (code == "100" && value == "AcDbPolyline"))) {
             continue; // of the polyline
+        } else if (record == "LWPOLYLINE" && code == "43" && value == "0") {
+            continue; // with a common width AutoCAD does not look at those of vertices
         } else if (record == "SECTION" && code == "9") {
             variable = value;
         } else if (record == "SECTION" && code == "5" && variable == "$HANDSEED") {

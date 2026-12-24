@@ -6,6 +6,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 #include "MainWindowShared.hpp"
 
+#include <microcad/core/geometry/WidePolyline.hpp>
 #include <microcad/core/model/BlockAlignment.hpp>
 #include <microcad/core/text/Language.hpp>
 #include <microcad/ui/ImageStore.hpp>
@@ -1725,8 +1726,12 @@ std::optional<core::model::EntityId> CanvasWidget::hitTest(
                 continue;
             }
         }
-        const double d = entity->distanceToPoint(worldPt);
-        const bool isHatch = std::holds_alternative<core::geometry::Hatch>(entity->geometry);
+        double d = entity->distanceToPoint(worldPt);
+        bool isHatch = std::holds_alternative<core::geometry::Hatch>(entity->geometry);
+        if (const auto* line = std::get_if<core::geometry::Polyline>(&entity->geometry); line != nullptr && core::geometry::isWide(*line)) {
+            isHatch = d > pickTolWorld; // filled, only its middle is a line
+            d = std::min(d, core::geometry::distanceToWide(*line, worldPt));
+        }
         // A hatch gives way to anything else within reach.
         if (d > pickTolWorld || (isHatch && bestId && !bestIsHatch)) {
             continue;

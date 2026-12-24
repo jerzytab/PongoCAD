@@ -1,6 +1,9 @@
 // PEDIT: the geometry of polylines being closed, reshaped and turned round.
 
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
 #include <microcad/core/model/Measure.hpp>
 #include <microcad/core/model/PolylineEdit.hpp>
 
@@ -152,4 +155,73 @@ TEST_CASE("Arcs are fitted through the vertices", "[core][model][pedit]") {
         }
     }
     CHECK_FALSE(fittedWithArcs(lineOf({{{0.0, 0.0}}, {{1.0, 0.0}}})));
+}
+
+TEST_CASE("Editing keeps the width of segments", "[model][pedit][width]") {
+    // From 0 to 4 wide, then 4.
+    const auto line = lineOf({{{0.0, 0.0}, 0.0, 0.0, 4.0}, {{10.0, 0.0}, 0.0, 4.0, 4.0}, {{10.0, 10.0}}});
+    const auto widthsOf = [](const Polyline& of, std::size_t at) { return std::pair{of.vertices[at].startWidth, of.vertices[at].endWidth}; };
+
+    const auto back = reversedPolyline(line);
+    CHECK(widthsOf(back, 0) == std::pair{4.0, 4.0});
+    CHECK(widthsOf(back, 1) == std::pair{4.0, 0.0});
+
+    const auto split = withVertexAt(line, {5.0, 0.0});
+    REQUIRE(split);
+    CHECK(widthsOf(*split, 0) == std::pair{0.0, 2.0});
+    CHECK(widthsOf(*split, 1) == std::pair{2.0, 4.0});
+    const auto whole = withoutVertex(*split, 1);
+    REQUIRE(whole);
+    CHECK(widthsOf(*whole, 0) == std::pair{0.0, 4.0});
+
+    const auto closed = closedPolyline(line);
+    REQUIRE(closed);
+    CHECK(widthsOf(*closed, 2) == std::pair{4.0, 4.0});
+
+    auto same = line;
+    geo::setWidth(same, 3.0);
+    const auto arcs = fittedWithArcs(same);
+    REQUIRE(arcs);
+    CHECK(geo::commonWidth(*arcs) == 3.0);
+}
+
+TEST_CASE("Trimming, corners, joining and scaling of wide polylines", "[model][edit][width]") {
+    const auto line = lineOf({{{0.0, 0.0}, 0.0, 0.0, 4.0}, {{10.0, 0.0}, 0.0, 4.0, 4.0}, {{10.0, 10.0}}});
+    const std::vector<EntityGeometry> cutters{geo::LineSegment{{5.0, -5.0}, {5.0, 5.0}}};
+    const auto left = trimGeometry(line, cutters, {2.0, 0.0});
+    REQUIRE(left);
+    REQUIRE(left->size() == 1);
+    CHECK(geo::isClose(std::get<Polyline>(left->front()).vertices[0].startWidth, 2.0));
+
+    const auto larger = std::get<Polyline>(scaleGeometry(line, {0.0, 0.0}, 3.0));
+    CHECK(geo::isClose(larger.vertices[0].endWidth, 12.0));
+
+    auto wide = line;
+    geo::setWidth(wide, 2.0);
+    const auto rounded = filletPolyline(wide, 2.0);
+    REQUIRE(rounded);
+    CHECK(rounded->polyline.vertices.size() == 4);
+    CHECK(geo::commonWidth(rounded->polyline) == 2.0);
+
+    // Straight ones make a line, unless they are wide.
+    const std::vector<EntityGeometry> pieces{
+        lineOf({{{0.0, 0.0}, 0.0, 2.0, 2.0}, {{5.0, 0.0}}}), geo::LineSegment{{5.0, 0.0}, {9.0, 0.0}}
+    };
+    const auto chains = joinGeometries(pieces);
+    REQUIRE(chains.size() == 1);
+    REQUIRE(std::holds_alternative<Polyline>(chains.front().geometry));
+    CHECK(std::get<Polyline>(chains.front().geometry).vertices[0].startWidth == 2.0);
+
+    const auto beside = offsetObject(wide, 3.0, {5.0, 5.0});
+    REQUIRE(beside.size() == 1);
+    CHECK(geo::commonWidth(std::get<Polyline>(beside.front())) == 2.0);
+}
+
+TEST_CASE("A box touches a wide polyline by its strip", "[model][width]") {
+    auto line = lineOf({{{0.0, 0.0}}, {{10.0, 0.0}}});
+    const geo::BoundingBox above{{4.0, 1.5}, {5.0, 1.8}};
+    CHECK_FALSE(doesGeometryCrossOrInsideBox(line, above));
+    geo::setWidth(line, 4.0);
+    CHECK(doesGeometryCrossOrInsideBox(line, above));
+    CHECK_FALSE(doesGeometryCrossOrInsideBox(line, geo::BoundingBox{{4.0, 2.5}, {5.0, 2.8}}));
 }

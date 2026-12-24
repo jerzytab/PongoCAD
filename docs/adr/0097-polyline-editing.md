@@ -16,6 +16,6 @@ vertex with Next and Previous, and keeps in the file which vertices the fitting 
    Undo brings the old shape back.
 
 ## Consequences
-- Not done: width of polylines (the model has none), the spline of AutoCAD (there are real
+- Width came later (ADR 0098). Not done: the spline of AutoCAD (there are real
   splines), many polylines at once, joining over a gap.
 - A change of the number of vertices drops the constraints of the polyline, as elsewhere.

@@ -6,6 +6,7 @@
 #include <microcad/core/geometry/Intersections.hpp>
 #include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
 
 #include <algorithm>
 #include <array>
@@ -428,6 +429,8 @@ EntityGeometry scaleGeometry(
                 geometry::Polyline result = item;
                 for (auto& v : result.vertices) {
                     v.position = scalePt(v.position);
+                    v.startWidth *= safeFactor;
+                    v.endWidth *= safeFactor;
                 }
                 return result;
             }
@@ -966,6 +969,13 @@ bool doesGeometryCrossOrInsideBox(
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 if (!box.intersects(item.boundingBox())) {
                     return false;
+                }
+                if (geometry::isWide(item)) {
+                    const double error = 1e-3 * std::max(box.width(), box.height());
+                    const auto touches = [&](const auto& outline) { return geometry::outlineTouchesBox(outline, box); };
+                    if (std::ranges::any_of(geometry::wideOutlines(item, std::max(error, geometry::kDefaultEps)), touches)) {
+                        return true;
+                    }
                 }
                 const std::size_t n = item.vertices.size();
                 const std::size_t segCount = item.segmentCount();

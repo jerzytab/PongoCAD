@@ -164,7 +164,9 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                 }
                 for (std::size_t i = 0; i < lhs.vertices.size(); ++i) {
                     if (!samePoint(lhs.vertices[i].position, rhs.vertices[i].position, eps)
-                        || !isClose(lhs.vertices[i].bulge, rhs.vertices[i].bulge, eps)) {
+                        || !isClose(lhs.vertices[i].bulge, rhs.vertices[i].bulge, eps)
+                        || !isClose(lhs.vertices[i].startWidth, rhs.vertices[i].startWidth, eps)
+                        || !isClose(lhs.vertices[i].endWidth, rhs.vertices[i].endWidth, eps)) {
                         return false;
                     }
                 }

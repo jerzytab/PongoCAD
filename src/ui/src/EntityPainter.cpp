@@ -9,6 +9,7 @@
 #include <microcad/core/geometry/Dashes.hpp>
 #include <microcad/core/geometry/Flatten.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/ui/Theme.hpp>
 
@@ -109,7 +110,13 @@ void EntityPainter::drawPatternPath(
         start += chord;
     }
     painter.drawLines(dashes);
+    drawMarks(painter, points, pattern, scale);
+}
 
+void EntityPainter::drawMarks(
+    QPainter& painter, std::span<const core::geometry::Vec2> points, const core::geometry::LinePattern& pattern, double scale
+) const {
+    const auto visible = visible_.inflated(view_.pixelsToWorld(8.0));
     const QPen pen = painter.pen();
     for (const auto& placed : core::geometry::marksAlong(points, pattern, scale, visible)) {
         if (const auto text = placed.text()) {
@@ -349,6 +356,10 @@ void EntityPainter::drawShape(
                 whole.geometry = item;
                 drawParts(painter, whole, [&](const auto& part) { drawShape(painter, part.geometry, pen); });
             } else if constexpr (std::is_same_v<T, core::geometry::Polyline>) {
+                if (core::geometry::isWide(item)) {
+                    drawWide(painter, item, pen);
+                    return;
+                }
                 const std::size_t segCount = item.segmentCount();
                 for (std::size_t i = 0; i < segCount; ++i) {
                     const auto& v1 = item.vertices[i];
@@ -366,6 +377,102 @@ void EntityPainter::drawShape(
         },
         geom
     );
+}
+
+void EntityPainter::drawWide(QPainter& painter, const core::geometry::Polyline& line, const QPen& pen) const {
+    namespace geo = core::geometry;
+    QPainterPath path;
+    path.setFillRule(Qt::WindingFill); // the outlines overlap
+    for (const auto& outline : geo::wideOutlines(line, chordError())) {
+        QPolygonF polygon;
+        for (const auto& p : outline) {
+            polygon.append(worldToScreen(p));
+        }
+        path.addPolygon(polygon);
+        path.closeSubpath();
+    }
+    QColor fill = pen.color();
+    if (pen.style() != Qt::SolidLine) { // selected: what lies below stays visible
+        constexpr float kThrough = 0.45F;
+        fill.setAlphaF(fill.alphaF() * kThrough);
+    }
+    painter.fillPath(path, fill);
+
+    painter.setPen(pen);
+    const double thin = view_.pixelsToWorld(std::max(pen.widthF(), 1.0));
+    for (std::size_t i = 0; i < line.segmentCount(); ++i) {
+        if (std::max(line.vertices[i].startWidth, line.vertices[i].endWidth) > thin) {
+            continue;
+        }
+        QPolygonF middle;
+        for (const auto& p : geo::flattenedSegment(line, i, chordError())) {
+            middle.append(worldToScreen(p));
+        }
+        painter.drawPolyline(middle);
+    }
+}
+
+void EntityPainter::drawWideDashes(
+    QPainter& painter, const core::geometry::Polyline& line, const core::geometry::LinePattern& pattern, double scale, const QPen& pen
+) const {
+    namespace geo = core::geometry;
+    double widest = 0.0;
+    for (const auto& v : line.vertices) {
+        widest = std::max({widest, v.startWidth, v.endWidth});
+    }
+    const auto visible = visible_.inflated(widest + view_.pixelsToWorld(8.0));
+
+    std::vector<geo::DashSpan> spans;
+    double start = 0.0;
+    // Of a path that begins `start` along the line: only what may be seen.
+    const auto addSpans = [&](std::span<const geo::Vec2> points, bool closed) {
+        const double length = geo::pathLength(points);
+        double from = length;
+        double to = 0.0;
+        double at = 0.0;
+        for (std::size_t i = 1; i < points.size(); ++i) {
+            const double chord = points[i].distanceTo(points[i - 1]);
+            if (const auto shown = geo::clippedSegment(points[i - 1], points[i], visible)) {
+                from = std::min(from, at + shown->first * chord);
+                to = std::max(to, at + shown->second * chord);
+            }
+            at += chord;
+        }
+        const double dot = 0.5 * std::max(view_.pixelsToWorld(2.0), view_.pixelsToWorld(pen.widthF()));
+        for (auto span : geo::dashSpans(length, pattern, scale, closed, from, to)) {
+            if (geo::isClose(span.from, span.to, 1e-12 * length)) {
+                span = {std::max(span.from - dot, 0.0), std::min(span.to + dot, length)};
+            }
+            span.from += start;
+            span.to += start;
+            // Dashes that meet at a corner are one, or it would have a notch.
+            if (!spans.empty() && geo::isClose(spans.back().to, span.from, 1e-9 * (start + length))) {
+                spans.back().to = span.to;
+            } else {
+                spans.push_back(span);
+            }
+        }
+        start += length;
+    };
+    // Chords as fine as this are as long as the arcs.
+    const double fine = 0.01 * chordError();
+    if (pattern.runsThroughCorners()) {
+        addSpans(flattened(line, fine), line.closed);
+    } else {
+        for (std::size_t i = 0; i < line.segmentCount(); ++i) {
+            addSpans(geo::flattenedSegment(line, i, fine), false);
+        }
+    }
+    const double slack = 1e-9 * start;
+    if (line.closed && spans.size() > 1 && spans.front().from <= slack && spans.back().to >= start - slack) {
+        spans.back().to += spans.front().to;
+        spans.erase(spans.begin());
+    }
+    for (const auto& span : spans) {
+        drawWide(painter, geo::pieceOf(line, span.from, span.to), pen);
+    }
+    painter.setPen(pen);
+    drawMarks(painter, flattened(line, chordError()), pattern, scale);
 }
 
 bool EntityPainter::hasPictures(const core::model::EntityGeometry& geometry) {
@@ -585,6 +692,10 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity, c
                              || std::is_same_v<T, geo::Spline>) {
             dash(flattened(item, chordError()));
         } else if constexpr (std::is_same_v<T, geo::Polyline>) {
+            if (geo::isWide(item)) {
+                drawWideDashes(painter, item, linetype.pattern, scale, dashPen);
+                return;
+            }
             if (linetype.pattern.runsThroughCorners()) {
                 dash(flattened(item, chordError()));
                 return;

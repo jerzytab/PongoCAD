@@ -1,4 +1,5 @@
 #include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -231,6 +232,14 @@ BoundingBox Polyline::boundingBox() const noexcept {
         } else {
             box.expandToInclude(v1.position);
             box.expandToInclude(v2.position);
+        }
+    }
+    if (isWide(*this)) {
+        const double error = std::max(1e-3 * std::max(box.width(), box.height()), kDefaultEps);
+        for (const auto& outline : wideOutlines(*this, error)) {
+            for (const auto& p : outline) {
+                box.expandToInclude(p);
+            }
         }
     }
     return box;

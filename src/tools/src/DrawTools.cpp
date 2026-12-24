@@ -12,6 +12,7 @@
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -190,11 +191,27 @@ public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Polyline; }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (asked_ != Asked::Point) {
+            askNext(host);
+            return;
+        }
+        if (points_.empty() && canBeWide()) {
+            start_ = end_ = host.settings().polylineWidth;
+        }
+        if (!points_.empty()) {
+            widths_.emplace_back(start_, end_);
+            start_ = end_; // a tapered segment is one; the next goes on from its end
+        }
         points_.push_back(point);
-        host.prompt("Specify the next point or [Close (C)/Finish (Enter)]:");
+        askNext(host);
     }
 
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return asked_ == Asked::Point; }
+
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
+        if (asked_ != Asked::Point) {
+            return takeWidth(host, value);
+        }
         const auto last = lastPoint();
         if (!last || value <= geo::kDefaultEps) {
             return false;
@@ -204,23 +221,36 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (asked_ != Asked::Point) {
+            return false;
+        }
+        if (keyword == "W" && canBeWide() && !points_.empty()) {
+            asked_ = Asked::StartWidth;
+            askNext(host);
+            return true;
+        }
         if (keyword != "C" || points_.size() < 3) {
             return false;
         }
-        place(host, polylineThrough(points_, true));
+        place(host, drawn(true));
         return true;
     }
 
     void finish(ToolHost& host) override {
+        if (asked_ != Asked::Point) {
+            takeWidth(host, asked_ == Asked::StartWidth ? start_ : end_);
+            return;
+        }
         if (points_.size() < 2) {
             Tool::finish(host);
             return;
         }
-        place(host, polylineThrough(points_, false));
+        place(host, drawn(false));
     }
 
     /// Esc keeps what was drawn so far, like Enter.
     void cancel(ToolHost& host) override {
+        asked_ = Asked::Point;
         if (points_.size() >= 2) {
             finish(host);
         } else {
@@ -240,21 +270,86 @@ public:
         if (!last) {
             return out;
         }
-        for (std::size_t i = 0; i + 1 < points_.size(); ++i) {
-            out.shapes.push_back(PreviewShape{geo::LineSegment{points_[i], points_[i + 1]}, PreviewStyle::Rubber});
+        auto line = drawn(false);
+        if (asked_ == Asked::Point) {
+            line.vertices.emplace_back(target);
         }
-        out.shapes.push_back(PreviewShape{geo::LineSegment{*last, target}, PreviewStyle::Rubber});
-        addPolarFields(out, document, *last, target);
+        if (geo::isWide(line)) {
+            out.shapes.push_back(PreviewShape{std::move(line), PreviewStyle::Rubber});
+        } else {
+            for (std::size_t i = 0; i + 1 < line.vertices.size(); ++i) {
+                out.shapes.push_back(
+                    PreviewShape{geo::LineSegment{line.vertices[i].position, line.vertices[i + 1].position}, PreviewStyle::Rubber}
+                );
+            }
+        }
+        if (asked_ == Asked::Point) {
+            addPolarFields(out, document, *last, target);
+        }
         return out;
     }
 
 protected:
+    /// Signs have looks of their own.
+    [[nodiscard]] virtual bool canBeWide() const noexcept { return true; }
+
     virtual void place(ToolHost& host, geo::Polyline line) {
         const bool closed = line.closed;
         addEntity(host, std::move(line), "PLINE");
         host.prompt(closed ? "Command: <PLINE closed>" : "Command: <PLINE finished>");
         markFinished();
     }
+
+private:
+    enum class Asked { Point, StartWidth, EndWidth };
+
+    /// The last vertex has the width of the segment to come.
+    [[nodiscard]] geo::Polyline drawn(bool closed) const {
+        auto line = polylineThrough(points_, closed);
+        for (std::size_t i = 0; i < line.vertices.size(); ++i) {
+            const auto [start, end] = i < widths_.size() ? widths_[i] : std::pair{start_, end_};
+            line.vertices[i].startWidth = start;
+            line.vertices[i].endWidth = end;
+        }
+        return line;
+    }
+
+    bool takeWidth(ToolHost& host, double value) {
+        if (value < 0.0) {
+            return false;
+        }
+        if (asked_ == Asked::StartWidth) {
+            start_ = end_ = value; // offered as the end
+            asked_ = Asked::EndWidth;
+        } else {
+            end_ = value;
+            host.settings().polylineWidth = value;
+            asked_ = Asked::Point;
+        }
+        askNext(host);
+        return true;
+    }
+
+    void askNext(ToolHost& host) const {
+        if (asked_ == Asked::StartWidth) {
+            host.prompt(msg("PLINE Type the width at the start of the segment <{}>:", shownLength(host.document(), start_)));
+        } else if (asked_ == Asked::EndWidth) {
+            host.prompt(msg("PLINE Type the width at the end of the segment <{}>:", shownLength(host.document(), end_)));
+        } else if (!canBeWide()) {
+            host.prompt("Specify the next point or [Close (C)/Finish (Enter)]:");
+        } else if (start_ > 0.0 || end_ > 0.0) {
+            host.prompt(msg(
+                "PLINE Width {}. Specify the next point or [Width (W)/Close (C)/Finish (Enter)]:", shownLength(host.document(), end_)
+            ));
+        } else {
+            host.prompt("PLINE Specify the next point or [Width (W)/Close (C)/Finish (Enter)]:");
+        }
+    }
+
+    Asked asked_{Asked::Point};
+    double start_{0.0}; ///< width of the segment to come
+    double end_{0.0};
+    std::vector<std::pair<double, double>> widths_; ///< of the segments drawn
 };
 
 /// Draws lines or outlines that look like a sign of the Library, one after another.
@@ -355,6 +450,8 @@ public:
     }
 
 private:
+    [[nodiscard]] bool canBeWide() const noexcept override { return false; }
+
     void place(ToolHost& host, geo::Polyline line) override {
         auto objects = isWide()
             ? core::commands::widePipeAlong(*source_->drawing, line, width_, source_->scale, host.document())

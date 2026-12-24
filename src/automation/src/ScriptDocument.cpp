@@ -555,9 +555,8 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
             std::vector<geo::PolylineVertex> vertices;
             for (const auto& vertex : points.toArray()) {
                 const auto index = vertices.size();
-                vertices.emplace_back(
-                    point(vertex, QStringLiteral("points")), index < polyline->vertices.size() ? polyline->vertices[index].bulge : 0.0
-                );
+                auto& added = vertices.emplace_back(index < polyline->vertices.size() ? polyline->vertices[index] : geo::PolylineVertex{});
+                added.position = point(vertex, QStringLiteral("points"));
             }
             polyline->vertices = std::move(vertices);
         }

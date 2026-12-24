@@ -184,6 +184,7 @@ struct ToolSettings {
     ArcWay arcWay{ArcWay::ThreePoints};           ///< of the next ARC only
     CircleWay circleWay{CircleWay::CenterRadius}; ///< of the next CIRCLE only
     double circleRadius{0.0};                     ///< of the last one; 0 before the first
+    double polylineWidth{0.0};                    ///< of the segments to come
     double offsetDistance{15.0};
     double lengthenDelta{0.0};
     double lengthenPercent{100.0};

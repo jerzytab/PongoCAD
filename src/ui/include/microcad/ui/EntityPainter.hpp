@@ -75,6 +75,14 @@ private:
     void drawPatternPath(
         QPainter& painter, std::span<const core::geometry::Vec2> points, const core::geometry::LinePattern& pattern, double scale
     ) const;
+    void drawMarks(
+        QPainter& painter, std::span<const core::geometry::Vec2> points, const core::geometry::LinePattern& pattern, double scale
+    ) const;
+    /// Filled with the colour of the pen; where thinner than the pen, a line.
+    void drawWide(QPainter& painter, const core::geometry::Polyline& line, const QPen& pen) const;
+    void drawWideDashes(
+        QPainter& painter, const core::geometry::Polyline& line, const core::geometry::LinePattern& pattern, double scale, const QPen& pen
+    ) const;
     void drawArc(QPainter& painter, const core::geometry::Arc& arc) const;
     void drawHatch(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const;
     void drawPicture(QPainter& painter, const core::model::RasterImage& image) const;

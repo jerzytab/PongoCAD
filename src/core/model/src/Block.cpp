@@ -3,6 +3,7 @@
 
 #include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
 #include <microcad/core/model/ConstraintSolver.hpp>
 
 #include <algorithm>
@@ -46,12 +47,14 @@ geo::Polyline stretched(const geo::Polyline& polyline, Stretch stretch) {
     geo::Polyline out;
     out.closed = polyline.closed;
     const std::size_t n = polyline.vertices.size();
+    // The width grows the same everywhere, as if both ways by the same factor.
+    const double grown = std::sqrt(std::abs(stretch(geo::Vec2{1.0, 0.0}).cross(stretch(geo::Vec2{0.0, 1.0}))));
     for (std::size_t i = 0; i < n; ++i) {
         const auto& v = polyline.vertices[i];
         const auto& next = polyline.vertices[(i + 1) % n];
         const auto arc = i < polyline.segmentCount() ? geo::bulgeToArc(v.position, next.position, v.bulge) : std::nullopt;
         if (!arc) {
-            out.vertices.emplace_back(stretch(v.position), 0.0);
+            out.vertices.emplace_back(stretch(v.position), 0.0, v.startWidth * grown, v.endWidth * grown);
             continue;
         }
         const double start = (v.position - arc->center).angle().radians();
@@ -64,7 +67,12 @@ geo::Polyline stretched(const geo::Polyline& polyline, Stretch stretch) {
         const auto chain = geo::arcChain(std::move(params), {}, false, [&](double t) {
             return stretch(arc->center + geo::Vec2::fromPolar(arc->radius, geo::Angle::fromRadians(start + sweep * t)));
         });
-        out.vertices.insert(out.vertices.end(), chain.vertices.begin(), chain.vertices.end() - 1);
+        const auto widthAt = [&](std::size_t k) {
+            return grown * std::lerp(v.startWidth, v.endWidth, static_cast<double>(k) / static_cast<double>(chain.vertices.size() - 1));
+        };
+        for (std::size_t k = 0; k + 1 < chain.vertices.size(); ++k) {
+            out.vertices.emplace_back(chain.vertices[k].position, chain.vertices[k].bulge, widthAt(k), widthAt(k + 1));
+        }
     }
     return out;
 }
@@ -678,7 +686,8 @@ geometry::Vec2 Insert::closestPoint(const geometry::Vec2& point) const noexcept 
 double Insert::distanceToPoint(const geometry::Vec2& point) const noexcept {
     double distance = std::numeric_limits<double>::infinity();
     const auto look = [&](const Entity& part, const auto& shows) {
-        const double d = part.distanceToPoint(point);
+        const auto* line = std::get_if<geometry::Polyline>(&part.geometry);
+        const double d = line != nullptr && geometry::isWide(*line) ? geometry::distanceToWide(*line, point) : part.distanceToPoint(point);
         if (d < distance && shows(part.closestPoint(point))) {
             distance = d;
         }

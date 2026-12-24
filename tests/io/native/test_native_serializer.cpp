@@ -676,3 +676,18 @@ TEST_CASE("Constraints of a drawing are kept in the file", "[constraints][native
     REQUIRE(broken);
     CHECK(broken->ties().constraints.empty());
 }
+
+TEST_CASE("Native format keeps the width of polylines", "[io][native][width]") {
+    microcad::core::model::Document doc;
+    microcad::test::Polyline line;
+    line.vertices = {{{0.0, 0.0}}, {{4.0, 0.0}}};
+    doc.addEntity(line);
+    CHECK_FALSE(native::serialize(doc).contains("widths")); // older programs still read it
+    line.vertices = {{{0.0, 0.0}, 0.5, 1.0, 1.0}, {{4.0, 0.0}, 0.0, 3.0, 0.0}, {{8.0, 0.0}}};
+    doc.addEntity(line);
+    const auto text = native::serialize(doc);
+    CHECK(text.contains(R"("schema_version": 51)"));
+    const auto loaded = native::deserialize(text);
+    REQUIRE(loaded.has_value());
+    requireSameDrawing(doc, *loaded, true, kExact);
+}

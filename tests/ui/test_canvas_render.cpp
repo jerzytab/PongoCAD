@@ -383,3 +383,50 @@ TEST_CASE("Canvas draws texts and symbols of a linetype", "[ui][render][linestyl
     // Letters reach 4 above the line, in the gap only.
     CHECK(lit({0, 62}, {200, 64}) > 0);
 }
+
+TEST_CASE("Wide polylines are filled and picked by the strip", "[ui][render][width]") {
+    model::Document doc;
+    microcad::core::commands::UndoStack undo;
+    geo::Polyline wall;
+    wall.vertices = {{{0.0, 0.0}, 0.0, 20.0, 20.0}, {{100.0, 0.0}, 0.0, 20.0, 20.0}, {{100.0, 60.0}}};
+    const auto id = doc.addEntity(wall);
+    TestCanvas shown{doc, undo};
+    shown.canvas.zoomExtents();
+    const auto colorAt = [&](const QImage& image, double x, double y) {
+        return image.pixelColor(shown.canvas.worldToScreen({x, y}).toPoint());
+    };
+    const auto clicked = [&](const geo::Vec2& at) {
+        shown.canvas.clearSelection();
+        const auto p = shown.canvas.worldToScreen(at);
+        for (const auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            const auto held = type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton;
+            QMouseEvent event{type, p, shown.canvas.mapToGlobal(p), Qt::LeftButton, held, Qt::NoModifier};
+            QCoreApplication::sendEvent(&shown.canvas, &event);
+        }
+        const auto ids = shown.canvas.selectedEntityIds();
+        return std::vector<model::EntityId>{ids.begin(), ids.end()};
+    };
+    const auto image = shown.render();
+    const auto filled = colorAt(image, 50.0, 7.0);
+    CHECK(colorAt(image, 50.0, 30.0) != filled);
+    CHECK(colorAt(image, 108.0, -8.0) == filled); // the corner has no notch
+    CHECK(clicked({50.0, 14.0}).empty());
+    CHECK(clicked({50.0, 7.0}) == std::vector{id});
+
+    // What lies on the strip can still be picked.
+    const auto line = doc.addEntity(geo::LineSegment{{40.0, 6.0}, {60.0, 6.0}});
+    CHECK(clicked({50.0, 6.5}) == std::vector{line});
+
+    // Gaps of a dashed one show the ground, but not at the corner.
+    auto dashed = *doc.findEntity(id);
+    dashed.linetype = doc.defineLinetype("WIDE", "", std::vector{10.0, -10.0});
+    REQUIRE(doc.updateEntity(dashed));
+    const auto gaps = shown.render();
+    int empty = 0;
+    for (int x = 0; x < 100; ++x) {
+        empty += colorAt(gaps, x, -7.0) != filled ? 1 : 0;
+    }
+    CHECK(empty > 25);
+    CHECK(empty < 75);
+    CHECK(colorAt(gaps, 108.0, -8.0) == filled);
+}

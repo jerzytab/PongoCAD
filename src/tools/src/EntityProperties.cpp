@@ -4,6 +4,7 @@
 #include <microcad/tools/QuickSelect.hpp>
 
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
 #include <microcad/core/model/Annotations.hpp>
 #include <microcad/core/model/Block.hpp>
 #include <microcad/core/model/Associations.hpp>
@@ -139,6 +140,8 @@ std::vector<GeometryProperty<geo::Polyline>> polylineProperties(bool closed) {
         {"vertices", "Vertices", PropertyKind::Count,
          [](const P& p) { return static_cast<double>(p.vertices.size()); }, {}},
         {"length", "Length", PropertyKind::Number, [](const P& p) { return geo::lengthOf(p); }, {}},
+        {"globalWidth", "Global width", PropertyKind::Number, [](const P& p) { return geo::commonWidth(p).value_or(0.0); },
+         [](P& p, double v) { geo::setWidth(p, v); return v >= 0.0; }},
     };
     if (closed) {
         out.push_back({"area", "Area", PropertyKind::Factor, [](const P& p) { return polylineArea(p); }, {}});
@@ -1209,6 +1212,12 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 }
                 sheet.rows.push_back(std::move(closedRow));
                 appendGeometryRows(sheet, entities, ucs, polylineProperties(closed.value_or(false)));
+                const bool varies = std::ranges::any_of(
+                    entities, [](const model::Entity* e) { return !geo::commonWidth(std::get<geo::Polyline>(e->geometry)); }
+                );
+                if (varies) {
+                    std::ranges::find(sheet.rows, "globalWidth", &PropertyRow::key)->value.reset();
+                }
             },
         },
         entities.front()->geometry
@@ -1535,7 +1544,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     [&](const geo::ConstructionLine&) { return editGeometry(entities, document.ucs(), constructionLineProperties(), key, *number); },
                     [&](const geo::Spline&) { return editGeometry(entities, document.ucs(), splineProperties(), key, *number); },
                     [&](const geo::Text&) { return editGeometry(entities, document.ucs(), textProperties(), key, *number); },
-                    [&](const geo::Polyline&) -> std::optional<std::vector<model::Entity>> { return std::nullopt; },
+                    [&](const geo::Polyline&) { return editGeometry(entities, document.ucs(), polylineProperties(false), key, *number); },
                     [&](const geo::Dimension& d) { return editGeometry(entities, document.ucs(), dimensionProperties(d), key, *number); },
                     [&](const geo::Table&) { return editGeometry(entities, document.ucs(), tableProperties(), key, *number); },
                     [&](const geo::Leader&) { return editGeometry(entities, document.ucs(), leaderProperties(), key, *number); },
@@ -1627,7 +1636,9 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else {
                         static_assert(std::is_same_v<G, geo::Polyline>);
-                        return g.closed == h.closed;
+                        return g.closed == h.closed && std::ranges::equal(g.vertices, h.vertices, [](const auto& v, const auto& w) {
+                                   return geo::isClose(v.startWidth, w.startWidth, 1e-12) && geo::isClose(v.endWidth, w.endWidth, 1e-12);
+                               });
                     }
                 },
                 old.geometry

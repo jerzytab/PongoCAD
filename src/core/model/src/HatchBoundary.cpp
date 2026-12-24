@@ -4,6 +4,7 @@
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/geometry/Text.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/geometry/WidePolyline.hpp>
 #include <microcad/core/model/EditGeometry.hpp>
 
 #include <algorithm>
@@ -113,6 +114,7 @@ std::optional<geo::Polyline> boundaryCurve(
         curve.vertices = {line->start, line->end};
     } else if (const auto* polyline = std::get_if<geo::Polyline>(&geometry)) {
         curve = *polyline;
+        geo::setWidth(curve, 0.0); // the middle of it is what bounds
     } else if (const auto* circle = std::get_if<geo::Circle>(&geometry)) {
         const geo::Vec2 east{circle->radius, 0.0};
         curve.closed = true;

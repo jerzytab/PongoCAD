@@ -1397,3 +1397,47 @@ TEST_CASE("DXF keeps the order of layouts after they are moved", "[io][dxf][layo
         CHECK(isClose(extents.max.x, expected[i].second));
     }
 }
+
+TEST_CASE("DXF keeps the width of polylines", "[io][dxf][width]") {
+    const auto path = tempPath(u8"width.dxf");
+    microcad::core::model::Document doc;
+    Polyline line;
+    line.vertices = {{{0.0, 0.0}, 0.0, 2.0, 2.0}, {{4.0, 0.0}, 0.5, 2.0, 2.0}, {{8.0, 0.0}, 0.0, 2.0, 2.0}};
+    doc.addEntity(line);
+    line.vertices = {{{0.0, 9.0}, 0.0, 1.0, 1.0}, {{4.0, 9.0}, 0.0, 3.0, 0.0}, {{8.0, 9.0}}};
+    doc.addEntity(line);
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
+    std::ifstream file{path, std::ios::binary};
+    std::string text{std::istreambuf_iterator<char>{file}, {}};
+    file.close();
+    std::erase(text, '\r');
+    CHECK(text.contains(" 43\n2\n"));
+    CHECK_FALSE(text.contains(" 43\n0\n 10")); // AutoCAD would ignore the widths of vertices
+    CHECK(text.contains(" 40\n3\n 41\n0\n")); // and this one without its zero
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    requireSameDrawing(doc, imported->document, false, kDxfEps);
+}
+
+TEST_CASE("DXF old polylines have a width of the whole and of vertices", "[io][dxf][width]") {
+    const auto path = tempPath(u8"old_width.dxf");
+    writeText(
+        path,
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n"
+        "0\nPOLYLINE\n8\n0\n66\n1\n10\n0.0\n20\n0.0\n30\n0.0\n40\n2.0\n41\n2.0\n"
+        "0\nVERTEX\n8\n0\n10\n0.0\n20\n0.0\n30\n0.0\n"
+        "0\nVERTEX\n8\n0\n10\n5.0\n20\n0.0\n30\n0.0\n40\n4.0\n41\n0.0\n"
+        "0\nVERTEX\n8\n0\n10\n9.0\n20\n0.0\n30\n0.0\n40\n0.0\n41\n0.0\n0\nVERTEX\n8\n0\n10\n9.0\n20\n5.0\n30\n0.0\n0\nSEQEND\n8\n0\n0\nENDSEC\n0\nEOF\n"
+    );
+    const auto imported = dxf::makeDxfReader()->readFile(path);
+    std::filesystem::remove(path);
+    REQUIRE(imported.has_value());
+    REQUIRE(imported->document.entityCount() == 1);
+    const auto& line = std::get<Polyline>(imported->document.entities()[0].geometry);
+    CHECK(line.vertices[0].startWidth == 2.0);
+    CHECK(line.vertices[0].endWidth == 2.0);
+    CHECK(line.vertices[1].startWidth == 4.0);
+    CHECK(line.vertices[1].endWidth == 0.0);
+    CHECK(line.vertices[2].startWidth == 0.0); // said so, unlike the first one
+}

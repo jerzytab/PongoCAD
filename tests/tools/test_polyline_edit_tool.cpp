@@ -111,3 +111,57 @@ TEST_CASE("A circle is no polyline", "[tools][pedit]") {
     CHECK(e.host.prompts[e.host.prompts.size() - 2] == "EDPLIN To nie jest polilinia, linia ani łuk.");
     CHECK_FALSE(e.tool->isFinished());
 }
+
+TEST_CASE("PEDIT gives a polyline a width", "[tools][pedit][width]") {
+    Editing e;
+    e.host.doc.addEntity(corner());
+    e.begin();
+    e.tool->onPoint(e.host, {4.0, 0.0});
+    e.type("S");
+    CHECK_FALSE(e.tool->acquiresPoints());
+    e.type("2.5");
+    CHECK(e.line().vertices[0].startWidth == 2.5);
+    CHECK(e.line().vertices[1].endWidth == 2.5);
+    CHECK_FALSE(e.tool->isFinished());
+    e.type("S");
+    e.type("0");
+    CHECK(e.line().vertices[0].startWidth == 0.0);
+}
+
+TEST_CASE("PLINE draws an arrow", "[tools][pline][width]") {
+    FakeHost host;
+    auto tool = started(ToolKind::Polyline, host);
+    const auto type = [&](const char* text) { REQUIRE(applyTypedInput(*tool, host, text, {})); };
+    type("0,0");
+    type("S");
+    CHECK_FALSE(tool->acquiresPoints());
+    type("1");
+    tool->finish(host); // the same at the end
+    CHECK(host.prompts.back().starts_with("PLINIA Szerokość 1"));
+    type("10,0");
+    type("S");
+    type("4");
+    type("0");
+    type("14,0");
+    tool->finish(host);
+    REQUIRE(tool->isFinished());
+    const auto& line = geometryOf<geo::Polyline>(host.doc.entities().front());
+    CHECK(line.vertices[0].startWidth == 1.0);
+    CHECK(line.vertices[0].endWidth == 1.0);
+    CHECK(line.vertices[1].startWidth == 4.0);
+    CHECK(line.vertices[1].endWidth == 0.0);
+
+    // The width it ended with goes to the next one: here a thin line.
+    tool = started(ToolKind::Polyline, host);
+    type("0,50");
+    type("S");
+    type("3");
+    type("3");
+    type("10,50");
+    tool->finish(host);
+    tool = started(ToolKind::Polyline, host);
+    type("0,60");
+    type("10,60");
+    tool->finish(host);
+    CHECK(geometryOf<geo::Polyline>(host.doc.entities().back()).vertices[0].startWidth == 3.0);
+}

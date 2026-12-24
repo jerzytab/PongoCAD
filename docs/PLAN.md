@@ -136,3 +136,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
     arcs from the start, the end, the center, the angle, the chord, the direction and the radius
   - LENGTHEN: changing the length of lines, arcs, open polylines and curves by a value, in percent, to a total or by dragging
   - PEDIT: closing, joining, vertices, arcs through the vertices and the direction of polylines ([ADR 0097](adr/0097-polyline-editing.md))
+  - width of polylines, also different at both ends of a segment, on the screen, on paper and in DXF ([ADR 0098](adr/0098-polyline-width.md))
