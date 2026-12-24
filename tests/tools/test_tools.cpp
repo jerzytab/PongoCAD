@@ -129,7 +129,7 @@ TEST_CASE("Rectangle takes width,height after the first corner", "[tools]") {
     CHECK(geo::areClose(box.max, geo::Vec2{25.0, 15.0}, 1e-9));
 }
 
-TEST_CASE("Circle and polygon accept a typed radius", "[tools]") {
+TEST_CASE("Circle accepts a typed radius", "[tools]") {
     FakeHost host;
 
     auto circle = started(ToolKind::Circle, host);
@@ -139,13 +139,88 @@ TEST_CASE("Circle and polygon accept a typed radius", "[tools]") {
     CHECK(applyTypedInput(*circle, host, "5", {}));
     CHECK(circle->isFinished());
     CHECK(geo::isClose(geometryOf<geo::Circle>(host.doc.entities().back()).radius, 5.0));
+}
 
-    auto polygon = started(ToolKind::Polygon, host);
-    polygon->onPoint(host, geo::Vec2{0.0, 0.0});
-    CHECK(applyTypedInput(*polygon, host, "10", geo::Vec2{0.0, 50.0}));
-    const auto& poly = geometryOf<geo::Polyline>(host.doc.entities().back());
-    CHECK(poly.vertices.size() == 6);
-    CHECK(geo::areClose(poly.vertices.front().position, geo::Vec2{0.0, 10.0}, 1e-9));
+TEST_CASE("Polygon in and around a circle", "[tools][polygon]") {
+    FakeHost host;
+    auto tool = started(ToolKind::Polygon, host);
+    CHECK(host.prompts.back() == "WIELOBOK Podaj liczbę boków <4>:");
+    CHECK_FALSE(tool->acquiresPoints());
+    for (const char* wrong : {"2", "1025", "4.5", "-6"}) {
+        CHECK(applyTypedInput(*tool, host, wrong, {}));
+        CHECK(host.prompts.back() == "WIELOBOK Podaj liczbę boków <4>:"); // asks again
+    }
+    CHECK(applyTypedInput(*tool, host, "6", {}));
+    tool->onPoint(host, geo::Vec2{100.0, 0.0});
+
+    SECTION("a vertex at the point") {
+        CHECK(applyTypedInput(*tool, host, "W", {}));
+        tool->onPoint(host, geo::Vec2{100.0, 0.0}); // no radius
+        CHECK_FALSE(tool->isFinished());
+        CHECK(tool->preview(host.doc, host.selected, geo::Vec2{100.0, 10.0}).shapes.size() == 2);
+        tool->onPoint(host, geo::Vec2{100.0, 10.0});
+        const auto& polygon = geometryOf<geo::Polyline>(host.doc.entities().back());
+        CHECK(polygon.closed);
+        CHECK(polygon.vertices.size() == 6);
+        CHECK(geo::areClose(polygon.vertices.front().position, geo::Vec2{100.0, 10.0}, 1e-9));
+    }
+    SECTION("the middle of an edge at the point") {
+        CHECK(applyTypedInput(*tool, host, "O", {}));
+        tool->onPoint(host, geo::Vec2{110.0, 0.0});
+        const auto box = host.doc.computeExtents();
+        CHECK(geo::isClose(box.max.x, 110.0, 1e-9));
+        CHECK(geo::isClose(box.min.x, 90.0, 1e-9));
+    }
+    SECTION("a typed radius leaves the lower edge level") {
+        CHECK(applyTypedInput(*tool, host, "O", {}));
+        CHECK(applyTypedInput(*tool, host, "10", geo::Vec2{3.0, 7.0}));
+        const auto box = host.doc.computeExtents();
+        CHECK(geo::isClose(box.min.y, -10.0, 1e-9));
+        CHECK(geo::isClose(box.max.y, 10.0, 1e-9));
+    }
+    CHECK(tool->isFinished());
+    CHECK(host.doc.entityCount() == 1);
+
+    // Both answers are offered the next time.
+    const bool inscribed = host.settings().polygonInscribed;
+    auto next = started(ToolKind::Polygon, host);
+    CHECK(host.prompts.back() == "WIELOBOK Podaj liczbę boków <6>:");
+    next->finish(host);
+    next->onPoint(host, geo::Vec2{0.0, 0.0});
+    CHECK(host.prompts.back().ends_with(inscribed ? "<W>:" : "<O>:"));
+    next->finish(host);
+    CHECK(applyTypedInput(*next, host, "5", {}));
+    CHECK(host.doc.entityCount() == 2);
+}
+
+TEST_CASE("Polygon by an edge lies on its left", "[tools][polygon]") {
+    FakeHost host;
+    for (const char* sides : {"3", "4", "5", "1024"}) {
+        INFO(sides);
+        auto tool = started(ToolKind::Polygon, host);
+        CHECK(applyTypedInput(*tool, host, sides, {}));
+        CHECK(applyTypedInput(*tool, host, "K", {}));
+        tool->onPoint(host, geo::Vec2{10.0, 20.0});
+        CHECK(applyTypedInput(*tool, host, "30", geo::Vec2{50.0, 20.0}));
+        CHECK(tool->isFinished());
+        const auto& vertices = geometryOf<geo::Polyline>(host.doc.entities().back()).vertices;
+        CHECK(vertices.size() == std::stoul(sides));
+        CHECK(geo::areClose(vertices[0].position, geo::Vec2{10.0, 20.0}, 1e-6));
+        CHECK(geo::areClose(vertices[1].position, geo::Vec2{40.0, 20.0}, 1e-6));
+        CHECK(vertices[2].position.y > 20.0);
+    }
+}
+
+TEST_CASE("Polygon of a typed radius is level in the UCS", "[tools][polygon]") {
+    FakeHost host;
+    host.doc.setUcsState({.current = {{}, geo::Angle::fromDegrees(30.0)}});
+    auto tool = started(ToolKind::Polygon, host);
+    tool->finish(host); // a square
+    tool->onPoint(host, geo::Vec2{0.0, 0.0});
+    CHECK(applyTypedInput(*tool, host, "O", {}));
+    CHECK(applyTypedInput(*tool, host, "10", {}));
+    const auto& vertices = geometryOf<geo::Polyline>(host.doc.entities().back()).vertices;
+    CHECK(geo::areClose(host.doc.ucs().fromWorld(vertices[0].position), geo::Vec2{10.0, -10.0}, 1e-9));
 }
 
 TEST_CASE("Arc is created from three points", "[tools]") {

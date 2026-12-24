@@ -1358,7 +1358,7 @@ void MainWindow::registerCommandHandlers() {
     on("PLINE", tool(ActiveDrawTool::Polyline, tl("PLINE Specify the start point:")));
     on("XLINE", tool(ActiveDrawTool::ConstructionLine));
     on("RAY", tool(ActiveDrawTool::Ray));
-    on("POLYGON", tool(ActiveDrawTool::Polygon, tl("POLYGON Specify the center of the polygon:")));
+    on("POLYGON", tool(ActiveDrawTool::Polygon));
     on("RECTANG", tool(ActiveDrawTool::Rectangle, tl("RECTANG Specify the first corner:")));
     on("ARC", tool(ActiveDrawTool::Arc, tl("ARC Specify the start point of the arc:")));
     on("POINT", tool(ActiveDrawTool::Point));

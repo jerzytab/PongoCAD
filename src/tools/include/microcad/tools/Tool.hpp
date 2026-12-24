@@ -176,6 +176,8 @@ struct ToolSettings {
     bool splineByFit{true};    ///< through the points, not pulled by them
     double cloudArcLength{0.0}; ///< 0: by the size of the cloud
     bool cloudInward{false};
+    int polygonSides{4};
+    bool polygonInscribed{true}; ///< in the circle, not around it
     bool cloudPolygon{false};  ///< not a rectangle
     std::string insertBlock;   ///< name; empty until one is made or chosen
     std::string insertLook;    ///< of that block; the first one when it has none such

@@ -177,7 +177,12 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Specify the next {} or [{}Undo (U)/{}] [Enter = done]:", "Określ następny {} lub [{}Cofnij (C)/{}] [Enter = koniec]:"},
     {"Close (C)/", "Zamknij (Z)/"},
     {"Specify the other corner or type the size [width,height]:", "Określ drugi narożnik lub wpisz wymiary [szerokość,wysokość]:"},
-    {"Specify the radius of the polygon:", "Określ promień wieloboku:"},
+    {"Enter the number of sides <{}>:", "Podaj liczbę boków <{}>:"},
+    {"Enter a whole number from {} to {}.", "Podaj liczbę całkowitą od {} do {}."},
+    {"Place it relative to the circle [Inscribed (I)/Circumscribed (C)] <I>:", "Położenie względem okręgu [Wpisany (W)/Opisany (O)] <W>:"},
+    {"Place it relative to the circle [Inscribed (I)/Circumscribed (C)] <C>:", "Położenie względem okręgu [Wpisany (W)/Opisany (O)] <O>:"},
+    {"Specify the first endpoint of the edge:", "Określ pierwszy koniec krawędzi:"},
+    {"Specify the second endpoint of the edge:", "Określ drugi koniec krawędzi:"},
     {"Specify the radius of the circle:", "Określ promień okręgu:"},
     {"Specify the second point of the arc:", "Określ drugi punkt łuku:"},
     {"Specify the end point of the arc:", "Określ punkt końcowy łuku:"},
@@ -443,7 +448,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Quick (Q)/", "Szybki (S)/"},
 
     {"Specify the center of the circle:", "Określ środek okręgu:"},
-    {"Specify the center of the polygon:", "Określ środek wieloboku:"},
+    {"Specify the center of the polygon or [Edge (E)]:", "Określ środek wieloboku lub [Krawędź (K)]:"},
     {"Specify the first corner:", "Określ pierwszy narożnik:"},
     {"Specify the start point of the arc:", "Określ punkt początkowy łuku:"},
 

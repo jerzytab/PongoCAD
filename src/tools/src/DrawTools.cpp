@@ -47,8 +47,6 @@ void addPolarFields(
 
 namespace {
 
-constexpr int kPolygonSides = 6;
-
 void addEntity(ToolHost& host, core::model::EntityGeometry geometry, const char* description) {
     host.execute(std::make_unique<core::commands::AddEntityCommand>(std::move(geometry), description));
 }
@@ -537,33 +535,85 @@ public:
     }
 };
 
+/// By the centre and a circle, or by one edge.
 class PolygonTool final : public SingleShotTool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Polygon; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return stage_ != Stage::Sides && stage_ != Stage::Kind; }
+
+    void start(ToolHost& host) override { ask(host, Stage::Sides); }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        if (points_.empty()) {
-            points_.push_back(point);
-            host.prompt("Specify the radius of the polygon:");
-            return;
+        switch (stage_) {
+            case Stage::Sides:
+            case Stage::Kind:
+                ask(host, stage_);
+                break;
+            case Stage::Centre:
+                points_.push_back(point);
+                ask(host, Stage::Kind);
+                break;
+            case Stage::EdgeStart:
+                points_.push_back(point);
+                ask(host, Stage::EdgeEnd);
+                break;
+            case Stage::Radius:
+            case Stage::EdgeEnd:
+                if (const auto polygon = polygonTo(point)) {
+                    commit(host, *polygon);
+                } else {
+                    ask(host, stage_);
+                }
+                break;
         }
-        const auto center = points_.front();
-        const double radius = center.distanceTo(point);
-        if (radius > geo::kDefaultEps) {
-            commit(host, center, radius, (point - center).angle());
-        }
-        done(host);
     }
 
-    /// Typed radius; the cursor still sets the rotation.
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
-        if (points_.empty() || value <= geo::kDefaultEps) {
+        if (stage_ == Stage::Sides) {
+            if (value < kFewestSides || value > kMostSides || value != std::floor(value)) {
+                host.prompt(msg("POLYGON Enter a whole number from {} to {}.", kFewestSides, kMostSides));
+                ask(host, stage_);
+                return true;
+            }
+            sides_ = host.settings().polygonSides = static_cast<int>(value);
+            ask(host, Stage::Centre);
+            return true;
+        }
+        if ((stage_ != Stage::Radius && stage_ != Stage::EdgeEnd) || value <= geo::kDefaultEps) {
             return false;
         }
-        const auto center = points_.front();
-        commit(host, center, value, (cursor - center).angle());
-        done(host);
+        if (stage_ == Stage::EdgeEnd) {
+            onPoint(host, pointTowards(points_.front(), cursor, value));
+            return true;
+        }
+        // As in AutoCAD, a typed radius puts the polygon on a level edge.
+        const auto down = host.document().ucs().directionToWorld({0.0, -1.0}).angle();
+        commit(host, around(points_.front(), value, geo::Angle::fromRadians(down.radians() + geo::kPi / sides_)));
         return true;
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (stage_ == Stage::Centre && keyword == "E") {
+            ask(host, Stage::EdgeStart);
+            return true;
+        }
+        if (stage_ == Stage::Kind && (keyword == "I" || keyword == "C")) {
+            inscribed_ = host.settings().polygonInscribed = keyword == "I";
+            ask(host, Stage::Radius);
+            return true;
+        }
+        return false;
+    }
+
+    /// Enter takes the value offered.
+    void finish(ToolHost& host) override {
+        if (stage_ == Stage::Sides) {
+            onNumber(host, host.settings().polygonSides, {});
+        } else if (stage_ == Stage::Kind) {
+            onKeyword(host, host.settings().polygonInscribed ? "I" : "C");
+        } else {
+            Tool::finish(host);
+        }
     }
 
     [[nodiscard]] ToolPreview preview(
@@ -572,27 +622,81 @@ public:
         const geo::Vec2& target
     ) const override {
         ToolPreview out;
-        if (points_.empty()) {
+        const auto polygon = polygonTo(target);
+        if (!polygon) {
             return out;
         }
-        const auto center = points_.front();
-        const double radius = center.distanceTo(target);
-        if (radius <= geo::kDefaultEps) {
-            return out;
+        const auto first = points_.front();
+        const std::string length = shownLength(document, first.distanceTo(target));
+        out.shapes.push_back(PreviewShape{*polygon, PreviewStyle::Rubber});
+        if (stage_ == Stage::Radius) {
+            addGuide(out, first, target);
         }
-        out.shapes.push_back(PreviewShape{
-            geo::Polyline::makeRegularPolygon(center, radius, kPolygonSides, (target - center).angle(), true),
-            PreviewStyle::Rubber
-        });
-        addGuide(out, center, target);
-        out.labels.push_back(PreviewLabel{geo::midpoint(center, target), 8.0, -22.0, "R = " + shownLength(document, radius), true});
+        out.labels.push_back(PreviewLabel{geo::midpoint(first, target), 8.0, -22.0, stage_ == Stage::Radius ? "R = " + length : length, true});
         return out;
     }
 
 private:
-    static void commit(ToolHost& host, const geo::Vec2& center, double radius, geo::Angle rotation) {
-        addEntity(host, geo::Polyline::makeRegularPolygon(center, radius, kPolygonSides, rotation, true), "POLYGON");
+    enum class Stage { Sides, Centre, Kind, Radius, EdgeStart, EdgeEnd };
+
+    static constexpr int kFewestSides = 3;
+    static constexpr int kMostSides = 1024;
+
+    void ask(ToolHost& host, Stage stage) {
+        stage_ = stage;
+        switch (stage) {
+            case Stage::Sides:
+                host.prompt(msg("POLYGON Enter the number of sides <{}>:", host.settings().polygonSides));
+                break;
+            case Stage::Centre:
+                host.prompt("POLYGON Specify the center of the polygon or [Edge (E)]:");
+                break;
+            case Stage::Kind:
+                host.prompt(
+                    host.settings().polygonInscribed
+                        ? "POLYGON Place it relative to the circle [Inscribed (I)/Circumscribed (C)] <I>:"
+                        : "POLYGON Place it relative to the circle [Inscribed (I)/Circumscribed (C)] <C>:"
+                );
+                break;
+            case Stage::Radius:
+                host.prompt("POLYGON Specify the radius of the circle:");
+                break;
+            case Stage::EdgeStart:
+                host.prompt("POLYGON Specify the first endpoint of the edge:");
+                break;
+            case Stage::EdgeEnd:
+                host.prompt("POLYGON Specify the second endpoint of the edge:");
+                break;
+        }
     }
+
+    [[nodiscard]] geo::Polyline around(const geo::Vec2& centre, double radius, geo::Angle firstVertex) const {
+        return geo::Polyline::makeRegularPolygon(centre, radius, sides_, firstVertex, inscribed_);
+    }
+
+    /// With a vertex, or the middle of an edge, at the point; or counterclockwise from the edge up to it.
+    [[nodiscard]] std::optional<geo::Polyline> polygonTo(const geo::Vec2& point) const {
+        if ((stage_ != Stage::Radius && stage_ != Stage::EdgeEnd) || points_.front().distanceTo(point) <= geo::kDefaultEps) {
+            return std::nullopt;
+        }
+        const auto first = points_.front();
+        const auto reach = point - first;
+        const double half = geo::kPi / sides_;
+        if (stage_ == Stage::Radius) {
+            return around(first, reach.length(), geo::Angle::fromRadians(reach.angle().radians() + (inscribed_ ? 0.0 : half)));
+        }
+        const auto centre = geo::midpoint(first, point) + geo::Vec2{-reach.y, reach.x} * (0.5 / std::tan(half));
+        return geo::Polyline::makeRegularPolygon(centre, centre.distanceTo(first), sides_, (first - centre).angle());
+    }
+
+    void commit(ToolHost& host, geo::Polyline polygon) {
+        addEntity(host, std::move(polygon), "POLYGON");
+        done(host);
+    }
+
+    Stage stage_{Stage::Sides};
+    int sides_{0};
+    bool inscribed_{true};
 };
 
 class CircleTool final : public SingleShotTool {
