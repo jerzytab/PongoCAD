@@ -84,6 +84,11 @@ Directions directionsOf(const model::Ucs& ucs) {
     return {ucs.directionToWorld({1.0, 0.0}), ucs.directionToWorld({0.0, 1.0})};
 }
 
+/// The name is in capitals in some versions.
+bool isActive(std::string_view name) {
+    return std::ranges::equal(name, std::string_view{"*ACTIVE"}, {}, [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; });
+}
+
 std::string numberGroup(int code, double value) {
     return group(code, std::format("{}", value));
 }
@@ -150,10 +155,23 @@ std::string ucsRecords(const std::vector<model::NamedUcs>& named, std::uint64_t 
     return out;
 }
 
-std::optional<std::string> viewportUcsGroup(std::string_view code, const model::Ucs& ucs) {
+geo::Angle viewRotationIn(const std::string& dxf) {
+    std::optional<geo::Angle> out; // of the first one: that is where one works when there are several
+    eachRecord(dxf, [&](const std::vector<Group>& record) {
+        if (out || !isRecord(record, "VPORT") || !isActive(trimmed(first(record, "2")))) {
+            return;
+        }
+        const bool fromAbove = geo::isZero(number(first(record, "16"))) && geo::isZero(number(first(record, "26")));
+        out = fromAbove ? geo::Angle::fromDegrees(-number(first(record, "51"))).normalizedTwoPi() : geo::Angle{};
+    });
+    return out.value_or(geo::Angle{});
+}
+
+std::optional<std::string> viewportGroup(std::string_view code, const model::Ucs& ucs, geo::Angle viewRotation) {
     const auto [x, y] = directionsOf(ucs);
     const std::pair<int, double> values[] = {
         {110, ucs.origin.x}, {120, ucs.origin.y}, {111, x.x}, {121, x.y}, {112, y.x}, {122, y.y},
+        {51, (-viewRotation).normalizedTwoPi().degrees()},
     };
     const auto it = std::ranges::find_if(values, [&](const auto& v) { return std::to_string(v.first) == code; });
     return it != std::end(values) ? std::optional{numberGroup(it->first, it->second)} : std::nullopt;

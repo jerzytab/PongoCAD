@@ -1325,6 +1325,18 @@ void Document::setUcsState(UcsState state) noexcept {
     ucs_ = std::move(state);
 }
 
+geometry::Angle Document::viewRotation() const noexcept {
+    return viewRotation_;
+}
+
+void Document::setViewRotation(geometry::Angle level) noexcept {
+    level = level.normalizedTwoPi();
+    if (!geometry::isClose(level.radians(), viewRotation_.radians(), 1e-12)) { // else opening a file would change it
+        ++revision_;
+        viewRotation_ = level;
+    }
+}
+
 namespace {
 
 /// The new name, or the same one.

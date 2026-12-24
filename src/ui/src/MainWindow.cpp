@@ -977,6 +977,7 @@ void MainWindow::setupCentralWorkspace() {
         this,
         &MainWindow::showCanvasContextMenu
     );
+    connect(canvasWidget_, &CanvasWidget::viewTurned, this, [this] { updateDocumentTitle(); });
     connect(canvasWidget_, &CanvasWidget::ucsMenuRequested, this, [this](const QPoint& at) {
         auto* menu = new QMenu{this};
         menu->setAttribute(Qt::WA_DeleteOnClose);

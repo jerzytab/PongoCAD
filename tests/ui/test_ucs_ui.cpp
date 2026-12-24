@@ -20,6 +20,7 @@
 #include <QTableWidget>
 #include <QToolBar>
 
+#include <filesystem>
 #include <cmath>
 
 namespace geo = microcad::core::geometry;
@@ -257,4 +258,35 @@ TEST_CASE("The palette shows and takes angles of the UCS", "[ui][ucs]") {
     emit rotation->editingFinished();
     REQUIRE(typed.size() == 1);
     CHECK(geo::isClose(typed[0], 45.0, 1e-9));
+}
+
+TEST_CASE("The turn of the view is saved in the drawing", "[ui][ucs]") {
+    namespace native = microcad::io::native;
+    model::Document doc;
+    CHECK_FALSE(QByteArray::fromStdString(native::serialize(doc)).contains("view_rotation"));
+    doc.setViewRotation(geo::Angle::fromDegrees(-30.0));
+    const auto text = native::serialize(doc);
+    const auto loaded = native::deserialize(text);
+    REQUIRE(loaded);
+    CHECK(geo::isClose(loaded->viewRotation().degrees(), 330.0, 1e-9));
+    CHECK(native::serialize(*loaded) == text);
+}
+
+TEST_CASE("A drawing opens turned as it was left", "[ui][ucs]") {
+    const auto path = std::filesystem::temp_directory_path() / "microcad_test_view_turn.mcad";
+    {
+        model::Document doc;
+        doc.addEntity(geo::LineSegment{{0.0, 0.0}, {100.0, 0.0}});
+        doc.setViewRotation(geo::Angle::fromDegrees(33.3));
+        REQUIRE(microcad::io::native::saveFile(doc, path));
+    }
+    microcad::ui::MainWindow window;
+    REQUIRE(window.openDrawingFile(QString::fromStdU16String(path.u16string())));
+    std::filesystem::remove(path);
+    auto* canvas = window.findChild<CanvasWidget*>();
+    const auto run = [&](const QString& command) { QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, command)); };
+    CHECK(geo::isClose(canvas->viewport().rotation().degrees(), 33.3, 1e-9));
+    CHECK_FALSE(window.isWindowModified()); // only opened
+    run(QStringLiteral("PLANGLOBALNY"));
+    CHECK(window.isWindowModified());
 }

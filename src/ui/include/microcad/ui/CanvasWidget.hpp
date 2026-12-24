@@ -209,6 +209,8 @@ public:
     void rotateView90(int deltaQuarterTurns);
     /// PLAN: makes a direction of the drawing level on the screen. Sheets stay upright.
     void turnView(core::geometry::Angle level);
+    /// To how the drawing was left.
+    void restoreViewRotation();
 
     bool handleDynamicKeyPress(QKeyEvent* event);
     /// Command-line text for the running command: coordinates, an option or a
@@ -235,6 +237,8 @@ signals:
     void canvasContextMenuRequested(const QPoint& globalPos);
     /// From the label below the view cube or the icon of the axes.
     void ucsMenuRequested(const QPoint& globalPos);
+    /// The drawing keeps the new rotation already.
+    void viewTurned();
     void dynamicCommandSubmitted(const QString& commandText);
     void consoleMessageRequested(const QString& message);
     /// Just before the running command gets it; empty when it had no use for it.
@@ -382,6 +386,7 @@ private:
     std::optional<core::model::EntityId> editedText_{}; ///< not drawn meanwhile; none for a new text
     void openTextEditor(const core::geometry::Text& text, std::optional<core::model::EntityId> id);
     void closeTextEditor();
+    void keepViewRotation();
     void placeTextEditor();
     std::optional<std::vector<core::model::LayerId>> walkedLayers_{};
     std::uint64_t walkRevision_{0};

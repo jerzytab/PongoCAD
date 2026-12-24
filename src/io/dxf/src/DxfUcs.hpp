@@ -1,7 +1,7 @@
 #pragma once
 
 // The user coordinate system in DXF: libdxfrw skips the table of the named
-// ones, always writes the world for the view and hides group 51 of dimensions.
+// ones, always writes an unturned view of the world and hides group 51 of dimensions.
 
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/model/Ucs.hpp>
@@ -33,7 +33,13 @@ struct RawUcs {
 /// The records of the table UCS; the first one gets the handle `first`.
 [[nodiscard]] std::string ucsRecords(const std::vector<core::model::NamedUcs>& named, std::uint64_t first);
 
-/// The group of the active VPORT that says it for `ucs`; none for other groups.
-[[nodiscard]] std::optional<std::string> viewportUcsGroup(std::string_view code, const core::model::Ucs& ucs);
+/// Document::viewRotation() from the active VPORT.
+[[nodiscard]] core::geometry::Angle viewRotationIn(const std::string& dxf);
+
+/// The group of the active VPORT as it should be for the drawing; none for
+/// those that libdxfrw writes well.
+[[nodiscard]] std::optional<std::string> viewportGroup(
+    std::string_view code, const core::model::Ucs& ucs, core::geometry::Angle viewRotation
+);
 
 } // namespace microcad::io::dxf

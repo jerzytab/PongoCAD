@@ -1516,8 +1516,7 @@ void CanvasWidget::rotateView90(int deltaQuarterTurns) {
         return; // sheets stay upright
     }
     viewport_.rotateQuarterTurns(deltaQuarterTurns);
-    placeTextEditor();
-    update();
+    keepViewRotation();
 }
 
 void CanvasWidget::turnView(core::geometry::Angle level) {
@@ -1525,8 +1524,21 @@ void CanvasWidget::turnView(core::geometry::Angle level) {
         return;
     }
     viewport_.turnTo(level);
+    keepViewRotation();
+}
+
+void CanvasWidget::restoreViewRotation() {
+    turnView(document_ != nullptr ? document_->viewRotation() : core::geometry::Angle{});
+}
+
+void CanvasWidget::keepViewRotation() {
     placeTextEditor();
     update();
+    // The contents of a block are looked at only for a while.
+    if (document_ != nullptr && document_->blockBehavior() == nullptr) {
+        document_->setViewRotation(viewport_.rotation());
+        emit viewTurned();
+    }
 }
 
 QRectF CanvasWidget::viewCubeFaceRect() const noexcept {

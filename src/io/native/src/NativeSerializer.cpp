@@ -2634,6 +2634,11 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         }
     }
     document.setUcsState(std::move(ucs));
+    if (const auto value = root.value(QStringLiteral("view_rotation")); !value.isUndefined()) { // since schema 47
+        const auto level = number(root, "view_rotation", QStringLiteral("view_rotation"));
+        if (!level) return std::unexpected{level.error()};
+        document.setViewRotation(geo::Angle::fromRadians(*level));
+    }
     return document;
 }
 
@@ -2653,6 +2658,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             const auto* dimension = std::get_if<geo::Dimension>(&entity.geometry);
             if ((dimension != nullptr && !geo::isClose(dimension->viewFactor, 1.0)) || (entity.links && entity.links->through)) {
                 needed = std::max(needed, 23U);
+            }
+            if (dimension != nullptr && dimension->level.radians() != 0.0) {
+                needed = std::max(needed, 46U);
             }
             if (const auto* text = std::get_if<geo::Text>(&entity.geometry); text != nullptr
                 && (!text->runs.empty() || text->columnWidth > 0.0 || !geo::isClose(text->spacingFactor, 1.0))) {
@@ -2742,6 +2750,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     }
     if (!document.ucsState().current.isWorld() || !document.ucsState().named.empty()) {
         needed = std::max(needed, 45U);
+    }
+    if (document.viewRotation().radians() != 0.0) {
+        needed = std::max(needed, 47U);
     }
     const auto annotative = [](const auto& holder) { return holder.annotative; };
     if (document.annotation() != model::AnnotationSettings{} || std::ranges::any_of(document.textStyles().styles, annotative)
@@ -2860,6 +2871,9 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
             }
         }
         root.insert("project", object);
+    }
+    if (const double level = document.viewRotation().radians(); level != 0.0) {
+        root.insert("view_rotation", level);
     }
     if (const auto& ucs = document.ucsState().current; !ucs.isWorld()) {
         root.insert("ucs", ucsObject(ucs));

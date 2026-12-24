@@ -142,7 +142,7 @@ void MainWindow::replaceDocument(
         canvasWidget_->toolSettings().layerIsolation = {};
         canvasWidget_->toolSettings().insertBlock.clear();
         refreshPropertiesPanel();
-        canvasWidget_->turnView({});
+        canvasWidget_->restoreViewRotation();
         canvasWidget_->zoomExtents();
     }
     layerHistory_.clear();

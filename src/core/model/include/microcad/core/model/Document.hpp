@@ -147,6 +147,10 @@ public:
     /// Of the model.
     [[nodiscard]] const UcsState& ucsState() const noexcept;
     void setUcsState(UcsState state) noexcept;
+    /// The direction that is level on the screen in the model, 0 to a full turn.
+    /// How one looks at the drawing is not undone, so no command sets it.
+    [[nodiscard]] geometry::Angle viewRotation() const noexcept;
+    void setViewRotation(geometry::Angle level) noexcept;
 
     // Text styles, kept like the dimension styles below. A dimension style
     // has a copy of the text style it uses.
@@ -305,6 +309,7 @@ private:
     bool othersShown_{false};
     ProjectSettings project_{};
     UcsState ucs_{};
+    geometry::Angle viewRotation_{};
     TextStyles textStyles_{};
     TableStyles tableStyles_{};
     DimensionStyles dimensionStyles_{};

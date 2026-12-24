@@ -355,6 +355,7 @@ struct RawFile {
     std::filesystem::path folder;                                ///< of the file
     std::vector<RawLinetype> linetypes;
     RawUcs ucs;
+    geo::Angle viewRotation{};
     std::unordered_map<std::uint64_t, geo::Angle> dimensionLevels; ///< by handles
     /// From SORTENTSTABLE objects: the handles that objects are sorted by,
     /// under their own, and the block records whose objects have them.
@@ -1174,6 +1175,7 @@ public:
         doc.setLineSettings({linetypeId(doc, activeLinetype_), activeLineweight_, linetypeScale_});
         doc.setUnits(units_);
         doc.setUcsState(raw_.ucs.state);
+        doc.setViewRotation(raw_.viewRotation);
         for (std::size_t i = 0; i < raw_.ucs.tilted; ++i) {
             skip(std::string{shown("UCS (3D)")});
         }
@@ -2468,6 +2470,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
         target = plainFromText(codec.toUtf8(target));
     }
     file.ucs = ucsIn(content, [&](std::string_view name) { return codec.toUtf8(std::string{name}); });
+    file.viewRotation = viewRotationIn(content);
     file.dimensionLevels = dimensionLevelsIn(content);
     file.clips = clipsIn(content);
     file.imageClips = imageClipsIn(content);
@@ -3610,7 +3613,7 @@ std::string_view handleOfTextStyle(std::string_view dxf, std::string_view name) 
 /// - turns packed texts into block attributes;
 /// - puts the texts and symbols into linetypes;
 /// - adds the scales of annotative objects;
-/// - adds the named coordinate systems and the current one of the view;
+/// - adds the named coordinate systems and the current one and the turn of the view;
 /// - names the subclass of three-point angular dimensions, which it forgets;
 /// - names the font of TrueType text styles the way AutoCAD does;
 /// - puts the handle of the text style in group 340 of dimension styles and
@@ -3827,7 +3830,7 @@ void completeFile(
             out += codeLine;
             out += std::format("{:6}\n", ucs.named.size());
             continue;
-        } else if (const auto system = record == "VPORT" ? viewportUcsGroup(code, ucs.current) : std::nullopt) {
+        } else if (const auto system = record == "VPORT" ? viewportGroup(code, ucs.current, document.viewRotation()) : std::nullopt) {
             out += *system;
             continue;
         } else if (record == "DIMENSION" && code == "3" && mark < marks.size()) {

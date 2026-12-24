@@ -108,6 +108,28 @@ TEST_CASE("DXF keeps the direction a dimension is read from", "[io][dxf][ucs]") 
     CHECK(geo::isClose(level(back.findBlock("Wymiar")->entities[0]).degrees(), 60.0, 1e-9));
 }
 
+TEST_CASE("DXF keeps the turn of the view", "[io][dxf][ucs]") {
+    model::Document doc;
+    doc.setViewRotation(geo::Angle::fromDegrees(30.0));
+    static_cast<void>(written(doc));
+    CHECK(geo::isClose(imported().document.viewRotation().degrees(), 30.0, 1e-9));
+}
+
+TEST_CASE("Only the first active view counts, and only one from above", "[io][dxf][ucs]") {
+    const auto turnOf = [](const char* x, const char* name) {
+        return readText({
+            "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "VPORT", "70", "3",
+            "0", "VPORT", "2", "Other", "16", "0.0", "26", "0.0", "36", "1.0", "51", "10.0",
+            "0", "VPORT", "2", name, "16", x, "26", "0.0", "36", "1.0", "51", "270.0",
+            "0", "VPORT", "2", name, "16", "0.0", "26", "0.0", "36", "1.0", "51", "20.0",
+            "0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES", "0", "ENDSEC", "0", "EOF",
+        }).document.viewRotation().degrees();
+    };
+    CHECK(geo::isClose(turnOf("0.0", "*Active"), 90.0, 1e-9));
+    CHECK(geo::isClose(turnOf("0.0", "*ACTIVE"), 90.0, 1e-9));
+    CHECK(turnOf("1.0", "*Active") == 0.0);
+}
+
 TEST_CASE("Systems of an AutoCAD 2000 file; one that is not flat is left out", "[io][dxf][ucs]") {
     const auto result = readText({
         "0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1015", "9", "$DWGCODEPAGE", "3", "ANSI_1250",
