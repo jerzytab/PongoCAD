@@ -1080,7 +1080,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuZmiana, tl("&Rotate"), QStringLiteral("ROTATE"), CadIconId::ModRotate);
     addMenuItem(menuZmiana, tl("Sca&le"), QStringLiteral("SCALE"), CadIconId::ModScale);
     addMenuItem(menuZmiana, tl("Stretc&h"), QStringLiteral("STRETCH"), CadIconId::ModStretch);
-    addMenuItem(menuZmiana, tl("Len&gthen"), QStringLiteral("EXTEND"), CadIconId::ModLengthen);
+    addMenuItem(menuZmiana, tl("Len&gthen"), QStringLiteral("LENGTHEN"), CadIconId::ModLengthen);
     menuZmiana->addSeparator();
     addMenuItem(menuZmiana, tl("&Trim"), QStringLiteral("TRIM"), CadIconId::ModTrim);
     addMenuItem(menuZmiana, tl("Exten&d"), QStringLiteral("EXTEND"), CadIconId::ModExtend);

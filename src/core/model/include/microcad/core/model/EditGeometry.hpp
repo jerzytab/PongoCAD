@@ -1,7 +1,7 @@
 #pragma once
 
-// Geometry behind the everyday editing commands: TRIM, EXTEND, BREAK, JOIN,
-// FILLET and CHAMFER. Pure functions on EntityGeometry; the tools turn the
+// Geometry behind the everyday editing commands: TRIM, EXTEND, LENGTHEN, BREAK,
+// JOIN, FILLET and CHAMFER. Pure functions on EntityGeometry; the tools turn the
 // results into undoable commands.
 
 #include <microcad/core/geometry/Primitives.hpp>
@@ -50,6 +50,20 @@ struct EditError {
 [[nodiscard]] std::expected<EntityGeometry, EditError> extendGeometry(
     const EntityGeometry& target,
     std::span<const EntityGeometry> boundaries,
+    const geometry::Vec2& pick
+);
+
+/// LENGTHEN: moves the end of a line, arc, open polyline or curve nearest `pick`
+/// so that the whole gets this length. A spline grows straight.
+[[nodiscard]] std::expected<EntityGeometry, EditError> withLength(
+    const EntityGeometry& target,
+    double length,
+    const geometry::Vec2& pick
+);
+/// The same, with the new end as near to `point` as the shape allows.
+[[nodiscard]] std::expected<EntityGeometry, EditError> withEndAt(
+    const EntityGeometry& target,
+    const geometry::Vec2& point,
     const geometry::Vec2& pick
 );
 

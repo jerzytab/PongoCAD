@@ -1456,6 +1456,7 @@ void MainWindow::registerCommandHandlers() {
     on("MIRROR", tool(ActiveDrawTool::Mirror));
     on("TRIM", tool(ActiveDrawTool::Trim));
     on("EXTEND", tool(ActiveDrawTool::Extend));
+    on("LENGTHEN", tool(ActiveDrawTool::Lengthen));
     on("FILLET", tool(ActiveDrawTool::Fillet));
     on("CHAMFER", tool(ActiveDrawTool::Chamfer));
     on("BREAK", tool(ActiveDrawTool::Break));

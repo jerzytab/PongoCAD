@@ -1,4 +1,4 @@
-// Everyday editing: TRIM, EXTEND, FILLET, CHAMFER, BREAK,
+// Everyday editing: TRIM, EXTEND, LENGTHEN, FILLET, CHAMFER, BREAK,
 // BREAKATPOINT, JOIN. The geometry is in core_model (EditGeometry.hpp);
 // these tools pick objects, ask for values and make the undoable command.
 
@@ -7,6 +7,7 @@
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/EditGeometry.hpp>
+#include <microcad/core/model/Measure.hpp>
 
 #include <expected>
 #include <format>
@@ -145,6 +146,218 @@ public:
         replace(host, {entity->id}, {std::move(*result)}, *entity, "EXTEND");
         host.prompt("EXTEND Select the next object to extend [Enter = done]:");
     }
+};
+
+// --- LENGTHEN ---------------------------------------------------------------
+
+/// First how the length changes, then the objects, each by the end to move.
+class LengthenTool final : public Tool {
+public:
+    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Lengthen; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return dragged_.has_value(); }
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        return asksValue_ && isAngle() ? NumberKind::Turn : NumberKind::Length;
+    }
+
+    void start(ToolHost& host) override { ask(host); }
+
+    void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (asksValue_) {
+            ask(host);
+            return;
+        }
+        if (dragged_) {
+            const auto dragged = std::exchange(dragged_, std::nullopt);
+            if (const auto* entity = host.document().findEntity(dragged->id)) {
+                change(host, *entity, model::withEndAt(entity->geometry, point, dragged->point));
+            }
+            return;
+        }
+        const auto* entity = pickOrExplain(host, point, "LENGTHEN");
+        if (entity == nullptr) {
+            return;
+        }
+        if (!way_) {
+            tellLength(host, entity->geometry);
+            ask(host);
+        } else if (way_ == Way::Dynamic) {
+            // Any other length shows whether there is an end to move.
+            const double length = model::curveLength(entity->geometry).value_or(1.0);
+            if (const auto shorter = model::withLength(entity->geometry, 0.5 * length, point); !shorter) {
+                refuse(host, shorter.error());
+                return;
+            }
+            dragged_ = Dragged{entity->id, point};
+            ask(host);
+        } else {
+            change(host, *entity, changed(entity->geometry, point));
+        }
+    }
+
+    bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
+        // A length may only be taken away when it is added to one.
+        const bool isAllowed = way_ == Way::Delta || way_ == Way::DeltaAngle ? !geo::isZero(value) : value > geo::kDefaultEps;
+        if (!asksValue_ || !isAllowed) {
+            return false;
+        }
+        value_ = value;
+        if (double* kept = remembered(host.settings())) {
+            *kept = value;
+        }
+        asksValue_ = false;
+        ask(host);
+        return true;
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (!way_) {
+            way_ = keyword == "DE" ? Way::Delta : keyword == "P" ? Way::Percent : keyword == "T" ? Way::Total : Way::Dynamic;
+            asksValue_ = way_ != Way::Dynamic;
+        } else if (asksValue_ && keyword == "A") {
+            way_ = way_ == Way::Delta ? Way::DeltaAngle : Way::TotalAngle;
+        } else if (!asksValue_ && !dragged_ && keyword == "U") {
+            if (changes_ == 0) {
+                host.prompt("LENGTHEN There is nothing to undo.");
+            } else {
+                host.undoLast();
+                --changes_;
+            }
+        } else {
+            return false;
+        }
+        ask(host);
+        return true;
+    }
+
+    /// Enter takes the value used before.
+    void finish(ToolHost& host) override {
+        const double* kept = asksValue_ ? remembered(host.settings()) : nullptr;
+        if (kept != nullptr && *kept != 0.0) {
+            onNumber(host, *kept, {});
+        } else {
+            Tool::finish(host);
+        }
+    }
+
+    [[nodiscard]] ToolPreview preview(
+        const model::Document& document, std::span<const model::EntityId> /*selection*/, const geo::Vec2& target
+    ) const override {
+        ToolPreview out;
+        const auto* entity = dragged_ ? document.findEntity(dragged_->id) : nullptr;
+        if (entity == nullptr) {
+            return out;
+        }
+        if (auto now = model::withEndAt(entity->geometry, target, dragged_->point)) {
+            out.labels.push_back({target, 18.0, -24.0, shownLength(document, model::curveLength(*now).value_or(0.0))});
+            out.shapes.push_back({std::move(*now), PreviewStyle::Rubber});
+        }
+        return out;
+    }
+
+private:
+    enum class Way { Delta, DeltaAngle, Percent, Total, TotalAngle, Dynamic };
+    struct Dragged {
+        model::EntityId id;
+        geo::Vec2 point; ///< near the end that moves
+    };
+
+    [[nodiscard]] bool isAngle() const noexcept { return way_ == Way::DeltaAngle || way_ == Way::TotalAngle; }
+
+    /// Where the value of this way is kept for the next time; angles are not.
+    [[nodiscard]] double* remembered(ToolSettings& settings) const noexcept {
+        return way_ == Way::Delta ? &settings.lengthenDelta
+            : way_ == Way::Percent ? &settings.lengthenPercent
+            : way_ == Way::Total   ? &settings.lengthenTotal
+                                   : nullptr;
+    }
+
+    [[nodiscard]] std::expected<EntityGeometry, model::EditError> changed(const EntityGeometry& geometry, const geo::Vec2& pick) const {
+        const double before = model::curveLength(geometry).value_or(0.0);
+        if (!isAngle()) {
+            return model::withLength(
+                geometry, way_ == Way::Delta ? before + value_ : way_ == Way::Percent ? before * value_ / 100.0 : value_, pick
+            );
+        }
+        const auto* arc = std::get_if<geo::Arc>(&geometry);
+        if (arc == nullptr) {
+            return std::unexpected{model::EditError{"Only arcs have an angle."}};
+        }
+        const double by = geo::Angle::fromDegrees(value_).radians() * arc->radius;
+        return model::withLength(geometry, way_ == Way::DeltaAngle ? before + by : by, pick);
+    }
+
+    void change(ToolHost& host, const model::Entity& entity, std::expected<EntityGeometry, model::EditError> result) {
+        if (!result) {
+            refuse(host, result.error());
+            return;
+        }
+        replace(host, {entity.id}, {std::move(*result)}, entity, "LENGTHEN");
+        ++changes_;
+        ask(host);
+    }
+
+    void refuse(ToolHost& host, const model::EditError& error) const {
+        host.prompt(msg("LENGTHEN {}", Message::ofProgram(error.message)));
+        ask(host);
+    }
+
+    static void tellLength(ToolHost& host, const EntityGeometry& geometry) {
+        const auto& document = host.document();
+        const auto length = model::curveLength(geometry);
+        if (const auto* arc = std::get_if<geo::Arc>(&geometry)) {
+            host.prompt(msg(
+                "LENGTHEN Current length: {}, angle: {}.", shownLength(document, arc->length()),
+                model::formatSpan(document.units(), arc->sweepAngle().radians())
+            ));
+        } else if (length) {
+            host.prompt(msg("LENGTHEN Current length: {}.", shownLength(document, *length)));
+        } else {
+            host.prompt("LENGTHEN This object has no length.");
+        }
+    }
+
+    void ask(ToolHost& host) const {
+        if (!way_) {
+            host.prompt("LENGTHEN Select an object to measure or [Delta (DE)/Percent (P)/Total (T)/Dynamic (DY)]:");
+        } else if (asksValue_) {
+            askValue(host);
+        } else if (dragged_) {
+            host.prompt("LENGTHEN Specify the new end point:");
+        } else {
+            host.prompt("LENGTHEN Select an object near the end to move or [Undo (U)] [Enter = done]:");
+        }
+    }
+
+    void askValue(ToolHost& host) const {
+        const auto& settings = host.settings();
+        switch (*way_) {
+            case Way::Delta:
+                host.prompt(msg(
+                    "LENGTHEN Specify by how much, negative = shorter, or [Angle (A)] <{}>:", shownLength(host.document(), settings.lengthenDelta)
+                ));
+                break;
+            case Way::Percent:
+                host.prompt(msg("LENGTHEN Specify the new length in percent of the old one <{}>:", settings.lengthenPercent));
+                break;
+            case Way::Total:
+                host.prompt(msg("LENGTHEN Specify the total length or [Angle (A)] <{}>:", shownLength(host.document(), settings.lengthenTotal)));
+                break;
+            case Way::DeltaAngle:
+                host.prompt("LENGTHEN Specify by what angle, negative = shorter:");
+                break;
+            case Way::TotalAngle:
+                host.prompt("LENGTHEN Specify the total angle of the arc:");
+                break;
+            case Way::Dynamic:
+                break;
+        }
+    }
+
+    std::optional<Way> way_;
+    bool asksValue_{false};
+    double value_{0.0}; ///< angles in degrees
+    std::optional<Dragged> dragged_;
+    int changes_{0};
 };
 
 // --- FILLET / CHAMFER -------------------------------------------------------
@@ -563,6 +776,8 @@ std::unique_ptr<Tool> makeEditTool(ToolKind kind) {
             return std::make_unique<TrimTool>();
         case ToolKind::Extend:
             return std::make_unique<ExtendTool>();
+        case ToolKind::Lengthen:
+            return std::make_unique<LengthenTool>();
         case ToolKind::Fillet:
             return std::make_unique<FilletTool>();
         case ToolKind::Chamfer:

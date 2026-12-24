@@ -40,6 +40,7 @@ add_executable(microcad_tests
     core/model/test_document.cpp
     core/model/test_fields.cpp
     core/model/test_edit_geometry.cpp
+    core/model/test_lengthen.cpp
     core/model/test_line_style.cpp
     core/model/test_selection_set.cpp
     core/commands/test_commands.cpp
@@ -63,6 +64,7 @@ add_executable(microcad_tests
     tools/test_annotative_tools.cpp
     tools/test_dimension_tools.cpp
     tools/test_leader_tool.cpp
+    tools/test_lengthen_tool.cpp
     tools/test_table_tool.cpp
     tools/test_block_length_tools.cpp
     tools/test_constraint_tools.cpp

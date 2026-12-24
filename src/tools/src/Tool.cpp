@@ -146,6 +146,7 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeModifyTool(kind);
         case ToolKind::Trim:
         case ToolKind::Extend:
+        case ToolKind::Lengthen:
         case ToolKind::Fillet:
         case ToolKind::Chamfer:
         case ToolKind::Break:

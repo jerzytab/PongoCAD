@@ -132,6 +132,7 @@ enum class ToolKind {
     Erase,
     Trim,
     Extend,
+    Lengthen,
     Fillet,
     Chamfer,
     Break,
@@ -183,6 +184,9 @@ struct ToolSettings {
     CircleWay circleWay{CircleWay::CenterRadius}; ///< of the next CIRCLE only
     double circleRadius{0.0};                     ///< of the last one; 0 before the first
     double offsetDistance{15.0};
+    double lengthenDelta{0.0};
+    double lengthenPercent{100.0};
+    double lengthenTotal{1.0};
     double filletRadius{0.0};
     double chamferFirstDistance{0.0};
     double chamferSecondDistance{0.0};

@@ -303,4 +303,6 @@ TEST_CASE("The Draw menu begins circles and arcs in the chosen way", "[ui][menu]
         REQUIRE(office.canvas->submitToolInput(QString::fromLatin1(typed)));
     }
     CHECK(office.canvas->activeDrawTool() == microcad::tools::ToolKind::None);
+
+    choose("Prze&dłuż", microcad::tools::ToolKind::Lengthen);
 }

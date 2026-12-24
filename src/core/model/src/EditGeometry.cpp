@@ -6,6 +6,7 @@
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/Measure.hpp>
 
 #include <algorithm>
 #include <array>
@@ -751,6 +752,16 @@ std::vector<EntityGeometry> offsetObject(const EntityGeometry& target, double di
 
 namespace {
 
+/// The spline with a straight piece to `target` at its end.
+std::expected<EntityGeometry, EditError> goneOn(const geo::Spline& spline, const Vec2& target, bool atStart) {
+    auto longer = atStart ? geo::Spline::chained(std::array{geo::Spline::fromLine(target, spline.startPoint()), spline})
+                          : geo::Spline::chained(std::array{spline, geo::Spline::fromLine(spline.endPoint(), target)});
+    if (!longer) {
+        return fail("The object could not be extended.");
+    }
+    return std::move(*longer);
+}
+
 /// A spline goes on along the tangent at its end.
 std::expected<EntityGeometry, EditError> extendSpline(
     const geo::Spline& spline, std::span<const EntityGeometry> boundaries, bool atStart
@@ -770,13 +781,7 @@ std::expected<EntityGeometry, EditError> extendSpline(
     if (!best) {
         return fail("There is no edge to extend to in this direction.");
     }
-    const Vec2 target = last.pointAt(*best);
-    auto longer = atStart ? geo::Spline::chained(std::array{geo::Spline::fromLine(target, end), spline})
-                          : geo::Spline::chained(std::array{spline, geo::Spline::fromLine(end, target)});
-    if (!longer) {
-        return fail("The object could not be extended.");
-    }
-    return std::move(*longer);
+    return goneOn(spline, last.pointAt(*best), atStart);
 }
 
 /// A ray goes on backwards; the other way it has no end.
@@ -909,6 +914,149 @@ std::expected<std::vector<EntityGeometry>, EditError> breakGeometry(
         return fail("The break would remove the whole object.");
     }
     return pieces;
+}
+
+// --- LENGTHEN ---------------------------------------------------------------
+
+namespace {
+
+constexpr const char* kNoLength = "The object would have no length left.";
+constexpr const char* kFullTurn = "The arc would become a whole circle.";
+
+/// The new end is so far along the object, or beside this point.
+using NewEnd = std::variant<double, Vec2>;
+
+/// Where on the path, that ends with the end to move, the new end is. Beyond the
+/// path when it grows: its last segment goes on.
+double endOn(const Path& path, const NewEnd& end) {
+    const double lastBegins = path.size() - 1.0;
+    const Segment& last = path.segments.back();
+    if (const auto* point = std::get_if<Vec2>(&end)) {
+        const double t = last.paramOf(*point);
+        return t > 1.0 || path.segments.size() == 1 ? lastBegins + t : path.closestParam(*point);
+    }
+    double left = std::get<double>(end);
+    for (std::size_t i = 0; i + 1 < path.segments.size(); ++i) {
+        const double length = path.segments[i].length();
+        if (left < length) {
+            return static_cast<double>(i) + left / length;
+        }
+        left -= length;
+    }
+    return lastBegins + left / last.length();
+}
+
+std::expected<EntityGeometry, EditError> movedEnd(Shape shape, const NewEnd& end, bool atStart) {
+    Path path = atStart ? shape.path.reversed() : shape.path;
+    const double s = endOn(path, end);
+    if (s <= kParamEps) {
+        return fail(kNoLength);
+    }
+    if (s > path.size()) {
+        Segment& last = path.segments.back();
+        const double t = s - (path.size() - 1.0);
+        if (last.isArc() && t * std::abs(last.sweep()) >= geo::kTwoPi - 1e-6) {
+            return fail(kFullTurn);
+        }
+        last = last.sub(0.0, t);
+    } else {
+        path = path.extract(0.0, s);
+    }
+    auto geometry = geometryOf(shape, atStart ? path.reversed() : path);
+    if (!geometry) {
+        return fail(kNoLength);
+    }
+    return std::move(*geometry);
+}
+
+/// The part of an open curve without what is past `point`.
+std::expected<EntityGeometry, EditError> cutAt(const EntityGeometry& curve, const Vec2& point, const Vec2& end) {
+    auto left = breakGeometry(curve, point, end);
+    if (!left) {
+        return fail(kNoLength);
+    }
+    return std::move(left->front());
+}
+
+std::expected<EntityGeometry, EditError> movedEnd(const geo::Spline& spline, const NewEnd& end, bool atStart) {
+    const Vec2 old = atStart ? spline.startPoint() : spline.endPoint();
+    const Vec2 other = atStart ? spline.endPoint() : spline.startPoint();
+    const Vec2 slope = spline.tangentAt(atStart ? spline.startParam() : spline.endParam()).normalized();
+    const Vec2 ahead = atStart ? -slope : slope;
+    if (const auto* point = std::get_if<Vec2>(&end)) {
+        const double grows = (*point - old).dot(ahead);
+        return grows > kLengthEps ? goneOn(spline, old + ahead * grows, atStart) : cutAt(spline, *point, old);
+    }
+    const double length = std::get<double>(end);
+    const double grows = length - curveLength(spline).value_or(0.0);
+    if (geo::isZero(grows, kLengthEps)) {
+        return spline;
+    }
+    if (grows > 0.0) {
+        return goneOn(spline, old + ahead * grows, atStart);
+    }
+    const auto steps = measuredAt(spline, length, other);
+    return steps.empty() ? fail(kNoLength) : cutAt(spline, steps.front().point, old);
+}
+
+std::expected<EntityGeometry, EditError> movedEnd(const geo::Ellipse& ellipse, const NewEnd& end, bool atStart) {
+    const auto turnedBy = [&](double sweep) {
+        auto out = ellipse;
+        (atStart ? out.startParam : out.endParam) =
+            (atStart ? ellipse.endParam - Angle::fromRadians(sweep) : ellipse.startParam + Angle::fromRadians(sweep)).normalizedTwoPi();
+        return out;
+    };
+    constexpr double kLeast = 1e-6;
+    if (const auto* point = std::get_if<Vec2>(&end)) {
+        const Angle at = ellipse.paramTowards(*point);
+        const double sweep = atStart ? geo::ccwSweepRadians(at, ellipse.endParam) : geo::ccwSweepRadians(ellipse.startParam, at);
+        return sweep > kLeast && sweep < geo::kTwoPi - kLeast ? std::expected<EntityGeometry, EditError>{turnedBy(sweep)}
+                                                              : fail(kNoLength);
+    }
+    // There is no formula for the length of an elliptical arc: halve until it is right.
+    const double length = std::get<double>(end);
+    double low = kLeast;
+    double high = geo::kTwoPi - kLeast;
+    if (curveLength(turnedBy(high)).value_or(0.0) <= length) {
+        return fail(kFullTurn);
+    }
+    if (curveLength(turnedBy(low)).value_or(0.0) >= length) {
+        return fail(kNoLength);
+    }
+    for (int i = 0; i < 48; ++i) {
+        const double middle = 0.5 * (low + high);
+        (curveLength(turnedBy(middle)).value_or(0.0) < length ? low : high) = middle;
+    }
+    return turnedBy(0.5 * (low + high));
+}
+
+std::expected<EntityGeometry, EditError> withEnd(const EntityGeometry& target, const NewEnd& end, const Vec2& pick) {
+    constexpr const char* kClosed = "A closed object has no end to move.";
+    if (const auto* spline = std::get_if<geo::Spline>(&target)) {
+        return spline->closed ? fail(kClosed) : movedEnd(*spline, end, fractionAt(*spline, pick) < 0.5);
+    }
+    if (const auto* ellipse = std::get_if<geo::Ellipse>(&target)) {
+        return ellipse->isFull() ? fail(kClosed) : movedEnd(*ellipse, end, fractionAt(*ellipse, pick) < 0.5);
+    }
+    Shape shape = shapeOf(target);
+    if (shape.path.closed) {
+        return fail(kClosed);
+    }
+    if (shape.path.length() <= kLengthEps) {
+        return fail("The length of this object cannot be changed.");
+    }
+    const bool atStart = shape.path.closestParam(pick) < shape.path.size() / 2.0;
+    return movedEnd(std::move(shape), end, atStart);
+}
+
+} // namespace
+
+std::expected<EntityGeometry, EditError> withLength(const EntityGeometry& target, double length, const Vec2& pick) {
+    return length > kLengthEps ? withEnd(target, length, pick) : fail(kNoLength);
+}
+
+std::expected<EntityGeometry, EditError> withEndAt(const EntityGeometry& target, const Vec2& point, const Vec2& pick) {
+    return withEnd(target, point, pick);
 }
 
 // --- FILLET / CHAMFER -------------------------------------------------------

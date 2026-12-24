@@ -177,6 +177,7 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::ModStretch: return "mod-stretch";
         case CadIconId::ModTrim: return "mod-trim";
         case CadIconId::ModExtend: return "mod-extend";
+        case CadIconId::ModLengthen: return "mod-lengthen";
         case CadIconId::ModBreakAtPoint: return "mod-break-at-point";
         case CadIconId::ModBreak: return "mod-break";
         case CadIconId::ModJoin: return "mod-join";

@@ -29,6 +29,8 @@ would multiply cases and bugs.
    layer and colour of the original.
 7. OSNAP modes without an implementation (node, extension, insertion, apparent
    intersection, parallel) left the menu, according to ADR 0007.
+8. LENGTHEN moves one end along the path: a position past `n` lets the last segment go
+   on. A spline grows straight, as in EXTEND; an elliptical arc along its ellipse, to an angle found by halving.
 
 ## Consequences
 - A new type of object (e.g. the ellipse in stage 7) needs either a conversion to a

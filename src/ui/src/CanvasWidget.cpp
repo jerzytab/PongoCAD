@@ -141,6 +141,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"STRETCH", CadIconId::ModStretch},
         {"TRIM", CadIconId::ModTrim},
         {"EXTEND", CadIconId::ModExtend},
+        {"LENGTHEN", CadIconId::ModLengthen},
         {"BREAK", CadIconId::ModBreak},
         {"BREAKATPOINT", CadIconId::ModBreakAtPoint},
         {"JOIN", CadIconId::ModJoin},
