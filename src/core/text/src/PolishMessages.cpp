@@ -123,6 +123,7 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"HATCH (invalid outline)", "HATCH (błędny kontur)"},
     {"HATCH (unknown pattern)", "HATCH (nieznany wzór)"},
     {"DIMENSION (ordinate)", "DIMENSION (współrzędne)"},
+    {"UCS (3D)", "LUW (3D)"},
     {"VIEWPORT (rotated or 3D view)", "VIEWPORT (widok obrócony lub 3D)"},
     {"INSERT (missing block)", "INSERT (brak bloku)"},
     {"IMAGE (missing file)", "IMAGE (brak pliku)"},

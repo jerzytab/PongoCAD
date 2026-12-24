@@ -1,0 +1,162 @@
+#include "DxfUcs.hpp"
+
+#include "DxfRecords.hpp"
+
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/io/dxf/DxfText.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <format>
+#include <span>
+#include <utility>
+
+namespace microcad::io::dxf {
+
+namespace {
+
+namespace geo = core::geometry;
+namespace model = core::model;
+
+double number(std::string_view text) {
+    return std::strtod(std::string{text}.c_str(), nullptr);
+}
+
+struct Axes {
+    geo::Vec2 origin{};
+    geo::Vec2 x{1.0, 0.0};
+    geo::Vec2 y{0.0, 1.0};
+    double lift{0.0}; ///< how far the axes leave the plane
+
+    /// None when they are not in the plane, or are mirrored in it.
+    [[nodiscard]] std::optional<model::Ucs> system() const {
+        constexpr double kFlat = 1e-6;
+        if (lift > kFlat || x.length() < kFlat || x.cross(y) < kFlat) {
+            return std::nullopt;
+        }
+        return model::Ucs{origin, x.angle().normalizedTwoPi()};
+    }
+};
+
+/// The value after the variable `name` of the header.
+double headerNumber(std::span<const Group> header, std::string_view name, std::string_view code, double otherwise) {
+    auto it = std::ranges::find_if(header, [&](const Group& g) { return g.code == "9" && trimmed(g.value) == name; });
+    if (it == header.end()) {
+        return otherwise;
+    }
+    for (++it; it != header.end() && it->code != "9"; ++it) {
+        if (it->code == code) {
+            return number(it->value);
+        }
+    }
+    return otherwise;
+}
+
+Axes currentIn(std::span<const Group> header) {
+    const auto read = [&](std::string_view name, std::string_view code, double otherwise) {
+        return headerNumber(header, name, code, otherwise);
+    };
+    return {
+        {read("$UCSORG", "10", 0.0), read("$UCSORG", "20", 0.0)},
+        {read("$UCSXDIR", "10", 1.0), read("$UCSXDIR", "20", 0.0)},
+        {read("$UCSYDIR", "10", 0.0), read("$UCSYDIR", "20", 1.0)},
+        std::max(std::abs(read("$UCSXDIR", "30", 0.0)), std::abs(read("$UCSYDIR", "30", 0.0))),
+    };
+}
+
+Axes namedIn(const std::vector<Group>& record) {
+    const auto read = [&](std::string_view code) { return number(first(record, code)); };
+    return {
+        {read("10"), read("20")},
+        {read("11"), read("21")},
+        {read("12"), read("22")},
+        std::max(std::abs(read("31")), std::abs(read("32"))),
+    };
+}
+
+struct Directions {
+    geo::Vec2 x;
+    geo::Vec2 y;
+};
+
+Directions directionsOf(const model::Ucs& ucs) {
+    return {ucs.directionToWorld({1.0, 0.0}), ucs.directionToWorld({0.0, 1.0})};
+}
+
+std::string numberGroup(int code, double value) {
+    return group(code, std::format("{}", value));
+}
+
+} // namespace
+
+RawUcs ucsIn(const std::string& dxf, const std::function<std::string(std::string_view)>& decoded) {
+    RawUcs out;
+    std::optional<model::Ucs> current;
+    bool currentTilted = false;
+    eachRecord(dxf, [&](const std::vector<Group>& record) {
+        if (isRecord(record, "SECTION") && trimmed(first(record, "2")) == "HEADER") {
+            current = currentIn(record).system();
+            currentTilted = !current;
+        } else if (isRecord(record, "UCS")) {
+            const auto name = plainFromText(decoded(first(record, "2")));
+            const auto system = namedIn(record).system();
+            if (!system) {
+                ++out.tilted;
+            } else if (!name.empty()) {
+                out.state.current = *system;
+                out.state = out.state.savedAs(name);
+            }
+        }
+    });
+    out.state.current = current.value_or(model::Ucs{});
+    out.tilted += currentTilted && out.tilted == 0 ? 1U : 0U; // else it is most likely one of the named
+    return out;
+}
+
+std::unordered_map<std::uint64_t, geo::Angle> dimensionLevelsIn(const std::string& dxf) {
+    std::unordered_map<std::uint64_t, geo::Angle> out;
+    if (dxf.find("DIMENSION") == std::string::npos) {
+        return out;
+    }
+    eachRecord(dxf, [&](const std::vector<Group>& record) {
+        if (!isRecord(record, "DIMENSION")) {
+            return;
+        }
+        const auto level = geo::Angle::fromDegrees(-number(first(record, "51"))).normalizedTwoPi();
+        if (!geo::isZero(level.radians())) {
+            out.emplace(handleIn(record), level);
+        }
+    });
+    return out;
+}
+
+std::string dimensionLevelGroup(geo::Angle level) {
+    return level.radians() == 0.0 ? std::string{} : numberGroup(51, (-level).normalizedTwoPi().degrees());
+}
+
+std::string ucsRecords(const std::vector<model::NamedUcs>& named, std::uint64_t first) {
+    std::string out;
+    for (const auto& [name, ucs] : named) {
+        const auto [x, y] = directionsOf(ucs);
+        out += group(0, "UCS") + group(5, std::format("{:X}", first++)) + group(330, "7"); // libdxfrw's handle of the table
+        out += group(100, "AcDbSymbolTableRecord") + group(100, "AcDbUCSTableRecord");
+        out += group(2, textFromPlain(name)) + group(70, "0");
+        out += numberGroup(10, ucs.origin.x) + numberGroup(20, ucs.origin.y) + numberGroup(30, 0.0);
+        out += numberGroup(11, x.x) + numberGroup(21, x.y) + numberGroup(31, 0.0);
+        out += numberGroup(12, y.x) + numberGroup(22, y.y) + numberGroup(32, 0.0);
+        out += group(79, "0") + numberGroup(146, 0.0);
+    }
+    return out;
+}
+
+std::optional<std::string> viewportUcsGroup(std::string_view code, const model::Ucs& ucs) {
+    const auto [x, y] = directionsOf(ucs);
+    const std::pair<int, double> values[] = {
+        {110, ucs.origin.x}, {120, ucs.origin.y}, {111, x.x}, {121, x.y}, {112, y.x}, {122, y.y},
+    };
+    const auto it = std::ranges::find_if(values, [&](const auto& v) { return std::to_string(v.first) == code; });
+    return it != std::end(values) ? std::optional{numberGroup(it->first, it->second)} : std::nullopt;
+}
+
+} // namespace microcad::io::dxf

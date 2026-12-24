@@ -12,6 +12,7 @@
 #include "DxfReferences.hpp"
 #include "DxfRegions.hpp"
 #include "DxfTables.hpp"
+#include "DxfUcs.hpp"
 
 #include <microcad/io/dxf/AciColors.hpp>
 #include <microcad/io/dxf/DxfFactory.hpp>
@@ -353,6 +354,8 @@ struct RawFile {
     std::vector<std::uint64_t> firstHandles; ///< of the first object of every block, which libdxfrw loses
     std::filesystem::path folder;                                ///< of the file
     std::vector<RawLinetype> linetypes;
+    RawUcs ucs;
+    std::unordered_map<std::uint64_t, geo::Angle> dimensionLevels; ///< by handles
     /// From SORTENTSTABLE objects: the handles that objects are sorted by,
     /// under their own, and the block records whose objects have them.
     std::unordered_map<std::uint64_t, std::uint64_t> sortHandles;
@@ -1170,6 +1173,10 @@ public:
         }
         doc.setLineSettings({linetypeId(doc, activeLinetype_), activeLineweight_, linetypeScale_});
         doc.setUnits(units_);
+        doc.setUcsState(raw_.ucs.state);
+        for (std::size_t i = 0; i < raw_.ucs.tilted; ++i) {
+            skip(std::string{shown("UCS (3D)")});
+        }
 
         std::vector<model::Layer> layers;
         layers.push_back(layers_[layerIndex_.at("0")]);
@@ -1642,10 +1649,13 @@ private:
 
     /// The parts every DIMENSION has. The style is only named here: the
     /// document fills in its values from the table.
-    static geo::Dimension dimension(const DRW_Dimension& data, geo::DimensionKind kind) {
+    [[nodiscard]] geo::Dimension dimension(const DRW_Dimension& data, geo::DimensionKind kind) const {
         geo::Dimension d;
         d.kind = kind;
         d.style.name = data.getStyle();
+        if (const auto level = raw_.dimensionLevels.find(handleOf(data)); level != raw_.dimensionLevels.end()) {
+            d.level = level->second;
+        }
         d.text = plainFromMText(data.getText());
         if (d.text == "<>") {
             d.text.clear();
@@ -2405,6 +2415,21 @@ RawFile rawFileOf(const std::string& dxf) {
     return file;
 }
 
+/// Makes `codec` turn the texts of the file into UTF-8.
+void setCodec(DRW_TextCodec& codec, const std::string& dxf) {
+    const auto variable = [&](std::string_view name) {
+        std::istringstream lines{dxf.substr(std::min(dxf.find(name), dxf.size()), 200)};
+        std::string line;
+        for (int i = 0; i < 3; ++i) { // the name, the group code, the value
+            std::getline(lines, line);
+        }
+        const auto last = line.find_last_not_of(" \t\r");
+        return line.substr(0, last == std::string::npos ? 0 : last + 1);
+    };
+    codec.setVersion(variable("$ACADVER"), true);
+    codec.setCodePage(variable("$DWGCODEPAGE"), true);
+}
+
 /// Cleans the scratch copy of what libdxfrw would misread and collects what
 /// it would miss.
 RawFile prepareFile(const std::filesystem::path& path) {
@@ -2436,28 +2461,18 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.annotations = annotationsIn(content);
     file.dynamics = dynamicBlocksIn(content);
     file.references = referencesIn(content);
-    if (!file.references.empty()) {
-        const auto variable = [&](std::string_view name) {
-            std::istringstream lines{content.substr(std::min(content.find(name), content.size()), 200)};
-            std::string line;
-            for (int i = 0; i < 3; ++i) { // the name, the group code, the value
-                std::getline(lines, line);
-            }
-            const auto last = line.find_last_not_of(" \t\r");
-            return line.substr(0, last == std::string::npos ? 0 : last + 1);
-        };
-        DRW_TextCodec codec;
-        codec.setVersion(variable("$ACADVER"), true);
-        codec.setCodePage(variable("$DWGCODEPAGE"), true);
-        for (auto& [name, path] : file.references) {
-            name = plainFromText(codec.toUtf8(name));
-            path = plainFromText(codec.toUtf8(path));
-        }
+    DRW_TextCodec codec;
+    setCodec(codec, content);
+    for (auto& [name, target] : file.references) {
+        name = plainFromText(codec.toUtf8(name));
+        target = plainFromText(codec.toUtf8(target));
     }
+    file.ucs = ucsIn(content, [&](std::string_view name) { return codec.toUtf8(std::string{name}); });
+    file.dimensionLevels = dimensionLevelsIn(content);
     file.clips = clipsIn(content);
     file.imageClips = imageClipsIn(content);
     if (!file.clips.empty() || !file.imageClips.empty() || !file.sortHandles.empty() || !file.annotations.objects.empty()
-        || !file.dynamics.blocks.empty()) {
+        || !file.dynamics.blocks.empty() || !file.dimensionLevels.empty()) {
         file.firstHandles = firstHandlesOfBlocks(content);
     }
     return file;
@@ -2504,6 +2519,7 @@ struct Marks {
     bool linked{false};
     bool ordered{false};
     double lengthFactor{0.0}; ///< of a dimension, when not that of its style
+    geo::Angle level{};       ///< Dimension::level
 };
 
 /// What a VIEWPORT shows, which libdxfrw does not write.
@@ -2557,6 +2573,13 @@ public:
         data.addDouble("$ANGBASE", units.zeroDirection, 50);
         data.addInt("$ANGDIR", units.clockwise ? 1 : 0, 70);
         data.addInt("$INSUNITS", units.insertUnit, 70);
+        const auto& system = document_.ucsState().current;
+        const auto xAxis = system.directionToWorld({1.0, 0.0});
+        const auto yAxis = system.directionToWorld({0.0, 1.0});
+        data.addStr("$UCSNAME", textFromPlain(document_.ucsState().nameOfCurrent()), 2);
+        data.addCoord("$UCSORG", coord(system.origin), 10);
+        data.addCoord("$UCSXDIR", coord(xAxis), 10);
+        data.addCoord("$UCSYDIR", coord(yAxis), 10);
         data.addInt("$ATTMODE", 1, 70); // libdxfrw would write 0, which hides all attributes
         data.addInt("$CELWEIGHT", settings.lineweight.hundredths, 370);
         data.addStr("$DIMSTYLE", document_.currentDimensionStyle().name, 2);
@@ -3286,7 +3309,7 @@ private:
         out.angle = g.rotation.degrees();
         out.scale = g.scale;
         writer_.writeHatch(&out);
-        marks_.push_back({entity.links != nullptr, entity.ordered, 0.0});
+        marks_.push_back({entity.links != nullptr, entity.ordered});
         hatches_.push_back(&g);
     }
 
@@ -3306,7 +3329,7 @@ private:
             if (!geo::isClose(g.viewFactor, 1.0)) {
                 factor = g.style.lengthFactor * g.viewFactor * (entity.space.isModel() ? 1.0 : -1.0);
             }
-            marks_.push_back({entity.links != nullptr, entity.ordered, factor});
+            marks_.push_back({entity.links != nullptr, entity.ordered, factor, g.level});
         };
         switch (g.kind) {
             case geo::DimensionKind::Linear: {
@@ -3587,6 +3610,7 @@ std::string_view handleOfTextStyle(std::string_view dxf, std::string_view name) 
 /// - turns packed texts into block attributes;
 /// - puts the texts and symbols into linetypes;
 /// - adds the scales of annotative objects;
+/// - adds the named coordinate systems and the current one of the view;
 /// - names the subclass of three-point angular dimensions, which it forgets;
 /// - names the font of TrueType text styles the way AutoCAD does;
 /// - puts the handle of the text style in group 340 of dimension styles and
@@ -3680,6 +3704,8 @@ void completeFile(
     std::ranges::transform(views, std::back_inserter(viewLooks), &ViewContents::looks);
     LayerLookWriter looks{content, document, std::move(viewLooks)};
     looks.setFirstHandle(firstClipHandle + clipCount * kClipHandles);
+    const auto& ucs = document.ucsState();
+    const std::uint64_t firstUcsHandle = firstClipHandle + clipCount * kClipHandles + looks.handleCount();
     const auto handleOfLinetype = [&](std::string_view name) {
         const auto known = std::ranges::find_if(linetypeHandles, [&](const auto& l) { return sameName(l.first, name); });
         return known != linetypeHandles.end() ? known->second : std::string_view{};
@@ -3741,6 +3767,9 @@ void completeFile(
                     out += "1001\nACAD\n1000\nDSTYLE\n1002\n{\n1070\n77\n1070\n0\n1002\n}\n";
                 }
             }
+            if (value == "ENDTAB" && tableName == "UCS") {
+                out += ucsRecords(ucs.named, firstUcsHandle);
+            }
             if (section == "CLASSES" && value == "ENDSEC" && clipCount > 0) {
                 out += clipClass(clipCount);
             }
@@ -3789,11 +3818,20 @@ void completeFile(
             variable = value;
         } else if (record == "SECTION" && code == "5" && variable == "$HANDSEED") {
             out += codeLine;
-            out += handleText(firstClipHandle + clipCount * kClipHandles + looks.handleCount()) + '\n';
+            out += handleText(firstUcsHandle + ucs.named.size()) + '\n';
             variable = {};
             continue;
         } else if (record == "TABLE" && code == "2") {
             tableName = value;
+        } else if (record == "TABLE" && code == "70" && tableName == "UCS") {
+            out += codeLine;
+            out += std::format("{:6}\n", ucs.named.size());
+            continue;
+        } else if (const auto system = record == "VPORT" ? viewportUcsGroup(code, ucs.current) : std::nullopt) {
+            out += *system;
+            continue;
+        } else if (record == "DIMENSION" && code == "3" && mark < marks.size()) {
+            out += dimensionLevelGroup(marks[mark].level); // before the style, as in AutoCAD
         } else if (record == "TABLE" && code == "5" && tableName == "LAYER" && !document.layerStates().empty()) {
             layerTable = value;
             out += codeLine;

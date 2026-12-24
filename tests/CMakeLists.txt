@@ -269,6 +269,7 @@ if(TARGET MicroCAD::io_native)
         io/dxf/test_dxf.cpp
         io/dxf/test_dxf_constraints.cpp
         io/dxf/test_dxf_text.cpp
+        io/dxf/test_dxf_ucs.cpp
         io/dxf/test_dxf_regions.cpp
         io/package/test_package.cpp
         io/package/test_marketplace.cpp

@@ -22,9 +22,10 @@ A building that stands askew on a map is hard to draw when lengths, angles and O
 10. `PLAN` ("Current UCS" on the toolbar) turns the view until the X axis is level. The view turns by any angle (`Viewport::turnTo()`), keeps it when zooming, and is not saved in the file. The selection window and the window of STRETCH are level on the screen: objects are turned to the window, not the window to the objects.
 11. New linear dimensions, texts, tables, leaders, hatches and inserts take their direction from the UCS; the tools add its angle, and rotations in dialogs are counted from its X axis. A dimension remembers the X axis it was drawn along (`Dimension::level`, schema 46), because its text has to be read from below in that system, not in the world. A block made in a turned UCS is upright inside.
 12. The Properties palette and LIST show coordinates and directions of the UCS. The rows keep directions of the world; only their text is converted.
+13. DXF keeps the current system (`$UCSORG`, `$UCSXDIR`, `$UCSYDIR` and the active VPORT), the named ones (table UCS) and `Dimension::level` (group 51, with the opposite sign). When reading, the header decides about the current one, as every version has it. A system that is not in the plane of the drawing is left out and named in the report of the import. libdxfrw knows only the header, so the rest is in `DxfUcs.cpp`.
 
 ## Consequences
 
 - Horizontal and vertical constraints are of the world.
-- The exchange through DXF: stage 3. Until then saving to DXF tells that the UCS is not kept.
+- The turn of the view (PLAN) is not saved, neither in `.mcad` nor in DXF.
 - 3D options of AutoCAD (Z axis, X, Y, Face, View) are left out.

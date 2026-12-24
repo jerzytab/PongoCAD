@@ -638,7 +638,6 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"System “%1” already exists.", "Układ „%1” już istnieje."},
     {"A system needs a name.", "Układ musi mieć nazwę."},
     {"UCS ▾", "LUW ▾"},
-    {"A DXF file does not keep the user coordinate system. An .mcad file does.", "Plik DXF nie przechowuje lokalnego układu współrzędnych. Plik .mcad tak."},
     {"&Origin", "&Początek"},
     {"&Geographic Location...", "Położenie &geograficzne..."},
     {"CAD &Standards", "Standardy &CAD"},
