@@ -1,7 +1,10 @@
 #pragma once
 
 #include <microcad/core/snap/SnapEngine.hpp>
+#include <microcad/tools/SnapWords.hpp>
 #include <microcad/ui/CadIcons.hpp>
+
+#include <QString>
 
 #include <array>
 
@@ -30,6 +33,9 @@ inline constexpr std::array kOsnapModes{
     OsnapMode{CadIconId::OsnapApparentIntersection, "Apparent intersection", &core::snap::SnapSettings::apparentIntersection},
     OsnapMode{CadIconId::OsnapParallel, "Parallel", &core::snap::SnapSettings::parallel},
 };
+
+/// The name of the points, or of snapping to none.
+[[nodiscard]] QString osnapLabel(tools::SnapFlag flag);
 
 /// The steps offered for polar tracking, in degrees.
 inline constexpr std::array kPolarSteps{90, 45, 30, 23, 18, 15, 10, 5};

@@ -138,6 +138,7 @@ private slots:
     void showIsoDraftMenu(QWidget* anchor);
     void showOsnapMenu(QWidget* anchor);
     void openObjectSnap();
+    void showSnapOnceMenu(const QPoint& globalPos);
     void showAnnoScaleMenu(QWidget* anchor);
     void showStatusWorkspaceMenu(QWidget* anchor);
     void showStatusCustomizeMenu(QWidget* anchor);

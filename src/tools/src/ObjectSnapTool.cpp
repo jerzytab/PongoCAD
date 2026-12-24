@@ -2,6 +2,9 @@
 
 #include "BuiltinTools.hpp"
 
+#include <microcad/core/text/Language.hpp>
+#include <microcad/tools/SnapWords.hpp>
+
 #include <algorithm>
 #include <array>
 #include <ranges>
@@ -114,3 +117,44 @@ std::unique_ptr<Tool> makeObjectSnapTool() {
 }
 
 } // namespace microcad::tools::detail
+
+namespace microcad::tools {
+
+std::optional<SnapFlag> snapOfWord(std::string_view typed) {
+    const Message question{detail::kQuestion};
+    const auto key = PromptChoices{question}.keyword(typed);
+    const auto english = PromptChoices::parse(question.english());
+    const auto found = std::ranges::find(english, key, &PromptChoices::Choice::key);
+    if (key.empty() || found == english.end()) {
+        return std::nullopt;
+    }
+    const auto i = static_cast<std::size_t>(found - english.begin());
+    const bool inEnglish = typed.starts_with('_') || core::text::language() == core::text::Language::English;
+    const auto word = inEnglish ? found->key : PromptChoices::parse(question.polish())[i].key;
+    const auto letters = typed.substr(typed.starts_with('_') ? 1 : 0);
+    // The marks of Polish letters may be left out, so only the length is compared.
+    const auto length = [](std::string_view s) {
+        return std::ranges::count_if(s, [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U; });
+    };
+    if (length(letters) != length(word)) {
+        return std::nullopt;
+    }
+    return i < detail::kFlags.size() ? detail::kFlags[i] : nullptr;
+}
+
+std::string wordOfSnap(SnapFlag flag) {
+    const Message question{detail::kQuestion};
+    const auto place = static_cast<std::size_t>(std::ranges::find(detail::kFlags, flag) - detail::kFlags.begin());
+    return PromptChoices::parse(question.shown())[place].key;
+}
+
+core::snap::SnapSettings onlySnap(SnapFlag flag, core::snap::SnapSettings usual) {
+    for (const auto each : detail::kFlags) {
+        usual.*each = each == flag;
+    }
+    usual.osnapEnabled = flag != nullptr;
+    usual.gridSnapEnabled = usual.gridSnapEnabled && flag == nullptr;
+    return usual;
+}
+
+} // namespace microcad::tools

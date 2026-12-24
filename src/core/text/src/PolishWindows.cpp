@@ -2225,6 +2225,11 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Checked, but used by something that stays: %1", "Zaznaczone, ale używane przez coś, co zostaje: %1"},
     {"PURGE Close the block editor first.", "PURGE Najpierw zamknij edytor bloku."},
     {"PURGE Deleted unused items: %1. UNDO brings them back.", "PURGE Usunięto nieużywane elementy: %1. COFNIJ je przywraca."},
+    {"No Snapping", "Bez przyciągania"},
+    {"%1: only from the second point on.", "%1: dopiero od drugiego punktu."},
+    {"For the next point: %1", "Dla następnego punktu: %1"},
+    {"There is no such point here: %1", "Nie ma tu takiego punktu: %1"},
+    {"%1 - for one point", "%1 - na jeden punkt"},
 });
 
 } // namespace

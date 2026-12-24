@@ -1,0 +1,136 @@
+// Snapping chosen for one point only, typed or from the menu.
+
+#include <microcad/core/commands/Command.hpp>
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/snap/SnapEngine.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <QApplication>
+#include <QContextMenuEvent>
+#include <QMouseEvent>
+
+namespace geo = microcad::core::geometry;
+using microcad::core::model::Document;
+using microcad::core::snap::SnapSettings;
+using microcad::tools::ToolKind;
+using microcad::ui::CanvasWidget;
+
+namespace {
+
+/// One line from (0,0) to (100,0) and nothing switched on.
+struct Desk {
+    Document doc;
+    microcad::core::commands::UndoStack undo;
+    CanvasWidget canvas;
+    QString said;
+
+    Desk() {
+        doc.addEntity(geo::LineSegment{{0.0, 0.0}, {100.0, 0.0}}, microcad::core::model::LayerId{1});
+        canvas.setDocumentAndUndoStack(&doc, &undo);
+        canvas.resize(1000, 700);
+        canvas.setPolarTrackingEnabled(false);
+        canvas.setObjectTrackingEnabled(false);
+        canvas.setOsnapEnabled(false);
+        QObject::connect(&canvas, &CanvasWidget::consoleMessageRequested, &canvas, [this](const QString& text) { said = text; });
+    }
+    void click(const geo::Vec2& world, const QPointF& beside = {}) {
+        const QPointF at = canvas.worldToScreen(world) + beside;
+        for (const auto type : {QEvent::MouseMove, QEvent::MouseButtonPress}) {
+            QMouseEvent event{type, at, canvas.mapToGlobal(at), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, Qt::NoButton, Qt::NoModifier};
+            QApplication::sendEvent(&canvas, &event);
+        }
+    }
+    [[nodiscard]] geo::LineSegment last() const { return std::get<geo::LineSegment>(doc.entities().back().geometry); }
+};
+
+} // namespace
+
+TEST_CASE("A typed short name snaps one point", "[ui][snap][once]") {
+    Desk desk;
+    desk.canvas.startDrawTool(ToolKind::Line);
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("sym")));
+    CHECK(desk.canvas.activeDrawTool() == ToolKind::Line);
+    desk.click({20.0, 60.0}); // nothing there: not taken
+    CHECK(desk.said.contains(QStringLiteral("Nie ma tu takiego punktu")));
+    desk.click({50.0, 0.0}, {4.0, -3.0});
+    const QPointF beside{4.0, -3.0};
+    desk.click({100.0, 0.0}, beside); // the choice is over
+    REQUIRE(desk.doc.entityCount() == 2);
+    CHECK(geo::areClose(desk.last().start, {50.0, 0.0}));
+    CHECK_FALSE(geo::areClose(desk.last().end, {100.0, 0.0}));
+    CHECK_FALSE(desk.canvas.snapSettings().osnapEnabled); // the usual ones stay
+}
+
+TEST_CASE("One point can be free of snapping, or typed", "[ui][snap][once]") {
+    Desk desk;
+    desk.canvas.setOsnapEnabled(true);
+    desk.canvas.startDrawTool(ToolKind::Line);
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("BRA")));
+    desk.click({100.0, 0.0}, {5.0, 0.0});
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("SYM")));
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("10,20")));
+    REQUIRE(desk.doc.entityCount() == 2);
+    CHECK_FALSE(geo::areClose(desk.last().start, {100.0, 0.0}));
+    desk.click({0.0, 0.0}, {5.0, 0.0});
+    CHECK(geo::areClose(desk.last().end, {0.0, 0.0})); // as usual again
+}
+
+TEST_CASE("Perpendicular needs a point to go from", "[ui][snap][once]") {
+    Desk desk;
+    desk.canvas.startDrawTool(ToolKind::Line);
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("PRO"))); // not a rectangle
+    CHECK(desk.canvas.activeDrawTool() == ToolKind::Line);
+    CHECK(desk.said.contains(QStringLiteral("od drugiego punktu")));
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("30,40")));
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("PRO")));
+    desk.click({30.0, 0.0}, {3.0, 2.0});
+    REQUIRE(desk.doc.entityCount() == 2);
+    CHECK(geo::areClose(desk.last().end, {30.0, 0.0}, 1e-9));
+}
+
+TEST_CASE("Shift and the right button ask for the menu of points", "[ui][snap][once]") {
+    Desk desk;
+    int asked = 0;
+    QObject::connect(&desk.canvas, &CanvasWidget::snapMenuRequested, &desk.canvas, [&] { ++asked; });
+    const auto rightClick = [&](Qt::KeyboardModifiers keys) {
+        const QPoint at{300, 300};
+        QContextMenuEvent event{QContextMenuEvent::Mouse, at, desk.canvas.mapToGlobal(at), keys};
+        QApplication::sendEvent(&desk.canvas, &event);
+    };
+    rightClick(Qt::ShiftModifier);
+    CHECK(asked == 0); // no point is asked for
+    desk.canvas.startDrawTool(ToolKind::Line);
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("0,50")));
+    rightClick(Qt::ShiftModifier);
+    CHECK(asked == 1);
+    CHECK(desk.canvas.activeDrawTool() == ToolKind::Line);
+    desk.canvas.snapOnce(&SnapSettings::endpoint);
+    desk.click({100.0, 0.0}, {4.0, 4.0});
+    CHECK(geo::areClose(desk.last().end, {100.0, 0.0}));
+    rightClick(Qt::NoModifier); // ends the line as before
+    CHECK(asked == 1);
+    CHECK(desk.canvas.activeDrawTool() == ToolKind::None);
+}
+
+TEST_CASE("Extension and a dragged grip take one kind of points too", "[ui][snap][once]") {
+    Desk desk;
+    desk.canvas.startDrawTool(ToolKind::Line);
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("0,50")));
+    desk.canvas.snapOnce(&SnapSettings::extension);
+    desk.canvas.acquireTrackingPoint({100.0, 0.0}); // as after resting on it
+    desk.click({130.0, 0.0}, {0.0, 5.0});
+    REQUIRE(desk.doc.entityCount() == 2);
+    CHECK(geo::isClose(desk.last().end.y, 0.0, 1e-9));
+    CHECK(desk.last().end.x > 120.0);
+    desk.canvas.cancelActiveTool();
+
+    const auto drawn = desk.doc.entities().back().id;
+    desk.canvas.setSelection(std::vector{drawn});
+    desk.click({0.0, 50.0}); // its grip
+    REQUIRE(desk.canvas.submitToolInput(QStringLiteral("SYM")));
+    desk.click({50.0, 0.0}, {4.0, 4.0});
+    CHECK(geo::areClose(desk.last().start, {50.0, 0.0}));
+    CHECK_FALSE(desk.canvas.submitToolInput(QStringLiteral("SYM"))); // no point is asked for
+}

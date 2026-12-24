@@ -255,6 +255,27 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
     }
 }
 
+void MainWindow::showSnapOnceMenu(const QPoint& globalPos) {
+    auto* menu = new QMenu{this};
+    menu->setObjectName(QStringLiteral("snapOnce"));
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    const auto add = [&](tools::SnapFlag flag) {
+        const auto word = QString::fromStdString(tools::wordOfSnap(flag));
+        auto* action = menu->addAction(osnapLabel(flag) + QLatin1Char('\t') + word, this, [this, flag] { canvasWidget_->snapOnce(flag); });
+        action->setEnabled(canvasWidget_->canSnapOnce(flag));
+        return action;
+    };
+    for (const auto& mode : kOsnapModes) {
+        auto* action = add(mode.flag);
+        action->setIcon(CadIcons::icon(mode.icon, 16));
+        action->setIconVisibleInMenu(true);
+    }
+    add(nullptr);
+    menu->addSeparator();
+    menu->addAction(tl("Object Snap Settings..."), this, &MainWindow::openObjectSnap);
+    menu->popup(globalPos);
+}
+
 void MainWindow::openObjectSnap() {
     ObjectSnapDialog dialog{canvasWidget_->snapSettings(), this};
     if (dialog.exec() == QDialog::Accepted) {

@@ -8,6 +8,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 
 #include "MeasurePainter.hpp"
+#include "OsnapModes.hpp"
 #include "Translated.hpp"
 #include <microcad/ui/Theme.hpp>
 
@@ -830,7 +831,26 @@ void CanvasWidget::drawPolarTrackingGuide(QPainter& painter) const {
     painter.restore();
 }
 
+/// A name in a small frame, below and to the right of `at`.
+static void drawBadge(QPainter& painter, const QPointF& at, const QString& label, const QColor& frame) {
+    QFont font{QStringLiteral("Segoe UI")};
+    font.setPixelSize(11);
+    painter.setFont(font);
+    const QRectF badge{at.x() + 11.0, at.y() + 10.0, QFontMetricsF{font}.horizontalAdvance(label) + 12.0, 19.0};
+    painter.setPen(QPen{frame, 1.0});
+    painter.setBrush(QColor{0x2b, 0x2d, 0x30, 235});
+    painter.drawRect(badge);
+    painter.setPen(QColor{0xee, 0xf2, 0xf7});
+    painter.drawText(badge, Qt::AlignCenter, label);
+}
+
 void CanvasWidget::drawOsnapMarker(QPainter& painter) const {
+    const bool found = trackingHit_ || (currentSnap_.isValid() && currentSnap_.type != core::snap::SnapType::Grid);
+    if (onceSnap_ && !found && cursorInside_ && isPointAcquisitionActive()) {
+        painter.save();
+        drawBadge(painter, currentMousePos_, osnapLabel(*onceSnap_), QColor{0x6f, 0x73, 0x7a});
+        painter.restore();
+    }
     if (!isPointAcquisitionActive() ||
         !currentSnap_.isValid() ||
         currentSnap_.type == core::snap::SnapType::Grid) {
@@ -937,20 +957,7 @@ void CanvasWidget::drawOsnapMarker(QPainter& painter) const {
     // Draw AutoCAD OSNAP tooltip badge next to the green marker
     const QString label = tl(core::snap::snapTypePolishName(currentSnap_.type));
     if (!label.isEmpty()) {
-        QFont font{QStringLiteral("Segoe UI")};
-        font.setPixelSize(11);
-        painter.setFont(font);
-        const QFontMetricsF fm{font};
-        const double badgeW = fm.horizontalAdvance(label) + 12.0;
-        const double badgeH = 19.0;
-        const QRectF badgeRect{x + 11.0, y + 10.0, badgeW, badgeH};
-
-        painter.setPen(QPen{markerGreen, 1.0});
-        painter.setBrush(QColor{0x2b, 0x2d, 0x30, 235});
-        painter.drawRect(badgeRect);
-
-        painter.setPen(QColor{0xee, 0xf2, 0xf7});
-        painter.drawText(badgeRect, Qt::AlignCenter, label);
+        drawBadge(painter, sp, label, markerGreen);
     }
 
     painter.restore();

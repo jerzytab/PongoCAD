@@ -7,6 +7,7 @@
 #include <microcad/core/model/SelectionSet.hpp>
 #include <microcad/core/snap/Tracking.hpp>
 #include <microcad/core/snap/SnapEngine.hpp>
+#include <microcad/tools/SnapWords.hpp>
 #include <microcad/tools/Tool.hpp>
 #include <microcad/ui/CanvasPreferences.hpp>
 #include <microcad/ui/CommandPrompt.hpp>
@@ -191,6 +192,12 @@ public:
     // OSNAP, Grid Snap & Polar Tracking (Stage 6)
     [[nodiscard]] const core::snap::SnapSettings& snapSettings() const noexcept;
     void setSnapSettings(const core::snap::SnapSettings& settings);
+    /// For the next point only, whatever is switched on. Clicks that miss such a
+    /// point do not count; another choice, or Esc, ends it. Nothing happens when
+    /// no point is asked for.
+    void snapOnce(tools::SnapFlag flag);
+    /// Perpendicular, tangent and parallel need a point to go from.
+    [[nodiscard]] bool canSnapOnce(tools::SnapFlag flag) const;
     [[nodiscard]] bool isOsnapEnabled() const noexcept;
     void setOsnapEnabled(bool enabled);
     [[nodiscard]] bool isGridSnapEnabled() const noexcept;
@@ -250,6 +257,8 @@ signals:
     void preferencesChanged();
     void cursorWorldPositionChanged(double worldX, double worldY);
     void canvasContextMenuRequested(const QPoint& globalPos);
+    /// Shift and the right button while a point is asked for.
+    void snapMenuRequested(const QPoint& globalPos);
     /// From the label below the view cube or the icon of the axes.
     void ucsMenuRequested(const QPoint& globalPos);
     /// The drawing keeps the new rotation already.
@@ -459,6 +468,11 @@ private:
 
     core::snap::SnapEngine snapEngine_{};
     core::snap::SnapResult currentSnap_{};
+    std::optional<tools::SnapFlag> onceSnap_{};
+    bool snapOnceByWord(const QString& word);
+    [[nodiscard]] core::snap::SnapSettings snapNow() const;
+    /// True, and says so, when the point under the cursor is not of the kind chosen for it.
+    bool missesOnceSnap();
     core::snap::TrackingPoints trackingPoints_{};
     std::optional<core::snap::TrackingHit> trackingHit_{};
     QTimer* acquireTimer_{nullptr};

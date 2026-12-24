@@ -1043,6 +1043,7 @@ void MainWindow::setupCentralWorkspace() {
         this,
         &MainWindow::showCanvasContextMenu
     );
+    connect(canvasWidget_, &CanvasWidget::snapMenuRequested, this, &MainWindow::showSnapOnceMenu);
     connect(canvasWidget_, &CanvasWidget::viewTurned, this, [this] { updateDocumentTitle(); });
     connect(canvasWidget_, &CanvasWidget::ucsMenuRequested, this, [this](const QPoint& at) {
         auto* menu = new QMenu{this};

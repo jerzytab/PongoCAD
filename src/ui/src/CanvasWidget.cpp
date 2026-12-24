@@ -1,4 +1,5 @@
 #include "Clipboard.hpp"
+#include "OsnapModes.hpp"
 #include "Translated.hpp"
 
 #include <microcad/ui/CadIcons.hpp>
@@ -780,6 +781,7 @@ void CanvasWidget::updateActiveSnap() {
     if (!document_ || viewport_.pixelsPerUnit() <= 0.0 || !isPointAcquisitionActive()) {
         holdTimer_->stop();
         restingOn_.reset();
+        onceSnap_.reset();
         return;
     }
 
@@ -788,7 +790,9 @@ void CanvasWidget::updateActiveSnap() {
 
     const double minorStepWorld = viewport_.gridMinorStep();
 
-    currentSnap_ = snapEngine_.findBestSnap(
+    core::snap::SnapEngine engine;
+    engine.setSettings(snapNow());
+    currentSnap_ = engine.findBestSnap(
         *document_,
         rawWorld,
         apertureWorld,
@@ -881,6 +885,7 @@ void CanvasWidget::withActiveTool(const std::function<void(tools::Tool&, tools::
     }
     pruneInvalidSelections();
     clearFields(); // they are of one point
+    onceSnap_.reset();
     tool_->setPickReach(viewport_.pixelsToWorld(pickReach()));
     ToolHostAdapter host{*this};
     action(*tool_, host);
@@ -916,6 +921,7 @@ void CanvasWidget::startTool(std::unique_ptr<tools::Tool> tool) {
     tool_.reset();
     awaitingToolSelection_ = false;
     activeGrip_.reset();
+    onceSnap_.reset();
     selectionBoxActive_ = false;
     setTypedInput({});
     clearFields();
@@ -1108,6 +1114,7 @@ void CanvasWidget::finishActiveTool() {
 void CanvasWidget::cancelActiveTool() {
     if (activeGrip_.has_value()) {
         activeGrip_.reset();
+        onceSnap_.reset();
         emit consoleMessageRequested(tl("Command: *Grip editing canceled*"));
         update();
         return;
@@ -1374,17 +1381,23 @@ bool CanvasWidget::handleToolTypedInput(const QString& input) {
     const auto cursor = effectiveTargetWorldPoint();
     const std::string text = trimmed.toStdString();
     bool handled = false;
+    const auto once = onceSnap_;
     emit toolInputTyped(trimmed);
     withActiveTool([&](tools::Tool& t, tools::ToolHost& host) {
         handled = tools::applyTypedInput(t, host, text, cursor);
     });
     if (!handled) {
+        onceSnap_ = once;
         emit toolInputTyped({});
+        return snapOnceByWord(trimmed);
     }
-    return handled;
+    return true;
 }
 
 bool CanvasWidget::submitToolInput(const QString& input) {
+    if (!tool_ && activeGrip_) {
+        return snapOnceByWord(input.trimmed().toUpper());
+    }
     if (!tool_ || awaitingToolSelection_ || input.isEmpty()) {
         return false;
     }
@@ -1415,6 +1428,7 @@ void CanvasWidget::typeText(const QString& text) {
 void CanvasWidget::requestPoints(const QStringList& prompts, std::function<void(const std::vector<core::geometry::Vec2>&)> done) {
     cancelPointRequest();
     selectionBoxActive_ = false;
+    onceSnap_.reset();
     request_ = PointRequest{prompts, {}, std::move(done)};
     updateActiveSnap();
     update();
@@ -1443,6 +1457,7 @@ void CanvasWidget::giveUpRequest() {
 
 void CanvasWidget::cancelPointRequest() {
     if (const auto given = std::exchange(request_, std::nullopt)) {
+        onceSnap_.reset();
         if (given->object) {
             hoveredEntityId_.reset();
             showTextEditorAgain();
@@ -1476,7 +1491,11 @@ void CanvasWidget::addRequestedPoint() {
         }
         return;
     }
+    if (missesOnceSnap()) {
+        return;
+    }
     request_->points.push_back(effectiveTargetWorldPoint());
+    onceSnap_.reset();
     if (std::ssize(request_->points) == request_->prompts.size()) {
         auto given = *std::exchange(request_, std::nullopt);
         if (activeView_) {
@@ -1867,6 +1886,11 @@ void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shi
 }
 
 void CanvasWidget::contextMenuEvent(QContextMenuEvent* event) {
+    if ((event->modifiers() & Qt::ShiftModifier) != 0 && isPointAcquisitionActive()) {
+        emit snapMenuRequested(event->globalPos());
+        event->accept();
+        return;
+    }
     if (request_) {
         giveUpRequest();
         event->accept();
@@ -2002,11 +2026,16 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
         if (!hoveringViewCube_) {
             // 1. If currently dragging a grip, commit the grip modification!
+            if (missesOnceSnap()) {
+                event->accept();
+                return;
+            }
             if (activeGrip_.has_value() && document_ && undoStack_) {
                 if (const auto* entity = document_->findEntity(activeGrip_->entityId)) {
                     changeGeometry(*entity, withActiveGripAt(*entity, effectiveTargetWorldPoint()));
                 }
                 activeGrip_.reset();
+                onceSnap_.reset();
                 emit consoleMessageRequested(tl("Command:"));
                 update();
                 event->accept();
@@ -2372,6 +2401,11 @@ void CanvasWidget::updateDynamicSuggestions() {
         return;
     }
 
+    const bool isOption = std::ranges::any_of(promptOptions_, [&](const auto& option) { return option.key == query; });
+    if (const auto flag = isPointAcquisitionActive() && !isOption ? tools::snapOfWord(query.toStdString()) : std::nullopt) {
+        dynamicSuggestions_.push_back({query, tl("%1 - for one point").arg(osnapLabel(*flag)), static_cast<int>(CadIconId::StatusOSnap), QRectF{}});
+        return;
+    }
     if (tool_ && !awaitingToolSelection_) {
         for (const auto& [label, key] : promptOptions_) {
             if (!key.isEmpty() && (key == query || label.startsWith(query, Qt::CaseInsensitive))) {
@@ -2443,7 +2477,7 @@ void CanvasWidget::submitDynamicInput() {
     const bool choice = tool_ && std::ranges::any_of(promptOptions_, [&](const auto& option) {
         return !option.key.isEmpty() && option.key == cmdToExecute;
     });
-    if (tool_ && handleToolTypedInput(choice ? cmdToExecute : rawInput)) {
+    if (tool_ ? handleToolTypedInput(choice ? cmdToExecute : rawInput) : snapOnceByWord(rawInput.toUpper())) {
         return;
     }
 
@@ -2516,10 +2550,10 @@ void CanvasWidget::holdCurve(const core::snap::HeldCurve& curve) {
 
 /// Resting on a line or an arc keeps it for the Parallel and Apparent Intersection modes.
 void CanvasWidget::updateHeldCurves(const core::geometry::Vec2& rawWorld, double apertureWorld) {
-    const auto& settings = snapEngine_.settings();
+    const auto settings = snapNow();
     // At an end or a crossing it would be a guess which of the lines is meant.
     const bool atCorner = currentSnap_.type == core::snap::SnapType::Endpoint || currentSnap_.type == core::snap::SnapType::Intersection;
-    const bool wanted = snapEngine_.isEnabled() && (settings.parallel || settings.apparentIntersection) && !atCorner;
+    const bool wanted = settings.osnapEnabled && (settings.parallel || settings.apparentIntersection) && !atCorner;
     const auto under = wanted ? core::snap::curveAt(*document_, rawWorld, 0.5 * apertureWorld) : std::nullopt;
     if (!under) {
         holdTimer_->stop();
@@ -2532,14 +2566,15 @@ void CanvasWidget::updateHeldCurves(const core::geometry::Vec2& rawWorld, double
 
 void CanvasWidget::updateTracking(const core::geometry::Vec2& rawWorld, double apertureWorld) {
     trackingHit_.reset();
-    const auto& settings = snapEngine_.settings();
+    const auto settings = snapNow();
     updateHeldCurves(rawWorld, apertureWorld);
-    if (!snapEngine_.isEnabled()) {
+    if (!settings.osnapEnabled) {
         acquireTimer_->stop();
         pendingAcquire_.reset();
         return;
     }
-    const bool acquiring = prefs_.tracking || settings.extension;
+    const bool tracking = prefs_.tracking && !onceSnap_;
+    const bool acquiring = tracking || settings.extension;
 
     // Resting on an exact OSNAP point starts (or keeps) the acquire timer.
     const bool exact = currentSnap_.isValid() && currentSnap_.type != core::snap::SnapType::Grid
@@ -2561,7 +2596,7 @@ void CanvasWidget::updateTracking(const core::geometry::Vec2& rawWorld, double a
         }
     }
     core::snap::TrackingOptions options;
-    options.alignment = prefs_.tracking;
+    options.alignment = tracking;
     options.extension = settings.extension;
     options.polarStepDegrees = prefs_.polar ? prefs_.polarStep : 0.0;
     options.axisDegrees = document_->ucs().angle.degrees();

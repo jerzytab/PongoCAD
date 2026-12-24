@@ -123,6 +123,7 @@ if(TARGET MicroCAD::ui)
         ui/test_text_style.cpp
         ui/test_command_line.cpp
         ui/test_point_fields.cpp
+    ui/test_snap_once.cpp
         ui/test_drawing_tabs.cpp
         ui/test_application_menu.cpp
         ui/test_scripts_ui.cpp

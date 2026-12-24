@@ -22,7 +22,7 @@ constexpr std::array kTopics = std::to_array<HelpTopic>({
      "Click - adds an object|Window from left to right - takes only what is whole inside|Window from right to left - takes also what it only touches|Shift and a click - takes an object out of the selection|Blue squares - grips; click one and move it to change the object|Esc - clears the selection"},
     {"snapping", "Exact points of objects",
      "Snapping catches ends, middles, centers and crossings, so that lines really meet. It is turned on and off on the status bar at the bottom.",
-     "The arrow beside the button, or {OSNAP} - chooses which points are caught|Tracking - hold the cursor on a point for a moment, then move away level or upright from it|{ORTHO} - lines go only along the axes"},
+     "The arrow beside the button, or {OSNAP} - chooses which points are caught|Tracking - hold the cursor on a point for a moment, then move away level or upright from it|END, MID, CEN... typed when a point is asked for - only such a point is taken, once; Shift and the right button show them all|{ORTHO} - lines go only along the axes"},
 });
 
 constexpr std::array kCommands = std::to_array<CommandHelp>({

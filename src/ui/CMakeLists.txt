@@ -55,6 +55,7 @@ add_library(microcad_ui STATIC
     src/AboutDialog.cpp
     src/CadIcons.cpp
     src/CanvasWidget.cpp
+    src/CanvasWidgetOnceSnap.cpp
     src/CanvasWidgetOverlays.cpp
     src/CanvasWidgetPaint.cpp
     src/CanvasWidgetTies.cpp

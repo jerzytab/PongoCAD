@@ -3,6 +3,7 @@
 #include "fake_host.hpp"
 
 #include <microcad/core/text/Language.hpp>
+#include <microcad/tools/SnapWords.hpp>
 
 using namespace microcad::test;
 namespace core = microcad::core;
@@ -76,4 +77,29 @@ TEST_CASE("None turns snapping off and keeps the points for later", "[tools][sna
     started(ToolKind::ObjectSnap, host)->onText(host, "MID");
     CHECK(host.snap.osnapEnabled);
     CHECK_FALSE(host.snap.endpoint);
+}
+
+TEST_CASE("Short names of points stand for one point", "[tools][snap]") {
+    using S = core::snap::SnapSettings;
+    using microcad::tools::snapOfWord;
+    using microcad::tools::SnapFlag;
+    {
+        const InLanguage polish{text::Language::Polish};
+        CHECK(snapOfWord("KON") == SnapFlag{&S::endpoint});
+        CHECK(snapOfWord("RÓW") == SnapFlag{&S::parallel});
+        CHECK(snapOfWord("ROW") == SnapFlag{&S::parallel});
+        CHECK(snapOfWord("_MID") == SnapFlag{&S::midpoint});
+        CHECK(snapOfWord("BRA") == SnapFlag{nullptr});
+        CHECK_FALSE(snapOfWord("PUNKT")); // a command
+        CHECK_FALSE(snapOfWord("END"));
+        CHECK_FALSE(snapOfWord("KO"));
+        CHECK_FALSE(snapOfWord(""));
+        CHECK(microcad::tools::wordOfSnap(&S::tangent) == "STY");
+    }
+    const InLanguage english{text::Language::English};
+    CHECK(snapOfWord("END") == SnapFlag{&S::endpoint});
+    CHECK_FALSE(snapOfWord("KON"));
+    CHECK(microcad::tools::wordOfSnap(nullptr) == "NON");
+    CHECK(microcad::tools::onlySnap(&S::tangent, {.osnapEnabled = false}) == only({&S::tangent}));
+    CHECK_FALSE(microcad::tools::onlySnap(nullptr, {}).osnapEnabled);
 }

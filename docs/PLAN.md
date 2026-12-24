@@ -130,3 +130,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - own title bar with quick tools and the search ([ADR 0094](adr/0094-own-title-bar.md))
   - the application menu with options of every row, import of objects, a copy in DXF, all layouts in one PDF ([ADR 0095](adr/0095-application-menu.md))
   - purging unused blocks, layers, linetypes and styles ([ADR 0096](adr/0096-purge.md))
+  - snapping to one kind of points for one point only: a short name (END, MID...) or Shift + right button
