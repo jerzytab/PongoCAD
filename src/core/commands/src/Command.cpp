@@ -625,6 +625,26 @@ void SetLeaderStylesCommand::undo(model::Document& document) {
     document.setLeaderStyles(previousStyles_, reversed(renames_));
 }
 
+SetMultilineStylesCommand::SetMultilineStylesCommand(
+    model::MultilineStyles styles, std::string cmdDescription, model::StyleRenames renames
+)
+    : newStyles_{std::move(styles)}
+    , renames_{std::move(renames)}
+    , description_{std::move(cmdDescription)} {}
+
+std::string_view SetMultilineStylesCommand::description() const noexcept {
+    return description_;
+}
+
+void SetMultilineStylesCommand::execute(model::Document& document) {
+    previousStyles_ = document.multilineStyles();
+    document.setMultilineStyles(newStyles_, renames_);
+}
+
+void SetMultilineStylesCommand::undo(model::Document& document) {
+    document.setMultilineStyles(previousStyles_, reversed(renames_));
+}
+
 SetImageSettingsCommand::SetImageSettingsCommand(const model::ImageSettings& settings) noexcept : newSettings_{settings} {}
 
 std::string_view SetImageSettingsCommand::description() const noexcept {

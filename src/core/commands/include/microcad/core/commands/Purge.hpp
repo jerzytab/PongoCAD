@@ -18,6 +18,7 @@ struct TableItems {
     std::vector<std::string> textStyles{};
     std::vector<std::string> dimensionStyles{};
     std::vector<std::string> leaderStyles{};
+    std::vector<std::string> multilineStyles{};
     std::vector<std::string> tableStyles{};
 
     [[nodiscard]] std::size_t count() const noexcept;

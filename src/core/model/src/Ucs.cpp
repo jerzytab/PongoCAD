@@ -147,7 +147,8 @@ std::optional<Ucs> ucsOf(const EntityGeometry& geometry, const Vec2& at) {
     if (const auto* image = std::get_if<RasterImage>(&geometry)) {
         return along(image->position, image->u);
     }
-    if (std::holds_alternative<geo::Polyline>(geometry) || std::holds_alternative<geo::Region>(geometry)) {
+    if (std::holds_alternative<geo::Polyline>(geometry) || std::holds_alternative<geo::Region>(geometry)
+        || std::holds_alternative<Multiline>(geometry)) {
         return ofNearestPart(geometry, at);
     }
     return std::nullopt;

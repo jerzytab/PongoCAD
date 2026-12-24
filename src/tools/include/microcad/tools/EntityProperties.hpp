@@ -34,6 +34,7 @@ enum class PropertyKind {
     TextStyle,      ///< name of a text style
     DimensionStyle, ///< name of a dimension style
     LeaderStyle,    ///< name of a leader style
+    MultilineStyle, ///< name of a multiline style
     Scale,          ///< text such as "1:75"; one of the drawing's may be chosen
     TableStyle,     ///< name of a table style
     HatchPattern,   ///< name of a hatch pattern

@@ -42,6 +42,10 @@ void decomposeToPrimitives(
                 for (const auto& loop : item.loops) {
                     decomposeToPrimitives(loop, out);
                 }
+            } else if constexpr (std::is_same_v<T, model::Multiline>) {
+                for (const auto& piece : item.pieces().lines) {
+                    std::visit([&](const auto& shape) { out.emplace_back(shape); }, piece.shape);
+                }
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 const std::size_t n = item.vertices.size();
                 const std::size_t segCount = item.segmentCount();
@@ -577,7 +581,11 @@ SnapResult SnapEngine::findBestSnap(
                     }
                 }
             };
-            if (const auto* region = std::get_if<geometry::Region>(&entity->geometry)) {
+            if (const auto* multiline = std::get_if<model::Multiline>(&entity->geometry)) {
+                for (const auto& piece : multiline->pieces().lines) {
+                    std::visit(offer, piece.shape);
+                }
+            } else if (const auto* region = std::get_if<geometry::Region>(&entity->geometry)) {
                 for (const auto& loop : region->loops) {
                     offerSides(loop, offer);
                 }

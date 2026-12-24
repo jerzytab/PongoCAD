@@ -188,6 +188,10 @@ model::Entity matched(const model::Entity& source, model::Entity target) {
         if (auto* to = std::get_if<geo::Leader>(&target.geometry)) {
             to->style = leader->style;
         }
+    } else if (const auto* multiline = std::get_if<model::Multiline>(&source.geometry)) {
+        if (auto* to = std::get_if<model::Multiline>(&target.geometry)) {
+            to->style = multiline->style;
+        }
     } else if (const auto* table = std::get_if<geo::Table>(&source.geometry)) {
         if (auto* to = std::get_if<geo::Table>(&target.geometry)) {
             to->style = table->style;

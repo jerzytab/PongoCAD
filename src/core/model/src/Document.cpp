@@ -243,6 +243,8 @@ EntityGeometry translateGeometry(
                 auto result = item;
                 result.position += delta;
                 return result;
+            } else if constexpr (std::is_same_v<T, Multiline>) {
+                return item.withPointsMoved([&](const geometry::Vec2& p) { return p + delta; });
             } else if constexpr (std::is_same_v<T, RasterImage>) {
                 return item.withPointsMoved([&](const geometry::Vec2& p) { return p + delta; });
             } else if constexpr (std::is_same_v<T, SheetView>) {
@@ -335,6 +337,8 @@ EntityGeometry rotateGeometry(
                 result.position = item.position.rotatedAround(basePoint, deltaAngle);
                 result.rotation = (item.rotation + deltaAngle).normalizedTwoPi();
                 return result;
+            } else if constexpr (std::is_same_v<T, Multiline>) {
+                return item.withPointsMoved([&](const geometry::Vec2& p) { return p.rotatedAround(basePoint, deltaAngle); });
             } else if constexpr (std::is_same_v<T, RasterImage>) {
                 return item.withPointsMoved([&](const geometry::Vec2& p) { return p.rotatedAround(basePoint, deltaAngle); });
             } else if constexpr (std::is_same_v<T, SheetView>) {
@@ -424,6 +428,8 @@ EntityGeometry scaleGeometry(
                 result.scaleX *= safeFactor;
                 result.scaleY *= safeFactor;
                 return result;
+            } else if constexpr (std::is_same_v<T, Multiline>) {
+                return item.scaled(scalePt, safeFactor);
             } else if constexpr (std::is_same_v<T, RasterImage>) {
                 return item.withPointsMoved(scalePt);
             } else if constexpr (std::is_same_v<T, SheetView>) {
@@ -566,6 +572,10 @@ EntityGeometry mirrorGeometry(
                 result.rotation = (axis + axis - item.rotation).normalizedTwoPi();
                 result.scaleY = -item.scaleY;
                 return result;
+            } else if constexpr (std::is_same_v<T, Multiline>) {
+                auto result = item.withPointsMoved([&](const geometry::Vec2& p) { return reflectPointAcrossLine(p, axisP1, axisP2); });
+                result.scale = -item.scale; // left and right swap
+                return result;
             } else if constexpr (std::is_same_v<T, RasterImage>) {
                 return item.withPointsMoved([&](const geometry::Vec2& p) { return reflectPointAcrossLine(p, axisP1, axisP2); });
             } else if constexpr (std::is_same_v<T, SheetView>) {
@@ -641,7 +651,7 @@ std::optional<EntityGeometry> offsetGeometry(
                                  std::is_same_v<T, geometry::Polyline> ||
                                  std::is_same_v<T, geometry::Ellipse> ||
                                  std::is_same_v<T, Insert> || std::is_same_v<T, SheetView> ||
-                                 std::is_same_v<T, RasterImage>) {
+                                 std::is_same_v<T, RasterImage> || std::is_same_v<T, Multiline>) {
                 // Polylines may fall into parts, and a curve parallel to an ellipse or
                 // a spline is not one: see offsetObject().
                 return std::nullopt;
@@ -682,6 +692,12 @@ std::vector<EntityGeometry> explodeGeometry(const EntityGeometry& geom) {
     }
     if (const auto* leader = std::get_if<geometry::Leader>(&geom)) {
         return piecesOf(leader->parts());
+    }
+    if (const auto* multiline = std::get_if<Multiline>(&geom)) {
+        for (const auto& piece : multiline->pieces().lines) {
+            std::visit([&](const auto& shape) { parts.emplace_back(shape); }, piece.shape);
+        }
+        return parts;
     }
     if (const auto* poly = std::get_if<geometry::Polyline>(&geom)) {
         const std::size_t n = poly->vertices.size();
@@ -746,6 +762,8 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
                 return grips;
             } else if constexpr (std::is_same_v<T, geometry::Text>) {
                 return {item.position};
+            } else if constexpr (std::is_same_v<T, Multiline>) {
+                return item.gripPoints();
             } else if constexpr (std::is_same_v<T, RasterImage>) {
                 return item.gripPoints();
             } else if constexpr (std::is_same_v<T, SheetView>) {
@@ -853,6 +871,8 @@ EntityGeometry applyGripMove(
                 auto result = item;
                 result.position = newPos;
                 return result;
+            } else if constexpr (std::is_same_v<T, Multiline>) {
+                return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, RasterImage>) {
                 return item.withGripMoved(gripIndex, newPos);
             } else if constexpr (std::is_same_v<T, SheetView>) {
@@ -977,6 +997,10 @@ bool doesGeometryCrossOrInsideBox(
                     && std::ranges::any_of(partsNear(whole, box), [&](const Entity& part) {
                            return doesGeometryCrossOrInsideBox(part.geometry, box);
                        });
+            } else if constexpr (std::is_same_v<T, Multiline>) {
+                return std::ranges::any_of(item.pieces().lines, [&](const auto& piece) {
+                    return std::visit([&](const auto& shape) { return doesGeometryCrossOrInsideBox(shape, box); }, piece.shape);
+                });
             } else if constexpr (std::is_same_v<T, RasterImage>) {
                 return doesGeometryCrossOrInsideBox(item.frame(), box);
             } else if constexpr (std::is_same_v<T, SheetView>) {
@@ -1535,6 +1559,48 @@ bool Document::isLeaderStyleUsed(std::string_view name) const noexcept {
     });
 }
 
+const MultilineStyles& Document::multilineStyles() const noexcept {
+    return multilineStyles_;
+}
+
+const MultilineStyle& Document::currentMultilineStyle() const noexcept {
+    return multilineStyles_.styles[multilineStyles_.current];
+}
+
+const MultilineStyle* Document::findMultilineStyle(std::string_view name) const noexcept {
+    const auto it = std::ranges::find_if(multilineStyles_.styles, [&](const auto& s) { return sameName(s.name, name); });
+    return it != multilineStyles_.styles.end() ? &*it : nullptr;
+}
+
+void Document::setMultilineStyles(MultilineStyles styles, const StyleRenames& renames) {
+    if (styles.current >= styles.styles.size()) {
+        return;
+    }
+    ++revision_;
+    if (!renames.empty()) {
+        changeEveryGeometry([&](EntityGeometry& geometry) {
+            if (auto* line = std::get_if<Multiline>(&geometry)) {
+                rename(line->style.name, renames);
+            }
+        });
+    }
+    multilineStyles_ = std::move(styles);
+    for (auto& entity : entities_) {
+        if (std::holds_alternative<Multiline>(entity.geometry)) {
+            matchStyles(entity.geometry);
+            indexEntity(entity);
+        }
+    }
+    restyleInserts();
+}
+
+bool Document::isMultilineStyleUsed(std::string_view name) const noexcept {
+    return anyGeometry([&](const EntityGeometry& geometry) {
+        const auto* line = std::get_if<Multiline>(&geometry);
+        return line != nullptr && sameName(line->style.name, name);
+    });
+}
+
 const TableStyles& Document::tableStyles() const noexcept {
     return tableStyles_;
 }
@@ -1799,6 +1865,8 @@ void Document::matchStyles(EntityGeometry& geometry) {
         matchTableStyle(table->style);
     } else if (auto* leader = std::get_if<geometry::Leader>(&geometry)) {
         matchLeaderStyle(leader->style);
+    } else if (auto* line = std::get_if<Multiline>(&geometry)) {
+        matchMultilineStyle(line->style);
     } else if (auto* insert = std::get_if<Insert>(&geometry); insert != nullptr && insert->block) {
         if (!findBlock(insert->block->name)) {
             auto added = isReference(*insert->block) ? insert->block : matched(*definitionOf(insert->block));
@@ -1843,6 +1911,14 @@ void Document::matchLeaderStyle(geometry::LeaderStyle& style) {
     } else {
         matchTextStyle(style.textStyle);
         leaderStyles_.styles.push_back(style);
+    }
+}
+
+void Document::matchMultilineStyle(MultilineStyle& style) {
+    if (const auto* known = findMultilineStyle(style.name)) {
+        style = *known;
+    } else {
+        multilineStyles_.styles.push_back(style);
     }
 }
 

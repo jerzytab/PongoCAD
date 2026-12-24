@@ -233,6 +233,9 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeRevisionCloudTool();
         case ToolKind::Donut:
             return detail::makeDonutTool();
+        case ToolKind::Multiline:
+        case ToolKind::MultilineEdit:
+            return detail::makeMultilineTool(kind);
         case ToolKind::Wipeout:
             return detail::makeWipeoutTool();
         case ToolKind::PolylineEdit:

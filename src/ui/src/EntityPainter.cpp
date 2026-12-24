@@ -384,6 +384,10 @@ void EntityPainter::drawShape(
                 painter.setBrush(Qt::NoBrush);
                 painter.setPen(pen);
                 drawText(painter, parts.text);
+            } else if constexpr (std::is_same_v<T, core::model::Multiline>) {
+                for (const auto& piece : item.pieces().lines) {
+                    std::visit([&](const auto& shape) { drawShape(painter, shape, pen); }, piece.shape);
+                }
             } else if constexpr (std::is_same_v<T, core::geometry::Table>) {
                 const auto parts = item.parts();
                 for (const auto& line : parts.lines) {
@@ -802,6 +806,15 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity) c
         );
         return;
     }
+    if (const auto* line = std::get_if<core::model::Multiline>(&entity.geometry)) {
+        if (line->style.fill) {
+            drawMultilineFill(painter, entity, *line);
+        }
+        for (const auto& piece : core::model::multilinePieces(entity, false)) {
+            draw(painter, piece);
+        }
+        return;
+    }
     if (!std::holds_alternative<core::model::Insert>(entity.geometry)) {
         draw(painter, entity, entityPen(entity));
         return;
@@ -811,6 +824,23 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity) c
         insert.isClipped() && areFramesShown(document_.imageSettings().clipFrames)) {
         painter.strokePath(pathOf(insert.clipOutline()), entityPen(entity));
     }
+}
+
+void EntityPainter::drawMultilineFill(QPainter& painter, const core::model::Entity& entity, const core::model::Multiline& line) const {
+    auto look = entity;
+    look.color = *line.style.fill;
+    const auto rgb = document_.resolveEntityColor(look, looksHere_);
+    QPainterPath path; // all at once, or thin lines would show between the segments
+    path.setFillRule(Qt::WindingFill);
+    for (const auto& outline : line.pieces().fill) {
+        QPolygonF polygon;
+        for (const auto& p : flattened(outline, chordError())) {
+            polygon.append(worldToScreen(p));
+        }
+        path.addPolygon(polygon);
+        path.closeSubpath();
+    }
+    painter.fillPath(path, shownColor({rgb.r, rgb.g, rgb.b}, isFaded(entity)));
 }
 
 bool EntityPainter::areFramesShown(core::model::FrameMode mode) const noexcept {

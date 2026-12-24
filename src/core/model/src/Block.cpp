@@ -147,7 +147,7 @@ std::optional<EntityGeometry> stretchGeometry(const EntityGeometry& geom, double
                 return item.withPointsMoved(stretch);
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 return item; // never inside a block
-            } else if constexpr (std::is_same_v<T, geo::Table>) {
+            } else if constexpr (std::is_same_v<T, geo::Table> || std::is_same_v<T, Multiline>) {
                 return std::nullopt; // partsOf() gives its picture instead
             } else {
                 static_assert(std::is_same_v<T, Insert>);
@@ -438,6 +438,10 @@ ClippedParts collectParts(const Entity& entity, const geo::BoundingBox* area) {
             std::ranges::for_each(drawn.texts, [&](const auto& cell) { add(part, cell); });
             return;
         }
+        if (std::holds_alternative<Multiline>(part.geometry) && !geo::isClose(std::abs(insert->scaleX), std::abs(insert->scaleY))) {
+            std::ranges::for_each(multilinePieces(part, true), [&](const auto& piece) { add(piece, piece.geometry); });
+            return;
+        }
         const auto* dimension = std::get_if<geo::Dimension>(&part.geometry);
         const auto* leader = std::get_if<geo::Leader>(&part.geometry);
         if (scaled && (dimension != nullptr || leader != nullptr)) {
@@ -578,7 +582,35 @@ std::vector<Entity> attributeTextsOf(const Entity& entity) {
     return out;
 }
 
+std::vector<Entity> multilinePieces(const Entity& entity, bool withFill) {
+    std::vector<Entity> out;
+    const auto* line = std::get_if<Multiline>(&entity.geometry);
+    if (line == nullptr) {
+        return out;
+    }
+    const auto drawn = line->pieces();
+    if (withFill && line->style.fill && !drawn.fill.empty()) {
+        for (const auto& outline : drawn.fill) {
+            out.push_back(entity);
+            out.back().color = *line->style.fill;
+            out.back().geometry = geo::Hatch{.loops = {outline}, .pattern = {.name = "SOLID"}};
+        }
+    }
+    for (const auto& piece : drawn.lines) {
+        out.push_back(entity);
+        auto& part = out.back();
+        const auto& look = line->style.elements[piece.element];
+        part.color = look.color.byLayer ? entity.color : look.color;
+        part.linetype = look.linetype.isByLayer() ? entity.linetype : look.linetype;
+        std::visit([&](const auto& shape) { part.geometry = shape; }, piece.shape);
+    }
+    return out;
+}
+
 std::vector<Entity> explodeEntity(const Entity& entity) {
+    if (std::holds_alternative<Multiline>(entity.geometry)) {
+        return multilinePieces(entity, false);
+    }
     std::vector<Entity> out;
     const auto* insert = std::get_if<Insert>(&entity.geometry);
     if (insert == nullptr) {
@@ -613,7 +645,8 @@ std::vector<Entity> explodeEntity(const Entity& entity) {
             continue;
         }
         if (!add(part)) {
-            for (const auto& piece : partsOf(part)) {
+            const bool several = std::holds_alternative<Multiline>(part.geometry);
+            for (const auto& piece : several ? multilinePieces(part, false) : partsOf(part)) {
                 add(piece);
             }
         }

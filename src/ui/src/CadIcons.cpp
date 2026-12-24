@@ -518,6 +518,13 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.drawEllipse(QPointF{10.0, 10.0}, 3.0, 3.0);
             break;
         }
+        case CadIconId::DrawMultiline: {
+            drawContrastedLine(p, QPointF{3.0, 12.0}, QPointF{9.0, 5.0}, kGeomWhite, 1.5);
+            drawContrastedLine(p, QPointF{9.0, 5.0}, QPointF{17.0, 5.0}, kGeomWhite, 1.5);
+            drawContrastedLine(p, QPointF{6.5, 15.0}, QPointF{11.0, 9.5}, kAccentBlue, 1.5);
+            drawContrastedLine(p, QPointF{11.0, 9.5}, QPointF{17.0, 9.5}, kAccentBlue, 1.5);
+            break;
+        }
         case CadIconId::DrawBoundary: {
             p.setPen(QPen{kAccentBlue, 1.6});
             p.setBrush(Qt::NoBrush);

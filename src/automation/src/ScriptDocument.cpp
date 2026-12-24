@@ -221,6 +221,7 @@ struct TypeName {
     QString operator()(const geo::Text&) const { return QStringLiteral("text"); }
     QString operator()(const geo::Dimension&) const { return QStringLiteral("dimension"); }
     QString operator()(const geo::Leader&) const { return QStringLiteral("leader"); }
+    QString operator()(const model::Multiline&) const { return QStringLiteral("multiline"); }
     QString operator()(const geo::Table&) const { return QStringLiteral("table"); }
     QString operator()(const geo::Hatch& hatch) const { return hatch.cover ? QStringLiteral("wipeout") : QStringLiteral("hatch"); }
     QString operator()(const geo::Spline&) const { return QStringLiteral("spline"); }
@@ -264,6 +265,15 @@ QJsonObject fields(const model::EntityGeometry& geometry) {
             bulges.append(vertex.bulge);
         }
         out = {{name("points"), points}, {name("bulges"), bulges}, {name("closed"), polyline->closed}};
+    } else if (const auto* multiline = std::get_if<model::Multiline>(&geometry)) {
+        QJsonArray points;
+        for (const auto& point : multiline->points) {
+            points.append(json(point));
+        }
+        out = {{name("points"), points},
+               {name("closed"), multiline->closed},
+               {name("scale"), multiline->scale},
+               {name("style"), text(multiline->style.name)}};
     } else if (const auto* at = std::get_if<geo::Point>(&geometry)) {
         out = {{name("position"), json(at->position)}};
     } else if (const auto* ellipse = std::get_if<geo::Ellipse>(&geometry)) {

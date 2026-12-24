@@ -13,7 +13,8 @@ namespace microcad::core::commands {
 
 /// Things a drawing knows by names.
 enum class NamedKind {
-    Blocks, Layers, LayerStates, Layouts, TextStyles, DimensionStyles, LeaderStyles, TableStyles, Ucs, Views
+    Blocks, Layers, LayerStates, Layouts, TextStyles, DimensionStyles, LeaderStyles, MultilineStyles, TableStyles, Ucs,
+    Views
 };
 
 /// Those of them that may be renamed. Not among them: what every drawing has

@@ -27,6 +27,11 @@ public:
     void match(Entity& entity) {
         entity.layerId = layer(entity.layerId);
         entity.linetype = linetype(entity.linetype);
+        if (auto* line = std::get_if<Multiline>(&entity.geometry)) {
+            for (auto& element : line->style.elements) {
+                element.linetype = linetype(element.linetype);
+            }
+        }
         if (auto* insert = std::get_if<Insert>(&entity.geometry); insert != nullptr && insert->block) {
             insert->block = withValuesOf(block(definitionOf(insert->block)), *insert->block);
         }
@@ -128,6 +133,8 @@ public:
             } else if (auto* table = std::get_if<geometry::Table>(&entity.geometry)) {
                 textStyle(table->style.textStyle);
                 rename(table->style, document_.findTableStyle(table->style.name));
+            } else if (auto* line = std::get_if<Multiline>(&entity.geometry)) {
+                rename(line->style, document_.findMultilineStyle(line->style.name));
             }
         }
         auto traits = block.traits;

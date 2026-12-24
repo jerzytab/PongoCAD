@@ -578,7 +578,8 @@ Measurable measurableAt(const model::EntityGeometry& geometry, const geo::Vec2& 
         return *arc;
     }
     Measurable best;
-    if (std::holds_alternative<geo::Polyline>(geometry) || std::holds_alternative<geo::Region>(geometry)) {
+    if (std::holds_alternative<geo::Polyline>(geometry) || std::holds_alternative<geo::Region>(geometry)
+        || std::holds_alternative<model::Multiline>(geometry)) {
         double nearest = 0.0;
         for (const auto& piece : model::explodeGeometry(geometry)) {
             const double distance = std::visit([&](const auto& g) { return g.distanceToPoint(point); }, piece);

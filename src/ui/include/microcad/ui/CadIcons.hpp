@@ -110,6 +110,7 @@ enum class CadIconId {
     // Rysuj (Draw) Extra Menu Icons
     DrawRay,
     DrawDonut,
+    DrawMultiline,
     DrawBoundary,
     DrawWipeout,
 

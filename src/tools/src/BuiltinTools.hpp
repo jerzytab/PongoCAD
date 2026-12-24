@@ -41,6 +41,7 @@ enum class BlockPair { None, Size, Polar };
 [[nodiscard]] std::unique_ptr<Tool> makeRegionTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeRevisionCloudTool();
 [[nodiscard]] std::unique_ptr<Tool> makeDonutTool();
+[[nodiscard]] std::unique_ptr<Tool> makeMultilineTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeWipeoutTool();
 [[nodiscard]] std::unique_ptr<Tool> makeBoundaryTool();
 [[nodiscard]] std::unique_ptr<Tool> makePickDirectionTool();

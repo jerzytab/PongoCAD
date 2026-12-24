@@ -167,7 +167,7 @@ TEST_CASE("The window of names renames at once", "[ui][format][rename]") {
     auto& names = in<QListWidget>(dialog, "renameNames");
     auto& name = in<QLineEdit>(dialog, "renameNew");
     auto& apply = in<QPushButton>(dialog, "renameApply");
-    CHECK(kinds.count() == 10);
+    CHECK(kinds.count() == 11);
     CHECK(names.count() == 0); // no blocks
     CHECK_FALSE(apply.isEnabled());
 

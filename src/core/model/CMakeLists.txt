@@ -20,6 +20,8 @@ add_library(microcad_core_model STATIC
     src/LayerState.cpp
     src/Layout.cpp
     src/Measure.cpp
+    src/Multiline.cpp
+    src/MultilineEdit.cpp
     src/RasterImage.cpp
     src/ObjectOutline.cpp
     src/References.cpp

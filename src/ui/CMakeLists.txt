@@ -21,6 +21,8 @@ add_library(microcad_ui STATIC
     include/microcad/ui/DataExtractionDialog.hpp
     include/microcad/ui/HyperlinkDialog.hpp
     include/microcad/ui/LeaderStyleDialog.hpp
+    include/microcad/ui/MultilineEditDialog.hpp
+    include/microcad/ui/MultilineStyleDialog.hpp
     include/microcad/ui/PointStyleDialog.hpp
     include/microcad/ui/RenameDialog.hpp
     include/microcad/ui/ScaleListDialog.hpp
@@ -113,6 +115,9 @@ add_library(microcad_ui STATIC
     src/MainWindowFormat.cpp
     src/MainWindowModify.cpp
     src/MainWindowTools.cpp
+    src/MultilineEditDialog.cpp
+    src/MultilinePicture.cpp
+    src/MultilineStyleDialog.cpp
     src/PointStyleDialog.cpp
     src/RenameDialog.cpp
     src/ScaleListDialog.cpp

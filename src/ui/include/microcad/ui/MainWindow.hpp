@@ -492,6 +492,7 @@ private:
     void connectPatternFiles(HatchDialog& dialog);
     void adjustImages();
     void editAttributeValues();
+    void chooseMultilineEdit();
     void replaceAttributeValues();
     void manageBlockAttributes();
     void describeBlock();
@@ -509,6 +510,7 @@ private:
     /// Makes a style current and gives it to the selected leaders.
     void applyLeaderStyle(const QString& name);
     void openLeaderStyleDialog();
+    void openMultilineStyleDialog();
     QMenu* addFormatMenu(QMenuBar* bar);
     void registerInsertCommands();
     void askForLayoutTemplate();

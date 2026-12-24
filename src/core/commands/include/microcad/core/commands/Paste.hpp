@@ -61,6 +61,7 @@ private:
     model::TextStyles textStylesBefore_{};
     model::DimensionStyles dimensionStylesBefore_{};
     model::LeaderStyles leaderStylesBefore_{};
+    model::MultilineStyles multilineStylesBefore_{};
     model::TableStyles tableStylesBefore_{};
     std::vector<model::BlockPtr> blocksBefore_{};
     model::BlockBehavior tiesBefore_{};

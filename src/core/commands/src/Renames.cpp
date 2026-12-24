@@ -39,6 +39,7 @@ std::vector<std::string> allNames(const model::Document& document, NamedKind kin
         case NamedKind::TextStyles: return namesOf(document.textStyles().styles);
         case NamedKind::DimensionStyles: return namesOf(document.dimensionStyles().styles);
         case NamedKind::LeaderStyles: return namesOf(document.leaderStyles().styles);
+        case NamedKind::MultilineStyles: return namesOf(document.multilineStyles().styles);
         case NamedKind::TableStyles: return namesOf(document.tableStyles().styles);
         case NamedKind::Ucs: return namesOf(document.ucsState().named);
         case NamedKind::Views: return namesOf(document.namedViews());
@@ -96,6 +97,7 @@ std::vector<std::string> renamableNames(const model::Document& document, NamedKi
             case NamedKind::Blocks: return model::isReference(*document.findBlock(name));
             case NamedKind::Layers: return document.findLayerByName(name)->id == model::LayerId{1} || model::isReferenceLayer(document, name);
             case NamedKind::TextStyles:
+            case NamedKind::MultilineStyles:
             case NamedKind::TableStyles: return isSame(name, "Standard");
             default: return false;
         }
@@ -130,6 +132,7 @@ std::expected<std::unique_ptr<Command>, NameProblem> rename(
         case NamedKind::TextStyles: return renameStyle<SetTextStylesCommand>(document.textStyles(), from, to);
         case NamedKind::DimensionStyles: return renameStyle<SetDimensionStylesCommand>(document.dimensionStyles(), from, to);
         case NamedKind::LeaderStyles: return renameStyle<SetLeaderStylesCommand>(document.leaderStyles(), from, to);
+        case NamedKind::MultilineStyles: return renameStyle<SetMultilineStylesCommand>(document.multilineStyles(), from, to);
         case NamedKind::TableStyles: return renameStyle<SetTableStylesCommand>(document.tableStyles(), from, to);
         case NamedKind::Ucs: {
             auto state = document.ucsState();

@@ -102,7 +102,7 @@ void cutOut(std::vector<geo::Polyline>& loops, std::span<const geo::Polyline> fr
 
 bool isBoundary(const EntityGeometry& geometry) {
     return std::holds_alternative<geo::Region>(geometry) || std::holds_alternative<geo::ConstructionLine>(geometry)
-        || boundaryCurve(geometry).has_value();
+        || std::holds_alternative<Multiline>(geometry) || boundaryCurve(geometry).has_value();
 }
 
 std::optional<geo::Polyline> boundaryCurve(
@@ -201,6 +201,12 @@ std::vector<geo::Polyline> boundaryCurves(
                     ends.push_back(v.position);
                 }
                 curves.push_back(loop);
+            }
+        } else if (std::holds_alternative<Multiline>(geometry)) {
+            for (const auto& part : explodeGeometry(geometry)) {
+                auto curve = *boundaryCurve(part);
+                std::ranges::for_each(curve.vertices, [&](const auto& v) { ends.push_back(v.position); });
+                curves.push_back(std::move(curve));
             }
         } else if (const auto* line = std::get_if<geo::ConstructionLine>(&geometry)) {
             // Beyond the bounds it encloses nothing.

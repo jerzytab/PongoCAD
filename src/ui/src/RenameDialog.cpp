@@ -27,6 +27,7 @@ constexpr std::array kKinds{
     std::pair{NamedKind::TextStyles, "Text Styles"},
     std::pair{NamedKind::DimensionStyles, "Dimension Styles"},
     std::pair{NamedKind::LeaderStyles, "Multileader Styles"},
+    std::pair{NamedKind::MultilineStyles, "Multiline Styles"},
     std::pair{NamedKind::TableStyles, "Table Styles"},
     std::pair{NamedKind::Ucs, "Coordinate Systems"},
     std::pair{NamedKind::Views, "Named Views"},

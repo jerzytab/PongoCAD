@@ -29,7 +29,8 @@ std::optional<geo::ConstructionLine> straightAt(const model::EntityGeometry& geo
         return geo::ConstructionLine::through(segment->start, segment->end);
     }
     std::optional<geo::ConstructionLine> best;
-    if (std::holds_alternative<geo::Polyline>(geometry) || std::holds_alternative<geo::Region>(geometry)) {
+    if (std::holds_alternative<geo::Polyline>(geometry) || std::holds_alternative<geo::Region>(geometry)
+        || std::holds_alternative<model::Multiline>(geometry)) {
         double nearest = std::numeric_limits<double>::infinity();
         for (const auto& piece : model::explodeGeometry(geometry)) {
             const auto line = std::holds_alternative<geo::LineSegment>(piece) ? straightAt(piece, point) : std::nullopt;

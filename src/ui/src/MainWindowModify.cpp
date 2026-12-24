@@ -17,6 +17,7 @@
 #include <microcad/ui/GradientDialog.hpp>
 #include <microcad/ui/HatchDialog.hpp>
 #include <microcad/ui/ImageAdjustDialog.hpp>
+#include <microcad/ui/MultilineEditDialog.hpp>
 
 #include <QMenu>
 #include <QMenuBar>
@@ -261,6 +262,14 @@ void MainWindow::describeBlock() {
     }
 }
 
+void MainWindow::chooseMultilineEdit() {
+    MultilineEditDialog dialog{this};
+    if (dialog.exec() == QDialog::Accepted && canvasWidget_) {
+        canvasWidget_->toolSettings().multilineEdit = dialog.edit();
+        canvasWidget_->startDrawTool(tools::ToolKind::MultilineEdit);
+    }
+}
+
 QMenu* MainWindow::addModifyMenu(QMenuBar* bar) {
     auto* menu = bar->addMenu(tl("&Modify"));
     addMenuItem(menu, tl("&Properties"), QStringLiteral("PROPERTIES"), CadIconId::PropertiesPalette);
@@ -328,6 +337,7 @@ void MainWindow::addObjectMenu(QMenu& modify) {
     addMenuItem(leader, tl("&Remove Leader"), QStringLiteral("AIMLEADEREDITREMOVE"));
     addMenuItem(leader, tl("A&lign"), QStringLiteral("MLEADERALIGN"));
     addMenuItem(leader, tl("&Collect"), QStringLiteral("MLEADERCOLLECT"));
+    addMenuItem(menu, tl("&Multiline"), QStringLiteral("MLEDIT"), CadIconId::DrawMultiline);
     menu->addSeparator();
     auto* attribute = menu->addMenu(tl("&Attribute"));
     addMenuItem(attribute, tl("&Single..."), QStringLiteral("EATTEDIT"));

@@ -34,6 +34,7 @@ void forEachKind(Items& items, Visit visit) {
     visit("Text Styles", items.textStyles);
     visit("Dimension Styles", items.dimensionStyles);
     visit("Multileader Styles", items.leaderStyles);
+    visit("Multiline Styles", items.multilineStyles);
     visit("Table Styles", items.tableStyles);
 }
 

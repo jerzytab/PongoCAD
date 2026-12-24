@@ -23,6 +23,14 @@ public:
         entity.linetype = matchedLinetype(entity.linetype);
         if (auto* insert = std::get_if<model::Insert>(&entity.geometry); insert != nullptr && insert->block) {
             insert->block = model::withValuesOf(matchedBlock(model::definitionOf(insert->block)), *insert->block);
+        } else if (auto* line = std::get_if<model::Multiline>(&entity.geometry)) {
+            match(line->style);
+        }
+    }
+
+    void match(model::MultilineStyle& style) {
+        for (auto& element : style.elements) {
+            element.linetype = matchedLinetype(element.linetype);
         }
     }
 
@@ -179,6 +187,9 @@ model::Document copyOfObjects(const model::Document& source, std::span<const mod
     std::vector<model::EntityId> copies;
     model::CopyMap copyOf;
     TableMatcher tables{source, result};
+    auto multilineStyles = source.multilineStyles();
+    std::ranges::for_each(multilineStyles.styles, [&](auto& style) { tables.match(style); });
+    result.setMultilineStyles(std::move(multilineStyles));
     for (const auto id : model::inDrawOrder(source, ids)) {
         const auto* entity = source.findEntity(id);
         if (entity != nullptr && !std::holds_alternative<model::SheetView>(entity->geometry)) {
@@ -286,6 +297,7 @@ void PasteCommand::execute(model::Document& document) {
     textStylesBefore_ = document.textStyles();
     dimensionStylesBefore_ = document.dimensionStyles();
     leaderStylesBefore_ = document.leaderStyles();
+    multilineStylesBefore_ = document.multilineStyles();
     tableStylesBefore_ = document.tableStyles();
     blocksBefore_ = document.blocks();
     tiesBefore_ = document.ties();
@@ -344,6 +356,9 @@ void PasteCommand::undo(model::Document& document) {
     }
     if (document.tableStyles() != tableStylesBefore_) {
         document.setTableStyles(tableStylesBefore_);
+    }
+    if (document.multilineStyles() != multilineStylesBefore_) {
+        document.setMultilineStyles(multilineStylesBefore_);
     }
     if (document.leaderStyles() != leaderStylesBefore_) {
         document.setLeaderStyles(leaderStylesBefore_);

@@ -1432,6 +1432,7 @@ void MainWindow::registerCommandHandlers() {
     on("SPLINE", tool(ActiveDrawTool::Spline));
     on("REVCLOUD", tool(ActiveDrawTool::RevisionCloud));
     on("DONUT", tool(ActiveDrawTool::Donut));
+    on("MLINE", tool(ActiveDrawTool::Multiline));
     on("WIPEOUT", tool(ActiveDrawTool::Wipeout));
     on("TEXT", tool(ActiveDrawTool::TextSingle));
     on("MTEXT", tool(ActiveDrawTool::TextMultiline));
@@ -1518,6 +1519,7 @@ void MainWindow::registerCommandHandlers() {
     on("BREAKATPOINT", tool(ActiveDrawTool::BreakAtPoint));
     on("JOIN", tool(ActiveDrawTool::Join));
     on("PEDIT", tool(ActiveDrawTool::PolylineEdit));
+    on("MLEDIT", [this] { chooseMultilineEdit(); });
     on("SPLINEDIT", tool(ActiveDrawTool::SplineEdit));
     on("SETBYLAYER", tool(ActiveDrawTool::SetByLayer));
     on("SCALETEXT", tool(ActiveDrawTool::ScaleText));

@@ -11,6 +11,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/CurrentColorDialog.hpp>
 #include <microcad/ui/LeaderStyleDialog.hpp>
+#include <microcad/ui/MultilineStyleDialog.hpp>
 #include <microcad/ui/PointStyleDialog.hpp>
 #include <microcad/ui/RenameDialog.hpp>
 #include <microcad/ui/ScaleListDialog.hpp>
@@ -31,6 +32,7 @@ void MainWindow::registerFormatCommands() {
     commandHandlers_.insert_or_assign("PTYPE", [this] { openPointStyle(); });
     commandHandlers_.insert_or_assign("SCALELISTEDIT", [this] { openScaleList(); });
     commandHandlers_.insert_or_assign("MLEADERSTYLE", [this] { openLeaderStyleDialog(); });
+    commandHandlers_.insert_or_assign("MLSTYLE", [this] { openMultilineStyleDialog(); });
     commandHandlers_.insert_or_assign("RENAME", [this] { openRename(); });
 }
 
@@ -125,6 +127,15 @@ void MainWindow::openLeaderStyleDialog() {
     }
 }
 
+void MainWindow::openMultilineStyleDialog() {
+    MultilineStyleDialog dialog{document_, this, blockEdit_ ? StyleNames::Locked : StyleNames::Editable};
+    if (dialog.exec() == QDialog::Accepted && dialog.styles() != document_.multilineStyles()) {
+        undoStack_.executeAndPush(
+            std::make_unique<commands::SetMultilineStylesCommand>(dialog.styles(), "MLSTYLE", dialog.renames()), document_
+        );
+    }
+}
+
 QMenu* MainWindow::addFormatMenu(QMenuBar* bar) {
     auto* menu = bar->addMenu(tl("F&ormat"));
     addMenuItem(menu, tl("&Layer..."), QStringLiteral("LAYER"), CadIconId::LayerProps);
@@ -166,6 +177,7 @@ QMenu* MainWindow::addFormatMenu(QMenuBar* bar) {
     addMenuItem(menu, tl("&Dimension Style..."), QStringLiteral("DIMSTYLE"), CadIconId::DimStyle);
     addMenuItem(menu, tl("Ta&ble Style..."), QStringLiteral("TABLESTYLE"), CadIconId::TableStyle);
     addMenuItem(menu, tl("Mult&ileader Style..."), QStringLiteral("MLEADERSTYLE"), CadIconId::MLeaderStyle);
+    addMenuItem(menu, tl("&Multiline Style..."), QStringLiteral("MLSTYLE"), CadIconId::DrawMultiline);
     addMenuItem(menu, tl("&Point Style..."), QStringLiteral("PTYPE"), CadIconId::PointStyle);
     menu->addSeparator();
     addMenuItem(menu, tl("&Units..."), QStringLiteral("UNITS"), CadIconId::UnitsIcon);

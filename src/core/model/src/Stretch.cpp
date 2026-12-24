@@ -150,6 +150,11 @@ std::optional<EntityGeometry> stretchCut(const EntityGeometry& geom, const Pull&
                     return std::nullopt;
                 }
                 return item.withPointsMoved([&](const Vec2& p) { return p + pull.at(p); });
+            } else if constexpr (std::is_same_v<T, Multiline>) {
+                if (std::ranges::none_of(item.points, [&](const Vec2& p) { return pull.takes(p); })) {
+                    return std::nullopt;
+                }
+                return item.withPointsMoved([&](const Vec2& p) { return p + pull.at(p); });
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 return stretchDimension(item, pull);
             } else if constexpr (std::is_same_v<T, geometry::Circle> || std::is_same_v<T, geometry::Ellipse>) {

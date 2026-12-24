@@ -279,6 +279,10 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"Too many questions for now, or the free limit of this model is used up. Wait a moment or choose another model.", "Za dużo pytań w tej chwili albo darmowy limit tego modelu jest wyczerpany. Odczekaj chwilę lub wybierz inny model."},
     {"Ollama no longer has this model. Choose another one.", "Ollama nie ma już tego modelu. Wybierz inny."},
     {"Ollama is not running on this computer. Start it and try again.", "Ollama nie działa na tym komputerze. Uruchom ją i spróbuj ponownie."},
+    {"%1: a multiline needs at least two points and a scale", "%1: multilinia wymaga co najmniej dwóch punktów i skali"},
+    {"%1: unknown multiline style \"%2\"", "%1: nieznany styl multilinii \"%2\""},
+    {"%1: invalid gap of a multiline", "%1: nieprawidłowa przerwa w multilinii"},
+    {"%1: a multiline style needs a name and 1 to 16 lines", "%1: styl multilinii wymaga nazwy i od 1 do 16 linii"},
 });
 
 } // namespace

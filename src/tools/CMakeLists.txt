@@ -40,6 +40,7 @@ add_library(microcad_tools STATIC
     src/ConstructionLineTool.cpp
     src/RevisionCloudTool.cpp
     src/DonutTool.cpp
+    src/MultilineTools.cpp
     src/WipeoutTool.cpp
     src/StretchTools.cpp
     src/SheetViewTool.cpp

@@ -250,6 +250,14 @@ std::vector<GeometryProperty<geo::Leader>> leaderProperties() {
     };
 }
 
+std::vector<GeometryProperty<model::Multiline>> multilineProperties() {
+    using M = model::Multiline;
+    return {
+        {"scale", "Scale", PropertyKind::Factor, [](const M& m) { return m.scale; },
+         [](M& m, double v) { m.scale = v; return !geo::isZero(v); }},
+    };
+}
+
 std::vector<GeometryProperty<geo::Dimension>> dimensionProperties(const geo::Dimension& shown) {
     if (shown.kind == geo::DimensionKind::Angular) {
         return {};
@@ -840,6 +848,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Dimension& d) { return dimensionName(d.kind); },
             [](const geo::Table&) { return std::string_view{"Table"}; },
             [](const geo::Leader&) { return std::string_view{"Leader"}; },
+            [](const model::Multiline&) { return std::string_view{"Multiline"}; },
             [](const geo::Hatch& h) { return std::string_view{h.cover ? "Wipeout" : h.gradient ? "Gradient" : "Hatch"}; },
             [](const geo::Region&) { return std::string_view{"Region"}; },
             [](const geo::ConstructionLine& c) { return std::string_view{c.ray ? "Ray" : "Construction line"}; },
@@ -1186,6 +1195,12 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 sheet.rows.push_back(styleRow({"leader_style", "Leader", "Leader style", PropertyKind::LeaderStyle, std::nullopt, false}, leader));
                 sheet.rows.push_back(contentRow("Leader", "Text"));
                 appendGeometryRows(sheet, entities, ucs, leaderProperties());
+            },
+            [&](const model::Multiline& line) {
+                sheet.rows.push_back(
+                    styleRow({"multiline_style", "Multiline", "Multiline style", PropertyKind::MultilineStyle, std::nullopt, false}, line)
+                );
+                appendGeometryRows(sheet, entities, ucs, multilineProperties());
             },
             [&](const geo::Dimension& d) {
                 sheet.rows.push_back(styleRow({"dim_style", "Dimension", "Dimension style", PropertyKind::DimensionStyle, std::nullopt, false}, d));
@@ -1535,6 +1550,13 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                 return nullptr;
             }
             after = withEach(entities, [&](model::Entity& e) { std::get<geo::Leader>(e.geometry).style = *style; });
+        } else if (key == "multiline_style") {
+            const auto* name = std::get_if<std::string>(&value);
+            const auto* style = name != nullptr ? document.findMultilineStyle(*name) : nullptr;
+            if (style == nullptr || !std::holds_alternative<model::Multiline>(entities.front()->geometry)) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) { std::get<model::Multiline>(e.geometry).style = *style; });
         } else {
             const auto* number = std::get_if<double>(&value);
             if (number == nullptr || !std::isfinite(*number)) {
@@ -1554,6 +1576,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                     [&](const geo::Dimension& d) { return editGeometry(entities, document.ucs(), dimensionProperties(d), key, *number); },
                     [&](const geo::Table&) { return editGeometry(entities, document.ucs(), tableProperties(), key, *number); },
                     [&](const geo::Leader&) { return editGeometry(entities, document.ucs(), leaderProperties(), key, *number); },
+                    [&](const model::Multiline&) { return editGeometry(entities, document.ucs(), multilineProperties(), key, *number); },
                     [&](const geo::Region&) { return editGeometry(entities, document.ucs(), regionProperties(), key, *number); },
                     [&](const geo::Hatch&) { return editGeometry(entities, document.ucs(), hatchProperties(), key, *number); },
                     [&](const model::Insert&) { return editGeometry(entities, document.ucs(), insertProperties(), key, *number); },
@@ -1632,6 +1655,8 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
                             && geo::isClose(g.rotation.radians(), h.rotation.radians(), 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Dimension>) {
                         return g.text == h.text && g.style == h.style && geo::isClose(g.viewFactor, h.viewFactor, 1e-12);
+                    } else if constexpr (std::is_same_v<G, model::Multiline>) {
+                        return g.style == h.style && geo::isClose(g.scale, h.scale, 1e-12);
                     } else if constexpr (std::is_same_v<G, geo::Table>) {
                         return g.title == h.title && g.header == h.header && g.style == h.style && geo::areClose(g.position, h.position, 1e-12)
                             && geo::isClose(g.scale, h.scale, 1e-12)
@@ -1687,6 +1712,8 @@ std::vector<model::EntityId> quickSelect(
                 return std::holds_alternative<geo::Arc>(g);
             case QuickSelectType::Polyline:
                 return std::holds_alternative<geo::Polyline>(g);
+            case QuickSelectType::Multiline:
+                return std::holds_alternative<model::Multiline>(g);
             case QuickSelectType::Point:
                 return std::holds_alternative<geo::Point>(g);
             case QuickSelectType::Ellipse:

@@ -158,6 +158,12 @@ inline bool sameGeometry(const core::model::EntityGeometry& a, const core::model
                     && isClose(lhs.shownOblique().radians(), rhs.shownOblique().radians(), eps)
                     && lhs.attribute == rhs.attribute && lhs.runs == rhs.runs && lhs.paragraphs == rhs.paragraphs
                     && isClose(lhs.columnWidth, rhs.columnWidth, eps) && isClose(lhs.spacingFactor, rhs.spacingFactor, eps);
+            } else if constexpr (std::is_same_v<T, core::model::Multiline>) {
+                return lhs.closed == rhs.closed && std::ranges::equal(lhs.points, rhs.points, [&](const auto& p, const auto& q) {
+                           return samePoint(p, q, eps);
+                       })
+                    && isClose(lhs.scale, rhs.scale, eps) && lhs.align == rhs.align && lhs.style == rhs.style
+                    && lhs.cuts.size() == rhs.cuts.size();
             } else {
                 if (lhs.closed != rhs.closed || lhs.vertices.size() != rhs.vertices.size()) {
                     return false;

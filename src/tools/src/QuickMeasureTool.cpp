@@ -45,7 +45,8 @@ void forEachCurve(const model::Document& document, const geo::BoundingBox& box, 
         return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::Polyline>(g)
             || std::holds_alternative<geo::Circle>(g) || std::holds_alternative<geo::Arc>(g)
             || std::holds_alternative<geo::Ellipse>(g) || std::holds_alternative<geo::Spline>(g)
-            || std::holds_alternative<geo::Region>(g) || std::holds_alternative<geo::ConstructionLine>(g);
+            || std::holds_alternative<geo::Region>(g) || std::holds_alternative<geo::ConstructionLine>(g)
+            || std::holds_alternative<model::Multiline>(g);
     };
     for (const auto* entity : document.queryEntities(box)) {
         if (!isShown(*entity)) {
@@ -97,6 +98,8 @@ public:
             chain(*polyline);
         } else if (const auto* region = std::get_if<geo::Region>(&geometry)) {
             std::ranges::for_each(region->loops, [this](const auto& loop) { chain(loop); });
+        } else if (std::holds_alternative<model::Multiline>(geometry)) {
+            std::ranges::for_each(model::explodeGeometry(geometry), [this](const auto& piece) { take(piece); });
         } else if (const auto* circle = std::get_if<geo::Circle>(&geometry)) {
             round(*circle, *circle, [](geo::Angle) { return true; });
         } else if (const auto* arc = std::get_if<geo::Arc>(&geometry)) {

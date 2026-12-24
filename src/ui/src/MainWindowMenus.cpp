@@ -595,6 +595,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuRysuj, tl("&Ray"), QStringLiteral("RAY"), CadIconId::DrawRay);
     addMenuItem(menuRysuj, tl("Cons&truction Line"), QStringLiteral("XLINE"), CadIconId::DrawXLine);
     menuRysuj->addSeparator();
+    addMenuItem(menuRysuj, tl("&Multiline"), QStringLiteral("MLINE"), CadIconId::DrawMultiline);
     addMenuItem(menuRysuj, tl("&Polyline"), QStringLiteral("PLINE"), CadIconId::DrawPolyline);
     addMenuItem(menuRysuj, tl("Pol&ygon"), QStringLiteral("POLYGON"), CadIconId::DrawPolygon);
     addMenuItem(menuRysuj, tl("Rectan&gle"), QStringLiteral("RECTANG"), CadIconId::DrawRectangle);

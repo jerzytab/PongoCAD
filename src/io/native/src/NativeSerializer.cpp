@@ -274,6 +274,41 @@ QJsonArray pointList(const std::vector<geo::Vec2>& points) {
     return out;
 }
 
+/// In the order of model::MultilineAlign.
+constexpr std::array<std::string_view, 3> kMultilineAlign{"top", "zero", "bottom"};
+
+QJsonObject multilineObject(const model::Multiline& g) {
+    const auto align = kMultilineAlign[static_cast<std::size_t>(g.align)];
+    QJsonObject object{
+        {"type", "multiline"},
+        {"points", pointList(g.points)},
+        {"scale", g.scale},
+        {"align", QLatin1String{align.data(), static_cast<qsizetype>(align.size())}},
+        {"style", qstr(g.style.name)},
+    };
+    if (g.closed) {
+        object.insert("closed", true);
+    }
+    if (!g.startCap) {
+        object.insert("start_cap", false);
+    }
+    if (!g.endCap) {
+        object.insert("end_cap", false);
+    }
+    QJsonArray cuts;
+    for (const auto& cut : g.cuts) {
+        QJsonObject one{{"segment", static_cast<int>(cut.segment)}, {"line", static_cast<int>(cut.element)}, {"from", cut.from}};
+        if (cut.to) {
+            one.insert("to", *cut.to);
+        }
+        cuts.append(one);
+    }
+    if (!cuts.isEmpty()) {
+        object.insert("cuts", cuts);
+    }
+    return object;
+}
+
 void insertClip(QJsonObject& object, const model::InsertClip& clip) {
     if (clip.isSet()) {
         object.insert("clip", pointList(clip.outline));
@@ -382,6 +417,8 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     object.insert("branches", branches);
                 }
                 return object;
+            } else if constexpr (std::is_same_v<T, model::Multiline>) { // since schema 59
+                return multilineObject(g);
             } else if constexpr (std::is_same_v<T, geo::Table>) {
                 QJsonArray columns;
                 std::ranges::for_each(g.columns, [&](double size) { columns.append(size); });
@@ -1003,6 +1040,27 @@ QJsonObject dimensionStyleObject(const geo::DimensionStyle& s) {
     };
     if (s.annotative) {
         object.insert("annotative", true);
+    }
+    return object;
+}
+
+QJsonObject capObject(const model::MultilineCap& cap) {
+    return {{"line", cap.line}, {"outer_arc", cap.outerArc}, {"inner_arcs", cap.innerArcs}, {"angle", cap.angle}};
+}
+
+QJsonObject multilineStyleObject(const model::Document& document, const model::MultilineStyle& s) {
+    QJsonArray elements;
+    for (const auto& element : s.elements) {
+        QJsonObject object{{"offset", element.offset}, {"color", color(element.color)}};
+        insertLineStyle(object, document, element.linetype, model::Lineweight::byLayer());
+        elements.append(object);
+    }
+    QJsonObject object{
+        {"name", qstr(s.name)},        {"description", qstr(s.description)}, {"elements", elements},
+        {"start", capObject(s.start)}, {"end", capObject(s.end)},            {"joints", s.joints},
+    };
+    if (s.fill) {
+        object.insert("fill", color(*s.fill));
     }
     return object;
 }
@@ -1946,6 +2004,48 @@ Result<geo::Leader> readLeader(const QJsonObject& object, const model::Document&
     return leader;
 }
 
+Result<model::Multiline> readMultiline(const QJsonObject& object, const model::Document& document, const QString& where) {
+    model::Multiline line;
+    auto points = readPoints(object, "points", where);
+    if (!points) return std::unexpected{points.error()};
+    line.points = std::move(*points);
+    auto scale = number(object, "scale", where);
+    if (!scale) return std::unexpected{scale.error()};
+    line.scale = *scale;
+    if (line.points.size() < 2 || line.scale == 0.0) {
+        return fail(said("%1: a multiline needs at least two points and a scale").arg(where));
+    }
+    const QString styleName = object.value(QLatin1String{"style"}).toString();
+    const auto* style = document.findMultilineStyle(styleName.toStdString());
+    if (style == nullptr) {
+        return fail(said("%1: unknown multiline style \"%2\"").arg(where, styleName));
+    }
+    line.style = *style;
+    const auto align = std::ranges::find(kMultilineAlign, object.value(QLatin1String{"align"}).toString().toStdString());
+    if (align != kMultilineAlign.end()) {
+        line.align = static_cast<model::MultilineAlign>(align - kMultilineAlign.begin());
+    }
+    line.closed = object.value(QLatin1String{"closed"}).toBool();
+    line.startCap = object.value(QLatin1String{"start_cap"}).toBool(true);
+    line.endCap = object.value(QLatin1String{"end_cap"}).toBool(true);
+    for (const auto& value : object.value(QLatin1String{"cuts"}).toArray()) {
+        const auto cut = value.toObject();
+        auto from = number(cut, "from", where);
+        if (!from) return std::unexpected{from.error()};
+        const int segment = cut.value(QLatin1String{"segment"}).toInt(-1);
+        const int element = cut.value(QLatin1String{"line"}).toInt(-1);
+        if (segment < 0 || element < 0) {
+            return fail(said("%1: invalid gap of a multiline").arg(where));
+        }
+        const auto to = cut.value(QLatin1String{"to"});
+        line.cuts.push_back({
+            static_cast<std::size_t>(segment), static_cast<std::size_t>(element), *from,
+            to.isDouble() ? std::optional{to.toDouble()} : std::nullopt
+        });
+    }
+    return line;
+}
+
 Result<geo::DimensionStyle> readDimensionStyle(
     const QJsonObject& object, const model::Document& document, const QString& where
 ) {
@@ -2108,6 +2208,59 @@ Result<void> readLeaderStyles(const QJsonObject& root, model::Document& document
         table.styles.push_back(std::move(style));
     }
     document.setLeaderStyles(std::move(table));
+    return {};
+}
+
+model::MultilineCap readCap(const QJsonObject& object) {
+    model::MultilineCap cap;
+    cap.line = object.value(QLatin1String{"line"}).toBool();
+    cap.outerArc = object.value(QLatin1String{"outer_arc"}).toBool();
+    cap.innerArcs = object.value(QLatin1String{"inner_arcs"}).toBool();
+    cap.angle = std::clamp(object.value(QLatin1String{"angle"}).toDouble(cap.angle), cap.kLeastAngle, cap.kMostAngle);
+    return cap;
+}
+
+/// Files older than schema 59 have none.
+Result<void> readMultilineStyles(const QJsonObject& root, model::Document& document) {
+    const auto list = root.value(QLatin1String{"multiline_styles"}).toArray();
+    const auto active = root.value(QLatin1String{"active_multiline_style"}).toString().toStdString();
+    model::MultilineStyles table{{}, 0};
+    for (qsizetype i = 0; i < list.size(); ++i) {
+        const auto object = list[i].toObject();
+        const auto where = QStringLiteral("multiline_styles[%1]").arg(i);
+        model::MultilineStyle style;
+        style.name = object.value(QLatin1String{"name"}).toString().toStdString();
+        style.description = object.value(QLatin1String{"description"}).toString().toStdString();
+        style.elements.clear();
+        for (const auto& value : object.value(QLatin1String{"elements"}).toArray()) {
+            const auto one = value.toObject();
+            auto offset = number(one, "offset", where);
+            if (!offset) return std::unexpected{offset.error()};
+            auto color = readColor(one, where);
+            if (!color) return std::unexpected{color.error()};
+            auto look = readLineStyle(one, document, {model::LinetypeId::byLayer(), model::Lineweight::byLayer()}, where);
+            if (!look) return std::unexpected{look.error()};
+            style.elements.push_back({*offset, *color, look->linetype});
+        }
+        if (style.name.empty() || style.elements.empty() || style.elements.size() > model::MultilineStyle::kMostElements) {
+            return fail(said("%1: a multiline style needs a name and 1 to 16 lines").arg(where));
+        }
+        style.start = readCap(object.value(QLatin1String{"start"}).toObject());
+        style.end = readCap(object.value(QLatin1String{"end"}).toObject());
+        style.joints = object.value(QLatin1String{"joints"}).toBool();
+        if (const auto fill = object.value(QLatin1String{"fill"}); !fill.isUndefined()) {
+            auto color = readColor(QJsonObject{{QStringLiteral("color"), fill}}, where);
+            if (!color) return std::unexpected{color.error()};
+            style.fill = *color;
+        }
+        if (style.name == active) {
+            table.current = table.styles.size();
+        }
+        table.styles.push_back(std::move(style));
+    }
+    if (!table.styles.empty()) {
+        document.setMultilineStyles(std::move(table));
+    }
     return {};
 }
 
@@ -2429,6 +2582,11 @@ Result<model::EntityGeometry> readGeometry(
         auto table = readTable(object, document, where);
         if (!table) return std::unexpected{table.error()};
         return std::move(*table);
+    }
+    if (type == QStringLiteral("multiline")) {
+        auto line = readMultiline(object, document, where);
+        if (!line) return std::unexpected{line.error()};
+        return std::move(*line);
     }
     if (type == QStringLiteral("leader")) {
         auto leader = readLeader(object, document, where);
@@ -2798,6 +2956,9 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
     if (auto styles = readLeaderStyles(root, document); !styles) {
         return std::unexpected{styles.error()};
     }
+    if (auto styles = readMultilineStyles(root, document); !styles) {
+        return std::unexpected{styles.error()};
+    }
     readImageSettings(root, document);
     if (auto read = readPointsAndScales(root, document); !read) {
         return std::unexpected{read.error()};
@@ -3027,6 +3188,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             if (entity.hyperlink) {
                 needed = std::max(needed, 53U);
             }
+            if (std::holds_alternative<model::Multiline>(entity.geometry)) {
+                needed = std::max(needed, 59U);
+            }
             if (const auto* leader = std::get_if<geo::Leader>(&entity.geometry)) { // with a style of its own kind
                 needed = std::max(needed, leader->branches.empty() ? 54U : 58U);
             }
@@ -3157,6 +3321,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     if (hasOwnLeaderStyles(document) && document.leaderStyles() != usual) {
         needed = std::max(needed, 54U);
     }
+    if (document.multilineStyles() != model::MultilineStyles{}) {
+        needed = std::max(needed, 59U);
+    }
     if (document.imageSettings() != model::ImageSettings{}) {
         needed = std::max(needed, 58U);
     }
@@ -3250,6 +3417,14 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
         }
         root.insert("leader_styles", styles);
         root.insert("active_leader_style", qstr(document.currentLeaderStyle().name));
+    }
+    if (neededVersion(document) >= 59) {
+        QJsonArray styles;
+        for (const auto& style : document.multilineStyles().styles) {
+            styles.append(multilineStyleObject(document, style));
+        }
+        root.insert("multiline_styles", styles);
+        root.insert("active_multiline_style", qstr(document.currentMultilineStyle().name));
     }
     if (const auto& images = document.imageSettings(); images != model::ImageSettings{}) {
         root.insert("images", QJsonObject{

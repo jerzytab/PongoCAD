@@ -53,6 +53,13 @@ struct LeaderStyles {
     [[nodiscard]] bool operator==(const LeaderStyles&) const noexcept = default;
 };
 
+struct MultilineStyles {
+    std::vector<MultilineStyle> styles{MultilineStyle{}};
+    std::size_t current{0};
+
+    [[nodiscard]] bool operator==(const MultilineStyles&) const noexcept = default;
+};
+
 struct TableStyles {
     std::vector<geometry::TableStyle> styles{geometry::TableStyle{}};
     std::size_t current{0};
@@ -225,6 +232,14 @@ public:
     /// By a leader, in blocks too.
     [[nodiscard]] bool isLeaderStyleUsed(std::string_view name) const noexcept;
 
+    // Multiline styles, kept in the same way.
+    [[nodiscard]] const MultilineStyles& multilineStyles() const noexcept;
+    [[nodiscard]] const MultilineStyle& currentMultilineStyle() const noexcept;
+    [[nodiscard]] const MultilineStyle* findMultilineStyle(std::string_view name) const noexcept;
+    void setMultilineStyles(MultilineStyles styles, const StyleRenames& renames = {});
+    /// By a multiline, in blocks too.
+    [[nodiscard]] bool isMultilineStyleUsed(std::string_view name) const noexcept;
+
     // Blocks. Inserts share the definitions of this table; it is ordered so
     // that a block comes after those it contains. A definition that arrives
     // with an insert is added.
@@ -336,6 +351,7 @@ private:
     void matchTextStyle(geometry::TextStyle& style);
     void matchDimensionStyle(geometry::DimensionStyle& style);
     void matchLeaderStyle(geometry::LeaderStyle& style);
+    void matchMultilineStyle(MultilineStyle& style);
 
     std::string name_{"Rysunek1"};
     std::vector<Layer> layers_{};
@@ -361,6 +377,7 @@ private:
     TableStyles tableStyles_{};
     DimensionStyles dimensionStyles_{};
     LeaderStyles leaderStyles_{};
+    MultilineStyles multilineStyles_{};
     std::vector<BlockPtr> blocks_{};
     std::vector<Layout> layouts_{};
     SpaceId currentSpace_{};

@@ -59,6 +59,7 @@ QuickSelectDialog::QuickSelectDialog(const core::model::Document& document, bool
     type_->addItem(tl("Spline"), static_cast<int>(tools::QuickSelectType::Spline));
     type_->addItem(tl("Text"), static_cast<int>(tools::QuickSelectType::Text));
     type_->addItem(tl("Dimension"), static_cast<int>(tools::QuickSelectType::Dimension));
+    type_->addItem(tl("Multiline"), static_cast<int>(tools::QuickSelectType::Multiline));
     type_->addItem(tl("Leader"), static_cast<int>(tools::QuickSelectType::Leader));
     type_->addItem(tl("Table"), static_cast<int>(tools::QuickSelectType::Table));
     type_->addItem(tl("Hatch"), static_cast<int>(tools::QuickSelectType::Hatch));

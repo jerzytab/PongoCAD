@@ -76,6 +76,7 @@ add_executable(microcad_tests
     tools/test_dimension_editing.cpp
     tools/test_modify_tools.cpp
     tools/test_frames_and_leaders.cpp
+    tools/test_multilines.cpp
     tools/test_leader_tool.cpp
     tools/test_lengthen_tool.cpp
     tools/test_table_tool.cpp
@@ -153,6 +154,7 @@ if(TARGET MicroCAD::ui)
         ui/test_draw_menu.cpp
         ui/test_dimension_menu.cpp
         ui/test_modify_menu.cpp
+        ui/test_multilines_ui.cpp
         ui/test_insert.cpp
         ui/test_scripts_ui.cpp
         ui/test_text_editor.cpp
@@ -305,6 +307,7 @@ if(TARGET MicroCAD::io_native)
         io/test_block_lengths.cpp
         io/test_images.cpp
         io/test_frames_and_leaders.cpp
+        io/test_multilines.cpp
         io/native/test_native_serializer.cpp
         io/native/test_native_fields.cpp
         io/native/test_views.cpp

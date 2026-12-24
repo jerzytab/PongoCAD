@@ -476,6 +476,23 @@ private:
     std::string description_;
 };
 
+class SetMultilineStylesCommand final : public Command {
+public:
+    explicit SetMultilineStylesCommand(
+        model::MultilineStyles styles, std::string cmdDescription = "MLSTYLE", model::StyleRenames renames = {}
+    );
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::MultilineStyles newStyles_;
+    model::MultilineStyles previousStyles_{};
+    model::StyleRenames renames_;
+    std::string description_;
+};
+
 class SetTableStylesCommand final : public Command {
 public:
     explicit SetTableStylesCommand(

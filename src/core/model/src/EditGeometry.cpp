@@ -253,6 +253,7 @@ Shape shapeOf(const EntityGeometry& geometry) {
             [](const Insert&) { return Shape{}; },
             [](const SheetView&) { return Shape{}; },
             [](const RasterImage&) { return Shape{}; },
+            [](const Multiline&) { return Shape{}; },
         },
         geometry
     );
@@ -296,6 +297,14 @@ std::vector<Primitive> primitivesOf(const EntityGeometry& geometry) {
         std::vector<Primitive> all;
         for (const auto& part : partsOf(whole)) {
             const auto some = primitivesOf(part.geometry);
+            all.insert(all.end(), some.begin(), some.end());
+        }
+        return all;
+    }
+    if (std::holds_alternative<Multiline>(geometry)) {
+        std::vector<Primitive> all;
+        for (const auto& part : explodeGeometry(geometry)) {
+            const auto some = primitivesOf(part);
             all.insert(all.end(), some.begin(), some.end());
         }
         return all;

@@ -38,6 +38,7 @@ enum class ToolKind {
     Spline,
     RevisionCloud,  ///< REVCLOUD
     Donut,          ///< DONUT
+    Multiline,      ///< MLINE
     Wipeout,        ///< WIPEOUT
     TextSingle,
     TextMultiline,
@@ -161,6 +162,7 @@ enum class ToolKind {
     BreakAtPoint,
     Join,
     PolylineEdit,
+    MultilineEdit,  ///< MLEDIT
     SplineEdit,
     SetByLayer,
     ScaleText,
@@ -214,11 +216,30 @@ enum class ArcWay {
     CenterStartEnd
 };
 
+/// What MLEDIT does, in the order of its window.
+enum class MultilineEdit {
+    ClosedCross,
+    ClosedTee,
+    Corner,
+    CutOne, ///< a gap in one element
+    OpenCross,
+    OpenTee,
+    AddVertex,
+    CutAll,
+    MergedCross,
+    MergedTee,
+    DeleteVertex,
+    Weld
+};
+
 struct ToolSettings {
     ArcWay arcWay{ArcWay::ThreePoints};           ///< of the next ARC only
     CircleWay circleWay{CircleWay::CenterRadius}; ///< of the next CIRCLE only
     double circleRadius{0.0};                     ///< of the last one; 0 before the first
     double polylineWidth{0.0};                    ///< of the segments to come
+    double multilineScale{20.0};
+    core::model::MultilineAlign multilineAlign{core::model::MultilineAlign::Top};
+    MultilineEdit multilineEdit{MultilineEdit::ClosedCross};
     double offsetDistance{15.0};
     double lengthenDelta{0.0};
     double lengthenPercent{100.0};

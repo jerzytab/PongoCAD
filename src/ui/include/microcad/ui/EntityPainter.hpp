@@ -95,6 +95,7 @@ private:
     ) const;
     void drawArc(QPainter& painter, const core::geometry::Arc& arc) const;
     void drawHatch(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const;
+    void drawMultilineFill(QPainter& painter, const core::model::Entity& entity, const core::model::Multiline& line) const;
     void drawPicture(QPainter& painter, const core::model::RasterImage& image) const;
     /// The name of the file, in place of a picture that is not there.
     void drawMissing(QPainter& painter, const core::model::RasterImage& image, const QPen& pen) const;

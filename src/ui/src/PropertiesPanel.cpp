@@ -240,6 +240,7 @@ QWidget* PropertiesPanel::makeEditor(
         case tools::PropertyKind::TextStyle:
         case tools::PropertyKind::TableStyle:
         case tools::PropertyKind::LeaderStyle:
+        case tools::PropertyKind::MultilineStyle:
         case tools::PropertyKind::DimensionStyle: {
             auto* combo = new QComboBox{parent};
             combo->setObjectName(name);
@@ -252,6 +253,8 @@ QWidget* PropertiesPanel::makeEditor(
                 addNames(document.textStyles().styles);
             } else if (row.kind == tools::PropertyKind::TableStyle) {
                 addNames(document.tableStyles().styles);
+            } else if (row.kind == tools::PropertyKind::MultilineStyle) {
+                addNames(document.multilineStyles().styles);
             } else if (row.kind == tools::PropertyKind::LeaderStyle) {
                 addNames(document.leaderStyles().styles);
             } else {

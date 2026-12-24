@@ -134,4 +134,8 @@ struct ClippedParts {
 /// of its block with their own layers and colours, nested blocks whole.
 [[nodiscard]] std::vector<Entity> explodeEntity(const Entity& entity);
 
+/// The lines and arcs of a multiline, each with the looks of its element; with
+/// `withFill` solid hatches come before them.
+[[nodiscard]] std::vector<Entity> multilinePieces(const Entity& entity, bool withFill);
+
 } // namespace microcad::core::model

@@ -424,6 +424,10 @@ std::expected<std::unique_ptr<Command>, std::string> applyBlockContents(
         styles.current = std::min(drawing.leaderStyles().current, styles.styles.size() - 1);
         change->add(std::make_unique<SetLeaderStylesCommand>(std::move(styles)));
     }
+    if (auto styles = contents.multilineStyles(); styles.styles != drawing.multilineStyles().styles) {
+        styles.current = std::min(drawing.multilineStyles().current, styles.styles.size() - 1);
+        change->add(std::make_unique<SetMultilineStylesCommand>(std::move(styles)));
+    }
     if (auto styles = contents.tableStyles(); styles.styles != drawing.tableStyles().styles) {
         styles.current = std::min(drawing.tableStyles().current, styles.styles.size() - 1);
         change->add(std::make_unique<SetTableStylesCommand>(std::move(styles)));

@@ -217,7 +217,8 @@ public:
             offer(*circle, circle->closestPoint(cursor_));
         } else if (const auto* arc = std::get_if<geo::Arc>(&geometry)) {
             offer(geo::Circle{arc->center, arc->radius}, arc->closestPoint(cursor_), *arc);
-        } else if (std::holds_alternative<geo::Polyline>(geometry) || std::holds_alternative<geo::Region>(geometry)) {
+        } else if (std::holds_alternative<geo::Polyline>(geometry) || std::holds_alternative<geo::Region>(geometry)
+            || std::holds_alternative<model::Multiline>(geometry)) {
             for (const auto& piece : model::explodeGeometry(geometry)) {
                 look(piece);
             }

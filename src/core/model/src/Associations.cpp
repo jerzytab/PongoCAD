@@ -1196,6 +1196,7 @@ std::vector<Entity> followersOf(
     part.setTextStyles(document.textStyles());
     part.setDimensionStyles(document.dimensionStyles());
     part.setLeaderStyles(document.leaderStyles());
+    part.setMultilineStyles(document.multilineStyles());
     part.restoreEntities(few);
     return followers(part, changes);
 }

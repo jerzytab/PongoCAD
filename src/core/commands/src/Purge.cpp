@@ -27,6 +27,7 @@ struct Needed {
     std::set<const geometry::TextStyle*> textStyles{};
     std::set<const geometry::DimensionStyle*> dimensionStyles{};
     std::set<const geometry::LeaderStyle*> leaderStyles{};
+    std::set<const model::MultilineStyle*> multilineStyles{};
     std::set<const geometry::TableStyle*> tableStyles{};
 
     void add(const model::Document& document, const std::vector<model::Entity>& entities) {
@@ -39,6 +40,8 @@ struct Needed {
                 dimensionStyles.insert(document.findDimensionStyle(dimension->style.name));
             } else if (const auto* leader = std::get_if<geometry::Leader>(&entity.geometry)) {
                 leaderStyles.insert(document.findLeaderStyle(leader->style.name));
+            } else if (const auto* line = std::get_if<model::Multiline>(&entity.geometry)) {
+                multilineStyles.insert(document.findMultilineStyle(line->style.name));
             } else if (const auto* table = std::get_if<geometry::Table>(&entity.geometry)) {
                 tableStyles.insert(document.findTableStyle(table->style.name));
             } else if (const auto* view = std::get_if<model::SheetView>(&entity.geometry)) {
@@ -98,6 +101,7 @@ TableItems allItems(const model::Document& document) {
     out.textStyles = names(document.textStyles().styles);
     out.dimensionStyles = names(document.dimensionStyles().styles);
     out.leaderStyles = names(document.leaderStyles().styles);
+    out.multilineStyles = names(document.multilineStyles().styles);
     out.tableStyles = names(document.tableStyles().styles);
     return out;
 }
@@ -106,7 +110,7 @@ TableItems allItems(const model::Document& document) {
 
 std::size_t TableItems::count() const noexcept {
     return blocks.size() + layers.size() + linetypes.size() + textStyles.size() + dimensionStyles.size() + leaderStyles.size()
-        + tableStyles.size();
+        + multilineStyles.size() + tableStyles.size();
 }
 
 TableItems unusedItems(const model::Document& document) {
@@ -127,6 +131,7 @@ TableItems removableItems(const model::Document& document, const TableItems& cho
 
     out.dimensionStyles = removableStyles(document.dimensionStyles(), chosen.dimensionStyles, needed.dimensionStyles, {});
     out.leaderStyles = removableStyles(document.leaderStyles(), chosen.leaderStyles, needed.leaderStyles, {});
+    out.multilineStyles = removableStyles(document.multilineStyles(), chosen.multilineStyles, needed.multilineStyles, "Standard");
     out.tableStyles = removableStyles(document.tableStyles(), chosen.tableStyles, needed.tableStyles, "Standard");
     const auto needTextOf = [&](const auto& styles, const std::vector<std::string>& going) {
         for (const auto& style : styles) {
@@ -153,6 +158,11 @@ TableItems removableItems(const model::Document& document, const TableItems& cho
             needed.linetypes.insert(layer.linetype.value);
         }
     }
+    for (const auto& style : document.multilineStyles().styles) {
+        if (!has(out.multilineStyles, style.name)) {
+            std::ranges::for_each(style.elements, [&](const auto& element) { needed.linetypes.insert(element.linetype.value); });
+        }
+    }
     needed.linetypes.insert(document.lineSettings().linetype.value);
     for (const auto& linetype : document.linetypes()) {
         if (has(chosen.linetypes, linetype.id) && !needed.linetypes.contains(linetype.id.value) && !isInEveryDrawing(linetype)) {
@@ -177,6 +187,9 @@ std::unique_ptr<Command> removeItems(const model::Document& document, const Tabl
     }
     if (!going.leaderStyles.empty()) {
         all->add(std::make_unique<SetLeaderStylesCommand>(without(document.leaderStyles(), going.leaderStyles), "PURGE"));
+    }
+    if (!going.multilineStyles.empty()) {
+        all->add(std::make_unique<SetMultilineStylesCommand>(without(document.multilineStyles(), going.multilineStyles), "PURGE"));
     }
     if (!going.tableStyles.empty()) {
         all->add(std::make_unique<SetTableStylesCommand>(without(document.tableStyles(), going.tableStyles), "PURGE"));

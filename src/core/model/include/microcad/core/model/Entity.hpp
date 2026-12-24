@@ -19,6 +19,7 @@
 #include <microcad/core/model/Layout.hpp>
 #include <microcad/core/model/LineStyle.hpp>
 #include <microcad/core/model/Links.hpp>
+#include <microcad/core/model/Multiline.hpp>
 #include <microcad/core/model/RasterImage.hpp>
 
 #include <cstddef>
@@ -62,7 +63,8 @@ using EntityGeometry = std::variant<
     geometry::ConstructionLine,
     Insert,
     SheetView,
-    RasterImage
+    RasterImage,
+    Multiline
 >;
 
 [[nodiscard]] EntityGeometry translateGeometry(

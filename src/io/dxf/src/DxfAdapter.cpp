@@ -11,6 +11,7 @@
 #include "DxfLineMarks.hpp"
 #include "DxfLeaderStyles.hpp"
 #include "DxfMultileaders.hpp"
+#include "DxfMultilines.hpp"
 #include "DxfHyperlinks.hpp"
 #include "DxfImages.hpp"
 #include "DxfReferences.hpp"
@@ -373,6 +374,7 @@ struct RawFile {
     std::vector<Multileader> multileaders;
     std::vector<geo::Region> regions;
     std::vector<geo::Hatch> wipeouts;
+    RawMultilines multilines;
     RoundDimensions rounds;
     std::unordered_map<std::uint64_t, std::vector<geo::LineSegment>> breaks; ///< by dimension
     std::vector<RawViewport> viewports; ///< in file order
@@ -647,6 +649,12 @@ public:
         if (const auto index = wipeoutIndex(data.text)) {
             if (*index < raw_.wipeouts.size()) {
                 add(data, raw_.wipeouts[*index]);
+            }
+            return;
+        }
+        if (const auto index = multilineIndex(data.text)) {
+            if (*index < raw_.multilines.lines.size()) {
+                add(data, raw_.multilines.lines[*index]);
             }
             return;
         }
@@ -1361,6 +1369,7 @@ public:
         }
         setDimensionStyles(doc);
         setLeaderStyles(doc);
+        setMultilineStyles(doc);
         doc.setPointStyle(points_);
         doc.setImageSettings(raw_.imageSettings);
         doc.setScales(raw_.annotations.scales);
@@ -1912,6 +1921,25 @@ private:
 
     /// Our files have them, the current one first. In others new leaders look
     /// like those of the current dimension style.
+    void setMultilineStyles(model::Document& doc) {
+        model::MultilineStyles table{{}, 0};
+        for (auto& raw : raw_.multilines.styles) {
+            if (std::ranges::any_of(table.styles, [&](const auto& s) { return sameName(s.name, raw.style.name); })) {
+                continue;
+            }
+            for (std::size_t i = 0; i < raw.style.elements.size(); ++i) {
+                raw.style.elements[i].linetype = linetypeId(doc, raw.linetypes[i]);
+            }
+            if (sameName(raw.style.name, raw_.multilines.current)) {
+                table.current = table.styles.size();
+            }
+            table.styles.push_back(std::move(raw.style));
+        }
+        if (!table.styles.empty()) {
+            doc.setMultilineStyles(std::move(table));
+        }
+    }
+
     void setLeaderStyles(model::Document& doc) {
         model::LeaderStyles table{std::move(leaderStyles_), 0};
         if (!ownLeaderStyles_) {
@@ -2727,6 +2755,12 @@ RawFile prepareFile(const std::filesystem::path& path) {
     std::vector<geo::Hatch> wipeouts;
     cleaned = regionsAsTexts(tablesAsTexts(attributesAsTexts(multileadersAsTexts(widthsAtVertices(cleaned), multileaders))), regions);
     cleaned = wipeoutsAsTexts(cleaned, wipeouts);
+    DRW_TextCodec codec;
+    setCodec(codec, content);
+    RawMultilines multilines;
+    cleaned = multilinesAsTexts(cleaned, multilines, [&](std::string_view name) {
+        return plainFromText(codec.toUtf8(std::string{name}));
+    });
     RoundDimensions rounds;
     cleaned = roundDimensionsAsUsual(cleaned, rounds);
     if (renamed || cleaned != content) {
@@ -2737,6 +2771,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.multileaders = std::move(multileaders);
     file.regions = std::move(regions);
     file.wipeouts = std::move(wipeouts);
+    file.multilines = std::move(multilines);
     file.rounds = std::move(rounds);
     file.breaks = dimensionBreaksIn(content);
     file.layerStates = layerStatesIn(content);
@@ -2744,8 +2779,6 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.annotations = annotationsIn(content);
     file.dynamics = dynamicBlocksIn(content);
     file.references = referencesIn(content);
-    DRW_TextCodec codec;
-    setCodec(codec, content);
     for (auto& [name, target] : file.references) {
         name = plainFromText(codec.toUtf8(name));
         target = plainFromText(codec.toUtf8(target));
@@ -2851,6 +2884,7 @@ public:
     /// For every INSERT written, in file order: null for the pictures of tables.
     [[nodiscard]] const std::vector<const model::Insert*>& inserts() const noexcept { return inserts_; }
     [[nodiscard]] const std::vector<const model::RasterImage*>& images() const noexcept { return images_; }
+    [[nodiscard]] const std::vector<const model::Multiline*>& multilines() const noexcept { return multilines_; }
     /// Height of the model shown by every viewport written, in file order.
     [[nodiscard]] const std::vector<ViewContents>& views() const noexcept { return views_; }
 
@@ -2862,6 +2896,9 @@ public:
         data.addDouble("$LTSCALE", settings.linetypeScale, 40);
         // Only yes or no in this version of the format: AutoCAD refuses a file with 2.
         data.addInt("$XCLIPFRAME", document_.imageSettings().clipFrames == model::FrameMode::Hidden ? 0 : 1, 290);
+        if (document_.multilineStyles() != model::MultilineStyles{}) {
+            data.addStr("$CMLSTYLE", document_.currentMultilineStyle().name, 2);
+        }
         data.addInt("$PDMODE", document_.pointStyle().mode, 70);
         data.addDouble("$PDSIZE", document_.pointStyle().size, 40);
         const auto& units = document_.units();
@@ -3527,6 +3564,14 @@ private:
         writer_.writeText(&data);
     }
 
+    void write(const model::Entity& entity, const model::Multiline& g) {
+        DRW_Text mark; // withMultilines() puts the MLINE in its place
+        setCommon(mark, entity);
+        mark.text = multilineMark(multilines_.size());
+        writer_.writeText(&mark);
+        multilines_.push_back(&g);
+    }
+
     /// Names the blocks with the pictures of tables: *T1, *T2...
     void nameTableBlocks() {
         int index = 0;
@@ -3754,6 +3799,7 @@ private:
     std::vector<WrittenLeader> leaders_;
     std::vector<const model::Insert*> inserts_;
     std::vector<const model::RasterImage*> images_;
+    std::vector<const model::Multiline*> multilines_;
     std::vector<const geo::Table*> tables_;
     std::unordered_map<const geo::Table*, std::string> tableBlocks_;
     int dimensionsWritten_{0};
@@ -4006,6 +4052,7 @@ void completeFile(
     const std::vector<WrittenLeader>& leaders,
     const std::vector<const model::Insert*>& inserts,
     const std::vector<const model::RasterImage*>& images,
+    const std::vector<const model::Multiline*>& multilines,
     const std::vector<ViewContents>& views,
     const std::vector<ChangedCopy>& copies,
     const std::vector<TiedSpace>& tied
@@ -4093,6 +4140,7 @@ void completeFile(
     auto modelViews = document.namedViews();
     std::erase_if(modelViews, [](const auto& view) { return !view.space.isModel(); });
     const std::uint64_t variablesHandle = firstViewHandle + modelViews.size();
+    const std::uint64_t firstMultilineHandle = variablesHandle + 1;
     const bool hasVariables = !images.empty() || document.imageSettings() != model::ImageSettings{};
     const auto handleOfLinetype = [&](std::string_view name) {
         const auto known = std::ranges::find_if(linetypeHandles, [&](const auto& l) { return sameName(l.first, name); });
@@ -4231,7 +4279,7 @@ void completeFile(
             variable = value;
         } else if (record == "SECTION" && code == "5" && variable == "$HANDSEED") {
             out += codeLine;
-            out += handleText(variablesHandle + 1) + '\n';
+            out += handleText(firstMultilineHandle + multilineHandles(document, multilines.size())) + '\n';
             variable = {};
             continue;
         } else if (record == "TABLE" && code == "2") {
@@ -4422,6 +4470,7 @@ void completeFile(
             }
         }
     }
+    out = withMultilines(std::move(out), document, multilines, firstMultilineHandle);
     out = withHyperlinks(withWipeouts(std::move(out), hatches), hyperlinks);
     out = withAnnotations(textsAsTables(textsAsAttributes(out)), document, annotations);
     out = withDimensionBreaks(withRoundDimensions(withDynamicBlocks(out, document, copies, tied)));
@@ -4456,6 +4505,7 @@ public:
         std::vector<WrittenLeader> leaders;
         std::vector<const model::Insert*> inserts;
         std::vector<const model::RasterImage*> images;
+        std::vector<const model::Multiline*> multilines;
         std::vector<ViewContents> views;
         {
             dxfRW writer{scratch.narrow().c_str()};
@@ -4477,6 +4527,7 @@ public:
             leaders = emitter.leaders();
             inserts = emitter.inserts();
             images = emitter.images();
+            multilines = emitter.multilines();
             views = emitter.views();
         }
         // dxfRW::write reports success even when it could not open the file.
@@ -4484,7 +4535,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail(std::string{shown("A temporary DXF file cannot be created")});
         }
-        completeFile(scratch.path(), document, linetypeScales, hiddenIn, hyperlinks, ids, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, views, copies, tiedSpaces(document, sheetBlock));
+        completeFile(scratch.path(), document, linetypeScales, hiddenIn, hyperlinks, ids, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, multilines, views, copies, tiedSpaces(document, sheetBlock));
         // Next to the old file, then in its place: it stays whole if this fails.
         // (copy_file() of the runtime that comes with Qt cannot overwrite.)
         auto fresh = filePath;

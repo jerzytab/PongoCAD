@@ -56,6 +56,7 @@ add_library(microcad_io_dxf STATIC
     src/DxfLayerStates.cpp
     src/DxfLineMarks.cpp
     src/DxfMultileaders.cpp
+    src/DxfMultilines.cpp
     src/DxfReferences.cpp
     src/DxfRegions.cpp
     src/DxfTables.cpp
@@ -72,6 +73,13 @@ add_library(microcad_io_dxf STATIC
     src/ReferencePath.cpp
 )
 add_library(MicroCAD::io_dxf ALIAS microcad_io_dxf)
+
+# DxfAdapter.cpp has more sections than a usual Windows object file can hold.
+if(MINGW)
+    set_source_files_properties(src/DxfAdapter.cpp PROPERTIES COMPILE_OPTIONS "-Wa,-mbig-obj")
+elseif(MSVC)
+    set_source_files_properties(src/DxfAdapter.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
+endif()
 
 target_include_directories(microcad_io_dxf
     PUBLIC
