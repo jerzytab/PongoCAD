@@ -1,60 +1,134 @@
-# MicroCAD
+<div align="center">
+    <img src="src/ui/icons/logo/microcad_256.png"
+        title="MicroCAD" alt="MicroCAD logo" width="120" />
+    <h1>MicroCAD</h1>
+    <p>
+        MicroCAD is a user-friendly, free and open-source 2D CAD program for Windows. A Linux version is planned.
+    </p>
+</div>
 
-A desktop 2D CAD editor written in **C++23** and **Qt 6 Widgets**, with support for the **DXF** format.
+---
 
-## Goal
+[![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-orange.svg)](#project-status)
+[![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D4.svg)](#platforms)
+[![Linux: planned](https://img.shields.io/badge/Linux-planned-lightgrey.svg)](#platforms)
+[![Languages: English and Polish](https://img.shields.io/badge/languages-English%20%7C%20Polski-3574F0.svg)](#made-to-feel-familiar)
+[![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg)](LICENSE)
 
-An educational and portfolio project modelled on the classic AutoCAD workflow: a dark interface, a command line with aliases, layers, precise object snapping (OSNAP), and a full undo/redo history based on the `Command` pattern. The program speaks Polish and English; the code and these documents are in English.
+![A flat drawn in MicroCAD: walls, doors, dimensions and a table of rooms](docs/images/microcad.png)
 
-## Architecture
+## Introduction
 
-The computational core and the document model (`src/core/*`) do not depend on Qt at all (they use only the C++23 standard library) and are covered by unit tests in **Catch2**.
+MicroCAD is for plans, details, diagrams and maps: everything that is drawn flat and to exact
+measurements. If you have used AutoCAD, much of it will feel familiar: the commands, their short names
+and the command line. If you have not, press <kbd>F1</kbd> and the help will explain the commands
+step by step.
 
-- `core_geometry` — geometric primitives (`Vec2`, `Angle`, `Line`, `Circle`, `Arc`), tolerances (`EPS`, `isClose`) and intersections
-- `core_model` — `Document`, `Layer`, the entity hierarchy (`Entity`), strong identifiers (`EntityId`, `LayerId`)
-- `core_commands` — the `Command` pattern and `UndoStack`
-- `core_index` — a spatial index for window queries and hit tests
-- `core_snap` — the engine of object snaps (OSNAP) and of Ortho mode
-- `core_text` — the language of the program and the dictionary of Polish texts
-- `io_native` — writing and reading the native format, compressed JSON (`schema_version`)
-- `io_package` — packages of symbols and scripts (`.mcpack`)
-- `io_patterns` — linetypes and hatch patterns of AutoCAD (`.lin`, `.pat`, shapes in `.shx`)
-- `io_dxf` — an isolated adapter over the `libdxfrw` library (`IDxfReader`, `IDxfWriter`)
-- `tools` — interactive drawing and editing tools as state machines
-- `automation` — Python scripts
-- `assistant` — the AI chat: providers, keys and history
-- `ui` — the `Canvas` widget, dockable panels, toolbars, the command line and the main window (`QMainWindow`)
-- `app` — the entry point of the application (`main.cpp`)
+There is no account to create and nothing to pay for. Your drawings are ordinary files on your computer.
 
-The detailed specification and roadmap are in [docs/PLAN.md](docs/PLAN.md), the architecture is described in [docs/architecture.md](docs/architecture.md), and the reasons behind decisions in [docs/adr](docs/adr).
+- [What you can do](#what-you-can-do)
+- [Getting MicroCAD](#getting-microcad)
+- [Your first drawing](#your-first-drawing)
+- [Project status](#project-status)
+- [Help and ideas](#help-and-ideas)
+- [For developers](#for-developers)
+- [License](#license)
 
-## Building (CLion / CMake)
+## What you can do
 
-### Requirements
-- A compiler that supports **C++23** (GCC 13+, Clang 17+, MSVC 19.38+)
-- **CMake 3.25+**
-- **Qt 6** (`Core`, `Gui`, `Network`, `Widgets`, `PrintSupport`, `Svg`)
-- **Catch2 v3** (downloaded by `FetchContent` or taken from `vcpkg`)
+### Draw with precision
+- Lines, polylines, circles, arcs, ellipses, splines, hatches and gradients
+- Snapping to ends, middles, centers, intersections and tangents
+- Lengths and angles typed next to the cursor or in the command line
+- Constraints: parallel stays parallel, and a dimension can drive the shape
 
-### Quick start in CLion
-1. Open the `microcad` folder in CLion.
-2. CLion finds the profiles of `CMakePresets.json` by itself (`debug`, `release`, `asan-ubsan`).
-3. If you use an external installation of Qt 6 (e.g. `C:/Qt/6.x.x/mingw_64` or `msvc2022_64`), set `CMAKE_PREFIX_PATH` in the CMake settings of CLion or turn on the `vcpkg` integration.
-4. Build the target `microcad_app` (to run the program) or `microcad_tests` (unit tests).
+### Describe the drawing
+- Dimensions that can follow the objects they measure, and leaders
+- Texts with formatting, and tables with formulas
+- Fields that update themselves, such as the area of a room
 
-## A package to run
+### Reuse your work
+- Blocks with attributes, adjustable sizes and several looks
+- Other drawings and images placed as a background
+- A library of symbols, with more to download from the [Marketplace](https://gitea.jerzytab.pl/jerzytab/MicroCAD-Marketplace)
+
+### Print and share
+- Sheets with views of the drawing, each in its own scale
+- Printing and PDF, also all sheets in one file
+- Opening and saving **DXF**, to exchange drawings with AutoCAD and other programs
+
+### Let the computer do the boring part
+- Your own commands in Python (needs Python 3.11 or newer)
+- An optional AI chat that can draw for you, with Claude, Gemini, OpenAI or Ollama. It is off until you
+  turn it on. Parts of the drawing and the pictures you attach are then sent to the provider you chose.
+
+### Made to feel familiar
+- A dark interface with panels you can move and dock
+- English and Polish, including the names of commands: `LINE` or `LINIA`
+- Keyboard shortcuts you can change
+
+## Getting MicroCAD
+
+> [!NOTE]
+> There is no ready version to download yet. For now you have to build MicroCAD yourself:
+> [see the instructions](docs/BUILDING.md).
+
+### Platforms
+
+| System | Status |
+| :--- | :--- |
+| Windows | Supported |
+| Linux | Planned, not tested yet |
+
+## Your first drawing
+
+Start a new drawing, type these lines in the command line and press <kbd>Enter</kbd> after each:
 
 ```
-cmake --preset package -DCMAKE_PREFIX_PATH=C:/Qt/6.12.0/mingw_64
-cmake --build --preset package
-cpack --preset package
-cpack --preset package-source
+PLINE
+0,0
+@400,0
+@0,300
+C
 ```
 
-The files are made in `build/package/packages`: `MicroCAD-<version>-win64.zip` (unpack it and run
-`MicroCAD.exe`) and the source code that the GPL requires. There is no installer for now.
-The version number is set by `project(... VERSION ...)` in the main `CMakeLists.txt`.
+You have just drawn a closed triangle, 400 wide and 300 high. A few more commands worth trying:
+
+| Type | To |
+| :--- | :--- |
+| `L` | draw lines |
+| `C` | draw a circle |
+| `TR` | trim what sticks out |
+| `DLI` | add a dimension |
+| `Z` | see the whole drawing |
+
+These are the names in the English version. In the Polish one the first command is `PLINIA`, and `Z` closes
+the shape instead of `C`.
+
+## Project status
+
+MicroCAD is at version 0.1.0 and still being built. Some entries in the menu are greyed out because they
+are not ready.
+
+- Keep copies of important drawings.
+- **DWG** files cannot be opened yet. Save them as DXF first.
+- MicroCAD is made for 2D; 3D is not planned.
+
+## Help and ideas
+
+Something does not work, or a tool is missing? [Open an issue](https://gitea.jerzytab.pl/jerzytab/MicroCAD/issues)
+and say what you did, what happened and what you expected. A small drawing that shows the problem helps a lot.
+
+## For developers
+
+- [Building the program](docs/BUILDING.md)
+- [How the code is organized](docs/architecture.md)
+- [Plan of the project](docs/PLAN.md) and [the reasons behind decisions](docs/adr)
+- [Example scripts](docs/skrypty) and [example packages of symbols](docs/paczki)
 
 ## License
 
-The project is available under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE); the licenses of the libraries used are in [licenses/README.md](licenses/README.md).
+MicroCAD is free software under the [GNU General Public License, version 3 or later](LICENSE). You may use it,
+also at work, share it and change it. The licenses of the libraries it uses are in [licenses](licenses/README.md).
+
+MicroCAD is an independent project, not connected with Autodesk. AutoCAD and DWG are trademarks of Autodesk, Inc.
