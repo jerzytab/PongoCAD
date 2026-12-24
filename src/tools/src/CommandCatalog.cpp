@@ -119,6 +119,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"BREAK", "BR", "PRZERWIJ", "PRZ"},
     {"BREAKATPOINT", "BRP", "PRZERWIJPUNKT", "PRP"},
     {"JOIN", "J", "POŁĄCZ", "PO", {"DO", "DOŁĄCZ"}},
+    {"PEDIT", "PE", "EDPLIN", "EP"},
     {"CHAMFER", "CHA", "FAZUJ", "FA"},
     {"FILLET", "F", "ZAOKRĄGL", "ZA", {"ZAOKRĄGLIJ"}},
     {"EXPLODE", "X", "ROZBIJ", "R"},

@@ -221,6 +221,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeRegionTool(kind);
         case ToolKind::RevisionCloud:
             return detail::makeRevisionCloudTool();
+        case ToolKind::PolylineEdit:
+            return detail::makePolylineEditTool();
         case ToolKind::Stretch:
             return detail::makeStretchTool();
         case ToolKind::MatchProperties:

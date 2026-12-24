@@ -1462,6 +1462,7 @@ void MainWindow::registerCommandHandlers() {
     on("BREAK", tool(ActiveDrawTool::Break));
     on("BREAKATPOINT", tool(ActiveDrawTool::BreakAtPoint));
     on("JOIN", tool(ActiveDrawTool::Join));
+    on("PEDIT", tool(ActiveDrawTool::PolylineEdit));
     on("STRETCH", tool(ActiveDrawTool::Stretch));
     on("MATCHPROP", tool(ActiveDrawTool::MatchProperties));
     on("ARRAY", tool(ActiveDrawTool::Array));

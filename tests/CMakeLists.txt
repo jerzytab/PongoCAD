@@ -41,6 +41,7 @@ add_executable(microcad_tests
     core/model/test_fields.cpp
     core/model/test_edit_geometry.cpp
     core/model/test_lengthen.cpp
+    core/model/test_polyline_edit.cpp
     core/model/test_line_style.cpp
     core/model/test_selection_set.cpp
     core/commands/test_commands.cpp
@@ -48,6 +49,7 @@ add_executable(microcad_tests
     core/geometry/test_slope.cpp
     tools/test_object_snap_tool.cpp
     tools/test_opening_tool.cpp
+    tools/test_polyline_edit_tool.cpp
     tools/test_slope_tool.cpp
     core/commands/test_paste.cpp
     core/commands/test_block_commands.cpp

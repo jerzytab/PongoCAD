@@ -1057,7 +1057,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuZmiana, tl("Change to B&yLayer"), QStringLiteral("SETBYLAYER"), CadIconId::SetByLayer);
 
     auto* obiektSub = menuZmiana->addMenu(tl("&Object"));
-    addMenuItem(obiektSub, tl("&Polyline"), QStringLiteral("PEDIT"));
+    addMenuItem(obiektSub, tl("&Polyline"), QStringLiteral("PEDIT"), CadIconId::ModPolyline);
     addMenuItem(obiektSub, tl("&Spline"), QStringLiteral("SPLINEDIT"));
     addMenuItem(obiektSub, tl("Hatc&h..."), QStringLiteral("HATCHEDIT"));
 

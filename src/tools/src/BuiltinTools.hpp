@@ -53,6 +53,7 @@ enum class BlockPair { None, Size, Polar };
 [[nodiscard]] std::unique_ptr<Tool> makeLayerTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeLayerContentTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeConstructionLineTool(ToolKind kind);
+[[nodiscard]] std::unique_ptr<Tool> makePolylineEditTool();
 [[nodiscard]] std::unique_ptr<Tool> makeStretchTool();
 [[nodiscard]] std::unique_ptr<Tool> makeMatchTool();
 [[nodiscard]] std::unique_ptr<Tool> makeArrayTool();

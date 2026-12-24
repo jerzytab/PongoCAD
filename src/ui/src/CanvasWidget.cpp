@@ -145,6 +145,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"BREAK", CadIconId::ModBreak},
         {"BREAKATPOINT", CadIconId::ModBreakAtPoint},
         {"JOIN", CadIconId::ModJoin},
+        {"PEDIT", CadIconId::ModPolyline},
         {"CHAMFER", CadIconId::ModChamfer},
         {"FILLET", CadIconId::ModFillet},
         {"EXPLODE", CadIconId::ModExplode},

@@ -181,6 +181,7 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::ModBreakAtPoint: return "mod-break-at-point";
         case CadIconId::ModBreak: return "mod-break";
         case CadIconId::ModJoin: return "mod-join";
+        case CadIconId::ModPolyline: return "mod-polyline";
         case CadIconId::ModChamfer: return "mod-chamfer";
         case CadIconId::ModFillet: return "mod-fillet";
         case CadIconId::ModBlend: return "mod-blend";

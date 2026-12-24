@@ -171,6 +171,7 @@ enum class CadIconId {
     // Zmiana (Modify) Extra Menu Icons
     SetByLayer,
     ModLengthen,
+    ModPolyline,
     ChangeSpace,
     Calculator,
     SearchMagnifier,

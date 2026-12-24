@@ -138,6 +138,7 @@ enum class ToolKind {
     Break,
     BreakAtPoint,
     Join,
+    PolylineEdit,
     Stretch,
     MatchProperties,
     Array,
