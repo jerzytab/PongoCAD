@@ -79,6 +79,7 @@ add_executable(microcad_tests
     tools/test_images.cpp
     tools/test_command_help.cpp
     tools/test_language.cpp
+    tools/test_arc_tool.cpp
     tools/test_circle_tool.cpp
     tools/test_draw_order_tool.cpp
     tools/test_layer_content_tools.cpp

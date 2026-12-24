@@ -276,25 +276,31 @@ TEST_CASE("PURGE deletes what is checked", "[ui][menu]") {
     });
 }
 
-TEST_CASE("The Draw menu begins a circle in the chosen way", "[ui][menu]") {
+TEST_CASE("The Draw menu begins circles and arcs in the chosen way", "[ui][menu]") {
     Office office;
     office.run("NOWY");
-    const auto choose = [&](const char* text) {
+    const auto choose = [&](const char* text, microcad::tools::ToolKind kind) {
         const auto actions = office.window.findChildren<QAction*>();
         const auto found = std::ranges::find_if(actions, [&](const QAction* a) { return a->text() == QString::fromUtf8(text); });
         const bool isThere = found != actions.end();
         REQUIRE(isThere);
         (*found)->trigger();
-        REQUIRE(office.canvas->activeDrawTool() == microcad::tools::ToolKind::Circle);
+        REQUIRE(office.canvas->activeDrawTool() == kind);
     };
-    choose("Styczny, styczny, s&tyczny");
+    choose("Styczny, styczny, s&tyczny", microcad::tools::ToolKind::Circle);
     CHECK_FALSE(office.canvas->submitToolInput(QStringLiteral("5"))); // objects first
-    choose("Środek, &średnica");
+    choose("Środek, &średnica", microcad::tools::ToolKind::Circle);
     REQUIRE(office.canvas->submitToolInput(QStringLiteral("0,0")));
     REQUIRE(office.canvas->submitToolInput(QStringLiteral("10")));
     CHECK(office.canvas->toolSettings().circleRadius == 5.0);
-    choose("Środek, &promień");
+    choose("Środek, &promień", microcad::tools::ToolKind::Circle);
     REQUIRE(office.canvas->submitToolInput(QStringLiteral("0,0")));
     REQUIRE(office.canvas->submitToolInput(QStringLiteral("10")));
     CHECK(office.canvas->toolSettings().circleRadius == 10.0);
+
+    choose("Początek, koniec, p&romień", microcad::tools::ToolKind::Arc);
+    for (const char* typed : {"0,0", "10,0", "5"}) { // start, end, radius
+        REQUIRE(office.canvas->submitToolInput(QString::fromLatin1(typed)));
+    }
+    CHECK(office.canvas->activeDrawTool() == microcad::tools::ToolKind::None);
 }

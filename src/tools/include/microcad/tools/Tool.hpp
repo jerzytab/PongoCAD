@@ -166,7 +166,20 @@ struct InsertSource {
 /// How CIRCLE makes one.
 enum class CircleWay { CenterRadius, CenterDiameter, TwoPoints, ThreePoints, TwoTangents, ThreeTangents };
 
+/// What ARC asks for, in this order.
+enum class ArcWay {
+    ThreePoints,
+    StartCenterEnd,
+    StartCenterAngle,
+    StartCenterLength, ///< of the chord
+    StartEndAngle,
+    StartEndDirection, ///< at the start
+    StartEndRadius,
+    CenterStartEnd
+};
+
 struct ToolSettings {
+    ArcWay arcWay{ArcWay::ThreePoints};           ///< of the next ARC only
     CircleWay circleWay{CircleWay::CenterRadius}; ///< of the next CIRCLE only
     double circleRadius{0.0};                     ///< of the last one; 0 before the first
     double offsetDistance{15.0};

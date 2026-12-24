@@ -1388,7 +1388,7 @@ void MainWindow::registerCommandHandlers() {
     on("RAY", tool(ActiveDrawTool::Ray));
     on("POLYGON", tool(ActiveDrawTool::Polygon));
     on("RECTANG", tool(ActiveDrawTool::Rectangle, tl("RECTANG Specify the first corner:")));
-    on("ARC", tool(ActiveDrawTool::Arc, tl("ARC Specify the start point of the arc:")));
+    on("ARC", tool(ActiveDrawTool::Arc));
     on("POINT", tool(ActiveDrawTool::Point));
     on("MULTIPLE", tool(ActiveDrawTool::PointMultiple));
     on("ELLIPSE", tool(ActiveDrawTool::Ellipse));

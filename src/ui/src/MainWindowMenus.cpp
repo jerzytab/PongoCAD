@@ -932,21 +932,28 @@ void MainWindow::setupMenuBar() {
 
     auto* lukSub = menuRysuj->addMenu(tl("&Arc"));
     addMenuItem(lukSub, tl("&3 Point"), QStringLiteral("ARC"), CadIconId::DrawArc);
-    addMenuItem(lukSub, tl("&Start, Center, End"), QStringLiteral("ARC"));
-    addMenuItem(lukSub, tl("Start, Center, &Angle"), QStringLiteral("ARC"));
-    addMenuItem(lukSub, tl("Start, Center, &Length"), QStringLiteral("ARC"));
-    addMenuItem(lukSub, tl("Start, &End, Angle"), QStringLiteral("ARC"));
-    addMenuItem(lukSub, tl("Start, End, &Direction"), QStringLiteral("ARC"));
-    addMenuItem(lukSub, tl("Start, End, &Radius"), QStringLiteral("ARC"));
-    addMenuItem(lukSub, tl("&Center, Start, End"), QStringLiteral("ARC"));
+    // An entry that starts a command in one of its ways.
+    const auto addWay = [&](QMenu* menu, const QString& text, const QString& command, auto tools::ToolSettings::* setting, auto way) {
+        auto* action = menu->addAction(text);
+        // Before bindCommand(), so that the command starts knowing it.
+        connect(action, &QAction::triggered, this, [this, setting, way] { canvasWidget_->toolSettings().*setting = way; });
+        bindCommand(action, command);
+    };
+    const auto addArc = [&](const QString& text, tools::ArcWay way) {
+        addWay(lukSub, text, QStringLiteral("ARC"), &tools::ToolSettings::arcWay, way);
+    };
+    addArc(tl("&Start, Center, End"), tools::ArcWay::StartCenterEnd);
+    addArc(tl("Start, Center, &Angle"), tools::ArcWay::StartCenterAngle);
+    addArc(tl("Start, Center, &Length"), tools::ArcWay::StartCenterLength);
+    addArc(tl("Start, &End, Angle"), tools::ArcWay::StartEndAngle);
+    addArc(tl("Start, End, &Direction"), tools::ArcWay::StartEndDirection);
+    addArc(tl("Start, End, &Radius"), tools::ArcWay::StartEndRadius);
+    addArc(tl("&Center, Start, End"), tools::ArcWay::CenterStartEnd);
 
     auto* okragSub = menuRysuj->addMenu(tl("&Circle"));
     addMenuItem(okragSub, tl("Center, &Radius"), QStringLiteral("CIRCLE"), CadIconId::DrawCircle);
     const auto addCircle = [&](const QString& text, tools::CircleWay way) {
-        auto* action = okragSub->addAction(text);
-        // Before bindCommand(), so that the command starts knowing it.
-        connect(action, &QAction::triggered, this, [this, way] { canvasWidget_->toolSettings().circleWay = way; });
-        bindCommand(action, QStringLiteral("CIRCLE"));
+        addWay(okragSub, text, QStringLiteral("CIRCLE"), &tools::ToolSettings::circleWay, way);
     };
     addCircle(tl("Center, &Diameter"), tools::CircleWay::CenterDiameter);
     addCircle(tl("&2 Points"), tools::CircleWay::TwoPoints);

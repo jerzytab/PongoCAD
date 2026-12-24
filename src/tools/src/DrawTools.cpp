@@ -17,6 +17,8 @@
 #include <cmath>
 #include <format>
 #include <memory>
+#include <array>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <utility>
@@ -943,43 +945,305 @@ private:
     std::vector<core::snap::HeldCurve> touched_{};
 };
 
-/// Three-point arc: start, a point on the arc, end.
+/// Through three points, or from two of: start, end and center, and one more
+/// value. All but the first go counterclockwise from the start.
 class ArcTool final : public SingleShotTool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Arc; }
 
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        return asked() == Part::Angle ? NumberKind::Turn
+            : asked() == Part::Direction ? NumberKind::Direction
+                                         : NumberKind::Length;
+    }
+
+    [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override {
+        return points_.empty() ? std::nullopt : std::optional{base()};
+    }
+
+    void start(ToolHost& host) override {
+        parts_ = partsOf(std::exchange(host.settings().arcWay, ArcWay::ThreePoints));
+        ask(host);
+    }
+
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        points_.push_back(point);
-        if (points_.size() == 1) {
-            host.prompt("Specify the second point of the arc:");
-        } else if (points_.size() == 2) {
-            host.prompt("Specify the end point of the arc:");
-        } else {
-            if (auto arc = geo::Arc::fromThreePoints(points_[0], points_[1], points_[2])) {
-                addEntity(host, *arc, "ARC");
+        if (points_.size() < 2) {
+            if (!points_.empty() && geo::areClose(points_.front(), point)) {
+                refuse(host);
+                return;
             }
-            done(host);
+            points_.push_back(point);
+            ask(host);
+            return;
+        }
+        place(host, arcTo(point, host.document().ucs().angle));
+    }
+
+    bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
+        switch (asked()) {
+            case Part::Angle:
+                place(host, bySweep(geo::Angle::fromDegrees(value).radians()));
+                return true;
+            case Part::ChordLength:
+                place(host, byChord(value));
+                return true;
+            case Part::Direction:
+                place(host, byDirection(geo::Vec2::fromPolar(1.0, geo::Angle::fromDegrees(value))));
+                return true;
+            case Part::Radius:
+                place(host, byRadius(value));
+                return true;
+            default:
+                return false;
         }
     }
 
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        using enum Part;
+        const auto given = points_.size();
+        if (given == 0 && asked() == Start && keyword == "C") {
+            parts_ = {Center, Start, End};
+        } else if (asked() == Second && keyword == "C") {
+            parts_ = {Start, Center, End};
+        } else if (asked() == Second && keyword == "E") {
+            parts_ = {Start, End, Center};
+        } else if (given == 2 && asked() == End && (keyword == "A" || keyword == "L")) {
+            parts_[2] = keyword == "A" ? Angle : ChordLength;
+        } else if (given == 2 && asked() == Center) {
+            parts_[2] = keyword == "A" ? Angle : keyword == "D" ? Direction : Radius;
+        } else {
+            return false;
+        }
+        ask(host);
+        return true;
+    }
+
     [[nodiscard]] ToolPreview preview(
-        const core::model::Document& /*document*/,
+        const core::model::Document& document,
         std::span<const core::model::EntityId> /*selection*/,
         const geo::Vec2& target
     ) const override {
         ToolPreview out;
-        if (points_.size() == 1) {
-            addGuide(out, points_[0], target);
-        } else if (points_.size() == 2) {
-            addGuide(out, points_[0], points_[1]);
-            if (auto arc = geo::Arc::fromThreePoints(points_[0], points_[1], target)) {
+        if (points_.empty()) {
+            return out;
+        }
+        if (points_.size() == 2) {
+            const auto arc = arcTo(target, document.ucs().angle);
+            if (arc) {
                 out.shapes.push_back(PreviewShape{*arc, PreviewStyle::Rubber});
-            } else {
+            } else if (asked() == Part::End && !center()) { // three points on one line
                 out.shapes.push_back(PreviewShape{geo::LineSegment{points_[1], target}, PreviewStyle::Rubber});
             }
+            addGuide(out, points_[0], points_[1]);
+            if (arc && (center() || asked() != Part::End)) {
+                const auto shown = asked() == Part::Radius || asked() == Part::Center ? shownLength(document, arc->radius)
+                    : asked() == Part::ChordLength ? shownLength(document, start().distanceTo(target))
+                                                   : core::model::formatSpan(document.units(), arc->sweepAngle().radians());
+                out.labels.push_back(PreviewLabel{geo::midpoint(base(), target), 8.0, -22.0, shown, true});
+            }
+        }
+        if (asked() != Part::End || center() || points_.size() == 1) {
+            addGuide(out, base(), target);
         }
         return out;
     }
+
+private:
+    enum class Part { Start, Second, Center, End, Angle, ChordLength, Direction, Radius };
+    using Parts = std::array<Part, 3>;
+
+    [[nodiscard]] static Parts partsOf(ArcWay way) noexcept {
+        using enum Part;
+        switch (way) {
+            case ArcWay::ThreePoints:
+                break;
+            case ArcWay::StartCenterEnd:
+                return {Start, Center, End};
+            case ArcWay::StartCenterAngle:
+                return {Start, Center, Angle};
+            case ArcWay::StartCenterLength:
+                return {Start, Center, ChordLength};
+            case ArcWay::StartEndAngle:
+                return {Start, End, Angle};
+            case ArcWay::StartEndDirection:
+                return {Start, End, Direction};
+            case ArcWay::StartEndRadius:
+                return {Start, End, Radius};
+            case ArcWay::CenterStartEnd:
+                return {Center, Start, End};
+        }
+        return {Start, Second, End};
+    }
+
+    /// What the next point or number is.
+    [[nodiscard]] Part asked() const noexcept { return parts_[std::min<std::size_t>(points_.size(), 2)]; }
+    [[nodiscard]] std::optional<geo::Vec2> given(Part part) const noexcept {
+        for (std::size_t i = 0; i < points_.size() && i < 2; ++i) {
+            if (parts_[i] == part) {
+                return points_[i];
+            }
+        }
+        return std::nullopt;
+    }
+    [[nodiscard]] std::optional<geo::Vec2> center() const noexcept { return given(Part::Center); }
+    [[nodiscard]] geo::Vec2 start() const noexcept { return given(Part::Start).value_or(geo::Vec2{}); }
+    [[nodiscard]] geo::Vec2 end() const noexcept { return given(Part::End).value_or(geo::Vec2{}); }
+
+    /// What the value being asked for is measured from.
+    [[nodiscard]] geo::Vec2 base() const noexcept {
+        switch (asked()) {
+            case Part::Angle:
+                return center().value_or(start());
+            case Part::ChordLength:
+            case Part::Direction:
+                return start();
+            case Part::End:
+                return center().value_or(points_.back());
+            default:
+                return points_.back();
+        }
+    }
+
+    [[nodiscard]] std::optional<geo::Arc> arcTo(const geo::Vec2& point, geo::Angle zero) const {
+        const auto from = point - base();
+        if (geo::isZero(from.length())) {
+            return std::nullopt;
+        }
+        switch (asked()) {
+            case Part::End:
+                return center() ? around(*center(), point) : geo::Arc::fromThreePoints(points_[0], points_[1], point);
+            case Part::Center:
+                return around(point, end());
+            case Part::Angle:
+                return center() ? around(*center(), point) : bySweep((from.angle() - zero).normalizedTwoPi().radians());
+            case Part::ChordLength:
+                return byChord(from.length());
+            case Part::Direction:
+                return byDirection(from);
+            case Part::Radius:
+                return byRadius(from.length());
+            case Part::Start:
+            case Part::Second:
+                break;
+        }
+        return std::nullopt;
+    }
+
+    /// From the start to the direction of `towards`.
+    [[nodiscard]] std::optional<geo::Arc> around(const geo::Vec2& middle, const geo::Vec2& towards) const {
+        const auto first = start() - middle;
+        const auto last = towards - middle;
+        if (geo::isZero(first.length()) || geo::isZero(last.length())) {
+            return std::nullopt;
+        }
+        return swept(middle, (last.angle() - first.angle()).normalizedTwoPi().radians());
+    }
+
+    /// `sweep` in radians; a negative one goes clockwise.
+    [[nodiscard]] std::optional<geo::Arc> swept(const geo::Vec2& middle, double sweep) const {
+        const auto first = start() - middle;
+        if (!isSweep(sweep) || geo::isZero(first.length())) {
+            return std::nullopt;
+        }
+        const auto from = first.angle();
+        const auto to = geo::Angle::fromRadians(from.radians() + sweep);
+        return geo::Arc{
+            middle, first.length(), (sweep > 0.0 ? from : to).normalizedTwoPi(), (sweep > 0.0 ? to : from).normalizedTwoPi()
+        };
+    }
+
+    [[nodiscard]] static bool isSweep(double radians) noexcept {
+        constexpr double kLeast = 1e-6;
+        return std::abs(radians) > kLeast && std::abs(radians) < 2.0 * std::numbers::pi - kLeast;
+    }
+
+    [[nodiscard]] std::optional<geo::Arc> bySweep(double sweep) const {
+        if (center()) {
+            return swept(*center(), sweep);
+        }
+        return isSweep(sweep) ? geo::bulgeToArc(start(), end(), std::tan(sweep / 4.0)) : std::nullopt;
+    }
+
+    /// A negative length takes the longer of the two arcs, as does a negative radius.
+    [[nodiscard]] std::optional<geo::Arc> byChord(double length) const {
+        const double half = 0.5 * std::abs(length) / start().distanceTo(*center());
+        const auto sweep = sweepOf(half);
+        return sweep ? swept(*center(), length > 0.0 ? *sweep : 2.0 * std::numbers::pi - *sweep) : std::nullopt;
+    }
+
+    [[nodiscard]] std::optional<geo::Arc> byRadius(double radius) const {
+        if (geo::isZero(radius)) {
+            return std::nullopt;
+        }
+        const auto sweep = sweepOf(0.5 * start().distanceTo(end()) / std::abs(radius));
+        return sweep ? bySweep(radius > 0.0 ? *sweep : 2.0 * std::numbers::pi - *sweep) : std::nullopt;
+    }
+
+    /// Of an arc whose half chord is so many times its radius.
+    [[nodiscard]] static std::optional<double> sweepOf(double halfChord) {
+        return halfChord <= 1.0 + 1e-9 ? std::optional{2.0 * std::asin(std::min(halfChord, 1.0))} : std::nullopt;
+    }
+
+    /// `direction` is where the arc sets off from the start.
+    [[nodiscard]] std::optional<geo::Arc> byDirection(const geo::Vec2& direction) const {
+        // Between a tangent and a chord there is half of the arc.
+        return bySweep(2.0 * ((end() - start()).angle() - direction.angle()).normalizedSymmetric().radians());
+    }
+
+    void place(ToolHost& host, const std::optional<geo::Arc>& arc) {
+        if (!arc) {
+            refuse(host);
+            return;
+        }
+        addEntity(host, *arc, "ARC");
+        done(host);
+    }
+
+    void refuse(ToolHost& host) const {
+        host.prompt("ARC There is no such arc.");
+        ask(host);
+    }
+
+    void ask(ToolHost& host) const {
+        const bool isFree = points_.size() == 2; // the last value can be of another kind
+        switch (asked()) {
+            case Part::Start:
+                host.prompt(
+                    parts_[1] == Part::Second ? "ARC Specify the start point of the arc or [Center (C)]:"
+                                              : "ARC Specify the start point of the arc:"
+                );
+                break;
+            case Part::Second:
+                host.prompt("ARC Specify the second point of the arc or [Center (C)/End (E)]:");
+                break;
+            case Part::Center:
+                host.prompt(
+                    isFree ? "ARC Specify the center of the arc or [Angle (A)/Direction (D)/Radius (R)]:"
+                           : "ARC Specify the center of the arc:"
+                );
+                break;
+            case Part::End:
+                host.prompt(
+                    isFree && center() ? "ARC Specify the end point of the arc or [Angle (A)/chord Length (L)]:"
+                                       : "ARC Specify the end point of the arc:"
+                );
+                break;
+            case Part::Angle:
+                host.prompt("ARC Specify the angle of the arc, negative = clockwise:");
+                break;
+            case Part::ChordLength:
+                host.prompt("ARC Specify the length of the chord, negative = the longer arc:");
+                break;
+            case Part::Direction:
+                host.prompt("ARC Specify the direction the arc sets off in:");
+                break;
+            case Part::Radius:
+                host.prompt("ARC Specify the radius of the arc, negative = the longer arc:");
+                break;
+        }
+    }
+
+    Parts parts_{Part::Start, Part::Second, Part::End};
 };
 
 class PointTool final : public SingleShotTool {

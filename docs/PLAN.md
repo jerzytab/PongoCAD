@@ -132,4 +132,5 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - purging unused blocks, layers, linetypes and styles ([ADR 0096](adr/0096-purge.md))
   - snapping to one kind of points for one point only: a short name (END, MID...) or Shift + right button;
     a line may begin tangent or perpendicular to a curve, the place being found from its other end
-  - circles from the diameter, through two or three points, and tangent to two or three objects
+  - circles from the diameter, through two or three points, and tangent to two or three objects;
+    arcs from the start, the end, the center, the angle, the chord, the direction and the radius
