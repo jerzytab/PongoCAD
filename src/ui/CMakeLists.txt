@@ -29,6 +29,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/CanvasColors.hpp
     include/microcad/ui/GradientDialog.hpp
     include/microcad/ui/ObjectScaleDialog.hpp
+    include/microcad/ui/ObjectSnapDialog.hpp
     include/microcad/ui/FieldDialog.hpp
     include/microcad/ui/HelpView.hpp
     include/microcad/ui/ProjectDialog.hpp
@@ -171,6 +172,7 @@ add_library(microcad_ui STATIC
     src/MainWindowAnnotations.cpp
     src/MainWindowLayouts.cpp
     src/ObjectScaleDialog.cpp
+    src/ObjectSnapDialog.cpp
     src/MainWindowLibrary.cpp
     src/MainWindowMenus.cpp
     src/MainWindowShared.hpp

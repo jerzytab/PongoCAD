@@ -127,6 +127,7 @@ private slots:
     void showPolarTrackingMenu(QWidget* anchor);
     void showIsoDraftMenu(QWidget* anchor);
     void showOsnapMenu(QWidget* anchor);
+    void openObjectSnap();
     void showAnnoScaleMenu(QWidget* anchor);
     void showStatusWorkspaceMenu(QWidget* anchor);
     void showStatusCustomizeMenu(QWidget* anchor);

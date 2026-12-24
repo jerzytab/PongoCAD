@@ -48,7 +48,7 @@ std::vector<Part> optionParts(const QString& item) {
 
 CommandPrompt CommandPrompt::parse(const QString& message) {
     static const QRegularExpression name{
-        QStringLiteral("^(\\p{Lu}{3,}) +"), QRegularExpression::UseUnicodePropertiesOption
+        QStringLiteral("^(-?\\p{Lu}{3,}) +"), QRegularExpression::UseUnicodePropertiesOption
     };
     CommandPrompt out;
     QString rest = message.trimmed();

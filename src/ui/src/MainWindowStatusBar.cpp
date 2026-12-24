@@ -5,6 +5,7 @@
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/CommandLineDock.hpp>
+#include <microcad/ui/ObjectSnapDialog.hpp>
 #include <microcad/ui/Theme.hpp>
 #include <microcad/tools/CommandCatalog.hpp>
 
@@ -215,7 +216,6 @@ void MainWindow::showIsoDraftMenu(QWidget* anchor) {
 }
 
 void MainWindow::showOsnapMenu(QWidget* anchor) {
-    // Screenshot 5: 2D Object Snap (OSNAP) popup menu (14 modes with icons + Object Snap Settings...)
     if (!canvasWidget_) {
         return;
     }
@@ -242,9 +242,23 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
             }
         );
     }
-
-
+    menu.addSeparator();
+    bool settings = false;
+    addDarkStatusMenuRow(&menu, tl("Object Snap Settings..."), false, std::nullopt, true, 26, 285, [&menu, &settings](QLabel*) {
+        settings = true;
+        menu.close();
+    });
     execPopupAboveButton(menu, anchor, false);
+    if (settings) {
+        openObjectSnap();
+    }
+}
+
+void MainWindow::openObjectSnap() {
+    ObjectSnapDialog dialog{canvasWidget_->snapSettings(), this};
+    if (dialog.exec() == QDialog::Accepted) {
+        canvasWidget_->setSnapSettings(dialog.settings());
+    }
 }
 
 void MainWindow::showAnnoScaleMenu(QWidget* anchor) {

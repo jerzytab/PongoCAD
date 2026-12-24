@@ -45,6 +45,7 @@ add_executable(microcad_tests
     core/commands/test_commands.cpp
     core/commands/test_line_text.cpp
     core/geometry/test_slope.cpp
+    tools/test_object_snap_tool.cpp
     tools/test_opening_tool.cpp
     tools/test_slope_tool.cpp
     core/commands/test_paste.cpp

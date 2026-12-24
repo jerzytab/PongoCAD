@@ -22,7 +22,7 @@ constexpr std::array kTopics = std::to_array<HelpTopic>({
      "Click - adds an object|Window from left to right - takes only what is whole inside|Window from right to left - takes also what it only touches|Shift and a click - takes an object out of the selection|Blue squares - grips; click one and move it to change the object|Esc - clears the selection"},
     {"snapping", "Exact points of objects",
      "Snapping catches ends, middles, centers and crossings, so that lines really meet. It is turned on and off on the status bar at the bottom.",
-     "The arrow beside the button - chooses which points are caught|Tracking - hold the cursor on a point for a moment, then move away level or upright from it|{ORTHO} - lines go only along the axes"},
+     "The arrow beside the button, or {OSNAP} - chooses which points are caught|Tracking - hold the cursor on a point for a moment, then move away level or upright from it|{ORTHO} - lines go only along the axes"},
 });
 
 constexpr std::array kCommands = std::to_array<CommandHelp>({
@@ -696,6 +696,14 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      "Shows or hides the grid.",
      "Each use switches it.",
      ""},
+    {"OSNAP", "View and selection",
+     "Chooses the points of objects that the cursor snaps to.",
+     "Check the points and press OK.|The program remembers them. The button on the status bar turns snapping on and off.",
+     ""},
+    {"-OSNAP", "View and selection",
+     "Chooses the points to snap to by typing, without a window.",
+     "Type the short names of the points separated by commas. The list replaces the one used so far.|None (NON) turns snapping off; the points come back with the button on the status bar.|Enter alone changes nothing.",
+     "{-OSNAP} > END,MID = only ends and middles are caught"},
     {"ORTHO", "View and selection",
      "Lets lines go only along the axes: level and upright.",
      "Each use switches it, also during another command with its key.",

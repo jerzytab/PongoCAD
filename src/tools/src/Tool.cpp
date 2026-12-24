@@ -282,6 +282,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::DimBaseline:
         case ToolKind::DimContinue:
             return detail::makeDimensionTool(kind);
+        case ToolKind::ObjectSnap:
+            return detail::makeObjectSnapTool();
         case ToolKind::Leader:
             return detail::makeLeaderTool();
         case ToolKind::Table:

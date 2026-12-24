@@ -3,6 +3,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/CommandLineDock.hpp>
 #include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/ObjectSnapDialog.hpp>
 #include <microcad/ui/SettingsPage.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -155,6 +156,44 @@ TEST_CASE("Status bar, keys, commands and settings agree", "[ui][settings]") {
     desk.tabs->setCurrentIndex(1);
     press(Qt::Key_F8); // the button on the status bar knew
     CHECK(desk.canvas->isOrthoEnabled());
+}
+
+TEST_CASE("OSNAP opens its window, and the console takes a list", "[ui][settings][snap]") {
+    Desk desk;
+    desk.run("NOWY");
+    const auto before = desk.canvas->snapSettings();
+    const auto inWindow = [&](const std::function<void(ui::ObjectSnapDialog&)>& act) {
+        bool seen = false;
+        QTimer::singleShot(0, &desk.window, [&] {
+            auto* dialog = qobject_cast<ui::ObjectSnapDialog*>(QApplication::activeModalWidget());
+            REQUIRE(dialog != nullptr);
+            seen = true;
+            act(*dialog);
+        });
+        desk.run("OBIEKT");
+        CHECK(seen);
+    };
+    inWindow([](auto& dialog) {
+        dialog.template findChild<QPushButton*>(QStringLiteral("osnapNone"))->click();
+        dialog.reject();
+    });
+    CHECK(desk.canvas->snapSettings() == before);
+    inWindow([](auto& dialog) {
+        dialog.template findChild<QPushButton*>(QStringLiteral("osnapNone"))->click();
+        dialog.template findChild<QCheckBox*>(QStringLiteral("osnapPoint1"))->setChecked(true);
+        dialog.accept();
+    });
+    CHECK(desk.canvas->snapSettings().midpoint);
+    CHECK_FALSE(desk.canvas->snapSettings().endpoint);
+    CHECK(ui::CanvasPreferences::load().snap == desk.canvas->snapSettings());
+
+    desk.run("-OBIEKT");
+    REQUIRE(desk.canvas->submitToolInput(QStringLiteral("kon,cen")));
+    CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::None);
+    CHECK(desk.canvas->snapSettings().endpoint);
+    CHECK(desk.canvas->snapSettings().center);
+    CHECK_FALSE(desk.canvas->snapSettings().midpoint);
+    CHECK(desk.window.findChild<ui::CommandLineDock*>()->history().contains(QStringLiteral("-OBIEKT Punkty teraz: KON,CEN")));
 }
 
 TEST_CASE("The language is chosen in the settings and used by the console", "[ui][settings][language]") {

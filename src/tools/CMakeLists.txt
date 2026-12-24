@@ -22,6 +22,7 @@ add_library(microcad_tools STATIC
     src/ClipTool.cpp
     src/DivideTool.cpp
     src/InquiryTools.cpp
+    src/ObjectSnapTool.cpp
     src/OpeningTool.cpp
     src/PickDirectionTool.cpp
     src/QuickMeasureTool.cpp

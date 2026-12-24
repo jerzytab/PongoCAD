@@ -1246,12 +1246,7 @@ void MainWindow::runCommand(const QString& upper) {
     if (info == nullptr && runScriptCommand(upper)) {
         return;
     }
-    if (info == nullptr) {
-        appendHistory(tl("Unknown command “%1”. Type the name of a command, e.g. LINE or L.").arg(upper));
-    } else {
-        appendHistory(tl("%1: this command is not in MicroCAD yet (coming soon).")
-                          .arg(shownCommand(*info)));
-    }
+    appendHistory(tl("Unknown command “%1”. Type the name of a command, e.g. LINE or L.").arg(upper));
 }
 
 bool MainWindow::isCommandAvailable(const QString& commandName) const {

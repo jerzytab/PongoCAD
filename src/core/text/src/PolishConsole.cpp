@@ -489,7 +489,6 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Select a text or double-click it.", "Zaznacz tekst albo kliknij go dwukrotnie."},
     {"Select a table or double-click it.", "Zaznacz tabelę albo kliknij ją dwukrotnie."},
     {"Unknown command “%1”. Type the name of a command, e.g. LINE or L.", "Nieznane polecenie „%1”. Wpisz nazwę polecenia, np. LINIA lub L."},
-    {"%1: this command is not in MicroCAD yet (coming soon).", "%1: tego polecenia nie ma jeszcze w MicroCAD (wkrótce)."},
     {"Drag with the middle mouse button (wheel) to pan the view.", "Naciśnij i przeciągnij środkowym przyciskiem myszy (scrollem), aby przesunąć widok."},
     {"Objects on locked layers: FADED", "Obiekty na zablokowanych warstwach: PRZYGASZONE"},
     {"Objects on locked layers: NORMAL", "Obiekty na zablokowanych warstwach: ZWYKŁE"},
@@ -727,6 +726,10 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Nothing new was found: no joined ends, level lines or right angles without a constraint.", "Nie znaleziono nic nowego: nie ma połączonych końców, poziomych linii ani kątów prostych bez wiązania."},
     {"The selected objects have no constraints.", "Wybrane obiekty nie mają wiązań."},
     {"Constraints added: {}.", "Dodane wiązania: {}."},
+    {"Type points, separated by commas [Endpoint (END)/Midpoint (MID)/Center (CEN)/Geometric (GCE)/Quadrant (QUA)/Intersection (INT)/Extension (EXT)/Perpendicular (PER)/Tangent (TAN)/Nearest (NEA)/Node (NOD)/Insertion (INS)/Apparent (APP)/Parallel (PAR)/None (NON)]:",
+     "Podaj punkty po przecinku [Koniec (KON)/Symetria (SYM)/Centrum (CEN)/Geometryczny (GEO)/Kwadrant (KWA)/Przecięcie (PRZ)/PRZEDłużenie/Prostopadły (PRO)/Styczny (STY)/Bliski (BLI)/Punkt (PUN)/Wstawienie (WST)/Pozorny (POZ)/Równoległy (RÓW)/Brak (BRA)]:"},
+    {"There is no such point: {}", "Nie ma takiego punktu: {}"},
+    {"Points now: {}", "Punkty teraz: {}"},
     {"Specify the place of the text:", "Określ miejsce tekstu:"},
     {"Constraints and dimensions removed: {}.", "Usunięte wiązania i wymiary: {}."},
 });

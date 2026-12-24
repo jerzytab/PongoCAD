@@ -29,7 +29,6 @@ constexpr QSize kUsualSize{420, 520}; ///< over a dialog
 } // namespace
 
 void MainWindow::setupHelp() {
-    commandHandlers_.insert_or_assign("HELP", [this] { toggleHelp(); });
     helpPanel_ = new QDockWidget{tl("Help"), this};
     helpPanel_->setObjectName(QStringLiteral("HelpPanel"));
     helpPanel_->setTitleBarWidget(new DockTitle{*helpPanel_});

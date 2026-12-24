@@ -21,8 +21,11 @@ namespace microcad::ui {
 
 void MainWindow::setupSettings() {
     commandHandlers_.insert_or_assign("OPTIONS", [this] { openSettings(); });
+    commandHandlers_.insert_or_assign("HELP", [this] { toggleHelp(); }); // before the toolbars, which grey out the rest
     commandHandlers_.insert_or_assign("CLEANSCREENON", [this] { toggleCleanScreen(); });
     commandHandlers_.insert_or_assign("COMMANDLINE", [this] { commandDock_->setVisible(commandDock_->isHidden()); });
+    commandHandlers_.insert_or_assign("OSNAP", [this] { openObjectSnap(); });
+    commandHandlers_.insert_or_assign("-OSNAP", [this] { canvasWidget_->startDrawTool(ActiveDrawTool::ObjectSnap); });
     commandHandlers_.insert_or_assign("ORTHO", [this] {
         canvasWidget_->setOrthoEnabled(!canvasWidget_->isOrthoEnabled());
         appendHistory(canvasWidget_->isOrthoEnabled() ? tl("ORTHO Enabled") : tl("ORTHO Off"));

@@ -18,7 +18,7 @@ namespace {
 std::ptrdiff_t steps(std::string_view text) { return std::ranges::count(text, '|'); }
 
 void checkNames(std::string_view text) {
-    static const std::regex kName{R"(\{([A-Z]+)\})"};
+    static const std::regex kName{R"(\{(-?[A-Z]+)\})"};
     const std::string s{text};
     for (std::sregex_iterator it{s.begin(), s.end(), kName}, end; it != end; ++it) {
         INFO(it->str(1));

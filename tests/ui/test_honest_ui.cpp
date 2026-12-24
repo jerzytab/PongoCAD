@@ -1,5 +1,6 @@
 // Stage 5: nothing visible in the main window pretends to work.
 
+#include <microcad/tools/CommandCatalog.hpp>
 #include <microcad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -42,7 +43,11 @@ TEST_CASE("Command availability follows the catalog and the handlers", "[ui][hon
     CHECK(w.window.isCommandAvailable(QStringLiteral("QSAVE")));
 
     CHECK(w.window.isCommandAvailable(QStringLiteral("SPLAJN")));
-    CHECK_FALSE(w.window.isCommandAvailable(QStringLiteral("OSNAP")));
+    CHECK(w.window.isCommandAvailable(QStringLiteral("OSNAP")));
+    for (const auto& command : microcad::tools::standardCommands()) {
+        INFO(command.name);
+        CHECK(w.window.isCommandAvailable(QString::fromStdString(std::string{command.name})));
+    }
     CHECK_FALSE(w.window.isCommandAvailable(QStringLiteral("RENDERUJ"))); // not in the catalog
     CHECK_FALSE(w.window.isCommandAvailable(QString{}));
 }
@@ -96,9 +101,6 @@ TEST_CASE("Typed commands that do not exist yet say so", "[ui][honest]") {
     Window w;
     auto* history = w.window.findChild<QPlainTextEdit*>();
     REQUIRE(history != nullptr);
-
-    QMetaObject::invokeMethod(&w.window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("osnap")));
-    CHECK(history->toPlainText().contains(QStringLiteral("OSNAP: tego polecenia nie ma jeszcze w MicroCAD")));
 
     QMetaObject::invokeMethod(&w.window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("XYZZY")));
     CHECK(history->toPlainText().contains(QStringLiteral("Nieznane polecenie „XYZZY”")));

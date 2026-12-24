@@ -57,7 +57,7 @@ QString commandLink(const QString& command) {
 /// `text` of the help in the language of the program; "{TRIM}" becomes `name("TRIM")`.
 template <typename Name>
 QString withNames(const QString& text, Name name) {
-    static const QRegularExpression kName{QStringLiteral("\\{([A-Z]+)\\}")};
+    static const QRegularExpression kName{QStringLiteral("\\{(-?[A-Z]+)\\}")};
     QString out;
     qsizetype at = 0;
     for (const auto& match : kName.globalMatch(text)) {

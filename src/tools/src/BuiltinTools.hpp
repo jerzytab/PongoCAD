@@ -46,6 +46,7 @@ enum class BlockPair { None, Size, Polar };
 [[nodiscard]] std::unique_ptr<Tool> makeAlignImageTool();
 [[nodiscard]] std::unique_ptr<Tool> makeSlopeTool();
 [[nodiscard]] std::unique_ptr<Tool> makeOpeningTool();
+[[nodiscard]] std::unique_ptr<Tool> makeObjectSnapTool();
 [[nodiscard]] std::unique_ptr<Tool> makeMeasureGeometryTool();
 [[nodiscard]] std::unique_ptr<Tool> makeQuickMeasureTool();
 [[nodiscard]] std::unique_ptr<Tool> makeDrawOrderTool(ToolKind kind);

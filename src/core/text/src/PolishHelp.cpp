@@ -527,6 +527,13 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Shows or hides the grid.", "Pokazuje lub ukrywa siatkę."},
     {"Lets lines go only along the axes: level and upright.",
      "Pozwala prowadzić linie tylko wzdłuż osi: poziomo i pionowo."},
+    {"Chooses the points of objects that the cursor snaps to.", "Wybiera punkty obiektów, do których przyciągany jest kursor."},
+    {"Check the points and press OK.|The program remembers them. The button on the status bar turns snapping on and off.",
+     "Zaznacz punkty i naciśnij OK.|Program je zapamięta. Przyciąganie włącza i wyłącza przycisk na pasku stanu."},
+    {"Chooses the points to snap to by typing, without a window.", "Wybiera punkty przyciągania przez wpisanie, bez okna."},
+    {"Type the short names of the points separated by commas. The list replaces the one used so far.|None (NON) turns snapping off; the points come back with the button on the status bar.|Enter alone changes nothing.",
+     "Wpisz skróty punktów po przecinku. Lista zastępuje dotychczasową.|Brak (BRA) wyłącza przyciąganie; punkty przywraca przycisk na pasku stanu.|Sam Enter niczego nie zmienia."},
+    {"{-OSNAP} > END,MID = only ends and middles are caught", "{-OSNAP} > KON,SYM = kursor łapie tylko końce i środki"},
     {"Each use switches it, also during another command with its key.",
      "Każde użycie przełącza, klawiszem także w trakcie innego polecenia."},
     {"Selects all objects.", "Zaznacza wszystkie obiekty."},
@@ -598,8 +605,8 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Exact points of objects", "Dokładne punkty obiektów"},
     {"Snapping catches ends, middles, centers and crossings, so that lines really meet. It is turned on and off on the status bar at the bottom.",
      "Lokalizacja chwyta końce, środki i przecięcia, dzięki czemu linie naprawdę się stykają. Włącza się ją na pasku stanu na dole."},
-    {"The arrow beside the button - chooses which points are caught|Tracking - hold the cursor on a point for a moment, then move away level or upright from it|{ORTHO} - lines go only along the axes",
-     "Strzałka obok przycisku - wybiera, które punkty chwytać|Śledzenie - przytrzymaj chwilę kursor na punkcie, a potem odsuń go poziomo lub pionowo|{ORTHO} - linie idą tylko wzdłuż osi"},
+    {"The arrow beside the button, or {OSNAP} - chooses which points are caught|Tracking - hold the cursor on a point for a moment, then move away level or upright from it|{ORTHO} - lines go only along the axes",
+     "Strzałka obok przycisku lub {OSNAP} - wybiera, które punkty chwytać|Śledzenie - przytrzymaj chwilę kursor na punkcie, a potem odsuń go poziomo lub pionowo|{ORTHO} - linie idą tylko wzdłuż osi"},
 });
 
 } // namespace

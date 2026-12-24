@@ -7,6 +7,7 @@
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/Entity.hpp>
 #include <microcad/core/model/Ids.hpp>
+#include <microcad/core/snap/SnapEngine.hpp>
 #include <microcad/tools/Message.hpp>
 
 #include <memory>
@@ -74,6 +75,7 @@ enum class ToolKind {
     UcsView,
     UcsPrevious,
     UcsWorld,
+    ObjectSnap,     ///< -OSNAP
     PickDirection,  ///< two points for the zero direction of UNITS
     PickPoint,      ///< a point for a dialog
     PickObjects,    ///< a selection for a dialog
@@ -240,6 +242,8 @@ public:
     /// The direction in the drawing that is level on the screen.
     [[nodiscard]] virtual core::geometry::Angle levelDirection() const { return {}; }
     [[nodiscard]] virtual ToolSettings& settings() = 0;
+    [[nodiscard]] virtual core::snap::SnapSettings snapSettings() const { return {}; }
+    virtual void setSnapSettings(const core::snap::SnapSettings& /*settings*/) {}
     /// `base` is the point of the objects that PASTECLIP puts under the cursor.
     /// False when the clipboard cannot be written.
     virtual bool copyToClipboard(const core::model::Document& objects, const core::geometry::Vec2& base) = 0;

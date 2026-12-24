@@ -184,6 +184,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"PAN", CadIconId::Pan},
         {"GRID", CadIconId::StatusGrid},
         {"OSNAP", CadIconId::StatusOSnap},
+        {"-OSNAP", CadIconId::StatusOSnap},
         {"ORTHO", CadIconId::StatusOrtho},
         {"QUICKCALC", CadIconId::Calculator},
         {"AICHAT", CadIconId::Chat},
@@ -855,6 +856,14 @@ public:
 
     [[nodiscard]] tools::ToolSettings& settings() override {
         return canvas_.toolSettings_;
+    }
+
+    [[nodiscard]] core::snap::SnapSettings snapSettings() const override {
+        return canvas_.snapSettings();
+    }
+
+    void setSnapSettings(const core::snap::SnapSettings& settings) override {
+        canvas_.setSnapSettings(settings);
     }
 
     [[nodiscard]] core::geometry::Angle levelDirection() const override {
