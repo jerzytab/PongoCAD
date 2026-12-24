@@ -98,6 +98,9 @@ public:
     };
     [[nodiscard]] Views views() const { return {viewport_, otherViews_, seenViews_}; }
     void setViews(Views views);
+    /// Whether the middle of the view or its upper left corner stays in place
+    /// when the size of the widget changes.
+    void setMiddleKept(bool kept) noexcept { middleKept_ = kept; }
 
     void setDocumentAndUndoStack(
         core::model::Document* document,
@@ -437,6 +440,7 @@ private:
     core::commands::UndoStack* undoStack_{nullptr};
 
     Viewport viewport_{};
+    bool middleKept_{false};
     CanvasPreferences prefs_{}; ///< but for `snap`, which the snapEngine_ has
     /// After a change of one of them.
     void preferenceSet();

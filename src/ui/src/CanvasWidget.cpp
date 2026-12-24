@@ -303,7 +303,11 @@ QPointF CanvasWidget::worldToScreen(const core::geometry::Vec2& worldPos) const 
 }
 
 void CanvasWidget::resizeEvent(QResizeEvent* event) {
-    viewport_.setScreenSize(QSizeF{size()});
+    if (middleKept_) {
+        viewport_.resizeAroundMiddle(QSizeF{size()});
+    } else {
+        viewport_.setScreenSize(QSizeF{size()});
+    }
     placeTextEditor();
     QWidget::resizeEvent(event);
 }
@@ -426,6 +430,7 @@ void CanvasWidget::setViewport(const Viewport& viewport) {
 void CanvasWidget::setViews(Views views) {
     otherViews_ = std::move(views.others);
     seenViews_ = std::move(views.seen);
+    views.current.resizeAroundMiddle(QSizeF{size()});
     setViewport(views.current);
 }
 

@@ -84,6 +84,8 @@ void MainWindow::registerFileCommands() {
     on("IMPORT", [this] { askForImport(); });
     on("EXPORTDXF", [this] { askForDxfExport(); });
     on("CLOSEALL", [this] { closeDrawingsExcept(-1); });
+    on("TILEVERTICAL", [this] { toggleTiling(Qt::Horizontal); });
+    on("TILEHORIZONTAL", [this] { toggleTiling(Qt::Vertical); });
 
     recentFiles_ = RecentFiles{QSettings{}.value(kRecentFilesKey).toStringList()};
     savedRevision_ = drawing().revision();

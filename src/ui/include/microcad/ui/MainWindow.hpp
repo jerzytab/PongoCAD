@@ -46,6 +46,7 @@ class QLabel;
 class QLineEdit;
 class QMenu;
 class QMenuBar;
+class QSplitter;
 class QStackedWidget;
 class QShortcut;
 class QTabBar;
@@ -62,6 +63,7 @@ class CommandLineDock;
 class CalculatorPanel;
 class ChatPanel;
 class DrawingDraft;
+class DrawingPane;
 struct DraftState;
 struct ChatServices;
 class LibraryPanel;
@@ -176,6 +178,7 @@ private:
         QToolButton* button, const QString& action, const QString& title, std::function<bool(const CanvasPreferences&)> isOn
     );
     void openSettings();
+    void openShortcuts();
     void closeSettings();
     void switchToSettingsTab();
     [[nodiscard]] bool isSettingsShown() const;
@@ -230,6 +233,17 @@ private:
     bool closeDrawing(int docIndex);
     /// All but one, or all with -1. Stops when the user cancels.
     bool closeDrawingsExcept(int docIndex);
+    // Two drawings seen at once (MainWindowTiles.cpp)
+    QWidget* createDrawingPanes(QWidget* parent);
+    /// The same way again shows one drawing.
+    void toggleTiling(Qt::Orientation way);
+    void tileDrawings(std::optional<Qt::Orientation> way);
+    /// Again after the list of drawings has changed; ends the tiling when only one is left.
+    void showSideDrawing();
+    /// Keeps the view of the side drawing. Needed before drawings_ changes.
+    void detachSideDrawing();
+    void swapPanes();
+    void showPaneTitles();
     [[nodiscard]] bool isDrawingModified(int docIndex) const noexcept;
     [[nodiscard]] QString drawingName(int docIndex) const;
     [[nodiscard]] const std::optional<std::filesystem::path>& drawingPath(int docIndex) const;
@@ -654,6 +668,13 @@ private:
     QTimer* autosaveTimer_{nullptr};
     std::unordered_map<std::string, std::function<void()>> commandHandlers_{};
     CanvasWidget* canvasWidget_{nullptr};
+    QSplitter* panes_{nullptr};
+    DrawingPane* pane_{nullptr};       ///< with canvasWidget_
+    DrawingPane* sidePane_{nullptr};   ///< made when first needed
+    CanvasWidget* sideCanvas_{nullptr};
+    std::optional<Qt::Orientation> tiling_{}; ///< how the panes lie; none: one drawing is seen
+    int sideDrawing_{-1};
+    bool sideAttached_{false};         ///< sideCanvas_ shows that drawing
     CommandLineDock* commandDock_{nullptr};
     PropertiesPanel* propertiesPanel_{nullptr};
     std::unique_ptr<io::package::PackageLibrary> library_{};

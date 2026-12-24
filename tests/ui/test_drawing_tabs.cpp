@@ -378,3 +378,107 @@ TEST_CASE("The first drawing is fitted to the canvas as shown", "[ui][tabs]") {
     CHECK(desk.tabs->minimumSizeHint().width() < 10); // with any font
     CHECK(plus->x() - (desk.tabs->x() + desk.tabs->tabRect(0).right()) < 8);
 }
+
+namespace {
+
+struct TwoDrawings : Desk {
+    CanvasWidget* side{nullptr};
+
+    /// "a" with one circle and "b" with two; b is worked on.
+    explicit TwoDrawings(const QString& command) {
+        run(QStringLiteral("NOWY"));
+        line("50,0");
+        run(QStringLiteral("NOWY"));
+        line("10,0");
+        line("20,0");
+        window.resize(1200, 800);
+        window.show();
+        run(command);
+        side = window.findChild<CanvasWidget*>(QStringLiteral("sideCanvas"));
+        QApplication::processEvents();
+    }
+    void press(QWidget& on, Qt::MouseButton button) {
+        const QPointF at{50, 60};
+        QMouseEvent event{QEvent::MouseButtonPress, at, on.mapToGlobal(at), button, button, Qt::NoModifier};
+        QApplication::sendEvent(&on, &event);
+        QApplication::processEvents();
+    }
+    [[nodiscard]] static QPoint place(const QWidget& widget) { return widget.mapToGlobal(QPoint{0, 0}); }
+};
+
+} // namespace
+
+TEST_CASE("Two drawings are seen side by side and a click changes the active one", "[ui][tabs][tiles]") {
+    TwoDrawings desk{QStringLiteral("NOTHING")};
+    const auto middle = [&] { return desk.canvas->screenToWorld(QRectF{desk.canvas->rect()}.center()); };
+    const auto before = middle();
+    desk.run(QStringLiteral("OBOKSIEBIE"));
+    QApplication::processEvents();
+    CHECK(geo::areClose(middle(), before, 0.5));
+    desk.side = desk.window.findChild<CanvasWidget*>(QStringLiteral("sideCanvas"));
+    REQUIRE(desk.side != nullptr);
+    CHECK(desk.side->isVisible());
+    CHECK(desk.objects() == 2);
+    CHECK(desk.place(*desk.canvas).x() < desk.place(*desk.side).x());
+    CHECK(desk.place(*desk.canvas).y() == desk.place(*desk.side).y());
+    CHECK(std::abs(desk.canvas->width() - desk.side->width()) < 5);
+
+    const auto seen = desk.side->viewport().pixelsPerUnit();
+    desk.side->showBox({{0, 0}, {5, 5}});
+    const auto zoomed = desk.side->viewport().pixelsPerUnit();
+    REQUIRE(zoomed != seen);
+
+    desk.press(*desk.side, Qt::LeftButton);
+    CHECK(desk.tabs->currentIndex() == 1);
+    CHECK(desk.objects() == 1);
+    CHECK(desk.canvas->viewport().pixelsPerUnit() == zoomed); // as it was seen there
+    CHECK(desk.place(*desk.canvas).x() > desk.place(*desk.side).x()); // the drawings stay in place
+
+    desk.run(QStringLiteral("JEDENPODDRUGIM"));
+    QApplication::processEvents();
+    CHECK(desk.place(*desk.canvas).x() == desk.place(*desk.side).x());
+    CHECK(desk.place(*desk.canvas).y() > desk.place(*desk.side).y());
+    desk.run(QStringLiteral("JEDENPODDRUGIM"));
+    CHECK(desk.side->isHidden() == false);
+    CHECK_FALSE(desk.side->isVisible());
+    desk.tabs->setCurrentIndex(2);
+    CHECK(desk.objects() == 2);
+}
+
+TEST_CASE("Tiling follows moved and closed drawings", "[ui][tabs][tiles]") {
+    TwoDrawings desk{QStringLiteral("OBOKSIEBIE")};
+    desk.run(QStringLiteral("NOWY")); // takes the place of the active one
+    QApplication::processEvents();
+    CHECK(desk.side->isVisible());
+    CHECK(desk.objects() == 0);
+    desk.tabs->moveTab(1, 3); // the drawing beside
+    QApplication::processEvents();
+    desk.press(*desk.side, Qt::LeftButton);
+    CHECK(desk.tabs->currentIndex() == 3);
+    CHECK(desk.objects() == 1);
+
+    desk.answer(QStringLiteral("Nie zapisuj"));
+    desk.pressClose(3);
+    QApplication::processEvents();
+    CHECK(desk.side->isVisible()); // two are left
+    desk.pressClose(static_cast<int>(desk.names().indexOf(QStringLiteral("Rysunek3")))); // has no changes
+    QApplication::processEvents();
+    CHECK_FALSE(desk.side->isVisible());
+    CHECK(desk.tabs->count() == 2);
+}
+
+TEST_CASE("One drawing cannot be tiled", "[ui][tabs][tiles]") {
+    Desk desk;
+    desk.run(QStringLiteral("NOWY"));
+    desk.run(QStringLiteral("OBOKSIEBIE"));
+    CHECK(desk.window.findChild<CanvasWidget*>(QStringLiteral("sideCanvas")) == nullptr);
+}
+
+TEST_CASE("The help menu opens the shortcuts without a drawing", "[ui][tabs][help]") {
+    Desk desk;
+    desk.run(QStringLiteral("SKRÓTY"));
+    auto* page = desk.window.findChild<QWidget*>(QStringLiteral("shortcutKeys"));
+    REQUIRE(page != nullptr);
+    desk.window.show();
+    CHECK(page->isVisible());
+}

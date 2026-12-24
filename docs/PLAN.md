@@ -150,3 +150,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the Modify menu laid out as in AutoCAD, with editing of splines, hatches, images, attributes and texts, binding of references and moving objects between a sheet and the model ([ADR 0108](adr/0108-modify-menu.md))
   - frames, transparency and quality of images, leaders with many arrows and viewports of any shape ([ADR 0109](adr/0109-frames-arrows-and-viewport-shapes.md))
   - multilines with their styles, joints and gaps ([ADR 0110](adr/0110-multilines.md))
+  - two drawings at once, tidied Window and Help menus ([ADR 0111](adr/0111-two-drawings-at-once.md))

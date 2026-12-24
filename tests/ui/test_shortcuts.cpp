@@ -214,7 +214,6 @@ TEST_CASE("Shortcuts are changed in the settings and shown everywhere", "[ui][sh
         CHECK(desk.menuKeys("PROPERTIES") == QStringLiteral("Ctrl+1"));
         CHECK(desk.menuKeys("QUIT") == QStringLiteral("Ctrl+Q"));
         CHECK(desk.menuKeys("HELP") == QStringLiteral("F1"));
-        CHECK(desk.menuKeys("WORKSHOP").isEmpty()); // not there yet
         desk.run("OPCJE");
         desk.choose("LINIA");
         auto* note = desk.find<QLabel>("shortcutNote");

@@ -24,6 +24,8 @@ public:
     static constexpr double kMaxPixelsPerUnit = 1e12;
 
     void setScreenSize(const QSizeF& size) noexcept;
+    /// What was in the middle stays there.
+    void resizeAroundMiddle(const QSizeF& size) noexcept;
     [[nodiscard]] QSizeF screenSize() const noexcept;
 
     [[nodiscard]] core::geometry::Vec2 screenToWorld(const QPointF& screenPos) const noexcept;

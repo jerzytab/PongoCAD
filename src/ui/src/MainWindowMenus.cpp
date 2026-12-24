@@ -238,10 +238,6 @@ void MainWindow::showHelpDropdownMenu() {
     addItem(tl("Help"), QStringLiteral("HELP"));
     menu.addSeparator();
     addItem(tl("Send Feedback"), QStringLiteral("FEEDBACK"));
-    addItem(tl("Download Language Packs"), QStringLiteral("LANGUAGEPACKS"));
-    addItem(tl("Performance Analyzer"), QStringLiteral("PERFANALYZER"));
-    menu.addSeparator();
-    addItem(tl("Privacy Settings..."), QStringLiteral("PRIVACY"));
     menu.addSeparator();
     addItem(tl("About MicroCAD"), QStringLiteral("ABOUT"));
 
@@ -744,10 +740,16 @@ void MainWindow::setupMenuBar() {
     populateLockPositionSubmenu(zablokujPolSub, false);
 
     menuOkno->addSeparator();
-    addMenuItem(menuOkno, tl("&Cascade"), QStringLiteral("CASCADE"));
-    addMenuItem(menuOkno, tl("Tile &Horizontally"), QStringLiteral("TILEHORIZONTAL"));
-    addMenuItem(menuOkno, tl("Tile &Vertically"), QStringLiteral("TILEVERTICAL"));
-    addMenuItem(menuOkno, tl("&Arrange Icons"), QStringLiteral("ARRANGEICONS"));
+    const auto tile = [&](const QString& text, const char* command, Qt::Orientation way) {
+        auto* action = addMenuItem(menuOkno, text, QLatin1String{command});
+        action->setCheckable(true);
+        connect(menuOkno, &QMenu::aboutToShow, action, [this, action, way] {
+            action->setChecked(tiling_ == way);
+            action->setEnabled(drawings_.size() > 1);
+        });
+    };
+    tile(tl("Two Drawings &Side by Side"), "TILEVERTICAL", Qt::Horizontal);
+    tile(tl("Two Drawings One &Above the Other"), "TILEHORIZONTAL", Qt::Vertical);
     menuOkno->addSeparator();
 
     connect(menuOkno, &QMenu::aboutToShow, this, [this, menuOkno] {
@@ -770,20 +772,9 @@ void MainWindow::setupMenuBar() {
         menuZmiana->menuAction()
     };
     addMenuItem(menuPomoc, tl("&Help"), QStringLiteral("HELP"), CadIconId::HelpQuestion);
-    addMenuItem(menuPomoc, tl("&New Features Workshop"), QStringLiteral("WORKSHOP"));
-    menuPomoc->addSeparator();
-
-    auto* zasobySub = menuPomoc->addMenu(tl("Additional &Resources"));
-    addMenuItem(zasobySub, tl("&Support Knowledge Base"), QStringLiteral("KNOWLEDGEBASE"));
-    addMenuItem(zasobySub, tl("&Online Training Resources"), QStringLiteral("TRAINING"));
-    addMenuItem(zasobySub, tl("Online &Developer Center"), QStringLiteral("DEVCENTER"));
-    addMenuItem(zasobySub, tl("Developer &Help"), QStringLiteral("DEVHELP"));
-    addMenuItem(zasobySub, tl("&International User Groups"), QStringLiteral("USERGROUPS"));
-
+    addMenuItem(menuPomoc, tl("&Keyboard Shortcuts"), QStringLiteral("SHORTCUTS"));
     menuPomoc->addSeparator();
     addMenuItem(menuPomoc, tl("Send &Feedback"), QStringLiteral("FEEDBACK"));
-    menuPomoc->addSeparator();
-    addMenuItem(menuPomoc, tl("&Customer Involvement Program..."), QStringLiteral("CUSTOMERINVOLVEMENT"));
     menuPomoc->addSeparator();
     addMenuItem(menuPomoc, tl("&About"), QStringLiteral("ABOUT"));
 

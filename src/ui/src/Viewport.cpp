@@ -21,6 +21,16 @@ void Viewport::setScreenSize(const QSizeF& size) noexcept {
     screenSize_ = size;
 }
 
+void Viewport::resizeAroundMiddle(const QSizeF& size) noexcept {
+    if (screenSize_.isEmpty()) {
+        setScreenSize(size); // nothing was seen yet
+        return;
+    }
+    const auto middle = screenToWorld({screenSize_.width() * 0.5, screenSize_.height() * 0.5});
+    setScreenSize(size);
+    keepWorldPointAt(middle, {size.width() * 0.5, size.height() * 0.5});
+}
+
 QSizeF Viewport::screenSize() const noexcept {
     return screenSize_;
 }

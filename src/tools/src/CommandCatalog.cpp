@@ -262,6 +262,10 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"COMMANDLINE", "", "LINIAPOLECEŃ", ""},
     {"CLEANSCREENON", "", "CZYSTYEKRAN", ""},
     {"CLOSEALL", "", "ZAMKNIJWSZYSTKO", ""},
+    {"TILEVERTICAL", "", "OBOKSIEBIE", ""},
+    {"TILEHORIZONTAL", "", "JEDENPODDRUGIM", ""},
+    {"SHORTCUTS", "", "SKRÓTY", ""},
+    {"FEEDBACK", "", "OPINIA", ""},
     // Typed but not offered as suggestions.
     {"UNDO", "U", "COFNIJ", "COF", {}, false},
     {"REDO", "", "PONÓW", "", {}, false},

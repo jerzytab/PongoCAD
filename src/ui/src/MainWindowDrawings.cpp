@@ -220,24 +220,29 @@ void MainWindow::refreshDrawingTabs() {
         drawingTabs_->setTabText(count + 1, tl("Settings"));
         drawingTabs_->setTabToolTip(count + 1, tl("Program settings"));
     }
+    showPaneTitles();
     const bool onStart = centralStack_ == nullptr || centralStack_->currentWidget() == startPageWidget_;
     drawingTabs_->setCurrentIndex(onStart ? 0 : isSettingsShown() ? count + 1 : activeDocTabIndex_ + 1);
 }
 
 void MainWindow::moveDrawing(int from, int to) {
+    detachSideDrawing();
     const auto first = drawings_.begin();
     if (from < to) {
         std::rotate(first + from, first + from + 1, first + to + 1);
     } else {
         std::rotate(first + to, first + from, first + from + 1);
     }
-    if (activeDocTabIndex_ == from) {
-        activeDocTabIndex_ = to;
-    } else if (from < activeDocTabIndex_ && activeDocTabIndex_ <= to) {
-        --activeDocTabIndex_;
-    } else if (to <= activeDocTabIndex_ && activeDocTabIndex_ < from) {
-        ++activeDocTabIndex_;
+    for (int* index : {&activeDocTabIndex_, &sideDrawing_}) {
+        if (*index == from) {
+            *index = to;
+        } else if (from < *index && *index <= to) {
+            --*index;
+        } else if (to <= *index && *index < from) {
+            ++*index;
+        }
     }
+    showSideDrawing();
 }
 
 void MainWindow::fillDrawingList(QMenu* menu) {
@@ -383,6 +388,9 @@ void MainWindow::parkDrawing() {
 }
 
 void MainWindow::unparkDrawing(int docIndex) {
+    if (docIndex == sideDrawing_) {
+        detachSideDrawing();
+    }
     auto parked = std::exchange(drawings_[static_cast<std::size_t>(docIndex)], {});
     document_ = std::move(parked.document);
     undoStack_ = std::move(parked.undo);
@@ -437,7 +445,13 @@ bool MainWindow::closeDrawing(int docIndex) {
         std::filesystem::remove(drawings_[static_cast<std::size_t>(docIndex)].autosaveFile, ignored);
     }
     const QString name = drawingName(docIndex);
+    detachSideDrawing();
     drawings_.erase(drawings_.begin() + docIndex);
+    if (sideDrawing_ == docIndex) {
+        sideDrawing_ = -1;
+    } else if (sideDrawing_ > docIndex) {
+        --sideDrawing_;
+    }
 
     const int count = static_cast<int>(drawings_.size());
     if (activeDocTabIndex_ >= 0) { // another one is shown all the time
@@ -455,6 +469,7 @@ bool MainWindow::closeDrawing(int docIndex) {
         back -= back > docIndex ? 1 : 0;
         unparkDrawing(std::clamp(back, 0, count - 1));
     }
+    showSideDrawing();
     if (onStart) {
         switchToStartTab();
     } else if (onSettings) {
@@ -495,6 +510,7 @@ bool MainWindow::isCommandUsable(const QString& commandName) const {
     const auto* info = tools::findCommand(tools::standardCommands(), commandName.trimmed().toUpper().toStdString());
     return info != nullptr && (info->name == "NEW" || info->name == "OPEN" || info->name == "ABOUT" || info->name == "SCRIPT"
                                || info->name == "MARKETPLACE" || info->name == "OPTIONS" || info->name == "HELP"
+                               || info->name == "SHORTCUTS" || info->name == "FEEDBACK"
                                || info->name == "QUIT");
 }
 

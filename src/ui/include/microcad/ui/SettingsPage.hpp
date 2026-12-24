@@ -40,6 +40,7 @@ public:
     void setKeyActions(std::vector<KeyActionRow> rows);
     /// Turns to the page of the AI chat.
     void showChat();
+    void showShortcuts();
 
 signals:
     void preferencesEdited(const microcad::ui::CanvasPreferences& preferences);
@@ -75,6 +76,7 @@ private:
     std::vector<std::function<void()>> refreshers_{};
     ShortcutsPage* shortcuts_{nullptr};
     int chatPage_{0}; ///< its place on the list
+    int shortcutsPage_{0};
     QListWidget* list_{nullptr};
     QStackedWidget* pages_{nullptr};
 };

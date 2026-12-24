@@ -426,7 +426,10 @@ void SettingsPage::addChatPage(const ChatServices& chat) {
 
 void SettingsPage::showChat() { list_->setCurrentRow(chatPage_); }
 
+void SettingsPage::showShortcuts() { list_->setCurrentRow(shortcutsPage_); }
+
 void SettingsPage::addShortcutsPage() {
+    shortcutsPage_ = list_->count();
     auto* page = addPage(tl("Keyboard Shortcuts"), tl("Choose an action, then press the keys that should start it."));
     shortcuts_ = new ShortcutsPage;
     page->addWidget(shortcuts_, 1);

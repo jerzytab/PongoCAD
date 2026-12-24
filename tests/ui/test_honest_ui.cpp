@@ -81,9 +81,8 @@ TEST_CASE("Every command control without a working command is greyed out", "[ui]
             CHECK(button->isEnabled() == w.window.isCommandAvailable(command));
         }
     }
-    // Menus and toolbars are actually tagged, and most of AutoCAD's list is still to come.
+    // Menus and toolbars are actually tagged.
     CHECK(checkedActions > 200);
-    CHECK(greyedOut > 0);
     CHECK(greyedOut < checkedActions);
 }
 

@@ -21,6 +21,7 @@ namespace microcad::ui {
 
 void MainWindow::setupSettings() {
     commandHandlers_.insert_or_assign("OPTIONS", [this] { openSettings(); });
+    commandHandlers_.insert_or_assign("SHORTCUTS", [this] { openShortcuts(); });
     commandHandlers_.insert_or_assign("HELP", [this] { toggleHelp(); }); // before the toolbars, which grey out the rest
     commandHandlers_.insert_or_assign("CLEANSCREENON", [this] { toggleCleanScreen(); });
     commandHandlers_.insert_or_assign("COMMANDLINE", [this] { commandDock_->setVisible(commandDock_->isHidden()); });
@@ -38,6 +39,9 @@ void MainWindow::connectPreferences() {
     connect(canvasWidget_, &CanvasWidget::preferencesChanged, this, [this] {
         const auto now = canvasWidget_->preferences();
         now.save(std::exchange(savedPreferences_, now));
+        if (sideCanvas_ != nullptr) {
+            sideCanvas_->setPreferences(now);
+        }
         showPreferences();
     });
 }
@@ -76,6 +80,11 @@ void MainWindow::openSettings() {
     settingsPage_->setKeyActions(keyActionRows());
     settingsOpen_ = true;
     switchToSettingsTab();
+}
+
+void MainWindow::openShortcuts() {
+    openSettings();
+    settingsPage_->showShortcuts();
 }
 
 void MainWindow::switchToSettingsTab() {

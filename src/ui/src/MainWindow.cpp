@@ -42,6 +42,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QDialog>
 #include <QEnterEvent>
 #include <QFrame>
@@ -981,8 +982,15 @@ void MainWindow::switchToDrawingTab(int docIndex) {
         return;
     }
     if (docIndex != activeDocTabIndex_) {
+        const int left = activeDocTabIndex_;
+        const bool wasBeside = docIndex == sideDrawing_;
         parkDrawing();
         unparkDrawing(docIndex);
+        if (wasBeside) {
+            sideDrawing_ = left;
+            swapPanes();
+        }
+        showSideDrawing();
     }
     centralStack_->setCurrentWidget(drawingPageWidget_);
     showDrawingControls(true);
@@ -1148,7 +1156,7 @@ void MainWindow::setupCentralWorkspace() {
     cornerBox->setStyleSheet(QStringLiteral("background-color: #2b2d30;"));
 
     grid->addWidget(createBlockEditBar(drawingPageWidget_), 0, 0, 1, 2);
-    grid->addWidget(canvasWidget_, 1, 0);
+    grid->addWidget(createDrawingPanes(drawingPageWidget_), 1, 0);
     grid->addWidget(vScroll, 1, 1);
     grid->addWidget(hScroll, 2, 0);
     grid->addWidget(cornerBox, 2, 1);
@@ -1501,6 +1509,7 @@ void MainWindow::registerCommandHandlers() {
     on("DIMUPDATE", tool(ActiveDrawTool::DimUpdate));
     on("DIMREASSOCIATE", tool(ActiveDrawTool::DimReassociate));
     on("ABOUT", [this] { AboutDialog{this}.exec(); });
+    on("FEEDBACK", [] { QDesktopServices::openUrl(QUrl{QStringLiteral("https://gitea.jerzytab.pl/jerzytab/MicroCAD/issues")}); });
     on("STYLE", [this] { openTextStyleDialog(); });
     on("TABLESTYLE", [this] { openTableStyleDialog(); });
     on("DIMSTYLE", [this] { openDimensionStyleDialog(); });

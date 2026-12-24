@@ -99,6 +99,8 @@ add_library(microcad_ui STATIC
     src/DockPlace.cpp
     src/DockTitle.hpp
     src/DockTitle.cpp
+    src/DrawingPane.hpp
+    src/DrawingPane.cpp
     src/LibraryPanel.cpp
     src/MakePackageDialog.cpp
     src/MarketClient.cpp
@@ -220,6 +222,7 @@ add_library(microcad_ui STATIC
     src/QuickSelectDialog.cpp
     src/MainWindow.cpp
     src/MainWindowDrawings.cpp
+    src/MainWindowTiles.cpp
     src/MainWindowFile.cpp
     src/MainWindowAnnotations.cpp
     src/MainWindowLayouts.cpp
