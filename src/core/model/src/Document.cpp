@@ -340,6 +340,7 @@ EntityGeometry rotateGeometry(
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 auto result = item;
                 result.center = item.center.rotatedAround(basePoint, deltaAngle);
+                result.turnFrame([&](const geometry::Vec2& p) { return p.rotated(deltaAngle); });
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
@@ -428,8 +429,7 @@ EntityGeometry scaleGeometry(
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 auto result = item;
                 result.center = scalePt(item.center);
-                result.width *= safeFactor;
-                result.height *= safeFactor;
+                result.resize(item.width * safeFactor, item.height * safeFactor);
                 result.scale *= safeFactor;
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
@@ -571,6 +571,7 @@ EntityGeometry mirrorGeometry(
             } else if constexpr (std::is_same_v<T, SheetView>) {
                 auto result = item; // the view itself stays readable
                 result.center = reflectPointAcrossLine(item.center, axisP1, axisP2);
+                result.turnFrame([&](const geometry::Vec2& p) { return reflectPointAcrossLine(p, {}, axisP2 - axisP1); });
                 return result;
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 geometry::Polyline result = item;
@@ -734,7 +735,7 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
             } else if constexpr (std::is_same_v<T, geometry::Table>) {
                 return item.gripPoints();
             } else if constexpr (std::is_same_v<T, geometry::Leader>) {
-                return item.points;
+                return item.gripPoints();
             } else if constexpr (std::is_same_v<T, geometry::Dimension>) {
                 return item.gripPoints();
             } else if constexpr (std::is_same_v<T, Insert>) {
@@ -748,8 +749,7 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
             } else if constexpr (std::is_same_v<T, RasterImage>) {
                 return item.gripPoints();
             } else if constexpr (std::is_same_v<T, SheetView>) {
-                const auto grips = item.gripPoints();
-                return {grips.begin(), grips.end()};
+                return item.gripPoints();
             } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                 std::vector<geometry::Vec2> grips;
                 const std::size_t n = item.vertices.size();
@@ -1349,6 +1349,11 @@ void Document::setPointStyle(const PointStyle& style) noexcept {
         ++revision_;
         pointStyle_ = style;
     }
+}
+
+void Document::setImageSettings(const ImageSettings& settings) noexcept {
+    ++revision_;
+    imageSettings_ = settings;
 }
 
 void Document::setScales(std::vector<double> scales) {

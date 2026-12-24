@@ -75,6 +75,7 @@ add_executable(microcad_tests
     tools/test_special_dimensions.cpp
     tools/test_dimension_editing.cpp
     tools/test_modify_tools.cpp
+    tools/test_frames_and_leaders.cpp
     tools/test_leader_tool.cpp
     tools/test_lengthen_tool.cpp
     tools/test_table_tool.cpp
@@ -303,6 +304,7 @@ if(TARGET MicroCAD::io_native)
         io/test_annotations.cpp
         io/test_block_lengths.cpp
         io/test_images.cpp
+        io/test_frames_and_leaders.cpp
         io/native/test_native_serializer.cpp
         io/native/test_native_fields.cpp
         io/native/test_views.cpp

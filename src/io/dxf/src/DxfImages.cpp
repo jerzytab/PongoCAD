@@ -85,6 +85,16 @@ std::string imageClipGroups(const core::model::RasterImage& image) {
     return out + corner(image.clip.outline.front());
 }
 
+std::string imageVariables(const core::model::ImageSettings& settings, const std::string& handle) {
+    return group(0, "RASTERVARIABLES") + group(5, handle) + group(330, "C") + group(100, "AcDbRasterVariables") + group(90, "0")
+        + group(70, std::to_string(static_cast<int>(settings.imageFrames))) + group(71, settings.draft ? "0" : "1") + group(72, "1");
+}
+
+std::string imageVariablesClass() {
+    return group(0, "CLASS") + group(1, "RASTERVARIABLES") + group(2, "AcDbRasterVariables") + group(3, "ISM") + group(90, "0")
+        + group(91, "1") + group(280, "0") + group(281, "0");
+}
+
 std::string imageClasses(std::size_t images, std::size_t files) {
     const auto one = [](std::string_view record, std::string_view name, std::size_t count, std::string_view isEntity) {
         return group(0, "CLASS") + group(1, record) + group(2, name) + group(3, "ISM") + group(90, "0")

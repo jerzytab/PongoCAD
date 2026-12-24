@@ -270,6 +270,7 @@ QMenu* MainWindow::addModifyMenu(QMenuBar* bar) {
 
     auto* clip = menu->addMenu(tl("&Clip"));
     addMenuItem(clip, tl("&Image"), QStringLiteral("IMAGECLIP"), CadIconId::RasterImage);
+    addMenuItem(clip, tl("&Viewport"), QStringLiteral("VPCLIP"), CadIconId::SheetView);
     addMenuItem(clip, tl("&Reference"), QStringLiteral("XCLIP"), CadIconId::ExternalRefs);
 
     auto* scale = menu->addMenu(tl("Annotative &Object Scale"));
@@ -312,14 +313,21 @@ void MainWindow::addObjectMenu(QMenu& modify) {
     auto* menu = modify.addMenu(tl("&Object"));
     auto* reference = menu->addMenu(tl("&External Reference"));
     addMenuItem(reference, tl("&Bind"), QStringLiteral("XBIND"), CadIconId::ExternalRefs);
+    addMenuItem(reference, tl("&Frame"), QStringLiteral("XCLIPFRAME"));
     auto* image = menu->addMenu(tl("&Image"));
     addMenuItem(image, tl("&Adjust..."), QStringLiteral("IMAGEADJUST"), CadIconId::RasterImage);
+    addMenuItem(image, tl("&Quality"), QStringLiteral("IMAGEQUALITY"));
+    addMenuItem(image, tl("&Transparency"), QStringLiteral("TRANSPARENCY"));
+    addMenuItem(image, tl("&Frame"), QStringLiteral("IMAGEFRAME"));
     menu->addSeparator();
     addMenuItem(menu, tl("Hatc&h..."), QStringLiteral("HATCHEDIT"), CadIconId::DrawHatch);
     addMenuItem(menu, tl("&Polyline"), QStringLiteral("PEDIT"), CadIconId::ModPolyline);
     addMenuItem(menu, tl("&Spline"), QStringLiteral("SPLINEDIT"), CadIconId::DrawSpline);
     auto* leader = menu->addMenu(tl("M&ultileader"));
-    addMenuItem(leader, tl("A&lign"), QStringLiteral("MLEADERALIGN"), CadIconId::MLeaderStyle);
+    addMenuItem(leader, tl("&Add Leader"), QStringLiteral("AIMLEADEREDITADD"), CadIconId::MLeaderStyle);
+    addMenuItem(leader, tl("&Remove Leader"), QStringLiteral("AIMLEADEREDITREMOVE"));
+    addMenuItem(leader, tl("A&lign"), QStringLiteral("MLEADERALIGN"));
+    addMenuItem(leader, tl("&Collect"), QStringLiteral("MLEADERCOLLECT"));
     menu->addSeparator();
     auto* attribute = menu->addMenu(tl("&Attribute"));
     addMenuItem(attribute, tl("&Single..."), QStringLiteral("EATTEDIT"));

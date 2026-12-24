@@ -670,8 +670,11 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         image->fade = static_cast<int>(std::lround(fade));
     } else if (auto* view = std::get_if<model::SheetView>(&geometry)) {
         with("center", point, view->center);
-        with("width", positive, view->width);
-        with("height", positive, view->height);
+        double width = view->width;
+        double height = view->height;
+        with("width", positive, width);
+        with("height", positive, height);
+        view->resize(width, height);
         with("view_center", point, view->viewCenter);
         if (set.contains(QStringLiteral("view_scale"))) {
             view->scale = viewScale(set.value(QStringLiteral("view_scale")));

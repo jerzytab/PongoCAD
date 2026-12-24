@@ -1,5 +1,6 @@
 #include <microcad/core/model/SeenThrough.hpp>
 
+#include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Annotations.hpp>
 #include <microcad/core/model/DrawOrder.hpp>
@@ -68,7 +69,10 @@ std::vector<const Entity*> viewsAt(const Document& document, const geo::Bounding
         return {};
     }
     auto views = document.queryEntities(box, space);
-    std::erase_if(views, [](const Entity* e) { return !std::holds_alternative<SheetView>(e->geometry); });
+    std::erase_if(views, [&](const Entity* e) {
+        const auto* view = std::get_if<SheetView>(&e->geometry);
+        return view == nullptr || (view->isClipped() && !geo::outlineTouchesBox(view->corners(), box));
+    });
     sortForDrawing(views);
     std::ranges::reverse(views);
     return views;

@@ -316,14 +316,7 @@ void EntityPainter::drawParts(QPainter& painter, const core::model::Entity& inse
             painter.save();
         }
         for (; clip != 0; clip = parts.clips[clip - 1].outer) {
-            QPolygonF outline;
-            for (const auto& p : parts.clips[clip - 1].outline) {
-                outline.append(worldToScreen(p));
-            }
-            QPainterPath path;
-            path.addPolygon(outline);
-            path.closeSubpath();
-            painter.setClipPath(path, Qt::IntersectClip);
+            painter.setClipPath(pathOf(parts.clips[clip - 1].outline), Qt::IntersectClip);
         }
     };
     for (const auto i : order) {
@@ -595,16 +588,9 @@ void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImag
     }
 
     painter.save();
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, style_.printing || !document_.imageSettings().draft);
     if (image.isClipped()) {
-        QPolygonF outline;
-        for (const auto& p : image.clipOutline()) {
-            outline.append(worldToScreen(p));
-        }
-        QPainterPath path;
-        path.addPolygon(outline);
-        path.closeSubpath();
-        painter.setClipPath(path, Qt::IntersectClip);
+        painter.setClipPath(pathOf(image.clipOutline()), Qt::IntersectClip);
     }
     painter.setOpacity(painter.opacity() * (1.0 - image.fade / 100.0));
     // Measured from a corner of what is seen: far from it numbers lose their ends.
@@ -629,12 +615,17 @@ void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImag
         const double sy = piece.image.height() / piece.part.height();
         QRectF from{(here.x() - piece.part.x()) * sx, (here.y() - piece.part.y()) * sy, here.width() * sx, here.height() * sy};
         const QRectF to = here.translated(-part.x(), -part.y());
-        if (image.brightness == core::model::RasterImage::kNormal && image.contrast == core::model::RasterImage::kNormal) {
+        const bool filled = !image.transparent && piece.image.hasAlphaChannel();
+        if (!filled && image.brightness == core::model::RasterImage::kNormal && image.contrast == core::model::RasterImage::kNormal) {
             painter.drawImage(to, piece.image, from);
             continue;
         }
         const QRect whole = from.toAlignedRect() & piece.image.rect();
-        painter.drawImage(to, withLook(piece.image.copy(whole), image.brightness, image.contrast), from.translated(-whole.x(), -whole.y()));
+        auto changed = withLook(piece.image.copy(whole), image.brightness, image.contrast);
+        if (filled) {
+            changed = onWhite(changed);
+        }
+        painter.drawImage(to, changed, from.translated(-whole.x(), -whole.y()));
     }
     painter.restore();
 }
@@ -785,9 +776,11 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity) c
     }
     if (const auto* image = std::get_if<core::model::RasterImage>(&entity.geometry)) {
         drawPicture(painter, *image); // a locked layer changes nothing: it has its own fade
-        if (style_.viewFrames) {
-            const auto pen = entityPen(entity);
+        const auto pen = entityPen(entity);
+        if (areFramesShown(document_.imageSettings().imageFrames)) {
             drawShape(painter, *image, pen);
+        }
+        if (style_.viewFrames) {
             drawMissing(painter, *image, pen);
         }
         return;
@@ -814,6 +807,25 @@ void EntityPainter::draw(QPainter& painter, const core::model::Entity& entity) c
         return;
     }
     drawParts(painter, entity, [&](const auto& part) { draw(painter, part); });
+    if (const auto& insert = std::get<core::model::Insert>(entity.geometry);
+        insert.isClipped() && areFramesShown(document_.imageSettings().clipFrames)) {
+        painter.strokePath(pathOf(insert.clipOutline()), entityPen(entity));
+    }
+}
+
+bool EntityPainter::areFramesShown(core::model::FrameMode mode) const noexcept {
+    return mode == core::model::FrameMode::Printed || (mode == core::model::FrameMode::ScreenOnly && !style_.printing);
+}
+
+QPainterPath EntityPainter::pathOf(std::span<const core::geometry::Vec2> corners) const {
+    QPolygonF outline;
+    for (const auto& p : corners) {
+        outline.append(worldToScreen(p));
+    }
+    QPainterPath path;
+    path.addPolygon(outline);
+    path.closeSubpath();
+    return path;
 }
 
 void EntityPainter::drawModelIn(QPainter& painter, const core::model::SheetView& view) const {
@@ -836,7 +848,11 @@ void EntityPainter::drawModelIn(QPainter& painter, const core::model::SheetView&
         {std::min(shown.max.x, model.visible_.max.x), std::min(shown.max.y, model.visible_.max.y)}
     };
     painter.save();
-    painter.setClipRect(seen, Qt::IntersectClip);
+    if (view.isClipped()) {
+        painter.setClipPath(pathOf(view.corners()), Qt::IntersectClip);
+    } else {
+        painter.setClipRect(seen, Qt::IntersectClip);
+    }
     model.drawSpace(painter, core::model::SpaceId::model());
     painter.restore();
 }

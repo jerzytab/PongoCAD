@@ -45,11 +45,20 @@ struct Leader {
     Angle rotation{};           ///< of the text
     LeaderStyle style{};        ///< a copy, like that of a dimension
     Annotation annotation{};
+    /// More arrows of the same note: the points of each from its arrowhead up
+    /// to, but without, the last of `points`, where all the lines meet.
+    std::vector<std::vector<Vec2>> branches{};
 
+    /// Every line with an arrow, whole; that of `points` is the first.
+    [[nodiscard]] std::vector<std::vector<Vec2>> lines() const;
+    /// Lines from lines(), at least one, for the same text.
+    [[nodiscard]] Leader withLines(std::vector<std::vector<Vec2>> lines) const;
     [[nodiscard]] DimensionParts parts() const;
     /// Where the line by the text ends; the last point without a text.
     [[nodiscard]] Vec2 landingEnd() const;
 
+    /// `points`, then those of the branches.
+    [[nodiscard]] std::vector<Vec2> gripPoints() const;
     [[nodiscard]] Leader withGripMoved(std::size_t grip, const Vec2& to) const;
 
     template <typename Move>
@@ -57,6 +66,11 @@ struct Leader {
         auto out = *this;
         for (auto& point : out.points) {
             point = move(point);
+        }
+        for (auto& branch : out.branches) {
+            for (auto& point : branch) {
+                point = move(point);
+            }
         }
         return out;
     }

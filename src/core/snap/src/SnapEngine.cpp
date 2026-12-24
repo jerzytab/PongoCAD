@@ -458,7 +458,7 @@ SnapResult SnapEngine::findBestSnap(
                     }
                 } else if constexpr (std::is_same_v<T, geometry::Leader>) {
                     if (settings_.endpoint) {
-                        for (const auto& p : item.points) {
+                        for (const auto& p : item.gripPoints()) {
                             considerExact(SnapType::Endpoint, p, cursorWorld.distanceTo(p));
                         }
                     }

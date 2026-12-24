@@ -2347,6 +2347,13 @@ constexpr auto kWindows = std::to_array<Translation>({
      "&Skala"},
     {"&Justify",
      "&Wyrównanie"},
+    {"&Frame", "&Obramowanie"},
+    {"&Quality", "&Jakość"},
+    {"&Transparency", "&Przezroczystość"},
+    {"&Viewport", "&Rzutnia"},
+    {"&Add Leader", "&Dodaj linię odniesienia"},
+    {"&Remove Leader", "&Usuń linię odniesienia"},
+    {"&Collect", "&Zbierz"},
 });
 
 } // namespace

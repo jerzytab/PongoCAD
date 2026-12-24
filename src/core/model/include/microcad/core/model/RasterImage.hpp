@@ -28,6 +28,7 @@ struct RasterImage {
     int brightness{kNormal};       ///< 0-100
     int contrast{kNormal};         ///< 0-100
     int fade{0};                   ///< 0-100: how far it goes to the background
+    bool transparent{true};        ///< what lies below shows through see-through parts of the file
     InsertClip clip{};             ///< in places of the picture, so that it follows it
 
     [[nodiscard]] bool isValid() const noexcept;

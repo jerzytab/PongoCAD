@@ -21,6 +21,7 @@ add_library(microcad_core_model STATIC
     src/Layout.cpp
     src/Measure.cpp
     src/RasterImage.cpp
+    src/ObjectOutline.cpp
     src/References.cpp
     src/Regions.cpp
     src/SeenThrough.cpp

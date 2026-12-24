@@ -625,6 +625,21 @@ void SetLeaderStylesCommand::undo(model::Document& document) {
     document.setLeaderStyles(previousStyles_, reversed(renames_));
 }
 
+SetImageSettingsCommand::SetImageSettingsCommand(const model::ImageSettings& settings) noexcept : newSettings_{settings} {}
+
+std::string_view SetImageSettingsCommand::description() const noexcept {
+    return "IMAGEFRAME";
+}
+
+void SetImageSettingsCommand::execute(model::Document& document) {
+    previousSettings_ = document.imageSettings();
+    document.setImageSettings(newSettings_);
+}
+
+void SetImageSettingsCommand::undo(model::Document& document) {
+    document.setImageSettings(previousSettings_);
+}
+
 SetPointStyleCommand::SetPointStyleCommand(const model::PointStyle& style) noexcept : newStyle_{style} {}
 
 std::string_view SetPointStyleCommand::description() const noexcept {

@@ -789,6 +789,22 @@ constexpr auto kTranslations = std::to_array<Translation>({
      "Odbiera obiektom opisowym bieżącą skalę opisu."},
     {"Select the objects.|The only scale an object has stays.",
      "Wybierz obiekty.|Jedyna skala obiektu zostaje."},
+    {"Adds more arrows to a leader, all leading to the same text.", "Dodaje do wielolinii odniesienia kolejne strzałki, prowadzące do tego samego tekstu."},
+    {"Select the leader.|Click the places the next arrows should point at. Enter ends.", "Wskaż wielolinię odniesienia.|Klikaj miejsca, które mają wskazywać następne strzałki. Enter kończy."},
+    {"Removes arrows from a leader that has more than one.", "Usuwa strzałki z wielolinii odniesienia, która ma ich więcej niż jedną."},
+    {"Select the leader.|Click by the line to remove: it is marked before the click. Enter ends.", "Wskaż wielolinię odniesienia.|Kliknij przy linii do usunięcia: jest zaznaczona jeszcze przed kliknięciem. Enter kończy."},
+    {"Joins several leaders into one with a common text and all their arrows.", "Łączy kilka wielolinii odniesienia w jedną, ze wspólnym tekstem i wszystkimi strzałkami."},
+    {"Select the leaders.|Click the place of the common text. Texts are put one under another, the same ones only once.", "Zaznacz wielolinie odniesienia.|Kliknij miejsce wspólnego tekstu. Teksty trafiają jeden pod drugim, a takie same tylko raz."},
+    {"Shows or hides the boundaries of clipped underlays and blocks.", "Pokazuje albo ukrywa obramowanie przyciętych podkładów i bloków."},
+    {"Choose: hidden (H), printed too (P) or on the screen only (S). You can also type 0, 1 or 2.", "Wybierz: ukryte (U), także na wydruku (W) albo tylko na ekranie (E). Możesz też wpisać 0, 1 lub 2."},
+    {"Shows or hides the frames of all images.", "Pokazuje albo ukrywa ramki wszystkich obrazów."},
+    {"Choose: hidden (H), printed too (P) or on the screen only (S). You can also type 0, 1 or 2.|An image without a frame can still be clicked where its frame was.", "Wybierz: ukryte (U), także na wydruku (W) albo tylko na ekranie (E). Możesz też wpisać 0, 1 lub 2.|Obraz bez ramki nadal można wskazać w miejscu, gdzie była ramka."},
+    {"Chooses between smooth images and faster drawing on the screen.", "Wybiera między gładkimi obrazami a szybszym rysowaniem na ekranie."},
+    {"Choose high quality (H) or a draft (D).|Prints are always of high quality.", "Wybierz wysoką jakość (W) albo roboczą (R).|Wydruk zawsze ma wysoką jakość."},
+    {"Decides whether the drawing shows through see-through parts of images.", "Określa, czy przez przezroczyste miejsca obrazów widać rysunek."},
+    {"Select the images by their frames.|Answer yes (Y) or no (N). With no, those parts are white.|It matters only for files that have such parts, e.g. PNG.", "Zaznacz obrazy, wskazując ich ramki.|Odpowiedz tak (T) albo nie (N). Przy odpowiedzi nie te miejsca są białe.|Ma to znaczenie tylko dla plików z takimi miejscami, np. PNG."},
+    {"Gives a viewport another shape than a rectangle.", "Nadaje rzutni inny kształt niż prostokąt."},
+    {"Open a layout and select the frame of the viewport.|Draw the boundary: a rectangle, a polygon (P) or a closed object (O), e.g. a circle.|The scale and the place of the model stay the same. Delete boundary (D) makes it a rectangle again.", "Otwórz arkusz i wskaż ramkę rzutni.|Narysuj obrys: prostokąt, wielobok (W) albo zamknięty obiekt (O), np. okrąg.|Skala i położenie modelu się nie zmieniają. Usuń obwiednię (U) przywraca prostokąt."},
 });
 
 } // namespace

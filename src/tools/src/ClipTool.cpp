@@ -1,12 +1,12 @@
 // XCLIP, IMAGECLIP: shows only a part of an underlay, of another
-// block or of a picture.
+// block or of a picture. VPCLIP: gives a viewport another shape.
 
 #include "BuiltinTools.hpp"
 
 #include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Flatten.hpp>
 #include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/ObjectOutline.hpp>
 #include <microcad/core/model/References.hpp>
 
 #include <algorithm>
@@ -22,54 +22,39 @@ namespace {
 namespace geo = core::geometry;
 namespace model = core::model;
 
-/// What can be clipped: a block or a picture.
+/// What can be clipped: a block, a picture or a viewport.
 class Clipped {
 public:
     Clipped(const model::Document& document, model::EntityId id) {
         const auto* entity = document.findEntity(id);
         insert_ = entity != nullptr ? std::get_if<model::Insert>(&entity->geometry) : nullptr;
         image_ = entity != nullptr ? std::get_if<model::RasterImage>(&entity->geometry) : nullptr;
+        view_ = entity != nullptr ? std::get_if<model::SheetView>(&entity->geometry) : nullptr;
+        if (view_ != nullptr && view_->isClipped()) {
+            viewClip_ = {view_->clip, true};
+        }
         if (insert_ != nullptr && !insert_->block) {
             insert_ = nullptr;
         }
     }
 
-    explicit operator bool() const noexcept { return insert_ != nullptr || image_ != nullptr; }
+    explicit operator bool() const noexcept { return insert_ != nullptr || image_ != nullptr || view_ != nullptr; }
     [[nodiscard]] bool isImage() const noexcept { return image_ != nullptr; }
-    [[nodiscard]] bool isUnderlay() const noexcept { return image_ != nullptr || (insert_ != nullptr && model::isReference(*insert_->block)); }
-    [[nodiscard]] const model::InsertClip& clip() const noexcept { return image_ != nullptr ? image_->clip : insert_->clip; }
-    [[nodiscard]] std::vector<geo::Vec2> outline() const { return image_ != nullptr ? image_->clipOutline() : insert_->clipOutline(); }
-    [[nodiscard]] geo::Vec2 inside(const geo::Vec2& p) const { return image_ != nullptr ? image_->toImage(p) : insert_->toBlock(p); }
-    [[nodiscard]] std::string name() const { return image_ != nullptr ? image_->fileName() : insert_->blockName(); }
+    [[nodiscard]] bool isView() const noexcept { return view_ != nullptr; }
+    [[nodiscard]] bool isUnderlay() const noexcept { return image_ != nullptr || view_ != nullptr || (insert_ != nullptr && model::isReference(*insert_->block)); }
+    [[nodiscard]] const model::InsertClip& clip() const noexcept { return view_ != nullptr ? viewClip_ : image_ != nullptr ? image_->clip : insert_->clip; }
+    [[nodiscard]] std::vector<geo::Vec2> outline() const { return view_ != nullptr ? view_->corners() : image_ != nullptr ? image_->clipOutline() : insert_->clipOutline(); }
+    [[nodiscard]] geo::Vec2 inside(const geo::Vec2& p) const { return view_ != nullptr ? p : image_ != nullptr ? image_->toImage(p) : insert_->toBlock(p); }
+    [[nodiscard]] std::string name() const { return view_ != nullptr ? std::string{} : image_ != nullptr ? image_->fileName() : insert_->blockName(); }
     /// ToolSettings::clipReference
     [[nodiscard]] const std::string& key() const { return image_ != nullptr ? image_->file : insert_->blockName(); }
 
 private:
     const model::Insert* insert_{nullptr};
     const model::RasterImage* image_{nullptr};
+    const model::SheetView* view_{nullptr};
+    model::InsertClip viewClip_{};
 };
-
-/// The corners of a closed shape, those of its curves close together.
-std::vector<geo::Vec2> outlineOf(const model::EntityGeometry& geometry) {
-    std::vector<geo::Vec2> out;
-    const auto box = model::searchBounds(geometry);
-    const double error = (box.width() + box.height()) / 2000.0;
-    if (const auto* polyline = std::get_if<geo::Polyline>(&geometry)) {
-        auto closed = *polyline;
-        closed.closed = true;
-        out = geo::flattened(closed, error);
-    } else if (const auto* circle = std::get_if<geo::Circle>(&geometry)) {
-        out = geo::flattened(geo::Arc{circle->center, circle->radius, {}, {}}, error, true);
-    } else if (const auto* ellipse = std::get_if<geo::Ellipse>(&geometry); ellipse != nullptr && ellipse->isFull()) {
-        out = geo::flattened(*ellipse, error);
-    }
-    const auto same = [](const geo::Vec2& a, const geo::Vec2& b) { return geo::areClose(a, b); };
-    out.erase(std::ranges::unique(out, same).begin(), out.end());
-    while (out.size() > 1 && same(out.front(), out.back())) {
-        out.pop_back();
-    }
-    return out;
-}
 
 geo::Polyline closedLine(const std::vector<geo::Vec2>& corners) {
     geo::Polyline line;
@@ -97,6 +82,11 @@ public:
     }
 
     void start(ToolHost& host) override {
+        if (kind_ == ToolKind::ClipView && host.document().currentSpace().isModel()) {
+            say(host, "Open a layout first: viewports are there.");
+            markFinished();
+            return;
+        }
         const auto wanted = std::exchange(host.settings().clipReference, {});
         const auto& document = host.document();
         std::vector<model::EntityId> chosen;
@@ -124,14 +114,16 @@ public:
                 if (const auto id = host.pickEntityOnAnyLayer(point); id && takes({host.document(), *id})) {
                     take(host, *id);
                 } else {
-                    say(host, kind_ == ToolKind::ClipImage ? "There is no image here." : "There is no underlay or block here.");
+                    say(host, kind_ == ToolKind::ClipView    ? "There is no frame of a viewport here."
+                              : kind_ == ToolKind::ClipImage ? "There is no image here."
+                                                             : "There is no underlay or block here.");
                     ask(host, Stage::Object);
                 }
                 break;
             case Stage::Outline: {
                 const auto id = host.pickEntityOnAnyLayer(point);
                 const auto* entity = id ? host.document().findEntity(*id) : nullptr;
-                if (entity == nullptr || !clipTo(host, outlineOf(entity->geometry))) {
+                if (entity == nullptr || !clipTo(host, model::outlineOf(entity->geometry))) {
                     say(host, "The boundary can be a polyline, circle or ellipse whose sides do not cross.");
                     ask(host, Stage::Outline);
                 }
@@ -172,8 +164,8 @@ public:
         } else if (keyword == "O") {
             ask(host, Stage::Outline);
         } else if (has && keyword == "D") {
-            change(host, {}, "Boundary removed, everything is visible.");
-        } else if (has && clip.on && keyword == "N") {
+            change(host, {}, object.isView() ? "The viewport is a rectangle again." : "Boundary removed, everything is visible.");
+        } else if (has && clip.on && !object.isView() && keyword == "N") {
             change(host, {clip.outline, false}, "Everything is visible. The boundary is kept: the option Yes turns it on again.");
         } else if (has && !clip.on && keyword == "Y") {
             change(host, {clip.outline, true}, "The boundary works again.");
@@ -210,10 +202,14 @@ public:
 private:
     enum class Stage { Object, Rectangle, Polygon, Outline };
 
-    [[nodiscard]] bool takes(const Clipped& object) const { return object && (kind_ == ToolKind::ClipInsert || object.isImage()); }
+    [[nodiscard]] bool takes(const Clipped& object) const { return object && object.isView() == (kind_ == ToolKind::ClipView) && (kind_ != ToolKind::ClipImage || object.isImage()); }
+
+    [[nodiscard]] const char* command() const noexcept {
+        return kind_ == ToolKind::ClipView ? "VPCLIP" : kind_ == ToolKind::ClipImage ? "IMAGECLIP" : "XCLIP";
+    }
 
     void say(ToolHost& host, const Message& text) const {
-        host.prompt(msg("{} {}", kind_ == ToolKind::ClipImage ? "IMAGECLIP" : "XCLIP", text));
+        host.prompt(msg("{} {}", command(), text));
     }
 
     void take(ToolHost& host, model::EntityId id) {
@@ -232,20 +228,26 @@ private:
         if (!geo::isSimpleOutline(corners)) {
             return false;
         }
-        change(host, {std::move(corners), true}, msg("Clipped “{}”.", object.name()));
+        change(host, {std::move(corners), true}, object.isView() ? Message{"The viewport has another shape."} : msg("Clipped “{}”.", object.name()));
         return true;
     }
 
     void change(ToolHost& host, model::InsertClip clip, const Message& done) {
         const auto before = *host.document().findEntity(object_);
         auto after = before;
-        if (auto* image = std::get_if<model::RasterImage>(&after.geometry)) {
+        if (auto* view = std::get_if<model::SheetView>(&after.geometry)) {
+            if (clip.isSet()) {
+                *view = view->clippedTo(clip.outline);
+            } else {
+                view->clip.clear();
+            }
+        } else if (auto* image = std::get_if<model::RasterImage>(&after.geometry)) {
             image->clip = std::move(clip);
         } else {
             std::get<model::Insert>(after.geometry).clip = std::move(clip);
         }
         host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(
-            std::vector{before}, std::vector{std::move(after)}, "XCLIP"
+            std::vector{before}, std::vector{std::move(after)}, command()
         ));
         say(host, done);
         markFinished();
@@ -263,7 +265,9 @@ private:
         stage_ = stage;
         points_.clear();
         if (stage == Stage::Object) {
-            say(host, kind_ == ToolKind::ClipImage ? "Select the frame of an image:" : "Select an underlay, a block or the frame of an image:");
+            say(host, kind_ == ToolKind::ClipView    ? "Select the frame of a viewport:"
+                      : kind_ == ToolKind::ClipImage ? "Select the frame of an image:"
+                                                     : "Select an underlay, a block or the frame of an image:");
         } else if (stage == Stage::Outline) {
             say(host, "Select a polyline, circle or ellipse:");
         } else if (stage == Stage::Polygon) {
@@ -271,6 +275,13 @@ private:
         } else {
             const Clipped object{host.document(), object_};
             const auto& clip = object.clip();
+            if (object.isView()) {
+                say(
+                    host, clip.isSet() ? "Specify the first corner of the new frame or [Polygon (P)/Object (O)/Delete boundary (D)]:"
+                                       : "Specify the first corner of the new frame or [Polygon (P)/Object (O)]:"
+                );
+                return;
+            }
             say(host, msg(
                 "“{}”: specify the first corner of the visible part or [Polygon (P)/Object (O){}]:", object.name(),
                 !clip.isSet() ? "" : clip.on ? "/No clipping (N)/Delete boundary (D)" : "/Yes, clip (Y)/Delete boundary (D)"

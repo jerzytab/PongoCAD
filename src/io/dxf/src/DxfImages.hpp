@@ -3,6 +3,7 @@
 // Of pictures, what libdxfrw skips: the outline of what is seen of them, and
 // the classes without which AutoCAD would not know them.
 
+#include <microcad/core/model/ImageSettings.hpp>
 #include <microcad/core/model/RasterImage.hpp>
 
 #include <cstddef>
@@ -24,5 +25,8 @@ namespace microcad::io::dxf {
 [[nodiscard]] std::string imageClipGroups(const core::model::RasterImage& image);
 /// For the CLASSES section, when there are pictures.
 [[nodiscard]] std::string imageClasses(std::size_t images, std::size_t files);
+/// The object with IMAGEFRAME and IMAGEQUALITY, for the OBJECTS section, and its class.
+[[nodiscard]] std::string imageVariables(const core::model::ImageSettings& settings, const std::string& handle);
+[[nodiscard]] std::string imageVariablesClass();
 
 } // namespace microcad::io::dxf

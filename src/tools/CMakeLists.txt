@@ -24,6 +24,8 @@ add_library(microcad_tools STATIC
     src/ClipboardTools.cpp
     src/AlignImageTool.cpp
     src/ClipTool.cpp
+    src/ImageSettingsTool.cpp
+    src/LeaderLinesTool.cpp
     src/DivideTool.cpp
     src/InquiryTools.cpp
     src/ObjectSnapTool.cpp

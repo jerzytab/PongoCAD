@@ -48,6 +48,8 @@ enum class BlockPair { None, Size, Polar };
 [[nodiscard]] std::unique_ptr<Tool> makeInquiryTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeDivideTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeClipTool(ToolKind kind);
+[[nodiscard]] std::unique_ptr<Tool> makeImageSettingsTool(ToolKind kind);
+[[nodiscard]] std::unique_ptr<Tool> makeLeaderLinesTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeAlignImageTool();
 [[nodiscard]] std::unique_ptr<Tool> makeSlopeTool();
 [[nodiscard]] std::unique_ptr<Tool> makeOpeningTool();

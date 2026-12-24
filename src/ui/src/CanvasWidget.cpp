@@ -167,6 +167,14 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"SCALETEXT", CadIconId::DrawMText},
         {"JUSTIFYTEXT", CadIconId::DrawMText},
         {"MLEADERALIGN", CadIconId::MLeaderStyle},
+        {"AIMLEADEREDITADD", CadIconId::MLeaderStyle},
+        {"AIMLEADEREDITREMOVE", CadIconId::MLeaderStyle},
+        {"MLEADERCOLLECT", CadIconId::MLeaderStyle},
+        {"VPCLIP", CadIconId::SheetView},
+        {"XCLIPFRAME", CadIconId::ExternalRefs},
+        {"IMAGEFRAME", CadIconId::RasterImage},
+        {"IMAGEQUALITY", CadIconId::RasterImage},
+        {"TRANSPARENCY", CadIconId::RasterImage},
         {"XBIND", CadIconId::ExternalRefs},
         {"IMAGEADJUST", CadIconId::RasterImage},
         {"CHAMFER", CadIconId::ModChamfer},
@@ -462,6 +470,7 @@ void CanvasWidget::syncWithDocument() {
             view.center = frame.center;
             view.width = frame.width;
             view.height = frame.height;
+            view.clip = frame.clip;
             view.frozenLayers = frame.frozenLayers;
             view.looks = frame.looks;
             ++activeViewRevision_;
@@ -1930,7 +1939,7 @@ std::optional<tools::ViewPick> CanvasWidget::pickThroughView(const core::geometr
     const auto shown = entityPainter().inDrawOrder(space_);
     for (auto it = shown.rbegin(); it != shown.rend(); ++it) {
         const auto* view = std::get_if<core::model::SheetView>(&(*it)->geometry);
-        if (view != nullptr && view->boundingBox().contains(sheetPoint)) {
+        if (view != nullptr && view->contains(sheetPoint)) {
             const auto object = hitTest(
                 view->toModel(sheetPoint), viewport_.pixelsToWorld(pickReach()) / view->scale, core::model::SpaceId::model(), true,
                 view->frozenLayers
@@ -2300,7 +2309,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
         if (activeView_) {
             const auto& view = std::get<core::model::SheetView>(activeView_->geometry);
-            if (!view.boundingBox().contains(screenToWorld(clickPos))) {
+            if (!view.contains(screenToWorld(clickPos))) {
                 leaveSheetView();
             }
             event->accept();
@@ -2494,7 +2503,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
         const auto objects = document_->queryEntities(core::geometry::BoundingBox::fromTwoPoints(point, point), space_);
         for (const auto* entity : objects | std::views::reverse) {
             if (const auto* view = std::get_if<core::model::SheetView>(&entity->geometry);
-                view != nullptr && view->boundingBox().contains(point) && enterSheetView(entity->id)) {
+                view != nullptr && view->contains(point) && enterSheetView(entity->id)) {
                 break;
             }
         }

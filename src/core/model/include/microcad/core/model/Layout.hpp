@@ -57,6 +57,9 @@ struct SheetView {
     double scale{1.0};            ///< millimetres of paper per model unit
     std::vector<LayerId> frozenLayers{}; ///< not shown here, though in the model; sorted
     std::vector<LayerLook> looks{};      ///< sorted by layers, all of them set
+    /// Corners of a frame that is not a rectangle (VPCLIP), measured from
+    /// `center`; empty: a rectangle. They reach exactly to the width and height.
+    std::vector<geometry::Vec2> clip{};
 
     /// Puts it in place of the one of that layer; one that sets nothing only takes that away.
     void setLook(LayerLook look);
@@ -65,9 +68,22 @@ struct SheetView {
     [[nodiscard]] geometry::Vec2 toSheet(const geometry::Vec2& model) const noexcept;
     /// The part of the model it shows.
     [[nodiscard]] geometry::BoundingBox modelBox() const noexcept;
+    [[nodiscard]] bool isClipped() const noexcept { return !clip.empty(); }
+    /// Its corners on the sheet, those of a rectangle from the lower left one,
+    /// counter-clockwise.
+    [[nodiscard]] std::vector<geometry::Vec2> corners() const;
     [[nodiscard]] geometry::Polyline outline() const;
-    /// Centre, then the corners from the lower left one, counter-clockwise.
-    [[nodiscard]] std::array<geometry::Vec2, 5> gripPoints() const noexcept;
+    /// Whether the model is seen at that point of the sheet.
+    [[nodiscard]] bool contains(const geometry::Vec2& sheet) const;
+    /// With another frame, given on the sheet; the model stays in place.
+    [[nodiscard]] SheetView clippedTo(const std::vector<geometry::Vec2>& corners) const;
+    /// With a frame of the same shape.
+    void resize(double newWidth, double newHeight);
+    /// `turn` gets directions from the centre. For a rectangle nothing changes.
+    template <typename Turn>
+    void turnFrame(Turn turn);
+    /// Centre, then the corners.
+    [[nodiscard]] std::vector<geometry::Vec2> gripPoints() const;
     /// A corner moves the frame, not the model behind it.
     [[nodiscard]] SheetView withGripMoved(std::size_t index, const geometry::Vec2& position) const;
     /// The other centre and scale so that `box` fits, at a standard scale if possible.
@@ -75,9 +91,21 @@ struct SheetView {
 
     /// Picked by its frame, not by what it shows.
     [[nodiscard]] geometry::BoundingBox boundingBox() const noexcept;
-    [[nodiscard]] geometry::Vec2 closestPoint(const geometry::Vec2& point) const noexcept;
-    [[nodiscard]] double distanceToPoint(const geometry::Vec2& point) const noexcept;
+    [[nodiscard]] geometry::Vec2 closestPoint(const geometry::Vec2& point) const;
+    [[nodiscard]] double distanceToPoint(const geometry::Vec2& point) const;
 };
+
+template <typename Turn>
+void SheetView::turnFrame(Turn turn) {
+    if (!isClipped()) {
+        return;
+    }
+    std::vector<geometry::Vec2> turned;
+    for (const auto& p : clip) {
+        turned.push_back(center + turn(p));
+    }
+    *this = clippedTo(turned);
+}
 
 enum class ViewArrangement {
     Columns,

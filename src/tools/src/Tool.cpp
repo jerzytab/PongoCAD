@@ -190,7 +190,17 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeDivideTool(kind);
         case ToolKind::ClipInsert:
         case ToolKind::ClipImage:
+        case ToolKind::ClipView:
             return detail::makeClipTool(kind);
+        case ToolKind::ImageFrames:
+        case ToolKind::ReferenceFrames:
+        case ToolKind::ImageQuality:
+        case ToolKind::ImageTransparency:
+            return detail::makeImageSettingsTool(kind);
+        case ToolKind::AddLeaderLine:
+        case ToolKind::RemoveLeaderLine:
+        case ToolKind::CollectLeaders:
+            return detail::makeLeaderLinesTool(kind);
         case ToolKind::AlignImage:
             return detail::makeAlignImageTool();
         case ToolKind::Slope:

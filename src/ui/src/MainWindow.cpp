@@ -1523,6 +1523,11 @@ void MainWindow::registerCommandHandlers() {
     on("SCALETEXT", tool(ActiveDrawTool::ScaleText));
     on("JUSTIFYTEXT", tool(ActiveDrawTool::JustifyText));
     on("MLEADERALIGN", tool(ActiveDrawTool::AlignLeaders));
+    on("AIMLEADEREDITADD", tool(ActiveDrawTool::AddLeaderLine));
+    on("AIMLEADEREDITREMOVE", tool(ActiveDrawTool::RemoveLeaderLine));
+    on("MLEADERCOLLECT", tool(ActiveDrawTool::CollectLeaders));
+    on("VPCLIP", tool(ActiveDrawTool::ClipView));
+    on("XCLIPFRAME", tool(ActiveDrawTool::ReferenceFrames));
     on("CHSPACE", tool(ActiveDrawTool::ChangeSpace));
     on("STRETCH", tool(ActiveDrawTool::Stretch));
     on("MATCHPROP", tool(ActiveDrawTool::MatchProperties));

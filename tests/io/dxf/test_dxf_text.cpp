@@ -316,10 +316,10 @@ std::vector<const char*> noteAt(const char* y) {
 
 } // namespace
 
-TEST_CASE("MULTILEADER becomes leaders with one text", "[io][dxf][leader]") {
+TEST_CASE("MULTILEADER becomes one leader with all its arrows", "[io][dxf][leader]") {
     const auto result = importMultileader(noteAt("12.0"), kArm);
     const auto& entities = result.document.entities();
-    REQUIRE(entities.size() == 3); // two arrows and the line after them
+    REQUIRE(entities.size() == 2); // the leader and the line after it
     const auto& first = std::get<Leader>(entities[0].geometry);
     CHECK(first.text == "Beton C25");
     CHECK(samePoint(first.points.front(), Vec2{0.0, 0.0}, 1e-9));
@@ -330,11 +330,10 @@ TEST_CASE("MULTILEADER becomes leaders with one text", "[io][dxf][leader]") {
     CHECK(first.parts().text.style.name == "OPIS");
     CHECK(result.document.findLayer(entities[0].layerId)->name == "OPISY");
     CHECK(entities[0].color == ColorRgb{255, 0, 0});
-    const auto& second = std::get<Leader>(entities[1].geometry);
-    CHECK(second.text.empty());
-    REQUIRE(second.points.size() == 4);
-    CHECK(samePoint(second.points.front(), Vec2{0.0, 20.0}, 1e-9));
-    CHECK(samePoint(second.points.back(), Vec2{18.0, 10.0}, 1e-9));
+    REQUIRE(first.branches.size() == 1);
+    REQUIRE(first.branches[0].size() == 3);
+    CHECK(samePoint(first.branches[0].front(), Vec2{0.0, 20.0}, 1e-9));
+    CHECK(samePoint(first.branches[0].back(), Vec2{10.0, 10.0}, 1e-9)); // where the landing begins
     CHECK(result.report.skippedEntities == 0);
     CHECK(result.document.currentDimensionStyle().name == "ISO-25");
 }
@@ -342,9 +341,10 @@ TEST_CASE("MULTILEADER becomes leaders with one text", "[io][dxf][leader]") {
 TEST_CASE("MULTILEADER with a text elsewhere keeps it there", "[io][dxf][leader]") {
     const auto result = importMultileader(noteAt("30.0"), kArm);
     const auto& entities = result.document.entities();
-    REQUIRE(entities.size() == 4);
+    REQUIRE(entities.size() == 3);
     CHECK(std::get<Leader>(entities[0].geometry).text.empty());
-    const auto& text = std::get<Text>(entities[2].geometry);
+    CHECK(std::get<Leader>(entities[0].geometry).branches.size() == 1);
+    const auto& text = std::get<Text>(entities[1].geometry);
     CHECK(text.content == "Beton C25");
     CHECK(samePoint(text.position, Vec2{20.0, 30.0}, 1e-9));
     CHECK(text.alignV == TextAlignV::Top);
@@ -357,8 +357,8 @@ TEST_CASE("MULTILEADER may have a block or nothing", "[io][dxf][leader]") {
         kArm
     );
     const auto& entities = result.document.entities();
-    REQUIRE(entities.size() == 4);
-    const auto& insert = std::get<microcad::core::model::Insert>(entities[2].geometry);
+    REQUIRE(entities.size() == 3);
+    const auto& insert = std::get<microcad::core::model::Insert>(entities[1].geometry);
     CHECK(insert.blockName() == "NUMER");
     CHECK(samePoint(insert.position, Vec2{23.0, 10.0}, 1e-9));
     CHECK(isClose(insert.scaleX, 2.0));

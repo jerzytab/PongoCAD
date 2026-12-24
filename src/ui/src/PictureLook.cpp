@@ -3,6 +3,7 @@
 #include <microcad/core/model/RasterImage.hpp>
 
 #include <QColor>
+#include <QPainter>
 
 #include <algorithm>
 #include <array>
@@ -40,6 +41,14 @@ QImage withLook(const QImage& picture, int brightness, int contrast) {
             p = qRgba(at(qRed(p)), at(qGreen(p)), at(qBlue(p)), qAlpha(p));
         });
     }
+    return out;
+}
+
+QImage onWhite(const QImage& picture) {
+    QImage out{picture.size(), QImage::Format_RGB32};
+    out.setDevicePixelRatio(picture.devicePixelRatio());
+    out.fill(Qt::white);
+    QPainter{&out}.drawImage(0, 0, picture);
     return out;
 }
 

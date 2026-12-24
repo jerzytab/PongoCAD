@@ -276,7 +276,11 @@ void CanvasWidget::drawActiveView(QPainter& painter) const {
     painter.save();
     painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 3.0});
     painter.setBrush(Qt::NoBrush);
-    painter.drawRect(onScreen);
+    QPolygonF outline;
+    for (const auto& corner : view.corners()) {
+        outline.append(worldToScreen(corner));
+    }
+    painter.drawPolygon(outline);
     painter.restore();
     drawDimensionBadge(
         painter, onScreen.topLeft() + QPointF{8.0, 8.0},

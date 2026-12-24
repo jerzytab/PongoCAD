@@ -268,13 +268,15 @@ QJsonObject splineObject(const geo::Spline& g) {
     return object;
 }
 
+QJsonArray pointList(const std::vector<geo::Vec2>& points) {
+    QJsonArray out;
+    std::ranges::for_each(points, [&](const geo::Vec2& p) { out.append(point(p)); });
+    return out;
+}
+
 void insertClip(QJsonObject& object, const model::InsertClip& clip) {
     if (clip.isSet()) {
-        QJsonArray outline;
-        for (const auto& p : clip.outline) {
-            outline.append(point(p));
-        }
-        object.insert("clip", outline);
+        object.insert("clip", pointList(clip.outline));
         object.insert("clip_on", clip.on);
     }
 }
@@ -365,13 +367,21 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                 for (const auto& p : g.points) {
                     points.append(point(p));
                 }
-                return QJsonObject{
+                QJsonObject object{
                     {"type", "leader"},
                     {"points", points},
                     {"text", qstr(g.text)},
                     {"rotation_rad", g.rotation.radians()},
                     {"style", qstr(g.style.name)},
                 };
+                if (!g.branches.empty()) { // since schema 58
+                    QJsonArray branches;
+                    for (const auto& branch : g.branches) {
+                        branches.append(pointList(branch));
+                    }
+                    object.insert("branches", branches);
+                }
+                return object;
             } else if constexpr (std::is_same_v<T, geo::Table>) {
                 QJsonArray columns;
                 std::ranges::for_each(g.columns, [&](double size) { columns.append(size); });
@@ -424,6 +434,9 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                         object.insert(QLatin1String{key}, value);
                     }
                 }
+                if (!g.transparent) { // since schema 58
+                    object.insert("opaque", true);
+                }
                 insertClip(object, g.clip);
                 return object;
             } else if constexpr (std::is_same_v<T, model::SheetView>) {
@@ -441,6 +454,9 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                         frozen.append(idValue(layer.value));
                     }
                     object[QLatin1String{"frozen_layers"}] = frozen;
+                }
+                if (g.isClipped()) { // since schema 58
+                    object.insert("clip", pointList(g.clip));
                 }
                 return object;
             } else if constexpr (std::is_same_v<T, model::Insert>) {
@@ -1909,6 +1925,14 @@ Result<geo::Leader> readLeader(const QJsonObject& object, const model::Document&
     if (leader.points.size() < 2) {
         return fail(said("%1: a leader needs at least two points").arg(where));
     }
+    for (const auto& item : object.value(QLatin1String{"branches"}).toArray()) {
+        auto branch = readPoints(QJsonObject{{"branches", item}}, "branches", where);
+        if (!branch) return std::unexpected{branch.error()};
+        if (branch->empty()) {
+            return fail(said("%1: a leader needs at least two points").arg(where));
+        }
+        leader.branches.push_back(std::move(*branch));
+    }
     leader.text = object.value(QLatin1String{"text"}).toString().toStdString();
     leader.rotation = geo::Angle::fromRadians(*rotation);
     const QString styleName = object.value(QLatin1String{"style"}).toString();
@@ -2085,6 +2109,20 @@ Result<void> readLeaderStyles(const QJsonObject& root, model::Document& document
     }
     document.setLeaderStyles(std::move(table));
     return {};
+}
+
+/// Files older than schema 58 have none.
+void readImageSettings(const QJsonObject& root, model::Document& document) {
+    const auto object = root.value(QLatin1String{"images"}).toObject();
+    model::ImageSettings settings;
+    const auto mode = [&](const char* key, model::FrameMode usual) {
+        const int value = object.value(QLatin1String{key}).toInt(-1);
+        return value >= 0 && value <= 2 ? static_cast<model::FrameMode>(value) : usual;
+    };
+    settings.imageFrames = mode("frames", settings.imageFrames);
+    settings.clipFrames = mode("clip_frames", settings.clipFrames);
+    settings.draft = object.value(QLatin1String{"draft"}).toBool();
+    document.setImageSettings(settings);
 }
 
 /// Files older than schema 54 have neither of them.
@@ -2464,6 +2502,7 @@ Result<model::EntityGeometry> readGeometry(
         image.brightness = whole("brightness", model::RasterImage::kNormal);
         image.contrast = whole("contrast", model::RasterImage::kNormal);
         image.fade = whole("fade", 0);
+        image.transparent = !object.value(QLatin1String{"opaque"}).toBool();
         image.clip = std::move(*clip);
         return image;
     }
@@ -2482,6 +2521,15 @@ Result<model::EntityGeometry> readGeometry(
             return fail(said("%1: the sizes and the scale of a viewport have to be positive").arg(where));
         }
         model::SheetView view{*center, *width, *height, *viewCenter, *scale};
+        auto clip = readPoints(object, "clip", where);
+        if (!clip) return std::unexpected{clip.error()};
+        if (!clip->empty()) {
+            if (!geo::isSimpleOutline(*clip)) {
+                return fail(said("%1: invalid clip boundary").arg(where));
+            }
+            std::ranges::for_each(*clip, [&](geo::Vec2& p) { p += *center; });
+            view = view.clippedTo(*clip);
+        }
         for (const auto& layer : object.value(QStringLiteral("frozen_layers")).toArray()) {
             const auto value = layer.toInteger(0);
             if (value <= 0) {
@@ -2750,6 +2798,7 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
     if (auto styles = readLeaderStyles(root, document); !styles) {
         return std::unexpected{styles.error()};
     }
+    readImageSettings(root, document);
     if (auto read = readPointsAndScales(root, document); !read) {
         return std::unexpected{read.error()};
     }
@@ -2978,8 +3027,14 @@ std::uint32_t neededVersion(const model::Document& document) {
             if (entity.hyperlink) {
                 needed = std::max(needed, 53U);
             }
-            if (std::holds_alternative<geo::Leader>(entity.geometry)) { // with a style of its own kind
-                needed = std::max(needed, 54U);
+            if (const auto* leader = std::get_if<geo::Leader>(&entity.geometry)) { // with a style of its own kind
+                needed = std::max(needed, leader->branches.empty() ? 54U : 58U);
+            }
+            if (const auto* image = std::get_if<model::RasterImage>(&entity.geometry); image != nullptr && !image->transparent) {
+                needed = std::max(needed, 58U);
+            }
+            if (const auto* view = std::get_if<model::SheetView>(&entity.geometry); view != nullptr && view->isClipped()) {
+                needed = std::max(needed, 58U);
             }
             if (entity.drawKey != 0 || entity.ordered) {
                 needed = std::max(needed, 19U);
@@ -3102,6 +3157,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     if (hasOwnLeaderStyles(document) && document.leaderStyles() != usual) {
         needed = std::max(needed, 54U);
     }
+    if (document.imageSettings() != model::ImageSettings{}) {
+        needed = std::max(needed, 58U);
+    }
     if (document.pointStyle() != model::PointStyle{} || !std::ranges::equal(document.scales(), model::standardScales())) {
         needed = std::max(needed, 54U);
     }
@@ -3192,6 +3250,11 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
         }
         root.insert("leader_styles", styles);
         root.insert("active_leader_style", qstr(document.currentLeaderStyle().name));
+    }
+    if (const auto& images = document.imageSettings(); images != model::ImageSettings{}) {
+        root.insert("images", QJsonObject{
+            {"frames", static_cast<int>(images.imageFrames)}, {"clip_frames", static_cast<int>(images.clipFrames)}, {"draft", images.draft}
+        });
     }
     if (const auto& points = document.pointStyle(); points != model::PointStyle{}) {
         root.insert("points", QJsonObject{{"mode", points.mode}, {"size", points.size}});

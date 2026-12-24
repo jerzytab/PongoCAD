@@ -280,6 +280,20 @@ private:
     std::string description_;
 };
 
+/// IMAGEFRAME, XCLIPFRAME, IMAGEQUALITY
+class SetImageSettingsCommand final : public Command {
+public:
+    explicit SetImageSettingsCommand(const model::ImageSettings& settings) noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::ImageSettings newSettings_;
+    model::ImageSettings previousSettings_{};
+};
+
 /// PTYPE: how the points of the drawing look.
 class SetPointStyleCommand final : public Command {
 public:

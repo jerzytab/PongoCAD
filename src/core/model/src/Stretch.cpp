@@ -146,7 +146,7 @@ std::optional<EntityGeometry> stretchCut(const EntityGeometry& geom, const Pull&
             } else if constexpr (std::is_same_v<T, geometry::Spline>) {
                 return stretchSpline(item, pull);
             } else if constexpr (std::is_same_v<T, geometry::Leader>) {
-                if (std::ranges::none_of(item.points, [&](const Vec2& p) { return pull.takes(p); })) {
+                if (std::ranges::none_of(item.gripPoints(), [&](const Vec2& p) { return pull.takes(p); })) {
                     return std::nullopt;
                 }
                 return item.withPointsMoved([&](const Vec2& p) { return p + pull.at(p); });

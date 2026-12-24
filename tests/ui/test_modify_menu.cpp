@@ -231,3 +231,64 @@ TEST_CASE("A command without a selection waits for one", "[ui][modify]") {
     opened.run("_AIOBJECTSCALEREMOVE"); // still selected
     CHECK(scales() == 1);
 }
+
+TEST_CASE("Frames, white backgrounds and clipped viewports show on the print", "[ui][modify][image][viewport]") {
+    const auto painted = [](const model::Document& doc, const PlotPage& page) {
+        QImage out{100, 100, QImage::Format_RGB32};
+        out.fill(Qt::green);
+        QPainter painter{&out};
+        paintPage(painter, doc, page, 1.0);
+        painter.end();
+        return out;
+    };
+    SECTION("images") {
+        const QTemporaryDir folder;
+        const auto file = folder.filePath(QStringLiteral("clear.png"));
+        QImage clear{10, 10, QImage::Format_ARGB32};
+        clear.fill(Qt::transparent);
+        REQUIRE(clear.save(file));
+        model::RasterImage image;
+        image.file = file.toStdString();
+        image.pixelsWide = image.pixelsHigh = 10;
+        image.position = {20, 20};
+        image.u = {60, 0};
+        image.v = {0, 60};
+        model::Document doc;
+        const auto id = doc.addEntity(image);
+        model::Layout sheet;
+        sheet.width = sheet.height = 100.0;
+        const PlotPage page{sheet, model::SheetView{{50, 50}, 100, 100, {50, 50}, 1.0}};
+        const auto plain = painted(doc, page);
+        const auto below = plain.pixelColor(50, 50);
+        CHECK(plain.pixelColor(20, 50) == below); // no frame
+
+        auto entity = *doc.findEntity(id);
+        std::get<model::RasterImage>(entity.geometry).transparent = false;
+        core::commands::ModifyEntitiesCommand{std::vector{*doc.findEntity(id)}, std::vector{entity}, "TEST"}.execute(doc);
+        CHECK(painted(doc, page).pixelColor(50, 50) == QColor{Qt::white});
+
+        doc.setImageSettings({.imageFrames = model::FrameMode::Printed});
+        const auto framed = painted(doc, page);
+        bool dark = false;
+        for (int x = 17; x < 24; ++x) {
+            dark = dark || framed.pixelColor(x, 50).lightness() < 100;
+        }
+        CHECK(dark);
+    }
+    SECTION("viewports") {
+        model::Document doc;
+        geo::Hatch hatch;
+        hatch.loops = {geo::Polyline::makeRectangle({-500, -500}, {500, 500})};
+        doc.addEntity(hatch);
+        auto layout = doc.makeLayout();
+        layout.width = layout.height = 100.0;
+        doc.setLayouts({layout});
+        const auto space = doc.layouts().front().id;
+        doc.setCurrentSpace(space);
+        const model::SheetView whole{{50, 50}, 80, 80, {0, 0}, 1.0};
+        doc.addEntity(whole.clippedTo({{10, 10}, {90, 10}, {90, 90}}));
+        const auto out = painted(doc, PlotPage{doc.layouts().front()});
+        CHECK(out.pixelColor(70, 70) != out.pixelColor(30, 30));
+        CHECK(out.pixelColor(30, 30) == out.pixelColor(2, 2));
+    }
+}

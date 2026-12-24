@@ -28,6 +28,7 @@
 #include <microcad/core/geometry/Dimension.hpp>
 #include <microcad/core/geometry/Ellipse.hpp>
 #include <microcad/core/geometry/Hatch.hpp>
+#include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Leader.hpp>
 #include <microcad/core/geometry/Table.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
@@ -36,6 +37,7 @@
 #include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/SlopeStrokes.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
+#include <microcad/core/model/ObjectOutline.hpp>
 #include <microcad/core/model/References.hpp>
 #include <microcad/core/geometry/Text.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
@@ -61,6 +63,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <span>
 #include <sstream>
@@ -68,6 +71,7 @@
 #include <string_view>
 #include <system_error>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -251,6 +255,8 @@ struct RawHatch {
 constexpr std::string_view kLinkedMark = "LINKED";
 /// The same for a hatch that does not simply lie under everything else.
 constexpr std::string_view kOrderedMark = "ORDERED";
+/// On a LEADER that is one more line of the one before it.
+constexpr std::string_view kBranchMark = "BRANCH";
 
 /// The group of a dimension style with its length factor (DIMLFAC).
 constexpr int kLengthFactor = 144;
@@ -318,6 +324,7 @@ struct RawViewport {
     double twist{0.0};
     std::vector<std::uint64_t> frozenLayers; ///< handles
     bool flagsSeen{false}; ///< group 90, which ends the list of layers
+    std::uint64_t clip{0}; ///< handle of the object with its outline
 };
 
 struct RawLayout {
@@ -379,6 +386,8 @@ struct RawFile {
     std::vector<std::pair<std::string, std::string>> references; ///< name, file
     std::unordered_map<std::uint64_t, model::InsertClip> clips;  ///< by insert
     std::unordered_map<std::uint64_t, model::InsertClip> imageClips; ///< by image
+    std::unordered_set<std::uint64_t> opaqueImages;
+    model::ImageSettings imageSettings{};
     std::vector<std::uint64_t> firstHandles; ///< of the first object of every block, which libdxfrw loses
     std::filesystem::path folder;                                ///< of the file
     std::vector<RawLinetype> linetypes;
@@ -447,6 +456,9 @@ public:
         }
         if (const auto size = data->vars.find("$PDSIZE"); size != data->vars.end() && size->second->type() == DRW_Variant::DOUBLE) {
             points_.size = size->second->content.d;
+        }
+        if (const auto frames = data->vars.find("$XCLIPFRAME"); frames != data->vars.end() && frames->second->type() == DRW_Variant::INTEGER) {
+            raw_.imageSettings.clipFrames = static_cast<model::FrameMode>(std::clamp(static_cast<int>(frames->second->content.i), 0, 2));
         }
         if (const auto weight = data->vars.find("$CELWEIGHT");
             weight != data->vars.end() && weight->second->type() == DRW_Variant::INTEGER) {
@@ -725,6 +737,7 @@ public:
             }
         }
         bool any = note.has_value() || !data.block.empty();
+        std::vector<std::pair<geo::Leader, geo::Vec2>> lines; // with the places where the landings begin
         const auto style = multileaderStyle(data, note);
         for (const auto& line : data.lines) {
             geo::Leader leader;
@@ -734,6 +747,7 @@ public:
                     leader.points.push_back(p);
                 }
             }
+            const auto elbow = leader.points.empty() ? geo::Vec2{} : leader.points.back();
             const double landing = line.landing.length();
             const double own = style.arrowSize * style.scale; // of the line our leaders draw by the text
             if (note && !leader.points.empty() && landing >= own - 1e-9) {
@@ -752,9 +766,30 @@ public:
                 leader.points.push_back(leader.points.back() + line.landing);
             }
             if (leader.points.size() >= 2) {
-                add(e, std::move(leader));
+                lines.emplace_back(std::move(leader), elbow);
                 any = true;
             }
+        }
+        // The ones that meet at the text are one leader here.
+        std::ranges::stable_partition(lines, [](const auto& line) { return !line.first.text.empty(); });
+        std::vector<std::pair<geo::Leader, geo::Vec2>> joined;
+        for (auto& [leader, elbow] : lines) {
+            const auto main = std::ranges::find_if(joined, [&](const auto& other) { return geo::areClose(other.second, elbow, 1e-6); });
+            if (main == joined.end()) {
+                joined.emplace_back(std::move(leader), elbow);
+                continue;
+            }
+            auto branch = leader.points;
+            while (branch.size() > 1 && !geo::areClose(branch.back(), elbow, 1e-6)) {
+                branch.pop_back(); // the landing
+            }
+            if (branch.size() > 1 && geo::areClose(main->first.points.back(), elbow, 1e-6)) {
+                branch.pop_back();
+            }
+            main->first.branches.push_back(std::move(branch));
+        }
+        for (auto& [leader, elbow] : joined) {
+            add(e, std::move(leader));
         }
         if (note) {
             add(e, std::move(*note));
@@ -1066,6 +1101,9 @@ public:
             target.back().note = data->annotHandle;
             target.back().hooked = data->hookflag != 0;
         }
+        if (target.size() > before) {
+            target.back().branch = isMarked(*data, kBranchMark);
+        }
     }
 
     void addRay(const DRW_Ray& data) override { addEndless(data, true); }
@@ -1095,6 +1133,7 @@ public:
         if (const auto clip = raw_.imageClips.find(handleOf(*data)); clip != raw_.imageClips.end()) {
             image.clip = clip->second;
         }
+        image.transparent = !raw_.opaqueImages.contains(handleOf(*data));
         if (image.isValid()) {
             add(*data, std::move(image));
         } else {
@@ -1142,7 +1181,12 @@ public:
         if (!raw_.layerLooks.empty()) {
             setLooks(view, handleOf(data));
         }
+        auto& target = collecting_ ? blocks_.back().entities : entities_;
+        const std::size_t before = target.size();
         add(data, std::move(view));
+        if (target.size() > before) {
+            target.back().viewClip = raw.clip;
+        }
     }
     void addVport(const DRW_Vport&) override {}
     void addTextStyle(const DRW_Textstyle& data) override {
@@ -1318,8 +1362,10 @@ public:
         setDimensionStyles(doc);
         setLeaderStyles(doc);
         doc.setPointStyle(points_);
+        doc.setImageSettings(raw_.imageSettings);
         doc.setScales(raw_.annotations.scales);
         sortAsDrawn();
+        clipViews(entities_);
         joinNotes(entities_);
         for (auto& block : blocks_) {
             joinNotes(block.entities);
@@ -1404,6 +1450,8 @@ private:
         std::uint64_t handle{0};
         std::uint64_t note{0}; ///< handle of the text of a leader
         bool hooked{false};    ///< a leader drawn with a line by its text
+        bool branch{false};    ///< see kBranchMark
+        std::uint64_t viewClip{0}; ///< handle of the object with the outline of a viewport
         std::optional<PackedTable> table{}; ///< what an insert is the picture of
         bool linked{false};    ///< a dimension or hatch that follows what it is on
         std::optional<double> lengthFactor{}; ///< of a dimension, instead of that of its style
@@ -2223,6 +2271,50 @@ private:
         }
     }
 
+    /// The outline of a viewport is an object of its own there.
+    static void clipViews(std::vector<PendingEntity>& entities) {
+        std::vector<std::uint64_t> used;
+        for (auto& e : entities) {
+            auto* view = std::get_if<model::SheetView>(&e.geometry);
+            const auto outline = view != nullptr && e.viewClip != 0 ? std::ranges::find(entities, e.viewClip, &PendingEntity::handle) : entities.end();
+            if (outline == entities.end()) {
+                continue;
+            }
+            const auto corners = model::outlineOf(outline->geometry);
+            if (geo::isSimpleOutline(corners)) {
+                *view = view->clippedTo(corners);
+                used.push_back(e.viewClip);
+            }
+        }
+        std::erase_if(entities, [&](const PendingEntity& e) { return e.handle != 0 && std::ranges::contains(used, e.handle); });
+    }
+
+    /// After joinNotes(): the lines of ours that end at the same text.
+    static void joinBranches(std::vector<PendingEntity>& entities) {
+        std::vector<bool> joined(entities.size());
+        std::optional<std::size_t> main;
+        for (std::size_t i = 0; i < entities.size(); ++i) {
+            const auto* line = std::get_if<geo::Leader>(&entities[i].geometry);
+            if (line == nullptr) {
+                continue;
+            }
+            if (!entities[i].branch) {
+                main = i;
+                continue;
+            }
+            if (!main || entities[*main].sheet != entities[i].sheet) {
+                continue;
+            }
+            auto& whole = std::get<geo::Leader>(entities[*main].geometry);
+            if (geo::areClose(whole.points.back(), line->points.back(), 1e-6)) {
+                whole.branches.emplace_back(line->points.begin(), line->points.end() - 1);
+                joined[i] = true;
+            }
+        }
+        std::size_t i = 0;
+        std::erase_if(entities, [&](const PendingEntity&) { return joined[i++]; });
+    }
+
     /// Joins leaders with the MTEXT they point at.
     static void joinNotes(std::vector<PendingEntity>& entities) {
         std::unordered_map<std::uint64_t, std::size_t> texts;
@@ -2250,6 +2342,7 @@ private:
         }
         std::size_t i = 0;
         std::erase_if(entities, [&](const PendingEntity&) { return joined[i++]; });
+        joinBranches(entities);
     }
 
     /// Values follow the INSERT they belong to.
@@ -2414,6 +2507,8 @@ void readRaw(RawViewport& viewport, std::string_view code, std::string_view valu
         viewport.twist = numberOf(value);
     } else if ((code == "331" || code == "341") && !viewport.flagsSeen) { // later ones are something else
         viewport.frozenLayers.push_back(handleOf(value));
+    } else if (code == "340" && viewport.clip == 0) {
+        viewport.clip = handleOf(value);
     } else if (code == "90") {
         viewport.flagsSeen = true;
     }
@@ -2464,6 +2559,7 @@ RawFile rawFileOf(const std::string& dxf) {
     std::string_view record;
     std::string_view subclass;
     std::uint64_t sorted = 0; // the object whose place comes next
+    std::uint64_t image = 0;  // being read
     bool inHatch = false;
     bool inPattern = false; // from group 78, the number of lines
     bool polyline = false;  // the current outline has no edges
@@ -2511,6 +2607,20 @@ RawFile rawFileOf(const std::string& dxf) {
                 sorted = handleOf(value);
             } else if (code == "5") {
                 file.sortHandles[sorted] = handleOf(value);
+            }
+        } else if (record == "IMAGE") {
+            constexpr int kTransparent = 8;
+            if (code == "5") {
+                image = handleOf(value);
+            } else if (code == "70" && subclass == "AcDbRasterImage" && (static_cast<int>(numberOf(value)) & kTransparent) == 0) {
+                file.opaqueImages.insert(image);
+            }
+        } else if (record == "RASTERVARIABLES" && subclass == "AcDbRasterVariables") {
+            const int number = static_cast<int>(numberOf(value));
+            if (code == "70" && number >= 0 && number <= 2) { // 3: every image has its own
+                file.imageSettings.imageFrames = static_cast<model::FrameMode>(number);
+            } else if (code == "71") {
+                file.imageSettings.draft = number == 0;
             }
         } else if (record == "VIEWPORT") {
             readRaw(file.viewports.back(), code, value);
@@ -2699,10 +2809,16 @@ struct Marks {
 };
 
 /// What a VIEWPORT shows, which libdxfrw does not write.
+struct WrittenLeader {
+    geo::Leader leader;
+    bool branch; ///< one more line of the one before it
+};
+
 struct ViewContents {
     double height; ///< of the model
     std::vector<model::LayerId> frozenLayers;
     std::vector<model::LayerLook> looks;
+    bool clipped{false}; ///< to the polyline before it
 };
 
 class Emitter final : public DRW_Interface {
@@ -2731,7 +2847,7 @@ public:
     /// For every LWPOLYLINE written, in file order: the region it stands for, or null.
     [[nodiscard]] const std::vector<const geo::Region*>& regions() const noexcept { return regions_; }
     [[nodiscard]] const std::vector<const geo::Spline*>& splines() const noexcept { return splines_; }
-    [[nodiscard]] const std::vector<const geo::Leader*>& leaders() const noexcept { return leaders_; }
+    [[nodiscard]] const std::vector<WrittenLeader>& leaders() const noexcept { return leaders_; }
     /// For every INSERT written, in file order: null for the pictures of tables.
     [[nodiscard]] const std::vector<const model::Insert*>& inserts() const noexcept { return inserts_; }
     [[nodiscard]] const std::vector<const model::RasterImage*>& images() const noexcept { return images_; }
@@ -2744,6 +2860,8 @@ public:
         }
         const auto& settings = document_.lineSettings();
         data.addDouble("$LTSCALE", settings.linetypeScale, 40);
+        // Only yes or no in this version of the format: AutoCAD refuses a file with 2.
+        data.addInt("$XCLIPFRAME", document_.imageSettings().clipFrames == model::FrameMode::Hidden ? 0 : 1, 290);
         data.addInt("$PDMODE", document_.pointStyle().mode, 70);
         data.addDouble("$PDSIZE", document_.pointStyle().size, 40);
         const auto& units = document_.units();
@@ -2814,6 +2932,9 @@ public:
     }
 
     void write(const model::Entity& entity, const model::SheetView& g) {
+        if (g.isClipped()) {
+            writeOutline(entity, g.outline(), nullptr);
+        }
         DRW_Viewport out;
         setCommon(out, entity);
         out.basePoint = coord(g.center);
@@ -2823,7 +2944,7 @@ public:
         out.centerPY = g.viewCenter.y;
         out.vpstatus = out.vpID = ++viewportNumber_;
         writer_.writeViewport(&out);
-        views_.push_back({g.height / g.scale, g.frozenLayers, g.looks}); // completeFile() adds them
+        views_.push_back({g.height / g.scale, g.frozenLayers, g.looks, g.isClipped()}); // completeFile() adds them
     }
 
     void writeLTypes() override {
@@ -2969,7 +3090,10 @@ public:
     void writeVports() override {}
     void writeObjects() override {}
     void writeAppId() override {
-        const auto isMarked = [](const model::Entity& e) { return e.links != nullptr || e.ordered; };
+        const auto isMarked = [](const model::Entity& e) {
+            const auto* leader = std::get_if<geo::Leader>(&e.geometry);
+            return e.links != nullptr || e.ordered || (leader != nullptr && !leader->branches.empty());
+        };
         const bool marked = std::ranges::any_of(entities_, isMarked)
             || std::ranges::any_of(document_.blocks(), [&](const auto& b) { return std::ranges::any_of(b->entities, isMarked); });
         const bool symbols = std::ranges::any_of(document_.linetypes(), [](const auto& l) { return !patternData(l.pattern).empty(); });
@@ -3289,6 +3413,17 @@ private:
     /// The text goes as an MTEXT right after its leader; completeFile() ties
     /// them together.
     void write(const model::Entity& entity, const geo::Leader& g) {
+        writeLeader(entity, g, false);
+        for (const auto& line : g.lines() | std::views::drop(1)) {
+            auto branch = g;
+            branch.points = line;
+            branch.branches.clear();
+            branch.text.clear();
+            writeLeader(entity, branch, true);
+        }
+    }
+
+    void writeLeader(const model::Entity& entity, const geo::Leader& g, bool isBranch) {
         const auto end = g.landingEnd();
         const auto text = g.parts().text;
         DRW_Leader out;
@@ -3306,7 +3441,7 @@ private:
             out.vertexlist.push_back(std::make_shared<DRW_Coord>(end.x, end.y, 0.0));
         }
         writer_.writeLeader(&out);
-        leaders_.push_back(&g);
+        leaders_.push_back({g, isBranch});
         if (!g.text.empty()) {
             DRW_MText note;
             setCommon(note, entity);
@@ -3616,7 +3751,7 @@ private:
     std::vector<std::optional<model::EntityId>> ids_;
     std::vector<const geo::Region*> regions_;
     std::vector<const geo::Spline*> splines_;
-    std::vector<const geo::Leader*> leaders_;
+    std::vector<WrittenLeader> leaders_;
     std::vector<const model::Insert*> inserts_;
     std::vector<const model::RasterImage*> images_;
     std::vector<const geo::Table*> tables_;
@@ -3769,7 +3904,8 @@ std::string layoutObjects(
 }
 
 /// The groups of a VIEWPORT after its centres: seen from above, on.
-std::string viewportGroups(double viewHeight, const std::vector<std::string_view>& frozenLayers) {
+/// `clip`: handle of the outline, if it is not a rectangle.
+std::string viewportGroups(double viewHeight, const std::vector<std::string_view>& frozenLayers, std::string_view clip) {
     std::string out;
     for (const int code : {13, 23}) {
         out += group(code, 0.0);
@@ -3783,7 +3919,11 @@ std::string viewportGroups(double viewHeight, const std::vector<std::string_view
     for (const auto handle : frozenLayers) {
         out += std::format("331\n{}\n", handle);
     }
-    out += group(90, std::size_t{32768}); // 32768: on, seen from above
+    // 32768: on, seen from above; 65536: clipped
+    out += group(90, std::size_t{clip.empty() ? 32768U : 32768U + 65536U});
+    if (!clip.empty()) {
+        out += std::format("340\n{}\n", clip);
+    }
     return out + "  1\n\n281\n0\n 71\n1\n";
 }
 
@@ -3863,7 +4003,7 @@ void completeFile(
     const std::vector<Marks>& marks,
     const std::vector<const geo::Region*>& regions,
     const std::vector<const geo::Spline*>& splines,
-    const std::vector<const geo::Leader*>& leaders,
+    const std::vector<WrittenLeader>& leaders,
     const std::vector<const model::Insert*>& inserts,
     const std::vector<const model::RasterImage*>& images,
     const std::vector<ViewContents>& views,
@@ -3929,6 +4069,7 @@ void completeFile(
     const std::uint64_t firstStateHandle = firstLayoutHandle + (layouts.empty() ? 0 : layouts.size() + 2);
     std::size_t image = 0;
     std::string_view imageDictionary; // its handle
+    std::string_view outlineHandle; // of the last polyline
     bool inImages = false;            // the next one is that handle
     std::vector<std::string> imageNames; // in it: two files may have the same name
     std::set<std::string_view> imageFiles;
@@ -3951,6 +4092,8 @@ void completeFile(
     const std::uint64_t firstViewHandle = firstUcsHandle + ucs.named.size();
     auto modelViews = document.namedViews();
     std::erase_if(modelViews, [](const auto& view) { return !view.space.isModel(); });
+    const std::uint64_t variablesHandle = firstViewHandle + modelViews.size();
+    const bool hasVariables = !images.empty() || document.imageSettings() != model::ImageSettings{};
     const auto handleOfLinetype = [&](std::string_view name) {
         const auto known = std::ranges::find_if(linetypeHandles, [&](const auto& l) { return sameName(l.first, name); });
         return known != linetypeHandles.end() ? known->second : std::string_view{};
@@ -4011,13 +4154,17 @@ void completeFile(
                 out += imageClipGroups(*images[image - 1]);
             }
             if (record == "LEADER" && leader > 0 && leader <= leaders.size()) {
-                const auto along = geo::Vec2::fromPolar(1.0, leaders[leader - 1]->parts().text.rotation);
-                if (!leaders[leader - 1]->text.empty()) {
+                const auto& [written, isBranch] = leaders[leader - 1];
+                const auto along = geo::Vec2::fromPolar(1.0, written.parts().text.rotation);
+                if (!written.text.empty()) {
                     out += "340\n" + handleText(leaderHandle + 1) + '\n'; // the MTEXT that follows
                 }
                 out += group(210, 0.0) + group(220, 0.0) + group(230, 1.0);
                 out += group(211, along.x) + group(221, along.y) + group(231, 0.0);
-                if (!leaders[leader - 1]->text.empty()) {
+                if (isBranch) {
+                    out += std::format("1001\n{}\n1000\n{}\n", kTableApplication, kBranchMark);
+                }
+                if (!written.text.empty()) {
                     // DIMTAD 0: the text is beside the line, or AutoCAD would lead the line under it.
                     out += "1001\nACAD\n1000\nDSTYLE\n1002\n{\n1070\n77\n1070\n0\n1002\n}\n";
                 }
@@ -4034,7 +4181,13 @@ void completeFile(
             if (section == "CLASSES" && value == "ENDSEC" && !images.empty()) {
                 out += imageClasses(images.size(), imageFiles.size());
             }
+            if (section == "CLASSES" && value == "ENDSEC" && hasVariables) {
+                out += imageVariablesClass();
+            }
             if (section == "OBJECTS" && value == "ENDSEC") {
+                if (hasVariables) {
+                    out += imageVariables(document.imageSettings(), handleText(variablesHandle));
+                }
                 out += clips;
                 out += kPlotStyles;
             }
@@ -4078,7 +4231,7 @@ void completeFile(
             variable = value;
         } else if (record == "SECTION" && code == "5" && variable == "$HANDSEED") {
             out += codeLine;
-            out += handleText(firstViewHandle + modelViews.size()) + '\n';
+            out += handleText(variablesHandle + 1) + '\n';
             variable = {};
             continue;
         } else if (record == "TABLE" && code == "2") {
@@ -4126,6 +4279,8 @@ void completeFile(
                 continue;
             }
             layerHandles[value] = recordHandle;
+        } else if (record == "LWPOLYLINE" && code == "5") {
+            outlineHandle = value;
         } else if (record == "VIEWPORT" && code == "5" && viewport > 0) {
             looks.addViewport(viewport - 1, value);
         } else if (record == "INSERT" && code == "5" && insert <= inserts.size() && hasClip(inserts[insert - 1])) {
@@ -4159,7 +4314,8 @@ void completeFile(
                 continue;
             }
         } else if (record == "IMAGE" && code == "70") {
-            out += " 70\n     7\n"; // shown, also when turned, and clipped
+            // 7: shown, also when turned, and clipped; 8: transparent
+            out += image <= images.size() && images[image - 1]->transparent ? " 70\n    15\n" : " 70\n     7\n";
             continue;
         } else if (record == "DICTIONARY" && (code == "5" || (code == "350" && inImages))) {
             if (code == "350") {
@@ -4179,6 +4335,9 @@ void completeFile(
             continue;
         } else if (record == "DICTIONARY" && code == "3" && value == "ACAD_GROUP") {
             out += "  3\nACAD_PLOTSTYLENAME\n350\nE\n";
+            if (hasVariables) {
+                out += "  3\nACAD_IMAGE_VARS\n350\n" + handleText(variablesHandle) + '\n';
+            }
             if (!layouts.empty()) {
                 out += "  3\nACAD_LAYOUT\n350\n" + handleText(firstLayoutHandle) + '\n';
             }
@@ -4193,7 +4352,7 @@ void completeFile(
                     frozen.push_back(known->second);
                 }
             }
-            out += viewportGroups(views[viewport - 1].height, frozen);
+            out += viewportGroups(views[viewport - 1].height, frozen, views[viewport - 1].clipped ? outlineHandle : std::string_view{});
             continue;
         } else if (record == "SECTION" && code == "2" && (value == "BLOCKS" || value == "ENTITIES")) {
             inEntities = true;
@@ -4294,7 +4453,7 @@ public:
         std::vector<Marks> marks;
         std::vector<const geo::Region*> regions;
         std::vector<const geo::Spline*> splines;
-        std::vector<const geo::Leader*> leaders;
+        std::vector<WrittenLeader> leaders;
         std::vector<const model::Insert*> inserts;
         std::vector<const model::RasterImage*> images;
         std::vector<ViewContents> views;

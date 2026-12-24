@@ -1,5 +1,6 @@
 #include <microcad/core/model/Layout.hpp>
 
+#include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
@@ -50,14 +51,61 @@ geo::BoundingBox SheetView::modelBox() const noexcept {
     return {toModel(frame.min), toModel(frame.max)};
 }
 
-geo::Polyline SheetView::outline() const {
-    const auto frame = boundingBox();
-    return geo::Polyline::makeRectangle(frame.min, frame.max);
+std::vector<geo::Vec2> SheetView::corners() const {
+    if (!isClipped()) {
+        const auto frame = boundingBox();
+        return {frame.min, {frame.max.x, frame.min.y}, frame.max, {frame.min.x, frame.max.y}};
+    }
+    auto out = clip;
+    std::ranges::for_each(out, [&](geo::Vec2& p) { p += center; });
+    return out;
 }
 
-std::array<geo::Vec2, 5> SheetView::gripPoints() const noexcept {
-    const auto frame = boundingBox();
-    return {center, frame.min, {frame.max.x, frame.min.y}, frame.max, {frame.min.x, frame.max.y}};
+geo::Polyline SheetView::outline() const {
+    geo::Polyline out;
+    out.closed = true;
+    for (const auto& p : corners()) {
+        out.vertices.emplace_back(p, 0.0);
+    }
+    return out;
+}
+
+bool SheetView::contains(const geo::Vec2& sheet) const {
+    return boundingBox().contains(sheet) && (!isClipped() || geo::isInsideOutline(corners(), sheet));
+}
+
+SheetView SheetView::clippedTo(const std::vector<geo::Vec2>& corners) const {
+    const auto box = geo::BoundingBox::fromPoints(corners);
+    auto out = *this;
+    out.center = box.center();
+    out.width = box.width();
+    out.height = box.height();
+    out.viewCenter = toModel(out.center);
+    out.clip.clear();
+    const auto atCorner = [&](const geo::Vec2& p) {
+        return (geo::isClose(p.x, box.min.x) || geo::isClose(p.x, box.max.x)) && (geo::isClose(p.y, box.min.y) || geo::isClose(p.y, box.max.y));
+    };
+    if (corners.size() == 4 && std::ranges::all_of(corners, atCorner)) {
+        return out; // a rectangle
+    }
+    for (const auto& p : corners) {
+        out.clip.push_back(p - out.center);
+    }
+    return out;
+}
+
+void SheetView::resize(double newWidth, double newHeight) {
+    for (auto& p : clip) {
+        p = {p.x * newWidth / width, p.y * newHeight / height};
+    }
+    width = newWidth;
+    height = newHeight;
+}
+
+std::vector<geo::Vec2> SheetView::gripPoints() const {
+    auto out = corners();
+    out.insert(out.begin(), center);
+    return out;
 }
 
 SheetView SheetView::withGripMoved(std::size_t index, const geo::Vec2& position) const {
@@ -66,20 +114,20 @@ SheetView SheetView::withGripMoved(std::size_t index, const geo::Vec2& position)
         moved.center = position;
         return moved;
     }
-    if (index > 4) {
+    auto frame = corners();
+    if (index > frame.size()) {
         return moved;
     }
-    const auto opposite = gripPoints()[(index + 1) % 4 + 1];
-    const double newWidth = std::abs(position.x - opposite.x);
-    const double newHeight = std::abs(position.y - opposite.y);
-    if (geo::isZero(newWidth) || geo::isZero(newHeight)) {
+    if (isClipped()) {
+        frame[index - 1] = position;
+        return geo::isSimpleOutline(frame) ? clippedTo(frame) : moved;
+    }
+    const auto opposite = frame[(index + 1) % 4];
+    if (geo::isZero(position.x - opposite.x) || geo::isZero(position.y - opposite.y)) {
         return moved;
     }
-    moved.width = newWidth;
-    moved.height = newHeight;
-    moved.center = (position + opposite) / 2.0;
-    moved.viewCenter = toModel(moved.center);
-    return moved;
+    const auto box = geo::BoundingBox::fromTwoPoints(position, opposite);
+    return clippedTo({box.min, {box.max.x, box.min.y}, box.max, {box.min.x, box.max.y}});
 }
 
 SheetView SheetView::showing(const geo::BoundingBox& box) const {
@@ -144,11 +192,11 @@ std::vector<geo::BoundingBox> dividedFrame(const geo::BoundingBox& frame, std::s
     return out;
 }
 
-geo::Vec2 SheetView::closestPoint(const geo::Vec2& point) const noexcept {
-    const auto corners = gripPoints();
-    geo::Vec2 best = corners[1];
-    for (std::size_t i = 1; i <= 4; ++i) {
-        const auto candidate = geo::LineSegment{corners[i], corners[i % 4 + 1]}.closestPoint(point);
+geo::Vec2 SheetView::closestPoint(const geo::Vec2& point) const {
+    const auto frame = corners();
+    geo::Vec2 best = frame.front();
+    for (std::size_t i = 0; i < frame.size(); ++i) {
+        const auto candidate = geo::LineSegment{frame[i], frame[(i + 1) % frame.size()]}.closestPoint(point);
         if (candidate.distanceTo(point) < best.distanceTo(point)) {
             best = candidate;
         }
@@ -156,7 +204,7 @@ geo::Vec2 SheetView::closestPoint(const geo::Vec2& point) const noexcept {
     return best;
 }
 
-double SheetView::distanceToPoint(const geo::Vec2& point) const noexcept {
+double SheetView::distanceToPoint(const geo::Vec2& point) const {
     return closestPoint(point).distanceTo(point);
 }
 

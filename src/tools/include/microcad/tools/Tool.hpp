@@ -113,6 +113,11 @@ enum class ToolKind {
     Measure,          ///< MEASURE: the same, by the distance
     ClipInsert,       ///< XCLIP: hides a part of an underlay, a block or a picture
     ClipImage,        ///< IMAGECLIP: the same for pictures only
+    ClipView,         ///< VPCLIP: another shape of a viewport
+    ImageFrames,      ///< IMAGEFRAME
+    ReferenceFrames,  ///< XCLIPFRAME
+    ImageQuality,
+    ImageTransparency,
     AlignImage,       ///< FITIMAGE: fits a picture to two known points
     SheetView,      ///< MVIEW: a window in a layout that shows the model
     Dimension,      ///< kind chosen by the picked object
@@ -161,6 +166,9 @@ enum class ToolKind {
     ScaleText,
     JustifyText,
     AlignLeaders,
+    AddLeaderLine,
+    RemoveLeaderLine,
+    CollectLeaders,
     ChangeSpace,
     Stretch,
     MatchProperties,

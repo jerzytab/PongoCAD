@@ -37,6 +37,9 @@ void MainWindow::registerImageCommands() {
     commandHandlers_.insert_or_assign("IMAGEATTACH", [this] { askForImage(); });
     commandHandlers_.insert_or_assign("FITIMAGE", [this] { canvasWidget_->startDrawTool(tools::ToolKind::AlignImage); });
     commandHandlers_.insert_or_assign("IMAGECLIP", [this] { canvasWidget_->startDrawTool(tools::ToolKind::ClipImage); });
+    commandHandlers_.insert_or_assign("IMAGEFRAME", [this] { canvasWidget_->startDrawTool(tools::ToolKind::ImageFrames); });
+    commandHandlers_.insert_or_assign("IMAGEQUALITY", [this] { canvasWidget_->startDrawTool(tools::ToolKind::ImageQuality); });
+    commandHandlers_.insert_or_assign("TRANSPARENCY", [this] { canvasWidget_->startDrawTool(tools::ToolKind::ImageTransparency); });
 }
 
 void MainWindow::askForImage() {

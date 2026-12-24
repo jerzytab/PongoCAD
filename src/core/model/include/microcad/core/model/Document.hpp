@@ -9,6 +9,7 @@
 #include <microcad/core/model/LayerState.hpp>
 #include <microcad/core/model/Layout.hpp>
 #include <microcad/core/model/Annotations.hpp>
+#include <microcad/core/model/ImageSettings.hpp>
 #include <microcad/core/model/PointStyle.hpp>
 #include <microcad/core/model/ProjectSettings.hpp>
 #include <microcad/core/model/Ucs.hpp>
@@ -129,6 +130,8 @@ public:
     [[nodiscard]] const PointStyle& pointStyle() const noexcept { return pointStyle_; }
     /// Ignores a style that is not valid.
     void setPointStyle(const PointStyle& style) noexcept;
+    [[nodiscard]] const ImageSettings& imageSettings() const noexcept { return imageSettings_; }
+    void setImageSettings(const ImageSettings& settings) noexcept;
 
     /// Scales offered in lists, from the largest. Any other one may be typed.
     [[nodiscard]] const std::vector<double>& scales() const noexcept { return scales_; }
@@ -343,6 +346,7 @@ private:
     LineSettings lineSettings_{};
     DrawingUnits units_{};
     PointStyle pointStyle_{};
+    ImageSettings imageSettings_{};
     std::vector<double> scales_{std::from_range, standardScales()};
     AnnotationSettings annotation_{};
     std::optional<BlockBehavior> blockBehavior_{};

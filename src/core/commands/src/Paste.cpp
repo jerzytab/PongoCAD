@@ -171,6 +171,7 @@ model::Document copyOfObjects(const model::Document& source, std::span<const mod
     auto result = emptyDrawing();
     result.setUnits(source.units());
     result.setPointStyle(source.pointStyle()); // for the editor of blocks
+    result.setImageSettings(source.imageSettings());
     result.setTextStyles(source.textStyles());
     result.setDimensionStyles(source.dimensionStyles());
     result.setLeaderStyles(source.leaderStyles());

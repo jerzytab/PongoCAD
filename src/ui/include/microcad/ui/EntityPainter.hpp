@@ -8,6 +8,7 @@
 #include <microcad/ui/Viewport.hpp>
 
 #include <QColor>
+#include <QPainterPath>
 #include <QPen>
 
 #include <optional>
@@ -71,6 +72,8 @@ public:
 
 private:
     [[nodiscard]] QPen entityPen(const core::model::Entity& entity) const;
+    [[nodiscard]] bool areFramesShown(core::model::FrameMode mode) const noexcept;
+    [[nodiscard]] QPainterPath pathOf(std::span<const core::geometry::Vec2> corners) const;
     [[nodiscard]] bool isFaded(const core::model::Entity& entity) const noexcept;
     /// Where to look for objects.
     [[nodiscard]] core::geometry::BoundingBox area() const;
