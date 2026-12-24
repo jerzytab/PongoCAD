@@ -112,7 +112,7 @@ private:
         out.points = points_;
         out.text = text_;
         out.rotation = document.ucs().angle;
-        out.style = document.currentDimensionStyle();
+        out.style = document.currentLeaderStyle();
         out.annotation = core::model::newAnnotation(document, out.style.annotative);
         return out;
     }

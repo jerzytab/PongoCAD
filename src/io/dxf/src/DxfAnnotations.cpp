@@ -1,4 +1,5 @@
 #include "DxfAnnotations.hpp"
+#include "DxfLeaderStyles.hpp"
 
 #include "DxfObjects.hpp"
 
@@ -42,7 +43,7 @@ bool saysAnnotative(const std::vector<Group>& record) {
 
 RawAnnotations annotationsIn(const std::string& dxf) {
     RawAnnotations out;
-    if (!dxf.contains(kApplication) && !dxf.contains(kScales) && !dxf.contains("CANNOSCALE")) {
+    if (!dxf.contains(kApplication) && !dxf.contains(kScales) && !dxf.contains("CANNOSCALE") && !dxf.contains("ACAD_SCALELIST")) {
         return out;
     }
     struct Context {
@@ -87,6 +88,11 @@ RawAnnotations annotationsIn(const std::string& dxf) {
             const double units = number(first(record, "141"));
             if (paper > 0.0 && units > 0.0) {
                 scales[handleIn(record)] = {paper / units, std::string{trimmed(first(record, "300"))}};
+                // Writer puts the scales of viewports there too. Nobody chooses one like 1:87.35.
+                const double tenths = 10.0 * std::max(paper / units, units / paper);
+                if (geo::isClose(tenths, std::round(tenths), 1e-6 * tenths)) {
+                    out.scales.push_back(paper / units);
+                }
             }
         } else if (record.front().value.ends_with(kContextEnd)) {
             contexts.push_back({handleOf(first(record, "330")), handleOf(first(record, "340")), first(record, "290") == "1"});
@@ -179,6 +185,7 @@ private:
     std::set<std::string, std::less<>> plainInserts_; ///< blocks with ordinary inserts
     std::uint64_t handle_{0};
     std::vector<std::pair<double, std::string>> scales_;
+    std::vector<geo::DimensionStyle> styles_{dimensionStylesInDxf(document_)}; ///< as written
     std::map<std::string, std::size_t> classes_; ///< of context data, how many of each
     std::map<std::string, std::string, std::less<>> extended_; ///< entries for dictionaries that are there already
     std::string objects_;
@@ -379,8 +386,8 @@ std::string Writer::write(const std::string& dxf) {
             if (seed != 0 && scales_.empty()) {
                 scaleList_ = next();
                 variables_ = next();
-                for (const double standard : model::standardScales()) {
-                    scale(standard);
+                for (const double offered : document_.scales()) {
+                    scale(offered);
                 }
                 scale(document_.annotation().scale);
             }
@@ -424,7 +431,8 @@ std::string Writer::write(const std::string& dxf) {
             return;
         }
         const auto* textStyle = isRecord(record, "STYLE") ? document_.findTextStyle(name) : nullptr;
-        const auto* dimensionStyle = isRecord(record, "DIMSTYLE") ? document_.findDimensionStyle(name) : nullptr;
+        const auto known = isRecord(record, "DIMSTYLE") ? std::ranges::find(styles_, name, &geo::DimensionStyle::name) : styles_.end();
+        const auto* dimensionStyle = known != styles_.end() ? &*known : nullptr;
         const auto block = isRecord(record, "BLOCK_RECORD") ? document_.findBlock(name) : nullptr;
         for (const auto& g : record) {
             // 0: fitted to every scale.
@@ -446,6 +454,7 @@ std::string withAnnotations(const std::string& dxf, const model::Document& docum
     const auto annotative = [](const auto& style) { return style.annotative; };
     if (written.empty() && document.annotation() == model::AnnotationSettings{} && !std::ranges::any_of(document.textStyles().styles, annotative)
         && !std::ranges::any_of(document.dimensionStyles().styles, annotative)
+        && !std::ranges::any_of(document.leaderStyles().styles, annotative) && std::ranges::equal(document.scales(), model::standardScales())
         && !std::ranges::any_of(document.blocks(), [](const auto& b) { return b->traits.annotative; })) {
         return dxf;
     }

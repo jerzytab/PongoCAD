@@ -60,6 +60,7 @@ private:
     std::vector<model::Layer> layersAfter_{};
     model::TextStyles textStylesBefore_{};
     model::DimensionStyles dimensionStylesBefore_{};
+    model::LeaderStyles leaderStylesBefore_{};
     model::TableStyles tableStylesBefore_{};
     std::vector<model::BlockPtr> blocksBefore_{};
     model::BlockBehavior tiesBefore_{};

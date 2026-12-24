@@ -64,6 +64,55 @@ void EntityPainter::drawEllipse(QPainter& painter, const core::geometry::Ellipse
     painter.drawPolyline(polyline);
 }
 
+double EntityPainter::pointArm() const noexcept {
+    const double size = document_.pointStyle().size;
+    return size > 0.0 ? 0.5 * size * view_.pixelsPerUnit()
+         : size < 0.0 ? -size / 200.0 * view_.screenSize().height()
+                      : style_.pointArm;
+}
+
+void EntityPainter::drawPoint(QPainter& painter, const core::geometry::Point& point) const {
+    drawPointMark(painter, worldToScreen(point.position), pointArm(), document_.pointStyle());
+}
+
+void drawPointMark(QPainter& painter, const QPointF& at, double arm, const core::model::PointStyle& style) {
+    using Style = core::model::PointStyle;
+    const auto line = [&](double x1, double y1, double x2, double y2) {
+        painter.drawLine(at + QPointF{x1, y1} * arm, at + QPointF{x2, y2} * arm);
+    };
+    // Out of a frame, as in AutoCAD.
+    const double reach = style.inCircle() || style.inSquare() ? 1.5 : 1.0;
+    switch (style.mark()) {
+        case Style::kDot: {
+            // A point alone is hardly seen, and antialiasing makes a thin one vanish.
+            const auto pen = painter.pen();
+            auto dot = pen;
+            dot.setCapStyle(Qt::RoundCap);
+            dot.setWidthF(std::max(2.0, pen.widthF()));
+            painter.setPen(dot);
+            painter.drawPoint(at);
+            painter.setPen(pen);
+            break;
+        }
+        case Style::kPlus:
+            line(-reach, 0.0, reach, 0.0);
+            line(0.0, -reach, 0.0, reach);
+            break;
+        case Style::kCross:
+            line(-reach, -reach, reach, reach);
+            line(-reach, reach, reach, -reach);
+            break;
+        case Style::kTick: line(0.0, 0.0, 0.0, -1.0); break;
+        default: break;
+    }
+    if (style.inCircle()) {
+        painter.drawEllipse(at, arm, arm);
+    }
+    if (style.inSquare()) {
+        painter.drawRect(QRectF{at - QPointF{arm, arm}, at + QPointF{arm, arm}});
+    }
+}
+
 double EntityPainter::chordError() const noexcept {
     return kMaxChordErrorPx / view_.pixelsPerUnit();
 }
@@ -342,11 +391,7 @@ void EntityPainter::drawShape(
             } else if constexpr (std::is_same_v<T, core::geometry::Text>) {
                 drawText(painter, item);
             } else if constexpr (std::is_same_v<T, core::geometry::Point>) {
-                // A fixed size, like PDMODE 3.
-                const double arm = style_.pointArm;
-                const QPointF p = worldToScreen(item.position);
-                painter.drawLine(p - QPointF{arm, arm}, p + QPointF{arm, arm});
-                painter.drawLine(p - QPointF{arm, -arm}, p + QPointF{arm, -arm});
+                drawPoint(painter, item);
             } else if constexpr (std::is_same_v<T, core::model::SheetView>) {
                 drawShape(painter, item.outline(), pen);
             } else if constexpr (std::is_same_v<T, core::model::RasterImage>) {
@@ -793,9 +838,13 @@ void EntityPainter::drawModelIn(QPainter& painter, const core::model::SheetView&
     painter.restore();
 }
 
+core::geometry::BoundingBox EntityPainter::area() const {
+    // The selection glow, and points, which are found by their middles.
+    return visible_.inflated(view_.pixelsToWorld(std::max(4.0, 1.5 * pointArm())));
+}
+
 std::vector<const core::model::Entity*> EntityPainter::inDrawOrder(core::model::SpaceId space) const {
-    // Widened by the selection glow.
-    auto shown = document_.queryEntities(visible_.inflated(view_.pixelsToWorld(4.0)), space);
+    auto shown = document_.queryEntities(area(), space);
     core::model::sortForDrawing(shown);
     return shown;
 }
@@ -803,7 +852,7 @@ std::vector<const core::model::Entity*> EntityPainter::inDrawOrder(core::model::
 void EntityPainter::drawSpace(QPainter& painter, core::model::SpaceId space) const {
     core::model::ScaledObjects scaled;
     if (scaleHere_) {
-        scaled = core::model::modelAtScale(document_, visible_.inflated(view_.pixelsToWorld(4.0)), *scaleHere_);
+        scaled = core::model::modelAtScale(document_, area(), *scaleHere_);
         core::model::sortForDrawing(scaled.objects);
     }
     for (const auto* entity : scaleHere_ ? scaled.objects : inDrawOrder(space)) {

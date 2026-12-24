@@ -468,6 +468,18 @@ private:
     void showNamedView(const core::model::NamedView& view);
     void fillNamedViewsMenu(QMenu* menu);
     QMenu* addViewMenu(QMenuBar* bar);
+    void registerFormatCommands();
+    void openCurrentColor();
+    void openPointStyle();
+    void openScaleList();
+    void openRename();
+    /// Says so when only a block is open.
+    [[nodiscard]] bool isWholeDrawingShown();
+    void refreshLeaderStyles();
+    /// Makes a style current and gives it to the selected leaders.
+    void applyLeaderStyle(const QString& name);
+    void openLeaderStyleDialog();
+    QMenu* addFormatMenu(QMenuBar* bar);
     void registerInsertCommands();
     void askForLayoutTemplate();
     void askForHyperlink();

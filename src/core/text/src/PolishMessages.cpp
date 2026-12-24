@@ -176,6 +176,8 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"%1: \"dashes\" contains something other than numbers", "%1: \"dashes\" zawiera coś innego niż liczby"},
     {"%1: the dimension factor has to be positive", "%1: mnożnik wymiaru musi być dodatni"},
     {"%1: unknown dimension style \"%2\"", "%1: nieznany styl wymiarowania \"%2\""},
+    {"%1: unknown leader style \"%2\"", "%1: nieznany styl wielolinii odniesienia \"%2\""},
+    {"%1: a leader style needs a name", "%1: styl wielolinii odniesienia musi mieć nazwę"},
     {"%1: a table style needs a name", "%1: styl tabeli musi mieć nazwę"},
     {"%1: value of field \"%2\" is not allowed", "%1: niedozwolona wartość pola \"%2\""},
     {"%1: unknown table style \"%2\"", "%1: nieznany styl tabeli \"%2\""},

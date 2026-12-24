@@ -29,7 +29,7 @@ TEST_CASE("WLODN takes points, then the lines of the text", "[tools][leader]") {
     REQUIRE(leader.points.size() == 2);
     CHECK(geo::areClose(leader.points[1], {10, 10}));
     CHECK(leader.text == "Stal S235\ngr. 5");
-    CHECK(leader.style == host.doc.currentDimensionStyle());
+    CHECK(leader.style == host.doc.currentLeaderStyle());
     host.undo.undo(host.doc);
     CHECK(host.doc.entityCount() == 0);
 }
@@ -54,15 +54,15 @@ TEST_CASE("WLODN without a second point draws nothing, without a text only an ar
 
 TEST_CASE("Properties change the text, style, angle and tip of a leader", "[tools][leader][properties]") {
     FakeHost host;
-    auto styles = host.doc.dimensionStyles();
+    auto styles = host.doc.leaderStyles();
     styles.styles.push_back(styles.styles[0]);
     styles.styles.back().name = "Duży";
     styles.styles.back().scale = 4.0;
-    host.doc.setDimensionStyles(styles);
+    host.doc.setLeaderStyles(styles);
     geo::Leader leader;
     leader.points = {{0, 0}, {10, 10}};
     leader.text = "a\nb";
-    leader.style = host.doc.currentDimensionStyle();
+    leader.style = host.doc.currentLeaderStyle();
     const std::vector ids{host.doc.addEntity(leader)};
     const auto now = [&] { return geometryOf<geo::Leader>(*host.doc.findEntity(ids[0])); };
     const auto change = [&](const char* key, PropertyValue value) {
@@ -74,7 +74,7 @@ TEST_CASE("Properties change the text, style, angle and tip of a leader", "[tool
     CHECK(describeSelection(host.doc, ids).title == "Linia odniesienia");
     change("content", std::string{"jeden\\Pdwa"});
     CHECK(now().text == "jeden\ndwa");
-    change("dim_style", std::string{"Duży"});
+    change("leader_style", std::string{"Duży"});
     CHECK(now().style.scale == 4.0);
     change("rotation", 90.0);
     CHECK(geo::isClose(now().rotation.degrees(), 90.0));

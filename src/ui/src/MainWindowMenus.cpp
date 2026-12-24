@@ -579,55 +579,7 @@ void MainWindow::setupMenuBar() {
     auto* menuWstaw = addInsertMenu(mb);
 
     // 5. Format
-    auto* menuFormat = mb->addMenu(tl("F&ormat"));
-    addMenuItem(menuFormat, tl("&Layer..."), QStringLiteral("LAYER"), CadIconId::LayerProps);
-    addMenuItem(menuFormat, tl("Layer St&ates Manager..."), QStringLiteral("LAYERSTATE"), CadIconId::LayerStateMgr);
-
-    auto* obrobkaWarstwySub = menuFormat->addMenu(tl("Layer T&ools"));
-    addMenuItem(obrobkaWarstwySub, tl("&Make Object's Layer Current"), QStringLiteral("LAYMCUR"), CadIconId::LayerMakeCurrent);
-    addMenuItem(obrobkaWarstwySub, tl("Layer &Previous"), QStringLiteral("LAYERP"), CadIconId::LayerPrevious);
-    addMenuItem(obrobkaWarstwySub, tl("Layer &Walk..."), QStringLiteral("LAYWALK"), CadIconId::LayerWalk);
-    obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("Layer Matc&h"), QStringLiteral("LAYMCH"), CadIconId::LayerMatch);
-    addMenuItem(obrobkaWarstwySub, tl("&Change to Current Layer"), QStringLiteral("LAYCUR"), CadIconId::LayerChangeToCurrent);
-    addMenuItem(obrobkaWarstwySub, tl("Cop&y Objects to New Layer"), QStringLiteral("COPYTOLAYER"), CadIconId::LayerCopyObjects);
-    obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("Layer &Isolate"), QStringLiteral("LAYISO"), CadIconId::LayerIsolate);
-    addMenuItem(obrobkaWarstwySub, tl("Isolate Layer in Current &Viewport"), QStringLiteral("LAYVPI"), CadIconId::LayerVpFreeze);
-    addMenuItem(obrobkaWarstwySub, tl("Layer Uni&solate"), QStringLiteral("LAYUNISO"), CadIconId::LayerUnisolate);
-    obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("Layer &Off"), QStringLiteral("LAYOFF"), CadIconId::LayerOff);
-    addMenuItem(obrobkaWarstwySub, tl("&Turn All Layers On"), QStringLiteral("LAYON"), CadIconId::LayerOnAll);
-    obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("Layer &Freeze"), QStringLiteral("LAYFRZ"), CadIconId::LayerFreeze);
-    addMenuItem(obrobkaWarstwySub, tl("Tha&w All Layers"), QStringLiteral("LAYTHW"), CadIconId::LayerThawAll);
-    obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("Layer Loc&k"), QStringLiteral("LAYLCK"), CadIconId::LayerLock);
-    addMenuItem(obrobkaWarstwySub, tl("Layer Unloc&k"), QStringLiteral("LAYULK"), CadIconId::LayerUnlock);
-    obrobkaWarstwySub->addSeparator();
-    addMenuItem(obrobkaWarstwySub, tl("Layer Mer&ge"), QStringLiteral("LAYMRG"), CadIconId::LayerMerge);
-    addMenuItem(obrobkaWarstwySub, tl("Layer &Delete"), QStringLiteral("LAYDEL"), CadIconId::LayerDelete);
-
-    addMenuItem(menuFormat, tl("&Color..."), QStringLiteral("COLOR"), CadIconId::ColorWheel);
-    addMenuItem(menuFormat, tl("Li&netype..."), QStringLiteral("LINETYPE"));
-    addMenuItem(menuFormat, tl("Linetype Scal&e..."), QStringLiteral("LTSCALE"));
-    addMenuItem(menuFormat, tl("Show Line&weights"), QStringLiteral("LWEIGHT"), CadIconId::PropLineweightDefault);
-    addMenuItem(menuFormat, tl("&Fade Locked Layers"), QStringLiteral("LAYLOCKFADECTL"), CadIconId::LayerLock);
-    addMenuItem(menuFormat, tl("Scal&e List..."), QStringLiteral("SCALELISTEDIT"), CadIconId::ScaleList);
-    menuFormat->addSeparator();
-    addMenuItem(menuFormat, tl("Text &Style..."), QStringLiteral("STYLE"), CadIconId::TextStyle);
-    addMenuItem(menuFormat, tl("&Dimension Style..."), QStringLiteral("DIMSTYLE"), CadIconId::DimStyle);
-    addMenuItem(menuFormat, tl("Ta&ble Style..."), QStringLiteral("TABLESTYLE"), CadIconId::TableStyle);
-    addMenuItem(menuFormat, tl("Mult&ileader Style"), QStringLiteral("MLEADERSTYLE"), CadIconId::MLeaderStyle);
-    addMenuItem(menuFormat, tl("Plot St&yle..."), QStringLiteral("PLOTSTYLE"), CadIconId::PlotStyleIcon);
-    addMenuItem(menuFormat, tl("&Point Style..."), QStringLiteral("PDMODE"), CadIconId::PointStyle);
-    addMenuItem(menuFormat, tl("&Multiline Style..."), QStringLiteral("MLSTYLE"), CadIconId::MLineStyle);
-    menuFormat->addSeparator();
-    addMenuItem(menuFormat, tl("&Units..."), QStringLiteral("UNITS"), CadIconId::UnitsIcon);
-    addMenuItem(menuFormat, tl("&Thickness"), QStringLiteral("THICKNESS"), CadIconId::ThicknessIcon);
-    addMenuItem(menuFormat, tl("Draw&ing Limits"), QStringLiteral("LIMITS"));
-    menuFormat->addSeparator();
-    addMenuItem(menuFormat, tl("&Rename..."), QStringLiteral("RENAME"), CadIconId::RenameIcon);
+    auto* menuFormat = addFormatMenu(mb);
 
     // 6. Tools
     auto* menuNarzedzia = mb->addMenu(tl("&Tools"));

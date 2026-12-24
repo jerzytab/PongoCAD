@@ -324,7 +324,7 @@ TEST_CASE("MULTILEADER becomes leaders with one text", "[io][dxf][leader]") {
     CHECK(first.text == "Beton C25");
     CHECK(samePoint(first.points.front(), Vec2{0.0, 0.0}, 1e-9));
     CHECK(samePoint(first.landingEnd(), Vec2{18.0, 10.0}, 1e-9)); // the landing is 8 long
-    CHECK(first.style.name == "Wielolinia Opisowy");
+    CHECK(first.style.name == "Opisowy");
     CHECK(isClose(first.style.arrowSize, 3.0));
     CHECK(isClose(first.parts().text.height, 4.0));
     CHECK(first.parts().text.style.name == "OPIS");

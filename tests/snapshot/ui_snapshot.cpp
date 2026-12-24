@@ -346,7 +346,7 @@ int main(int argc, char* argv[]) {
     leaderDoc.addEntity(geo::Polyline::makeRectangle({0, 0}, {70, 40}));
     leaderDoc.addEntity(geo::Circle{{20, 20}, 6});
     geo::Leader note;
-    note.style = leaderDoc.currentDimensionStyle();
+    note.style = leaderDoc.currentLeaderStyle();
     note.points = {{24.24, 24.24}, {38, 52}};
     note.text = "Otwór Ø12\nfazować 1x45°";
     const auto picked = leaderDoc.addEntity(note);

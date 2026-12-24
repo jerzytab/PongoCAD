@@ -251,6 +251,21 @@ inline void requireSameDrawing(const Document& expected, const Document& actual,
         REQUIRE(other != nullptr);
         CHECK(*other == style);
     }
+    CHECK(actual.currentLeaderStyle() == expected.currentLeaderStyle());
+    for (const auto& style : expected.leaderStyles().styles) {
+        INFO(style.name);
+        const auto* other = actual.findLeaderStyle(style.name);
+        REQUIRE(other != nullptr);
+        CHECK(*other == style);
+    }
+    CHECK(actual.leaderStyles().styles.size() == expected.leaderStyles().styles.size());
+    CHECK(actual.dimensionStyles().styles.size() == expected.dimensionStyles().styles.size());
+    CHECK(actual.pointStyle() == expected.pointStyle());
+    // DXF adds those of the viewports.
+    CHECK((!compareIds || actual.scales().size() == expected.scales().size()));
+    for (const double scale : expected.scales()) {
+        CHECK(std::ranges::any_of(actual.scales(), [&](double s) { return core::geometry::isSameScale(s, scale); }));
+    }
 
     REQUIRE(actual.blocks().size() == expected.blocks().size());
     for (const auto& block : expected.blocks()) {
@@ -402,15 +417,25 @@ inline Document makeSampleDrawing() {
     doc.addEntity(d);
 
     // Leaders: with a text to the right, turned and to the left, and only an arrow.
+    core::geometry::LeaderStyle notes;
+    notes.name = "Uwagi łączne";
+    notes.arrowSize = 0.0;
+    notes.textHeight = 3.5;
+    notes.textGap = 1.25;
+    notes.scale = 2.0;
+    notes.textStyle = textStyles.styles[2];
+    doc.setLeaderStyles({{core::geometry::LeaderStyle{}, notes}, 1});
+    doc.setPointStyle({core::model::PointStyle::kCircle + core::model::PointStyle::kPlus, 4.0});
+    doc.setScales({2.0, 1.0, 0.04, 0.01, 1.0 / 75.0});
     core::geometry::Leader leader;
     leader.points = {{5.0, 5.0}, {12.0, 17.5}};
     leader.text = "Stal S235 śr. 20%\nmalować {2x}";
-    leader.style = doc.currentDimensionStyle();
+    leader.style = doc.leaderStyles().styles[0];
     doc.addEntity(leader, axes);
     leader.points = {{5.0, 5.0}, {-3.0, 9.0}, {-14.0, 2.0}};
     leader.text = "Uwaga";
     leader.rotation = Angle::fromDegrees(30.0);
-    leader.style = building;
+    leader.style = notes;
     doc.addEntity(leader);
     leader.text.clear();
     leader.rotation = {};

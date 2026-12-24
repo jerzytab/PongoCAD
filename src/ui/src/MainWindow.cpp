@@ -96,8 +96,27 @@ constexpr std::array<core::model::ColorRgb, 7> kIndexColors{{
     {235, 240, 246}, // 7 White
 }};
 constexpr int kFirstIndexColorItem = 2;
+static_assert(kColorItems == kFirstIndexColorItem + static_cast<int>(kIndexColors.size()));
 
 } // namespace
+
+std::array<std::pair<QString, QColor>, kColorItems> colorItems() {
+    return {{
+        {tl("ByLayer"), Qt::white},
+        {tl("ByBlock"), Qt::lightGray},
+        {tl("1 Red"), Qt::red},
+        {tl("2 Yellow"), Qt::yellow},
+        {tl("3 Green"), Qt::green},
+        {tl("4 Cyan"), Qt::cyan},
+        {tl("5 Blue"), Qt::blue},
+        {QStringLiteral("6 Magenta"), Qt::magenta},
+        {tl("7 White"), Qt::white},
+    }};
+}
+
+QString nameOfOtherColor(const core::model::ColorRgb& color) {
+    return QStringLiteral("%1, %2, %3").arg(color.r).arg(color.g).arg(color.b);
+}
 
 core::model::ColorRgb colorForComboIndex(int idx) {
     if (idx == 1) {
@@ -230,9 +249,8 @@ MainWindow::MainWindow(QWidget* parent)
     setupMenuBar();
     setupStatusBar();
 
-    // Leader and plot styles come later.
-    for (QComboBox* notYet : {mleaderStyleCombo_,
-                              workspaceCombo_, plotStyleCombo_}) {
+    // Workspaces and plot styles come later.
+    for (QComboBox* notYet : {workspaceCombo_, plotStyleCombo_}) {
         if (notYet != nullptr) {
             notYet->setEnabled(false);
             notYet->setToolTip(comingSoonToolTip(notYet->currentText()));
@@ -247,6 +265,7 @@ MainWindow::MainWindow(QWidget* parent)
     refreshTextStyles();
     refreshDimensionStyles();
     refreshTableStyles();
+    refreshLeaderStyles();
     setupScripts();
     setupShortcuts();
 
@@ -264,6 +283,7 @@ void MainWindow::onDocumentChanged() {
     refreshTextStyles();
     refreshDimensionStyles();
     refreshTableStyles();
+    refreshLeaderStyles();
     refreshUcsControls();
     if (const auto broken = undoStack_.takeLetGo(); broken > 0) {
         appendHistory(tl("Constraints removed, because the change goes against them: %1").arg(broken));
@@ -389,7 +409,16 @@ void MainWindow::refreshColorControl() {
         return;
     }
     const QSignalBlocker blocker{colorCombo_};
-    colorCombo_->setCurrentIndex(colorComboIndexFor(document_.activeColor()));
+    const auto color = document_.activeColor();
+    while (colorCombo_->count() > kColorItems) {
+        colorCombo_->removeItem(kColorItems);
+    }
+    int index = colorComboIndexFor(color);
+    if (index == 0 && !color.byLayer) {
+        index = kColorItems;
+        colorCombo_->addItem(CadIcons::colorSwatchIcon(QColor{color.r, color.g, color.b}), nameOfOtherColor(color));
+    }
+    colorCombo_->setCurrentIndex(index);
 }
 
 void MainWindow::applyCurrentLayer(core::model::LayerId layerId) {
@@ -1598,6 +1627,7 @@ void MainWindow::registerCommandHandlers() {
     });
     registerViewCommands();
     registerInsertCommands();
+    registerFormatCommands();
 }
 
 } // namespace microcad::ui

@@ -427,15 +427,6 @@ const std::string& textStyleNameOf(const model::EntityGeometry& geometry) {
     return std::get<geo::Text>(geometry).style.name;
 }
 
-/// The style of a dimension or a leader; nullptr for other objects.
-const geo::DimensionStyle* dimensionStyleOf(const model::EntityGeometry& geometry) {
-    if (const auto* d = std::get_if<geo::Dimension>(&geometry)) {
-        return &d->style;
-    }
-    const auto* leader = std::get_if<geo::Leader>(&geometry);
-    return leader != nullptr ? &leader->style : nullptr;
-}
-
 /// The text a property edits: "\P" for line breaks, "<>" for a measured value.
 std::string contentOf(const model::Entity& entity) {
     if (const auto* d = std::get_if<geo::Dimension>(&entity.geometry)) {
@@ -872,7 +863,11 @@ bool takesTableStyle(const model::EntityGeometry& geometry) noexcept {
 }
 
 bool takesDimensionStyle(const model::EntityGeometry& geometry) noexcept {
-    return std::holds_alternative<geo::Dimension>(geometry) || std::holds_alternative<geo::Leader>(geometry);
+    return std::holds_alternative<geo::Dimension>(geometry);
+}
+
+bool takesLeaderStyle(const model::EntityGeometry& geometry) noexcept {
+    return std::holds_alternative<geo::Leader>(geometry);
 }
 
 
@@ -1030,10 +1025,9 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
         }
         return row;
     };
-    const auto styleRow = [&](const char* group) {
-        PropertyRow row{"dim_style", group, "Dimension style", PropertyKind::DimensionStyle, std::nullopt, false};
+    const auto styleRow = [&]<typename Object>(PropertyRow row, const Object&) {
         if (const auto name = common<std::string>(
-                entities, [](const model::Entity& e) { return dimensionStyleOf(e.geometry)->name; }, std::equal_to<>{}
+                entities, [](const model::Entity& e) { return std::get<Object>(e.geometry).style.name; }, std::equal_to<>{}
             )) {
             row.value = *name;
         }
@@ -1049,7 +1043,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
             [&](const geo::ConstructionLine&) { appendGeometryRows(sheet, entities, ucs, constructionLineProperties()); },
             [&](const geo::Spline&) { appendGeometryRows(sheet, entities, ucs, splineProperties()); },
             [&](const model::SheetView&) {
-                PropertyRow row{"view_scale", "Viewport", "Scale", PropertyKind::Content, std::nullopt, false};
+                PropertyRow row{"view_scale", "Viewport", "Scale", PropertyKind::Scale, std::nullopt, false};
                 if (const auto scale = common<double>(
                         entities, [](const model::Entity& e) { return std::get<model::SheetView>(e.geometry).scale; },
                         [](double a, double b) { return geo::isClose(a, b, 1e-9 * a); }
@@ -1177,13 +1171,13 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 flagRow("header", "Header", &geo::Table::header);
                 appendGeometryRows(sheet, entities, ucs, tableProperties());
             },
-            [&](const geo::Leader&) {
-                sheet.rows.push_back(styleRow("Leader"));
+            [&](const geo::Leader& leader) {
+                sheet.rows.push_back(styleRow({"leader_style", "Leader", "Leader style", PropertyKind::LeaderStyle, std::nullopt, false}, leader));
                 sheet.rows.push_back(contentRow("Leader", "Text"));
                 appendGeometryRows(sheet, entities, ucs, leaderProperties());
             },
             [&](const geo::Dimension& d) {
-                sheet.rows.push_back(styleRow("Dimension"));
+                sheet.rows.push_back(styleRow({"dim_style", "Dimension", "Dimension style", PropertyKind::DimensionStyle, std::nullopt, false}, d));
                 sheet.rows.push_back(contentRow("Dimension", "Text"));
                 const auto measured = common<double>(
                     entities, [](const model::Entity& e) { return std::get<geo::Dimension>(e.geometry).value(); },
@@ -1407,7 +1401,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
         } else if (key == "content") {
             const auto* typed = std::get_if<std::string>(&value);
             const auto& front = entities.front()->geometry;
-            const bool mayBeBlank = takesDimensionStyle(front);
+            const bool mayBeBlank = takesDimensionStyle(front) || takesLeaderStyle(front);
             if (typed == nullptr || (!mayBeBlank && !std::holds_alternative<geo::Text>(front))) {
                 return nullptr;
             }
@@ -1522,13 +1516,14 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
             if (style == nullptr || !takesDimensionStyle(entities.front()->geometry)) {
                 return nullptr;
             }
-            after = withEach(entities, [&](model::Entity& e) {
-                if (auto* leader = std::get_if<geo::Leader>(&e.geometry)) {
-                    leader->style = *style;
-                } else {
-                    std::get<geo::Dimension>(e.geometry).style = *style;
-                }
-            });
+            after = withEach(entities, [&](model::Entity& e) { std::get<geo::Dimension>(e.geometry).style = *style; });
+        } else if (key == "leader_style") {
+            const auto* name = std::get_if<std::string>(&value);
+            const auto* style = name != nullptr ? document.findLeaderStyle(*name) : nullptr;
+            if (style == nullptr || !takesLeaderStyle(entities.front()->geometry)) {
+                return nullptr;
+            }
+            after = withEach(entities, [&](model::Entity& e) { std::get<geo::Leader>(e.geometry).style = *style; });
         } else {
             const auto* number = std::get_if<double>(&value);
             if (number == nullptr || !std::isfinite(*number)) {

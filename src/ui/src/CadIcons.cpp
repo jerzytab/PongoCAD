@@ -380,8 +380,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             drawVertex(p, 15.0, 14.0, kAccentGold);
             break;
         }
-        case CadIconId::LayerVpFreeze:
-        case CadIconId::PlotStyleIcon: {
+        case CadIconId::LayerVpFreeze: {
             p.setPen(QPen{kGeomShadow, 1.2, Qt::DashLine});
             p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF{3.5, 4.5, 13.0, 11.0});
@@ -443,7 +442,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             drawVertex(p, 10.0, 10.0, kAccentBlue);
             break;
         }
-        case CadIconId::MLineStyle:
         case CadIconId::DrawMLine: {
             drawContrastedLine(p, QPointF{3.5, 6.0}, QPointF{14.0, 16.5});
             drawContrastedLine(p, QPointF{6.5, 3.5}, QPointF{16.5, 13.5});
@@ -461,14 +459,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.setFont(f);
             p.setPen(kGeomShadow);
             p.drawText(QRectF{2.5, 5.5, 15.0, 9.0}, Qt::AlignCenter, QStringLiteral("0.0"));
-            break;
-        }
-        case CadIconId::ThicknessIcon: {
-            p.setPen(QPen{kGeomShadow, 1.1});
-            p.setBrush(kAccentCyan);
-            p.drawPolygon(QPolygonF{
-                QPointF{3.0, 10.0}, QPointF{10.0, 6.0}, QPointF{17.0, 10.0}, QPointF{10.0, 14.0}
-            });
             break;
         }
         case CadIconId::RenameIcon: {

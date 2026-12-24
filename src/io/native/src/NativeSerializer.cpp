@@ -967,6 +967,21 @@ QJsonObject dimensionStyleObject(const geo::DimensionStyle& s) {
     return object;
 }
 
+QJsonObject leaderStyleObject(const geo::LeaderStyle& s) {
+    QJsonObject object{
+        {"name", qstr(s.name)},
+        {"arrow_size", s.arrowSize},
+        {"text_height", s.textHeight},
+        {"text_gap", s.textGap},
+        {"scale", s.scale},
+        {"text_style", qstr(s.textStyle.name)},
+    };
+    if (s.annotative) {
+        object.insert("annotative", true);
+    }
+    return object;
+}
+
 // ---------------------------------------------------------------------------
 // Reading. Every accessor reports the JSON path of what is wrong.
 // ---------------------------------------------------------------------------
@@ -1848,11 +1863,13 @@ Result<geo::Leader> readLeader(const QJsonObject& object, const model::Document&
     leader.text = object.value(QLatin1String{"text"}).toString().toStdString();
     leader.rotation = geo::Angle::fromRadians(*rotation);
     const QString styleName = object.value(QLatin1String{"style"}).toString();
-    const auto* style = document.findDimensionStyle(styleName.toStdString());
-    if (style == nullptr) {
-        return fail(said("%1: unknown dimension style \"%2\"").arg(where, styleName));
+    if (const auto* style = document.findLeaderStyle(styleName.toStdString())) {
+        leader.style = *style;
+    } else if (const auto* older = document.findDimensionStyle(styleName.toStdString())) { // before schema 54
+        leader.style = geo::leaderStyleOf(*older);
+    } else {
+        return fail(said("%1: unknown leader style \"%2\"").arg(where, styleName));
     }
-    leader.style = *style;
     return leader;
 }
 
@@ -1968,6 +1985,75 @@ Result<void> readDimensionStyles(const QJsonObject& root, model::Document& docum
         table.styles.push_back(std::move(*style));
     }
     document.setDimensionStyles(std::move(table));
+    return {};
+}
+
+/// Files older than schema 54 have none; see geo::firstLeaderStyle().
+Result<void> readLeaderStyles(const QJsonObject& root, model::Document& document) {
+    const auto list = root.value(QLatin1String{"leader_styles"}).toArray();
+    model::LeaderStyles table;
+    if (list.isEmpty()) {
+        table.styles = {geo::firstLeaderStyle(document.currentDimensionStyle())};
+        document.setLeaderStyles(std::move(table));
+        return {};
+    }
+    table.styles.clear();
+    const auto active = root.value(QLatin1String{"active_leader_style"}).toString().toStdString();
+    for (qsizetype i = 0; i < list.size(); ++i) {
+        const auto object = list[i].toObject();
+        const auto where = QStringLiteral("leader_styles[%1]").arg(i);
+        geo::LeaderStyle style;
+        style.name = object.value(QLatin1String{"name"}).toString().toStdString();
+        if (style.name.empty()) {
+            return fail(said("%1: a leader style needs a name").arg(where));
+        }
+        struct Size {
+            const char* key;
+            double& target;
+            bool positive;
+        };
+        for (const auto& size : {
+                 Size{"arrow_size", style.arrowSize, false},
+                 Size{"text_height", style.textHeight, true},
+                 Size{"text_gap", style.textGap, false},
+                 Size{"scale", style.scale, true},
+             }) {
+            auto value = number(object, size.key, where);
+            if (!value) return std::unexpected{value.error()};
+            if (*value < 0.0 || (size.positive && *value <= 0.0)) {
+                return fail(said("%1: value of field \"%2\" is not allowed").arg(where, QLatin1String{size.key}));
+            }
+            size.target = *value;
+        }
+        auto textStyle = readTextStyleName(object, "text_style", document, where);
+        if (!textStyle) return std::unexpected{textStyle.error()};
+        style.textStyle = std::move(*textStyle);
+        style.annotative = object.value(QLatin1String{"annotative"}).toBool();
+        if (style.name == active) {
+            table.current = table.styles.size();
+        }
+        table.styles.push_back(std::move(style));
+    }
+    document.setLeaderStyles(std::move(table));
+    return {};
+}
+
+/// Files older than schema 54 have neither of them.
+Result<void> readPointsAndScales(const QJsonObject& root, model::Document& document) {
+    if (const auto value = root.value(QLatin1String{"points"}); !value.isUndefined()) {
+        auto size = number(value.toObject(), "size", QStringLiteral("points"));
+        if (!size) return std::unexpected{size.error()};
+        const model::PointStyle style{value.toObject().value(QLatin1String{"mode"}).toInt(-1), *size};
+        if (!style.isValid()) {
+            return fail(said("%1: value of field \"%2\" is not allowed").arg(QStringLiteral("points"), QStringLiteral("mode")));
+        }
+        document.setPointStyle(style);
+    }
+    std::vector<double> scales;
+    for (const auto& scale : root.value(QLatin1String{"scales"}).toArray()) {
+        scales.push_back(scale.toDouble());
+    }
+    document.setScales(std::move(scales));
     return {};
 }
 
@@ -2612,6 +2698,12 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
     if (auto styles = readDimensionStyles(root, document); !styles) {
         return std::unexpected{styles.error()};
     }
+    if (auto styles = readLeaderStyles(root, document); !styles) {
+        return std::unexpected{styles.error()};
+    }
+    if (auto read = readPointsAndScales(root, document); !read) {
+        return std::unexpected{read.error()};
+    }
 
     std::vector<model::Layer> layers;
     for (qsizetype i = 0; i < layersJson->size(); ++i) {
@@ -2822,6 +2914,12 @@ bool hasPlace(const model::Document& document, const model::NamedView& view) {
     return view.space.isModel() || document.findLayout(view.space) != nullptr;
 }
 
+/// Others than readLeaderStyles() gives to a file without them.
+bool hasOwnLeaderStyles(const model::Document& document) {
+    const auto& styles = document.leaderStyles().styles;
+    return styles.size() != 1 || styles.front() != geo::firstLeaderStyle(document.currentDimensionStyle());
+}
+
 /// The oldest version that can hold the drawing, so that older programs open
 /// whatever they would understand.
 std::uint32_t neededVersion(const model::Document& document) {
@@ -2830,6 +2928,9 @@ std::uint32_t neededVersion(const model::Document& document) {
         for (const auto& entity : entities) {
             if (entity.hyperlink) {
                 needed = std::max(needed, 53U);
+            }
+            if (std::holds_alternative<geo::Leader>(entity.geometry)) { // with a style of its own kind
+                needed = std::max(needed, 54U);
             }
             if (entity.drawKey != 0 || entity.ordered) {
                 needed = std::max(needed, 19U);
@@ -2942,6 +3043,13 @@ std::uint32_t neededVersion(const model::Document& document) {
     if (std::ranges::any_of(document.namedViews(), [&](const auto& view) { return hasPlace(document, view); })) {
         needed = std::max(needed, 52U);
     }
+    const model::LeaderStyles usual;
+    if (hasOwnLeaderStyles(document) && document.leaderStyles() != usual) {
+        needed = std::max(needed, 54U);
+    }
+    if (document.pointStyle() != model::PointStyle{} || !std::ranges::equal(document.scales(), model::standardScales())) {
+        needed = std::max(needed, 54U);
+    }
     if (document.blockBehavior() == nullptr && !document.ties().constraints.empty()) {
         needed = std::max(needed, 49U);
     }
@@ -2951,6 +3059,7 @@ std::uint32_t neededVersion(const model::Document& document) {
     const auto annotative = [](const auto& holder) { return holder.annotative; };
     if (document.annotation() != model::AnnotationSettings{} || std::ranges::any_of(document.textStyles().styles, annotative)
         || std::ranges::any_of(document.dimensionStyles().styles, annotative)
+        || std::ranges::any_of(document.leaderStyles().styles, annotative)
         || std::ranges::any_of(document.blocks(), [](const auto& b) { return b->traits.annotative; })) {
         needed = std::max(needed, 35U);
     }
@@ -3021,6 +3130,22 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
         {"layouts", layouts},
         {"entities", entities},
     };
+    if (neededVersion(document) >= 54 || hasOwnLeaderStyles(document)) {
+        QJsonArray styles;
+        for (const auto& style : document.leaderStyles().styles) {
+            styles.append(leaderStyleObject(style));
+        }
+        root.insert("leader_styles", styles);
+        root.insert("active_leader_style", qstr(document.currentLeaderStyle().name));
+    }
+    if (const auto& points = document.pointStyle(); points != model::PointStyle{}) {
+        root.insert("points", QJsonObject{{"mode", points.mode}, {"size", points.size}});
+    }
+    if (!std::ranges::equal(document.scales(), model::standardScales())) {
+        QJsonArray scales;
+        std::ranges::for_each(document.scales(), [&](double scale) { scales.append(scale); });
+        root.insert("scales", scales);
+    }
     if (!document.layerStates().empty()) {
         QJsonArray states;
         for (const auto& state : document.layerStates()) {

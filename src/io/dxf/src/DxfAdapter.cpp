@@ -8,6 +8,7 @@
 #include "DxfViewLayers.hpp"
 #include "DxfWidths.hpp"
 #include "DxfLineMarks.hpp"
+#include "DxfLeaderStyles.hpp"
 #include "DxfMultileaders.hpp"
 #include "DxfHyperlinks.hpp"
 #include "DxfImages.hpp"
@@ -368,9 +369,6 @@ struct RawFile {
     std::vector<std::string> sortedRecords;
 };
 
-/// Before the name of a multileader style.
-constexpr std::string_view kMultileaderStyle = "Wielolinia ";
-
 class Collector final : public DRW_Interface {
 public:
     /// `raw`: what libdxfrw does not tell about the file.
@@ -421,6 +419,12 @@ public:
         read("$ANGBASE", &model::DrawingUnits::zeroDirection);
         read("$ANGDIR", &model::DrawingUnits::clockwise);
         read("$INSUNITS", &model::DrawingUnits::insertUnit);
+        if (const auto mode = data->vars.find("$PDMODE"); mode != data->vars.end() && mode->second->type() == DRW_Variant::INTEGER) {
+            points_.mode = mode->second->content.i;
+        }
+        if (const auto size = data->vars.find("$PDSIZE"); size != data->vars.end() && size->second->type() == DRW_Variant::DOUBLE) {
+            points_.size = size->second->content.d;
+        }
         if (const auto weight = data->vars.find("$CELWEIGHT");
             weight != data->vars.end() && weight->second->type() == DRW_Variant::INTEGER) {
             activeLineweight_ = fromDxfWeight(DRW_LW_Conv::dxfInt2lineWidth(weight->second->content.i));
@@ -746,24 +750,29 @@ public:
         }
     }
 
-    /// Our leaders have dimension styles. Those of multileaders are something
-    /// else, so they get names of their own; changed sizes add a number.
-    geo::DimensionStyle multileaderStyle(const Multileader& data, const std::optional<geo::Text>& note) {
-        geo::DimensionStyle style;
+    geo::LeaderStyle multileaderStyle(const Multileader& data, const std::optional<geo::Text>& note) {
+        geo::LeaderStyle style;
         style.arrowSize = data.arrowSize > 0.0 ? data.arrowSize : style.arrowSize;
         style.textHeight = note ? note->height : data.textHeight > 0.0 ? data.textHeight : style.textHeight;
         style.textGap = data.textGap > 0.0 ? data.textGap : style.textGap;
         if (note) {
             style.textStyle = note->style;
         }
-        const std::string base = std::string{kMultileaderStyle} + (data.style.empty() ? "Standard" : data.style);
+        style.name = data.style.empty() ? "Standard" : data.style;
+        return knownLeaderStyle(std::move(style));
+    }
+
+    /// Sizes other than those under that name add a number to it.
+    geo::LeaderStyle knownLeaderStyle(geo::LeaderStyle style) {
+        const std::string base = style.name;
         for (int i = 1;; ++i) {
             style.name = i == 1 ? base : base + " " + std::to_string(i);
-            const auto known = std::ranges::find_if(dimensionStyles_, [&](const auto& s) { return sameName(s.name, style.name); });
-            if (known == dimensionStyles_.end()) {
-                dimensionStyles_.push_back(style);
+            const auto known = std::ranges::find_if(leaderStyles_, [&](const auto& s) { return sameName(s.name, style.name); });
+            if (known == leaderStyles_.end()) {
+                leaderStyles_.push_back(style);
                 return style;
             }
+            style.name = known->name;
             if (*known == style) {
                 return style;
             }
@@ -866,7 +875,13 @@ public:
         style.trimZeros = (data.dimzin & 8) != 0;
         style.textStyle = dimensionTextStyle(data.dimtxsty);
         style.annotative = raw_.annotations.dimensionStyles.contains(data.name);
-        dimensionStyles_.push_back(std::move(style));
+        if (style.name.starts_with(kLeaderStyle) && style.name.size() > kLeaderStyle.size()) {
+            style.name.erase(0, kLeaderStyle.size());
+            leaderStyles_.push_back(geo::leaderStyleOf(style));
+            ownLeaderStyles_ = true;
+        } else {
+            dimensionStyles_.push_back(std::move(style));
+        }
     }
 
     void addHatch(const DRW_Hatch* data) override {
@@ -977,9 +992,14 @@ public:
             skip("LEADER");
             return;
         }
-        const auto style = std::ranges::find_if(dimensionStyles_, [&](const auto& s) { return sameName(s.name, data->style); });
-        if (style != dimensionStyles_.end()) {
+        const auto named = [](std::string_view name) { return [name](const auto& s) { return sameName(s.name, name); }; };
+        const std::string_view styleName = data->style;
+        const bool own = styleName.starts_with(kLeaderStyle);
+        if (const auto style = std::ranges::find_if(leaderStyles_, named(styleName.substr(own ? kLeaderStyle.size() : 0)));
+            own && style != leaderStyles_.end()) {
             leader.style = *style;
+        } else if (const auto other = std::ranges::find_if(dimensionStyles_, named(styleName)); other != dimensionStyles_.end()) {
+            leader.style = knownLeaderStyle(geo::leaderStyleOf(*other));
         }
         model::EntityGeometry geometry = leader;
         if (data->arrow == 0) {
@@ -1242,6 +1262,9 @@ public:
             doc.setTableStyles(std::move(styles));
         }
         setDimensionStyles(doc);
+        setLeaderStyles(doc);
+        doc.setPointStyle(points_);
+        doc.setScales(raw_.annotations.scales);
         sortAsDrawn();
         joinNotes(entities_);
         for (auto& block : blocks_) {
@@ -1727,9 +1750,7 @@ private:
         const auto usedBy = [](const std::vector<PendingEntity>& entities, const std::string& name) {
             return std::ranges::any_of(entities, [&](const PendingEntity& e) {
                 const auto* d = std::get_if<geo::Dimension>(&e.geometry);
-                const auto* leader = std::get_if<geo::Leader>(&e.geometry);
-                return (d != nullptr && sameName(d->style.name, name))
-                    || (leader != nullptr && sameName(leader->style.name, name));
+                return d != nullptr && sameName(d->style.name, name);
             });
         };
         const auto used = [&](const std::string& name) {
@@ -1752,9 +1773,6 @@ private:
         if (table.styles.empty()) {
             return; // the document keeps ISO-25
         }
-        if (table.styles.front().name.starts_with(kMultileaderStyle)) {
-            table.styles.insert(table.styles.begin(), geo::DimensionStyle{}); // for new dimensions
-        }
         const auto active = std::ranges::find_if(
             table.styles, [this](const auto& s) { return sameName(s.name, activeDimensionStyle_); }
         );
@@ -1762,6 +1780,22 @@ private:
             table.current = static_cast<std::size_t>(active - table.styles.begin());
         }
         doc.setDimensionStyles(std::move(table));
+    }
+
+    /// Our files have them, the current one first. In others new leaders look
+    /// like those of the current dimension style.
+    void setLeaderStyles(model::Document& doc) {
+        model::LeaderStyles table{std::move(leaderStyles_), 0};
+        if (!ownLeaderStyles_) {
+            const auto first = geo::firstLeaderStyle(doc.currentDimensionStyle());
+            const auto known = std::ranges::find_if(table.styles, [&](const auto& s) { return sameName(s.name, first.name); });
+            if (known != table.styles.end()) {
+                table.current = static_cast<std::size_t>(known - table.styles.begin());
+            } else {
+                table.styles.insert(table.styles.begin(), first);
+            }
+        }
+        doc.setLeaderStyles(std::move(table));
     }
 
     /// The boundary path as one closed polyline; nullopt when it makes no sense.
@@ -1915,7 +1949,8 @@ private:
                 return shorter;
             }
         }
-        return hooked && fits(leader) ? std::optional{std::move(leader)} : std::nullopt;
+        // Without an arrow there is no such line.
+        return (hooked || leader.style.arrowSize == 0.0) && fits(leader) ? std::optional{std::move(leader)} : std::nullopt;
     }
 
     /// For tables of other programs, which keep their styles elsewhere.
@@ -2207,6 +2242,9 @@ private:
     std::unordered_map<std::uint32_t, std::string> textStyleHandles_;
     std::vector<geo::DimensionStyle> dimensionStyles_;
     std::string activeDimensionStyle_;
+    std::vector<geo::LeaderStyle> leaderStyles_;
+    bool ownLeaderStyles_{false}; ///< the file was written with them
+    model::PointStyle points_{};
     std::vector<PendingEntity> entities_;
     ImportReport report_;
     std::vector<PendingBlock> blocks_;
@@ -2618,6 +2656,8 @@ public:
         }
         const auto& settings = document_.lineSettings();
         data.addDouble("$LTSCALE", settings.linetypeScale, 40);
+        data.addInt("$PDMODE", document_.pointStyle().mode, 70);
+        data.addDouble("$PDSIZE", document_.pointStyle().size, 40);
         const auto& units = document_.units();
         data.addInt("$LUNITS", static_cast<int>(units.length), 70);
         data.addInt("$LUPREC", units.lengthPrecision, 70);
@@ -2797,7 +2837,7 @@ public:
     }
 
     void writeDimstyles() override {
-        for (const auto& style : document_.dimensionStyles().styles) {
+        for (const auto& style : dimensionStylesInDxf(document_)) {
             const bool ticks = style.arrow == geo::DimensionArrow::Oblique;
             DRW_Dimstyle out;
             out.name = style.name;
@@ -3166,7 +3206,7 @@ private:
         DRW_Leader out;
         setCommon(out, entity);
         annotate(g);
-        out.style = g.style.name;
+        out.style = std::string{kLeaderStyle} + g.style.name;
         out.flag = g.text.empty() ? 3 : 0;
         out.hookline = 1;
         out.textheight = text.height;

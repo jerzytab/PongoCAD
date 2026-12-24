@@ -280,6 +280,34 @@ private:
     std::string description_;
 };
 
+/// PTYPE: how the points of the drawing look.
+class SetPointStyleCommand final : public Command {
+public:
+    explicit SetPointStyleCommand(const model::PointStyle& style) noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::PointStyle newStyle_;
+    model::PointStyle previousStyle_{};
+};
+
+/// SCALELISTEDIT: replaces the scales offered in lists.
+class SetScalesCommand final : public Command {
+public:
+    explicit SetScalesCommand(std::vector<double> scales) noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<double> newScales_;
+    std::vector<double> previousScales_{};
+};
+
 /// How the drawing shows and reads numbers (UNITS).
 class SetUnitsCommand final : public Command {
 public:
@@ -413,6 +441,23 @@ public:
 private:
     model::TextStyles newStyles_;
     model::TextStyles previousStyles_{};
+    model::StyleRenames renames_;
+    std::string description_;
+};
+
+class SetLeaderStylesCommand final : public Command {
+public:
+    explicit SetLeaderStylesCommand(
+        model::LeaderStyles styles, std::string cmdDescription = "MLEADERSTYLE", model::StyleRenames renames = {}
+    );
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::LeaderStyles newStyles_;
+    model::LeaderStyles previousStyles_{};
     model::StyleRenames renames_;
     std::string description_;
 };

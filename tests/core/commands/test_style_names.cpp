@@ -28,6 +28,11 @@ struct Drawing {
         dimensions.styles[1].name = "Budowlany";
         dimensions.styles[1].textStyle = texts.styles[1];
         doc.setDimensionStyles(dimensions);
+        auto leaders = doc.leaderStyles();
+        leaders.styles.push_back(leaders.styles[0]);
+        leaders.styles[1].name = "Uwagi";
+        leaders.styles[1].textStyle = texts.styles[1];
+        doc.setLeaderStyles(leaders);
         auto tables = doc.tableStyles();
         tables.styles.push_back(tables.styles[0]);
         tables.styles[1].name = "Wykaz";
@@ -42,7 +47,7 @@ struct Drawing {
         d.style = dimensions.styles[1];
         geo::Leader l;
         l.points = {{0, 0}, {5, 5}};
-        l.style = dimensions.styles[1];
+        l.style = leaders.styles[1];
         auto grid = geo::Table::make(2, 2, 40, 20);
         grid.style = tables.styles[1];
         text = doc.addEntity(t);
@@ -72,7 +77,8 @@ struct Drawing {
             && get<geo::Dimension>(dimension).style.name == dimName && inside<geo::Dimension>(1).style.name == dimName
             && get<geo::Dimension>(dimension).style.textStyle.name == textName
             && inside<geo::Dimension>(1).style.textStyle.name == textName
-            && get<geo::Leader>(leader).style.name == dimName && inside<geo::Leader>(2).style.name == dimName
+            && get<geo::Leader>(leader).style.textStyle.name == textName
+            && inside<geo::Leader>(2).style.textStyle.name == textName
             && get<geo::Table>(table).style.name == tableName && inside<geo::Table>(3).style.name == tableName
             && get<geo::Table>(table).style.textStyle.name == textName
             && inside<geo::Table>(3).style.textStyle.name == textName;
@@ -120,6 +126,23 @@ TEST_CASE("Objects keep a renamed style, in blocks too", "[styles]") {
     CHECK(d.has("Notatki", "Plan", "Lista"));
 }
 
+TEST_CASE("Leaders keep a renamed style and follow its sizes, in blocks too", "[styles][leader]") {
+    Drawing d;
+    auto styles = d.doc.leaderStyles();
+    styles.styles[1].name = "Opisy";
+    styles.styles[1].textHeight = 7.0;
+    d.undo.executeAndPush(
+        std::make_unique<SetLeaderStylesCommand>(styles, "MLEADERSTYLE", StyleRenames{{"Uwagi", "Opisy"}}), d.doc
+    );
+    CHECK(d.get<geo::Leader>(d.leader).style == styles.styles[1]);
+    CHECK(d.inside<geo::Leader>(2).style == styles.styles[1]);
+    CHECK(d.doc.leaderStyles() == styles);
+    d.undo.undo(d.doc);
+    CHECK(d.get<geo::Leader>(d.leader).style.name == "Uwagi");
+    CHECK(d.inside<geo::Leader>(2).style.textHeight == 2.5);
+    CHECK(d.doc.leaderStyles().styles.size() == 2);
+}
+
 TEST_CASE("Two styles can swap their names", "[styles]") {
     Drawing d;
     auto dimensions = d.doc.dimensionStyles();
@@ -144,6 +167,8 @@ TEST_CASE("The drawing knows which styles are used", "[styles]") {
     CHECK(d.doc.isTableStyleUsed("wykaz"));
     CHECK_FALSE(d.doc.isDimensionStyleUsed("ISO-25"));
     CHECK_FALSE(d.doc.isTableStyleUsed("Standard"));
+    CHECK(d.doc.isLeaderStyleUsed("uwagi"));
+    CHECK_FALSE(d.doc.isLeaderStyleUsed("Standard"));
 
     for (const auto id : {d.text, d.dimension, d.leader, d.table, d.insert}) {
         d.doc.removeEntity(id);

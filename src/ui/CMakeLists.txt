@@ -17,7 +17,12 @@ add_library(microcad_ui STATIC
     include/microcad/ui/LayerManagerDialog.hpp
     include/microcad/ui/LayerStateDialog.hpp
     include/microcad/ui/NamedUcsDialog.hpp
+    include/microcad/ui/CurrentColorDialog.hpp
     include/microcad/ui/HyperlinkDialog.hpp
+    include/microcad/ui/LeaderStyleDialog.hpp
+    include/microcad/ui/PointStyleDialog.hpp
+    include/microcad/ui/RenameDialog.hpp
+    include/microcad/ui/ScaleListDialog.hpp
     include/microcad/ui/HyperlinkTarget.hpp
     include/microcad/ui/NamedViewsDialog.hpp
     include/microcad/ui/LayerWalkDialog.hpp
@@ -100,7 +105,13 @@ add_library(microcad_ui STATIC
     src/LayerStateDialog.cpp
     src/NamedUcsDialog.cpp
     src/NamedViewsDialog.cpp
+    src/CurrentColorDialog.cpp
     src/HyperlinkDialog.cpp
+    src/LeaderStyleDialog.cpp
+    src/MainWindowFormat.cpp
+    src/PointStyleDialog.cpp
+    src/RenameDialog.cpp
+    src/ScaleListDialog.cpp
     src/HyperlinkTarget.cpp
     src/MainWindowInsert.cpp
     src/MainWindowViews.cpp

@@ -16,7 +16,10 @@
 
 namespace microcad::ui {
 
-ObjectScaleDialog::ObjectScaleDialog(const std::vector<double>& chosen, double current, QWidget* parent) : QDialog{parent} {
+ObjectScaleDialog::ObjectScaleDialog(
+    std::vector<double> offered, const std::vector<double>& chosen, double current, QWidget* parent
+)
+    : QDialog{parent} {
     setWindowTitle(tl("Scales of Annotative Objects"));
     auto* layout = new QVBoxLayout{this};
     layout->addWidget(new QLabel{tl("The objects are shown in viewports of the checked scales:"), this});
@@ -24,7 +27,6 @@ ObjectScaleDialog::ObjectScaleDialog(const std::vector<double>& chosen, double c
     list_->setObjectName(QStringLiteral("objectScales"));
     layout->addWidget(list_);
 
-    std::vector<double> offered{std::from_range, core::model::standardScales()};
     for (const double scale : chosen) {
         if (std::ranges::none_of(offered, [&](double s) { return core::geometry::isSameScale(s, scale); })) {
             offered.push_back(scale);

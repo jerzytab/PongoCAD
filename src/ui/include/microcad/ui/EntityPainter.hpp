@@ -33,6 +33,9 @@ struct DrawStyle {
     double lockedFade{0.0};  ///< how far objects on locked layers go to the background, 0-1
 };
 
+/// `arm`: half the size of the mark, in pixels.
+void drawPointMark(QPainter& painter, const QPointF& at, double arm, const core::model::PointStyle& style);
+
 /// Draws objects of a document, on the screen or on paper.
 class EntityPainter {
 public:
@@ -69,6 +72,10 @@ public:
 private:
     [[nodiscard]] QPen entityPen(const core::model::Entity& entity) const;
     [[nodiscard]] bool isFaded(const core::model::Entity& entity) const noexcept;
+    /// Where to look for objects.
+    [[nodiscard]] core::geometry::BoundingBox area() const;
+    [[nodiscard]] double pointArm() const noexcept;
+    void drawPoint(QPainter& painter, const core::geometry::Point& point) const;
     /// How far drawn chords may be from a curve, in world units.
     [[nodiscard]] double chordError() const noexcept;
     /// Dashes and marks along a path of world points, only where it is visible.

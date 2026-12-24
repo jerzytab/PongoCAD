@@ -123,7 +123,8 @@ public:
             } else if (auto* dimension = std::get_if<geometry::Dimension>(&entity.geometry)) {
                 dimensionStyle(dimension->style);
             } else if (auto* leader = std::get_if<geometry::Leader>(&entity.geometry)) {
-                dimensionStyle(leader->style);
+                textStyle(leader->style.textStyle);
+                rename(leader->style, document_.findLeaderStyle(leader->style.name));
             } else if (auto* table = std::get_if<geometry::Table>(&entity.geometry)) {
                 textStyle(table->style.textStyle);
                 rename(table->style, document_.findTableStyle(table->style.name));

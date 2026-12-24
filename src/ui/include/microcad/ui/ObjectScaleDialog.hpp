@@ -13,8 +13,8 @@ class ObjectScaleDialog final : public QDialog {
     Q_OBJECT
 
 public:
-    /// `chosen` is checked in the list; other than standard ones are added to it.
-    ObjectScaleDialog(const std::vector<double>& chosen, double current, QWidget* parent = nullptr);
+    /// `chosen` is checked in the list; those that are not `offered` are added to it.
+    ObjectScaleDialog(std::vector<double> offered, const std::vector<double>& chosen, double current, QWidget* parent = nullptr);
 
     [[nodiscard]] std::vector<double> scales() const;
 

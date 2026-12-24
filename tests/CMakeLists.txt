@@ -57,6 +57,7 @@ add_executable(microcad_tests
     core/commands/test_audit.cpp
     core/commands/test_find_text.cpp
     core/commands/test_purge.cpp
+    core/commands/test_format.cpp
     core/commands/test_style_names.cpp
     core/snap/test_snap_engine.cpp
     core/snap/test_touching_circle.cpp
@@ -140,6 +141,7 @@ if(TARGET MicroCAD::ui)
         ui/test_transmit.cpp
         ui/test_find.cpp
         ui/test_views.cpp
+        ui/test_format.cpp
         ui/test_insert.cpp
         ui/test_scripts_ui.cpp
         ui/test_text_editor.cpp

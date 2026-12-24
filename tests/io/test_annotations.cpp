@@ -28,6 +28,9 @@ model::Document annotated() {
     auto dimensions = doc.dimensionStyles();
     dimensions.styles.front().annotative = true;
     doc.setDimensionStyles(dimensions);
+    auto leaders = doc.leaderStyles();
+    leaders.styles.front().annotative = true;
+    doc.setLeaderStyles(leaders);
 
     geo::Annotation both;
     both.setScales({0.01, 0.02});
@@ -64,7 +67,7 @@ model::Document annotated() {
         doc.addEntity(d);
     }
     geo::Leader leader;
-    leader.style = doc.currentDimensionStyle();
+    leader.style = doc.currentLeaderStyle();
     leader.points = {{5000.0, 0.0}, {6000.0, 1000.0}};
     leader.text = "Uwaga";
     leader.annotation = both;
@@ -91,6 +94,7 @@ void requireSame(const model::Document& expected, const model::Document& actual)
     CHECK(geo::isSameScale(actual.annotation().scale, expected.annotation().scale));
     CHECK(actual.textStyles().styles.front().annotative);
     CHECK(actual.dimensionStyles().styles.front().annotative);
+    CHECK(actual.leaderStyles().styles.front().annotative);
     REQUIRE(actual.findBlock("Znak"));
     CHECK(actual.findBlock("Znak")->traits.annotative);
     for (std::size_t i = 0; i < expected.entityCount(); ++i) {

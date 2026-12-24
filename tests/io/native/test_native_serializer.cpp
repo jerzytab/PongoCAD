@@ -88,7 +88,7 @@ TEST_CASE("Native format names its format and schema version", "[io][native]") {
     const auto json = native::serialize(makeSampleDrawing());
 
     CHECK(json.find(R"("format": "microcad-drawing")") != std::string::npos);
-    CHECK(json.find(R"("schema_version": 18)") != std::string::npos);
+    CHECK(json.find(R"("schema_version": 54)") != std::string::npos);
 }
 
 TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
@@ -102,7 +102,7 @@ TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
     }
     SECTION("newer schema version") {
         const auto result = native::deserialize(
-            replaceFirst(valid, R"("schema_version": 18)", R"("schema_version": 99)")
+            replaceFirst(valid, R"("schema_version": 54)", R"("schema_version": 99)")
         );
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().message.find("99") != std::string::npos);
@@ -336,6 +336,32 @@ TEST_CASE("Native file: a removed default dimension style stays removed", "[io][
     const auto loaded = native::deserialize(native::serialize(doc));
     REQUIRE(loaded.has_value());
     CHECK(loaded->dimensionStyles() == styles);
+}
+
+TEST_CASE("Native format: leaders of schema 53 were in dimension styles", "[io][native][leader]") {
+    namespace geo = microcad::core::geometry;
+    microcad::core::model::Document doc;
+    auto dimensions = doc.dimensionStyles();
+    dimensions.styles.push_back(dimensions.styles[0]);
+    dimensions.styles[1].name = "Plan";
+    dimensions.styles[1].textHeight = 5.0;
+    doc.setDimensionStyles(dimensions);
+    geo::Leader leader;
+    leader.points = {{0, 0}, {10, 10}};
+    leader.text = "a";
+    leader.style = geo::leaderStyleOf(dimensions.styles[1]);
+    const auto id = doc.addEntity(leader);
+    auto old = replaceFirst(native::serialize(doc), "\"schema_version\": 54", "\"schema_version\": 53");
+    old = replaceFirst(old, "\"leader_styles\"", "\"not_there\"");
+    const auto loaded = native::deserialize(old);
+    REQUIRE(loaded.has_value());
+    const auto& read = std::get<geo::Leader>(loaded->findEntity(id)->geometry);
+    CHECK(read.style == leader.style);
+    REQUIRE(loaded->findLeaderStyle("Plan") != nullptr);
+    CHECK(loaded->findLeaderStyle("Plan")->textHeight == 5.0);
+    const auto again = native::deserialize(native::serialize(*loaded));
+    REQUIRE(again.has_value());
+    CHECK(again->leaderStyles() == loaded->leaderStyles());
 }
 
 TEST_CASE("Native format: a drawing asks for no newer program than it needs", "[io][native]") {

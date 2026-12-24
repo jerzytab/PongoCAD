@@ -9,6 +9,7 @@
 #include <microcad/core/model/LayerState.hpp>
 #include <microcad/core/model/Layout.hpp>
 #include <microcad/core/model/Annotations.hpp>
+#include <microcad/core/model/PointStyle.hpp>
 #include <microcad/core/model/ProjectSettings.hpp>
 #include <microcad/core/model/Ucs.hpp>
 #include <microcad/core/model/View.hpp>
@@ -42,6 +43,13 @@ struct DimensionStyles {
     std::size_t current{0};
 
     [[nodiscard]] bool operator==(const DimensionStyles&) const noexcept = default;
+};
+
+struct LeaderStyles {
+    std::vector<geometry::LeaderStyle> styles{geometry::LeaderStyle{}};
+    std::size_t current{0};
+
+    [[nodiscard]] bool operator==(const LeaderStyles&) const noexcept = default;
 };
 
 struct TableStyles {
@@ -118,6 +126,15 @@ public:
     [[nodiscard]] const LineSettings& lineSettings() const noexcept;
     void setLineSettings(const LineSettings& settings) noexcept;
 
+    [[nodiscard]] const PointStyle& pointStyle() const noexcept { return pointStyle_; }
+    /// Ignores a style that is not valid.
+    void setPointStyle(const PointStyle& style) noexcept;
+
+    /// Scales offered in lists, from the largest. Any other one may be typed.
+    [[nodiscard]] const std::vector<double>& scales() const noexcept { return scales_; }
+    /// Sorts them; leaves out doubles and what is not positive. An empty list is ignored.
+    void setScales(std::vector<double> scales);
+
     /// How numbers are shown and read; the objects do not depend on it.
     [[nodiscard]] const DrawingUnits& units() const noexcept;
     /// Ignores units that are not valid.
@@ -181,7 +198,7 @@ public:
     /// Replaces the table and restyles texts, dimension styles and dimensions.
     /// An empty table or a current index outside it is ignored.
     void setTextStyles(TextStyles styles, const StyleRenames& renames = {});
-    /// By an object, in blocks too, or by a style of dimensions or tables.
+    /// By an object, in blocks too, or by a style of dimensions, leaders or tables.
     [[nodiscard]] bool isTextStyleUsed(std::string_view name) const noexcept;
 
     // Dimension styles. Each dimension carries a copy of its style; the
@@ -194,8 +211,16 @@ public:
     /// Replaces the table and restyles the dimensions. An empty table or a
     /// current index outside it is ignored.
     void setDimensionStyles(DimensionStyles styles, const StyleRenames& renames = {});
-    /// By a dimension or a leader, in blocks too.
+    /// By a dimension, in blocks too.
     [[nodiscard]] bool isDimensionStyleUsed(std::string_view name) const noexcept;
+
+    // Leader styles, kept in the same way.
+    [[nodiscard]] const LeaderStyles& leaderStyles() const noexcept;
+    [[nodiscard]] const geometry::LeaderStyle& currentLeaderStyle() const noexcept;
+    [[nodiscard]] const geometry::LeaderStyle* findLeaderStyle(std::string_view name) const noexcept;
+    void setLeaderStyles(LeaderStyles styles, const StyleRenames& renames = {});
+    /// By a leader, in blocks too.
+    [[nodiscard]] bool isLeaderStyleUsed(std::string_view name) const noexcept;
 
     // Blocks. Inserts share the definitions of this table; it is ordered so
     // that a block comes after those it contains. A definition that arrives
@@ -307,6 +332,7 @@ private:
     [[nodiscard]] bool anyGeometry(Test test) const;
     void matchTextStyle(geometry::TextStyle& style);
     void matchDimensionStyle(geometry::DimensionStyle& style);
+    void matchLeaderStyle(geometry::LeaderStyle& style);
 
     std::string name_{"Rysunek1"};
     std::vector<Layer> layers_{};
@@ -316,6 +342,8 @@ private:
     std::vector<Linetype> linetypes_{};
     LineSettings lineSettings_{};
     DrawingUnits units_{};
+    PointStyle pointStyle_{};
+    std::vector<double> scales_{std::from_range, standardScales()};
     AnnotationSettings annotation_{};
     std::optional<BlockBehavior> blockBehavior_{};
     BlockBehavior drawingTies_{};
@@ -328,6 +356,7 @@ private:
     TextStyles textStyles_{};
     TableStyles tableStyles_{};
     DimensionStyles dimensionStyles_{};
+    LeaderStyles leaderStyles_{};
     std::vector<BlockPtr> blocks_{};
     std::vector<Layout> layouts_{};
     SpaceId currentSpace_{};

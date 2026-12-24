@@ -128,7 +128,7 @@ void MainWindow::openObjectScales() {
     if (scales.empty()) {
         scales.push_back(current);
     }
-    ObjectScaleDialog dialog{scales, current, this};
+    ObjectScaleDialog dialog{document_.scales(), scales, current, this};
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }

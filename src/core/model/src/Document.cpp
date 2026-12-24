@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <span>
 #include <utility>
 
@@ -1329,6 +1330,24 @@ bool Document::isHiddenByScale(const Entity& entity) const noexcept {
     return own != nullptr && own->isOn() && !own->has(annotation_.scale);
 }
 
+void Document::setPointStyle(const PointStyle& style) noexcept {
+    if (style.isValid()) {
+        ++revision_;
+        pointStyle_ = style;
+    }
+}
+
+void Document::setScales(std::vector<double> scales) {
+    std::erase_if(scales, [](double scale) { return !std::isfinite(scale) || scale <= 0.0; });
+    std::ranges::sort(scales, std::greater{});
+    const auto doubles = std::ranges::unique(scales, [](double a, double b) { return geometry::isSameScale(a, b); });
+    scales.erase(doubles.begin(), doubles.end());
+    if (!scales.empty()) {
+        ++revision_;
+        scales_ = std::move(scales);
+    }
+}
+
 const ProjectSettings& Document::project() const noexcept {
     return project_;
 }
@@ -1429,8 +1448,6 @@ void Document::setDimensionStyles(DimensionStyles styles, const StyleRenames& re
         changeEveryGeometry([&](EntityGeometry& geometry) {
             if (auto* dimension = std::get_if<geometry::Dimension>(&geometry)) {
                 rename(dimension->style.name, renames);
-            } else if (auto* leader = std::get_if<geometry::Leader>(&geometry)) {
-                rename(leader->style.name, renames);
             }
         });
     }
@@ -1439,8 +1456,7 @@ void Document::setDimensionStyles(DimensionStyles styles, const StyleRenames& re
         matchTextStyle(style.textStyle);
     }
     for (auto& entity : entities_) {
-        if (std::holds_alternative<geometry::Dimension>(entity.geometry)
-            || std::holds_alternative<geometry::Leader>(entity.geometry)) {
+        if (std::holds_alternative<geometry::Dimension>(entity.geometry)) {
             matchStyles(entity.geometry);
             indexEntity(entity);
         }
@@ -1451,9 +1467,52 @@ void Document::setDimensionStyles(DimensionStyles styles, const StyleRenames& re
 bool Document::isDimensionStyleUsed(std::string_view name) const noexcept {
     return anyGeometry([&](const EntityGeometry& geometry) {
         const auto* dimension = std::get_if<geometry::Dimension>(&geometry);
+        return dimension != nullptr && sameName(dimension->style.name, name);
+    });
+}
+
+const LeaderStyles& Document::leaderStyles() const noexcept {
+    return leaderStyles_;
+}
+
+const geometry::LeaderStyle& Document::currentLeaderStyle() const noexcept {
+    return leaderStyles_.styles[leaderStyles_.current];
+}
+
+const geometry::LeaderStyle* Document::findLeaderStyle(std::string_view name) const noexcept {
+    const auto it = std::ranges::find_if(leaderStyles_.styles, [&](const auto& s) { return sameName(s.name, name); });
+    return it != leaderStyles_.styles.end() ? &*it : nullptr;
+}
+
+void Document::setLeaderStyles(LeaderStyles styles, const StyleRenames& renames) {
+    if (styles.current >= styles.styles.size()) {
+        return;
+    }
+    ++revision_;
+    if (!renames.empty()) {
+        changeEveryGeometry([&](EntityGeometry& geometry) {
+            if (auto* leader = std::get_if<geometry::Leader>(&geometry)) {
+                rename(leader->style.name, renames);
+            }
+        });
+    }
+    leaderStyles_ = std::move(styles);
+    for (auto& style : leaderStyles_.styles) {
+        matchTextStyle(style.textStyle);
+    }
+    for (auto& entity : entities_) {
+        if (std::holds_alternative<geometry::Leader>(entity.geometry)) {
+            matchStyles(entity.geometry);
+            indexEntity(entity);
+        }
+    }
+    restyleInserts();
+}
+
+bool Document::isLeaderStyleUsed(std::string_view name) const noexcept {
+    return anyGeometry([&](const EntityGeometry& geometry) {
         const auto* leader = std::get_if<geometry::Leader>(&geometry);
-        return (dimension != nullptr && sameName(dimension->style.name, name))
-            || (leader != nullptr && sameName(leader->style.name, name));
+        return leader != nullptr && sameName(leader->style.name, name);
     });
 }
 
@@ -1521,7 +1580,7 @@ void Document::setTextStyles(TextStyles styles, const StyleRenames& renames) {
     }
     ++revision_;
     if (!renames.empty()) {
-        // Dimensions and tables get the name with their own styles.
+        // Dimensions, leaders and tables get the name with their own styles.
         changeEveryGeometry([&](EntityGeometry& geometry) {
             if (auto* text = std::get_if<geometry::Text>(&geometry)) {
                 rename(text->style.name, renames);
@@ -1530,12 +1589,18 @@ void Document::setTextStyles(TextStyles styles, const StyleRenames& renames) {
         for (auto& style : dimensionStyles_.styles) {
             rename(style.textStyle.name, renames);
         }
+        for (auto& style : leaderStyles_.styles) {
+            rename(style.textStyle.name, renames);
+        }
         for (auto& style : tableStyles_.styles) {
             rename(style.textStyle.name, renames);
         }
     }
     textStyles_ = std::move(styles);
     for (auto& style : dimensionStyles_.styles) {
+        matchTextStyle(style.textStyle);
+    }
+    for (auto& style : leaderStyles_.styles) {
         matchTextStyle(style.textStyle);
     }
     for (auto& style : tableStyles_.styles) {
@@ -1555,7 +1620,8 @@ void Document::setTextStyles(TextStyles styles, const StyleRenames& renames) {
 
 bool Document::isTextStyleUsed(std::string_view name) const noexcept {
     const auto hasIt = [&](const auto& style) { return sameName(style.textStyle.name, name); };
-    return std::ranges::any_of(dimensionStyles_.styles, hasIt) || std::ranges::any_of(tableStyles_.styles, hasIt)
+    return std::ranges::any_of(dimensionStyles_.styles, hasIt) || std::ranges::any_of(leaderStyles_.styles, hasIt)
+        || std::ranges::any_of(tableStyles_.styles, hasIt)
         || anyGeometry([&](const EntityGeometry& geometry) {
                const auto* text = std::get_if<geometry::Text>(&geometry);
                return text != nullptr && sameName(text->style.name, name);
@@ -1713,7 +1779,7 @@ void Document::matchStyles(EntityGeometry& geometry) {
     } else if (auto* table = std::get_if<geometry::Table>(&geometry)) {
         matchTableStyle(table->style);
     } else if (auto* leader = std::get_if<geometry::Leader>(&geometry)) {
-        matchDimensionStyle(leader->style);
+        matchLeaderStyle(leader->style);
     } else if (auto* insert = std::get_if<Insert>(&geometry); insert != nullptr && insert->block) {
         if (!findBlock(insert->block->name)) {
             auto added = isReference(*insert->block) ? insert->block : matched(*definitionOf(insert->block));
@@ -1749,6 +1815,15 @@ void Document::matchDimensionStyle(geometry::DimensionStyle& style) {
     } else {
         matchTextStyle(style.textStyle);
         dimensionStyles_.styles.push_back(style);
+    }
+}
+
+void Document::matchLeaderStyle(geometry::LeaderStyle& style) {
+    if (const auto* known = findLeaderStyle(style.name)) {
+        style = *known;
+    } else {
+        matchTextStyle(style.textStyle);
+        leaderStyles_.styles.push_back(style);
     }
 }
 

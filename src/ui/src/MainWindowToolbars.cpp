@@ -281,8 +281,14 @@ void MainWindow::setupTopToolbarsRow1() {
     );
     mleaderStyleCombo_ = new QComboBox{stylesToolbar_};
     mleaderStyleCombo_->setFixedWidth(105);
-    mleaderStyleCombo_->addItems({QStringLiteral("Standard")});
+    mleaderStyleCombo_->setToolTip(formatRichToolTip(
+        tl("Multileader Style Control"),
+        tl("Sets the current style of new multileaders and changes the style of the selected ones"),
+        tl("Styles are created and changed with the MLEADERSTYLE command.")
+    ));
     stylesToolbar_->addWidget(mleaderStyleCombo_);
+    // Items come from the document: refreshLeaderStyles().
+    connect(mleaderStyleCombo_, &QComboBox::textActivated, this, &MainWindow::applyLeaderStyle);
 }
 
 void MainWindow::setupTopToolbarsRow2() {
@@ -412,15 +418,9 @@ void MainWindow::setupTopToolbarsRow2() {
     colorCombo_ = new QComboBox{propertiesToolbar_};
     colorCombo_->setFixedWidth(130);
     colorCombo_->setIconSize(QSize{14, 14});
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::white), tl("ByLayer"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::lightGray), tl("ByBlock"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::red), tl("1 Red"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::yellow), tl("2 Yellow"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::green), tl("3 Green"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::cyan), tl("4 Cyan"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::blue), tl("5 Blue"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::magenta), QStringLiteral("6 Magenta"));
-    colorCombo_->addItem(CadIcons::colorSwatchIcon(Qt::white), tl("7 White"));
+    for (const auto& [name, color] : colorItems()) {
+        colorCombo_->addItem(CadIcons::colorSwatchIcon(color), name);
+    }
     colorCombo_->setToolTip(formatRichToolTip(
         tl("Color Control"),
         tl("Sets the color of new or selected objects"),
@@ -432,7 +432,7 @@ void MainWindow::setupTopToolbarsRow2() {
         this,
         [this](int idx) {
             if (idx >= 0) {
-                applyCurrentColor(colorForComboIndex(idx));
+                applyCurrentColor(idx < kColorItems ? colorForComboIndex(idx) : document_.activeColor());
             }
         }
     );

@@ -23,6 +23,7 @@ struct RawAnnotations {
     std::set<std::string, std::less<>> dimensionStyles;
     std::set<std::string, std::less<>> blocks;
     std::optional<double> current{};
+    std::vector<double> scales{}; ///< those offered
 };
 
 /// ASCII DXF only.

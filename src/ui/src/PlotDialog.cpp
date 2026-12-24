@@ -57,7 +57,7 @@ PlotDialog::PlotDialog(
         scale_ = new QComboBox{this};
         scale_->setObjectName(QStringLiteral("plotScale"));
         scale_->addItem(tl("Fit to sheet"));
-        for (const double scale : core::model::standardScales()) {
+        for (const double scale : document_.scales()) {
             scale_->addItem(QString::fromStdString(core::model::scaleText(scale)), scale);
         }
         auto* scaleForm = new QFormLayout;

@@ -50,6 +50,8 @@ TEST_CASE("A leader has an arrow at its first point and a text past the last", "
 
     leader.text.clear();
     CHECK(leader.parts().lines.size() == 1);
+    leader.style.arrowSize = 0.0;
+    CHECK(leader.parts().arrows.empty());
     CHECK(areClose(leader.landingEnd(), leader.points.back()));
 }
 
@@ -106,11 +108,11 @@ TEST_CASE("Leaders are picked, gripped, stretched and exploded", "[model][leader
 TEST_CASE("A leader follows its style, and in a scaled block its picture", "[model][leader]") {
     Document doc;
     auto leader = sample();
-    leader.style = doc.currentDimensionStyle();
+    leader.style = doc.currentLeaderStyle();
     const auto id = doc.addEntity(leader);
-    auto styles = doc.dimensionStyles();
+    auto styles = doc.leaderStyles();
     styles.styles[0].textHeight = 7.0;
-    doc.setDimensionStyles(styles);
+    doc.setLeaderStyles(styles);
     CHECK(isClose(at(doc.findEntity(id)->geometry).parts().text.height, 7.0));
 
     Insert insert;

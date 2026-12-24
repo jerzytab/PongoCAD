@@ -65,18 +65,7 @@ std::optional<double> parseShown(const core::model::DrawingUnits& units, double 
 }
 
 void addColorItems(QComboBox* combo) {
-    const std::array<std::pair<QColor, QString>, 9> items{{
-        {Qt::white, tl("ByLayer")},
-        {Qt::lightGray, tl("ByBlock")},
-        {Qt::red, tl("1 Red")},
-        {Qt::yellow, tl("2 Yellow")},
-        {Qt::green, tl("3 Green")},
-        {Qt::cyan, tl("4 Cyan")},
-        {Qt::blue, tl("5 Blue")},
-        {Qt::magenta, QStringLiteral("6 Magenta")},
-        {Qt::white, tl("7 White")},
-    }};
-    for (const auto& [color, name] : items) {
+    for (const auto& [name, color] : colorItems()) {
         combo->addItem(CadIcons::colorSwatchIcon(color), name);
     }
 }
@@ -250,6 +239,7 @@ QWidget* PropertiesPanel::makeEditor(
         }
         case tools::PropertyKind::TextStyle:
         case tools::PropertyKind::TableStyle:
+        case tools::PropertyKind::LeaderStyle:
         case tools::PropertyKind::DimensionStyle: {
             auto* combo = new QComboBox{parent};
             combo->setObjectName(name);
@@ -262,6 +252,8 @@ QWidget* PropertiesPanel::makeEditor(
                 addNames(document.textStyles().styles);
             } else if (row.kind == tools::PropertyKind::TableStyle) {
                 addNames(document.tableStyles().styles);
+            } else if (row.kind == tools::PropertyKind::LeaderStyle) {
+                addNames(document.leaderStyles().styles);
             } else {
                 addNames(document.dimensionStyles().styles);
             }
@@ -398,6 +390,29 @@ QWidget* PropertiesPanel::makeEditor(
                 }
             });
             return edit;
+        }
+        case tools::PropertyKind::Scale: {
+            auto* combo = new QComboBox{parent};
+            combo->setObjectName(name);
+            combo->setEditable(true);
+            combo->setInsertPolicy(QComboBox::NoInsert);
+            for (const double scale : document.scales()) {
+                combo->addItem(QString::fromStdString(core::model::scaleText(scale)));
+            }
+            if (row.value) {
+                combo->setCurrentText(QString::fromStdString(std::get<std::string>(*row.value)));
+            } else {
+                combo->setCurrentIndex(-1);
+                combo->lineEdit()->setPlaceholderText(varies());
+            }
+            connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) { emitEdit(chosen.toStdString()); });
+            connect(combo->lineEdit(), &QLineEdit::editingFinished, combo, [combo, emitEdit] {
+                if (auto* edit = combo->lineEdit(); edit->isModified()) {
+                    edit->setModified(false);
+                    emitEdit(edit->text().toStdString());
+                }
+            });
+            return combo;
         }
         case tools::PropertyKind::Content: {
             auto* edit = new QLineEdit{parent};

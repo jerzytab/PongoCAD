@@ -1188,6 +1188,7 @@ std::vector<Entity> followersOf(
     part.setLayers(document.layers(), document.activeLayerId());
     part.setTextStyles(document.textStyles());
     part.setDimensionStyles(document.dimensionStyles());
+    part.setLeaderStyles(document.leaderStyles());
     part.restoreEntities(few);
     return followers(part, changes);
 }

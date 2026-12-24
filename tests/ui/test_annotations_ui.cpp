@@ -105,7 +105,7 @@ TEST_CASE("The status bar shows and changes the annotation scale", "[ui][annotat
 }
 
 TEST_CASE("The window of scales needs at least one", "[ui][annotation]") {
-    ObjectScaleDialog dialog{{0.02, 1.0 / 75.0}, 0.02};
+    ObjectScaleDialog dialog{model::Document{}.scales(), {0.02, 1.0 / 75.0}, 0.02};
     CHECK(dialog.scales().size() == 2);
     auto* list = dialog.findChild<QListWidget*>(QStringLiteral("objectScales"));
     REQUIRE(list != nullptr);

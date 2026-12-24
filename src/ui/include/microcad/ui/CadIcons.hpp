@@ -84,11 +84,8 @@ enum class CadIconId {
     LayerDelete,
     ColorWheel,
     ScaleList,
-    PlotStyleIcon,
     PointStyle,
-    MLineStyle,
     UnitsIcon,
-    ThicknessIcon,
     RenameIcon,
 
     // Tools menu icons

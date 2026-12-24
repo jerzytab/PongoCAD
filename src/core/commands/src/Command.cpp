@@ -605,6 +605,56 @@ void SetTextStylesCommand::undo(model::Document& document) {
     document.setTextStyles(previousStyles_, reversed(renames_));
 }
 
+SetLeaderStylesCommand::SetLeaderStylesCommand(
+    model::LeaderStyles styles, std::string cmdDescription, model::StyleRenames renames
+)
+    : newStyles_{std::move(styles)}
+    , renames_{std::move(renames)}
+    , description_{std::move(cmdDescription)} {}
+
+std::string_view SetLeaderStylesCommand::description() const noexcept {
+    return description_;
+}
+
+void SetLeaderStylesCommand::execute(model::Document& document) {
+    previousStyles_ = document.leaderStyles();
+    document.setLeaderStyles(newStyles_, renames_);
+}
+
+void SetLeaderStylesCommand::undo(model::Document& document) {
+    document.setLeaderStyles(previousStyles_, reversed(renames_));
+}
+
+SetPointStyleCommand::SetPointStyleCommand(const model::PointStyle& style) noexcept : newStyle_{style} {}
+
+std::string_view SetPointStyleCommand::description() const noexcept {
+    return "PTYPE";
+}
+
+void SetPointStyleCommand::execute(model::Document& document) {
+    previousStyle_ = document.pointStyle();
+    document.setPointStyle(newStyle_);
+}
+
+void SetPointStyleCommand::undo(model::Document& document) {
+    document.setPointStyle(previousStyle_);
+}
+
+SetScalesCommand::SetScalesCommand(std::vector<double> scales) noexcept : newScales_{std::move(scales)} {}
+
+std::string_view SetScalesCommand::description() const noexcept {
+    return "SCALELISTEDIT";
+}
+
+void SetScalesCommand::execute(model::Document& document) {
+    previousScales_ = document.scales();
+    document.setScales(newScales_);
+}
+
+void SetScalesCommand::undo(model::Document& document) {
+    document.setScales(previousScales_);
+}
+
 SetTableStylesCommand::SetTableStylesCommand(
     model::TableStyles styles, std::string cmdDescription, model::StyleRenames renames
 )

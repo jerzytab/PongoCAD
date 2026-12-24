@@ -170,8 +170,10 @@ model::Document emptyDrawing() {
 model::Document copyOfObjects(const model::Document& source, std::span<const model::EntityId> ids) {
     auto result = emptyDrawing();
     result.setUnits(source.units());
+    result.setPointStyle(source.pointStyle()); // for the editor of blocks
     result.setTextStyles(source.textStyles());
     result.setDimensionStyles(source.dimensionStyles());
+    result.setLeaderStyles(source.leaderStyles());
     result.setTableStyles(source.tableStyles());
     std::vector<model::EntityId> copies;
     model::CopyMap copyOf;
@@ -282,6 +284,7 @@ void PasteCommand::execute(model::Document& document) {
     layersBefore_ = document.layers();
     textStylesBefore_ = document.textStyles();
     dimensionStylesBefore_ = document.dimensionStyles();
+    leaderStylesBefore_ = document.leaderStyles();
     tableStylesBefore_ = document.tableStyles();
     blocksBefore_ = document.blocks();
     tiesBefore_ = document.ties();
@@ -340,6 +343,9 @@ void PasteCommand::undo(model::Document& document) {
     }
     if (document.tableStyles() != tableStylesBefore_) {
         document.setTableStyles(tableStylesBefore_);
+    }
+    if (document.leaderStyles() != leaderStylesBefore_) {
+        document.setLeaderStyles(leaderStylesBefore_);
     }
     if (document.dimensionStyles() != dimensionStylesBefore_) {
         document.setDimensionStyles(dimensionStylesBefore_);

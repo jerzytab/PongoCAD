@@ -6,6 +6,7 @@ add_library(microcad_core_commands STATIC
     src/LayerCommands.cpp
     src/Paste.cpp
     src/Purge.cpp
+    src/Renames.cpp
     src/LineText.cpp
     src/Openings.cpp
     src/Images.cpp

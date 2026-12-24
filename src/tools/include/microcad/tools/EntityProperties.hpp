@@ -33,6 +33,8 @@ enum class PropertyKind {
     Lineweight,
     TextStyle,      ///< name of a text style
     DimensionStyle, ///< name of a dimension style
+    LeaderStyle,    ///< name of a leader style
+    Scale,          ///< text such as "1:75"; one of the drawing's may be chosen
     TableStyle,     ///< name of a table style
     HatchPattern,   ///< name of a hatch pattern
     GradientShape,  ///< name of the shape of a gradient
@@ -70,6 +72,7 @@ struct PropertySheet {
 [[nodiscard]] bool takesTextStyle(const core::model::EntityGeometry& geometry) noexcept;
 /// Dimensions and leaders.
 [[nodiscard]] bool takesDimensionStyle(const core::model::EntityGeometry& geometry) noexcept;
+[[nodiscard]] bool takesLeaderStyle(const core::model::EntityGeometry& geometry) noexcept;
 [[nodiscard]] bool takesTableStyle(const core::model::EntityGeometry& geometry) noexcept;
 
 [[nodiscard]] PropertySheet describeSelection(

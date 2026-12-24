@@ -287,7 +287,7 @@ void MainWindow::showAnnoScaleMenu(QWidget* anchor) {
     QMenu menu{this};
     menu.setStyleSheet(darkPopupMenuStyleSheet());
     const double current = document_.annotation().scale;
-    std::vector<double> scales{std::from_range, core::model::standardScales()};
+    auto scales = document_.scales();
     if (std::ranges::none_of(scales, [&](double s) { return core::geometry::isSameScale(s, current); })) {
         scales.push_back(current);
         std::ranges::sort(scales, std::greater{});
