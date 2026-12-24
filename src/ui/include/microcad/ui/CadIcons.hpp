@@ -41,10 +41,8 @@ enum class CadIconId {
     ZoomWindow,
     ZoomPrevious,
     PropertiesPalette,
-    DesignCenter,
     ToolPalettes,
     HelpQuestion,
-    WorkspaceGear,
 
     // Plik, Edycja, Widok, Wstaw Menu Icons
     ETransmit,
@@ -90,12 +88,10 @@ enum class CadIconId {
 
     // Tools menu icons
     CommandLineIcon,
-    SpellCheck,
     QuickSelect,
     UpdateFields,
     BlockEditor,
     DataExtraction,
-    LoadApp,
     ScriptRun,
     NamedUcs,
     UcsNew,
@@ -109,7 +105,6 @@ enum class CadIconId {
     UcsAxisY,
     UcsAngle,
     UcsSave,
-    GeoLocation,
     OptionsCheck,
 
     // Rysuj (Draw) Extra Menu Icons
@@ -171,7 +166,6 @@ enum class CadIconId {
     StatusAnnoVis,
     StatusAutoScale,
     StatusAnnoScale,
-    StatusWorkspaceGear,
     StatusAnnoMonitor,
     StatusIsolateObjects,
     StatusCleanScreen,

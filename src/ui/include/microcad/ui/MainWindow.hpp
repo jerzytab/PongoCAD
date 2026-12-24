@@ -148,7 +148,6 @@ private slots:
     void openObjectSnap();
     void showSnapOnceMenu(const QPoint& globalPos);
     void showAnnoScaleMenu(QWidget* anchor);
-    void showStatusWorkspaceMenu(QWidget* anchor);
     void showStatusCustomizeMenu(QWidget* anchor);
 
 private:
@@ -468,6 +467,10 @@ private:
     void showNamedView(const core::model::NamedView& view);
     void fillNamedViewsMenu(QMenu* menu);
     QMenu* addViewMenu(QMenuBar* bar);
+    void registerToolsCommands();
+    void extractDrawingData();
+    void saveList(const std::string& csv);
+    QMenu* addToolsMenu(QMenuBar* bar);
     void registerFormatCommands();
     void openCurrentColor();
     void openPointStyle();
@@ -679,7 +682,6 @@ private:
     QComboBox* ucsCombo_{nullptr};
 
     // Top row 2 toolbars
-    QToolBar* workspacesToolbar_{nullptr};
     QToolBar* drawOrderToolbar_{nullptr};
     QToolBar* layersToolbar_{nullptr};
     QToolBar* propertiesToolbar_{nullptr};
@@ -708,7 +710,6 @@ private:
     QComboBox* dimStyleCombo_{nullptr};
     QComboBox* tableStyleCombo_{nullptr};
     QComboBox* mleaderStyleCombo_{nullptr};
-    QComboBox* workspaceCombo_{nullptr};
     LayerCombo* layerCombo_{nullptr};
     QComboBox* colorCombo_{nullptr};
     QComboBox* linetypeCombo_{nullptr};
@@ -737,7 +738,6 @@ private:
     QWidget* statusAnnoVisGroup_{nullptr};
     QWidget* statusAutoScaleGroup_{nullptr};
     QWidget* statusAnnoScaleGroup_{nullptr};
-    QWidget* statusWorkspaceGroup_{nullptr};
     QWidget* statusAnnoMonitorGroup_{nullptr};
     QWidget* statusIsolateGroup_{nullptr};
     QWidget* statusCleanScreenGroup_{nullptr};
@@ -763,7 +763,6 @@ private:
     bool sbShowAnnoVis_{true};
     bool sbShowAutoScale_{true};
     bool sbShowAnnoScale_{true};
-    bool sbShowWorkspaceSwitching_{false}; // not implemented yet
     bool sbShowAnnoMonitor_{false}; // not implemented yet
     bool sbShowUnits_{false};
     bool sbShowQuickProps_{false};

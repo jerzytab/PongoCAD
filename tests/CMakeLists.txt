@@ -69,6 +69,7 @@ add_executable(microcad_tests
     tools/test_annotation_tools.cpp
     tools/test_annotative_tools.cpp
     tools/test_dimension_tools.cpp
+    tools/test_data_extraction.cpp
     tools/test_leader_tool.cpp
     tools/test_lengthen_tool.cpp
     tools/test_table_tool.cpp
@@ -142,6 +143,7 @@ if(TARGET MicroCAD::ui)
         ui/test_find.cpp
         ui/test_views.cpp
         ui/test_format.cpp
+        ui/test_tools_menu.cpp
         ui/test_insert.cpp
         ui/test_scripts_ui.cpp
         ui/test_text_editor.cpp

@@ -320,15 +320,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.drawLine(QPointF{13.5, 15.5}, QPointF{16.5, 13.0});
             break;
         }
-        case CadIconId::GeoLocation: {
-            p.setPen(QPen{kAccentBlue, 1.2});
-            p.setBrush(QColor{0x54, 0x8a, 0xf7});
-            p.drawEllipse(QPointF{10.0, 10.0}, 6.5, 6.5);
-            p.setBrush(kAccentGreen);
-            p.drawEllipse(QPointF{8.5, 8.5}, 3.0, 2.2);
-            p.drawEllipse(QPointF{12.0, 12.0}, 2.5, 2.0);
-            break;
-        }
         case CadIconId::ExportFile: {
             drawPaperSheet(p, 3.5, 2.5, 11.5, 14.5);
             p.setPen(QPen{kAccentBlue, 1.8, Qt::SolidLine, Qt::RoundCap});
@@ -483,7 +474,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.drawText(QRectF{4.0, 7.5, 12.0, 8.0}, Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral(">_"));
             break;
         }
-        case CadIconId::SpellCheck:
         case CadIconId::OptionsCheck: {
             if (id == CadIconId::OptionsCheck) {
                 p.setPen(QPen{kPaperBorder, 1.1});
@@ -514,7 +504,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
         case CadIconId::BlockEditor:
         case CadIconId::DataExtraction:
-        case CadIconId::LoadApp:
         case CadIconId::NamedUcs: {
             drawPaperSheet(p, 3.0, 3.5, 13.0, 13.0);
             drawVertex(p, 9.5, 10.0, kAccentBlue);
@@ -810,7 +799,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             break;
         }
         case CadIconId::PropertiesPalette:
-        case CadIconId::DesignCenter:
         case CadIconId::ToolPalettes: {
             p.setPen(QPen{kPaperBorder, 1.1});
             p.setBrush(kPaperFill);
@@ -831,20 +819,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.setFont(f);
             p.setPen(QColor{0xce, 0xd0, 0xd6});
             p.drawText(QRectF{0.0, 0.0, 20.0, 20.0}, Qt::AlignCenter, QStringLiteral("?"));
-            break;
-        }
-        case CadIconId::WorkspaceGear: {
-            p.setPen(QPen{kGeomShadow, 2.6});
-            p.drawEllipse(QPointF{10.0, 10.0}, 4.5, 4.5);
-            p.setPen(geomPen);
-            p.drawEllipse(QPointF{10.0, 10.0}, 4.5, 4.5);
-            for (int angle = 0; angle < 360; angle += 45) {
-                p.save();
-                p.translate(10.0, 10.0);
-                p.rotate(angle);
-                drawContrastedLine(p, QPointF{0.0, -4.5}, QPointF{0.0, -7.2});
-                p.restore();
-            }
             break;
         }
         case CadIconId::ModErase: {
@@ -1444,19 +1418,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             });
             p.setBrush(QColor{0x39, 0x3b, 0x40});
             p.drawEllipse(QPointF{10.0, 10.8}, 1.8, 1.8);
-            break;
-        }
-        case CadIconId::StatusWorkspaceGear: {
-            p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 2.0});
-            p.drawLine(QPointF{10.0, 2.8}, QPointF{10.0, 17.2});
-            p.drawLine(QPointF{2.8, 10.0}, QPointF{17.2, 10.0});
-            p.drawLine(QPointF{4.8, 4.8}, QPointF{15.2, 15.2});
-            p.drawLine(QPointF{15.2, 4.8}, QPointF{4.8, 15.2});
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor{0xce, 0xd0, 0xd6});
-            p.drawEllipse(QPointF{10.0, 10.0}, 5.0, 5.0);
-            p.setBrush(QColor{0x39, 0x3b, 0x40});
-            p.drawEllipse(QPointF{10.0, 10.0}, 2.2, 2.2);
             break;
         }
         case CadIconId::StatusAnnoMonitor: {

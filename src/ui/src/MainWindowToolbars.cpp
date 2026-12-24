@@ -184,18 +184,18 @@ void MainWindow::setupTopToolbarsRow1() {
         QStringLiteral("PROPERTIES")
     );
     registerToolAction(
-        standardToolbar_, static_cast<int>(CadIconId::DesignCenter),
-        QStringLiteral("DesignCenter"),
-        tl("Manages content such as blocks, layers and external styles"),
-        tl("Lets you browse and copy layer and block definitions between open drawings."),
-        QStringLiteral("ADCENTER")
+        standardToolbar_, static_cast<int>(CadIconId::Library),
+        tl("Library"),
+        tl("Blocks and packages at hand"),
+        tl("Opens or closes the library panel."),
+        QStringLiteral("LIBRARY")
     );
     registerToolAction(
-        standardToolbar_, static_cast<int>(CadIconId::ToolPalettes),
-        tl("Tool Palettes Window"),
-        tl("Opens or closes the Tool Palettes window"),
-        tl("Gives quick access to frequently used drawing tools, hatch patterns and blocks."),
-        QStringLiteral("TOOLPALETTES")
+        standardToolbar_, static_cast<int>(CadIconId::Calculator),
+        tl("Calculator"),
+        tl("Counts, also with units and sizes taken from the drawing"),
+        tl("Opens or closes the calculator panel."),
+        QStringLiteral("QUICKCALC")
     );
     standardToolbar_->addSeparator();
     registerToolAction(
@@ -292,34 +292,6 @@ void MainWindow::setupTopToolbarsRow1() {
 }
 
 void MainWindow::setupTopToolbarsRow2() {
-    // 3. Pasek "Workspaces"
-    workspacesToolbar_ = addToolBar(tl("Workspaces"));
-    workspacesToolbar_->setObjectName(QStringLiteral("WorkspacesToolbar"));
-    workspacesToolbar_->setMovable(true);
-    workspacesToolbar_->setFloatable(true);
-    workspacesToolbar_->setAllowedAreas(Qt::AllToolBarAreas);
-    workspacesToolbar_->setIconSize(QSize{18, 18});
-    configureToolbarContextMenu(workspacesToolbar_);
-
-    workspaceCombo_ = new QComboBox{workspacesToolbar_};
-    workspaceCombo_->setFixedWidth(155);
-    workspaceCombo_->addItems({
-        QStringLiteral("MicroCAD 2D")
-    });
-    workspaceCombo_->setToolTip(formatRichToolTip(
-        tl("Workspace Switching"),
-        tl("Changes the layout of toolbars, menus and dockable palettes"),
-        tl("Saving your own workspaces will come in later versions.")
-    ));
-    workspacesToolbar_->addWidget(workspaceCombo_);
-    registerToolAction(
-        workspacesToolbar_, static_cast<int>(CadIconId::WorkspaceGear),
-        tl("Workspace Settings"),
-        tl("Sets how workspaces are saved and shown"),
-        tl("Lets you save the present layout of docked toolbars as your own profile."),
-        QStringLiteral("WORKSPACE")
-    );
-
     // 4. Pasek "Draw Order"
     drawOrderToolbar_ = addToolBar(tl("Draw Order"));
     drawOrderToolbar_->setObjectName(QStringLiteral("DrawOrderToolbar"));

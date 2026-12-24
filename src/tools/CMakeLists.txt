@@ -2,6 +2,7 @@ add_library(microcad_tools STATIC
     src/CommandCatalog.cpp
     src/CommandHelp.cpp
     src/BuiltinTools.hpp
+    src/DataExtraction.cpp
     src/DrawOrderTool.cpp
     src/DrawTools.cpp
     src/EntityProperties.cpp

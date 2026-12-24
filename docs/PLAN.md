@@ -143,3 +143,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the View menu without 3D, ZOOM with a window and the previous view, PAN, named views and several viewports at once ([ADR 0101](adr/0101-view-menu.md))
   - the Insert menu without 3D and old formats, layouts from other drawings and hyperlinks ([ADR 0102](adr/0102-insert-menu.md))
   - the Format menu without dead entries, leader styles, the look of points, own scales and RENAME ([ADR 0103](adr/0103-format-menu.md))
+  - the Tools menu without dead entries, lists of blocks, lengths and areas ([ADR 0104](adr/0104-data-extraction.md))

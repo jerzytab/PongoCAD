@@ -93,7 +93,6 @@ void MainWindow::populateAutoCadToolbarsSubmenu(QMenu* autoCadMenu) {
 
     const std::vector<ToolbarEntry> entries{
         {tl("UCS"), ucsToolbar_},
-        {tl("Workspaces"), workspacesToolbar_},
         {tl("Draw Order"), drawOrderToolbar_},
         {tl("Draw"), drawToolbar_},
         {QStringLiteral("Standard"), standardToolbar_},
@@ -186,7 +185,6 @@ void MainWindow::applyLockState() {
         standardToolbar_,
         stylesToolbar_,
         ucsToolbar_,
-        workspacesToolbar_,
         drawOrderToolbar_,
         layersToolbar_,
         propertiesToolbar_,
@@ -582,103 +580,7 @@ void MainWindow::setupMenuBar() {
     auto* menuFormat = addFormatMenu(mb);
 
     // 6. Tools
-    auto* menuNarzedzia = mb->addMenu(tl("&Tools"));
-
-    auto* obszaryRobSub = menuNarzedzia->addMenu(tl("&Workspaces"));
-    addMenuItem(obszaryRobSub, QStringLiteral("MicroCAD 2D"), QStringLiteral("WORKSPACE"));
-    obszaryRobSub->addSeparator();
-    addMenuItem(obszaryRobSub, tl("Workspace &Settings..."), QStringLiteral("WSSETTINGS"), CadIconId::WorkspaceGear);
-
-    auto* paletySub = menuNarzedzia->addMenu(tl("&Palettes"));
-    addMenuItem(paletySub, tl(
-        "&Properties"), QStringLiteral("PROPERTIES"), CadIconId::PropertiesPalette);
-    addMenuItem(paletySub, tl("&Library"), QStringLiteral("LIBRARY"), CadIconId::Library);
-    addMenuItem(paletySub, tl("Quick&Calc"), QStringLiteral("QUICKCALC"), CadIconId::Calculator);
-    addMenuItem(paletySub, tl("&AI Chat"), QStringLiteral("AICHAT"), CadIconId::Chat);
-    addMenuItem(paletySub, tl("L&ayers"), QStringLiteral("LAYER"), CadIconId::LayerManager);
-    addMenuItem(paletySub, tl("&Tool Palettes"), QStringLiteral("TOOLPALETTES"), CadIconId::ToolPalettes);
-    addMenuItem(paletySub, QStringLiteral("&DesignCenter"), QStringLiteral("ADCENTER"), CadIconId::DesignCenter);
-
-    auto* paskiNarzSub = menuNarzedzia->addMenu(tl("T&oolbars"));
-    auto* autocadToolbarsMenu = paskiNarzSub->addMenu(QStringLiteral("&MicroCAD"));
-    populateAutoCadToolbarsSubmenu(autocadToolbarsMenu);
-
-    addMenuItem(menuNarzedzia, tl("&Command Line"), QStringLiteral("COMMANDLINE"), CadIconId::CommandLineIcon);
-    addMenuItem(menuNarzedzia, tl("&Clean Screen"), QStringLiteral("CLEANSCREENON"));
-    menuNarzedzia->addSeparator();
-    addMenuItem(menuNarzedzia, tl("Spellin&g"), QStringLiteral("SPELL"), CadIconId::SpellCheck);
-    addMenuItem(menuNarzedzia, tl("&Quick Select..."), QStringLiteral("QSELECT"), CadIconId::QuickSelect);
-
-    auto* porzadekSub = menuNarzedzia->addMenu(tl("D&raw Order"));
-    addDrawOrderActions(porzadekSub);
-
-    auto* zapytaniaSub = menuNarzedzia->addMenu(tl("In&quiry"));
-    addMenuItem(zapytaniaSub, tl("&Measure Geometry"), QStringLiteral("MEASUREGEOM"), CadIconId::DimAligned);
-    zapytaniaSub->addSeparator();
-    addMenuItem(zapytaniaSub, tl("&Distance"), QStringLiteral("DIST"), CadIconId::DimAligned);
-    addMenuItem(zapytaniaSub, tl("&Radius"), QStringLiteral("MEASURERADIUS"), CadIconId::DimRadius);
-    addMenuItem(zapytaniaSub, tl("&Angle"), QStringLiteral("MEASUREANGLE"), CadIconId::DimAngular);
-    addMenuItem(zapytaniaSub, tl("Ar&ea"), QStringLiteral("AREA"), CadIconId::DrawBoundary);
-    addMenuItem(zapytaniaSub, tl("&ID Point"), QStringLiteral("ID"), CadIconId::DrawPoint);
-    addMenuItem(zapytaniaSub, tl("&List"), QStringLiteral("LIST"), CadIconId::QuickSelect);
-
-    addMenuItem(menuNarzedzia, tl("Update Fiel&ds"), QStringLiteral("UPDATEFIELD"), CadIconId::UpdateFields);
-    menuNarzedzia->addSeparator();
-    addMenuItem(menuNarzedzia, tl("&Block Editor"), QStringLiteral("BEDIT"), CadIconId::BlockEditor);
-
-    auto* edycjaLokalnaSub = menuNarzedzia->addMenu(tl("Xref and Block In-place Editing"));
-    addMenuItem(edycjaLokalnaSub, tl("&Edit Reference or Block"), QStringLiteral("BEDIT"));
-
-    addMenuItem(menuNarzedzia, tl("Data E&xtraction..."), QStringLiteral("DATAEXTRACTION"), CadIconId::DataExtraction);
-
-    auto* laczaDanychSub = menuNarzedzia->addMenu(tl("Data Lin&ks"));
-    addMenuItem(laczaDanychSub, tl("&Data Link Manager..."), QStringLiteral("DATALINK"));
-
-    menuNarzedzia->addSeparator();
-    auto* rejestratorSub = menuNarzedzia->addMenu(tl("Action Recor&der"));
-    addMenuItem(rejestratorSub, tl("&Record"), QStringLiteral("ACTRECORD"));
-
-    addMenuItem(menuNarzedzia, tl("&Load Application..."), QStringLiteral("APPLOAD"), CadIconId::LoadApp);
-    addMenuItem(menuNarzedzia, tl("Run Sc&ript..."), QStringLiteral("SCRIPT"), CadIconId::ScriptRun);
-
-    auto* makroSub = menuNarzedzia->addMenu(tl("M&acro"));
-    addMenuItem(makroSub, tl("&Macros..."), QStringLiteral("VBARUN"));
-
-    auto* autolispSub = menuNarzedzia->addMenu(QStringLiteral("AutoLI&SP"));
-    addMenuItem(autolispSub, tl("&Visual LISP Editor"), QStringLiteral("VLIDE"));
-
-    menuNarzedzia->addSeparator();
-    auto* wyswietlObrazSub = menuNarzedzia->addMenu(tl("Displa&y Image"));
-    addMenuItem(wyswietlObrazSub, tl("&View..."), QStringLiteral("ACTPLAY"));
-
-    menuNarzedzia->addSeparator();
-    auto* nowyLuwSub = menuNarzedzia->addMenu(tl("New &UCS"));
-    fillUcsMenu(nowyLuwSub, false);
-
-    addMenuItem(menuNarzedzia, tl("N&amed UCS..."), QStringLiteral("UCSMAN"), CadIconId::NamedUcs);
-    menuNarzedzia->addSeparator();
-    addMenuItem(menuNarzedzia, tl("&Geographic Location..."), QStringLiteral("GEOGRAPHICLOCATION"), CadIconId::GeoLocation);
-    menuNarzedzia->addSeparator();
-
-    auto* standardySub = menuNarzedzia->addMenu(tl("CAD &Standards"));
-    addMenuItem(standardySub, tl("&Configure..."), QStringLiteral("STANDARDS"));
-
-    auto* kreatorySub = menuNarzedzia->addMenu(tl("Wi&zards"));
-    addMenuItem(kreatorySub, tl("Add &Plotter..."), QStringLiteral("ADDPLOTTER"));
-
-    addMenuItem(menuNarzedzia, tl("Dra&fting Settings..."), QStringLiteral("DSETTINGS"));
-
-    auto* pulpitSub = menuNarzedzia->addMenu(tl("Ta&blet"));
-    addMenuItem(pulpitSub, tl("Customize..."), QStringLiteral("TOOLBAR"));
-
-    auto* dostosujSub = menuNarzedzia->addMenu(tl("&Customize"));
-    addMenuItem(dostosujSub, tl("&Interface..."), QStringLiteral("CUI"));
-    addMenuItem(dostosujSub, tl("T&oolbars..."), QStringLiteral("TOOLBAR"));
-
-    addMenuItem(menuNarzedzia, tl("&Options..."), QStringLiteral("OPTIONS"), CadIconId::OptionsCheck);
-
-    auto* licencjaSub = menuNarzedzia->addMenu(tl("License Borrowin&g"));
-    addMenuItem(licencjaSub, tl("&Borrow License..."), QStringLiteral("LICENSE"));
+    auto* menuNarzedzia = addToolsMenu(mb);
 
     // 7. Rysuj
     auto* menuRysuj = mb->addMenu(tl("&Draw"));

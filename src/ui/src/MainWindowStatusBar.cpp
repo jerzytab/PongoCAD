@@ -317,75 +317,6 @@ void MainWindow::showAnnoScaleMenu(QWidget* anchor) {
     }
 }
 
-void MainWindow::showStatusWorkspaceMenu(QWidget* anchor) {
-    QMenu menu{this};
-    menu.setStyleSheet(darkPopupMenuStyleSheet());
-
-    const QStringList workspaces{
-        tl("Drafting & Annotation"),
-        tl("3D Basics"),
-        tl("3D Modeling"),
-        QStringLiteral("MicroCAD 2D")
-    };
-    for (const QString& ws : workspaces) {
-        addDarkStatusMenuRow(
-            &menu,
-            ws,
-            ws == QStringLiteral("MicroCAD 2D"),
-            std::nullopt,
-            false,
-            24,
-            230,
-            [this, &menu](QLabel*) {
-                menu.close();
-                recordCommand(QStringLiteral("WORKSPACE"));
-            }
-        );
-    }
-    menu.addSeparator();
-    addDarkStatusMenuRow(
-        &menu,
-        tl("Save Current As..."),
-        false,
-        std::nullopt,
-        false,
-        24,
-        230,
-        [this, &menu](QLabel*) {
-            menu.close();
-            recordCommand(QStringLiteral("WSSAVE"));
-        }
-    );
-    addDarkStatusMenuRow(
-        &menu,
-        tl("Workspace Settings..."),
-        false,
-        std::nullopt,
-        false,
-        24,
-        230,
-        [this, &menu](QLabel*) {
-            menu.close();
-            recordCommand(QStringLiteral("WSSETTINGS"));
-        }
-    );
-    addDarkStatusMenuRow(
-        &menu,
-        tl("Customize..."),
-        false,
-        std::nullopt,
-        false,
-        24,
-        230,
-        [this, &menu](QLabel*) {
-            menu.close();
-            recordCommand(QStringLiteral("CUI"));
-        }
-    );
-
-    execPopupAboveButton(menu, anchor, true);
-}
-
 void MainWindow::showStatusCustomizeMenu(QWidget* anchor) {
     // Screenshot 1: Dostosowywanie paska stanu (☰ at far bottom-right, 29 items with separators)
     QMenu menu{this};
@@ -826,29 +757,6 @@ void MainWindow::setupStatusBar() {
     asLayout->addWidget(statusAnnoScaleBtn_);
     rsLayout->addWidget(statusAnnoScaleGroup_);
 
-    // 14. Workspace Switching ([Gear] ▾)
-    statusWorkspaceGroup_ = new QWidget{rightStatus};
-    auto* wsLayout = new QHBoxLayout{statusWorkspaceGroup_};
-    wsLayout->setContentsMargins(0, 0, 0, 0);
-    wsLayout->setSpacing(0);
-    auto* wsBtn = new QToolButton{statusWorkspaceGroup_};
-    wsBtn->setIcon(CadIcons::icon(CadIconId::StatusWorkspaceGear, 16));
-    wsBtn->setIconSize(QSize{16, 16});
-    wsBtn->setText(QStringLiteral(" ▾"));
-    wsBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    wsBtn->setFixedHeight(22);
-    wsBtn->setStyleSheet(statusBtnStyle);
-    wsBtn->setToolTip(formatRichToolTip(
-        tl("Workspace Switching"),
-        tl("Changes the active workspace and gives access to the CUI settings"),
-        tl("The MicroCAD 2D workspace.")
-    ));
-    connect(wsBtn, &QToolButton::clicked, this, [this]() {
-        showStatusWorkspaceMenu(statusWorkspaceGroup_);
-    });
-    wsLayout->addWidget(wsBtn);
-    rsLayout->addWidget(statusWorkspaceGroup_);
-
     // 15. Monitor opisu (+)
     statusAnnoMonitorGroup_ = makeIconToggleGroup(
         CadIconId::StatusAnnoMonitor,
@@ -892,9 +800,9 @@ void MainWindow::setupStatusBar() {
     });
     rsLayout->addWidget(customizeBtn);
 
-    // Not implemented yet (isometric drafting, workspaces, isolate):
+    // Not implemented yet (isometric drafting, isolate):
     // hidden rather than shown as dead switches.
-    for (QWidget* notYet : {statusIsoGroup_, statusWorkspaceGroup_, statusAnnoMonitorGroup_,
+    for (QWidget* notYet : {statusIsoGroup_, statusAnnoMonitorGroup_,
                             statusIsolateGroup_, statusCleanScreenGroup_}) {
         if (notYet != nullptr) {
             notYet->setVisible(false);

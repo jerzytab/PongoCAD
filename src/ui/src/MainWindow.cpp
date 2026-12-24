@@ -249,13 +249,9 @@ MainWindow::MainWindow(QWidget* parent)
     setupMenuBar();
     setupStatusBar();
 
-    // Workspaces and plot styles come later.
-    for (QComboBox* notYet : {workspaceCombo_, plotStyleCombo_}) {
-        if (notYet != nullptr) {
-            notYet->setEnabled(false);
-            notYet->setToolTip(comingSoonToolTip(notYet->currentText()));
-        }
-    }
+    // Plot styles come later.
+    plotStyleCombo_->setEnabled(false);
+    plotStyleCombo_->setToolTip(comingSoonToolTip(plotStyleCombo_->currentText()));
     switchToStartTab(); // nothing is open yet
 
     undoStack_.setChangeListener([this] { onDocumentChanged(); });
@@ -998,7 +994,7 @@ void MainWindow::showDrawingControls(bool shown) {
         }
     }
     for (QToolBar* tb : {
-        standardToolbar_, stylesToolbar_, ucsToolbar_, workspacesToolbar_,
+        standardToolbar_, stylesToolbar_, ucsToolbar_,
         drawOrderToolbar_, layersToolbar_, propertiesToolbar_,
         drawToolbar_, modifyToolbar_
     }) {
@@ -1628,6 +1624,7 @@ void MainWindow::registerCommandHandlers() {
     registerViewCommands();
     registerInsertCommands();
     registerFormatCommands();
+    registerToolsCommands();
 }
 
 } // namespace microcad::ui
