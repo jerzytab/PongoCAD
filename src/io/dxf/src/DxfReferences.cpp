@@ -107,7 +107,7 @@ std::string stylesOnTheirOwn(const std::string& dxf) {
     out.reserve(dxf.size() + dxf.size() / 64);
     eachRecord(dxf, [&](const std::vector<Group>& record) {
         const bool table = isRecord(record, "LTYPE") || isRecord(record, "STYLE") || isRecord(record, "DIMSTYLE");
-        const bool styled = isRecord(record, "DIMENSION") || isRecord(record, "LEADER") || isRecord(record, "TOLERANCE");
+        const bool styled = record.front().value.ends_with("DIMENSION") || isRecord(record, "LEADER") || isRecord(record, "TOLERANCE");
         for (const auto& g : record) {
             // 6: a line type, 7: a text style, 3: a dimension style.
             const bool name = (table && g.code == "2") || (styled && g.code == "3") || g.code == "6" || g.code == "7";

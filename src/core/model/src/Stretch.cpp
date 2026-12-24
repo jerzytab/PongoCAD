@@ -82,9 +82,9 @@ std::optional<EntityGeometry> stretchDimension(
 ) {
     using Kind = geometry::DimensionKind;
     const auto measured = dimension.definitionPoints();
-    if (dimension.kind == Kind::Radius || dimension.kind == Kind::Diameter) {
+    if (dimension.isRadial()) {
         // The circle it measures either moves whole or stays.
-        const auto centre = dimension.kind == Kind::Radius
+        const auto centre = dimension.kind != Kind::Diameter
             ? dimension.first
             : geometry::midpoint(dimension.first, dimension.second);
         return pull.takes(centre) ? std::optional{translateGeometry(dimension, pull.at(centre))} : std::nullopt;
@@ -92,7 +92,10 @@ std::optional<EntityGeometry> stretchDimension(
     auto result = dimension;
     bool changed = false;
     for (Vec2* point : {&result.first, &result.second, &result.vertex, &result.linePoint}) {
-        if (point == &result.vertex && dimension.kind != Kind::Angular) {
+        const bool used = point == &result.vertex ? dimension.kind == Kind::Angular || dimension.kind == Kind::ArcLength
+            : point == &result.second ? dimension.kind != Kind::Ordinate
+                                      : true;
+        if (!used) {
             continue;
         }
         if (pull.takes(*point)) {

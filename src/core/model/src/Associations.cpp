@@ -279,7 +279,7 @@ std::optional<Anchor> armOf(const Neighbours& neighbours, const geo::Vec2& verte
 }
 
 geo::Circle roundMeasured(const geo::Dimension& d) {
-    return d.kind == geo::DimensionKind::Radius
+    return d.kind != geo::DimensionKind::Diameter
         ? geo::Circle{d.first, d.first.distanceTo(d.second)}
         : geo::Circle{geo::midpoint(d.first, d.second), 0.5 * d.first.distanceTo(d.second)};
 }
@@ -297,13 +297,9 @@ std::optional<Anchor> roundAnchor(const Entity& entity, const geo::Circle& wante
     return std::nullopt;
 }
 
-bool isRadial(const geo::Dimension& d) {
-    return d.kind == geo::DimensionKind::Radius || d.kind == geo::DimensionKind::Diameter;
-}
-
 std::optional<Links> linksOfDimension(const Neighbours& neighbours, const geo::Dimension& d) {
     Links links;
-    if (isRadial(d)) {
+    if (d.isRadial()) {
         const auto wanted = roundMeasured(d);
         // The bounds of an arc hold its centre, those of a polyline need not.
         for (const auto& p : {wanted.center, d.second, d.first}) {
@@ -315,12 +311,15 @@ std::optional<Links> linksOfDimension(const Neighbours& neighbours, const geo::D
         }
         return std::nullopt;
     }
-    if (d.kind == geo::DimensionKind::Angular) {
+    if (d.kind == geo::DimensionKind::Ordinate) {
+        const geo::Vec2 points[]{d.first};
+        links.points = anchorsOf(neighbours, points);
+    } else if (d.isRound()) {
         const geo::Vec2 points[]{d.first, d.second, d.vertex};
         links.points = anchorsOf(neighbours, points);
         const bool onOne = links.points[0] && links.points[1] && links.points[2]
             && links.points[0]->object == links.points[1]->object && links.points[0]->object == links.points[2]->object;
-        if (!onOne) {
+        if (!onOne && d.kind == geo::DimensionKind::Angular) {
             const auto first = armOf(neighbours, d.vertex, d.first);
             const auto second = armOf(neighbours, d.vertex, d.second);
             if (first && second) {
@@ -466,9 +465,11 @@ geo::Vec2 arcPoint(const geo::Dimension& before, const geo::Dimension& after) {
 void carryLine(const geo::Dimension& before, geo::Dimension& after) {
     const auto delta = after.first - before.first;
     if (geo::areClose(delta, after.second - before.second, 1e-12)
-        && (after.kind != geo::DimensionKind::Angular || geo::areClose(delta, after.vertex - before.vertex, 1e-12))) {
+        && (!after.isRound() || geo::areClose(delta, after.vertex - before.vertex, 1e-12))) {
         after.linePoint = before.linePoint + delta;
-    } else if (after.kind == geo::DimensionKind::Angular) {
+    } else if (after.kind == geo::DimensionKind::Ordinate) {
+        after.linePoint = before.linePoint + delta;
+    } else if (after.isRound()) {
         after.linePoint = arcPoint(before, after);
     } else if (after.kind == geo::DimensionKind::Aligned) {
         const geo::LineSegment was{before.first, before.second};
@@ -485,7 +486,7 @@ public:
 
     bool follow(geo::Dimension& d, Links& links) {
         const auto before = links.points;
-        if (isRadial(d)) {
+        if (d.isRadial()) {
             followRound(d, links.points[0]);
         } else if (links.points[0] && links.points[0]->spot == AnchorSpot::Segment) {
             followArms(d, links.points);
@@ -526,7 +527,8 @@ private:
         const double off = text.length();
         // A text inside stays inside, one outside as far from the circle.
         const double reach = off <= was.radius ? off * now->radius / was.radius : off + now->radius - was.radius;
-        d.first = d.kind == geo::DimensionKind::Radius ? now->center : now->center - rim;
+        d.first = d.kind != geo::DimensionKind::Diameter ? now->center : now->center - rim;
+        d.vertex += now->center + rim - d.second;
         d.second = now->center + rim;
         d.linePoint = off > 0.0 ? now->center + text * (reach / off) : now->center;
         moved_ = true;
@@ -616,7 +618,8 @@ private:
             *points[i] = *place;
             differs = true;
         }
-        const bool collapsed = d.kind == geo::DimensionKind::Angular
+        const bool collapsed = d.kind == geo::DimensionKind::Ordinate ? false
+            : d.isRound()
             ? geo::areClose(now.vertex, now.first) || geo::areClose(now.vertex, now.second)
             : geo::areClose(now.first, now.second);
         if (differs && collapsed) {
@@ -666,9 +669,9 @@ bool followThrough(const Touched& touched, bool itself, geo::Dimension& d, Links
         d.first = place(d.first);
         d.second = place(d.second);
         d.vertex = place(d.vertex);
-        if (d.kind == geo::DimensionKind::Linear) {
+        if (d.kind == geo::DimensionKind::Linear || d.kind == geo::DimensionKind::Ordinate) {
             d.linePoint += d.first - before.first;
-        } else if (isRadial(d)) {
+        } else if (d.isRadial()) {
             const auto was = roundMeasured(before);
             const auto is = roundMeasured(d);
             const auto text = before.linePoint - was.center;
@@ -1043,8 +1046,9 @@ double viewFactorOf(const Document& document, const geo::Dimension& d, SpaceId s
     if (space.isModel() || d.kind == geo::DimensionKind::Angular) {
         return 1.0;
     }
-    const std::ptrdiff_t all = isRadial(d) ? 1 : 2;
-    if (heldBy(linksOfDimension(Neighbours{document, space, {}}, d)) == all) {
+    const bool onePoint = d.isRadial() || d.kind == geo::DimensionKind::Ordinate;
+    const std::ptrdiff_t all = onePoint ? 1 : 2;
+    if (heldBy(linksOfDimension(Neighbours{document, space, {}}, d)) >= all) {
         return 1.0;
     }
     for (const auto* entity : viewsOf(document, d, space)) {
@@ -1058,7 +1062,7 @@ double viewFactorOf(const Document& document, const geo::Dimension& d, SpaceId s
                 return e->distanceToPoint(p) <= kReach || anchorOn(*e, p).has_value();
             });
         };
-        if (isRadial(d) ? linksOfDimension(seen, real).has_value() : onObject(real.first) && onObject(real.second)) {
+        if (d.isRadial() ? linksOfDimension(seen, real).has_value() : onObject(real.first) && (onePoint || onObject(real.second))) {
             return 1.0 / view.scale;
         }
     }

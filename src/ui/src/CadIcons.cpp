@@ -554,7 +554,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         case CadIconId::DimSpace:
         case CadIconId::DimBreak:
         case CadIconId::DimOblique:
-        case CadIconId::DimOverride:
         case CadIconId::DimReassociate: {
             drawContrastedLine(p, QPointF{3.5, 4.5}, QPointF{3.5, 15.5}, kGeomShadow, 1.2);
             drawContrastedLine(p, QPointF{16.5, 4.5}, QPointF{16.5, 15.5}, kGeomShadow, 1.2);
@@ -570,9 +569,24 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             drawContrastedLine(p, QPointF{13.0, 4.0}, QPointF{16.5, 7.5}, kGeomShadow, 1.2);
             break;
         }
-        case CadIconId::DimArcLength:
-        case CadIconId::DimRadius:
+        case CadIconId::DimArcLength: {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen{kGeomShadow, 1.5});
+            p.drawArc(QRectF{5.0, 8.0, 10.0, 10.0}, 20 * 16, 140 * 16);
+            p.setPen(QPen{kAccentBlue, 1.6});
+            p.drawArc(QRectF{2.0, 4.0, 16.0, 16.0}, 20 * 16, 140 * 16);
+            break;
+        }
         case CadIconId::DimJogged: {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen{kGeomShadow, 1.5});
+            p.drawArc(QRectF{3.0, 3.0, 14.0, 14.0}, 20 * 16, 120 * 16);
+            drawContrastedLine(p, QPointF{15.0, 5.5}, QPointF{11.5, 9.5}, kAccentBlue, 1.5);
+            drawContrastedLine(p, QPointF{11.5, 9.5}, QPointF{11.0, 13.0}, kAccentBlue, 1.5);
+            drawContrastedLine(p, QPointF{11.0, 13.0}, QPointF{7.5, 17.0}, kAccentBlue, 1.5);
+            break;
+        }
+        case CadIconId::DimRadius: {
             p.setPen(QPen{kGeomShadow, 1.5});
             p.drawArc(QRectF{3.0, 3.0, 14.0, 14.0}, 20 * 16, 120 * 16);
             drawContrastedLine(p, QPointF{10.0, 12.0}, QPointF{15.0, 5.5}, kAccentBlue, 1.5);
@@ -598,36 +612,12 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             drawVertex(p, 9.0, 8.0, kAccentBlue);
             break;
         }
-        case CadIconId::DimTolerance: {
-            p.setPen(QPen{kGeomShadow, 1.1});
-            p.setBrush(kPaperFill);
-            p.drawRect(QRectF{2.5, 5.5, 15.0, 9.0});
-            p.drawLine(QPointF{9.5, 5.5}, QPointF{9.5, 14.5});
-            p.drawEllipse(QPointF{6.0, 10.0}, 2.0, 2.0);
-            break;
-        }
         case CadIconId::DimCenterMark: {
             p.setPen(QPen{kGeomShadow, 1.2});
             p.setBrush(Qt::NoBrush);
             p.drawEllipse(QPointF{10.0, 10.0}, 6.2, 6.2);
             drawContrastedLine(p, QPointF{7.0, 10.0}, QPointF{13.0, 10.0}, kAccentBlue, 1.4);
             drawContrastedLine(p, QPointF{10.0, 7.0}, QPointF{10.0, 13.0}, kAccentBlue, 1.4);
-            break;
-        }
-        case CadIconId::DimInspection: {
-            drawContrastedLine(p, QPointF{3.5, 4.5}, QPointF{3.5, 15.5}, kGeomShadow, 1.2);
-            drawContrastedLine(p, QPointF{16.5, 4.5}, QPointF{16.5, 15.5}, kGeomShadow, 1.2);
-            p.setPen(QPen{kAccentGreen, 2.0, Qt::SolidLine, Qt::RoundCap});
-            p.drawLine(QPointF{6.5, 10.5}, QPointF{9.0, 13.5});
-            p.drawLine(QPointF{9.0, 13.5}, QPointF{14.0, 7.0});
-            break;
-        }
-        case CadIconId::DimJoggedLinear: {
-            drawContrastedLine(p, QPointF{3.0, 10.0}, QPointF{8.0, 10.0}, kGeomShadow, 1.3);
-            drawContrastedLine(p, QPointF{8.0, 10.0}, QPointF{9.5, 6.0}, kAccentBlue, 1.4);
-            drawContrastedLine(p, QPointF{9.5, 6.0}, QPointF{11.5, 14.0}, kAccentBlue, 1.4);
-            drawContrastedLine(p, QPointF{11.5, 14.0}, QPointF{13.0, 10.0}, kAccentBlue, 1.4);
-            drawContrastedLine(p, QPointF{13.0, 10.0}, QPointF{17.0, 10.0}, kGeomShadow, 1.3);
             break;
         }
         case CadIconId::DimTextHome:

@@ -2,6 +2,7 @@
 // points or from a picked object, then the dimension is placed.
 
 #include "BuiltinTools.hpp"
+#include "DimensionPlacing.hpp"
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Dimension.hpp>
@@ -26,27 +27,6 @@ namespace {
 namespace geo = core::geometry;
 namespace model = core::model;
 
-geo::Angle directionOf(const model::Ucs& ucs, bool vertical) {
-    return (ucs.angle + geo::Angle::fromDegrees(vertical ? 90.0 : 0.0)).normalizedTwoPi();
-}
-
-/// Along the X or the Y axis, whichever way the cursor left the box of the points.
-geo::Angle directionTowards(const model::Ucs& ucs, const geo::Vec2& first, const geo::Vec2& second, const geo::Vec2& at) {
-    const auto a = ucs.fromWorld(first);
-    const auto b = ucs.fromWorld(second);
-    const auto cursor = ucs.fromWorld(at);
-    const auto outside = [](double v, double p, double q) {
-        return std::max({std::min(p, q) - v, v - std::max(p, q), 0.0});
-    };
-    const double sideways = outside(cursor.x, a.x, b.x);
-    const double upwards = outside(cursor.y, a.y, b.y);
-    bool vertical = sideways > upwards;
-    if (geo::isZero(sideways) && geo::isZero(upwards)) {
-        vertical = std::abs(b.y - a.y) > std::abs(b.x - a.x);
-    }
-    return directionOf(ucs, vertical);
-}
-
 class DimensionTool final : public Tool {
 public:
     explicit DimensionTool(ToolKind kind) : kind_{kind} {}
@@ -57,12 +37,13 @@ public:
         return stage_ != Stage::Object && stage_ != Stage::OtherLine && stage_ != Stage::Typing;
     }
     [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override {
-        return stage_ == Stage::Second || stage_ == Stage::ArmEnd ? lastPoint() : std::nullopt;
+        const bool leader = stage_ == Stage::Place && kind_ == ToolKind::DimOrdinate;
+        return stage_ == Stage::Second || stage_ == Stage::ArmEnd || leader ? lastPoint() : std::nullopt;
     }
 
     void start(ToolHost& host) override {
         ucs_ = host.document().ucs();
-        if (kind_ == ToolKind::DimLinear || kind_ == ToolKind::DimAligned) {
+        if (kind_ == ToolKind::DimLinear || kind_ == ToolKind::DimAligned || kind_ == ToolKind::DimOrdinate) {
             ask(host, Stage::First);
         } else {
             ask(host, Stage::Object);
@@ -71,7 +52,7 @@ public:
 
     /// Enter: the other way of saying what to measure.
     void finish(ToolHost& host) override {
-        if (stage_ == Stage::First && points_.empty()) {
+        if (stage_ == Stage::First && points_.empty() && kind_ != ToolKind::DimOrdinate) {
             ask(host, Stage::Object);
         } else if (stage_ == Stage::Object && kind_ == ToolKind::DimAngular) {
             ask(host, Stage::Vertex);
@@ -90,6 +71,11 @@ public:
         }
         if (keyword == "T") {
             ask(host, Stage::Typing);
+            return true;
+        }
+        if (shape_.kind == geo::DimensionKind::Ordinate && (keyword == "X" || keyword == "Y")) {
+            direction_ = directionOf(ucs_, keyword == "Y");
+            ask(host, Stage::Place);
             return true;
         }
         if (shape_.kind != geo::DimensionKind::Linear) {
@@ -137,6 +123,13 @@ public:
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         switch (stage_) {
             case Stage::First:
+                if (kind_ == ToolKind::DimOrdinate) {
+                    shape_.kind = geo::DimensionKind::Ordinate;
+                    shape_.first = shape_.second = point;
+                    shape_.vertex = ucs_.toWorld({});
+                    ask(host, Stage::Place);
+                    break;
+                }
                 shape_.kind = kind_ == ToolKind::DimAligned ? geo::DimensionKind::Aligned : geo::DimensionKind::Linear;
                 shape_.first = point;
                 points_.push_back(point);
@@ -171,7 +164,23 @@ public:
                 ask(host, haveFirstArm_ ? Stage::Place : Stage::ArmEnd);
                 haveFirstArm_ = true;
                 break;
+            case Stage::StandIn:
+                if (geo::areClose(point, shape_.first) || point.distanceTo(shape_.first) >= shape_.value()) {
+                    host.prompt("DIMJOGGED It has to be inside the circle and not at its centre. Specify the point shown as the centre:");
+                    return;
+                }
+                shape_.vertex = point;
+                ask(host, Stage::Place);
+                break;
             case Stage::Place:
+                if (shape_.kind == geo::DimensionKind::JoggedRadius) {
+                    shape_ = placedAt(point);
+                    ask(host, Stage::Jog);
+                } else {
+                    add(host, placedAt(point));
+                }
+                break;
+            case Stage::Jog:
                 add(host, placedAt(point));
                 break;
             case Stage::Direction:
@@ -199,7 +208,7 @@ public:
             if (haveFirstArm_) {
                 addGuide(out, shape_.vertex, shape_.first);
             }
-        } else if (stage_ == Stage::Place || stage_ == Stage::Typing || stage_ == Stage::Direction) {
+        } else if (stage_ == Stage::Place || stage_ == Stage::Typing || stage_ == Stage::Direction || stage_ == Stage::Jog) {
             auto shown = measured(document, placedAt(target));
             if (stage_ == Stage::Typing) {
                 shown.text = typed_ + "|";
@@ -210,7 +219,7 @@ public:
     }
 
 private:
-    enum class Stage { First, Second, Object, OtherLine, Vertex, ArmEnd, Place, Direction, Typing };
+    enum class Stage { First, Second, Object, OtherLine, Vertex, ArmEnd, StandIn, Place, Jog, Direction, Typing };
 
     [[nodiscard]] const char* name() const noexcept {
         switch (kind_) {
@@ -219,6 +228,9 @@ private:
             case ToolKind::DimRadius: return "DIMRADIUS";
             case ToolKind::DimDiameter: return "DIMDIAMETER";
             case ToolKind::DimAngular: return "DIMANGULAR";
+            case ToolKind::DimArcLength: return "DIMARC";
+            case ToolKind::DimOrdinate: return "DIMORDINATE";
+            case ToolKind::DimJogged: return "DIMJOGGED";
             default: return "DIM";
         }
     }
@@ -231,11 +243,14 @@ private:
     [[nodiscard]] Message question() const {
         switch (stage_) {
             case Stage::First:
-                return kind_ == ToolKind::Dimension ? "Specify the first point:"
+                return kind_ == ToolKind::DimOrdinate ? "Specify the point whose coordinate is shown:"
+                    : kind_ == ToolKind::Dimension    ? "Specify the first point:"
                                                     : "Specify the first point [Enter = select object]:";
             case Stage::Second: return "Specify the second point:";
             case Stage::Object:
                 switch (kind_) {
+                    case ToolKind::DimArcLength: return "Select an arc:";
+                    case ToolKind::DimJogged:
                     case ToolKind::DimRadius:
                     case ToolKind::DimDiameter: return "Select a circle or an arc:";
                     case ToolKind::DimAngular: return "Select an arc or the first line [Enter = vertex and two points]:";
@@ -246,7 +261,12 @@ private:
             case Stage::Vertex: return "Specify the angle vertex:";
             case Stage::ArmEnd: return haveFirstArm_ ? "Specify a point on the second side:"
                                                      : "Specify a point on the first side:";
+            case Stage::StandIn: return "Specify the point shown as the centre:";
+            case Stage::Jog: return "Specify the place of the jog:";
             case Stage::Place:
+                if (shape_.kind == geo::DimensionKind::Ordinate) {
+                    return "Specify the end of the leader or [X (X)/Y (Y)/Text (T)]:";
+                }
                 return shape_.kind == geo::DimensionKind::Linear
                     ? "Specify the dimension line location [Text (T)/Horizontal (H)/Vertical (V)/Rotated (R)]:"
                     : "Specify the dimension line location [Text (T)]:";
@@ -284,21 +304,22 @@ private:
                 ask(host, Stage::OtherLine);
                 return;
             }
-            if (kind_ != ToolKind::DimRadius && kind_ != ToolKind::DimDiameter) {
+            if (!needsRound()) {
                 measureChord(host, line->start, line->end);
                 return;
             }
         } else if (const auto* circle = std::get_if<geo::Circle>(&picked)) {
-            if (kind_ != ToolKind::DimAngular) {
+            if (kind_ != ToolKind::DimAngular && kind_ != ToolKind::DimArcLength) {
                 measureRound(host, circle->center, circle->radius, true);
                 return;
             }
         } else if (const auto* arc = std::get_if<geo::Arc>(&picked)) {
-            if (kind_ == ToolKind::DimAngular) {
-                shape_.kind = geo::DimensionKind::Angular;
+            if (kind_ == ToolKind::DimAngular || kind_ == ToolKind::DimArcLength) {
+                shape_.kind = kind_ == ToolKind::DimAngular ? geo::DimensionKind::Angular : geo::DimensionKind::ArcLength;
                 shape_.vertex = arc->center;
                 shape_.first = arc->startPoint();
                 shape_.second = arc->endPoint();
+                shape_.linePoint = arc->midPoint();
                 ask(host, Stage::Place);
             } else if (kind_ == ToolKind::DimLinear || kind_ == ToolKind::DimAligned) {
                 measureChord(host, arc->startPoint(), arc->endPoint());
@@ -308,6 +329,11 @@ private:
             return;
         }
         host.prompt(msg("{} This cannot be dimensioned that way. {}", name(), question()));
+    }
+
+    [[nodiscard]] bool needsRound() const noexcept {
+        return kind_ == ToolKind::DimRadius || kind_ == ToolKind::DimDiameter || kind_ == ToolKind::DimJogged
+            || kind_ == ToolKind::DimArcLength;
     }
 
     /// DIM takes the diameter of a circle, the radius of an arc and the
@@ -322,7 +348,12 @@ private:
         shape_.kind = diameter ? geo::DimensionKind::Diameter : geo::DimensionKind::Radius;
         shape_.first = diameter ? center - side : center;
         shape_.second = center + side;
-        ask(host, Stage::Place);
+        if (kind_ == ToolKind::DimJogged) {
+            shape_.kind = geo::DimensionKind::JoggedRadius;
+            ask(host, Stage::StandIn);
+        } else {
+            ask(host, Stage::Place);
+        }
     }
 
     void measureChord(ToolHost& host, const geo::Vec2& a, const geo::Vec2& b) {
@@ -368,15 +399,15 @@ private:
                 : direction_      ? *direction_
                                   : directionTowards(ucs_, d.first, d.second, point);
         }
+        if (stage_ == Stage::Jog) {
+            d.placeJog(point);
+            return d;
+        }
+        if (d.kind == geo::DimensionKind::Ordinate) {
+            const auto way = ucs_.directionFromWorld(point - d.first);
+            d.rotation = direction_ ? *direction_ : directionOf(ucs_, std::abs(way.x) > std::abs(way.y));
+        }
         d.placeLine(point);
-        return d;
-    }
-
-    [[nodiscard]] static geo::Dimension measured(const model::Document& document, geo::Dimension d) {
-        d.style = document.currentDimensionStyle();
-        d.level = document.ucs().angle;
-        d.annotation = model::newAnnotation(document, d.style.annotative);
-        d.viewFactor = model::viewFactorOf(document, d, document.currentSpace());
         return d;
     }
 
@@ -486,11 +517,7 @@ private:
             const auto outward = previous_->lineEnds()[0] - previous_->first;
             const auto side = geo::Vec2::fromPolar(1.0, d.rotation).perpCcw();
             const double sign = outward.dot(side) >= 0.0 ? 1.0 : -1.0;
-            // Never so close that the text would touch the next line.
-            const double spacing = std::max(
-                d.style.baselineSpacing, d.style.textHeight + 2.0 * d.style.textGap
-            ) * d.style.shownScale(d.annotation);
-            d.linePoint += side * (sign * spacing);
+            d.linePoint += side * (sign * baselineStep(d));
         } else {
             d.first = previous_->second;
         }
@@ -506,6 +533,39 @@ private:
 };
 
 } // namespace
+
+geo::Angle directionOf(const model::Ucs& ucs, bool vertical) {
+    return (ucs.angle + geo::Angle::fromDegrees(vertical ? 90.0 : 0.0)).normalizedTwoPi();
+}
+
+geo::Angle directionTowards(const model::Ucs& ucs, const geo::Vec2& first, const geo::Vec2& second, const geo::Vec2& at) {
+    const auto a = ucs.fromWorld(first);
+    const auto b = ucs.fromWorld(second);
+    const auto cursor = ucs.fromWorld(at);
+    const auto outside = [](double v, double p, double q) {
+        return std::max({std::min(p, q) - v, v - std::max(p, q), 0.0});
+    };
+    const double sideways = outside(cursor.x, a.x, b.x);
+    const double upwards = outside(cursor.y, a.y, b.y);
+    bool vertical = sideways > upwards;
+    if (geo::isZero(sideways) && geo::isZero(upwards)) {
+        vertical = std::abs(b.y - a.y) > std::abs(b.x - a.x);
+    }
+    return directionOf(ucs, vertical);
+}
+
+geo::Dimension measured(const model::Document& document, geo::Dimension d) {
+    d.style = document.currentDimensionStyle();
+    d.level = document.ucs().angle;
+    d.annotation = model::newAnnotation(document, d.style.annotative);
+    d.viewFactor = model::viewFactorOf(document, d, document.currentSpace());
+    return d;
+}
+
+double baselineStep(const geo::Dimension& d) {
+    // Never so close that the text would touch the next line.
+    return std::max(d.style.baselineSpacing, d.style.textHeight + 2.0 * d.style.textGap) * d.style.shownScale(d.annotation);
+}
 
 Measurable measurableAt(const model::EntityGeometry& geometry, const geo::Vec2& point) {
     if (const auto* line = std::get_if<geo::LineSegment>(&geometry)) {

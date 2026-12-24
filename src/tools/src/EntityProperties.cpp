@@ -419,6 +419,9 @@ std::string_view dimensionName(geo::DimensionKind kind) noexcept {
         case geo::DimensionKind::Radius: return "Radius dimension";
         case geo::DimensionKind::Diameter: return "Diameter dimension";
         case geo::DimensionKind::Angular: return "Angular dimension";
+        case geo::DimensionKind::ArcLength: return "Arc length dimension";
+        case geo::DimensionKind::Ordinate: return "Ordinate dimension";
+        case geo::DimensionKind::JoggedRadius: return "Jogged radius dimension";
     }
     return "Dimension";
 }

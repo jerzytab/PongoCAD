@@ -126,7 +126,7 @@ std::unordered_map<std::uint64_t, geo::Angle> dimensionLevelsIn(const std::strin
         return out;
     }
     eachRecord(dxf, [&](const std::vector<Group>& record) {
-        if (!isRecord(record, "DIMENSION")) {
+        if (!record.front().value.ends_with("DIMENSION")) { // also of arcs
             return;
         }
         const auto level = geo::Angle::fromDegrees(-number(first(record, "51"))).normalizedTwoPi();

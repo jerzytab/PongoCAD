@@ -1480,6 +1480,11 @@ void MainWindow::registerCommandHandlers() {
     on("MLEADER", tool(ActiveDrawTool::Leader));
     on("DIMBASELINE", tool(ActiveDrawTool::DimBaseline));
     on("DIMCONTINUE", tool(ActiveDrawTool::DimContinue));
+    on("DIMARC", tool(ActiveDrawTool::DimArcLength));
+    on("DIMORDINATE", tool(ActiveDrawTool::DimOrdinate));
+    on("DIMJOGGED", tool(ActiveDrawTool::DimJogged));
+    on("QDIM", tool(ActiveDrawTool::QuickDimension));
+    on("DIMCENTER", tool(ActiveDrawTool::CenterMark));
     on("ABOUT", [this] { AboutDialog{this}.exec(); });
     on("STYLE", [this] { openTextStyleDialog(); });
     on("TABLESTYLE", [this] { openTableStyleDialog(); });

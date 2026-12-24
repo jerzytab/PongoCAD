@@ -194,6 +194,23 @@ void addRadial(DimensionParts& out, const Dimension& d, const Sizes& s) {
     setText(out, at(text), along, 0.0, d.level, s);
 }
 
+/// The arc over the text that tells a length along an arc.
+void addArcSign(DimensionParts& out, double width, const Sizes& s) {
+    const double extraLines = static_cast<double>(out.text.lines().size() - 1) * out.text.lineSpacing();
+    const double half = 0.5 * width;
+    const double rise = std::min(0.25 * s.text, half);
+    if (rise <= kDefaultEps) {
+        return;
+    }
+    const double radius = (half * half + rise * rise) / (2.0 * rise);
+    const auto up = Vec2::fromPolar(1.0, out.text.rotation).perpCcw();
+    const auto top = out.text.position + up * (0.5 * (s.text + extraLines) + 0.5 * s.gap + rise);
+    const auto turn = Angle::fromRadians(std::asin(std::min(1.0, half / radius)));
+    out.arcs.emplace_back(
+        top - up * radius, radius, (up.angle() - turn).normalizedTwoPi(), (up.angle() + turn).normalizedTwoPi()
+    );
+}
+
 void addAngular(DimensionParts& out, const Dimension& d, const Sizes& s) {
     const auto sector = sectorOf(d);
     if (sector.radius <= kDefaultEps) {
@@ -215,7 +232,9 @@ void addAngular(DimensionParts& out, const Dimension& d, const Sizes& s) {
 
     for (const auto& point : {d.first, d.second}) {
         const double reach = d.vertex.distanceTo(point);
-        if (reach > kDefaultEps && reach < sector.radius - kDefaultEps) {
+        // Arms go on inwards, but the ends of an arc have nothing there.
+        const bool needed = reach < sector.radius - kDefaultEps || d.kind == DimensionKind::ArcLength;
+        if (reach > kDefaultEps && needed) {
             addExtension(out, point, d.vertex + (point - d.vertex) * (sector.radius / reach), s);
         }
     }
@@ -248,6 +267,75 @@ void addAngular(DimensionParts& out, const Dimension& d, const Sizes& s) {
         lift = sector.radius - std::sqrt(sector.radius * sector.radius - 0.25 * width * width);
     }
     setText(out, at(layout.text), tangent, lift, d.level, s);
+    if (d.kind == DimensionKind::ArcLength) {
+        addArcSign(out, width, s);
+    }
+}
+
+void addOrdinate(DimensionParts& out, const Dimension& d, const Sizes& s) {
+    const auto across = Vec2::fromPolar(1.0, d.rotation);
+    const auto offset = d.linePoint - d.first;
+    const double sideways = offset.dot(across);
+    const auto along = across.perpCcw() * (offset.dot(across.perpCcw()) < 0.0 ? -1.0 : 1.0);
+    const double reach = offset.dot(along);
+    const auto start = d.first + along * std::min(s.offset, reach);
+    if (isZero(sideways)) {
+        out.lines.emplace_back(start, d.linePoint);
+    } else {
+        // Straight at both ends and slanted between.
+        const double knee = std::min(2.0 * s.arrow, 0.5 * reach);
+        const auto bend = d.first + along * std::max(reach - 2.0 * knee, std::min(s.offset, reach));
+        const auto last = d.linePoint - along * knee;
+        out.lines.emplace_back(start, bend);
+        out.lines.emplace_back(bend, last);
+        out.lines.emplace_back(last, d.linePoint);
+    }
+    const double room = widthOf(out.text) + s.gap;
+    out.lines.emplace_back(d.linePoint, d.linePoint + along * room);
+    setText(out, d.linePoint + along * (0.5 * (room + s.gap)), along, 0.0, d.level, s);
+}
+
+/// The line of a JoggedRadius, by distances from the circle inwards.
+struct JoggedLine {
+    explicit JoggedLine(const Dimension& d) noexcept
+        : inwards{-directionOr(d.second - d.first, Vec2{1.0, 0.0})},
+          aside{inwards.perpCcw() * (d.vertex - d.second).dot(inwards.perpCcw())},
+          length{(d.vertex - d.second).dot(inwards)},
+          jog{length * (1.0 - d.jog)} {}
+
+    Vec2 inwards;
+    Vec2 aside; ///< from the part at the circle to the part at the centre
+    double length;
+    double jog;
+};
+
+void addJogged(DimensionParts& out, const Dimension& d, const Sizes& s) {
+    const JoggedLine line{d};
+    const auto at = [&](double t) { return d.second + line.inwards * t; };
+    const double text = (d.linePoint - d.second).dot(line.inwards);
+    const double half = 0.5 * widthOf(out.text);
+    const bool outside = text < 0.0;
+
+    const double slant = std::clamp(0.5 * line.aside.length(), 0.0, std::max(0.0, std::min(line.jog, line.length - line.jog)));
+    const double from = outside ? text - half : 0.0;
+    if (isZero(line.aside.length())) {
+        const auto peak = line.inwards.perpCcw() * (0.5 * s.arrow);
+        const double step = 0.25 * s.arrow;
+        const std::array path{at(from), at(line.jog - step), at(line.jog) + peak, at(line.jog) - peak, at(line.jog + step), d.vertex};
+        for (std::size_t i = 1; i < path.size(); ++i) {
+            out.lines.emplace_back(path[i - 1], path[i]);
+        }
+    } else {
+        out.lines.emplace_back(at(from), at(line.jog - slant));
+        out.lines.emplace_back(at(line.jog - slant), at(line.jog + slant) + line.aside);
+        out.lines.emplace_back(at(line.jog + slant) + line.aside, d.vertex);
+    }
+    if (s.ticks) {
+        addTick(out, d.second, line.inwards, s);
+    } else {
+        addArrow(out, d.second, outside ? -line.inwards : line.inwards, s);
+    }
+    setText(out, at(text) + (text > line.jog ? line.aside : Vec2{}), -line.inwards, 0.0, d.level, s);
 }
 
 std::string written(double value, int decimals, const DimensionStyle& style) {
@@ -319,6 +407,14 @@ std::optional<Dimension> Dimension::betweenLines(const LineSegment& a, const Lin
     return out;
 }
 
+bool Dimension::isRadial() const noexcept {
+    return kind == DimensionKind::Radius || kind == DimensionKind::Diameter || kind == DimensionKind::JoggedRadius;
+}
+
+bool Dimension::isRound() const noexcept {
+    return kind == DimensionKind::Angular || kind == DimensionKind::ArcLength;
+}
+
 double Dimension::value() const noexcept {
     switch (kind) {
         case DimensionKind::Linear:
@@ -326,9 +422,14 @@ double Dimension::value() const noexcept {
             return linearSpan(*this).length * style.lengthFactor * viewFactor;
         case DimensionKind::Radius:
         case DimensionKind::Diameter:
+        case DimensionKind::JoggedRadius:
             return first.distanceTo(second) * style.lengthFactor * viewFactor;
         case DimensionKind::Angular:
             return Angle::fromRadians(sectorOf(*this).sweep).degrees();
+        case DimensionKind::ArcLength:
+            return first.distanceTo(vertex) * sectorOf(*this).sweep * style.lengthFactor * viewFactor;
+        case DimensionKind::Ordinate:
+            return std::abs((first - vertex).dot(Vec2::fromPolar(1.0, rotation))) * style.lengthFactor * viewFactor;
     }
     return 0.0;
 }
@@ -337,7 +438,7 @@ std::string Dimension::measuredText() const {
     if (kind == DimensionKind::Angular) {
         return written(value(), style.angleDecimals, style) + "°";
     }
-    const char* prefix = kind == DimensionKind::Radius ? "R" : kind == DimensionKind::Diameter ? "Ø" : "";
+    const char* prefix = kind == DimensionKind::Radius || kind == DimensionKind::JoggedRadius ? "R" : kind == DimensionKind::Diameter ? "Ø" : "";
     return prefix + written(value(), style.decimals, style);
 }
 
@@ -370,17 +471,26 @@ DimensionParts Dimension::parts() const {
             addRadial(out, *this, sizes);
             break;
         case DimensionKind::Angular:
+        case DimensionKind::ArcLength:
             addAngular(out, *this, sizes);
+            break;
+        case DimensionKind::Ordinate:
+            addOrdinate(out, *this, sizes);
+            break;
+        case DimensionKind::JoggedRadius:
+            addJogged(out, *this, sizes);
             break;
     }
     return out;
 }
 
 std::vector<Vec2> Dimension::definitionPoints() const {
-    if (kind == DimensionKind::Angular) {
-        return {first, second, vertex};
+    switch (kind) {
+        case DimensionKind::Angular: return {first, second, vertex};
+        case DimensionKind::Ordinate: return {first};
+        case DimensionKind::JoggedRadius: return {second, vertex};
+        default: return {first, second};
     }
-    return {first, second};
 }
 
 std::array<Vec2, 2> Dimension::lineEnds() const {
@@ -393,7 +503,10 @@ std::array<Vec2, 2> Dimension::lineEnds() const {
         case DimensionKind::Radius:
         case DimensionKind::Diameter:
             break;
-        case DimensionKind::Angular: {
+        case DimensionKind::Ordinate: return {first, linePoint};
+        case DimensionKind::JoggedRadius: return {second, vertex};
+        case DimensionKind::Angular:
+        case DimensionKind::ArcLength: {
             const double radius = vertex.distanceTo(linePoint);
             return {
                 vertex + directionOr(first - vertex, Vec2{1.0, 0.0}) * radius,
@@ -405,8 +518,17 @@ std::array<Vec2, 2> Dimension::lineEnds() const {
 }
 
 void Dimension::placeLine(const Vec2& point) noexcept {
+    if (kind == DimensionKind::ArcLength) {
+        const auto sector = sectorOf(*this);
+        const auto start = Angle::fromRadians(sector.start);
+        if (!isAngleOnCcwSweep((point - vertex).angle(), start, Angle::fromRadians(sector.start + sector.sweep))) {
+            const auto middle = Angle::fromRadians(sector.start + 0.5 * sector.sweep);
+            linePoint = vertex + Vec2::fromPolar(std::max(point.distanceTo(vertex), kDefaultEps), middle);
+            return;
+        }
+    }
     linePoint = point;
-    if (kind != DimensionKind::Radius && kind != DimensionKind::Diameter) {
+    if (!isRadial()) {
         return;
     }
     const bool diameter = kind == DimensionKind::Diameter;
@@ -432,13 +554,17 @@ void Dimension::placeText(const Vec2& point) {
             textShift = shifted((point - span.from).dot(span.along) - 0.5 * span.length);
             break;
         }
+        case DimensionKind::Ordinate:
+            break;
         case DimensionKind::Radius:
-        case DimensionKind::Diameter: {
+        case DimensionKind::Diameter:
+        case DimensionKind::JoggedRadius: {
             const auto along = directionOr(second - first, Vec2{1.0, 0.0});
             linePoint = first + along * (point - first).dot(along);
             break;
         }
-        case DimensionKind::Angular: {
+        case DimensionKind::Angular:
+        case DimensionKind::ArcLength: {
             const auto sector = sectorOf(*this);
             const double middle = sector.start + 0.5 * sector.sweep;
             const double turn =
@@ -449,8 +575,27 @@ void Dimension::placeText(const Vec2& point) {
     }
 }
 
+Vec2 Dimension::jogPoint() const noexcept {
+    const JoggedLine line{*this};
+    return second + line.inwards * line.jog + line.aside * 0.5;
+}
+
+void Dimension::placeJog(const Vec2& point) noexcept {
+    const JoggedLine line{*this};
+    if (line.length > kDefaultEps) {
+        jog = std::clamp(1.0 - (point - second).dot(line.inwards) / line.length, 0.05, 0.95);
+    }
+}
+
 std::vector<Vec2> Dimension::gripPoints() const {
     auto grips = definitionPoints();
+    if (kind == DimensionKind::Ordinate) {
+        grips.push_back(linePoint);
+        return grips;
+    }
+    if (kind == DimensionKind::JoggedRadius) {
+        grips.push_back(jogPoint());
+    }
     if (kind == DimensionKind::Linear || kind == DimensionKind::Aligned) {
         const auto ends = lineEnds();
         grips.insert(grips.end(), ends.begin(), ends.end());
@@ -459,8 +604,45 @@ std::vector<Vec2> Dimension::gripPoints() const {
     return grips;
 }
 
+namespace {
+
+Dimension arcLengthPulled(Dimension d, std::size_t grip, const Vec2& to) {
+    if (grip < 2) {
+        // The ends stay on the arc.
+        const double radius = d.vertex.distanceTo(d.first);
+        (grip == 0 ? d.first : d.second) = d.vertex + directionOr(to - d.vertex, Vec2{1.0, 0.0}) * radius;
+    } else {
+        d.placeLine(to);
+        d.placeText(to);
+    }
+    return d;
+}
+
+Dimension joggedPulled(Dimension d, std::size_t grip, const Vec2& to) {
+    switch (grip) {
+        case 0: {
+            const double pastEnd = (d.linePoint - d.second).dot(directionOr(d.second - d.first, Vec2{1.0, 0.0}));
+            d.placeLine(to);
+            d.linePoint = d.second + directionOr(d.second - d.first, Vec2{1.0, 0.0}) * pastEnd;
+            break;
+        }
+        case 1: d.vertex = to; break;
+        case 2: d.placeJog(to); break;
+        default: d.placeLine(to); break;
+    }
+    return d;
+}
+
+} // namespace
+
 Dimension Dimension::withGripMoved(std::size_t grip, const Vec2& to) const {
     auto out = *this;
+    switch (kind) {
+        case DimensionKind::ArcLength: return arcLengthPulled(std::move(out), grip, to);
+        case DimensionKind::JoggedRadius: return joggedPulled(std::move(out), grip, to);
+        case DimensionKind::Ordinate: (grip == 0 ? out.first : out.linePoint) = to; return out;
+        default: break;
+    }
     const std::size_t defining = kind == DimensionKind::Angular ? 3 : 2;
     const bool radial = kind == DimensionKind::Radius || kind == DimensionKind::Diameter;
     if (grip >= defining) {

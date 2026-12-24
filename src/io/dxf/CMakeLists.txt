@@ -65,6 +65,7 @@ add_library(microcad_io_dxf STATIC
     src/DxfViewLayers.cpp
     src/DxfWidths.cpp
     src/DxfWipeouts.cpp
+    src/DxfRoundDimensions.cpp
     src/DxfImages.cpp
     src/DxfImages.hpp
     src/ReferencePath.cpp

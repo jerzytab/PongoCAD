@@ -291,7 +291,14 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::DimAngular:
         case ToolKind::DimBaseline:
         case ToolKind::DimContinue:
+        case ToolKind::DimArcLength:
+        case ToolKind::DimOrdinate:
+        case ToolKind::DimJogged:
             return detail::makeDimensionTool(kind);
+        case ToolKind::QuickDimension:
+            return detail::makeQuickDimensionTool();
+        case ToolKind::CenterMark:
+            return detail::makeCenterMarkTool();
         case ToolKind::ObjectSnap:
             return detail::makeObjectSnapTool();
         case ToolKind::Leader:

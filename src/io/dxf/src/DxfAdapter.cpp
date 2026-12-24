@@ -14,6 +14,7 @@
 #include "DxfHyperlinks.hpp"
 #include "DxfImages.hpp"
 #include "DxfReferences.hpp"
+#include "DxfRoundDimensions.hpp"
 #include "DxfRegions.hpp"
 #include "DxfTables.hpp"
 #include "DxfUcs.hpp"
@@ -347,6 +348,7 @@ struct RawFile {
     std::vector<Multileader> multileaders;
     std::vector<geo::Region> regions;
     std::vector<geo::Hatch> wipeouts;
+    RoundDimensions rounds;
     std::vector<RawViewport> viewports; ///< in file order
     std::vector<RawLayout> layouts;
     std::vector<RawBlockRecord> blockRecords;
@@ -827,6 +829,11 @@ public:
         auto d = dimension(*data, geo::DimensionKind::Radius);
         d.first = point(data->getCenterPoint());
         d.second = point(data->getDiameterPoint());
+        if (const auto jogged = raw_.rounds.jogged.find(handleOf(*data)); jogged != raw_.rounds.jogged.end()) {
+            d.kind = geo::DimensionKind::JoggedRadius;
+            d.vertex = jogged->second.center;
+            d.placeJog(jogged->second.jog);
+        }
         addDimension(*data, std::move(d));
     }
 
@@ -861,6 +868,16 @@ public:
         d.second = point(data->getSecondLine());
         d.vertex = point(data->getVertexPoint());
         d.linePoint = point(data->getDimPoint());
+        if (raw_.rounds.arcs.contains(handleOf(*data))) {
+            // From the first end counter-clockwise, wherever the line is.
+            d.kind = geo::DimensionKind::ArcLength;
+            const auto start = (d.first - d.vertex).angle();
+            const double sweep = geo::ccwSweepRadians(start, (d.second - d.vertex).angle());
+            const auto placed = std::exchange(
+                d.linePoint, d.vertex + geo::Vec2::fromPolar(d.first.distanceTo(d.vertex), start + geo::Angle::fromRadians(0.5 * sweep))
+            );
+            d.placeLine(placed);
+        }
         addDimension(*data, std::move(d));
     }
 
@@ -1068,7 +1085,15 @@ public:
     void addTrace(const DRW_Trace&) override { skip("TRACE"); }
     void add3dFace(const DRW_3Dface&) override { skip("3DFACE"); }
     void addSolid(const DRW_Solid&) override { skip("SOLID"); }
-    void addDimOrdinate(const DRW_DimOrdinate*) override { skip(std::string{shown("DIMENSION (ordinate)")}); }
+    void addDimOrdinate(const DRW_DimOrdinate* data) override {
+        constexpr int kAlongX = 64;
+        auto d = dimension(*data, geo::DimensionKind::Ordinate);
+        d.vertex = point(data->getOriginPoint());
+        d.first = d.second = point(data->getFirstLine());
+        d.linePoint = point(data->getSecondLine());
+        d.rotation = (d.level + geo::Angle::fromDegrees((data->type & kAlongX) != 0 ? 0.0 : 90.0)).normalizedTwoPi();
+        addDimension(*data, std::move(d));
+    }
 
     // Tables and objects MicroCAD has no use for yet.
     void addViewport(const DRW_Viewport& data) override {
@@ -1745,8 +1770,7 @@ private:
     void addDimension(const DRW_Dimension& data, geo::Dimension d) {
         // Radii are always placed by their text, others when moved by hand.
         constexpr int kTextMoved = 128;
-        const bool radial = d.kind == geo::DimensionKind::Radius || d.kind == geo::DimensionKind::Diameter;
-        if (radial || (data.type & kTextMoved) != 0) {
+        if (d.isRadial() || (data.type & kTextMoved) != 0) {
             d.placeText(point(data.getTextPoint()));
         }
         add(data, std::move(d));
@@ -2545,6 +2569,8 @@ RawFile prepareFile(const std::filesystem::path& path) {
     std::vector<geo::Hatch> wipeouts;
     cleaned = regionsAsTexts(tablesAsTexts(attributesAsTexts(multileadersAsTexts(widthsAtVertices(cleaned), multileaders))), regions);
     cleaned = wipeoutsAsTexts(cleaned, wipeouts);
+    RoundDimensions rounds;
+    cleaned = roundDimensionsAsUsual(cleaned, rounds);
     if (renamed || cleaned != content) {
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
@@ -2553,6 +2579,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.multileaders = std::move(multileaders);
     file.regions = std::move(regions);
     file.wipeouts = std::move(wipeouts);
+    file.rounds = std::move(rounds);
     file.layerStates = layerStatesIn(content);
     file.layerLooks = layerLooksIn(content);
     file.annotations = annotationsIn(content);
@@ -2571,7 +2598,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.clips = clipsIn(content);
     file.imageClips = imageClipsIn(content);
     if (!file.clips.empty() || !file.imageClips.empty() || !file.sortHandles.empty() || !file.annotations.objects.empty()
-        || !file.dynamics.blocks.empty() || !file.dynamics.drawing.spaces.empty() || !file.dimensionLevels.empty()) {
+        || !file.rounds.empty() || !file.dynamics.blocks.empty() || !file.dynamics.drawing.spaces.empty() || !file.dimensionLevels.empty()) {
         file.firstHandles = firstHandlesOfBlocks(content);
     }
     return file;
@@ -2619,6 +2646,7 @@ struct Marks {
     bool ordered{false};
     double lengthFactor{0.0}; ///< of a dimension, when not that of its style
     geo::Angle level{};       ///< Dimension::level
+    const geo::Dimension* dimension{nullptr};
 };
 
 /// What a VIEWPORT shows, which libdxfrw does not write.
@@ -3464,7 +3492,7 @@ private:
             if (!geo::isClose(g.viewFactor, 1.0)) {
                 factor = g.style.lengthFactor * g.viewFactor * (entity.space.isModel() ? 1.0 : -1.0);
             }
-            marks_.push_back({entity.links != nullptr, entity.ordered, factor, g.level});
+            marks_.push_back({entity.links != nullptr, entity.ordered, factor, g.kind == geo::DimensionKind::Ordinate ? ordinateLevel(g) : g.level, &g});
         };
         switch (g.kind) {
             case geo::DimensionKind::Linear: {
@@ -3484,6 +3512,16 @@ private:
                 finish(out, 1);
                 break;
             }
+            case geo::DimensionKind::Ordinate: {
+                DRW_DimOrdinate out;
+                out.setOriginPoint(coord(g.vertex));
+                out.setFirstLine(coord(g.first));
+                out.setSecondLine(coord(g.linePoint));
+                constexpr int kAlongX = 64;
+                finish(out, geo::isClose(std::abs((g.rotation - ordinateLevel(g)).normalizedSymmetric().radians()), 0.0) ? 6 | kAlongX : 6);
+                break;
+            }
+            case geo::DimensionKind::JoggedRadius: // completeFile() adds the rest
             case geo::DimensionKind::Radius: {
                 DRW_DimRadial out;
                 out.setCenterPoint(coord(g.first));
@@ -3500,6 +3538,7 @@ private:
                 finish(out, 3);
                 break;
             }
+            case geo::DimensionKind::ArcLength: // completeFile() changes it
             case geo::DimensionKind::Angular: {
                 DRW_DimAngular3p out;
                 out.setFirstLine(coord(g.first));
@@ -3698,10 +3737,16 @@ std::string viewportGroups(double viewHeight, const std::vector<std::string_view
 
 std::string markGroups(const Marks& marks) {
     std::string out;
-    if (marks.lengthFactor != 0.0) {
-        out += std::format(
-            "1001\nACAD\n1000\nDSTYLE\n1002\n{{\n1070\n{}\n1040\n{}\n1002\n}}\n", kLengthFactor, marks.lengthFactor
-        );
+    const bool alongArc = marks.dimension != nullptr && marks.dimension->kind == geo::DimensionKind::ArcLength;
+    if (marks.lengthFactor != 0.0 || alongArc) {
+        out += "1001\nACAD\n1000\nDSTYLE\n1002\n{\n";
+        if (marks.lengthFactor != 0.0) {
+            out += std::format("1070\n{}\n1040\n{}\n", kLengthFactor, marks.lengthFactor);
+        }
+        if (alongArc) {
+            out += "1070\n90\n1070\n1\n"; // DIMARCSYM: the sign is over the text
+        }
+        out += "1002\n}\n";
     }
     if (marks.linked || marks.ordered) {
         out += std::format("1001\n{}\n", kTableApplication);
@@ -3891,6 +3936,9 @@ void completeFile(
             }
             if (record == "HATCH" && hatch <= hatches.size() && hatches[hatch - 1]->gradient) {
                 out += hatchGradientGroups(*hatches[hatch - 1]);
+            }
+            if (record == "DIMENSION" && mark < marks.size() && marks[mark].dimension->kind == geo::DimensionKind::ArcLength) {
+                out += arcLengthGroups(*marks[mark].dimension);
             }
             if ((record == "HATCH" || record == "DIMENSION") && mark < marks.size()) {
                 out += markGroups(marks[mark++]);
@@ -4118,9 +4166,20 @@ void completeFile(
             out += group(76, static_cast<std::size_t>(std::atoi(std::string{value}.c_str())));
             continue;
         } else if (record == "DIMENSION" && code == "70") {
-            threePoint = (std::atoi(std::string{value}.c_str()) & 0x0f) == 5;
+            const int type = std::atoi(std::string{value}.c_str());
+            threePoint = (type & 0x0f) == 5;
+            if (mark < marks.size() && marks[mark].dimension->kind == geo::DimensionKind::JoggedRadius) {
+                out += codeLine;
+                out += std::format("{:6}\n", (type & ~0x0f) | kJoggedRadiusType);
+                continue;
+            }
+        } else if (record == "DIMENSION" && code == "100" && value == "AcDbRadialDimension" && mark < marks.size()
+                   && marks[mark].dimension->kind == geo::DimensionKind::JoggedRadius) {
+            out += joggedRadiusGroups(*marks[mark].dimension);
+            continue;
         } else if (threePoint && code == "13") {
-            out += "100\nAcDb3PointAngularDimension\n";
+            const bool alongArc = mark < marks.size() && marks[mark].dimension->kind == geo::DimensionKind::ArcLength;
+            out += alongArc ? "100\nAcDbArcDimension\n" : "100\nAcDb3PointAngularDimension\n";
         }
         out += codeLine;
         out += valueLine;
@@ -4147,7 +4206,7 @@ void completeFile(
     }
     out = withHyperlinks(withWipeouts(std::move(out), hatches), hyperlinks);
     out = withAnnotations(textsAsTables(textsAsAttributes(out)), document, annotations);
-    out = withDynamicBlocks(out, document, copies, tied);
+    out = withRoundDimensions(withDynamicBlocks(out, document, copies, tied));
     std::ofstream file{path, std::ios::binary | std::ios::trunc};
     file.write(out.data(), static_cast<std::streamsize>(out.size()));
 }

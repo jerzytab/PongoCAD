@@ -123,6 +123,11 @@ enum class ToolKind {
     DimAngular,
     DimBaseline,
     DimContinue,
+    DimArcLength,
+    DimOrdinate,
+    DimJogged,      ///< radius of an arc whose centre is far away
+    QuickDimension, ///< QDIM: a chain along everything selected
+    CenterMark,     ///< DIMCENTER
     Leader,         ///< MLEADER: an arrow with a note
     Table,          ///< TABLE: places ToolSettings::table
     Move,
@@ -209,6 +214,7 @@ struct ToolSettings {
     double donutInside{10.0};     ///< diameter
     double donutOutside{20.0};    ///< diameter
     bool wipeoutRectangle{false}; ///< not a polygon
+    bool quickBaseline{false};    ///< QDIM: all from one point, not a chain
     double cloudArcLength{0.0}; ///< 0: by the size of the cloud
     bool cloudInward{false};
     int polygonSides{4};

@@ -681,7 +681,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuWymiar, tl("&Ordinate"), QStringLiteral("DIMORDINATE"), CadIconId::DimOrdinate);
     menuWymiar->addSeparator();
     addMenuItem(menuWymiar, tl("&Radius"), QStringLiteral("DIMRADIUS"), CadIconId::DimRadius);
-    addMenuItem(menuWymiar, tl("&Jogged"), QStringLiteral("DIMJOGGED"), CadIconId::DimJogged);
+    addMenuItem(menuWymiar, tl("Radius with a &Jog"), QStringLiteral("DIMJOGGED"), CadIconId::DimJogged);
     addMenuItem(menuWymiar, tl("&Diameter"), QStringLiteral("DIMDIAMETER"), CadIconId::DimDiameter);
     addMenuItem(menuWymiar, tl("&Angular"), QStringLiteral("DIMANGULAR"), CadIconId::DimAngular);
     menuWymiar->addSeparator();
@@ -692,10 +692,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuWymiar, tl("Dimension Brea&k"), QStringLiteral("DIMBREAK"), CadIconId::DimBreak);
     menuWymiar->addSeparator();
     addMenuItem(menuWymiar, tl("Multilead&er"), QStringLiteral("MLEADER"), CadIconId::MLeaderStyle);
-    addMenuItem(menuWymiar, tl("&Tolerance..."), QStringLiteral("TOLERANCE"), CadIconId::DimTolerance);
     addMenuItem(menuWymiar, tl("Center &Mark"), QStringLiteral("DIMCENTER"), CadIconId::DimCenterMark);
-    addMenuItem(menuWymiar, tl("&Inspection"), QStringLiteral("DIMINSPECT"), CadIconId::DimInspection);
-    addMenuItem(menuWymiar, tl("Jogged Linear"), QStringLiteral("DIMJOGLINE"), CadIconId::DimJoggedLinear);
     menuWymiar->addSeparator();
     addMenuItem(menuWymiar, tl("Obli&que"), QStringLiteral("DIMOBLIQUE"), CadIconId::DimOblique);
 
@@ -709,7 +706,6 @@ void MainWindow::setupMenuBar() {
 
     menuWymiar->addSeparator();
     addMenuItem(menuWymiar, tl("Dimension &Style..."), QStringLiteral("DIMSTYLE"), CadIconId::DimStyle);
-    addMenuItem(menuWymiar, tl("&Override"), QStringLiteral("DIMOVERRIDE"), CadIconId::DimOverride);
     addMenuItem(menuWymiar, tl("&Update"), QStringLiteral("DIMUPDATE"), CadIconId::DimUpdate);
     addMenuItem(menuWymiar, tl("Reassociate Dime&nsions"), QStringLiteral("DIMREASSOCIATE"), CadIconId::DimReassociate);
 

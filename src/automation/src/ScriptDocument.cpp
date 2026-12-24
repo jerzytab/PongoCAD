@@ -234,7 +234,8 @@ struct TypeName {
 constexpr std::array kDimensionKinds{
     std::pair{geo::DimensionKind::Linear, "linear"},     std::pair{geo::DimensionKind::Aligned, "aligned"},
     std::pair{geo::DimensionKind::Radius, "radius"},     std::pair{geo::DimensionKind::Diameter, "diameter"},
-    std::pair{geo::DimensionKind::Angular, "angular"},
+    std::pair{geo::DimensionKind::Angular, "angular"},   std::pair{geo::DimensionKind::ArcLength, "arc_length"},
+    std::pair{geo::DimensionKind::Ordinate, "ordinate"}, std::pair{geo::DimensionKind::JoggedRadius, "jogged_radius"},
 };
 
 /// Read only: another block or kind is another object.
@@ -282,9 +283,10 @@ QJsonObject fields(const model::EntityGeometry& geometry) {
                {name("line_point"), json(dimension->linePoint)},
                {name("text"), text(dimension->text)},
                {name("value"), dimension->value()}};
-        if (dimension->kind == geo::DimensionKind::Linear) {
+        if (dimension->kind == geo::DimensionKind::Linear || dimension->kind == geo::DimensionKind::Ordinate) {
             out.insert(name("rotation"), dimension->rotation.degrees());
-        } else if (dimension->kind == geo::DimensionKind::Angular) {
+        }
+        if (dimension->kind >= geo::DimensionKind::Angular) {
             out.insert(name("vertex"), json(dimension->vertex));
         }
     } else if (const auto* insert = std::get_if<model::Insert>(&geometry); insert != nullptr && insert->block) {
@@ -600,8 +602,10 @@ model::EntityGeometry withFields(model::EntityGeometry geometry, const QJsonObje
         if (set.contains(QStringLiteral("text"))) {
             dimension->text = set.value(QStringLiteral("text")).toString().toStdString();
         }
-        const bool angular = dimension->kind == geo::DimensionKind::Angular;
-        if (angular ? geo::areClose(dimension->vertex, dimension->first) || geo::areClose(dimension->vertex, dimension->second)
+        const bool angular = dimension->isRound();
+        const bool onePoint = dimension->kind == geo::DimensionKind::Ordinate;
+        if (onePoint ? false
+                     : angular ? geo::areClose(dimension->vertex, dimension->first) || geo::areClose(dimension->vertex, dimension->second)
                     : geo::areClose(dimension->first, dimension->second)) {
             refuse(said("A dimension needs two different points"));
         }

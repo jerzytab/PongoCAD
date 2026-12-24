@@ -75,7 +75,7 @@ constexpr std::array kAlignH{"left", "center", "right"};
 constexpr std::array kAlignV{"baseline", "bottom", "middle", "top"};
 constexpr std::array kTextSides{"left", "center", "right", "justify"};
 constexpr std::array kTextLists{"none", "bullet", "number", "lower", "upper"};
-constexpr std::array kDimensionKinds{"linear", "aligned", "radius", "diameter", "angular"};
+constexpr std::array kDimensionKinds{"linear", "aligned", "radius", "diameter", "angular", "arc_length", "ordinate", "jogged_radius"};
 constexpr std::array kGradientShapes{"linear", "cylinder", "spherical", "hemispherical", "curved"};
 constexpr std::array kDimensionArrows{"closed_filled", "oblique"};
 constexpr std::array kTableBorders{"all", "frame", "none"};
@@ -192,6 +192,10 @@ QJsonArray loopsArray(const std::vector<geo::Polyline>& lines) {
         loops.append(QJsonObject{{"closed", true}, {"vertices", verticesArray(loop)}});
     }
     return loops;
+}
+
+bool hasVertex(geo::DimensionKind kind) {
+    return kind >= geo::DimensionKind::Angular;
 }
 
 QJsonObject hatchObject(const geo::Hatch& g) {
@@ -321,10 +325,14 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                     {"line_point", point(g.linePoint)},
                     {"style", qstr(g.style.name)},
                 };
-                if (g.kind == geo::DimensionKind::Linear) {
+                if (g.kind == geo::DimensionKind::Linear || g.kind == geo::DimensionKind::Ordinate) {
                     object.insert("rotation_rad", g.rotation.radians());
-                } else if (g.kind == geo::DimensionKind::Angular) {
+                }
+                if (hasVertex(g.kind)) {
                     object.insert("vertex", point(g.vertex));
+                }
+                if (g.kind == geo::DimensionKind::JoggedRadius) {
+                    object.insert("jog", g.jog);
                 }
                 if (!g.text.empty()) {
                     object.insert("text", qstr(g.text));
@@ -1683,14 +1691,20 @@ Result<geo::Dimension> readDimension(const QJsonObject& object, const model::Doc
     d.first = *first;
     d.second = *second;
     d.linePoint = *linePoint;
-    if (d.kind == geo::DimensionKind::Linear) {
+    if (d.kind == geo::DimensionKind::Linear || d.kind == geo::DimensionKind::Ordinate) {
         auto rotation = number(object, "rotation_rad", where);
         if (!rotation) return std::unexpected{rotation.error()};
         d.rotation = geo::Angle::fromRadians(*rotation);
-    } else if (d.kind == geo::DimensionKind::Angular) {
+    }
+    if (hasVertex(d.kind)) {
         auto vertex = readPoint(object, "vertex", where);
         if (!vertex) return std::unexpected{vertex.error()};
         d.vertex = *vertex;
+    }
+    if (d.kind == geo::DimensionKind::JoggedRadius) {
+        auto jog = number(object, "jog", where);
+        if (!jog) return std::unexpected{jog.error()};
+        d.jog = std::clamp(*jog, 0.0, 1.0);
     }
     d.text = object.value(QLatin1String{"text"}).toString().toStdString();
     if (object.contains(QLatin1String{"text_shift"})) {
@@ -2942,6 +2956,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             const auto* dimension = std::get_if<geo::Dimension>(&entity.geometry);
             if ((dimension != nullptr && !geo::isClose(dimension->viewFactor, 1.0)) || (entity.links && entity.links->through)) {
                 needed = std::max(needed, 23U);
+            }
+            if (dimension != nullptr && dimension->kind > geo::DimensionKind::Angular) {
+                needed = std::max(needed, 56U);
             }
             if (dimension != nullptr && dimension->level.radians() != 0.0) {
                 needed = std::max(needed, 46U);

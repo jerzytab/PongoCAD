@@ -47,7 +47,16 @@ struct DimensionStyle {
     [[nodiscard]] bool operator==(const DimensionStyle& other) const noexcept;
 };
 
-enum class DimensionKind { Linear, Aligned, Radius, Diameter, Angular };
+enum class DimensionKind {
+    Linear,
+    Aligned,
+    Radius,
+    Diameter,
+    Angular,
+    ArcLength,
+    Ordinate,    ///< one coordinate of a point
+    JoggedRadius ///< of an arc whose centre is too far away to show
+};
 
 /// A filled arrow: the tip and two corners. `towards` leads into its body.
 [[nodiscard]] std::array<Vec2, 3> arrowTriangle(const Vec2& tip, const Vec2& towards, double size) noexcept;
@@ -71,16 +80,22 @@ struct Dimension {
     DimensionKind kind{DimensionKind::Linear};
     /// Linear, Aligned: the measured points. Radius: the centre and a point on
     /// the circle. Diameter: opposite points of the circle. Angular: a point
-    /// on each arm.
+    /// on each arm. ArcLength: the ends of the arc. Ordinate: the point, only
+    /// in `first`. JoggedRadius: as Radius.
     Vec2 first{};
     Vec2 second{};
-    /// Angular: where the arms meet.
+    /// Angular: where the arms meet. ArcLength: the centre. Ordinate: where
+    /// coordinates are counted from. JoggedRadius: shown in place of the centre.
     Vec2 vertex{};
     /// A point of the dimension line or arc. Radius, Diameter: where the text
-    /// is. Angular: also tells which side of the arms is measured.
+    /// is. Angular, ArcLength: also tells which side of the arms is measured.
+    /// Ordinate: the end of the leader.
     Vec2 linePoint{};
-    /// Linear: direction of the dimension line.
+    /// Linear: direction of the dimension line. Ordinate: of the axis along
+    /// which it measures.
     Angle rotation{};
+    /// JoggedRadius: where the jog is, from the centre shown (0) to the circle (1).
+    double jog{0.5};
     /// Empty: the measured value. "<>" stands for it inside other text.
     std::string text{};
     /// Linear, Aligned, Angular: text moved along the dimension line, from its
@@ -105,6 +120,11 @@ struct Dimension {
         const Vec2& at
     );
 
+    /// Radius, Diameter, JoggedRadius.
+    [[nodiscard]] bool isRadial() const noexcept;
+    /// Angular, ArcLength: measures along an arc round the vertex.
+    [[nodiscard]] bool isRound() const noexcept;
+
     /// Length (times the factors) or angle in degrees.
     [[nodiscard]] double value() const noexcept;
     /// The value written out: "Ø12,5", "R4", "45°".
@@ -119,10 +139,14 @@ struct Dimension {
     /// Ends of the dimension line, where the arrows point.
     [[nodiscard]] std::array<Vec2, 2> lineEnds() const;
 
-    /// Puts the dimension line through `point`; a radius or diameter turns.
+    /// Puts the dimension line through `point`; a radius or diameter turns. That
+    /// of an arc length stays on the side of the arc.
     void placeLine(const Vec2& point) noexcept;
     /// Moves the text along the line to the place nearest `point`.
     void placeText(const Vec2& point);
+    /// Moves the jog to the place nearest `point`.
+    void placeJog(const Vec2& point) noexcept;
+    [[nodiscard]] Vec2 jogPoint() const noexcept;
 
     /// The definition points, then (Linear, Aligned) the line ends, then the text.
     [[nodiscard]] std::vector<Vec2> gripPoints() const;

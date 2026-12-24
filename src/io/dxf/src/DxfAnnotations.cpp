@@ -235,7 +235,7 @@ std::pair<std::string, std::string> Writer::context(const std::vector<Group>& re
     }
     const auto& dimension = std::get<geo::Dimension>(shape);
     const auto text = dimension.parts().text.position;
-    const bool moved = dimension.textShift || dimension.kind == geo::DimensionKind::Radius || dimension.kind == geo::DimensionKind::Diameter;
+    const bool moved = dimension.textShift || dimension.isRadial();
     auto out = group(100, "AcDbDimensionObjectContextData") + group(2, i < annotation.pictures.size() ? std::string_view{annotation.pictures[i]} : first(record, "2")) + group(293, "0") + group(10, text.x)
         + group(20, text.y) + group(294, moved ? "0" : "1") + group(140, 0.0) + group(298, "0") + group(291, "0") + group(70, "0")
         + group(292, "0") + group(71, "0") + group(280, "0") + group(295, "0") + group(296, "0") + group(297, "0");
@@ -245,6 +245,13 @@ std::pair<std::string, std::string> Writer::context(const std::vector<Group>& re
             return {"RADIM", out + group(100, "AcDbRadialDimensionObjectContextData") + point(11, rawPoint("15", "25"))};
         case geo::DimensionKind::Diameter:
             return {"DMDIM", out + group(100, "AcDbDiametricDimensionObjectContextData") + point(11, rawPoint("15", "25")) + point(12, line)};
+        case geo::DimensionKind::JoggedRadius:
+            return {"RADIMLRG", out + group(100, "AcDbRadialDimensionObjectContextData") + point(11, dimension.second)
+                                    + group(100, "AcDbRadialDimensionLargeObjectContextData") + point(12, dimension.vertex)
+                                    + point(13, dimension.jogPoint())};
+        case geo::DimensionKind::Ordinate:
+            return {"ORDDIM", out + group(100, "AcDbOrdinateDimensionObjectContextData") + point(11, line) + point(12, dimension.linePoint)};
+        case geo::DimensionKind::ArcLength:
         case geo::DimensionKind::Angular:
             return {"ANGDIM", out + group(100, "AcDbAngularDimensionObjectContextData") + point(11, line)};
         case geo::DimensionKind::Linear:
@@ -320,6 +327,7 @@ std::string Writer::classes() const {
     static const std::map<std::string_view, std::string_view> kNames{
         {"TEXT", "Text"}, {"MTEXT", "MText"}, {"MTEXTATTRIBUTE", "MTextAttribute"}, {"BLKREF", "BlkRef"}, {"LEADER", "Leader"},
         {"ALDIM", "AlignedDimension"}, {"ANGDIM", "AngularDimension"}, {"RADIM", "RadialDimension"}, {"DMDIM", "DiametricDimension"},
+        {"RADIMLRG", "RadialDimensionLarge"}, {"ORDDIM", "OrdinateDimension"},
     };
     const auto one = [](std::string_view name, const std::string& type, std::size_t count) {
         return group(0, "CLASS") + group(1, name) + group(2, type) + group(3, "ObjectDBX Classes") + group(90, "1153")
