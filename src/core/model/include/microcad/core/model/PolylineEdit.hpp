@@ -4,10 +4,13 @@
 // undoable commands.
 
 #include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/model/Entity.hpp>
 
 #include <cstddef>
 #include <optional>
+#include <span>
+#include <vector>
 
 namespace microcad::core::model {
 
@@ -27,6 +30,8 @@ namespace microcad::core::model {
 /// polyline the vertex goes after that end. nullopt when there is one already.
 [[nodiscard]] std::optional<geometry::Polyline> withVertexAt(const geometry::Polyline& line, const geometry::Vec2& point);
 
+/// Named by the vertex it begins at.
+[[nodiscard]] std::size_t nearestSegment(const geometry::Polyline& line, const geometry::Vec2& point);
 [[nodiscard]] std::size_t nearestVertex(const geometry::Polyline& line, const geometry::Vec2& point);
 
 /// The neighbours are joined with a straight segment, or with an arc when both
@@ -39,5 +44,19 @@ namespace microcad::core::model {
 
 /// All segments straight, the vertices left in place.
 [[nodiscard]] geometry::Polyline straightenedPolyline(geometry::Polyline line);
+
+/// The curve pulled by the vertices; arcs and widths are left out. nullopt below
+/// three vertices.
+[[nodiscard]] std::optional<geometry::Spline> splineOf(const geometry::Polyline& line);
+
+struct JoinedPolyline {
+    geometry::Polyline line;
+    std::vector<std::size_t> sources; ///< of the pieces, the lowest first
+};
+/// Joins ends that are at most `gap` apart, the closest first. Straight segments
+/// are extended or trimmed to where they cross, when that is not further than
+/// `gap` either; otherwise a straight segment fills the gap. Pieces that join
+/// nothing are not in the result.
+[[nodiscard]] std::vector<JoinedPolyline> joinedPolylines(std::span<const geometry::Polyline> pieces, double gap);
 
 } // namespace microcad::core::model

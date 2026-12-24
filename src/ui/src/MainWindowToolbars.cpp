@@ -437,13 +437,6 @@ void MainWindow::setupTopToolbarsRow2() {
         applyCurrentLineweight(lineweightOfItem(lineweightCombo_, index));
     });
     propertiesToolbar_->addWidget(lineweightCombo_);
-
-    propertiesToolbar_->addSeparator();
-    plotStyleCombo_ = new QComboBox{propertiesToolbar_};
-    plotStyleCombo_->setFixedWidth(105);
-    plotStyleCombo_->addItem(tl("ByColor"));
-    plotStyleCombo_->setEnabled(false);
-    propertiesToolbar_->addWidget(plotStyleCombo_);
 }
 
 void MainWindow::setupLeftDrawToolbar() {

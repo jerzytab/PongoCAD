@@ -250,9 +250,6 @@ MainWindow::MainWindow(QWidget* parent)
     setupMenuBar();
     setupStatusBar();
 
-    // Plot styles come later.
-    plotStyleCombo_->setEnabled(false);
-    plotStyleCombo_->setToolTip(comingSoonToolTip(plotStyleCombo_->currentText()));
     switchToStartTab(); // nothing is open yet
 
     undoStack_.setChangeListener([this] { onDocumentChanged(); });

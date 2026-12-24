@@ -152,3 +152,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - multilines with their styles, joints and gaps ([ADR 0110](adr/0110-multilines.md))
   - two drawings at once, tidied Window and Help menus ([ADR 0111](adr/0111-two-drawings-at-once.md))
   - blending curves, printing and deleting selected layouts ([ADR 0112](adr/0112-blend-and-selected-layouts.md))
+  - PEDIT of many polylines, joining over gaps, splines, the width of one segment ([ADR 0113](adr/0113-many-polylines.md))

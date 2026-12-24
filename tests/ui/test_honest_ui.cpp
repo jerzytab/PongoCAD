@@ -108,16 +108,11 @@ TEST_CASE("Quick tools and the search are above the menus", "[ui][honest]") {
     CHECK(saves == 1);
 }
 
-TEST_CASE("Style lists are greyed out until they exist", "[ui][honest]") {
+TEST_CASE("No list is greyed out", "[ui][honest]") {
     Window w;
-    int disabledCombos = 0;
     for (const auto* combo : w.window.findChildren<QComboBox*>()) {
-        if (!combo->isEnabled()) {
-            ++disabledCombos;
-            CHECK(combo->toolTip().contains(QStringLiteral("Wkrótce")));
-        }
+        CHECK(combo->isEnabled());
     }
-    CHECK(disabledCombos == 1);
 }
 
 TEST_CASE("Typed commands that do not exist yet say so", "[ui][honest]") {

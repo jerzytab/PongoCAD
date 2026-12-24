@@ -771,7 +771,6 @@ private:
     QComboBox* colorCombo_{nullptr};
     QComboBox* linetypeCombo_{nullptr};
     QComboBox* lineweightCombo_{nullptr};
-    QComboBox* plotStyleCombo_{nullptr};
 
     // Status bar interactive buttons & popup states
     QToolButton* statusIsoDraftBtn_{nullptr};

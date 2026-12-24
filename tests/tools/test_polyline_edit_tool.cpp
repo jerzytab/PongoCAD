@@ -165,3 +165,72 @@ TEST_CASE("PLINE draws an arrow", "[tools][pline][width]") {
     tool->finish(host);
     CHECK(geometryOf<geo::Polyline>(host.doc.entities().back()).vertices[0].startWidth == 3.0);
 }
+
+TEST_CASE("One segment gets a width of its own", "[tools][pedit][width]") {
+    Editing e;
+    e.host.selected = {e.host.doc.addEntity(corner())};
+    e.begin();
+    e.type("E");
+    CHECK(e.tool->preview(e.host.doc, {}, {9.0, 7.0}).shapes.size() == 1);
+    e.tool->onPoint(e.host, {9.0, 7.0});
+    e.type("3");
+    e.tool->finish(e.host); // the same at the end
+    CHECK(e.line().vertices[0].startWidth == 0.0);
+    CHECK(e.line().vertices[1].startWidth == 3.0);
+    CHECK(e.line().vertices[1].endWidth == 3.0);
+    e.tool->onPoint(e.host, {9.0, 7.0}); // one after another
+    e.tool->finish(e.host);
+    e.type("0");
+    CHECK(e.line().vertices[1].startWidth == 3.0);
+    CHECK(e.line().vertices[1].endWidth == 0.0);
+    e.tool->finish(e.host);
+    CHECK_FALSE(e.tool->isFinished());
+}
+
+TEST_CASE("Many objects are joined over gaps", "[tools][pedit]") {
+    Editing e;
+    const auto first = e.host.doc.addEntity(geo::LineSegment{{0.0, 0.0}, {9.5, 0.0}});
+    const auto second = e.host.doc.addEntity(geo::LineSegment{{10.0, 0.5}, {10.0, 10.0}});
+    const auto apart = e.host.doc.addEntity(geo::LineSegment{{50.0, 0.0}, {60.0, 0.0}});
+    const auto circle = e.host.doc.addEntity(geo::Circle{{80.0, 0.0}, 5.0});
+    e.begin();
+    e.type("W"); // many
+    CHECK(e.tool->wantsMoreObjects());
+    e.host.selected = {circle};
+    e.tool->start(e.host);
+    CHECK_FALSE(e.tool->wantsMoreObjects());
+    e.type("W");
+    e.host.selected = {first, second, apart, circle};
+    e.tool->start(e.host);
+    CHECK(e.host.prompts.back().starts_with("EDPLIN Obiekty: 3."));
+    CHECK_FALSE(applyTypedInput(*e.tool, e.host, "P", {})); // vertices are of one polyline
+
+    e.type("D");
+    e.tool->finish(e.host); // no gap yet
+    CHECK(e.host.doc.entityCount() == 4);
+    e.type("D");
+    e.type("1");
+    CHECK(e.host.settings().joinGap == 1.0);
+    CHECK(e.host.doc.entityCount() == 3);
+    REQUIRE(e.host.doc.findEntity(first) != nullptr);
+    CHECK(geo::areClose(geometryOf<geo::Polyline>(*e.host.doc.findEntity(first)).vertices[1].position, {10.0, 0.0}));
+    CHECK(e.host.prompts.back().starts_with("EDPLIN Obiekty: 2."));
+
+    e.type("S");
+    e.type("2");
+    CHECK(geometryOf<geo::Polyline>(*e.host.doc.findEntity(apart)).vertices[0].startWidth == 2.0);
+    e.type("C");
+    e.type("C"); // all three again
+    CHECK(e.host.prompts.back().starts_with("EDPLIN Obiekty: 3."));
+    CHECK(e.host.doc.findEntity(second) != nullptr);
+}
+
+TEST_CASE("PEDIT turns polylines into splines", "[tools][pedit]") {
+    Editing e;
+    e.host.selected = {e.host.doc.addEntity(corner()), e.host.doc.addEntity(geo::LineSegment{{50.0, 0.0}, {60.0, 0.0}})};
+    e.begin();
+    e.type("L");
+    CHECK(e.tool->isFinished());
+    CHECK(std::holds_alternative<geo::Spline>(e.host.doc.findEntity(e.host.selected[0])->geometry));
+    CHECK(std::holds_alternative<geo::LineSegment>(e.host.doc.findEntity(e.host.selected[1])->geometry));
+}

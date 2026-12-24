@@ -238,6 +238,7 @@ struct ToolSettings {
     CircleWay circleWay{CircleWay::CenterRadius}; ///< of the next CIRCLE only
     double circleRadius{0.0};                     ///< of the last one; 0 before the first
     double polylineWidth{0.0};                    ///< of the segments to come
+    double joinGap{0.0};                          ///< that PEDIT closes when joining
     double multilineScale{20.0};
     core::model::MultilineAlign multilineAlign{core::model::MultilineAlign::Top};
     MultilineEdit multilineEdit{MultilineEdit::ClosedCross};

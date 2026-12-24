@@ -225,3 +225,66 @@ TEST_CASE("A box touches a wide polyline by its strip", "[model][width]") {
     CHECK(doesGeometryCrossOrInsideBox(line, above));
     CHECK_FALSE(doesGeometryCrossOrInsideBox(line, geo::BoundingBox{{4.0, 2.5}, {5.0, 2.8}}));
 }
+
+TEST_CASE("Ends within the gap are joined", "[core][model][pedit]") {
+    const auto corner = std::vector{lineOf({{{0.0, 0.0}}, {{9.0, 0.0}}}), lineOf({{{10.0, 10.0}}, {{10.0, 1.0}}})};
+    CHECK(joinedPolylines(corner, 0.0).empty());
+    CHECK(joinedPolylines(corner, 1.0).empty()); // about 1.41 apart
+    SECTION("straight segments go to their corner") {
+        const auto joined = joinedPolylines(corner, 2.0);
+        REQUIRE(joined.size() == 1);
+        CHECK(joined.front().sources == std::vector<std::size_t>{0, 1});
+        const auto& line = joined.front().line;
+        REQUIRE(line.vertices.size() == 3);
+        CHECK(geo::areClose(line.vertices[1].position, {10.0, 0.0}));
+        CHECK(geo::areClose(line.vertices[2].position, {10.0, 10.0}));
+        CHECK_FALSE(line.closed);
+    }
+    SECTION("parallel ones get a segment between them") {
+        const auto joined = joinedPolylines(
+            std::vector{lineOf({{{0.0, 0.0}, 0.0, 2.0, 2.0}, {{9.0, 0.0}}}), lineOf({{{10.0, 0.5}, 0.0, 1.0, 1.0}, {{20.0, 0.5}}})}, 2.0
+        );
+        REQUIRE(joined.size() == 1);
+        const auto& line = joined.front().line;
+        REQUIRE(line.vertices.size() == 4);
+        CHECK(line.vertices[1].startWidth == 2.0);
+        CHECK(line.vertices[1].endWidth == 1.0);
+    }
+    SECTION("the closest end wins") {
+        const auto joined = joinedPolylines(
+            std::vector{lineOf({{{0.0, 0.0}}, {{10.0, 0.0}}}), lineOf({{{10.5, 0.0}}, {{10.5, 5.0}}}), lineOf({{{10.0, 0.0}}, {{10.0, -5.0}}})}, 1.0
+        );
+        REQUIRE(joined.size() == 1);
+        CHECK(joined.front().sources == std::vector<std::size_t>{0, 2});
+    }
+}
+
+TEST_CASE("A loop of pieces becomes a closed polyline", "[core][model][pedit]") {
+    const auto side = [](Vec2 a, Vec2 b) { return lineOf({{a}, {b}}); };
+    // Drawn in any order and direction, the last corner open.
+    const auto joined = joinedPolylines(
+        std::vector{side({10, 10}, {10, 0}), side({0, 0}, {10, 0}), side({0, 10}, {10, 10}), side({0, 9.5}, {0, 0}), side({50, 0}, {60, 0})}, 1.0
+    );
+    REQUIRE(joined.size() == 1);
+    CHECK(joined.front().sources == std::vector<std::size_t>{0, 1, 2, 3});
+    const auto& line = joined.front().line;
+    CHECK(line.closed);
+    CHECK(line.vertices.size() == 4);
+    CHECK(geo::isClose(curveLength(line).value_or(0.0), 40.0, 1e-9));
+
+    const auto circle = joinedPolylines(
+        std::vector{lineOf({{{-1.0, 0.0}, 1.0}, {{1.0, 0.0}}}), lineOf({{{-1.0, 0.0}, -1.0}, {{1.0, 0.0}}})}, 0.0
+    );
+    REQUIRE(circle.size() == 1);
+    CHECK(circle.front().line.closed);
+    CHECK(geo::isClose(curveLength(circle.front().line).value_or(0.0), 2.0 * std::numbers::pi, 1e-9));
+}
+
+TEST_CASE("A polyline becomes a spline pulled by its vertices", "[core][model][pedit]") {
+    const auto curve = splineOf(lineOf({{{0.0, 0.0}}, {{5.0, 8.0}}, {{10.0, 0.0}}, {{15.0, 8.0}}}));
+    REQUIRE(curve);
+    CHECK(curve->controls.size() == 4);
+    CHECK(geo::areClose(curve->endPoint(), {15.0, 8.0}));
+    CHECK_FALSE(splineOf(lineOf({{{0.0, 0.0}}, {{5.0, 8.0}}})));
+    CHECK(splineOf(lineOf({{{0.0, 0.0}}, {{5.0, 8.0}}, {{10.0, 0.0}}}, true))->closed);
+}

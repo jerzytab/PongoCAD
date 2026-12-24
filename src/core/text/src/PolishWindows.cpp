@@ -1645,7 +1645,6 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Header", "Nagłówek"},
     {"Measurement", "Pomiar"},
     {"N", "PN"},
-    {"ByColor", "JakKolor"},
     {"Hidden __ __ __ __", "Kreskowa __ __ __ __"},
     {"Hidden (.5x) _ _ _ _ _", "Kreskowa (.5x) _ _ _ _ _"},
     {"Center ____ _ ____ _", "Osiowa ____ _ ____ _"},

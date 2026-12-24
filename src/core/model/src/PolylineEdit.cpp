@@ -1,10 +1,13 @@
 #include <microcad/core/model/PolylineEdit.hpp>
 
 #include <microcad/core/geometry/Angle.hpp>
+#include <microcad/core/geometry/Intersections.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <deque>
 #include <iterator>
 #include <limits>
 #include <numeric>
@@ -43,7 +46,7 @@ struct Nearest {
     double distance{std::numeric_limits<double>::max()};
 };
 
-Nearest nearestSegment(const Polyline& line, const Vec2& point) {
+Nearest nearestTo(const Polyline& line, const Vec2& point) {
     Nearest best;
     for (std::size_t i = 0; i < line.segmentCount(); ++i) {
         const auto& from = line.vertices[i];
@@ -117,7 +120,173 @@ void addArcs(
     out.emplace_back(joint, bulgeOf(to - joint, arriving), width, start.endWidth);
 }
 
+constexpr double kMeeting = 1e-6; ///< ends closer than that are one point
+
+/// Where the segments from `a` to its end `enda` and from `endb` to `b` cross.
+std::optional<Vec2> cornerOf(const Vec2& a, const Vec2& enda, const Vec2& endb, const Vec2& b, double gap) {
+    const auto at = geo::intersectInfiniteLines(a, enda, endb, b);
+    const bool fits = at && at->distanceTo(enda) <= gap && at->distanceTo(endb) <= gap
+        && (*at - a).dot(enda - a) > 0.0 && (*at - b).dot(endb - b) > 0.0;
+    return fits ? at : std::nullopt;
+}
+
+bool isStraight(const geo::PolylineVertex& from) { return std::abs(from.bulge) <= kStraight; }
+
+/// The segment that fills a gap changes from one width to the other.
+geo::PolylineVertex filling(const Polyline& line, const geo::PolylineVertex& next) {
+    return {line.vertices.back().position, 0.0, line.vertices[line.vertices.size() - 2].endWidth, next.startWidth};
+}
+
+void append(Polyline& line, Polyline next, double gap) {
+    const auto last = line.vertices.back().position;
+    const auto& before = line.vertices[line.vertices.size() - 2];
+    auto& first = next.vertices.front();
+    if (last.distanceTo(first.position) > kMeeting) {
+        const auto corner = isStraight(before) && isStraight(first)
+            ? cornerOf(before.position, last, first.position, next.vertices[1].position, gap)
+            : std::nullopt;
+        if (corner) {
+            first.position = *corner;
+        } else {
+            line.vertices.back() = filling(line, first);
+            line.vertices.emplace_back(); // goes away below
+        }
+    }
+    line.vertices.pop_back();
+    line.vertices.insert(line.vertices.end(), next.vertices.begin(), next.vertices.end());
+}
+
+void joinEnds(Polyline& line, double gap) {
+    const auto last = line.vertices.back().position;
+    const auto& before = line.vertices[line.vertices.size() - 2];
+    auto& first = line.vertices.front();
+    const bool isRound = std::ranges::any_of(line.vertices, [](const auto& v) { return !isStraight(v); });
+    if (line.vertices.size() < 4 && !isRound) {
+        return; // there and back
+    }
+    line.closed = true;
+    if (last.distanceTo(first.position) > kMeeting) {
+        const auto corner = isStraight(before) && isStraight(first)
+            ? cornerOf(before.position, last, first.position, line.vertices[1].position, gap)
+            : std::nullopt;
+        if (!corner) {
+            line.vertices.back() = filling(line, first);
+            return;
+        }
+        first.position = *corner;
+    }
+    line.vertices.pop_back();
+}
+
+/// An end of a piece: 0 is where it begins, 1 where it ends.
+struct End {
+    std::size_t piece{0};
+    std::size_t side{0};
+    Vec2 at{};
+};
+
+struct Meeting {
+    std::size_t a{0};
+    std::size_t b{0};
+    double distance{0.0};
+};
+
+/// Pairs of ends within `gap`, the closest first.
+std::vector<Meeting> meetingsOf(const std::vector<End>& ends, double gap) {
+    // Of a crowd of ends only the closest matter; all pairs could fill the memory.
+    constexpr std::size_t kMost = 16;
+    std::vector<std::size_t> byX(ends.size());
+    std::iota(byX.begin(), byX.end(), std::size_t{0});
+    std::ranges::sort(byX, {}, [&](std::size_t i) { return ends[i].at.x; });
+    std::vector<Meeting> out;
+    std::vector<Meeting> near;
+    for (std::size_t i = 0; i < byX.size(); ++i) {
+        near.clear();
+        const auto& from = ends[byX[i]];
+        for (std::size_t j = i + 1; j < byX.size() && ends[byX[j]].at.x - from.at.x <= gap; ++j) {
+            const auto& to = ends[byX[j]];
+            if (const double distance = from.at.distanceTo(to.at); to.piece != from.piece && distance <= gap) {
+                near.push_back({byX[i], byX[j], distance});
+            }
+        }
+        const auto kept = static_cast<std::ptrdiff_t>(std::min(near.size(), kMost));
+        std::ranges::partial_sort(near, near.begin() + kept, {}, &Meeting::distance);
+        out.insert(out.end(), near.begin(), near.begin() + kept);
+    }
+    std::ranges::stable_sort(out, {}, &Meeting::distance);
+    return out;
+}
+
 } // namespace
+
+std::optional<geo::Spline> splineOf(const Polyline& line) {
+    std::vector<Vec2> points;
+    std::ranges::transform(distinctVertices(line), std::back_inserter(points), &geo::PolylineVertex::position);
+    return points.size() < 3 ? std::nullopt : geo::Spline::fromControls(points, line.closed);
+}
+
+std::vector<JoinedPolyline> joinedPolylines(std::span<const Polyline> pieces, double gap) {
+    gap = std::max(gap, kMeeting);
+    std::vector<End> ends;
+    for (std::size_t i = 0; i < pieces.size(); ++i) {
+        if (!pieces[i].closed && pieces[i].vertices.size() > 1) {
+            ends.push_back({i, 0, pieces[i].vertices.front().position});
+            ends.push_back({i, 1, pieces[i].vertices.back().position});
+        }
+    }
+    std::vector<std::array<std::optional<End>, 2>> linked(pieces.size());
+    for (const auto& meeting : meetingsOf(ends, gap)) {
+        const auto& a = ends[meeting.a];
+        const auto& b = ends[meeting.b];
+        if (!linked[a.piece][a.side] && !linked[b.piece][b.side]) {
+            linked[a.piece][a.side] = b;
+            linked[b.piece][b.side] = a;
+        }
+    }
+
+    std::vector<JoinedPolyline> out;
+    std::vector<bool> used(pieces.size(), false);
+    for (std::size_t seed = 0; seed < pieces.size(); ++seed) {
+        if (used[seed] || (!linked[seed][0] && !linked[seed][1])) {
+            continue;
+        }
+        used[seed] = true;
+        struct Part {
+            std::size_t piece{0};
+            bool turned{false};
+        };
+        std::deque<Part> chain{{seed, false}};
+        bool isLoop = false;
+        // Forwards from the end of the first piece, then backwards from its beginning.
+        for (const std::size_t way : {std::size_t{1}, std::size_t{0}}) {
+            for (auto next = linked[seed][way]; next && !isLoop; next = linked[next->piece][1 - next->side]) {
+                if (used[next->piece]) {
+                    isLoop = true;
+                    break;
+                }
+                used[next->piece] = true;
+                const Part part{next->piece, next->side == way};
+                way == 1 ? chain.push_back(part) : chain.push_front(part);
+            }
+        }
+        JoinedPolyline joined;
+        for (const auto& part : chain) {
+            auto piece = part.turned ? reversedPolyline(pieces[part.piece]) : pieces[part.piece];
+            if (joined.sources.empty()) {
+                joined.line = std::move(piece);
+            } else {
+                append(joined.line, std::move(piece), gap);
+            }
+            joined.sources.push_back(part.piece);
+        }
+        if (isLoop) {
+            joinEnds(joined.line, gap);
+        }
+        std::ranges::sort(joined.sources);
+        out.push_back(std::move(joined));
+    }
+    return out;
+}
 
 std::optional<Polyline> polylineOf(const EntityGeometry& geometry) {
     if (const auto* line = std::get_if<Polyline>(&geometry)) {
@@ -178,7 +347,7 @@ std::optional<Polyline> withVertexAt(const Polyline& line, const Vec2& point) {
         return std::nullopt;
     }
     auto out = line;
-    const auto at = nearestSegment(line, point).at;
+    const auto at = nearestSegment(line, point);
     const auto& from = line.vertices[at];
     const auto to = line.vertices[after(line, at)].position;
     const auto arc = geo::bulgeToArc(from.position, to, from.bulge);
@@ -217,6 +386,8 @@ std::optional<Polyline> withVertexAt(const Polyline& line, const Vec2& point) {
     out.vertices.insert(std::next(out.vertices.begin(), static_cast<std::ptrdiff_t>(at) + 1), added);
     return out;
 }
+
+std::size_t nearestSegment(const Polyline& line, const Vec2& point) { return nearestTo(line, point).at; }
 
 std::size_t nearestVertex(const Polyline& line, const Vec2& point) {
     const auto found = std::ranges::min_element(line.vertices, {}, [&](const auto& v) { return v.position.distanceTo(point); });
