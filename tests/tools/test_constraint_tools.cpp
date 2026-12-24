@@ -157,6 +157,42 @@ TEST_CASE("DIMCONSTRAINT adds a dimension that objects fit themselves to", "[too
     CHECK(std::get<geo::Circle>(host.doc.findEntity(hole)->geometry).radius == Approx(20.0));
 }
 
+TEST_CASE("Editing commands win over constraints", "[tools][constraints]") {
+    FakeHost host;
+    const auto base = add(host, geo::LineSegment{{0, 0}, {100, 0}});
+    const auto side = add(host, geo::LineSegment{{100, 0}, {100, 80}});
+    host.selected = {base, side};
+    (void)started(ToolKind::AutoConstrain, host);
+    host.selected.clear();
+    REQUIRE(host.doc.ties().constraints.size() == 3);
+
+    SECTION("TRIM") {
+        (void)add(host, geo::LineSegment{{70, -10}, {70, 10}});
+        started(ToolKind::Trim, host)->onPoint(host, {90, 0});
+        CHECK(lineIn(host, base).end.distanceTo({70, 0}) < 1e-9);
+        CHECK(lineIn(host, side).start.distanceTo({100, 0}) < 1e-9);
+        CHECK(host.doc.ties().constraints.size() == 2);
+    }
+    SECTION("FILLET") {
+        host.toolSettings.filletRadius = 10;
+        auto tool = started(ToolKind::Fillet, host);
+        tool->onPoint(host, {50, 0});
+        tool->onPoint(host, {100, 50});
+        CHECK(host.doc.entityCount() == 3);
+        CHECK(lineIn(host, base).end.distanceTo({90, 0}) < 1e-9);
+        CHECK(lineIn(host, side).start.distanceTo({100, 10}) < 1e-9);
+        CHECK(host.doc.ties().constraints.size() == 2);
+    }
+    SECTION("OFFSET") {
+        auto tool = started(ToolKind::Offset, host);
+        (void)tool->onNumber(host, 5, {});
+        tool->onPoint(host, {50, 0});
+        tool->onPoint(host, {50, 20});
+        CHECK(host.doc.entityCount() == 3);
+        CHECK(host.doc.ties().constraints.size() == 3); // no copy
+    }
+}
+
 TEST_CASE("Dimensions set the shape of a drawing without a block", "[tools][constraints][formulas]") {
     FakeHost host;
     const auto base = add(host, geo::LineSegment{{0, 0}, {100, 0}});

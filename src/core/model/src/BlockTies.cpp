@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <numeric>
 #include <set>
 
@@ -118,7 +119,9 @@ bool isTurned(const BlockConstraint& constraint, const EntityLookup& find, const
 
 } // namespace
 
-std::optional<KeptTies> keepTies(const Document& contents, const EntityChanges& changes, const std::vector<Entity>& before) {
+std::optional<KeptTies> keepTies(
+    const Document& contents, const EntityChanges& changes, const std::vector<Entity>& before, const std::vector<Reshaped>& reshaped
+) {
     const auto& known = contents.ties();
     if (!known.ties() || changes.empty()) {
         return std::nullopt;
@@ -127,11 +130,10 @@ std::optional<KeptTies> keepTies(const Document& contents, const EntityChanges& 
     out.behavior = known;
     const auto find = lookupIn(contents);
     dropOutdated(out.behavior, find, before);
+    out.letGo = keepReshaped(out.behavior, reshaped, find);
     const auto isChanged = [&](const ConstraintPlace& place) { return std::ranges::binary_search(changes.changed, place.object); };
     out.letGo += std::erase_if(out.behavior.constraints, [&](const auto& c) {
-        // Both parted by one edit, e.g. FILLET: they are not to be joined again.
-        const bool isParted = c.kind == ConstraintKind::Coincident && c.places[0].object != c.places[1].object;
-        return std::ranges::all_of(c.places, isChanged) && (isParted || isTurned(c, find, before)) && !holds(c, find);
+        return std::ranges::all_of(c.places, isChanged) && isTurned(c, find, before) && !holds(c, find);
     });
     const auto valuesNow = [&] {
         auto counted = withFormulas(out.behavior, {}); // the others are as drawn
@@ -140,6 +142,7 @@ std::optional<KeptTies> keepTies(const Document& contents, const EntityChanges& 
     ConstraintRequest request;
     request.values = valuesNow();
     request.steady = changes.changed;
+    std::ranges::copy(changes.added, std::back_inserter(request.steady)); // a script copies and changes in one step
     request.before = before;
     request.still = lockedOf(contents, out.behavior);
     request.nearSteady = contents.blockBehavior() == nullptr;

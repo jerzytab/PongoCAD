@@ -12,6 +12,7 @@ add_executable(microcad_tests
     core/model/test_annotations.cpp
     core/model/test_block_constraints.cpp
     core/model/test_drawing_constraints.cpp
+    core/model/test_copied_constraints.cpp
     core/model/test_block_formulas.cpp
     core/model/test_block_lengths.cpp
     core/model/test_block_looks.cpp

@@ -152,6 +152,25 @@ print("gotowe", len(mc.entities()))
     CHECK(b.drawing.entities().size() == 8);
 }
 
+TEST_CASE("What a script copies is tied as the original is", "[automation][constraints]") {
+    Bench b;
+    const auto line = b.drawing.addEntity(geo::LineSegment{{0, 0}, {10, 0}});
+    model::BlockBehavior ties;
+    ties.constraints = {{model::ConstraintKind::Horizontal, {{line}}}};
+    b.drawing.setTies(ties);
+    b.run(R"(
+import microcad as mc
+line, = mc.entities("line")
+twin = line.copy((0, 100))
+twin.end = (20, 130)
+)");
+    CHECK(b.failure.toStdString() == "");
+    REQUIRE(b.drawing.ties().constraints.size() == 2);
+    CHECK(b.at<geo::LineSegment>(1).start.y == Catch::Approx(b.at<geo::LineSegment>(1).end.y));
+    b.undo.undo(b.drawing);
+    CHECK(b.drawing.ties() == ties);
+}
+
 TEST_CASE("A script reads, changes and deletes objects", "[automation]") {
     Bench b;
     const auto line = b.drawing.addEntity(geo::LineSegment{{0, 0}, {3, 4}});

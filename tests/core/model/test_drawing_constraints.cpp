@@ -132,19 +132,6 @@ TEST_CASE("What is turned on purpose is not turned back", "[constraints]") {
     CHECK(f.doc.ties().constraints.size() == 8);
 }
 
-TEST_CASE("Points parted by one edit are not joined again", "[constraints]") {
-    Frame f; // as after a fillet of the first corner
-    auto one = *f.doc.findEntity(f.sides[0]);
-    auto other = *f.doc.findEntity(f.sides[1]);
-    one.geometry = geometry::LineSegment{{0, 0}, {90, 0}};
-    other.geometry = geometry::LineSegment{{100, 10}, {100, 50}};
-    f.change({one, other});
-    checkPoint(f.line(f.sides[0]).end, {90, 0});
-    checkPoint(f.line(f.sides[1]).start, {100, 10});
-    CHECK(f.doc.ties().constraints.size() == 7);
-    CHECK(f.undo.takeLetGo() == 1);
-}
-
 TEST_CASE("Tied objects do not move a locked layer", "[constraints]") {
     Frame f;
     auto locked = f.doc.layers();

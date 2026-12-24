@@ -1,4 +1,5 @@
 #include <microcad/automation/ScriptDocument.hpp>
+#include <microcad/core/commands/BlockCommands.hpp>
 #include <microcad/core/commands/LineText.hpp>
 
 #include <microcad/core/geometry/Angle.hpp>
@@ -995,6 +996,10 @@ void ScriptDocument::closeAdded() {
 QJsonArray ScriptDocument::addAll(
     std::vector<AddEntitiesCommand::NewEntitySpec> specs, const std::vector<std::vector<model::EntityId>>& around
 ) {
+    std::optional<model::BlockBehavior> ties; // copies are tied as the originals are
+    if (work_.ties().ties() && std::ranges::any_of(specs, [](const auto& spec) { return spec.source.has_value(); })) {
+        ties = work_.ties();
+    }
     AddEntitiesCommand command{std::move(specs)};
     command.execute(work_);
     QJsonArray ids;
@@ -1007,6 +1012,10 @@ QJsonArray ScriptDocument::addAll(
             work_.setLinks(entity.id, added_.back().links);
             linked_ = linked_ || added_.back().links;
         }
+    }
+    if (ties && *ties != work_.ties()) {
+        closeAdded();
+        changes_->add(std::make_unique<core::commands::SetBlockBehaviorCommand>(work_.ties(), "Add objects"));
     }
     return ids;
 }

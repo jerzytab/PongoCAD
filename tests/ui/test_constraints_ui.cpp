@@ -164,6 +164,20 @@ TEST_CASE("A dimension of a drawing is added, double-clicked and put in the wind
     CHECK(doc.ties().parameters.at(0).formula == "2 * n");
 }
 
+TEST_CASE("Tied objects go through the clipboard", "[ui][constraints]") {
+    Session s;
+    const std::vector both{model::EntityId{1}, model::EntityId{2}};
+    s.canvas->setSelection(both);
+    s.run("WIĄZANIAAUTO");
+    s.canvas->setSelection(both);
+    s.run("_COPYCLIP");
+    s.run("_PASTECLIP");
+    s.click({40, 100});
+    const auto doc = s.saved();
+    CHECK(doc.entityCount() == 4);
+    CHECK(doc.ties().constraints.size() == 6);
+}
+
 TEST_CASE("CONSTRAINTBAR hides the signs only", "[ui][constraints]") {
     Session s;
     s.canvas->setSelection(std::vector{model::EntityId{1}, model::EntityId{2}});

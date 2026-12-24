@@ -208,6 +208,7 @@ public:
         specs[1].keeps = entity->id;
         if (edit->bridge) {
             specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*firstEntity, *edit->bridge));
+            specs.back().source.reset(); // no piece of the first
         }
         host.execute(std::make_unique<ReplaceEntitiesCommand>(
             std::vector<model::EntityId>{first_->id, entity->id}, std::move(specs), std::string{name()}

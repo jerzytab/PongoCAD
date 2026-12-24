@@ -275,7 +275,16 @@ std::expected<std::unique_ptr<Command>, std::string> makeBlockCommand(const mode
             entity.geometry = model::rotateGeometry(entity.geometry, request.base, -turn);
         }
     }
-    auto block = model::makeBlock(request.name, request.base, std::move(entities), request.traits);
+    auto traits = request.traits;
+    model::CopyMap copyOf;
+    for (const auto id : ids) {
+        copyOf.emplace(id, id);
+    }
+    model::tieCopies(traits.behavior, document.ties(), model::lookupIn(document), {&copyOf, 1}, [&](model::EntityId id) -> const model::Entity* {
+        const auto it = std::ranges::find(entities, id, &model::Entity::id);
+        return it != entities.end() ? &*it : nullptr;
+    }, false);
+    auto block = model::makeBlock(request.name, request.base, std::move(entities), std::move(traits));
     if (!document.canDefineBlock(block)) {
         return std::unexpected{text::shown("Block “%1” cannot contain itself or have that many objects.", request.name)};
     }

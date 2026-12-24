@@ -52,6 +52,8 @@ private:
     model::DimensionStyles dimensionStylesBefore_{};
     model::TableStyles tableStylesBefore_{};
     std::vector<model::BlockPtr> blocksBefore_{};
+    model::BlockBehavior tiesBefore_{};
+    model::BlockBehavior tiesAfter_{};
 };
 
 } // namespace microcad::core::commands

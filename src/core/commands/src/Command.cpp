@@ -30,33 +30,50 @@ model::StyleRenames reversed(const model::StyleRenames& renames) {
     return back;
 }
 
-/// A text copied together with the object it tells about tells about the copy:
-/// the second copy of the text about the second one of the object, and so on.
+/// What has been copied together: the second copies of all objects make the
+/// second map, and so on.
+struct Copies {
+    std::vector<model::CopyMap> maps{};
+    std::vector<std::size_t> turn{}; ///< the map of each new object
+
+    Copies(const std::vector<AddEntitiesCommand::NewEntitySpec>& specs, const std::vector<model::EntityId>& ids) : turn(specs.size()) {
+        std::map<model::EntityId, std::size_t> counts;
+        for (std::size_t i = 0; i < specs.size(); ++i) {
+            if (specs[i].source && !specs[i].keeps) {
+                turn[i] = counts[*specs[i].source]++;
+                maps.resize(std::max(maps.size(), turn[i] + 1));
+                maps[turn[i]].emplace(*specs[i].source, ids[i]);
+            }
+        }
+    }
+};
+
+/// A text copied together with the object it tells about tells about the copy.
 void redirectCopiedFields(
     model::Document& document, const std::vector<AddEntitiesCommand::NewEntitySpec>& specs, const std::vector<model::EntityId>& ids
 ) {
     if (std::ranges::none_of(specs, model::hasFields, &AddEntitiesCommand::NewEntitySpec::geometry)) {
         return;
     }
-    std::map<model::EntityId, std::vector<model::EntityId>> copies;
-    std::vector<std::size_t> turn(specs.size()); // which copy of its source each one is
-    for (std::size_t i = 0; i < specs.size(); ++i) {
-        if (specs[i].source && !specs[i].keeps) {
-            auto& same = copies[*specs[i].source];
-            turn[i] = same.size();
-            same.push_back(ids[i]);
-        }
-    }
+    const Copies copies{specs, ids};
     for (std::size_t i = 0; i < specs.size(); ++i) {
         if (!specs[i].source || specs[i].keeps || !model::hasFields(specs[i].geometry)) {
             continue;
         }
         auto text = *document.findEntity(ids[i]);
         model::redirectFields(text.geometry, [&](model::EntityId id) -> std::optional<model::EntityId> {
-            const auto known = copies.find(id);
-            return known != copies.end() && turn[i] < known->second.size() ? known->second[turn[i]] : id;
+            const auto& its = copies.maps[copies.turn[i]];
+            const auto known = its.find(id);
+            return known != its.end() ? known->second : id;
         });
         document.updateEntity(text);
+    }
+}
+
+void swapTies(model::Document& document, std::optional<model::BlockBehavior>& other) {
+    if (other) {
+        auto now = document.ties();
+        document.setTies(std::exchange(*other, std::move(now)));
     }
 }
 
@@ -180,10 +197,20 @@ void AddEntitiesCommand::execute(model::Document& document) {
         document.restoreEntities(savedEntities_);
     } else {
         savedEntities_ = addAll(document, specs_);
+        if (document.ties().ties()) {
+            auto ties = document.ties();
+            const auto find = model::lookupIn(document);
+            model::tieCopies(ties, document.ties(), find, Copies{specs_, idsOf(savedEntities_)}.maps, find, true);
+            if (ties != document.ties()) {
+                otherTies_ = std::move(ties);
+            }
+        }
     }
+    swapTies(document, otherTies_);
 }
 
 void AddEntitiesCommand::undo(model::Document& document) {
+    swapTies(document, otherTies_);
     document.removeEntities(idsOf(savedEntities_));
 }
 
@@ -276,6 +303,21 @@ void ReplaceEntitiesCommand::execute(model::Document& document) {
     } else {
         addedEntities_ = addAll(document, toAddSpecs_, removedEntities_);
     }
+}
+
+std::vector<model::Reshaped> ReplaceEntitiesCommand::reshaped() const {
+    std::vector<model::Reshaped> out;
+    for (std::size_t i = 0; i < toAddSpecs_.size() && i < addedEntities_.size(); ++i) {
+        if (const auto& kept = toAddSpecs_[i].keeps) {
+            out.push_back({*kept});
+            for (std::size_t j = 0; j < toAddSpecs_.size(); ++j) {
+                if (!toAddSpecs_[j].keeps && toAddSpecs_[j].source == kept) {
+                    out.back().pieces.push_back(addedEntities_[j].id);
+                }
+            }
+        }
+    }
+    return out;
 }
 
 void ReplaceEntitiesCommand::undo(model::Document& document) {
@@ -666,6 +708,14 @@ void CompositeCommand::execute(model::Document& document) {
     }
 }
 
+std::vector<model::Reshaped> CompositeCommand::reshaped() const {
+    std::vector<model::Reshaped> out;
+    for (const auto& command : commands_) {
+        std::ranges::move(command->reshaped(), std::back_inserter(out));
+    }
+    return out;
+}
+
 void CompositeCommand::undo(model::Document& document) {
     for (auto it = commands_.rbegin(); it != commands_.rend(); ++it) {
         (*it)->undo(document);
@@ -710,7 +760,7 @@ void UndoStack::executeAndPush(std::unique_ptr<Command> command, model::Document
     };
     follow(changes);
     letGo_ = 0;
-    if (auto kept = model::keepTies(document, changes, tied)) {
+    if (auto kept = model::keepTies(document, changes, tied, command->reshaped())) {
         letGo_ = kept->letGo;
         document.watchChanges();
         afterwards(changeBlock(document, std::move(kept->entities), std::move(kept->behavior), "BPARAMETER"));

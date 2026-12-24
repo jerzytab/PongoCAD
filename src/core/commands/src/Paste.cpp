@@ -1,5 +1,6 @@
 #include <microcad/core/commands/Paste.hpp>
 
+#include <microcad/core/model/BlockTies.hpp>
 #include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/Associations.hpp>
 
@@ -130,7 +131,7 @@ model::Document copyOfObjects(const model::Document& source, std::span<const mod
     result.setDimensionStyles(source.dimensionStyles());
     result.setTableStyles(source.tableStyles());
     std::vector<model::EntityId> copies;
-    std::map<model::EntityId, model::EntityId> copyOf;
+    model::CopyMap copyOf;
     TableMatcher tables{source, result};
     for (const auto id : model::inDrawOrder(source, ids)) {
         const auto* entity = source.findEntity(id);
@@ -141,6 +142,9 @@ model::Document copyOfObjects(const model::Document& source, std::span<const mod
     }
     model::relinkCopies(result, copies);
     redirectFields(result, copyOf);
+    model::BlockBehavior ties;
+    model::tieCopies(ties, source.ties(), model::lookupIn(source), {&copyOf, 1}, model::lookupIn(result), false);
+    result.setTies(std::move(ties));
     return result;
 }
 
@@ -164,7 +168,9 @@ geometry::BoundingBox objectBounds(const model::Document& objects) {
 
 model::Document asOneBlock(const model::Document& objects, const geometry::Vec2& base, std::string name) {
     auto result = objects;
-    auto block = model::makeBlock(std::move(name), base, model::copiesInDrawOrder(objects));
+    model::BlockTraits traits;
+    traits.behavior = objects.ties();
+    auto block = model::makeBlock(std::move(name), base, model::copiesInDrawOrder(objects), std::move(traits));
     result.clearEntities();
     result.addEntity(model::Insert{std::move(block), base, 1.0, 1.0, {}}, model::LayerId{1});
     return result;
@@ -178,6 +184,13 @@ model::Document scaledObjects(const model::Document& objects, double factor) {
     }
     result.clearEntities();
     result.restoreEntities(scaled);
+    model::CopyMap copyOf;
+    for (const auto& entity : scaled) {
+        copyOf.emplace(entity.id, entity.id);
+    }
+    model::BlockBehavior ties;
+    model::tieCopies(ties, objects.ties(), model::lookupIn(objects), {&copyOf, 1}, model::lookupIn(result), false);
+    result.setTies(std::move(ties));
     return result;
 }
 
@@ -194,6 +207,7 @@ void PasteCommand::execute(model::Document& document) {
     if (!added_.empty()) { // redo: the same ids as before
         document.setLayers(layersAfter_, document.activeLayerId());
         document.restoreEntities(added_);
+        document.setTies(tiesAfter_);
         return;
     }
     layersBefore_ = document.layers();
@@ -201,9 +215,10 @@ void PasteCommand::execute(model::Document& document) {
     dimensionStylesBefore_ = document.dimensionStyles();
     tableStylesBefore_ = document.tableStyles();
     blocksBefore_ = document.blocks();
+    tiesBefore_ = document.ties();
 
     TableMatcher tables{*objects_, document};
-    std::map<model::EntityId, model::EntityId> copyOf;
+    model::CopyMap copyOf;
     for (const auto* object : model::entitiesInDrawOrder(*objects_)) {
         const auto& entity = *object;
         if (entity.space != model::SpaceId::model() || std::holds_alternative<model::SheetView>(entity.geometry)) {
@@ -227,6 +242,9 @@ void PasteCommand::execute(model::Document& document) {
         entity = *document.findEntity(entity.id);
     }
     layersAfter_ = document.layers();
+    tiesAfter_ = tiesBefore_;
+    model::tieCopies(tiesAfter_, objects_->ties(), model::lookupIn(*objects_), {&copyOf, 1}, model::lookupIn(document), false);
+    document.setTies(tiesAfter_);
 }
 
 void PasteCommand::undo(model::Document& document) {
@@ -236,6 +254,7 @@ void PasteCommand::undo(model::Document& document) {
         ids.push_back(entity.id);
     }
     document.removeEntities(ids);
+    document.setTies(tiesBefore_);
     if (document.blocks().size() != blocksBefore_.size()) {
         document.setBlocks(blocksBefore_);
     }

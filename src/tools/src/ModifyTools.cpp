@@ -377,6 +377,7 @@ public:
             std::vector<AddEntitiesCommand::NewEntitySpec> specs;
             for (auto& offset : core::model::offsetObject(entity->geometry, distance_, point)) {
                 specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*entity, std::move(offset)));
+                specs.back().source.reset(); // it is another shape, not a copy
             }
             if (!specs.empty()) {
                 host.execute(std::make_unique<AddEntitiesCommand>(std::move(specs), "OFFSET"));

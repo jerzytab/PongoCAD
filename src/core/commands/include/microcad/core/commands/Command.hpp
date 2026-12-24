@@ -1,5 +1,6 @@
 #pragma once
 
+#include <microcad/core/model/BlockTies.hpp>
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/Entity.hpp>
 
@@ -21,6 +22,9 @@ public:
     [[nodiscard]] virtual std::string_view description() const noexcept = 0;
     virtual void execute(model::Document& document) = 0;
     virtual void undo(model::Document& document) = 0;
+
+    /// The objects it has cut or lengthened, once executed: constraints give way to that.
+    [[nodiscard]] virtual std::vector<model::Reshaped> reshaped() const { return {}; }
 };
 
 class AddEntityCommand final : public Command {
@@ -80,7 +84,8 @@ public:
         /// Of an object that takes the place of another, or when no single look
         /// is shown; otherwise new objects belong to the look shown.
         std::optional<std::uint32_t> hiddenIn{};
-        std::optional<model::EntityId> source{}; ///< what it looks like; fields of copied texts tell about its copies
+        /// What it is a copy of: fields and constraints of what is copied together are about the copies.
+        std::optional<model::EntityId> source{};
 
         /// New geometry that looks like an existing object: same layer,
         /// colour and line style.
@@ -116,6 +121,7 @@ private:
     std::vector<NewEntitySpec> specs_;
     std::string description_;
     std::vector<model::Entity> savedEntities_{};
+    std::optional<model::BlockBehavior> otherTies_{}; ///< before or after, when copies have been tied
 };
 
 class ModifyEntitiesCommand final : public Command {
@@ -163,6 +169,8 @@ public:
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;
     void undo(model::Document& document) override;
+
+    [[nodiscard]] std::vector<model::Reshaped> reshaped() const override;
 
 private:
     std::vector<model::EntityId> toRemoveIds_;
@@ -443,6 +451,7 @@ public:
     [[nodiscard]] std::string_view description() const noexcept override;
     void execute(model::Document& document) override;
     void undo(model::Document& document) override;
+    [[nodiscard]] std::vector<model::Reshaped> reshaped() const override;
 
 private:
     std::vector<std::unique_ptr<Command>> commands_;
