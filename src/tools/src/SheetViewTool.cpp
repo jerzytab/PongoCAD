@@ -1,10 +1,11 @@
-// MVIEW: a window in a layout that shows the model at a scale.
+// MVIEW: windows in a layout that show the model at a scale.
 
 #include "BuiltinTools.hpp"
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
+#include <algorithm>
 #include <format>
 
 namespace microcad::tools::detail {
@@ -13,11 +14,16 @@ namespace {
 
 namespace geo = core::geometry;
 namespace model = core::model;
+using model::ViewArrangement;
 
 class SheetViewTool final : public Tool {
 public:
-    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::SheetView; }
-    [[nodiscard]] bool acquiresPoints() const noexcept override { return true; }
+    explicit SheetViewTool(ToolKind kind) noexcept
+        : kind_{kind},
+          count_{kind == ToolKind::TwoSheetViews ? 2U : kind == ToolKind::ThreeSheetViews ? 3U : kind == ToolKind::FourSheetViews ? 4U : 1U} {}
+
+    [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return !choosing_; }
 
     void start(ToolHost& host) override {
         if (host.document().findLayout(host.document().currentSpace()) == nullptr) {
@@ -25,19 +31,42 @@ public:
             markFinished();
             return;
         }
-        host.prompt("MVIEW Specify the first corner or [Fit sheet (F)]:");
+        if (count_ == 1) {
+            host.prompt("MVIEW Specify the first corner or [Fit sheet (F)/Two (T)/Three (R)/Four (O)]:");
+        } else {
+            askArrangement(host);
+        }
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (choosing_) {
+            const auto chosen = std::ranges::find(kArrangements, keyword, &Arrangement::key);
+            if (chosen == std::end(kArrangements) || (chosen->forThree && count_ != 3)) {
+                return false;
+            }
+            arrange(host, chosen->kind);
+            return true;
+        }
         const auto* layout = host.document().findLayout(host.document().currentSpace());
-        if (!points_.empty() || layout == nullptr || keyword != "F") {
+        if (!points_.empty() || layout == nullptr) {
             return false;
         }
-        add(host, layout->printable());
+        if (keyword == "F") {
+            add(host, layout->printable());
+            return true;
+        }
+        if (count_ != 1 || (keyword != "T" && keyword != "R" && keyword != "O")) {
+            return false;
+        }
+        count_ = keyword == "T" ? 2U : keyword == "R" ? 3U : 4U;
+        askArrangement(host);
         return true;
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (choosing_) {
+            return;
+        }
         if (points_.empty()) {
             points_.push_back(point);
             host.prompt("MVIEW Specify the opposite corner:");
@@ -51,40 +80,92 @@ public:
         add(host, frame);
     }
 
-
+    void finish(ToolHost& host) override {
+        if (choosing_) {
+            arrange(host, count_ == 2 ? ViewArrangement::Columns : ViewArrangement::LargeLeft);
+        } else {
+            Tool::finish(host);
+        }
+    }
 
     [[nodiscard]] ToolPreview preview(
         const model::Document& /*document*/, std::span<const model::EntityId> /*selection*/, const geo::Vec2& target
     ) const override {
         ToolPreview out;
         if (!points_.empty()) {
-            out.shapes.push_back(PreviewShape{geo::Polyline::makeRectangle(points_.front(), target), PreviewStyle::Rubber});
+            for (const auto& frame : frames(geo::BoundingBox::fromTwoPoints(points_.front(), target))) {
+                out.shapes.push_back(PreviewShape{geo::Polyline::makeRectangle(frame.min, frame.max), PreviewStyle::Rubber});
+            }
         }
         return out;
     }
 
 private:
-    void add(ToolHost& host, const geo::BoundingBox& frame) {
-        model::SheetView view;
-        view.center = frame.center();
-        view.width = frame.width();
-        view.height = frame.height();
-        view = view.showing(host.document().computeExtents(model::SpaceId::model()));
-        host.execute(std::make_unique<core::commands::AddEntityCommand>(view, "MVIEW"));
-        host.prompt(msg(
-            "MVIEW Scale {}. Double-click in the viewport to pan or zoom the view.",
-            model::scaleText(view.scale)
-        ));
+    struct Arrangement {
+        std::string_view key;
+        ViewArrangement kind;
+        bool forThree;
+    };
+    static constexpr Arrangement kArrangements[] = {
+        {"S", ViewArrangement::Columns, false},   {"A", ViewArrangement::Rows, false},     {"L", ViewArrangement::LargeLeft, true},
+        {"R", ViewArrangement::LargeRight, true}, {"T", ViewArrangement::LargeTop, true}, {"B", ViewArrangement::LargeBottom, true},
+    };
+
+    void askArrangement(ToolHost& host) {
+        if (count_ == 4) {
+            arrange(host, ViewArrangement::Grid);
+            return;
+        }
+        choosing_ = true;
+        if (count_ == 2) {
+            host.prompt("MVIEW How to place them [Side by side (S)/One above the other (A)] <Side by side>:");
+        } else {
+            host.prompt("MVIEW Where the large one is [Left (L)/Right (R)/Top (T)/Bottom (B)/All side by side (S)/All one above another (A)] <Left>:");
+        }
+    }
+
+    void arrange(ToolHost& host, ViewArrangement arrangement) {
+        arrangement_ = arrangement;
+        choosing_ = false;
+        host.prompt("MVIEW Specify the first corner of the area for them or [Fit sheet (F)]:");
+    }
+
+    [[nodiscard]] std::vector<geo::BoundingBox> frames(const geo::BoundingBox& whole) const {
+        return count_ == 1 ? std::vector{whole} : model::dividedFrame(whole, count_, arrangement_);
+    }
+
+    void add(ToolHost& host, const geo::BoundingBox& whole) {
+        const auto extents = host.document().computeExtents(model::SpaceId::model());
+        auto change = std::make_unique<core::commands::CompositeCommand>("MVIEW");
+        double scale = 1.0;
+        for (const auto& frame : frames(whole)) {
+            model::SheetView view;
+            view.center = frame.center();
+            view.width = frame.width();
+            view.height = frame.height();
+            view = view.showing(extents);
+            scale = view.scale;
+            change->add(std::make_unique<core::commands::AddEntityCommand>(view, "MVIEW"));
+        }
+        host.execute(std::move(change));
+        if (count_ == 1) {
+            host.prompt(msg("MVIEW Scale {}. Double-click in the viewport to pan or zoom the view.", model::scaleText(scale)));
+        } else {
+            host.prompt(msg("MVIEW Viewports added: {}. Double-click in one to pan or zoom its view.", count_));
+        }
         markFinished();
     }
 
-
+    ToolKind kind_;
+    std::size_t count_;
+    ViewArrangement arrangement_{ViewArrangement::Grid};
+    bool choosing_{false}; ///< the arrangement
 };
 
 } // namespace
 
-std::unique_ptr<Tool> makeSheetViewTool() {
-    return std::make_unique<SheetViewTool>();
+std::unique_ptr<Tool> makeSheetViewTool(ToolKind kind) {
+    return std::make_unique<SheetViewTool>(kind);
 }
 
 } // namespace microcad::tools::detail

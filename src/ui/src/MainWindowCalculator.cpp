@@ -114,6 +114,9 @@ bool MainWindow::runBesideTool(const QString& name) {
     if (canvasWidget_ == nullptr || canvasWidget_->activeDrawTool() == ActiveDrawTool::None) {
         return false;
     }
+    if (command != nullptr && runViewBesideTool(command->name)) {
+        return true;
+    }
     if (is("QUICKCALC")) {
         toggleCalculator();
         return true;

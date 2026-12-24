@@ -17,6 +17,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/LayerManagerDialog.hpp
     include/microcad/ui/LayerStateDialog.hpp
     include/microcad/ui/NamedUcsDialog.hpp
+    include/microcad/ui/NamedViewsDialog.hpp
     include/microcad/ui/LayerWalkDialog.hpp
     include/microcad/ui/DimensionStyleDialog.hpp
     include/microcad/ui/TextEditor.hpp
@@ -96,6 +97,8 @@ add_library(microcad_ui STATIC
     src/LayerManagerDialog.cpp
     src/LayerStateDialog.cpp
     src/NamedUcsDialog.cpp
+    src/NamedViewsDialog.cpp
+    src/MainWindowViews.cpp
     src/MainWindowUcs.cpp
     src/LayerWalkDialog.cpp
     src/DimensionStyleDialog.cpp

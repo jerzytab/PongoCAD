@@ -155,11 +155,11 @@ void MainWindow::setupTopToolbarsRow1() {
         QStringLiteral("PAN")
     );
     registerToolAction(
-        standardToolbar_, static_cast<int>(CadIconId::ZoomRealtime),
-        tl("Realtime Zoom"),
-        tl("Makes objects in the current viewport look larger or smaller"),
-        tl("Moving the cursor up zooms in, moving it down zooms out."),
-        QStringLiteral("ZOOM")
+        standardToolbar_, static_cast<int>(CadIconId::ZoomExtents),
+        tl("Zoom Extents"),
+        tl("Shows the whole drawing"),
+        tl("The mouse wheel zooms in and out at the cursor."),
+        QStringLiteral("ZOOMEXTENTS")
     );
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::ZoomWindow),

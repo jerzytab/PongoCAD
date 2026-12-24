@@ -233,7 +233,7 @@ TEST_CASE("PLAN turns the view to the current UCS", "[ui][ucs]") {
     CHECK(canvas->viewport().rotation().degrees() == 0.0);
     run(QStringLiteral("PLAN"));
     CHECK(geo::isClose(canvas->viewport().rotation().degrees(), 30.0));
-    run(QStringLiteral("ZOOM"));
+    run(QStringLiteral("ZOOMZAKRES"));
     CHECK(geo::isClose(canvas->viewport().rotation().degrees(), 30.0));
     run(QStringLiteral("PLANGLOBALNY"));
     CHECK(canvas->viewport().rotation().degrees() == 0.0);

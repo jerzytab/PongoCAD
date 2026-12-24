@@ -359,6 +359,7 @@ struct RawFile {
     std::vector<RawLinetype> linetypes;
     RawUcs ucs;
     geo::Angle viewRotation{};
+    std::vector<model::NamedView> views;
     std::unordered_map<std::uint64_t, geo::Angle> dimensionLevels; ///< by handles
     /// From SORTENTSTABLE objects: the handles that objects are sorted by,
     /// under their own, and the block records whose objects have them.
@@ -1204,6 +1205,7 @@ public:
         doc.setUnits(units_);
         doc.setUcsState(raw_.ucs.state);
         doc.setViewRotation(raw_.viewRotation);
+        doc.setNamedViews(raw_.views);
         for (std::size_t i = 0; i < raw_.ucs.tilted; ++i) {
             skip(std::string{shown("UCS (3D)")});
         }
@@ -2506,6 +2508,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     }
     file.ucs = ucsIn(content, [&](std::string_view name) { return codec.toUtf8(std::string{name}); });
     file.viewRotation = viewRotationIn(content);
+    file.views = viewsIn(content, [&](std::string_view name) { return codec.toUtf8(std::string{name}); });
     file.dimensionLevels = dimensionLevelsIn(content);
     file.clips = clipsIn(content);
     file.imageClips = imageClipsIn(content);
@@ -3776,6 +3779,9 @@ void completeFile(
     const auto& ucs = document.ucsState();
     const ActiveView activeView{document};
     const std::uint64_t firstUcsHandle = firstClipHandle + clipCount * kClipHandles + looks.handleCount();
+    const std::uint64_t firstViewHandle = firstUcsHandle + ucs.named.size();
+    auto modelViews = document.namedViews();
+    std::erase_if(modelViews, [](const auto& view) { return !view.space.isModel(); });
     const auto handleOfLinetype = [&](std::string_view name) {
         const auto known = std::ranges::find_if(linetypeHandles, [&](const auto& l) { return sameName(l.first, name); });
         return known != linetypeHandles.end() ? known->second : std::string_view{};
@@ -3844,6 +3850,9 @@ void completeFile(
             if (value == "ENDTAB" && tableName == "UCS") {
                 out += ucsRecords(ucs.named, firstUcsHandle);
             }
+            if (value == "ENDTAB" && tableName == "VIEW") {
+                out += viewRecords(modelViews, firstViewHandle);
+            }
             if (section == "CLASSES" && value == "ENDSEC" && clipCount > 0) {
                 out += clipClass(clipCount);
             }
@@ -3894,7 +3903,7 @@ void completeFile(
             variable = value;
         } else if (record == "SECTION" && code == "5" && variable == "$HANDSEED") {
             out += codeLine;
-            out += handleText(firstUcsHandle + ucs.named.size()) + '\n';
+            out += handleText(firstViewHandle + modelViews.size()) + '\n';
             variable = {};
             continue;
         } else if (record == "TABLE" && code == "2") {
@@ -3902,6 +3911,10 @@ void completeFile(
         } else if (record == "TABLE" && code == "70" && tableName == "UCS") {
             out += codeLine;
             out += std::format("{:6}\n", ucs.named.size());
+            continue;
+        } else if (record == "TABLE" && code == "70" && tableName == "VIEW") {
+            out += codeLine;
+            out += std::format("{:6}\n", modelViews.size());
             continue;
         } else if (const auto system = record == "VPORT" ? activeView.group(code) : std::nullopt) {
             out += *system;

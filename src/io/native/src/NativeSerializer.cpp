@@ -1031,6 +1031,42 @@ QJsonObject ucsObject(const model::Ucs& ucs) {
     return {{"origin", QJsonArray{ucs.origin.x, ucs.origin.y}}, {"angle", ucs.angle.radians()}};
 }
 
+Result<model::NamedView> readView(const QJsonObject& object, const QString& where) {
+    const auto center = readPoint(object, "center", where);
+    if (!center) return std::unexpected{center.error()};
+    const auto width = number(object, "width", where);
+    if (!width) return std::unexpected{width.error()};
+    const auto height = number(object, "height", where);
+    if (!height) return std::unexpected{height.error()};
+    if (*width <= 0.0 || *height <= 0.0) {
+        return fail(said("%1: a view needs a width and a height").arg(where));
+    }
+    model::NamedView out{object.value(QLatin1String{"name"}).toString().toStdString(), {}, {*center, *width, *height, {}}};
+    if (object.contains(QLatin1String{"level"})) {
+        const auto level = number(object, "level", where);
+        if (!level) return std::unexpected{level.error()};
+        out.area.level = geo::Angle::fromRadians(*level);
+    }
+    out.space.value = static_cast<std::uint64_t>(object.value(QLatin1String{"space"}).toInteger());
+    return out;
+}
+
+QJsonObject viewObject(const model::NamedView& view) {
+    QJsonObject out{
+        {"name", QString::fromStdString(view.name)},
+        {"center", QJsonArray{view.area.center.x, view.area.center.y}},
+        {"width", view.area.width},
+        {"height", view.area.height},
+    };
+    if (view.area.level.radians() != 0.0) {
+        out.insert("level", view.area.level.radians());
+    }
+    if (!view.space.isModel()) {
+        out.insert("space", static_cast<qint64>(view.space.value));
+    }
+    return out;
+}
+
 Result<std::uint8_t> channel(const QJsonObject& object, const char* key, const QString& where) {
     auto value = number(object, key, where);
     if (!value) {
@@ -2747,12 +2783,26 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         if (!level) return std::unexpected{level.error()};
         document.setViewRotation(geo::Angle::fromRadians(*level));
     }
+    std::vector<model::NamedView> views; // since schema 52
+    for (const auto& value : root.value(QStringLiteral("named_views")).toArray()) {
+        auto view = readView(value.toObject(), QStringLiteral("named_views"));
+        if (!view) return std::unexpected{view.error()};
+        views.push_back(std::move(*view));
+    }
+    if (!views.empty()) {
+        document.setNamedViews(std::move(views));
+    }
     return document;
 }
 
 } // namespace
 
 namespace {
+
+/// Views of removed layouts are kept only for undo.
+bool hasPlace(const model::Document& document, const model::NamedView& view) {
+    return view.space.isModel() || document.findLayout(view.space) != nullptr;
+}
 
 /// The oldest version that can hold the drawing, so that older programs open
 /// whatever they would understand.
@@ -2867,6 +2917,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     }
     if (document.viewRotation().radians() != 0.0) {
         needed = std::max(needed, 47U);
+    }
+    if (std::ranges::any_of(document.namedViews(), [&](const auto& view) { return hasPlace(document, view); })) {
+        needed = std::max(needed, 52U);
     }
     if (document.blockBehavior() == nullptr && !document.ties().constraints.empty()) {
         needed = std::max(needed, 49U);
@@ -3013,6 +3066,15 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
             array.append(object);
         }
         root.insert("named_ucs", array);
+    }
+    QJsonArray views;
+    for (const auto& view : document.namedViews()) {
+        if (hasPlace(document, view)) {
+            views.append(viewObject(view));
+        }
+    }
+    if (!views.empty()) {
+        root.insert("named_views", views);
     }
     return root;
 }

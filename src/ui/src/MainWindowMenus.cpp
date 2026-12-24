@@ -67,7 +67,7 @@ void MainWindow::configureToolbarContextMenu(QToolBar* toolbar) {
 
 void MainWindow::showToolbarIconContextMenu(QToolBar* toolbar, const QPoint& localPos) {
     // When user right-clicks directly on a toolbar icon (actionAt(localPos) != nullptr),
-    // show the flat list of all 38 AutoCAD toolbars + separator + Lock Location > + Customize...
+    // show the flat list of toolbars + separator + Lock Location >
     // (1:1 as in Screenshot 2).
     // When user right-clicks on empty toolbar space/handle, show the compact 3-item menu (AutoCAD >).
     if (toolbar->actionAt(localPos) != nullptr) {
@@ -76,8 +76,6 @@ void MainWindow::showToolbarIconContextMenu(QToolBar* toolbar, const QPoint& loc
         menu.addSeparator();
         auto* lockSub = menu.addMenu(tl("Lock Location"));
         populateLockPositionSubmenu(lockSub, true);
-        auto* customizeAct = menu.addAction(tl("Customize..."));
-        bindCommand(customizeAct, QStringLiteral("TOOLBAR"));
         menu.exec(toolbar->mapToGlobal(localPos));
     } else {
         if (QMenu* popup = createPopupMenu()) {
@@ -90,61 +88,25 @@ void MainWindow::showToolbarIconContextMenu(QToolBar* toolbar, const QPoint& loc
 void MainWindow::populateAutoCadToolbarsSubmenu(QMenu* autoCadMenu) {
     struct ToolbarEntry {
         QString name;
-        QToolBar* bar{nullptr};
+        QToolBar* bar;
     };
 
     const std::vector<ToolbarEntry> entries{
-        {tl("Camera Adjustment"), nullptr},
-        {tl("Solid Editing"), nullptr},
-        {tl("Refedit"), nullptr},
-        {tl("Object Snap"), nullptr},
         {tl("UCS"), ucsToolbar_},
-        {tl("UCS II"), nullptr},
-        {tl("Modeling"), nullptr},
-        {tl("3D Navigation"), nullptr},
         {tl("Workspaces"), workspacesToolbar_},
-        {tl("Reference"), nullptr},
-        {tl("Mapping"), nullptr},
-        {tl("Orbit"), nullptr},
         {tl("Draw Order"), drawOrderToolbar_},
-        {tl("Render"), nullptr},
         {tl("Draw"), drawToolbar_},
-        {tl("Viewports"), nullptr},
-        {tl("Walk and Fly"), nullptr},
         {QStringLiteral("Standard"), standardToolbar_},
-        {tl("Standard Annotation"), nullptr},
-        {tl("CAD Standards"), nullptr},
         {tl("Styles"), stylesToolbar_},
-        {tl("Visual Styles"), nullptr},
-        {tl("Lights"), nullptr},
-        {tl("Text"), nullptr},
-        {tl("Layouts"), nullptr},
         {tl("Layers"), layersToolbar_},
-        {tl("Layers II"), nullptr},
-        {QStringLiteral("Web"), nullptr},
-        {tl("View"), nullptr},
-        {tl("Multileader"), nullptr},
         {tl("Properties"), propertiesToolbar_},
-        {tl("Insert"), nullptr},
-        {tl("Dimension"), nullptr},
-        {tl("Inquiry"), nullptr},
-        {tl("Modify II"), nullptr},
-        {tl("Modify"), modifyToolbar_},
-        {tl("Find Text"), nullptr},
-        {QStringLiteral("Zoom"), nullptr}
+        {tl("Modify"), modifyToolbar_}
     };
 
     for (const auto& entry : entries) {
-        if (entry.bar != nullptr) {
-            QAction* toggleAct = entry.bar->toggleViewAction();
-            toggleAct->setText(entry.name);
-            autoCadMenu->addAction(toggleAct);
-        } else {
-            auto* dummyAct = autoCadMenu->addAction(entry.name);
-            dummyAct->setCheckable(true);
-            dummyAct->setChecked(false);
-            bindCommand(dummyAct, QStringLiteral("TOOLBAR_") + entry.name.toUpper());
-        }
+        QAction* toggleAct = entry.bar->toggleViewAction();
+        toggleAct->setText(entry.name);
+        autoCadMenu->addAction(toggleAct);
     }
 }
 
@@ -261,9 +223,6 @@ QMenu* MainWindow::createPopupMenu() {
 
     auto* lockSub = menu->addMenu(tl("Lock Location"));
     populateLockPositionSubmenu(lockSub, true);
-
-    auto* customizeAct = menu->addAction(tl("Customize..."));
-    bindCommand(customizeAct, QStringLiteral("TOOLBAR"));
 
     return menu;
 }
@@ -445,7 +404,7 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     addItem(tl("&Undo"), QStringLiteral("UNDO"), CadIconId::Undo);
     addItem(tl("&Redo"), QStringLiteral("REDO"), CadIconId::Redo, false);
     addItem(tl("P&an"), QStringLiteral("PAN"), CadIconId::Pan);
-    addItem(tl("Zoo&m"), QStringLiteral("ZOOM"), CadIconId::ZoomRealtime);
+    addItem(tl("Zoo&m"), QStringLiteral("ZOOM"), CadIconId::ZoomExtents);
 
     menu.addSeparator();
     addItem(tl("&Quick Select..."), QStringLiteral("QSELECT"), CadIconId::QuickSelect);
@@ -457,6 +416,17 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     menu.exec(globalPos);
 }
 
+
+QAction* MainWindow::addMenuItem(QMenu* menu, const QString& text, const QString& command, std::optional<CadIconId> icon) {
+    auto* action = new QAction{text, menu};
+    if (icon) {
+        action->setIcon(CadIcons::icon(*icon, 16));
+        action->setIconVisibleInMenu(true);
+    }
+    bindCommand(action, command);
+    menu->addAction(action);
+    return action;
+}
 
 void MainWindow::setupMenuBar() {
     auto* mb = new QMenuBar;
@@ -546,24 +516,6 @@ void MainWindow::setupMenuBar() {
         QStringLiteral("REDO")
     );
 
-    auto addMenuItem = [this](
-        QMenu* menu,
-        const QString& text,
-        const QString& cmd,
-        std::optional<CadIconId> iconId = std::nullopt,
-        bool enabled = true
-    ) -> QAction* {
-        auto* act = new QAction{text, menu};
-        if (iconId.has_value()) {
-            act->setIcon(CadIcons::icon(*iconId, 16));
-            act->setIconVisibleInMenu(true);
-        }
-        act->setEnabled(enabled);
-        bindCommand(act, cmd);
-        menu->addAction(act);
-        return act;
-    };
-
     // 1. Plik
     auto* menuPlik = mb->addMenu(tl("&File"));
     addMenuItem(menuPlik, tl("&New..."), QStringLiteral("NEW"), CadIconId::NewFile);
@@ -598,7 +550,7 @@ void MainWindow::setupMenuBar() {
     // 2. Edycja
     auto* menuEdycja = mb->addMenu(tl("&Edit"));
     addMenuItem(menuEdycja, tl("&Undo"), QStringLiteral("UNDO"), CadIconId::Undo);
-    addMenuItem(menuEdycja, tl("&Redo"), QStringLiteral("REDO"), CadIconId::Redo, false);
+    addMenuItem(menuEdycja, tl("&Redo"), QStringLiteral("REDO"), CadIconId::Redo);
     menuEdycja->addSeparator();
     addMenuItem(menuEdycja, tl("Cu&t"), QStringLiteral("CUTCLIP"), CadIconId::Cut);
     addMenuItem(menuEdycja, tl("&Copy"), QStringLiteral("COPYCLIP"), CadIconId::CopyClip);
@@ -614,95 +566,7 @@ void MainWindow::setupMenuBar() {
     menuEdycja->addSeparator();
     addMenuItem(menuEdycja, tl("&Find..."), QStringLiteral("FIND"), CadIconId::FindText);
 
-    // 3. Widok
-    auto* menuWidok = mb->addMenu(tl("&View"));
-    addMenuItem(menuWidok, tl("&Redraw"), QStringLiteral("REDRAWALL"), CadIconId::Redraw);
-    addMenuItem(menuWidok, tl("Re&gen"), QStringLiteral("REGEN"));
-    addMenuItem(menuWidok, tl("Regen &All"), QStringLiteral("REGENALL"));
-    menuWidok->addSeparator();
-
-    auto* zoomSub = menuWidok->addMenu(tl("&Zoom"));
-    addMenuItem(zoomSub, tl("&Realtime"), QStringLiteral("RTZOOM"), CadIconId::ZoomRealtime);
-    addMenuItem(zoomSub, tl("&Previous"), QStringLiteral("ZOOMPREVIOUS"), CadIconId::ZoomPrevious);
-    addMenuItem(zoomSub, tl("&Window"), QStringLiteral("ZOOMWINDOW"), CadIconId::ZoomWindow);
-    zoomSub->addSeparator();
-    auto* zoomExtAct = addMenuItem(zoomSub, tl("&Extents"), QStringLiteral("ZOOM"));
-    connect(zoomExtAct, &QAction::triggered, this, [this]() {
-        if (canvasWidget_) {
-            canvasWidget_->zoomExtents();
-        }
-    });
-
-    auto* panSub = menuWidok->addMenu(tl("&Pan"));
-    addMenuItem(panSub, tl("&Realtime"), QStringLiteral("PAN"), CadIconId::Pan);
-    addMenuItem(panSub, tl("P&oint"), QStringLiteral("PANPOINT"));
-
-    addMenuItem(menuWidok, QStringLiteral("&SteeringWheels"), QStringLiteral("NAVWHEEL"), CadIconId::SteeringWheels);
-    addMenuItem(menuWidok, QStringLiteral("Show&Motion"), QStringLiteral("SHOWMOTION"), CadIconId::ShowMotion);
-
-    auto* orbitaSub = menuWidok->addMenu(tl("Or&bit"));
-    addMenuItem(orbitaSub, tl("&Constrained Orbit"), QStringLiteral("3DORBITA"));
-    addMenuItem(orbitaSub, tl("&Free Orbit"), QStringLiteral("3DFORBITA"));
-    addMenuItem(orbitaSub, tl("C&ontinuous Orbit"), QStringLiteral("3DCORBITA"));
-
-    auto* kameraSub = menuWidok->addMenu(tl("&Camera"));
-    addMenuItem(kameraSub, tl("Adjust &Distance"), QStringLiteral("3DDISTANCE"));
-
-    auto* spacerSub = menuWidok->addMenu(tl("Wal&k and Fly"));
-    addMenuItem(spacerSub, tl("&Walk"), QStringLiteral("3DSPACER"));
-    addMenuItem(spacerSub, tl("&Fly"), QStringLiteral("3DPRZELOT"));
-
-    addMenuItem(menuWidok, tl("Pre&view"), QStringLiteral("VIEWPREVIEW"));
-    menuWidok->addSeparator();
-    addMenuItem(menuWidok, tl("&Clean Screen"), QStringLiteral("CLEANSCREENON"));
-    menuWidok->addSeparator();
-
-    auto* rzutnieSub = menuWidok->addMenu(tl("&Viewports"));
-    addMenuItem(rzutnieSub, tl("&1 Viewport"), QStringLiteral("MVIEW"));
-    addMenuItem(rzutnieSub, tl("&2 Viewports"), QStringLiteral("VPORTS2"));
-    addMenuItem(rzutnieSub, tl("&3 Viewports"), QStringLiteral("VPORTS3"));
-    addMenuItem(rzutnieSub, tl("&4 Viewports"), QStringLiteral("VPORTS4"));
-
-    addMenuItem(menuWidok, tl("&Named Views..."), QStringLiteral("VIEW"), CadIconId::NamedViews);
-
-    auto* widoki3dSub = menuWidok->addMenu(tl("&3D Views"));
-    addMenuItem(widoki3dSub, tl("&Top"), QStringLiteral("VIEWTOP"));
-    addMenuItem(widoki3dSub, tl("&Bottom"), QStringLiteral("VIEWBOTTOM"));
-    addMenuItem(widoki3dSub, tl("&Left"), QStringLiteral("VIEWLEFT"));
-    addMenuItem(widoki3dSub, tl("&Right"), QStringLiteral("VIEWRIGHT"));
-    addMenuItem(widoki3dSub, tl("&Front"), QStringLiteral("VIEWFRONT"));
-    addMenuItem(widoki3dSub, tl("B&ack"), QStringLiteral("VIEWBACK"));
-
-    auto* planSub = menuWidok->addMenu(tl("P&lan View"));
-    addMenuItem(planSub, tl("&Current UCS"), QStringLiteral("PLAN"), CadIconId::UcsPlan);
-    addMenuItem(planSub, tl("&World UCS"), QStringLiteral("PLANWORLD"), CadIconId::UcsWorld);
-
-    addMenuItem(menuWidok, tl("Create Ca&mera"), QStringLiteral("CAMERA"), CadIconId::CreateCamera);
-    menuWidok->addSeparator();
-
-    auto* opisoweSub = menuWidok->addMenu(tl("Show Annotat&ive Objects"));
-    addMenuItem(opisoweSub, tl("&Always"), QStringLiteral("ANNOALLVISIBLE"));
-
-    menuWidok->addSeparator();
-    addMenuItem(menuWidok, tl("&Hide"), QStringLiteral("HIDE"), CadIconId::Hide3D);
-
-    auto* styleWizSub = menuWidok->addMenu(tl("Vi&sual Styles"));
-    addMenuItem(styleWizSub, tl("2D &Wireframe"), QStringLiteral("VSCURRENT2D"));
-    addMenuItem(styleWizSub, tl("&Wireframe"), QStringLiteral("VSCURRENT3D"));
-    addMenuItem(styleWizSub, tl("&Hidden"), QStringLiteral("VSCURRENTHIDDEN"));
-
-    auto* renderujSub = menuWidok->addMenu(tl("R&ender"));
-    addMenuItem(renderujSub, tl("&Render"), QStringLiteral("RENDER"));
-
-    addMenuItem(menuWidok, tl("&Motion Path Animations..."), QStringLiteral("ANIPATH"), CadIconId::MotionPath);
-    menuWidok->addSeparator();
-
-    auto* wyswietlSub = menuWidok->addMenu(tl("Disp&lay"));
-    addMenuItem(wyswietlSub, tl("&UCS Icon"), QStringLiteral("UCSICON"));
-    addMenuItem(wyswietlSub, QStringLiteral("&ViewCube"), QStringLiteral("NAVVCUBE"));
-    addMenuItem(wyswietlSub, tl("&Text Window"), QStringLiteral("TEXTSCR"));
-
-    addMenuItem(menuWidok, tl("T&oolbars..."), QStringLiteral("TOOLBAR"), CadIconId::ToolbarsConfig);
+    auto* menuWidok = addViewMenu(mb);
 
     // 4. Wstaw
     auto* menuWstaw = mb->addMenu(tl("&Insert"));
@@ -776,7 +640,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuFormat, tl("&Dimension Style..."), QStringLiteral("DIMSTYLE"), CadIconId::DimStyle);
     addMenuItem(menuFormat, tl("Ta&ble Style..."), QStringLiteral("TABLESTYLE"), CadIconId::TableStyle);
     addMenuItem(menuFormat, tl("Mult&ileader Style"), QStringLiteral("MLEADERSTYLE"), CadIconId::MLeaderStyle);
-    addMenuItem(menuFormat, tl("Plot St&yle..."), QStringLiteral("PLOTSTYLE"), CadIconId::PlotStyleIcon, false);
+    addMenuItem(menuFormat, tl("Plot St&yle..."), QStringLiteral("PLOTSTYLE"), CadIconId::PlotStyleIcon);
     addMenuItem(menuFormat, tl("&Point Style..."), QStringLiteral("PDMODE"), CadIconId::PointStyle);
     addMenuItem(menuFormat, tl("&Multiline Style..."), QStringLiteral("MLSTYLE"), CadIconId::MLineStyle);
     menuFormat->addSeparator();

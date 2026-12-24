@@ -401,12 +401,15 @@ void CanvasWidget::drawPointRequest(QPainter& painter) const {
     guide.setDashPattern({5.0, 4.0});
     painter.setPen(guide);
     const auto& points = request_->points;
-    const auto target = worldToScreen(effectiveTargetWorldPoint());
-    for (std::size_t i = 0; i < points.size(); i += 2) { // every two points are a line
+    const auto target = asksForWindow() ? currentMousePos_ : worldToScreen(effectiveTargetWorldPoint());
+    if (asksForWindow() && !points.empty()) {
+        painter.drawRect(QRectF{worldToScreen(points.front()), target}.normalized());
+    }
+    for (std::size_t i = 0; !asksForWindow() && i < points.size(); i += 2) { // every two points are a line
         painter.drawLine(worldToScreen(points[i]), i + 1 < points.size() ? worldToScreen(points[i + 1]) : target);
     }
     if (cursorInside_) {
-        const QString prompt = request_->prompts.at(std::ssize(points));
+        const QString prompt = request_->typed.isEmpty() ? request_->prompts.at(std::ssize(points)) : request_->typed;
         QRectF box{currentMousePos_ + QPointF{14.0, 14.0}, QSizeF{painter.fontMetrics().horizontalAdvance(prompt) + 14.0, 22.0}};
         if (box.right() > width()) {
             box.moveRight(currentMousePos_.x() - 14.0);

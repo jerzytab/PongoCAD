@@ -110,6 +110,24 @@ void Viewport::fitBox(const core::geometry::BoundingBox& box, double margin) noe
     keepWorldPointAt(box.center(), QPointF{screenSize_.width() * 0.5, screenSize_.height() * 0.5});
 }
 
+void Viewport::showArea(const core::model::ViewArea& area) noexcept {
+    ++revision_;
+    const double across = screenSize_.width() / std::max(area.width, 1e-9);
+    const double up = screenSize_.height() / std::max(area.height, 1e-9);
+    pixelsPerUnit_ = std::clamp(std::min(across, up), kMinPixelsPerUnit, kMaxPixelsPerUnit);
+    panOffsetWorld_ = {0.0, 0.0};
+    keepWorldPointAt(area.center, QPointF{screenSize_.width() * 0.5, screenSize_.height() * 0.5});
+}
+
+core::model::ViewArea Viewport::area() const noexcept {
+    return {
+        screenToWorld(QPointF{screenSize_.width() * 0.5, screenSize_.height() * 0.5}),
+        screenSize_.width() / pixelsPerUnit_,
+        screenSize_.height() / pixelsPerUnit_,
+        rotation(),
+    };
+}
+
 void Viewport::showAt(const core::geometry::Vec2& world, const QPointF& screen, double pixelsPerUnit) noexcept {
     ++revision_;
     level_ = {1.0, 0.0};

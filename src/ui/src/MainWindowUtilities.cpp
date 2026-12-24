@@ -87,10 +87,7 @@ void MainWindow::openFind() {
                         undoStack_.executeAndPush(std::move(change), document_);
                     }
                 },
-                .nameOfSpace = [this](core::model::SpaceId space) {
-                    const auto* layout = document_.findLayout(space);
-                    return layout == nullptr ? QStringLiteral("Model") : QString::fromStdString(layout->name);
-                },
+                .nameOfSpace = [this](core::model::SpaceId space) { return nameOfSpace(space); },
                 .state = [this] { return std::pair{activeDocTabIndex_, document_.revision()}; },
             },
             this
@@ -123,6 +120,7 @@ void MainWindow::showFound(const core::commands::TextMatch& match) {
     switchToLayoutTab(match.space.isModel() ? 0 : static_cast<int>(layout - layouts.begin()) + 1);
     // With some of what is around, or one would not know where it is.
     constexpr double kAround = 1.5;
+    canvasWidget_->rememberView();
     canvasWidget_->zoomTo(match.area.inflated(std::max(match.area.width(), match.area.height()) * kAround));
     if (!locked) { // an underlay cannot be chosen in the drawing either
         canvasWidget_->setSelection(std::span{&id, 1});

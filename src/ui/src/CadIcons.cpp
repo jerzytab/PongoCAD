@@ -118,6 +118,16 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::Library: return "library";
         case CadIconId::NamedUcs: return "ucs-named";
         case CadIconId::UcsNew: return "ucs-new";
+        case CadIconId::ZoomExtents: return "zoom-extents";
+        case CadIconId::ZoomWindow: return "zoom-window";
+        case CadIconId::ZoomPrevious: return "zoom-previous";
+        case CadIconId::ZoomObject: return "zoom-object";
+        case CadIconId::NamedViews: return "view-named";
+        case CadIconId::Redraw: return "view-redraw";
+        case CadIconId::SheetView: return "sheet-view-1";
+        case CadIconId::SheetViews2: return "sheet-view-2";
+        case CadIconId::SheetViews3: return "sheet-view-3";
+        case CadIconId::SheetViews4: return "sheet-view-4";
         case CadIconId::UcsPlan: return "ucs-plan";
         case CadIconId::UcsWorld: return "ucs-world";
         case CadIconId::UcsPrevious: return "ucs-previous";
@@ -831,38 +841,9 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.drawRoundedRect(QRectF{11.6, 3.5, 2.2, 6.0}, 1.0, 1.0);
             break;
         }
-        case CadIconId::ZoomRealtime: {
-            p.setPen(QPen{kPaperBorder, 1.4});
-            p.setBrush(QColor{0x54, 0x8a, 0xf7, 160});
-            p.drawEllipse(QPointF{8.5, 8.5}, 5.0, 5.0);
-            p.setPen(QPen{kGeomShadow, 2.0, Qt::SolidLine, Qt::RoundCap});
-            p.drawLine(QPointF{12.2, 12.2}, QPointF{16.5, 16.5});
-            drawContrastedLine(p, QPointF{15.5, 4.5}, QPointF{18.5, 4.5}, kAccentCyan, 1.4);
-            drawContrastedLine(p, QPointF{17.0, 3.0}, QPointF{17.0, 6.0}, kAccentCyan, 1.4);
-            break;
-        }
-        case CadIconId::ZoomWindow: {
-            p.setPen(QPen{kAccentCyan, 1.3, Qt::DashLine});
-            p.setBrush(Qt::NoBrush);
-            p.drawRect(QRectF{2.5, 2.5, 11.0, 9.5});
-            p.setPen(QPen{kPaperBorder, 1.4});
-            p.setBrush(QColor{0x54, 0x8a, 0xf7, 180});
-            p.drawEllipse(QPointF{12.5, 12.5}, 4.0, 4.0);
-            p.drawLine(QPointF{15.3, 15.3}, QPointF{18.0, 18.0});
-            break;
-        }
-        case CadIconId::ZoomPrevious: {
-            p.setPen(QPen{kPaperBorder, 1.4});
-            p.setBrush(QColor{0x54, 0x8a, 0xf7, 180});
-            p.drawEllipse(QPointF{8.5, 8.5}, 4.8, 4.8);
-            p.drawLine(QPointF{12.0, 12.0}, QPointF{16.0, 16.0});
-            drawContrastedLine(p, QPointF{11.0, 8.5}, QPointF{6.5, 8.5}, kAccentGold, 1.5);
-            break;
-        }
         case CadIconId::PropertiesPalette:
         case CadIconId::DesignCenter:
-        case CadIconId::ToolPalettes:
-        case CadIconId::ToolbarsConfig: {
+        case CadIconId::ToolPalettes: {
             p.setPen(QPen{kPaperBorder, 1.1});
             p.setBrush(kPaperFill);
             p.drawRect(QRectF{3.0, 3.0, 14.0, 14.0});
@@ -898,7 +879,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             }
             break;
         }
-        case CadIconId::Redraw:
         case CadIconId::ModErase: {
             p.save();
             p.setPen(QPen{QColor{0xf2, 0xc5, 0x5c}, 1.1});
@@ -912,46 +892,6 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             });
             drawContrastedLine(p, QPointF{3.0, 17.5}, QPointF{14.0, 17.5}, kAccentBlue, 1.5);
             p.restore();
-            break;
-        }
-        case CadIconId::SteeringWheels: {
-            p.setPen(QPen{kPaperBorder, 1.3});
-            p.setBrush(QColor{0x39, 0x3b, 0x40});
-            p.drawEllipse(QPointF{10.0, 10.0}, 7.0, 7.0);
-            p.setBrush(kAccentBlue);
-            p.drawEllipse(QPointF{10.0, 10.0}, 2.8, 2.8);
-            break;
-        }
-        case CadIconId::ShowMotion:
-        case CadIconId::MotionPath: {
-            drawPaperSheet(p, 3.0, 4.0, 14.0, 12.0);
-            p.setPen(Qt::NoPen);
-            p.setBrush(kAccentBlue);
-            p.drawPolygon(QPolygonF{QPointF{8.0, 7.0}, QPointF{14.0, 10.0}, QPointF{8.0, 13.0}});
-            break;
-        }
-        case CadIconId::NamedViews: {
-            drawPaperSheet(p, 3.0, 3.5, 13.0, 13.0);
-            p.setPen(QPen{kAccentBlue, 1.4});
-            p.drawEllipse(QPointF{9.5, 9.5}, 3.5, 3.5);
-            break;
-        }
-        case CadIconId::CreateCamera: {
-            p.setPen(QPen{kPaperBorder, 1.2});
-            p.setBrush(QColor{0x39, 0x3b, 0x40});
-            p.drawRoundedRect(QRectF{3.0, 6.0, 14.0, 10.0}, 2.0, 2.0);
-            p.setBrush(kAccentBlue);
-            p.drawEllipse(QPointF{10.0, 11.0}, 3.0, 3.0);
-            p.setBrush(kAccentGold);
-            p.drawEllipse(QPointF{14.5, 5.0}, 2.0, 2.0);
-            break;
-        }
-        case CadIconId::Hide3D: {
-            p.setPen(QPen{kPaperBorder, 1.1});
-            p.setBrush(QColor{0x39, 0x3b, 0x40});
-            p.drawRect(QRectF{4.5, 7.5, 11.0, 9.0});
-            p.setBrush(kAccentCyan);
-            p.drawEllipse(QPointF{10.0, 5.5}, 3.0, 2.0);
             break;
         }
         case CadIconId::DwgRef: {

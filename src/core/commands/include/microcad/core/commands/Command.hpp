@@ -336,6 +336,20 @@ private:
     model::UcsState previousState_{};
 };
 
+/// VIEW: replaces the saved views.
+class SetViewsCommand final : public Command {
+public:
+    explicit SetViewsCommand(std::vector<model::NamedView> views) noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::NamedView> newViews_;
+    std::vector<model::NamedView> previousViews_{};
+};
+
 /// LAYERSTATE: replaces the saved states of layers.
 class SetLayerStatesCommand final : public Command {
 public:

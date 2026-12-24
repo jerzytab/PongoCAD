@@ -3,6 +3,7 @@
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/BoundingBox.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/View.hpp>
 
 #include <QPointF>
 #include <QSizeF>
@@ -43,6 +44,10 @@ public:
     void zoomToBox(const core::geometry::BoundingBox& box) noexcept;
     /// Fits any box, however small, into the screen less a margin in pixels, unrotated.
     void fitBox(const core::geometry::BoundingBox& box, double margin) noexcept;
+    /// Fits an area turned as this view is into the screen, to its edges.
+    void showArea(const core::model::ViewArea& area) noexcept;
+    /// What is on the screen now.
+    [[nodiscard]] core::model::ViewArea area() const noexcept;
     /// Puts a world point at a screen point, at a zoom, unrotated.
     void showAt(const core::geometry::Vec2& world, const QPointF& screen, double pixelsPerUnit) noexcept;
     /// Rotates by quarter turns around the screen centre.

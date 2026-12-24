@@ -82,7 +82,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
         }
     }
 
-    if (textEditor_ == nullptr && (cursorInside_ || dynamicInputActive_) && !isPanning_ && !hoveringViewCube_) {
+    if (textEditor_ == nullptr && (cursorInside_ || dynamicInputActive_) && !isPanning_ && !panHand_ && !hoveringViewCube_) {
         drawCrosshair(painter);
     }
     if (dynamicInputActive_ && !isPanning_) {

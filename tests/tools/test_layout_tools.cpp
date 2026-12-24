@@ -2,6 +2,7 @@
 
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/tools/EntityProperties.hpp>
+#include <microcad/tools/ToolInput.hpp>
 
 #include <algorithm>
 #include <string>
@@ -72,4 +73,51 @@ TEST_CASE("The scale of a sheet view is edited as a ratio", "[tools][layout][pro
     host.execute(makePropertyChange(host.doc, ids, "width", 90.0));
     CHECK(geo::isClose(geometryOf<model::SheetView>(*host.doc.findEntity(id)).width, 90.0));
     CHECK(makePropertyChange(host.doc, ids, "width", 0.0) == nullptr);
+}
+
+TEST_CASE("RZUTNIA adds several viewports at once", "[tools][layout]") {
+    FakeHost host;
+    openSheet(host);
+    const auto views = [&] {
+        std::vector<model::SheetView> out;
+        for (const auto& entity : host.doc.entities()) {
+            if (const auto* view = std::get_if<model::SheetView>(&entity.geometry)) {
+                out.push_back(*view);
+            }
+        }
+        return out;
+    };
+    const auto type = [&](auto& tool, const char* text) { return applyTypedInput(*tool, host, text, {}); };
+    SECTION("three, the large one on the right") {
+        const auto tool = started(ToolKind::SheetView, host);
+        REQUIRE(type(tool, "T"));
+        CHECK_FALSE(tool->acquiresPoints());
+        CHECK_FALSE(type(tool, "Z"));
+        REQUIRE(type(tool, "P"));
+        tool->onPoint(host, {0.0, 0.0});
+        tool->onPoint(host, {205.0, 105.0});
+        CHECK(tool->isFinished());
+        const auto made = views();
+        REQUIRE(made.size() == 3);
+        CHECK(geo::areClose(made[0].center, {155.0, 52.5}));
+        CHECK(geo::isClose(made[0].height, 105.0));
+        CHECK(geo::areClose(made[1].center, {50.0, 80.0}));
+        CHECK(geo::areClose(made[2].center, {50.0, 25.0}));
+        host.undoLast();
+        CHECK(views().empty());
+    }
+    SECTION("two, Enter for side by side") {
+        const auto tool = started(ToolKind::TwoSheetViews, host);
+        tool->finish(host);
+        CHECK_FALSE(tool->isFinished());
+        REQUIRE(type(tool, "C"));
+        REQUIRE(views().size() == 2);
+        CHECK(geo::isClose(views()[0].center.y, views()[1].center.y));
+        CHECK(geo::isClose(views()[0].width, 136.0));
+    }
+    SECTION("four do not ask how") {
+        const auto tool = started(ToolKind::FourSheetViews, host);
+        REQUIRE(type(tool, "C"));
+        CHECK(views().size() == 4);
+    }
 }

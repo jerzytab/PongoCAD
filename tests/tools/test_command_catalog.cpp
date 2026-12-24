@@ -18,7 +18,7 @@ TEST_CASE("Command catalog resolves every kind of name to the canonical command"
     CHECK(findCommand(commands, "LINIA")->name == "LINE");
     CHECK(findCommand(commands, "POLYLINE")->name == "PLINE");
     CHECK(findCommand(commands, "USUŃ")->name == "ERASE");
-    CHECK(findCommand(commands, "ZE")->name == "ZOOM");
+    CHECK(findCommand(commands, "ZE")->name == "ZOOMEXTENTS");
     CHECK(findCommand(commands, "_U")->name == "UNDO");
     CHECK(findCommand(commands, "SELECTALL")->name == "SELECTALL");
 

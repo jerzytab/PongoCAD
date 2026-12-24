@@ -169,3 +169,26 @@ TEST_CASE("Systems of an AutoCAD 2000 file; one that is not flat is left out", "
     CHECK(same(state.named[0].ucs, {{1.0, 2.0}, geo::Angle::fromDegrees(270.0)}));
     CHECK(result.report.skippedEntities == 1);
 }
+
+TEST_CASE("Named views of the model go through DXF", "[io][dxf][view]") {
+    model::Document doc;
+    doc.addEntity(geo::LineSegment{{0, 0}, {100, 50}});
+    const auto sheet = doc.makeLayout();
+    doc.setLayouts({sheet});
+    doc.setNamedViews({
+        {"Łazienka 2", {}, {{1000, 2000}, 400, 300, geo::Angle::fromDegrees(30.0)}},
+        {"Hala", {}, {{5, 6}, 40, 30, {}}},
+        {"Tabelka", sheet.id, {{200, 30}, 150, 60, {}}},
+    });
+    const auto text = written(doc);
+    CHECK(text.contains("AcDbViewTableRecord"));
+    const auto read = imported();
+    const auto& views = read.document.namedViews();
+    REQUIRE(views.size() == 2);
+    CHECK(views[0].name == "Łazienka 2");
+    CHECK(geo::areClose(views[0].area.center, {1000, 2000}, 1e-6));
+    CHECK(geo::isClose(views[0].area.width, 400.0));
+    CHECK(geo::isClose(views[0].area.height, 300.0));
+    CHECK(geo::isClose(views[0].area.level.degrees(), 30.0, 1e-9));
+    CHECK(geo::areClose(views[1].area.center, {5, 6}));
+}

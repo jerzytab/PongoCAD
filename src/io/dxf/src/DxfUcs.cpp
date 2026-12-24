@@ -3,6 +3,7 @@
 #include "DxfRecords.hpp"
 
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/View.hpp>
 #include <microcad/io/dxf/DxfText.hpp>
 
 #include <algorithm>
@@ -165,6 +166,42 @@ geo::Angle viewRotationIn(const std::string& dxf) {
         out = fromAbove ? geo::Angle::fromDegrees(-number(first(record, "51"))).normalizedTwoPi() : geo::Angle{};
     });
     return out.value_or(geo::Angle{});
+}
+
+std::vector<model::NamedView> viewsIn(const std::string& dxf, const std::function<std::string(std::string_view)>& decoded) {
+    std::vector<model::NamedView> out;
+    eachRecord(dxf, [&](const std::vector<Group>& record) {
+        if (!isRecord(record, "VIEW")) {
+            return;
+        }
+        const auto read = [&](std::string_view code) { return number(first(record, code)); };
+        const bool ofSheet = (static_cast<int>(read("70")) & 1) != 0;
+        const bool fromAbove = geo::isZero(read("11")) && geo::isZero(read("21"));
+        const auto level = geo::Angle::fromDegrees(-read("50")).normalizedTwoPi();
+        model::NamedView view{plainFromText(decoded(first(record, "2"))), {}, {{}, read("41"), read("40"), level}};
+        if (ofSheet || !fromAbove || view.name.empty() || view.area.width <= 0.0 || view.area.height <= 0.0) {
+            return;
+        }
+        view.area.center = geo::Vec2{read("12"), read("22")} + geo::Vec2{read("10"), read("20")}.rotated(level);
+        out.push_back(std::move(view));
+    });
+    return out;
+}
+
+std::string viewRecords(const std::vector<model::NamedView>& views, std::uint64_t first) {
+    std::string out;
+    for (const auto& [name, space, area] : views) {
+        const auto center = area.center.rotated(-area.level); // as it lies on the screen
+        out += group(0, "VIEW") + group(5, std::format("{:X}", first++)) + group(330, "6"); // libdxfrw's handle of the table
+        out += group(100, "AcDbSymbolTableRecord") + group(100, "AcDbViewTableRecord");
+        out += group(2, textFromPlain(name)) + group(70, "0");
+        out += numberGroup(40, area.height) + numberGroup(10, center.x) + numberGroup(20, center.y) + numberGroup(41, area.width);
+        out += numberGroup(11, 0.0) + numberGroup(21, 0.0) + numberGroup(31, 1.0);
+        out += numberGroup(12, 0.0) + numberGroup(22, 0.0) + numberGroup(32, 0.0);
+        out += numberGroup(42, 50.0) + numberGroup(43, 0.0) + numberGroup(44, 0.0);
+        out += numberGroup(50, (-area.level).normalizedTwoPi().degrees()) + group(71, "0") + group(281, "0") + group(72, "0");
+    }
+    return out;
 }
 
 ActiveView::ActiveView(const model::Document& document) {

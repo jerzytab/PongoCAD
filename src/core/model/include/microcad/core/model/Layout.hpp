@@ -79,6 +79,21 @@ struct SheetView {
     [[nodiscard]] double distanceToPoint(const geometry::Vec2& point) const noexcept;
 };
 
+enum class ViewArrangement {
+    Columns,
+    Rows,
+    LargeLeft, ///< and the others one above another beside it
+    LargeRight,
+    LargeTop,
+    LargeBottom,
+    Grid
+};
+
+/// Frames of `count` viewports with a small space between them, in place of one.
+[[nodiscard]] std::vector<geometry::BoundingBox> dividedFrame(
+    const geometry::BoundingBox& frame, std::size_t count, ViewArrangement arrangement
+);
+
 struct PaperSize {
     std::string_view name;
     double width; ///< the shorter side

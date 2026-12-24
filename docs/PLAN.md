@@ -140,3 +140,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the File menu without entries that do nothing, ETRANSMIT: a .zip with the drawing and its files,
     AUDIT: finding empty objects, doubles and missing files ([ADR 0099](adr/0099-file-menu.md))
   - the Edit menu without entries that do nothing, FIND: finding and replacing texts everywhere ([ADR 0100](adr/0100-find-and-replace.md))
+  - the View menu without 3D, ZOOM with a window and the previous view, PAN, named views and several viewports at once ([ADR 0101](adr/0101-view-menu.md))

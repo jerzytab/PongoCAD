@@ -1351,6 +1351,11 @@ void Document::setUcsState(UcsState state) noexcept {
     ucs_ = std::move(state);
 }
 
+void Document::setNamedViews(std::vector<NamedView> views) noexcept {
+    ++revision_;
+    namedViews_ = std::move(views);
+}
+
 geometry::Angle Document::viewRotation() const noexcept {
     return viewRotation_;
 }

@@ -45,6 +45,7 @@ class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QMenu;
+class QMenuBar;
 class QStackedWidget;
 class QShortcut;
 class QTabBar;
@@ -53,6 +54,8 @@ class QToolBar;
 class QToolButton;
 
 namespace microcad::ui {
+
+enum class CadIconId;
 
 class LayerCombo;
 class CommandLineDock;
@@ -447,6 +450,21 @@ private:
     /// PLAN: turns the view until a direction is level.
     void showPlan(core::geometry::Angle level);
     void openNamedUcs();
+    void registerViewCommands();
+    /// Of ZOOM and the like, while a tool goes on. False for other commands.
+    bool runViewBesideTool(std::string_view command);
+    /// On the console, unless a tool asks for something there.
+    void tellBeside(const QString& text);
+    void zoomByPrompt();
+    void zoomToWindow(bool withChoices);
+    void zoomToObjects();
+    /// Of the tab; empty for a removed layout.
+    [[nodiscard]] QString nameOfSpace(core::model::SpaceId space) const;
+    void openNamedViews();
+    void showNamedView(const core::model::NamedView& view);
+    void fillNamedViewsMenu(QMenu* menu);
+    QMenu* addViewMenu(QMenuBar* bar);
+    QAction* addMenuItem(QMenu* menu, const QString& text, const QString& command, std::optional<CadIconId> icon = std::nullopt);
     void openQuickSelect();
     void togglePropertiesPanel();
     /// Shows the current selection in PROPERTIES on the next event-loop turn

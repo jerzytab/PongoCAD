@@ -141,6 +141,9 @@ enum class ToolKind {
     PolylineEdit,
     Stretch,
     MatchProperties,
+    TwoSheetViews, ///< MVIEW with that number chosen already
+    ThreeSheetViews,
+    FourSheetViews,
     Array,
     CopyClip,
     CutClip,

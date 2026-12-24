@@ -23,6 +23,7 @@
 #include <QSize>
 #include <QString>
 #include <QStringList>
+#include <QElapsedTimer>
 #include <QWidget>
 #include <cstdint>
 #include <array>
@@ -83,12 +84,19 @@ public:
     [[nodiscard]] const Viewport& viewport() const noexcept { return viewport_; }
     /// The same view as before, in the present size of the widget.
     void setViewport(const Viewport& viewport);
+    /// How a space, or the model in a view of a sheet, was seen before.
+    struct SeenView {
+        core::model::SpaceId space{};
+        std::optional<core::model::EntityId> view{}; ///< the entered one
+        core::model::ViewArea area{}; ///< in the entered view of the model
+    };
     /// What is seen of the drawing, kept while another one is shown.
     struct Views {
         Viewport current;
         std::unordered_map<std::uint64_t, Viewport> others; ///< by space
+        std::vector<SeenView> seen; ///< for zoomPrevious()
     };
-    [[nodiscard]] Views views() const { return {viewport_, otherViews_}; }
+    [[nodiscard]] Views views() const { return {viewport_, otherViews_, seenViews_}; }
     void setViews(Views views);
 
     void setDocumentAndUndoStack(
@@ -218,6 +226,20 @@ public:
 
     void panByScreenDelta(double dx, double dy);
     void zoomExtents();
+    /// To the very edges, turned as the area is. In an open sheet view it is of the model.
+    void showArea(const core::model::ViewArea& area);
+    [[nodiscard]] core::model::ViewArea shownArea() const;
+    /// A box with a small margin, turned as the view is.
+    void showBox(const core::geometry::BoundingBox& box);
+    /// So that zoomPrevious() can go back here.
+    void rememberView();
+    /// False when nothing else was seen.
+    bool zoomPrevious();
+    /// PAN: the left button moves the view until Esc, Enter or the right button.
+    void startPanning();
+    [[nodiscard]] bool isPanningByHand() const noexcept { return panHand_; }
+    /// REDRAW: everything drawn anew.
+    void redraw();
     void zoomTo(const core::geometry::BoundingBox& box);
     /// Shown until another drawing is set.
     void setDraftLook(std::optional<DraftLook> look);
@@ -238,6 +260,13 @@ public:
     /// one for every prompt. In an open sheet view they are of the model. `done`
     /// gets none when the user gives up.
     void requestPoints(const QStringList& prompts, std::function<void(const std::vector<core::geometry::Vec2>&)> done);
+    /// The same for two corners of a window that is level on the screen; Esc gives
+    /// none. A choice typed in place of a corner goes to `chosen` as its English
+    /// letter, Enter alone as an empty one.
+    void requestWindow(
+        const QStringList& prompts, tools::PromptChoices choices, std::function<void(std::optional<core::model::ViewArea>)> done,
+        std::function<void(const std::string&)> chosen
+    );
     void cancelPointRequest();
     /// The same for one object, also seen through a view of a sheet. A text
     /// being edited is out of the way meanwhile. `done` gets nothing after Esc,
@@ -503,13 +532,29 @@ private:
         std::vector<core::geometry::Vec2> points; ///< as clicked
         std::function<void(const std::vector<core::geometry::Vec2>&)> done;
         std::function<void(std::optional<core::model::EntityId>)> object{}; ///< in place of points
+        std::function<void(const std::string&)> chosen{}; ///< set for the corners of a window
+        tools::PromptChoices choices{};
+        QString typed{};
     };
     std::optional<PointRequest> request_{};
     void addRequestedPoint();
     void giveUpRequest();
     void showTextEditorAgain();
     [[nodiscard]] bool asksForObject() const noexcept { return request_ && request_->object; }
+    /// The corners of a window are where the cursor is: nothing snaps.
+    [[nodiscard]] bool asksForWindow() const noexcept { return request_ && request_->chosen; }
+    void addWindowCorner();
+    /// False when it is none of the choices.
+    bool chooseInRequest(const QString& typed);
+    bool handleRequestKey(const QKeyEvent& event);
     void drawPointRequest(QPainter& painter) const;
+
+    std::vector<SeenView> seenViews_{}; ///< the newest last
+    QElapsedTimer sinceMoved_{};        ///< since the last turn of the wheel or scroll bar
+    /// Many small moves one after another count as one.
+    void rememberMove();
+    bool panHand_{false};
+    void endPanning();
 
     struct PointFields {
         std::array<tools::PreviewField, 2> kinds{}; ///< None: closed

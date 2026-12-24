@@ -11,6 +11,7 @@
 #include <microcad/core/model/Annotations.hpp>
 #include <microcad/core/model/ProjectSettings.hpp>
 #include <microcad/core/model/Ucs.hpp>
+#include <microcad/core/model/View.hpp>
 #include <microcad/core/model/Units.hpp>
 
 #include <cstddef>
@@ -159,6 +160,8 @@ public:
     /// How one looks at the drawing is not undone, so no command sets it.
     [[nodiscard]] geometry::Angle viewRotation() const noexcept;
     void setViewRotation(geometry::Angle level) noexcept;
+    [[nodiscard]] const std::vector<NamedView>& namedViews() const noexcept { return namedViews_; }
+    void setNamedViews(std::vector<NamedView> views) noexcept;
 
     // Text styles, kept like the dimension styles below. A dimension style
     // has a copy of the text style it uses.
@@ -320,6 +323,7 @@ private:
     ProjectSettings project_{};
     UcsState ucs_{};
     geometry::Angle viewRotation_{};
+    std::vector<NamedView> namedViews_{};
     TextStyles textStyles_{};
     TableStyles tableStyles_{};
     DimensionStyles dimensionStyles_{};

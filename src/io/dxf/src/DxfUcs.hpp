@@ -38,6 +38,13 @@ struct RawUcs {
 /// Document::viewRotation() from the active VPORT.
 [[nodiscard]] core::geometry::Angle viewRotationIn(const std::string& dxf);
 
+/// The views of the model from the table VIEW; those of sheets do not tell their layout.
+[[nodiscard]] std::vector<core::model::NamedView> viewsIn(
+    const std::string& dxf, const std::function<std::string(std::string_view)>& decoded
+);
+/// The records of that table; the first one gets the handle `first`.
+[[nodiscard]] std::string viewRecords(const std::vector<core::model::NamedView>& views, std::uint64_t first);
+
 /// What the active VPORT should say of the drawing: its UCS, and the view with
 /// all of the model in it, turned as it was left.
 class ActiveView {

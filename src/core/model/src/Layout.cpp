@@ -104,6 +104,46 @@ SheetView SheetView::showing(const geo::BoundingBox& box) const {
     return view;
 }
 
+std::vector<geo::BoundingBox> dividedFrame(const geo::BoundingBox& frame, std::size_t count, ViewArrangement arrangement) {
+    constexpr double kGap = 5.0;
+    const double gap = std::min(kGap, 0.05 * std::min(frame.width(), frame.height()));
+    // From the left, or from the top when `down`.
+    const auto split = [gap](const geo::BoundingBox& box, std::size_t parts, bool down) {
+        const double whole = down ? box.height() : box.width();
+        const double each = (whole - gap * static_cast<double>(parts - 1)) / static_cast<double>(parts);
+        std::vector<geo::BoundingBox> out;
+        for (std::size_t i = 0; i < parts; ++i) {
+            const double from = static_cast<double>(i) * (each + gap);
+            out.push_back(
+                down ? geo::BoundingBox{{box.min.x, box.max.y - from - each}, {box.max.x, box.max.y - from}}
+                     : geo::BoundingBox{{box.min.x + from, box.min.y}, {box.min.x + from + each, box.max.y}}
+            );
+        }
+        return out;
+    };
+    switch (arrangement) {
+        case ViewArrangement::Columns:
+            return split(frame, count, false);
+        case ViewArrangement::Rows:
+            return split(frame, count, true);
+        case ViewArrangement::Grid: {
+            std::vector<geo::BoundingBox> out;
+            for (const auto& row : split(frame, (count + 1) / 2, true)) {
+                out.append_range(split(row, 2, false));
+            }
+            return out;
+        }
+        default:
+            break;
+    }
+    const bool above = arrangement == ViewArrangement::LargeTop || arrangement == ViewArrangement::LargeBottom;
+    const bool first = arrangement == ViewArrangement::LargeLeft || arrangement == ViewArrangement::LargeTop;
+    const auto halves = split(frame, 2, above);
+    std::vector<geo::BoundingBox> out{first ? halves[0] : halves[1]};
+    out.append_range(split(first ? halves[1] : halves[0], count - 1, !above));
+    return out;
+}
+
 geo::Vec2 SheetView::closestPoint(const geo::Vec2& point) const noexcept {
     const auto corners = gripPoints();
     geo::Vec2 best = corners[1];

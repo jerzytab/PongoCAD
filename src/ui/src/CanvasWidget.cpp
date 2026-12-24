@@ -190,7 +190,14 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"COPYBASE", CadIconId::CopyBase},
         {"PASTECLIP", CadIconId::PasteClip},
         {"PASTEBLOCK", CadIconId::PasteBlock},
-        {"ZOOM", CadIconId::ZoomRealtime},
+        {"ZOOM", CadIconId::ZoomExtents},
+        {"ZOOMEXTENTS", CadIconId::ZoomExtents},
+        {"ZOOMWINDOW", CadIconId::ZoomWindow},
+        {"ZOOMOBJECT", CadIconId::ZoomObject},
+        {"ZOOMPREVIOUS", CadIconId::ZoomPrevious},
+        {"REDRAW", CadIconId::Redraw},
+        {"VIEW", CadIconId::NamedViews},
+        {"MVIEW", CadIconId::SheetView},
         {"PAN", CadIconId::Pan},
         {"GRID", CadIconId::StatusGrid},
         {"OSNAP", CadIconId::StatusOSnap},
@@ -333,6 +340,8 @@ void CanvasWidget::setDocumentAndUndoStack(
     currentSnap_ = {};
     walkedLayers_.reset();
     draftLook_.reset();
+    seenViews_.clear();
+    panHand_ = false;
     space_ = document != nullptr ? document->currentSpace() : core::model::SpaceId::model();
     otherViews_.clear();
     activeView_.reset();
@@ -369,6 +378,7 @@ void CanvasWidget::setViewport(const Viewport& viewport) {
 
 void CanvasWidget::setViews(Views views) {
     otherViews_ = std::move(views.others);
+    seenViews_ = std::move(views.seen);
     setViewport(views.current);
 }
 
@@ -378,6 +388,7 @@ void CanvasWidget::showSpace(core::model::SpaceId space) {
     }
     if (space != space_) {
         cancelPointRequest();
+        endPanning();
         finishTextEditing();
         leaveSheetView();
         cancelActiveTool();
@@ -761,7 +772,7 @@ void CanvasWidget::setPolarStepDegrees(double degrees) {
 
 bool CanvasWidget::isPointAcquisitionActive() const noexcept {
     if (request_) {
-        return !request_->object;
+        return !request_->object && !request_->chosen;
     }
     if (selectionBoxActive_ || awaitingToolSelection_) {
         return false;
@@ -1410,6 +1421,12 @@ bool CanvasWidget::handleToolTypedInput(const QString& input) {
 }
 
 bool CanvasWidget::submitToolInput(const QString& input) {
+    if (asksForWindow()) {
+        if (chooseInRequest(input)) {
+            return true;
+        }
+        cancelPointRequest(); // another command
+    }
     if (!tool_ && activeGrip_) {
         return snapOnceByWord(input.trimmed().toUpper());
     }
@@ -1447,6 +1464,64 @@ void CanvasWidget::requestPoints(const QStringList& prompts, std::function<void(
     request_ = PointRequest{prompts, {}, std::move(done)};
     updateActiveSnap();
     update();
+}
+
+void CanvasWidget::requestWindow(
+    const QStringList& prompts, tools::PromptChoices choices, std::function<void(std::optional<core::model::ViewArea>)> done,
+    std::function<void(const std::string&)> chosen
+) {
+    requestPoints(prompts, [this, done = std::move(done)](const std::vector<core::geometry::Vec2>& corners) {
+        if (corners.size() != 2) {
+            done(std::nullopt);
+            return;
+        }
+        const auto level = activeView_ ? core::geometry::Vec2{1.0, 0.0} : viewport_.levelDirection();
+        const auto diagonal = corners[1] - corners[0];
+        done(core::model::ViewArea{
+            (corners[0] + corners[1]) * 0.5, std::abs(diagonal.dot(level)), std::abs(level.cross(diagonal)), shownArea().level
+        });
+    });
+    request_->choices = std::move(choices);
+    request_->chosen = std::move(chosen);
+    updateActiveSnap();
+}
+
+bool CanvasWidget::chooseInRequest(const QString& typed) {
+    const auto word = typed.trimmed().toUpper().toStdString();
+    const auto key = word.empty() ? std::string{} : request_->choices.keyword(word);
+    if ((word.empty() || !key.empty()) && request_->points.empty()) {
+        const auto given = *std::exchange(request_, std::nullopt);
+        update();
+        given.chosen(key);
+        return true;
+    }
+    return word.empty(); // Enter between the corners means nothing
+}
+
+bool CanvasWidget::handleRequestKey(const QKeyEvent& event) {
+    if (event.key() == Qt::Key_Escape) {
+        giveUpRequest();
+        return true;
+    }
+    if (!asksForWindow()) {
+        return !event.text().isEmpty(); // not for the waiting command
+    }
+    auto& typed = request_->typed;
+    if (event.key() == Qt::Key_Return || event.key() == Qt::Key_Enter || event.key() == Qt::Key_Space) {
+        const auto line = std::exchange(typed, {});
+        if (!chooseInRequest(line) && !tool_) {
+            cancelPointRequest();
+            emit dynamicCommandSubmitted(line);
+        }
+    } else if (event.key() == Qt::Key_Backspace) {
+        typed.chop(1);
+    } else if (!event.text().isEmpty() && event.text().at(0).isPrint()) {
+        typed += event.text().toUpper();
+    } else {
+        return !event.text().isEmpty();
+    }
+    update();
+    return true;
 }
 
 void CanvasWidget::requestObject(const QString& prompt, std::function<void(std::optional<core::model::EntityId>)> done) {
@@ -1491,6 +1566,18 @@ void CanvasWidget::showTextEditorAgain() {
     }
 }
 
+void CanvasWidget::addWindowCorner() {
+    const auto corner = screenToWorld(currentMousePos_);
+    if (!request_->points.empty()) {
+        constexpr double kLeast = 4.0; // pixels: a double click is no window
+        const auto size = worldToScreen(request_->points.front()) - currentMousePos_;
+        if (std::abs(size.x()) < kLeast || std::abs(size.y()) < kLeast) {
+            return;
+        }
+    }
+    request_->points.push_back(corner);
+}
+
 void CanvasWidget::addRequestedPoint() {
     if (request_->object) {
         auto object = hitTestEntityAtScreen(currentMousePos_, true);
@@ -1506,10 +1593,13 @@ void CanvasWidget::addRequestedPoint() {
         }
         return;
     }
-    if (missesOnceSnap()) {
+    if (asksForWindow()) {
+        addWindowCorner();
+    } else if (missesOnceSnap()) {
         return;
+    } else {
+        request_->points.push_back(effectiveTargetWorldPoint());
     }
-    request_->points.push_back(effectiveTargetWorldPoint());
     onceSnap_.reset();
     if (std::ssize(request_->points) == request_->prompts.size()) {
         auto given = *std::exchange(request_, std::nullopt);
@@ -1567,6 +1657,9 @@ bool CanvasWidget::handleTextKeyPress(const QKeyEvent& event) {
 }
 
 void CanvasWidget::panByScreenDelta(double dx, double dy) {
+    if (!isPanning_) {
+        rememberMove();
+    }
     if (activeView_) {
         auto& view = std::get<core::model::SheetView>(activeView_->geometry);
         view.viewCenter += core::geometry::Vec2{-dx, dy} * (viewport_.pixelsToWorld(1.0) / view.scale);
@@ -1606,6 +1699,110 @@ void CanvasWidget::zoomTo(const core::geometry::BoundingBox& box) {
     const bool small = box.width() + box.height() <= core::geometry::kDefaultEps;
     viewport_.zoomToBox(small ? box.inflated(10.0) : box);
     placeTextEditor();
+    update();
+}
+
+core::model::ViewArea CanvasWidget::shownArea() const {
+    if (activeView_) {
+        const auto& view = std::get<core::model::SheetView>(activeView_->geometry);
+        return {view.viewCenter, view.width / view.scale, view.height / view.scale, {}};
+    }
+    return viewport_.area();
+}
+
+void CanvasWidget::showArea(const core::model::ViewArea& area) {
+    if (activeView_) {
+        auto& view = std::get<core::model::SheetView>(activeView_->geometry);
+        view.viewCenter = area.center;
+        view.scale = std::clamp(std::min(view.width / std::max(area.width, 1e-9), view.height / std::max(area.height, 1e-9)), 1e-9, 1e9);
+        ++activeViewRevision_;
+        update();
+        return;
+    }
+    const bool turned = !isPaperSpace() && !core::geometry::isClose(area.level.radians(), viewport_.rotation().radians(), 1e-12);
+    if (turned) {
+        viewport_.turnTo(area.level);
+    }
+    viewport_.showArea(area);
+    if (turned) {
+        keepViewRotation();
+    }
+    placeTextEditor();
+    update();
+}
+
+void CanvasWidget::showBox(const core::geometry::BoundingBox& box) {
+    constexpr double kMargin = 1.1;
+    const auto level = activeView_ ? core::geometry::Vec2{1.0, 0.0} : viewport_.levelDirection();
+    const double across = std::abs(level.x);
+    const double along = std::abs(level.y);
+    const double width = (across * box.width() + along * box.height()) * kMargin;
+    const double height = (along * box.width() + across * box.height()) * kMargin;
+    if (std::max(width, height) <= core::geometry::kDefaultEps) { // a point: only to the middle
+        const auto now = shownArea();
+        showArea({box.center(), now.width, now.height, now.level});
+        return;
+    }
+    showArea({box.center(), width, height, shownArea().level});
+}
+
+void CanvasWidget::rememberView() {
+    constexpr std::size_t kMost = 30;
+    if (seenViews_.size() == kMost) {
+        seenViews_.erase(seenViews_.begin());
+    }
+    seenViews_.push_back({space_, activeView_ ? std::optional{activeView_->id} : std::nullopt, shownArea()});
+}
+
+void CanvasWidget::rememberMove() {
+    constexpr qint64 kPause = 700; // ms
+    if (!sinceMoved_.isValid() || sinceMoved_.elapsed() > kPause) {
+        rememberView();
+    }
+    sinceMoved_.start();
+}
+
+bool CanvasWidget::zoomPrevious() {
+    sinceMoved_.invalidate();
+    const auto now = shownArea();
+    const auto id = activeView_ ? std::optional{activeView_->id} : std::nullopt;
+    for (auto i = seenViews_.size(); i-- > 0;) {
+        const auto seen = seenViews_[i];
+        if (seen.space != space_ || seen.view != id) {
+            continue;
+        }
+        seenViews_.erase(seenViews_.begin() + static_cast<std::ptrdiff_t>(i));
+        // To a thousandth of what is seen: smaller differences do not show.
+        const double least = 1e-3 * now.height;
+        const bool same = core::geometry::areClose(seen.area.center, now.center, least)
+            && core::geometry::isClose(seen.area.height, now.height, least)
+            && core::geometry::isClose(seen.area.level.radians(), now.level.radians(), 1e-6);
+        if (!same) {
+            showArea(seen.area);
+            return true;
+        }
+    }
+    return false;
+}
+
+void CanvasWidget::startPanning() {
+    cancelPointRequest();
+    panHand_ = true;
+    hoveringViewCube_ = false;
+    setCursor(Qt::OpenHandCursor);
+    update();
+}
+
+void CanvasWidget::endPanning() {
+    if (std::exchange(panHand_, false)) {
+        isPanning_ = false;
+        setCursor(Qt::BlankCursor);
+        update();
+    }
+}
+
+void CanvasWidget::redraw() {
+    sceneCacheKey_.reset();
     update();
 }
 
@@ -1910,6 +2107,11 @@ void CanvasWidget::contextMenuEvent(QContextMenuEvent* event) {
         event->accept();
         return;
     }
+    if (panHand_) {
+        endPanning();
+        event->accept();
+        return;
+    }
     if (request_) {
         giveUpRequest();
         event->accept();
@@ -1941,6 +2143,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         const QPointF delta = currentMousePos_ - lastMousePos_;
         panByScreenDelta(delta.x(), delta.y());
         lastMousePos_ = currentMousePos_;
+    } else if (panHand_) {
+        setCursor(Qt::OpenHandCursor);
     } else {
         hoveringViewCube_ = !isPaperSpace() && prefs_.viewCube && viewCubeHoverZone().contains(currentMousePos_);
         if (hoveringViewCube_) {
@@ -1955,7 +2159,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         }
 
         // Update hovered grip and hovered entity when in selection mode
-        if (!selectionBoxActive_ && !activeGrip_.has_value() &&
+        if (!selectionBoxActive_ && !activeGrip_.has_value() && !asksForWindow() &&
             (!tool_ || awaitingToolSelection_ || !tool_->acquiresPoints() || asksForObject())) {
             if (!tool_ && !asksForObject()) {
                 hoveredGrip_ = hitTestGripAtScreen(currentMousePos_);
@@ -1982,6 +2186,15 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::MiddleButton || (panHand_ && event->button() == Qt::LeftButton)) {
+        rememberView();
+        isPanning_ = true;
+        lastMousePos_ = event->position();
+        setCursor(Qt::ClosedHandCursor);
+        update();
+        event->accept();
+        return;
+    }
     if (textEditor_ != nullptr && !request_ && event->button() == Qt::LeftButton) {
         finishTextEditing(); // a click beside the text only ends the editing
         event->accept();
@@ -2147,12 +2360,6 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         }
     }
 
-    if (event->button() == Qt::MiddleButton) {
-        isPanning_ = true;
-        lastMousePos_ = event->position();
-        setCursor(Qt::ClosedHandCursor);
-        update();
-    }
     QWidget::mousePressEvent(event);
 }
 
@@ -2168,6 +2375,19 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
             return;
         }
     }
+    if (event->button() == Qt::LeftButton && asksForWindow() && request_->points.size() == 1
+        && (event->position() - worldToScreen(request_->points.front())).manhattanLength() >= 12.0) {
+        currentMousePos_ = event->position(); // dragged from corner to corner
+        addRequestedPoint();
+        event->accept();
+        return;
+    }
+    if (isPanning_ && panHand_) {
+        isPanning_ = false;
+        setCursor(Qt::OpenHandCursor);
+        update();
+        return;
+    }
     if (event->button() == Qt::MiddleButton) {
         isPanning_ = false;
         hoveringViewCube_ = !isPaperSpace() && prefs_.viewCube && viewCubeHoverZone().contains(currentMousePos_);
@@ -2178,7 +2398,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
-    if (request_) {
+    if (request_ || panHand_) {
         mousePressEvent(event); // two quick clicks
         return;
     }
@@ -2237,6 +2457,7 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
     const QPointF cursorPos = event->position();
     const double step = 1.0 + prefs_.zoomStep / 100.0;
     const double zoomFactor = (event->angleDelta().y() > 0) != prefs_.wheelReversed ? step : 1.0 / step;
+    rememberMove();
 
     if (activeView_) {
         auto& view = std::get<core::model::SheetView>(activeView_->geometry);
@@ -2287,10 +2508,13 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
         if (event->modifiers() & Qt::ControlModifier) {
             return false;
         }
-        if (event->key() == Qt::Key_Escape) {
-            giveUpRequest();
+        return handleRequestKey(*event);
+    }
+    if (panHand_) {
+        endPanning();
+        if (event->key() == Qt::Key_Escape || event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Space) {
+            return true;
         }
-        return !event->text().isEmpty(); // not for the waiting command
     }
 
     if (tool_ && !awaitingToolSelection_ && tool_->wantsText()) {

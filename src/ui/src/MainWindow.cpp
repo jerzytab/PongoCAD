@@ -1436,6 +1436,9 @@ void MainWindow::registerCommandHandlers() {
         appendHistory(tl("UPDATEFIELD Texts with new values: %1.").arg(updateFields(fieldFacts(filePath_))));
     });
     on("MVIEW", tool(ActiveDrawTool::SheetView));
+    on("VPORTS2", tool(ActiveDrawTool::TwoSheetViews));
+    on("VPORTS3", tool(ActiveDrawTool::ThreeSheetViews));
+    on("VPORTS4", tool(ActiveDrawTool::FourSheetViews));
     on("DIM", tool(ActiveDrawTool::Dimension));
     on("DIMLINEAR", tool(ActiveDrawTool::DimLinear));
     on("DIMALIGNED", tool(ActiveDrawTool::DimAligned));
@@ -1489,7 +1492,6 @@ void MainWindow::registerCommandHandlers() {
     on("PASTEBLOCK", paste(CanvasWidget::PasteMode::AsBlock));
     on("PASTEORIG", paste(CanvasWidget::PasteMode::InPlace));
 
-    on("PAN", [this] { appendHistory(tl("PAN Drag with the middle mouse button (wheel) to pan the view.")); });
     on("LAYER", [this] { openLayerManager(); });
     on("LAYERP", [this] { restorePreviousLayers(); });
     on("LAYMCUR", tool(ActiveDrawTool::LayerMakeCurrent));
@@ -1589,12 +1591,7 @@ void MainWindow::registerCommandHandlers() {
             appendHistory(next ? tl("Grid: ON") : tl("Grid: OFF"));
         }
     });
-    on("ZOOM", [this] {
-        if (canvasWidget_) {
-            canvasWidget_->zoomExtents();
-            appendHistory(tl("Zoomed to extents."));
-        }
-    });
+    registerViewCommands();
 }
 
 } // namespace microcad::ui

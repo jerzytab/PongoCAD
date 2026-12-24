@@ -144,6 +144,7 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"%1: field \"%2\" is not a number", "%1: pole \"%2\" nie jest liczbą"},
     {"%1: invalid identifier \"%2\"", "%1: niepoprawny identyfikator \"%2\""},
     {"%1: field \"%2\" is not true or false", "%1: pole \"%2\" nie jest wartością logiczną"},
+    {"%1: a view needs a width and a height", "%1: widok musi mieć szerokość i wysokość"},
     {"%1: field \"%2\" is not a point [x, y]", "%1: pole \"%2\" nie jest punktem [x, y]"},
     {"%1: color component \"%2\" is out of the range 0-255", "%1: składowa koloru \"%2\" poza zakresem 0-255"},
     {"%1: unknown linetype \"%2\"", "%1: nieznany rodzaj linii \"%2\""},

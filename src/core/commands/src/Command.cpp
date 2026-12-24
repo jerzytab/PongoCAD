@@ -524,6 +524,21 @@ void SetUcsCommand::undo(model::Document& document) {
     document.setUcsState(previousState_);
 }
 
+SetViewsCommand::SetViewsCommand(std::vector<model::NamedView> views) noexcept : newViews_{std::move(views)} {}
+
+std::string_view SetViewsCommand::description() const noexcept {
+    return "VIEW";
+}
+
+void SetViewsCommand::execute(model::Document& document) {
+    previousViews_ = document.namedViews();
+    document.setNamedViews(newViews_);
+}
+
+void SetViewsCommand::undo(model::Document& document) {
+    document.setNamedViews(previousViews_);
+}
+
 SetDrawOrderCommand::SetDrawOrderCommand(std::vector<model::DrawPlace> places) noexcept : newPlaces_{std::move(places)} {}
 
 std::string_view SetDrawOrderCommand::description() const noexcept {

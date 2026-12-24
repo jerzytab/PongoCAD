@@ -139,6 +139,7 @@ if(TARGET MicroCAD::ui)
         ui/test_application_menu.cpp
         ui/test_transmit.cpp
         ui/test_find.cpp
+        ui/test_views.cpp
         ui/test_scripts_ui.cpp
         ui/test_text_editor.cpp
         ui/test_layer_commands_ui.cpp
@@ -290,6 +291,7 @@ if(TARGET MicroCAD::io_native)
         io/test_images.cpp
         io/native/test_native_serializer.cpp
         io/native/test_native_fields.cpp
+        io/native/test_views.cpp
         io/dxf/test_aci_colors.cpp
         io/dxf/test_dxf.cpp
         io/dxf/test_dxf_constraints.cpp
