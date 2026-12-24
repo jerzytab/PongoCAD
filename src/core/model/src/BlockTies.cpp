@@ -3,8 +3,10 @@
 #include <microcad/core/model/BlockFormulas.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numeric>
+#include <set>
 
 namespace microcad::core::model {
 
@@ -31,42 +33,106 @@ EntityLookup lookupIn(const Document& document) {
     return [&document](EntityId id) { return document.findEntity(id); };
 }
 
-TiedPolylines tiedPolylines(const Document& contents) {
-    TiedPolylines out;
-    if (const auto* behavior = contents.blockBehavior()) {
-        eachPlaces(*behavior, [&](const auto& places) {
-            for (const auto& place : places) {
-                const auto* entity = contents.findEntity(place.object);
-                const auto* polyline = entity != nullptr ? std::get_if<geometry::Polyline>(&entity->geometry) : nullptr;
-                if (polyline != nullptr && !std::ranges::contains(out, place.object, &TiedPolylines::value_type::first)) {
-                    out.emplace_back(place.object, polyline->vertices.size());
-                }
-            }
-        });
+std::vector<Entity> tiedObjects(const Document& contents) {
+    std::set<EntityId> ids;
+    eachPlaces(contents.ties(), [&](const auto& places) {
+        for (const auto& place : places) {
+            ids.insert(place.object);
+        }
+    });
+    std::vector<Entity> out;
+    for (const auto id : ids) {
+        if (const auto* entity = contents.findEntity(id)) {
+            out.push_back(*entity);
+        }
     }
     return out;
 }
 
-std::optional<KeptTies> keepTies(const Document& contents, const EntityChanges& changes, const TiedPolylines& before) {
-    const auto* known = contents.blockBehavior();
-    if (known == nullptr || !known->ties() || changes.empty()) {
+std::vector<EntityId> lockedOf(const Document& contents, const BlockBehavior& behavior) {
+    std::vector<EntityId> out;
+    if (std::ranges::none_of(contents.layers(), &Layer::locked)) {
+        return out;
+    }
+    eachPlaces(behavior, [&](const auto& places) {
+        for (const auto& place : places) {
+            const auto* entity = contents.findEntity(place.object);
+            const auto* layer = entity != nullptr ? contents.findLayer(entity->layerId) : nullptr;
+            if (layer != nullptr && layer->locked) {
+                out.push_back(place.object);
+            }
+        }
+    });
+    return out;
+}
+
+namespace {
+
+/// Drops the constraints of polylines with other vertices than they had, and
+/// those between spaces, where an object has been moved to another one.
+void dropOutdated(BlockBehavior& behavior, const EntityLookup& find, const std::vector<Entity>& before) {
+    const auto isOutdated = [&](EntityId id) {
+        const auto was = std::ranges::lower_bound(before, id, {}, &Entity::id);
+        const auto* own = was != before.end() && was->id == id ? std::get_if<geometry::Polyline>(&was->geometry) : nullptr;
+        const auto* entity = find(id);
+        const auto* now = entity != nullptr ? std::get_if<geometry::Polyline>(&entity->geometry) : nullptr;
+        return own != nullptr && (now == nullptr || now->vertices.size() != own->vertices.size());
+    };
+    eachPlaces(behavior, [&](auto& places) {
+        const auto* first = places.empty() ? nullptr : find(places.front().object);
+        for (auto& place : places) {
+            const auto* entity = find(place.object);
+            if (first != nullptr && entity != nullptr && (entity->space != first->space || isOutdated(place.object))) {
+                place.object = {};
+            }
+        }
+    });
+    dropBroken(behavior, find);
+}
+
+/// Whether the edit has only turned what should be level or upright, so the
+/// user wants it that way.
+bool isTurned(const BlockConstraint& constraint, const EntityLookup& find, const std::vector<Entity>& before) {
+    if (constraint.kind != ConstraintKind::Horizontal && constraint.kind != ConstraintKind::Vertical) {
+        return false;
+    }
+    auto places = constraint.places;
+    if (places.size() == 1) {
+        places.push_back(places.front());
+        places[0].spot = Spot::Start;
+        places[1].spot = Spot::End;
+    }
+    std::array<Vec2, 2> was{};
+    std::array<Vec2, 2> now{};
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto own = std::ranges::lower_bound(before, places[i].object, {}, &Entity::id);
+        if (own == before.end() || own->id != places[i].object) {
+            return false;
+        }
+        was[i] = pointAt(*own, places[i]).value_or(Vec2{});
+        now[i] = pointAt(*find(places[i].object), places[i]).value_or(Vec2{});
+    }
+    const double length = was[0].distanceTo(was[1]);
+    return std::abs(now[0].distanceTo(now[1]) - length) <= 1e-9 * std::max(length, 1.0);
+}
+
+} // namespace
+
+std::optional<KeptTies> keepTies(const Document& contents, const EntityChanges& changes, const std::vector<Entity>& before) {
+    const auto& known = contents.ties();
+    if (!known.ties() || changes.empty()) {
         return std::nullopt;
     }
     KeptTies out;
-    out.behavior = *known;
-    for (const auto& [id, vertices] : before) {
-        const auto* entity = contents.findEntity(id);
-        const auto* polyline = entity != nullptr ? std::get_if<geometry::Polyline>(&entity->geometry) : nullptr;
-        if (polyline == nullptr || polyline->vertices.size() != vertices) {
-            eachPlaces(out.behavior, [&](auto& places) {
-                for (auto& place : places) {
-                    place.object = place.object == id ? EntityId{} : place.object;
-                }
-            });
-        }
-    }
+    out.behavior = known;
     const auto find = lookupIn(contents);
-    dropBroken(out.behavior, find);
+    dropOutdated(out.behavior, find, before);
+    const auto isChanged = [&](const ConstraintPlace& place) { return std::ranges::binary_search(changes.changed, place.object); };
+    out.letGo += std::erase_if(out.behavior.constraints, [&](const auto& c) {
+        // Both parted by one edit, e.g. FILLET: they are not to be joined again.
+        const bool isParted = c.kind == ConstraintKind::Coincident && c.places[0].object != c.places[1].object;
+        return std::ranges::all_of(c.places, isChanged) && (isParted || isTurned(c, find, before)) && !holds(c, find);
+    });
     const auto valuesNow = [&] {
         auto counted = withFormulas(out.behavior, {}); // the others are as drawn
         return counted ? std::move(counted->values) : std::vector<BlockValue>{};
@@ -74,6 +140,9 @@ std::optional<KeptTies> keepTies(const Document& contents, const EntityChanges& 
     ConstraintRequest request;
     request.values = valuesNow();
     request.steady = changes.changed;
+    request.before = before;
+    request.still = lockedOf(contents, out.behavior);
+    request.nearSteady = contents.blockBehavior() == nullptr;
     auto followers = solveConstraints(out.behavior, find, request);
     if (!followers) {
         request.measures = false;
@@ -81,6 +150,8 @@ std::optional<KeptTies> keepTies(const Document& contents, const EntityChanges& 
     }
     if (followers) {
         out.entities = std::move(*followers);
+    } else {
+        out.letGo += std::erase_if(out.behavior.constraints, [&](const auto& c) { return !holds(c, find); });
     }
     const EntityLookup now = [&](EntityId id) -> const Entity* {
         const auto it = std::ranges::find(out.entities, id, &Entity::id);
@@ -98,7 +169,7 @@ std::optional<KeptTies> keepTies(const Document& contents, const EntityChanges& 
             measureAll(out.behavior, now);
         }
     }
-    return out.entities.empty() && out.behavior == *known ? std::nullopt : std::optional{std::move(out)};
+    return out.entities.empty() && out.behavior == known ? std::nullopt : std::optional{std::move(out)};
 }
 
 // ---------------------------------------------------------------- AUTOCONSTRAIN

@@ -1,4 +1,4 @@
-// CanvasWidget painting: constraints and dimensions of the block being edited.
+// CanvasWidget painting: constraints, and dimensions of the block being edited.
 
 #include <microcad/core/model/BlockTies.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
@@ -83,18 +83,41 @@ core::geometry::Vec2 middleOf(const model::Entity& entity, const model::Constrai
 
 } // namespace
 
-void CanvasWidget::drawBlockConstraints(QPainter& painter, const model::BlockBehavior& behavior) const {
+void CanvasWidget::drawConstraints(QPainter& painter) const {
+    if (document_ == nullptr || document_->ties().constraints.empty()) {
+        return;
+    }
+    const bool isBlock = document_->blockBehavior() != nullptr;
+    if (!isBlock && !constraintsShown_) {
+        return;
+    }
+    const auto isSeen = [&](const model::Entity& entity) {
+        const auto* layer = document_->findLayer(entity.layerId);
+        if (entity.space != document_->currentSpace() || layer == nullptr || !layer->visible || layer->frozen) {
+            return false;
+        }
+        // Signs would cover a drawing seen from afar.
+        constexpr double kLeast = 24.0;
+        const auto box = entity.boundingBox();
+        return isBlock || QLineF{worldToScreen(box.min), worldToScreen(box.max)}.length() >= kLeast;
+    };
+    const QRectF screen = QRectF{rect()}.adjusted(-20.0, -20.0, 20.0, 20.0);
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
     std::vector<QRectF> taken; // signs do not cover each other
     std::set<std::pair<Tie, std::pair<std::uint64_t, std::uint32_t>>> told; // an object equal to three others has one sign
-    for (const auto& constraint : behavior.constraints) {
+    for (const auto& constraint : document_->ties().constraints) {
         const bool isPoint = constraint.kind == Tie::Coincident && constraint.places[0].spot != Spot::Curve && constraint.places[1].spot != Spot::Curve;
         for (const auto& place : constraint.places) {
             const auto* entity = document_->findEntity(place.object);
-            if (entity == nullptr) {
+            if (entity == nullptr || !isSeen(*entity)) {
                 continue;
             }
             const auto point = model::pointAt(*entity, place);
             const QPointF at = worldToScreen(point ? *point : middleOf(*entity, place));
+            if (!screen.contains(at)) {
+                continue;
+            }
             if (isPoint) { // one small square says it
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(kColour);
@@ -121,6 +144,7 @@ void CanvasWidget::drawBlockConstraints(QPainter& painter, const model::BlockBeh
             painter.restore();
         }
     }
+    painter.restore();
 }
 
 void CanvasWidget::drawBlockMeasure(QPainter& painter, const model::BlockParameter& parameter) const {

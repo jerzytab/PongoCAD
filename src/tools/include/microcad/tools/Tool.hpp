@@ -57,7 +57,7 @@ enum class ToolKind {
     BlockMove,      ///< the same for whole objects that move
     BlockArray,     ///< the same for whole objects that are repeated
     BlockScale,     ///< the same for whole objects that grow with it
-    Constraint,            ///< GEOMCONSTRAINT: what always holds between objects of the block
+    Constraint,            ///< GEOMCONSTRAINT: what always holds between objects
     DimensionalConstraint, ///< DIMCONSTRAINT: a dimension they fit themselves to
     AutoConstrain,         ///< AUTOCONSTRAIN
     RemoveConstraints,     ///< DELCONSTRAINT

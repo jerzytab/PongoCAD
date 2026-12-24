@@ -11,6 +11,7 @@
 #include <map>
 #include <numbers>
 #include <numeric>
+#include <set>
 #include <utility>
 
 namespace microcad::core::model {
@@ -446,6 +447,14 @@ public:
         for (const auto id : request.steady) {
             if (const auto it = numbers_.find(id); it != numbers_.end()) {
                 steady_.push_back(it->second);
+                if (const auto own = std::ranges::find(request.before, id, &Entity::id); own != request.before.end()) {
+                    noteUnmoved(bodies_[it->second], *own);
+                }
+            }
+        }
+        for (const auto id : request.still) {
+            if (const auto it = numbers_.find(id); it != numbers_.end()) {
+                still_.push_back(it->second);
             }
         }
         normalise();
@@ -454,12 +463,28 @@ public:
         }
     }
 
+    /// How far the worst constraint is from being met, in sizes of the whole.
+    [[nodiscard]] double off() const { return worst(valuesAt(1.0)); }
+
     [[nodiscard]] std::optional<std::vector<Entity>> solve() {
+        // Far from 0,0 the numbers of a drawing are not finer than that.
+        constexpr double kDigits = 8.0 * std::numeric_limits<double>::epsilon();
+        if (off() <= 1e-13 + kDigits * std::max(std::abs(middle_.x), std::abs(middle_.y)) / size_) {
+            return std::vector<Entity>{};
+        }
         const auto start = x_;
         // What need not move or grow is held at first, then let go bit by bit.
-        for (const auto& [held, radii] : {std::pair{0.0, 0.0}, std::pair{0.0, 1.0}, std::pair{1e-3, 1.0}}) {
+        struct Try {
+            double held;
+            double radii;
+            double unmoved;
+        };
+        for (const auto& [held, radii, unmoved] : {Try{0.0, 0.0, 0.0}, Try{0.0, 1.0, 0.0}, Try{0.0, 1.0, 1.0}, Try{1e-3, 1.0, 1.0}}) {
+            if (held == 0.0 && unmoved != 0.0 && unmoved_.empty()) {
+                continue; // the same as the one before
+            }
             x_ = start;
-            weigh(held, radii);
+            weigh(held, radii, unmoved);
             if (walk()) {
                 return changed(start);
             }
@@ -470,16 +495,10 @@ public:
 private:
     // ------------------------------------------------ building
 
-    std::size_t bodyOf(EntityId id) {
-        const auto [it, isNew] = numbers_.try_emplace(id, bodies_.size());
-        if (!isNew) {
-            return it->second;
-        }
-        const auto& entity = *find_(id);
-        Body body{&entity, x_.size(), 0};
+    static void putNumbers(const Entity& entity, std::vector<double>& out) {
         const auto put = [&](const Vec2& point) {
-            x_.push_back(point.x);
-            x_.push_back(point.y);
+            out.push_back(point.x);
+            out.push_back(point.y);
         };
         if (const auto* polyline = polylineOf(entity)) {
             for (const auto& vertex : polyline->vertices) {
@@ -490,14 +509,34 @@ private:
             put(ends->second);
         } else if (const auto round = roundOf(entity, 0)) {
             put(round->centre);
-            x_.push_back(round->radius);
+            out.push_back(round->radius);
             if (std::holds_alternative<geometry::Arc>(entity.geometry)) {
-                put(*pointAt(entity, {id, 0, Spot::Start}));
-                put(*pointAt(entity, {id, 0, Spot::End}));
+                put(*pointAt(entity, {entity.id, 0, Spot::Start}));
+                put(*pointAt(entity, {entity.id, 0, Spot::End}));
             }
-        } else {
-            put(*placeOf(entity));
+        } else if (const auto place = placeOf(entity)) {
+            put(*place);
         }
+    }
+
+    void noteUnmoved(const Body& body, const Entity& before) {
+        std::vector<double> own;
+        putNumbers(before, own);
+        for (std::size_t i = 0; own.size() == body.count && i < body.count; ++i) {
+            if (x_[body.first + i] == own[i]) {
+                unmoved_.push_back(body.first + i);
+            }
+        }
+    }
+
+    std::size_t bodyOf(EntityId id) {
+        const auto [it, isNew] = numbers_.try_emplace(id, bodies_.size());
+        if (!isNew) {
+            return it->second;
+        }
+        const auto& entity = *find_(id);
+        Body body{&entity, x_.size(), 0};
+        putNumbers(entity, x_);
         body.count = x_.size() - body.first;
         bodies_.push_back(body);
         if (std::holds_alternative<geometry::Arc>(entity.geometry)) {
@@ -764,7 +803,7 @@ private:
     }
 
     /// How easily each number changes.
-    void weigh(double held, double radii) {
+    void weigh(double held, double radii, double unmoved) {
         weights_.assign(x_.size(), 1.0);
         std::vector<bool> sized(bodies_.size(), false);
         for (const auto body : sized_) {
@@ -791,6 +830,14 @@ private:
         for (const auto body : steady_) {
             for (std::size_t i = 0; i < bodies_[body].count; ++i) {
                 weights_[bodies_[body].first + i] = held;
+            }
+        }
+        for (const auto at : unmoved_) {
+            weights_[at] = unmoved;
+        }
+        for (const auto body : still_) {
+            for (std::size_t i = 0; i < bodies_[body].count; ++i) {
+                weights_[bodies_[body].first + i] = 0.0;
             }
         }
     }
@@ -1086,6 +1133,8 @@ private:
     std::vector<double> x_{};
     std::vector<double> weights_{};
     std::vector<std::size_t> steady_{};  ///< bodies
+    std::vector<std::size_t> still_{};   ///< bodies
+    std::vector<std::size_t> unmoved_{}; ///< unknowns of the steady ones
     std::vector<std::size_t> fixed_{};   ///< bodies with a fixed point
     std::vector<std::size_t> sized_{};   ///< bodies with a measured radius
     std::vector<std::size_t> anchors_{}; ///< unknowns
@@ -1093,12 +1142,90 @@ private:
     double size_{1.0};
 };
 
+/// What is tied together, apart from the rest.
+struct Island {
+    BlockBehavior behavior{};
+    std::vector<BlockValue> values{};
+};
+
+/// Solving takes the cube of the number of constraints, so each group of
+/// objects is solved alone.
+std::vector<Island> islandsOf(const BlockBehavior& behavior, const ConstraintRequest& request) {
+    std::map<EntityId, EntityId> up;
+    const auto rootOf = [&](EntityId id) {
+        for (auto it = up.try_emplace(id, id).first; it->second != id; it = up.find(id)) {
+            id = it->second = up.at(it->second);
+        }
+        return id;
+    };
+    const auto join = [&](const std::vector<ConstraintPlace>& places) {
+        for (const auto& place : places) {
+            up[rootOf(place.object)] = rootOf(places.front().object);
+        }
+    };
+    for (const auto& constraint : behavior.constraints) {
+        join(constraint.places);
+    }
+    for (const auto& p : behavior.parameters) {
+        if (p.measure) {
+            join(p.measure->places);
+        }
+    }
+    std::set<EntityId> wanted;
+    for (const auto id : request.steady) {
+        wanted.insert(rootOf(id));
+    }
+    std::vector<Island> out;
+    std::map<EntityId, std::size_t> numbers;
+    const auto islandAt = [&](const std::vector<ConstraintPlace>& places) -> Island* {
+        if (places.empty()) {
+            return nullptr;
+        }
+        const auto root = rootOf(places.front().object);
+        if (request.nearSteady && !wanted.contains(root)) {
+            return nullptr;
+        }
+        const auto [it, isNew] = numbers.try_emplace(root, out.size());
+        return isNew ? &out.emplace_back() : &out[it->second];
+    };
+    for (const auto& constraint : behavior.constraints) {
+        if (auto* island = islandAt(constraint.places)) {
+            island->behavior.constraints.push_back(constraint);
+        }
+    }
+    for (std::size_t i = 0; i < behavior.parameters.size(); ++i) {
+        const auto& p = behavior.parameters[i];
+        if (auto* island = p.measure ? islandAt(p.measure->places) : nullptr) {
+            island->values.push_back(i < request.values.size() ? request.values[i] : p.drawnValue());
+            island->behavior.parameters.push_back(p);
+        }
+    }
+    return out;
+}
+
 } // namespace
+
+bool holds(const BlockConstraint& constraint, const EntityLookup& find) {
+    constexpr double kClose = 1e-7;
+    BlockBehavior alone;
+    alone.constraints = {constraint};
+    return canHold(constraint, find) && System{alone, find, {}}.off() <= kClose;
+}
 
 std::optional<std::vector<Entity>> solveConstraints(
     const BlockBehavior& behavior, const EntityLookup& find, const ConstraintRequest& request
 ) {
-    return System{behavior, find, request}.solve();
+    std::vector<Entity> out;
+    auto its = request;
+    for (auto& island : islandsOf(behavior, request)) {
+        its.values = std::move(island.values);
+        auto moved = System{island.behavior, find, its}.solve();
+        if (!moved) {
+            return std::nullopt;
+        }
+        std::ranges::move(*moved, std::back_inserter(out));
+    }
+    return out;
 }
 
 } // namespace microcad::core::model

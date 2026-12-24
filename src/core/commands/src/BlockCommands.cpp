@@ -119,8 +119,8 @@ std::string_view SetBlockBehaviorCommand::description() const noexcept {
 }
 
 void SetBlockBehaviorCommand::execute(model::Document& document) {
-    auto before = document.blockBehavior() != nullptr ? std::optional{*document.blockBehavior()} : std::nullopt;
-    document.setBlockBehavior(std::exchange(other_, std::move(before)));
+    auto before = document.ties();
+    document.setTies(std::exchange(other_, std::move(before)));
 }
 
 void SetBlockBehaviorCommand::undo(model::Document& document) {
@@ -152,7 +152,12 @@ std::expected<std::unique_ptr<Command>, std::string> tieBlock(
     if (!counted) {
         return std::unexpected{model::failureText(counted.error())};
     }
-    auto moved = model::solveConstraints(behavior, find, {std::move(counted->values), std::move(steady)});
+    model::ConstraintRequest request;
+    request.values = std::move(counted->values);
+    request.nearSteady = contents.blockBehavior() == nullptr && !steady.empty();
+    request.steady = std::move(steady);
+    request.still = model::lockedOf(contents, behavior);
+    auto moved = model::solveConstraints(behavior, find, request);
     if (!moved) {
         return std::unexpected{"The objects cannot meet all the constraints and dimensions at once. Nothing has been changed."};
     }

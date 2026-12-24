@@ -46,7 +46,7 @@ private:
     std::string description_;
 };
 
-/// Replaces what is dynamic in the block being edited.
+/// Replaces what is dynamic in the block being edited, or the constraints of a drawing.
 class SetBlockBehaviorCommand final : public Command {
 public:
     SetBlockBehaviorCommand(model::BlockBehavior behavior, std::string cmdDescription);
@@ -56,7 +56,7 @@ public:
     void undo(model::Document& document) override;
 
 private:
-    std::optional<model::BlockBehavior> other_; ///< those not in the drawing now
+    model::BlockBehavior other_; ///< not in the drawing now
     std::string description_;
 };
 
@@ -64,7 +64,7 @@ private:
 [[nodiscard]] std::unique_ptr<Command> changeBlock(
     const model::Document& contents, std::vector<model::Entity> objects, model::BlockBehavior behavior, std::string description
 );
-/// Puts `behavior` into the block being edited with its constraints and
+/// Puts `behavior` into the drawing or the block being edited with its constraints and
 /// measured values holding: missing `values` as they are drawn, those with a
 /// formula as it counts them. The objects
 /// `steady` stay if they can. The error is a message for the user.

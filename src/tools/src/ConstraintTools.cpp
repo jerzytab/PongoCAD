@@ -1,6 +1,6 @@
 // GEOMCONSTRAINT, DIMCONSTRAINT, AUTOCONSTRAIN and DELCONSTRAINT: what holds
-// between the objects of the block being edited, and the dimensions they fit
-// themselves to.
+// between the objects of the drawing or of the block being edited, and in a
+// block the dimensions they fit themselves to.
 
 #include "BuiltinTools.hpp"
 
@@ -119,9 +119,7 @@ public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Constraint; }
 
     void start(ToolHost& host) override {
-        if (!isEditingBlock(host, "GEOMCONSTRAINT")) {
-            markFinished();
-        } else if (what_) {
+        if (what_) {
             ask(host);
         } else {
             host.prompt(
@@ -166,7 +164,7 @@ public:
             return;
         }
         const model::BlockConstraint made{*what_, std::exchange(places_, {})};
-        auto behavior = *host.document().blockBehavior();
+        auto behavior = host.document().ties();
         const auto isSame = [&](const auto& other) { return other.kind == made.kind && std::ranges::is_permutation(other.places, made.places); };
         if (!model::canHold(made, model::lookupIn(host.document()))) {
             host.prompt("GEOMCONSTRAINT These two cannot be tied this way.");
@@ -499,10 +497,7 @@ public:
         const bool adds = kind_ == ToolKind::AutoConstrain;
         const std::string_view command = adds ? "AUTOCONSTRAIN" : "DELCONSTRAINT";
         markFinished();
-        if (!isEditingBlock(host, command)) {
-            return;
-        }
-        auto behavior = *host.document().blockBehavior();
+        auto behavior = host.document().ties();
         std::size_t count = 0;
         if (adds) {
             std::vector<model::Entity> entities;

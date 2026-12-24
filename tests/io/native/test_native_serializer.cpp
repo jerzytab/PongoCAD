@@ -635,3 +635,27 @@ TEST_CASE("Signs of slopes and gates need newer schemas", "[io][native][slope]")
     CHECK(again->findBlock("Brama")->traits.sign == model::SignKind::Opening);
     CHECK(again->findBlock("Wiata")->traits == traits);
 }
+
+TEST_CASE("Constraints of a drawing are kept in the file", "[constraints][native]") {
+    namespace geo = microcad::core::geometry;
+    namespace model = microcad::core::model;
+    model::Document doc;
+    const auto one = doc.addEntity(geo::LineSegment{{0, 0}, {10, 0}});
+    const auto other = doc.addEntity(geo::LineSegment{{10, 0}, {10, 5}});
+    model::BlockBehavior ties;
+    ties.constraints = {
+        {model::ConstraintKind::Coincident, {{one, 0, model::ConstraintSpot::End}, {other, 0, model::ConstraintSpot::Start}}},
+        {model::ConstraintKind::Fixed, {{other, 0, model::ConstraintSpot::End}}, {10, 5}}
+    };
+    doc.setTies(ties);
+    const auto text = native::serialize(doc);
+    const auto loaded = native::deserialize(text);
+    REQUIRE(loaded);
+    CHECK(loaded->ties() == ties);
+    CHECK(loaded->blockBehavior() == nullptr);
+
+    doc.removeEntity(other); // what names nothing is left out
+    const auto broken = native::deserialize(native::serialize(doc));
+    REQUIRE(broken);
+    CHECK(broken->ties().constraints.empty());
+}

@@ -1117,8 +1117,6 @@ void MainWindow::setupMenuBar() {
     addMenuItem(blokSub, tl("&Edit Content"), QStringLiteral("BEDIT"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Block Para&meter"), QStringLiteral("BPARAMETER"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Block &Action"), QStringLiteral("BACTION"), CadIconId::BlockEditor);
-    addMenuItem(blokSub, tl("&Constraint"), QStringLiteral("GEOMCONSTRAINT"), CadIconId::BlockEditor);
-    addMenuItem(blokSub, tl("&Dimension That Sets the Shape"), QStringLiteral("DIMCONSTRAINT"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Block Parame&ters..."), QStringLiteral("BLOCKPARAMETERS"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Table of Pr&operties..."), QStringLiteral("BLOOKUPTABLE"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Looks of the Bloc&k..."), QStringLiteral("BVSTATE"), CadIconId::BlockEditor);
@@ -1247,6 +1245,20 @@ void MainWindow::setupMenuBar() {
     menuZmiana->addSeparator();
     addMenuItem(menuZmiana, tl("Cha&nge Space"), QStringLiteral("CHSPACE"), CadIconId::ChangeSpace);
     addMenuItem(menuZmiana, tl("E&xplode"), QStringLiteral("EXPLODE"), CadIconId::ModExplode);
+
+    // Parametryczne
+    auto* menuParametric = mb->addMenu(tl("Para&metric"));
+    addMenuItem(menuParametric, tl("&Geometric Constraint"), QStringLiteral("GEOMCONSTRAINT"), CadIconId::BlockEditor);
+    auto* kindsSub = menuParametric->addMenu(tl("&Kinds of Constraints"));
+    addConstraintKinds(*kindsSub);
+    kindsSub->menuAction()->setProperty("mcadCommand", QStringLiteral("GEOMCONSTRAINT")); // needs a drawing too
+    kindsSub->menuAction()->setEnabled(isCommandUsable(QStringLiteral("GEOMCONSTRAINT")));
+    addMenuItem(menuParametric, tl("&Automatic Constraints"), QStringLiteral("AUTOCONSTRAIN"), CadIconId::BlockEditor);
+    addMenuItem(menuParametric, tl("&Show or Hide Signs"), QStringLiteral("CONSTRAINTBAR"));
+    menuParametric->addSeparator();
+    addMenuItem(menuParametric, tl("&Dimension That Sets the Shape"), QStringLiteral("DIMCONSTRAINT"), CadIconId::BlockEditor);
+    menuParametric->addSeparator();
+    addMenuItem(menuParametric, tl("&Remove from Selected"), QStringLiteral("DELCONSTRAINT"));
 
     // 10. Okno
     auto* menuOkno = mb->addMenu(tl("&Window"));

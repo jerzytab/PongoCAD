@@ -54,6 +54,13 @@ class CanvasWidget final : public QWidget {
     Q_OBJECT
 
 public:
+    /// CONSTRAINTBAR: whether the drawing shows the signs of its constraints.
+    [[nodiscard]] bool constraintsShown() const noexcept { return constraintsShown_; }
+    void setConstraintsShown(bool shown) {
+        constraintsShown_ = shown;
+        update();
+    }
+
     struct DynamicSuggestion {
         QString command;
         QString displayLabel;
@@ -290,7 +297,8 @@ private:
     [[nodiscard]] static std::vector<GripHandle> gripsOf(const core::model::Entity& entity);
     /// The parameters of the block being edited, with the frames of their actions.
     void drawBlockParameters(QPainter& painter) const;
-    void drawBlockConstraints(QPainter& painter, const core::model::BlockBehavior& behavior) const;
+    /// The signs of the constraints of the drawing or of the block being edited.
+    void drawConstraints(QPainter& painter) const;
     void drawBlockMeasure(QPainter& painter, const core::model::BlockParameter& parameter) const;
     void changeGeometry(const core::model::Entity& entity, core::model::EntityGeometry geometry);
     /// The menu of a list of sizes; the chosen row changes the insert.
@@ -493,6 +501,7 @@ private:
     std::vector<PromptOption> promptOptions_{};
     std::vector<OwnCommand> ownCommands_{};
     std::function<QString(const QString&)> commandKeys_{};
+    bool constraintsShown_{true};
 };
 
 } // namespace microcad::ui

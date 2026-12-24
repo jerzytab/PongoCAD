@@ -36,7 +36,6 @@ geo::LineSegment lineIn(const FakeHost& host, model::EntityId id) {
 
 TEST_CASE("GEOMCONSTRAINT ties objects of the block being edited", "[tools][constraints]") {
     FakeHost host;
-    CHECK(started(ToolKind::Constraint, host)->isFinished()); // no block is edited
     CHECK(started(ToolKind::DimensionalConstraint, host)->isFinished());
 
     host.doc.setBlockBehavior(model::BlockBehavior{});
@@ -89,6 +88,26 @@ TEST_CASE("Horizontal takes a line or two points", "[tools][constraints]") {
     tool->onPoint(host, {55, 120});
     CHECK(std::get<geo::Circle>(host.doc.findEntity(one)->geometry).center.y == 100.0);
     CHECK(std::get<geo::Circle>(host.doc.findEntity(other)->geometry).center.y == Approx(100.0));
+}
+
+TEST_CASE("Objects of a drawing are tied without a block", "[tools][constraints]") {
+    FakeHost host;
+    const auto base = add(host, geo::LineSegment{{0, 0}, {100, 0}});
+    const auto slanted = add(host, geo::LineSegment{{10, 30}, {90, 50}});
+    auto tool = started(ToolKind::Constraint, host);
+    CHECK(tool->onKeyword(host, "A"));
+    tool->onPoint(host, {50, 0});
+    tool->onPoint(host, {50, 40});
+    CHECK(host.doc.blockBehavior() == nullptr);
+    REQUIRE(host.doc.ties().constraints.size() == 1);
+    CHECK(lineIn(host, slanted).start.y == Approx(lineIn(host, slanted).end.y));
+
+    host.selected = {base, slanted};
+    (void)started(ToolKind::AutoConstrain, host);
+    CHECK(host.doc.ties().constraints.size() == 3); // both are level
+    (void)started(ToolKind::RemoveConstraints, host);
+    CHECK(host.doc.ties().constraints.empty());
+    CHECK(host.doc.entityCount() == 2);
 }
 
 TEST_CASE("DIMCONSTRAINT adds a dimension that objects fit themselves to", "[tools][constraints]") {

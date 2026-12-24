@@ -50,6 +50,11 @@ void MainWindow::registerBlockCommands() {
     on("DIMCONSTRAINT", [this] { canvasWidget_->startDrawTool(tools::ToolKind::DimensionalConstraint); });
     on("AUTOCONSTRAIN", [this] { canvasWidget_->startDrawTool(tools::ToolKind::AutoConstrain); });
     on("DELCONSTRAINT", [this] { canvasWidget_->startDrawTool(tools::ToolKind::RemoveConstraints); });
+    on("CONSTRAINTBAR", [this] {
+        canvasWidget_->setConstraintsShown(!canvasWidget_->constraintsShown());
+        appendHistory(canvasWidget_->constraintsShown() ? tl("CONSTRAINTBAR Signs of constraints are shown.")
+                                                        : tl("CONSTRAINTBAR Signs of constraints are hidden. The constraints still hold."));
+    });
     on("BLOCKPARAMETERS", [this] { editBlockParameters(); });
     on("BLOOKUPTABLE", [this] { editBlockChoice(); });
     on("BVSTATE", [this] { editBlockLooks(); });
@@ -64,6 +69,26 @@ void MainWindow::registerBlockCommands() {
             (void)closeBlockEditor();
         }
     });
+}
+
+void MainWindow::addConstraintKinds(QMenu& menu) {
+    using Tie = core::model::ConstraintKind;
+    menu.setToolTipsVisible(true);
+    const auto tie = [&](const QString& item, const QString& what, const char* its, Tie kind) {
+        auto* action = menu.addAction(item, this, [this, kind] { canvasWidget_->startTool(tools::makeConstraintTool(kind)); });
+        action->setObjectName(QLatin1String{its});
+        action->setToolTip(what);
+    };
+    tie(tl("Coincident"), tl("A point lies on another point or on a line"), "tieCoincident", Tie::Coincident);
+    tie(tl("Horizontal"), tl("A line stays level"), "tieHorizontal", Tie::Horizontal);
+    tie(tl("Vertical"), tl("A line stays upright"), "tieVertical", Tie::Vertical);
+    tie(tl("Parallel"), tl("Two lines go the same way"), "tieParallel", Tie::Parallel);
+    tie(tl("Perpendicular"), tl("Two lines meet at a right angle"), "tiePerpendicular", Tie::Perpendicular);
+    tie(tl("Collinear"), tl("Two lines lie on one straight line"), "tieCollinear", Tie::Collinear);
+    tie(tl("Tangent"), tl("A line or a curve touches a curve"), "tieTangent", Tie::Tangent);
+    tie(tl("Concentric"), tl("Circles and arcs have one centre"), "tieConcentric", Tie::Concentric);
+    tie(tl("Equal"), tl("Lines of one length, or circles of one radius"), "tieEqual", Tie::Equal);
+    tie(tl("Fixed Point"), tl("A point that never moves; the rest goes away from it"), "tieFixed", Tie::Fixed);
 }
 
 QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
@@ -99,9 +124,7 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
         row->addWidget(button);
         return [this, menu](const QString& item, const QString& what, const char* its, auto kind) {
             auto* action = menu->addAction(item, this, [this, kind] {
-                if constexpr (std::is_same_v<std::remove_const_t<decltype(kind)>, core::model::ConstraintKind>) {
-                    canvasWidget_->startTool(tools::makeConstraintTool(kind));
-                } else if constexpr (std::is_same_v<std::remove_const_t<decltype(kind)>, core::model::MeasureKind>) {
+                if constexpr (std::is_same_v<std::remove_const_t<decltype(kind)>, core::model::MeasureKind>) {
                     canvasWidget_->startTool(tools::makeMeasureTool(kind));
                 } else {
                     canvasWidget_->startDrawTool(kind);
@@ -124,19 +147,9 @@ QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     action(tl("Move"), tl("Moves whole objects when the length changes"), "addMove", tools::ToolKind::BlockMove);
     action(tl("Array"), tl("Adds copies when the length grows, e.g. balusters"), "addArray", tools::ToolKind::BlockArray);
     action(tl("Scaling"), tl("Whole objects grow with the length, e.g. the arc of a door"), "addScale", tools::ToolKind::BlockScale);
-    using Tie = core::model::ConstraintKind;
     const auto tie = tools(tl("Add Constraint"), tl("What always holds between the objects, whatever their dimensions"), "addConstraint");
     tie(tl("Automatic"), tl("Finds joined ends, level lines, right angles and tangents of the selected objects"), "tieAll", tools::ToolKind::AutoConstrain);
-    tie(tl("Coincident"), tl("A point lies on another point or on a line"), "tieCoincident", Tie::Coincident);
-    tie(tl("Horizontal"), tl("A line stays level"), "tieHorizontal", Tie::Horizontal);
-    tie(tl("Vertical"), tl("A line stays upright"), "tieVertical", Tie::Vertical);
-    tie(tl("Parallel"), tl("Two lines go the same way"), "tieParallel", Tie::Parallel);
-    tie(tl("Perpendicular"), tl("Two lines meet at a right angle"), "tiePerpendicular", Tie::Perpendicular);
-    tie(tl("Collinear"), tl("Two lines lie on one straight line"), "tieCollinear", Tie::Collinear);
-    tie(tl("Tangent"), tl("A line or a curve touches a curve"), "tieTangent", Tie::Tangent);
-    tie(tl("Concentric"), tl("Circles and arcs have one centre"), "tieConcentric", Tie::Concentric);
-    tie(tl("Equal"), tl("Lines of one length, or circles of one radius"), "tieEqual", Tie::Equal);
-    tie(tl("Fixed Point"), tl("A point that never moves; the rest goes away from it"), "tieFixed", Tie::Fixed);
+    addConstraintKinds(*blockEditBar_->findChild<QPushButton*>(QStringLiteral("addConstraint"))->menu());
     tie(tl("Remove from Selected"), tl("Removes the constraints and dimensions of the selected objects"), "untie", tools::ToolKind::RemoveConstraints);
     using Measure = core::model::MeasureKind;
     const auto size = tools(tl("Add Dimension"), tl("A value of each insert that the objects fit themselves to"), "addDimension");

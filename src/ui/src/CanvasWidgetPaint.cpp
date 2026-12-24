@@ -55,6 +55,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
 
     drawSceneLayer(painter);
     drawActiveView(painter);
+    drawConstraints(painter);
     drawBlockParameters(painter);
     drawHoverHighlight(painter);
     drawSelectionGrips(painter);
@@ -328,7 +329,6 @@ void CanvasWidget::drawBlockParameters(QPainter& painter) const {
         painter.setOpacity(off ? kFaded : 1.0);
         return !off || document_->othersShown();
     };
-    drawBlockConstraints(painter, *behavior);
     for (std::size_t i = 0; i < behavior->parameters.size(); ++i) {
         const auto& parameter = behavior->parameters[i];
         if (!isSeen(parameter.offIn)) {

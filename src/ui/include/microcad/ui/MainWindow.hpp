@@ -325,6 +325,8 @@ private:
 
     // Blocks (MainWindowBlocks.cpp)
     void registerBlockCommands();
+    /// A tool for each kind of constraint.
+    void addConstraintKinds(QMenu& menu);
     QWidget* createBlockEditBar(QWidget* parent);
     /// Shown while a block is edited.
     void showBlockEditBar();

@@ -3,6 +3,7 @@
 #include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/BlockTies.hpp>
 #include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/References.hpp>
@@ -672,6 +673,14 @@ QJsonArray placesArray(const std::vector<model::ConstraintPlace>& places) {
     return out;
 }
 
+QJsonArray constraintsArray(const std::vector<model::BlockConstraint>& constraints) {
+    QJsonArray out;
+    for (const auto& c : constraints) {
+        out.append(QJsonObject{{"kind", kConstraintNames[static_cast<std::size_t>(c.kind)]}, {"places", placesArray(c.places)}});
+    }
+    return out;
+}
+
 QJsonArray parametersArray(const std::vector<model::BlockParameter>& parameters) {
     QJsonArray out;
     for (const auto& p : parameters) {
@@ -817,11 +826,7 @@ QJsonObject blockObject(const model::Document& document, const model::BlockDefin
             object.insert("alignment", its);
         }
         if (!traits.behavior.constraints.empty()) {
-            QJsonArray all;
-            for (const auto& c : traits.behavior.constraints) {
-                all.append(QJsonObject{{"kind", kConstraintNames[static_cast<std::size_t>(c.kind)]}, {"places", placesArray(c.places)}});
-            }
-            object.insert("constraints", all);
+            object.insert("constraints", constraintsArray(traits.behavior.constraints));
         }
         if (!traits.behavior.variables.empty()) { // since schema 44
             QJsonArray all;
@@ -1938,6 +1943,15 @@ std::vector<model::ConstraintPlace> readPlaces(const QJsonObject& object) {
     return out;
 }
 
+std::vector<model::BlockConstraint> readConstraints(const QJsonObject& object) {
+    std::vector<model::BlockConstraint> out;
+    for (const auto& item : object.value(QLatin1String{"constraints"}).toArray()) {
+        const auto its = item.toObject();
+        out.push_back({static_cast<model::ConstraintKind>(placeOf(its.value(QLatin1String{"kind"}), kConstraintNames)), readPlaces(its)});
+    }
+    return out;
+}
+
 /// Files older than schema 36 have no dynamic blocks.
 Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QString& where) {
     model::BlockBehavior out;
@@ -2074,12 +2088,7 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
         }
         out.alignment = model::BlockAlignment{*position, direction->normalized(), offIn(object)};
     }
-    for (const auto& item : block.value(QLatin1String{"constraints"}).toArray()) {
-        const auto object = item.toObject();
-        out.constraints.push_back(
-            {static_cast<model::ConstraintKind>(placeOf(object.value(QLatin1String{"kind"}), kConstraintNames)), readPlaces(object)}
-        );
-    }
+    out.constraints = readConstraints(block);
     out.tidy();
     return out;
 }
@@ -2646,6 +2655,11 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         }
     }
     document.restoreEntities(*entities);
+    model::BlockBehavior ties; // since schema 49
+    ties.constraints = readConstraints(root);
+    model::dropBroken(ties, model::lookupIn(document));
+    model::measureAll(ties, model::lookupIn(document));
+    document.setTies(std::move(ties));
     document.setActiveColor(*activeColor);
     document.setLineSettings({activeStyle->linetype, activeStyle->lineweight, *scale});
     if (const auto value = root.value(QStringLiteral("units")); !value.isUndefined()) {
@@ -2831,6 +2845,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     if (document.viewRotation().radians() != 0.0) {
         needed = std::max(needed, 47U);
     }
+    if (document.blockBehavior() == nullptr && !document.ties().constraints.empty()) {
+        needed = std::max(needed, 49U);
+    }
     const auto annotative = [](const auto& holder) { return holder.annotative; };
     if (document.annotation() != model::AnnotationSettings{} || std::ranges::any_of(document.textStyles().styles, annotative)
         || std::ranges::any_of(document.dimensionStyles().styles, annotative)
@@ -2951,6 +2968,9 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
     }
     if (const double level = document.viewRotation().radians(); level != 0.0) {
         root.insert("view_rotation", level);
+    }
+    if (document.blockBehavior() == nullptr && !document.ties().constraints.empty()) {
+        root.insert("constraints", constraintsArray(document.ties().constraints));
     }
     if (const auto& ucs = document.ucsState().current; !ucs.isWorld()) {
         root.insert("ucs", ucsObject(ucs));

@@ -692,22 +692,29 @@ void UndoStack::executeAndPush(std::unique_ptr<Command> command, model::Document
             history_.end()
         );
     }
-    const auto polylines = model::tiedPolylines(document);
+    const auto tied = model::tiedObjects(document);
     document.watchChanges();
     command->execute(document);
     const auto changes = document.takeChanges();
-    const auto afterwards = [&](std::unique_ptr<Command> follow) {
-        follow->execute(document);
+    const auto afterwards = [&](std::unique_ptr<Command> more) {
+        more->execute(document);
         auto both = std::make_unique<CompositeCommand>(std::string{command->description()});
         both->add(std::move(command));
-        both->add(std::move(follow));
+        both->add(std::move(more));
         command = std::move(both);
     };
-    if (auto after = model::followers(document, changes); !after.empty()) {
-        afterwards(std::make_unique<FollowCommand>(document, std::move(after)));
-    }
-    if (auto kept = model::keepTies(document, changes, polylines)) {
+    const auto follow = [&](const model::EntityChanges& what) {
+        if (auto after = model::followers(document, what); !after.empty()) {
+            afterwards(std::make_unique<FollowCommand>(document, std::move(after)));
+        }
+    };
+    follow(changes);
+    letGo_ = 0;
+    if (auto kept = model::keepTies(document, changes, tied)) {
+        letGo_ = kept->letGo;
+        document.watchChanges();
         afterwards(changeBlock(document, std::move(kept->entities), std::move(kept->behavior), "BPARAMETER"));
+        follow(document.takeChanges());
     }
     if (auto texts = model::textsWithNewFields(document); !texts.empty()) {
         afterwards(std::make_unique<FollowCommand>(document, std::move(texts)));

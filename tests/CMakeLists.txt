@@ -11,6 +11,7 @@ add_executable(microcad_tests
     core/model/test_annotation_geometry.cpp
     core/model/test_annotations.cpp
     core/model/test_block_constraints.cpp
+    core/model/test_drawing_constraints.cpp
     core/model/test_block_formulas.cpp
     core/model/test_block_lengths.cpp
     core/model/test_block_looks.cpp
@@ -141,6 +142,7 @@ if(TARGET MicroCAD::ui)
         ui/test_project_ui.cpp
         ui/test_fields_ui.cpp
         ui/test_help.cpp
+        ui/test_constraints_ui.cpp
         ui/test_settings_ui.cpp
         ui/test_shortcuts.cpp
         ui/test_patterns_ui.cpp

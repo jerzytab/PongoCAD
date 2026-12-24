@@ -88,6 +88,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"DIMCONSTRAINT", CadIconId::BlockEditor},
         {"AUTOCONSTRAIN", CadIconId::BlockEditor},
         {"DELCONSTRAINT", CadIconId::BlockEditor},
+        {"CONSTRAINTBAR", CadIconId::BlockEditor},
         {"BLOCKPARAMETERS", CadIconId::BlockEditor},
         {"BLOOKUPTABLE", CadIconId::BlockEditor},
         {"BVSTATE", CadIconId::BlockEditor},

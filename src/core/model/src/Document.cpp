@@ -1280,6 +1280,15 @@ void Document::setBlockBehavior(std::optional<BlockBehavior> behavior) {
     }
 }
 
+void Document::setTies(BlockBehavior ties) {
+    if (blockBehavior_) {
+        setBlockBehavior(std::move(ties));
+    } else if (ties != drawingTies_) {
+        ++revision_;
+        drawingTies_ = std::move(ties);
+    }
+}
+
 std::uint32_t Document::shownLook() const noexcept {
     return blockBehavior_ ? shownLook_ & blockBehavior_->looks.bits() : 0U; // it may be gone by an undo
 }
@@ -2015,6 +2024,7 @@ void Document::clearEntities() noexcept {
     ++revision_;
     entities_.clear();
     spatialIndex_.clear();
+    drawingTies_ = {};
 }
 
 geometry::BoundingBox Document::computeExtents(std::optional<SpaceId> space) const noexcept {

@@ -237,6 +237,9 @@ void MainWindow::onDocumentChanged() {
     refreshDimensionStyles();
     refreshTableStyles();
     refreshUcsControls();
+    if (const auto broken = undoStack_.takeLetGo(); broken > 0) {
+        appendHistory(tl("Constraints removed, because the change goes against them: %1").arg(broken));
+    }
     if (canvasWidget_) {
         canvasWidget_->syncWithDocument();
     }

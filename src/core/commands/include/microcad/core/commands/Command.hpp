@@ -3,6 +3,7 @@
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/Entity.hpp>
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -458,7 +459,7 @@ private:
 /// Removes a layout with everything on its sheet, in one step.
 [[nodiscard]] std::unique_ptr<Command> removeLayout(const model::Document& document, model::SpaceId layout);
 
-/// Dimensions and hatches follow what a command changes, as a part of it.
+/// Dimensions, hatches and tied objects follow what a command changes, as a part of it.
 class UndoStack {
 public:
     /// Called after every execute, undo and redo, so views can refresh.
@@ -478,11 +479,15 @@ public:
 
     void clear() noexcept;
 
+    /// How many constraints the last command broke and so removed; 0 once told.
+    [[nodiscard]] std::size_t takeLetGo() noexcept { return std::exchange(letGo_, 0); }
+
 private:
     void notifyChanged() const;
 
     std::vector<std::unique_ptr<Command>> history_;
     std::size_t currentIndex_{0};
+    std::size_t letGo_{0};
     ChangeListener changeListener_{};
 };
 

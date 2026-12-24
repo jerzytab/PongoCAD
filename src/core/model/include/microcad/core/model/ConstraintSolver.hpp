@@ -26,6 +26,8 @@ using EntityLookup = std::function<const Entity*(EntityId)>;
 
 /// Whether the constraint makes sense for the objects it names.
 [[nodiscard]] bool canHold(const BlockConstraint& constraint, const EntityLookup& find);
+/// Whether it is met now; false when it cannot hold at all.
+[[nodiscard]] bool holds(const BlockConstraint& constraint, const EntityLookup& find);
 [[nodiscard]] bool canMeasure(const BlockMeasure& measure, const EntityLookup& find);
 
 /// Puts the start, the end and the angle of each parameter with a measure where
@@ -38,6 +40,9 @@ struct ConstraintRequest {
     std::vector<BlockValue> values{};  ///< of the parameters, by their places; missing ones as measured last
     std::vector<EntityId> steady{};    ///< objects that others should follow
     bool measures{true};               ///< whether the values must hold, not only the constraints
+    std::vector<Entity> before{};      ///< steady ones as they were: what was not moved in them gives way first
+    std::vector<EntityId> still{};     ///< objects that must not change
+    bool nearSteady{false};            ///< whether only what is tied to the steady objects is looked at
 };
 /// The objects that have to change so that everything in `behavior` holds. The
 /// others stay, and what need not move does not. nullopt when it cannot be.

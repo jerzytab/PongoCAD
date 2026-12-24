@@ -130,6 +130,10 @@ public:
     /// edited; nullptr in other drawings. Files do not keep them.
     [[nodiscard]] const BlockBehavior* blockBehavior() const noexcept;
     void setBlockBehavior(std::optional<BlockBehavior> behavior);
+    /// The constraints between the objects: of the block that is edited, with
+    /// all that is dynamic in it, or else of the drawing.
+    [[nodiscard]] const BlockBehavior& ties() const noexcept { return blockBehavior_ ? *blockBehavior_ : drawingTies_; }
+    void setTies(BlockBehavior ties);
     /// Whether the object cannot be chosen now, being of another look.
     [[nodiscard]] bool isOutOfReach(const Entity& entity) const noexcept { return !othersShown_ && isHiddenByLook(entity); }
     /// The bit of the look of that block that is shown, and which new objects
@@ -258,6 +262,7 @@ public:
     /// Removes all listed entities in one pass; unknown ids are skipped.
     /// Returns the removed entities in order of ids.
     std::vector<Entity> removeEntities(std::span<const EntityId> ids);
+    /// With their constraints.
     void clearEntities() noexcept;
     /// Objects that are gone are passed over. See placesAfterMove().
     void setDrawPlaces(std::span<const DrawPlace> places);
@@ -305,6 +310,7 @@ private:
     DrawingUnits units_{};
     AnnotationSettings annotation_{};
     std::optional<BlockBehavior> blockBehavior_{};
+    BlockBehavior drawingTies_{};
     std::uint32_t shownLook_{0};
     bool othersShown_{false};
     ProjectSettings project_{};
