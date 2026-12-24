@@ -65,6 +65,7 @@ class PropertiesPanel;
 class SettingsPage;
 struct KeyActionRow;
 class HelpView;
+class TitleBar;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -111,6 +112,7 @@ protected:
     void closeEvent(QCloseEvent* event) override;
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
+    bool nativeEvent(const QByteArray& type, void* message, qintptr* result) override;
 
 public:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -599,6 +601,7 @@ private:
     };
     std::optional<ImageDraft> imageDraft_{}; ///< the same
     std::optional<std::pair<core::geometry::TextField, std::string>> fieldDraft_{}; ///< while the place of its text is picked
+    TitleBar* titleBar_{nullptr};
     QToolButton* appLogoButton_{nullptr};
     QToolButton* helpDropdownButton_{nullptr};
     QLineEdit* searchEdit_{nullptr};

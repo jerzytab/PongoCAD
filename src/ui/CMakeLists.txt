@@ -95,6 +95,10 @@ add_library(microcad_ui STATIC
     src/LayerWalkDialog.cpp
     src/DimensionStyleDialog.cpp
     src/TextStyleDialog.cpp
+    src/TitleBar.cpp
+    src/TitleBar.hpp
+    src/WindowFrame.cpp
+    src/WindowFrame.hpp
     src/EntityPainter.cpp
     src/GlyphPainter.cpp
     src/PageSetupDialog.cpp

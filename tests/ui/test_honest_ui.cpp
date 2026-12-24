@@ -8,6 +8,8 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QComboBox>
+#include <QLineEdit>
+#include <QMenuBar>
 #include <QPlainTextEdit>
 #include <QSettings>
 #include <QString>
@@ -83,6 +85,28 @@ TEST_CASE("Every command control without a working command is greyed out", "[ui]
     CHECK(checkedActions > 200);
     CHECK(greyedOut > 0);
     CHECK(greyedOut < checkedActions);
+}
+
+TEST_CASE("Quick tools and the search are above the menus", "[ui][honest]") {
+    Window w;
+    w.window.resize(1300, 700);
+    w.window.show();
+    const auto* bar = w.window.findChild<QWidget*>(QStringLiteral("titleBar"));
+    const auto* menus = w.window.findChild<QMenuBar*>();
+    const auto* search = w.window.findChild<QLineEdit*>(QStringLiteral("menuHelpSearch"));
+    REQUIRE(bar != nullptr);
+    REQUIRE(menus != nullptr);
+    REQUIRE(search != nullptr);
+    CHECK(menus->actions().size() == 12);
+    CHECK(bar->mapTo(&w.window, QPoint{}).y() == 0);
+    CHECK(menus->mapTo(&w.window, QPoint{}).y() >= bar->height());
+    CHECK(bar->isAncestorOf(search));
+    CHECK(search->mapTo(&w.window, QPoint{}).x() > w.window.width() / 2);
+    int saves = 0;
+    for (const auto* button : bar->findChildren<QAbstractButton*>()) {
+        saves += commandOf(button) == QStringLiteral("QSAVE") ? 1 : 0;
+    }
+    CHECK(saves == 1);
 }
 
 TEST_CASE("Style lists are greyed out until they exist", "[ui][honest]") {

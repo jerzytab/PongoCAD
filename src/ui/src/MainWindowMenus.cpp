@@ -44,6 +44,7 @@
 #include <optional>
 #include <utility>
 
+#include "TitleBar.hpp"
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
@@ -621,9 +622,9 @@ void MainWindow::showApplicationMenu() {
 }
 
 void MainWindow::setupMenuBar() {
-    auto* mb = menuBar();
+    auto* mb = new QMenuBar;
 
-    auto* qatWidget = new QWidget{mb};
+    auto* qatWidget = new QWidget;
     auto* qatLayout = new QHBoxLayout{qatWidget};
     qatLayout->setContentsMargins(2, 0, 8, 0);
     qatLayout->setSpacing(2);
@@ -706,8 +707,6 @@ void MainWindow::setupMenuBar() {
         tl("Brings back the effect of the command reversed by UNDO."),
         QStringLiteral("REDO")
     );
-
-    mb->setCornerWidget(qatWidget, Qt::TopLeftCorner);
 
     auto addMenuItem = [this](
         QMenu* menu,
@@ -1315,10 +1314,10 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuPomoc, tl("&About"), QStringLiteral("ABOUT"));
 
     // =========================================================================
-    // Right corner: Collapsible Search Box (▸ [Type a keyword or phrase] 🔍) + '? ▾' Help Dropdown
+    // Title bar: Collapsible Search Box (▸ [Type a keyword or phrase] 🔍) + '? ▾' Help Dropdown
     // (1:1 as in Screenshots 3 & 4!)
     // =========================================================================
-    auto* rightCorner = new QWidget{mb};
+    auto* rightCorner = new QWidget;
     auto* rightLayout = new QHBoxLayout{rightCorner};
     rightLayout->setContentsMargins(4, 1, 6, 1);
     rightLayout->setSpacing(2);
@@ -1388,7 +1387,22 @@ void MainWindow::setupMenuBar() {
     connect(helpDropdownButton_, &QToolButton::clicked, this, &MainWindow::showHelpDropdownMenu);
     rightLayout->addWidget(helpDropdownButton_);
 
-    mb->setCornerWidget(rightCorner, Qt::TopRightCorner);
+    auto* top = new QWidget{this};
+    auto* rows = new QVBoxLayout{top};
+    rows->setContentsMargins(0, 0, 0, 0);
+    rows->setSpacing(0);
+    titleBar_ = new TitleBar{*this, qatWidget, rightCorner};
+    rows->addWidget(titleBar_);
+    rows->addWidget(mb);
+    setMenuWidget(top);
+}
+
+bool MainWindow::nativeEvent(const QByteArray& type, void* message, qintptr* result) {
+    if (const auto answer = titleBar_ != nullptr ? titleBar_->frameAnswer(message) : std::nullopt) {
+        *result = *answer;
+        return true;
+    }
+    return QMainWindow::nativeEvent(type, message, result);
 }
 
 
