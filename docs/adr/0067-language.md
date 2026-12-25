@@ -10,7 +10,8 @@ The program should work in Polish and in English. In AutoCAD the language is cho
 
 ## Decision
 
-1. **The language is a setting** (Settings → Language) and works from the next start. Both languages are in the program from the beginning.
+1. **The language is a setting** (Settings → Language) and works from the next start. Both languages are in the program from the beginning; the installer lets the user
+   choose which are offered ([ADR 0128](0128-installer.md)).
 2. **A command is typed in the language of the program**, as in AutoCAD: in Polish `UTNIJ` or `_TRIM`, in English `TRIM` or `_TRIM`. Shortcuts belong to the language too: `UT` or
    `_TR`. The Polish ones are those of the Polish AutoCAD, and our own where it has none. A name from the other language does not start a command, but the console hints the right
    one. Within one language no name means two commands; a test guards this. Between languages shortcuts repeat (`E` is ELIPSA or ERASE), so a command to repeat is remembered

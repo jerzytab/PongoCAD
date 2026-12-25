@@ -12,6 +12,9 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QFile>
+#include <vector>
+#include <QTemporaryDir>
 #include <QLabel>
 #include <QAbstractButton>
 #include <QAction>
@@ -253,6 +256,41 @@ TEST_CASE("The language is chosen in the settings and used by the console", "[ui
         CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::Line);
     }
     core::text::setLanguage(Language::Polish);
+}
+
+TEST_CASE("Only the languages chosen in the installer are used", "[ui][settings][language]") {
+    using core::text::Language;
+    const QTemporaryDir folder;
+    const auto file = folder.filePath(QStringLiteral("languages.ini"));
+    const auto written = [&](const QByteArray& text) {
+        QFile out{file};
+        REQUIRE(out.open(QIODevice::WriteOnly));
+        out.write("[languages]\r\n" + text); // as Inno Setup writes it
+        out.close();
+        return ui::InstalledLanguages::of(file);
+    };
+    using Languages = std::vector<Language>;
+    const auto none = ui::InstalledLanguages::of(file); // the ZIP archive
+    CHECK(none.all == Languages{Language::Polish, Language::English});
+    CHECK(none.first == Language::Polish);
+
+    const auto english = written("installed=en\r\nfirst=en\r\n");
+    CHECK(english.all == Languages{Language::English});
+    CHECK(english.first == Language::English);
+    CHECK(english.orOther(Language::Polish) == Language::English);
+
+    const auto polish = written("installed=pl\r\nfirst=en\r\n");
+    CHECK(polish.all == Languages{Language::Polish});
+    CHECK(polish.first == Language::Polish);
+
+    const auto both = written("installed=en,pl\r\nfirst=pl\r\n");
+    CHECK(both.all == Languages{Language::English, Language::Polish});
+    CHECK(both.first == Language::Polish);
+    CHECK(both.orOther(Language::English) == Language::English);
+
+    // One that this version does not know.
+    CHECK(written("installed=xx,en\r\nfirst=xx\r\n").all == Languages{Language::English});
+    CHECK(written("installed=xx\r\n").all == none.all);
 }
 
 TEST_CASE("Nothing in the window stays in the other language", "[ui][settings][language]") {

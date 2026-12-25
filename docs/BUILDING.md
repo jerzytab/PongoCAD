@@ -44,6 +44,9 @@ settings of the user.
 
 Do not give anybody `MicroCAD.exe` alone, nor one built in CLion for work: it needs the libraries that lie next to it.
 
+The user chooses the languages of the program in the installer. Without windows, for example in a school, it can be done with
+`MicroCAD-<version>-win64.exe /VERYSILENT /CURRENTUSER /PROGRAMLANGUAGES=pl,en`.
+
 The files are not signed, so Windows may warn that the publisher is unknown.
 
 ### Step by step

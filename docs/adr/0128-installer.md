@@ -16,6 +16,12 @@ drawings with a double click. Making it took several commands with the right fol
 - **For one user by default**, in `%LOCALAPPDATA%\Programs`, without the password of an administrator. The first window lets
   the user install for everybody instead.
 - **`.mcad` files open in MicroCAD.** `.dxf` files stay with the program that has them; MicroCAD only appears under Open with.
+- **The languages are chosen on a page of the installer**: any number of them, at first the one of the installer. A new
+  language needs one line in `cmake/InstallerLanguages.pas` and one in `ProgramSettings.cpp`, besides its dictionary. The choice is in `languages.ini` beside the program, which then offers only these languages in the settings. A later installer
+  suggests the same choice. Without the file, as in the ZIP, all are there.
+- **The dictionary stays in the program** whatever is chosen. It takes about 0.5 MB of 58, English is the language of the
+  code, and Polish texts are needed to read drawings made in Polish ([ADR 0067](0067-language.md)).
+- **Data for debuggers is removed** from the program and the libraries of the compiler: 58 MB installed in place of 87.
 - **Uninstalling leaves** drawings, settings, chats and packages of the user.
 - **One file makes a release**, `make-release.cmd`. It finds Qt and the tools of CLion by itself. A PowerShell script would not
   run on many computers without changing their settings.

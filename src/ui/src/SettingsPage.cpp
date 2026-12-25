@@ -476,24 +476,28 @@ void SettingsPage::addLanguagePage() {
     auto* combo = new QComboBox;
     combo->setObjectName(QStringLiteral("language"));
     combo->setMinimumWidth(200);
-    combo->addItem(QStringLiteral("Polski"));
-    combo->addItem(QStringLiteral("English"));
+    for (const auto language : InstalledLanguages::here().all) {
+        combo->addItem(nameOf(language), static_cast<int>(language));
+    }
     form->addRow(tl("Language of the program:"), combo);
     auto* restart = new QLabel{tl("Close and start MicroCAD again to change the language.")};
     restart->setObjectName(QStringLiteral("languageRestart"));
     page->addWidget(restart);
-    connect(combo, &QComboBox::currentIndexChanged, this, [this](int index) {
-        program_.language = index == 1 ? Language::English : Language::Polish;
+    connect(combo, &QComboBox::currentIndexChanged, this, [this, combo] {
+        program_.language = static_cast<Language>(combo->currentData().toInt());
         edited();
     });
     refreshers_.emplace_back([this, combo, restart] {
-        combo->setCurrentIndex(program_.language == Language::English ? 1 : 0);
+        combo->setCurrentIndex(combo->findData(static_cast<int>(program_.language)));
         restart->setVisible(program_.language != core::text::language());
     });
     page->addWidget(note(tl(
         "Command names and options are in the language of the program. The English ones always work after an "
         "underscore, e.g. the command _TRIM and the option _C."
     )));
+    if (combo->count() == 1) {
+        page->addWidget(note(tl("To add another language, run the installer of MicroCAD again.")));
+    }
     page->addStretch(1);
 }
 

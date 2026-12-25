@@ -8,7 +8,25 @@
 
 #include <QString>
 
+#include <vector>
+
 namespace microcad::ui {
+
+/// How a language calls itself, such as "English".
+[[nodiscard]] QString nameOf(core::text::Language language);
+
+/// The languages chosen in the installer.
+struct InstalledLanguages {
+    std::vector<core::text::Language> all{core::text::Language::Polish, core::text::Language::English};
+    core::text::Language first{core::text::Language::Polish}; ///< until the user chooses another
+
+    /// Of `file`, or everything when it is not there, as in the ZIP archive.
+    [[nodiscard]] static InstalledLanguages of(const QString& file);
+    /// Of this program: languages.ini beside it.
+    [[nodiscard]] static InstalledLanguages here();
+    /// `wanted` when it is installed, or else the first one.
+    [[nodiscard]] core::text::Language orOther(core::text::Language wanted) const;
+};
 
 /// The language, the shortcuts and what the program does with files and scripts; kept between sessions.
 struct ProgramSettings {

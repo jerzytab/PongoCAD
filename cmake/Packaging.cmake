@@ -37,6 +37,15 @@ qt_deploy_runtime_dependencies(
             "${_compiler_dir}/libwinpthread-1.dll"
             DESTINATION . COMPONENT ${_component}
         )
+        # Data for debuggers, a third of the size of everything.
+        install(CODE "
+            foreach(_file MicroCAD.exe libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll)
+                execute_process(
+                    COMMAND \"${CMAKE_STRIP}\" --strip-unneeded \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/\${_file}\"
+                    COMMAND_ERROR_IS_FATAL ANY
+                )
+            endforeach()
+        " COMPONENT ${_component})
     endif()
 endif()
 
@@ -68,6 +77,7 @@ set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)
 set(CPACK_INNOSETUP_ICON_FILE "${PROJECT_SOURCE_DIR}/src/app/icons/microcad.ico")
 set(CPACK_INNOSETUP_RUN_EXECUTABLES MicroCAD)
 set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${PROJECT_SOURCE_DIR}/cmake/Installer.iss")
+set(CPACK_INNOSETUP_CODE_FILES "${PROJECT_SOURCE_DIR}/cmake/InstallerLanguages.pas")
 # Never to be changed: by it a newer version finds the installed one.
 set(CPACK_INNOSETUP_SETUP_AppId "{{8FE497F8-FD3A-4D0C-876A-8B2673B4B303}")
 # For one user without the password of an administrator, or for everybody.

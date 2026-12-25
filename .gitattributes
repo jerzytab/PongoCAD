@@ -1,3 +1,4 @@
 # cmd.exe loses labels in files with other line ends.
 *.cmd text eol=crlf
 *.iss text eol=crlf
+*.pas text eol=crlf

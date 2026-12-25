@@ -791,7 +791,8 @@ void MainWindow::setupMenuBar() {
         menuNarzedzia->menuAction(),
         menuRysuj->menuAction(),
         menuWymiar->menuAction(),
-        menuZmiana->menuAction()
+        menuZmiana->menuAction(),
+        menuParametric->menuAction()
     };
     addMenuItem(menuPomoc, tl("&Help"), QStringLiteral("HELP"), CadIconId::HelpQuestion);
     addMenuItem(menuPomoc, tl("&Keyboard Shortcuts"), QStringLiteral("SHORTCUTS"));

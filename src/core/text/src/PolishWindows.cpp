@@ -796,6 +796,7 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"E&xplode", "&Rozbij"},
     {"C&lose All", "Zamk&nij wszystko"},
     {"Loc&k Location", "&Zablokuj położenie"},
+    {"To add another language, run the installer of MicroCAD again.", "Żeby dodać inny język, uruchom ponownie instalator MicroCAD."},
     {"Restore the Default Layout", "Przywróć domyślny układ"},
     {"Two Drawings &Side by Side", "Dwa rysunki &obok siebie"},
     {"Two Drawings One &Above the Other", "Dwa rysunki &jeden pod drugim"},
