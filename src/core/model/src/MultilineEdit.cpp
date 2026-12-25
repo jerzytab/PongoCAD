@@ -94,11 +94,16 @@ void weld(Multiline& line, const Track& track, std::size_t element, const Gap& g
     line.cuts = std::move(left);
 }
 
-/// The place where element `e` of `a` crosses element `f` of `b`, along `a`.
+/// The place where a line beside `a` crosses one beside `b`, along `a`.
+double crossingBeside(const Track& a, double offset, const Track& b, double otherOffset) {
+    const auto normal = b.segment.normal();
+    const double across = (a.segment.at(0.0, offset) - b.segment.origin).dot(normal);
+    return (otherOffset - across) / a.segment.direction.dot(normal);
+}
+
+/// The same for element `e` of `a` and element `f` of `b`.
 double crossing(const Multiline& a, const Track& at, std::size_t e, const Multiline& b, const Track& bt, std::size_t f) {
-    const auto normal = bt.segment.normal();
-    const double across = (at.segment.at(0.0, a.offsetOf(e)) - bt.segment.origin).dot(normal);
-    return (b.offsetOf(f) - across) / at.segment.direction.dot(normal);
+    return crossingBeside(at, a.offsetOf(e), bt, b.offsetOf(f));
 }
 
 bool areParallel(const Track& a, const Track& b) {
@@ -107,8 +112,7 @@ bool areParallel(const Track& a, const Track& b) {
 
 /// Where the lines through the points of both cross, along `a`.
 double middleCrossing(const Track& a, const Track& b) {
-    const auto normal = b.segment.normal();
-    return (b.segment.origin - a.segment.origin).dot(normal) / a.segment.direction.dot(normal);
+    return crossingBeside(a, 0.0, b, 0.0);
 }
 
 bool isWithin(const Track& track, double along) {
@@ -321,25 +325,43 @@ std::optional<JoinedMultilines> teed(
     return out;
 }
 
+/// Where the elements of `line` end in a corner with `other`; both orders are
+/// from its inside.
+std::vector<double> cornerEnds(
+    const Multiline& line, const Track& track, const std::vector<std::size_t>& order,
+    const Multiline& other, const Track& otherTrack, const std::vector<std::size_t>& otherOrder
+) {
+    const std::size_t last = order.size() - 1;
+    std::vector<double> out(order.size());
+    const auto meet = [&](std::size_t mine, std::size_t others) {
+        out[order[mine]] = crossing(line, track, order[mine], other, otherTrack, otherOrder[others]);
+    };
+    meet(0, 0);
+    meet(last, otherOrder.size() - 1);
+    const auto inner = track.segment.at(out[order.front()], line.offsetOf(order.front()));
+    const auto outer = track.segment.at(out[order.back()], line.offsetOf(order.back()));
+    const Track diagonal{0, {inner, (outer - inner).normalized(), 0.0, 0.0, 0.0}};
+    for (std::size_t i = 1; i < last; ++i) {
+        if (order.size() == otherOrder.size() || inner.distanceTo(outer) <= kEps) {
+            meet(i, std::min(i, otherOrder.size() - 1));
+        } else { // it has no partner
+            out[order[i]] = crossingBeside(track, line.offsetOf(order[i]), diagonal, 0.0);
+        }
+    }
+    return out;
+}
+
+/// The ways lead from the corner along the parts that stay.
 std::optional<JoinedMultilines> cornered(
-    const Multiline& first, const Track& a, const Vec2& firstAt, const Multiline& second, const Track& b, const Vec2& secondAt
+    const Multiline& first, const Track& a, const Vec2& firstWay, const Multiline& second, const Track& b, const Vec2& secondWay
 ) {
     if (first.closed || second.closed) {
         return std::nullopt;
     }
-    const auto firstWay = wayTo(a, middleCrossing(a, b), firstAt);
-    const auto secondWay = wayTo(b, middleCrossing(b, a), secondAt);
     const auto firstOrder = orderFrom(first, a, secondWay); // from the inside of the corner
     const auto secondOrder = orderFrom(second, b, firstWay);
-    std::vector<double> firstEnds(firstOrder.size());
-    std::vector<double> secondEnds(secondOrder.size());
-    const auto other = [](const auto& order, std::size_t i) { return order[std::min(i, order.size() - 1)]; };
-    for (std::size_t i = 0; i < firstOrder.size(); ++i) {
-        firstEnds[firstOrder[i]] = crossing(first, a, firstOrder[i], second, b, other(secondOrder, i));
-    }
-    for (std::size_t i = 0; i < secondOrder.size(); ++i) {
-        secondEnds[secondOrder[i]] = crossing(second, b, secondOrder[i], first, a, other(firstOrder, i));
-    }
+    const auto firstEnds = cornerEnds(first, a, firstOrder, second, b, secondOrder);
+    const auto secondEnds = cornerEnds(second, b, secondOrder, first, a, firstOrder);
     auto one = endedAt(first, a, firstWay.dot(a.segment.direction) < 0.0, firstEnds);
     auto two = endedAt(second, b, secondWay.dot(b.segment.direction) < 0.0, secondEnds);
     if (!one || !two) {
@@ -587,6 +609,48 @@ Multiline openedAt(const Multiline& line, std::size_t first) {
 
 std::unexpected<EditError> fail(const char* message) {
     return std::unexpected{EditError{message}};
+}
+
+/// `line` bent at `from`, with a new segment up to `to` in place of what was
+/// there. Both points are on the middle of the elements.
+std::optional<Multiline> bentAt(const Multiline& line, const Track& track, bool before, const Vec2& from, const Vec2& to) {
+    const auto direction = (before ? to - from : from - to).normalized();
+    const auto aside = direction.perpCcw() * -middleOf(line); // to the line through the points
+    const Track bridge{0, {from + aside, direction, from.distanceTo(to), 0.0, 0.0}};
+    const std::vector<double> ends(line.style.elements.size(), middleCrossing(track, bridge));
+    auto out = endedAt(line, track, before, ends);
+    if (!out) {
+        return std::nullopt;
+    }
+    if (before) {
+        out->points.push_back(to + aside);
+        return out;
+    }
+    out->points.insert(out->points.begin(), to + aside);
+    const auto next = tracksOf(*out)[1];
+    for (auto& cut : out->cuts) {
+        if (cut.segment == 0) { // its elements start on the slant now
+            const double shift = next.startOf(*out, cut.element);
+            cut.from = std::max(cut.from - shift, 0.0);
+            if (cut.to) {
+                *cut.to -= shift;
+            }
+        }
+        ++cut.segment;
+    }
+    std::erase_if(out->cuts, [](const MultilineCut& cut) { return cut.to && *cut.to - cut.from <= kEps; });
+    return out;
+}
+
+/// Whether there is room for every element in the segment.
+bool hasAllElements(const Multiline& line, std::size_t segment) {
+    const auto track = tracksOf(line)[segment];
+    for (std::size_t e = 0; e < line.style.elements.size(); ++e) {
+        if (elementTip(line, track, false, e) - elementTip(line, track, true, e) <= kEps) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /// A place on the middle of the elements, along one of the segments.
@@ -930,7 +994,53 @@ std::optional<JoinedMultilines> joined(
     if (areParallel(a, b)) {
         return std::nullopt;
     }
-    return joint == MultilineJoint::Corner ? cornered(first, a, firstAt, second, b, secondAt) : teed(first, a, firstAt, second, b, joint);
+    if (joint != MultilineJoint::Corner) {
+        return teed(first, a, firstAt, second, b, joint);
+    }
+    return cornered(first, a, wayTo(a, middleCrossing(a, b), firstAt), second, b, wayTo(b, middleCrossing(b, a), secondAt));
+}
+
+std::expected<JoinedMultilines, EditError> chamfered(
+    const Multiline& first, const Vec2& firstAt, const Multiline& second, const Vec2& secondAt, double firstDistance, double secondDistance
+) {
+    constexpr const char* kNoCorner = "No corner can be made here: the objects are parallel or the multiline is closed.";
+    constexpr const char* kTooLong = "The chamfer is longer than the line.";
+    if (firstDistance < 0.0 || secondDistance < 0.0) {
+        return fail("The chamfer distance cannot be negative.");
+    }
+    if (firstDistance <= kEps || secondDistance <= kEps) {
+        auto both = joined(first, firstAt, second, secondAt, MultilineJoint::Corner);
+        return both ? std::expected<JoinedMultilines, EditError>{std::move(*both)} : fail(kNoCorner);
+    }
+    if (!first.isValid() || !second.isValid() || first.closed || second.closed) {
+        return fail(kNoCorner);
+    }
+    const auto a = nearestTrack(first, firstAt);
+    const auto b = nearestTrack(second, secondAt);
+    if (areParallel(a, b)) {
+        return fail(kNoCorner);
+    }
+    const double middle = middleOf(first);
+    const double firstCorner = crossingBeside(a, middle, b, middleOf(second));
+    const auto corner = a.segment.at(firstCorner, middle);
+    const auto firstWay = wayTo(a, firstCorner, firstAt);
+    const auto secondWay = wayTo(b, b.segment.along(corner), secondAt);
+    const bool before = firstWay.dot(a.segment.direction) < 0.0;
+    const auto bent = bentAt(first, a, before, corner + firstWay * firstDistance, corner + secondWay * secondDistance);
+    if (!bent) {
+        return fail(kTooLong);
+    }
+    const std::size_t slanted = before ? a.index + 1 : 0;
+    const auto bridge = tracksOf(*bent)[slanted];
+    auto out = cornered(*bent, bridge, before ? -bridge.segment.direction : bridge.segment.direction, second, b, secondWay);
+    if (!out || !hasAllElements(out->first, before ? a.index : 1)
+        || !hasAllElements(out->second, secondWay.dot(b.segment.direction) < 0.0 ? b.index : 0)) {
+        return fail(kTooLong);
+    }
+    if (!hasAllElements(out->first, slanted)) {
+        return fail("The chamfer is too small for the width of the multiline.");
+    }
+    return std::move(*out);
 }
 
 Multiline cutBetween(const Multiline& line, const Vec2& a, const Vec2& b, bool everyElement) {

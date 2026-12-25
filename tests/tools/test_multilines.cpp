@@ -494,6 +494,106 @@ TEST_CASE("FILLET with radius 0 makes a corner of multilines", "[tools][multilin
     CHECK(hasSegment(shapeOf(host, b), {95, 5}, {95, 90}));
     CHECK(hasSegment(shapeOf(host, b), {105, -5}, {105, 90}));
 
-    CHECK_FALSE(model::filletCurves(shapeOf(host, a), {10, 0}, geo::LineSegment{{50, 50}, {50, 90}}, {50, 60}, 0));
+    CHECK_FALSE(model::filletCurves(shapeOf(host, a), {10, 0}, geo::Circle{{50, 50}, 60}, {50, 110}, 0));
     CHECK_FALSE(model::filletCurves(shapeOf(host, a), {10, 0}, line({{0, 50}, {80, 50}}), {10, 50}, 0));
+}
+
+TEST_CASE("CHAMFER bends a multiline round the corner", "[tools][multiline][modify]") {
+    FakeHost host;
+    host.settings().chamferFirstDistance = 30;
+    host.settings().chamferSecondDistance = 30;
+    const double t = 5.0 * std::tan(geo::kPi / 8.0); // the mitre at 45 degrees
+    // The same whichever way they were drawn.
+    for (const bool firstBack : {false, true}) {
+        for (const bool secondBack : {false, true}) {
+            auto level = std::vector<geo::Vec2>{{0, 0}, {80, 0}};
+            auto upright = std::vector<geo::Vec2>{{100, -30}, {100, 90}};
+            if (firstBack) std::ranges::reverse(level);
+            if (secondBack) std::ranges::reverse(upright);
+            const auto a = host.doc.addEntity(line(level));
+            const auto b = host.doc.addEntity(line(upright));
+            const auto tool = started(ToolKind::Chamfer, host);
+            tool->onPoint(host, {10, 5});
+            tool->onPoint(host, {105, 60});
+            CHECK(tool->isFinished());
+            CHECK(host.doc.entityCount() == 2);
+            CHECK(shapeOf(host, a).points.size() == 3);
+            CHECK(hasSegment(shapeOf(host, a), {0, 5}, {70 - t, 5}));
+            CHECK(hasSegment(shapeOf(host, a), {0, -5}, {70 + t, -5}));
+            CHECK(hasSegment(shapeOf(host, a), {70 - t, 5}, {95, 30 + t}));
+            CHECK(hasSegment(shapeOf(host, a), {70 + t, -5}, {105, 30 - t}));
+            CHECK(hasSegment(shapeOf(host, b), {95, 30 + t}, {95, 90}));
+            CHECK(hasSegment(shapeOf(host, b), {105, 30 - t}, {105, 90}));
+            host.undoLast();
+            host.doc.removeEntity(a);
+            host.doc.removeEntity(b);
+        }
+    }
+
+    // Gaps stay where they are, also when the segment before them is new.
+    for (const bool back : {false, true}) {
+        auto wall = line(back ? std::vector<geo::Vec2>{{100, 0}, {0, 0}} : std::vector<geo::Vec2>{{0, 0}, {100, 0}});
+        wall.align = model::MultilineAlign::Top; // beside its points
+        const double y = back ? 5 : -5;
+        wall = model::cutBetween(wall, {20, y}, {40, y}, true);
+        const auto edit = model::chamferCurves(wall, {10, y}, line({{100, 0}, {100, 90}}), {100, 60}, 20, 40);
+        REQUIRE(edit);
+        const auto& bent = std::get<model::Multiline>(edit->first);
+        CHECK(hasSegment(bent, {0, 0}, {20, 0}));
+        CHECK(hasSegment(bent, {0, 2 * y}, {20, 2 * y}));
+        CHECK(std::ranges::none_of(bent.pieces().lines, [&](const auto& piece) {
+            return std::visit([&](const auto& s) { return s.distanceToPoint({30, y}) < 9.0; }, piece.shape);
+        }));
+        CHECK(bent.distanceToPoint({80, y}) < 5.0);
+    }
+
+    const auto level = line({{0, 0}, {100, 0}});
+    const auto upright = line({{100, 0}, {100, 90}});
+    const auto chamfer = [&](double one, double two) { return model::chamferCurves(level, {10, 0}, upright, {100, 60}, one, two); };
+    CHECK(chamfer(0, 0));
+    CHECK(chamfer(20, 0));
+    CHECK_FALSE(chamfer(-1, 5));
+    CHECK_FALSE(chamfer(120, 20));
+    CHECK_FALSE(chamfer(20, 120));
+    CHECK_FALSE(chamfer(2, 2)); // no room for the inner line
+    CHECK_FALSE(model::chamferCurves(level, {10, 0}, line({{0, 50}, {80, 50}}), {10, 50}, 5, 5));
+}
+
+TEST_CASE("Multilines with different numbers of lines close their corner", "[tools][multiline]") {
+    auto three = line({{0, 0}, {80, 0}});
+    three.style.elements = {{0.5}, {0.1}, {-0.5}};
+    const auto corner = model::joined(three, {10, 0}, line({{100, 0}, {100, 90}}), {100, 60}, MultilineJoint::Corner);
+    REQUIRE(corner);
+    CHECK(hasSegment(corner->first, {0, 5}, {95, 5}));
+    CHECK(hasSegment(corner->first, {0, 1}, {99, 1})); // on the diagonal
+    CHECK(hasSegment(corner->first, {0, -5}, {105, -5}));
+    CHECK(hasSegment(corner->second, {95, 5}, {95, 90}));
+    CHECK(hasSegment(corner->second, {105, -5}, {105, 90}));
+}
+
+TEST_CASE("A multiline makes a corner with a line", "[tools][multiline][modify]") {
+    const model::EntityGeometry wall = line({{0, 0}, {80, 0}});
+    const model::EntityGeometry edge = geo::LineSegment{{100, 90}, {100, 20}};
+    for (const bool lineFirst : {false, true}) {
+        const auto corner = lineFirst ? model::filletCurves(edge, {100, 60}, wall, {10, 0}, 0) : model::filletCurves(wall, {10, 0}, edge, {100, 60}, 0);
+        REQUIRE(corner);
+        const auto& drawn = std::get<model::Multiline>(lineFirst ? corner->second : corner->first);
+        const auto& closing = std::get<geo::LineSegment>(lineFirst ? corner->first : corner->second);
+        CHECK(hasSegment(drawn, {0, 5}, {100, 5}));
+        CHECK(hasSegment(drawn, {0, -5}, {100, -5}));
+        CHECK(geo::areClose(closing.start, {100, 90}));
+        CHECK(geo::areClose(closing.end, {100, -5})); // it closes the end
+    }
+    CHECK_FALSE(model::filletCurves(wall, {10, 0}, edge, {100, 60}, 5));
+
+    // The first distance is that of the object clicked first.
+    const auto bevel = model::chamferCurves(edge, {100, 60}, wall, {10, 0}, 40, 20);
+    REQUIRE(bevel);
+    const auto& bent = std::get<model::Multiline>(bevel->second);
+    REQUIRE(bent.points.size() == 3);
+    CHECK(geo::areClose(bent.points[1], {80, 0}, 1e-6));
+    const auto& rest = std::get<geo::LineSegment>(bevel->first);
+    CHECK(geo::areClose(rest.start, {100, 90}));
+    CHECK(rest.end.y < 40.0); // up to the farther side
+    CHECK(bent.distanceToPoint(rest.end) < 1e-6);
 }

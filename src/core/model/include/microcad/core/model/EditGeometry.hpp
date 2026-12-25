@@ -124,7 +124,8 @@ struct JoinedChain {
 /// FILLET of any two of line, arc, circle, ellipse and spline. Lines and arcs
 /// are trimmed or extended to the tangent points, keeping the picked side;
 /// splines are only trimmed, and closed curves are left whole (as in AutoCAD).
-/// Radius 0 meets the two at their crossing; two multilines take only that.
+/// Radius 0 meets the two at their crossing; a multiline takes only that, with
+/// another one or a line. See chamfered().
 struct CurveCornerEdit {
     EntityGeometry first;
     EntityGeometry second;
@@ -141,7 +142,8 @@ struct CurveCornerEdit {
 
 /// CHAMFER of any two of line and arc, `firstDistance` and `secondDistance`
 /// measured from the corner along each. An arc stays on its circle, also when
-/// it has to be extended to the corner.
+/// it has to be extended to the corner. A multiline makes one with another
+/// multiline or a line, and gets the slanted segment itself.
 [[nodiscard]] std::expected<CurveCornerEdit, EditError> chamferCurves(
     const EntityGeometry& first,
     const geometry::Vec2& firstPick,

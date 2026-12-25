@@ -30,6 +30,14 @@ struct JoinedMultilines {
     const Multiline& first, const geometry::Vec2& firstAt, const Multiline& second, const geometry::Vec2& secondAt, MultilineJoint joint
 );
 
+/// CHAMFER: the parts pointed at meet in a slanted segment, which belongs to
+/// the first one. The distances are measured from the corner along the middles
+/// of the elements; without one of them it is the plain corner.
+[[nodiscard]] std::expected<JoinedMultilines, EditError> chamfered(
+    const Multiline& first, const geometry::Vec2& firstAt, const Multiline& second, const geometry::Vec2& secondAt,
+    double firstDistance, double secondDistance
+);
+
 /// Without the part between the points: of the element nearest to `a`, or of
 /// all of them.
 [[nodiscard]] Multiline cutBetween(const Multiline& line, const geometry::Vec2& a, const geometry::Vec2& b, bool everyElement);

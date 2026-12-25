@@ -712,16 +712,16 @@ private:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "CHAMFER"; }
     [[nodiscard]] std::string_view whatItTakes() const noexcept override {
-        return "works on lines and arcs (polylines: the option Polyline).";
+        return "works on lines, arcs and multilines (polylines: the option Polyline).";
     }
     [[nodiscard]] bool accepts(const EntityGeometry& g) const noexcept override {
         return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::ConstructionLine>(g)
-            || std::holds_alternative<geo::Arc>(g);
+            || std::holds_alternative<geo::Arc>(g) || std::holds_alternative<model::Multiline>(g);
     }
 
     void askFirst(ToolHost& host) override {
         host.prompt(msg(
-            "CHAMFER (dist. 1 = {}, dist. 2 = {}) Select the first line or arc or [Distance/Polyline]:",
+            "CHAMFER (dist. 1 = {}, dist. 2 = {}) Select the first object or [Distance/Polyline]:",
             shownLength(host.document(), host.settings().chamferFirstDistance),
             shownLength(host.document(), host.settings().chamferSecondDistance)
         ));

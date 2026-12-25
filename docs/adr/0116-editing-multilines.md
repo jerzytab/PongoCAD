@@ -28,10 +28,15 @@ separate lines without a style.
   slanted. The length is not given to `DIVIDE` and the like, which need points on one curve.
 - `FILLET` with radius 0 makes the corner that `MLEDIT` makes. A multiline has straight segments only, so a larger radius
   is refused.
+- `CHAMFER` gives the first multiline one more segment, the slanted one, and then makes the same corner with the second.
+  The distances are measured along the middles of the elements. A chamfer too small for the inner lines is refused.
+- For both commands an ordinary line is a multiline with one element. The multiline ends at it, or gets the slanted
+  segment, and the line reaches its farther side and closes the end. Arcs and construction lines are refused.
+- In a corner the outermost elements always meet, also when one multiline has fewer of them. The
+  lines between them then end on the diagonal of the corner.
 
 ## Consequences
 
 - A corner is still two multilines, each with its own style.
-
 - An offset is measured from line to line: walls 10 wide moved by 10 touch.
 - Extending a multiline draws again what a joint took away at that end.

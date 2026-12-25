@@ -1823,6 +1823,60 @@ bool isEndless(const EntityGeometry& g) {
 
 } // namespace
 
+namespace {
+
+/// A line as a multiline of one element, so that it can meet others.
+std::optional<Multiline> asMultiline(const EntityGeometry& g) {
+    if (const auto* multiline = std::get_if<Multiline>(&g)) {
+        return *multiline;
+    }
+    const auto* line = std::get_if<geo::LineSegment>(&g);
+    if (line == nullptr || line->length() <= kLengthEps) {
+        return std::nullopt;
+    }
+    Multiline out;
+    out.points = {line->start, line->end};
+    out.style.elements = {MultilineElement{0.0}};
+    return out;
+}
+
+EntityGeometry likeBefore(const EntityGeometry& before, Multiline after) {
+    if (std::holds_alternative<Multiline>(before)) {
+        return after;
+    }
+    return geo::LineSegment{after.points.front(), after.points.back()};
+}
+
+/// One of them at least is a multiline; it gets the slanted segment.
+std::expected<CurveCornerEdit, EditError> cornerWithMultiline(
+    const EntityGeometry& first,
+    const Vec2& firstPick,
+    const EntityGeometry& second,
+    const Vec2& secondPick,
+    double firstDistance,
+    double secondDistance
+) {
+    if (!std::holds_alternative<Multiline>(first)) {
+        auto swapped = cornerWithMultiline(second, secondPick, first, firstPick, secondDistance, firstDistance);
+        if (swapped) {
+            std::swap(swapped->first, swapped->second);
+        }
+        return swapped;
+    }
+    const auto one = asMultiline(first);
+    const auto two = asMultiline(second);
+    if (!one || !two) {
+        return fail("A multiline makes a corner only with a line or another multiline.");
+    }
+    auto both = chamfered(*one, firstPick, *two, secondPick, firstDistance, secondDistance);
+    if (!both) {
+        return std::unexpected{both.error()};
+    }
+    return CurveCornerEdit{std::move(both->first), likeBefore(second, std::move(both->second)), std::nullopt};
+}
+
+} // namespace
+
 std::expected<CurveCornerEdit, EditError> filletCurves(
     const EntityGeometry& first,
     const Vec2& firstPick,
@@ -1836,17 +1890,10 @@ std::expected<CurveCornerEdit, EditError> filletCurves(
     const auto* m1 = std::get_if<Multiline>(&first);
     const auto* m2 = std::get_if<Multiline>(&second);
     if (m1 != nullptr || m2 != nullptr) {
-        if (m1 == nullptr || m2 == nullptr) {
-            return fail("A multiline makes a corner only with another multiline.");
-        }
         if (!geo::isZero(radius)) {
             return fail("Multilines have straight segments only, so their corner cannot be round. Set the radius to 0.");
         }
-        auto both = joined(*m1, firstPick, *m2, secondPick, MultilineJoint::Corner);
-        if (!both) {
-            return fail("These multilines cannot make a corner: they are parallel or closed.");
-        }
-        return CurveCornerEdit{std::move(both->first), std::move(both->second), std::nullopt};
+        return cornerWithMultiline(first, firstPick, second, secondPick, 0.0, 0.0);
     }
     if (isEndless(first) || isEndless(second)) {
         return cornerWithEndless(first, firstPick, second, secondPick, radius, [&](const auto& a, const auto& b) {
@@ -1947,6 +1994,9 @@ std::expected<CurveCornerEdit, EditError> chamferCurves(
     double firstDistance,
     double secondDistance
 ) {
+    if (std::holds_alternative<Multiline>(first) || std::holds_alternative<Multiline>(second)) {
+        return cornerWithMultiline(first, firstPick, second, secondPick, firstDistance, secondDistance);
+    }
     if (isEndless(first) || isEndless(second)) {
         const double size = std::max({firstDistance, secondDistance, 0.0});
         return cornerWithEndless(first, firstPick, second, secondPick, size, [&](const auto& a, const auto& b) {
