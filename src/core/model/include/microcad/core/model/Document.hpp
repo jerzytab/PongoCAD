@@ -346,12 +346,23 @@ public:
     [[nodiscard]] std::uint64_t revision() const noexcept {
         return revision_;
     }
+    /// What the objects added, changed and removed since that revision covered before and cover now, in any space.
+    /// Null when something else changed too, or when it was too long ago to tell.
+    [[nodiscard]] std::optional<geometry::BoundingBox> changedArea(std::uint64_t since) const noexcept;
 
 private:
+    struct AreaChange {
+        std::uint64_t revision{0};
+        geometry::BoundingBox area{};
+    };
+
     [[nodiscard]] std::vector<Entity>::iterator lowerBound(EntityId id) noexcept;
     [[nodiscard]] std::vector<Entity>::const_iterator lowerBound(EntityId id) const noexcept;
     void indexEntity(const Entity& entity);
     void note(EntityId id, bool existed);
+    /// Every change of objects alone says where it was.
+    void noteArea(const geometry::BoundingBox& area);
+    void noteAreaOf(EntityId id) { noteArea(spatialIndex_.boundsOf(id.value)); }
     /// Give texts, dimensions and inserts what the tables have under their names;
     /// what is missing there is added.
     void matchStyles(EntityGeometry& geometry);
@@ -404,6 +415,7 @@ private:
     index::SpatialIndex spatialIndex_{};
     std::uint64_t nextEntityId_{1};
     std::uint64_t revision_{0};
+    std::vector<AreaChange> changedAreas_{}; ///< the latest ones, by revision
     std::uint64_t nextLayerId_{6};
     std::optional<std::map<EntityId, bool>> watched_{}; ///< and whether each was there before
 };

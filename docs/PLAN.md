@@ -162,3 +162,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - hidden objects, `FS`, `TEXTALIGN` and `SOLID` ([ADR 0120](adr/0120-objects-in-sight.md))
   - `FILTER` with named filters ([ADR 0121](adr/0121-object-filters.md))
   - quick properties beside the selected objects ([ADR 0122](adr/0122-quick-properties.md))
+  - drawing only what changed, measured with 50 thousand objects ([ADR 0123](adr/0123-drawing-only-what-changed.md))

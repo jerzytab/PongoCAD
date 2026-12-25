@@ -77,8 +77,15 @@ class CanvasWidget final : public QWidget {
 
         bool operator==(const SceneCacheKey&) const = default;
     };
+    /// A selected object with its grips, as in the picture.
+    struct Marked {
+        core::model::EntityId id{};
+        core::geometry::BoundingBox area{};
+    };
     struct SceneCache {
         QPixmap picture{};
+        std::optional<std::vector<Marked>> marked{}; ///< null: too many to follow
+        Viewport view{}; ///< the one it was drawn in
         std::optional<SceneCacheKey> key{};
     };
 
@@ -388,10 +395,18 @@ protected:
 
 private:
     void drawGrid(QPainter& painter) const;
-    void drawEntities(QPainter& painter) const;
+    /// Those in a part of what is seen, in the coordinates of the drawing.
+    void drawEntities(QPainter& painter, const core::geometry::BoundingBox& part) const;
     /// Background, grid and entities from a pixmap, re-rendered only when
     /// the document, selection, view or size changed.
     void drawSceneLayer(QPainter& painter);
+    /// The background, the objects and the grips in a part of the canvas.
+    void drawScene(QPainter& painter, const QRectF& part) const;
+    /// After a pure shift of the view: moves the picture and draws only what came into sight.
+    [[nodiscard]] bool shiftScene(const SceneCacheKey& key);
+    /// After a change of objects or of the selection only: draws again the part where they are.
+    [[nodiscard]] bool patchScene(const SceneCacheKey& key);
+    [[nodiscard]] std::optional<std::vector<Marked>> markedNow() const;
     void drawHoverHighlight(QPainter& painter) const;
     /// Grip-edit preview and the hovered/active grip (per frame).
     void drawSelectionGrips(QPainter& painter) const;
@@ -410,6 +425,8 @@ private:
     void changeGeometry(const core::model::Entity& entity, core::model::EntityGeometry geometry);
     /// The menu of a list of sizes; the chosen row changes the insert.
     void showBlockChoice(const GripHandle& grip, const QPoint& at);
+    /// Too many grips would only cover the objects.
+    [[nodiscard]] bool hasGrips() const noexcept;
     [[nodiscard]] bool gripsShown() const noexcept;
     void drawSelectionWindow(QPainter& painter) const;
     void drawActiveToolPreview(QPainter& painter) const;

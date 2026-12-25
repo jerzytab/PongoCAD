@@ -40,7 +40,8 @@ None of the `core_*` modules nor `tools` depends on Qt, which keeps unit tests f
 7. **Drawing the canvas** (ADR 0004):
    - The background, the grid, the objects and ordinary grips come from a cached pixmap. It is drawn again only when the revision of the document, of the selection or of the view changes, or the size. Everything that depends on the cursor is drawn every frame as an overlay.
    - Only objects from `Viewport::visibleWorldBounds()` are drawn. Objects use a cosmetic 1 px pen (the fast path of QPainter).
-   - `microcad_ui_benchmarks "[!benchmark]"` (a Release build with the GUI) measures the time of a frame with 50 thousand objects.
+   - After panning the picture is moved and only its new edges are drawn. After a change of objects or of the selection only the part where they are is drawn (`Document::changedArea`, ADR 0123).
+   - `microcad_ui_benchmarks "[!benchmark]"` (a Release build with the GUI) measures the time of a frame with 50 thousand objects, and `"[window]"` the everyday work: opening, saving, drawing, selecting, moving, undo.
 8. **Files** (ADR 0006):
    - `.mcad` (compressed JSON, [ADR 0089](adr/0089-compressed-drawings.md)) saves a drawing without losses. DXF is for exchange with AutoCAD.
    - The interface chooses the format by the extension with `ui::loadDrawing` / `ui::saveDrawing` (`DocumentFile.hpp`). The main window knows neither libdxfrw nor JSON.

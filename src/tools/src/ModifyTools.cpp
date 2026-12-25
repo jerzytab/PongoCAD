@@ -68,8 +68,9 @@ void addGhosts(
         addChanged(out, document, selection, [&](const core::model::Entity& e) { return map(e.geometry); });
         return;
     }
-    for (const auto id : selection) {
-        if (const auto* entity = document.findEntity(id)) {
+    const std::size_t step = (selection.size() + kMaxGhosts - 1) / kMaxGhosts;
+    for (std::size_t i = 0; i < selection.size(); i += step) {
+        if (const auto* entity = document.findEntity(selection[i])) {
             out.shapes.push_back(PreviewShape{map(entity->geometry), PreviewStyle::Ghost});
         }
     }

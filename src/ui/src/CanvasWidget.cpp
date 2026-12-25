@@ -2181,7 +2181,7 @@ std::optional<core::model::EntityId> CanvasWidget::hitTest(
 std::optional<CanvasWidget::GripHandle> CanvasWidget::hitTestGripAtScreen(
     const QPointF& screenPos
 ) const {
-    if (!document_ || selection_.empty()) {
+    if (!hasGrips()) {
         return std::nullopt;
     }
 

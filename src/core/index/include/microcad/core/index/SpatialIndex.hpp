@@ -34,6 +34,8 @@ public:
     bool remove(Key key);
     void clear() noexcept;
 
+    /// Those it was put in with; invalid when the key is not indexed.
+    [[nodiscard]] geometry::BoundingBox boundsOf(Key key) const noexcept;
     [[nodiscard]] std::size_t size() const noexcept;
     [[nodiscard]] double cellSize() const noexcept;
 

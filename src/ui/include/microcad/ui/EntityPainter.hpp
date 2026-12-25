@@ -47,6 +47,8 @@ public:
 
     /// Only these layers, even if turned off or frozen. They must outlive the painter.
     void showOnly(std::span<const core::model::LayerId> layers) noexcept { only_ = layers; }
+    /// Only what lies in this part of the world, instead of all that is seen.
+    void showOnlyIn(const core::geometry::BoundingBox& part) noexcept { visible_ = part; }
     /// Colour, linetype and lineweight as set; blocks part by part.
     void draw(QPainter& painter, const core::model::Entity& entity) const;
     /// In its own linetype, but with another pen.
@@ -67,6 +69,8 @@ public:
     /// Objects on the screen: sheet views, then hatches, then the rest.
     [[nodiscard]] std::vector<const core::model::Entity*> inDrawOrder(core::model::SpaceId space) const;
     [[nodiscard]] bool isLayerShown(const core::model::Entity& entity) const noexcept;
+    /// Half the size of a point, in pixels.
+    [[nodiscard]] double pointArm() const noexcept;
     /// A colour as the paper and a locked layer change it.
     [[nodiscard]] QColor shownColor(const core::geometry::Rgb& rgb, bool faded) const;
 
@@ -77,7 +81,6 @@ private:
     [[nodiscard]] bool isFaded(const core::model::Entity& entity) const noexcept;
     /// Where to look for objects.
     [[nodiscard]] core::geometry::BoundingBox area() const;
-    [[nodiscard]] double pointArm() const noexcept;
     void drawPoint(QPainter& painter, const core::geometry::Point& point) const;
     /// How far drawn chords may be from a curve, in world units.
     [[nodiscard]] double chordError() const noexcept;

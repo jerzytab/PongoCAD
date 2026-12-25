@@ -1,9 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Dimension.hpp>
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/model/Document.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 
 #include <QCoreApplication>
@@ -14,7 +16,11 @@
 #include <QResizeEvent>
 #include <QTimer>
 
+#include <algorithm>
+#include <array>
+#include <cstdlib>
 #include <memory>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -112,6 +118,109 @@ TEST_CASE("Canvas scene cache follows selection and view changes", "[ui][render]
 
     cached.canvas.setGridVisible(false);
     CHECK(cached.render() != plain);
+}
+
+TEST_CASE("After panning the drawing looks as if drawn anew", "[ui][render]") {
+    Fixture f;
+    for (int i = 0; i < 60; ++i) {
+        const geo::Vec2 p{-150.0 + 17.0 * (i % 20), -60.0 + 40.0 * (i / 20)};
+        f.doc.addEntity(geo::Circle{p, 9.0});
+        f.doc.addEntity(geo::Polyline::makeRectangle(p, p + geo::Vec2{30.0, 11.0}));
+        f.doc.addEntity(geo::Text{.position = p, .height = 6.0, .content = "Ag"});
+    }
+    const bool selected = GENERATE(false, true);
+    TestCanvas panned{f.doc, f.undo};
+    TestCanvas other{f.doc, f.undo};
+    if (selected) {
+        panned.canvas.selectAll();
+        other.canvas.selectAll();
+    }
+    static_cast<void>(panned.render());
+    for (const auto& [dx, dy] : {std::pair{30.0, 0.0}, std::pair{0.0, -17.0}, std::pair{-55.0, 23.0}, std::pair{8.0, 5.0}, std::pair{399.0, 0.0}, std::pair{0.5, 0.0}}) {
+        panned.canvas.panByScreenDelta(dx, dy);
+        other.canvas.panByScreenDelta(dx, dy); // painted only at the end of each step, by a grid turned off and on
+        other.canvas.setGridVisible(false);
+        static_cast<void>(other.render());
+        other.canvas.setGridVisible(true);
+        INFO(dx << ", " << dy);
+        const auto shown = panned.render();
+        const auto anew = other.render();
+        int different = 0;
+        for (int y = 0; y < kHeight; ++y) {
+            for (int x = 0; x < kWidth; ++x) {
+                const auto a = shown.pixelColor(x, y);
+                const auto b = anew.pixelColor(x, y);
+                const int most = std::max({std::abs(a.red() - b.red()), std::abs(a.green() - b.green()), std::abs(a.blue() - b.blue())});
+                different += most > 16 ? 1 : 0; // antialiasing rounds a little otherwise
+            }
+        }
+        CHECK(different == 0);
+    }
+}
+
+TEST_CASE("After a change of objects or of the selection the drawing looks as if drawn anew", "[ui][render]") {
+    Fixture f;
+    std::vector<model::EntityId> ids;
+    for (int i = 0; i < 40; ++i) {
+        const geo::Vec2 p{8.0 * (i % 10), 12.0 * (i / 10)};
+        ids.push_back(f.doc.addEntity(geo::Circle{p, 5.0}));
+        ids.push_back(f.doc.addEntity(geo::Text{.position = p, .height = 4.0, .content = "Ag"}));
+    }
+    f.doc.addEntity(geo::Point{{30.0, 14.0}});
+    TestCanvas kept{f.doc, f.undo};
+    kept.canvas.zoomExtents();
+    static_cast<void>(kept.render());
+    const auto check = [&](const char* what) {
+        INFO(what);
+        const auto shown = kept.render();
+        kept.canvas.setGridVisible(false);
+        static_cast<void>(kept.render());
+        kept.canvas.setGridVisible(true);
+        CHECK(shown == kept.render());
+    };
+    const auto moved = [&](std::size_t at, geo::Vec2 by) {
+        auto entity = *f.doc.findEntity(ids[at]);
+        entity.geometry = model::translateGeometry(entity.geometry, by);
+        f.doc.updateEntity(entity);
+    };
+    f.doc.addEntity(geo::LineSegment{{10.0, 10.0}, {20.0, 13.0}});
+    check("added");
+    moved(5, {3.0, 2.0});
+    check("moved");
+    kept.canvas.setSelection(std::array{ids[21], ids[24]});
+    check("selected");
+    kept.canvas.setSelection(std::array{ids[24], ids[7]});
+    check("another selection");
+    moved(24, {-4.0, 6.0});
+    check("a selected one moved");
+    f.doc.removeEntity(ids[7]);
+    check("a selected one removed");
+    kept.canvas.clearSelection();
+    check("nothing selected");
+    auto layer = f.doc.layers().front();
+    layer.color = {250, 30, 30};
+    f.doc.updateLayer(layer);
+    f.doc.addEntity(geo::Circle{{50.0, 20.0}, 1.0});
+    check("a layer changed too");
+}
+
+TEST_CASE("Many selected objects have no grips", "[ui][render]") {
+    Fixture f;
+    for (int i = 0; i < 98; ++i) {
+        f.doc.addEntity(geo::LineSegment{{-20.0, -10.0}, {-15.0, -10.0}});
+    }
+    TestCanvas shown{f.doc, f.undo};
+    shown.canvas.zoomExtents();
+    shown.canvas.selectAll(); // 100 of them
+    const auto hasGrip = [&] {
+        const auto picture = shown.render();
+        const auto at = shown.canvas.worldToScreen({40.0, 20.0}).toPoint(); // the middle of the circle
+        return picture.pixelColor(at + QPoint{1, 1}) == QColor{0x35, 0x74, 0xf0}; // the ordinary look of a grip
+    };
+    CHECK(hasGrip());
+    f.doc.addEntity(geo::LineSegment{{-20.0, -12.0}, {-15.0, -12.0}});
+    shown.canvas.selectAll();
+    CHECK_FALSE(hasGrip());
 }
 
 TEST_CASE("Canvas scene cache is dropped when the document is replaced", "[ui][render]") {

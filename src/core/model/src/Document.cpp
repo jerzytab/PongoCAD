@@ -2110,6 +2110,7 @@ EntityId Document::addEntity(
         entities_.back().hiddenIn = blockBehavior_->looks.bits() & ~look;
     }
     indexEntity(entities_.back());
+    noteAreaOf(id);
     return id;
 }
 
@@ -2143,6 +2144,7 @@ void Document::restoreEntities(std::span<const Entity> restored) {
     for (const auto& entity : incoming) {
         note(entity.id, false);
         indexEntity(entity);
+        noteAreaOf(entity.id);
     }
     nextEntityId_ = std::max(nextEntityId_, incoming.back().id.value + 1);
     for (const auto& entity : incoming) {
@@ -2170,9 +2172,11 @@ bool Document::updateEntity(const Entity& updated) {
         return false;
     }
     note(updated.id, true);
+    noteAreaOf(updated.id);
     *it = updated;
     matchStyles(it->geometry);
     indexEntity(*it);
+    noteAreaOf(updated.id);
     return true;
 }
 
@@ -2185,6 +2189,7 @@ std::optional<Entity> Document::removeEntity(EntityId id) {
     note(id, true);
     Entity removed = std::move(*it);
     entities_.erase(it);
+    noteAreaOf(id);
     spatialIndex_.remove(id.value);
     return removed;
 }
@@ -2199,6 +2204,7 @@ std::vector<Entity> Document::removeEntities(std::span<const EntityId> ids) {
     for (std::size_t read = 0; read < entities_.size(); ++read) {
         if (std::binary_search(targets.begin(), targets.end(), entities_[read].id)) {
             note(entities_[read].id, true);
+            noteAreaOf(entities_[read].id);
             spatialIndex_.remove(entities_[read].id.value);
             removed.push_back(std::move(entities_[read]));
         } else {
@@ -2228,6 +2234,7 @@ void Document::setLinks(EntityId id, std::shared_ptr<const Links> links) {
     if (const auto it = lowerBound(id); it != entities_.end() && it->id == id) {
         it->links = std::move(links);
     }
+    noteArea({}); // looks the same
 }
 
 void Document::watchChanges() {
@@ -2253,6 +2260,34 @@ void Document::note(EntityId id, bool existed) {
     if (watched_) {
         watched_->try_emplace(id, existed);
     }
+}
+
+void Document::noteArea(const geometry::BoundingBox& area) {
+    constexpr std::size_t kMostRemembered = 512;
+    if (!changedAreas_.empty() && changedAreas_.back().revision == revision_) {
+        changedAreas_.back().area.expandToInclude(area);
+        return;
+    }
+    if (changedAreas_.size() == kMostRemembered) {
+        changedAreas_.erase(changedAreas_.begin(), changedAreas_.begin() + kMostRemembered / 2);
+    }
+    changedAreas_.push_back({revision_, area});
+}
+
+std::optional<geometry::BoundingBox> Document::changedArea(std::uint64_t since) const noexcept {
+    if (since > revision_ || revision_ - since > changedAreas_.size()) {
+        return std::nullopt;
+    }
+    // Each revision is there at most once, so any other change leaves a gap.
+    const auto from = std::ranges::upper_bound(changedAreas_, since, {}, &AreaChange::revision);
+    if (static_cast<std::uint64_t>(changedAreas_.end() - from) != revision_ - since) {
+        return std::nullopt;
+    }
+    geometry::BoundingBox area;
+    for (auto it = from; it != changedAreas_.end(); ++it) {
+        area.expandToInclude(it->area);
+    }
+    return area;
 }
 
 void Document::clearEntities() noexcept {

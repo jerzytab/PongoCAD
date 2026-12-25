@@ -14,6 +14,16 @@ void detail::addChanged(
     std::span<const core::model::EntityId> ids,
     const std::function<core::model::EntityGeometry(const core::model::Entity&)>& changed
 ) {
+    if (ids.size() > kMaxGhosts) {
+        // Some from the whole selection, so that its shape is seen; without what follows them.
+        const std::size_t step = (ids.size() + kMaxGhosts - 1) / kMaxGhosts;
+        for (std::size_t i = 0; i < ids.size(); i += step) {
+            if (const auto* entity = document.findEntity(ids[i])) {
+                preview.shapes.push_back(PreviewShape{changed(*entity), PreviewStyle::Ghost});
+            }
+        }
+        return;
+    }
     // Comes in the order of the drawing, that is of the ids.
     auto followers = core::model::followersOf(document, ids, changed);
     for (const auto id : ids) {

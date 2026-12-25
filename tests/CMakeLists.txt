@@ -225,6 +225,7 @@ if(TARGET MicroCAD::ui)
     # Rendering benchmarks; run manually from a Release build.
     add_executable(microcad_ui_benchmarks
         benchmarks/bench_render.cpp
+        benchmarks/bench_window.cpp
     )
     target_link_libraries(microcad_ui_benchmarks
         PRIVATE

@@ -34,6 +34,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -89,6 +90,12 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     }
     emit repainted();
 }
+
+namespace {
+
+constexpr std::size_t kMostWithGlow = 2'000; ///< selected objects
+
+} // namespace
 
 void CanvasWidget::drawGrid(QPainter& painter) const {
     const double w = paintedRect().width();
@@ -192,7 +199,7 @@ QPixmap CanvasWidget::symbolPreview(
     return pixmap;
 }
 
-void CanvasWidget::drawEntities(QPainter& painter) const {
+void CanvasWidget::drawEntities(QPainter& painter, const core::geometry::BoundingBox& part) const {
     if (!document_) {
         return;
     }
@@ -205,7 +212,11 @@ void CanvasWidget::drawEntities(QPainter& painter) const {
     QPen selPen{QColor{0x54, 0x8a, 0xf7}, 1.5, Qt::DashLine};
     selPen.setDashPattern({5.0, 3.0});
 
-    const auto objects = entityPainter();
+    // Dashes and a glow of thousands of objects run together, and take many times longer to draw.
+    const bool plain = selection_.size() > kMostWithGlow;
+
+    auto objects = entityPainter();
+    objects.showOnlyIn(part);
     for (const auto* stored : objects.inDrawOrder(space_)) {
         // The sheet view being moved is drawn as it is now, not as stored.
         const auto* entity = activeView_ && activeView_->id == stored->id ? &*activeView_ : stored;
@@ -221,6 +232,10 @@ void CanvasWidget::drawEntities(QPainter& painter) const {
         }
         if (selection_.contains(entity->id)) {
             objects.drawPictures(painter, *entity);
+            if (plain) {
+                objects.draw(painter, *entity, QPen{selPen.color(), 1.0});
+                continue;
+            }
             objects.drawShape(painter, entity->geometry, glowPen);
             // A dashed object keeps its own pattern, only in the selection colour.
             const bool dashed = !document_->resolveEntityLinetype(*entity).pattern.dashes.empty();
@@ -277,28 +292,170 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         document_ ? document_->hidingRevision() : 0,
         sceneLook_
     };
-    if (scene_.key != key) {
+    if (scene_.key != key && !shiftScene(key) && !patchScene(key)) {
         const QSize pixelSize = (paintedRect().size() * dpr).toSize();
         if (scene_.picture.size() != pixelSize) {
             scene_.picture = QPixmap{pixelSize};
         }
         scene_.picture.setDevicePixelRatio(dpr);
         QPainter cachePainter{&scene_.picture};
-        cachePainter.fillRect(paintedRect(), colors().background);
-        if (isPaperSpace()) {
-            drawSheet(cachePainter);
-        } else if (prefs_.grid) {
-            drawGrid(cachePainter);
-        }
-        drawEntities(cachePainter);
-        drawGrips(cachePainter);
+        drawScene(cachePainter, paintedRect());
         scene_.key = key;
+        scene_.view = viewport_;
+        scene_.marked = markedNow();
     }
     painter.drawPixmap(0, 0, scene_.picture);
 }
 
+void CanvasWidget::drawScene(QPainter& painter, const QRectF& part) const {
+    painter.fillRect(part, colors().background);
+    if (isPaperSpace()) {
+        drawSheet(painter);
+    } else if (prefs_.grid) {
+        drawGrid(painter);
+    }
+    core::geometry::BoundingBox seen;
+    for (const auto& corner : {part.topLeft(), part.topRight(), part.bottomLeft(), part.bottomRight()}) {
+        seen.expandToInclude(screenToWorld(corner));
+    }
+    drawEntities(painter, seen);
+    drawGrips(painter);
+}
+
+bool CanvasWidget::shiftScene(const SceneCacheKey& key) {
+    // A sheet view draws all it shows anyway.
+    if (!scene_.key || isPaperSpace()) {
+        return false;
+    }
+    auto sameView = *scene_.key;
+    sameView.viewRevision = key.viewRevision;
+    const auto& before = scene_.view;
+    const auto apartFromShift = [](const Viewport& view) {
+        const auto& level = view.levelDirection();
+        return std::array{view.pixelsPerUnit(), level.x, level.y, view.screenSize().width(), view.screenSize().height()};
+    };
+    if (sameView != key || apartFromShift(before) != apartFromShift(viewport_)) {
+        return false;
+    }
+
+    // Anything but whole pixels would blur it. Measured in the middle: far from it numbers lose their ends.
+    const QRectF whole = paintedRect();
+    const QPointF moved = viewport_.worldToScreen(before.screenToWorld(whole.center())) - whole.center();
+    const qreal dpr = devicePixelRatioF();
+    const auto isWhole = [](double v) { return std::abs(v - std::round(v)) < 1e-3; };
+    if (!isWhole(moved.x()) || !isWhole(moved.y()) || !isWhole(moved.x() * dpr) || !isWhole(moved.y() * dpr)) {
+        return false;
+    }
+    const QPointF by{std::round(moved.x()), std::round(moved.y())};
+    const QRectF kept = whole & whole.translated(by);
+    if (kept.width() < 0.5 * whole.width() || kept.height() < 0.5 * whole.height()) {
+        return false; // hardly anything to keep
+    }
+
+    scene_.picture.scroll(qRound(by.x() * dpr), qRound(by.y() * dpr), scene_.picture.rect());
+    QPainter painter{&scene_.picture};
+    const double side = by.x() > 0.0 ? whole.left() : kept.right();
+    const double end = by.y() > 0.0 ? whole.top() : kept.bottom();
+    for (const auto& part : {
+             QRectF{side, whole.top(), whole.width() - kept.width(), whole.height()},
+             QRectF{kept.left(), end, kept.width(), whole.height() - kept.height()},
+         }) {
+        if (!part.isEmpty()) {
+            painter.save();
+            painter.setClipRect(part);
+            drawScene(painter, part);
+            painter.restore();
+        }
+    }
+    scene_.key = key;
+    scene_.view = viewport_;
+    return true;
+}
+
+std::optional<std::vector<CanvasWidget::Marked>> CanvasWidget::markedNow() const {
+    if (selection_.size() > kMostWithGlow || document_ == nullptr) {
+        return std::nullopt;
+    }
+    std::vector<Marked> marked;
+    for (const auto id : selection_.ids()) {
+        const auto* entity = document_->findEntity(id);
+        if (entity == nullptr) {
+            continue;
+        }
+        auto area = core::model::searchBounds(entity->geometry);
+        if (hasGrips()) {
+            for (const auto& grip : gripsOf(*entity)) {
+                area.expandToInclude(grip.worldPos);
+            }
+        }
+        marked.push_back({id, area});
+    }
+    return marked;
+}
+
+bool CanvasWidget::patchScene(const SceneCacheKey& key) {
+    const qreal dpr = devicePixelRatioF();
+    if (!scene_.key || !scene_.marked || isPaperSpace() || document_ == nullptr || dpr != std::round(dpr)) {
+        return false;
+    }
+    auto same = *scene_.key;
+    same.documentRevision = key.documentRevision;
+    same.selectionRevision = key.selectionRevision;
+    same.gripsShown = key.gripsShown;
+    const bool changed = scene_.key->documentRevision != key.documentRevision;
+    // Letters and shapes of linetypes reach out of the bounds of their objects.
+    const auto hasMarks = [](const auto& linetype) { return !linetype.pattern.marks.empty(); };
+    if (same != key || std::ranges::any_of(document_->linetypes(), hasMarks)) {
+        return false;
+    }
+    auto area = document_->changedArea(scene_.key->documentRevision);
+    auto marked = markedNow();
+    if (!area || !marked) {
+        return false;
+    }
+    const bool all = changed || scene_.key->gripsShown != key.gripsShown;
+    const auto include = [&](const std::vector<Marked>& these, const std::vector<Marked>& others) {
+        std::vector<core::model::EntityId> stay;
+        std::ranges::transform(others, std::back_inserter(stay), &Marked::id);
+        std::ranges::sort(stay);
+        for (const auto& [id, where] : these) {
+            if (all || !std::ranges::binary_search(stay, id)) {
+                area->expandToInclude(where);
+            }
+        }
+    };
+    include(*scene_.marked, *marked);
+    include(*marked, *scene_.marked);
+
+    if (area->isValid()) {
+        QPolygonF outline;
+        for (const auto& corner : std::array{area->min, core::geometry::Vec2{area->max.x, area->min.y}, area->max, core::geometry::Vec2{area->min.x, area->max.y}}) {
+            outline.append(worldToScreen(corner));
+        }
+        const double reach = 10.0 + 1.5 * std::max<double>(prefs_.grip, entityPainter().pointArm()); // lineweights, the glow, grips
+        const QRectF whole = paintedRect();
+        const QRectF part = QRectF{outline.boundingRect().adjusted(-reach, -reach, reach, reach) & whole}.toAlignedRect() & whole.toAlignedRect();
+        if (part.width() * part.height() > 0.5 * whole.width() * whole.height()) {
+            return false;
+        }
+        if (!part.isEmpty()) {
+            QPainter painter{&scene_.picture};
+            painter.setClipRect(part);
+            drawScene(painter, part);
+        }
+    }
+    scene_.key = key;
+    scene_.marked = std::move(marked);
+    return true;
+}
+
+bool CanvasWidget::hasGrips() const noexcept {
+    constexpr std::size_t kMostWithGrips = 100; // GRIPOBJLIMIT of AutoCAD
+    return document_ != nullptr && !selection_.empty() && selection_.size() <= kMostWithGrips;
+}
+
 bool CanvasWidget::gripsShown() const noexcept {
-    return document_ != nullptr && !selection_.empty() && !(tool_ && !awaitingToolSelection_);
+    return hasGrips() && !(tool_ && !awaitingToolSelection_);
 }
 
 std::vector<CanvasWidget::GripHandle> CanvasWidget::gripsOf(const core::model::Entity& entity) {

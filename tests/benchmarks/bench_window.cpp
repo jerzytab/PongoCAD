@@ -1,0 +1,209 @@
+// How long everyday work takes in a drawing with 50k objects of many kinds.
+// Each operation is done once: it shows what is slow, not small differences.
+//   microcad_ui_benchmarks "[window]"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <microcad/core/geometry/Dimension.hpp>
+#include <microcad/core/geometry/Hatch.hpp>
+#include <microcad/core/geometry/Primitives.hpp>
+#include <microcad/core/model/Associations.hpp>
+#include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/Document.hpp>
+#include <microcad/tools/ObjectFilter.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/DocumentFile.hpp>
+#include <microcad/ui/MainWindow.hpp>
+
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QMouseEvent>
+#include <QTemporaryDir>
+
+#include <algorithm>
+#include <cstdio>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace microcad;
+namespace geo = core::geometry;
+namespace model = core::model;
+
+constexpr int kObjects = 50'000;
+constexpr int kInRow = 250;
+
+/// In each cell of a grid something else; every tenth is a dimension of the
+/// line before it.
+model::Document largeDrawing() {
+    model::Document doc;
+    std::vector<model::LayerId> layers;
+    for (int i = 0; i < 20; ++i) {
+        layers.push_back(doc.addLayer("Bench " + std::to_string(i), {static_cast<std::uint8_t>(10 * i), 200, 100}));
+    }
+    std::vector<model::Entity> parts(5);
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        parts[i].geometry = geo::Circle{{0, 0}, 1.0 + static_cast<double>(i)};
+    }
+    const auto block = model::makeBlock("Bench", {}, std::move(parts));
+    doc.defineBlock(block);
+    for (int i = 0; i < kObjects; ++i) {
+        const geo::Vec2 p{20.0 * (i % kInRow), 20.0 * (i / kInRow)};
+        const auto layer = layers[static_cast<std::size_t>(i / 7 % 20)];
+        const auto add = [&](model::EntityGeometry geometry) { doc.addEntity(std::move(geometry), layer); };
+        switch (i % 10) {
+            case 0:
+            case 1:
+            case 2: add(geo::LineSegment{p, p + geo::Vec2{15, 10}}); break;
+            case 3: {
+                geo::Dimension d;
+                d.first = p - geo::Vec2{20, 0};
+                d.second = d.first + geo::Vec2{15, 10};
+                d.linePoint = d.first + geo::Vec2{0, 14};
+                auto entity = *doc.findEntity(doc.addEntity(d, layer));
+                entity.links = model::linksOf(doc, entity);
+                doc.updateEntity(entity);
+                break;
+            }
+            case 4: add(geo::Circle{p, 6}); break;
+            case 5: add(geo::Arc{p, 7, geo::Angle::fromDegrees(20), geo::Angle::fromDegrees(200)}); break;
+            case 6:
+            case 7: add(geo::Polyline::makeRectangle(p, p + geo::Vec2{12, 9})); break;
+            case 8: {
+                geo::Text text;
+                text.position = p;
+                text.content = "T" + std::to_string(i);
+                add(text);
+                break;
+            }
+            default: {
+                model::Insert insert;
+                insert.block = block;
+                insert.position = p;
+                add(insert);
+            }
+        }
+    }
+    return doc;
+}
+
+struct Work {
+    QTemporaryDir folder;
+    ui::MainWindow window;
+    ui::CanvasWidget* canvas{window.findChild<ui::CanvasWidget*>()};
+
+    void settle() {
+        QCoreApplication::processEvents();
+        static_cast<void>(canvas->grab());
+        QCoreApplication::processEvents();
+    }
+    void run(const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+    }
+    void type(const char* input) { static_cast<void>(canvas->submitToolInput(QString::fromUtf8(input))); }
+    void mouse(QEvent::Type kind, const QPointF& at, Qt::MouseButton button = Qt::NoButton) {
+        QMouseEvent event{kind, at, canvas->mapToGlobal(at), button, kind == QEvent::MouseButtonPress ? button : Qt::NoButton, {}};
+        QCoreApplication::sendEvent(canvas, &event);
+    }
+    void time(const char* what, const std::function<void()>& work) {
+        QElapsedTimer timer;
+        timer.start();
+        work();
+        settle();
+        std::printf("%8lld ms  %s\n", static_cast<long long>(timer.elapsed()), what);
+        std::fflush(stdout);
+    }
+};
+
+} // namespace
+
+TEST_CASE("Work on a drawing with 50k objects", "[!benchmark][window]") {
+    Work w;
+    const auto path = w.folder.filePath(QStringLiteral("large.mcad"));
+    const auto dxf = w.folder.filePath(QStringLiteral("large.dxf"));
+    const auto doc = largeDrawing();
+    w.canvas->resize(1600, 900);
+
+    w.time("write .mcad", [&] { REQUIRE(ui::saveDrawing(doc, ui::toPath(path))); });
+    w.time("write .dxf", [&] { REQUIRE(ui::saveDrawing(doc, ui::toPath(dxf))); });
+    w.time("read .dxf", [&] { REQUIRE(ui::loadDrawing(ui::toPath(dxf))); });
+    w.time("open .mcad", [&] { REQUIRE(w.window.openDrawingFile(path)); });
+    w.time("zoom to everything", [&] { w.canvas->zoomExtents(); });
+    w.time("pan, 10 frames", [&] {
+        for (int i = 0; i < 10; ++i) {
+            w.canvas->panByScreenDelta(5, 0);
+            static_cast<void>(w.canvas->grab());
+        }
+    });
+    w.time("move the mouse, 100 frames", [&] {
+        for (int i = 0; i < 100; ++i) {
+            w.mouse(QEvent::MouseMove, {300.0 + 5 * i, 300.0 + 2 * i});
+            static_cast<void>(w.canvas->grab());
+        }
+    });
+    w.time("draw 20 lines", [&] {
+        w.run("_LINE");
+        w.type("0,0");
+        for (int i = 0; i < 20; ++i) {
+            w.type(i % 2 == 0 ? "@7,3" : "@7,-3");
+            w.settle();
+        }
+        w.canvas->cancelActiveTool();
+    });
+    w.time("snap while drawing, 100 frames", [&] {
+        w.run("_LINE");
+        w.type("0,0");
+        for (int i = 0; i < 100; ++i) {
+            w.mouse(QEvent::MouseMove, {300.0 + 5 * i, 300.0 + 2 * i});
+            static_cast<void>(w.canvas->grab());
+        }
+        w.canvas->cancelActiveTool();
+    });
+    w.time("select everything", [&] { w.canvas->selectAll(); });
+    w.time("open Properties", [&] { w.run("_PROPERTIES"); });
+    w.time("close Properties", [&] { w.run("_PROPERTIES"); });
+    w.time("quick properties", [&] { w.canvas->setQuickPropertiesShown(true); });
+    w.canvas->setQuickPropertiesShown(false);
+    w.time("copy", [&] { w.run("_COPYCLIP"); });
+    w.time("paste", [&] {
+        w.run("_PASTECLIP");
+        w.type("9000,0");
+    });
+    w.time("undo pasting", [&] { w.run("_UNDO"); });
+    w.canvas->selectAll();
+    w.time("MOVE, 10 frames of the preview", [&] {
+        w.run("_MOVE");
+        w.type("0,0");
+        for (int i = 0; i < 10; ++i) {
+            w.mouse(QEvent::MouseMove, {300.0 + 5 * i, 300.0});
+            static_cast<void>(w.canvas->grab());
+        }
+    });
+    w.time("MOVE everything", [&] { w.type("3,4"); });
+    w.time("undo", [&] { w.run("_UNDO"); });
+    w.time("redo", [&] { w.run("_REDO"); });
+    w.canvas->selectAll();
+    w.time("ROTATE everything", [&] {
+        w.run("_ROTATE");
+        w.type("0,0");
+        w.type("30");
+    });
+    w.time("undo", [&] { w.run("_UNDO"); });
+    w.canvas->selectAll();
+    w.time("ERASE everything", [&] { w.run("_ERASE"); });
+    w.time("undo", [&] { w.run("_UNDO"); });
+    w.canvas->selectAll();
+    w.time("EXPLODE everything", [&] { w.run("_EXPLODE"); });
+    w.time("undo", [&] { w.run("_UNDO"); });
+    w.canvas->clearSelection();
+    w.time("TRIM, one line", [&] {
+        w.run("_TRIM");
+        w.settle();
+        w.canvas->cancelActiveTool();
+    });
+    w.time("properties for FILTER", [&] { static_cast<void>(tools::filterProperties(doc)); });
+    w.time("save", [&] { w.run("_QSAVE"); });
+}

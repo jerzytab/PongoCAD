@@ -132,6 +132,11 @@ void SpatialIndex::clear() noexcept {
     unbounded_.clear();
 }
 
+geometry::BoundingBox SpatialIndex::boundsOf(Key key) const noexcept {
+    const auto it = items_.find(key);
+    return it != items_.end() ? it->second.bounds : geometry::BoundingBox{};
+}
+
 std::size_t SpatialIndex::size() const noexcept {
     return items_.size();
 }

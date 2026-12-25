@@ -142,5 +142,6 @@ TEST_CASE("Canvas rendering of an empty drawing", "[!benchmark][render]") {
 
 int main(int argc, char* argv[]) {
     QApplication app{argc, argv};
+    QApplication::setOrganizationName(QStringLiteral("MicroCAD-tests")); // not the settings of the user
     return Catch::Session().run(argc, argv);
 }
