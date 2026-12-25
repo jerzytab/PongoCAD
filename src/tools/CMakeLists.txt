@@ -36,6 +36,10 @@ add_library(microcad_tools STATIC
     src/SelectedObjectsTool.cpp
     src/GroupTools.cpp
     src/AlignObjectsTool.cpp
+    src/AlignTextsTool.cpp
+    src/ObjectVisibilityTool.cpp
+    src/SelectTouchingTool.cpp
+    src/SolidTool.cpp
     src/ChangeSpaceTool.cpp
     src/QuickMeasureTool.cpp
     src/RegionTools.cpp

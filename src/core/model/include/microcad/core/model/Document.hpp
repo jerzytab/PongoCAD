@@ -21,6 +21,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -166,8 +167,16 @@ public:
     /// all that is dynamic in it, or else of the drawing.
     [[nodiscard]] const BlockBehavior& ties() const noexcept { return blockBehavior_ ? *blockBehavior_ : drawingTies_; }
     void setTies(BlockBehavior ties);
-    /// Whether the object cannot be chosen now, being of another look.
-    [[nodiscard]] bool isOutOfReach(const Entity& entity) const noexcept { return !othersShown_ && isHiddenByLook(entity); }
+    /// Whether the object cannot be seen nor chosen now, being of another look or put out of sight.
+    [[nodiscard]] bool isOutOfReach(const Entity& entity) const noexcept {
+        return (!othersShown_ && isHiddenByLook(entity)) || hidden_.contains(entity.id);
+    }
+    /// Objects put out of sight for a while. A way of looking, not a change: files do not keep it.
+    [[nodiscard]] const std::set<EntityId>& hiddenObjects() const noexcept { return hidden_; }
+    void hideObjects(std::span<const EntityId> ids);
+    void showHiddenObjects() noexcept;
+    /// Other after each of the two above, for what is kept of the picture.
+    [[nodiscard]] std::uint64_t hidingRevision() const noexcept { return hidingRevision_; }
     /// The bit of the look of that block that is shown, and which new objects
     /// belong to; 0: all objects are shown. A way of looking, not a change.
     [[nodiscard]] std::uint32_t shownLook() const noexcept;
@@ -375,6 +384,8 @@ private:
     BlockBehavior drawingTies_{};
     std::uint32_t shownLook_{0};
     bool othersShown_{false};
+    std::set<EntityId> hidden_{};
+    std::uint64_t hidingRevision_{0};
     ProjectSettings project_{};
     UcsState ucs_{};
     geometry::Angle viewRotation_{};

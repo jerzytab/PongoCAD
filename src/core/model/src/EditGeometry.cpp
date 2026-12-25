@@ -684,7 +684,87 @@ std::vector<EntityGeometry> piecesOf(const Shape& shape, const std::vector<Stret
     return out;
 }
 
+struct Touchable {
+    std::vector<Primitive> curves;
+    std::vector<Vec2> ends;
+};
+
+geo::Polyline frameThrough(std::span<const Vec2> corners) {
+    geo::Polyline out;
+    out.closed = true;
+    for (const auto& corner : corners) {
+        out.vertices.emplace_back(corner);
+    }
+    return out;
+}
+
+void addTouchable(Touchable& out, const EntityGeometry& geometry) {
+    const auto addAll = [&](const auto& parts) {
+        for (const auto& part : parts) {
+            addTouchable(out, part);
+        }
+    };
+    if (const auto* point = std::get_if<geo::Point>(&geometry)) {
+        out.ends.push_back(point->position);
+    } else if (const auto* text = std::get_if<geo::Text>(&geometry)) {
+        addTouchable(out, frameThrough(text->corners()));
+    } else if (const auto* hatch = std::get_if<geo::Hatch>(&geometry)) {
+        addAll(hatch->loops);
+    } else if (const auto* image = std::get_if<RasterImage>(&geometry)) {
+        addTouchable(out, frameThrough(image->outline()));
+    } else if (std::holds_alternative<geo::Dimension>(geometry) || std::holds_alternative<geo::Leader>(geometry)
+               || std::holds_alternative<geo::Table>(geometry)) {
+        addAll(explodeGeometry(geometry));
+    } else if (std::holds_alternative<Insert>(geometry)) {
+        Entity whole;
+        whole.geometry = geometry;
+        for (const auto& part : partsOf(whole)) {
+            addTouchable(out, part.geometry);
+        }
+    } else {
+        out.curves.append_range(primitivesOf(geometry));
+    }
+}
+
+Touchable touchableOf(const EntityGeometry& geometry) {
+    Touchable out;
+    addTouchable(out, geometry);
+    for (const auto& curve : out.curves) {
+        std::visit([&]<typename T>(const T& shape) {
+            if constexpr (std::is_same_v<T, geo::LineSegment>) {
+                out.ends.insert(out.ends.end(), {shape.start, shape.end});
+            } else if constexpr (std::is_same_v<T, geo::Arc> || std::is_same_v<T, geo::Spline>) {
+                out.ends.insert(out.ends.end(), {shape.startPoint(), shape.endPoint()});
+            } else if constexpr (std::is_same_v<T, geo::Circle>) {
+                out.ends.push_back(shape.center + Vec2{shape.radius, 0.0}); // finds a circle on another one
+            } else if constexpr (std::is_same_v<T, geo::Ellipse>) {
+                out.ends.insert(out.ends.end(), {shape.pointAt(shape.startParam), shape.pointAt(shape.endParam)});
+            }
+        }, curve);
+    }
+    return out;
+}
+
+/// Of `one` on `other`; also points on points.
+bool endsLieOn(const Touchable& one, const Touchable& other, double reach) {
+    return std::ranges::any_of(one.ends, [&](const Vec2& end) {
+        return std::ranges::any_of(other.ends, [&](const Vec2& p) { return p.distanceTo(end) <= reach; })
+            || std::ranges::any_of(other.curves, [&](const Primitive& curve) {
+                   return std::visit([&](const auto& shape) { return shape.closestPoint(end).distanceTo(end) <= reach; }, curve);
+               });
+    });
+}
+
 } // namespace
+
+bool touches(const EntityGeometry& a, const EntityGeometry& b, double reach) {
+    const auto one = touchableOf(a);
+    const auto other = touchableOf(b);
+    return endsLieOn(one, other, reach) || endsLieOn(other, one, reach)
+        || std::ranges::any_of(one.curves, [&](const Primitive& curve) {
+               return std::ranges::any_of(other.curves, [&](const Primitive& each) { return !intersect(curve, each).empty(); });
+           });
+}
 
 std::vector<Vec2> intersectGeometries(const EntityGeometry& a, const EntityGeometry& b) {
     std::vector<Vec2> out;

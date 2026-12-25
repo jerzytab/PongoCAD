@@ -534,6 +534,12 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.drawLine(QPointF{2.5, 15.0}, QPointF{17.5, 15.0});
             break;
         }
+        case CadIconId::DrawSolid: {
+            p.setPen(QPen{kGeomWhite, 1.2});
+            p.setBrush(kAccentBlue);
+            p.drawPolygon(QPolygonF{QPointF{3.0, 15.5}, QPointF{5.5, 5.0}, QPointF{16.5, 3.5}, QPointF{14.5, 14.0}});
+            break;
+        }
         case CadIconId::DrawWipeout: {
             p.setPen(QPen{kGeomShadow, 1.0});
             p.drawRect(QRectF{3.5, 3.5, 13.0, 13.0});

@@ -176,6 +176,12 @@ enum class ToolKind {
     Group,          ///< GROUP
     Ungroup,        ///< UNGROUP
     AlignObjects,   ///< ALIGN
+    AlignTexts,     ///< TEXTALIGN
+    HideObjects,    ///< HIDEOBJECTS
+    IsolateObjects, ///< ISOLATEOBJECTS
+    ShowObjects,    ///< UNISOLATEOBJECTS
+    SelectTouching, ///< FS
+    Solid,          ///< SOLID
     Stretch,
     MatchProperties,
     Views,         ///< VPORTS: parts of the screen in the model, MVIEW on a sheet
@@ -237,6 +243,9 @@ enum class MultilineEdit {
     Weld
 };
 
+/// How TEXTALIGN spreads texts along the line.
+enum class TextSpacing { Kept, Equal, Gap };
+
 struct ToolSettings {
     ArcWay arcWay{ArcWay::ThreePoints};           ///< of the next ARC only
     CircleWay circleWay{CircleWay::CenterRadius}; ///< of the next CIRCLE only
@@ -255,6 +264,9 @@ struct ToolSettings {
     double chamferFirstDistance{0.0};
     double chamferSecondDistance{0.0};
     double textHeight{2.5};
+    TextSpacing textSpacing{TextSpacing::Kept};
+    double textGap{5.0};       ///< between the frames
+    bool touchingChain{false}; ///< FS goes on from what it found
     std::string hatchPattern{"ANSI31"};
     double hatchScale{1.0};
     double hatchRotation{0.0}; ///< degrees from the X axis of the UCS, as the two below
@@ -330,6 +342,11 @@ public:
     /// Opens a text on the drawing to be typed; what is typed becomes an object.
     virtual void editText(const core::geometry::Text& text) = 0;
     virtual void clearSelection() = 0;
+    /// Selects these instead, without those that cannot be selected.
+    virtual void select(std::span<const core::model::EntityId> /*ids*/) {}
+    /// Puts them out of sight until showHiddenObjects().
+    virtual void hideObjects(std::span<const core::model::EntityId> /*ids*/) {}
+    virtual void showHiddenObjects() {}
     /// The direction in the drawing that is level on the screen.
     [[nodiscard]] virtual core::geometry::Angle levelDirection() const { return {}; }
     [[nodiscard]] virtual ToolSettings& settings() = 0;

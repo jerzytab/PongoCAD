@@ -22,6 +22,10 @@ struct EditError {
     std::string message;
 };
 
+/// Do the objects cross, or does an end of one lie on the other, within `reach`?
+/// Texts count with their frames, fills with their outlines, points as they are.
+[[nodiscard]] bool touches(const EntityGeometry& a, const EntityGeometry& b, double reach);
+
 /// Points where two objects cross or touch.
 [[nodiscard]] std::vector<geometry::Vec2> intersectGeometries(const EntityGeometry& a, const EntityGeometry& b);
 

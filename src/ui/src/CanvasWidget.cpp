@@ -83,6 +83,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"CIRCLE", CadIconId::DrawCircle},
         {"REVCLOUD", CadIconId::DrawRevCloud},
         {"DONUT", CadIconId::DrawDonut},
+        {"SOLID", CadIconId::DrawSolid},
         {"MLINE", CadIconId::DrawMultiline},
         {"MLEDIT", CadIconId::DrawMultiline},
         {"MLSTYLE", CadIconId::DrawMultiline},
@@ -175,6 +176,11 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"CHSPACE", CadIconId::ChangeSpace},
         {"SCALETEXT", CadIconId::DrawMText},
         {"JUSTIFYTEXT", CadIconId::DrawMText},
+        {"TEXTALIGN", CadIconId::DrawMText},
+        {"FS", CadIconId::QuickSelect},
+        {"HIDEOBJECTS", CadIconId::StatusIsolateObjects},
+        {"ISOLATEOBJECTS", CadIconId::StatusIsolateObjects},
+        {"UNISOLATEOBJECTS", CadIconId::StatusIsolateObjects},
         {"MLEADERALIGN", CadIconId::MLeaderStyle},
         {"AIMLEADEREDITADD", CadIconId::MLeaderStyle},
         {"AIMLEADEREDITREMOVE", CadIconId::MLeaderStyle},
@@ -987,6 +993,26 @@ public:
 
     void clearSelection() override {
         canvas_.clearSelection();
+    }
+
+    void select(std::span<const core::model::EntityId> ids) override {
+        const auto& document = *canvas_.document_;
+        std::vector<core::model::EntityId> able;
+        std::ranges::copy_if(ids, std::back_inserter(able), [&](auto id) {
+            const auto* entity = document.findEntity(id);
+            return entity != nullptr && canvas_.canBeSelected(*entity);
+        });
+        canvas_.setSelection(able);
+    }
+
+    void hideObjects(std::span<const core::model::EntityId> ids) override {
+        canvas_.document_->hideObjects(ids);
+        emit canvas_.hiddenObjectsChanged();
+    }
+
+    void showHiddenObjects() override {
+        canvas_.document_->showHiddenObjects();
+        emit canvas_.hiddenObjectsChanged();
     }
 
     bool copyToClipboard(const core::model::Document& objects, const core::geometry::Vec2& base) override {

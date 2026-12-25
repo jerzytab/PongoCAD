@@ -253,6 +253,16 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
             return detail::makeGroupTool(kind);
         case ToolKind::AlignObjects:
             return detail::makeAlignObjectsTool();
+        case ToolKind::AlignTexts:
+            return detail::makeAlignTextsTool();
+        case ToolKind::HideObjects:
+        case ToolKind::IsolateObjects:
+        case ToolKind::ShowObjects:
+            return detail::makeObjectVisibilityTool(kind);
+        case ToolKind::SelectTouching:
+            return detail::makeSelectTouchingTool();
+        case ToolKind::Solid:
+            return detail::makeSolidTool();
         case ToolKind::ChangeSpace:
             return detail::makeChangeSpaceTool();
         case ToolKind::Stretch:

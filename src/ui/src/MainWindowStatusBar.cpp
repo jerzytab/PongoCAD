@@ -767,13 +767,21 @@ void MainWindow::setupStatusBar() {
     );
 
     // 16. Izoluj obiekty
+    QToolButton* hiddenBtn = nullptr;
     statusIsolateGroup_ = makeIconToggleGroup(
         CadIconId::StatusIsolateObjects,
-        tl("Isolate Objects"),
-        tl("Hides or isolates the selected objects in the current view"),
-        tl("Lets you hide selected items in a crowded drawing for a while without turning whole layers off."),
-        false
+        tl("Some objects are hidden"),
+        tl("Click to show all objects again"),
+        tl("They were hidden with Hide Objects or Isolate Objects. Hidden objects are not printed."),
+        true,
+        nullptr,
+        &hiddenBtn
     );
+    connect(hiddenBtn, &QToolButton::clicked, this, [this, hiddenBtn] {
+        hiddenBtn->setChecked(true); // it goes away instead
+        recordCommand(QStringLiteral("UNISOLATEOBJECTS"));
+    });
+    connect(canvasWidget_, &CanvasWidget::hiddenObjectsChanged, this, &MainWindow::refreshHiddenObjects);
 
     // 17. Clean Screen
     statusCleanScreenGroup_ = makeIconToggleGroup(
@@ -800,10 +808,9 @@ void MainWindow::setupStatusBar() {
     });
     rsLayout->addWidget(customizeBtn);
 
-    // Not implemented yet (isometric drafting, isolate):
+    // Not implemented yet (isometric drafting):
     // hidden rather than shown as dead switches.
-    for (QWidget* notYet : {statusIsoGroup_, statusAnnoMonitorGroup_,
-                            statusIsolateGroup_, statusCleanScreenGroup_}) {
+    for (QWidget* notYet : {statusIsoGroup_, statusAnnoMonitorGroup_, statusCleanScreenGroup_}) {
         if (notYet != nullptr) {
             notYet->setVisible(false);
         }

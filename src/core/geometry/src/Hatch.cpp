@@ -1,10 +1,12 @@
 #include <microcad/core/geometry/Hatch.hpp>
 
+#include <microcad/core/geometry/Intersections.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 #include <utility>
 
@@ -560,6 +562,42 @@ Vec2 Hatch::closestPoint(const Vec2& point) const noexcept {
 
 double Hatch::distanceToPoint(const Vec2& point) const noexcept {
     return closestPoint(point).distanceTo(point);
+}
+
+std::optional<Hatch> solidFill(const std::array<Vec2, 4>& corners) {
+    // Around the area the fourth corner comes before the third.
+    const auto& [a, b, d, c] = corners;
+    Hatch out;
+    out.pattern = *findHatchPattern("SOLID");
+    const auto addLoop = [&](std::initializer_list<Vec2> points) {
+        Polyline loop;
+        loop.closed = true;
+        for (const auto& point : points) {
+            if (loop.vertices.empty()
+                || (!areClose(loop.vertices.back().position, point) && !areClose(loop.vertices.front().position, point))) {
+                loop.vertices.emplace_back(point);
+            }
+        }
+        if (loop.vertices.size() > 2 && std::abs(signedArea(loop)) > kDefaultEps) {
+            out.loops.push_back(std::move(loop));
+        }
+    };
+    const auto crossing = [](const LineSegment& one, const LineSegment& other) -> std::optional<Vec2> {
+        const bool meet = areClose(one.start, other.start) || areClose(one.start, other.end) || areClose(one.end, other.start)
+            || areClose(one.end, other.end);
+        const auto hits = meet ? std::vector<Vec2>{} : intersectSegments(one, other);
+        return hits.size() == 1 ? std::optional{hits.front()} : std::nullopt;
+    };
+    if (const auto at = crossing({a, b}, {c, d})) {
+        addLoop({a, *at, d});
+        addLoop({b, c, *at});
+    } else if (const auto other = crossing({b, c}, {d, a})) {
+        addLoop({a, b, *other});
+        addLoop({c, d, *other});
+    } else {
+        addLoop({a, b, c, d});
+    }
+    return out.loops.empty() ? std::nullopt : std::optional{std::move(out)};
 }
 
 } // namespace microcad::core::geometry

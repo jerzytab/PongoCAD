@@ -272,6 +272,8 @@ private:
     void switchToLayoutTab(int layoutIndex);
     /// Makes the tabs match the layouts of the document.
     void refreshLayoutTabs();
+    /// The button of the status bar that is there while objects are hidden.
+    void refreshHiddenObjects();
     /// Shows where the dragged tab would go; far from the row it stays.
     void dragLayoutTab(int index, const QPoint& globalPos);
     void dropLayoutTab(int index, bool dropped);
@@ -842,7 +844,6 @@ private:
     bool sbShowUnits_{false};
     bool sbShowQuickProps_{false};
     bool sbShowLockUi_{false};
-    bool sbShowIsolateObjects_{false}; // not implemented yet
     bool sbShowGraphicsPerf_{false};
     bool sbShowCleanScreen_{false}; // not implemented yet
 };

@@ -6,6 +6,7 @@
 #include <microcad/core/geometry/Rgb.hpp>
 #include <microcad/core/geometry/Vec2.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -121,6 +122,11 @@ struct Hatch {
     [[nodiscard]] Vec2 closestPoint(const Vec2& point) const noexcept;
     [[nodiscard]] double distanceToPoint(const Vec2& point) const noexcept;
 };
+
+/// The filled area of a SOLID: the third corner lies across from the second, the
+/// fourth across from the first. The same third and fourth make a triangle.
+/// Sides that cross give two triangles, as in AutoCAD. nullopt without an area.
+[[nodiscard]] std::optional<Hatch> solidFill(const std::array<Vec2, 4>& corners);
 
 /// Even-odd rule over closed polylines.
 [[nodiscard]] bool isInsideLoops(std::span<const Polyline> loops, const Vec2& point);

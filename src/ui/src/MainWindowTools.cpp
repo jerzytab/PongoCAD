@@ -62,6 +62,11 @@ QMenu* MainWindow::addToolsMenu(QMenuBar* bar) {
     addMenuItem(palettes, tl("&Command Line"), QStringLiteral("COMMANDLINE"), CadIconId::CommandLineIcon);
     menu->addSeparator();
     addMenuItem(menu, tl("&Quick Select..."), QStringLiteral("QSELECT"), CadIconId::QuickSelect);
+    addMenuItem(menu, tl("Select &Touching Objects"), QStringLiteral("FS"), CadIconId::QuickSelect);
+    auto* sight = menu->addMenu(tl("&Objects in Sight"));
+    addMenuItem(sight, tl("&Hide Objects"), QStringLiteral("HIDEOBJECTS"), CadIconId::StatusIsolateObjects);
+    addMenuItem(sight, tl("&Isolate Objects"), QStringLiteral("ISOLATEOBJECTS"), CadIconId::StatusIsolateObjects);
+    addMenuItem(sight, tl("&Show Hidden Objects"), QStringLiteral("UNISOLATEOBJECTS"), CadIconId::StatusIsolateObjects);
     addDrawOrderActions(menu->addMenu(tl("D&raw Order")));
     addMenuItem(menu, tl("&Group"), QStringLiteral("GROUP"), CadIconId::Group);
     addMenuItem(menu, tl("U&ngroup"), QStringLiteral("UNGROUP"), CadIconId::Ungroup);

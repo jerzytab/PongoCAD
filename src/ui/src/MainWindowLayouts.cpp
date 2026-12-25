@@ -43,7 +43,14 @@ const core::model::Layout* MainWindow::currentLayout() const {
     return document_.findLayout(document_.currentSpace());
 }
 
+void MainWindow::refreshHiddenObjects() {
+    if (statusIsolateGroup_ != nullptr) {
+        statusIsolateGroup_->setVisible(!document_.hiddenObjects().empty());
+    }
+}
+
 void MainWindow::refreshLayoutTabs() {
+    refreshHiddenObjects();
     if (layoutTabsRow_ == nullptr) {
         return;
     }

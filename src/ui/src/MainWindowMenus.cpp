@@ -405,6 +405,8 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
         if (std::ranges::any_of(selected, [&](auto id) { return document_.findEntity(id)->group != nullptr; })) {
             addItem(tl("U&ngroup"), QStringLiteral("UNGROUP"), CadIconId::Ungroup);
         }
+        addItem(tl("&Hide Objects"), QStringLiteral("HIDEOBJECTS"), CadIconId::StatusIsolateObjects);
+        addItem(tl("&Isolate Objects"), QStringLiteral("ISOLATEOBJECTS"), CadIconId::StatusIsolateObjects);
         auto* layers = menu.addMenu(tl("&Layer of Object"));
         const auto add = [&](const QString& text, const QString& command, CadIconId icon) {
             auto* action = layers->addAction(CadIcons::icon(icon, 16), text);
@@ -417,6 +419,9 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
         add(tl("&Off"), QStringLiteral("LAYOFF"), CadIconId::LayerOff);
         add(tl("&Freeze"), QStringLiteral("LAYFRZ"), CadIconId::LayerFreeze);
         add(tl("Loc&k"), QStringLiteral("LAYLCK"), CadIconId::LayerLock);
+    }
+    if (!document_.hiddenObjects().empty()) {
+        addItem(tl("&Show Hidden Objects"), QStringLiteral("UNISOLATEOBJECTS"), CadIconId::StatusIsolateObjects);
     }
 
     menu.addSeparator();
@@ -640,6 +645,7 @@ void MainWindow::setupMenuBar() {
     addCircle(tl("T&an, Tan, Tan"), tools::CircleWay::ThreeTangents);
 
     addMenuItem(menuRysuj, tl("&Donut"), QStringLiteral("DONUT"), CadIconId::DrawDonut);
+    addMenuItem(menuRysuj, tl("Filled &Quadrilateral"), QStringLiteral("SOLID"), CadIconId::DrawSolid);
     addMenuItem(menuRysuj, tl("Spl&ine"), QStringLiteral("SPLINE"), CadIconId::DrawSpline);
 
     auto* elipsaSub = menuRysuj->addMenu(tl("&Ellipse"));

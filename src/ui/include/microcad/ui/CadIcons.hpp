@@ -142,6 +142,7 @@ enum class CadIconId {
     SetByLayer,
     ModLengthen,
     ModAlign,
+    DrawSolid,
     Group,
     Ungroup,
     ModPolyline,

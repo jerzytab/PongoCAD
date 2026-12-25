@@ -350,6 +350,7 @@ void MainWindow::addObjectMenu(QMenu& modify) {
     addMenuItem(text, tl("&Edit..."), QStringLiteral("TEXTEDIT"), CadIconId::DrawMText);
     addMenuItem(text, tl("S&cale"), QStringLiteral("SCALETEXT"));
     addMenuItem(text, tl("&Justify"), QStringLiteral("JUSTIFYTEXT"));
+    addMenuItem(text, tl("Align in a &Line"), QStringLiteral("TEXTALIGN"));
 }
 
 } // namespace microcad::ui

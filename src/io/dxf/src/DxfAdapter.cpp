@@ -1154,9 +1154,9 @@ public:
     }
 
     // Not supported yet: counted so the import report can name them.
-    void addTrace(const DRW_Trace&) override { skip("TRACE"); }
+    void addTrace(const DRW_Trace& data) override { addFilled(data, "TRACE"); }
     void add3dFace(const DRW_3Dface&) override { skip("3DFACE"); }
-    void addSolid(const DRW_Solid&) override { skip("SOLID"); }
+    void addSolid(const DRW_Solid& data) override { addFilled(data, "SOLID"); }
     void addDimOrdinate(const DRW_DimOrdinate* data) override {
         constexpr int kAlongX = 64;
         auto d = dimension(*data, geo::DimensionKind::Ordinate);
@@ -1612,6 +1612,14 @@ private:
     }
 
     /// `linked`: follows the objects it is on, as do those we marked.
+    void addFilled(const DRW_Trace& data, const char* name) {
+        if (auto area = geo::solidFill({point(data.basePoint), point(data.secPoint), point(data.thirdPoint), point(data.fourPoint)})) {
+            add(data, std::move(*area));
+        } else {
+            skip(name);
+        }
+    }
+
     void add(const DRW_Entity& e, model::EntityGeometry geometry, bool linked = false) {
         if (inBlock_ && !collecting_ && sheet_.empty()) {
             return;

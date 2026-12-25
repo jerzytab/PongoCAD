@@ -1371,6 +1371,16 @@ bool Document::isHiddenByLook(const Entity& entity) const noexcept {
     return (entity.hiddenIn & shownLook()) != 0;
 }
 
+void Document::hideObjects(std::span<const EntityId> ids) {
+    ++hidingRevision_;
+    hidden_.insert(ids.begin(), ids.end());
+}
+
+void Document::showHiddenObjects() noexcept {
+    ++hidingRevision_;
+    hidden_.clear();
+}
+
 void Document::setAnnotation(const AnnotationSettings& settings) noexcept {
     if (settings.scale > 0.0) {
         ++revision_;
@@ -2256,7 +2266,7 @@ geometry::BoundingBox Document::computeExtents(std::optional<SpaceId> space) con
     const auto wanted = space.value_or(currentSpace_);
     geometry::BoundingBox box;
     for (const auto& entity : entities_) {
-        if (entity.space != wanted || isHiddenByScale(entity) || isHiddenByLook(entity)) {
+        if (entity.space != wanted || isHiddenByScale(entity) || isHiddenByLook(entity) || hidden_.contains(entity.id)) {
             continue;
         }
         if (const Layer* layer = findLayer(entity.layerId)) {

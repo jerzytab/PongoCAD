@@ -1438,6 +1438,7 @@ void MainWindow::registerCommandHandlers() {
     on("SPLINE", tool(ActiveDrawTool::Spline));
     on("REVCLOUD", tool(ActiveDrawTool::RevisionCloud));
     on("DONUT", tool(ActiveDrawTool::Donut));
+    on("SOLID", tool(ActiveDrawTool::Solid));
     on("MLINE", tool(ActiveDrawTool::Multiline));
     on("WIPEOUT", tool(ActiveDrawTool::Wipeout));
     on("TEXT", tool(ActiveDrawTool::TextSingle));
@@ -1541,6 +1542,11 @@ void MainWindow::registerCommandHandlers() {
     on("SPLINEDIT", tool(ActiveDrawTool::SplineEdit));
     on("SETBYLAYER", tool(ActiveDrawTool::SetByLayer));
     on("ALIGN", tool(ActiveDrawTool::AlignObjects));
+    on("TEXTALIGN", tool(ActiveDrawTool::AlignTexts));
+    on("FS", tool(ActiveDrawTool::SelectTouching));
+    on("HIDEOBJECTS", tool(ActiveDrawTool::HideObjects));
+    on("ISOLATEOBJECTS", tool(ActiveDrawTool::IsolateObjects));
+    on("UNISOLATEOBJECTS", tool(ActiveDrawTool::ShowObjects));
     on("GROUP", tool(ActiveDrawTool::Group));
     on("UNGROUP", tool(ActiveDrawTool::Ungroup));
     on("PICKSTYLE", [this] {

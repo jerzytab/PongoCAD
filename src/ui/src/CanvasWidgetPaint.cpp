@@ -274,6 +274,7 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         editedText_ ? editedText_->value : 0,
         document_ ? document_->shownLook() : 0,
         document_ && document_->othersShown(),
+        document_ ? document_->hidingRevision() : 0,
         sceneLook_
     };
     if (scene_.key != key) {

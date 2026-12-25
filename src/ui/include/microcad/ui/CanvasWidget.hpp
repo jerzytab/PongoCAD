@@ -72,6 +72,7 @@ class CanvasWidget final : public QWidget {
         std::uint64_t editedText{0};
         std::uint32_t shownLook{0};
         bool othersShown{false};
+        std::uint64_t hidingRevision{0};
         std::uint64_t look{0};
 
         bool operator==(const SceneCacheKey&) const = default;
@@ -340,6 +341,7 @@ signals:
     void repainted();
     /// VPORTS in the model.
     void modelDivisionRequested(std::size_t count, core::model::ViewArrangement arrangement);
+    void hiddenObjectsChanged();
     void preferencesChanged();
     void cursorWorldPositionChanged(double worldX, double worldY);
     void canvasContextMenuRequested(const QPoint& globalPos);
