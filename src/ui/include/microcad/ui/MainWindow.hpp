@@ -437,6 +437,9 @@ private:
     void toggleCalculator();
     void saveCalculatorPlace() const;
     /// Not hidden, but nobody sees it.
+    void arrangePanels();
+    /// As the tab in front, with the usual width when it is the first one there.
+    void showPanel(QDockWidget& panel);
     [[nodiscard]] bool isBehindTab(QDockWidget* panel) const;
     /// QUICKCALC or AICHAT typed or pressed while another command runs must not end it.
     bool runBesideTool(const QString& name);
@@ -613,6 +616,7 @@ private:
     void forgetRecentFile(const QString& path);
     void pinRecentFile(const QString& path, bool pinned);
     void recentFilesChanged();
+    void fillRecentFileMenu(QMenu& menu, const QString& path);
     [[nodiscard]] RecentDrawings recentDrawings();
     void populateRecentFilesMenu(QMenu* menu);
     void autosave();
@@ -740,7 +744,7 @@ private:
     CalculatorPanel* calculatorPanel_{nullptr};
     QDockWidget* helpPanel_{nullptr};
     HelpView* helpView_{nullptr};
-    bool helpWasShown_{false};
+    Qt::DockWidgetAreas sizedPanelAreas_{};
     QString startingCommand_{}; ///< the one whose handler works now, e.g. in its window
     QString toolCommand_{};     ///< the one that started the active tool
     bool calculatorWasShown_{false}; ///< later its place is the user's
@@ -748,10 +752,8 @@ private:
     std::unique_ptr<ChatServices> chatServices_{};
     std::shared_ptr<DrawingDraft> chatDraft_{}; ///< what the model has drawn
     ChatPanel* chatPanel_{nullptr};
-    bool chatWasShown_{false};
     bool chatShown_{false}; ///< while the start page hides the panel
     bool libraryLoaded_{false}; ///< read when first needed
-    bool libraryWasShown_{false}; ///< later its width is the user's
     bool libraryShown_{false};  ///< while the start page hides the panel
     automation::ScriptLibrary* scripts_{nullptr};
     AskScriptConsent askScriptConsent_{};

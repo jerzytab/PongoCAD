@@ -101,6 +101,7 @@ add_library(microcad_ui STATIC
     src/ChatToolSpecs.cpp
     src/DrawingDraft.cpp
     src/DockPlace.hpp
+    src/MainWindowPanels.cpp
     src/DockPlace.cpp
     src/DockTitle.hpp
     src/DockTitle.cpp

@@ -333,7 +333,7 @@ void MainWindow::setupTopToolbarsRow2() {
     );
 
     layerCombo_ = new LayerCombo{layersToolbar_};
-    layerCombo_->setFixedWidth(272);
+    layerCombo_->setFixedWidth(230);
     // Items are filled from the document by refreshLayerControls().
     layerCombo_->setToolTip(formatRichToolTip(
         tl("Layer Control"),
@@ -388,7 +388,7 @@ void MainWindow::setupTopToolbarsRow2() {
     configureToolbarContextMenu(propertiesToolbar_);
 
     colorCombo_ = new QComboBox{propertiesToolbar_};
-    colorCombo_->setFixedWidth(130);
+    colorCombo_->setFixedWidth(115);
     colorCombo_->setIconSize(QSize{14, 14});
     for (const auto& [name, color] : colorItems()) {
         colorCombo_->addItem(CadIcons::colorSwatchIcon(color), name);
@@ -412,7 +412,7 @@ void MainWindow::setupTopToolbarsRow2() {
 
     propertiesToolbar_->addSeparator();
     linetypeCombo_ = new QComboBox{propertiesToolbar_};
-    linetypeCombo_->setFixedWidth(170);
+    linetypeCombo_->setFixedWidth(145);
     linetypeCombo_->setToolTip(formatRichToolTip(
         tl("Linetype Control"),
         tl("Sets the line pattern (continuous, dashed, center) of objects"),
@@ -426,7 +426,7 @@ void MainWindow::setupTopToolbarsRow2() {
 
     propertiesToolbar_->addSeparator();
     lineweightCombo_ = new QComboBox{propertiesToolbar_};
-    lineweightCombo_->setFixedWidth(160);
+    lineweightCombo_->setFixedWidth(145);
     lineweightCombo_->setToolTip(formatRichToolTip(
         tl("Lineweight Control"),
         tl("Sets the width of lines in print and on screen"),

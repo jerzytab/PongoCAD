@@ -2,7 +2,6 @@
 
 #include <microcad/ui/MainWindow.hpp>
 
-#include "DockPlace.hpp"
 #include "DockTitle.hpp"
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
@@ -23,7 +22,6 @@ namespace microcad::ui {
 
 namespace {
 
-constexpr int kUsualWidth = 360;
 constexpr QSize kUsualSize{420, 520}; ///< over a dialog
 
 } // namespace
@@ -83,15 +81,7 @@ QString MainWindow::commandForHelp() const {
 }
 
 void MainWindow::showHelpPanel() {
-    const bool first = !std::exchange(helpWasShown_, true);
-    if (first) {
-        dockAsTab(*helpPanel_, dockWidgetArea(helpPanel_)); // now it is known what else is there
-    }
-    helpPanel_->show();
-    if (first) {
-        resizeDocks({helpPanel_}, {kUsualWidth}, Qt::Horizontal);
-    }
-    helpPanel_->raise();
+    showPanel(*helpPanel_);
 }
 
 void MainWindow::toggleHelp() {

@@ -3,7 +3,6 @@
 #include <microcad/ui/MainWindow.hpp>
 
 #include <microcad/ui/DrawingDraft.hpp>
-#include "DockPlace.hpp"
 #include "Translated.hpp"
 
 #include <microcad/assistant/ClaudeClient.hpp>
@@ -23,7 +22,6 @@ namespace microcad::ui {
 namespace {
 
 const QString kAreaKey = QStringLiteral("chat/area");
-constexpr int kUsualWidth = 380;
 
 /// The names of the commands are given, or the model would make them up.
 /// `own`: what the user has written in the settings.
@@ -116,15 +114,7 @@ void MainWindow::toggleChat() {
         giveKeyboardToDrawing();
         return;
     }
-    const bool first = !std::exchange(chatWasShown_, true);
-    if (first) {
-        dockAsTab(*chatPanel_, dockWidgetArea(chatPanel_)); // now it is known what else is there
-    }
-    chatPanel_->show();
-    if (first) {
-        resizeDocks({chatPanel_}, {kUsualWidth}, Qt::Horizontal);
-    }
-    chatPanel_->raise();
+    showPanel(*chatPanel_);
     chatPanel_->focusInput();
 }
 

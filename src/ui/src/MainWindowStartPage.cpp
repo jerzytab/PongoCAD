@@ -70,10 +70,6 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     auto* title = new QLabel{QStringLiteral("MicroCAD"), sidebar};
     title->setStyleSheet(Theme::css(QStringLiteral("color: #f2f4f8; font-size: 20px; font-weight: 600;")));
     sideLayout->addWidget(title);
-    auto* version = new QLabel{tl("version %1").arg(QApplication::applicationVersion()), sidebar};
-    version->setStyleSheet(Theme::css(QStringLiteral("color: #868a91; font-size: 11px;")));
-    version->setVisible(!QApplication::applicationVersion().isEmpty());
-    sideLayout->addWidget(version);
     sideLayout->addSpacing(16);
 
     auto addSideButton = [&](const QString& text, CadIconId icon, const QString& command, const QString& shortcut) {
@@ -92,13 +88,11 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     addSideButton(tl("Settings"), CadIconId::OptionsCheck, QStringLiteral("OPTIONS"), tl("appearance, cursor, precision, files"));
     sideLayout->addStretch();
 
-    auto* hint = new QLabel{
-        tl("Open AutoCAD drawings as DXF.\nSave DWG files as DXF first."),
-        sidebar,
-    };
-    hint->setWordWrap(true);
-    hint->setStyleSheet(Theme::css(QStringLiteral("color: #868a91; font-size: 11px;")));
-    sideLayout->addWidget(hint);
+    auto* version = new QLabel{tl("version %1").arg(QApplication::applicationVersion()), sidebar};
+    version->setObjectName(QStringLiteral("startVersion"));
+    version->setStyleSheet(Theme::css(QStringLiteral("color: #868a91; font-size: 11px;")));
+    version->setVisible(!QApplication::applicationVersion().isEmpty());
+    sideLayout->addWidget(version);
     mainLayout->addWidget(sidebar);
 
     // Right: recent drawings.
@@ -156,7 +150,8 @@ void MainWindow::refreshStartPage() {
 
     const QString filter = startSearchEdit_ ? startSearchEdit_->text().trimmed() : QString{};
     const QLocale locale = programLocale();
-    const auto source = recentDrawings();
+    auto source = recentDrawings();
+    source.fillMenu = [this](QMenu& menu, const QString& path) { fillRecentFileMenu(menu, path); };
     int shown = 0;
     for (const QString& path : recentFiles_.paths()) {
         const QFileInfo info{path};
@@ -188,7 +183,11 @@ void MainWindow::refreshStartPage() {
 
 void MainWindow::showRecentFileContextMenu(const QString& path, const QPoint& globalPos) {
     QMenu menu{this};
-    menu.setStyleSheet(popupMenuStyleSheet());
+    fillRecentFileMenu(menu, path);
+    menu.exec(globalPos);
+}
+
+void MainWindow::fillRecentFileMenu(QMenu& menu, const QString& path) {
     auto* open = menu.addAction(tl("Open"));
     open->setEnabled(QFileInfo::exists(path));
     connect(open, &QAction::triggered, this, [this, path] { openDrawingFile(path); });
@@ -200,8 +199,7 @@ void MainWindow::showRecentFileContextMenu(const QString& path, const QPoint& gl
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo{path}.absolutePath()));
     });
     menu.addSeparator();
-    recentDrawings().fillMenu(menu, path);
-    menu.exec(globalPos);
+    recentDrawings().fillMenu(menu, path); // with the style
 }
 
 } // namespace microcad::ui

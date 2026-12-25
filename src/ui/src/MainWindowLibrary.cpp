@@ -78,12 +78,7 @@ void MainWindow::loadLibrary() {
 
 void MainWindow::showLibrary() {
     loadLibrary();
-    const bool first = !std::exchange(libraryWasShown_, true);
-    libraryPanel_->show();
-    libraryPanel_->raise();
-    if (first) {
-        resizeDocks({libraryPanel_}, {300}, Qt::Horizontal); // else as wide as its longest text
-    }
+    showPanel(*libraryPanel_);
 }
 
 void MainWindow::refreshLibrary() {

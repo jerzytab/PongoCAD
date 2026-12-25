@@ -68,10 +68,6 @@ void MainWindow::saveCalculatorPlace() const {
     }
 }
 
-bool MainWindow::isBehindTab(QDockWidget* panel) const {
-    return isVisible() && !panel->isHidden() && !tabifiedDockWidgets(panel).isEmpty() && panel->visibleRegion().isEmpty();
-}
-
 void MainWindow::toggleCalculator() {
     if (!calculatorPanel_->isHidden() && !isBehindTab(calculatorPanel_)) {
         canvasWidget_->cancelPointRequest();
@@ -81,23 +77,16 @@ void MainWindow::toggleCalculator() {
         return;
     }
     const bool first = !std::exchange(calculatorWasShown_, true);
-    if (first) {
-        calculatorPanel_->dockAt(dockWidgetArea(calculatorPanel_)); // now it is known what else is there
-    }
-    calculatorPanel_->show();
-    if (first) {
-        const QSettings settings;
+    const QSettings settings;
+    if (first && settings.value(kFloatingKey).toBool()) {
         const auto place = settings.value(kPlaceKey).toRect();
-        if (settings.value(kFloatingKey).toBool()) {
-            calculatorPanel_->undock();
-            if (place.isValid() && QGuiApplication::screenAt(place.center()) != nullptr) {
-                calculatorPanel_->setGeometry(place);
-            }
-        } else {
-            resizeDocks({calculatorPanel_}, {320}, Qt::Horizontal);
+        calculatorPanel_->show();
+        calculatorPanel_->undock();
+        if (place.isValid() && QGuiApplication::screenAt(place.center()) != nullptr) {
+            calculatorPanel_->setGeometry(place);
         }
     }
-    calculatorPanel_->raise();
+    showPanel(*calculatorPanel_);
     calculatorPanel_->focusInput();
 }
 

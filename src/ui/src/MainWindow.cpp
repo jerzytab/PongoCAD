@@ -240,9 +240,9 @@ MainWindow::MainWindow(QWidget* parent)
     readOwnHatchPatterns();
 
     setupTopToolbarsRow1();
-    setupUcsToolbar();
     addToolBarBreak(Qt::TopToolBarArea);
     setupTopToolbarsRow2();
+    setupUcsToolbar(); // ends the second row
     setupLeftDrawToolbar();
     setupRightModifyToolbar();
     setupCentralWorkspace();
@@ -252,6 +252,7 @@ MainWindow::MainWindow(QWidget* parent)
     setupCalculator();
     setupHelp();
     setupChat();
+    arrangePanels();
     setupMenuBar();
     setupStatusBar();
 
@@ -1805,9 +1806,10 @@ void MainWindow::togglePropertiesPanel() {
     if (!propertiesPanel_) {
         return;
     }
-    propertiesPanel_->setVisible(!propertiesPanel_->isVisible() || isBehindTab(propertiesPanel_));
-    if (propertiesPanel_->isVisible()) {
-        propertiesPanel_->raise();
+    if (propertiesPanel_->isHidden() || isBehindTab(propertiesPanel_)) {
+        showPanel(*propertiesPanel_);
+    } else {
+        propertiesPanel_->hide();
     }
 }
 

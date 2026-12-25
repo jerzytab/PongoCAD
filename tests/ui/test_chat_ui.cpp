@@ -730,6 +730,29 @@ TEST_CASE("A new chat begins with the user's own instructions", "[ui][chat][sett
     CHECK_FALSE(ui::MainWindow::chatRules(program).contains(QStringLiteral("own instructions")));
 }
 
+TEST_CASE("Panels stand in one place as tabs of the same width", "[ui][docks]") {
+    ui::MainWindow window;
+    window.resize(1500, 900);
+    window.show();
+    const auto panel = [&](const char* name) { return window.findChild<QDockWidget*>(QString::fromLatin1(name)); };
+    const auto run = [&](const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+        QCoreApplication::processEvents();
+    };
+    run("NOWY");
+    int width = 0;
+    for (const auto& [command, name] : {
+             std::pair{"BIBLIOTEKA", "LibraryPanel"}, std::pair{"WŁAŚCIWOŚCI", "PropertiesPanel"}, std::pair{"KALKULATOR", "CalculatorPanel"}, std::pair{"POMOC", "HelpPanel"},
+         }) {
+        CAPTURE(name);
+        run(command);
+        CHECK_FALSE(panel(name)->visibleRegion().isEmpty());
+        width = width == 0 ? panel(name)->width() : width;
+        CHECK(panel(name)->width() == width);
+    }
+    CHECK(window.tabifiedDockWidgets(panel("PropertiesPanel")).size() == 3);
+}
+
 TEST_CASE("A panel that floats can be docked again from its title bar", "[ui][chat][docks]") {
     ui::MainWindow window;
     window.show();

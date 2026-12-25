@@ -841,7 +841,6 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Ctrl+O · .mcad and .dxf files", "Ctrl+O · pliki .mcad i .dxf"},
     {"packages of symbols and scripts", "paczki symboli i skryptów"},
     {"appearance, cursor, precision, files", "wygląd, kursor, precyzja, pliki"},
-    {"Open AutoCAD drawings as DXF.\nSave DWG files as DXF first.", "Rysunki z AutoCAD-a otwieraj jako DXF.\nPliki DWG zapisz najpierw jako DXF."},
     {"Recent Drawings", "Ostatnie rysunki"},
     {"Search recent", "Szukaj w ostatnich"},
     {"the file does not exist: %1", "plik nie istnieje: %1"},

@@ -10,10 +10,8 @@
 #include <microcad/ui/NamedUcsDialog.hpp>
 
 #include <QComboBox>
-#include <QGuiApplication>
 #include <QInputDialog>
 #include <QMenu>
-#include <QScreen>
 #include <QSignalBlocker>
 #include <QToolBar>
 
@@ -30,15 +28,11 @@ namespace {
 
 /// What an item of the list does; those of saved systems carry their name.
 enum class UcsItem { World, Saved, Unnamed, Save, Manage };
-constexpr int kWidthOfOneRow = 1850; ///< of the standard bars and this one side by side
 constexpr int kNameRole = Qt::UserRole + 1;
 
 } // namespace
 
 void MainWindow::setupUcsToolbar() {
-    if (const auto* screen = QGuiApplication::primaryScreen(); screen != nullptr && screen->availableGeometry().width() < kWidthOfOneRow) {
-        addToolBarBreak(Qt::TopToolBarArea); // else most buttons would be hidden
-    }
     ucsToolbar_ = addToolBar(tl("UCS"));
     ucsToolbar_->setObjectName(QStringLiteral("UcsToolbar"));
     ucsToolbar_->setMovable(true);
@@ -78,7 +72,7 @@ void MainWindow::setupUcsToolbar() {
 
     ucsCombo_ = new QComboBox{ucsToolbar_};
     ucsCombo_->setObjectName(QStringLiteral("currentUcs"));
-    ucsCombo_->setFixedWidth(130);
+    ucsCombo_->setFixedWidth(110);
     ucsCombo_->setToolTip(formatRichToolTip(
         tl("List of coordinate systems"),
         tl("Shows and changes the current coordinate system"),

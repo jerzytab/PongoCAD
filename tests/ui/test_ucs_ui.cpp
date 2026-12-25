@@ -178,6 +178,13 @@ TEST_CASE("The toolbar shows and changes the current UCS", "[ui][ucs]") {
     const auto run = [&](const QString& command) { QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, command)); };
     run(QStringLiteral("NOWY"));
     REQUIRE(window.findChild<QToolBar*>(QStringLiteral("UcsToolbar")) != nullptr);
+    // Beside the layers, not in a row of its own, and whole on a common laptop.
+    window.resize(1366, 700);
+    window.show();
+    QCoreApplication::processEvents();
+    const auto* ucs = window.findChild<QToolBar*>(QStringLiteral("UcsToolbar"));
+    CHECK(ucs->y() == window.findChild<QToolBar*>(QStringLiteral("LayersToolbar"))->y());
+    CHECK(ucs->width() >= ucs->sizeHint().width());
     auto* list = window.findChild<QComboBox*>(QStringLiteral("currentUcs"));
     auto* canvas = window.findChild<CanvasWidget*>();
     REQUIRE(list != nullptr);

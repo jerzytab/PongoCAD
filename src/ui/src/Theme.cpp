@@ -240,7 +240,7 @@ QString Theme::styleSheet() {
             background-color: #2b2d30;
             border: none;
             spacing: 2px;
-            padding: 3px;
+            padding: 1px 2px;
         }
         QToolBar::handle:horizontal {
             width: 6px;
@@ -255,7 +255,7 @@ QString Theme::styleSheet() {
         QToolBar::separator:horizontal {
             width: 1px;
             background-color: #393b40;
-            margin: 5px 4px;
+            margin: 5px 2px;
         }
         QToolBar::separator:vertical {
             height: 1px;
@@ -343,6 +343,9 @@ QString Theme::styleSheet() {
             padding: 1px 20px 1px 8px;
             min-height: 20px;
         }
+        QToolBar QComboBox {
+            padding: 1px 0px 1px 5px; /* the drop-down takes its own width */
+        }
         QComboBox:hover {
             border: 1px solid #6f737a;
         }
@@ -387,6 +390,10 @@ QString Theme::styleSheet() {
         QTabBar::tab:selected {
             color: #dfe1e5;
             border-bottom: 2px solid #3574f0;
+        }
+
+        QMainWindow > QTabBar::tab {
+            padding: 6px 8px;
         }
 
         QHeaderView::section {

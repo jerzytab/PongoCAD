@@ -165,3 +165,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - drawing only what changed, measured with 50 thousand objects ([ADR 0123](adr/0123-drawing-only-what-changed.md))
   - named groups and their list ([ADR 0124](adr/0124-named-groups.md))
   - lasso, pinned drawings and a light theme ([ADR 0125](adr/0125-lasso-pins-and-themes.md))
+  - side panels as tabs in one place ([ADR 0126](adr/0126-panels-in-one-place.md))

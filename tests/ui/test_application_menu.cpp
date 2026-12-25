@@ -193,6 +193,26 @@ TEST_CASE("Recent drawings are pinned and taken off the list, also those that ar
     CHECK(QSettings{}.value(QStringLiteral("files/pinned")).toStringList().isEmpty());
 }
 
+TEST_CASE("The three dots of the start page have the options of the right button", "[ui][menu]") {
+    Office office;
+    REQUIRE(office.window.openDrawingFile(office.drawing("house.mcad")));
+    QAbstractButton* dots = nullptr;
+    for (auto* one : office.window.findChildren<QAbstractButton*>(QStringLiteral("recentDots"))) {
+        dots = one; // the application menu is closed, so only the start page has them
+    }
+    REQUIRE(dots != nullptr);
+    dots->click();
+    auto* menu = dots->parentWidget()->findChild<QMenu*>(QStringLiteral("recentMenu"));
+    REQUIRE(menu != nullptr);
+    QStringList texts;
+    for (const auto* action : menu->actions()) {
+        if (!action->isSeparator()) {
+            texts << action->text();
+        }
+    }
+    CHECK(texts == list({"Otwórz", "Kopiuj ścieżkę", "Otwórz folder", "Przypnij na górze", "Usuń z listy"}));
+}
+
 TEST_CASE("Options of the application menu work", "[ui][menu]") {
     Office office;
     auto* tabs = office.window.findChild<QTabBar*>(QStringLiteral("drawingTabs"));
