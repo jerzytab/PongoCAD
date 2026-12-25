@@ -124,7 +124,7 @@ struct JoinedChain {
 /// FILLET of any two of line, arc, circle, ellipse and spline. Lines and arcs
 /// are trimmed or extended to the tangent points, keeping the picked side;
 /// splines are only trimmed, and closed curves are left whole (as in AutoCAD).
-/// Radius 0 meets the two at their crossing.
+/// Radius 0 meets the two at their crossing; two multilines take only that.
 struct CurveCornerEdit {
     EntityGeometry first;
     EntityGeometry second;

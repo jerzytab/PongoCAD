@@ -920,6 +920,11 @@ std::expected<std::vector<EntityGeometry>, EditError> breakGeometry(
     const Vec2& first,
     const Vec2& second
 ) {
+    if (const auto* lines = std::get_if<Multiline>(&target)) {
+        return broken(*lines, first, second).transform([](const auto& left) {
+            return std::vector<EntityGeometry>(left.begin(), left.end());
+        });
+    }
     std::expected<std::vector<EntityGeometry>, EditError> pieces;
     if (const auto* line = std::get_if<geo::ConstructionLine>(&target)) {
         const double from = startOf(*line);
@@ -1082,10 +1087,16 @@ std::expected<EntityGeometry, EditError> withEnd(const EntityGeometry& target, c
 } // namespace
 
 std::expected<EntityGeometry, EditError> withLength(const EntityGeometry& target, double length, const Vec2& pick) {
+    if (const auto* lines = std::get_if<Multiline>(&target)) {
+        return withMiddleLength(*lines, length, pick);
+    }
     return length > kLengthEps ? withEnd(target, length, pick) : fail(kNoLength);
 }
 
 std::expected<EntityGeometry, EditError> withEndAt(const EntityGeometry& target, const Vec2& point, const Vec2& pick) {
+    if (const auto* lines = std::get_if<Multiline>(&target)) {
+        return withMiddleEndAt(*lines, point, pick);
+    }
     return withEnd(target, point, pick);
 }
 
@@ -1821,6 +1832,21 @@ std::expected<CurveCornerEdit, EditError> filletCurves(
 ) {
     if (radius < 0.0) {
         return fail("The radius cannot be negative.");
+    }
+    const auto* m1 = std::get_if<Multiline>(&first);
+    const auto* m2 = std::get_if<Multiline>(&second);
+    if (m1 != nullptr || m2 != nullptr) {
+        if (m1 == nullptr || m2 == nullptr) {
+            return fail("A multiline makes a corner only with another multiline.");
+        }
+        if (!geo::isZero(radius)) {
+            return fail("Multilines have straight segments only, so their corner cannot be round. Set the radius to 0.");
+        }
+        auto both = joined(*m1, firstPick, *m2, secondPick, MultilineJoint::Corner);
+        if (!both) {
+            return fail("These multilines cannot make a corner: they are parallel or closed.");
+        }
+        return CurveCornerEdit{std::move(both->first), std::move(both->second), std::nullopt};
     }
     if (isEndless(first) || isEndless(second)) {
         return cornerWithEndless(first, firstPick, second, secondPick, radius, [&](const auto& a, const auto& b) {

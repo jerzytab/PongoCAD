@@ -403,22 +403,21 @@ geometry::ConstructionLine carrierOf(const Track& track, double offset) {
     return {track.segment.at(0.0, offset), track.segment.direction};
 }
 
+double elementTip(const Multiline& line, const Track& track, bool atStart, std::size_t element) {
+    const double start = track.startOf(line, element);
+    for (const auto& cut : line.cuts) {
+        if (isOf(cut, track.index, element) && (atStart ? cut.from <= kEps && cut.to.has_value() : !cut.to)) {
+            return start + (atStart ? *cut.to : cut.from);
+        }
+    }
+    return atStart ? start : start + track.lengthOf(line, element);
+}
+
 /// Where an open multiline starts or ends along its first or last segment: in
 /// the middle, when its elements end in different places.
 double tipOf(const Multiline& line, const Track& track, bool atStart) {
     const auto order = line.fromLeft();
-    double sum = 0.0;
-    for (const auto e : {order.front(), order.back()}) {
-        const double start = track.startOf(line, e);
-        double tip = atStart ? start : start + track.lengthOf(line, e);
-        for (const auto& cut : line.cuts) {
-            if (isOf(cut, track.index, e) && (atStart ? cut.from <= kEps && cut.to.has_value() : !cut.to)) {
-                tip = start + (atStart ? *cut.to : cut.from);
-            }
-        }
-        sum += tip;
-    }
-    return 0.5 * sum;
+    return 0.5 * (elementTip(line, track, atStart, order.front()) + elementTip(line, track, atStart, order.back()));
 }
 
 /// The nearest crossing to one on the middle; straight across where the edge
@@ -590,6 +589,103 @@ std::unexpected<EditError> fail(const char* message) {
     return std::unexpected{EditError{message}};
 }
 
+/// A place on the middle of the elements, along one of the segments.
+struct Place {
+    std::size_t track{0};
+    double along{0.0};
+
+    [[nodiscard]] auto operator<=>(const Place&) const noexcept = default;
+};
+
+/// What is left of a closed line from one place on to another. Its elements
+/// start at `starts` and end at `ends`, measured along the segments.
+std::optional<Multiline> openPart(
+    const Multiline& line, const Place& from, std::span<const double> starts, const Place& to, std::span<const double> ends
+) {
+    const auto open = openedAt(line, from.track);
+    const std::size_t n = line.points.size();
+    const std::size_t last = to.track != from.track ? (to.track + n - from.track) % n : to.along > from.along ? 0 : n;
+    const auto part = shortenedTo(open, tracksOf(open)[last], true, {ends.begin(), ends.end()});
+    return part ? shortenedTo(*part, tracksOf(*part).front(), false, {starts.begin(), starts.end()}) : std::nullopt;
+}
+
+/// The middle of the elements in one segment.
+struct Stretch {
+    double from{0.0};
+    double to{0.0};
+};
+
+std::vector<Stretch> middleOfTracks(const Multiline& line, const std::vector<Track>& tracks) {
+    const double middle = middleOf(line);
+    std::vector<Stretch> out;
+    for (const auto& track : tracks) {
+        const auto& s = track.segment;
+        out.push_back({s.startSlant * middle, s.length + s.endSlant * middle});
+    }
+    if (!line.closed) {
+        out.front().from = tipOf(line, tracks.front(), true);
+        out.back().to = tipOf(line, tracks.back(), false);
+    }
+    return out;
+}
+
+Place placeNear(const Multiline& line, const std::vector<Stretch>& stretches, const Vec2& point) {
+    const auto track = nearestTrack(line, point);
+    const auto& [from, to] = stretches[track.index];
+    return {track.index, std::clamp(track.segment.along(point), from, std::max(from, to))};
+}
+
+double lengthOf(const std::vector<Stretch>& stretches) {
+    double sum = 0.0;
+    for (const auto& [from, to] : stretches) {
+        sum += std::max(to - from, 0.0);
+    }
+    return sum;
+}
+
+bool isNearStart(const Multiline& line, const std::vector<Track>& tracks, const Vec2& pick) {
+    const auto stretches = middleOfTracks(line, tracks);
+    const auto at = placeNear(line, stretches, pick);
+    return lengthOf({stretches.begin(), stretches.begin() + static_cast<std::ptrdiff_t>(at.track)}) + at.along - stretches[at.track].from
+        < 0.5 * lengthOf(stretches);
+}
+
+constexpr const char* kNoLength = "The object would have no length left.";
+constexpr const char* kNoEnd = "A closed object has no end to move.";
+constexpr const char* kNotLengthened = "The length of this object cannot be changed.";
+
+/// One end moved along the line, or beyond it.
+std::expected<Multiline, EditError> withTipAt(const Multiline& line, const std::vector<Track>& tracks, bool atStart, const Place& to) {
+    const auto& old = atStart ? tracks.front() : tracks.back();
+    const auto& track = tracks[to.track];
+    const double tip = tipOf(line, old, atStart);
+    const bool hasCap = atStart ? line.startCap : line.endCap;
+    const double slant = atStart ? old.segment.startSlant : old.segment.endSlant;
+    std::vector<double> ends;
+    for (std::size_t e = 0; e < line.style.elements.size(); ++e) {
+        // A cap brings its own slant.
+        ends.push_back(to.along + (hasCap ? -slant * middleOf(line) : elementTip(line, old, atStart, e) - tip));
+    }
+    const bool grows = track.index == old.index && (atStart ? to.along < tip : to.along > tip);
+    auto moved = grows ? endedAt(line, track, !atStart, ends) : shortenedTo(line, track, !atStart, ends);
+    if (!moved) {
+        return fail(kNoLength);
+    }
+    (atStart ? moved->startCap : moved->endCap) = hasCap;
+    if (atStart && hasCap) {
+        for (auto& cut : moved->cuts) {
+            if (cut.segment == 0) {
+                const double shift = slant * line.offsetOf(cut.element);
+                cut.from = cut.from <= kEps ? 0.0 : std::max(cut.from - shift, 0.0);
+                if (cut.to) {
+                    *cut.to = std::max(*cut.to - shift, 0.0);
+                }
+            }
+        }
+    }
+    return std::move(*moved);
+}
+
 } // namespace
 
 std::expected<std::vector<Multiline>, EditError> trimmed(
@@ -635,13 +731,7 @@ std::expected<std::vector<Multiline>, EditError> trimmed(
     }
     low = low != nullptr ? low : &stops.back();
     high = high != nullptr ? high : &stops.front();
-    const auto open = openedAt(line, high->track);
-    const std::size_t n = line.points.size();
-    const std::size_t last = low->track != high->track ? (low->track + n - high->track) % n : low->lower > high->upper ? 0 : n;
-    auto part = shortenedTo(open, tracksOf(open)[last], true, low->before);
-    if (part) {
-        part = shortenedTo(*part, tracksOf(*part).front(), false, high->after);
-    }
+    auto part = openPart(line, {high->track, high->upper}, high->after, {low->track, low->lower}, low->before);
     if (!part) {
         return fail("This part is not between cutting edges.");
     }
@@ -657,14 +747,7 @@ std::expected<Multiline, EditError> extended(const Multiline& line, std::span<co
         return fail("A closed object cannot be extended.");
     }
     const auto tracks = tracksOf(line);
-    const auto picked = nearestTrack(line, pick);
-    double way = std::clamp(picked.segment.along(pick), 0.0, picked.segment.length);
-    double whole = 0.0;
-    for (const auto& track : tracks) {
-        way += track.index < picked.index ? track.segment.length : 0.0;
-        whole += track.segment.length;
-    }
-    const bool atStart = way < 0.5 * whole;
+    const bool atStart = isNearStart(line, tracks, pick);
     const auto& track = atStart ? tracks.front() : tracks.back();
     const double tip = tipOf(line, track, atStart);
     std::vector<Stop> stops;
@@ -682,6 +765,101 @@ std::expected<Multiline, EditError> extended(const Multiline& line, std::span<co
         return fail("The object could not be extended.");
     }
     return std::move(*longer);
+}
+
+double middleLength(const Multiline& line) {
+    return line.isValid() ? lengthOf(middleOfTracks(line, tracksOf(line))) : 0.0;
+}
+
+std::expected<Multiline, EditError> withMiddleLength(const Multiline& line, double length, const Vec2& pick) {
+    if (!line.isValid()) {
+        return fail(kNotLengthened);
+    }
+    if (line.closed) {
+        return fail(kNoEnd);
+    }
+    if (length <= kEps) {
+        return fail(kNoLength);
+    }
+    const auto tracks = tracksOf(line);
+    const auto stretches = middleOfTracks(line, tracks);
+    const bool atStart = isNearStart(line, tracks, pick);
+    const std::size_t n = tracks.size();
+    double left = length;
+    for (std::size_t i = 0; i < n; ++i) { // from the end that stays
+        const std::size_t at = atStart ? n - 1 - i : i;
+        const auto& [from, to] = stretches[at];
+        if (left <= to - from || i + 1 == n) {
+            return withTipAt(line, tracks, atStart, {at, atStart ? to - left : from + left});
+        }
+        left -= std::max(to - from, 0.0);
+    }
+    return fail(kNoLength);
+}
+
+std::expected<Multiline, EditError> withMiddleEndAt(const Multiline& line, const Vec2& point, const Vec2& pick) {
+    if (!line.isValid()) {
+        return fail(kNotLengthened);
+    }
+    if (line.closed) {
+        return fail(kNoEnd);
+    }
+    const auto tracks = tracksOf(line);
+    const auto stretches = middleOfTracks(line, tracks);
+    const bool atStart = isNearStart(line, tracks, pick);
+    const auto& old = atStart ? tracks.front() : tracks.back();
+    const double along = old.segment.along(point);
+    const bool beyond = atStart ? along < stretches.front().from : along > stretches.back().to;
+    const auto to = beyond ? Place{old.index, along} : placeNear(line, stretches, point);
+    const Place other = atStart ? Place{tracks.size() - 1, stretches.back().to} : Place{0, stretches.front().from};
+    if (to.track == other.track && std::abs(to.along - other.along) <= kEps) {
+        return fail(kNoLength);
+    }
+    return withTipAt(line, tracks, atStart, to);
+}
+
+std::expected<std::vector<Multiline>, EditError> broken(const Multiline& line, const Vec2& first, const Vec2& second) {
+    if (!line.isValid()) {
+        return fail("This object cannot be broken.");
+    }
+    const auto tracks = tracksOf(line);
+    const auto stretches = middleOfTracks(line, tracks);
+    auto low = placeNear(line, stretches, first);
+    auto high = placeNear(line, stretches, second);
+    const bool samePoint = low.track == high.track && std::abs(low.along - high.along) <= kEps;
+    const auto across = [&](const Place& at) { return std::vector<double>(line.style.elements.size(), at.along); };
+    std::vector<Multiline> left;
+    if (line.closed) {
+        if (samePoint) {
+            return fail("A closed object cannot be broken at one point.");
+        }
+        if (auto part = openPart(line, high, across(high), low, across(low))) {
+            left.push_back(std::move(*part));
+        }
+    } else {
+        if (high < low) {
+            std::swap(low, high);
+        }
+        const bool atStart = low.track == 0 && low.along <= stretches.front().from + kEps;
+        const bool atEnd = high.track + 1 == tracks.size() && high.along >= stretches.back().to - kEps;
+        if (samePoint && (atStart || atEnd)) {
+            return fail("The break point is at the end of the object.");
+        }
+        if (!atStart) {
+            if (auto part = shortenedTo(line, tracks[low.track], true, across(low))) {
+                left.push_back(std::move(*part));
+            }
+        }
+        if (!atEnd) {
+            if (auto part = shortenedTo(line, tracks[high.track], false, across(high))) {
+                left.push_back(std::move(*part));
+            }
+        }
+    }
+    if (left.empty()) {
+        return fail("The break would remove the whole object.");
+    }
+    return left;
 }
 
 std::vector<Multiline> offsetMultiline(const Multiline& line, double distance, const Vec2& sidePoint) {

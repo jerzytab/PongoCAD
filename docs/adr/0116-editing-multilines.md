@@ -1,4 +1,4 @@
-# ADR 0116: Trimming, extending and offsetting multilines
+# ADR 0116: Editing multilines with the ordinary commands
 
 ## Status
 
@@ -22,8 +22,16 @@ separate lines without a style.
 - A closed multiline needs two edges, or a click inside another multiline, and becomes an open one.
 - An offset multiline has the same width, style and caps and its gaps beside the old ones. When segments vanish because
   there is no room for them, the points are offset like a polyline and the gaps are lost.
+- `BREAK` cuts all elements straight across, and the new ends have no caps. A closed multiline loses the part from the
+  first point on to the second, as other closed objects do.
+- `LENGTHEN` measures along the middle of the elements. The end that moves keeps its shape and cap, so a slanted one stays
+  slanted. The length is not given to `DIVIDE` and the like, which need points on one curve.
+- `FILLET` with radius 0 makes the corner that `MLEDIT` makes. A multiline has straight segments only, so a larger radius
+  is refused.
 
 ## Consequences
+
+- A corner is still two multilines, each with its own style.
 
 - An offset is measured from line to line: walls 10 wide moved by 10 touch.
 - Extending a multiline draws again what a joint took away at that end.

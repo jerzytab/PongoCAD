@@ -50,6 +50,17 @@ struct JoinedMultilines {
 [[nodiscard]] std::expected<Multiline, EditError> extended(
     const Multiline& line, std::span<const EntityGeometry> boundaries, const geometry::Vec2& pick
 );
+/// Along the middle of its elements, from end to end.
+[[nodiscard]] double middleLength(const Multiline& line);
+/// LENGTHEN: see withLength() and withEndAt(). The end keeps its shape and cap.
+[[nodiscard]] std::expected<Multiline, EditError> withMiddleLength(const Multiline& line, double length, const geometry::Vec2& pick);
+[[nodiscard]] std::expected<Multiline, EditError> withMiddleEndAt(
+    const Multiline& line, const geometry::Vec2& point, const geometry::Vec2& pick
+);
+/// BREAK: see breakGeometry(). The new ends go straight across, without caps.
+[[nodiscard]] std::expected<std::vector<Multiline>, EditError> broken(
+    const Multiline& line, const geometry::Vec2& first, const geometry::Vec2& second
+);
 /// OFFSET: all of it moved to the side of the point. Its gaps stay beside the
 /// old ones, unless segments vanish.
 [[nodiscard]] std::vector<Multiline> offsetMultiline(const Multiline& line, double distance, const geometry::Vec2& sidePoint);

@@ -27,7 +27,7 @@ Modify menu ([ADR 0108](0108-modify-menu.md)), and multilines of DXF files were 
 
 ## Consequences
 
-- `OFFSET`, `TRIM` and `EXTEND` came later, in [ADR 0116](0116-editing-multilines.md). `FILLET`, `BREAK` and `LENGTHEN` do not
-  change multilines. They have to be exploded first, or edited with `MLEDIT`.
+- `OFFSET`, `TRIM` and `EXTEND` came later, in [ADR 0116](0116-editing-multilines.md), and so did `BREAK`, `LENGTHEN` and
+  `FILLET`. `CHAMFER` does not change multilines.
 - Scale and justification for new multilines are not saved in the drawing.
 - `DxfAdapter.cpp` outgrew the usual object files of Windows and is compiled with `-mbig-obj`.

@@ -9,6 +9,7 @@
 #include <microcad/core/model/Blend.hpp>
 #include <microcad/core/model/EditGeometry.hpp>
 #include <microcad/core/model/Measure.hpp>
+#include <microcad/core/model/MultilineEdit.hpp>
 
 #include <expected>
 #include <format>
@@ -151,6 +152,14 @@ public:
 
 // --- LENGTHEN ---------------------------------------------------------------
 
+/// DIVIDE and others that need points on a curve do not take multilines.
+std::optional<double> lengthOf(const EntityGeometry& geometry) {
+    if (const auto* lines = std::get_if<model::Multiline>(&geometry)) {
+        return model::middleLength(*lines);
+    }
+    return model::curveLength(geometry);
+}
+
 /// First how the length changes, then the objects, each by the end to move.
 class LengthenTool final : public Tool {
 public:
@@ -183,7 +192,7 @@ public:
             ask(host);
         } else if (way_ == Way::Dynamic) {
             // Any other length shows whether there is an end to move.
-            const double length = model::curveLength(entity->geometry).value_or(1.0);
+            const double length = lengthOf(entity->geometry).value_or(1.0);
             if (const auto shorter = model::withLength(entity->geometry, 0.5 * length, point); !shorter) {
                 refuse(host, shorter.error());
                 return;
@@ -249,7 +258,7 @@ public:
             return out;
         }
         if (auto now = model::withEndAt(entity->geometry, target, dragged_->point)) {
-            out.labels.push_back({target, 18.0, -24.0, shownLength(document, model::curveLength(*now).value_or(0.0))});
+            out.labels.push_back({target, 18.0, -24.0, shownLength(document, lengthOf(*now).value_or(0.0))});
             out.shapes.push_back({std::move(*now), PreviewStyle::Rubber});
         }
         return out;
@@ -273,7 +282,7 @@ private:
     }
 
     [[nodiscard]] std::expected<EntityGeometry, model::EditError> changed(const EntityGeometry& geometry, const geo::Vec2& pick) const {
-        const double before = model::curveLength(geometry).value_or(0.0);
+        const double before = lengthOf(geometry).value_or(0.0);
         if (!isAngle()) {
             return model::withLength(
                 geometry, way_ == Way::Delta ? before + value_ : way_ == Way::Percent ? before * value_ / 100.0 : value_, pick
@@ -304,7 +313,7 @@ private:
 
     static void tellLength(ToolHost& host, const EntityGeometry& geometry) {
         const auto& document = host.document();
-        const auto length = model::curveLength(geometry);
+        const auto length = lengthOf(geometry);
         if (const auto* arc = std::get_if<geo::Arc>(&geometry)) {
             host.prompt(msg(
                 "LENGTHEN Current length: {}, angle: {}.", shownLength(document, arc->length()),
@@ -617,13 +626,14 @@ public:
 private:
     [[nodiscard]] std::string_view name() const noexcept override { return "FILLET"; }
     [[nodiscard]] std::string_view whatItTakes() const noexcept override {
-        return "works on lines, arcs, circles, ellipses and splines (polylines: the option Polyline).";
+        return "works on lines, arcs, circles, ellipses, splines and multilines (polylines: the option Polyline).";
     }
     [[nodiscard]] bool accepts(const EntityGeometry& g) const noexcept override {
         return std::holds_alternative<geo::LineSegment>(g) || std::holds_alternative<geo::ConstructionLine>(g)
             || std::holds_alternative<geo::Arc>(g)
             || std::holds_alternative<geo::Circle>(g)
-            || std::holds_alternative<geo::Ellipse>(g) || std::holds_alternative<geo::Spline>(g);
+            || std::holds_alternative<geo::Ellipse>(g) || std::holds_alternative<geo::Spline>(g)
+            || std::holds_alternative<model::Multiline>(g);
     }
 
     void askFirst(ToolHost& host) override {

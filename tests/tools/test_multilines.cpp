@@ -381,3 +381,119 @@ TEST_CASE("The fill of a trimmed multiline ends at the edge", "[tools][multiline
         }
     }
 }
+
+TEST_CASE("BREAK takes a part out of a multiline", "[tools][multiline][modify]") {
+    FakeHost host;
+    const auto id = host.doc.addEntity(line({{0, 0}, {100, 0}, {100, 80}}));
+    const auto tool = started(ToolKind::Break, host);
+    tool->onPoint(host, {30, 5});
+    tool->onPoint(host, {105, 40}); // round the corner
+    REQUIRE(host.doc.entityCount() == 2);
+    CHECK(host.doc.findEntity(id) != nullptr);
+    const auto first = geometryOf<model::Multiline>(host.doc.entities()[0]);
+    const auto second = geometryOf<model::Multiline>(host.doc.entities()[1]);
+    CHECK(hasSegment(first, {0, 5}, {30, 5}));
+    CHECK(hasSegment(first, {0, -5}, {30, -5}));
+    CHECK(hasSegment(second, {95, 40}, {95, 80}));
+    CHECK(hasSegment(second, {105, 40}, {105, 80}));
+    host.undoLast();
+    CHECK(host.doc.entityCount() == 1);
+
+    const model::EntityGeometry whole = line({{0, 0}, {100, 0}});
+    CHECK(model::breakGeometry(whole, {40, 0}, {40, 0})->size() == 2);
+    CHECK_FALSE(model::breakGeometry(whole, {100, 0}, {100, 0}));
+    CHECK_FALSE(model::breakGeometry(whole, {-5, 0}, {105, 0}));
+    CHECK(model::breakGeometry(whole, {60, 0}, {120, 0})->size() == 1);
+
+    auto frame = line({{0, 0}, {100, 0}, {100, 100}, {0, 100}});
+    frame.closed = true;
+    CHECK_FALSE(model::breakGeometry(frame, {40, 0}, {40, 0}));
+    for (const bool backwards : {false, true}) {
+        const geo::Vec2 a{backwards ? 60.0 : 30.0, 0};
+        const geo::Vec2 b{backwards ? 30.0 : 60.0, 0};
+        const auto rest = model::breakGeometry(frame, a, b);
+        REQUIRE(rest);
+        REQUIRE(rest->size() == 1);
+        const auto& open = std::get<model::Multiline>(rest->front());
+        CHECK_FALSE(open.closed);
+        CHECK(hasSegment(open, {30, 5}, {60, 5}) == backwards);
+        CHECK(hasSegment(open, {5, 5}, {5, 95}) != backwards);
+    }
+}
+
+TEST_CASE("LENGTHEN moves an end of a multiline and keeps its shape", "[tools][multiline][modify]") {
+    auto wall = line({{0, 0}, {100, 0}, {100, 80}});
+    wall.style.start.line = wall.style.end.line = true;
+    CHECK(geo::isClose(model::middleLength(wall), 180));
+    const auto longer = std::get<model::Multiline>(*model::withLength(wall, 200, {105, 70}));
+    CHECK(hasSegment(longer, {95, 5}, {95, 100}));
+    CHECK(hasSegment(longer, {95, 100}, {105, 100})); // the cap
+    const auto shorter = std::get<model::Multiline>(*model::withLength(wall, 60, {105, 70})); // past the corner
+    CHECK(hasSegment(shorter, {0, 5}, {60, 5}));
+    CHECK(hasSegment(shorter, {60, 5}, {60, -5}));
+    const auto fromStart = std::get<model::Multiline>(*model::withLength(wall, 190, {10, 5}));
+    CHECK(hasSegment(fromStart, {-10, 5}, {95, 5}));
+    CHECK(hasSegment(fromStart, {-10, 5}, {-10, -5}));
+
+    // An end left slanted by TRIM stays so.
+    const std::vector<model::EntityGeometry> edge{geo::LineSegment{{130, -20}, {170, 20}}};
+    const auto slanted = model::trimGeometry(line({{0, 0}, {200, 0}}), edge, {190, 5})->front();
+    CHECK(geo::isClose(model::middleLength(std::get<model::Multiline>(slanted)), 150));
+    for (const double by : {-50.0, 50.0}) {
+        const auto moved = std::get<model::Multiline>(*model::withLength(slanted, 150 + by, {140, 0}));
+        CHECK(hasSegment(moved, {0, 5}, {155 + by, 5}));
+        CHECK(hasSegment(moved, {0, -5}, {145 + by, -5}));
+    }
+
+    // So does a slanted cap.
+    auto cut = line({{0, 0}, {100, 0}});
+    cut.style.start.angle = cut.style.end.angle = 45;
+    const auto drawn = cut.pieces();
+    for (const bool atStart : {false, true}) {
+        for (const double by : {-30.0, 30.0}) {
+            const auto moved = std::get<model::Multiline>(*model::withLength(cut, 100 + by, {atStart ? 5.0 : 95.0, 0}));
+            for (const auto& piece : drawn.lines) {
+                auto s = std::get<geo::LineSegment>(piece.shape);
+                (atStart ? s.start.x : s.end.x) += atStart ? -by : by;
+                CHECK(hasSegment(moved, s.start, s.end));
+            }
+        }
+    }
+
+    CHECK(hasSegment(std::get<model::Multiline>(*model::withEndAt(wall, {120, 130}, {105, 70})), {95, 5}, {95, 130}));
+    CHECK(hasSegment(std::get<model::Multiline>(*model::withEndAt(wall, {50, 3}, {105, 70})), {0, 5}, {50, 5}));
+    CHECK_FALSE(model::withEndAt(wall, {-20, 0}, {105, 70}));
+    CHECK_FALSE(model::withLength(wall, 0, {105, 70}));
+
+    FakeHost host;
+    host.doc.addEntity(wall);
+    const auto tool = started(ToolKind::Lengthen, host);
+    CHECK(tool->onKeyword(host, "DE"));
+    CHECK(tool->onNumber(host, 20, {}));
+    tool->onPoint(host, {105, 70});
+    CHECK(hasSegment(geometryOf<model::Multiline>(host.doc.entities().front()), {95, 5}, {95, 100}));
+}
+
+TEST_CASE("FILLET with radius 0 makes a corner of multilines", "[tools][multiline][modify]") {
+    FakeHost host;
+    const auto a = host.doc.addEntity(line({{0, 0}, {80, 0}}));    // too short
+    const auto b = host.doc.addEntity(line({{100, -30}, {100, 90}})); // too long
+    host.settings().filletRadius = 5;
+    const auto tool = started(ToolKind::Fillet, host);
+    tool->onPoint(host, {10, 5});
+    tool->onPoint(host, {105, 60});
+    CHECK(geo::areClose(shapeOf(host, a).points.back(), {80, 0})); // it cannot be round
+    CHECK(tool->onKeyword(host, "R"));
+    CHECK(tool->onNumber(host, 0, {}));
+    tool->onPoint(host, {10, 5});
+    tool->onPoint(host, {105, 60});
+    CHECK(tool->isFinished());
+    CHECK(host.doc.entityCount() == 2);
+    CHECK(hasSegment(shapeOf(host, a), {0, 5}, {95, 5}));
+    CHECK(hasSegment(shapeOf(host, a), {0, -5}, {105, -5}));
+    CHECK(hasSegment(shapeOf(host, b), {95, 5}, {95, 90}));
+    CHECK(hasSegment(shapeOf(host, b), {105, -5}, {105, 90}));
+
+    CHECK_FALSE(model::filletCurves(shapeOf(host, a), {10, 0}, geo::LineSegment{{50, 50}, {50, 90}}, {50, 60}, 0));
+    CHECK_FALSE(model::filletCurves(shapeOf(host, a), {10, 0}, line({{0, 50}, {80, 50}}), {10, 50}, 0));
+}
