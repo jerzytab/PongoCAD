@@ -117,6 +117,15 @@ struct StretchMove {
 
 [[nodiscard]] std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom);
 
+/// What the place of a grip is measured from.
+struct GripReference {
+    geometry::Vec2 from{};
+    bool isRadius{false}; ///< only the distance matters
+};
+/// The other end of a segment, the centre of a circle, otherwise the place `at`
+/// where the grip is.
+[[nodiscard]] GripReference gripReference(const EntityGeometry& geom, std::size_t gripIndex, const geometry::Vec2& at);
+
 [[nodiscard]] EntityGeometry applyGripMove(
     const EntityGeometry& geom,
     std::size_t gripIndex,

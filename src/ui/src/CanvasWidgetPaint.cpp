@@ -551,7 +551,6 @@ void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
             const QPointF s2 = worldToScreen(targetWorld);
             painter.drawLine(s1, s2);
 
-            QString size = tl("%1").arg(activeGrip_->worldPos.distanceTo(targetWorld), 0, 'f', 4);
             using Kind = core::model::BlockGrip::Kind;
             if (activeGrip_->block && activeGrip_->block->kind != Kind::Place && activeGrip_->block->kind != Kind::Align) { // the value it would have
                 const auto changed = std::get<core::model::Insert>(moved(*entity));
@@ -567,17 +566,13 @@ void CanvasWidget::drawSelectionGrips(QPainter& painter) const {
                     );
                 };
                 const auto at = activeGrip_->block->at;
-                size = shown(at);
+                QString size = shown(at);
                 if (activeGrip_->block->kind == Kind::Pair) {
                     size += QStringLiteral(", ") + shown(at + 1);
                 }
+                drawDimensionBadge(painter, (s1 + s2) * 0.5 + QPointF{10.0, -24.0}, size, true);
             }
-            drawDimensionBadge(
-                painter,
-                (s1 + s2) * 0.5 + QPointF{10.0, -24.0},
-                size,
-                true
-            );
+            drawLabels(painter, gripPreview(targetWorld).labels);
             painter.setRenderHint(QPainter::Antialiasing, false);
         }
     }
@@ -768,7 +763,12 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
         QRectF{rect()}.adjusted(4.0, 4.0, -4.0, -4.0),
         isPaperSpace() ? QColor{Qt::white} : colors().background
     );
-    for (const auto& label : preview.labels) {
+    drawLabels(painter, preview.labels);
+    painter.restore();
+}
+
+void CanvasWidget::drawLabels(QPainter& painter, const std::vector<tools::PreviewLabel>& labels) const {
+    for (const auto& label : labels) {
         const QPointF at = worldToScreen(label.anchor) + QPointF{label.offsetX, label.offsetY};
         const bool second = label.field == tools::PreviewField::Angle || label.field == tools::PreviewField::Height;
         const std::size_t index = second ? 1 : 0;
@@ -783,8 +783,6 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
             drawDimensionBadge(painter, at, QString::fromStdString(label.text), !isField && label.highlight);
         }
     }
-
-    painter.restore();
 }
 
 namespace {

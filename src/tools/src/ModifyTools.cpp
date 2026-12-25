@@ -218,7 +218,10 @@ public:
             return core::model::rotateGeometry(g, base, angle);
         });
         addGuide(out, base, target);
-        out.labels.push_back(PreviewLabel{target, 18.0, -24.0, core::model::formatTurn(document.units(), angle.radians()), true});
+        out.fieldBase = base;
+        out.labels.push_back(
+            {target, 18.0, -24.0, core::model::formatTurn(document.units(), angle.radians()), true, PreviewField::Turn}
+        );
         return out;
     }
 

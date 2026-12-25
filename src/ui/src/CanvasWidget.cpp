@@ -403,7 +403,7 @@ void CanvasWidget::setDocumentAndUndoStack(
     selection_.clear();
     hoveredEntityId_.reset();
     hoveredGrip_.reset();
-    activeGrip_.reset();
+    dropGrip();
     selectionBoxActive_ = false;
     update();
 }
@@ -590,14 +590,14 @@ void CanvasWidget::pruneInvalidSelections() {
         hoveredEntityId_.reset();
     }
     if (activeGrip_.has_value() && document_->findEntity(activeGrip_->entityId) == nullptr) {
-        activeGrip_.reset();
+        dropGrip();
     }
 }
 
 void CanvasWidget::clearSelection() {
     selection_.clear();
     hoveredGrip_.reset();
-    activeGrip_.reset();
+    dropGrip();
     selectionBoxActive_ = false;
     update();
 }
@@ -1000,7 +1000,7 @@ void CanvasWidget::startTool(std::unique_ptr<tools::Tool> tool) {
     trackingHit_.reset();
     tool_.reset();
     awaitingToolSelection_ = false;
-    activeGrip_.reset();
+    dropGrip();
     onceSnap_.reset();
     selectionBoxActive_ = false;
     setTypedInput({});
@@ -1193,7 +1193,7 @@ void CanvasWidget::finishActiveTool() {
 
 void CanvasWidget::cancelActiveTool() {
     if (activeGrip_.has_value()) {
-        activeGrip_.reset();
+        dropGrip();
         onceSnap_.reset();
         emit consoleMessageRequested(tl("Command: *Grip editing canceled*"));
         update();
@@ -1236,6 +1236,11 @@ core::geometry::Vec2 CanvasWidget::effectiveTargetWorldPoint() const {
         const auto across = ucs.directionFromWorld(toCursor);
         return fields_.base + ucs.directionToWorld({side(first, across.x), side(second, across.y)});
     }
+    if (fields_.kinds[0] == tools::PreviewField::Turn) {
+        // Any distance will do, but not none.
+        const double reach = std::max(toCursor.length(), viewport_.pixelsToWorld(1.0));
+        return fields_.base + core::geometry::Vec2::fromPolar(reach, core::geometry::Angle::fromRadians(*first));
+    }
     auto direction = second ? core::geometry::Vec2::fromPolar(1.0, core::geometry::Angle::fromRadians(*second)) : toCursor.normalized();
     if (core::geometry::isZero(direction.lengthSquared())) {
         direction = {1.0, 0.0};
@@ -1250,6 +1255,9 @@ std::optional<double> CanvasWidget::fieldValue(std::size_t index) const {
         return std::nullopt;
     }
     const auto text = fields_.texts[index].toStdString();
+    if (kind == tools::PreviewField::Turn) {
+        return core::model::parseTurn(document_->units(), text);
+    }
     if (kind == tools::PreviewField::Angle) {
         return core::model::parseDirection(*document_, text);
     }
@@ -1263,17 +1271,56 @@ void CanvasWidget::clearFields() {
     fields_ = {};
 }
 
+void CanvasWidget::dropGrip() {
+    activeGrip_.reset();
+    clearFields();
+}
+
+void CanvasWidget::placeGrip(const core::geometry::Vec2& at) {
+    if (const auto* entity = document_->findEntity(activeGrip_->entityId)) {
+        changeGeometry(*entity, withActiveGripAt(*entity, at));
+    }
+    dropGrip();
+    onceSnap_.reset();
+    emit consoleMessageRequested(tl("Command:"));
+    update();
+}
+
+tools::ToolPreview CanvasWidget::gripPreview(const core::geometry::Vec2& target) const {
+    using Kind = core::model::BlockGrip::Kind;
+    tools::ToolPreview out;
+    const auto* entity = document_->findEntity(activeGrip_->entityId);
+    const auto& block = activeGrip_->block;
+    if (entity == nullptr || (block && block->kind != Kind::Place && block->kind != Kind::Align)) {
+        return out;
+    }
+    const auto [from, isRadius] = core::model::gripReference(entity->geometry, activeGrip_->gripIndex, activeGrip_->worldPos);
+    out.fieldBase = from;
+    out.labels.push_back({
+        core::geometry::midpoint(from, target), 10.0, -24.0,
+        core::model::formatLength(document_->units(), from.distanceTo(target)), true, tools::PreviewField::Length
+    });
+    if (!isRadius) {
+        out.labels.push_back({
+            target, 18.0, -24.0, core::model::formatDirection(*document_, (target - from).angle().radians()), false,
+            tools::PreviewField::Angle
+        });
+    }
+    return out;
+}
+
 bool CanvasWidget::openFields() {
     // Only when the command shows such values now.
-    const auto preview = tool_->preview(*document_, selection_.ids(), freeTargetWorldPoint());
+    const auto preview = tool_ ? tool_->preview(*document_, selection_.ids(), freeTargetWorldPoint())
+                               : gripPreview(freeTargetWorldPoint());
     std::array<tools::PreviewField, 2> kinds{};
     for (const auto& label : preview.labels) {
         using enum tools::PreviewField;
         if (label.field != None) {
-            kinds[label.field == Length || label.field == Width ? 0 : 1] = label.field;
+            kinds[label.field == Angle || label.field == Height ? 1 : 0] = label.field;
         }
     }
-    if (kinds[0] == tools::PreviewField::None || kinds[1] == tools::PreviewField::None) {
+    if (kinds[0] == tools::PreviewField::None) {
         return false;
     }
     fields_.kinds = kinds;
@@ -1282,7 +1329,7 @@ bool CanvasWidget::openFields() {
 }
 
 bool CanvasWidget::handleFieldKey(const QKeyEvent& event) {
-    if (!tool_ || awaitingToolSelection_ || !document_) {
+    if ((!tool_ && !activeGrip_) || awaitingToolSelection_ || !document_) {
         return false;
     }
     const int key = event.key();
@@ -1299,7 +1346,7 @@ bool CanvasWidget::handleFieldKey(const QKeyEvent& event) {
                 return false;
             }
             setTypedInput({});
-            fields_.active = 1;
+            fields_.active = fields_.kinds[1] == tools::PreviewField::None ? 0 : 1;
         }
         update();
         return true;
@@ -1327,7 +1374,11 @@ bool CanvasWidget::handleFieldKey(const QKeyEvent& event) {
             fields_.texts[1].isEmpty() ? fields_.texts[0] : fields_.texts[0] + QLatin1Char(box ? ',' : '<') + fields_.texts[1]
         );
         const auto point = effectiveTargetWorldPoint();
-        withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { t.onPoint(host, point); });
+        if (tool_) {
+            withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { t.onPoint(host, point); });
+        } else {
+            placeGrip(point);
+        }
         return true;
     }
     auto& text = fields_.texts[fields_.active];
@@ -1341,10 +1392,11 @@ bool CanvasWidget::handleFieldKey(const QKeyEvent& event) {
     const QString letters = event.text();
     const QChar c = letters.isEmpty() ? QChar{} : letters.at(0).toUpper();
     const bool angle = fields_.kinds[fields_.active] == tools::PreviewField::Angle;
-    if (tab || (fields_.kinds[0] == tools::PreviewField::Length && !angle && c == QLatin1Char('<'))) {
+    const bool isAlone = fields_.kinds[1] == tools::PreviewField::None;
+    if (tab || (fields_.kinds[0] == tools::PreviewField::Length && !isAlone && !angle && c == QLatin1Char('<'))) {
         if (!text.isEmpty() && !fieldValue(fields_.active)) {
             fields_.fresh = true; // not a number: to be typed again
-        } else {
+        } else if (!isAlone) {
             fields_.active = 1 - fields_.active;
             fields_.fresh = !fields_.texts[fields_.active].isEmpty();
         }
@@ -2332,13 +2384,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 return;
             }
             if (activeGrip_.has_value() && document_ && undoStack_) {
-                if (const auto* entity = document_->findEntity(activeGrip_->entityId)) {
-                    changeGeometry(*entity, withActiveGripAt(*entity, effectiveTargetWorldPoint()));
-                }
-                activeGrip_.reset();
-                onceSnap_.reset();
-                emit consoleMessageRequested(tl("Command:"));
-                update();
+                placeGrip(effectiveTargetWorldPoint());
                 event->accept();
                 return;
             }
@@ -2485,13 +2531,13 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
         const auto* entity = id ? document_->findEntity(*id) : nullptr;
         if (entity != nullptr && std::holds_alternative<core::geometry::Table>(entity->geometry)) {
             selectionBoxActive_ = false;
-            activeGrip_.reset();
+            dropGrip();
             event->accept();
             emit tableEditRequested(*id);
             return;
         }
         if (entity != nullptr && std::holds_alternative<core::geometry::Text>(entity->geometry) && editText(*id)) {
-            activeGrip_.reset();
+            dropGrip();
             event->accept();
             return;
         }
@@ -2499,7 +2545,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
         if (insert != nullptr && insert->block) {
             // The first click selected it, or took its grip.
             selectionBoxActive_ = false;
-            activeGrip_.reset();
+            dropGrip();
             event->accept();
             emit blockEditRequested(QString::fromStdString(insert->blockName()));
             return; // the document may be another one now
@@ -2846,7 +2892,7 @@ void CanvasWidget::setSelection(std::span<const core::model::EntityId> ids) {
         }
     }
     hoveredGrip_.reset();
-    activeGrip_.reset();
+    dropGrip();
     update();
 }
 

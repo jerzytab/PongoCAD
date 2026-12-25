@@ -792,6 +792,24 @@ std::vector<geometry::Vec2> computeGripPoints(const EntityGeometry& geom) {
     );
 }
 
+GripReference gripReference(const EntityGeometry& geom, std::size_t gripIndex, const geometry::Vec2& at) {
+    if (const auto* line = std::get_if<geometry::LineSegment>(&geom); line != nullptr && gripIndex != 1) {
+        return {gripIndex == 0 ? line->end : line->start};
+    }
+    if (const auto* circle = std::get_if<geometry::Circle>(&geom); circle != nullptr && gripIndex > 0) {
+        return {circle->center, true};
+    }
+    if (const auto* line = std::get_if<geometry::Polyline>(&geom); line != nullptr && gripIndex < line->vertices.size()) {
+        const std::size_t count = line->vertices.size();
+        const bool isFirst = gripIndex == 0 && !line->closed;
+        const std::size_t other = isFirst ? 1 : (gripIndex + count - 1) % count;
+        if (count > 1 && geometry::isZero(line->vertices[isFirst ? 0 : other].bulge)) {
+            return {line->vertices[other].position};
+        }
+    }
+    return {at};
+}
+
 EntityGeometry applyGripMove(
     const EntityGeometry& geom,
     std::size_t gripIndex,

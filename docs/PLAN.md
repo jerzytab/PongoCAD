@@ -153,3 +153,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - two drawings at once, tidied Window and Help menus ([ADR 0111](adr/0111-two-drawings-at-once.md))
   - blending curves, printing and deleting selected layouts ([ADR 0112](adr/0112-blend-and-selected-layouts.md))
   - PEDIT of many polylines, joining over gaps, splines, the width of one segment ([ADR 0113](adr/0113-many-polylines.md))
+  - Tab fields for circles, polygons, rotation and grips ([ADR 0114](adr/0114-more-point-fields.md))

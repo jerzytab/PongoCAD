@@ -13,7 +13,7 @@ namespace {
 constexpr std::array kTopics = std::to_array<HelpTopic>({
     {"points", "Typing points and lengths",
      "Points can be clicked or typed. Decimals are written with a dot, because the comma separates X from Y.",
-     "100,50 - a point with these coordinates|@100,50 - 100 to the right and 50 up from the last point|100<45 - 100 from the last point at an angle of 45 degrees|100 - 100 from the last point in the direction of the cursor|Tab - boxes for the length and the angle, or the width and the height, beside the cursor"},
+     "100,50 - a point with these coordinates|@100,50 - 100 to the right and 50 up from the last point|100<45 - 100 from the last point at an angle of 45 degrees|100 - 100 from the last point in the direction of the cursor|Tab - boxes for the length and the angle, or the width and the height, beside the cursor. They open for a radius, an angle of rotation and a dragged grip, too"},
     {"commands", "Typing commands",
      "Just start typing, also with the cursor over the drawing. The list shows matching commands.",
      "Enter or Space - starts the command; alone it repeats the last one|Letters in brackets - choose an option; the options in the console can be clicked|Esc - cancels|_ before a name - the English name works in every language, e.g. _LINE"},

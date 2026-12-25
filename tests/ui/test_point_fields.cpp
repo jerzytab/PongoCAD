@@ -135,3 +135,87 @@ TEST_CASE("The fields open only with Tab", "[ui][pointfields]") {
     desk.type(QStringLiteral("90\n"));
     CHECK(geo::areClose(desk.lastEnd() - from, {0.0, 12.0}, 1e-9));
 }
+
+TEST_CASE("The radius of a circle is a field alone", "[ui][pointfields]") {
+    Desk desk;
+    desk.canvas.startDrawTool(ToolKind::Circle);
+    desk.type(QStringLiteral("0,0\n"));
+    desk.move(900.0, 100.0);
+    desk.type(QStringLiteral("\t1\t2,5\n")); // Tab has nowhere to go
+    REQUIRE(desk.doc.entityCount() == 1);
+    CHECK(geo::isClose(std::get<geo::Circle>(desk.doc.entities().back().geometry).radius, 12.5));
+
+    desk.canvas.startDrawTool(ToolKind::Circle);
+    desk.type(QStringLiteral("0,0\n_d\n30\t\n")); // the diameter, typed before Tab
+    REQUIRE(desk.doc.entityCount() == 2);
+    CHECK(geo::isClose(std::get<geo::Circle>(desk.doc.entities().back().geometry).radius, 15.0));
+}
+
+TEST_CASE("A polygon gets its radius and its turn", "[ui][pointfields]") {
+    Desk desk;
+    desk.canvas.startDrawTool(ToolKind::Polygon);
+    desk.type(QStringLiteral("4\n0,0\n_i\n"));
+    desk.move(900.0, 100.0);
+    desk.type(QStringLiteral("\t10\t30\n"));
+    REQUIRE(desk.doc.entityCount() == 1);
+    const auto& square = std::get<geo::Polyline>(desk.doc.entities().back().geometry);
+    CHECK(geo::areClose(square.vertices.front().position, geo::Vec2::fromPolar(10.0, geo::Angle::fromDegrees(30.0)), 1e-9));
+}
+
+TEST_CASE("The angle of a rotation is a field", "[ui][pointfields]") {
+    Desk desk;
+    const auto id = desk.doc.addEntity(geo::LineSegment{{0.0, 0.0}, {10.0, 0.0}});
+    desk.canvas.setSelection(std::vector{id});
+    desk.canvas.startDrawTool(ToolKind::Rotate);
+    desk.type(QStringLiteral("0,0\n"));
+    // The cursor stands across from the angle.
+    const auto at = desk.canvas.worldToScreen({0.0, -20.0});
+    desk.move(at.x(), at.y());
+    desk.type(QStringLiteral("\t-90\n"));
+    CHECK(geo::areClose(desk.lastEnd(), {0.0, -10.0}, 1e-9));
+    CHECK(desk.canvas.activeDrawTool() == ToolKind::None);
+}
+
+TEST_CASE("A dragged grip has fields as well", "[ui][pointfields]") {
+    Desk desk;
+    const auto grab = [&](microcad::core::model::EntityId id, geo::Vec2 grip) {
+        desk.canvas.setSelection(std::vector{id});
+        const auto at = desk.canvas.worldToScreen(grip);
+        desk.move(at.x(), at.y());
+        QMouseEvent click{QEvent::MouseButtonPress, at, desk.canvas.mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
+        QApplication::sendEvent(&desk.canvas, &click);
+        desk.move(at.x() + 40.0, at.y() - 25.0);
+    };
+    SECTION("of a line: from its other end") {
+        const auto id = desk.doc.addEntity(geo::LineSegment{{10.0, 10.0}, {60.0, 10.0}});
+        grab(id, {60.0, 10.0});
+        desk.type(QStringLiteral("\t80\t90\n"));
+        CHECK(geo::areClose(desk.lastEnd(), {10.0, 90.0}, 1e-9));
+        desk.undo.undo(desk.doc);
+        CHECK(geo::areClose(desk.lastEnd(), {60.0, 10.0}, 1e-9));
+    }
+    SECTION("of a polyline: from the vertex before") {
+        geo::Polyline line;
+        line.vertices = {{{0.0, 0.0}}, {{50.0, 0.0}}, {{50.0, 40.0}}};
+        const auto id = desk.doc.addEntity(line);
+        grab(id, {50.0, 40.0});
+        desk.type(QStringLiteral("\t25\t0\n"));
+        const auto& moved = std::get<geo::Polyline>(desk.doc.findEntity(id)->geometry);
+        CHECK(geo::areClose(moved.vertices[2].position, {75.0, 0.0}, 1e-9));
+    }
+    SECTION("of a circle: its radius") {
+        const auto id = desk.doc.addEntity(geo::Circle{{0.0, 0.0}, 30.0});
+        grab(id, {30.0, 0.0});
+        desk.type(QStringLiteral("\t45\n"));
+        CHECK(geo::isClose(std::get<geo::Circle>(desk.doc.findEntity(id)->geometry).radius, 45.0));
+    }
+    SECTION("otherwise by how much it goes; Esc closes the fields first") {
+        const auto id = desk.doc.addEntity(geo::LineSegment{{10.0, 10.0}, {60.0, 10.0}});
+        grab(id, {35.0, 10.0});
+        desk.type(QStringLiteral("\t5"));
+        QKeyEvent escape{QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier};
+        QApplication::sendEvent(&desk.canvas, &escape);
+        desk.type(QStringLiteral("\t20\t90\n"));
+        CHECK(geo::areClose(desk.lastEnd(), {60.0, 30.0}, 1e-9));
+    }
+}

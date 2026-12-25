@@ -765,12 +765,11 @@ public:
             return out;
         }
         const auto first = points_.front();
-        const std::string length = shownLength(document, first.distanceTo(target));
         out.shapes.push_back(PreviewShape{*polygon, PreviewStyle::Rubber});
         if (stage_ == Stage::Radius) {
             addGuide(out, first, target);
         }
-        out.labels.push_back(PreviewLabel{geo::midpoint(first, target), 8.0, -22.0, stage_ == Stage::Radius ? "R = " + length : length, true});
+        addPolarFields(out, document, first, target);
         return out;
     }
 
@@ -942,8 +941,11 @@ public:
             addGuide(out, points_.front(), last);
         }
         addGuide(out, last, target);
-        if (const double shown = last.distanceTo(target); circle && way_ != CircleWay::ThreePoints) {
-            out.labels.push_back(PreviewLabel{geo::midpoint(last, target), 8.0, -22.0, shownLength(document, shown), true});
+        if (const double shown = last.distanceTo(target); circle && way_ == CircleWay::TwoPoints) {
+            addPolarFields(out, document, last, target);
+        } else if (circle && way_ != CircleWay::ThreePoints) {
+            out.fieldBase = last;
+            out.labels.push_back({geo::midpoint(last, target), 8.0, -22.0, shownLength(document, shown), true, PreviewField::Length});
         }
         return out;
     }

@@ -365,7 +365,7 @@ struct PreviewShape {
 };
 
 /// A value of the next point that can be typed over the badge showing it.
-enum class PreviewField { None, Length, Angle, Width, Height };
+enum class PreviewField { None, Length, Angle, Width, Height, Turn };
 
 /// A dimension badge drawn at worldToScreen(anchor) + (offsetX, offsetY) px.
 struct PreviewLabel {
@@ -374,7 +374,7 @@ struct PreviewLabel {
     double offsetY{0.0};
     std::string text;
     bool highlight{true};
-    PreviewField field{PreviewField::None}; ///< either Length and Angle or Width and Height
+    PreviewField field{PreviewField::None}; ///< Length, maybe with Angle; Width and Height; or Turn
 };
 
 /// A size shown by MEASUREGEOM, with everything but its points in pixels.

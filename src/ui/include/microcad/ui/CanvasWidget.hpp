@@ -395,6 +395,11 @@ private:
     /// Length and angle (or width and height) typed over their badges, after Tab.
     bool handleFieldKey(const QKeyEvent& event);
     [[nodiscard]] std::optional<double> fieldValue(std::size_t index) const;
+    void dropGrip();
+    void placeGrip(const core::geometry::Vec2& at);
+    /// The numbers shown while a grip is dragged.
+    [[nodiscard]] tools::ToolPreview gripPreview(const core::geometry::Vec2& target) const;
+    void drawLabels(QPainter& painter, const std::vector<tools::PreviewLabel>& labels) const;
     void clearFields();
     bool openFields();
     bool handleToolTypedInput(const QString& input);
