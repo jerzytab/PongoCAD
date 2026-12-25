@@ -277,8 +277,10 @@ void MainWindow::showLayoutTabsMenu(const QPoint& globalPos, const QWidget* butt
     addItem(tl("&New Layout"), QStringLiteral("LAYOUT"), CadIconId::DrawPoint);
     addItem(tl("From &Template..."), QStringLiteral("LAYOUTTEMPLATE"), CadIconId::LayoutFromTemplate);
     menu.addSeparator();
-    addItem(tl("Pag&e Setup Manager..."), QStringLiteral("PAGESETUP"), CadIconId::PageSetup);
     const auto selected = selectedLayouts().size();
+    addItem(
+        selected > 1 ? tl("Pag&e Setup of Selected Layouts...") : tl("Pag&e Setup Manager..."), QStringLiteral("PAGESETUP"), CadIconId::PageSetup
+    );
     addItem(tl("Select &All Layouts"), QStringLiteral("SELECTLAYOUTS"), CadIconId::OptionsCheck)
         ->setEnabled(!document_.layouts().empty());
     if (selected > 0) {

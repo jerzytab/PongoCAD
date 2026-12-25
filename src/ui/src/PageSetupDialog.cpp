@@ -118,17 +118,20 @@ bool SheetEditor::isValid() const {
 }
 
 PageSetupDialog::PageSetupDialog(const core::model::Layout& layout, QStringList others, QWidget* parent)
-    : QDialog{parent}, others_{std::move(others)} {
+    : PageSetupDialog{std::vector{layout}, std::move(others), parent} {}
+
+PageSetupDialog::PageSetupDialog(std::vector<core::model::Layout> layouts, QStringList others, QWidget* parent)
+    : QDialog{parent}, layouts_{std::move(layouts)}, others_{std::move(others)} {
     setWindowTitle(tl("Page setup"));
     auto* column = new QVBoxLayout{this};
-    auto* form = new QFormLayout;
-    name_ = new QLineEdit{QString::fromStdString(layout.name), this};
-    name_->setObjectName(QStringLiteral("layoutName"));
-    name_->setMaxLength(255);
-    form->addRow(tl("Layout name:"), name_);
-    column->addLayout(form);
-    sheet_ = new SheetEditor{layout, this};
+    if (layouts_.size() == 1) {
+        addName(*column);
+    }
+    sheet_ = new SheetEditor{layouts_.front(), this};
     column->addWidget(sheet_);
+    if (layouts_.size() > 1) {
+        addShared(*column);
+    }
     problem_ = new QLabel{this};
     problem_->setObjectName(QStringLiteral("layoutProblem"));
     column->addWidget(problem_);
@@ -140,32 +143,113 @@ PageSetupDialog::PageSetupDialog(const core::model::Layout& layout, QStringList 
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     column->addWidget(buttons);
 
-    connect(name_, &QLineEdit::textChanged, this, &PageSetupDialog::validate);
-    connect(sheet_, &SheetEditor::changed, this, &PageSetupDialog::validate);
+    connect(sheet_, &SheetEditor::changed, this, &PageSetupDialog::sheetChanged);
     validate();
 }
 
-void PageSetupDialog::validate() {
+void PageSetupDialog::addName(QVBoxLayout& column) {
+    auto* form = new QFormLayout;
+    name_ = new QLineEdit{QString::fromStdString(layouts_.front().name), this};
+    name_->setObjectName(QStringLiteral("layoutName"));
+    name_->setMaxLength(255);
+    form->addRow(tl("Layout name:"), name_);
+    column.addLayout(form);
+    connect(name_, &QLineEdit::textChanged, this, &PageSetupDialog::validate);
+}
+
+void PageSetupDialog::addShared(QVBoxLayout& column) {
+    column.addSpacing(8);
+    column.addWidget(new QLabel{tl("Set in the selected layouts (%1):").arg(layouts_.size()), this});
+    const auto addBox = [&](const QString& text, const char* name, auto isSame) {
+        const bool same = std::ranges::all_of(layouts_, [&](const auto& layout) { return isSame(layout, layouts_.front()); });
+        auto* box = new QCheckBox{same ? text : tl("%1 (now different)").arg(text), this};
+        box->setObjectName(QLatin1String{name});
+        box->setChecked(same);
+        connect(box, &QCheckBox::toggled, this, &PageSetupDialog::validate);
+        column.addWidget(box);
+        return box;
+    };
+    using core::model::Layout;
+    setPaper_ = addBox(tl("Paper and orientation"), "setPaper", [](const Layout& a, const Layout& b) {
+        return a.width == b.width && a.height == b.height;
+    });
+    setMargin_ = addBox(tl("Margins"), "setMargin", [](const Layout& a, const Layout& b) { return a.margin == b.margin; });
+    setColours_ = addBox(tl("Plotting in black"), "setColours", [](const Layout& a, const Layout& b) {
+        return a.monochrome == b.monochrome;
+    });
+}
+
+/// What is changed is meant to be set.
+void PageSetupDialog::sheetChanged() {
+    if (layouts_.size() > 1) {
+        const auto now = sheet_->layout();
+        const auto& before = layouts_.front();
+        const auto tick = [](QCheckBox* box, bool changed) {
+            if (changed) {
+                box->setChecked(true);
+            }
+        };
+        tick(setPaper_, now.width != before.width || now.height != before.height);
+        tick(setMargin_, now.margin != before.margin);
+        tick(setColours_, now.monochrome != before.monochrome);
+    }
+    validate();
+}
+
+QString PageSetupDialog::problemOfName() const {
+    if (name_ == nullptr) {
+        return {};
+    }
     const auto name = name_->text().trimmed();
-    QString problem;
     if (name.isEmpty()) {
-        problem = tl("A layout needs a name.");
-    } else if (name.contains(QRegularExpression{QStringLiteral(R"([<>/\\":;?*|,=`])")})) {
-        problem = tl("The name cannot contain the characters < > / \\ \" : ; ? * | , = `");
-    } else if (name.compare(QStringLiteral("Model"), Qt::CaseInsensitive) == 0
-               || others_.contains(name, Qt::CaseInsensitive)) {
-        problem = tl("A layout with this name already exists.");
-    } else if (!sheet_->isValid()) {
-        problem = tl("The margins take up the whole sheet.");
+        return tl("A layout needs a name.");
+    }
+    if (name.contains(QRegularExpression{QStringLiteral(R"([<>/\\":;?*|,=`])")})) {
+        return tl("The name cannot contain the characters < > / \\ \" : ; ? * | , = `");
+    }
+    if (name.compare(QStringLiteral("Model"), Qt::CaseInsensitive) == 0 || others_.contains(name, Qt::CaseInsensitive)) {
+        return tl("A layout with this name already exists.");
+    }
+    return {};
+}
+
+void PageSetupDialog::validate() {
+    QString problem = problemOfName();
+    if (problem.isEmpty()) {
+        const auto after = layouts();
+        const auto bad = std::ranges::find_if(after, [](const auto& layout) {
+            return 2.0 * layout.margin >= std::min(layout.width, layout.height);
+        });
+        if (bad != after.end()) {
+            problem = after.size() == 1 ? tl("The margins take up the whole sheet.")
+                                        : tl("The margins take up the whole sheet of %1.").arg(QString::fromStdString(bad->name));
+        }
     }
     problem_->setText(problem);
     accept_->setEnabled(problem.isEmpty());
 }
 
-core::model::Layout PageSetupDialog::layout() const {
-    auto result = sheet_->layout();
-    result.name = name_->text().trimmed().toStdString();
-    return result;
+std::vector<core::model::Layout> PageSetupDialog::layouts() const {
+    const auto sheet = sheet_->layout();
+    if (layouts_.size() == 1) {
+        auto only = sheet;
+        only.name = name_->text().trimmed().toStdString();
+        return {std::move(only)};
+    }
+    auto out = layouts_;
+    for (auto& layout : out) {
+        if (setPaper_->isChecked()) {
+            layout.width = sheet.width;
+            layout.height = sheet.height;
+        }
+        if (setMargin_->isChecked()) {
+            layout.margin = sheet.margin;
+        }
+        if (setColours_->isChecked()) {
+            layout.monochrome = sheet.monochrome;
+        }
+    }
+    return out;
 }
 
 } // namespace microcad::ui

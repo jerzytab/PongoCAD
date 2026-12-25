@@ -24,4 +24,5 @@ menu of the layout tabs.
 ## Consequences
 
 - No command is greyed out as missing any more.
-- Page setup still changes one layout at a time.
+- Page setup changes all the selected layouts in one step. The user chooses which of paper, margins and colours they all
+  get; what differs between them is not chosen at first, so that nothing is lost by accident. Names stay.

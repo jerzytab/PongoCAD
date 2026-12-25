@@ -800,7 +800,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      ""},
     {"PAGESETUP", "Sheets and printing",
      "Opens the settings of a sheet: paper, orientation, margins and printing in black.",
-     "Go to a layout tab and start the command.",
+     "Go to a layout tab and start the command.|To set many sheets at once, select their tabs first with Ctrl or Shift and a click, or all of them with {SELECTLAYOUTS}. Choose what they all get; the rest stays as it was in each of them.",
      ""},
     {"PRINT", "Sheets and printing",
      "Prints the drawing or a sheet.",

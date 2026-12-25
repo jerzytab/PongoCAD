@@ -6,12 +6,15 @@
 #include <QStringList>
 #include <QWidget>
 
+#include <vector>
+
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
+class QVBoxLayout;
 
 namespace microcad::ui {
 
@@ -42,21 +45,33 @@ private:
     QCheckBox* monochrome_{nullptr};
 };
 
-/// PAGESETUP: the name and the sheet of a layout.
+/// PAGESETUP: the name and the sheet of a layout, or what many have in common.
 class PageSetupDialog final : public QDialog {
     Q_OBJECT
 
 public:
     /// `others`: names already taken.
     PageSetupDialog(const core::model::Layout& layout, QStringList others, QWidget* parent = nullptr);
+    /// For more than one there is no name, and the user chooses what they all
+    /// get. What differs between them is left alone until it is changed here.
+    PageSetupDialog(std::vector<core::model::Layout> layouts, QStringList others, QWidget* parent = nullptr);
 
-    [[nodiscard]] core::model::Layout layout() const;
+    [[nodiscard]] core::model::Layout layout() const { return layouts().front(); }
+    [[nodiscard]] std::vector<core::model::Layout> layouts() const;
 
 private:
+    void addName(QVBoxLayout& column);
+    void addShared(QVBoxLayout& column);
+    void sheetChanged();
+    [[nodiscard]] QString problemOfName() const;
     void validate();
 
+    std::vector<core::model::Layout> layouts_; ///< as they were
     QStringList others_;
-    QLineEdit* name_{nullptr};
+    QLineEdit* name_{nullptr}; ///< of the only one
+    QCheckBox* setPaper_{nullptr};
+    QCheckBox* setMargin_{nullptr};
+    QCheckBox* setColours_{nullptr};
     SheetEditor* sheet_{nullptr};
     QLabel* problem_{nullptr};
     QPushButton* accept_{nullptr};

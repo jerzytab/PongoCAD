@@ -239,31 +239,44 @@ void MainWindow::addLayout() {
 
 void MainWindow::openPageSetup() {
     canvasWidget_->leaveSheetView();
-    const auto* layout = currentLayout();
-    if (layout == nullptr) {
+    auto chosen = selectedLayouts();
+    if (const auto* layout = currentLayout(); layout != nullptr) {
+        if (chosen.empty()) {
+            chosen.push_back(*layout);
+        }
+        // The one that is seen gives the first values.
+        std::ranges::partition(chosen, [&](const auto& other) { return other.id == layout->id; });
+    }
+    if (chosen.empty()) {
         appendHistory(tl("PAGESETUP Open a layout tab or add a layout with the + button."));
         return;
     }
     QStringList others;
     for (const auto& other : document_.layouts()) {
-        if (other.id != layout->id) {
+        if (other.id != chosen.front().id) {
             others << QString::fromStdString(other.name);
         }
     }
-    PageSetupDialog dialog{*layout, others, this};
+    PageSetupDialog dialog{std::move(chosen), others, this};
     if (dialog.exec() == QDialog::Accepted) {
-        applyPageSetup(dialog.layout());
+        applyPageSetup(dialog.layouts());
     }
 }
 
-void MainWindow::applyPageSetup(const core::model::Layout& changed) {
+void MainWindow::applyPageSetup(const std::vector<core::model::Layout>& changed) {
     auto layouts = document_.layouts();
-    const auto it = std::ranges::find(layouts, changed.id, &core::model::Layout::id);
-    if (it == layouts.end() || *it == changed) {
+    bool resized = false;
+    for (const auto& layout : changed) {
+        const auto it = std::ranges::find(layouts, layout.id, &core::model::Layout::id);
+        if (it == layouts.end()) {
+            continue;
+        }
+        resized = resized || (layout.id == document_.currentSpace() && (it->width != layout.width || it->height != layout.height));
+        *it = layout;
+    }
+    if (layouts == document_.layouts()) {
         return;
     }
-    const bool resized = it->sheet().width() != changed.sheet().width() || it->sheet().height() != changed.sheet().height();
-    *it = changed;
     undoStack_.executeAndPush(
         std::make_unique<core::commands::SetLayoutsCommand>(std::move(layouts), "Page setup"), document_
     );

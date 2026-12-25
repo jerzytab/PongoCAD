@@ -1,6 +1,8 @@
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/io/native/NativeSerializer.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/PageSetupDialog.hpp>
 #include <microcad/ui/Plot.hpp>
@@ -11,6 +13,7 @@
 #include <QTimer>
 #include <QTableWidget>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
@@ -29,7 +32,9 @@
 #include <QToolButton>
 #include <QWheelEvent>
 
+#include <algorithm>
 #include <variant>
+#include <vector>
 
 namespace geo = microcad::core::geometry;
 namespace model = microcad::core::model;
@@ -602,4 +607,64 @@ TEST_CASE("Selected layouts are published and deleted together", "[ui][layout][t
     QCoreApplication::processEvents();
     CHECK(pages() == 4);
     CHECK(selected() == QStringLiteral("----"));
+}
+
+TEST_CASE("Page setup of many layouts leaves alone what differs", "[ui][layout]") {
+    model::Layout first;
+    first.name = "A";
+    auto second = first;
+    second.name = "B";
+    second.width = 210.0;
+    second.height = 297.0;
+    PageSetupDialog dialog{std::vector{first, second}, {}};
+    const auto box = [&](const char* name) { return dialog.findChild<QCheckBox*>(QLatin1String{name}); };
+    CHECK(dialog.findChild<QLineEdit*>(QStringLiteral("layoutName")) == nullptr);
+    CHECK_FALSE(box("setPaper")->isChecked());
+    CHECK(box("setMargin")->isChecked());
+    CHECK(dialog.layouts() == std::vector{first, second});
+
+    box("sheetMonochrome")->setChecked(true);
+    dialog.findChild<QDoubleSpinBox*>(QStringLiteral("sheetMargin"))->setValue(5.0);
+    auto after = dialog.layouts();
+    CHECK(after[1].monochrome);
+    CHECK(after[1].margin == 5.0);
+    CHECK(after[1].width == 210.0);
+    CHECK(after[1].name == "B");
+
+    dialog.findChild<QComboBox*>(QStringLiteral("sheetPaper"))->setCurrentIndex(1); // A3, now for both
+    CHECK(box("setPaper")->isChecked());
+    CHECK(dialog.layouts()[1].width == 420.0);
+    box("setMargin")->setChecked(false);
+    CHECK(dialog.layouts()[1].margin == second.margin);
+}
+
+TEST_CASE("PAGESETUP changes the selected layouts in one step", "[ui][layout]") {
+    MainWindow window;
+    const auto run = [&](const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+        QCoreApplication::processEvents();
+    };
+    const QTemporaryDir folder;
+    const auto path = folder.filePath(QStringLiteral("a.mcad"));
+    REQUIRE(microcad::io::native::saveFile(model::Document{}, toPath(path)));
+    REQUIRE(window.openDrawingFile(path));
+    run("_LAYOUT");
+    run("_LAYOUT");
+    run("_SELECTLAYOUTS");
+    QTimer::singleShot(0, &window, [] {
+        auto* dialog = QApplication::activeModalWidget();
+        REQUIRE(dialog != nullptr);
+        dialog->findChild<QCheckBox*>(QStringLiteral("sheetMonochrome"))->setChecked(true);
+        dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+    });
+    run("_PAGESETUP");
+    const auto black = [&] {
+        run("_QSAVE");
+        const auto saved = microcad::io::native::loadFile(toPath(path));
+        REQUIRE(saved.has_value());
+        return std::ranges::count(saved->layouts(), true, &model::Layout::monochrome);
+    };
+    CHECK(black() == 2);
+    run("_U");
+    CHECK(black() == 0);
 }

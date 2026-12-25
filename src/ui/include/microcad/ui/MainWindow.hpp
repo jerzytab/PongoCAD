@@ -277,7 +277,7 @@ private:
     [[nodiscard]] const core::model::Layout* currentLayout() const;
     void addLayout();
     void openPageSetup();
-    void applyPageSetup(const core::model::Layout& changed);
+    void applyPageSetup(const std::vector<core::model::Layout>& changed);
     /// Selected tabs, in the order of the tabs.
     [[nodiscard]] std::vector<core::model::Layout> selectedLayouts() const;
     void selectAllLayouts();

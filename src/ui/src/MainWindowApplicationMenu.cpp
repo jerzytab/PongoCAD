@@ -97,7 +97,7 @@ void MainWindow::showApplicationMenu() {
                 {CadIconId::PageSetup, tl("Page Setup"),
                  !hasDrawing || currentLayout() != nullptr ? tl("Sets the paper, its orientation and the margins of the current layout.")
                                                            : tl("Works on a layout: open its tab first."),
-                 hasDrawing && currentLayout() != nullptr ? command("PAGESETUP") : nullptr},
+                 hasDrawing && (currentLayout() != nullptr || !selectedLayouts_.empty()) ? command("PAGESETUP") : nullptr},
             },
         }},
         {CadIconId::DrawingProps, tl("Drawing Utilities"), {}, {
