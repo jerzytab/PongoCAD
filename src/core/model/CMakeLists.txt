@@ -15,6 +15,7 @@ add_library(microcad_core_model STATIC
     src/Blend.cpp
     src/EditGeometry.cpp
     src/Fields.cpp
+    src/Groups.cpp
     src/PolylineEdit.cpp
     src/HatchBoundary.cpp
     src/LayerHistory.cpp

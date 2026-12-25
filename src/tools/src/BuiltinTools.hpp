@@ -64,6 +64,8 @@ enum class BlockPair { None, Size, Polar };
 [[nodiscard]] std::unique_ptr<Tool> makePolylineEditTool();
 [[nodiscard]] std::unique_ptr<Tool> makeSplineEditTool();
 [[nodiscard]] std::unique_ptr<Tool> makeSelectedObjectsTool(ToolKind kind);
+[[nodiscard]] std::unique_ptr<Tool> makeGroupTool(ToolKind kind);
+[[nodiscard]] std::unique_ptr<Tool> makeAlignObjectsTool();
 [[nodiscard]] std::unique_ptr<Tool> makeChangeSpaceTool();
 [[nodiscard]] std::unique_ptr<Tool> makeStretchTool();
 [[nodiscard]] std::unique_ptr<Tool> makeMatchTool();

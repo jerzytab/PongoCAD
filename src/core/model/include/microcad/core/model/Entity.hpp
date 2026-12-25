@@ -147,6 +147,13 @@ struct GripReference {
 /// target) may lie outside the arc itself. Used as the spatial index key box.
 [[nodiscard]] geometry::BoundingBox searchBounds(const EntityGeometry& geom) noexcept;
 
+/// Objects selected together. All of them point to the same one, so that it goes
+/// away with them and comes back with undo.
+struct ObjectGroup {
+    std::string name{}; ///< empty: it has none
+    std::string description{};
+};
+
 struct Entity {
     EntityId id{};
     LayerId layerId{1};
@@ -164,6 +171,7 @@ struct Entity {
     /// Bits of the looks of its block that do not show it; see BlockLooks.
     std::uint32_t hiddenIn{0};
     std::shared_ptr<const Hyperlink> hyperlink{}; ///< null: opens nothing
+    std::shared_ptr<const ObjectGroup> group{}; ///< null: in none; never inside a block
 
     [[nodiscard]] geometry::BoundingBox boundingBox() const noexcept {
         return std::visit(

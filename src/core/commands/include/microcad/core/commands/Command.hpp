@@ -579,6 +579,11 @@ private:
     std::string description_;
 };
 
+/// Puts the objects into a group, out of those they were in; null: into none. nullptr when nothing changes.
+[[nodiscard]] std::unique_ptr<Command> setGroup(
+    const model::Document& document, std::span<const model::EntityId> ids, std::shared_ptr<const model::ObjectGroup> group
+);
+
 /// Makes the objects open something; null takes that away. nullptr when nothing changes. Objects on locked layers stay as they are.
 [[nodiscard]] std::unique_ptr<Command> setHyperlink(
     const model::Document& document, std::span<const model::EntityId> ids, std::shared_ptr<const model::Hyperlink> hyperlink

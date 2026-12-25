@@ -63,6 +63,9 @@ QMenu* MainWindow::addToolsMenu(QMenuBar* bar) {
     menu->addSeparator();
     addMenuItem(menu, tl("&Quick Select..."), QStringLiteral("QSELECT"), CadIconId::QuickSelect);
     addDrawOrderActions(menu->addMenu(tl("D&raw Order")));
+    addMenuItem(menu, tl("&Group"), QStringLiteral("GROUP"), CadIconId::Group);
+    addMenuItem(menu, tl("U&ngroup"), QStringLiteral("UNGROUP"), CadIconId::Ungroup);
+    addMenuItem(menu, tl("Select &Whole Groups On/Off"), QStringLiteral("PICKSTYLE"));
     auto* inquiry = menu->addMenu(tl("In&quiry"));
     addMenuItem(inquiry, tl("&Measure Geometry"), QStringLiteral("MEASUREGEOM"), CadIconId::DimAligned);
     inquiry->addSeparator();

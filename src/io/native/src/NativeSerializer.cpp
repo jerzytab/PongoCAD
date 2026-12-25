@@ -6,6 +6,7 @@
 #include <microcad/core/geometry/WidePolyline.hpp>
 #include <microcad/core/model/BlockTies.hpp>
 #include <microcad/core/model/Fields.hpp>
+#include <microcad/core/model/Groups.hpp>
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/References.hpp>
 
@@ -2919,6 +2920,24 @@ Result<QJsonArray> array(const QJsonObject& object, const char* key) {
     return value->toArray();
 }
 
+/// Since schema 62. What a group cannot be read from is left out: the objects are worth more.
+void readGroups(const QJsonObject& root, model::Document& document) {
+    for (const auto& value : root.value(QLatin1String{"groups"}).toArray()) {
+        const auto object = value.toObject();
+        const auto group = std::make_shared<const model::ObjectGroup>(
+            object.value(QLatin1String{"name"}).toString().toStdString(), object.value(QLatin1String{"description"}).toString().toStdString()
+        );
+        for (const auto& member : object.value(QLatin1String{"objects"}).toArray()) {
+            const auto* known = document.findEntity(model::EntityId{member.toVariant().toULongLong()});
+            if (known != nullptr && !known->group) {
+                auto entity = *known;
+                entity.group = group;
+                document.updateEntity(entity);
+            }
+        }
+    }
+}
+
 /// Older files have no layouts.
 Result<void> readLayouts(const QJsonObject& root, model::Document& document) {
     std::vector<model::Layout> layouts;
@@ -3241,6 +3260,7 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
     if (!named.empty()) {
         document.setNamedScreenParts(std::move(named));
     }
+    readGroups(root, document);
     return document;
 }
 
@@ -3267,6 +3287,9 @@ std::uint32_t neededVersion(const model::Document& document) {
         for (const auto& entity : entities) {
             if (entity.hyperlink) {
                 needed = std::max(needed, 53U);
+            }
+            if (entity.group) {
+                needed = std::max(needed, 62U);
             }
             if (entity.links && (entity.links->centred || entity.links->frame.isValid() || !entity.links->crossed.empty())) {
                 needed = std::max(needed, 60U);
@@ -3610,6 +3633,15 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
     }
     if (!named.empty()) {
         root.insert("named_screen_parts", named);
+    }
+    QJsonArray groups;
+    for (const auto& [group, members] : model::groupsOf(document)) {
+        QJsonArray objects;
+        std::ranges::for_each(members, [&](auto member) { objects.append(idValue(member.value)); });
+        groups.append(QJsonObject{{"name", qstr(group->name)}, {"description", qstr(group->description)}, {"objects", objects}});
+    }
+    if (!groups.empty()) {
+        root.insert("groups", groups);
     }
     return root;
 }

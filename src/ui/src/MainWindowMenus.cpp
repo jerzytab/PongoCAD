@@ -398,6 +398,13 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
     if (!canvasWidget_->selectedEntityIds().empty()) {
         menu.addSeparator();
         addDrawOrderActions(menu.addMenu(tl("Dra&w Order")));
+        const auto selected = canvasWidget_->selectedEntityIds();
+        if (selected.size() > 1) {
+            addItem(tl("&Group"), QStringLiteral("GROUP"), CadIconId::Group);
+        }
+        if (std::ranges::any_of(selected, [&](auto id) { return document_.findEntity(id)->group != nullptr; })) {
+            addItem(tl("U&ngroup"), QStringLiteral("UNGROUP"), CadIconId::Ungroup);
+        }
         auto* layers = menu.addMenu(tl("&Layer of Object"));
         const auto add = [&](const QString& text, const QString& command, CadIconId icon) {
             auto* action = layers->addAction(CadIcons::icon(icon, 16), text);
@@ -642,6 +649,7 @@ void MainWindow::setupMenuBar() {
 
     auto* blokSub = menuRysuj->addMenu(tl("Bloc&k"));
     addMenuItem(blokSub, tl("&Make..."), QStringLiteral("BLOCK"), CadIconId::DrawMakeBlock);
+    addMenuItem(blokSub, tl("&Write to File..."), QStringLiteral("WBLOCK"), CadIconId::DrawMakeBlock);
     addMenuItem(blokSub, tl("&Edit Content"), QStringLiteral("BEDIT"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Block Para&meter"), QStringLiteral("BPARAMETER"), CadIconId::BlockEditor);
     addMenuItem(blokSub, tl("Block &Action"), QStringLiteral("BACTION"), CadIconId::BlockEditor);

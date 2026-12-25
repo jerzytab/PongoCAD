@@ -674,6 +674,34 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             drawLayerStackBase(p);
             break;
         }
+        case CadIconId::ModAlign: {
+            drawContrastedLine(p, QPointF{3.0, 16.5}, QPointF{17.0, 11.0}, kGeomShadow, 1.6);
+            p.save();
+            p.translate(5.0, 13.5);
+            p.rotate(-21.5);
+            p.setPen(QPen{kGeomWhite, 1.3});
+            p.setBrush(Qt::NoBrush);
+            p.drawRect(QRectF{0.0, -7.0, 10.0, 6.0});
+            p.restore();
+            drawVertex(p, 5.0, 13.5, kAccentBlue);
+            drawVertex(p, 14.3, 9.8, kAccentBlue);
+            break;
+        }
+        case CadIconId::Group:
+        case CadIconId::Ungroup: {
+            p.setPen(QPen{kAccentBlue, 1.1, Qt::DashLine});
+            p.setBrush(Qt::NoBrush);
+            if (id == CadIconId::Group) {
+                p.drawRect(QRectF{2.0, 2.5, 16.0, 15.0});
+            } else {
+                p.drawRect(QRectF{1.5, 1.5, 10.0, 9.0});
+                p.drawRect(QRectF{8.5, 9.5, 10.0, 9.0});
+            }
+            p.setPen(QPen{kGeomWhite, 1.4});
+            p.drawRect(id == CadIconId::Group ? QRectF{4.5, 5.0, 6.0, 5.0} : QRectF{3.5, 3.5, 5.5, 4.5});
+            p.drawEllipse(id == CadIconId::Group ? QPointF{12.5, 12.0} : QPointF{13.5, 14.0}, 2.9, 2.9);
+            break;
+        }
         case CadIconId::ModLengthen: {
             drawContrastedLine(p, QPointF{3.5, 16.0}, QPointF{10.5, 9.0}, kGeomShadow, 1.5);
             drawContrastedLine(p, QPointF{10.5, 9.0}, QPointF{16.5, 3.5}, kAccentBlue, 1.7);

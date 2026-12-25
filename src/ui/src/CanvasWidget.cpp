@@ -8,6 +8,7 @@
 
 #include <microcad/core/geometry/WidePolyline.hpp>
 #include <microcad/core/model/BlockAlignment.hpp>
+#include <microcad/core/model/Groups.hpp>
 #include <microcad/core/text/Language.hpp>
 #include <microcad/ui/ImageStore.hpp>
 #include <microcad/ui/TextEditor.hpp>
@@ -155,6 +156,11 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"MOVE", CadIconId::ModMove},
         {"ROTATE", CadIconId::ModRotate},
         {"SCALE", CadIconId::ModScale},
+        {"ALIGN", CadIconId::ModAlign},
+        {"GROUP", CadIconId::Group},
+        {"UNGROUP", CadIconId::Ungroup},
+        {"PICKSTYLE", CadIconId::Group},
+        {"WBLOCK", CadIconId::DrawMakeBlock},
         {"STRETCH", CadIconId::ModStretch},
         {"TRIM", CadIconId::ModTrim},
         {"EXTEND", CadIconId::ModExtend},
@@ -607,6 +613,20 @@ std::span<const core::model::EntityId> CanvasWidget::selectedEntityIds() const n
 
 bool CanvasWidget::isEntitySelected(core::model::EntityId id) const noexcept {
     return selection_.contains(id);
+}
+
+std::vector<core::model::EntityId> CanvasWidget::withGroups(std::vector<core::model::EntityId> ids) const {
+    if (!wholeGroups_) {
+        return ids;
+    }
+    auto out = core::model::withTheirGroups(*document_, ids);
+    std::erase_if(out, [this](core::model::EntityId id) { return !canBeSelected(*document_->findEntity(id)); });
+    return out;
+}
+
+bool CanvasWidget::canBeSelected(const core::model::Entity& entity) const {
+    const auto* layer = document_->findLayer(entity.layerId); // as for picking
+    return entity.space == space_ && !document_->isOutOfReach(entity) && (layer == nullptr || (layer->visible && !layer->frozen && !layer->locked));
 }
 
 void CanvasWidget::pruneInvalidSelections() {
@@ -2217,8 +2237,7 @@ void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shi
         : box;
     const bool isWindowMode = (endScreenPos.x() >= selectionBoxStartScreen_.x());
 
-    std::size_t newlyMatched = 0;
-    std::vector<core::model::EntityId> deselected;
+    std::vector<core::model::EntityId> found;
     // Both window and crossing matches must touch the box, so the index
     // query yields every possible match.
     for (const auto* entity : document_->queryEntities(reach)) {
@@ -2236,20 +2255,20 @@ void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shi
         );
 
         if (matched) {
-            ++newlyMatched;
-            if (shiftHeld) {
-                deselected.push_back(entity->id);
-            } else {
-                selection_.add(entity->id);
-            }
+            found.push_back(entity->id);
         }
     }
-    selection_.removeAll(deselected);
+    found = withGroups(std::move(found));
+    if (shiftHeld) {
+        selection_.removeAll(found);
+    } else {
+        std::ranges::for_each(found, [this](auto id) { selection_.add(id); });
+    }
 
     emit consoleMessageRequested(
         tl("%1: %2 found, %3 selected in total")
             .arg(isWindowMode ? tl("Window") : tl("Crossing"))
-            .arg(newlyMatched)
+            .arg(found.size())
             .arg(selection_.size())
     );
     update();
@@ -2493,10 +2512,11 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             //    Check if user clicked on an entity
             if (auto hitId = hitTestEntityAtScreen(clickPos)) {
                 const bool shiftHeld = (event->modifiers() & Qt::ShiftModifier) != 0;
+                const auto hit = withGroups({*hitId});
                 if (shiftHeld && selection_.contains(*hitId)) {
-                    selection_.remove(*hitId);
+                    selection_.removeAll(hit);
                 } else {
-                    selection_.add(*hitId);
+                    std::ranges::for_each(hit, [this](auto id) { selection_.add(id); });
                 }
                 emit consoleMessageRequested(
                     tl("Objects selected: %1").arg(selection_.size())

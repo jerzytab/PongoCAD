@@ -355,6 +355,7 @@ BlockPtr makeBlock(std::string name, const geometry::Vec2& base, std::vector<Ent
         entity.id = EntityId{id++};
         entity.space = {};
         entity.links.reset(); // the ids have changed
+        entity.group.reset();
         entity.drawKey = 0;
         block->endless = block->endless || std::holds_alternative<geo::ConstructionLine>(entity.geometry);
         std::size_t parts = 1;

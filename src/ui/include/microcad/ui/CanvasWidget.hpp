@@ -235,6 +235,9 @@ public:
     void selectAll();
     /// Replaces the selection (QSELECT); objects that no longer exist are skipped.
     void setSelection(std::span<const core::model::EntityId> ids);
+    /// Whether selecting an object of a group selects all of it.
+    [[nodiscard]] bool selectsWholeGroups() const noexcept { return wholeGroups_; }
+    void setSelectsWholeGroups(bool whole) noexcept { wholeGroups_ = whole; }
     void eraseSelection();
     void explodeSelection();
     /// Undoable change of the selected entities' layer/colour, or nullptr when
@@ -488,6 +491,9 @@ private:
     ) const;
     void finalizeSelectionWindow(const QPointF& endScreenPos, bool shiftHeld);
     void pruneInvalidSelections();
+    [[nodiscard]] bool canBeSelected(const core::model::Entity& entity) const;
+    /// The objects with the rest of their groups, unless that is turned off.
+    [[nodiscard]] std::vector<core::model::EntityId> withGroups(std::vector<core::model::EntityId> ids) const;
     [[nodiscard]] bool isPointAcquisitionActive() const noexcept;
     void updateActiveSnap();
     void applySnap(const core::snap::SnapSettings& settings);
@@ -535,6 +541,7 @@ private:
     std::uint64_t reportedSelectionRevision_{0};
 
     core::model::SelectionSet selection_{};
+    bool wholeGroups_{true};
 
     SceneCache scene_{};
     std::uint64_t sceneLook_{0};

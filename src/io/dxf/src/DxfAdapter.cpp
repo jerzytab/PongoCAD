@@ -12,6 +12,7 @@
 #include "DxfLeaderStyles.hpp"
 #include "DxfMultileaders.hpp"
 #include "DxfMultilines.hpp"
+#include "DxfGroups.hpp"
 #include "DxfHyperlinks.hpp"
 #include "DxfImages.hpp"
 #include "DxfReferences.hpp"
@@ -385,6 +386,7 @@ struct RawFile {
     std::vector<RawLayerState> layerStates;
     std::vector<RawLayerLook> layerLooks; ///< in viewports
     RawAnnotations annotations;
+    std::vector<RawGroup> groups;
     RawDynamicBlocks dynamics;
     std::vector<std::pair<std::string, std::string>> references; ///< name, file
     std::unordered_map<std::uint64_t, model::InsertClip> clips;  ///< by insert
@@ -1427,7 +1429,7 @@ public:
                 own.hyperlink = std::move(pending.hyperlink);
                 doc.updateEntity(own);
             }
-            if (!raw_.dynamics.drawing.spaces.empty()) {
+            if (!raw_.dynamics.drawing.spaces.empty() || !raw_.groups.empty()) {
                 ids.try_emplace(pending.handle, id);
             }
             if (pending.ordered) {
@@ -1456,7 +1458,10 @@ public:
             doc.setLinks(id, links.crossed.empty() ? nullptr : std::make_shared<const model::Links>(std::move(links)));
         }
         doc.setCurrentSpace(model::SpaceId::model());
-        if (!ids.empty()) {
+        for (const auto& raw : raw_.groups) {
+            groupObjects(doc, raw, ids);
+        }
+        if (!raw_.dynamics.drawing.spaces.empty()) {
             doc.setTies(tiesOf(raw_.dynamics.drawing, doc, ids));
         }
         report_.importedEntities = doc.entityCount();
@@ -1465,6 +1470,25 @@ public:
     }
 
 private:
+    static void groupObjects(model::Document& doc, const RawGroup& raw, const std::unordered_map<std::uint64_t, model::EntityId>& ids) {
+        std::vector<model::Entity> members;
+        for (const auto handle : raw.objects) {
+            const auto id = ids.find(handle);
+            const auto* entity = id != ids.end() ? doc.findEntity(id->second) : nullptr;
+            if (entity != nullptr && !entity->group) {
+                members.push_back(*entity);
+            }
+        }
+        if (members.size() < 2) {
+            return;
+        }
+        const auto group = std::make_shared<const model::ObjectGroup>(raw.name, raw.description);
+        for (auto& member : members) {
+            member.group = group;
+            doc.updateEntity(member);
+        }
+    }
+
     struct PendingEntity {
         model::EntityGeometry geometry;
         model::LayerId layer;
@@ -2795,6 +2819,11 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.layerLooks = layerLooksIn(content);
     file.annotations = annotationsIn(content);
     file.dynamics = dynamicBlocksIn(content);
+    file.groups = groupsIn(content);
+    for (auto& own : file.groups) {
+        own.name = plainFromText(codec.toUtf8(own.name));
+        own.description = plainFromText(codec.toUtf8(own.description));
+    }
     file.references = referencesIn(content);
     for (auto& [name, target] : file.references) {
         name = plainFromText(codec.toUtf8(name));
@@ -2807,7 +2836,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.dimensionLevels = dimensionLevelsIn(content);
     file.clips = clipsIn(content);
     file.imageClips = imageClipsIn(content);
-    if (!file.clips.empty() || !file.imageClips.empty() || !file.sortHandles.empty() || !file.annotations.objects.empty()
+    if (!file.clips.empty() || !file.groups.empty() || !file.imageClips.empty() || !file.sortHandles.empty() || !file.annotations.objects.empty()
         || !file.rounds.empty() || !file.breaks.empty() || !file.dynamics.blocks.empty() || !file.dynamics.drawing.spaces.empty() || !file.dimensionLevels.empty()) {
         file.firstHandles = firstHandlesOfBlocks(content);
     }
@@ -4043,6 +4072,7 @@ std::string_view handleOfTextStyle(std::string_view dxf, std::string_view name) 
 /// - marks the outlines of regions;
 /// - ties leaders to their texts and writes the number of their points once;
 /// - adds what a VIEWPORT shows and the objects describing layouts;
+/// - adds the groups of objects;
 /// - adds the saved states of layers and their looks in viewports;
 /// - corrects the next free handle ($HANDSEED), which it writes as a constant;
 /// - turns packed texts into block attributes;
@@ -4488,6 +4518,9 @@ void completeFile(
             if (ids[next] && marked.contains(*ids[next])) {
                 out += tieMark(*ids[next]);
             }
+            if (ids[next] && document.findEntity(*ids[next])->group) {
+                out += groupMark(*ids[next]);
+            }
             if (hyperlinks[next]) {
                 out += hyperlinkMark(next);
             }
@@ -4503,7 +4536,7 @@ void completeFile(
     out = withMultilines(std::move(out), document, multilines, firstMultilineHandle);
     out = withHyperlinks(withWipeouts(std::move(out), hatches), hyperlinks);
     out = withAnnotations(textsAsTables(textsAsAttributes(out)), document, annotations);
-    out = withDimensionBreaks(withRoundDimensions(withDynamicBlocks(out, document, copies, tied)));
+    out = withGroups(withDimensionBreaks(withRoundDimensions(withDynamicBlocks(out, document, copies, tied))), document);
     std::ofstream file{path, std::ios::binary | std::ios::trunc};
     file.write(out.data(), static_cast<std::streamsize>(out.size()));
 }

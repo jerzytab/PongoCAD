@@ -194,6 +194,7 @@ add_library(microcad_ui STATIC
     src/PurgeDialog.cpp
     src/FindDialog.cpp
     src/MainWindowUtilities.cpp
+    src/MainWindowWriteBlock.cpp
     src/Transmit.cpp
     src/TransmitDialog.cpp
     src/ZipFile.cpp

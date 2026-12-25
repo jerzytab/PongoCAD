@@ -507,6 +507,14 @@ private:
     /// Runs it at once, or after the user has selected something.
     void withSelected(std::function<void()> action);
     void selectionPicked(tools::ToolKind kind);
+    /// Runs it after the user has pointed at a place.
+    void withPoint(tools::Message prompt, std::function<void(const core::geometry::Vec2&)> action);
+    void pointPicked(tools::ToolKind kind);
+    void openWriteBlock();
+    /// Asks for the file. `base` becomes its origin.
+    void writeObjects(
+        const core::model::Document& from, std::span<const core::model::EntityId> ids, const core::geometry::Vec2& base, const QString& name
+    );
     /// The selected objects of that kind; says so when there are none.
     template <typename Geometry>
     [[nodiscard]] std::vector<core::model::Entity> selectedOf(const QString& whenNone);
@@ -734,6 +742,7 @@ private:
         bool locked{true};
     };
     std::optional<ImageDraft> imageDraft_{}; ///< the same
+    std::function<void(const core::geometry::Vec2&)> pointAction_{}; ///< waits for the user to point at a place
     std::function<void()> selectionAction_{}; ///< waits for the user to select objects
     std::optional<std::pair<core::geometry::TextField, std::string>> fieldDraft_{}; ///< while the place of its text is picked
     TitleBar* titleBar_{nullptr};

@@ -1,0 +1,166 @@
+// Selecting groups on the canvas, and WBLOCK.
+
+#include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/Groups.hpp>
+#include <microcad/io/native/NativeSerializer.hpp>
+#include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/DocumentFile.hpp>
+#include <microcad/ui/MainWindow.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <QApplication>
+#include <QComboBox>
+#include <QDir>
+#include <QFileDialog>
+#include <QLineEdit>
+#include <QMouseEvent>
+#include <QRadioButton>
+#include <QTemporaryDir>
+#include <QTimer>
+
+#include <functional>
+
+using namespace microcad;
+using namespace microcad::ui;
+namespace geo = core::geometry;
+namespace model = core::model;
+
+namespace {
+
+/// On the circles, away from their grips.
+const geo::Vec2 kOnA = geo::Vec2::fromPolar(20.0, geo::Angle::fromDegrees(30));
+const geo::Vec2 kOnB = kOnA + geo::Vec2{200, 0};
+
+/// Two circles, a locked one and a block, on a canvas of a fixed size.
+struct Opened {
+    QTemporaryDir folder;
+    MainWindow window;
+    CanvasWidget* canvas{nullptr};
+    model::EntityId a{};
+    model::EntityId b{};
+    model::EntityId locked{};
+
+    Opened() {
+        QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, true);
+        model::Document doc;
+        a = doc.addEntity(geo::Circle{{0, 0}, 20.0});
+        b = doc.addEntity(geo::Circle{{200, 0}, 20.0});
+        const auto layer = doc.addLayer("closed", {});
+        locked = doc.addEntity(geo::Circle{{100, 0}, 5.0}, layer);
+        auto closed = *doc.findLayer(layer);
+        closed.locked = true;
+        doc.updateLayer(closed);
+        const auto group = std::make_shared<const model::ObjectGroup>();
+        for (const auto id : {a, b, locked}) {
+            auto entity = *doc.findEntity(id);
+            entity.group = group;
+            doc.updateEntity(entity);
+        }
+        model::Entity line;
+        line.geometry = geo::LineSegment{{5, 5}, {25, 5}};
+        doc.defineBlock(model::makeBlock("Gate", {5, 5}, {line}));
+        const auto path = folder.filePath(QStringLiteral("groups.mcad"));
+        REQUIRE(io::native::saveFile(doc, toPath(path)));
+        REQUIRE(window.openDrawingFile(path));
+        canvas = window.findChild<CanvasWidget*>();
+        canvas->resize(800, 600);
+        static_cast<void>(canvas->grab()); // a window that is not shown learns its size only now
+        canvas->zoomExtents();
+    }
+    ~Opened() { QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, false); }
+    Opened(const Opened&) = delete;
+    Opened& operator=(const Opened&) = delete;
+
+    void run(const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+        QCoreApplication::processEvents();
+    }
+    void click(const geo::Vec2& world, Qt::KeyboardModifiers held = Qt::NoModifier) {
+        const QPointF at = canvas->worldToScreen(world);
+        for (const auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event{type, at, at, Qt::LeftButton, type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, held};
+            QApplication::sendEvent(canvas, &event);
+        }
+    }
+    [[nodiscard]] std::size_t selected() const { return canvas->selectedEntityIds().size(); }
+};
+
+/// Answers the window that opens next.
+void whenOpen(const std::function<void(QDialog&)>& answer, int tries = 100) {
+    QTimer::singleShot(10, qApp, [answer, tries] {
+        if (auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget())) {
+            answer(*dialog);
+        } else if (tries > 0) {
+            whenOpen(answer, tries - 1);
+        }
+    });
+}
+
+void chooseFile(QDialog& dialog, const QString& path) {
+    auto* files = qobject_cast<QFileDialog*>(&dialog);
+    REQUIRE(files != nullptr);
+    files->setDirectory(QFileInfo{path}.absolutePath());
+    files->findChild<QLineEdit*>(QStringLiteral("fileNameEdit"))->setText(path);
+    dialog.accept();
+}
+
+} // namespace
+
+TEST_CASE("A click selects a whole group unless that is off", "[ui][group]") {
+    Opened own;
+    own.click(kOnA);
+    CHECK(own.canvas->isEntitySelected(own.a));
+    CHECK(own.canvas->isEntitySelected(own.b));
+    CHECK_FALSE(own.canvas->isEntitySelected(own.locked));
+    own.click(kOnB, Qt::ShiftModifier);
+    CHECK(own.selected() == 0);
+
+    own.run("_PICKSTYLE");
+    own.click(kOnA);
+    CHECK(own.selected() == 1);
+    own.run("_PICKSTYLE");
+    own.canvas->clearSelection();
+    own.click(kOnA);
+    own.run("_UNGROUP");
+    own.canvas->clearSelection();
+    own.click(kOnA);
+    CHECK(own.selected() == 1);
+}
+
+TEST_CASE("WBLOCK writes a block to a file of its own", "[ui][group][wblock]") {
+    Opened own;
+    const auto path = own.folder.filePath(QStringLiteral("gate.mcad"));
+    whenOpen([&](QDialog& dialog) {
+        CHECK(dialog.findChild<QRadioButton*>(QStringLiteral("writeBlock"))->isChecked());
+        CHECK(dialog.findChild<QComboBox*>(QStringLiteral("writtenBlock"))->currentText() == QStringLiteral("Gate"));
+        whenOpen([&](QDialog& files) { chooseFile(files, path); });
+        dialog.accept();
+    });
+    own.run("_WBLOCK");
+    const auto written = io::native::loadFile(toPath(path));
+    REQUIRE(written);
+    REQUIRE(written->entityCount() == 1);
+    CHECK(geo::areClose(std::get<geo::LineSegment>(written->entities().front().geometry).end, {20, 0}));
+}
+
+TEST_CASE("WBLOCK writes the selected objects from their base point", "[ui][group][wblock]") {
+    Opened own;
+    const auto path = own.folder.filePath(QStringLiteral("part.dxf"));
+    own.click(kOnA);
+    whenOpen([&](QDialog& dialog) {
+        CHECK(dialog.findChild<QRadioButton*>(QStringLiteral("writeObjects"))->isChecked());
+        dialog.accept();
+    });
+    own.run("_WBLOCK");
+    REQUIRE(own.canvas->activeDrawTool() == tools::ToolKind::PickPoint);
+    whenOpen([&](QDialog& files) { chooseFile(files, path); });
+    REQUIRE(own.canvas->submitToolInput(QStringLiteral("200,0")));
+    QCoreApplication::processEvents();
+    const auto written = loadDrawing(toPath(path));
+    REQUIRE(written);
+    REQUIRE(written->document.entityCount() == 2);
+    CHECK(geo::areClose(std::get<geo::Circle>(written->document.entities().back().geometry).center, {0, 0}));
+    CHECK(model::groupsOf(written->document).empty()); // the locked one was left behind
+}

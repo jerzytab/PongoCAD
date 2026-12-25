@@ -2,6 +2,7 @@
 
 #include <microcad/core/model/BlockTies.hpp>
 #include <microcad/core/model/Fields.hpp>
+#include <microcad/core/model/Groups.hpp>
 #include <microcad/core/model/Associations.hpp>
 
 #include <algorithm>
@@ -199,6 +200,7 @@ model::Document copyOfObjects(const model::Document& source, std::span<const mod
     }
     model::relinkCopies(result, copies);
     redirectFields(result, copyOf);
+    model::groupCopies(result, source, {&copyOf, 1}, true);
     model::BlockBehavior ties;
     model::tieCopies(ties, source.ties(), model::lookupIn(source), {&copyOf, 1}, model::lookupIn(result), false);
     result.setTies(std::move(ties));
@@ -233,11 +235,13 @@ model::Document asOneBlock(const model::Document& objects, const geometry::Vec2&
     return result;
 }
 
-model::Document scaledObjects(const model::Document& objects, double factor) {
+namespace {
+
+model::Document changedObjects(const model::Document& objects, const auto& change) {
     auto result = objects;
     std::vector<model::Entity> scaled{objects.entities().begin(), objects.entities().end()};
     for (auto& entity : scaled) {
-        entity.geometry = model::scaleGeometry(entity.geometry, {}, factor);
+        entity.geometry = change(entity.geometry);
     }
     result.clearEntities();
     result.restoreEntities(scaled);
@@ -249,6 +253,16 @@ model::Document scaledObjects(const model::Document& objects, double factor) {
     model::tieCopies(ties, objects.ties(), model::lookupIn(objects), {&copyOf, 1}, model::lookupIn(result), false);
     result.setTies(std::move(ties));
     return result;
+}
+
+} // namespace
+
+model::Document movedObjects(const model::Document& objects, const geometry::Vec2& offset) {
+    return changedObjects(objects, [&](const auto& geometry) { return model::translateGeometry(geometry, offset); });
+}
+
+model::Document scaledObjects(const model::Document& objects, double factor) {
+    return changedObjects(objects, [&](const auto& geometry) { return model::scaleGeometry(geometry, {}, factor); });
 }
 
 PasteCommand::PasteCommand(
@@ -334,6 +348,7 @@ void PasteCommand::execute(model::Document& document) {
     }
     model::relinkCopies(document, ids);
     redirectFields(document, copyOf);
+    model::groupCopies(document, *objects_, {&copyOf, 1});
     for (auto& entity : added_) {
         entity = *document.findEntity(entity.id);
     }

@@ -248,6 +248,11 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::JustifyText:
         case ToolKind::AlignLeaders:
             return detail::makeSelectedObjectsTool(kind);
+        case ToolKind::Group:
+        case ToolKind::Ungroup:
+            return detail::makeGroupTool(kind);
+        case ToolKind::AlignObjects:
+            return detail::makeAlignObjectsTool();
         case ToolKind::ChangeSpace:
             return detail::makeChangeSpaceTool();
         case ToolKind::Stretch:

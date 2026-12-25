@@ -2,6 +2,7 @@
 
 #include <microcad/core/commands/BlockCommands.hpp>
 #include <microcad/core/model/Fields.hpp>
+#include <microcad/core/model/Groups.hpp>
 #include <microcad/core/model/Associations.hpp>
 #include <microcad/core/model/BlockTies.hpp>
 
@@ -71,6 +72,21 @@ void redirectCopiedFields(
     }
 }
 
+/// What a replaced object was divided into stays in its group.
+void groupPieces(
+    model::Document& document, const std::vector<AddEntitiesCommand::NewEntitySpec>& specs, const std::vector<model::EntityId>& ids,
+    const std::vector<model::Entity>& replaced
+) {
+    for (std::size_t i = 0; i < specs.size(); ++i) {
+        const auto old = std::ranges::find_if(replaced, [&](const auto& e) { return specs[i].source == e.id; });
+        if (!specs[i].keeps && old != replaced.end() && old->group) {
+            auto piece = *document.findEntity(ids[i]);
+            piece.group = old->group;
+            document.updateEntity(piece);
+        }
+    }
+}
+
 void swapTies(model::Document& document, std::optional<model::BlockBehavior>& other) {
     if (other) {
         auto now = document.ties();
@@ -122,6 +138,12 @@ std::vector<model::Entity> addAll(
         model::relinkCopies(document, ids);
     }
     redirectCopiedFields(document, specs, ids);
+    if (std::ranges::any_of(replaced, [](const auto& e) { return e.group != nullptr; })) {
+        groupPieces(document, specs, ids, replaced);
+    } else if (replaced.empty()) {
+        const Copies copies{specs, ids};
+        model::groupCopies(document, document, copies.maps);
+    }
     std::vector<model::Entity> added;
     added.reserve(ids.size());
     for (const auto id : ids) {
@@ -771,6 +793,22 @@ void SetLayoutsCommand::execute(model::Document& document) {
 
 void SetLayoutsCommand::undo(model::Document& document) {
     document.setLayouts(previousLayouts_);
+}
+
+std::unique_ptr<Command> setGroup(
+    const model::Document& document, std::span<const model::EntityId> ids, std::shared_ptr<const model::ObjectGroup> group
+) {
+    std::vector<model::Entity> before;
+    std::vector<model::Entity> after;
+    for (const auto id : ids) {
+        if (const auto* entity = document.findEntity(id); entity != nullptr && entity->group != group) {
+            before.push_back(*entity);
+            after.push_back(*entity);
+            after.back().group = group;
+        }
+    }
+    const char* name = group ? "GROUP" : "UNGROUP";
+    return before.empty() ? nullptr : std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after), name);
 }
 
 std::unique_ptr<Command> setHyperlink(

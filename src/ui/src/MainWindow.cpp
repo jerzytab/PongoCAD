@@ -1540,6 +1540,15 @@ void MainWindow::registerCommandHandlers() {
     on("MLEDIT", [this] { chooseMultilineEdit(); });
     on("SPLINEDIT", tool(ActiveDrawTool::SplineEdit));
     on("SETBYLAYER", tool(ActiveDrawTool::SetByLayer));
+    on("ALIGN", tool(ActiveDrawTool::AlignObjects));
+    on("GROUP", tool(ActiveDrawTool::Group));
+    on("UNGROUP", tool(ActiveDrawTool::Ungroup));
+    on("PICKSTYLE", [this] {
+        const bool whole = !canvasWidget_->selectsWholeGroups();
+        canvasWidget_->setSelectsWholeGroups(whole);
+        appendHistory(whole ? tl("PICKSTYLE A click selects the whole group.") : tl("PICKSTYLE A click selects one object of a group."));
+    });
+    on("WBLOCK", [this] { openWriteBlock(); });
     on("SCALETEXT", tool(ActiveDrawTool::ScaleText));
     on("JUSTIFYTEXT", tool(ActiveDrawTool::JustifyText));
     on("MLEADERALIGN", tool(ActiveDrawTool::AlignLeaders));
@@ -1724,6 +1733,7 @@ void MainWindow::setupPropertiesPanel() {
             imagePickEnded(kind);
             fieldPickEnded(kind);
             selectionPicked(kind);
+            pointPicked(kind);
             if (kind != tools::ToolKind::PickDirection || !unitsDraft_) {
                 return;
             }

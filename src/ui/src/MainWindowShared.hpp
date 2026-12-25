@@ -43,6 +43,9 @@ inline constexpr int kColorItems = 9;
 void rememberFolder(const QString& filePath);
 /// Of the drawings MicroCAD reads.
 [[nodiscard]] QString openFilter();
+/// Of those it writes.
+[[nodiscard]] QString nativeFilter();
+[[nodiscard]] QString dxfFilter();
 
 /// Menu text without the "&" mnemonic marker and the "..." suffix.
 [[nodiscard]] QString plainTitle(QString text);

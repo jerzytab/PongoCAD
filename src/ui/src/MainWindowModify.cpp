@@ -297,6 +297,7 @@ QMenu* MainWindow::addModifyMenu(QMenuBar* bar) {
     addMenuItem(menu, tl("Mo&ve"), QStringLiteral("MOVE"), CadIconId::ModMove);
     addMenuItem(menu, tl("&Rotate"), QStringLiteral("ROTATE"), CadIconId::ModRotate);
     addMenuItem(menu, tl("Sca&le"), QStringLiteral("SCALE"), CadIconId::ModScale);
+    addMenuItem(menu, tl("Al&ign"), QStringLiteral("ALIGN"), CadIconId::ModAlign);
     addMenuItem(menu, tl("Stretc&h"), QStringLiteral("STRETCH"), CadIconId::ModStretch);
     addMenuItem(menu, tl("Len&gthen"), QStringLiteral("LENGTHEN"), CadIconId::ModLengthen);
     menu->addSeparator();

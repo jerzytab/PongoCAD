@@ -173,6 +173,9 @@ enum class ToolKind {
     RemoveLeaderLine,
     CollectLeaders,
     ChangeSpace,
+    Group,          ///< GROUP
+    Ungroup,        ///< UNGROUP
+    AlignObjects,   ///< ALIGN
     Stretch,
     MatchProperties,
     Views,         ///< VPORTS: parts of the screen in the model, MVIEW on a sheet
