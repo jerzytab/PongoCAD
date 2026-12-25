@@ -515,7 +515,7 @@ bool MainWindow::isCommandUsable(const QString& commandName) const {
     const auto* info = tools::findCommand(tools::standardCommands(), commandName.trimmed().toUpper().toStdString());
     return info != nullptr && (info->name == "NEW" || info->name == "OPEN" || info->name == "ABOUT" || info->name == "SCRIPT"
                                || info->name == "MARKETPLACE" || info->name == "OPTIONS" || info->name == "HELP"
-                               || info->name == "SHORTCUTS" || info->name == "FEEDBACK"
+                               || info->name == "SHORTCUTS" || info->name == "FEEDBACK" || info->name == "DRAWINGRECOVERY"
                                || info->name == "QUIT");
 }
 

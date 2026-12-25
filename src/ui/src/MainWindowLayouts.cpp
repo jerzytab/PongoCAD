@@ -36,11 +36,47 @@ void MainWindow::registerLayoutCommands() {
     on("PREVIEW", [this] { plot(false); }); // the dialog is the preview
     on("EXPORTPDF", [this] { plot(true); });
     on("PUBLISH", [this] { askForPublishing(); });
+    on("MSPACE", [this] { openSheetView(); });
+    on("PSPACE", [this] { closeSheetView(); });
     on("SELECTLAYOUTS", [this] { selectAllLayouts(); });
 }
 
 const core::model::Layout* MainWindow::currentLayout() const {
     return document_.findLayout(document_.currentSpace());
+}
+
+void MainWindow::openSheetView() {
+    if (canvasWidget_->isInSheetView()) {
+        return;
+    }
+    if (currentLayout() == nullptr) {
+        appendHistory(tl("Works on a layout: open its tab first."));
+        return;
+    }
+    canvasWidget_->cancelPointRequest();
+    auto chosen = canvasWidget_->currentSheetView();
+    for (const auto& entity : document_.entities()) {
+        const auto* layer = document_.findLayer(entity.layerId);
+        const bool shown = layer == nullptr || (layer->visible && !layer->frozen);
+        if (!canvasWidget_->currentSheetView() && shown && entity.space == document_.currentSpace()
+            && !document_.isOutOfReach(entity) && std::holds_alternative<core::model::SheetView>(entity.geometry)) {
+            chosen = entity.id;
+        }
+    }
+    if (!chosen) {
+        appendHistory(tl("MSPACE The sheet has no viewport. MVIEW adds one."));
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    static_cast<void>(canvasWidget_->enterSheetView(*chosen));
+}
+
+void MainWindow::closeSheetView() {
+    if (canvasWidget_->isInSheetView()) {
+        canvasWidget_->leaveSheetView();
+    } else {
+        appendHistory(currentLayout() == nullptr ? tl("Works on a layout: open its tab first.") : tl("PSPACE No viewport is open."));
+    }
 }
 
 void MainWindow::refreshHiddenObjects() {

@@ -553,6 +553,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuPlik, tl("Pac&k to Send..."), QStringLiteral("ETRANSMIT"), CadIconId::ETransmit);
     addMenuItem(menuPlik, tl("&Export to PDF..."), QStringLiteral("EXPORTPDF"), CadIconId::FilePdf);
     addMenuItem(menuPlik, tl("Export to D&XF..."), QStringLiteral("EXPORTDXF"), CadIconId::FileDxf);
+    addMenuItem(menuPlik, tl("Drawing &Recovery..."), QStringLiteral("DRAWINGRECOVERY"));
     menuPlik->addSeparator();
     addMenuItem(menuPlik, tl("Pa&ge Setup Manager..."), QStringLiteral("PAGESETUP"), CadIconId::PageSetup);
     addMenuItem(menuPlik, tl("Plot Pre&view"), QStringLiteral("PREVIEW"), CadIconId::PrintPreview);
@@ -729,6 +730,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuWymiar, tl("Dimension &Style..."), QStringLiteral("DIMSTYLE"), CadIconId::DimStyle);
     addMenuItem(menuWymiar, tl("&Update"), QStringLiteral("DIMUPDATE"), CadIconId::DimUpdate);
     addMenuItem(menuWymiar, tl("Reassociate Dime&nsion"), QStringLiteral("DIMREASSOCIATE"), CadIconId::DimReassociate);
+    addMenuItem(menuWymiar, tl("De&tach Dimension"), QStringLiteral("DIMDISASSOCIATE"));
 
     // 9. Zmiana
     auto* menuZmiana = addModifyMenu(mb);

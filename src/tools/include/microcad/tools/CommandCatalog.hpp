@@ -17,7 +17,7 @@ struct CommandInfo {
     std::string_view polishName;  ///< e.g. "PRZETNIJ"
     std::string_view polishShort; ///< as in the Polish AutoCAD, e.g. "UT"
     /// Polish ones, or English when written with "_".
-    std::array<std::string_view, 3> extraAliases{};
+    std::array<std::string_view, 7> extraAliases{};
     bool suggested{true};         ///< listed by suggestCommands()
 };
 

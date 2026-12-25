@@ -144,6 +144,7 @@ enum class ToolKind {
     DimOblique,     ///< slanted extension lines
     DimUpdate,      ///< to the current style
     DimReassociate, ///< with other points or another circle
+    DimDisassociate, ///< follows nothing any more
     Leader,         ///< MLEADER: an arrow with a note
     Table,          ///< TABLE: places ToolSettings::table
     Move,

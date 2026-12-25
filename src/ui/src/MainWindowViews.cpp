@@ -12,6 +12,7 @@
 #include <microcad/ui/NamedViewsDialog.hpp>
 
 #include <QMenu>
+#include <QInputDialog>
 #include <QMenuBar>
 
 #include <algorithm>
@@ -61,6 +62,7 @@ void MainWindow::registerViewCommands() {
         canvasWidget_->setPreferences(preferences);
     });
     on("VIEW", [this] { openNamedViews(); });
+    on("VIEWGO", [this] { askForNamedView(); });
     on("NAMEDVPORTS", [this] { openNamedScreenParts(); });
 }
 
@@ -178,6 +180,27 @@ void MainWindow::openNamedViews() {
     }
     if (dialog.chosen()) {
         showNamedView(*dialog.chosen());
+    }
+}
+
+void MainWindow::askForNamedView() {
+    std::vector<model::NamedView> views;
+    QStringList names;
+    for (const auto& view : blockEdit_ ? std::vector<model::NamedView>{} : document_.namedViews()) {
+        if (const auto space = nameOfSpace(view.space); !space.isEmpty()) {
+            const auto name = QString::fromStdString(view.name);
+            names << (view.space.isModel() ? name : QStringLiteral("%1 (%2)").arg(name, space));
+            views.push_back(view);
+        }
+    }
+    if (views.empty()) {
+        appendHistory(tl("VIEWGO There are no saved views. VIEW saves them."));
+        return;
+    }
+    bool accepted = false;
+    const auto chosen = QInputDialog::getItem(this, tl("Go to View"), tl("View:"), names, 0, false, &accepted);
+    if (accepted) {
+        showNamedView(views[static_cast<std::size_t>(names.indexOf(chosen))]);
     }
 }
 

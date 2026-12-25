@@ -4,6 +4,7 @@
 
 #include <microcad/core/geometry/Dimension.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/Associations.hpp>
 
 #include <cmath>
 #include <numeric>
@@ -244,5 +245,23 @@ TEST_CASE("DIMREASSOCIATE moves a radius to another circle", "[tools][dimension]
     CHECK(tool->isFinished());
     CHECK(geo::isClose(at(host, id).value(), 30));
     CHECK(geo::areClose(at(host, id).first, {200, 0}));
+    CHECK(host.doc.findEntity(id)->links != nullptr);
+}
+
+TEST_CASE("DIMDISASSOCIATE leaves dimensions as they are", "[tools][dimension][associations]") {
+    FakeHost host;
+    const auto line = host.doc.addEntity(geo::LineSegment{{0, 0}, {80, 0}});
+    const auto id = host.doc.addEntity(linear(20, 0, 80));
+    auto entity = *host.doc.findEntity(id);
+    entity.links = model::linksOf(host.doc, entity);
+    REQUIRE(entity.links != nullptr);
+    host.doc.updateEntity(entity);
+
+    host.selected = {line, id};
+    CHECK(started(ToolKind::DimDisassociate, host)->isFinished());
+    CHECK(host.doc.findEntity(id)->links == nullptr);
+    CHECK(geo::isClose(at(host, id).value(), 80));
+    CHECK(host.prompts.back().ends_with("1"));
+    host.undoLast();
     CHECK(host.doc.findEntity(id)->links != nullptr);
 }

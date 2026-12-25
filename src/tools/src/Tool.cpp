@@ -348,6 +348,7 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::DimOblique:
         case ToolKind::DimUpdate:
         case ToolKind::DimReassociate:
+        case ToolKind::DimDisassociate:
             return detail::makeDimensionEditTool(kind);
         case ToolKind::ObjectSnap:
             return detail::makeObjectSnapTool();

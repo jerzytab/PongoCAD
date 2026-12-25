@@ -1,5 +1,5 @@
 // Commands that change dimensions already drawn: DIMSPACE, DIMBREAK,
-// DIMTEXT..., DIMOBLIQUE, DIMUPDATE and DIMREASSOCIATE.
+// DIMTEXT..., DIMOBLIQUE, DIMUPDATE, DIMREASSOCIATE and DIMDISASSOCIATE.
 
 #include "BuiltinTools.hpp"
 #include "DimensionPlacing.hpp"
@@ -412,6 +412,31 @@ private:
     std::optional<model::EntityId> base_;
 };
 
+/// DIMDISASSOCIATE: the dimensions stay as they are when the objects change.
+class DisassociateTool final : public SelectedDimensionsTool {
+public:
+    using SelectedDimensionsTool::SelectedDimensionsTool;
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
+    void onPoint(ToolHost& /*host*/, const geo::Vec2& /*point*/) override {}
+
+private:
+    void begin(ToolHost& host) override {
+        const auto count = changeAll(host, ids_, name(), [](const model::Entity&, geo::Dimension&, LinksPtr& links) {
+            if (!links || !links->holds()) {
+                return false;
+            }
+            model::Links left;
+            left.crossed = links->crossed; // the gaps at other objects are another matter
+            links = left.crossed.empty() ? nullptr : std::make_shared<const model::Links>(std::move(left));
+            return true;
+        });
+        host.prompt(msg("DIMDISASSOCIATE Dimensions that no longer follow objects: {}", count));
+        markFinished();
+    }
+
+    [[nodiscard]] const char* name() const noexcept override { return "DIMDISASSOCIATE"; }
+};
+
 class ReassociateTool final : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::DimReassociate; }
@@ -551,6 +576,7 @@ std::unique_ptr<Tool> makeDimensionEditTool(ToolKind kind) {
         case ToolKind::DimTextAngle:
         case ToolKind::DimOblique: return std::make_unique<DirectionTool>(kind);
         case ToolKind::DimReassociate: return std::make_unique<ReassociateTool>();
+        case ToolKind::DimDisassociate: return std::make_unique<DisassociateTool>(kind);
         default: return std::make_unique<InstantTool>(kind);
     }
 }

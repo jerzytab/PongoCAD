@@ -23,6 +23,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
+#include <QInputDialog>
 #include <QLayout>
 #include <QMenu>
 #include <QMessageBox>
@@ -33,6 +34,7 @@
 #include <QToolButton>
 #include <QUuid>
 
+#include <algorithm>
 #include <chrono>
 #include <system_error>
 #include <utility>
@@ -83,7 +85,9 @@ void MainWindow::registerFileCommands() {
     on("CLOSE", [this] { isSettingsShown() ? closeSettings() : void(closeDrawing(activeDocTabIndex_)); });
     on("QUIT", [this] { close(); });
     on("IMPORT", [this] { askForImport(); });
+    on("EXPORT", [this] { askForExport(); });
     on("EXPORTDXF", [this] { askForDxfExport(); });
+    on("DRAWINGRECOVERY", [this] { recoverDrawings(); });
     on("CLOSEALL", [this] { closeDrawingsExcept(-1); });
     on("TILEVERTICAL", [this] { toggleTiling(Qt::Horizontal); });
     on("TILEHORIZONTAL", [this] { toggleTiling(Qt::Vertical); });
@@ -324,6 +328,15 @@ void MainWindow::tellWhatDxfLoses() {
     }
 }
 
+void MainWindow::askForExport() {
+    const QStringList formats{QStringLiteral("PDF"), QStringLiteral("DXF")};
+    bool accepted = false;
+    const auto format = QInputDialog::getItem(this, tl("Export to Another Format"), tl("Format:"), formats, 0, false, &accepted);
+    if (accepted) {
+        commandHandlers_.at(format == formats.front() ? "EXPORTPDF" : "EXPORTDXF")();
+    }
+}
+
 void MainWindow::askForDxfExport() {
     canvasWidget_->finishTextEditing();
     const QString name = QFileInfo{documentDisplayName()}.completeBaseName();
@@ -542,14 +555,36 @@ void MainWindow::discardAutosave() {
     }
 }
 
-void MainWindow::offerAutosaveRecovery() {
+std::vector<std::filesystem::path> MainWindow::forsakenCopies() const {
     std::vector<std::filesystem::path> copies;
     std::error_code ec;
     for (const auto& entry : std::filesystem::directory_iterator{autosaveFolder(), ec}) {
-        if (entry.path().extension() == ".mcad") {
-            copies.push_back(entry.path());
+        const auto& file = entry.path();
+        const bool own = file == autosaveFile_ || std::ranges::contains(drawings_, file, &ParkedDrawing::autosaveFile);
+        if (file.extension() == ".mcad" && !own) {
+            copies.push_back(file);
         }
     }
+    return copies;
+}
+
+void MainWindow::recoverDrawings() {
+    const auto copies = forsakenCopies();
+    if (copies.empty()) {
+        QMessageBox::information(this, tl("Drawing Recovery"), tl("There are no automatic copies to restore."));
+        return;
+    }
+    const auto answer = QMessageBox::question(
+        this, tl("Drawing Recovery"), tl("Restore the drawings from automatic copies (%1)?").arg(copies.size()),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes
+    );
+    if (answer == QMessageBox::Yes) {
+        restoreCopies(copies);
+    }
+}
+
+void MainWindow::offerAutosaveRecovery() {
+    const auto copies = forsakenCopies();
     if (copies.empty()) {
         return;
     }
@@ -562,11 +597,18 @@ void MainWindow::offerAutosaveRecovery() {
         QMessageBox::Yes | QMessageBox::No,
         QMessageBox::Yes
     );
+    if (answer == QMessageBox::Yes) {
+        restoreCopies(copies);
+        return;
+    }
+    std::error_code ignored;
     for (const auto& copy : copies) {
-        if (answer != QMessageBox::Yes) {
-            std::filesystem::remove(copy, ec);
-            continue;
-        }
+        std::filesystem::remove(copy, ignored);
+    }
+}
+
+void MainWindow::restoreCopies(const std::vector<std::filesystem::path>& copies) {
+    for (const auto& copy : copies) {
         auto recovered = io::native::loadFile(copy);
         if (!recovered) {
             QMessageBox::warning(

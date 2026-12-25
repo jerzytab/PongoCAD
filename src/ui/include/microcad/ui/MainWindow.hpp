@@ -491,6 +491,10 @@ private:
     /// Of the tab; empty for a removed layout.
     [[nodiscard]] QString nameOfSpace(core::model::SpaceId space) const;
     void openNamedViews();
+    void askForNamedView();
+    /// The selected viewport of the sheet, or the last one.
+    void openSheetView();
+    void closeSheetView();
     void showNamedView(const core::model::NamedView& view);
     void fillNamedViewsMenu(QMenu* menu);
     /// Puts how the model is seen now in the drawing.
@@ -573,6 +577,12 @@ private:
     bool saveDrawingAs(std::optional<FileFormat> only = std::nullopt);
     void askForImport();
     void askForDxfExport();
+    void askForExport();
+    /// DRAWINGRECOVERY: unlike the question at the start, "No" keeps the copies.
+    void recoverDrawings();
+    /// Automatic copies of drawings that are not open here.
+    [[nodiscard]] std::vector<std::filesystem::path> forsakenCopies() const;
+    void restoreCopies(const std::vector<std::filesystem::path>& copies);
     void askForPublishing();
     /// Says in the console what a DXF file does not keep of this drawing.
     void tellWhatDxfLoses();

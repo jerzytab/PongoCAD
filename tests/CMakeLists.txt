@@ -161,6 +161,7 @@ if(TARGET MicroCAD::ui)
         ui/test_modify_menu.cpp
         ui/test_groups_ui.cpp
         ui/test_sight_ui.cpp
+        ui/test_command_names.cpp
         ui/test_multilines_ui.cpp
         ui/test_insert.cpp
         ui/test_scripts_ui.cpp

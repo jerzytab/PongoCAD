@@ -1517,6 +1517,7 @@ void MainWindow::registerCommandHandlers() {
     on("DIMTEXTRIGHT", tool(ActiveDrawTool::DimTextRight));
     on("DIMUPDATE", tool(ActiveDrawTool::DimUpdate));
     on("DIMREASSOCIATE", tool(ActiveDrawTool::DimReassociate));
+    on("DIMDISASSOCIATE", tool(ActiveDrawTool::DimDisassociate));
     on("ABOUT", [this] { AboutDialog{this}.exec(); });
     on("FEEDBACK", [] { QDesktopServices::openUrl(QUrl{QStringLiteral("https://gitea.jerzytab.pl/jerzytab/MicroCAD/issues")}); });
     on("STYLE", [this] { openTextStyleDialog(); });
@@ -1687,6 +1688,11 @@ void MainWindow::registerCommandHandlers() {
             canvasWidget_->setGridVisible(next);
             appendHistory(next ? tl("Grid: ON") : tl("Grid: OFF"));
         }
+    });
+    on("SNAP", [this] {
+        const bool next = !canvasWidget_->isGridSnapEnabled();
+        canvasWidget_->setGridSnapEnabled(next);
+        appendHistory(next ? tl("Snap to grid: ON") : tl("Snap to grid: OFF"));
     });
     registerViewCommands();
     registerInsertCommands();
