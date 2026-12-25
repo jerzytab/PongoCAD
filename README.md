@@ -25,6 +25,7 @@ and the command line. If you have not, press <kbd>F1</kbd> and the help will exp
 step by step.
 
 There is no account to create and nothing to pay for. Your drawings are ordinary files on your computer.
+[What MicroCAD keeps and sends](PRIVACY.md) is described on one page.
 
 - [What you can do](#what-you-can-do)
 - [Getting MicroCAD](#getting-microcad)
@@ -119,14 +120,20 @@ are not ready.
 Something does not work, or a tool is missing? [Open an issue](https://gitea.jerzytab.pl/jerzytab/MicroCAD/issues)
 and say what you did, what happened and what you expected. A small drawing that shows the problem helps a lot.
 
+[How to help](CONTRIBUTING.md), also without writing code. Everybody follows the [code of conduct](CODE_OF_CONDUCT.md).
+Please report security problems [privately](SECURITY.md).
+
 ## For developers
 
 - [Building the program](docs/BUILDING.md)
 - [How the code is organized](docs/architecture.md)
 - [Plan of the project](docs/PLAN.md) and [the reasons behind decisions](docs/adr)
+- [MicroCAD and the Digital Public Goods Standard](docs/DIGITAL_PUBLIC_GOOD.md)
 - [Example scripts](docs/skrypty) and [example packages of symbols](docs/paczki)
 
 ## License
+
+Copyright © 2026 Krzysztof Łągiewczyk and contributors.
 
 MicroCAD is free software under the [GNU General Public License, version 3 or later](LICENSE). You may use it,
 also at work, share it and change it. The licenses of the libraries it uses are in [licenses](licenses/README.md).
