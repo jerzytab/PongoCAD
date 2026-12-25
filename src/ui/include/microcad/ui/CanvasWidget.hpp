@@ -85,6 +85,7 @@ class CanvasWidget final : public QWidget {
     struct SceneCache {
         QPixmap picture{};
         std::optional<std::vector<Marked>> marked{}; ///< null: too many to follow
+        core::geometry::BoundingBox activeView{};    ///< the frame of the sheet view being moved
         Viewport view{}; ///< the one it was drawn in
         std::optional<SceneCacheKey> key{};
     };
@@ -407,6 +408,7 @@ private:
     /// After a change of objects or of the selection only: draws again the part where they are.
     [[nodiscard]] bool patchScene(const SceneCacheKey& key);
     [[nodiscard]] std::optional<std::vector<Marked>> markedNow() const;
+    [[nodiscard]] core::geometry::BoundingBox activeViewArea() const;
     void drawHoverHighlight(QPainter& painter) const;
     /// Grip-edit preview and the hovered/active grip (per frame).
     void drawSelectionGrips(QPainter& painter) const;

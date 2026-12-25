@@ -207,3 +207,52 @@ TEST_CASE("Work on a drawing with 50k objects", "[!benchmark][window]") {
     w.time("properties for FILTER", [&] { static_cast<void>(tools::filterProperties(doc)); });
     w.time("save", [&] { w.run("_QSAVE"); });
 }
+
+TEST_CASE("Work on a sheet that shows 50k objects in four views", "[!benchmark][window]") {
+    Work w;
+    auto doc = largeDrawing();
+    const auto extents = doc.computeExtents(model::SpaceId::model());
+    const auto sheet = doc.makeLayout();
+    doc.setLayouts({sheet});
+    doc.setCurrentSpace(sheet.id);
+    std::vector<model::EntityId> views;
+    for (int i = 0; i < 4; ++i) {
+        model::SheetView view;
+        view.center = {80.0 + 140.0 * (i % 2), 60.0 + 95.0 * (i / 2)};
+        view.width = 130.0;
+        view.height = 85.0;
+        views.push_back(doc.addEntity(view.showing(extents)));
+    }
+    ui::CanvasWidget canvas; // on its own: a window that is not shown would lay it out very small
+    w.canvas = &canvas;
+    core::commands::UndoStack undo;
+    canvas.resize(1600, 900);
+    canvas.setDocumentAndUndoStack(&doc, &undo);
+    static_cast<void>(canvas.grab()); // learns its size
+    w.time("show the sheet", [&] { canvas.zoomExtents(); });
+    w.time("pan the sheet, 10 frames", [&] {
+        for (int i = 0; i < 10; ++i) {
+            canvas.panByScreenDelta(5, 0);
+            static_cast<void>(canvas.grab());
+        }
+    });
+    w.time("draw 10 lines on the sheet", [&] {
+        for (int i = 0; i < 10; ++i) {
+            doc.addEntity(geo::LineSegment{{10.0 + i, 10.0}, {12.0 + i, 14.0}});
+            canvas.update();
+            static_cast<void>(canvas.grab());
+        }
+    });
+    w.time("select a view", [&] { canvas.setSelection(std::span{views}.first(1)); });
+    canvas.clearSelection();
+    w.settle();
+    REQUIRE(canvas.enterSheetView(views[0]));
+    w.settle();
+    w.time("pan the model in a view, 10 frames", [&] {
+        for (int i = 0; i < 10; ++i) {
+            canvas.panByScreenDelta(5, 0);
+            static_cast<void>(canvas.grab());
+        }
+    });
+    canvas.setDocumentAndUndoStack(nullptr, nullptr);
+}

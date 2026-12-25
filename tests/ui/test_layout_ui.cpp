@@ -33,6 +33,8 @@
 #include <QWheelEvent>
 
 #include <algorithm>
+#include <cstdlib>
+#include <span>
 #include <variant>
 #include <vector>
 
@@ -115,6 +117,67 @@ TEST_CASE("A layout shows the sheet with the model in its view", "[ui][layout]")
     CHECK_FALSE(s.canvas.isPaperSpace());
     CHECK(s.canvas.selectedEntityIds().empty());
     CHECK(s.doc.currentSpace().isModel());
+}
+
+TEST_CASE("A sheet drawn in parts looks as if drawn anew", "[ui][layout][render]") {
+    Sheet s;
+    auto second = s.view();
+    s.doc.setCurrentSpace(model::SpaceId::model());
+    for (int i = 0; i < 40; ++i) {
+        const geo::Vec2 p{100.0 * (i % 10), 120.0 * (i / 10)};
+        s.doc.addEntity(geo::Circle{p, 55.0});
+    }
+    s.doc.setCurrentSpace(s.space);
+    second.resize(60.0, 45.0);
+    second.center = {250.0, 170.0};
+    const auto small = s.doc.addEntity(second);
+    const auto thick = s.doc.addEntity(
+        geo::LineSegment{{20.0, 30.0}, {70.0, 40.0}}, std::nullopt, std::nullopt, std::nullopt, model::Lineweight{211}
+    );
+    const auto drawn = [&] {
+        QImage image{800, 600, QImage::Format_ARGB32_Premultiplied};
+        s.canvas.render(&image);
+        return image;
+    };
+    static_cast<void>(drawn());
+    const auto check = [&](const char* what) {
+        INFO(what);
+        const auto shown = drawn();
+        s.canvas.walkLayers(std::nullopt); // forgets the picture
+        const auto anew = drawn();
+        int different = 0;
+        for (int y = 0; y < 600; ++y) {
+            for (int x = 0; x < 800; ++x) {
+                const auto a = shown.pixelColor(x, y);
+                const auto b = anew.pixelColor(x, y);
+                const int most = std::max({std::abs(a.red() - b.red()), std::abs(a.green() - b.green()), std::abs(a.blue() - b.blue())});
+                different += most > 16 ? 1 : 0;
+            }
+        }
+        CHECK(different == 0);
+    };
+    s.canvas.panByScreenDelta(40.0, 0.0);
+    check("panned across");
+    s.canvas.panByScreenDelta(-90.0, 35.0);
+    check("panned both ways");
+    s.doc.addEntity(geo::LineSegment{{30.0, 60.0}, {60.0, 65.0}});
+    check("a line on the sheet");
+    s.doc.removeEntity(thick);
+    check("a thick line gone");
+    s.canvas.setSelection(std::span{&small, 1});
+    check("a view selected");
+    REQUIRE(s.canvas.enterSheetView(small));
+    check("in the view");
+    s.canvas.panByScreenDelta(7.0, 4.0);
+    check("the model moved in the view");
+    s.escape();
+    check("out of the view");
+    s.canvas.clearSelection();
+    s.doc.setCurrentSpace(model::SpaceId::model());
+    s.doc.addEntity(geo::Circle{{300.0, 200.0}, 90.0});
+    s.doc.setCurrentSpace(s.space);
+    s.canvas.update();
+    check("the model changed");
 }
 
 TEST_CASE("Each space keeps its own zoom", "[ui][layout]") {

@@ -94,6 +94,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
 namespace {
 
 constexpr std::size_t kMostWithGlow = 2'000; ///< selected objects
+constexpr double kThickestHalf = 1.1;         ///< of a line on a sheet, millimetres
 
 } // namespace
 
@@ -303,6 +304,7 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         scene_.key = key;
         scene_.view = viewport_;
         scene_.marked = markedNow();
+        scene_.activeView = activeViewArea();
     }
     painter.drawPixmap(0, 0, scene_.picture);
 }
@@ -318,13 +320,12 @@ void CanvasWidget::drawScene(QPainter& painter, const QRectF& part) const {
     for (const auto& corner : {part.topLeft(), part.topRight(), part.bottomLeft(), part.bottomRight()}) {
         seen.expandToInclude(screenToWorld(corner));
     }
-    drawEntities(painter, seen);
+    drawEntities(painter, isPaperSpace() ? seen.inflated(kThickestHalf) : seen);
     drawGrips(painter);
 }
 
 bool CanvasWidget::shiftScene(const SceneCacheKey& key) {
-    // A sheet view draws all it shows anyway.
-    if (!scene_.key || isPaperSpace()) {
+    if (!scene_.key) {
         return false;
     }
     auto sameView = *scene_.key;
@@ -393,22 +394,27 @@ std::optional<std::vector<CanvasWidget::Marked>> CanvasWidget::markedNow() const
     return marked;
 }
 
+core::geometry::BoundingBox CanvasWidget::activeViewArea() const {
+    return activeView_ ? core::model::searchBounds(activeView_->geometry) : core::geometry::BoundingBox{};
+}
+
 bool CanvasWidget::patchScene(const SceneCacheKey& key) {
     const qreal dpr = devicePixelRatioF();
-    if (!scene_.key || !scene_.marked || isPaperSpace() || document_ == nullptr || dpr != std::round(dpr)) {
+    if (!scene_.key || !scene_.marked || document_ == nullptr || dpr != std::round(dpr)) {
         return false;
     }
     auto same = *scene_.key;
     same.documentRevision = key.documentRevision;
     same.selectionRevision = key.selectionRevision;
     same.gripsShown = key.gripsShown;
+    same.activeViewRevision = key.activeViewRevision;
     const bool changed = scene_.key->documentRevision != key.documentRevision;
     // Letters and shapes of linetypes reach out of the bounds of their objects.
     const auto hasMarks = [](const auto& linetype) { return !linetype.pattern.marks.empty(); };
     if (same != key || std::ranges::any_of(document_->linetypes(), hasMarks)) {
         return false;
     }
-    auto area = document_->changedArea(scene_.key->documentRevision);
+    auto area = document_->changedArea(scene_.key->documentRevision, space_);
     auto marked = markedNow();
     if (!area || !marked) {
         return false;
@@ -426,13 +432,18 @@ bool CanvasWidget::patchScene(const SceneCacheKey& key) {
     };
     include(*scene_.marked, *marked);
     include(*marked, *scene_.marked);
+    if (scene_.key->activeViewRevision != key.activeViewRevision) {
+        area->expandToInclude(scene_.activeView);
+        area->expandToInclude(activeViewArea());
+    }
 
     if (area->isValid()) {
         QPolygonF outline;
         for (const auto& corner : std::array{area->min, core::geometry::Vec2{area->max.x, area->min.y}, area->max, core::geometry::Vec2{area->min.x, area->max.y}}) {
             outline.append(worldToScreen(corner));
         }
-        const double reach = 10.0 + 1.5 * std::max<double>(prefs_.grip, entityPainter().pointArm()); // lineweights, the glow, grips
+        const double reach = 10.0 + 1.5 * std::max<double>(prefs_.grip, entityPainter().pointArm()) // lineweights, the glow, grips
+            + (isPaperSpace() ? kThickestHalf * viewport_.pixelsPerUnit() : 0.0);
         const QRectF whole = paintedRect();
         const QRectF part = QRectF{outline.boundingRect().adjusted(-reach, -reach, reach, reach) & whole}.toAlignedRect() & whole.toAlignedRect();
         if (part.width() * part.height() > 0.5 * whole.width() * whole.height()) {
@@ -446,6 +457,7 @@ bool CanvasWidget::patchScene(const SceneCacheKey& key) {
     }
     scene_.key = key;
     scene_.marked = std::move(marked);
+    scene_.activeView = activeViewArea();
     return true;
 }
 

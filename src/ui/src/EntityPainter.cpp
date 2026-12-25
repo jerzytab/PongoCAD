@@ -869,8 +869,12 @@ void EntityPainter::drawModelIn(QPainter& painter, const core::model::SheetView&
     model.looksHere_ = view.looks;
     model.scaleHere_ = view.scale;
     model.only_ = only_;
-    const auto shown = view.modelBox();
-    if (!shown.intersects(model.visible_)) {
+    auto shown = view.modelBox();
+    const auto part = area(); // of the sheet
+    const auto from = view.toModel(part.min);
+    const auto to = view.toModel(part.max);
+    shown = {{std::max(shown.min.x, from.x), std::max(shown.min.y, from.y)}, {std::min(shown.max.x, to.x), std::min(shown.max.y, to.y)}};
+    if (!shown.isValid() || !shown.intersects(model.visible_)) {
         return;
     }
     model.visible_ = {

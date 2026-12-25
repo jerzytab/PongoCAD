@@ -443,35 +443,46 @@ TEST_CASE("Document::revision changes with every entity or layer change", "[core
 TEST_CASE("A document tells where its objects have changed", "[model][document]") {
     using microcad::core::geometry::BoundingBox;
     using microcad::core::geometry::LineSegment;
+    constexpr auto kModel = microcad::core::model::SpaceId::model();
     microcad::core::model::Document doc;
     const auto id = doc.addEntity(LineSegment{{0.0, 0.0}, {10.0, 5.0}});
     const auto before = doc.revision();
-    REQUIRE(doc.changedArea(before));
-    CHECK_FALSE(doc.changedArea(before)->isValid());
+    REQUIRE(doc.changedArea(before, kModel));
+    CHECK_FALSE(doc.changedArea(before, kModel)->isValid());
 
     auto entity = *doc.findEntity(id);
     entity.geometry = LineSegment{{20.0, 0.0}, {30.0, 5.0}};
     doc.updateEntity(entity);
-    auto area = doc.changedArea(before);
+    auto area = doc.changedArea(before, kModel);
     REQUIRE(area);
     CHECK(area->contains({0.0, 0.0})); // where it was
     CHECK(area->contains({30.0, 5.0}));
 
     const auto moved = doc.revision();
     doc.removeEntity(id);
-    area = doc.changedArea(moved);
+    area = doc.changedArea(moved, kModel);
     REQUIRE(area);
     CHECK_FALSE(area->contains({0.0, 0.0}));
     CHECK(area->contains({25.0, 2.0}));
 
     doc.addLayer("Other", {1, 2, 3});
     doc.addEntity(LineSegment{{0.0, 0.0}, {1.0, 1.0}});
-    CHECK_FALSE(doc.changedArea(moved)); // a layer may change the look of anything
+    CHECK_FALSE(doc.changedArea(moved, kModel)); // a layer may change the look of anything
 
     const auto old = doc.revision();
     for (int i = 0; i < 2000; ++i) {
         doc.addEntity(LineSegment{{0.0, 0.0}, {1.0, 1.0}});
     }
-    CHECK_FALSE(doc.changedArea(old));
-    CHECK(doc.changedArea(doc.revision() - 100));
+    CHECK_FALSE(doc.changedArea(old, kModel));
+    CHECK(doc.changedArea(doc.revision() - 100, kModel));
+
+    const auto here = doc.revision();
+    const auto sheet = doc.makeLayout();
+    doc.setLayouts({sheet});
+    doc.setCurrentSpace(sheet.id);
+    const auto onSheet = doc.revision();
+    doc.addEntity(LineSegment{{0.0, 0.0}, {1.0, 1.0}});
+    CHECK_FALSE(doc.changedArea(here, sheet.id)); // the sheets changed too
+    CHECK(doc.changedArea(onSheet, sheet.id));
+    CHECK_FALSE(doc.changedArea(onSheet, kModel));
 }

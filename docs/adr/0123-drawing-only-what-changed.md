@@ -23,8 +23,9 @@ everything selected it was 600 ms, because of the dashes, the glow and the grips
 
 ## Consequences
 
-- Sheets are always drawn whole, as are views at a fractional scale of the screen after a change of objects, and drawings
-  that have linetypes with texts or shapes: these reach out of the bounds of their objects.
-- An object must be drawn within its search bounds and a few pixels around them. That was already needed to find what
+- On a sheet the views draw only the part of the model behind what is drawn again. Moving the model in a view draws that
+  view again. A change of the model draws the whole sheet: any view may show it.
+- All is drawn at a fractional scale of the screen after a change of objects, and in drawings that have linetypes with texts or shapes: these reach out of the bounds of their objects.
+- An object must be drawn within its search bounds and a few pixels around them (on a sheet, half of the thickest line). That was already needed to find what
   is on the screen; now breaking it also leaves traces behind.
-- Two tests compare the picture with one drawn anew.
+- Tests compare the picture with one drawn anew.
