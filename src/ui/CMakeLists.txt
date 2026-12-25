@@ -310,6 +310,17 @@ qt_add_resources(microcad_ui "cad_icons"
     FILES ${MICROCAD_CAD_ICON_FILES}
 )
 
+# Arrows and marks of lists, fields and check boxes; they are seen on both looks of the program.
+qt_add_resources(microcad_ui "controls"
+    PREFIX "/"
+    FILES
+        icons/controls/arrow_down.svg
+        icons/controls/arrow_up.svg
+        icons/controls/check.svg
+        icons/controls/partly.svg
+        icons/controls/radio.svg
+)
+
 # The logo of the program; the .ico of the executable has the same pictures.
 qt_add_resources(microcad_ui "logo"
     PREFIX "/"

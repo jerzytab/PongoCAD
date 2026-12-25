@@ -223,7 +223,7 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
     // The name of the current UCS; a click opens a menu.
     const auto label = ucsLabelRect();
     painter.setPen(QPen{QColor{0x6f, 0x73, 0x7a}, 1.0});
-    painter.setBrush(QColor{0x5a, 0x5d, 0x63, label.contains(currentMousePos_) ? 255 : 190});
+    painter.setBrush(QColor{0x5a, 0x5d, 0x63, label.contains(currentMousePos_) ? 255 : 235});
     painter.drawRoundedRect(label, 3.0, 3.0);
 
     QFont labelFont = painter.font();

@@ -200,7 +200,7 @@ void FilterDialog::buildEditor() {
     }
     comparison_ = new QComboBox{this};
     comparison_->setObjectName(QStringLiteral("filterComparison"));
-    comparison_->setFixedWidth(56);
+    comparison_->setFixedWidth(60);
     value_ = new QComboBox{this};
     value_->setObjectName(QStringLiteral("filterValue"));
     value_->setInsertPolicy(QComboBox::NoInsert);

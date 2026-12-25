@@ -826,7 +826,7 @@ void MainWindow::setupMenuBar() {
     searchEdit_->setFixedHeight(20);
     searchEdit_->setStyleSheet(Theme::css(QStringLiteral(
         "QLineEdit {"
-        "  background-color: #43454a;"
+        "  background-color: #2b2d30;"
         "  color: #dfe1e5;"
         "  border: 1px solid #5a5d63;"
         "  padding: 1px 6px;"

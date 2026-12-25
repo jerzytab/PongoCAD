@@ -1,6 +1,8 @@
 #include <microcad/ui/Theme.hpp>
 
 #include <QApplication>
+#include <QAbstractSpinBox>
+#include <QLineEdit>
 #include <QRegularExpression>
 #include <QFont>
 #include <QPalette>
@@ -31,6 +33,17 @@ public:
             return 0;
         }
         return QProxyStyle::styleHint(hint, option, widget, returnData);
+    }
+
+    using QProxyStyle::polish;
+    void polish(QWidget* widget) override {
+        QProxyStyle::polish(widget);
+        // A style sheet has no say in the text of a number field.
+        if (qobject_cast<QAbstractSpinBox*>(widget) != nullptr) {
+            if (auto* edit = widget->findChild<QLineEdit*>()) {
+                edit->setTextMargins(5, 0, 0, 0);
+            }
+        }
     }
 };
 
@@ -363,6 +376,31 @@ QString Theme::styleSheet() {
             border: none;
             background: transparent;
         }
+        QComboBox::down-arrow, QAbstractSpinBox::down-arrow {
+            image: url(:/icons/controls/arrow_down.svg);
+            width: 8px;
+            height: 5px;
+        }
+        QAbstractSpinBox::up-arrow {
+            image: url(:/icons/controls/arrow_up.svg);
+            width: 8px;
+            height: 5px;
+        }
+        QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {
+            subcontrol-origin: border;
+            width: 18px;
+            border: none;
+            background: transparent;
+        }
+        QAbstractSpinBox::up-button {
+            subcontrol-position: top right;
+        }
+        QAbstractSpinBox::down-button {
+            subcontrol-position: bottom right;
+        }
+        QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
+            background-color: #393b40;
+        }
         QComboBox QAbstractItemView {
             background-color: #2b2d30;
             color: #dfe1e5;
@@ -375,6 +413,43 @@ QString Theme::styleSheet() {
 
         QCheckBox, QRadioButton, QLabel, QGroupBox {
             color: #dfe1e5;
+        }
+
+        QCheckBox::indicator, QGroupBox::indicator, QAbstractItemView::indicator, QRadioButton::indicator {
+            width: 12px;
+            height: 12px;
+            background-color: #2b2d30;
+            border: 1px solid #6f737a;
+            border-radius: 3px;
+        }
+        QRadioButton::indicator {
+            border-radius: 7px;
+        }
+        QCheckBox::indicator:hover, QGroupBox::indicator:hover, QRadioButton::indicator:hover {
+            border-color: #3574f0;
+        }
+        QCheckBox::indicator:checked, QGroupBox::indicator:checked, QAbstractItemView::indicator:checked {
+            background-color: #3574f0;
+            border-color: #3574f0;
+            image: url(:/icons/controls/check.svg);
+        }
+        QCheckBox::indicator:indeterminate, QAbstractItemView::indicator:indeterminate {
+            background-color: #3574f0;
+            border-color: #3574f0;
+            image: url(:/icons/controls/partly.svg);
+        }
+        QRadioButton::indicator:checked {
+            background-color: #3574f0;
+            border-color: #3574f0;
+            image: url(:/icons/controls/radio.svg);
+        }
+        QCheckBox::indicator:disabled, QGroupBox::indicator:disabled, QAbstractItemView::indicator:disabled,
+        QRadioButton::indicator:disabled {
+            border-color: #4e5157;
+        }
+        QCheckBox::indicator:checked:disabled, QGroupBox::indicator:checked:disabled,
+        QAbstractItemView::indicator:checked:disabled, QRadioButton::indicator:checked:disabled {
+            background-color: #6f737a;
         }
 
         QTabBar::tab {

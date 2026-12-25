@@ -21,7 +21,7 @@ QComboBox* makeOperatorCombo(QWidget* parent) {
     auto* combo = new QComboBox{parent};
     combo->addItem(QStringLiteral("="));
     combo->addItem(QStringLiteral("≠"));
-    combo->setFixedWidth(52);
+    combo->setFixedWidth(60);
     return combo;
 }
 

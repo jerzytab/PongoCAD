@@ -155,7 +155,7 @@ QWidget* MultilineStyleDialog::makeElements() {
     elements_->verticalHeader()->hide();
     elements_->setSelectionBehavior(QAbstractItemView::SelectRows);
     elements_->setSelectionMode(QAbstractItemView::SingleSelection);
-    elements_->setMinimumHeight(150);
+    elements_->setMinimumSize(520, 150); // the name of a linetype fits beside its picture
     layout->addWidget(elements_);
     auto* row = new QHBoxLayout;
     add_ = new QPushButton{tl("Add Line"), group};
