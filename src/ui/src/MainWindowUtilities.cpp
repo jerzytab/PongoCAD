@@ -92,6 +92,11 @@ void MainWindow::openFind() {
             },
             this
         };
+        connect(canvasWidget_, &CanvasWidget::selectionChanged, dialog, [this, dialog] {
+            if (dialog->isVisible()) {
+                dialog->setSelected(canvasWidget_->selectedEntityIds());
+            }
+        });
         // In the corner, where it covers the least of the drawing.
         const auto corner = canvasWidget_->mapToGlobal(QPoint{canvasWidget_->width(), 0});
         constexpr int kGap = 12;
@@ -99,6 +104,7 @@ void MainWindow::openFind() {
     } else {
         dialog->refresh();
     }
+    dialog->setSelected(canvasWidget_->selectedEntityIds());
     dialog->show();
     dialog->raise();
     dialog->activateWindow();

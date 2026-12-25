@@ -906,7 +906,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
     // View and selection
     {"FIND", "View and selection",
      "Finds a text anywhere in the drawing and can put another in its place.",
-     "Type the text. The list shows every place, also in tables, dimensions, leaders, attributes and blocks.|Click a place to see it in the drawing.|Type the new text and replace one place or all of them.|With Wildcards on, * stands for any characters, ? for one character and # for one digit. In the new text they are ordinary letters.|Measured values, fields, results of formulas and texts inside blocks can be found but not replaced.",
+     "Type the text. The list shows every place, also in tables, dimensions, leaders, attributes and blocks.|Click a place to see it in the drawing.|Type the new text and replace one place or all of them.|To look only in some objects, select them in the drawing and tick Only the selected objects.|With Wildcards on, * stands for any characters, ? for one character and # for one digit. In the new text they are ordinary letters.|Measured values, fields, results of formulas and texts inside blocks can be found but not replaced.",
      ""},
     {"ZOOM", "View and selection",
      "Shows a chosen part of the drawing or all of it.",

@@ -197,3 +197,14 @@ TEST_CASE("Wildcards stand for characters", "[find]") {
     REQUIRE(replace(document, {.text = "DN##", .wildcards = true}, "DN*"));
     CHECK(contentOf(document, id) == "DN* x 2*3");
 }
+
+TEST_CASE("FIND can look only in some objects", "[find]") {
+    model::Document document;
+    const auto first = document.addEntity(text("oak"));
+    const auto second = document.addEntity(text("oak and oak"));
+    CHECK(count(document, {.text = "oak", .within = std::vector{second}}) == 2);
+    CHECK(count(document, {.text = "oak", .within = std::vector<model::EntityId>{}}) == 0);
+    REQUIRE(replace(document, {.text = "oak", .within = std::vector{second}}, "ash"));
+    CHECK(contentOf(document, first) == "oak");
+    CHECK(contentOf(document, second) == "ash and ash");
+}

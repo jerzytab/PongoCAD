@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -21,6 +22,8 @@ struct TextQuery {
     /// either end of it * goes up to the edge of the word, elsewhere as far as
     /// it must; none of them crosses a line.
     bool wildcards{false};
+    /// Only in these objects; nullopt: in all.
+    std::optional<std::vector<model::EntityId>> within{};
 };
 
 enum class TextPlace {

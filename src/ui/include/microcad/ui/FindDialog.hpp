@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -39,14 +40,19 @@ public:
 
     /// Looks again, as the drawing may be another one.
     void refresh();
+    /// The objects selected in the drawing now. An empty selection does not end
+    /// looking in the last ones, and neither does the object of a place shown.
+    void setSelected(std::span<const core::model::EntityId> ids);
     /// Ready to type, with the old text chosen.
     void startTyping();
 
 protected:
     void changeEvent(QEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
 
 private:
     [[nodiscard]] int currentRow() const;
+    void setScope(std::vector<core::model::EntityId> ids);
     void choose(int row);
     void next();
     void replaceCurrent();
@@ -59,11 +65,14 @@ private:
     std::vector<core::commands::TextMatch> matches_{};
     std::pair<int, std::uint64_t> seen_{-1, 0};
     bool filling_{false};
+    std::vector<core::model::EntityId> scope_{}; ///< selected by the user
+    std::optional<core::model::EntityId> shown_{};
     QLineEdit* what_{nullptr};
     QLineEdit* with_{nullptr};
     QCheckBox* matchCase_{nullptr};
     QCheckBox* wholeWords_{nullptr};
     QCheckBox* wildcards_{nullptr};
+    QCheckBox* onlySelected_{nullptr};
     QTreeWidget* list_{nullptr};
     QLabel* summary_{nullptr};
     QPushButton* next_{nullptr};

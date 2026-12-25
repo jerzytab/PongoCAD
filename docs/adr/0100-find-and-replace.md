@@ -24,5 +24,6 @@ The Edit menu had FIND greyed out, besides links and OLE objects of other progra
 
 - Wildcards came later, behind a check box: `*`, `?` and `#`. A `*` at either end of the text goes up to the edge of
   the word, so that `DN*` finds two places in "DN50, DN100" and not one long one. Inside it takes as little as it can.
-- One cannot look only in the selected objects.
+- Looking only in the selected objects came later too, behind a check box. Showing a place selects its object, so the
+  window remembers what the user selected. The box is cleared when the window closes or another drawing is opened.
 - A text shown at an annotation scale is found also when that scale is not the current one.

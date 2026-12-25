@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -166,10 +167,17 @@ bool touchesField(const geo::Text& text, std::size_t from, std::size_t to) {
 
 class Search {
 public:
-    Search(const model::Document& document, const TextQuery& query) : document_{document}, finder_{query} {}
+    Search(const model::Document& document, const TextQuery& query) : document_{document}, finder_{query} {
+        if (query.within) {
+            within_.emplace(query.within->begin(), query.within->end());
+        }
+    }
 
     std::vector<TextMatch> run() {
         for (const auto& entity : document_.entities()) {
+            if (within_ && !within_->contains(entity.id)) {
+                continue;
+            }
             const auto* layer = document_.findLayer(entity.layerId);
             if (layer != nullptr && (!layer->visible || layer->frozen)) {
                 continue;
@@ -255,6 +263,7 @@ private:
 
     const model::Document& document_;
     Finder finder_;
+    std::optional<std::set<model::EntityId>> within_{};
     TextMatch base_{};
     std::vector<TextMatch> found_{};
 };

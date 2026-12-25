@@ -10,6 +10,7 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QSignalBlocker>
 #include <QPushButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
@@ -73,6 +74,10 @@ FindDialog::FindDialog(Drawing drawing, QWidget* parent) : QDialog{parent, Qt::T
     options->addWidget(wildcards_);
     options->addStretch(1);
     layout->addLayout(options);
+    onlySelected_ = new QCheckBox{this};
+    onlySelected_->setObjectName(QStringLiteral("onlySelected"));
+    layout->addWidget(onlySelected_);
+    setScope({});
 
     list_ = new QTreeWidget{this};
     list_->setObjectName(QStringLiteral("found"));
@@ -112,9 +117,12 @@ FindDialog::FindDialog(Drawing drawing, QWidget* parent) : QDialog{parent, Qt::T
     connect(matchCase_, &QCheckBox::toggled, this, &FindDialog::refresh);
     connect(wholeWords_, &QCheckBox::toggled, this, &FindDialog::refresh);
     connect(wildcards_, &QCheckBox::toggled, this, &FindDialog::refresh);
+    connect(onlySelected_, &QCheckBox::toggled, this, &FindDialog::refresh);
     connect(list_, &QTreeWidget::currentItemChanged, this, [this] {
         if (!filling_ && currentRow() >= 0) {
-            drawing_.show(matches_[static_cast<std::size_t>(currentRow())]);
+            const auto match = matches_[static_cast<std::size_t>(currentRow())];
+            shown_ = match.entity;
+            drawing_.show(match);
         }
         updateButtons();
     });
@@ -133,6 +141,34 @@ void FindDialog::changeEvent(QEvent* event) {
     }
 }
 
+void FindDialog::hideEvent(QHideEvent* event) {
+    QDialog::hideEvent(event);
+    onlySelected_->setChecked(false); // or the next search would miss places
+}
+
+void FindDialog::setScope(std::vector<core::model::EntityId> ids) {
+    scope_ = std::move(ids);
+    onlySelected_->setText(tl("Only the selected objects (%1)").arg(scope_.size()));
+    onlySelected_->setEnabled(!scope_.empty());
+}
+
+void FindDialog::setSelected(std::span<const core::model::EntityId> ids) {
+    if (drawing_.state().first != seen_.first) {
+        refresh(); // another drawing
+    }
+    if (shown_ && ids.size() == 1 && ids.front() == *shown_) {
+        return;
+    }
+    shown_.reset();
+    if (std::ranges::equal(ids, scope_) || (ids.empty() && onlySelected_->isChecked())) {
+        return;
+    }
+    setScope({ids.begin(), ids.end()});
+    if (onlySelected_->isChecked()) {
+        refresh();
+    }
+}
+
 int FindDialog::currentRow() const {
     return list_->indexOfTopLevelItem(list_->currentItem());
 }
@@ -142,9 +178,15 @@ void FindDialog::choose(int row) {
 }
 
 void FindDialog::refresh() {
+    if (drawing_.state().first != seen_.first) { // these are objects of another drawing
+        const QSignalBlocker quiet{onlySelected_};
+        onlySelected_->setChecked(false);
+        shown_.reset();
+        setScope({});
+    }
     matches_ = drawing_.find({
         .text = what_->text().toStdString(), .matchCase = matchCase_->isChecked(), .wholeWords = wholeWords_->isChecked(),
-        .wildcards = wildcards_->isChecked()
+        .wildcards = wildcards_->isChecked(), .within = onlySelected_->isChecked() ? std::optional{scope_} : std::nullopt
     });
     seen_ = drawing_.state();
     fill();
