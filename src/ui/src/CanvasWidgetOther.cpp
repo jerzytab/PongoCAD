@@ -6,6 +6,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 
 #include <QPainter>
+#include <QTimer>
 #include <QWheelEvent>
 
 #include <utility>
@@ -53,6 +54,7 @@ void CanvasWidget::zoomOther(OtherView& other, const QWheelEvent& event) {
     inOther(other, [&] {
         rememberMove();
         viewport_.zoomAt(event.position(), wheelFactor(event));
+        zoomTimer_->start();
     });
 }
 

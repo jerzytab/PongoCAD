@@ -19,6 +19,8 @@
 #include <QElapsedTimer>
 #include <QMouseEvent>
 #include <QTemporaryDir>
+#include <QThread>
+#include <QWheelEvent>
 
 #include <algorithm>
 #include <cstdio>
@@ -236,6 +238,18 @@ TEST_CASE("Work on a sheet that shows 50k objects in four views", "[!benchmark][
             static_cast<void>(canvas.grab());
         }
     });
+    canvas.setAttribute(Qt::WA_DontShowOnScreen);
+    canvas.show(); // a hidden one is always drawn sharp
+    w.time("zoom the sheet with the wheel, 10 frames", [&] {
+        for (int i = 0; i < 10; ++i) {
+            const QPointF at{800.0, 450.0};
+            QWheelEvent wheel{at, at, {}, {0, i < 5 ? 120 : -120}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false};
+            QCoreApplication::sendEvent(&canvas, &wheel);
+            static_cast<void>(canvas.grab());
+        }
+    });
+    QThread::msleep(200);
+    w.settle(); // sharp again
     w.time("draw 10 lines on the sheet", [&] {
         for (int i = 0; i < 10; ++i) {
             doc.addEntity(geo::LineSegment{{10.0 + i, 10.0}, {12.0 + i, 14.0}});

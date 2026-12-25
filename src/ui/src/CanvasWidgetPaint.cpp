@@ -27,11 +27,13 @@
 #include <QPolygonF>
 #include <QResizeEvent>
 #include <QStringList>
+#include <QTimer>
 #include <QWheelEvent>
 #include <QLineF>
 #include <QList>
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <iterator>
@@ -294,6 +296,10 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         sceneLook_
     };
     if (scene_.key != key && !shiftScene(key) && !patchScene(key)) {
+        if (drawZoomedPicture(painter, key)) {
+            return;
+        }
+        const auto start = std::chrono::steady_clock::now();
         const QSize pixelSize = (paintedRect().size() * dpr).toSize();
         if (scene_.picture.size() != pixelSize) {
             scene_.picture = QPixmap{pixelSize};
@@ -303,6 +309,7 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         drawScene(cachePainter, paintedRect());
         scene_.key = key;
         scene_.view = viewport_;
+        scene_.cost = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
         scene_.marked = markedNow();
         scene_.activeView = activeViewArea();
     }
@@ -322,6 +329,37 @@ void CanvasWidget::drawScene(QPainter& painter, const QRectF& part) const {
     }
     drawEntities(painter, isPaperSpace() ? seen.inflated(kThickestHalf) : seen);
     drawGrips(painter);
+}
+
+bool CanvasWidget::drawZoomedPicture(QPainter& painter, const SceneCacheKey& key) const {
+    // Nobody sees a hidden canvas: what is asked of it is the drawing as it is.
+    if (!zoomTimer_->isActive() || !isVisible() || !scene_.key || scene_.cost < quickZoomFrom_) {
+        return false;
+    }
+    auto sameView = *scene_.key;
+    sameView.viewRevision = key.viewRevision;
+    const auto apartFromPlace = [](const Viewport& view) {
+        const auto& level = view.levelDirection();
+        return std::array{level.x, level.y, view.screenSize().width(), view.screenSize().height()};
+    };
+    const double zoom = viewport_.pixelsPerUnit() / scene_.view.pixelsPerUnit();
+    constexpr double kMostZoom = 4.0; // farther from it nothing can be made out
+    if (sameView != key || apartFromPlace(scene_.view) != apartFromPlace(viewport_) || zoom > kMostZoom || zoom < 1.0 / kMostZoom) {
+        return false;
+    }
+    const QRectF whole = paintedRect();
+    const QRectF place{worldToScreen(scene_.view.screenToWorld(whole.topLeft())), whole.size() * zoom};
+    painter.fillRect(whole, colors().background);
+    if (isPaperSpace()) {
+        drawSheet(painter);
+    } else if (prefs_.grid) {
+        drawGrid(painter);
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    painter.drawPixmap(place, scene_.picture, QRectF{scene_.picture.rect()});
+    painter.restore();
+    return true;
 }
 
 bool CanvasWidget::shiftScene(const SceneCacheKey& key) {

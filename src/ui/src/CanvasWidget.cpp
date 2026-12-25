@@ -304,6 +304,11 @@ CanvasWidget::CanvasWidget(QWidget* parent)
     acquireTimer_ = new QTimer{this};
     acquireTimer_->setSingleShot(true);
     acquireTimer_->setInterval(500);
+    zoomTimer_ = new QTimer{this};
+    zoomTimer_->setSingleShot(true);
+    zoomTimer_->setInterval(150);
+    connect(zoomTimer_, &QTimer::timeout, this, qOverload<>(&CanvasWidget::update));
+
     holdTimer_ = new QTimer{this};
     holdTimer_->setSingleShot(true);
     holdTimer_->setInterval(acquireTimer_->interval());
@@ -2711,6 +2716,7 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
     }
 
     viewport_.zoomAt(cursorPos, zoomFactor);
+    zoomTimer_->start();
     placeTextEditor();
 
     const auto updatedWorld = screenToWorld(cursorPos);

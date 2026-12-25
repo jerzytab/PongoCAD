@@ -25,6 +25,7 @@
 #include <QStringList>
 #include <QElapsedTimer>
 #include <QWidget>
+#include <chrono>
 #include <cstdint>
 #include <array>
 #include <functional>
@@ -88,6 +89,7 @@ class CanvasWidget final : public QWidget {
         core::geometry::BoundingBox activeView{};    ///< the frame of the sheet view being moved
         Viewport view{}; ///< the one it was drawn in
         std::optional<SceneCacheKey> key{};
+        std::chrono::milliseconds cost{0}; ///< how long it took to draw it whole
     };
 
 public:
@@ -247,6 +249,8 @@ public:
     [[nodiscard]] bool isEntitySelected(core::model::EntityId id) const noexcept;
     void clearSelection();
     void selectAll();
+    /// Drawings that take that long to draw are shown a little blurred while the wheel turns.
+    void setQuickZoomFrom(std::chrono::milliseconds cost) noexcept { quickZoomFrom_ = cost; }
     /// Replaces the selection (QSELECT); objects that no longer exist are skipped.
     void setSelection(std::span<const core::model::EntityId> ids);
     /// Whether selecting an object of a group selects all of it.
@@ -409,6 +413,8 @@ private:
     [[nodiscard]] bool patchScene(const SceneCacheKey& key);
     [[nodiscard]] std::optional<std::vector<Marked>> markedNow() const;
     [[nodiscard]] core::geometry::BoundingBox activeViewArea() const;
+    /// While the wheel turns and the drawing is slow to draw: the last picture of it, enlarged or reduced.
+    [[nodiscard]] bool drawZoomedPicture(QPainter& painter, const SceneCacheKey& key) const;
     void drawHoverHighlight(QPainter& painter) const;
     /// Grip-edit preview and the hovered/active grip (per frame).
     void drawSelectionGrips(QPainter& painter) const;
@@ -608,6 +614,9 @@ private:
     std::vector<core::snap::HeldCurve> heldCurves_{};
     std::optional<core::snap::HeldCurve> restingOn_{};
     QTimer* holdTimer_{nullptr};
+    /// Runs from the last turn of the wheel until the drawing is drawn sharp.
+    QTimer* zoomTimer_{nullptr};
+    std::chrono::milliseconds quickZoomFrom_{40};
     mutable bool polarGuideActive_{false};
     mutable double polarGuideAngleDeg_{0.0};
     mutable core::geometry::Vec2 polarGuideBaseWorld_{};

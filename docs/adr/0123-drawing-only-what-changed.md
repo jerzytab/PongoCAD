@@ -17,6 +17,8 @@ everything selected it was 600 ms, because of the dashes, the glow and the grips
   its latest changes. `Document::changedArea(revision)` tells nothing when anything else changed too (a layer, a style),
   and then all is drawn, so a new kind of change is safe without doing anything.
 - **A change of the selection** does the same with the objects selected and no longer selected.
+- **While the wheel turns** a drawing that takes 40 ms or more to draw is shown as its last picture, enlarged or reduced.
+  It is drawn sharp 150 ms after the last turn. Quick drawings are always sharp.
 - More than 2000 selected objects are drawn in the colour of the selection, without dashes and a glow.
 - More than 100 selected objects have no grips, as with `GRIPOBJLIMIT` in AutoCAD.
 - Previews of commands show at most 2000 objects, taken evenly from the whole selection.

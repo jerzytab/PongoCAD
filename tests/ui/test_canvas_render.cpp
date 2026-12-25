@@ -15,9 +15,11 @@
 #include <QMouseEvent>
 #include <QResizeEvent>
 #include <QTimer>
+#include <QWheelEvent>
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdlib>
 #include <memory>
 #include <utility>
@@ -202,6 +204,39 @@ TEST_CASE("After a change of objects or of the selection the drawing looks as if
     f.doc.updateLayer(layer);
     f.doc.addEntity(geo::Circle{{50.0, 20.0}, 1.0});
     check("a layer changed too");
+}
+
+TEST_CASE("While the wheel turns a slow drawing is shown enlarged, then sharp", "[ui][render]") {
+    Fixture f;
+    TestCanvas quick{f.doc, f.undo};
+    TestCanvas exact{f.doc, f.undo};
+    quick.canvas.setAttribute(Qt::WA_DontShowOnScreen);
+    quick.canvas.show();
+    quick.canvas.resize(kWidth, kHeight);
+    const bool slow = GENERATE(true, false);
+    quick.canvas.setQuickZoomFrom(std::chrono::milliseconds{slow ? 0 : 1'000'000});
+    for (auto* canvas : {&quick.canvas, &exact.canvas}) {
+        canvas->zoomExtents();
+    }
+    static_cast<void>(quick.render());
+    static_cast<void>(exact.render());
+    for (auto* canvas : {&quick.canvas, &exact.canvas}) {
+        const QPointF at{150.0, 120.0};
+        QWheelEvent event{at, at, {}, {0, 120}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false};
+        QCoreApplication::sendEvent(canvas, &event);
+    }
+    const auto sharp = exact.render();
+    const auto soon = quick.render();
+    CHECK((soon != sharp) == slow);
+    // The middle of the circle is where it belongs already.
+    const auto middle = [](const QImage& picture, const QPoint& at) { return picture.pixelColor(at); };
+    const auto inside = quick.canvas.worldToScreen({44.0, 14.0}).toPoint();
+    CHECK(middle(soon, inside) == middle(sharp, inside));
+
+    QEventLoop wait;
+    QTimer::singleShot(400, &wait, &QEventLoop::quit);
+    wait.exec();
+    CHECK(quick.render() == sharp);
 }
 
 TEST_CASE("Many selected objects have no grips", "[ui][render]") {
