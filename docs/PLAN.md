@@ -59,7 +59,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - **Stage 6. Snaps and precision** — Endpoint, midpoint, center, intersection, Ortho, typed coordinates
 - **Stage 7. Layers** — Layer panel, ByLayer colour, visibility, lock
 - **Stage 8. Saving and export** — JSON with a `schema_version`, `IDxfWriter` and DXF export
-- **Stage 9. ZIP package and licenses** — done, version 0.1.0 ([ADR 0018](adr/0018-release-packages.md)). An installer and version 1.0 only after the missing features are added
+- **Stage 9. ZIP package and licenses** — done, version 0.1.0 ([ADR 0018](adr/0018-release-packages.md)). The installer followed ([ADR 0128](adr/0128-installer.md)); version 1.0 only after the missing features are added
 - **Stage 10. Adding features** — done so far:
   - clipboard, ARRAY, STRETCH, MATCHPROP ([ADR 0019](adr/0019-clipboard-and-changes.md))
   - editing, renaming and deleting blocks ([ADR 0020](adr/0020-block-editor.md))
@@ -167,3 +167,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - lasso, pinned drawings and a light theme ([ADR 0125](adr/0125-lasso-pins-and-themes.md))
   - side panels as tabs in one place ([ADR 0126](adr/0126-panels-in-one-place.md))
   - arrangement of the window remembered between sessions ([ADR 0127](adr/0127-remembered-arrangement.md))
+  - the installer and one file that makes a release ([ADR 0128](adr/0128-installer.md))

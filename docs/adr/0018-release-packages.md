@@ -1,7 +1,7 @@
 # ADR 0018: Packages of the program
 
 ## Status
-Accepted. Version 0.1.0; the installer and release 1.0 are postponed until the missing features are added.
+Accepted. Version 0.1.0. The installer came later, see [ADR 0128](0128-installer.md).
 
 ## Context
 The program should work on a computer without Qt and a compiler. libdxfrw (GPL) and Qt (LGPL)

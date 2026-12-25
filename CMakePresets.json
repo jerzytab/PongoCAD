@@ -107,6 +107,12 @@
       "configurePreset": "package"
     },
     {
+      "name": "installer",
+      "displayName": "Installer (Inno Setup 6)",
+      "configurePreset": "package",
+      "generators": ["INNOSETUP"]
+    },
+    {
       "name": "package-source",
       "configurePreset": "package",
       "configFile": "CPackSourceConfig.cmake"

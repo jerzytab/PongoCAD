@@ -14,18 +14,47 @@ MicroCAD is written in **C++23** with **Qt 6 Widgets** and built with **CMake**.
 3. If you use an external installation of Qt 6 (e.g. `C:/Qt/6.x.x/mingw_64` or `msvc2022_64`), set `CMAKE_PREFIX_PATH` in the CMake settings of CLion or turn on the `vcpkg` integration.
 4. Build the target `microcad_app` (the program) or `microcad_tests` (unit tests).
 
-## A package to run
+## A version for users
+
+`make-release.cmd` in the main folder does everything. Double-click it, or run it in a terminal:
+
+```
+make-release.cmd
+```
+
+The files are made in `build\package\packages`:
+
+| File | What it is |
+| --- | --- |
+| `MicroCAD-<version>-win64.exe` | the installer |
+| `MicroCAD-<version>-win64.zip` | the same program to unpack and run, `MicroCAD.exe` |
+| `MicroCAD-<version>-source.zip` | the source code, which the GPL requires; publish it next to the others |
+| `*.sha256` | sums to check that a file was downloaded whole |
+
+It needs:
+- **Qt 6 for MinGW** in `C:\Qt` (the newest one is taken; another with `set QT_DIR=...`)
+- **CLion**, for its compiler, CMake and Ninja (another folder with `set TOOLS_DIR=...`)
+- **[Inno Setup 6](https://jrsoftware.org/isdl.php)**, for the installer. Without it the other files are still made.
+
+The first build takes long, the next ones only build what has changed.
+
+To make a new version, change the number in `project(... VERSION ...)` in the main `CMakeLists.txt` and run the file again.
+The program, the installer and the names of files take it from there. The installer replaces an older version and keeps the
+settings of the user.
+
+Do not give anybody `MicroCAD.exe` alone, nor one built in CLion for work: it needs the libraries that lie next to it.
+
+The files are not signed, so Windows may warn that the publisher is unknown.
+
+### Step by step
 
 ```
 cmake --preset package -DCMAKE_PREFIX_PATH=C:/Qt/6.12.0/mingw_64
 cmake --build --preset package
 cpack --preset package
 cpack --preset package-source
+cpack --preset installer
 ```
-
-The files are made in `build/package/packages`: `MicroCAD-<version>-win64.zip` (unpack it and run
-`MicroCAD.exe`) and the source code that the GPL requires. There is no installer for now.
-The version number is set by `project(... VERSION ...)` in the main `CMakeLists.txt`.
 
 ## Where things are
 

@@ -6,7 +6,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QStringList>
-#include <QtEndian>
 
 #include <algorithm>
 #include <array>
@@ -98,7 +97,13 @@ private:
         if (at < 0 || at + static_cast<qsizetype>(sizeof(T)) > bytes.size()) {
             return 0;
         }
-        return little_ ? qFromLittleEndian<T>(bytes.constData() + at) : qFromBigEndian<T>(bytes.constData() + at);
+        constexpr auto kSize = static_cast<qsizetype>(sizeof(T));
+        T value = 0;
+        for (qsizetype i = 0; i < kSize; ++i) { // from the most significant byte
+            const auto byte = static_cast<unsigned char>(bytes.at(at + (little_ ? kSize - 1 - i : i)));
+            value = static_cast<T>((value << 8) | byte);
+        }
+        return value;
     }
 
     template <typename T, typename Convert>
