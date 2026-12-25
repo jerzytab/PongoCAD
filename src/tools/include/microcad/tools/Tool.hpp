@@ -398,6 +398,7 @@ struct ToolPreview {
     std::vector<PreviewLabel> labels;
     std::vector<PreviewMeasure> measures{};
     core::geometry::Vec2 fieldBase{}; ///< what the fields are measured from
+    double fieldUnit{1.0};            ///< how long 1 in the length field is
 };
 
 /// An interactive drawing or editing command as a small state machine.

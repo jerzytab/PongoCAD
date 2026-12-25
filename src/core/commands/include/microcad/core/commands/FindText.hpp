@@ -17,6 +17,10 @@ struct TextQuery {
     std::string text{};
     bool matchCase{false};
     bool wholeWords{false};
+    /// In the text, ? is any character, # a digit and * any characters. At
+    /// either end of it * goes up to the edge of the word, elsewhere as far as
+    /// it must; none of them crosses a line.
+    bool wildcards{false};
 };
 
 enum class TextPlace {

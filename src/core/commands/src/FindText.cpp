@@ -5,8 +5,11 @@
 #include <algorithm>
 #include <functional>
 #include <map>
+#include <optional>
+#include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace microcad::core::commands {
 
@@ -62,34 +65,99 @@ bool isOfWord(char32_t code) noexcept {
         || (code >= U'a' && code <= U'z');
 }
 
+bool isSpace(char32_t code) noexcept {
+    return code <= U' ' || code == 0xA0;
+}
+
 class Finder {
 public:
-    explicit Finder(const TextQuery& query) : query_{query}, wanted_{lettersOf(query.text, query.matchCase)} {}
+    explicit Finder(const TextQuery& query) : query_{query}, wanted_{lettersOf(query.text, query.matchCase)} {
+        if (query.wildcards) { // two stars are one
+            const auto twice = std::ranges::unique(wanted_, [](const Letter& a, const Letter& b) { return a.code == U'*' && b.code == U'*'; });
+            wanted_.erase(twice.begin(), twice.end());
+        }
+    }
 
     /// Calls found(from, to), in bytes, for every place; they do not overlap.
     template <typename Found>
     void search(std::string_view text, Found found) const {
         const auto letters = lettersOf(text, query_.matchCase);
-        const auto count = wanted_.size();
-        for (std::size_t i = 0; i + count <= letters.size();) {
-            const bool same = std::equal(wanted_.begin(), wanted_.end(), letters.begin() + static_cast<std::ptrdiff_t>(i), [](const Letter& a, const Letter& b) {
-                return a.code == b.code;
-            });
-            const auto end = i + count;
-            const bool apart = !query_.wholeWords
-                || ((i == 0 || !isOfWord(letters[i - 1].code)) && (end == letters.size() || !isOfWord(letters[end].code)));
-            if (!same || !apart) {
+        // What did not fit once will not fit when tried from an earlier letter.
+        std::vector<bool> failed(query_.wildcards ? (wanted_.size() + 1) * (letters.size() + 1) : 0);
+        for (std::size_t i = 0; i < letters.size();) {
+            const auto end = isWordEdge(letters, i) ? endOf(letters, 0, i, failed) : std::nullopt;
+            if (!end || *end == i) {
                 ++i;
                 continue;
             }
-            found(letters[i].at, end == letters.size() ? text.size() : letters[end].at);
-            i = end;
+            found(letters[i].at, *end == letters.size() ? text.size() : letters[*end].at);
+            i = *end;
         }
     }
 
 private:
+    using Letters = std::vector<Letter>;
+
+    [[nodiscard]] bool isWordEdge(const Letters& letters, std::size_t at) const {
+        return !query_.wholeWords || at == 0 || at == letters.size() || !isOfWord(letters[at - 1].code) || !isOfWord(letters[at].code);
+    }
+
+    [[nodiscard]] bool fits(char32_t wanted, char32_t code) const noexcept {
+        if (query_.wildcards && wanted == U'?') {
+            return code != U'\n';
+        }
+        if (query_.wildcards && wanted == U'#') {
+            return code >= U'0' && code <= U'9';
+        }
+        return wanted == code;
+    }
+
+    /// Where the rest of what is wanted, from `next`, ends when it begins at `at`.
+    [[nodiscard]] std::optional<std::size_t> endOf(const Letters& letters, std::size_t next, std::size_t at, std::vector<bool>& failed) const {
+        for (; next < wanted_.size() && !isStar(next); ++next, ++at) {
+            if (at == letters.size() || !fits(wanted_[next].code, letters[at].code)) {
+                return std::nullopt;
+            }
+        }
+        if (next < wanted_.size()) {
+            return endFromStar(letters, next, at, failed);
+        }
+        return isWordEdge(letters, at) ? std::optional{at} : std::nullopt;
+    }
+
+    [[nodiscard]] std::optional<std::size_t> endFromStar(const Letters& letters, std::size_t star, std::size_t at, std::vector<bool>& failed) const {
+        const auto isFailed = [&](std::size_t from) { return failed[star * (letters.size() + 1) + from]; };
+        const bool isEdge = star == 0 || star + 1 == wanted_.size();
+        std::size_t last = at;
+        while (last < letters.size() && letters[last].code != U'\n' && !(isEdge && isSpace(letters[last].code))) {
+            ++last;
+        }
+        if (star + 1 == wanted_.size()) { // the comma after a word is not of it
+            while (last > at && std::u32string_view{U",.;:!?)"}.contains(letters[last - 1].code)) {
+                --last;
+            }
+        }
+        // As much as it can at an edge, as little as it must inside.
+        for (std::size_t k = 0; k <= last - at; ++k) {
+            const std::size_t from = isEdge ? last - k : at + k;
+            if (isFailed(from)) {
+                if (isEdge) {
+                    continue;
+                }
+                break;
+            }
+            if (const auto end = endOf(letters, star + 1, from, failed)) {
+                return end;
+            }
+            failed[star * (letters.size() + 1) + from] = true;
+        }
+        return std::nullopt;
+    }
+
+    [[nodiscard]] bool isStar(std::size_t at) const { return query_.wildcards && wanted_[at].code == U'*'; }
+
     const TextQuery& query_;
-    std::vector<Letter> wanted_;
+    Letters wanted_;
 };
 
 bool touchesField(const geo::Text& text, std::size_t from, std::size_t to) {

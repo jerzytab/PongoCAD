@@ -63,6 +63,7 @@ private:
     QLineEdit* with_{nullptr};
     QCheckBox* matchCase_{nullptr};
     QCheckBox* wholeWords_{nullptr};
+    QCheckBox* wildcards_{nullptr};
     QTreeWidget* list_{nullptr};
     QLabel* summary_{nullptr};
     QPushButton* next_{nullptr};

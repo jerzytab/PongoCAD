@@ -219,3 +219,16 @@ TEST_CASE("A dragged grip has fields as well", "[ui][pointfields]") {
         CHECK(geo::areClose(desk.lastEnd(), {60.0, 30.0}, 1e-9));
     }
 }
+
+TEST_CASE("The factor of a scaling is a field", "[ui][pointfields]") {
+    Desk desk;
+    const auto id = desk.doc.addEntity(geo::LineSegment{{0.0, 0.0}, {10.0, 0.0}});
+    desk.canvas.setSelection(std::vector{id});
+    desk.canvas.startDrawTool(ToolKind::Scale);
+    desk.type(QStringLiteral("0,0\n"));
+    const auto at = desk.canvas.worldToScreen({30.0, 20.0});
+    desk.move(at.x(), at.y());
+    desk.type(QStringLiteral("\t0,001\n"));
+    CHECK(geo::areClose(desk.lastEnd(), {0.01, 0.0}, 1e-12));
+    CHECK(desk.canvas.activeDrawTool() == ToolKind::None);
+}

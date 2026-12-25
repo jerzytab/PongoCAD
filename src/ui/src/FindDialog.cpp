@@ -65,8 +65,12 @@ FindDialog::FindDialog(Drawing drawing, QWidget* parent) : QDialog{parent, Qt::T
     matchCase_->setObjectName(QStringLiteral("matchCase"));
     wholeWords_ = new QCheckBox{tl("Whole words only"), this};
     wholeWords_->setObjectName(QStringLiteral("wholeWords"));
+    wildcards_ = new QCheckBox{tl("Wildcards"), this};
+    wildcards_->setObjectName(QStringLiteral("wildcards"));
+    wildcards_->setToolTip(tl("* stands for any characters, ? for one character, # for one digit. DN* finds DN50 and DN100."));
     options->addWidget(matchCase_);
     options->addWidget(wholeWords_);
+    options->addWidget(wildcards_);
     options->addStretch(1);
     layout->addLayout(options);
 
@@ -107,6 +111,7 @@ FindDialog::FindDialog(Drawing drawing, QWidget* parent) : QDialog{parent, Qt::T
     connect(with_, &QLineEdit::returnPressed, this, &FindDialog::replaceCurrent);
     connect(matchCase_, &QCheckBox::toggled, this, &FindDialog::refresh);
     connect(wholeWords_, &QCheckBox::toggled, this, &FindDialog::refresh);
+    connect(wildcards_, &QCheckBox::toggled, this, &FindDialog::refresh);
     connect(list_, &QTreeWidget::currentItemChanged, this, [this] {
         if (!filling_ && currentRow() >= 0) {
             drawing_.show(matches_[static_cast<std::size_t>(currentRow())]);
@@ -138,7 +143,8 @@ void FindDialog::choose(int row) {
 
 void FindDialog::refresh() {
     matches_ = drawing_.find({
-        .text = what_->text().toStdString(), .matchCase = matchCase_->isChecked(), .wholeWords = wholeWords_->isChecked()
+        .text = what_->text().toStdString(), .matchCase = matchCase_->isChecked(), .wholeWords = wholeWords_->isChecked(),
+        .wildcards = wildcards_->isChecked()
     });
     seen_ = drawing_.state();
     fill();

@@ -80,7 +80,7 @@ void addGhosts(
 constexpr double kScaleReferenceLength = 50.0;
 
 double cursorScaleFactor(const geo::Vec2& base, const geo::Vec2& cursor) noexcept {
-    return std::clamp(base.distanceTo(cursor) / kScaleReferenceLength, 0.05, 100.0);
+    return base.distanceTo(cursor) / kScaleReferenceLength;
 }
 
 /// Works on the current selection: base point first, then the second point.
@@ -270,11 +270,16 @@ public:
         }
         const auto base = points_.front();
         const double factor = cursorScaleFactor(base, target);
+        if (factor <= geo::kDefaultEps) {
+            return out;
+        }
         addGhosts(out, document, selection, [&](const EntityGeometry& g) {
             return core::model::scaleGeometry(g, base, factor);
         });
         addGuide(out, base, target);
-        out.labels.push_back(PreviewLabel{target, 18.0, -24.0, "×" + fixed(factor, 3), true});
+        out.fieldBase = base;
+        out.fieldUnit = kScaleReferenceLength;
+        out.labels.push_back({target, 18.0, -24.0, "×" + fixed(factor, 3), true, PreviewField::Length});
         return out;
     }
 
@@ -285,7 +290,12 @@ protected:
     }
 
     void apply(ToolHost& host, const geo::Vec2& base, const geo::Vec2& point) override {
-        scale(host, base, cursorScaleFactor(base, point));
+        const double factor = cursorScaleFactor(base, point);
+        if (factor <= geo::kDefaultEps) {
+            host.prompt(secondPrompt());
+            return;
+        }
+        scale(host, base, factor);
         done(host);
     }
 

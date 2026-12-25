@@ -71,6 +71,10 @@ TEST_CASE("FIND shows places and replaces them", "[ui][find]") {
     press("replaceAll"); // the list was of another state
     CHECK(list->topLevelItem(0)->text(0) == QString::fromUtf8("Mały salon"));
     CHECK(dialog->findChild<QLabel*>(QStringLiteral("findSummary"))->text().contains(u'3'));
+    what->setText(QStringLiteral("m?ły s*"));
+    CHECK(list->topLevelItemCount() == 0);
+    press("wildcards");
+    CHECK(list->topLevelItemCount() == 3);
     what->setText(QStringLiteral("nic takiego"));
     CHECK(list->topLevelItemCount() == 0);
     press("findNext");

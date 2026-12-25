@@ -13,6 +13,10 @@ Commands with one value, such as the radius of a circle, and dragged grips had n
    circle, otherwise the place the grip was taken from.
 4. Fields still open only with Tab; without it everything typed goes to the command line.
 
+5. SCALE shows its factor as a length in units of its own (`ToolPreview::fieldUnit`), as there the
+   factor is a distance from the base point. A factor shown with the cursor has no limits any
+   more, or a typed 0.001 would not fit; a click on the base point itself is refused.
+
 ## Consequences
 - The number beside a dragged end of a line is now the length of the line, not the shift.
-- Not done: grips that change a parameter of a block, and SCALE.
+- Not done: grips that change a parameter of a block.

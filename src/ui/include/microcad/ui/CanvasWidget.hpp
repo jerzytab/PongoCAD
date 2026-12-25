@@ -571,6 +571,7 @@ private:
         std::array<tools::PreviewField, 2> kinds{}; ///< None: closed
         std::array<QString, 2> texts{};
         core::geometry::Vec2 base{};
+        double unit{1.0}; ///< of the length
         std::size_t active{0};
         bool fresh{false}; ///< the next letter replaces the text
     } fields_{};

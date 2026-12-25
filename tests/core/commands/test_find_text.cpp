@@ -165,3 +165,35 @@ TEST_CASE("Hidden layers are passed over and locked ones not changed", "[find]")
     REQUIRE(document.updateLayer(layer));
     CHECK(count(document, {.text = "hall"}) == 0);
 }
+
+TEST_CASE("Wildcards stand for characters", "[find]") {
+    const auto places = [](std::string content, commands::TextQuery query) {
+        model::Document document;
+        document.addEntity(text(std::move(content)));
+        query.wildcards = true;
+        std::vector<std::string> out;
+        for (const auto& match : commands::findTexts(document, query)) {
+            out.push_back(match.content.substr(match.from, match.to - match.from));
+        }
+        return out;
+    };
+    using Places = std::vector<std::string>;
+    CHECK(places("DN50, dn100 i PN6", {.text = "DN*"}) == Places{"DN50", "dn100"});
+    CHECK(places("(DN2.5).", {.text = "DN*"}) == Places{"DN2.5"});
+    CHECK(places("DN50 DN100 PN6", {.text = "DN##"}) == Places{"DN50", "DN10"});
+    CHECK(places("DN50 DN100 PN6", {.text = "DN##", .wholeWords = true}) == Places{"DN50"});
+    CHECK(places("P-1 P-ż P-", {.text = "P-?"}) == Places{"P-1", "P-ż"});
+    CHECK(places("rura 50 i 100", {.text = "*0"}) == Places{"50", "100"});
+    CHECK(places("od 5 do 7, od 8 do 9", {.text = "od * do #"}) == Places{"od 5 do 7", "od 8 do 9"});
+    CHECK(places("od 5\ndo 7", {.text = "od*do"}).empty()); // two lines
+    CHECK(places("a b", {.text = "**"}) == Places{"a", "b"});
+    CHECK(places("Łazienka", {.text = "ł*k?"}) == Places{"Łazienka"});
+    CHECK(places(std::string(3000, 'a'), {.text = "a*a*a*a*b"}).empty()); // in no time
+
+    model::Document document;
+    const auto id = document.addEntity(text("DN50 x 2*3"));
+    CHECK(count(document, {.text = "2*3"}) == 1); // ordinary letters otherwise
+    CHECK(count(document, {.text = "DN*"}) == 0);
+    REQUIRE(replace(document, {.text = "DN##", .wildcards = true}, "DN*"));
+    CHECK(contentOf(document, id) == "DN* x 2*3");
+}

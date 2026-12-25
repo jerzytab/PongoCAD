@@ -1264,7 +1264,7 @@ std::optional<double> CanvasWidget::fieldValue(std::size_t index) const {
     const auto length = core::model::parseLength(document_->units(), text);
     const bool usable = length && (kind == tools::PreviewField::Length ? *length > core::geometry::kDefaultEps
                                                                         : !core::geometry::isZero(*length));
-    return usable ? length : std::nullopt;
+    return usable ? std::optional{*length * fields_.unit} : std::nullopt;
 }
 
 void CanvasWidget::clearFields() {
@@ -1325,6 +1325,7 @@ bool CanvasWidget::openFields() {
     }
     fields_.kinds = kinds;
     fields_.base = preview.fieldBase;
+    fields_.unit = preview.fieldUnit;
     return true;
 }
 

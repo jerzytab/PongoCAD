@@ -22,5 +22,7 @@ The Edit menu had FIND greyed out, besides links and OLE objects of other progra
 
 ## Consequences
 
-- There are no wildcards, and one cannot look only in the selected objects.
+- Wildcards came later, behind a check box: `*`, `?` and `#`. A `*` at either end of the text goes up to the edge of
+  the word, so that `DN*` finds two places in "DN50, DN100" and not one long one. Inside it takes as little as it can.
+- One cannot look only in the selected objects.
 - A text shown at an annotation scale is found also when that scale is not the current one.
