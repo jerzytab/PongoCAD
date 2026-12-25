@@ -106,6 +106,9 @@ public:
     /// Offers to restore the autosave copy left by a session that did not
     /// close normally. Called by main() once the window is shown.
     void offerAutosaveRecovery();
+    /// The window, toolbars and panels as they were left when it was closed
+    /// last time. Called by main() before the window is shown.
+    void restoreArrangement();
 
     /// True when the command (any name or alias from tools::standardCommands)
     /// does something in MicroCAD. Everything else is shown greyed out.
@@ -177,6 +180,11 @@ private:
     void switchToStartTab();
     void switchToDrawingTab(int docIndex);
     void showDrawingControls(bool shown);
+    /// Hides or brings back toolbars and panels when the page or the clean screen changes.
+    void showParts();
+    void arrangeParts(const QByteArray& arrangement);
+    void saveArrangement() const;
+    void restoreDefaultArrangement();
     // The settings (MainWindowSettings.cpp)
     void setupSettings();
     void connectPreferences();
@@ -435,7 +443,6 @@ private:
     // Calculator (MainWindowCalculator.cpp)
     void setupCalculator();
     void toggleCalculator();
-    void saveCalculatorPlace() const;
     /// Not hidden, but nobody sees it.
     void arrangePanels();
     /// As the tab in front, with the usual width when it is the first one there.
@@ -656,8 +663,11 @@ private:
     QList<QShortcut*> shortcuts_{};
     bool cleanScreen_{false};
     bool consoleTall_{false};
-    bool consoleShown_{true}; ///< while the start page hides it
-    QList<QWidget*> hiddenByCleanScreen_{};
+    enum class Parts { All, CleanScreen, NoDrawing };
+    Parts parts_{Parts::All};
+    bool drawingShown_{true};
+    QByteArray arrangement_{};        ///< of all the parts, while some are hidden
+    QByteArray defaultArrangement_{};
     QList<QWidget*> hiddenPalettes_{};
     QTabBar* drawingTabs_{nullptr}; ///< the start page, then the drawings, then the settings
     int activeDocTabIndex_{-1}; ///< -1 with no drawing open
@@ -747,14 +757,11 @@ private:
     Qt::DockWidgetAreas sizedPanelAreas_{};
     QString startingCommand_{}; ///< the one whose handler works now, e.g. in its window
     QString toolCommand_{};     ///< the one that started the active tool
-    bool calculatorWasShown_{false}; ///< later its place is the user's
-    bool calculatorShown_{false}; ///< while the start page hides the panel
     std::unique_ptr<ChatServices> chatServices_{};
     std::shared_ptr<DrawingDraft> chatDraft_{}; ///< what the model has drawn
     ChatPanel* chatPanel_{nullptr};
-    bool chatShown_{false}; ///< while the start page hides the panel
     bool libraryLoaded_{false}; ///< read when first needed
-    bool libraryShown_{false};  ///< while the start page hides the panel
+    bool libraryWaits_{false};  ///< to be shown with the next drawing
     automation::ScriptLibrary* scripts_{nullptr};
     AskScriptConsent askScriptConsent_{};
     AskScriptPaths askScriptPaths_{};

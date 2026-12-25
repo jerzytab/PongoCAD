@@ -9,9 +9,6 @@
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/CommandLineDock.hpp>
 
-#include <QGuiApplication>
-#include <QScreen>
-#include <QSettings>
 #include <QStackedWidget>
 
 #include <cmath>
@@ -21,25 +18,10 @@ namespace microcad::ui {
 
 namespace geo = core::geometry;
 
-namespace {
-
-const QString kAreaKey = QStringLiteral("calculator/area");
-const QString kFloatingKey = QStringLiteral("calculator/floating");
-const QString kPlaceKey = QStringLiteral("calculator/place"); ///< when it floats
-
-} // namespace
-
 void MainWindow::setupCalculator() {
     calculatorPanel_ = new CalculatorPanel{this};
-    const QSettings settings;
-    const bool left = settings.value(kAreaKey).toInt() == Qt::LeftDockWidgetArea;
-    addDockWidget(left ? Qt::LeftDockWidgetArea : Qt::RightDockWidgetArea, calculatorPanel_);
+    addDockWidget(Qt::RightDockWidgetArea, calculatorPanel_);
     calculatorPanel_->hide();
-    connect(calculatorPanel_, &QDockWidget::dockLocationChanged, this, [](Qt::DockWidgetArea area) {
-        if (area != Qt::NoDockWidgetArea) {
-            QSettings{}.setValue(kAreaKey, static_cast<int>(area));
-        }
-    });
     connect(calculatorPanel_, &CalculatorPanel::fromDrawingRequested, this, [this](CalculatorPanel::FromDrawing what) {
         getForCalculator(static_cast<int>(what));
     });
@@ -57,34 +39,12 @@ void MainWindow::setupCalculator() {
     });
 }
 
-void MainWindow::saveCalculatorPlace() const {
-    if (!calculatorWasShown_) {
-        return; // as it was saved before
-    }
-    QSettings settings;
-    settings.setValue(kFloatingKey, calculatorPanel_->isFloating());
-    if (calculatorPanel_->isFloating()) {
-        settings.setValue(kPlaceKey, calculatorPanel_->geometry());
-    }
-}
-
 void MainWindow::toggleCalculator() {
     if (!calculatorPanel_->isHidden() && !isBehindTab(calculatorPanel_)) {
         canvasWidget_->cancelPointRequest();
-        saveCalculatorPlace();
         calculatorPanel_->hide();
         giveKeyboardToDrawing();
         return;
-    }
-    const bool first = !std::exchange(calculatorWasShown_, true);
-    const QSettings settings;
-    if (first && settings.value(kFloatingKey).toBool()) {
-        const auto place = settings.value(kPlaceKey).toRect();
-        calculatorPanel_->show();
-        calculatorPanel_->undock();
-        if (place.isValid() && QGuiApplication::screenAt(place.center()) != nullptr) {
-            calculatorPanel_->setGeometry(place);
-        }
     }
     showPanel(*calculatorPanel_);
     calculatorPanel_->focusInput();

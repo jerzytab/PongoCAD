@@ -147,7 +147,7 @@ void MainWindow::showAdded(QStringList added, const std::string& last) {
     if (activeDocTabIndex_ >= 0) {
         showLibrary();
     } else {
-        libraryShown_ = true; // with the next drawing; the start page has no panels
+        libraryWaits_ = true; // with the next drawing; the start page has no panels
         added.append(tl("The symbols are in the Library panel once a drawing is open."));
         QMessageBox::information(this, tl("Library"), added.join(u'\n'));
     }

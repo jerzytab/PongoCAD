@@ -462,7 +462,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
             return;
         }
     }
-    saveCalculatorPlace();
+    saveArrangement();
     discardAutosave();
     for (const auto& parked : drawings_) {
         std::error_code ignored;

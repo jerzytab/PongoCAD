@@ -796,6 +796,7 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"E&xplode", "&Rozbij"},
     {"C&lose All", "Zamk&nij wszystko"},
     {"Loc&k Location", "&Zablokuj położenie"},
+    {"Restore the Default Layout", "Przywróć domyślny układ"},
     {"Two Drawings &Side by Side", "Dwa rysunki &obok siebie"},
     {"Two Drawings One &Above the Other", "Dwa rysunki &jeden pod drugim"},
     {"Show only the other drawing. This one stays open in its tab.", "Pokaż tylko drugi rysunek. Ten zostaje otwarty w swojej karcie."},

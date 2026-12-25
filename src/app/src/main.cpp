@@ -25,6 +25,7 @@ int main(int argc, char* argv[]) {
     }
 
     microcad::ui::MainWindow window;
+    window.restoreArrangement();
     window.show();
 
     // After the window is on screen, so dialogs have a parent to sit on.

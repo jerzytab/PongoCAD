@@ -166,3 +166,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - named groups and their list ([ADR 0124](adr/0124-named-groups.md))
   - lasso, pinned drawings and a light theme ([ADR 0125](adr/0125-lasso-pins-and-themes.md))
   - side panels as tabs in one place ([ADR 0126](adr/0126-panels-in-one-place.md))
+  - arrangement of the window remembered between sessions ([ADR 0127](adr/0127-remembered-arrangement.md))

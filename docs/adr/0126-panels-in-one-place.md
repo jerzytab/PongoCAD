@@ -13,7 +13,7 @@ Properties and library shared the height, the others became tabs under the libra
 
 - All panels are tabs of one place on the right, always in the same order. Their first width is the same (360 px).
 - Side panels take the whole height of the window. The command line is as wide as the drawing.
-- The calculator and the chat still remember the side they were docked at, and any panel can be dragged elsewhere.
+- Any panel can be dragged elsewhere ([ADR 0127](0127-remembered-arrangement.md) tells how that is remembered).
 
 ## Consequences
 

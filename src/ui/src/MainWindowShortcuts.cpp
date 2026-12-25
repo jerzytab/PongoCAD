@@ -165,21 +165,7 @@ const QAction* MainWindow::menuActionOf(const QString& command) const {
 
 void MainWindow::toggleCleanScreen() {
     cleanScreen_ = !cleanScreen_;
-    if (!cleanScreen_) {
-        for (auto* widget : std::exchange(hiddenByCleanScreen_, {})) {
-            widget->show();
-        }
-        return;
-    }
-    QList<QWidget*> hidden{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_};
-    for (auto* bar : findChildren<QToolBar*>(Qt::FindDirectChildrenOnly)) {
-        hidden.append(bar);
-    }
-    hidden.removeIf([](const QWidget* widget) { return widget->isHidden(); });
-    for (auto* widget : hidden) {
-        widget->hide();
-    }
-    hiddenByCleanScreen_ = hidden;
+    showParts();
 }
 
 void MainWindow::togglePalettes() {

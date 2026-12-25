@@ -206,12 +206,14 @@ TEST_CASE("QUICKCALC opens beside a running command", "[ui][calculator]") {
 }
 
 TEST_CASE("The calculator is docked and remembers its place", "[ui][calculator]") {
-    QSettings{}.remove(QStringLiteral("calculator"));
+    QSettings{}.remove(QStringLiteral("window"));
     const auto open = [](microcad::ui::MainWindow& window) {
         window.resize(1200, 700);
+        window.restoreArrangement();
         window.show();
-        for (const char* command : {"NOWY", "KALKULATOR"}) {
-            QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("NOWY")));
+        if (window.findChild<CalculatorPanel*>()->isHidden()) { // only the first time
+            QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("KALKULATOR")));
         }
         QCoreApplication::processEvents();
         return window.findChild<CalculatorPanel*>();
@@ -259,5 +261,5 @@ TEST_CASE("The calculator is docked and remembers its place", "[ui][calculator]"
     run("KALKULATOR");
     run("KALKULATOR");
     CHECK(panel->isHidden());
-    QSettings{}.remove(QStringLiteral("calculator"));
+    QSettings{}.remove(QStringLiteral("window"));
 }

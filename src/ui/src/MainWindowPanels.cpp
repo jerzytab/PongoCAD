@@ -1,20 +1,31 @@
-// The panels at the sides of the window: where they stand and how they are shown.
+// Where toolbars and panels stand, and how that is remembered.
 
 #include "DockPlace.hpp"
 
 #include <microcad/ui/CalculatorPanel.hpp>
 #include <microcad/ui/ChatPanel.hpp>
+#include <microcad/ui/CommandLineDock.hpp>
 #include <microcad/ui/LibraryPanel.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
 
-#include <algorithm>
+#include <QSettings>
+#include <QToolBar>
+
+#include <utility>
 
 namespace microcad::ui {
 
 namespace {
 
 constexpr int kPanelWidth = 360; ///< the names of all tabs fit; one for all, so that changing the tab does not move the drawing
+
+/// To be raised when toolbars or panels are added: an older arrangement would put them anywhere.
+constexpr int kArrangementVersion = 1;
+
+const QString kGeometryKey = QStringLiteral("window/geometry");
+const QString kArrangementKey = QStringLiteral("window/arrangement");
+const QString kSizedKey = QStringLiteral("window/sizedPanelAreas");
 
 } // namespace
 
@@ -36,6 +47,69 @@ void MainWindow::showPanel(QDockWidget& panel) {
     }
     panel.show();
     panel.raise();
+}
+
+void MainWindow::showParts() {
+    const auto wanted = !drawingShown_ ? Parts::NoDrawing : cleanScreen_ ? Parts::CleanScreen : Parts::All;
+    if (wanted == parts_) {
+        return;
+    }
+    if (std::exchange(parts_, wanted) == Parts::All) {
+        arrangement_ = saveState(kArrangementVersion);
+        if (defaultArrangement_.isEmpty()) {
+            defaultArrangement_ = arrangement_; // the first time nobody has moved anything yet
+        }
+    } else {
+        arrangeParts(arrangement_);
+    }
+    if (wanted == Parts::All) {
+        return;
+    }
+    for (auto* bar : findChildren<QToolBar*>(Qt::FindDirectChildrenOnly)) {
+        bar->hide();
+    }
+    for (QDockWidget* panel : std::initializer_list<QDockWidget*>{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_}) {
+        panel->hide();
+    }
+    if (wanted == Parts::NoDrawing) {
+        commandDock_->hide();
+    }
+}
+
+void MainWindow::arrangeParts(const QByteArray& arrangement) {
+    const bool helpShown = !helpPanel_->isHidden(); // the only one that is used without a drawing too
+    if (!restoreState(arrangement, kArrangementVersion)) {
+        restoreState(defaultArrangement_, kArrangementVersion);
+    }
+    helpPanel_->setVisible(helpShown);
+    if (!libraryPanel_->isHidden()) {
+        loadLibrary();
+    }
+}
+
+void MainWindow::saveArrangement() const {
+    QSettings settings;
+    settings.setValue(kGeometryKey, saveGeometry());
+    settings.setValue(kArrangementKey, parts_ == Parts::All ? saveState(kArrangementVersion) : arrangement_);
+    settings.setValue(kSizedKey, sizedPanelAreas_.toInt());
+}
+
+void MainWindow::restoreArrangement() {
+    const QSettings settings;
+    restoreGeometry(settings.value(kGeometryKey).toByteArray());
+    if (const auto saved = settings.value(kArrangementKey).toByteArray(); !saved.isEmpty()) {
+        arrangement_ = saved; // used with the first drawing: the start page has no toolbars
+        sizedPanelAreas_ = Qt::DockWidgetAreas::fromInt(settings.value(kSizedKey).toUInt());
+    }
+}
+
+void MainWindow::restoreDefaultArrangement() {
+    sizedPanelAreas_ = {};
+    if (parts_ == Parts::All) {
+        arrangeParts(defaultArrangement_);
+    } else {
+        arrangement_ = defaultArrangement_;
+    }
 }
 
 bool MainWindow::isBehindTab(QDockWidget* panel) const {

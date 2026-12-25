@@ -1010,48 +1010,13 @@ void MainWindow::showDrawingControls(bool shown) {
             act->setVisible(shown);
         }
     }
-    for (QToolBar* tb : {
-        standardToolbar_, stylesToolbar_, ucsToolbar_,
-        drawOrderToolbar_, layersToolbar_, propertiesToolbar_,
-        drawToolbar_, modifyToolbar_
-    }) {
-        if (tb) {
-            tb->setVisible(shown && !cleanScreen_);
-        }
-    }
-    if (shown && std::exchange(consoleShown_, false)) {
-        commandDock_->show();
-    } else if (!shown && commandDock_ != nullptr && !commandDock_->isHidden()) {
-        consoleShown_ = true;
-        commandDock_->hide();
-    }
     if (statusBar()) {
         statusBar()->setVisible(shown);
     }
-    if (calculatorPanel_ != nullptr) {
-        if (shown && std::exchange(calculatorShown_, false)) {
-            calculatorPanel_->show();
-        } else if (!shown && !calculatorPanel_->isHidden()) {
-            calculatorShown_ = true;
-            calculatorPanel_->hide();
-        }
-    }
-    if (chatPanel_ != nullptr) {
-        if (shown && std::exchange(chatShown_, false)) {
-            chatPanel_->show();
-        } else if (!shown && !chatPanel_->isHidden()) {
-            chatShown_ = true;
-            chatPanel_->hide();
-        }
-    }
-    if (libraryPanel_ == nullptr) {
-        return;
-    }
-    if (shown && std::exchange(libraryShown_, false)) {
+    drawingShown_ = shown;
+    showParts();
+    if (shown && std::exchange(libraryWaits_, false)) {
         showLibrary();
-    } else if (!shown && !libraryPanel_->isHidden()) {
-        libraryShown_ = true;
-        libraryPanel_->hide();
     }
 }
 

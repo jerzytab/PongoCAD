@@ -221,6 +221,7 @@ QMenu* MainWindow::createPopupMenu() {
 
     auto* lockSub = menu->addMenu(tl("Lock Location"));
     populateLockPositionSubmenu(lockSub, true);
+    connect(menu->addAction(tl("Restore the Default Layout")), &QAction::triggered, this, &MainWindow::restoreDefaultArrangement);
 
     return menu;
 }
@@ -758,6 +759,7 @@ void MainWindow::setupMenuBar() {
 
     auto* zablokujPolSub = menuOkno->addMenu(tl("Loc&k Location"));
     populateLockPositionSubmenu(zablokujPolSub, false);
+    connect(menuOkno->addAction(tl("Restore the Default Layout")), &QAction::triggered, this, &MainWindow::restoreDefaultArrangement);
 
     menuOkno->addSeparator();
     const auto tile = [&](const QString& text, const char* command, Qt::Orientation way) {

@@ -186,8 +186,9 @@ TEST_CASE("Shortcuts start commands and switches", "[ui][shortcuts]") {
     CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::None);
 
     desk.run("OPCJE");
+    CHECK(properties->isHidden()); // the settings have no panels
     desk.press("Ctrl+1"); // only on a drawing
-    CHECK_FALSE(properties->isHidden());
+    CHECK(properties->isHidden());
 }
 
 TEST_CASE("Layouts are changed with keys", "[ui][shortcuts]") {

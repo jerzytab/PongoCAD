@@ -142,6 +142,7 @@ if(TARGET MicroCAD::ui)
         ui/main.cpp
         ui/test_annotations_ui.cpp
         ui/test_calculator_ui.cpp
+        ui/test_arrangement.cpp
         ui/test_chat_ui.cpp
         ui/test_chat_drawing.cpp
         ui/test_canvas_render.cpp

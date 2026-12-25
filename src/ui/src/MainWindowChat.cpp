@@ -13,15 +13,12 @@
 #include <microcad/ui/ChatPanel.hpp>
 #include <microcad/ui/SettingsPage.hpp>
 
-#include <QSettings>
 
 #include <utility>
 
 namespace microcad::ui {
 
 namespace {
-
-const QString kAreaKey = QStringLiteral("chat/area");
 
 /// The names of the commands are given, or the model would make them up.
 /// `own`: what the user has written in the settings.
@@ -83,16 +80,10 @@ void MainWindow::setupChat() {
     );
     chatServices_->tools = chatDraft_;
     chatPanel_ = new ChatPanel{*chatServices_, [this] { return chatRules(program_); }, this};
-    const bool left = QSettings{}.value(kAreaKey).toInt() == Qt::LeftDockWidgetArea;
-    addDockWidget(left ? Qt::LeftDockWidgetArea : Qt::RightDockWidgetArea, chatPanel_);
+    addDockWidget(Qt::RightDockWidgetArea, chatPanel_);
     chatPanel_->hide();
     chatPanel_->setChoice(program_.chatChoice);
     chatPanel_->setOn(program_.chat);
-    connect(chatPanel_, &QDockWidget::dockLocationChanged, this, [](Qt::DockWidgetArea area) {
-        if (area != Qt::NoDockWidgetArea) {
-            QSettings{}.setValue(kAreaKey, static_cast<int>(area));
-        }
-    });
     connect(chatPanel_, &ChatPanel::choiceMade, this, [this](const assistant::ChatChoice& choice) {
         auto program = program_;
         program.chatChoice = choice;
