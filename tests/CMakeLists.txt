@@ -164,6 +164,7 @@ if(TARGET MicroCAD::ui)
         ui/test_sight_ui.cpp
         ui/test_command_names.cpp
         ui/test_filter_dialog.cpp
+        ui/test_quick_properties.cpp
         ui/test_multilines_ui.cpp
         ui/test_insert.cpp
         ui/test_scripts_ui.cpp

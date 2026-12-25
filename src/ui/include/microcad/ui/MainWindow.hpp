@@ -8,6 +8,7 @@
 #include <microcad/core/model/Document.hpp>
 #include <microcad/core/model/LayerHistory.hpp>
 #include <microcad/io/package/PackageLibrary.hpp>
+#include <microcad/tools/EntityProperties.hpp>
 #include <microcad/tools/Tool.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
 #include <microcad/ui/ModelDivision.hpp>
@@ -71,6 +72,7 @@ struct DraftState;
 struct ChatServices;
 class LibraryPanel;
 class PropertiesPanel;
+class QuickPropertiesPanel;
 class SettingsPage;
 struct KeyActionRow;
 class HelpView;
@@ -569,6 +571,10 @@ private:
     /// Shows the current selection in PROPERTIES on the next event-loop turn
     /// (one rebuild for a burst of changes; never inside an editor callback).
     void refreshPropertiesPanel();
+    void changeProperty(const std::string& key, const tools::PropertyValue& value);
+    void setupQuickProperties();
+    [[nodiscard]] bool wantsQuickProperties() const;
+    void refreshQuickProperties();
 
     // Files (MainWindowFile.cpp)
     void registerFileCommands();
@@ -719,6 +725,8 @@ private:
     bool sideAttached_{false};         ///< sideCanvas_ shows that drawing
     CommandLineDock* commandDock_{nullptr};
     PropertiesPanel* propertiesPanel_{nullptr};
+    QuickPropertiesPanel* quickProperties_{nullptr};
+    bool quickPropertiesClosed_{false}; ///< for this selection
     std::unique_ptr<io::package::PackageLibrary> library_{};
     LibraryPanel* libraryPanel_{nullptr};
     CalculatorPanel* calculatorPanel_{nullptr};
@@ -826,6 +834,7 @@ private:
     QWidget* statusIsoGroup_{nullptr};
     QWidget* statusOTrackGroup_{nullptr};
     QWidget* statusLineweightGroup_{nullptr};
+    QWidget* statusQuickPropsGroup_{nullptr};
     QToolButton* lineweightButton_{nullptr};
     QWidget* statusOSnapGroup_{nullptr};
     QWidget* statusAnnoVisGroup_{nullptr};
@@ -858,7 +867,7 @@ private:
     bool sbShowAnnoScale_{true};
     bool sbShowAnnoMonitor_{false}; // not implemented yet
     bool sbShowUnits_{false};
-    bool sbShowQuickProps_{false};
+    bool sbShowQuickProps_{true};
     bool sbShowLockUi_{false};
     bool sbShowGraphicsPerf_{false};
     bool sbShowCleanScreen_{false}; // not implemented yet

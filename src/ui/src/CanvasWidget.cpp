@@ -277,6 +277,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"-OSNAP", CadIconId::StatusOSnap},
         {"ORTHO", CadIconId::StatusOrtho},
         {"QUICKCALC", CadIconId::Calculator},
+        {"QUICKPROPERTIES", CadIconId::PropertiesPalette},
         {"AICHAT", CadIconId::Chat},
         {"OPTIONS", CadIconId::OptionsCheck},
     };
@@ -362,6 +363,31 @@ bool CanvasWidget::areLineweightsShown() const noexcept {
 void CanvasWidget::setLineweightsShown(bool shown) {
     prefs_.lineweights = shown;
     preferenceSet();
+}
+
+void CanvasWidget::setQuickPropertiesShown(bool shown) {
+    prefs_.quickProperties = shown;
+    preferenceSet();
+}
+
+QRect CanvasWidget::selectedArea() const {
+    core::geometry::BoundingBox box;
+    for (const auto id : selectedEntityIds()) {
+        if (const auto* entity = document_->findEntity(id)) {
+            box.expandToInclude(entity->boundingBox());
+        }
+    }
+    if (!box.isValid() || isInSheetView()) { // the view has a scale of its own
+        return {};
+    }
+    const auto inside = [this](const QPointF& p) { // lines may have no end
+        return QPoint{static_cast<int>(std::clamp(p.x(), 0.0, static_cast<double>(width()))), static_cast<int>(std::clamp(p.y(), 0.0, static_cast<double>(height())))};
+    };
+    QPolygon corners;
+    for (const auto& corner : {box.min, core::geometry::Vec2{box.max.x, box.min.y}, box.max, core::geometry::Vec2{box.min.x, box.max.y}}) {
+        corners << inside(viewport_.worldToScreen(corner));
+    }
+    return corners.boundingRect();
 }
 
 void CanvasWidget::setDefaultColors(const DefaultCanvasColors& colors) {

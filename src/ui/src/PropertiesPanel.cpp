@@ -120,7 +120,11 @@ void PropertiesPanel::showSheet(const core::model::Document& document, const too
         // Tags of block attributes were named by the user.
         const bool isTag = row.key.starts_with("attribute:");
         auto* label = new QLabel{isTag ? QString::fromStdString(row.label) : tl(row.label), content};
-        form->addRow(label, makeEditor(document, row, content));
+        form->addRow(label, makePropertyEditor(document, row, content, [this](const std::string& key, const tools::PropertyValue& value) {
+            if (onEdit_) {
+                onEdit_(key, value);
+            }
+        }));
     }
     if (sheet.rows.empty()) {
         auto* hint = new QLabel{tl("Select objects to see and change their properties."), content};
@@ -137,17 +141,13 @@ void PropertiesPanel::showSheet(const core::model::Document& document, const too
     scroll_->setWidget(content);
 }
 
-QWidget* PropertiesPanel::makeEditor(
-    const core::model::Document& document,
-    const tools::PropertyRow& row,
-    QWidget* parent
+QWidget* makePropertyEditor(
+    const core::model::Document& document, const tools::PropertyRow& row, QWidget* parent, const PropertyEditCallback& onEdit
 ) {
     const std::string key = row.key;
     const auto name = QString::fromStdString("prop:" + key);
-    const auto emitEdit = [this, key](const tools::PropertyValue& value) {
-        if (onEdit_) {
-            onEdit_(key, value);
-        }
+    const auto emitEdit = [onEdit, key](const tools::PropertyValue& value) {
+        onEdit(key, value);
     };
 
     switch (row.kind) {
@@ -167,7 +167,7 @@ QWidget* PropertiesPanel::makeEditor(
                     combo->setCurrentIndex(combo->count() - 1);
                 }
             }
-            connect(combo, &QComboBox::activated, combo, [combo, emitEdit](int index) {
+            QObject::connect(combo, &QComboBox::activated, combo, [combo, emitEdit](int index) {
                 const QVariant data = combo->itemData(index);
                 if (data.isValid()) {
                     emitEdit(core::model::LayerId{data.value<decltype(core::model::LayerId::value)>()});
@@ -186,7 +186,7 @@ QWidget* PropertiesPanel::makeEditor(
                 combo->setCurrentIndex(0);
             }
             const bool mixed = !row.value;
-            connect(combo, &QComboBox::activated, combo, [mixed, emitEdit](int index) {
+            QObject::connect(combo, &QComboBox::activated, combo, [mixed, emitEdit](int index) {
                 const int colorIndex = mixed ? index - 1 : index;
                 if (colorIndex >= 0) {
                     emitEdit(colorForComboIndex(colorIndex));
@@ -212,7 +212,7 @@ QWidget* PropertiesPanel::makeEditor(
             } else {
                 selectLineweight(combo, std::get<core::model::Lineweight>(*row.value));
             }
-            connect(combo, &QComboBox::activated, combo, [combo, isType, emitEdit](int index) {
+            QObject::connect(combo, &QComboBox::activated, combo, [combo, isType, emitEdit](int index) {
                 if (!combo->itemData(index).isValid()) {
                     return;
                 }
@@ -253,7 +253,7 @@ QWidget* PropertiesPanel::makeEditor(
                 combo->setPlaceholderText(varies());
                 combo->setCurrentIndex(-1);
             }
-            connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) {
+            QObject::connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) {
                 emitEdit(chosen.toStdString());
             });
             return combo;
@@ -271,7 +271,7 @@ QWidget* PropertiesPanel::makeEditor(
             } else {
                 combo->setCurrentText(current);
             }
-            connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) { emitEdit(chosen.toStdString()); });
+            QObject::connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) { emitEdit(chosen.toStdString()); });
             return combo;
         }
         case tools::PropertyKind::HatchPattern: {
@@ -291,7 +291,7 @@ QWidget* PropertiesPanel::makeEditor(
                 combo->setPlaceholderText(varies());
                 combo->setCurrentIndex(-1);
             }
-            connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) {
+            QObject::connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) {
                 emitEdit(chosen.toStdString());
             });
             return combo;
@@ -308,7 +308,7 @@ QWidget* PropertiesPanel::makeEditor(
                 combo->setPlaceholderText(varies());
                 combo->setCurrentIndex(-1);
             }
-            connect(combo, &QComboBox::activated, combo, [combo, emitEdit](int index) {
+            QObject::connect(combo, &QComboBox::activated, combo, [combo, emitEdit](int index) {
                 emitEdit(combo->itemData(index).toString().toStdString());
             });
             return combo;
@@ -323,7 +323,7 @@ QWidget* PropertiesPanel::makeEditor(
                 button->setIcon(CadIcons::colorSwatchIcon(current));
                 button->setText(QStringLiteral("%1, %2, %3").arg(color.r).arg(color.g).arg(color.b));
             }
-            connect(button, &QPushButton::clicked, button, [button, current, emitEdit] {
+            QObject::connect(button, &QPushButton::clicked, button, [button, current, emitEdit] {
                 const QColor chosen = QColorDialog::getColor(current, button->window(), tl("Select Color"));
                 if (chosen.isValid()) {
                     emitEdit(core::model::ColorRgb{
@@ -343,7 +343,7 @@ QWidget* PropertiesPanel::makeEditor(
                 box->setTristate(true);
                 box->setCheckState(Qt::PartiallyChecked);
             }
-            connect(box, &QCheckBox::clicked, box, [emitEdit](bool checked) { emitEdit(checked); });
+            QObject::connect(box, &QCheckBox::clicked, box, [emitEdit](bool checked) { emitEdit(checked); });
             return box;
         }
         case tools::PropertyKind::Number:
@@ -370,7 +370,7 @@ QWidget* PropertiesPanel::makeEditor(
             } else {
                 edit->setPlaceholderText(varies());
             }
-            connect(edit, &QLineEdit::editingFinished, edit, [edit, emitEdit, units = document.units(), ucs = document.ucs().angle.degrees(), kind = row.kind] {
+            QObject::connect(edit, &QLineEdit::editingFinished, edit, [edit, emitEdit, units = document.units(), ucs = document.ucs().angle.degrees(), kind = row.kind] {
                 if (!edit->isModified()) {
                     return;
                 }
@@ -395,8 +395,8 @@ QWidget* PropertiesPanel::makeEditor(
                 combo->setCurrentIndex(-1);
                 combo->lineEdit()->setPlaceholderText(varies());
             }
-            connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) { emitEdit(chosen.toStdString()); });
-            connect(combo->lineEdit(), &QLineEdit::editingFinished, combo, [combo, emitEdit] {
+            QObject::connect(combo, &QComboBox::textActivated, combo, [emitEdit](const QString& chosen) { emitEdit(chosen.toStdString()); });
+            QObject::connect(combo->lineEdit(), &QLineEdit::editingFinished, combo, [combo, emitEdit] {
                 if (auto* edit = combo->lineEdit(); edit->isModified()) {
                     edit->setModified(false);
                     emitEdit(edit->text().toStdString());
@@ -415,7 +415,7 @@ QWidget* PropertiesPanel::makeEditor(
             } else {
                 edit->setPlaceholderText(varies());
             }
-            connect(edit, &QLineEdit::editingFinished, edit, [edit, emitEdit] {
+            QObject::connect(edit, &QLineEdit::editingFinished, edit, [edit, emitEdit] {
                 if (edit->isModified()) {
                     edit->setModified(false);
                     emitEdit(edit->text().toStdString());

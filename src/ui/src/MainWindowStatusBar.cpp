@@ -354,6 +354,7 @@ void MainWindow::showStatusCustomizeMenu(QWidget* anchor) {
     addToggle(tl("Object Snap Tracking"), &sbShowOTrack_, statusOTrackGroup_);
     addToggle(tl("2D Object Snap"), &sbShowOSnap2D_, statusOSnapGroup_);
     addToggle(tl("Lineweight"), &sbShowLineweight_, statusLineweightGroup_);
+    addToggle(tl("Quick Properties"), &sbShowQuickProps_, statusQuickPropsGroup_);
     menu.addSeparator();
     addToggle(tl("Annotation Visibility"), &sbShowAnnoVis_, statusAnnoVisGroup_);
     addToggle(tl("Add Scales Automatically"), &sbShowAutoScale_, statusAutoScaleGroup_);
@@ -707,6 +708,25 @@ void MainWindow::setupStatusBar() {
         connect(lineweightButton_, &QToolButton::toggled, this, [this](bool checked) {
             if (canvasWidget_) {
                 canvasWidget_->setLineweightsShown(checked);
+            }
+        });
+    }
+
+    QToolButton* quickPropsBtn = nullptr;
+    statusQuickPropsGroup_ = makeIconToggleGroup(
+        CadIconId::PropertiesPalette,
+        tl("Quick Properties"),
+        tl("Shows the most used properties beside the selected objects"),
+        tl("The window can be moved by its title. All properties are in the Properties panel."),
+        false,
+        nullptr,
+        &quickPropsBtn
+    );
+    if (quickPropsBtn) {
+        addStatusToggle(quickPropsBtn, QStringLiteral("mode.quickProperties"), tl("Quick Properties"), [](const auto& p) { return p.quickProperties; });
+        connect(quickPropsBtn, &QToolButton::toggled, this, [this](bool checked) {
+            if (canvasWidget_) {
+                canvasWidget_->setQuickPropertiesShown(checked);
             }
         });
     }

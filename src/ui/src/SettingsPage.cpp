@@ -244,6 +244,8 @@ void SettingsPage::addLookPage() {
     addCheck(page, "showLineweights", tl("Lineweights"), {}, &CanvasPreferences::lineweights);
     addCheck(page, "fadeLocked", tl("Objects on locked layers faded"), {}, &CanvasPreferences::lockedFaded);
     addCheck(page, "showViewCube", tl("View cube in the corner"), {}, &CanvasPreferences::viewCube);
+    addCheck(page, "showQuickProperties", tl("Quick properties beside the selected objects"), {}, &CanvasPreferences::quickProperties);
+    followKeys("showQuickProperties", "mode.quickProperties");
     addCheck(page, "showAxes", tl("X and Y axis icon"), {}, &CanvasPreferences::axes);
     page->addStretch(1);
 }

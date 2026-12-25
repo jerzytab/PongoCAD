@@ -161,3 +161,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - groups of objects, `ALIGN` and `WBLOCK` ([ADR 0119](adr/0119-groups.md))
   - hidden objects, `FS`, `TEXTALIGN` and `SOLID` ([ADR 0120](adr/0120-objects-in-sight.md))
   - `FILTER` with named filters ([ADR 0121](adr/0121-object-filters.md))
+  - quick properties beside the selected objects ([ADR 0122](adr/0122-quick-properties.md))

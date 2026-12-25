@@ -273,6 +273,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"OSNAP", "OS", "OBIEKT", "OS", {"OSNAP", "_DSETTINGS"}},
     {"-OSNAP", "-OS", "-OBIEKT", "-OS", {"-OSNAP"}},
     {"ORTHO", "", "ORTO", ""},
+    {"QUICKPROPERTIES", "QP", "SZYBKIEWŁAŚCIWOŚCI", "SZW"},
     {"QUICKCALC", "QC", "KALKULATOR", "KALK", {"SZYBKIKALK"}},
     {"AICHAT", "AI", "CZATAI", "AI", {"CZAT"}},
     {"OPTIONS", "OP", "OPCJE", "OP", {"USTAWIENIA", "_SETTINGS"}},

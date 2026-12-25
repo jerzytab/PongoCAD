@@ -23,6 +23,7 @@
 #include <microcad/ui/LibraryPanel.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
 #include <microcad/ui/FilterDialog.hpp>
+#include <microcad/ui/QuickPropertiesPanel.hpp>
 #include <microcad/ui/QuickSelectDialog.hpp>
 #include <microcad/ui/TableDialog.hpp>
 #include <microcad/ui/TableStyleDialog.hpp>
@@ -909,7 +910,9 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
             }
             // Do not hijack keys if the user is in a field, e.g. of the properties
             const bool inChat = focused != nullptr && chatPanel_ != nullptr && chatPanel_->isAncestorOf(focused);
-            if (!inChat && qobject_cast<QLineEdit*>(focused) == nullptr && watched != canvasWidget_) {
+            auto* target = qobject_cast<QWidget*>(watched);
+            const bool inQuick = target != nullptr && (target == quickProperties_ || quickProperties_->isAncestorOf(target));
+            if (!inChat && !inQuick && qobject_cast<QLineEdit*>(focused) == nullptr && watched != canvasWidget_) {
                 if (canvasWidget_->handleDynamicKeyPress(keyEvent)) {
                     return true;
                 }
@@ -1649,6 +1652,11 @@ void MainWindow::registerCommandHandlers() {
         }
     });
     on("QSELECT", [this] { openQuickSelect(); });
+    on("QUICKPROPERTIES", [this] {
+        const bool next = !canvasWidget_->areQuickPropertiesShown();
+        canvasWidget_->setQuickPropertiesShown(next);
+        appendHistory(next ? tl("Quick properties: ON") : tl("Quick properties: OFF"));
+    });
     on("FILTER", [this] { openObjectFilter(); });
 
     on("UNDO", [this] {
@@ -1714,19 +1722,8 @@ void MainWindow::setupPropertiesPanel() {
     propertiesPanel_ = new PropertiesPanel{this};
     addDockWidget(Qt::RightDockWidgetArea, propertiesPanel_);
     propertiesPanel_->hide();
-    propertiesPanel_->setEditCallback([this](const std::string& key, const tools::PropertyValue& value) {
-        if (!canvasWidget_) {
-            return;
-        }
-        auto command = tools::makePropertyChange(document_, canvasWidget_->selectedEntityIds(), key, value);
-        if (!command) {
-            // Invalid value (e.g. negative radius): show the real values again.
-            appendHistory(tl("PROPERTIES Invalid value: nothing was changed."));
-            refreshPropertiesPanel();
-            return;
-        }
-        undoStack_.executeAndPush(std::move(command), document_);
-    });
+    propertiesPanel_->setEditCallback([this](const auto& key, const auto& value) { changeProperty(key, value); });
+    setupQuickProperties();
     connect(propertiesPanel_, &QDockWidget::visibilityChanged, this, [this](bool visible) {
         if (visible) {
             refreshPropertiesPanel();
@@ -1762,6 +1759,45 @@ void MainWindow::setupPropertiesPanel() {
     }
 }
 
+void MainWindow::changeProperty(const std::string& key, const tools::PropertyValue& value) {
+    auto command = tools::makePropertyChange(document_, canvasWidget_->selectedEntityIds(), key, value);
+    if (!command) {
+        // Invalid value (e.g. negative radius): show the real values again.
+        appendHistory(tl("PROPERTIES Invalid value: nothing was changed."));
+        refreshPropertiesPanel();
+        return;
+    }
+    undoStack_.executeAndPush(std::move(command), document_);
+}
+
+void MainWindow::setupQuickProperties() {
+    quickProperties_ = new QuickPropertiesPanel{canvasWidget_};
+    quickProperties_->setEditCallback([this](const auto& key, const auto& value) { changeProperty(key, value); });
+    connect(quickProperties_, &QuickPropertiesPanel::closed, this, [this] { quickPropertiesClosed_ = true; });
+    connect(canvasWidget_, &CanvasWidget::selectionChanged, this, [this] { quickPropertiesClosed_ = false; });
+    connect(canvasWidget_, &CanvasWidget::preferencesChanged, this, [this] { refreshPropertiesPanel(); });
+    // Commands begin in many ways, but all of them show on the canvas.
+    connect(canvasWidget_, &CanvasWidget::repainted, this, [this] {
+        if (wantsQuickProperties() == quickProperties_->isHidden()) {
+            refreshPropertiesPanel();
+        }
+    });
+}
+
+bool MainWindow::wantsQuickProperties() const {
+    return canvasWidget_->areQuickPropertiesShown() && !quickPropertiesClosed_ && !canvasWidget_->selectedEntityIds().empty()
+        && canvasWidget_->activeDrawTool() == ActiveDrawTool::None && !canvasWidget_->isEditingText();
+}
+
+void MainWindow::refreshQuickProperties() {
+    if (!wantsQuickProperties()) {
+        quickProperties_->hide();
+        return;
+    }
+    quickProperties_->showSheet(document_, tools::mostUsed(tools::describeSelection(document_, canvasWidget_->selectedEntityIds(), false)));
+    quickProperties_->showBeside(canvasWidget_->selectedArea());
+}
+
 void MainWindow::togglePropertiesPanel() {
     if (!propertiesPanel_) {
         return;
@@ -1779,6 +1815,7 @@ void MainWindow::refreshPropertiesPanel() {
     propertiesRefreshQueued_ = true;
     QMetaObject::invokeMethod(this, [this] {
         propertiesRefreshQueued_ = false;
+        refreshQuickProperties();
         if (!propertiesPanel_ || !propertiesPanel_->isVisible() || !canvasWidget_) {
             return;
         }

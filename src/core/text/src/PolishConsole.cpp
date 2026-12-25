@@ -608,6 +608,8 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Redone: %1", "Ponowiono: %1"},
     {"Grid: ON", "Siatka: WŁĄCZONA"},
     {"Grid: OFF", "Siatka: WYŁĄCZONA"},
+    {"Quick properties: ON", "Szybkie właściwości: WŁĄCZONE"},
+    {"Quick properties: OFF", "Szybkie właściwości: WYŁĄCZONE"},
     {"Snap to grid: ON", "Skok do siatki: WŁĄCZONY"},
     {"Snap to grid: OFF", "Skok do siatki: WYŁĄCZONY"},
     {"Dimensions that no longer follow objects: {}", "Wymiary odłączone od obiektów: {}"},

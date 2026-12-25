@@ -161,6 +161,11 @@ public:
     /// LWDISPLAY: draw objects with their lineweights.
     [[nodiscard]] bool areLineweightsShown() const noexcept;
     void setLineweightsShown(bool shown);
+    /// The owner shows them.
+    void setQuickPropertiesShown(bool shown);
+    [[nodiscard]] bool areQuickPropertiesShown() const noexcept { return prefs_.quickProperties; }
+    /// The place of the selected objects on the canvas, in pixels.
+    [[nodiscard]] QRect selectedArea() const;
     /// Objects on locked layers are drawn paler.
     [[nodiscard]] bool isLockedFaded() const noexcept { return prefs_.lockedFaded; }
     void setLockedFaded(bool faded);

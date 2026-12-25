@@ -84,6 +84,9 @@ struct PropertySheet {
     bool mayFollow = true
 );
 
+/// The few rows that are changed most often, for QUICKPROPERTIES.
+[[nodiscard]] PropertySheet mostUsed(PropertySheet sheet);
+
 /// The value of a row as text in the units of the drawing, for LIST.
 [[nodiscard]] std::string valueText(const core::model::Document& document, const PropertyRow& row);
 

@@ -1257,6 +1257,16 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     return sheet;
 }
 
+PropertySheet mostUsed(PropertySheet sheet) {
+    static constexpr auto kKeys = std::to_array<std::string_view>({
+        "color", "layer", "linetype", "content", "text_style", "height", "rotation", "radius", "majorRadius", "minorRadius",
+        "length", "arcLength", "globalWidth", "closed", "area", "block", "scale", "pattern", "dim_style", "measurement",
+        "leader_style", "multiline_style", "table_style", "view_scale", "file",
+    });
+    std::erase_if(sheet.rows, [](const PropertyRow& row) { return !std::ranges::contains(kKeys, row.key); });
+    return sheet;
+}
+
 std::string valueText(const model::Document& document, const PropertyRow& row) {
     if (!row.value) {
         return msg("*VARIES*").shown();

@@ -20,6 +20,7 @@ void eachField(Preferences& p, Visit visit) {
     visit("canvas/lockedFaded", p.lockedFaded);
     visit("canvas/viewCube", p.viewCube);
     visit("canvas/axes", p.axes);
+    visit("canvas/quickProperties", p.quickProperties);
     visit("cursor/arm", p.cursorArm);
     visit("cursor/full", p.cursorFull);
     visit("cursor/pickBox", p.pickBox);

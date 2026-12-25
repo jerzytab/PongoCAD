@@ -13,6 +13,13 @@ class QScrollArea;
 
 namespace microcad::ui {
 
+using PropertyEditCallback = std::function<void(const std::string& key, const tools::PropertyValue& value)>;
+
+/// A widget to see and change the property with; its name is "prop:" and the key.
+[[nodiscard]] QWidget* makePropertyEditor(
+    const core::model::Document& document, const tools::PropertyRow& row, QWidget* parent, const PropertyEditCallback& onEdit
+);
+
 /// The PROPERTIES palette (Ctrl+1): shows tools::describeSelection() rows
 /// and reports edits through the callback. It never changes the document
 /// itself: the owner turns an edit into an undoable command.
@@ -20,7 +27,7 @@ class PropertiesPanel final : public QDockWidget {
     Q_OBJECT
 
 public:
-    using EditCallback = std::function<void(const std::string& key, const tools::PropertyValue& value)>;
+    using EditCallback = PropertyEditCallback;
 
     explicit PropertiesPanel(QWidget* parent = nullptr);
 
@@ -35,12 +42,6 @@ public:
     [[nodiscard]] QString title() const;
 
 private:
-    [[nodiscard]] QWidget* makeEditor(
-        const core::model::Document& document,
-        const tools::PropertyRow& row,
-        QWidget* parent
-    );
-
     QLabel* titleLabel_{nullptr};
     QScrollArea* scroll_{nullptr};
     EditCallback onEdit_;

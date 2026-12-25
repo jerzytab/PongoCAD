@@ -14,6 +14,7 @@ struct CanvasPreferences {
     bool lockedFaded{true}; ///< objects on locked layers
     bool viewCube{true};
     bool axes{true};
+    bool quickProperties{false}; ///< beside the selected objects
 
     int cursorArm{48};
     bool cursorFull{false}; ///< arms as long as the canvas
