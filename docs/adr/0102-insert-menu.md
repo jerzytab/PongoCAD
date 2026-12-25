@@ -28,4 +28,4 @@ another name. Layouts from a template and hyperlinks were missing.
 ## Consequences
 
 - Links inside blocks are kept but not opened from an insert of the block.
-- `ETRANSMIT` does not pack files that links lead to, and PDF files have no links.
+- PDF files have no links. `ETRANSMIT` packs linked files since [ADR 0117](0117-linked-files-and-fonts-in-packages.md).

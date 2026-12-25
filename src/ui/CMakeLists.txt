@@ -123,6 +123,8 @@ add_library(microcad_ui STATIC
     src/PointStyleDialog.cpp
     src/RenameDialog.cpp
     src/ScaleListDialog.cpp
+    src/FontFiles.cpp
+    src/FontFiles.hpp
     src/HyperlinkTarget.cpp
     src/MainWindowInsert.cpp
     src/MainWindowViews.cpp

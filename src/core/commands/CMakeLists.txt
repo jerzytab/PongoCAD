@@ -10,6 +10,7 @@ add_library(microcad_core_commands STATIC
     src/Renames.cpp
     src/LineText.cpp
     src/Openings.cpp
+    src/Hyperlinks.cpp
     src/Images.cpp
     src/References.cpp
     src/SignObjects.hpp

@@ -45,8 +45,8 @@ void MainWindow::askForTransmit() {
     canvasWidget_->leaveSheetView();
     updateFields(fieldFacts(filePath_));
     const QString name = QFileInfo{documentDisplayName()}.completeBaseName();
-    const auto files = filesToTransmit(document_, name);
-    TransmitDialog dialog{name, files, !document_.layouts().empty(), this};
+    const TransmitDrawing drawing{document_, name, filePath_ ? toQString(*filePath_) : QString{}};
+    TransmitDialog dialog{drawing, filesToTransmit(drawing), this};
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
@@ -60,7 +60,7 @@ void MainWindow::askForTransmit() {
         path += QStringLiteral(".zip");
     }
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    const auto done = writeTransmitPackage(path, document_, name, files, dialog.extras());
+    const auto done = writeTransmitPackage(path, drawing, dialog.files(), dialog.extras());
     QGuiApplication::restoreOverrideCursor();
     if (!done) {
         QMessageBox::warning(this, tl("Pack to Send"), done.error());
@@ -140,8 +140,8 @@ void MainWindow::auditDrawing() {
         lines << tl("Doubles lying exactly on the same object: %1").arg(found.doubles.size());
     }
     QStringList missing;
-    for (const auto& file : filesToTransmit(document_, {})) {
-        if (file.missing) {
+    for (const auto& file : filesToTransmit({document_, {}})) {
+        if (file.missing && file.kind != TransmitFile::Kind::Linked && file.onlyWith.empty()) {
             missing << QDir::toNativeSeparators(file.source);
         }
     }

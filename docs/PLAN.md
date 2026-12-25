@@ -156,3 +156,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - Tab fields for circles, polygons, rotation and grips ([ADR 0114](adr/0114-more-point-fields.md))
   - centre marks, gaps in dimensions and viewports that follow objects ([ADR 0115](adr/0115-more-that-follows.md))
   - trimming, extending and offsetting multilines ([ADR 0116](adr/0116-editing-multilines.md))
+  - linked files and fonts in packages ([ADR 0117](adr/0117-linked-files-and-fonts-in-packages.md))

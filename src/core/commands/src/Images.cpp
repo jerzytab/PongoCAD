@@ -4,6 +4,8 @@
 #include <microcad/core/commands/References.hpp>
 #include <microcad/core/model/Block.hpp>
 
+#include "ChangeEverywhere.hpp"
+
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -79,44 +81,7 @@ std::unique_ptr<Command> changeImages(const model::Document& document, std::stri
         auto after = entity;
         return edit(std::get<model::RasterImage>(after.geometry)) ? std::optional{std::move(after)} : std::nullopt;
     };
-    auto change = std::make_unique<CompositeCommand>("EXTERNALREFERENCES");
-    bool any = false;
-    std::vector<model::Entity> before;
-    std::vector<model::Entity> after;
-    for (const auto& entity : document.entities()) {
-        if (auto its = changed(entity)) {
-            before.push_back(entity);
-            after.push_back(std::move(*its));
-        }
-    }
-    if (!after.empty()) {
-        change->add(std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after), "EXTERNALREFERENCES"));
-        any = true;
-    }
-    auto blocks = document.blocks();
-    bool inBlocks = false;
-    for (auto& block : blocks) {
-        if (model::isReference(*block)) {
-            continue;
-        }
-        auto entities = block->entities;
-        bool its = false;
-        for (auto& entity : entities) {
-            if (auto other = changed(entity)) {
-                entity = std::move(*other);
-                its = true;
-            }
-        }
-        if (its) {
-            block = model::makeBlock(block->name, block->base, std::move(entities), block->traits);
-            inBlocks = true;
-        }
-    }
-    if (inBlocks) {
-        change->add(std::make_unique<SetBlocksCommand>(std::move(blocks)));
-        any = true;
-    }
-    return any ? std::move(change) : nullptr;
+    return changeEverywhere(document, "EXTERNALREFERENCES", changed);
 }
 
 } // namespace

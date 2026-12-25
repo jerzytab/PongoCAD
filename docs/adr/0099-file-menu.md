@@ -28,5 +28,5 @@ third of all entries, most of which would never come.
 
 - Attached DXF drawings are packed as they are. The links inside them stay, but the reader looks beside the file too.
 - Missing files are named in the package as if they lay in it. Put there later, they are found.
-- Fonts are not packed.
+- Fonts and linked files came later, in [ADR 0117](0117-linked-files-and-fonts-in-packages.md).
 - `AUDIT` does not look into blocks nor at locked layers, and compares only lines, circles, arcs, points and polylines.
