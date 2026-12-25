@@ -45,6 +45,7 @@ class QHBoxLayout;
 class QHBoxLayout;
 class QLabel;
 class QLineEdit;
+class QLockFile;
 class QMenu;
 class QMenuBar;
 class QSplitter;
@@ -580,7 +581,9 @@ private:
     void askForExport();
     /// DRAWINGRECOVERY: unlike the question at the start, "No" keeps the copies.
     void recoverDrawings();
-    /// Automatic copies of drawings that are not open here.
+    /// In the folder of automatic copies, marked as one of this window.
+    [[nodiscard]] std::filesystem::path newCopyFile();
+    /// Automatic copies that belong to no open window.
     [[nodiscard]] std::vector<std::filesystem::path> forsakenCopies() const;
     void restoreCopies(const std::vector<std::filesystem::path>& copies);
     void askForPublishing();
@@ -677,6 +680,8 @@ private:
     std::uint64_t savedRevision_{0};
     std::uint64_t autosavedRevision_{0};
     std::filesystem::path autosaveFile_{}; ///< empty until the first copy
+    QString autosaveSession_{};
+    std::unique_ptr<QLockFile> autosaveLock_; ///< held from the first copy on
     QString untitledName_{}; ///< shown without a file
     int lastUntitled_{0};
     int lastRecovered_{0};

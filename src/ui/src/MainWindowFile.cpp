@@ -25,6 +25,7 @@
 #include <QFrame>
 #include <QInputDialog>
 #include <QLayout>
+#include <QLockFile>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
@@ -509,6 +510,10 @@ void MainWindow::populateRecentFilesMenu(QMenu* menu) {
 // ---------------------------------------------------------------------------
 // Autosave: a copy in the app data folder, removed after a normal save or
 // close, offered for recovery when it is still there at the next start.
+//
+// The name of a copy begins with the session of its window, which holds the
+// file <session>.lock as long as it lives. So copies of another MicroCAD that
+// is running are told from those left after a failure.
 // ---------------------------------------------------------------------------
 
 std::filesystem::path MainWindow::autosaveFolder() {
@@ -516,16 +521,51 @@ std::filesystem::path MainWindow::autosaveFolder() {
     return toPath(QDir{folder}.filePath(QStringLiteral("autosave")));
 }
 
+namespace {
+
+QString shown(const std::filesystem::path& path) {
+    return QString::fromStdU16String(path.u16string());
+}
+
+QString lockOf(const std::filesystem::path& folder, const QString& session) {
+    return shown(folder / toPath(session + QStringLiteral(".lock")));
+}
+
+/// Of a window that is open, in this program or another one.
+bool isInUse(const std::filesystem::path& copy) {
+    const auto name = shown(copy.filename());
+    const auto end = name.indexOf(QLatin1Char{'_'});
+    if (end < 0) {
+        return false;
+    }
+    QLockFile lock{lockOf(copy.parent_path(), name.first(end))};
+    lock.setStaleLockTime(0); // however old, while its program runs
+    return !lock.tryLock(0) && lock.error() == QLockFile::LockFailedError;
+}
+
+} // namespace
+
+std::filesystem::path MainWindow::newCopyFile() {
+    std::error_code ignored;
+    std::filesystem::create_directories(autosaveFolder(), ignored);
+    if (!autosaveLock_) {
+        autosaveSession_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        autosaveLock_ = std::make_unique<QLockFile>(lockOf(autosaveFolder(), autosaveSession_));
+        autosaveLock_->setStaleLockTime(0);
+        static_cast<void>(autosaveLock_->tryLock(0)); // copies are of use without it, too
+    }
+    const auto unique = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    return autosaveFolder() / toPath(QStringLiteral("%1_%2.mcad").arg(autosaveSession_, unique));
+}
+
 void MainWindow::autosave() {
-    std::error_code ec;
-    std::filesystem::create_directories(autosaveFolder(), ec);
-    const auto save = [](const core::model::Document& document, std::uint64_t saved, std::uint64_t& copied,
+    const auto save = [this](const core::model::Document& document, std::uint64_t saved, std::uint64_t& copied,
                          std::filesystem::path& file) {
         if (document.revision() == saved || document.revision() == copied) {
             return false;
         }
-        if (file.empty()) { // also apart from those of another MicroCAD
-            file = autosaveFolder() / toPath(QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral(".mcad"));
+        if (file.empty()) {
+            file = newCopyFile();
         }
         if (!io::native::saveFile(document, file)) {
             return false;
@@ -561,7 +601,7 @@ std::vector<std::filesystem::path> MainWindow::forsakenCopies() const {
     for (const auto& entry : std::filesystem::directory_iterator{autosaveFolder(), ec}) {
         const auto& file = entry.path();
         const bool own = file == autosaveFile_ || std::ranges::contains(drawings_, file, &ParkedDrawing::autosaveFile);
-        if (file.extension() == ".mcad" && !own) {
+        if (file.extension() == ".mcad" && !own && !isInUse(file)) {
             copies.push_back(file);
         }
     }
@@ -608,7 +648,11 @@ void MainWindow::offerAutosaveRecovery() {
 }
 
 void MainWindow::restoreCopies(const std::vector<std::filesystem::path>& copies) {
+    std::error_code failed;
     for (const auto& copy : copies) {
+        if (!std::filesystem::exists(copy, failed)) {
+            continue; // another MicroCAD has just taken it
+        }
         auto recovered = io::native::loadFile(copy);
         if (!recovered) {
             QMessageBox::warning(
@@ -618,7 +662,11 @@ void MainWindow::restoreCopies(const std::vector<std::filesystem::path>& copies)
         }
         const auto missing = loadReferences(*recovered);
         addDrawing(std::move(*recovered), std::nullopt, tl("Recovered%1").arg(++lastRecovered_));
-        autosaveFile_ = copy; // until it is saved or closed
+        autosaveFile_ = newCopyFile(); // of this window until it is saved or closed
+        std::filesystem::rename(copy, autosaveFile_, failed);
+        if (failed) {
+            autosaveFile_ = copy;
+        }
         // Keep it marked as modified: it has never been saved by the user.
         savedRevision_ = document_.revision() + 1;
         updateDocumentTitle();

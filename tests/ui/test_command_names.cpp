@@ -130,5 +130,23 @@ TEST_CASE("DRAWINGRECOVERY restores copies nobody uses", "[ui][names]") {
     whenOpen<QMessageBox>([](QMessageBox& box) { box.button(QMessageBox::Yes)->click(); });
     own.run("_DRAWINGRECOVERY");
     CHECK(tabs->count() > before);
-    QFile::remove(copy);
+    CHECK_FALSE(QFile::exists(copy)); // it belongs to the window now
+
+    // Another window leaves it alone.
+    Opened other{model::Document{}};
+    auto* otherTabs = other.window.findChild<QTabBar*>(QStringLiteral("drawingTabs"));
+    const int others = otherTabs->count();
+    bool told = false;
+    whenOpen<QMessageBox>([&](QMessageBox& box) {
+        told = box.standardButtons() == QMessageBox::Ok;
+        box.close();
+    });
+    other.run("_DRAWINGRECOVERY");
+    CHECK(told);
+    CHECK(otherTabs->count() == others);
+    const auto mine = copies.entryList({QStringLiteral("*_*.mcad")});
+    CHECK(mine.size() == 1);
+    for (const auto& name : mine) {
+        QFile::remove(copies.filePath(name));
+    }
 }
