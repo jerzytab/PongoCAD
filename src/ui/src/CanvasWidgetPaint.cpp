@@ -263,6 +263,9 @@ void CanvasWidget::drawHoverHighlight(QPainter& painter) const {
     if (!entity || !entityPainter().isLayerShown(*entity)) {
         return;
     }
+    if (tool_ && !awaitingToolSelection_ && toolPreview().leaving) {
+        return; // that shows what a click does
+    }
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     const QPen hoverGlow{QColor{0x54, 0x8a, 0xf7, 80}, 3.2};
@@ -948,19 +951,44 @@ void CanvasWidget::drawDraft(QPainter& painter) const {
     painter.restore();
 }
 
+tools::ToolPreview CanvasWidget::toolPreview() const {
+    tool_->setPickReach(viewport_.pixelsToWorld(pickReach()));
+    tool_->setPointedEntity(hoveredEntityId_);
+    return tool_->preview(*document_, selection_.ids(), effectiveTargetWorldPoint());
+}
+
+/// The object fades and what stays of it is drawn again.
+void CanvasWidget::drawLeaving(QPainter& painter, const tools::PreviewLeaving& leaving) const {
+    const auto* entity = document_->findEntity(leaving.id);
+    if (entity == nullptr) {
+        return;
+    }
+    const auto shapes = entityPainter();
+    QColor veil = isPaperSpace() ? QColor{Qt::white} : colors().background;
+    veil.setAlpha(185);
+    shapes.drawShape(painter, entity->geometry, QPen{veil, 5.0});
+    auto part = *entity;
+    for (const auto& geometry : leaving.stays) {
+        part.geometry = geometry;
+        shapes.draw(painter, part);
+    }
+}
+
 void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
     if (!tool_ || awaitingToolSelection_ || !document_ || request_) {
         return;
     }
-    tool_->setPickReach(viewport_.pixelsToWorld(pickReach()));
-    const auto preview = tool_->preview(*document_, selection_.ids(), effectiveTargetWorldPoint());
-    if (preview.shapes.empty() && preview.labels.empty() && preview.measures.empty()) {
+    const auto preview = toolPreview();
+    if (preview.shapes.empty() && preview.labels.empty() && preview.measures.empty() && !preview.leaving) {
         return;
     }
 
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
 
+    if (preview.leaving) {
+        drawLeaving(painter, *preview.leaving);
+    }
     const auto shapes = entityPainter();
     const QPen rubberPen{isOnLight() ? QColor{0x1e, 0x1f, 0x22} : QColor{0xe6, 0xeb, 0xf2}, 1.35};
     const QPen ghostPen{QColor{0x54, 0x8a, 0xf7, 215}, 1.4};

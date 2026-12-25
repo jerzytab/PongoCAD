@@ -180,3 +180,58 @@ TEST_CASE("A circle tangent to objects takes only objects", "[ui][snap][once]") 
     REQUIRE(desk.doc.entityCount() == 3);
     CHECK(geo::areClose(std::get<geo::Circle>(desk.doc.entities().back().geometry).center, {20.0, 20.0}, 1e-9));
 }
+
+TEST_CASE("Undo in the middle of a line goes back by one point", "[ui][undo]") {
+    Desk desk;
+    desk.canvas.startDrawTool(ToolKind::Line);
+    CHECK_FALSE(desk.canvas.undoInCommand()); // no point yet: the drawing is undone
+    for (const geo::Vec2 at : {geo::Vec2{0.0, 50.0}, geo::Vec2{40.0, 50.0}, geo::Vec2{40.0, 90.0}}) {
+        desk.click(at);
+    }
+    REQUIRE(desk.doc.entityCount() == 3);
+    CHECK(desk.canvas.undoInCommand());
+    CHECK(desk.doc.entityCount() == 2);
+    CHECK(desk.canvas.activeDrawTool() == ToolKind::Line);
+    desk.click({80.0, 50.0});
+    REQUIRE(desk.doc.entityCount() == 3);
+    CHECK(desk.last().start.distanceTo({40.0, 50.0}) < 1.0);
+    CHECK(desk.last().end.distanceTo({80.0, 50.0}) < 1.0);
+}
+
+TEST_CASE("Tangent switched on works for both ends of a line", "[ui][snap][tangent]") {
+    Desk desk;
+    desk.doc.addEntity(geo::Circle{{0.0, 150.0}, 40.0}, microcad::core::model::LayerId{1});
+    desk.doc.addEntity(geo::Circle{{200.0, 150.0}, 40.0}, microcad::core::model::LayerId{1});
+    SnapSettings only{};
+    only.endpoint = only.midpoint = only.center = only.intersection = false;
+    only.tangent = only.osnapEnabled = true;
+    desk.canvas.setSnapSettings(only);
+    desk.canvas.startDrawTool(ToolKind::Line);
+    desk.click({28.284, 178.284});
+    desk.click({171.716, 178.284});
+    REQUIRE(desk.doc.entityCount() == 4);
+    CHECK(geo::areClose(desk.last().start, {0.0, 190.0}, 1e-6));
+    CHECK(geo::areClose(desk.last().end, {200.0, 190.0}, 1e-6));
+}
+
+TEST_CASE("TRIM fades the part that a click takes away", "[ui][trim]") {
+    Desk desk;
+    desk.doc.addEntity(geo::LineSegment{{50.0, -40.0}, {50.0, 40.0}}, microcad::core::model::LayerId{1});
+    desk.canvas.setGridVisible(false);
+    (void)desk.canvas.grab(); // a widget that is not shown gets its size only now
+    desk.canvas.startDrawTool(ToolKind::Trim);
+    const auto strength = [&](const QImage& picture, const geo::Vec2& at) { // how far the line is from the background
+        const QPoint p = desk.canvas.worldToScreen(at).toPoint();
+        int out = 0;
+        for (int y = -2; y <= 2; ++y) {
+            out = std::max(out, std::abs(qGray(picture.pixel(p + QPoint{0, y})) - qGray(picture.pixel(p + QPoint{0, 12}))));
+        }
+        return out;
+    };
+    const QPointF at = desk.canvas.worldToScreen({80.0, 0.0}) + QPointF{0.0, 4.0}; // the crosshair is beside the line
+    QMouseEvent move{QEvent::MouseMove, at, desk.canvas.mapToGlobal(at), Qt::NoButton, Qt::NoButton, Qt::NoModifier};
+    QApplication::sendEvent(&desk.canvas, &move);
+    const auto shown = desk.canvas.grab().toImage();
+    CHECK(strength(shown, {60.0, 0.0}) * 2 < strength(shown, {30.0, 0.0}));
+    CHECK(desk.doc.entityCount() == 2);
+}

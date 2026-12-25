@@ -241,6 +241,25 @@ void SnapEngine::setSettings(const SnapSettings& newSettings) noexcept {
     settings_ = newSettings;
 }
 
+namespace {
+
+/// Where the lines from `from` touch the circle; none from inside of it.
+std::vector<geometry::Vec2> tangentPoints(const geometry::Vec2& center, double radius, const geometry::Vec2& from) {
+    const auto away = from - center;
+    const double distance = away.length();
+    if (distance <= radius + geometry::kDefaultEps) {
+        return {};
+    }
+    const double turn = std::acos(std::clamp(radius / distance, -1.0, 1.0));
+    const double base = away.angle().radians();
+    return {
+        center + geometry::Vec2::fromPolar(radius, geometry::Angle::fromRadians(base + turn)),
+        center + geometry::Vec2::fromPolar(radius, geometry::Angle::fromRadians(base - turn))
+    };
+}
+
+} // namespace
+
 SnapResult SnapEngine::findBestSnap(
     const model::Document& document,
     const geometry::Vec2& cursorWorld,
@@ -284,6 +303,31 @@ SnapResult SnapEngine::findBestSnap(
         if (curveDist <= bestRemote.distance) {
             bestRemote = SnapResult{type, pt, curveDist};
         }
+    };
+
+    // The points where a line from the last point touches a curve. Pointing at
+    // the curve anywhere is enough: the nearest of them is meant.
+    SnapResult bestTangent{};
+    bestTangent.distance = apertureRadiusWorld;
+    const auto considerTangents = [&](const std::vector<geometry::Vec2>& points, double curveDist) {
+        std::optional<geometry::Vec2> nearest;
+        for (const auto& p : points) {
+            if ((frame != nullptr && !frame->contains(p)) || !cuts[0].shows(p) || !cuts[1].shows(p)) {
+                continue;
+            }
+            considerExact(SnapType::Tangent, p, cursorWorld.distanceTo(p));
+            if (!nearest || cursorWorld.distanceTo(p) < cursorWorld.distanceTo(*nearest)) {
+                nearest = p;
+            }
+        }
+        if (nearest && curveDist <= bestTangent.distance) {
+            bestTangent = SnapResult{SnapType::Tangent, *nearest, curveDist};
+        }
+    };
+    const auto considerArcTangents = [&](const geometry::Arc& arc) {
+        auto points = tangentPoints(arc.center, arc.radius, *referencePoint);
+        std::erase_if(points, [&](const geometry::Vec2& p) { return !arc.containsAngle((p - arc.center).angle()); });
+        considerTangents(points, arc.distanceToPoint(cursorWorld));
     };
 
     if (settings_.osnapEnabled && apertureRadiusWorld > 0.0) {
@@ -404,16 +448,7 @@ SnapResult SnapEngine::findBestSnap(
                         }
                     }
                     if (settings_.tangent && referencePoint.has_value()) {
-                        const auto v = *referencePoint - item.center;
-                        const double d = v.length();
-                        if (d > item.radius + geometry::kDefaultEps) {
-                            const double alpha = std::acos(std::clamp(item.radius / d, -1.0, 1.0));
-                            const double baseRad = v.angle().radians();
-                            const auto t1 = item.pointAt(geometry::Angle::fromRadians(baseRad + alpha));
-                            const auto t2 = item.pointAt(geometry::Angle::fromRadians(baseRad - alpha));
-                            considerExact(SnapType::Tangent, t1, cursorWorld.distanceTo(t1));
-                            considerExact(SnapType::Tangent, t2, cursorWorld.distanceTo(t2));
-                        }
+                        considerTangents(tangentPoints(item.center, item.radius, *referencePoint), item.distanceToPoint(cursorWorld));
                     }
                 } else if constexpr (std::is_same_v<T, geometry::Arc>) {
                     if (settings_.endpoint) {
@@ -441,6 +476,9 @@ SnapResult SnapEngine::findBestSnap(
                                 considerExact(SnapType::Quadrant, q, cursorWorld.distanceTo(q));
                             }
                         }
+                    }
+                    if (settings_.tangent && referencePoint.has_value()) {
+                        considerArcTangents(item);
                     }
                 } else if constexpr (std::is_same_v<T, geometry::Point>) {
                     if (settings_.node) {
@@ -508,9 +546,7 @@ SnapResult SnapEngine::findBestSnap(
                         }
                     }
                     if (settings_.tangent && referencePoint.has_value()) {
-                        for (const auto& p : item.tangentPointsFrom(*referencePoint)) {
-                            consider(SnapType::Tangent, p);
-                        }
+                        considerTangents(item.tangentPointsFrom(*referencePoint), item.distanceToPoint(cursorWorld));
                     }
                 } else if constexpr (std::is_same_v<T, geometry::Spline>) {
                     const auto consider = [&](SnapType type, const geometry::Vec2& p) {
@@ -526,9 +562,7 @@ SnapResult SnapEngine::findBestSnap(
                         }
                     }
                     if (settings_.tangent && referencePoint.has_value()) {
-                        for (const auto& p : item.tangentPointsFrom(*referencePoint)) {
-                            consider(SnapType::Tangent, p);
-                        }
+                        considerTangents(item.tangentPointsFrom(*referencePoint), item.distanceToPoint(cursorWorld));
                     }
                 } else if constexpr (std::is_same_v<T, geometry::Polyline>) {
                     const std::size_t n = item.vertices.size();
@@ -552,6 +586,14 @@ SnapResult SnapEngine::findBestSnap(
                             } else {
                                 const auto mid = geometry::midpoint(v1.position, v2.position);
                                 considerExact(SnapType::Midpoint, mid, cursorWorld.distanceTo(mid));
+                            }
+                        }
+                    }
+                    if (settings_.tangent && referencePoint.has_value()) {
+                        for (std::size_t i = 0; i < segCount; ++i) {
+                            const auto& v1 = item.vertices[i];
+                            if (const auto arc = geometry::bulgeToArc(v1.position, item.vertices[(i + 1) % n].position, v1.bulge)) {
+                                considerArcTangents(*arc);
                             }
                         }
                     }
@@ -649,6 +691,9 @@ SnapResult SnapEngine::findBestSnap(
 
     if (bestExact.isValid()) {
         return bestExact;
+    }
+    if (bestTangent.isValid()) {
+        return bestTangent;
     }
     if (bestRemote.isValid()) {
         return bestRemote;

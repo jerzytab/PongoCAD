@@ -417,7 +417,14 @@ struct PreviewMeasure {
     std::string text{};
 };
 
+/// An object that a click cuts: the rest of it goes away.
+struct PreviewLeaving {
+    core::model::EntityId id;
+    std::vector<core::model::EntityGeometry> stays;
+};
+
 struct ToolPreview {
+    std::optional<PreviewLeaving> leaving{};
     std::vector<PreviewShape> shapes;
     std::vector<PreviewLabel> labels;
     std::vector<PreviewMeasure> measures{};
@@ -492,12 +499,15 @@ public:
     /// How far from the cursor an object still counts as pointed at; changes with the view.
     void setPickReach(double world) noexcept { pickReach_ = world; }
     /// What a click would give to onTouch() now; for the preview.
+    /// The object under the cursor that could be picked.
+    void setPointedEntity(std::optional<core::model::EntityId> id) noexcept { pointedEntity_ = id; }
     void setPointedTouch(std::optional<core::snap::Touch> touch) { pointedTouch_ = std::move(touch); }
     [[nodiscard]] bool isFinished() const noexcept;
 
 protected:
     void markFinished() noexcept;
     [[nodiscard]] double pickReach() const noexcept { return pickReach_; }
+    [[nodiscard]] std::optional<core::model::EntityId> pointedEntity() const noexcept { return pointedEntity_; }
     [[nodiscard]] const std::optional<core::snap::Touch>& pointedTouch() const noexcept { return pointedTouch_; }
 
     std::vector<core::geometry::Vec2> points_;
@@ -505,6 +515,7 @@ protected:
 private:
     bool finished_{false};
     double pickReach_{0.0};
+    std::optional<core::model::EntityId> pointedEntity_{};
     std::optional<core::snap::Touch> pointedTouch_{};
 };
 

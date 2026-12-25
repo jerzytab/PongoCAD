@@ -123,6 +123,22 @@ public:
         replace(host, {entity->id}, std::move(*result), *entity, "TRIM");
         host.prompt("TRIM Select the next part to remove [Enter = done]:");
     }
+
+    [[nodiscard]] ToolPreview preview(
+        const model::Document& document, std::span<const model::EntityId> /*selection*/, const geo::Vec2& target
+    ) const override {
+        ToolPreview out;
+        const auto* entity = pointedEntity() ? document.findEntity(*pointedEntity()) : nullptr;
+        // After a cut the cursor may rest where the object no longer is.
+        if (entity == nullptr || entity->distanceToPoint(target) > pickReach()) {
+            return out;
+        }
+        const auto area = model::searchBounds(entity->geometry).inflated(geo::kDefaultEps);
+        if (auto left = model::trimGeometry(entity->geometry, edgesFor(document, entity->id, area), target)) {
+            out.leaving = PreviewLeaving{entity->id, std::move(*left)};
+        }
+        return out;
+    }
 };
 
 class ExtendTool final : public Tool {

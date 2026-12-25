@@ -1269,6 +1269,9 @@ void MainWindow::runCommand(const QString& upper) {
             if (!isCommandUsable(upper)) {
                 return; // no drawing, and no console to say so
             }
+            if (info->name == "UNDO" && canvasWidget_->undoInCommand()) {
+                return; // the command goes on
+            }
             if (commandDock_) {
                 commandDock_->setCommand(shownCommand(*info));
             }

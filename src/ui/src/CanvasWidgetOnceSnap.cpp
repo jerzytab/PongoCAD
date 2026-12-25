@@ -51,6 +51,22 @@ bool CanvasWidget::updateTouch(const core::geometry::Vec2& rawWorld, double aper
     return touch_ || asksForTouched();
 }
 
+/// Tangent switched on for good works for the first point of a line, too.
+void CanvasWidget::touchBySettings(const core::geometry::Vec2& rawWorld, double apertureWorld) {
+    using core::snap::SnapType;
+    const auto& settings = snapEngine_.settings();
+    const bool nearer = trackingHit_ || (currentSnap_.isValid() && currentSnap_.type != SnapType::Nearest
+        && currentSnap_.type != SnapType::Grid && rawWorld.distanceTo(currentSnap_.point) <= apertureWorld);
+    if (onceSnap_ || nearer || !settings.osnapEnabled || !settings.tangent || !canTouch(&SnapSettings::tangent)) {
+        return;
+    }
+    touch_ = core::snap::touchAt(*document_, rawWorld, apertureWorld, core::snap::Touch::Kind::Tangent);
+    if (touch_) {
+        currentSnap_ = {SnapType::Tangent, touch_->curve.at, rawWorld.distanceTo(touch_->curve.at)};
+        tool_->setPointedTouch(touch_);
+    }
+}
+
 void CanvasWidget::snapOnce(tools::SnapFlag flag) {
     if (!isPointAcquisitionActive() || asksForTouched()) { // the latter is always tangent
         return;

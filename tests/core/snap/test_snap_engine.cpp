@@ -249,3 +249,34 @@ TEST_CASE("Arcs that stand for an ellipse in a region are no places to snap to",
     CHECK(areClose(snap.findBestSnap(doc, corner + Vec2{1.0, 1.0}, kAperture).point, corner, 1e-3));
     CHECK_FALSE(snap.findBestSnap(doc, at(2.0), kAperture).isValid());
 }
+
+TEST_CASE("Pointing at a curve anywhere finds the tangent on that side", "[core][snap][tangent]") {
+    SnapEngine snap;
+    snap.setSettings(onlyMode(&SnapSettings::tangent));
+    const Vec2 from{-100.0, 0.0};
+    const auto touches = [&](const auto& found) {
+        return found.type == SnapType::Tangent && std::abs((found.point - from).dot(found.point)) < 1e-6;
+    };
+    SECTION("a circle") {
+        Document doc;
+        doc.addEntity(Circle{Vec2{0.0, 0.0}, 50.0});
+        const auto above = snap.findBestSnap(doc, Vec2{36.0, 36.0}, kAperture, from);
+        CHECK(touches(above));
+        CHECK(above.point.y > 0.0);
+        const auto below = snap.findBestSnap(doc, Vec2{36.0, -36.0}, kAperture, from);
+        CHECK(touches(below));
+        CHECK(below.point.y < 0.0);
+        CHECK_FALSE(snap.findBestSnap(doc, Vec2{10.0, 0.0}, kAperture, from).isValid());
+        CHECK_FALSE(snap.findBestSnap(doc, Vec2{36.0, 36.0}, kAperture, Vec2{10.0, 0.0}).isValid()); // from inside
+    }
+    SECTION("an arc has only those on its drawn part") {
+        Document doc;
+        doc.addEntity(microcad::core::geometry::Arc{
+            Vec2{0.0, 0.0}, 50.0, microcad::core::geometry::Angle::fromDegrees(0.0), microcad::core::geometry::Angle::fromDegrees(180.0)
+        });
+        const auto found = snap.findBestSnap(doc, Vec2{36.0, 36.0}, kAperture, from);
+        CHECK(touches(found));
+        CHECK(found.point.y > 0.0);
+        CHECK_FALSE(snap.findBestSnap(doc, Vec2{36.0, 36.0}, kAperture, Vec2{0.0, -80.0}).isValid());
+    }
+}

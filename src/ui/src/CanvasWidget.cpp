@@ -986,6 +986,7 @@ void CanvasWidget::updateActiveSnap() {
         minorStepWorld
     );
     updateTracking(rawWorld, apertureWorld);
+    touchBySettings(rawWorld, apertureWorld);
 }
 
 /// Gives the active tool access to the document, undo stack, selection and
@@ -1345,6 +1346,23 @@ void CanvasWidget::cancelActiveTool() {
         clearSelection();
         emit consoleMessageRequested(tl("Command: *Objects deselected*"));
     }
+}
+
+bool CanvasWidget::undoInCommand() {
+    if (activeGrip_) {
+        cancelActiveTool();
+        return true;
+    }
+    // "U" is not Undo in every command.
+    if (!tool_ || awaitingToolSelection_ || toolSettings().choices.keyword("_UNDO") != "U") {
+        return false;
+    }
+    bool done = false;
+    withActiveTool([&](tools::Tool& t, tools::ToolHost& host) { done = t.onKeyword(host, "U"); });
+    if (done) {
+        updateActiveSnap();
+    }
+    return done;
 }
 
 core::geometry::Vec2 CanvasWidget::effectiveTargetWorldPoint() const {

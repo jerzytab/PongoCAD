@@ -223,6 +223,9 @@ public:
     void setCommandKeys(std::function<QString(const QString& command)> keys) { commandKeys_ = std::move(keys); }
     void finishActiveTool();
     void cancelActiveTool();
+    /// Undo inside the command that goes on, e.g. of the last point of a line.
+    /// False when there is no such thing and the drawing is to be undone.
+    bool undoInCommand();
     /// Opens a text on the drawing for editing; false when it is not a text or
     /// its layer is locked.
     bool editText(core::model::EntityId id);
@@ -443,6 +446,8 @@ private:
     [[nodiscard]] bool hasGrips() const noexcept;
     [[nodiscard]] bool gripsShown() const noexcept;
     void drawSelectionWindow(QPainter& painter) const;
+    [[nodiscard]] tools::ToolPreview toolPreview() const;
+    void drawLeaving(QPainter& painter, const tools::PreviewLeaving& leaving) const;
     void drawActiveToolPreview(QPainter& painter) const;
     void drawDraft(QPainter& painter) const;
     void drawPolarTrackingGuide(QPainter& painter) const;
@@ -612,6 +617,7 @@ private:
     /// Finds touch_, and shows it as the point under the cursor. False when
     /// other points may be looked for.
     bool updateTouch(const core::geometry::Vec2& rawWorld, double apertureWorld);
+    void touchBySettings(const core::geometry::Vec2& rawWorld, double apertureWorld);
     bool snapOnceByWord(const QString& word);
     [[nodiscard]] core::snap::SnapSettings snapNow() const;
     /// True, and says so, when the point under the cursor is not of the kind chosen for it.
