@@ -35,6 +35,7 @@
 #include <microcad/core/geometry/Primitives.hpp>
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/model/Associations.hpp>
+#include <microcad/core/model/DimensionBreaks.hpp>
 #include <microcad/core/model/Fields.hpp>
 #include <microcad/core/model/SlopeStrokes.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
@@ -1403,6 +1404,7 @@ public:
         }
         const auto spaces = defineLayouts(doc);
         std::vector<model::EntityId> linked;
+        std::vector<model::EntityId> broken; // dimensions of which only the gaps follow something
         std::unordered_map<std::uint64_t, model::EntityId> ids; // by handles
         for (auto& pending : entities_) {
             showOwnValues(doc, pending);
@@ -1431,12 +1433,24 @@ public:
             // Strokes of slopes have no mark: between their edges they are found.
             const auto* insert = std::get_if<model::Insert>(&doc.findEntity(id)->geometry);
             const bool slope = insert != nullptr && insert->block->name.starts_with(model::kSlopeBlock);
-            if (pending.linked || slope) {
+            // Neither have gaps in dimensions nor viewports with the shape of an object.
+            const auto& shape = doc.findEntity(id)->geometry;
+            const auto* view = std::get_if<model::SheetView>(&shape);
+            const auto* dimension = std::get_if<geo::Dimension>(&shape);
+            if (dimension != nullptr && !dimension->breaks.empty() && !pending.linked) {
+                broken.push_back(id);
+            }
+            if (pending.linked || slope || (view != nullptr && view->isClipped())) {
                 linked.push_back(id);
             }
         }
         for (const auto id : linked) {
             doc.setLinks(id, model::linksOf(doc, *doc.findEntity(id)));
+        }
+        for (const auto id : broken) {
+            model::Links links;
+            links.crossed = model::crossersOf(doc, *doc.findEntity(id));
+            doc.setLinks(id, links.crossed.empty() ? nullptr : std::make_shared<const model::Links>(std::move(links)));
         }
         doc.setCurrentSpace(model::SpaceId::model());
         if (!ids.empty()) {
@@ -4188,6 +4202,10 @@ void completeFile(
             }
             if ((record == "HATCH" || record == "DIMENSION") && mark < marks.size()) {
                 out += markGroups(marks[mark++]);
+            }
+            if (record == "LINE" && next > 0 && next <= ids.size() && ids[next - 1]) {
+                const auto* line = document.findEntity(*ids[next - 1]);
+                out += markGroups({.linked = line != nullptr && line->links != nullptr});
             }
             if (region != nullptr) {
                 out += regionGroups(*region);

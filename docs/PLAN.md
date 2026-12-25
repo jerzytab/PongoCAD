@@ -154,3 +154,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - blending curves, printing and deleting selected layouts ([ADR 0112](adr/0112-blend-and-selected-layouts.md))
   - PEDIT of many polylines, joining over gaps, splines, the width of one segment ([ADR 0113](adr/0113-many-polylines.md))
   - Tab fields for circles, polygons, rotation and grips ([ADR 0114](adr/0114-more-point-fields.md))
+  - centre marks, gaps in dimensions and viewports that follow objects ([ADR 0115](adr/0115-more-that-follows.md))

@@ -153,7 +153,7 @@ void AddEntityCommand::execute(model::Document& document) {
         document.setCurrentSpace(space_.value_or(current));
         const auto id = document.addEntity(initialGeometry_);
         document.setCurrentSpace(current);
-        if (const auto* added = document.findEntity(id); added != nullptr && model::canBeLinked(added->geometry)) {
+        if (const auto* added = document.findEntity(id); added != nullptr && model::isLinkedWhenDrawn(added->geometry)) {
             document.setLinks(id, model::linksOf(document, *added));
         }
         if (const auto* entity = document.findEntity(id)) {
@@ -901,8 +901,12 @@ void UndoStack::executeAndPush(std::unique_ptr<Command> command, model::Document
         command = std::move(both);
     };
     const auto follow = [&](const model::EntityChanges& what) {
-        if (auto after = model::followers(document, what); !after.empty()) {
-            afterwards(std::make_unique<FollowCommand>(document, std::move(after)));
+        for (auto now = what; !now.empty();) {
+            auto after = model::followers(document, now);
+            now = model::furtherChanges(after);
+            if (!after.empty()) {
+                afterwards(std::make_unique<FollowCommand>(document, std::move(after)));
+            }
         }
     };
     follow(changes);

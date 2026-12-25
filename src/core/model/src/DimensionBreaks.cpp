@@ -104,12 +104,11 @@ void addGaps(
     }
 }
 
-} // namespace
-
-std::vector<geo::LineSegment> breaksFor(const Document& document, const Entity& entity, std::optional<EntityId> crossing) {
+/// `visit` gets each object that may cross the dimension, with the gaps it makes.
+void visitCrossings(const Document& document, const Entity& entity, std::span<const EntityId> among, const auto& visit) {
     const auto* found = std::get_if<geo::Dimension>(&entity.geometry);
     if (found == nullptr) {
-        return {};
+        return;
     }
     auto whole = *found;
     whole.breaks.clear();
@@ -118,21 +117,50 @@ std::vector<geo::LineSegment> breaksFor(const Document& document, const Entity& 
     // AutoCAD's own ratio to the arrows.
     const double size = 1.5 * (style.arrowSize > 0.0 ? style.arrowSize : style.textHeight) * style.shownScale(whole.annotation);
 
-    std::vector<Piece> others;
     for (const auto* other : document.queryEntities(drawn.boundingBox(), entity.space)) {
         const auto* layer = document.findLayer(other->layerId);
         const bool shown = layer == nullptr || (layer->visible && !layer->frozen);
-        if (other->id != entity.id && shown && (!crossing || other->id == *crossing)) {
-            addPieces(others, *other, 0.01 * size);
+        if (other->id == entity.id || !shown || (!among.empty() && !std::ranges::binary_search(among, other->id))) {
+            continue;
         }
+        std::vector<Piece> pieces;
+        addPieces(pieces, *other, 0.01 * size);
+        std::vector<geo::LineSegment> gaps;
+        for (const auto& line : drawn.lines) {
+            addGaps(gaps, line, pieces, whole, 0.5 * size);
+        }
+        for (const auto& arc : drawn.arcs) {
+            addGaps(gaps, arc, pieces, whole, 0.5 * size);
+        }
+        visit(other->id, gaps);
     }
+}
+
+} // namespace
+
+std::vector<geo::LineSegment> breaksFor(const Document& document, const Entity& entity, std::span<const EntityId> among) {
     std::vector<geo::LineSegment> out;
-    for (const auto& line : drawn.lines) {
-        addGaps(out, line, others, whole, 0.5 * size);
+    visitCrossings(document, entity, among, [&](EntityId, const auto& gaps) { out.insert(out.end(), gaps.begin(), gaps.end()); });
+    return out;
+}
+
+std::vector<EntityId> crossersOf(const Document& document, const Entity& entity, std::span<const EntityId> among) {
+    std::vector<EntityId> out;
+    const auto* dimension = std::get_if<geo::Dimension>(&entity.geometry);
+    if (dimension == nullptr || dimension->breaks.empty()) {
+        return out;
     }
-    for (const auto& arc : drawn.arcs) {
-        addGaps(out, arc, others, whole, 0.5 * size);
-    }
+    const auto isThere = [&](const geo::LineSegment& gap) {
+        return std::ranges::any_of(dimension->breaks, [&](const auto& own) {
+            return own.midpoint().distanceTo(gap.midpoint()) <= 0.25 * own.start.distanceTo(own.end);
+        });
+    };
+    visitCrossings(document, entity, among, [&](EntityId id, const auto& gaps) {
+        if (std::ranges::any_of(gaps, isThere)) {
+            out.push_back(id);
+        }
+    });
+    std::ranges::sort(out);
     return out;
 }
 

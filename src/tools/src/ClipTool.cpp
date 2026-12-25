@@ -1,16 +1,19 @@
 // XCLIP, IMAGECLIP: shows only a part of an underlay, of another
-// block or of a picture. VPCLIP: gives a viewport another shape.
+// block or of a picture. VPCLIP: gives a viewport another shape, which
+// follows the object it comes from.
 
 #include "BuiltinTools.hpp"
 
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/model/Block.hpp>
+#include <microcad/core/model/Links.hpp>
 #include <microcad/core/model/ObjectOutline.hpp>
 #include <microcad/core/model/References.hpp>
 
 #include <algorithm>
 #include <format>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -123,7 +126,7 @@ public:
             case Stage::Outline: {
                 const auto id = host.pickEntityOnAnyLayer(point);
                 const auto* entity = id ? host.document().findEntity(*id) : nullptr;
-                if (entity == nullptr || !clipTo(host, model::outlineOf(entity->geometry))) {
+                if (entity == nullptr || !clipTo(host, model::outlineOf(entity->geometry), *id)) {
                     say(host, "The boundary can be a polyline, circle or ellipse whose sides do not cross.");
                     ask(host, Stage::Outline);
                 }
@@ -217,8 +220,8 @@ private:
         ask(host, Stage::Rectangle);
     }
 
-    /// False when the corners make no outline.
-    bool clipTo(ToolHost& host, std::vector<geo::Vec2> corners) {
+    /// False when the corners make no outline. `from`: the object that has them.
+    bool clipTo(ToolHost& host, std::vector<geo::Vec2> corners, model::EntityId from = {}) {
         const Clipped object{host.document(), object_};
         if (!object) { // taken away by undo
             ask(host, Stage::Object);
@@ -228,11 +231,11 @@ private:
         if (!geo::isSimpleOutline(corners)) {
             return false;
         }
-        change(host, {std::move(corners), true}, object.isView() ? Message{"The viewport has another shape."} : msg("Clipped “{}”.", object.name()));
+        change(host, {std::move(corners), true}, object.isView() ? Message{"The viewport has another shape."} : msg("Clipped “{}”.", object.name()), from);
         return true;
     }
 
-    void change(ToolHost& host, model::InsertClip clip, const Message& done) {
+    void change(ToolHost& host, model::InsertClip clip, const Message& done, model::EntityId from = {}) {
         const auto before = *host.document().findEntity(object_);
         auto after = before;
         if (auto* view = std::get_if<model::SheetView>(&after.geometry)) {
@@ -240,6 +243,12 @@ private:
                 *view = view->clippedTo(clip.outline);
             } else {
                 view->clip.clear();
+            }
+            after.links.reset();
+            if (from.isValid()) {
+                model::Links links;
+                links.frame = from;
+                after.links = std::make_shared<const model::Links>(std::move(links));
             }
         } else if (auto* image = std::get_if<model::RasterImage>(&after.geometry)) {
             image->clip = std::move(clip);

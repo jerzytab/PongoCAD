@@ -999,7 +999,11 @@ void ScriptDocument::settle() {
         follow->execute(work_);
         changes_->add(std::move(follow));
     };
-    put(model::followers(work_, work_.takeChanges()));
+    for (auto now = work_.takeChanges(); !now.empty();) {
+        auto after = model::followers(work_, now);
+        now = model::furtherChanges(after);
+        put(std::move(after));
+    }
     put(model::textsWithNewFields(work_));
 }
 
@@ -1022,7 +1026,7 @@ QJsonArray ScriptDocument::addAll(
     for (const auto& entity : command.createdEntities()) {
         ids.append(static_cast<qint64>(entity.id.value));
         added_.push_back(entity);
-        if (!entity.links && model::canBeLinked(entity.geometry)) { // from now on it follows what it is on
+        if (!entity.links && model::isLinkedWhenDrawn(entity.geometry)) { // from now on it follows what it is on
             const auto index = static_cast<std::size_t>(ids.size() - 1);
             added_.back().links = model::linksOf(work_, entity, around.empty() ? std::span<const model::EntityId>{} : around[index]);
             work_.setLinks(entity.id, added_.back().links);

@@ -822,11 +822,11 @@ bool changeGradient(geo::HatchGradient& gradient, std::string_view key, const Pr
     return true;
 }
 
-/// Does a dimension, a hatch or the strokes of a slope follow what it is on?
+/// Does the object follow what it is on?
 PropertyRow linkedRow(const std::vector<const model::Entity*>& entities, const char* group) {
     PropertyRow row{"linked", group, "Associative", PropertyKind::Flag, std::nullopt, false};
     if (const auto linked = common<bool>(
-            entities, [](const model::Entity& e) { return e.links != nullptr; }, std::equal_to<>{}
+            entities, [](const model::Entity& e) { return e.links && e.links->holds(); }, std::equal_to<>{}
         )) {
         row.value = *linked;
     }
@@ -1047,9 +1047,20 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
         }
         return row;
     };
+    // Most lines and viewports have nothing they could follow.
+    const auto linkedRowIfAny = [&](const char* group) {
+        constexpr std::size_t kMostLookedAt = 100;
+        if (entities.size() <= kMostLookedAt
+            && std::ranges::all_of(entities, [&](const auto* e) { return e->links || model::linksOf(document, *e); })) {
+            sheet.rows.push_back(linkedRow(entities, group));
+        }
+    };
     std::visit(
         Overloaded{
-            [&](const geo::LineSegment&) { appendGeometryRows(sheet, entities, ucs, lineProperties()); },
+            [&](const geo::LineSegment&) {
+                appendGeometryRows(sheet, entities, ucs, lineProperties());
+                linkedRowIfAny("Geometry");
+            },
             [&](const geo::Circle&) { appendGeometryRows(sheet, entities, ucs, circleProperties()); },
             [&](const geo::Arc&) { appendGeometryRows(sheet, entities, ucs, arcProperties()); },
             [&](const geo::Point&) { appendGeometryRows(sheet, entities, ucs, pointProperties()); },
@@ -1066,6 +1077,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                 }
                 sheet.rows.push_back(std::move(row));
                 appendGeometryRows(sheet, entities, ucs, sheetViewProperties());
+                linkedRowIfAny("Viewport");
             },
             [&](const model::RasterImage&) {
                 PropertyRow row{"file", "Image", "File", PropertyKind::Text, std::nullopt, true};
@@ -1405,7 +1417,7 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
             after = withEach(entities, [&](model::Entity& e) {
                 if (!*flag) {
                     e.links.reset();
-                } else if (!e.links) {
+                } else if (!e.links || !e.links->holds()) {
                     e.links = model::linksOf(document, e); // null when it is on nothing
                     if (auto* d = std::get_if<geo::Dimension>(&e.geometry); d != nullptr && e.links && e.links->through) {
                         d->viewFactor = 1.0 / e.links->through->as.scale;

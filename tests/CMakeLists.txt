@@ -24,6 +24,7 @@ add_executable(microcad_tests
     core/model/test_associations.cpp
     core/model/test_insert_clip.cpp
     core/model/test_references.cpp
+    core/model/test_more_followers.cpp
     core/model/test_slope_links.cpp
     core/model/test_seen_through.cpp
     core/model/test_curve_editing.cpp
@@ -309,6 +310,7 @@ if(TARGET MicroCAD::io_native)
         io/test_images.cpp
         io/test_frames_and_leaders.cpp
         io/test_multilines.cpp
+        io/test_followers.cpp
         io/native/test_native_serializer.cpp
         io/native/test_native_fields.cpp
         io/native/test_views.cpp

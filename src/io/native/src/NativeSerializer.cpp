@@ -644,6 +644,20 @@ QJsonObject linksObject(const model::Links& links) {
     if (links.slope) {
         object.insert("slope", QJsonObject{{"top", idValue(links.slope->top.value)}, {"foot", idValue(links.slope->foot.value)}});
     }
+    // These three since schema 60.
+    if (const auto& at = links.centred) {
+        object.insert("centred", QJsonObject{{"round", idValue(at->round.value)}, {"radius", at->radius}, {"start", at->start}, {"end", at->end}});
+    }
+    if (links.frame.isValid()) {
+        object.insert("frame", idValue(links.frame.value));
+    }
+    if (!links.crossed.empty()) {
+        QJsonArray crossed;
+        for (const auto id : links.crossed) {
+            crossed.append(idValue(id.value));
+        }
+        object.insert("crossed", crossed);
+    }
     if (!links.boundary.empty()) {
         QJsonArray boundary;
         for (const auto id : links.boundary) {
@@ -2769,6 +2783,26 @@ std::shared_ptr<const model::Links> readLinks(const QJsonObject& object) {
         through.as.viewCenter = *viewCenter;
         through.as.scale = scale;
     }
+    if (object.contains(QLatin1String{"centred"})) {
+        const auto item = object.value(QLatin1String{"centred"}).toObject();
+        const auto distance = [&](const char* key) { return item.value(QLatin1String{key}).toDouble(); };
+        const model::Centred at{model::EntityId{count(item.value(QLatin1String{"round"}))}, distance("radius"), distance("start"), distance("end")};
+        if (at.round.isValid() && at.radius > 0.0 && at.start >= 0.0 && at.end >= 0.0) {
+            links->centred = at;
+            any = true;
+        }
+    }
+    if (const model::EntityId frame{count(object.value(QLatin1String{"frame"}))}; frame.isValid()) {
+        links->frame = frame;
+        any = true;
+    }
+    for (const auto& item : object.value(QLatin1String{"crossed"}).toArray()) {
+        if (const model::EntityId id{count(item)}; id.isValid()) {
+            links->crossed.push_back(id);
+            any = true;
+        }
+    }
+    std::ranges::sort(links->crossed);
     if (object.contains(QLatin1String{"slope"})) {
         const auto edges = object.value(QLatin1String{"slope"}).toObject();
         const model::SlopeEdges slope{
@@ -3187,6 +3221,9 @@ std::uint32_t neededVersion(const model::Document& document) {
         for (const auto& entity : entities) {
             if (entity.hyperlink) {
                 needed = std::max(needed, 53U);
+            }
+            if (entity.links && (entity.links->centred || entity.links->frame.isValid() || !entity.links->crossed.empty())) {
+                needed = std::max(needed, 60U);
             }
             if (std::holds_alternative<model::Multiline>(entity.geometry)) {
                 needed = std::max(needed, 59U);

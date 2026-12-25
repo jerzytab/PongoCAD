@@ -2,16 +2,18 @@
 
 #include <microcad/core/model/Document.hpp>
 
-#include <optional>
+#include <span>
 #include <vector>
 
 namespace microcad::core::model {
 
 /// Gaps for Dimension::breaks where visible objects of its space, or only
-/// `crossing`, go across the lines of a dimension. An object that just touches
-/// them, such as the next dimension of a chain, makes none.
+/// the listed ones (sorted), cross the lines of the dimension.
 [[nodiscard]] std::vector<geometry::LineSegment> breaksFor(
-    const Document& document, const Entity& dimension, std::optional<EntityId> crossing = std::nullopt
+    const Document& document, const Entity& entity, std::span<const EntityId> among = {}
 );
+
+/// The objects, of the listed ones if any are, at which the dimension has its gaps; sorted.
+[[nodiscard]] std::vector<EntityId> crossersOf(const Document& document, const Entity& entity, std::span<const EntityId> among = {});
 
 } // namespace microcad::core::model

@@ -15,6 +15,7 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -37,8 +38,10 @@ std::vector<model::EntityId> selectedDimensions(const ToolHost& host) {
     return out;
 }
 
+using LinksPtr = std::shared_ptr<const model::Links>;
+
 /// `change` (entity, dimension) returns whether it has changed the dimension.
-/// Gives how many it has.
+/// Gives how many it has. It may also take the links.
 std::size_t changeAll(ToolHost& host, std::span<const model::EntityId> ids, const char* name, const auto& change) {
     std::vector<model::Entity> before;
     std::vector<model::Entity> after;
@@ -48,7 +51,14 @@ std::size_t changeAll(ToolHost& host, std::span<const model::EntityId> ids, cons
             continue;
         }
         auto changed = *entity;
-        if (change(*entity, std::get<geo::Dimension>(changed.geometry))) {
+        auto& dimension = std::get<geo::Dimension>(changed.geometry);
+        bool isChanged = false;
+        if constexpr (std::is_invocable_v<decltype(change), const model::Entity&, geo::Dimension&, LinksPtr&>) {
+            isChanged = change(*entity, dimension, changed.links);
+        } else {
+            isChanged = change(*entity, dimension);
+        }
+        if (isChanged) {
             before.push_back(*entity);
             after.push_back(std::move(changed));
         }
@@ -231,7 +241,11 @@ public:
         if (keyword != "R") {
             return false;
         }
-        changeAll(host, ids_, name(), [](const model::Entity&, geo::Dimension& d) { return !std::exchange(d.breaks, {}).empty(); });
+        changeAll(host, ids_, name(), [](const model::Entity&, geo::Dimension& d, LinksPtr& links) {
+            const bool followed = links && !links->crossed.empty();
+            setCrossed(links, {});
+            return !std::exchange(d.breaks, {}).empty() || followed;
+        });
         end(host);
         return true;
     }
@@ -242,9 +256,17 @@ private:
     }
     [[nodiscard]] const char* name() const noexcept override { return "DIMBREAK"; }
 
+    /// The gaps follow these objects from now on.
+    static void setCrossed(LinksPtr& links, std::vector<model::EntityId> crossed) {
+        auto now = links ? *links : model::Links{};
+        now.crossed = std::move(crossed);
+        links = now.holds() || !now.crossed.empty() ? std::make_shared<const model::Links>(std::move(now)) : nullptr;
+    }
+
     void breakAt(ToolHost& host, std::optional<model::EntityId> crossing) {
-        const auto count = changeAll(host, ids_, name(), [&](const model::Entity& entity, geo::Dimension& d) {
-            auto found = model::breaksFor(host.document(), entity, crossing);
+        const std::vector<model::EntityId> only(crossing ? 1 : 0, crossing.value_or(model::EntityId{}));
+        const auto count = changeAll(host, ids_, name(), [&](const model::Entity& entity, geo::Dimension& d, LinksPtr& links) {
+            auto found = model::breaksFor(host.document(), entity, only);
             if (found.empty()) {
                 return false;
             }
@@ -253,6 +275,16 @@ private:
             } else {
                 d.breaks = std::move(found);
             }
+            auto after = entity;
+            after.geometry = d;
+            auto crossed = model::crossersOf(host.document(), after);
+            if (crossing && links) { // those out of the way now may come back
+                crossed.insert(crossed.end(), links->crossed.begin(), links->crossed.end());
+                std::ranges::sort(crossed);
+                const auto repeated = std::ranges::unique(crossed);
+                crossed.erase(repeated.begin(), repeated.end());
+            }
+            setCrossed(links, std::move(crossed));
             return true;
         });
         if (count == 0) {

@@ -4,6 +4,7 @@
 #include <microcad/core/model/Ids.hpp>
 #include <microcad/core/model/Layout.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <optional>
@@ -48,7 +49,18 @@ struct SlopeEdges {
     [[nodiscard]] bool operator==(const SlopeEdges&) const noexcept = default;
 };
 
-/// What a dimension, a hatch or the strokes of a slope follow. Says nothing about other objects.
+/// A line of a centre mark (DIMCENTER) and the circle or arc it belongs to.
+struct Centred {
+    EntityId round{};
+    double radius{0.0}; ///< when last looked at, like the distances of the ends from the centre
+    double start{0.0};
+    double end{0.0};
+
+    [[nodiscard]] bool operator==(const Centred&) const noexcept = default;
+};
+
+/// What a dimension, a hatch, the strokes of a slope, a line of a centre mark or a sheet view
+/// follow. Says nothing about other objects.
 struct Links {
     /// Of a dimension: `first`, `second`, `vertex`. A radius or diameter has
     /// only the first one: the centre of what is round.
@@ -60,6 +72,16 @@ struct Links {
     bool outlines{false};           ///< all that `boundary` encloses, not one area of it
     geometry::BoundingBox reach{};  ///< the box of `boundary` when last looked at
     std::optional<SlopeEdges> slope{};
+    std::optional<Centred> centred{};
+    /// Of a sheet view: the object that gives it its shape.
+    EntityId frame{};
+    /// Of a dimension: the objects at which its lines have gaps; sorted.
+    std::vector<EntityId> crossed{};
+
+    /// Whether the object itself follows something, not only the gaps in it.
+    [[nodiscard]] bool holds() const noexcept {
+        return std::ranges::any_of(points, [](const auto& a) { return a.has_value(); }) || !boundary.empty() || slope || centred || frame.isValid();
+    }
 };
 
 } // namespace microcad::core::model

@@ -1,9 +1,12 @@
 #include <microcad/core/model/Associations.hpp>
 
 #include <microcad/core/geometry/Intersections.hpp>
+#include <microcad/core/geometry/Outline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
+#include <microcad/core/model/DimensionBreaks.hpp>
 #include <microcad/core/model/EditGeometry.hpp>
 #include <microcad/core/model/HatchBoundary.hpp>
+#include <microcad/core/model/ObjectOutline.hpp>
 #include <microcad/core/model/SeenThrough.hpp>
 #include <microcad/core/model/SlopeStrokes.hpp>
 
@@ -1023,9 +1026,262 @@ private:
     int number_{1};
 };
 
+/// Links with gaps where they were, moved with the objects that cross; false
+/// when nothing changes. `before` still has the gaps in their old places.
+bool followBreaks(const Touched& touched, const Entity& before, Entity& after, Links& links) {
+    const auto had = links.crossed;
+    if (!touched.changes.added.empty()) { // a crossing object may have been cut to pieces
+        links.crossed.append_range(crossersOf(touched.document, before, touched.changes.added));
+        std::ranges::sort(links.crossed);
+        const auto repeated = std::ranges::unique(links.crossed);
+        links.crossed.erase(repeated.begin(), repeated.end());
+    }
+    std::erase_if(links.crossed, [&](EntityId id) { return touched.document.findEntity(id) == nullptr; });
+    auto& d = std::get<geo::Dimension>(after.geometry);
+    auto gaps = links.crossed.empty() ? std::vector<geo::LineSegment>{} : breaksFor(touched.document, after, links.crossed);
+    if (links.crossed == had && sameStrokes(gaps, d.breaks)) {
+        return false;
+    }
+    d.breaks = std::move(gaps);
+    return true;
+}
+
+bool followDimension(const Touched& touched, bool itself, const Entity& before, Entity& after) {
+    auto& d = std::get<geo::Dimension>(after.geometry);
+    auto links = *before.links;
+    bool changed = links.through ? followThrough(touched, itself, d, links) : DimensionFollower{touched, itself}.follow(d, links);
+    if (!links.crossed.empty()) {
+        changed = followBreaks(touched, before, after, links) || changed;
+    }
+    if (changed) {
+        if (!links.holds()) {
+            links.through.reset();
+        }
+        after.links = links.holds() || !links.crossed.empty() ? std::make_shared<const Links>(std::move(links)) : nullptr;
+    }
+    return changed;
+}
+
+// --- Centre marks following -------------------------------------------------
+
+std::optional<geo::Circle> circleOf(const Entity& entity) {
+    if (const auto* circle = std::get_if<geo::Circle>(&entity.geometry)) {
+        return *circle;
+    }
+    if (const auto* arc = std::get_if<geo::Arc>(&entity.geometry)) {
+        return geo::Circle{arc->center, arc->radius};
+    }
+    return std::nullopt;
+}
+
+double closeTo(double radius) {
+    return kReach * std::max(1.0, radius);
+}
+
+/// Nothing when the line does not point at the centre.
+std::optional<Centred> centredOn(const geo::LineSegment& line, EntityId id, const geo::Circle& circle) {
+    if (line.length() <= geo::kDefaultEps || std::abs(line.direction().cross(circle.center - line.start)) > closeTo(circle.radius)) {
+        return std::nullopt;
+    }
+    return Centred{id, circle.radius, line.start.distanceTo(circle.center), line.end.distanceTo(circle.center)};
+}
+
+bool isAcross(const geo::LineSegment& line, const Centred& at) {
+    return at.start + at.end <= line.length() + closeTo(at.radius);
+}
+
+/// Whether DIMCENTER draws such lines.
+bool isOfMark(const geo::LineSegment& line, const Centred& at) {
+    const auto [inner, outer] = std::minmax(at.start, at.end);
+    return isAcross(line, at) ? geo::isClose(inner, outer, closeTo(at.radius)) && outer <= 0.5 * at.radius + closeTo(at.radius)
+                              : geo::isClose(inner / 1.5, outer - at.radius, closeTo(at.radius));
+}
+
+std::optional<Links> linksOfCentreLine(const Document& document, const Entity& entity, std::span<const EntityId> among) {
+    const auto& line = std::get<geo::LineSegment>(entity.geometry);
+    const auto was = entity.links ? entity.links->centred : std::nullopt;
+    const auto fits = [&](const Centred& at) {
+        if (!was || was->radius <= 0.0) {
+            return isOfMark(line, at);
+        }
+        const double grown = at.radius / was->radius;
+        return geo::isClose(at.start, grown * was->start, closeTo(at.radius)) && geo::isClose(at.end, grown * was->end, closeTo(at.radius));
+    };
+    auto near = document.queryEntities(line.boundingBox().inflated(2.0 * line.length()), entity.space);
+    std::ranges::reverse(near); // the topmost first
+    for (const auto* other : near) {
+        if (!among.empty() && !std::ranges::binary_search(among, other->id)) {
+            continue;
+        }
+        const auto circle = circleOf(*other);
+        if (const auto at = circle ? centredOn(line, other->id, *circle) : std::nullopt; at && fits(*at)) {
+            Links links;
+            links.centred = at;
+            return links;
+        }
+    }
+    return std::nullopt;
+}
+
+/// The line for a circle that has become `now`: what reached past it still
+/// does by as much, and what is inside keeps its size as long as it has room.
+geo::LineSegment carriedLine(const geo::LineSegment& line, const Centred& was, const geo::Circle& now) {
+    const auto along = line.direction();
+    const bool across = isAcross(line, was);
+    const auto center = line.start + along * (across || was.start > was.end ? was.start : -was.start);
+    const auto reach = [&](double distance) {
+        if (distance > was.radius) {
+            return now.radius + distance - was.radius;
+        }
+        const double most = std::max((across ? 0.5 : 0.75) * now.radius, distance * now.radius / was.radius);
+        return now.radius < was.radius ? std::min(distance, most) : distance;
+    };
+    const auto carried = [&](const geo::Vec2& end, double distance) {
+        return now.center + along * std::copysign(reach(distance), (end - center).dot(along));
+    };
+    return {carried(line.start, was.start), carried(line.end, was.end)};
+}
+
+/// False when nothing changes. A line lengthened or moved along itself stays with its circle.
+bool followCentre(const Touched& touched, bool itself, Entity& entity) {
+    const auto was = *entity.links->centred;
+    auto* line = std::get_if<geo::LineSegment>(&entity.geometry);
+    const auto* source = touched.document.findEntity(was.round);
+    const auto circle = source != nullptr && source->space == entity.space ? circleOf(*source) : std::nullopt;
+    auto links = *entity.links;
+    links.centred.reset();
+    bool carried = false;
+    if (circle && line != nullptr) {
+        if (!itself) {
+            const auto before = std::exchange(*line, carriedLine(*line, was, *circle));
+            carried = !geo::areClose(before.start, line->start) || !geo::areClose(before.end, line->end);
+        }
+        links.centred = centredOn(*line, was.round, *circle);
+    }
+    if (links.centred == was && !carried) {
+        return false;
+    }
+    entity.links = links.centred ? std::make_shared<const Links>(std::move(links)) : nullptr;
+    return true;
+}
+
+// --- Sheet views following --------------------------------------------------
+
+/// The view with the shape of the object; nothing when that is no outline.
+std::optional<SheetView> framedBy(const SheetView& view, const Entity& object) {
+    const auto corners = outlineOf(object.geometry);
+    return geo::isSimpleOutline(corners) ? std::optional{view.clippedTo(corners)} : std::nullopt;
+}
+
+double frameArea(const SheetView& view) {
+    const auto corners = view.corners();
+    double twice = 0.0;
+    for (std::size_t i = 0; i < corners.size(); ++i) {
+        twice += (corners[i] - view.center).cross(corners[(i + 1) % corners.size()] - view.center);
+    }
+    return 0.5 * std::abs(twice);
+}
+
+/// Corners of a turned curve are not where outlineOf() puts them on the curve itself.
+bool sameFrame(const SheetView& a, const SheetView& b) {
+    const double eps = 3e-3 * std::max(a.width, a.height);
+    return geo::areClose(a.center, b.center, eps) && geo::isClose(a.width, b.width, eps) && geo::isClose(a.height, b.height, eps)
+        && geo::isClose(frameArea(a), frameArea(b), 1e-2 * a.width * a.height);
+}
+
+bool sameShape(const SheetView& a, const SheetView& b) {
+    return geo::isClose(a.width, b.width, kReach) && geo::isClose(a.height, b.height, kReach)
+        && std::ranges::equal(a.clip, b.clip, [](const auto& p, const auto& q) { return meet(p, q); });
+}
+
+std::optional<Links> linksOfView(const Document& document, const Entity& entity, std::span<const EntityId> among) {
+    const auto& view = std::get<SheetView>(entity.geometry);
+    auto near = document.queryEntities(view.boundingBox(), entity.space);
+    std::ranges::reverse(near);
+    for (const auto* other : near) {
+        if (std::holds_alternative<SheetView>(other->geometry) || (!among.empty() && !std::ranges::binary_search(among, other->id))) {
+            continue;
+        }
+        if (const auto framed = framedBy(view, *other); framed && sameFrame(view, *framed)) {
+            Links links;
+            links.frame = other->id;
+            return links;
+        }
+    }
+    return std::nullopt;
+}
+
+/// False when nothing changes. The object moved takes along what the view
+/// shows; reshaped, it uncovers more or less of it.
+bool followFrame(const Touched& touched, bool itself, Entity& entity) {
+    auto& view = std::get<SheetView>(entity.geometry);
+    const auto* source = touched.document.findEntity(entity.links->frame);
+    if (source == nullptr || source->space != entity.space) {
+        entity.links.reset();
+        return true;
+    }
+    const auto framed = framedBy(view, *source);
+    if (!framed) {
+        return false; // no outline now; the next change may make one
+    }
+    if (itself) {
+        if (sameFrame(view, *framed)) {
+            return false;
+        }
+        entity.links.reset(); // taken elsewhere
+        return true;
+    }
+    if (!sameShape(view, *framed)) {
+        view = *framed;
+        return true;
+    }
+    if (meet(view.center, framed->center)) {
+        return false;
+    }
+    view.center = framed->center;
+    return true;
+}
+
+/// `visit` gets every object the links say to follow.
+void visitSources(const Links& links, const auto& visit) {
+    std::ranges::for_each(links.boundary, visit);
+    std::ranges::for_each(links.crossed, visit);
+    if (links.slope) {
+        visit(links.slope->top);
+        visit(links.slope->foot);
+    }
+    if (links.through) {
+        visit(links.through->view);
+    }
+    if (links.centred) {
+        visit(links.centred->round);
+    }
+    if (links.frame.isValid()) {
+        visit(links.frame);
+    }
+    for (const auto& anchor : links.points) {
+        if (anchor) {
+            visit(anchor->object);
+            if (anchor->other.isValid()) {
+                visit(anchor->other);
+            }
+        }
+    }
+}
+
+bool followsAny(const Links& links, const auto& isIt) {
+    bool any = false;
+    visitSources(links, [&](EntityId id) { any = any || isIt(id); });
+    return any;
+}
+
 } // namespace
 
 bool canBeLinked(const EntityGeometry& geometry) noexcept {
+    return isLinkedWhenDrawn(geometry) || std::holds_alternative<geo::LineSegment>(geometry) || std::holds_alternative<SheetView>(geometry);
+}
+
+bool isLinkedWhenDrawn(const EntityGeometry& geometry) noexcept {
     return std::holds_alternative<geo::Dimension>(geometry) || std::holds_alternative<geo::Hatch>(geometry)
         || isSlopeInsert(geometry);
 }
@@ -1037,10 +1293,18 @@ std::shared_ptr<const Links> linksOf(const Document& document, const Entity& ent
         if (auto seen = linksThrough(document, *d, entity.space, among); seen && heldBy(seen) > heldBy(links)) {
             links = std::move(seen);
         }
+        if (auto crossed = crossersOf(document, entity, among); !crossed.empty()) {
+            links = links.value_or(Links{});
+            links->crossed = std::move(crossed);
+        }
     } else if (const auto* hatch = std::get_if<geo::Hatch>(&entity.geometry)) {
         links = linksOfHatch(document, *hatch, entity.space, among);
     } else if (isSlopeInsert(entity.geometry)) {
         links = linksOfSlope(document, entity, among);
+    } else if (std::holds_alternative<geo::LineSegment>(entity.geometry)) {
+        links = linksOfCentreLine(document, entity, among);
+    } else if (std::holds_alternative<SheetView>(entity.geometry)) {
+        links = linksOfView(document, entity, among);
     }
     return links ? std::make_shared<const Links>(std::move(*links)) : nullptr;
 }
@@ -1078,7 +1342,7 @@ void relinkCopies(Document& document, std::span<const EntityId> copies) {
     for (const auto id : all) {
         if (const auto* entity = document.findEntity(id); entity != nullptr && entity->links) {
             auto links = linksOf(document, *entity, all);
-            if (!links && isSlopeInsert(entity->geometry)) {
+            if (!links && (isSlopeInsert(entity->geometry) || entity->links->centred)) {
                 links = linksOf(document, *entity);
             }
             document.setLinks(id, std::move(links));
@@ -1099,31 +1363,41 @@ std::vector<Entity> followers(const Document& document, const EntityChanges& cha
             continue;
         }
         const bool itself = touched.isChanged(entity.id);
-        const auto follows = [&](EntityId id) { return id.isValid() && touched.has(id); };
-        const auto& slope = entity.links->slope;
-        if (!itself && std::ranges::none_of(entity.links->boundary, follows) && !(slope && (follows(slope->top) || follows(slope->foot)))
-            && !(entity.links->through && follows(entity.links->through->view))
-            && std::ranges::none_of(entity.links->points, [&](const auto& a) {
-                   return a && (follows(a->object) || follows(a->other));
-               })) {
+        if (!itself && !followsAny(*entity.links, [&](EntityId id) { return touched.has(id); })) {
             continue;
         }
         auto updated = entity;
-        if (auto* d = std::get_if<geo::Dimension>(&updated.geometry)) {
-            auto links = *entity.links;
-            if (links.through ? followThrough(touched, itself, *d, links) : DimensionFollower{touched, itself}.follow(*d, links)) {
-                const bool any = std::ranges::any_of(links.points, [](const auto& a) { return a.has_value(); });
-                updated.links = any ? std::make_shared<const Links>(std::move(links)) : nullptr;
+        if (std::holds_alternative<geo::Dimension>(updated.geometry)) {
+            if (followDimension(touched, itself, entity, updated)) {
+                out.push_back(std::move(updated));
+            }
+        } else if (entity.links->centred) {
+            if (followCentre(touched, itself, updated)) {
+                out.push_back(std::move(updated));
+            }
+        } else if (entity.links->frame.isValid() && std::holds_alternative<SheetView>(updated.geometry)) {
+            if (followFrame(touched, itself, updated)) {
                 out.push_back(std::move(updated));
             }
         } else if (auto* hatch = std::get_if<geo::Hatch>(&updated.geometry)) {
             if (followHatch(touched, itself, entity, *hatch, updated.links)) {
                 out.push_back(std::move(updated));
             }
-        } else if (slope && slopes.follow(itself, updated)) {
+        } else if (entity.links->slope && slopes.follow(itself, updated)) {
             out.push_back(std::move(updated));
         }
     }
+    return out;
+}
+
+EntityChanges furtherChanges(std::span<const Entity> followers) {
+    EntityChanges out;
+    for (const auto& entity : followers) {
+        if (std::holds_alternative<geo::LineSegment>(entity.geometry) || std::holds_alternative<SheetView>(entity.geometry)) {
+            out.changed.push_back(entity.id);
+        }
+    }
+    std::ranges::sort(out.changed);
     return out;
 }
 
@@ -1146,29 +1420,11 @@ std::vector<Entity> followersOf(
             continue;
         }
         const auto& links = *entity.links;
-        if (!isMoving(entity.id) && std::ranges::none_of(links.boundary, isMoving)
-            && !(links.slope && (isMoving(links.slope->top) || isMoving(links.slope->foot)))
-            && !(links.through && isMoving(links.through->view))
-            && std::ranges::none_of(links.points, [&](const auto& a) {
-                   return a && (isMoving(a->object) || isMoving(a->other));
-               })) {
+        if (!isMoving(entity.id) && !followsAny(links, isMoving)) {
             continue;
         }
         wanted.push_back(entity.id);
-        wanted.insert(wanted.end(), links.boundary.begin(), links.boundary.end());
-        if (links.through) {
-            wanted.push_back(links.through->view);
-        }
-        if (links.slope) {
-            wanted.push_back(links.slope->top);
-            wanted.push_back(links.slope->foot);
-        }
-        for (const auto& anchor : links.points) {
-            if (anchor) {
-                wanted.push_back(anchor->object);
-                wanted.push_back(anchor->other);
-            }
-        }
+        visitSources(links, [&](EntityId id) { wanted.push_back(id); });
         if (++count == kMostFollowers) {
             break;
         }
