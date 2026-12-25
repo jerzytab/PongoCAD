@@ -162,6 +162,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"GROUP", CadIconId::Group},
         {"UNGROUP", CadIconId::Ungroup},
         {"PICKSTYLE", CadIconId::Group},
+        {"CLASSICGROUP", CadIconId::Group},
         {"WBLOCK", CadIconId::DrawMakeBlock},
         {"STRETCH", CadIconId::ModStretch},
         {"TRIM", CadIconId::ModTrim},
@@ -1142,7 +1143,7 @@ void CanvasWidget::startTool(std::unique_ptr<tools::Tool> tool) {
     if (tool_->requiresSelection() && selection_.empty()) {
         awaitingToolSelection_ = true;
         emit consoleMessageRequested(
-            tl("Select objects (click or use a window, then press Enter/right-click):")
+            tl("Select objects (click, use a window or type G for a group, then press Enter/right-click):")
         );
         update();
         return;
@@ -1632,7 +1633,7 @@ bool CanvasWidget::handleToolTypedInput(const QString& input) {
         return true;
     }
     if (awaitingToolSelection_) {
-        return false;
+        return chooseWhileSelecting(trimmed);
     }
 
     const auto cursor = effectiveTargetWorldPoint();
@@ -1651,6 +1652,24 @@ bool CanvasWidget::handleToolTypedInput(const QString& input) {
     return true;
 }
 
+bool CanvasWidget::chooseWhileSelecting(const QString& typed) {
+    if (tool_->choosesWhileSelecting()) {
+        bool handled = false;
+        awaitingToolSelection_ = false; // comes back, unless the tool asks for something else
+        withActiveTool([&](tools::Tool& t, tools::ToolHost& host) {
+            handled = tools::applyTypedInput(t, host, typed.toStdString(), effectiveTargetWorldPoint());
+        });
+        if (handled) {
+            return true;
+        }
+    }
+    if (typed == QLatin1String{"G"} || typed == QLatin1String{"_G"}) {
+        emit groupRequested();
+        return true;
+    }
+    return false;
+}
+
 bool CanvasWidget::submitToolInput(const QString& input) {
     if (asksForWindow()) {
         if (chooseInRequest(input)) {
@@ -1661,8 +1680,11 @@ bool CanvasWidget::submitToolInput(const QString& input) {
     if (!tool_ && activeGrip_) {
         return snapOnceByWord(input.trimmed().toUpper());
     }
-    if (!tool_ || awaitingToolSelection_ || input.isEmpty()) {
+    if (!tool_ || input.isEmpty()) {
         return false;
+    }
+    if (awaitingToolSelection_) {
+        return chooseWhileSelecting(input.trimmed().toUpper());
     }
     if (!tool_->wantsText()) {
         return handleToolTypedInput(input);
@@ -2921,7 +2943,7 @@ void CanvasWidget::updateDynamicSuggestions() {
         dynamicSuggestions_.push_back({query, tl("%1 - for one point").arg(osnapLabel(*flag)), static_cast<int>(CadIconId::StatusOSnap), QRectF{}});
         return;
     }
-    if (tool_ && !awaitingToolSelection_) {
+    if (tool_ && (!awaitingToolSelection_ || tool_->choosesWhileSelecting())) {
         for (const auto& [label, key] : promptOptions_) {
             if (!key.isEmpty() && (key == query || label.startsWith(query, Qt::CaseInsensitive))) {
                 dynamicSuggestions_.push_back(DynamicSuggestion{key, label, static_cast<int>(CadIconId::CommandLineIcon), QRectF{}});
@@ -3011,6 +3033,20 @@ void CanvasWidget::leaveEvent(QEvent* event) {
 } // namespace microcad::ui
 
 namespace microcad::ui {
+
+bool CanvasWidget::selectToo(std::span<const core::model::EntityId> ids) {
+    std::vector<core::model::EntityId> all{selection_.ids().begin(), selection_.ids().end()};
+    const auto before = all.size();
+    std::ranges::copy_if(ids, std::back_inserter(all), [this](auto id) {
+        const auto* entity = document_ != nullptr ? document_->findEntity(id) : nullptr;
+        return entity != nullptr && canBeSelected(*entity);
+    });
+    if (all.size() == before) {
+        return false;
+    }
+    setSelection(all);
+    return true;
+}
 
 void CanvasWidget::setSelection(std::span<const core::model::EntityId> ids) {
     selection_.clear();

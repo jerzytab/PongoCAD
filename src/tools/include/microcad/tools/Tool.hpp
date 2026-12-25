@@ -441,6 +441,8 @@ public:
     /// True when, after start(), the tool wants another set of objects: the user
     /// selects it like the first one and start() is called again.
     [[nodiscard]] virtual bool wantsMoreObjects() const noexcept;
+    /// Whether keywords may be typed while the user selects those objects.
+    [[nodiscard]] virtual bool choosesWhileSelecting() const noexcept { return false; }
     virtual void start(ToolHost& host);
 
     virtual void onPoint(ToolHost& host, const core::geometry::Vec2& point) = 0;

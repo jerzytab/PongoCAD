@@ -584,6 +584,13 @@ private:
     const model::Document& document, std::span<const model::EntityId> ids, std::shared_ptr<const model::ObjectGroup> group
 );
 
+struct GroupChange {
+    std::shared_ptr<const model::ObjectGroup> from;
+    std::shared_ptr<const model::ObjectGroup> to; ///< null: taken apart
+};
+/// Changes whole groups in one step. nullptr when nothing changes.
+[[nodiscard]] std::unique_ptr<Command> changeGroups(const model::Document& document, std::span<const GroupChange> changes);
+
 /// Makes the objects open something; null takes that away. nullptr when nothing changes. Objects on locked layers stay as they are.
 [[nodiscard]] std::unique_ptr<Command> setHyperlink(
     const model::Document& document, std::span<const model::EntityId> ids, std::shared_ptr<const model::Hyperlink> hyperlink

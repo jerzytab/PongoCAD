@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace microcad::core::model {
@@ -21,6 +22,9 @@ struct GroupMembers {
 
 /// Every group of the drawing with its objects.
 [[nodiscard]] std::vector<GroupMembers> groupsOf(const Document& document);
+
+/// Whether a group has that name, whatever the case of its letters.
+[[nodiscard]] bool isGroupName(const Document& document, std::string_view name);
 
 /// `ids` and all that is in one group with any of them.
 [[nodiscard]] std::vector<EntityId> withTheirGroups(const Document& document, std::span<const EntityId> ids);

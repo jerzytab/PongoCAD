@@ -40,6 +40,6 @@ it looks like.
 
 ## Consequences
 
-- Names and descriptions of groups are kept from DXF, but cannot be given or
-  changed in MicroCAD.
+- Names and descriptions of groups are kept from DXF. They can be given and
+  changed since [ADR 0124](0124-named-groups.md).
 - A copy of a group that has an object on a locked layer is not a group.

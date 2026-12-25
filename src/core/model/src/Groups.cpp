@@ -1,4 +1,5 @@
 #include <microcad/core/model/Groups.hpp>
+#include <microcad/core/model/Names.hpp>
 
 #include <algorithm>
 #include <map>
@@ -19,6 +20,10 @@ std::vector<GroupMembers> groupsOf(const Document& document) {
         }
     }
     return out;
+}
+
+bool isGroupName(const Document& document, std::string_view name) {
+    return std::ranges::any_of(document.entities(), [&](const Entity& entity) { return entity.group && sameName(entity.group->name, name); });
 }
 
 std::vector<EntityId> withTheirGroups(const Document& document, std::span<const EntityId> ids) {

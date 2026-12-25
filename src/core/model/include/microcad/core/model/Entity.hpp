@@ -152,6 +152,8 @@ struct GripReference {
 struct ObjectGroup {
     std::string name{}; ///< empty: it has none
     std::string description{};
+
+    bool operator==(const ObjectGroup&) const = default;
 };
 
 struct Entity {

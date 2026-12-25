@@ -142,6 +142,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"ALIGN", "AL", "DOPASUJPOŁOŻENIE", "DPO"},
     {"GROUP", "G", "GRUPA", "G", {"GRUPUJ"}},
     {"UNGROUP", "UNG", "ROZGRUPUJ", "RG"},
+    {"CLASSICGROUP", "", "GRUPY", "", {"GROUPS"}},
     {"PICKSTYLE", "", "WYBÓRGRUP", ""},
     {"STRETCH", "S", "ROZCIĄGNIJ", "ROZC"},
     {"CUTCLIP", "", "WYTNIJ", ""},

@@ -5,6 +5,7 @@
 #include <microcad/core/commands/Paste.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/Groups.hpp>
+#include <microcad/tools/ToolInput.hpp>
 
 #include <array>
 
@@ -142,4 +143,61 @@ TEST_CASE("ALIGN moves, turns and scales by two pairs of points", "[tools][align
         CHECK(geo::areClose(lineOf(host, id).end, {100, 0}));
         CHECK_FALSE(host.undo.canUndo());
     }
+}
+
+TEST_CASE("A name and a description are given to a group while its objects are selected", "[tools][group]") {
+    Grouped host;
+    host.selected = {host.a, host.b};
+    static_cast<void>(started(ToolKind::Ungroup, host));
+
+    host.selected.clear();
+    const auto make = [&](const char* name, const char* description, std::vector<model::EntityId> ids) {
+        host.selected.clear();
+        const auto tool = started(ToolKind::Group, host);
+        CHECK(tool->wantsMoreObjects());
+        CHECK(microcad::tools::applyTypedInput(*tool, host, "_N", {}));
+        CHECK(tool->wantsText());
+        CHECK_FALSE(tool->wantsMoreObjects());
+        tool->onText(host, name);
+        if (tool->wantsText()) {
+            return false;
+        }
+        CHECK(microcad::tools::applyTypedInput(*tool, host, "_D", {}));
+        tool->onText(host, description);
+        CHECK(tool->wantsMoreObjects());
+        CHECK_FALSE(microcad::tools::applyTypedInput(*tool, host, "X", {}));
+        host.selected = std::move(ids);
+        tool->start(host);
+        return tool->isFinished();
+    };
+    REQUIRE(make("  North wall ", "Brick, 25 cm", {host.a, host.b}));
+    CHECK(host.groupOf(host.a)->name == "North wall");
+    CHECK(host.groupOf(host.a)->description == "Brick, 25 cm");
+    CHECK(host.groupOf(host.a) == host.groupOf(host.b));
+
+    CHECK_FALSE(make("north WALL", "", {}));
+    CHECK_FALSE(make("a/b", "", {}));
+    REQUIRE(make("", "", {host.a, host.other})); // Enter: none
+    CHECK(host.groupOf(host.a)->name.empty());
+}
+
+TEST_CASE("Groups are renamed and taken apart in one step", "[tools][group]") {
+    Grouped host;
+    const auto c = host.doc.addEntity(geo::LineSegment{{0, 200}, {100, 200}});
+    host.selected = {host.other, c};
+    static_cast<void>(started(ToolKind::Group, host));
+
+    const auto first = host.groupOf(host.a);
+    const auto second = host.groupOf(c);
+    const auto named = std::make_shared<const model::ObjectGroup>(model::ObjectGroup{.name = "Stairs"});
+    host.execute(commands::changeGroups(host.doc, std::array{commands::GroupChange{first, named}, commands::GroupChange{second, nullptr}}));
+    CHECK(host.groupOf(host.a) == named);
+    CHECK(host.groupOf(host.b) == named);
+    CHECK_FALSE(host.groupOf(c));
+    CHECK(model::isGroupName(host.doc, "STAIRS"));
+    host.undoLast();
+    CHECK(host.groupOf(host.b) == first);
+    CHECK(host.groupOf(host.other) == second);
+    CHECK_FALSE(model::isGroupName(host.doc, "Stairs"));
+    CHECK(commands::changeGroups(host.doc, {}) == nullptr);
 }

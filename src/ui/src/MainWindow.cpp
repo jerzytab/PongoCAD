@@ -23,6 +23,7 @@
 #include <microcad/ui/LibraryPanel.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
 #include <microcad/ui/FilterDialog.hpp>
+#include <microcad/ui/GroupsDialog.hpp>
 #include <microcad/ui/QuickPropertiesPanel.hpp>
 #include <microcad/ui/QuickSelectDialog.hpp>
 #include <microcad/ui/TableDialog.hpp>
@@ -1129,6 +1130,7 @@ void MainWindow::setupCentralWorkspace() {
         editBlock(name.toStdString());
     });
     connect(canvasWidget_, &CanvasWidget::tableEditRequested, this, &MainWindow::editTable);
+    connect(canvasWidget_, &CanvasWidget::groupRequested, this, &MainWindow::chooseGroup);
     connect(canvasWidget_, &CanvasWidget::fieldRequested, this, &MainWindow::insertField);
 
     auto* vScroll = new QScrollBar{Qt::Vertical, drawingPageWidget_};
@@ -1555,6 +1557,7 @@ void MainWindow::registerCommandHandlers() {
     on("UNISOLATEOBJECTS", tool(ActiveDrawTool::ShowObjects));
     on("GROUP", tool(ActiveDrawTool::Group));
     on("UNGROUP", tool(ActiveDrawTool::Ungroup));
+    on("CLASSICGROUP", [this] { openGroups(); });
     on("PICKSTYLE", [this] {
         const bool whole = !canvasWidget_->selectsWholeGroups();
         canvasWidget_->setSelectsWholeGroups(whole);
@@ -1895,6 +1898,36 @@ void MainWindow::openQuickSelect() {
     const auto found = tools::quickSelect(document_, dialog.query(), before);
     canvasWidget_->setSelection(found);
     appendHistory(tl("QSELECT Objects selected: %1").arg(found.size()));
+}
+
+void MainWindow::openGroups() {
+    GroupsDialog dialog{document_, GroupsDialog::Use::Edit, this};
+    dialog.exec();
+    if (auto command = core::commands::changeGroups(document_, dialog.changes())) {
+        undoStack_.executeAndPush(std::move(command), document_);
+        canvasWidget_->syncWithDocument();
+    }
+    if (!dialog.chosen().empty()) {
+        canvasWidget_->clearSelection();
+        if (!canvasWidget_->selectToo(dialog.chosen())) {
+            appendHistory(tl("CLASSICGROUP The objects of this group cannot be selected."));
+        }
+    }
+}
+
+void MainWindow::chooseGroup() {
+    const auto groups = core::model::groupsOf(document_);
+    const bool any = std::ranges::any_of(groups, [this](const auto& group) {
+        return document_.findEntity(group.objects.front())->space == document_.currentSpace();
+    });
+    if (!any) {
+        appendHistory(tl("CLASSICGROUP There are no groups to choose from."));
+        return;
+    }
+    GroupsDialog dialog{document_, GroupsDialog::Use::ChooseOnly, this};
+    if (dialog.exec() == QDialog::Accepted && !canvasWidget_->selectToo(dialog.chosen())) {
+        appendHistory(tl("CLASSICGROUP The objects of this group cannot be selected."));
+    }
 }
 
 void MainWindow::openObjectFilter() {

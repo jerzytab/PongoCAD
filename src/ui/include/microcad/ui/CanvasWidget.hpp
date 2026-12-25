@@ -231,6 +231,8 @@ public:
     [[nodiscard]] TextEditor* textEditor() const noexcept { return textEditor_; }
     /// The text of TEXT and the like is being typed.
     [[nodiscard]] bool isTypingText() const noexcept;
+    /// A word typed while a command waits for objects.
+    bool chooseWhileSelecting(const QString& typed);
     enum class PasteMode { AtPoint, AsBlock, InPlace };
     /// PASTECLIP: asks for a point, except InPlace, which keeps the coordinates.
     void pasteFromClipboard(PasteMode mode);
@@ -249,6 +251,8 @@ public:
     [[nodiscard]] bool isEntitySelected(core::model::EntityId id) const noexcept;
     void clearSelection();
     void selectAll();
+    /// Those that can be selected, besides those that are; says whether there were any.
+    bool selectToo(std::span<const core::model::EntityId> ids);
     /// Drawings that take that long to draw are shown a little blurred while the wheel turns.
     void setQuickZoomFrom(std::chrono::milliseconds cost) noexcept { quickZoomFrom_ = cost; }
     /// Replaces the selection (QSELECT); objects that no longer exist are skipped.
@@ -370,6 +374,8 @@ signals:
     void viewTurned();
     void dynamicCommandSubmitted(const QString& commandText);
     void consoleMessageRequested(const QString& message);
+    /// G was typed while a command waits for objects.
+    void groupRequested();
     /// Just before the running command gets it; empty when it had no use for it.
     void toolInputTyped(const QString& text);
     void typedInputChanged(const QString& text);

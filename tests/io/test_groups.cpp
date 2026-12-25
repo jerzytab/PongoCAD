@@ -35,7 +35,7 @@ model::Document drawing() {
     for (int i = 0; i < 5; ++i) {
         ids.push_back(doc.addEntity(geo::Circle{{i * 50.0, 0}, 10.0 + i}));
     }
-    join(doc, {ids[0], ids[2], ids[3]}, {"Łazienka", "Za ścianą"});
+    join(doc, {ids[0], ids[2], ids[3]}, {"Łazienka parter", "Za ścianą"});
     join(doc, {ids[1], ids[4]}, {});
     return doc;
 }
@@ -43,7 +43,7 @@ model::Document drawing() {
 void check(const model::Document& doc) {
     const auto groups = model::groupsOf(doc);
     REQUIRE(groups.size() == 2);
-    CHECK(groups[0].group->name == "Łazienka");
+    CHECK(groups[0].group->name == "Łazienka parter");
     CHECK(groups[0].group->description == "Za ścianą");
     REQUIRE(groups[0].objects.size() == 3);
     CHECK(std::get<geo::Circle>(doc.findEntity(groups[0].objects[1])->geometry).radius == 12.0);

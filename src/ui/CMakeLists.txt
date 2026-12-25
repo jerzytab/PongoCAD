@@ -28,6 +28,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/RenameDialog.hpp
     include/microcad/ui/ScaleListDialog.hpp
     include/microcad/ui/HyperlinkTarget.hpp
+    include/microcad/ui/GroupsDialog.hpp
     include/microcad/ui/NamedViewsDialog.hpp
     include/microcad/ui/LayerWalkDialog.hpp
     include/microcad/ui/DimensionStyleDialog.hpp
@@ -118,6 +119,7 @@ add_library(microcad_ui STATIC
     src/LayerManagerDialog.cpp
     src/LayerStateDialog.cpp
     src/NamedUcsDialog.cpp
+    src/GroupsDialog.cpp
     src/NamedViewsDialog.cpp
     src/CurrentColorDialog.cpp
     src/DataExtractionDialog.cpp

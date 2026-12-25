@@ -811,6 +811,20 @@ std::unique_ptr<Command> setGroup(
     return before.empty() ? nullptr : std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after), name);
 }
 
+std::unique_ptr<Command> changeGroups(const model::Document& document, std::span<const GroupChange> changes) {
+    std::vector<model::Entity> before;
+    std::vector<model::Entity> after;
+    for (const auto& entity : document.entities()) {
+        const auto change = std::ranges::find(changes, entity.group, &GroupChange::from);
+        if (entity.group && change != changes.end() && change->to != entity.group) {
+            before.push_back(entity);
+            after.push_back(entity);
+            after.back().group = change->to;
+        }
+    }
+    return before.empty() ? nullptr : std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after), "CLASSICGROUP");
+}
+
 std::unique_ptr<Command> setHyperlink(
     const model::Document& document, std::span<const model::EntityId> ids, std::shared_ptr<const model::Hyperlink> hyperlink
 ) {

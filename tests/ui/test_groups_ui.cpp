@@ -16,7 +16,9 @@
 #include <QFileDialog>
 #include <QLineEdit>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QRadioButton>
+#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTimer>
 
@@ -163,4 +165,78 @@ TEST_CASE("WBLOCK writes the selected objects from their base point", "[ui][grou
     REQUIRE(written->document.entityCount() == 2);
     CHECK(geo::areClose(std::get<geo::Circle>(written->document.entities().back().geometry).center, {0, 0}));
     CHECK(model::groupsOf(written->document).empty()); // the locked one was left behind
+}
+
+TEST_CASE("The window of groups names, selects and takes them apart", "[ui][group]") {
+    Opened own;
+    whenOpen([](QDialog& dialog) {
+        auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("groups"));
+        REQUIRE(table->rowCount() == 1);
+        CHECK(table->item(0, 2)->text() == QLatin1String{"3"});
+        table->item(0, 0)->setText(QStringLiteral("a/b"));
+        CHECK(table->item(0, 0)->text().isEmpty());
+        table->item(0, 0)->setText(QStringLiteral("Schody"));
+        table->item(0, 1)->setText(QStringLiteral("Parter"));
+        dialog.findChild<QPushButton*>(QStringLiteral("groupSelect"))->click();
+    });
+    own.run("_CLASSICGROUP");
+    CHECK(own.selected() == 2); // not the one on a locked layer
+
+    const auto path = own.folder.filePath(QStringLiteral("groups.mcad"));
+    own.run("_QSAVE");
+    const auto saved = io::native::loadFile(toPath(path));
+    REQUIRE(saved);
+    REQUIRE(model::groupsOf(*saved).size() == 1);
+    CHECK(model::groupsOf(*saved).front().group->name == "Schody");
+    CHECK(model::groupsOf(*saved).front().group->description == "Parter");
+
+    whenOpen([](QDialog& dialog) {
+        dialog.findChild<QPushButton*>(QStringLiteral("groupTakeApart"))->click();
+        CHECK(dialog.findChild<QTableWidget*>(QStringLiteral("groups"))->rowCount() == 0);
+        CHECK_FALSE(dialog.findChild<QPushButton*>(QStringLiteral("groupSelect"))->isEnabled());
+        dialog.reject();
+    });
+    own.run("_CLASSICGROUP");
+    own.canvas->clearSelection();
+    own.click(kOnA);
+    CHECK(own.selected() == 1);
+}
+
+TEST_CASE("A group is chosen from the list while a command waits for objects", "[ui][group]") {
+    Opened own;
+    own.run("_ERASE");
+    CHECK_FALSE(own.canvas->submitToolInput(QStringLiteral("_LINE"))); // another command
+    whenOpen([](QDialog& dialog) {
+        CHECK(dialog.findChild<QPushButton*>(QStringLiteral("groupTakeApart")) == nullptr);
+        dialog.findChild<QPushButton*>(QStringLiteral("groupSelect"))->click();
+    });
+    CHECK(own.canvas->submitToolInput(QStringLiteral("g")));
+    CHECK(own.selected() == 2);
+    own.canvas->finishActiveTool();
+    own.run("_QSAVE");
+    const auto saved = io::native::loadFile(toPath(own.folder.filePath(QStringLiteral("groups.mcad"))));
+    REQUIRE(saved);
+    CHECK(saved->findEntity(own.a) == nullptr);
+    CHECK(saved->findEntity(own.b) == nullptr);
+    CHECK(saved->findEntity(own.locked) != nullptr);
+}
+
+TEST_CASE("GROUP takes a name typed while its objects are selected", "[ui][group]") {
+    Opened own;
+    own.click(kOnA);
+    own.run("_UNGROUP");
+    own.canvas->clearSelection();
+    own.run("_GROUP");
+    CHECK(own.canvas->submitToolInput(QStringLiteral("_N")));
+    CHECK(own.canvas->submitToolInput(QStringLiteral("Klatka schodowa")));
+    own.click(kOnA);
+    own.click(kOnB);
+    CHECK(own.selected() == 2);
+    own.canvas->finishActiveTool();
+    own.run("_QSAVE");
+    const auto saved = io::native::loadFile(toPath(own.folder.filePath(QStringLiteral("groups.mcad"))));
+    REQUIRE(saved);
+    const auto* entity = saved->findEntity(own.b);
+    REQUIRE((entity != nullptr && entity->group));
+    CHECK(entity->group->name == "Klatka schodowa");
 }

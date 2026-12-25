@@ -163,3 +163,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - `FILTER` with named filters ([ADR 0121](adr/0121-object-filters.md))
   - quick properties beside the selected objects ([ADR 0122](adr/0122-quick-properties.md))
   - drawing only what changed, measured with 50 thousand objects ([ADR 0123](adr/0123-drawing-only-what-changed.md))
+  - named groups and their list ([ADR 0124](adr/0124-named-groups.md))
