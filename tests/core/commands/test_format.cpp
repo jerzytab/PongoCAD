@@ -40,6 +40,7 @@ TEST_CASE("Everything with a name is renamed, and undone", "[rename]") {
     doc.setLayouts({doc.makeLayout()});
     const auto sheet = doc.layouts().front().name;
     doc.setNamedViews({{.name = "Detal"}});
+    doc.setNamedScreenParts({{.name = "Dwie", .parts = {{}}}});
 
     renamed(doc, undo, NamedKind::Layers, "Sciany", "Mury");
     CHECK(doc.findLayer(doc.findEntity(onLayer)->layerId)->name == "Mury");
@@ -47,6 +48,7 @@ TEST_CASE("Everything with a name is renamed, and undone", "[rename]") {
     CHECK(std::get<Insert>(doc.findEntity(insert)->geometry).block->name == "Okno 120");
     renamed(doc, undo, NamedKind::Layouts, sheet.c_str(), "Rzut");
     renamed(doc, undo, NamedKind::Views, "Detal", "Naroznik");
+    renamed(doc, undo, NamedKind::ScreenParts, "Dwie", "Obok");
     renamed(doc, undo, NamedKind::DimensionStyles, "ISO-25", "Budowlany");
     renamed(doc, undo, NamedKind::LeaderStyles, "Standard", "Opisy");
     while (undo.canUndo()) {

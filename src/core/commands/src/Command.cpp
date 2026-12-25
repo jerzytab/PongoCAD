@@ -545,6 +545,21 @@ void SetViewsCommand::undo(model::Document& document) {
     document.setNamedViews(previousViews_);
 }
 
+SetNamedScreenPartsCommand::SetNamedScreenPartsCommand(std::vector<model::NamedScreenParts> named) noexcept : new_{std::move(named)} {}
+
+std::string_view SetNamedScreenPartsCommand::description() const noexcept {
+    return "VPORTS";
+}
+
+void SetNamedScreenPartsCommand::execute(model::Document& document) {
+    previous_ = document.namedScreenParts();
+    document.setNamedScreenParts(new_);
+}
+
+void SetNamedScreenPartsCommand::undo(model::Document& document) {
+    document.setNamedScreenParts(previous_);
+}
+
 SetDrawOrderCommand::SetDrawOrderCommand(std::vector<model::DrawPlace> places) noexcept : newPlaces_{std::move(places)} {}
 
 std::string_view SetDrawOrderCommand::description() const noexcept {

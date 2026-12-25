@@ -394,6 +394,20 @@ private:
     std::vector<model::NamedView> previousViews_{};
 };
 
+/// VPORTS: replaces the saved arrangements of parts of the screen.
+class SetNamedScreenPartsCommand final : public Command {
+public:
+    explicit SetNamedScreenPartsCommand(std::vector<model::NamedScreenParts> named) noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override;
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    std::vector<model::NamedScreenParts> new_;
+    std::vector<model::NamedScreenParts> previous_{};
+};
+
 /// LAYERSTATE: replaces the saved states of layers.
 class SetLayerStatesCommand final : public Command {
 public:

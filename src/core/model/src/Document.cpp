@@ -1436,6 +1436,16 @@ void Document::setNamedViews(std::vector<NamedView> views) noexcept {
     namedViews_ = std::move(views);
 }
 
+void Document::setScreenParts(std::vector<ScreenPart> parts) noexcept {
+    revision_ += haveSameFrames(parts, screenParts_) ? 0U : 1U;
+    screenParts_ = std::move(parts);
+}
+
+void Document::setNamedScreenParts(std::vector<NamedScreenParts> named) noexcept {
+    ++revision_;
+    namedScreenParts_ = std::move(named);
+}
+
 geometry::Angle Document::viewRotation() const noexcept {
     return viewRotation_;
 }

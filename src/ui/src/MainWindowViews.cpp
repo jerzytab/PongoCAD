@@ -61,6 +61,7 @@ void MainWindow::registerViewCommands() {
         canvasWidget_->setPreferences(preferences);
     });
     on("VIEW", [this] { openNamedViews(); });
+    on("NAMEDVPORTS", [this] { openNamedScreenParts(); });
 }
 
 bool MainWindow::runViewBesideTool(std::string_view command) {
@@ -218,10 +219,8 @@ QMenu* MainWindow::addViewMenu(QMenuBar* bar) {
     addMenuItem(plan, tl("&Current UCS"), QStringLiteral("PLAN"), CadIconId::UcsPlan);
     addMenuItem(plan, tl("&World UCS"), QStringLiteral("PLANWORLD"), CadIconId::UcsWorld);
     auto* viewports = menu->addMenu(tl("&Viewports"));
-    addMenuItem(viewports, tl("&1 Viewport"), QStringLiteral("VPORTS1"), CadIconId::SheetView);
-    addMenuItem(viewports, tl("&2 Viewports"), QStringLiteral("VPORTS2"), CadIconId::SheetViews2);
-    addMenuItem(viewports, tl("&3 Viewports"), QStringLiteral("VPORTS3"), CadIconId::SheetViews3);
-    addMenuItem(viewports, tl("&4 Viewports"), QStringLiteral("VPORTS4"), CadIconId::SheetViews4);
+    connect(viewports, &QMenu::aboutToShow, this, [this, viewports] { fillScreenPartsMenu(viewports); });
+    fillScreenPartsMenu(viewports);
     menu->addSeparator();
 
     using IsOn = std::function<bool()>;

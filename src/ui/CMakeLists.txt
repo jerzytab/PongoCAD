@@ -103,6 +103,9 @@ add_library(microcad_ui STATIC
     src/DockTitle.cpp
     src/DrawingPane.hpp
     src/ModelPanes.hpp
+    src/ScreenPartsDialog.hpp
+    src/ScreenPartsDialog.cpp
+    src/MainWindowScreenParts.cpp
     src/ModelPanes.cpp
     src/DrawingPane.cpp
     src/LibraryPanel.cpp

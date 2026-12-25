@@ -491,6 +491,11 @@ private:
     void openNamedViews();
     void showNamedView(const core::model::NamedView& view);
     void fillNamedViewsMenu(QMenu* menu);
+    /// Puts how the model is seen now in the drawing.
+    void keepScreenParts();
+    void showScreenParts(const std::vector<core::model::ScreenPart>& parts);
+    void openNamedScreenParts();
+    void fillScreenPartsMenu(QMenu* menu);
     QMenu* addViewMenu(QMenuBar* bar);
     void registerToolsCommands();
     void extractDrawingData();

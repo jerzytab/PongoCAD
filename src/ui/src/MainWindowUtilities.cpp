@@ -44,6 +44,7 @@ void MainWindow::askForTransmit() {
     canvasWidget_->cancelActiveTool();
     canvasWidget_->leaveSheetView();
     updateFields(fieldFacts(filePath_));
+    keepScreenParts();
     const QString name = QFileInfo{documentDisplayName()}.completeBaseName();
     const TransmitDrawing drawing{document_, name, filePath_ ? toQString(*filePath_) : QString{}};
     TransmitDialog dialog{drawing, filesToTransmit(drawing), this};

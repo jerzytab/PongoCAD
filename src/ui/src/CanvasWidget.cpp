@@ -245,6 +245,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"VIEW", CadIconId::NamedViews},
         {"MVIEW", CadIconId::SheetView},
         {"VPORTS", CadIconId::SheetViews4},
+        {"NAMEDVPORTS", CadIconId::NamedViews},
         {"VPORTS1", CadIconId::SheetView},
         {"VPORTS2", CadIconId::SheetViews2},
         {"VPORTS3", CadIconId::SheetViews3},
@@ -440,6 +441,25 @@ void CanvasWidget::setViewport(const Viewport& viewport) {
     fitToSize();
     drawScenesAnew();
     update();
+}
+
+std::optional<Viewport> CanvasWidget::modelViewport() const {
+    if (!isPaperSpace()) {
+        return viewport_;
+    }
+    const auto known = otherViews_.find(core::model::SpaceId::model().value);
+    return known != otherViews_.end() ? std::optional{known->second} : std::nullopt;
+}
+
+void CanvasWidget::setModelViewport(const Viewport& viewport) {
+    if (isPaperSpace()) {
+        otherViews_.insert_or_assign(core::model::SpaceId::model().value, viewport);
+        return;
+    }
+    setViewport(viewport);
+    if (document_ != nullptr && !core::geometry::isClose(document_->viewRotation().radians(), viewport_.rotation().radians(), 1e-12)) {
+        keepViewRotation();
+    }
 }
 
 void CanvasWidget::setViews(Views views) {

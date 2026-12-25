@@ -80,6 +80,10 @@ QWidget* MainWindow::createDrawingPanes(QWidget* parent) {
     modelPanes_ = new ModelPanes{*canvasWidget_, panes_};
     modelPanes_->setObjectName(QStringLiteral("modelPanes"));
     connect(canvasWidget_, &CanvasWidget::modelDivisionRequested, modelPanes_, &ModelPanes::divide);
+    connect(modelPanes_, &ModelPanes::divisionChanged, this, [this] {
+        keepScreenParts();
+        updateDocumentTitle(); // it is a change to be saved
+    });
     pane_ = new DrawingPane{*modelPanes_, panes_};
     panes_->addWidget(pane_);
     connect(pane_, &DrawingPane::closePressed, this, [this] {

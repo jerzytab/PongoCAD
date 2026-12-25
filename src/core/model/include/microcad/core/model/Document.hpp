@@ -189,6 +189,12 @@ public:
     void setViewRotation(geometry::Angle level) noexcept;
     [[nodiscard]] const std::vector<NamedView>& namedViews() const noexcept { return namedViews_; }
     void setNamedViews(std::vector<NamedView> views) noexcept;
+    /// The parts of the screen the model was left in; empty: one.
+    [[nodiscard]] const std::vector<ScreenPart>& screenParts() const noexcept { return screenParts_; }
+    /// Looking around is no change of the drawing, other frames are.
+    void setScreenParts(std::vector<ScreenPart> parts) noexcept;
+    [[nodiscard]] const std::vector<NamedScreenParts>& namedScreenParts() const noexcept { return namedScreenParts_; }
+    void setNamedScreenParts(std::vector<NamedScreenParts> named) noexcept;
 
     // Text styles, kept like the dimension styles below. A dimension style
     // has a copy of the text style it uses.
@@ -373,6 +379,8 @@ private:
     UcsState ucs_{};
     geometry::Angle viewRotation_{};
     std::vector<NamedView> namedViews_{};
+    std::vector<ScreenPart> screenParts_{};
+    std::vector<NamedScreenParts> namedScreenParts_{};
     TextStyles textStyles_{};
     TableStyles tableStyles_{};
     DimensionStyles dimensionStyles_{};

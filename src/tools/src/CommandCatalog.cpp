@@ -68,6 +68,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"BVMODE", "", "INNEWYGLĄDY", ""},
     {"MVIEW", "MV", "RZUTNIA", "RZ"},
     {"VPORTS", "", "RZUTNIE", ""},
+    {"NAMEDVPORTS", "", "NAZWANERZUTNIE", ""},
     {"VPORTS1", "", "RZUTNIE1", "", {}, false},
     {"VPORTS2", "", "RZUTNIE2", "", {}, false},
     {"VPORTS3", "", "RZUTNIE3", "", {}, false},

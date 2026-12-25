@@ -153,6 +153,7 @@ void MainWindow::replaceDocument(
         refreshPropertiesPanel();
         canvasWidget_->restoreViewRotation();
         canvasWidget_->zoomExtents();
+        modelPanes_->show(document_.screenParts());
     }
     layerHistory_.clear();
     onDocumentChanged();
@@ -285,6 +286,7 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     auto facts = fieldFacts(path);
     facts.saving = true;
     updateFields(facts);
+    keepScreenParts();
     if (auto saved = ui::saveDrawing(drawing(), path); !saved) {
         QMessageBox::warning(
             this,
@@ -342,6 +344,7 @@ bool MainWindow::exportDxf(const QString& path) {
     }
     canvasWidget_->leaveSheetView();
     updateFields(fieldFacts(filePath_));
+    keepScreenParts();
     const auto saved = findOpenDrawing(toPath(path)) >= 0
         ? std::unexpected{tl("This file is open in MicroCAD. Choose another name or use Save.")}
         : ui::saveDrawing(drawing(), toPath(path));
@@ -517,6 +520,7 @@ void MainWindow::autosave() {
         copied = document.revision();
         return true;
     };
+    keepScreenParts();
     bool any = activeDocTabIndex_ >= 0 && save(drawing(), savedRevision_, autosavedRevision_, autosaveFile_);
     for (int i = 0; i < static_cast<int>(drawings_.size()); ++i) {
         if (i != activeDocTabIndex_) {

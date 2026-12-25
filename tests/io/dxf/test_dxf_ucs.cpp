@@ -9,6 +9,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <initializer_list>
@@ -191,6 +192,48 @@ TEST_CASE("Named views of the model go through DXF", "[io][dxf][view]") {
     CHECK(geo::isClose(views[0].area.height, 300.0));
     CHECK(geo::isClose(views[0].area.level.degrees(), 30.0, 1e-9));
     CHECK(geo::areClose(views[1].area.center, {5, 6}));
+}
+
+TEST_CASE("Parts of the screen go through DXF", "[io][dxf][view]") {
+    model::Document doc;
+    doc.addEntity(geo::LineSegment{{0, 0}, {100, 50}});
+    const model::ScreenPart left{{{0, 0}, {0.4, 1}}, {{1000, 2000}, 400, 300, geo::Angle::fromDegrees(30.0)}};
+    const model::ScreenPart right{{{0.4, 0}, {1, 1}}, {{5, 6}, 40, 30, {}}};
+    doc.setViewRotation(left.area.level);
+    doc.setScreenParts({left, right});
+    doc.setNamedScreenParts({{"Całość i łuk", {right, left}}, {"Jedna", {{{{0, 0}, {1, 1}}, right.area}}}});
+    static_cast<void>(written(doc));
+    const auto read = imported();
+    const auto same = [](const std::vector<model::ScreenPart>& a, const std::vector<model::ScreenPart>& b) {
+        return model::haveSameFrames(a, b) && std::ranges::equal(a, b, [](const auto& one, const auto& other) {
+            return geo::areClose(one.area.center, other.area.center, 1e-6) && geo::isClose(one.area.width, other.area.width, 1e-6)
+                && geo::isClose(one.area.height, other.area.height, 1e-6) && geo::isClose(one.area.level.degrees(), other.area.level.degrees(), 1e-9);
+        });
+    };
+    CHECK(same(read.document.screenParts(), doc.screenParts()));
+    REQUIRE(read.document.namedScreenParts().size() == 2);
+    CHECK(read.document.namedScreenParts()[0].name == "Całość i łuk");
+    CHECK(same(read.document.namedScreenParts()[0].parts, {right, left}));
+    CHECK(read.document.namedScreenParts()[1].parts.size() == 1);
+    CHECK(geo::isClose(read.document.viewRotation().degrees(), 30.0, 1e-9));
+}
+
+TEST_CASE("Parts of the screen with a view from the side are not read", "[io][dxf][view]") {
+    const auto partsOf = [](const char* x) {
+        return readText({
+            "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "VPORT", "70", "2",
+            "0", "VPORT", "2", "*Active", "10", "0.0", "20", "0.0", "11", "0.5", "21", "1.0", "12", "1.0", "22", "2.0",
+            "16", "0.0", "26", "0.0", "36", "1.0", "17", "10.0", "27", "20.0", "40", "5.0", "41", "2.0", "51", "0.0",
+            "0", "VPORT", "2", "*Active", "10", "0.5", "20", "0.0", "11", "1.0", "21", "1.0", "12", "1.0", "22", "2.0",
+            "16", x, "26", "0.0", "36", "1.0", "40", "5.0", "41", "2.0", "51", "0.0",
+            "0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES", "0", "ENDSEC", "0", "EOF",
+        }).document.screenParts();
+    };
+    const auto parts = partsOf("0.0");
+    REQUIRE(parts.size() == 2);
+    CHECK(geo::areClose(parts[0].area.center, {11, 22}));
+    CHECK(geo::isClose(parts[0].area.width, 10.0));
+    CHECK(partsOf("1.0").empty());
 }
 
 TEST_CASE("Hyperlinks go through DXF", "[io][dxf][hyperlink]") {

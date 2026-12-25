@@ -31,6 +31,7 @@ constexpr std::array kKinds{
     std::pair{NamedKind::TableStyles, "Table Styles"},
     std::pair{NamedKind::Ucs, "Coordinate Systems"},
     std::pair{NamedKind::Views, "Named Views"},
+    std::pair{NamedKind::ScreenParts, "Named Viewports"},
     std::pair{NamedKind::Layouts, "Layouts"},
 };
 

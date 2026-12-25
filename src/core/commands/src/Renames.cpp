@@ -43,6 +43,7 @@ std::vector<std::string> allNames(const model::Document& document, NamedKind kin
         case NamedKind::TableStyles: return namesOf(document.tableStyles().styles);
         case NamedKind::Ucs: return namesOf(document.ucsState().named);
         case NamedKind::Views: return namesOf(document.namedViews());
+        case NamedKind::ScreenParts: return namesOf(document.namedScreenParts());
     }
     return {};
 }
@@ -141,6 +142,8 @@ std::expected<std::unique_ptr<Command>, NameProblem> rename(
         }
         case NamedKind::Views:
             return renamePlace(document, std::make_unique<SetViewsCommand>(withName(document.namedViews(), from, to)), from, to);
+        case NamedKind::ScreenParts:
+            return std::make_unique<SetNamedScreenPartsCommand>(withName(document.namedScreenParts(), from, to));
     }
     return std::unexpected{NameProblem::Unknown};
 }

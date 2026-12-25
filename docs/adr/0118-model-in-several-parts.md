@@ -21,11 +21,20 @@ Work on a detail of a large drawing meant zooming in and out all the time. AutoC
   changes no view. The lines between the parts can be dragged.
 - `VPORTS` and `VPORTS1` to `VPORTS4` do this in the model and add viewports to the sheet on a layout, with the same
   questions. A sheet always takes the whole space.
-- The division belongs to an open drawing and is kept while another tab, a layout or the block editor is shown.
+- The division belongs to the drawing. It is kept while another tab, a layout or the block editor is shown, and saved with
+  the drawing (`.mcad` version 61): the frames in shares of the screen, and the area seen in each.
+- Dividing the screen in another way is a change of the drawing, or it would be lost without a question. Looking around is
+  not; what is seen is only noted when the drawing is saved. Neither can be undone.
+- `NAMEDVPORTS` keeps divisions under names. They are ordinary data of the drawing: changing them can be undone, and
+  `RENAME` knows them.
+- In DXF both are records of the table `VPORT`, as in AutoCAD: those named `*ACTIVE` are on the screen, the first of them
+  is the one worked in, and records with the same other name make a saved division.
 
 ## Consequences
 
-- The division is not saved in the file, and has no name yet. DXF gets no `VPORT` records of it.
+- Divisions from DXF with a view from the side, more than 16 parts or parts that overlap are left out whole. The same
+  goes for a damaged one in a `.mcad` file; the drawing opens in one part.
+- A drawing in one part still opens with all of it in view.
 - The turn of the view saved in the drawing is that of the part worked in, so a click in a part turned differently is a
   change of the drawing.
 - A selection window begun in one part is given up after a click in another.

@@ -116,6 +116,9 @@ public:
         std::optional<core::model::EntityId> view{}; ///< the entered one
         core::model::ViewArea area{}; ///< in the entered view of the model
     };
+    /// Of the model, also while a sheet is shown; none when it was not seen yet.
+    [[nodiscard]] std::optional<Viewport> modelViewport() const;
+    void setModelViewport(const Viewport& viewport);
     /// What is seen of the drawing, kept while another one is shown.
     struct Views {
         Viewport current;

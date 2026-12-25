@@ -204,6 +204,86 @@ std::string viewRecords(const std::vector<model::NamedView>& views, std::uint64_
     return out;
 }
 
+RawScreenParts screenPartsIn(const std::string& dxf, const std::function<std::string(std::string_view)>& decoded) {
+    std::vector<model::NamedScreenParts> all{{}}; // the first ones are active
+    std::vector<std::string> tilted;
+    eachRecord(dxf, [&](const std::vector<Group>& record) {
+        if (!isRecord(record, "VPORT")) {
+            return;
+        }
+        const auto written = trimmed(first(record, "2"));
+        const auto name = isActive(written) ? std::string{} : plainFromText(decoded(written));
+        if (!isActive(written) && (name.empty() || name.front() == '*')) {
+            return;
+        }
+        const auto read = [&](std::string_view code) { return number(first(record, code)); };
+        if (!geo::isZero(read("16")) || !geo::isZero(read("26"))) {
+            tilted.push_back(name);
+        }
+        const auto level = geo::Angle::fromDegrees(-read("51")).normalizedTwoPi();
+        const geo::Vec2 center = geo::Vec2{read("17"), read("27")} + geo::Vec2{read("12"), read("22")}.rotated(level);
+        auto known = std::ranges::find(all, name, &model::NamedScreenParts::name);
+        if (known == all.end()) {
+            known = all.insert(all.end(), {name, {}});
+        }
+        known->parts.push_back({{{read("10"), read("20")}, {read("11"), read("21")}}, {center, read("40") * read("41"), read("40"), level}});
+    });
+    std::erase_if(all, [&](const auto& saved) {
+        return !saved.name.empty() && (std::ranges::contains(tilted, saved.name) || !model::areScreenParts(saved.parts));
+    });
+    RawScreenParts out{std::move(all.front().parts), {all.begin() + 1, all.end()}};
+    if (out.current.size() < 2 || std::ranges::contains(tilted, std::string{}) || !model::areScreenParts(out.current)) {
+        out.current.clear();
+    }
+    return out;
+}
+
+namespace {
+
+std::string partRecord(std::string_view name, const model::ScreenPart& part, const model::Ucs& ucs, std::uint64_t handle) {
+    const auto center = part.area.center.rotated(-part.area.level); // as it lies on the screen
+    const auto [x, y] = directionsOf(ucs);
+    const auto point = [](int code, double px, double py) { return numberGroup(code, px) + numberGroup(code + 10, py); };
+    const auto direction = [&](int code, double px, double py, double pz) { return point(code, px, py) + numberGroup(code + 20, pz); };
+    std::string out = group(0, "VPORT") + group(5, std::format("{:X}", handle)) + group(330, "8"); // libdxfrw's handle of the table
+    out += group(100, "AcDbSymbolTableRecord") + group(100, "AcDbViewportTableRecord");
+    out += group(2, name) + group(70, "0");
+    out += point(10, part.frame.min.x, part.frame.min.y) + point(11, part.frame.max.x, part.frame.max.y);
+    out += point(12, center.x, center.y) + point(13, 0.0, 0.0) + point(14, 10.0, 10.0) + point(15, 10.0, 10.0);
+    out += direction(16, 0.0, 0.0, 1.0) + direction(17, 0.0, 0.0, 0.0);
+    out += numberGroup(40, part.area.height) + numberGroup(41, part.area.width / part.area.height);
+    out += numberGroup(42, 50.0) + numberGroup(43, 0.0) + numberGroup(44, 0.0) + numberGroup(50, 0.0);
+    out += numberGroup(51, (-part.area.level).normalizedTwoPi().degrees());
+    out += group(71, "0") + group(72, "100") + group(73, "1") + group(74, "3") + group(75, "0") + group(76, "0") + group(77, "0") + group(78, "0");
+    out += group(281, "0") + group(65, "1");
+    out += direction(110, ucs.origin.x, ucs.origin.y, 0.0) + direction(111, x.x, x.y, 0.0) + direction(112, y.x, y.y, 0.0);
+    return out + group(79, "0") + numberGroup(146, 0.0);
+}
+
+} // namespace
+
+std::size_t screenPartCount(const model::Document& document) {
+    std::size_t out = document.screenParts().empty() ? 0 : document.screenParts().size() - 1;
+    for (const auto& saved : document.namedScreenParts()) {
+        out += saved.parts.size();
+    }
+    return out;
+}
+
+std::string screenPartRecords(const model::Document& document, std::uint64_t first) {
+    const auto& ucs = document.ucsState().current;
+    std::string out;
+    for (std::size_t i = 1; i < document.screenParts().size(); ++i) {
+        out += partRecord("*ACTIVE", document.screenParts()[i], ucs, first++);
+    }
+    for (const auto& saved : document.namedScreenParts()) {
+        for (const auto& part : saved.parts) {
+            out += partRecord(textFromPlain(saved.name), part, ucs, first++);
+        }
+    }
+    return out;
+}
+
 ActiveView::ActiveView(const model::Document& document) {
     const auto& ucs = document.ucsState().current;
     const auto level = document.viewRotation();
@@ -212,6 +292,15 @@ ActiveView::ActiveView(const model::Document& document) {
         {110, ucs.origin.x}, {120, ucs.origin.y}, {111, x.x}, {121, x.y}, {112, y.x}, {122, y.y},
         {51, (-level).normalizedTwoPi().degrees()},
     };
+    if (!document.screenParts().empty()) {
+        const auto& [frame, area] = document.screenParts().front();
+        const auto center = area.center.rotated(-area.level);
+        values_.insert(values_.end(), {
+            {10, frame.min.x}, {20, frame.min.y}, {11, frame.max.x}, {21, frame.max.y},
+            {12, center.x}, {22, center.y}, {40, area.height}, {41, area.width / area.height},
+        });
+        return;
+    }
     const auto extents = document.computeExtents(model::SpaceId::model());
     if (!extents.isValid()) {
         return;

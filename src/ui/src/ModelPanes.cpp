@@ -42,7 +42,19 @@ double moveSides(std::vector<QRectF>& frames, double from, double to) {
     return to;
 }
 
+core::model::ScreenPart partOf(const QRectF& frame, const Viewport& viewport) {
+    return {{{frame.left(), 1.0 - frame.bottom()}, {frame.right(), 1.0 - frame.top()}}, viewport.area()};
+}
+
 } // namespace
+
+std::vector<core::model::ScreenPart> partsOf(const ModelDivision& division, const Viewport& own) {
+    std::vector<core::model::ScreenPart> out{partOf(division.frames.front(), own)};
+    for (std::size_t i = 0; i < division.others.size(); ++i) {
+        out.push_back(partOf(division.frames[i + 1], division.others[i].viewport));
+    }
+    return out;
+}
 
 /// A part without the canvas: it can be looked around, and any other click chooses it.
 class ModelPanes::Pane final : public QWidget {
@@ -162,6 +174,41 @@ void ModelPanes::divide(std::size_t count, core::model::ViewArrangement arrangem
     const auto own = seenIn(division.frames.front());
     set(std::move(division));
     canvas_.setViewport(own);
+    emit divisionChanged();
+}
+
+std::vector<core::model::ScreenPart> ModelPanes::parts() const {
+    const auto own = canvas_.modelViewport();
+    if (!own) {
+        return {};
+    }
+    std::vector<core::model::ScreenPart> out{partOf(frames_.front(), *own)};
+    for (std::size_t i = 0; i < panes_.size(); ++i) {
+        out.push_back(partOf(frames_[i + 1], panes_[i]->view.viewport));
+    }
+    return out;
+}
+
+void ModelPanes::show(std::span<const core::model::ScreenPart> parts) {
+    ModelDivision division;
+    division.frames.clear();
+    std::vector<Viewport> views;
+    for (const auto& [frame, area] : parts) {
+        division.frames.emplace_back(QPointF{frame.min.x, 1.0 - frame.max.y}, QPointF{frame.max.x, 1.0 - frame.min.y});
+        Viewport view;
+        view.setScreenSize(QSizeF{parts.size() > 1 ? placeOf(division.frames.back()).size() : size()});
+        view.turnTo(area.level);
+        view.showArea(area);
+        views.push_back(view);
+    }
+    if (views.empty()) {
+        return;
+    }
+    for (std::size_t i = 1; i < views.size(); ++i) {
+        division.others.push_back({.viewport = views[i]});
+    }
+    set(std::move(division));
+    canvas_.setModelViewport(views.front());
 }
 
 ModelDivision ModelPanes::take() {
@@ -262,6 +309,10 @@ void ModelPanes::mouseMoveEvent(QMouseEvent* event) {
     arrange();
 }
 
-void ModelPanes::mouseReleaseEvent(QMouseEvent* /*event*/) { moved_ = {}; }
+void ModelPanes::mouseReleaseEvent(QMouseEvent* /*event*/) {
+    if (const auto moved = std::exchange(moved_, {}); moved.x || moved.y) {
+        emit divisionChanged();
+    }
+}
 
 } // namespace microcad::ui

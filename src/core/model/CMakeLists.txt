@@ -33,6 +33,7 @@ add_library(microcad_core_model STATIC
     src/Stretch.cpp
     src/Ucs.cpp
     src/Units.cpp
+    src/View.cpp
 )
 add_library(MicroCAD::core_model ALIAS microcad_core_model)
 

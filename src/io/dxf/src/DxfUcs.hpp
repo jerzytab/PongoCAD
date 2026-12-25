@@ -45,8 +45,22 @@ struct RawUcs {
 /// The records of that table; the first one gets the handle `first`.
 [[nodiscard]] std::string viewRecords(const std::vector<core::model::NamedView>& views, std::uint64_t first);
 
-/// What the active VPORT should say of the drawing: its UCS, and the view with
-/// all of the model in it, turned as it was left.
+/// Document::screenParts() and namedScreenParts() from the table VPORT. Views that
+/// are not from above, and frames that do not fit together, are left out whole.
+struct RawScreenParts {
+    std::vector<core::model::ScreenPart> current{}; ///< empty: one
+    std::vector<core::model::NamedScreenParts> named{};
+};
+[[nodiscard]] RawScreenParts screenPartsIn(const std::string& dxf, const std::function<std::string(std::string_view)>& decoded);
+/// How many records screenPartRecords() makes.
+[[nodiscard]] std::size_t screenPartCount(const core::model::Document& document);
+/// The records of that table but for the first one, which libdxfrw writes; the
+/// first one here gets the handle `first`.
+[[nodiscard]] std::string screenPartRecords(const core::model::Document& document, std::uint64_t first);
+
+/// What the active VPORT should say of the drawing: its UCS, and the view of
+/// the part of the screen worked in. When there is one part, it has all of the
+/// model in it, turned as it was left.
 class ActiveView {
 public:
     explicit ActiveView(const core::model::Document& document);

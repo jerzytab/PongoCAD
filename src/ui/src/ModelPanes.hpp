@@ -6,11 +6,15 @@
 #include <QWidget>
 
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace microcad::ui {
 
-/// Shows the model in up to four parts of the screen, each with its own zoom.
+/// The same in shares and coordinates of the drawing. `own` is what the canvas shows.
+[[nodiscard]] std::vector<core::model::ScreenPart> partsOf(const ModelDivision& division, const Viewport& own);
+
+/// Shows the model in several parts of the screen, each with its own zoom.
 ///
 /// The canvas is in one of them, and all work goes on there. The others are
 /// painted by the canvas; after a click it changes places with one of them.
@@ -26,6 +30,14 @@ public:
     /// Leaves one part.
     [[nodiscard]] ModelDivision take();
     void set(ModelDivision division);
+
+    /// None when what is seen of the model is not known yet.
+    [[nodiscard]] std::vector<core::model::ScreenPart> parts() const;
+    void show(std::span<const core::model::ScreenPart> parts);
+
+signals:
+    /// The user has divided the screen in another way.
+    void divisionChanged();
 
 protected:
     void resizeEvent(QResizeEvent* event) override;

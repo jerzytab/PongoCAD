@@ -1206,6 +1206,36 @@ QJsonObject viewObject(const model::NamedView& view) {
     return out;
 }
 
+Result<std::vector<model::ScreenPart>> readScreenParts(const QJsonArray& array, const QString& where) {
+    std::vector<model::ScreenPart> out;
+    for (const auto& value : array) {
+        const auto object = value.toObject();
+        const auto from = readPoint(object, "from", where);
+        if (!from) return std::unexpected{from.error()};
+        const auto to = readPoint(object, "to", where);
+        if (!to) return std::unexpected{to.error()};
+        const auto view = readView(object, where);
+        if (!view) return std::unexpected{view.error()};
+        out.push_back({{*from, *to}, view->area});
+    }
+    if (!model::areScreenParts(out)) {
+        out.clear(); // no reason to refuse the drawing
+    }
+    return out;
+}
+
+QJsonArray screenPartsArray(const std::vector<model::ScreenPart>& parts) {
+    QJsonArray out;
+    for (const auto& [frame, area] : parts) {
+        auto object = viewObject({{}, {}, area});
+        object.remove(QLatin1String{"name"});
+        object.insert("from", QJsonArray{frame.min.x, frame.min.y});
+        object.insert("to", QJsonArray{frame.max.x, frame.max.y});
+        out.append(object);
+    }
+    return out;
+}
+
 Result<std::uint8_t> channel(const QJsonObject& object, const char* key, const QString& where) {
     auto value = number(object, key, where);
     if (!value) {
@@ -3195,6 +3225,22 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
     if (!views.empty()) {
         document.setNamedViews(std::move(views));
     }
+    auto parts = readScreenParts(root.value(QStringLiteral("screen_parts")).toArray(), QStringLiteral("screen_parts")); // since schema 61
+    if (!parts) return std::unexpected{parts.error()};
+    document.setScreenParts(std::move(*parts));
+    std::vector<model::NamedScreenParts> named;
+    for (const auto& value : root.value(QStringLiteral("named_screen_parts")).toArray()) {
+        const auto object = value.toObject();
+        auto saved = readScreenParts(object.value(QStringLiteral("parts")).toArray(), QStringLiteral("named_screen_parts"));
+        if (!saved) return std::unexpected{saved.error()};
+        const auto name = object.value(QStringLiteral("name")).toString().toStdString();
+        if (!name.empty() && !saved->empty()) {
+            named.push_back({name, std::move(*saved)});
+        }
+    }
+    if (!named.empty()) {
+        document.setNamedScreenParts(std::move(named));
+    }
     return document;
 }
 
@@ -3353,6 +3399,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     }
     if (std::ranges::any_of(document.namedViews(), [&](const auto& view) { return hasPlace(document, view); })) {
         needed = std::max(needed, 52U);
+    }
+    if (!document.screenParts().empty() || !document.namedScreenParts().empty()) {
+        needed = std::max(needed, 61U);
     }
     const model::LeaderStyles usual;
     if (hasOwnLeaderStyles(document) && document.leaderStyles() != usual) {
@@ -3551,6 +3600,16 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
     }
     if (!views.empty()) {
         root.insert("named_views", views);
+    }
+    if (!document.screenParts().empty()) {
+        root.insert("screen_parts", screenPartsArray(document.screenParts()));
+    }
+    QJsonArray named;
+    for (const auto& saved : document.namedScreenParts()) {
+        named.append(QJsonObject{{"name", QString::fromStdString(saved.name)}, {"parts", screenPartsArray(saved.parts)}});
+    }
+    if (!named.empty()) {
+        root.insert("named_screen_parts", named);
     }
     return root;
 }

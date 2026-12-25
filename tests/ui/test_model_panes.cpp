@@ -10,12 +10,17 @@
 
 #include <QApplication>
 #include <QMouseEvent>
+#include <QListWidget>
+#include <QMenu>
+#include <QPushButton>
 #include <QTabBar>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QWheelEvent>
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace geo = microcad::core::geometry;
 namespace model = microcad::core::model;
@@ -190,6 +195,93 @@ TEST_CASE("Parts are resized and shown only in the model", "[ui][viewport]") {
     desk.window.findChild<QTabBar*>(QStringLiteral("drawingTabs"))->setCurrentIndex(1);
     QCoreApplication::processEvents();
     CHECK(desk.others().size() == 3);
+    CHECK(same(desk.seen(), seen));
+}
+
+TEST_CASE("A drawing opens divided as it was saved", "[ui][viewport]") {
+    Desk desk;
+    CHECK_FALSE(desk.window.isWindowModified());
+    desk.run("RZUTNIE2");
+    REQUIRE(desk.canvas->submitToolInput(QStringLiteral("_S")));
+    CHECK(desk.window.isWindowModified()); // else it would be lost without a question
+    for (int i = 0; i < 4; ++i) {
+        Desk::wheel(desk.others().front(), {200, 200});
+        Desk::wheel(desk.canvas, {50, 60});
+    }
+    const auto seen = desk.seen();
+    const auto place = desk.canvas->geometry();
+    const auto saved = desk.saved();
+    REQUIRE(saved.screenParts().size() == 2);
+    CHECK_FALSE(desk.window.isWindowModified());
+    Desk::wheel(desk.canvas, {50, 60}); // looking around changes nothing
+    CHECK_FALSE(desk.window.isWindowModified());
+
+    desk.run("_CLOSE");
+    REQUIRE(desk.window.openDrawingFile(desk.folder.filePath(QStringLiteral("panes.mcad"))));
+    QCoreApplication::processEvents();
+    CHECK_FALSE(desk.window.isWindowModified());
+    REQUIRE(desk.others().size() == 1);
+    CHECK(desk.canvas->geometry() == place);
+    CHECK(same(desk.seen(), seen));
+    Desk::click(desk.others().front(), {50, 50});
+    CHECK(same(desk.seen(), saved.screenParts()[1].area));
+}
+
+TEST_CASE("Viewports are saved under a name and shown again", "[ui][viewport]") {
+    Desk desk;
+    desk.run("RZUTNIE3");
+    REQUIRE(desk.canvas->submitToolInput(QStringLiteral("_L")));
+    Desk::wheel(desk.canvas, {50, 60});
+    const auto seen = desk.seen();
+    const auto place = desk.canvas->geometry();
+    const auto inDialog = [&](const std::function<void(QWidget&)>& action) {
+        bool done = false;
+        QTimer::singleShot(0, [&] {
+            auto* dialog = QApplication::activeModalWidget();
+            REQUIRE(dialog != nullptr);
+            action(*dialog);
+            done = true;
+            if (dialog->isVisible()) {
+                dialog->close();
+            }
+        });
+        desk.run("NAZWANERZUTNIE");
+        CHECK(done);
+    };
+    inDialog([](QWidget& dialog) {
+        dialog.findChild<QPushButton*>(QStringLiteral("partsNew"))->click();
+        auto* list = dialog.findChild<QListWidget*>(QStringLiteral("screenParts"));
+        list->item(0)->setText(QStringLiteral("*zla"));
+        CHECK_FALSE(list->item(0)->text().startsWith(QLatin1Char{'*'}));
+        list->item(0)->setText(QStringLiteral("Detal"));
+    });
+    const auto saved = desk.saved();
+    REQUIRE(saved.namedScreenParts().size() == 1);
+    CHECK(saved.namedScreenParts()[0].name == "Detal");
+    CHECK(saved.namedScreenParts()[0].parts.size() == 3);
+
+    desk.run("RZUTNIE1");
+    CHECK(desk.others().empty());
+    SECTION("from the window") {
+        inDialog([](QWidget& dialog) { dialog.findChild<QPushButton*>(QStringLiteral("partsShow"))->click(); });
+    }
+    SECTION("from the menu, also when a sheet is shown") {
+        desk.canvas->showSpace(saved.layouts().front().id);
+        QAction* found = nullptr;
+        for (auto* menu : desk.window.findChildren<QMenu*>()) {
+            emit menu->aboutToShow();
+            for (auto* action : menu->actions()) {
+                found = action->text() == QStringLiteral("Detal") ? action : found;
+            }
+            if (found != nullptr) {
+                break;
+            }
+        }
+        REQUIRE(found != nullptr);
+        found->trigger();
+    }
+    CHECK(desk.others().size() == 2);
+    CHECK(desk.canvas->geometry() == place);
     CHECK(same(desk.seen(), seen));
 }
 

@@ -368,6 +368,7 @@ void MainWindow::parkDrawing() {
     canvasWidget_->cancelActiveTool();
     canvasWidget_->setTypedInput({});
 
+    keepScreenParts();
     auto draft = chatDraft_->take(); // while the drawing is still here
     auto& settings = canvasWidget_->toolSettings();
     drawings_[static_cast<std::size_t>(activeDocTabIndex_)] = ParkedDrawing{
