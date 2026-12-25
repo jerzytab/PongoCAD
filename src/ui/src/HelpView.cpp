@@ -1,4 +1,5 @@
 #include <microcad/ui/HelpView.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include "Translated.hpp"
 
@@ -81,7 +82,7 @@ QString paragraph(const QString& html) {
 
 /// As a key to press.
 QString typed(const QString& html) {
-    return QStringLiteral("<span style='background-color: #3c3f41; font-family: Consolas, monospace;'>&nbsp;%1&nbsp;</span>").arg(html);
+    return Theme::css(QStringLiteral("<span style='background-color: #3c3f41; font-family: Consolas, monospace;'>&nbsp;%1&nbsp;</span>")).arg(html);
 }
 
 /// "OBRÓĆ" and "obroc" are the same to a user in a hurry.
@@ -187,7 +188,7 @@ HelpView::HelpView(Source source, QWidget* parent) : QWidget{parent}, source_{st
     }, this};
     pages_->setObjectName(QStringLiteral("helpPages"));
     pages_->setFrameShape(QFrame::NoFrame);
-    pages_->document()->setDefaultStyleSheet(QStringLiteral("a { color: #6b9bfa; text-decoration: none; } h2 { font-size: 17px; } h3 { font-size: 13px; }"));
+    pages_->document()->setDefaultStyleSheet(Theme::css(QStringLiteral("a { color: #6b9bfa; text-decoration: none; } h2 { font-size: 17px; } h3 { font-size: 13px; }")));
     layout->addWidget(pages_, 1);
 
     connect(back, &QToolButton::clicked, pages_, &QTextBrowser::backward);

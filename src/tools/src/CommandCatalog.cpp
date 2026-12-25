@@ -291,7 +291,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"TILEVERTICAL", "", "OBOKSIEBIE", ""},
     {"TILEHORIZONTAL", "", "JEDENPODDRUGIM", ""},
     {"SHORTCUTS", "", "SKRÓTY", ""},
-    {"FEEDBACK", "", "OPINIA", ""},
+    {"REPORTBUG", "", "ZGŁOŚBŁĄD", ""},
     // Typed but not offered as suggestions.
     {"UNDO", "U", "COFNIJ", "COF", {}, false},
     {"REDO", "", "PONÓW", "", {}, false},

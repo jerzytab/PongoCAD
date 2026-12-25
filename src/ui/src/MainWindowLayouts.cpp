@@ -6,6 +6,7 @@
 #include <microcad/ui/PageSetupDialog.hpp>
 #include <microcad/ui/Plot.hpp>
 #include <microcad/ui/PlotDialog.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include "LayoutTabButton.hpp"
 #include "MainWindowShared.hpp"
@@ -143,7 +144,7 @@ void MainWindow::refreshLayoutTabs() {
         // "&" would mark a shortcut.
         layoutTabButtons_[i]->setText(QString{names[static_cast<qsizetype>(i)]}.replace(QLatin1Char('&'), QStringLiteral("&&")));
         if (layoutTabButtons_[i]->styleSheet() != style) {
-            layoutTabButtons_[i]->setStyleSheet(style);
+            layoutTabButtons_[i]->setStyleSheet(Theme::css(style));
         }
     }
 
@@ -200,7 +201,7 @@ void MainWindow::dragLayoutTab(int index, const QPoint& globalPos) {
     if (layoutDropMark_ == nullptr) {
         layoutDropMark_ = new QFrame{row};
         layoutDropMark_->setObjectName(QStringLiteral("layoutDropMark"));
-        layoutDropMark_->setStyleSheet(QStringLiteral("background-color: #3574f0;"));
+        layoutDropMark_->setStyleSheet(Theme::css(QStringLiteral("background-color: #3574f0;")));
         layoutDropMark_->setAttribute(Qt::WA_TransparentForMouseEvents);
     }
     const QPoint at = row->mapFromGlobal(globalPos);

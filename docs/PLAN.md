@@ -164,3 +164,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - quick properties beside the selected objects ([ADR 0122](adr/0122-quick-properties.md))
   - drawing only what changed, measured with 50 thousand objects ([ADR 0123](adr/0123-drawing-only-what-changed.md))
   - named groups and their list ([ADR 0124](adr/0124-named-groups.md))
+  - lasso, pinned drawings and a light theme ([ADR 0125](adr/0125-lasso-pins-and-themes.md))

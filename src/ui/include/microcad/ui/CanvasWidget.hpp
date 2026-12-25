@@ -528,6 +528,12 @@ private:
         const QPointF& screenPos
     ) const;
     void finalizeSelectionWindow(const QPointF& endScreenPos, bool shiftHeld);
+    void extendLasso(const QPointF& to);
+    void finalizeLasso(bool shiftHeld);
+    void selectMatching(
+        const core::geometry::BoundingBox& reach, bool isWindow, bool shiftHeld,
+        const std::function<bool(const core::model::EntityGeometry&)>& matches
+    );
     void pruneInvalidSelections();
     [[nodiscard]] bool canBeSelected(const core::model::Entity& entity) const;
     /// The objects with the rest of their groups, unless that is turned off.
@@ -592,6 +598,8 @@ private:
     bool selectionBoxActive_{false};
     QPointF selectionBoxStartScreen_{};
     core::geometry::Vec2 selectionBoxStartWorld_{};
+    std::vector<core::geometry::Vec2> lasso_{}; ///< drawn with the button held, in place of the box
+    std::optional<bool> lassoIsWindow_{};       ///< told by the side it was begun to
 
     core::snap::SnapEngine snapEngine_{};
     core::snap::SnapResult currentSnap_{};

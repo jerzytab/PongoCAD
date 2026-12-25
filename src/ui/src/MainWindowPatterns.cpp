@@ -1,5 +1,7 @@
 // MainWindow: linetypes and hatch patterns from the files of AutoCAD.
 
+#include <microcad/ui/Theme.hpp>
+
 #include <microcad/ui/MainWindow.hpp>
 
 #include <microcad/io/patterns/PatternFile.hpp>
@@ -33,7 +35,7 @@ namespace patterns = io::patterns;
 
 constexpr double kMillimetersInInch = 25.4;
 constexpr qint64 kLargestFile = 16 * 1024 * 1024;
-constexpr QColor kSwatchColor{0xce, 0xd0, 0xd6};
+constexpr Shade kSwatchColor{0xffced0d6};
 const QString kFolderKey = QStringLiteral("files/patternFolder");
 
 std::optional<QByteArray> bytesOf(const QString& path) {

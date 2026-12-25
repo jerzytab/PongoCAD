@@ -25,7 +25,7 @@ namespace model = core::model;
 
 constexpr int kSampleWidth = 44;
 constexpr int kSampleHeight = 14;
-constexpr QColor kSampleColor{0xce, 0xd0, 0xd6};
+constexpr Shade kSampleColor{0xffced0d6};
 
 QPixmap samplePixmap() {
     constexpr qreal kSharpness = 2.0; // stays crisp on scaled displays
@@ -88,7 +88,7 @@ void drawMarkedSample(QPainter& painter, const core::geometry::LinePattern& patt
 QIcon linetypeIcon(const model::Linetype& linetype) {
     QPixmap pixmap = samplePixmap();
     QPainter painter{&pixmap};
-    painter.setPen(QPen{kSampleColor, 1.0, Qt::SolidLine, Qt::FlatCap});
+    painter.setPen(QPen{QColor{kSampleColor}, 1.0, Qt::SolidLine, Qt::FlatCap});
     if (!linetype.pattern.marks.empty()) {
         drawMarkedSample(painter, linetype.pattern);
         return QIcon{pixmap};

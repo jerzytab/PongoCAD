@@ -3,6 +3,7 @@
 #include "Translated.hpp"
 
 #include <microcad/ui/ChatTools.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -13,7 +14,7 @@ namespace microcad::ui {
 
 ChatDraftBar::ChatDraftBar(ChatTools& tools, QWidget* parent) : QFrame{parent}, tools_{tools} {
     setObjectName(QStringLiteral("chatDraft"));
-    setStyleSheet(QStringLiteral("#chatDraft { background-color: #25324d; border-radius: 8px; }"));
+    setStyleSheet(Theme::css(QStringLiteral("#chatDraft { background-color: #25324d; border-radius: 8px; }")));
     auto* layout = new QVBoxLayout{this};
     layout->setContentsMargins(10, 8, 10, 8);
     text_ = new QLabel{this};
@@ -31,7 +32,7 @@ ChatDraftBar::ChatDraftBar(ChatTools& tools, QWidget* parent) : QFrame{parent}, 
         return button;
     };
     apply_ = add("chatDraftApply", tl("Apply"), &ChatTools::apply);
-    apply_->setStyleSheet(QStringLiteral("QPushButton:enabled { background-color: #3574f0; border-color: #3574f0; color: white; }"));
+    apply_->setStyleSheet(Theme::css(QStringLiteral("QPushButton:enabled { background-color: #3574f0; border-color: #3574f0; color: white; }")));
     apply_->setToolTip(tl("Puts the changes into the drawing. One undo takes them all back."));
     discard_ = add("chatDraftDiscard", tl("Discard"), &ChatTools::discard);
     row->addStretch();

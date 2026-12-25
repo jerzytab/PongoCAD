@@ -145,6 +145,8 @@ add_library(microcad_ui STATIC
     src/TextStyleDialog.cpp
     src/TitleBar.cpp
     src/ApplicationMenu.cpp
+    src/RecentList.cpp
+    src/RecentList.hpp
     src/ApplicationMenu.hpp
     src/MainWindowApplicationMenu.cpp
     src/TitleBar.hpp

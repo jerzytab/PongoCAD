@@ -59,6 +59,8 @@ class QToolButton;
 
 namespace microcad::ui {
 
+struct RecentDrawings;
+
 enum class CadIconId;
 
 class LayerCombo;
@@ -609,6 +611,9 @@ private:
     void updateDocumentTitle();
     void rememberRecentFile(const QString& path);
     void forgetRecentFile(const QString& path);
+    void pinRecentFile(const QString& path, bool pinned);
+    void recentFilesChanged();
+    [[nodiscard]] RecentDrawings recentDrawings();
     void populateRecentFilesMenu(QMenu* menu);
     void autosave();
     [[nodiscard]] static std::filesystem::path autosaveFolder();

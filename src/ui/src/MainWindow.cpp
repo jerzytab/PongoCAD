@@ -176,8 +176,8 @@ void closeWithButton(QWidget& popup, const QWidget& button) {
     new ButtonOfPopup{popup, button}; // the popup owns it
 }
 
-QString darkPopupMenuStyleSheet() {
-    return QStringLiteral(R"(
+QString popupMenuStyleSheet() {
+    return Theme::css(QStringLiteral(R"(
         QMenu {
             background-color: #393b40;
             color: #dfe1e5;
@@ -206,7 +206,7 @@ QString darkPopupMenuStyleSheet() {
             background: #4e5157;
             margin: 4px 1px;
         }
-    )");
+    )"));
 }
 
 
@@ -930,23 +930,23 @@ QString MainWindow::formatRichToolTip(
     const QString& commandName
 ) {
     QString html = QStringLiteral(
-        "<div style='max-width: 310px; color: #393b40;'>"
-        "<div style='font-weight: bold; font-size: 12px; color: #1e1f22; margin-bottom: 6px;'>%1</div>"
+        "<div style='max-width: 310px; color: #dfe1e5;'>"
+        "<div style='font-weight: bold; font-size: 12px; color: #ffffff; margin-bottom: 6px;'>%1</div>"
         "<div style='font-size: 12px; margin-bottom: 8px;'>%2</div>"
     ).arg(title.toHtmlEscaped(), summary.toHtmlEscaped());
 
     if (!details.isEmpty()) {
         html += QStringLiteral(
-            "<div style='font-size: 11px; color: #43454a; line-height: 1.35;'>%1</div>"
+            "<div style='font-size: 11px; color: #ced0d6; line-height: 1.35;'>%1</div>"
         ).arg(details.toHtmlEscaped());
     }
     if (!commandName.isEmpty()) {
         html += QStringLiteral(
-            "<div style='font-size: 10px; color: #6f737a; margin-top: 6px;'>%1</div>"
+            "<div style='font-size: 10px; color: #9da0a8; margin-top: 6px;'>%1</div>"
         ).arg(tl("Command: <b>%1</b>").arg(shownCommand(commandName).toHtmlEscaped()));
     }
     html += QStringLiteral("</div>");
-    return html;
+    return Theme::css(html);
 }
 
 void MainWindow::recordCommand(const QString& commandName) {
@@ -1158,7 +1158,7 @@ void MainWindow::setupCentralWorkspace() {
     });
 
     auto* cornerBox = new QWidget{drawingPageWidget_};
-    cornerBox->setStyleSheet(QStringLiteral("background-color: #2b2d30;"));
+    cornerBox->setStyleSheet(Theme::css(QStringLiteral("background-color: #2b2d30;")));
 
     grid->addWidget(createBlockEditBar(drawingPageWidget_), 0, 0, 1, 2);
     grid->addWidget(createDrawingPanes(drawingPageWidget_), 1, 0);
@@ -1526,7 +1526,7 @@ void MainWindow::registerCommandHandlers() {
     on("DIMREASSOCIATE", tool(ActiveDrawTool::DimReassociate));
     on("DIMDISASSOCIATE", tool(ActiveDrawTool::DimDisassociate));
     on("ABOUT", [this] { AboutDialog{this}.exec(); });
-    on("FEEDBACK", [] { QDesktopServices::openUrl(QUrl{QStringLiteral("https://gitea.jerzytab.pl/jerzytab/MicroCAD/issues")}); });
+    on("REPORTBUG", [] { QDesktopServices::openUrl(QUrl{QStringLiteral("https://gitea.jerzytab.pl/jerzytab/MicroCAD/issues")}); });
     on("STYLE", [this] { openTextStyleDialog(); });
     on("TABLESTYLE", [this] { openTableStyleDialog(); });
     on("DIMSTYLE", [this] { openDimensionStyleDialog(); });

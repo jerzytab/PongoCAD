@@ -19,8 +19,8 @@ class QWidget;
 
 namespace microcad::ui {
 
-/// Style sheet of the dark popup menus (status bar, tabs, start page).
-[[nodiscard]] QString darkPopupMenuStyleSheet();
+/// Style sheet of the small popup menus (status bar, tabs, start page).
+[[nodiscard]] QString popupMenuStyleSheet();
 
 /// Makes a second click on the button that opened `popup` only close it. Qt
 /// gives the click that closes a popup also to what is under it.

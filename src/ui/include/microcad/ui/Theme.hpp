@@ -1,51 +1,70 @@
 #pragma once
 
 #include <QColor>
+#include <QImage>
+#include <QPixmap>
 #include <QString>
 
 class QApplication;
 
 namespace microcad::ui {
 
-// Colours of the JetBrains "New UI" dark theme (IntelliJ Platform Int UI).
+/// A colour of the UI, written down as it is in the dark theme. Becomes the
+/// colour of the theme in use when it is painted with.
+struct Shade {
+    QRgb dark{};
+
+    operator QColor() const; // NOLINT(google-explicit-constructor): stands for a colour
+    /// For style sheets that go through Theme::css().
+    [[nodiscard]] QString name() const;
+};
+
+// Colours of the JetBrains "New UI" (IntelliJ Platform Int UI).
 // Every colour in the UI should come from here or follow these values.
 struct CadPalette {
     // Neutral greys, darkest to lightest.
-    static inline const QColor kGray1{0x1e, 0x1f, 0x22};  // editor / canvas, panel gaps
-    static inline const QColor kGray2{0x2b, 0x2d, 0x30};  // window, tool windows, toolbars
-    static inline const QColor kGray3{0x39, 0x3b, 0x40};  // hover, separators
-    static inline const QColor kGray4{0x43, 0x45, 0x4a};  // borders, pressed
-    static inline const QColor kGray5{0x4e, 0x51, 0x57};  // input borders
-    static inline const QColor kGray7{0x6f, 0x73, 0x7a};  // disabled text
-    static inline const QColor kGray8{0x86, 0x8a, 0x91};  // muted text
-    static inline const QColor kGray11{0xce, 0xd0, 0xd6}; // icons, secondary text
-    static inline const QColor kGray12{0xdf, 0xe1, 0xe5}; // primary text
+    static constexpr Shade kGray1{0xff1e1f22};  // editor / canvas
+    static constexpr Shade kGray2{0xff2b2d30};  // window, tool windows, toolbars
+    static constexpr Shade kGray3{0xff393b40};  // hover, separators
+    static constexpr Shade kGray4{0xff43454a};  // borders, pressed
+    static constexpr Shade kGray5{0xff4e5157};  // input borders
+    static constexpr Shade kGray7{0xff6f737a};  // disabled text
+    static constexpr Shade kGray8{0xff868a91};  // muted text
+    static constexpr Shade kGray11{0xffced0d6}; // icons, secondary text
+    static constexpr Shade kGray12{0xffdfe1e5}; // primary text
+    static constexpr Shade kGap{0xff1e1f23};    // lines between panels
 
     // Accents.
-    static inline const QColor kBlue{0x35, 0x74, 0xf0};          // focus, primary button
-    static inline const QColor kBlueLight{0x54, 0x8a, 0xf7};     // links, icon accent
-    static inline const QColor kSelection{0x2e, 0x43, 0x6e};     // selected row / toggled
-    static inline const QColor kSelectionHover{0x35, 0x53, 0x8f};
-    static inline const QColor kGreen{0x5f, 0xb8, 0x65};
-    static inline const QColor kRed{0xdb, 0x5c, 0x5c};
-    static inline const QColor kYellow{0xf2, 0xc5, 0x5c};
-    static inline const QColor kOrange{0xe0, 0x88, 0x55};
-    static inline const QColor kPurple{0xa5, 0x71, 0xe6};
+    static constexpr Shade kBlue{0xff3574f0};      // focus, primary button
+    static constexpr Shade kBlueLight{0xff548af7}; // links, icon accent
+    static constexpr Shade kSelection{0xff2e436e}; // selected row / toggled
+    static constexpr Shade kGreen{0xff5fb865};
+    static constexpr Shade kRed{0xffdb5c5c};
 
     // Roles.
-    static inline const QColor kWindowBg = kGray2;
-    static inline const QColor kCanvasBg = kGray1;
-    static inline const QColor kGridMinor{0x26, 0x28, 0x2b};
-    static inline const QColor kGridMajor{0x31, 0x33, 0x37};
-    static inline const QColor kTextPrimary = kGray12;
-    static inline const QColor kTextMuted = kGray8;
+    static constexpr Shade kWindowBg = kGray2;
+    static constexpr Shade kCanvasBg = kGray1;
+    static constexpr Shade kGridMinor{0xff26282b};
+    static constexpr Shade kGridMajor{0xff313337};
+    static constexpr Shade kTextPrimary = kGray12;
+    static constexpr Shade kTextMuted = kGray8;
 };
 
 class Theme {
 public:
-    // Fusion style, dark palette, UI font and the global style sheet.
-    static void apply(QApplication& app);
+    enum class Look { Dark, Light };
+
+    /// Fusion style, palette, UI font and the global style sheet. Once, before
+    /// the first window: windows and icons keep the colours they are made with.
+    static void apply(QApplication& app, Look look = Look::Dark);
+    [[nodiscard]] static Look look() noexcept;
     [[nodiscard]] static QString styleSheet();
+
+    /// Style sheets and rich text are written with the colours of the dark
+    /// theme; this puts in those of the theme in use.
+    [[nodiscard]] static QString css(QString text);
+    /// The same for icons, drawn for a dark background.
+    [[nodiscard]] static QPixmap icon(const QPixmap& drawn);
 };
 
 } // namespace microcad::ui

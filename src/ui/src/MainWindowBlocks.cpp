@@ -5,6 +5,7 @@
 // untouched in blockEdit_ and gets the result as one undo step.
 
 #include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <microcad/core/model/References.hpp>
 
@@ -98,10 +99,10 @@ void MainWindow::addConstraintKinds(QMenu& menu) {
 QWidget* MainWindow::createBlockEditBar(QWidget* parent) {
     blockEditBar_ = new QFrame{parent};
     blockEditBar_->setObjectName(QStringLiteral("blockEditBar"));
-    blockEditBar_->setStyleSheet(QStringLiteral(
+    blockEditBar_->setStyleSheet(Theme::css(QStringLiteral(
         "#blockEditBar { background-color: #25324d; border: none; border-bottom: 1px solid #3574f0; }"
         "#blockEditBar QLabel { color: #dfe1e5; }"
-    ));
+    )));
     auto* row = new QHBoxLayout{blockEditBar_};
     row->setContentsMargins(12, 5, 8, 5);
     blockEditLabel_ = new QLabel{blockEditBar_};

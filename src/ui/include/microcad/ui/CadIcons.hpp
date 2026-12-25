@@ -245,6 +245,12 @@ enum class CadIconId {
     DrawMText,
     DrawField,
 
+    // Lists of recent drawings
+    RecentDocuments,
+    Pin,
+    ThreeDots,
+    ViewAsList,
+
     // Right Toolbar: Zmiana (Modify - 18 tools)
     ModErase,
     ModCopy,

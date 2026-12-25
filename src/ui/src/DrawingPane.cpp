@@ -3,6 +3,7 @@
 #include "Translated.hpp"
 
 #include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -44,10 +45,10 @@ void DrawingPane::setTitleShown(bool shown) { bar_->setVisible(shown); }
 
 void DrawingPane::setTitle(const QString& name, bool active) {
     name_->setText(name);
-    bar_->setStyleSheet(
+    bar_->setStyleSheet(Theme::css(
         active ? QStringLiteral("#drawingPaneBar { background-color: #2e436e; } QLabel { color: #dfe1e5; }")
                : QStringLiteral("#drawingPaneBar { background-color: #2b2d30; } QLabel { color: #9da0a8; }")
-    );
+    ));
 }
 
 } // namespace microcad::ui

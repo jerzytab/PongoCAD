@@ -9,6 +9,7 @@
 #include <microcad/core/geometry/WidePolyline.hpp>
 #include <microcad/core/model/BlockAlignment.hpp>
 #include <microcad/core/model/Groups.hpp>
+#include <microcad/core/model/Lasso.hpp>
 #include <microcad/core/text/Language.hpp>
 #include <microcad/ui/ImageStore.hpp>
 #include <microcad/ui/TextEditor.hpp>
@@ -48,6 +49,12 @@
 #include <utility>
 
 namespace microcad::ui {
+
+namespace {
+
+constexpr double kLassoFrom = 6.0; // pixels of dragging that are not a shaky click
+
+} // namespace
 
 // Toolbar icon for each command of tools::standardCommands().
 CadIconId commandIcon(std::string_view name) noexcept {
@@ -1175,7 +1182,7 @@ void CanvasWidget::openTextEditor(const core::geometry::Text& text, std::optiona
     const auto rgb = document_->resolveEntityColor(like);
     TextEditor::Look look;
     look.letters = entityPainter().shownColor({rgb.r, rgb.g, rgb.b}, false);
-    look.background = isOnLight() ? QColor{0xe4, 0xe6, 0xea} : CadPalette::kGray4;
+    look.background = isOnLight() ? QColor{0xe4, 0xe6, 0xea} : QColor{0x43, 0x45, 0x4a};
     look.toColor = [this](const auto& c) { return entityPainter().shownColor(c, false); };
     look.toCanvas = [this](const auto& p) { return worldToScreen(p); };
 
@@ -2323,6 +2330,47 @@ void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shi
         : box;
     const bool isWindowMode = (endScreenPos.x() >= selectionBoxStartScreen_.x());
 
+    selectMatching(reach, isWindowMode, shiftHeld, [&](const core::model::EntityGeometry& geometry) {
+        const auto matches = [&](const core::model::EntityGeometry& level) {
+            return isWindowMode ? core::model::isGeometryInsideWindow(level, box) : core::model::doesGeometryCrossOrInsideBox(level, box);
+        };
+        return matches(isTurned ? core::model::rotateGeometry(geometry, {}, unturned) : geometry);
+    });
+}
+
+void CanvasWidget::extendLasso(const QPointF& to) {
+    if (lasso_.empty()) {
+        if (QLineF{selectionBoxStartScreen_, to}.length() < kLassoFrom) {
+            return;
+        }
+        lasso_.push_back(selectionBoxStartWorld_);
+    }
+    if (const double across = to.x() - selectionBoxStartScreen_.x(); !lassoIsWindow_ && std::abs(across) >= kLassoFrom) {
+        lassoIsWindow_ = across > 0.0;
+    }
+    constexpr double kStep = 3.0;
+    if (QLineF{worldToScreen(lasso_.back()), to}.length() >= kStep) {
+        lasso_.push_back(screenToWorld(to));
+    }
+}
+
+void CanvasWidget::finalizeLasso(bool shiftHeld) {
+    selectionBoxActive_ = false;
+    const auto outline = std::exchange(lasso_, {});
+    if (!document_) {
+        update();
+        return;
+    }
+    const bool isWindow = lassoIsWindow_.value_or(true);
+    selectMatching(core::geometry::BoundingBox::fromPoints(outline), isWindow, shiftHeld, [&](const core::model::EntityGeometry& geometry) {
+        return isWindow ? core::model::isInsideLasso(geometry, outline) : core::model::touchesLasso(geometry, outline);
+    });
+}
+
+void CanvasWidget::selectMatching(
+    const core::geometry::BoundingBox& reach, bool isWindow, bool shiftHeld,
+    const std::function<bool(const core::model::EntityGeometry&)>& matches
+) {
     std::vector<core::model::EntityId> found;
     // Both window and crossing matches must touch the box, so the index
     // query yields every possible match.
@@ -2332,15 +2380,7 @@ void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shi
                 continue;
             }
         }
-        const auto matches = [&](const core::model::EntityGeometry& geometry) {
-            return isWindowMode ? core::model::isGeometryInsideWindow(geometry, box)
-                                : core::model::doesGeometryCrossOrInsideBox(geometry, box);
-        };
-        const bool matched = matches(
-            isTurned ? core::model::rotateGeometry(entity->geometry, {}, unturned) : entity->geometry
-        );
-
-        if (matched) {
+        if (matches(entity->geometry)) {
             found.push_back(entity->id);
         }
     }
@@ -2353,7 +2393,7 @@ void CanvasWidget::finalizeSelectionWindow(const QPointF& endScreenPos, bool shi
 
     emit consoleMessageRequested(
         tl("%1: %2 found, %3 selected in total")
-            .arg(isWindowMode ? tl("Window") : tl("Crossing"))
+            .arg(isWindow ? tl("Window") : tl("Crossing"))
             .arg(found.size())
             .arg(selection_.size())
     );
@@ -2405,6 +2445,9 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     } else if (panHand_) {
         setCursor(Qt::OpenHandCursor);
     } else {
+        if (selectionBoxActive_ && (event->buttons() & Qt::LeftButton) != 0) {
+            extendLasso(currentMousePos_);
+        }
         hoveringViewCube_ = !isPaperSpace() && prefs_.viewCube && viewCubeHoverZone().contains(currentMousePos_);
         if (hoveringViewCube_) {
             const bool overArrow =
@@ -2616,6 +2659,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             selectionBoxActive_ = true;
             selectionBoxStartScreen_ = clickPos;
             selectionBoxStartWorld_ = screenToWorld(clickPos);
+            lasso_.clear();
+            lassoIsWindow_.reset();
             update();
             event->accept();
             return;
@@ -2627,12 +2672,10 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton && selectionBoxActive_) {
-        const QPointF releasePos = event->position();
-        const double dragDist = QLineF{selectionBoxStartScreen_, releasePos}.length();
-        // If user dragged the mouse while holding LeftButton, finish the Window/Crossing box on release
-        if (dragDist >= 6.0) {
-            const bool shiftHeld = (event->modifiers() & Qt::ShiftModifier) != 0;
-            finalizeSelectionWindow(releasePos, shiftHeld);
+        // A click begins a box; dragging draws a lasso.
+        extendLasso(event->position());
+        if (!lasso_.empty()) {
+            finalizeLasso((event->modifiers() & Qt::ShiftModifier) != 0);
             event->accept();
             return;
         }

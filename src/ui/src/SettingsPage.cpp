@@ -51,10 +51,10 @@ QPixmap cursorSample(const CanvasPreferences& p, qreal devicePixelRatio) {
     const bool light = isLight(colors.background);
     const QPointF from{40.0, 118.0};
     const QPointF to{200.0, 32.0};
-    painter.setPen(QPen{CadPalette::kBlueLight, 1.5, Qt::DashLine});
+    painter.setPen(QPen{QColor{CadPalette::kBlueLight}, 1.5, Qt::DashLine});
     painter.drawLine(from, to);
     painter.setRenderHint(QPainter::Antialiasing, false);
-    painter.setPen(CadPalette::kGray12);
+    painter.setPen(QColor{0xdf, 0xe1, 0xe5});
     painter.setBrush(CadPalette::kBlue);
     const double half = p.grip / 2.0;
     for (const QPointF& at : {from, (from + to) / 2.0, to}) {
@@ -62,7 +62,7 @@ QPixmap cursorSample(const CanvasPreferences& p, qreal devicePixelRatio) {
     }
     const QPointF at{340.0, 75.0};
     painter.setBrush(Qt::NoBrush);
-    painter.setPen(light ? CadPalette::kGray1 : QColor{0xe6, 0xeb, 0xf2});
+    painter.setPen(light ? QColor{0x1e, 0x1f, 0x22} : QColor{0xe6, 0xeb, 0xf2});
     const double arm = p.cursorFull ? kSample.width() : p.cursorArm;
     painter.drawLine(at - QPointF{arm, 0.0}, at + QPointF{arm, 0.0});
     painter.drawLine(at - QPointF{0.0, arm}, at + QPointF{0.0, arm});
@@ -74,13 +74,13 @@ QPixmap cursorSample(const CanvasPreferences& p, qreal devicePixelRatio) {
 QLabel* note(const QString& text) {
     auto* label = new QLabel{text};
     label->setWordWrap(true);
-    label->setStyleSheet(QStringLiteral("color: #868a91;"));
+    label->setStyleSheet(Theme::css(QStringLiteral("color: #868a91;")));
     return label;
 }
 
 QLabel* heading(const QString& text) {
     auto* label = new QLabel{text};
-    label->setStyleSheet(QStringLiteral("font-weight: 600;"));
+    label->setStyleSheet(Theme::css(QStringLiteral("font-weight: 600;")));
     label->setContentsMargins(0, 10, 0, 0);
     return label;
 }
@@ -106,22 +106,22 @@ SettingsPage::SettingsPage(const ChatServices& chat, QWidget* parent) : QWidget{
     side->setObjectName(QStringLiteral("settingsSide"));
     side->setFixedWidth(260);
     side->setAttribute(Qt::WA_StyledBackground);
-    side->setStyleSheet(QStringLiteral("#settingsSide { border-right: 1px solid #1e1f22; }"));
+    side->setStyleSheet(Theme::css(QStringLiteral("#settingsSide { border-right: 1px solid #1e1f23; }")));
     auto* sideLayout = new QVBoxLayout{side};
     sideLayout->setContentsMargins(24, 28, 24, 24);
     sideLayout->setSpacing(16);
     auto* title = new QLabel{tl("Settings")};
-    title->setStyleSheet(QStringLiteral("font-size: 20px; font-weight: 600;"));
+    title->setStyleSheet(Theme::css(QStringLiteral("font-size: 20px; font-weight: 600;")));
     sideLayout->addWidget(title);
     list_ = new QListWidget;
     list_->setObjectName(QStringLiteral("settingsPages"));
     list_->setFrameShape(QFrame::NoFrame);
-    list_->setStyleSheet(QStringLiteral(
+    list_->setStyleSheet(Theme::css(QStringLiteral(
         "QListWidget { background: transparent; outline: none; }"
         "QListWidget::item { padding: 7px 10px; border-radius: 4px; color: #dfe1e5; }"
         "QListWidget::item:hover { background-color: #393b40; }"
         "QListWidget::item:selected { background-color: #2e436e; }"
-    ));
+    )));
     sideLayout->addWidget(list_, 1);
     auto* defaults = new QPushButton{tl("Restore Defaults...")};
     defaults->setObjectName(QStringLiteral("settingsDefaults"));
@@ -161,7 +161,7 @@ QVBoxLayout* SettingsPage::addPage(const QString& name, const QString& about) {
     outer->addStretch();
     outer->setStretch(0, 100);
     auto* title = new QLabel{name};
-    title->setStyleSheet(QStringLiteral("font-size: 18px; font-weight: 600;"));
+    title->setStyleSheet(Theme::css(QStringLiteral("font-size: 18px; font-weight: 600;")));
     layout->addWidget(title);
     layout->addWidget(note(about));
     scroll->setWidget(page);
@@ -207,7 +207,7 @@ void SettingsPage::addSize(
 }
 
 void SettingsPage::addLookPage() {
-    auto* page = addPage(tl("Appearance"), tl("The drawing area. Sheets and prints do not change."));
+    auto* page = addPage(tl("Appearance"), tl("The program and the drawing area. Sheets and prints do not change."));
     auto* sample = new QLabel;
     sample->setFixedSize(kSample);
     page->addWidget(sample);
@@ -215,6 +215,22 @@ void SettingsPage::addLookPage() {
         sample->setPixmap(canvasSample(CanvasColors::of({}, preferences_.colors), kSample, devicePixelRatioF()));
     });
     auto* form = addForm(page);
+    auto* look = new QComboBox;
+    look->setObjectName(QStringLiteral("settingsLook"));
+    look->setMinimumWidth(200);
+    look->addItems({tl("Dark"), tl("Light")});
+    form->addRow(tl("Theme of the program:"), look);
+    auto* restart = new QLabel{tl("Close and start MicroCAD again to change the theme.")};
+    restart->setObjectName(QStringLiteral("lookRestart"));
+    form->addRow(QString{}, restart);
+    connect(look, &QComboBox::currentIndexChanged, this, [this](int index) {
+        program_.look = index == 1 ? Theme::Look::Light : Theme::Look::Dark;
+        edited();
+    });
+    refreshers_.emplace_back([this, look, restart] {
+        look->setCurrentIndex(program_.look == Theme::Look::Light ? 1 : 0);
+        restart->setVisible(program_.look != Theme::look());
+    });
     const auto addColors = [&](const char* name, const QString& text, const QString& usual, auto member) {
         auto* combo = new ColorCombo{QString::fromLatin1(name), usual};
         combo->setMinimumWidth(200);

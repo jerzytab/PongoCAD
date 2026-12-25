@@ -228,7 +228,7 @@ QMenu* MainWindow::createPopupMenu() {
 void MainWindow::showHelpDropdownMenu() {
     // Dark Help dropdown menu under '? ▾' button (1:1 as in Screenshot 3)
     QMenu menu{this};
-    menu.setStyleSheet(darkPopupMenuStyleSheet());
+    menu.setStyleSheet(popupMenuStyleSheet());
 
     auto addItem = [&](const QString& text, const QString& cmd) {
         auto* act = menu.addAction(text);
@@ -237,7 +237,7 @@ void MainWindow::showHelpDropdownMenu() {
 
     addItem(tl("Help"), QStringLiteral("HELP"));
     menu.addSeparator();
-    addItem(tl("Send Feedback"), QStringLiteral("FEEDBACK"));
+    addItem(tl("Report a Bug"), QStringLiteral("REPORTBUG"));
     menu.addSeparator();
     addItem(tl("About MicroCAD"), QStringLiteral("ABOUT"));
 
@@ -250,7 +250,7 @@ void MainWindow::showHelpDropdownMenu() {
 void MainWindow::showLayoutTabsMenu(const QPoint& globalPos, const QWidget* button) {
     // Dark popup menu for bottom-left Model / Layout1 / Layout2 bar (1:1 as in Screenshot 1)
     QMenu menu{this};
-    menu.setStyleSheet(darkPopupMenuStyleSheet());
+    menu.setStyleSheet(popupMenuStyleSheet());
 
     auto addItem = [&](
         const QString& text,
@@ -794,7 +794,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuPomoc, tl("&Help"), QStringLiteral("HELP"), CadIconId::HelpQuestion);
     addMenuItem(menuPomoc, tl("&Keyboard Shortcuts"), QStringLiteral("SHORTCUTS"));
     menuPomoc->addSeparator();
-    addMenuItem(menuPomoc, tl("Send &Feedback"), QStringLiteral("FEEDBACK"));
+    addMenuItem(menuPomoc, tl("Report a &Bug"), QStringLiteral("REPORTBUG"));
     menuPomoc->addSeparator();
     addMenuItem(menuPomoc, tl("&About"), QStringLiteral("ABOUT"));
 
@@ -811,26 +811,26 @@ void MainWindow::setupMenuBar() {
     searchCollapseBtn_->setText(QStringLiteral("▸"));
     searchCollapseBtn_->setFixedSize(16, 20);
     searchCollapseBtn_->setToolTip(tl("Collapse / expand the search box"));
-    searchCollapseBtn_->setStyleSheet(QStringLiteral(
+    searchCollapseBtn_->setStyleSheet(Theme::css(QStringLiteral(
         "QToolButton { color: #ced0d6; border: none; font-size: 11px; }"
         "QToolButton:hover { color: #ffffff; }"
-    ));
+    )));
     rightLayout->addWidget(searchCollapseBtn_);
 
     searchEdit_ = new QLineEdit{rightCorner};
     searchEdit_->setPlaceholderText(tl("Type a keyword or phrase"));
     searchEdit_->setFixedWidth(185);
     searchEdit_->setFixedHeight(20);
-    searchEdit_->setStyleSheet(QStringLiteral(
+    searchEdit_->setStyleSheet(Theme::css(QStringLiteral(
         "QLineEdit {"
-        "  background-color: #4e5157;"
+        "  background-color: #43454a;"
         "  color: #dfe1e5;"
         "  border: 1px solid #5a5d63;"
         "  padding: 1px 6px;"
         "  font-style: italic;"
         "  font-size: 11px;"
         "}"
-    ));
+    )));
     searchEdit_->setObjectName(QStringLiteral("menuHelpSearch"));
     searchEdit_->setToolTip(tl("Search Help"));
     connect(searchEdit_, &QLineEdit::returnPressed, this, [this] { searchHelp(searchEdit_->text()); });
@@ -855,7 +855,7 @@ void MainWindow::setupMenuBar() {
     auto* sepLine = new QFrame{rightCorner};
     sepLine->setFrameShape(QFrame::VLine);
     sepLine->setFixedHeight(16);
-    sepLine->setStyleSheet(QStringLiteral("color: #4e5157; margin: 0 4px;"));
+    sepLine->setStyleSheet(Theme::css(QStringLiteral("color: #4e5157; margin: 0 4px;")));
     rightLayout->addWidget(sepLine);
 
     helpDropdownButton_ = new QToolButton{rightCorner};

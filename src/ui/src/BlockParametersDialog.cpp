@@ -1,4 +1,5 @@
 #include <microcad/ui/BlockParametersDialog.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/model/BlockFormulas.hpp>
@@ -171,7 +172,7 @@ BlockParametersDialog::BlockParametersDialog(core::model::BlockBehavior behavior
 
     error_ = new QLabel{this};
     error_->setObjectName(QStringLiteral("blockParametersError"));
-    error_->setStyleSheet(QStringLiteral("color: #ff6b68;"));
+    error_->setStyleSheet(Theme::css(QStringLiteral("color: #ff6b68;")));
     error_->setWordWrap(true);
     error_->hide();
     layout->addWidget(error_);

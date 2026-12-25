@@ -1,3 +1,4 @@
+#include <microcad/ui/Theme.hpp>
 #include "ChatPage.hpp"
 
 #include "Translated.hpp"
@@ -29,13 +30,13 @@ QLabel* note(const QString& text) {
     auto* label = new QLabel{text};
     label->setTextFormat(Qt::PlainText);
     label->setWordWrap(true);
-    label->setStyleSheet(QStringLiteral("color: #868a91;"));
+    label->setStyleSheet(Theme::css(QStringLiteral("color: #868a91;")));
     return label;
 }
 
 QLabel* heading(const QString& text) {
     auto* label = new QLabel{text};
-    label->setStyleSheet(QStringLiteral("font-weight: 600;"));
+    label->setStyleSheet(Theme::css(QStringLiteral("font-weight: 600;")));
     label->setContentsMargins(0, 10, 0, 0);
     return label;
 }

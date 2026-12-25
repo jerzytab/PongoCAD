@@ -51,21 +51,28 @@ QStringList loadReferences(core::model::Document& document);
 /// "3 objects were skipped: TEXT 2, INSERT 1" or an empty string.
 [[nodiscard]] QString describeSkipped(const io::dxf::ImportReport& report);
 
-/// Most recent first, no duplicates (case-insensitive on Windows), at most
-/// kMaxEntries. Persisting the list is up to the caller.
+/// The pinned ones first, then from the latest; no duplicates (case-insensitive
+/// on Windows). Of those not pinned at most kMaxEntries. Persisting the list is
+/// up to the caller.
 class RecentFiles {
 public:
     static constexpr int kMaxEntries = 10;
 
     RecentFiles() = default;
-    explicit RecentFiles(QStringList paths);
+    explicit RecentFiles(QStringList paths, QStringList pinned = {});
 
     void add(const QString& path);
     void remove(const QString& path);
+    void setPinned(const QString& path, bool pinned);
+    /// All but the pinned ones.
+    void clear();
     [[nodiscard]] const QStringList& paths() const noexcept { return paths_; }
+    [[nodiscard]] QStringList pinned() const { return paths_.first(pinned_); }
+    [[nodiscard]] bool isPinned(const QString& path) const;
 
 private:
     QStringList paths_{};
+    qsizetype pinned_{0}; ///< so many at the front
 };
 
 /// Path → QString without losing non-ASCII characters, and back.

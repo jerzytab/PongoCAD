@@ -17,6 +17,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPointer>
 #include <QScrollArea>
 #include <QSettings>
@@ -39,6 +40,7 @@ struct Office {
 
     Office() {
         QSettings{}.remove(QStringLiteral("files/recent"));
+        QSettings{}.remove(QStringLiteral("files/pinned"));
         window.resize(1300, 800);
         window.show();
     }
@@ -55,6 +57,9 @@ struct Office {
     [[nodiscard]] QStringList options() const {
         QStringList out;
         for (const auto* button : page()->findChildren<QAbstractButton*>()) {
+            if (button->objectName().startsWith(QStringLiteral("recent"))) {
+                continue; // the order, the size of icons and buttons of the rows
+            }
             out << (button->isEnabled() ? button->text() : QStringLiteral("(%1)").arg(button->text()));
         }
         return out;
@@ -131,6 +136,61 @@ TEST_CASE("A row of the application menu shows its options", "[ui][menu]") {
     office.point("Zapisz");
     office.wait(250);
     CHECK(office.options().isEmpty()); // back to recent drawings
+}
+
+TEST_CASE("Away from the rows the application menu shows recent drawings again", "[ui][menu]") {
+    Office office;
+    REQUIRE(office.window.openDrawingFile(office.drawing("house.mcad")));
+    office.open();
+    const auto leave = [&](QObject* what) {
+        QEvent event{QEvent::Leave};
+        QCoreApplication::sendEvent(what, &event);
+    };
+    auto* page = office.menu->findChild<QScrollArea*>(QStringLiteral("applicationMenuPage"));
+    office.point("Opublikuj");
+    office.wait(250);
+    CHECK(office.options().size() == 3);
+    leave(office.button(office.menu, "Opublikuj"));
+    QEnterEvent enter{QPointF{5, 5}, QPointF{5, 5}, QPointF{5, 5}};
+    QCoreApplication::sendEvent(page, &enter); // to the options
+    office.wait(400);
+    CHECK(office.options().size() == 3);
+    leave(page);
+    office.wait(400);
+    CHECK(office.options() == list({"house.mcad"}));
+}
+
+TEST_CASE("Recent drawings are pinned and taken off the list, also those that are gone", "[ui][menu]") {
+    Office office;
+    for (const char* name : {"a.mcad", "b.mcad", "c.mcad"}) {
+        REQUIRE(office.window.openDrawingFile(office.drawing(name)));
+    }
+    REQUIRE(QFile::remove(office.path("b.mcad")));
+    const auto choose = [&](const char* row, const char* action) {
+        auto* dots = office.button(office.page(), row)->findChild<QAbstractButton*>(QStringLiteral("recentDots"));
+        REQUIRE(dots->isEnabled());
+        dots->click();
+        auto* menu = office.button(office.page(), row)->findChild<QMenu*>(QStringLiteral("recentMenu"));
+        REQUIRE(menu != nullptr);
+        REQUIRE(menu->actions().size() == 2);
+        const auto actions = menu->actions();
+        const auto found = std::ranges::find(actions, QString::fromUtf8(action), &QAction::text);
+        const bool isThere = found != actions.end();
+        REQUIRE(isThere);
+        (*found)->trigger();
+        // Without a screen every popup closes together with the first one.
+        delete office.menu;
+        office.open();
+    };
+    office.open();
+    CHECK(office.options() == list({"c.mcad", "b.mcad", "a.mcad"}));
+    choose("a.mcad", "Przypnij na górze");
+    CHECK(office.options() == list({"a.mcad", "c.mcad", "b.mcad"}));
+    CHECK(QSettings{}.value(QStringLiteral("files/pinned")).toStringList().size() == 1);
+    choose("b.mcad", "Usuń z listy");
+    CHECK(office.options() == list({"a.mcad", "c.mcad"}));
+    choose("a.mcad", "Odepnij");
+    CHECK(QSettings{}.value(QStringLiteral("files/pinned")).toStringList().isEmpty());
 }
 
 TEST_CASE("Options of the application menu work", "[ui][menu]") {

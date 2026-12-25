@@ -30,7 +30,7 @@ void ColorCombo::addColor(const QString& name, const QColor& color) {
 
 void ColorCombo::addBackgrounds() {
     for (const auto& [name, color] : {
-             std::pair{"MicroCAD dark", CadPalette::kCanvasBg}, std::pair{"Black", QColor{0, 0, 0}},
+             std::pair{"MicroCAD dark", QColor{0x1e, 0x1f, 0x22}}, std::pair{"Black", QColor{0, 0, 0}},
              std::pair{"Navy gray", QColor{0x21, 0x28, 0x30}}, std::pair{"Gray", QColor{0x5a, 0x5d, 0x63}},
              std::pair{"Light gray", QColor{0xe4, 0xe6, 0xea}}, std::pair{"Cream", QColor{0xfb, 0xf6, 0xe6}},
              std::pair{"White", QColor{0xff, 0xff, 0xff}},

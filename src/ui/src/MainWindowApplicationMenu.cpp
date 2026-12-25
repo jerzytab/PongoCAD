@@ -8,8 +8,6 @@
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-#include <QDir>
-#include <QFileInfo>
 #include <QRegularExpression>
 #include <QToolButton>
 
@@ -119,14 +117,7 @@ void MainWindow::showApplicationMenu() {
         }, true},
     };
 
-    contents.first = {.heading = tl("Recent Drawings"), .whenEmpty = tl("Drawings that you open or save will be listed here.")};
-    for (const QString& path : recentFiles_.paths()) {
-        const QFileInfo file{path};
-        contents.first.options.push_back({
-            file.suffix().compare(QLatin1String{"dxf"}, Qt::CaseInsensitive) == 0 ? CadIconId::FileDxf : CadIconId::FileDrawing,
-            file.fileName(), QDir::toNativeSeparators(file.path()), [this, path] { openDrawingFile(path); }
-        });
-    }
+    contents.recent = recentDrawings();
     contents.search = [this](const QString& typed) {
         Menu::Page page{.heading = tl("Commands"), .whenEmpty = tl("No command has such a name.")};
         constexpr std::size_t kMost = 30;

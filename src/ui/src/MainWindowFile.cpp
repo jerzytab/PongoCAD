@@ -15,6 +15,7 @@
 
 #include <microcad/ui/DrawingDraft.hpp>
 #include "MainWindowShared.hpp"
+#include "RecentList.hpp"
 #include "ModelPanes.hpp"
 #include "Translated.hpp"
 
@@ -46,6 +47,7 @@ namespace microcad::ui {
 namespace {
 
 const QString kRecentFilesKey = QStringLiteral("files/recent");
+const QString kPinnedFilesKey = QStringLiteral("files/pinned");
 const QString kLastFolderKey = QStringLiteral("files/lastFolder");
 
 } // namespace
@@ -93,7 +95,7 @@ void MainWindow::registerFileCommands() {
     on("TILEVERTICAL", [this] { toggleTiling(Qt::Horizontal); });
     on("TILEHORIZONTAL", [this] { toggleTiling(Qt::Vertical); });
 
-    recentFiles_ = RecentFiles{QSettings{}.value(kRecentFilesKey).toStringList()};
+    recentFiles_ = RecentFiles{QSettings{}.value(kRecentFilesKey).toStringList(), QSettings{}.value(kPinnedFilesKey).toStringList()};
     savedRevision_ = drawing().revision();
     autosavedRevision_ = savedRevision_;
 
@@ -475,14 +477,46 @@ void MainWindow::closeEvent(QCloseEvent* event) {
 
 void MainWindow::rememberRecentFile(const QString& path) {
     recentFiles_.add(QDir::cleanPath(path));
-    refreshStartPage();
-    QSettings{}.setValue(kRecentFilesKey, recentFiles_.paths());
+    recentFilesChanged();
 }
 
 void MainWindow::forgetRecentFile(const QString& path) {
     recentFiles_.remove(path);
-    QSettings{}.setValue(kRecentFilesKey, recentFiles_.paths());
+    recentFilesChanged();
+}
+
+void MainWindow::pinRecentFile(const QString& path, bool pinned) {
+    recentFiles_.setPinned(path, pinned);
+    recentFilesChanged();
+}
+
+void MainWindow::recentFilesChanged() {
+    QSettings settings;
+    settings.setValue(kRecentFilesKey, recentFiles_.paths());
+    settings.setValue(kPinnedFilesKey, recentFiles_.pinned());
     refreshStartPage();
+}
+
+RecentDrawings MainWindow::recentDrawings() {
+    return {
+        .items = [this] {
+            std::vector<RecentDrawing> out;
+            for (const auto& path : recentFiles_.paths()) {
+                out.push_back({path, recentFiles_.isPinned(path)});
+            }
+            return out;
+        },
+        .open = [this](const QString& path) { openDrawingFile(path); },
+        .unpin = [this](const QString& path) { pinRecentFile(path, false); },
+        .fillMenu = [this](QMenu& menu, const QString& path) {
+            menu.setStyleSheet(popupMenuStyleSheet());
+            const bool pinned = recentFiles_.isPinned(path);
+            connect(menu.addAction(CadIcons::icon(CadIconId::Pin, 16), pinned ? tl("Unpin") : tl("Pin to the Top")), &QAction::triggered, this, [this, path, pinned] {
+                pinRecentFile(path, !pinned);
+            });
+            connect(menu.addAction(tl("Remove from List")), &QAction::triggered, this, [this, path] { forgetRecentFile(path); });
+        },
+    };
 }
 
 void MainWindow::populateRecentFilesMenu(QMenu* menu) {
@@ -501,9 +535,8 @@ void MainWindow::populateRecentFilesMenu(QMenu* menu) {
     }
     menu->addSeparator();
     connect(menu->addAction(tl("Clear List")), &QAction::triggered, this, [this] {
-        recentFiles_ = RecentFiles{};
-        QSettings{}.setValue(kRecentFilesKey, QStringList{});
-        refreshStartPage();
+        recentFiles_.clear();
+        recentFilesChanged();
     });
 }
 

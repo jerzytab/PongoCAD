@@ -2,6 +2,7 @@
 // Everything here works; features that do not exist yet are not shown.
 
 #include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/DocumentFile.hpp>
@@ -25,6 +26,7 @@
 #include <QWidget>
 
 #include "MainWindowShared.hpp"
+#include "RecentList.hpp"
 #include "Translated.hpp"
 
 namespace microcad::ui {
@@ -39,14 +41,6 @@ const QString kSidebarButtonStyle = QStringLiteral(
     "QPushButton:hover { background-color: #393b40; color: #ffffff; }"
 );
 
-const QString kRowStyle = QStringLiteral(
-    "QToolButton {"
-    "  background: transparent; color: #dfe1e5; border: none; border-radius: 4px;"
-    "  text-align: left; padding: 6px 10px; font-size: 12px;"
-    "}"
-    "QToolButton:hover { background-color: #43454a; color: #ffffff; }"
-);
-
 QString formatLabel(const QString& path) {
     switch (formatForPath(toPath(path)).value_or(FileFormat::Native)) {
         case FileFormat::Dxf: return QStringLiteral("DXF");
@@ -59,7 +53,7 @@ QString formatLabel(const QString& path) {
 
 QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     auto* page = new QWidget{parent};
-    page->setStyleSheet(QStringLiteral("background-color: #393b40;"));
+    page->setStyleSheet(Theme::css(QStringLiteral("background-color: #393b40;")));
 
     auto* mainLayout = new QHBoxLayout{page};
     mainLayout->setContentsMargins(0, 0, 0, 0);
@@ -68,16 +62,16 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     // Left: product name and the two things you do first.
     auto* sidebar = new QWidget{page};
     sidebar->setFixedWidth(260);
-    sidebar->setStyleSheet(QStringLiteral("background-color: #2b2d30;"));
+    sidebar->setStyleSheet(Theme::css(QStringLiteral("background-color: #2b2d30;")));
     auto* sideLayout = new QVBoxLayout{sidebar};
     sideLayout->setContentsMargins(24, 28, 24, 24);
     sideLayout->setSpacing(10);
 
     auto* title = new QLabel{QStringLiteral("MicroCAD"), sidebar};
-    title->setStyleSheet(QStringLiteral("color: #f2f4f8; font-size: 20px; font-weight: 600;"));
+    title->setStyleSheet(Theme::css(QStringLiteral("color: #f2f4f8; font-size: 20px; font-weight: 600;")));
     sideLayout->addWidget(title);
     auto* version = new QLabel{tl("version %1").arg(QApplication::applicationVersion()), sidebar};
-    version->setStyleSheet(QStringLiteral("color: #868a91; font-size: 11px;"));
+    version->setStyleSheet(Theme::css(QStringLiteral("color: #868a91; font-size: 11px;")));
     version->setVisible(!QApplication::applicationVersion().isEmpty());
     sideLayout->addWidget(version);
     sideLayout->addSpacing(16);
@@ -86,7 +80,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         auto* button = new QPushButton{CadIcons::icon(icon, 16), QStringLiteral("  %1").arg(text), sidebar};
         button->setFixedHeight(32);
         button->setCursor(Qt::PointingHandCursor);
-        button->setStyleSheet(kSidebarButtonStyle);
+        button->setStyleSheet(Theme::css(kSidebarButtonStyle));
         button->setToolTip(formatRichToolTip(text, shortcut, {}, command));
         bindCommand(button, command);
         sideLayout->addWidget(button);
@@ -103,7 +97,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         sidebar,
     };
     hint->setWordWrap(true);
-    hint->setStyleSheet(QStringLiteral("color: #868a91; font-size: 11px;"));
+    hint->setStyleSheet(Theme::css(QStringLiteral("color: #868a91; font-size: 11px;")));
     sideLayout->addWidget(hint);
     mainLayout->addWidget(sidebar);
 
@@ -115,7 +109,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
 
     auto* headerRow = new QHBoxLayout{};
     auto* header = new QLabel{tl("Recent Drawings"), content};
-    header->setStyleSheet(QStringLiteral("color: #f2f4f8; font-size: 18px; font-weight: 600;"));
+    header->setStyleSheet(Theme::css(QStringLiteral("color: #f2f4f8; font-size: 18px; font-weight: 600;")));
     headerRow->addWidget(header);
     headerRow->addStretch();
     startSearchEdit_ = new QLineEdit{content};
@@ -139,7 +133,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
 
     startEmptyLabel_ = new QLabel{content};
     startEmptyLabel_->setAlignment(Qt::AlignCenter);
-    startEmptyLabel_->setStyleSheet(QStringLiteral("color: #868a91; font-size: 13px;"));
+    startEmptyLabel_->setStyleSheet(Theme::css(QStringLiteral("color: #868a91; font-size: 13px;")));
     contentLayout->addWidget(startEmptyLabel_);
 
     mainLayout->addWidget(content, 1);
@@ -162,29 +156,20 @@ void MainWindow::refreshStartPage() {
 
     const QString filter = startSearchEdit_ ? startSearchEdit_->text().trimmed() : QString{};
     const QLocale locale = programLocale();
+    const auto source = recentDrawings();
     int shown = 0;
     for (const QString& path : recentFiles_.paths()) {
         const QFileInfo info{path};
         if (!filter.isEmpty() && !info.fileName().contains(filter, Qt::CaseInsensitive)) {
             continue;
         }
-        const bool exists = info.exists();
-        auto* row = new QToolButton{startRecentList_};
-        row->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        row->setIcon(CadIcons::icon(CadIconId::OpenFile, 20));
-        row->setIconSize(QSize{20, 20});
-        row->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        row->setStyleSheet(kRowStyle);
-        row->setCursor(Qt::PointingHandCursor);
-        const QString details = exists
+        const QString details = info.exists()
             ? QStringLiteral("%1 · %2 · %3")
                   .arg(formatLabel(path), QDir::toNativeSeparators(info.absolutePath()),
                        locale.toString(info.lastModified(), QLocale::ShortFormat))
             : tl("the file does not exist: %1").arg(QDir::toNativeSeparators(path));
-        row->setText(QStringLiteral("%1\n%2").arg(info.fileName(), details));
-        row->setToolTip(QDir::toNativeSeparators(path));
-        row->setEnabled(exists);
-        connect(row, &QToolButton::clicked, this, [this, path] { openDrawingFile(path); });
+        auto* row = new RecentRow{{path, recentFiles_.isPinned(path)}, details, source, startRecentList_};
+        row->setCursor(Qt::PointingHandCursor);
         row->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(row, &QWidget::customContextMenuRequested, this, [this, row, path](const QPoint& pos) {
             showRecentFileContextMenu(path, row->mapToGlobal(pos));
@@ -203,10 +188,10 @@ void MainWindow::refreshStartPage() {
 
 void MainWindow::showRecentFileContextMenu(const QString& path, const QPoint& globalPos) {
     QMenu menu{this};
-    menu.setStyleSheet(darkPopupMenuStyleSheet());
-    connect(menu.addAction(tl("Open")), &QAction::triggered, this, [this, path] {
-        openDrawingFile(path);
-    });
+    menu.setStyleSheet(popupMenuStyleSheet());
+    auto* open = menu.addAction(tl("Open"));
+    open->setEnabled(QFileInfo::exists(path));
+    connect(open, &QAction::triggered, this, [this, path] { openDrawingFile(path); });
     menu.addSeparator();
     connect(menu.addAction(tl("Copy Path")), &QAction::triggered, this, [path] {
         QApplication::clipboard()->setText(QDir::toNativeSeparators(path));
@@ -215,9 +200,7 @@ void MainWindow::showRecentFileContextMenu(const QString& path, const QPoint& gl
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo{path}.absolutePath()));
     });
     menu.addSeparator();
-    connect(menu.addAction(tl("Remove from List")), &QAction::triggered, this, [this, path] {
-        forgetRecentFile(path);
-    });
+    recentDrawings().fillMenu(menu, path);
     menu.exec(globalPos);
 }
 

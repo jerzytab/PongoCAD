@@ -68,7 +68,7 @@ void addDarkStatusMenuRow(
     rowBtn->setCursor(Qt::PointingHandCursor);
     rowBtn->setFixedHeight(rowHeight);
     rowBtn->setMinimumWidth(minWidth);
-    rowBtn->setStyleSheet(QStringLiteral(
+    rowBtn->setStyleSheet(Theme::css(QStringLiteral(
         "QPushButton {"
         "  background-color: transparent;"
         "  border: none;"
@@ -79,7 +79,7 @@ void addDarkStatusMenuRow(
         "QPushButton:hover {"
         "  background-color: #3574f0;"
         "}"
-    ));
+    )));
 
     auto* layout = new QHBoxLayout{rowBtn};
     layout->setContentsMargins(6, 0, 12, 0);
@@ -88,9 +88,9 @@ void addDarkStatusMenuRow(
     auto* checkLbl = new QLabel{initialChecked ? QStringLiteral("✓") : QString{}, rowBtn};
     checkLbl->setFixedWidth(12);
     checkLbl->setAlignment(Qt::AlignCenter);
-    checkLbl->setStyleSheet(QStringLiteral(
+    checkLbl->setStyleSheet(Theme::css(QStringLiteral(
         "color: #dfe1e5; font-size: 12px; font-weight: bold; background: transparent; border: none;"
-    ));
+    )));
     checkLbl->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     layout->addWidget(checkLbl);
 
@@ -98,7 +98,7 @@ void addDarkStatusMenuRow(
         auto* iconLbl = new QLabel{rowBtn};
         iconLbl->setFixedSize(18, 18);
         iconLbl->setAlignment(Qt::AlignCenter);
-        iconLbl->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
+        iconLbl->setStyleSheet(Theme::css(QStringLiteral("background: transparent; border: none;")));
         if (iconId.has_value()) {
             iconLbl->setPixmap(CadIcons::icon(*iconId, 16).pixmap(16, 16));
         }
@@ -108,9 +108,9 @@ void addDarkStatusMenuRow(
 
     auto* textLbl = new QLabel{textHtml, rowBtn};
     textLbl->setTextFormat(Qt::RichText);
-    textLbl->setStyleSheet(QStringLiteral(
+    textLbl->setStyleSheet(Theme::css(QStringLiteral(
         "color: #eef2f7; font-family: 'Segoe UI', sans-serif; font-size: 12px; background: transparent; border: none;"
-    ));
+    )));
     textLbl->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     layout->addWidget(textLbl, 1);
 
@@ -146,15 +146,15 @@ void execPopupAboveButton(QMenu& menu, QWidget* anchor, bool alignRightEdge = fa
 void MainWindow::showPolarTrackingMenu(QWidget* anchor) {
     // Screenshot 3: Polar Tracking dropdown (90, 180, 270, 360... through 5, 10, 15, 20... + Tracking Settings...)
     QMenu menu{this};
-    menu.setStyleSheet(darkPopupMenuStyleSheet());
+    menu.setStyleSheet(popupMenuStyleSheet());
 
     for (const int step : kPolarSteps) {
         const QString lead = QString::number(step);
         const QString rest = QStringLiteral(", %1, %2, %3...").arg(2 * step).arg(3 * step).arg(4 * step);
-        const QString html = QStringLiteral(
+        const QString html = Theme::css(QStringLiteral(
             "<span style='color:#ffffff; font-weight:600;'>%1</span>"
             "<span style='color:#b4b8bf;'>%2</span>"
-        ).arg(lead, rest);
+        )).arg(lead, rest);
 
         addDarkStatusMenuRow(
             &menu,
@@ -179,7 +179,7 @@ void MainWindow::showPolarTrackingMenu(QWidget* anchor) {
 void MainWindow::showIsoDraftMenu(QWidget* anchor) {
     // Screenshot 4: Isometric Drafting dropdown (isoplane, left / top / right)
     QMenu menu{this};
-    menu.setStyleSheet(darkPopupMenuStyleSheet());
+    menu.setStyleSheet(popupMenuStyleSheet());
 
     struct IsoItem {
         CadIconId icon;
@@ -221,7 +221,7 @@ void MainWindow::showOsnapMenu(QWidget* anchor) {
         return;
     }
     QMenu menu{this};
-    menu.setStyleSheet(darkPopupMenuStyleSheet());
+    menu.setStyleSheet(popupMenuStyleSheet());
 
     // The canvas' SnapSettings are the only copy of the OSNAP modes.
     for (const auto& entry : kOsnapModes) {
@@ -285,7 +285,7 @@ void MainWindow::openObjectSnap() {
 
 void MainWindow::showAnnoScaleMenu(QWidget* anchor) {
     QMenu menu{this};
-    menu.setStyleSheet(darkPopupMenuStyleSheet());
+    menu.setStyleSheet(popupMenuStyleSheet());
     const double current = document_.annotation().scale;
     auto scales = document_.scales();
     if (std::ranges::none_of(scales, [&](double s) { return core::geometry::isSameScale(s, current); })) {
@@ -320,7 +320,7 @@ void MainWindow::showAnnoScaleMenu(QWidget* anchor) {
 void MainWindow::showStatusCustomizeMenu(QWidget* anchor) {
     // Screenshot 1: Dostosowywanie paska stanu (☰ at far bottom-right, 29 items with separators)
     QMenu menu{this};
-    menu.setStyleSheet(darkPopupMenuStyleSheet());
+    menu.setStyleSheet(popupMenuStyleSheet());
 
     auto addToggle = [&](const QString& label, bool* statePtr, QWidget* targetGroup = nullptr) {
         addDarkStatusMenuRow(
@@ -388,10 +388,10 @@ void MainWindow::setupStatusBar() {
     hamburgerBtn->setText(QStringLiteral("☰"));
     hamburgerBtn->setFixedHeight(22);
     hamburgerBtn->setToolTip(tl("Model and Layout tab options"));
-    hamburgerBtn->setStyleSheet(QStringLiteral(
+    hamburgerBtn->setStyleSheet(Theme::css(QStringLiteral(
         "QToolButton { background: transparent; color: #3574f0; border: none; padding: 0 6px; font-size: 13px; font-weight: bold; }"
         "QToolButton:hover { color: #548af7; }"
-    ));
+    )));
     connect(hamburgerBtn, &QToolButton::clicked, this, [this, hamburgerBtn]() {
         showLayoutTabsMenu(hamburgerBtn->mapToGlobal(QPoint{0, -310}), hamburgerBtn);
     });
@@ -409,10 +409,10 @@ void MainWindow::setupStatusBar() {
     addTab->setFixedHeight(22);
     addTab->setCursor(Qt::PointingHandCursor);
     addTab->setToolTip(tl("New Layout"));
-    addTab->setStyleSheet(QStringLiteral(
+    addTab->setStyleSheet(Theme::css(QStringLiteral(
         "QToolButton { background-color: transparent; color: #ced0d6; border: none; padding: 0 8px; font-size: 11px; }"
         "QToolButton:hover { color: #ffffff; background-color: #393b40; }"
-    ));
+    )));
     connect(addTab, &QToolButton::clicked, this, [this] { recordCommand(QStringLiteral("LAYOUT")); });
     ltLayout->addWidget(addTab);
 
@@ -481,7 +481,7 @@ void MainWindow::setupStatusBar() {
         btn->setCheckable(true);
         btn->setChecked(checked);
         btn->setFixedSize(24, 22);
-        btn->setStyleSheet(statusBtnStyle);
+        btn->setStyleSheet(Theme::css(statusBtnStyle));
         gl->addWidget(btn);
 
         if (outToggleBtn) {
@@ -493,7 +493,7 @@ void MainWindow::setupStatusBar() {
             arrowBtn->setText(QStringLiteral("▾"));
             arrowBtn->setToolTip(formatRichToolTip(title, summary, details));
             arrowBtn->setFixedSize(14, 22);
-            arrowBtn->setStyleSheet(statusArrowStyle);
+            arrowBtn->setStyleSheet(Theme::css(statusArrowStyle));
             connect(arrowBtn, &QToolButton::clicked, this, [grp, cb = std::move(arrowCallback)]() {
                 cb(grp);
             });
@@ -513,10 +513,10 @@ void MainWindow::setupStatusBar() {
     coordsLabel_->setMinimumWidth(140);
     coordsLabel_->setFixedHeight(22);
     coordsLabel_->setAlignment(Qt::AlignCenter);
-    coordsLabel_->setStyleSheet(QStringLiteral(
+    coordsLabel_->setStyleSheet(Theme::css(QStringLiteral(
         "background-color: #2b2d30; color: #ced0d6; border: 1px solid #43454a;"
         " font-family: 'Consolas', monospace; font-size: 11px; padding: 0 6px;"
-    ));
+    )));
     coordsLayout->addWidget(coordsLabel_);
     statusCoordsGroup_->setVisible(sbShowCoords_);
     rsLayout->addWidget(statusCoordsGroup_);
@@ -536,7 +536,7 @@ void MainWindow::setupStatusBar() {
         tl("In model space the drawing is made at 1:1 in world units."),
         QStringLiteral("MODEL")
     ));
-    modelBtn->setStyleSheet(QStringLiteral(
+    modelBtn->setStyleSheet(Theme::css(QStringLiteral(
         "QToolButton {"
         "  background-color: #2b2d30;"
         "  color: #dfe1e5;"
@@ -548,7 +548,7 @@ void MainWindow::setupStatusBar() {
         "  background-color: #43454a;"
         "  color: #ffffff;"
         "}"
-    ));
+    )));
     connect(modelBtn, &QToolButton::clicked, this, [this]() {
         if (activeLayoutTabIndex_ == 0 && document_.layouts().empty()) {
             recordCommand(QStringLiteral("LAYOUT"));
@@ -765,7 +765,7 @@ void MainWindow::setupStatusBar() {
     statusAnnoScaleBtn_->setText(QStringLiteral(" 1:1 ▾"));
     statusAnnoScaleBtn_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     statusAnnoScaleBtn_->setFixedHeight(22);
-    statusAnnoScaleBtn_->setStyleSheet(statusBtnStyle);
+    statusAnnoScaleBtn_->setStyleSheet(Theme::css(statusBtnStyle));
     statusAnnoScaleBtn_->setToolTip(formatRichToolTip(
         tl("Annotation Scale"),
         tl("Sets the scale of annotative objects relative to the viewport"),
@@ -817,7 +817,7 @@ void MainWindow::setupStatusBar() {
     customizeBtn->setIcon(CadIcons::icon(CadIconId::StatusCustomize, 16));
     customizeBtn->setIconSize(QSize{16, 16});
     customizeBtn->setFixedSize(24, 22);
-    customizeBtn->setStyleSheet(statusBtnStyle);
+    customizeBtn->setStyleSheet(Theme::css(statusBtnStyle));
     customizeBtn->setToolTip(formatRichToolTip(
         tl("Customization"),
         tl("Choose the items shown on the status bar"),

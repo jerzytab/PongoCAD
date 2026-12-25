@@ -1,3 +1,5 @@
+#include <microcad/ui/Theme.hpp>
+
 #include <microcad/ui/FindDialog.hpp>
 
 #include "Translated.hpp"
@@ -215,7 +217,7 @@ void FindDialog::fill() {
         }
         rows << new QTreeWidgetItem{{partOf(match), placeOf(match), drawing_.nameOfSpace(match.space)}};
         if (!match.replaceable) {
-            rows.back()->setForeground(0, QColor{0x6f, 0x73, 0x7a}); // like what is greyed out
+            rows.back()->setForeground(0, QColor{Shade{0xff6f737a}}); // like what is greyed out
             rows.back()->setToolTip(0, tl("This cannot be replaced here: it is calculated, inside a block or on a locked layer."));
         }
     }

@@ -197,24 +197,51 @@ QString describeSkipped(const io::dxf::ImportReport& report) {
         .arg(parts.join(QStringLiteral(", ")));
 }
 
-RecentFiles::RecentFiles(QStringList paths) {
+RecentFiles::RecentFiles(QStringList paths, QStringList pinned) {
     // Oldest first, so the newest ends up on top after add().
     std::ranges::reverse(paths);
     for (const auto& path : paths) {
         add(path);
     }
+    std::ranges::reverse(pinned);
+    for (const auto& path : pinned) {
+        setPinned(path, true);
+    }
 }
 
 void RecentFiles::add(const QString& path) {
+    const bool wasPinned = isPinned(path);
     remove(path);
-    paths_.prepend(path);
-    while (paths_.size() > kMaxEntries) {
+    paths_.insert(wasPinned ? 0 : pinned_, path);
+    pinned_ += wasPinned ? 1 : 0;
+    while (paths_.size() - pinned_ > kMaxEntries) {
         paths_.removeLast();
     }
 }
 
 void RecentFiles::remove(const QString& path) {
+    pinned_ -= isPinned(path) ? 1 : 0;
     paths_.removeIf([&path](const QString& existing) { return samePath(existing, path); });
+}
+
+void RecentFiles::setPinned(const QString& path, bool pinned) {
+    if (isPinned(path) == pinned) {
+        return;
+    }
+    remove(path);
+    paths_.insert(pinned ? 0 : pinned_, path);
+    pinned_ += pinned ? 1 : 0;
+    while (paths_.size() - pinned_ > kMaxEntries) {
+        paths_.removeLast();
+    }
+}
+
+void RecentFiles::clear() {
+    paths_.resize(pinned_);
+}
+
+bool RecentFiles::isPinned(const QString& path) const {
+    return std::any_of(paths_.begin(), paths_.begin() + pinned_, [&path](const QString& existing) { return samePath(existing, path); });
 }
 
 QString toQString(const std::filesystem::path& path) {

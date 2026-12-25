@@ -1,3 +1,5 @@
+#include <microcad/ui/Theme.hpp>
+
 #include <microcad/ui/CadIcons.hpp>
 
 #include <QFont>
@@ -226,6 +228,7 @@ QIcon svgIcon(const char* name, int size) {
         renderer.render(&painter);
         painter.end();
         pix.setDevicePixelRatio(scale);
+        pix = Theme::icon(pix);
         result.addPixmap(pix);
         result.addPixmap(dimmed(pix), QIcon::Disabled);
     }
@@ -1188,6 +1191,39 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.drawText(QRectF{0.0, 0.0, 19.0, 19.0}, Qt::AlignCenter, QStringLiteral("A"));
             break;
         }
+        case CadIconId::RecentDocuments: {
+            drawPaperSheet(p, 2.5, 2.0, 11.0, 14.0);
+            p.setPen(QPen{kGeomWhite, 1.3});
+            p.setBrush(kPaperFill);
+            p.drawEllipse(QPointF{13.5, 13.5}, 4.5, 4.5);
+            p.drawPolyline(QPolygonF{QPointF{13.5, 10.8}, QPointF{13.5, 13.5}, QPointF{15.6, 14.4}});
+            break;
+        }
+        case CadIconId::Pin: {
+            p.translate(10.0, 10.0);
+            p.rotate(35.0);
+            p.setPen(geomPen);
+            p.setBrush(kGeomWhite);
+            p.drawPolygon(QPolygonF{QPointF{-2.4, -7.0}, QPointF{2.4, -7.0}, QPointF{2.0, -1.5}, QPointF{4.2, 1.5}, QPointF{-4.2, 1.5}, QPointF{-2.0, -1.5}});
+            p.drawLine(QPointF{0.0, 1.5}, QPointF{0.0, 7.5});
+            break;
+        }
+        case CadIconId::ThreeDots: {
+            p.setPen(Qt::NoPen);
+            p.setBrush(kGeomWhite);
+            for (const double y : {4.0, 10.0, 16.0}) {
+                p.drawEllipse(QPointF{10.0, y}, 1.9, 1.9);
+            }
+            break;
+        }
+        case CadIconId::ViewAsList: {
+            p.setPen(QPen{kGeomWhite, 1.5});
+            for (const double y : {5.0, 10.0, 15.0}) {
+                p.drawPoint(QPointF{3.5, y});
+                p.drawLine(QPointF{7.0, y}, QPointF{17.0, y});
+            }
+            break;
+        }
         case CadIconId::ModCopy: {
             p.setPen(QPen{kGeomShadow, 1.4});
             p.drawEllipse(QPointF{6.0, 6.0}, 3.2, 3.2);
@@ -1608,6 +1644,8 @@ QIcon CadIcons::icon(CadIconId id, int size) {
         }
     }
 
+    p.end();
+    pix = Theme::icon(pix);
     return withDisabledMode(QIcon{pix}, pix);
 }
 
@@ -1617,7 +1655,7 @@ QIcon CadIcons::colorSwatchIcon(const QColor& color) {
     pix.fill(Qt::transparent);
 
     QPainter p{&pix};
-    p.setPen(QPen{QColor{0xce, 0xd0, 0xd6}, 1.0});
+    p.setPen(QPen{QColor{CadPalette::kGray11}, 1.0});
     p.setBrush(color);
     p.drawRect(1, 1, 11, 11);
     return QIcon{pix};

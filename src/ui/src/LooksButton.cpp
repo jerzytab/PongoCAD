@@ -1,3 +1,4 @@
+#include <microcad/ui/Theme.hpp>
 #include "LooksButton.hpp"
 
 #include "Translated.hpp"
@@ -13,7 +14,7 @@ namespace microcad::ui {
 LooksButton::LooksButton(const core::model::BlockLooks& looks, std::uint32_t offIn, QWidget* parent) : QToolButton{parent} {
     setPopupMode(QToolButton::InstantPopup);
     setToolButtonStyle(Qt::ToolButtonTextOnly);
-    setStyleSheet(QStringLiteral("QToolButton { padding-right: 18px; }")); // clear of the arrow
+    setStyleSheet(Theme::css(QStringLiteral("QToolButton { padding-right: 18px; }"))); // clear of the arrow
     auto* menu = new QMenu{this};
     for (const auto& look : looks.all) {
         // A box of its own, so that the list stays open.

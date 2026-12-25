@@ -86,7 +86,7 @@ void CanvasWidget::drawUcsIcon(QPainter& painter) const {
     const QPointF xEnd{baseX + c * axisLen, baseY + s * axisLen};
     const QPointF yEnd{baseX + s * axisLen, baseY - c * axisLen};
 
-    painter.setPen(QPen{isOnLight() ? CadPalette::kGray4 : CadPalette::kGray11, 1.0});
+    painter.setPen(QPen{QColor::fromRgb(isOnLight() ? 0x43454a : 0xced0d6), 1.0});
 
     if (ucs.isWorld()) { // the square tells the world system, as in AutoCAD
         painter.drawRect(QRectF{baseX - 4.0, baseY - 4.0, 8.0, 8.0});
@@ -137,7 +137,7 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
     compassFont.setPixelSize(9);
     compassFont.setBold(true);
     painter.setFont(compassFont);
-    painter.setPen(isOnLight() ? CadPalette::kGray1 : CadPalette::kGray12);
+    painter.setPen(QColor::fromRgb(isOnLight() ? 0x1e1f22 : 0xdfe1e5));
 
     // "W" is the east in Polish and the west in English, too short for the dictionary.
     const bool isEnglish = core::text::language() == core::text::Language::English;
@@ -242,7 +242,7 @@ void CanvasWidget::drawViewCube(QPainter& painter) const {
 }
 
 void CanvasWidget::drawSheet(QPainter& painter) const {
-    painter.fillRect(rect(), QColor{0x86, 0x8a, 0x91});
+    painter.fillRect(rect(), QColor{Shade{0xff868a91}});
     const auto* layout = document_ != nullptr ? document_->findLayout(space_) : nullptr;
     if (layout == nullptr) {
         return;
@@ -446,7 +446,7 @@ void CanvasWidget::drawDynamicInput(QPainter& painter) {
         const QRectF textFieldRect{baseX + 24.0, baseY, boxW - 24.0, inputH};
 
         painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor{0x39, 0x3b, 0x40});
+        painter.setBrush(QColor{Shade{0xff393b40}});
         painter.drawRect(badgeRect);
 
         const QPixmap cmdPix = CadIcons::icon(CadIconId::CommandLineIcon, 14).pixmap(14, 14);

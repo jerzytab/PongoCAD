@@ -167,6 +167,40 @@ TEST_CASE("WBLOCK writes the selected objects from their base point", "[ui][grou
     CHECK(model::groupsOf(written->document).empty()); // the locked one was left behind
 }
 
+TEST_CASE("Two clicks draw a window and dragging draws a lasso", "[ui][lasso]") {
+    Opened own;
+    own.run("_PICKSTYLE"); // single objects
+    const auto send = [&](QEvent::Type type, const geo::Vec2& world, Qt::MouseButton button, Qt::MouseButtons held) {
+        const QPointF at = own.canvas->worldToScreen(world);
+        QMouseEvent event{type, at, at, button, held, Qt::NoModifier};
+        QApplication::sendEvent(own.canvas, &event);
+    };
+    const auto lasso = [&](const std::vector<geo::Vec2>& path) {
+        own.canvas->clearSelection();
+        send(QEvent::MouseButtonPress, path.front(), Qt::LeftButton, Qt::LeftButton);
+        for (const auto& point : path) {
+            send(QEvent::MouseMove, point, Qt::NoButton, Qt::LeftButton);
+        }
+        send(QEvent::MouseButtonRelease, path.back(), Qt::LeftButton, Qt::NoButton);
+    };
+    // Around both circles but not over the second one, begun to the right.
+    lasso({{-30, 30}, {60, 30}, {60, -60}, {230, -60}, {230, -30}, {30, -30}, {-30, -30}});
+    CHECK(own.canvas->isEntitySelected(own.a));
+    CHECK_FALSE(own.canvas->isEntitySelected(own.b));
+    // Over a part of the first circle: only when begun to the left.
+    lasso({{0, 30}, {40, 30}, {40, -30}, {0, -30}});
+    CHECK(own.selected() == 0);
+    lasso({{40, 30}, {0, 30}, {0, -30}, {40, -30}});
+    CHECK(own.canvas->isEntitySelected(own.a));
+
+    own.canvas->clearSelection();
+    own.click({-30, 30});
+    CHECK(own.selected() == 0);
+    send(QEvent::MouseMove, {60, 0}, Qt::NoButton, Qt::NoButton);
+    own.click({230, -30});
+    CHECK(own.selected() == 2);
+}
+
 TEST_CASE("The window of groups names, selects and takes them apart", "[ui][group]") {
     Opened own;
     whenOpen([](QDialog& dialog) {

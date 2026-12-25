@@ -1,3 +1,5 @@
+#include <microcad/ui/Theme.hpp>
+
 #include <microcad/ui/LayerCombo.hpp>
 
 #include "LayerIcons.hpp"
@@ -38,7 +40,7 @@ void paintCells(QPainter& painter, const QRect& area, const Layer& layer, std::o
     }
     QRect swatch{0, 0, 12, 12};
     swatch.moveCenter(cell.center());
-    painter.setPen(QColor{0xce, 0xd0, 0xd6});
+    painter.setPen(QColor{Shade{0xffced0d6}});
     painter.setBrush(QColor{layer.color.r, layer.color.g, layer.color.b});
     painter.drawRect(swatch);
 }

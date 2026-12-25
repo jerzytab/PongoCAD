@@ -1,5 +1,6 @@
 #include <microcad/ui/ChatPanel.hpp>
 #include <microcad/ui/ImageStore.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include "DockTitle.hpp"
 #include "ChatDraftBar.hpp"
@@ -130,7 +131,7 @@ ChatPanel::ChatPanel(ChatServices services, std::function<QString()> instruction
     pages_->addWidget(createChatPage());
     layout->addWidget(pages_, 1);
     usage_ = wrapped("chatUsage", body);
-    usage_->setStyleSheet(QStringLiteral("color: #868a91;"));
+    usage_->setStyleSheet(Theme::css(QStringLiteral("color: #868a91;")));
     usage_->setToolTip(tl("Counted by the price lists of the providers from December 2026, without tax. A free limit is not taken into account, and an answer that was stopped may be counted too low. What you really pay is on the page of the provider."));
     layout->addWidget(usage_);
     if (services_.tools) {
@@ -227,13 +228,13 @@ QWidget* ChatPanel::createRecentPage() {
     layout->setContentsMargins(0, 0, 0, 0);
     auto* row = new QHBoxLayout;
     recentTitle_ = new QLabel{page};
-    recentTitle_->setStyleSheet(QStringLiteral("color: #868a91;"));
+    recentTitle_->setStyleSheet(Theme::css(QStringLiteral("color: #868a91;")));
     showAll_ = new QPushButton{page};
     showAll_->setObjectName(QStringLiteral("chatShowAll"));
     showAll_->setFlat(true);
     showAll_->setFocusPolicy(Qt::NoFocus);
     showAll_->setCursor(Qt::PointingHandCursor);
-    showAll_->setStyleSheet(QStringLiteral("QPushButton { color: #6b9bfa; border: none; background: transparent; padding: 0; min-width: 0; }"));
+    showAll_->setStyleSheet(Theme::css(QStringLiteral("QPushButton { color: #6b9bfa; border: none; background: transparent; padding: 0; min-width: 0; }")));
     connect(showAll_, &QPushButton::clicked, this, [this] {
         allShown_ = !allShown_;
         fillRecent();
@@ -251,12 +252,12 @@ QWidget* ChatPanel::createRecentPage() {
     recent_->setUniformRowHeights(true);
     recent_->setFrameShape(QFrame::NoFrame);
     recent_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    recent_->setStyleSheet(QStringLiteral(
+    recent_->setStyleSheet(Theme::css(QStringLiteral(
         "QTreeWidget { background: transparent; border: none; outline: none; }"
         "QTreeWidget::item { padding: 5px 2px; }"
         "QTreeWidget::item:hover { background-color: #393b40; }"
         "QTreeWidget::item:selected { background-color: #2e436e; }"
-    ));
+    )));
     recent_->header()->setStretchLastSection(false);
     recent_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     recent_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
@@ -278,14 +279,14 @@ QWidget* ChatPanel::createChatPage() {
     views_->setContentsMargins(0, 0, 6, 0);
     views_->setSpacing(12);
     waiting_ = wrapped("chatWaiting", content);
-    waiting_->setStyleSheet(QStringLiteral("color: #868a91;"));
+    waiting_->setStyleSheet(Theme::css(QStringLiteral("color: #868a91;")));
     waiting_->setTextFormat(Qt::RichText);
     waiting_->hide();
     views_->addWidget(waiting_);
 
     problem_ = new QFrame{content};
     problem_->setObjectName(QStringLiteral("chatProblem"));
-    problem_->setStyleSheet(QStringLiteral("#chatProblem { background-color: #45322b; border-radius: 8px; }"));
+    problem_->setStyleSheet(Theme::css(QStringLiteral("#chatProblem { background-color: #45322b; border-radius: 8px; }")));
     auto* layout = new QVBoxLayout{problem_};
     problemText_ = wrapped("chatProblemText", problem_);
     problemText_->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -322,14 +323,14 @@ QWidget* ChatPanel::createInputBox() {
     connect(pictures_, &ChatPictureStrip::changed, this, [this] { showPictures({}); });
     layout->addWidget(pictures_);
     pictureNote_ = wrapped("chatPictureNote", inputBox_);
-    pictureNote_->setStyleSheet(QStringLiteral("color: #d6ae58;"));
+    pictureNote_->setStyleSheet(Theme::css(QStringLiteral("color: #d6ae58;")));
     pictureNote_->hide();
     layout->addWidget(pictureNote_);
     input_ = new ChatInput{inputBox_};
     connect(input_, &ChatInput::picturesGiven, this, [this](const QMimeData& data) { showPictures(pictures_->add(data)); });
     input_->setObjectName(QStringLiteral("chatInput"));
     input_->setPlaceholderText(tl("Ask, or say what to draw. Enter sends it, Shift+Enter begins a new line."));
-    input_->setStyleSheet(QStringLiteral("QPlainTextEdit { background: transparent; border: none; padding: 0; }"));
+    input_->setStyleSheet(Theme::css(QStringLiteral("QPlainTextEdit { background: transparent; border: none; padding: 0; }")));
     input_->installEventFilter(this);
     connect(input_, &ChatInput::sent, this, &ChatPanel::send);
     connect(input_, &ChatInput::textChanged, this, [this] {
@@ -353,7 +354,7 @@ QWidget* ChatPanel::createInputBox() {
     effort_->setPopupMode(QToolButton::InstantPopup);
     effort_->setToolTip(tl("How much the model thinks before it answers. More takes longer and costs more."));
     for (auto* button : {model_, effort_}) {
-        button->setStyleSheet(QStringLiteral("QToolButton::menu-indicator { image: none; }"));
+        button->setStyleSheet(Theme::css(QStringLiteral("QToolButton::menu-indicator { image: none; }")));
         button->setMenu(new QMenu{button});
     }
     connect(model_->menu(), &QMenu::aboutToShow, this, &ChatPanel::fillModelMenu); // keys come and go
@@ -551,7 +552,7 @@ void ChatPanel::fillRecent() {
         auto* item = new QTreeWidgetItem{recent_, {entries[i].title, ageOf(entries[i].changed)}};
         item->setData(0, kIdRole, entries[i].id);
         item->setToolTip(0, entries[i].title);
-        item->setForeground(1, QColor{0x86, 0x8a, 0x91});
+        item->setForeground(1, QColor{Shade{0xff868a91}});
     }
     recentTitle_->setText(entries.empty() ? tl("There are no chats yet.") : tl("Recent chats"));
     showAll_->setVisible(entries.size() > kFewChats);
@@ -755,11 +756,11 @@ QString ChatPanel::stepsOf(const assistant::ChatMessage& message) const {
     for (const auto& result : message.results) {
         const auto title = services_.tools ? services_.tools->title(result.name) : result.name;
         auto row = QStringLiteral("<tr><td style='color:%1; padding-top:%2px'>\u25cf&nbsp;&nbsp;</td><td style='padding-top:%2px'>%3</td></tr>")
-                       .arg(result.failed ? QStringLiteral("#db5c5c") : QStringLiteral("#5fad65"), QString::number(rows.isEmpty() ? 0 : kStepSpace), title.toHtmlEscaped());
+                       .arg(Theme::css(result.failed ? QStringLiteral("#db5c5c") : QStringLiteral("#5fad65")), QString::number(rows.isEmpty() ? 0 : kStepSpace), title.toHtmlEscaped());
         const auto detail = detailOf(result);
         if (!detail.isEmpty()) {
             const auto lines = detail.toHtmlEscaped().replace(QLatin1Char{'\n'}, QStringLiteral("<br>"));
-            row += QStringLiteral("<tr><td align='right' style='color:#6f737a'>\u2514&nbsp;</td><td style='color:#868a91'>%1</td></tr>").arg(lines);
+            row += Theme::css(QStringLiteral("<tr><td align='right' style='color:#6f737a'>\u2514&nbsp;</td><td style='color:#868a91'>%1</td></tr>")).arg(lines);
         }
         if (title + detail != last) { // the same thing many times is told once
             rows += row;
@@ -860,7 +861,7 @@ void ChatPanel::focusInput() {
 bool ChatPanel::eventFilter(QObject* watched, QEvent* event) {
     if (watched == input_ && (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut || event->type() == QEvent::Polish)) {
         const auto color = event->type() == QEvent::FocusIn ? QStringLiteral("#3574f0") : QStringLiteral("#4e5157");
-        inputBox_->setStyleSheet(QStringLiteral("#chatBox { background-color: #2b2d30; border: 1px solid %1; border-radius: 8px; }").arg(color));
+        inputBox_->setStyleSheet(Theme::css(QStringLiteral("#chatBox { background-color: #2b2d30; border: 1px solid %1; border-radius: 8px; }").arg(color)));
     }
     return QDockWidget::eventFilter(watched, event);
 }

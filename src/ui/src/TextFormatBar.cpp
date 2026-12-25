@@ -3,6 +3,7 @@
 
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QActionGroup>
 #include <QColorDialog>
@@ -29,8 +30,8 @@ namespace geo = core::geometry;
 
 namespace {
 
-const QColor kInk{0xce, 0xd0, 0xd6};
-const QColor kAccent{0x54, 0x8a, 0xf7};
+constexpr Shade kInk{0xffced0d6};
+constexpr Shade kAccent{0xff548af7};
 
 template <typename Draw>
 QIcon drawn(const Draw& draw) {
@@ -39,7 +40,7 @@ QIcon drawn(const Draw& draw) {
     pix.fill(Qt::transparent);
     QPainter p{&pix};
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen{kInk, 1.4});
+    p.setPen(QPen{QColor{kInk}, 1.4});
     draw(p);
     return QIcon{pix};
 }
@@ -78,7 +79,7 @@ QIcon brushIcon() {
         p.rotate(40.0);
         p.drawRoundedRect(QRectF{-1.3, -8.5, 2.6, 7.0}, 1.0, 1.0);
         p.drawRect(QRectF{-3.5, -1.5, 7.0, 2.5});
-        p.setPen(QPen{kAccent, 1.3});
+        p.setPen(QPen{QColor{kAccent}, 1.3});
         for (const double x : {-3.0, -1.0, 1.0, 3.0}) {
             p.drawLine(QPointF{x, 1.8}, QPointF{x, 7.0});
         }
@@ -88,7 +89,7 @@ QIcon brushIcon() {
 /// A frame with the place of the text in it.
 QIcon placeIcon(geo::TextAlignH h, geo::TextAlignV v) {
     return drawn([&](QPainter& p) {
-        p.setPen(QPen{kInk, 1.0});
+        p.setPen(QPen{QColor{kInk}, 1.0});
         p.drawRect(QRectF{2.5, 2.5, 13.0, 13.0});
         const double x = h == geo::TextAlignH::Left ? 5.5 : h == geo::TextAlignH::Center ? 9.0 : 12.5;
         const double y = v == geo::TextAlignV::Top ? 5.5 : v == geo::TextAlignV::Middle ? 9.0 : 12.5;
@@ -103,7 +104,7 @@ QIcon spacingIcon() {
         for (const double y : {4.0, 9.0, 14.0}) {
             p.drawLine(QPointF{8.0, y}, QPointF{16.0, y});
         }
-        p.setPen(QPen{kAccent, 1.3});
+        p.setPen(QPen{QColor{kAccent}, 1.3});
         p.drawLine(QPointF{4.0, 3.0}, QPointF{4.0, 15.0});
         for (const double way : {1.0, -1.0}) {
             const double tip = 9.0 - way * 6.5;
@@ -186,7 +187,7 @@ QString numberText(double value) {
 QFrame* separator() {
     auto* line = new QFrame;
     line->setFixedSize(1, 18);
-    line->setStyleSheet(QStringLiteral("background-color: #4e5157; border: none;"));
+    line->setStyleSheet(Theme::css(QStringLiteral("background-color: #4e5157; border: none;")));
     return line;
 }
 
@@ -197,16 +198,16 @@ TextFormatBar::TextFormatBar(std::vector<geo::TextStyle> styles, QWidget* parent
     setObjectName(QStringLiteral("textFormatBar"));
     setAttribute(Qt::WA_NoMousePropagation); // a click beside a button is not a click on the drawing
     setCursor(Qt::ArrowCursor);
-    setStyleSheet(QStringLiteral(
+    setStyleSheet(Theme::css(QStringLiteral(
         "#textFormatBar { background-color: #2b2d30; border: 1px solid #4e5157; border-radius: 6px; }"
         "#textFormatBar QLabel { color: #ced0d6; }"
-    ));
+    )));
     auto* rows = new QVBoxLayout{this};
     rows->setContentsMargins(8, 4, 8, 6);
     rows->setSpacing(4);
     auto* title = new QLabel{tl("Text Formatting"), this};
     title->setAttribute(Qt::WA_TransparentForMouseEvents); // the bar is moved by it
-    title->setStyleSheet(QStringLiteral("color: #868a91;"));
+    title->setStyleSheet(Theme::css(QStringLiteral("color: #868a91;")));
     rows->addWidget(title);
     for (const auto fill : {&TextFormatBar::fillFirstRow, &TextFormatBar::fillSecondRow}) {
         auto* row = new QHBoxLayout;

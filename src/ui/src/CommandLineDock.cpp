@@ -1,4 +1,5 @@
 #include <microcad/ui/CommandLineDock.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QCursor>
 #include <QHBoxLayout>
@@ -52,10 +53,10 @@ public:
         setFixedHeight(4);
         setCursor(Qt::SizeVerCursor);
         setToolTip(tl("Drag up or down to change the height of the console"));
-        setStyleSheet(QStringLiteral(
+        setStyleSheet(Theme::css(QStringLiteral(
             "QWidget { background-color: #43454a; }"
             "QWidget:hover { background-color: #3574f0; }"
-        ));
+        )));
     }
 
 protected:
@@ -122,9 +123,9 @@ CommandLineDock::CommandLineDock(QWidget* parent)
         "<b>Command line window</b><br/>Drag this bar to move or undock the console.<br/>Drag the top edge "
         "of the console or its lower right corner to resize it."
     ));
-    leftStrip->setStyleSheet(QStringLiteral(
-        "background-color: #2b2d30; border-right: 1px solid #1e1f22;"
-    ));
+    leftStrip->setStyleSheet(Theme::css(QStringLiteral(
+        "background-color: #2b2d30; border-right: 1px solid #1e1f23;"
+    )));
 
     auto* stripLayout = new QVBoxLayout{leftStrip};
     stripLayout->setContentsMargins(2, 3, 2, 3);
@@ -133,14 +134,14 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     auto* gripLabel = new QLabel{QStringLiteral("⋮⋮"), leftStrip};
     gripLabel->setAlignment(Qt::AlignCenter);
     gripLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-    gripLabel->setStyleSheet(QStringLiteral("color: #9da0a8; font-size: 11px; font-weight: bold;"));
+    gripLabel->setStyleSheet(Theme::css(QStringLiteral("color: #9da0a8; font-size: 11px; font-weight: bold;")));
 
     auto* closeBtn = new QToolButton{leftStrip};
     closeBtn->setText(QStringLiteral("×"));
     closeBtn->setCursor(Qt::ArrowCursor);
     closeBtn->setToolTip(tl("Close the command line window"));
     closeBtn->setFixedSize(16, 16);
-    closeBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-weight: bold; border: none;"));
+    closeBtn->setStyleSheet(Theme::css(QStringLiteral("color: #ced0d6; font-weight: bold; border: none;")));
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::close);
 
     auto* floatBtn = new QToolButton{leftStrip};
@@ -148,7 +149,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     floatBtn->setCursor(Qt::ArrowCursor);
     floatBtn->setToolTip(tl("Undock / dock the console (floating window)"));
     floatBtn->setFixedSize(16, 16);
-    floatBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 10px; border: none;"));
+    floatBtn->setStyleSheet(Theme::css(QStringLiteral("color: #ced0d6; font-size: 10px; border: none;")));
     connect(floatBtn, &QToolButton::clicked, this, [this]() {
         setFloating(!isFloating());
     });
@@ -158,7 +159,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     wrenchBtn->setCursor(Qt::ArrowCursor);
     wrenchBtn->setToolTip(tl("Command line options"));
     wrenchBtn->setFixedSize(16, 16);
-    wrenchBtn->setStyleSheet(QStringLiteral("color: #ced0d6; font-size: 9px; border: none;"));
+    wrenchBtn->setStyleSheet(Theme::css(QStringLiteral("color: #ced0d6; font-size: 9px; border: none;")));
 
     stripLayout->addWidget(gripLabel);
     stripLayout->addWidget(closeBtn, 0, Qt::AlignHCenter);
@@ -180,7 +181,7 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     historyEdit_->setReadOnly(true);
     historyEdit_->setFrameShape(QFrame::NoFrame);
     historyEdit_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
-    historyEdit_->setStyleSheet(QStringLiteral(
+    historyEdit_->setStyleSheet(Theme::css(QStringLiteral(
         "QPlainTextEdit {"
         "  background-color: #1e1f22;"
         "  color: #ced0d6; border: none;"
@@ -188,14 +189,14 @@ CommandLineDock::CommandLineDock(QWidget* parent)
         "  font-size: 12px;"
         "  padding: 2px 4px;"
         "}"
-    ));
+    )));
 
     // Bottom white input row
     auto* inputRow = new QWidget{container};
     inputRow->setFixedHeight(24);
-    inputRow->setStyleSheet(QStringLiteral(
+    inputRow->setStyleSheet(Theme::css(QStringLiteral(
         "background-color: #2b2d30; border-top: 1px solid #393b40;"
-    ));
+    )));
     auto* inputLayout = new QHBoxLayout{inputRow};
     inputLayout->setContentsMargins(4, 0, 2, 0);
     inputLayout->setSpacing(4);
@@ -203,10 +204,10 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     auto* promptIcon = new QLabel{QStringLiteral(">_"), inputRow};
     promptIcon->setFixedSize(18, 16);
     promptIcon->setAlignment(Qt::AlignCenter);
-    promptIcon->setStyleSheet(QStringLiteral(
+    promptIcon->setStyleSheet(Theme::css(QStringLiteral(
         "background-color: #393b40; color: #ced0d6; border: none; border-radius: 3px;"
         "font-family: 'Consolas', monospace; font-size: 9px; font-weight: bold;"
-    ));
+    )));
 
     promptLabel_ = new QLabel{inputRow};
     promptLabel_->setObjectName(QStringLiteral("commandPrompt"));
@@ -215,9 +216,9 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     promptLabel_->setFocusPolicy(Qt::NoFocus); // typing goes on where it was
     promptLabel_->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
     promptLabel_->setMinimumWidth(1); // a long question is cut, the window stays as narrow
-    promptLabel_->setStyleSheet(QStringLiteral(
+    promptLabel_->setStyleSheet(Theme::css(QStringLiteral(
         "background: transparent; color: #dfe1e5; border: none; font-family: 'Segoe UI', sans-serif; font-size: 12px;"
-    ));
+    )));
     promptLabel_->hide();
     connect(promptLabel_, &QLabel::linkActivated, this, [this](const QString& link) {
         const auto index = static_cast<std::size_t>(link.toInt());
@@ -232,14 +233,14 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     inputEdit_->setAcceptDrops(false); // files go to the window
     inputEdit_->setPlaceholderText(tl("Type a command"));
     inputEdit_->setFrame(false);
-    inputEdit_->setStyleSheet(QStringLiteral(
+    inputEdit_->setStyleSheet(Theme::css(QStringLiteral(
         "QLineEdit {"
         "  background-color: #2b2d30;"
         "  color: #dfe1e5; border: none; padding: 0px;"
         "  font-family: 'Segoe UI', sans-serif;"
         "  font-size: 12px;"
         "}"
-    ));
+    )));
     inputEdit_->installEventFilter(this);
 
     auto* sizeGrip = new QSizeGrip{inputRow};
@@ -314,10 +315,10 @@ void CommandLineDock::showPrompt() {
         }
         const auto at = part.keyAt < 0 ? part.text.size() : part.keyAt;
         const auto size = part.keyAt < 0 ? 0 : part.key.size();
-        html += QStringLiteral(
+        html += Theme::css(QStringLiteral(
             "<a href=\"%1\" style=\"color:#dfe1e5; background-color:#4e5157; text-decoration:none;\">%2"
             "<span style=\"color:#7ba7ff; background-color:#4e5157; font-weight:bold; text-decoration:none;\">%3</span>%4</a>"
-        ).arg(i).arg(
+        )).arg(i).arg(
             part.text.left(at).toHtmlEscaped(), part.text.mid(at, size).toHtmlEscaped(), part.text.mid(at + size).toHtmlEscaped()
         );
     }

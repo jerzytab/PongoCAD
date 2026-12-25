@@ -1,5 +1,7 @@
 #include "LayerIcons.hpp"
 
+#include <microcad/ui/Theme.hpp>
+
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -31,7 +33,7 @@ QIcon bulbIcon(bool on) {
     p.setBrush(QColor{0x9d, 0xa0, 0xa8});
     p.setPen(QPen{QColor{0x5a, 0x5d, 0x63}, 0.8});
     p.drawRect(QRectF{6.0, 10.5, 4.0, 3.5});
-    return QIcon{pix};
+    return QIcon{Theme::icon(pix)};
 }
 
 QIcon freezeIcon(bool frozen) {
@@ -61,7 +63,7 @@ QIcon freezeIcon(bool frozen) {
         p.setBrush(QColor{0xf7, 0xd3, 0x4a});
         p.drawEllipse(QPointF{8.0, 8.0}, 3.4, 3.4);
     }
-    return QIcon{pix};
+    return QIcon{Theme::icon(pix)};
 }
 
 QIcon lockIcon(bool locked) {
@@ -86,7 +88,7 @@ QIcon lockIcon(bool locked) {
     p.setPen(QPen{QColor{0x5a, 0x4a, 0x22}, 0.8});
     p.setBrush(body);
     p.drawRoundedRect(QRectF{3.5, 8.0, 9.0, 6.5}, 1.2, 1.2);
-    return QIcon{pix};
+    return QIcon{Theme::icon(pix)};
 }
 
 QIcon printerIcon(bool printed) {
@@ -105,7 +107,7 @@ QIcon printerIcon(bool printed) {
         p.setPen(QPen{QColor{0xe0, 0x4f, 0x4f}, 1.6});
         p.drawLine(QPointF{2.5, 13.5}, QPointF{13.5, 2.5});
     }
-    return QIcon{pix};
+    return QIcon{Theme::icon(pix)};
 }
 
 QIcon viewFreezeIcon(std::optional<bool> frozen) {
@@ -130,7 +132,7 @@ QIcon viewFreezeIcon(std::optional<bool> frozen) {
         p.setBrush(color);
         p.drawEllipse(center, 2.4, 2.4);
     }
-    return QIcon{pix};
+    return QIcon{Theme::icon(pix)};
 }
 
 } // namespace microcad::ui

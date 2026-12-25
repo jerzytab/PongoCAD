@@ -1,5 +1,7 @@
 #pragma once
 
+#include "RecentList.hpp"
+
 #include <microcad/ui/CadIcons.hpp>
 
 #include <QDialog>
@@ -36,12 +38,12 @@ public:
         CadIconId icon;
         QString title;
         std::function<void()> run{}; ///< what a click does; none: only shows the page
-        Page page{};                 ///< with no options the first page is shown
+        Page page{};                 ///< with no options the recent drawings are shown
         bool startsGroup{false};
     };
     struct Contents {
         std::vector<Row> rows;
-        Page first; ///< shown until a row is pointed at
+        RecentDrawings recent; ///< shown while no row is pointed at
         std::function<Page(const QString& typed)> search;
         std::vector<Option> below; ///< the buttons at the bottom
     };
@@ -56,6 +58,9 @@ protected:
 
 private:
     [[nodiscard]] QWidget* rowColumn();
+    void showRecent();
+    void showContent(QWidget* content);
+    void markRow(int row);
     void showPage(const Page& page);
     void showSearch(const QString& typed);
     /// Closes the menu first: what is run may open a window.
@@ -66,6 +71,7 @@ private:
     QLineEdit* search_{nullptr};
     QScrollArea* page_{nullptr};
     QTimer* wait_{nullptr};
+    QTimer* leave_{nullptr};
     int pointedAt_{-1};
 };
 

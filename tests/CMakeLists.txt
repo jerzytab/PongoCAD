@@ -77,6 +77,7 @@ add_executable(microcad_tests
     tools/test_dimension_editing.cpp
     tools/test_modify_tools.cpp
     tools/test_groups.cpp
+    tools/test_lasso.cpp
     tools/test_sight_and_touch.cpp
     tools/test_frames_and_leaders.cpp
     tools/test_multilines.cpp

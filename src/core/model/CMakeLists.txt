@@ -25,6 +25,7 @@ add_library(microcad_core_model STATIC
     src/Multiline.cpp
     src/MultilineEdit.cpp
     src/RasterImage.cpp
+    src/Lasso.cpp
     src/ObjectOutline.cpp
     src/TouchingObjects.cpp
     src/References.cpp

@@ -1,4 +1,5 @@
 #include <microcad/ui/PlotDialog.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include "Translated.hpp"
 
@@ -30,7 +31,7 @@ PlotDialog::PlotDialog(
     preview_->setObjectName(QStringLiteral("plotPreview"));
     preview_->setFixedSize(560, 460);
     preview_->setAlignment(Qt::AlignCenter);
-    preview_->setStyleSheet(QStringLiteral("QLabel { background: #868a91; }"));
+    preview_->setStyleSheet(Theme::css(QStringLiteral("QLabel { background: #868a91; }")));
     row->addWidget(preview_);
 
     auto* column = new QVBoxLayout;

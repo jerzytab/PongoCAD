@@ -2,6 +2,8 @@
 
 #include "Translated.hpp"
 
+#include <microcad/ui/Theme.hpp>
+
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -37,8 +39,8 @@ protected:
                 whole.left() + frame.min.x * whole.width(), whole.top() + (1.0 - frame.max.y) * whole.height(),
                 frame.width() * whole.width(), frame.height() * whole.height()
             };
-            painter.setPen(QPen{i == 0 ? QColor{0x35, 0x74, 0xf0} : QColor{0x6f, 0x73, 0x7a}, 1.0});
-            painter.setBrush(i == 0 ? QColor{0x2e, 0x43, 0x6e} : QColor{0x1e, 0x1f, 0x22});
+            painter.setPen(QPen{i == 0 ? QColor{0x35, 0x74, 0xf0} : QColor{Shade{0xff6f737a}}, 1.0});
+            painter.setBrush(i == 0 ? QColor{Shade{0xff2e436e}} : QColor{Shade{0xff1e1f22}});
             painter.drawRect(place.adjusted(1.5, 1.5, -1.5, -1.5));
         }
     }

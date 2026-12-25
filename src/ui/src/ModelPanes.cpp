@@ -1,5 +1,7 @@
 #include "ModelPanes.hpp"
 
+#include <microcad/ui/Theme.hpp>
+
 #include <QApplication>
 #include <QMouseEvent>
 #include <QPainter>
@@ -261,7 +263,7 @@ void ModelPanes::paintEvent(QPaintEvent* /*event*/) {
         return;
     }
     QPainter painter{this};
-    painter.fillRect(rect(), QColor{0x2b, 0x2d, 0x30});
+    painter.fillRect(rect(), QColor{Shade{0xff2b2d30}});
     painter.fillRect(canvas_.geometry().adjusted(-kBorder, -kBorder, kBorder, kBorder), QColor{0x35, 0x74, 0xf0});
 }
 

@@ -1,3 +1,5 @@
+#include <microcad/ui/Theme.hpp>
+
 #include <microcad/ui/HatchDialog.hpp>
 
 #include <QDialogButtonBox>
@@ -24,7 +26,7 @@ namespace geo = core::geometry;
 QPixmap hatchSwatch(const geo::HatchPattern& pattern, const QSize& size, qreal devicePixelRatio, const QColor& color) {
     QPixmap pixmap{(QSizeF{size} * devicePixelRatio).toSize()};
     pixmap.setDevicePixelRatio(devicePixelRatio);
-    pixmap.fill(QColor{0x1e, 0x1f, 0x22});
+    pixmap.fill(QColor{Shade{0xff1e1f22}});
     QPainter painter{&pixmap};
     painter.setRenderHint(QPainter::Antialiasing);
     if (pattern.isSolid()) {
@@ -128,7 +130,7 @@ void HatchDialog::refresh(const std::string& choose) {
     remove_->setEnabled(false);
     for (const auto& pattern : geo::hatchPatterns()) {
         auto* item = new QListWidgetItem{
-            QIcon{hatchSwatch(pattern, patterns_->iconSize(), devicePixelRatioF(), QColor{0xce, 0xd0, 0xd6})},
+            QIcon{hatchSwatch(pattern, patterns_->iconSize(), devicePixelRatioF(), QColor{Shade{0xffced0d6}})},
             QStringLiteral("%1\n%2").arg(
                 QString::fromStdString(pattern.name), tl(pattern.description)
             ),

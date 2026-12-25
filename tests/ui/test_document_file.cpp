@@ -100,6 +100,24 @@ TEST_CASE("Recent files: newest first, no duplicates, limited", "[ui][file]") {
     CHECK(recent.paths().front() == QStringLiteral("C:/plik18.mcad"));
 }
 
+TEST_CASE("Pinned recent files stay in front and are not pushed out", "[ui][file]") {
+    RecentFiles recent{{QStringLiteral("C:/a.mcad"), QStringLiteral("C:/b.mcad")}, {QStringLiteral("C:/b.mcad")}};
+    CHECK(recent.paths() == QStringList{QStringLiteral("C:/b.mcad"), QStringLiteral("C:/a.mcad")});
+    for (int i = 0; i < 20; ++i) {
+        recent.add(QStringLiteral("C:/plik%1.mcad").arg(i));
+    }
+    CHECK(recent.paths().size() == RecentFiles::kMaxEntries + 1);
+    CHECK(recent.paths().front() == QStringLiteral("C:/b.mcad"));
+    recent.add(QStringLiteral("C:/b.mcad"));
+    CHECK(recent.isPinned(QStringLiteral("C:/b.mcad")));
+    recent.clear();
+    CHECK(recent.paths() == QStringList{QStringLiteral("C:/b.mcad")});
+    recent.setPinned(QStringLiteral("C:/b.mcad"), false);
+    CHECK(recent.pinned().isEmpty());
+    recent.remove(QStringLiteral("C:/b.mcad"));
+    CHECK(recent.paths().isEmpty());
+}
+
 #ifdef _WIN32
 TEST_CASE("Recent files ignore letter case on Windows", "[ui][file]") {
     RecentFiles recent{QStringList{QStringLiteral("C:/Rysunki/A.mcad")}};

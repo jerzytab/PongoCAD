@@ -1,4 +1,5 @@
 #include <microcad/ui/CalculatorPanel.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include "DockTitle.hpp"
 #include "DockPlace.hpp"
@@ -68,7 +69,7 @@ CalculatorPanel::CalculatorPanel(QWidget* parent) : QDockWidget{tl("Calculator")
     input_ = new QLineEdit{body};
     input_->setObjectName(QStringLiteral("calcInput"));
     input_->setPlaceholderText(tl("e.g. 2*(3+4) or sin(30)"));
-    input_->setStyleSheet(QStringLiteral("QLineEdit { font-size: 15px; padding: 4px 6px; }"));
+    input_->setStyleSheet(Theme::css(QStringLiteral("QLineEdit { font-size: 15px; padding: 4px 6px; }")));
     input_->setAlignment(Qt::AlignRight);
     input_->installEventFilter(this);
     connect(input_, &QLineEdit::textChanged, this, [this] {
@@ -128,7 +129,7 @@ QWidget* CalculatorPanel::createTools() {
     row->addStretch();
     memoryLabel_ = new QLabel{tools};
     memoryLabel_->setObjectName(QStringLiteral("calcMemory"));
-    memoryLabel_->setStyleSheet(QStringLiteral("color: #9da0a8;"));
+    memoryLabel_->setStyleSheet(Theme::css(QStringLiteral("color: #9da0a8;")));
     row->addWidget(memoryLabel_);
     add("calcClear", CadIconId::ModErase, tl("Clears the expression and the history"), [this] {
         input_->clear();
@@ -194,13 +195,13 @@ QToolButton* CalculatorPanel::addKey(QGridLayout& grid, int row, int column, con
 QWidget* CalculatorPanel::createKeys() {
     auto* keys = new QWidget{this};
     keys->setObjectName(QStringLiteral("calcKeys"));
-    keys->setStyleSheet(QStringLiteral(
+    keys->setStyleSheet(Theme::css(QStringLiteral(
         "#calcKeys QToolButton { background: #393b40; color: #dfe1e5; border: 1px solid #43454a; border-radius: 4px; font-size: 12px; }"
         "#calcKeys QToolButton:hover { background: #43454a; }"
         "#calcKeys QToolButton:pressed { background: #2e436e; }"
         "#calcKeys QToolButton[digit=\"true\"] { background: #4e5157; font-size: 14px; }"
         "#calcKeys QToolButton[equals=\"true\"] { background: #3574f0; color: white; font-weight: bold; font-size: 14px; }"
-    ));
+    )));
     auto* grid = new QGridLayout{keys};
     grid->setContentsMargins(0, 0, 0, 0);
     grid->setSpacing(3);
@@ -370,7 +371,7 @@ void CalculatorPanel::insertValue(const model::CalcValue& value) {
 }
 
 void CalculatorPanel::showMessage(const QString& text, bool error) {
-    message_->setStyleSheet(error ? QStringLiteral("color: #f2777a;") : QStringLiteral("color: #9da0a8;"));
+    message_->setStyleSheet(Theme::css(error ? QStringLiteral("color: #f2777a;") : QStringLiteral("color: #9da0a8;")));
     message_->setText(text);
 }
 

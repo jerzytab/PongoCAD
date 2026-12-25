@@ -2,6 +2,8 @@
 
 #include "Translated.hpp"
 
+#include <microcad/ui/Theme.hpp>
+
 #include <microcad/ui/CadIcons.hpp>
 
 #include <QDockWidget>
@@ -15,7 +17,7 @@ namespace microcad::ui {
 
 namespace {
 
-const QColor kEdge{0x6f, 0x73, 0x7a};
+constexpr Shade kEdge{0xff6f737a};
 
 } // namespace
 

@@ -29,8 +29,8 @@ constexpr int kWidth = 270;
 
 QuickPropertiesPanel::QuickPropertiesPanel(QWidget* canvas) : QFrame{canvas} {
     setObjectName(QStringLiteral("quickProperties"));
-    setStyleSheet(QStringLiteral("#quickProperties { background: %1; border: 1px solid %2; border-radius: 6px; }")
-                      .arg(CadPalette::kWindowBg.name(), CadPalette::kGray5.name()));
+    setStyleSheet(Theme::css(QStringLiteral("#quickProperties { background: %1; border: 1px solid %2; border-radius: 6px; }")
+                      .arg(CadPalette::kWindowBg.name(), CadPalette::kGray5.name())));
     setCursor(Qt::ArrowCursor); // the canvas hides it
     setFocusPolicy(Qt::ClickFocus);
     setFixedWidth(kWidth);
@@ -40,7 +40,7 @@ QuickPropertiesPanel::QuickPropertiesPanel(QWidget* canvas) : QFrame{canvas} {
     auto* top = new QHBoxLayout;
     title_ = new QLabel{this};
     title_->setObjectName(QStringLiteral("quickPropertiesTitle"));
-    title_->setStyleSheet(QStringLiteral("font-weight: 600;"));
+    title_->setStyleSheet(Theme::css(QStringLiteral("font-weight: 600;")));
     top->addWidget(title_, 1);
     auto* close = new QToolButton{this};
     close->setObjectName(QStringLiteral("quickPropertiesClose"));

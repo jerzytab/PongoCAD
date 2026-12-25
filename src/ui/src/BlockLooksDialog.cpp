@@ -1,4 +1,5 @@
 #include <microcad/ui/BlockLooksDialog.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include "Translated.hpp"
 
@@ -78,7 +79,7 @@ BlockLooksDialog::BlockLooksDialog(model::BlockLooks looks, const QString& shown
     layout->addWidget(start);
     error_ = new QLabel{this};
     error_->setObjectName(QStringLiteral("looksError"));
-    error_->setStyleSheet(QStringLiteral("color: #ff6b68;"));
+    error_->setStyleSheet(Theme::css(QStringLiteral("color: #ff6b68;")));
     error_->setWordWrap(true);
     error_->hide();
     layout->addWidget(error_);

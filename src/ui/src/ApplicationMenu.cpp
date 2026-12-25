@@ -29,9 +29,9 @@ constexpr int kIconSide = 28;
 
 void paintBack(QPainter& painter, const QWidget& widget, bool chosen) {
     if (chosen || widget.hasFocus()) {
-        painter.fillRect(widget.rect(), CadPalette::kSelection);
+        painter.fillRect(widget.rect(), QColor{CadPalette::kSelection});
     } else if (widget.isEnabled() && widget.underMouse()) {
-        painter.fillRect(widget.rect(), CadPalette::kGray4);
+        painter.fillRect(widget.rect(), QColor{CadPalette::kGray4});
     }
 }
 
@@ -89,11 +89,11 @@ public:
         across->addWidget(picture, 0, Qt::AlignTop);
         auto* texts = new QVBoxLayout{};
         texts->setSpacing(1);
-        const auto add = [&](const QString& text, const QColor& color, bool bold) {
+        const auto add = [&](const QString& text, Shade color, bool bold) {
             auto* label = new QLabel{text, this};
             label->setTextFormat(Qt::PlainText); // names of files
             label->setWordWrap(true);
-            label->setStyleSheet(QStringLiteral("color: %1;%2").arg((isEnabled() ? color : CadPalette::kGray7).name(), bold ? QStringLiteral(" font-weight: bold;") : QString{}));
+            label->setStyleSheet(Theme::css(QStringLiteral("color: %1;%2").arg((isEnabled() ? color : CadPalette::kGray7).name(), bold ? QStringLiteral(" font-weight: bold;") : QString{})));
             texts->addWidget(label);
         };
         add(option.title, CadPalette::kTextPrimary, true);
@@ -116,7 +116,7 @@ protected:
 QFrame* lineAcross(QWidget* parent) {
     auto* line = new QFrame{parent};
     line->setFixedHeight(1);
-    line->setStyleSheet(QStringLiteral("background-color: %1;").arg(CadPalette::kGray5.name()));
+    line->setStyleSheet(Theme::css(QStringLiteral("background-color: %1;").arg(CadPalette::kGray5.name())));
     return line;
 }
 
@@ -127,17 +127,28 @@ ApplicationMenu::ApplicationMenu(Contents contents, QWidget* parent)
     setObjectName(QStringLiteral("applicationMenu"));
     setAttribute(Qt::WA_DeleteOnClose);
     setFixedSize(600, 560);
-    setStyleSheet(QStringLiteral(
+    setStyleSheet(Theme::css(QStringLiteral(
         "#applicationMenu { background-color: #2b2d30; border: 1px solid #5a5d63; }"
         "#applicationMenuPage, #applicationMenuPage > QWidget > QWidget { background-color: #393b40; border: none; }"
         "QPushButton { background-color: #43454a; color: #dfe1e5; border: 1px solid #6f737a; padding: 4px 12px; }"
         "QPushButton:hover { background-color: #4e5157; border: 1px solid #9da0a8; }"
-    ));
+    )));
 
     wait_ = new QTimer{this};
     wait_->setSingleShot(true);
     wait_->setInterval(120); // the way to the options may lead over other rows
     connect(wait_, &QTimer::timeout, this, [this] { showRow(pointedAt_); });
+
+    leave_ = new QTimer{this};
+    leave_->setSingleShot(true);
+    leave_->setInterval(250); // the way from a row to its options may lead outside
+    connect(leave_, &QTimer::timeout, this, [this] {
+        pointedAt_ = -1;
+        wait_->stop();
+        if (search_->text().trimmed().isEmpty()) {
+            showRecent();
+        }
+    });
 
     auto* all = new QVBoxLayout{this};
     all->setContentsMargins(6, 6, 6, 6);
@@ -182,7 +193,7 @@ ApplicationMenu::ApplicationMenu(Contents contents, QWidget* parent)
     }
     all->addLayout(below);
 
-    showPage(contents_.first);
+    showRecent();
     search_->setFocus();
 }
 
@@ -219,18 +230,40 @@ void ApplicationMenu::showRow(int row) {
     wait_->stop();
     pointedAt_ = row;
     const auto& page = contents_.rows.at(static_cast<std::size_t>(row)).page;
-    showPage(page.options.empty() ? contents_.first : page);
+    if (page.options.empty()) {
+        showRecent();
+    } else {
+        showPage(page);
+    }
+    markRow(row);
+}
+
+void ApplicationMenu::markRow(int row) {
     for (int i = 0; i < static_cast<int>(rows_.size()); ++i) {
         static_cast<RowButton*>(rows_[static_cast<std::size_t>(i)])->setChosen(i == row);
     }
 }
 
+void ApplicationMenu::showRecent() {
+    markRow(-1);
+    if (page_->widget() != nullptr && qobject_cast<RecentList*>(page_->widget()) != nullptr) {
+        return;
+    }
+    auto source = contents_.recent;
+    source.open = [this, open = contents_.recent.open](const QString& path) { run([open, path] { open(path); }); };
+    auto* list = new RecentList{std::move(source)};
+    list->setAttribute(Qt::WA_StyledBackground);
+    showContent(list);
+}
+
 void ApplicationMenu::showSearch(const QString& typed) {
     wait_->stop();
-    for (auto* row : rows_) {
-        static_cast<RowButton*>(row)->setChosen(false);
+    if (typed.trimmed().isEmpty()) {
+        showRecent();
+        return;
     }
-    showPage(typed.trimmed().isEmpty() ? contents_.first : contents_.search(typed));
+    markRow(-1);
+    showPage(contents_.search(typed));
 }
 
 void ApplicationMenu::showPage(const Page& page) {
@@ -239,23 +272,29 @@ void ApplicationMenu::showPage(const Page& page) {
     down->setContentsMargins(8, 10, 8, 8);
     down->setSpacing(4);
     auto* heading = new QLabel{page.heading, content};
-    heading->setStyleSheet(QStringLiteral("color: %1; font-weight: bold; padding-left: 8px;").arg(CadPalette::kTextPrimary.name()));
+    heading->setStyleSheet(Theme::css(QStringLiteral("color: %1; font-weight: bold; padding-left: 8px;").arg(CadPalette::kTextPrimary.name())));
     down->addWidget(heading);
     down->addWidget(lineAcross(content));
     if (page.options.empty()) {
         auto* nothing = new QLabel{page.whenEmpty, content};
         nothing->setWordWrap(true);
-        nothing->setStyleSheet(QStringLiteral("color: %1; padding: 8px;").arg(CadPalette::kTextMuted.name()));
+        nothing->setStyleSheet(Theme::css(QStringLiteral("color: %1; padding: 8px;").arg(CadPalette::kTextMuted.name())));
         down->addWidget(nothing);
     }
     for (const auto& option : page.options) {
         auto* button = new OptionButton{option, content};
-        button->installEventFilter(this);
         connect(button, &QAbstractButton::clicked, this, [this, what = option.run] { run(what); });
         down->addWidget(button);
     }
     down->addStretch();
-    page_->setWidget(content); // deletes the page before
+    showContent(content);
+}
+
+void ApplicationMenu::showContent(QWidget* content) {
+    for (auto* button : content->findChildren<QAbstractButton*>()) {
+        button->installEventFilter(this); // for the arrow keys
+    }
+    page_->setWidget(content); // deletes the one before
 }
 
 void ApplicationMenu::run(const std::function<void()>& what) {
@@ -273,9 +312,15 @@ bool ApplicationMenu::eventFilter(QObject* watched, QEvent* event) {
         if (row == rows_.end()) {
             wait_->stop();
         } else {
+            leave_->stop();
             pointedAt_ = static_cast<int>(row - rows_.begin());
             wait_->start();
         }
+        if (watched == page_) {
+            leave_->stop();
+        }
+    } else if (event->type() == QEvent::Leave && (row != rows_.end() || watched == page_)) {
+        leave_->start();
     } else if (event->type() == QEvent::FocusIn && row != rows_.end()) {
         if (static_cast<QFocusEvent*>(event)->reason() != Qt::MouseFocusReason) {
             showRow(static_cast<int>(row - rows_.begin()));

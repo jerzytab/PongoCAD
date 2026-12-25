@@ -19,7 +19,7 @@ and `MainWindow` works on one of them; the others wait in `drawings_`.
 - The side canvas lets go of its drawing before the list of drawings changes (`detachSideDrawing()`).
 - Removed: cascading and arranging icons, which make no sense with tabs, the pages of Autodesk, and language packs,
   the performance analyzer and privacy settings from the menu under the question mark.
-- `FEEDBACK` opens the issues of the repository in the browser. `SHORTCUTS` opens the settings of keyboard shortcuts.
+- `REPORTBUG` opens the issues of the repository in the browser. `SHORTCUTS` opens the settings of keyboard shortcuts.
 
 ## Consequences
 

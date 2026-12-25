@@ -4,6 +4,7 @@
 
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/ImageStore.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QBuffer>
 #include <QDialog>
@@ -120,7 +121,7 @@ ChatPictureButton::ChatPictureButton(QByteArray picture, const QPixmap& shown, Q
     setAutoRaise(true);
     setFocusPolicy(Qt::NoFocus);
     setCursor(Qt::PointingHandCursor);
-    setStyleSheet(QStringLiteral("ChatPictureButton, microcad--ui--ChatPictureButton { border: none; padding: 0; background: transparent; }"));
+    setStyleSheet(Theme::css(QStringLiteral("ChatPictureButton, microcad--ui--ChatPictureButton { border: none; padding: 0; background: transparent; }")));
     const auto size = shown.deviceIndependentSize().toSize();
     setIconSize(size);
     setFixedSize(size);
@@ -236,10 +237,10 @@ void ChatPictureStrip::showPictures() {
         cross->setCursor(Qt::ArrowCursor);
         cross->setIcon(CadIcons::icon(CadIconId::PanelClose, 16));
         cross->setIconSize({12, 12});
-        cross->setStyleSheet(QStringLiteral(
+        cross->setStyleSheet(Theme::css(QStringLiteral(
             "QToolButton { background-color: #1e1f22; border: 1px solid #6f737a; border-radius: 9px; padding: 0; }"
             "QToolButton:hover { background-color: #c94f4f; border-color: #c94f4f; }"
-        ));
+        )));
         cross->setToolTip(tl("Remove the picture"));
         cross->setGeometry(kThumbnail - kCross - 2, 2, kCross, kCross);
         connect(cross, &QToolButton::clicked, this, [this, i] {

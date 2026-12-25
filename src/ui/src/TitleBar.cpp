@@ -3,6 +3,8 @@
 #include "Translated.hpp"
 #include "WindowFrame.hpp"
 
+#include <microcad/ui/Theme.hpp>
+
 #include <QAbstractButton>
 #include <QEvent>
 #include <QHBoxLayout>
@@ -19,11 +21,11 @@ namespace {
 constexpr int kHeight = 34;
 constexpr int kButtonWidth = 46;
 constexpr int kGap = 12; ///< around the title
-constexpr QColor kBack{0x2b, 0x2d, 0x30};
-constexpr QColor kHovered{0x3d, 0x3f, 0x44};
+constexpr Shade kBack{0xff2b2d30};
+constexpr Shade kHovered{0xff3d3f44};
 constexpr QColor kClose{0xc4, 0x2b, 0x1c};
-constexpr QColor kText{0xdf, 0xe1, 0xe5};
-constexpr QColor kInactive{0x86, 0x8a, 0x91};
+constexpr Shade kText{0xffdfe1e5};
+constexpr Shade kInactive{0xff868a91};
 
 /// Minimize, maximize or close, drawn as Windows does.
 class WindowButton final : public QAbstractButton {
@@ -44,7 +46,7 @@ protected:
         if (underMouse()) {
             painter.fillRect(rect(), kind_ == Kind::Close ? kClose : kHovered);
         }
-        painter.setPen(QPen{window()->isActiveWindow() || underMouse() ? kText : kInactive, 1.0});
+        painter.setPen(QPen{QColor{window()->isActiveWindow() || underMouse() ? kText : kInactive}, 1.0});
         QRect box{0, 0, 9, 9};
         box.moveCenter(rect().center());
         switch (kind_) {

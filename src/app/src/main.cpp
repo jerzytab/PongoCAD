@@ -17,8 +17,9 @@ int main(int argc, char* argv[]) {
 
     QApplication::setWindowIcon(microcad::ui::CadIcons::icon(microcad::ui::CadIconId::AppLogoA));
 
-    microcad::ui::Theme::apply(app);
-    microcad::core::text::setLanguage(microcad::ui::ProgramSettings::load().language);
+    const auto settings = microcad::ui::ProgramSettings::load();
+    microcad::ui::Theme::apply(app, settings.look);
+    microcad::core::text::setLanguage(settings.language);
     if (microcad::core::text::language() == microcad::core::text::Language::English) {
         QLocale::setDefault(QLocale{QLocale::English, QLocale::UnitedKingdom}); // 2.5, not 2,5
     }

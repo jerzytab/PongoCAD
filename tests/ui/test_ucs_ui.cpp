@@ -205,9 +205,9 @@ TEST_CASE("The view turns to the UCS and windows stay level on the screen", "[ui
 
     const auto window = [&](const QPointF& from, const QPointF& to) {
         desk.move(from.x(), from.y());
-        desk.mouse(QEvent::MouseButtonPress, from, Qt::LeftButton);
-        desk.mouse(QEvent::MouseMove, to, Qt::NoButton);
-        desk.mouse(QEvent::MouseButtonRelease, to, Qt::LeftButton);
+        desk.click(from.x(), from.y());
+        desk.move(to.x(), to.y());
+        desk.click(to.x(), to.y());
     };
     SECTION("only the line in the window") {
         window(at(-5, 10), at(105, -5));

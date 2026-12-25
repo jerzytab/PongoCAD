@@ -71,7 +71,7 @@ PropertiesPanel::PropertiesPanel(QWidget* parent) : QDockWidget{tl("Properties")
 
     titleLabel_ = new QLabel{tl("No selection"), body};
     titleLabel_->setObjectName(QStringLiteral("PropertiesTitle"));
-    titleLabel_->setStyleSheet(QStringLiteral("font-weight: 600; padding: 4px 2px;"));
+    titleLabel_->setStyleSheet(Theme::css(QStringLiteral("font-weight: 600; padding: 4px 2px;")));
     layout->addWidget(titleLabel_);
 
     scroll_ = new QScrollArea{body};
@@ -113,8 +113,8 @@ void PropertiesPanel::showSheet(const core::model::Document& document, const too
         if (row.group != group) {
             group = row.group;
             auto* header = new QLabel{tl(group), content};
-            header->setStyleSheet(QStringLiteral("color: %1; font-weight: 600; padding-top: 8px;")
-                                      .arg(CadPalette::kTextMuted.name()));
+            header->setStyleSheet(Theme::css(QStringLiteral("color: %1; font-weight: 600; padding-top: 8px;")
+                                      .arg(CadPalette::kTextMuted.name())));
             form->addRow(header);
         }
         // Tags of block attributes were named by the user.
@@ -129,7 +129,7 @@ void PropertiesPanel::showSheet(const core::model::Document& document, const too
     if (sheet.rows.empty()) {
         auto* hint = new QLabel{tl("Select objects to see and change their properties."), content};
         hint->setWordWrap(true);
-        hint->setStyleSheet(QStringLiteral("color: %1;").arg(CadPalette::kTextMuted.name()));
+        hint->setStyleSheet(Theme::css(QStringLiteral("color: %1;").arg(CadPalette::kTextMuted.name())));
         form->addRow(hint);
     }
 
@@ -360,7 +360,7 @@ QWidget* makePropertyEditor(
                 auto* label = new QLabel{text, parent};
                 label->setObjectName(name);
                 label->setTextInteractionFlags(Qt::TextSelectableByMouse);
-                label->setStyleSheet(QStringLiteral("color: %1;").arg(CadPalette::kTextMuted.name()));
+                label->setStyleSheet(Theme::css(QStringLiteral("color: %1;").arg(CadPalette::kTextMuted.name())));
                 return label;
             }
             auto* edit = new QLineEdit{parent};

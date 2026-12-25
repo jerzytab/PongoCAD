@@ -2,6 +2,8 @@
 
 #include "Translated.hpp"
 
+#include <microcad/ui/Theme.hpp>
+
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeySequenceEdit>
@@ -123,7 +125,7 @@ void ShortcutsPage::showKeys() {
         const auto& action = rows_[static_cast<std::size_t>(i)].action;
         auto* item = list_->topLevelItem(i);
         item->setText(kKeys, shortcuts_.text(action));
-        item->setData(kKeys, Qt::ForegroundRole, shortcuts_.isChanged(action) ? QVariant{QColor{0x7b, 0xa7, 0xff}} : QVariant{});
+        item->setData(kKeys, Qt::ForegroundRole, shortcuts_.isChanged(action) ? QVariant{QColor{Shade{0xff7ba7ff}}} : QVariant{});
     }
     restoreAll_->setEnabled(shortcuts_.isChanged());
 }

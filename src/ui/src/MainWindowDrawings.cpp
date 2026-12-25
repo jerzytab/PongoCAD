@@ -4,6 +4,7 @@
 // every tool and panel works on it. The others wait in drawings_.
 
 #include <microcad/ui/MainWindow.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <microcad/tools/CommandCatalog.hpp>
 #include <microcad/ui/CadIcons.hpp>
@@ -95,7 +96,7 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
     auto* bar = new QWidget{parent};
     bar->setFixedHeight(28);
     bar->setObjectName(QStringLiteral("drawingTabsRow"));
-    bar->setStyleSheet(QStringLiteral(
+    bar->setStyleSheet(Theme::css(QStringLiteral(
         "#drawingTabsRow { background-color: #1e1f22; border-bottom: 1px solid #393b40; }"
         "QTabBar { background: transparent; border: none; }"
         "QTabBar::tab { background-color: transparent; color: #9da0a8; border: none; border-bottom: 2px solid transparent;"
@@ -108,7 +109,7 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
         "QTabBar QToolButton:hover { background-color: #393b40; }"
         "QToolButton { color: #b4b8bf; border: none; border-radius: 3px; }"
         "QToolButton:hover { color: #ffffff; background-color: #4e5157; }"
-    ));
+    )));
     auto* row = new QHBoxLayout{bar};
     row->setContentsMargins(6, 0, 6, 0);
     row->setSpacing(2);
@@ -119,7 +120,7 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
     menuButton->setToolTip(tl("List of open drawings"));
     connect(menuButton, &QToolButton::clicked, this, [this, menuButton] {
         QMenu menu{this};
-        menu.setStyleSheet(darkPopupMenuStyleSheet());
+        menu.setStyleSheet(popupMenuStyleSheet());
         fillDrawingList(&menu);
         closeWithButton(menu, *menuButton);
         menu.exec(menuButton->mapToGlobal(QPoint{0, menuButton->height()}));
@@ -192,10 +193,10 @@ void MainWindow::refreshDrawingTabs() {
         auto* close = new QToolButton{drawingTabs_};
         close->setText(QStringLiteral("×"));
         close->setFixedSize(16, 16);
-        close->setStyleSheet(QStringLiteral(
+        close->setStyleSheet(Theme::css(QStringLiteral(
             "QToolButton { background: transparent; color: #868a91; border: none; border-radius: 3px; font-size: 13px; padding: 0; }"
             "QToolButton:hover { background-color: #4e5157; color: #ffffff; }"
-        ));
+        )));
         close->setToolTip(withKeys(tl("Close"), program_.shortcuts.text(QStringLiteral("CLOSE"))));
         connect(close, &QToolButton::clicked, this, [this, close] {
             for (int i = 1; i < drawingTabs_->count(); ++i) {
@@ -267,7 +268,7 @@ void MainWindow::fillDrawingList(QMenu* menu) {
 
 void MainWindow::showDrawingTabMenu(int docIndex, const QPoint& globalPos) {
     QMenu menu{this};
-    menu.setStyleSheet(darkPopupMenuStyleSheet());
+    menu.setStyleSheet(popupMenuStyleSheet());
     const auto add = [&](const QString& text, std::function<void()> handler) {
         auto* action = menu.addAction(text);
         connect(action, &QAction::triggered, this, std::move(handler));
@@ -515,7 +516,7 @@ bool MainWindow::isCommandUsable(const QString& commandName) const {
     const auto* info = tools::findCommand(tools::standardCommands(), commandName.trimmed().toUpper().toStdString());
     return info != nullptr && (info->name == "NEW" || info->name == "OPEN" || info->name == "ABOUT" || info->name == "SCRIPT"
                                || info->name == "MARKETPLACE" || info->name == "OPTIONS" || info->name == "HELP"
-                               || info->name == "SHORTCUTS" || info->name == "FEEDBACK" || info->name == "DRAWINGRECOVERY"
+                               || info->name == "SHORTCUTS" || info->name == "REPORTBUG" || info->name == "DRAWINGRECOVERY"
                                || info->name == "QUIT");
 }
 

@@ -1,4 +1,5 @@
 #include <microcad/ui/LayerManagerDialog.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <microcad/core/model/References.hpp>
 
@@ -109,8 +110,8 @@ constexpr std::array<AciColor, 9> kAciPalette{{
         p.drawLine(QPointF{6.5, 12.0}, QPointF{13.0, 4.0});
     } else {
         // Small "layer sheet" glyph
-        p.setPen(QPen{QColor{0x86, 0x8a, 0x91}, 1.0});
-        p.setBrush(QColor{0x43, 0x45, 0x4a});
+        p.setPen(QPen{QColor{Shade{0xff868a91}}, 1.0});
+        p.setBrush(QColor{Shade{0xff43454a}});
         QPolygonF sheet;
         sheet << QPointF{2.0, 9.0} << QPointF{8.0, 6.0} << QPointF{14.0, 9.0} << QPointF{8.0, 12.0};
         p.drawPolygon(sheet);
@@ -119,15 +120,15 @@ constexpr std::array<AciColor, 9> kAciPalette{{
 }
 
 QString colorMenuStyleSheet() {
-    return QStringLiteral(
+    return Theme::css(QStringLiteral(
         "QMenu { background-color: #393b40; color: #dfe1e5; border: 1px solid #5a5d63; }"
         "QMenu::item { padding: 4px 18px 4px 8px; }"
         "QMenu::item:selected { background-color: #2e436e; }"
-    );
+    ));
 }
 
 QString dialogStyleSheet() {
-    return QStringLiteral(R"(
+    return Theme::css(QStringLiteral(R"(
         QDialog {
             background-color: #2b2d30;
             color: #dfe1e5;
@@ -179,7 +180,7 @@ QString dialogStyleSheet() {
             color: #dfe1e5;
             border: 1px solid #3574f0;
         }
-    )");
+    )"));
 }
 
 } // namespace
@@ -212,7 +213,7 @@ void LayerManagerDialog::buildUi() {
     // --- Top row: current layer label + search ------------------------------------
     auto* topRow = new QHBoxLayout{};
     currentLayerLabel_ = new QLabel{this};
-    currentLayerLabel_->setStyleSheet(QStringLiteral("font-weight: 600; color: #ffffff;"));
+    currentLayerLabel_->setStyleSheet(Theme::css(QStringLiteral("font-weight: 600; color: #ffffff;")));
     topRow->addWidget(currentLayerLabel_);
     topRow->addStretch();
 
@@ -270,7 +271,7 @@ void LayerManagerDialog::buildUi() {
             this
         };
         hint->setObjectName(QStringLiteral("viewHint"));
-        hint->setStyleSheet(QStringLiteral("color: #9da0a8;"));
+        hint->setStyleSheet(Theme::css(QStringLiteral("color: #9da0a8;")));
         toolRow->addWidget(hint);
     }
     root->addLayout(toolRow);
@@ -348,7 +349,7 @@ void LayerManagerDialog::buildUi() {
     // --- Bottom row: status + OK / Anuluj / Zastosuj ---------------------------------
     auto* bottomRow = new QHBoxLayout{};
     statusLabel_ = new QLabel{this};
-    statusLabel_->setStyleSheet(QStringLiteral("color: #9da0a8;"));
+    statusLabel_->setStyleSheet(Theme::css(QStringLiteral("color: #9da0a8;")));
     bottomRow->addWidget(statusLabel_);
     bottomRow->addStretch();
 
@@ -446,10 +447,10 @@ void LayerManagerDialog::fillViewColumns(int row, const core::model::Layer& laye
         auto* item = new QTableWidgetItem{icon, text};
         item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
         if (own) {
-            item->setBackground(QColor{0x35, 0x48, 0x6e});
+            item->setBackground(QColor{Shade{0xff35486e}});
             item->setToolTip(tl("Different from the layer, only in this viewport"));
         } else {
-            item->setForeground(QColor{0x86, 0x8a, 0x91});
+            item->setForeground(QColor{Shade{0xff868a91}});
             item->setToolTip(tl("As in the layer"));
         }
         table_->setItem(row, column, item);
@@ -515,9 +516,9 @@ void LayerManagerDialog::showInfo(const QString& message, bool isError) {
     if (!infoLabel_) {
         return;
     }
-    infoLabel_->setStyleSheet(
+    infoLabel_->setStyleSheet(Theme::css(
         isError ? QStringLiteral("color: #ff7a6e;") : QStringLiteral("color: #8fd19e;")
-    );
+    ));
     infoLabel_->setText(message);
 }
 

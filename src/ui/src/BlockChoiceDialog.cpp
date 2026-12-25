@@ -1,4 +1,5 @@
 #include <microcad/ui/BlockChoiceDialog.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
@@ -115,7 +116,7 @@ BlockChoiceDialog::BlockChoiceDialog(model::BlockBehavior behavior, QWidget* par
 
     error_ = new QLabel{this};
     error_->setObjectName(QStringLiteral("choiceError"));
-    error_->setStyleSheet(QStringLiteral("color: #ff6b68;"));
+    error_->setStyleSheet(Theme::css(QStringLiteral("color: #ff6b68;")));
     error_->setWordWrap(true);
     error_->hide();
     layout->addWidget(error_);

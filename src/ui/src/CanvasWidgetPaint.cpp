@@ -184,7 +184,7 @@ QPixmap CanvasWidget::symbolPreview(
 ) {
     QPixmap pixmap{(QSizeF{size} * devicePixelRatio).toSize()};
     pixmap.setDevicePixelRatio(devicePixelRatio);
-    pixmap.fill(CadPalette::kCanvasBg);
+    pixmap.fill(colors().background);
     if (const auto* its = std::get_if<core::model::Insert>(&insert.geometry); its == nullptr || !its->block) {
         return pixmap;
     }
@@ -810,7 +810,7 @@ void CanvasWidget::drawSelectionWindow(QPainter& painter) const {
     const QPointF p1 = selectionBoxStartScreen_;
     const QPointF p2 = currentMousePos_;
     const QRectF boxRect = QRectF{p1, p2}.normalized();
-    const bool isWindowMode = (p2.x() >= p1.x());
+    const bool isWindowMode = lasso_.empty() ? p2.x() >= p1.x() : lassoIsWindow_.value_or(true);
 
     if (isWindowMode) {
         // AutoCAD Blue Window selection (left-to-right: solid border, translucent blue fill)
@@ -824,7 +824,15 @@ void CanvasWidget::drawSelectionWindow(QPainter& painter) const {
         painter.setBrush(QColor{0x22, 0xaf, 0x4b, 58});
     }
 
-    painter.drawRect(boxRect);
+    if (lasso_.empty()) {
+        painter.drawRect(boxRect);
+    } else {
+        QPolygonF outline;
+        std::ranges::for_each(lasso_, [&](const auto& point) { outline.append(worldToScreen(point)); });
+        outline.append(p2);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.drawPolygon(outline);
+    }
     painter.restore();
 }
 

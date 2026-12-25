@@ -4,6 +4,7 @@
 #include "Translated.hpp"
 
 #include <microcad/ui/CadIcons.hpp>
+#include <microcad/ui/Theme.hpp>
 
 #include <QAbstractTextDocumentLayout>
 #include <QClipboard>
@@ -28,8 +29,8 @@ namespace microcad::ui {
 
 namespace {
 
-const QColor kCodeColor{0x1e, 0x1f, 0x22};
-const QColor kLineColor{0x4e, 0x51, 0x57};
+constexpr Shade kCodeColor{0xff1e1f22};
+constexpr Shade kLineColor{0xff4e5157};
 constexpr QSize kPictureRoom{240, 180};
 constexpr int kParagraphSpace = 8;
 constexpr int kLineSpace = 2;
@@ -66,7 +67,7 @@ void spaceBlocks(QTextDocument& document) {
         }
         QTextBlockFormat format;
         if (isCode(block)) {
-            format.setBackground(kCodeColor);
+            format.setBackground(QColor{kCodeColor});
             format.setNonBreakableLines(false); // the panel is narrow
         }
         const auto next = block.next();
@@ -100,7 +101,7 @@ void dimTables(QTextDocument& document) {
     for (auto* frame : document.rootFrame()->childFrames()) {
         if (auto* table = qobject_cast<QTextTable*>(frame)) {
             auto format = table->format();
-            format.setBorderBrush(kLineColor);
+            format.setBorderBrush(QColor{kLineColor});
             format.setBorderCollapse(true);
             format.setBorder(1);
             format.setCellPadding(4);
@@ -114,7 +115,7 @@ void dimTables(QTextDocument& document) {
 
 ChatText::ChatText(QWidget* parent) : QTextBrowser{parent} {
     setFrameShape(QFrame::NoFrame);
-    setStyleSheet(QStringLiteral("QTextBrowser { background: transparent; border: none; padding: 0; }"));
+    setStyleSheet(Theme::css(QStringLiteral("QTextBrowser { background: transparent; border: none; padding: 0; }")));
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
@@ -161,7 +162,7 @@ ChatMessageView::ChatMessageView(assistant::Author author, QWidget* parent) : QF
     auto* layout = new QVBoxLayout{this};
     layout->setSpacing(4);
     if (question) {
-        setStyleSheet(QStringLiteral("#chatQuestion { background-color: #393b40; border-radius: 8px; }"));
+        setStyleSheet(Theme::css(QStringLiteral("#chatQuestion { background-color: #393b40; border-radius: 8px; }")));
         layout->setContentsMargins(10, 8, 10, 8);
     } else {
         layout->setContentsMargins(2, 0, 2, 0);
@@ -172,7 +173,7 @@ ChatMessageView::ChatMessageView(assistant::Author author, QWidget* parent) : QF
     note_->setObjectName(QStringLiteral("chatNote"));
     note_->setTextFormat(Qt::PlainText);
     note_->setWordWrap(true);
-    note_->setStyleSheet(QStringLiteral("color: #d6ae58;"));
+    note_->setStyleSheet(Theme::css(QStringLiteral("color: #d6ae58;")));
     note_->hide();
     layout->addWidget(note_);
 
@@ -183,7 +184,7 @@ ChatMessageView::ChatMessageView(assistant::Author author, QWidget* parent) : QF
     footText_->setObjectName(QStringLiteral("chatFoot"));
     footText_->setTextFormat(Qt::PlainText);
     footText_->setWordWrap(true);
-    footText_->setStyleSheet(QStringLiteral("color: #868a91;"));
+    footText_->setStyleSheet(Theme::css(QStringLiteral("color: #868a91;")));
     copy_ = new QToolButton{foot_};
     copy_->setObjectName(QStringLiteral("chatCopy"));
     copy_->setIcon(CadIcons::icon(CadIconId::CopyClip, 16));
@@ -223,7 +224,7 @@ void ChatMessageView::showPictures(const std::vector<assistant::ChatPicture>& pi
 void ChatMessageView::showSteps(const QString& steps) {
     text_->hide();
     note_->setObjectName(QStringLiteral("chatSteps"));
-    note_->setStyleSheet({});
+    note_->setStyleSheet(Theme::css({}));
     note_->setTextFormat(Qt::RichText);
     note_->setText(steps);
     note_->show();

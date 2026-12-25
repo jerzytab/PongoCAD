@@ -108,9 +108,9 @@ QPixmap canvasSample(const CanvasColors& colors, const QSize& size, qreal device
     const QColor lines = isLight(colors.background) ? QColor{Qt::black} : QColor{Qt::white};
     painter.setPen(QPen{lines, 1.3});
     painter.drawPolygon(QPolygonF{{w * 0.10, h * 0.80}, {w * 0.10, h * 0.30}, {w * 0.42, h * 0.30}, {w * 0.42, h * 0.80}});
-    painter.setPen(QPen{CadPalette::kRed, 1.3});
+    painter.setPen(QPen{QColor{CadPalette::kRed}, 1.3});
     painter.drawLine(QPointF{w * 0.05, h * 0.92}, QPointF{w * 0.95, h * 0.60});
-    painter.setPen(QPen{CadPalette::kGreen, 1.3});
+    painter.setPen(QPen{QColor{CadPalette::kGreen}, 1.3});
     painter.drawEllipse(QPointF{w * 0.64, h * 0.38}, h * 0.20, h * 0.20);
     painter.setPen(QPen{lines, 1.0}); // the cursor
     painter.drawLine(QPointF{w * 0.86 - 16.0, h * 0.34}, QPointF{w * 0.86 + 16.0, h * 0.34});
