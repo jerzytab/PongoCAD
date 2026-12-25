@@ -35,6 +35,10 @@ enum class TextPlace {
     Block ///< a text in the contents of a block or of an attached drawing
 };
 
+/// Whether the whole text is as the pattern says, where * is any characters and
+/// ? is one. Capitals do not matter.
+[[nodiscard]] bool matchesPattern(std::string_view text, std::string_view pattern);
+
 /// One place where the text was found.
 struct TextMatch {
     model::EntityId entity{};

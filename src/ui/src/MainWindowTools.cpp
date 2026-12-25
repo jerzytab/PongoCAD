@@ -62,6 +62,7 @@ QMenu* MainWindow::addToolsMenu(QMenuBar* bar) {
     addMenuItem(palettes, tl("&Command Line"), QStringLiteral("COMMANDLINE"), CadIconId::CommandLineIcon);
     menu->addSeparator();
     addMenuItem(menu, tl("&Quick Select..."), QStringLiteral("QSELECT"), CadIconId::QuickSelect);
+    addMenuItem(menu, tl("&Filter Objects..."), QStringLiteral("FILTER"), CadIconId::QuickSelect);
     addMenuItem(menu, tl("Select &Touching Objects"), QStringLiteral("FS"), CadIconId::QuickSelect);
     auto* sight = menu->addMenu(tl("&Objects in Sight"));
     addMenuItem(sight, tl("&Hide Objects"), QStringLiteral("HIDEOBJECTS"), CadIconId::StatusIsolateObjects);

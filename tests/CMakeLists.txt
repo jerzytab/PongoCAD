@@ -107,6 +107,7 @@ add_executable(microcad_tests
     tools/test_boundary_tool.cpp
     tools/test_spline_tool.cpp
     tools/test_entity_properties.cpp
+    tools/test_object_filter.cpp
     tools/test_ucs.cpp
     tools/test_units_input.cpp
     tools/test_inquiry_tools.cpp
@@ -162,6 +163,7 @@ if(TARGET MicroCAD::ui)
         ui/test_groups_ui.cpp
         ui/test_sight_ui.cpp
         ui/test_command_names.cpp
+        ui/test_filter_dialog.cpp
         ui/test_multilines_ui.cpp
         ui/test_insert.cpp
         ui/test_scripts_ui.cpp

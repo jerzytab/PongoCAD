@@ -920,7 +920,7 @@ std::optional<std::vector<double>> scalesFrom(std::string_view text) {
 
 } // namespace
 
-PropertySheet describeSelection(const model::Document& document, std::span<const model::EntityId> selection) {
+PropertySheet describeSelection(const model::Document& document, std::span<const model::EntityId> selection, bool mayFollow) {
     const auto ucs = document.ucs();
     const auto entities = entitiesOf(document, selection);
     PropertySheet sheet;
@@ -1051,7 +1051,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     const auto linkedRowIfAny = [&](const char* group) {
         constexpr std::size_t kMostLookedAt = 100;
         if (entities.size() <= kMostLookedAt
-            && std::ranges::all_of(entities, [&](const auto* e) { return e->links || model::linksOf(document, *e); })) {
+            && std::ranges::all_of(entities, [&](const auto* e) { return e->links || (mayFollow && model::linksOf(document, *e)); })) {
             sheet.rows.push_back(linkedRow(entities, group));
         }
     };
@@ -1299,6 +1299,18 @@ std::string valueText(const model::Document& document, const PropertyRow& row) {
         },
         *row.value
     );
+}
+
+std::optional<double> parseNumber(const model::DrawingUnits& units, double ucs, PropertyKind kind, std::string text) {
+    std::ranges::replace(text, ',', '.');
+    const auto degrees = [](double radians) { return geo::Angle::fromRadians(radians).degrees(); };
+    const auto inWorld = [&](double radians) { return degrees(radians) + ucs; };
+    switch (kind) {
+        case PropertyKind::Angle: return model::parseDirection(units, text).transform(inWorld);
+        case PropertyKind::Turn: return model::parseTurn(units, text).transform(inWorld);
+        case PropertyKind::Span: return model::parseSpan(units, text).transform(degrees);
+        default: return model::parseLength(units, text);
+    }
 }
 
 std::unique_ptr<core::commands::Command> makePropertyChange(
@@ -1702,6 +1714,14 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
 
 // --- QSELECT ----------------------------------------------------------------
 
+bool canBeSelected(const model::Document& document, const model::Entity& entity) {
+    if (entity.space != document.currentSpace() || document.isOutOfReach(entity)) {
+        return false;
+    }
+    const auto* layer = document.findLayer(entity.layerId);
+    return layer == nullptr || (layer->visible && !layer->frozen && !layer->locked);
+}
+
 std::vector<model::EntityId> quickSelect(
     const model::Document& document,
     const QuickSelectQuery& query,
@@ -1753,16 +1773,11 @@ std::vector<model::EntityId> quickSelect(
     };
     std::vector<model::EntityId> out;
     for (const auto& entity : document.entities()) {
-        if (entity.space != document.currentSpace() || document.isOutOfReach(entity)) {
+        if (!canBeSelected(document, entity)) {
             continue;
         }
         if (query.withinSelection && std::ranges::find(currentSelection, entity.id) == currentSelection.end()) {
             continue;
-        }
-        if (const auto* layer = document.findLayer(entity.layerId)) {
-            if (!layer->visible || layer->frozen || layer->locked) {
-                continue;
-            }
         }
         if (!typeMatches(entity.geometry)) {
             continue;

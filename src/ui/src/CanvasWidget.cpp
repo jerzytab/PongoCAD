@@ -179,6 +179,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"JUSTIFYTEXT", CadIconId::DrawMText},
         {"TEXTALIGN", CadIconId::DrawMText},
         {"FS", CadIconId::QuickSelect},
+        {"FILTER", CadIconId::QuickSelect},
         {"HIDEOBJECTS", CadIconId::StatusIsolateObjects},
         {"ISOLATEOBJECTS", CadIconId::StatusIsolateObjects},
         {"UNISOLATEOBJECTS", CadIconId::StatusIsolateObjects},

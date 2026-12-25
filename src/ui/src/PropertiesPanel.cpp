@@ -51,19 +51,6 @@ QString shown(const core::model::Document& document, tools::PropertyKind kind, d
     }
 }
 
-/// The opposite; accepts both "12.5" and "12,5". `ucs`: degrees the UCS is turned by.
-std::optional<double> parseShown(const core::model::DrawingUnits& units, double ucs, tools::PropertyKind kind, QString typed) {
-    const auto text = typed.replace(QLatin1Char(','), QLatin1Char('.')).toStdString();
-    const auto degrees = [](double radians) { return radians * 180.0 / core::geometry::kPi; };
-    const auto inWorld = [&](double radians) { return degrees(radians) + ucs; };
-    switch (kind) {
-        case tools::PropertyKind::Angle: return core::model::parseDirection(units, text).transform(inWorld);
-        case tools::PropertyKind::Turn: return core::model::parseTurn(units, text).transform(inWorld);
-        case tools::PropertyKind::Span: return core::model::parseSpan(units, text).transform(degrees);
-        default: return core::model::parseLength(units, text);
-    }
-}
-
 void addColorItems(QComboBox* combo) {
     for (const auto& [name, color] : colorItems()) {
         combo->addItem(CadIcons::colorSwatchIcon(color), name);
@@ -388,7 +375,7 @@ QWidget* PropertiesPanel::makeEditor(
                     return;
                 }
                 edit->setModified(false);
-                if (const auto value = parseShown(units, ucs, kind, edit->text())) {
+                if (const auto value = tools::parseNumber(units, ucs, kind, edit->text().toStdString())) {
                     emitEdit(*value);
                 }
             });

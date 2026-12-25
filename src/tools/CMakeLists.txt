@@ -6,6 +6,7 @@ add_library(microcad_tools STATIC
     src/DrawOrderTool.cpp
     src/DrawTools.cpp
     src/EntityProperties.cpp
+    src/ObjectFilter.cpp
     src/EditTools.cpp
     src/TextTools.cpp
     src/DimensionTools.cpp

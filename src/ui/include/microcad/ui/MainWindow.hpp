@@ -564,6 +564,7 @@ private:
     QMenu* addInsertMenu(QMenuBar* bar);
     QAction* addMenuItem(QMenu* menu, const QString& text, const QString& command, std::optional<CadIconId> icon = std::nullopt);
     void openQuickSelect();
+    void openObjectFilter();
     void togglePropertiesPanel();
     /// Shows the current selection in PROPERTIES on the next event-loop turn
     /// (one rebuild for a burst of changes; never inside an editor callback).

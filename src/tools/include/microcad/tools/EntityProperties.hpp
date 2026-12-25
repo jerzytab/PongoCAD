@@ -76,13 +76,22 @@ struct PropertySheet {
 [[nodiscard]] bool takesLeaderStyle(const core::model::EntityGeometry& geometry) noexcept;
 [[nodiscard]] bool takesTableStyle(const core::model::EntityGeometry& geometry) noexcept;
 
+/// Whether a line could follow others is looked up in the whole drawing;
+/// without `mayFollow` only a line that does follow them says so.
 [[nodiscard]] PropertySheet describeSelection(
     const core::model::Document& document,
-    std::span<const core::model::EntityId> selection
+    std::span<const core::model::EntityId> selection,
+    bool mayFollow = true
 );
 
 /// The value of a row as text in the units of the drawing, for LIST.
 [[nodiscard]] std::string valueText(const core::model::Document& document, const PropertyRow& row);
+
+/// The opposite for a number, typed with a point or a comma. `ucs`: degrees the
+/// UCS is turned by.
+[[nodiscard]] std::optional<double> parseNumber(
+    const core::model::DrawingUnits& units, double ucs, PropertyKind kind, std::string text
+);
 
 /// The command that sets `key` to `value` on every selected object, or
 /// nullptr if the key is unknown, read-only, the value invalid (e.g. a

@@ -64,6 +64,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/UnitsDialog.hpp
     include/microcad/ui/PropertiesPanel.hpp
     include/microcad/ui/QuickSelectDialog.hpp
+    include/microcad/ui/FilterDialog.hpp
     include/microcad/ui/MainWindow.hpp
     include/microcad/ui/Theme.hpp
     include/microcad/ui/Viewport.hpp
@@ -230,6 +231,7 @@ add_library(microcad_ui STATIC
     src/LineStyleWidgets.hpp
     src/PropertiesPanel.cpp
     src/QuickSelectDialog.cpp
+    src/FilterDialog.cpp
     src/MainWindow.cpp
     src/MainWindowDrawings.cpp
     src/MainWindowTiles.cpp

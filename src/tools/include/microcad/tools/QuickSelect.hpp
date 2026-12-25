@@ -23,6 +23,9 @@ struct QuickSelectQuery {
     bool withinSelection{false}; ///< search the current selection, not the drawing
 };
 
+/// In the current space, in sight and not on a locked layer.
+[[nodiscard]] bool canBeSelected(const core::model::Document& document, const core::model::Entity& entity);
+
 /// Ids of the matching objects, in draw order. Objects on hidden, frozen or
 /// locked layers are never selected (as with a selection window).
 [[nodiscard]] std::vector<core::model::EntityId> quickSelect(

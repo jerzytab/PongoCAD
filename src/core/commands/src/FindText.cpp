@@ -285,6 +285,30 @@ void setContent(model::EntityGeometry& geometry, const TextMatch& match, std::st
 
 } // namespace
 
+bool matchesPattern(std::string_view text, std::string_view pattern) {
+    const auto letters = lettersOf(text, false);
+    const auto wanted = lettersOf(pattern, false);
+    std::size_t at = 0;
+    std::size_t next = 0;
+    std::optional<std::size_t> star; // the last one passed, and where what follows it was tried
+    std::size_t tried = 0;
+    while (at < letters.size()) {
+        if (next < wanted.size() && wanted[next].code == U'*') {
+            star = next++;
+            tried = at;
+        } else if (next < wanted.size() && (wanted[next].code == U'?' || wanted[next].code == letters[at].code)) {
+            ++next;
+            ++at;
+        } else if (star) {
+            next = *star + 1;
+            at = ++tried;
+        } else {
+            return false;
+        }
+    }
+    return std::all_of(wanted.begin() + static_cast<std::ptrdiff_t>(next), wanted.end(), [](const Letter& l) { return l.code == U'*'; });
+}
+
 std::vector<TextMatch> findTexts(const model::Document& document, const TextQuery& query) {
     return query.text.empty() ? std::vector<TextMatch>{} : Search{document, query}.run();
 }

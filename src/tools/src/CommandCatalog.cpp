@@ -251,6 +251,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"PROPERTIES", "PR", "WŁAŚCIWOŚCI", "CE", {"WŁ"}},
     {"DATAEXTRACTION", "DX", "WYODRDANE", "WDA", {"ZESTAWIENIE"}},
     {"QSELECT", "", "SZYBKIWYBÓR", "", {"SZYBWYB"}},
+    {"FILTER", "FI", "FILTR", "FI"},
     {"FS", "", "ZAZNACZSTYCZNE", "ZS", {"ZAZNACZSTYKAJĄCE", "_FSMODE"}},
     {"HIDEOBJECTS", "", "UKRYJOBIEKTY", "UO"},
     {"ISOLATEOBJECTS", "", "IZOLUJOBIEKTY", "IO", {"_ISOLATE"}},

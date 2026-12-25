@@ -22,6 +22,7 @@
 #include <microcad/ui/ChatPanel.hpp>
 #include <microcad/ui/LibraryPanel.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
+#include <microcad/ui/FilterDialog.hpp>
 #include <microcad/ui/QuickSelectDialog.hpp>
 #include <microcad/ui/TableDialog.hpp>
 #include <microcad/ui/TableStyleDialog.hpp>
@@ -1648,6 +1649,7 @@ void MainWindow::registerCommandHandlers() {
         }
     });
     on("QSELECT", [this] { openQuickSelect(); });
+    on("FILTER", [this] { openObjectFilter(); });
 
     on("UNDO", [this] {
         canvasWidget_->leaveSheetView();
@@ -1856,6 +1858,16 @@ void MainWindow::openQuickSelect() {
     const auto found = tools::quickSelect(document_, dialog.query(), before);
     canvasWidget_->setSelection(found);
     appendHistory(tl("QSELECT Objects selected: %1").arg(found.size()));
+}
+
+void MainWindow::openObjectFilter() {
+    const auto current = canvasWidget_->selectedEntityIds();
+    FilterDialog dialog{document_, {current.begin(), current.end()}, this};
+    if (dialog.exec() == QDialog::Accepted) {
+        const auto found = dialog.found();
+        canvasWidget_->setSelection(found);
+        appendHistory(tl("FILTER Objects selected: %1").arg(found.size()));
+    }
 }
 
 } // namespace microcad::ui
