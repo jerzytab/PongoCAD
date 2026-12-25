@@ -50,8 +50,8 @@ QPointF CanvasWidget::ucsIconPlace() const {
     constexpr double kMargin = kAxisLength + 24.0;
     constexpr double kCorner = 52.0;
     const auto origin = worldToScreen(document_ != nullptr ? document_->ucs().origin : core::geometry::Vec2{});
-    const QRectF inside = QRectF{rect()}.adjusted(kMargin, kMargin, -kMargin, -kMargin);
-    return inside.contains(origin) ? QPointF{std::round(origin.x()), std::round(origin.y())} : QPointF{kCorner, height() - kCorner};
+    const QRectF inside = paintedRect().adjusted(kMargin, kMargin, -kMargin, -kMargin);
+    return inside.contains(origin) ? QPointF{std::round(origin.x()), std::round(origin.y())} : QPointF{kCorner, paintedRect().height() - kCorner};
 }
 
 bool CanvasWidget::isOnUcsIcon(const QPointF& screen) const {

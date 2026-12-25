@@ -155,7 +155,7 @@ void CanvasWidget::drawConstraints(QPainter& painter) const {
         const auto box = entity.boundingBox();
         return isBlock || QLineF{worldToScreen(box.min), worldToScreen(box.max)}.length() >= kLeast;
     };
-    const QRectF screen = QRectF{rect()}.adjusted(-20.0, -20.0, 20.0, 20.0);
+    const QRectF screen = paintedRect().adjusted(-20.0, -20.0, 20.0, 20.0);
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     std::vector<QRectF> taken; // signs do not cover each other

@@ -7,14 +7,12 @@ class QLabel;
 
 namespace microcad::ui {
 
-class CanvasWidget;
-
 /// A canvas with the name of its drawing above, shown when two are seen at once.
 class DrawingPane final : public QWidget {
     Q_OBJECT
 
 public:
-    DrawingPane(CanvasWidget& canvas, QWidget* parent);
+    DrawingPane(QWidget& canvas, QWidget* parent);
 
     void setTitleShown(bool shown);
     /// The one being worked on stands out.

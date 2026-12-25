@@ -26,6 +26,8 @@ public:
     void setScreenSize(const QSizeF& size) noexcept;
     /// What was in the middle stays there.
     void resizeAroundMiddle(const QSizeF& size) noexcept;
+    /// The same, showing as much of the drawing from top to bottom as before.
+    void resizeKeepingHeight(const QSizeF& size) noexcept;
     [[nodiscard]] QSizeF screenSize() const noexcept;
 
     [[nodiscard]] core::geometry::Vec2 screenToWorld(const QPointF& screenPos) const noexcept;

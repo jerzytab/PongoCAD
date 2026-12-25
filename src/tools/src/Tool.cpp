@@ -300,6 +300,7 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::BlockListGrip:
             return detail::makeBlockListGripTool();
         case ToolKind::SheetView:
+        case ToolKind::Views:
         case ToolKind::TwoSheetViews:
         case ToolKind::ThreeSheetViews:
         case ToolKind::FourSheetViews:

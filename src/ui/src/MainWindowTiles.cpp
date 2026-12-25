@@ -10,6 +10,7 @@
 #include <microcad/ui/CanvasWidget.hpp>
 
 #include "DrawingPane.hpp"
+#include "ModelPanes.hpp"
 #include "Translated.hpp"
 
 #include <QApplication>
@@ -76,7 +77,10 @@ QWidget* MainWindow::createDrawingPanes(QWidget* parent) {
     panes_->setObjectName(QStringLiteral("drawingPanes"));
     panes_->setChildrenCollapsible(false);
     panes_->setHandleWidth(4);
-    pane_ = new DrawingPane{*canvasWidget_, panes_};
+    modelPanes_ = new ModelPanes{*canvasWidget_, panes_};
+    modelPanes_->setObjectName(QStringLiteral("modelPanes"));
+    connect(canvasWidget_, &CanvasWidget::modelDivisionRequested, modelPanes_, &ModelPanes::divide);
+    pane_ = new DrawingPane{*modelPanes_, panes_};
     panes_->addWidget(pane_);
     connect(pane_, &DrawingPane::closePressed, this, [this] {
         switchToDrawingTab(sideDrawing_);

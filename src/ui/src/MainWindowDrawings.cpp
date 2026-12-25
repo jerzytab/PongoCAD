@@ -11,6 +11,7 @@
 
 #include <microcad/ui/DrawingDraft.hpp>
 #include "MainWindowShared.hpp"
+#include "ModelPanes.hpp"
 #include "Translated.hpp"
 
 #include <QAbstractButton>
@@ -382,7 +383,8 @@ void MainWindow::parkDrawing() {
         .modelSheet = std::exchange(modelSheet_, {}),
         .layerIsolation = std::exchange(settings.layerIsolation, {}),
         .insertBlock = std::exchange(settings.insertBlock, {}),
-        .views = canvasWidget_->views(),
+        .views = canvasWidget_->views(), // before the canvas gets all the space
+        .division = modelPanes_->take(),
         .chatDraft = std::move(draft),
     };
     activeDocTabIndex_ = -1;
@@ -409,6 +411,7 @@ void MainWindow::unparkDrawing(int docIndex) {
 
     showBlockEditBar();
     canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
+    modelPanes_->set(std::move(parked.division));
     canvasWidget_->setViews(std::move(parked.views));
     chatDraft_->restore(std::move(parked.chatDraft));
     onDocumentChanged();

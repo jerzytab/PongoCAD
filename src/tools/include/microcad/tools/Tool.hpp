@@ -175,7 +175,8 @@ enum class ToolKind {
     ChangeSpace,
     Stretch,
     MatchProperties,
-    TwoSheetViews, ///< MVIEW with that number chosen already
+    Views,         ///< VPORTS: parts of the screen in the model, MVIEW on a sheet
+    TwoSheetViews, ///< the same with that number chosen already
     ThreeSheetViews,
     FourSheetViews,
     Array,
@@ -331,6 +332,8 @@ public:
     [[nodiscard]] virtual ToolSettings& settings() = 0;
     [[nodiscard]] virtual core::snap::SnapSettings snapSettings() const { return {}; }
     virtual void setSnapSettings(const core::snap::SnapSettings& /*settings*/) {}
+    /// Shows the model in that many parts of the screen.
+    virtual void divideModel(std::size_t /*count*/, core::model::ViewArrangement /*arrangement*/) {}
     /// `base` is the point of the objects that PASTECLIP puts under the cursor.
     /// False when the clipboard cannot be written.
     virtual bool copyToClipboard(const core::model::Document& objects, const core::geometry::Vec2& base) = 0;

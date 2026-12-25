@@ -3,7 +3,6 @@
 #include "Translated.hpp"
 
 #include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -13,7 +12,7 @@
 
 namespace microcad::ui {
 
-DrawingPane::DrawingPane(CanvasWidget& canvas, QWidget* parent) : QWidget{parent} {
+DrawingPane::DrawingPane(QWidget& canvas, QWidget* parent) : QWidget{parent} {
     auto* column = new QVBoxLayout{this};
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);

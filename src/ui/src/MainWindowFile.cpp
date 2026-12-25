@@ -15,6 +15,7 @@
 
 #include <microcad/ui/DrawingDraft.hpp>
 #include "MainWindowShared.hpp"
+#include "ModelPanes.hpp"
 #include "Translated.hpp"
 
 #include <QCloseEvent>
@@ -145,6 +146,7 @@ void MainWindow::replaceDocument(
         arranged->activate(); // the view is fitted to the size the canvas has with the toolbars shown
     }
     if (canvasWidget_) {
+        modelPanes_->set({});
         canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
         canvasWidget_->toolSettings().layerIsolation = {};
         canvasWidget_->toolSettings().insertBlock.clear();

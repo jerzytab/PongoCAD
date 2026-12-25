@@ -80,6 +80,7 @@
 #include "LineStyleWidgets.hpp"
 #include "Translated.hpp"
 #include "MainWindowShared.hpp"
+#include "ModelPanes.hpp"
 
 namespace microcad::ui {
 
@@ -1478,6 +1479,16 @@ void MainWindow::registerCommandHandlers() {
         appendHistory(tl("UPDATEFIELD Texts with new values: %1.").arg(updateFields(fieldFacts(filePath_))));
     });
     on("MVIEW", tool(ActiveDrawTool::SheetView));
+    on("VPORTS", tool(ActiveDrawTool::Views));
+    on("VPORTS1", [this] {
+        if (canvasWidget_->isPaperSpace()) {
+            canvasWidget_->startDrawTool(ActiveDrawTool::SheetView);
+            return;
+        }
+        canvasWidget_->cancelActiveTool();
+        modelPanes_->divide(1, core::model::ViewArrangement::Grid);
+        appendHistory(tl("VPORTS The model is shown in one part."));
+    });
     on("VPORTS2", tool(ActiveDrawTool::TwoSheetViews));
     on("VPORTS3", tool(ActiveDrawTool::ThreeSheetViews));
     on("VPORTS4", tool(ActiveDrawTool::FourSheetViews));

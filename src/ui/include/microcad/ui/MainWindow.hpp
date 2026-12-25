@@ -10,6 +10,7 @@
 #include <microcad/io/package/PackageLibrary.hpp>
 #include <microcad/tools/Tool.hpp>
 #include <microcad/ui/CanvasWidget.hpp>
+#include <microcad/ui/ModelDivision.hpp>
 #include <microcad/ui/ProgramSettings.hpp>
 #include <microcad/ui/DocumentFile.hpp>
 #include <microcad/ui/MakeBlockDialog.hpp>
@@ -64,6 +65,7 @@ class CalculatorPanel;
 class ChatPanel;
 class DrawingDraft;
 class DrawingPane;
+class ModelPanes;
 struct DraftState;
 struct ChatServices;
 class LibraryPanel;
@@ -637,6 +639,7 @@ private:
         core::commands::UndoStack undo;
         std::uint64_t savedRevision{0};
         Viewport viewport;
+        ModelDivision division{};
         tools::LayerIsolation layerIsolation{}; ///< of the drawing
         std::shared_ptr<DraftState> chatDraft{};
     };
@@ -667,6 +670,7 @@ private:
         tools::LayerIsolation layerIsolation{};
         std::string insertBlock{};
         CanvasWidget::Views views{};
+        ModelDivision division{};
         std::shared_ptr<DraftState> chatDraft{};
     };
     std::deque<ParkedDrawing> drawings_{}; ///< by tab; the entry of the shown one is empty
@@ -675,6 +679,7 @@ private:
     std::unordered_map<std::string, std::function<void()>> commandHandlers_{};
     CanvasWidget* canvasWidget_{nullptr};
     QSplitter* panes_{nullptr};
+    ModelPanes* modelPanes_{nullptr};  ///< around canvasWidget_
     DrawingPane* pane_{nullptr};       ///< with canvasWidget_
     DrawingPane* sidePane_{nullptr};   ///< made when first needed
     CanvasWidget* sideCanvas_{nullptr};

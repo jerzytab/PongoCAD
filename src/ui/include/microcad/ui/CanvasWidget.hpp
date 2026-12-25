@@ -55,6 +55,32 @@ struct DraftLook {
 class CanvasWidget final : public QWidget {
     Q_OBJECT
 
+    struct SceneCacheKey {
+        std::uintptr_t document{0};
+        std::uint64_t documentRevision{0};
+        std::uint64_t selectionRevision{0};
+        std::uint64_t viewRevision{0};
+        QSize size{};
+        int dprPercent{100};
+        bool gridVisible{true};
+        bool gripsShown{false};
+        bool lineweightsShown{true};
+        bool lockedFaded{true};
+        std::uint64_t space{0};
+        std::uint64_t activeViewRevision{0};
+        std::uint64_t walkRevision{0};
+        std::uint64_t editedText{0};
+        std::uint32_t shownLook{0};
+        bool othersShown{false};
+        std::uint64_t look{0};
+
+        bool operator==(const SceneCacheKey&) const = default;
+    };
+    struct SceneCache {
+        QPixmap picture{};
+        std::optional<SceneCacheKey> key{};
+    };
+
 public:
     /// CONSTRAINTBAR: whether the drawing shows its constraints and the dimensions that set the shape.
     [[nodiscard]] bool constraintsShown() const noexcept { return constraintsShown_; }
@@ -101,6 +127,22 @@ public:
     /// Whether the middle of the view or its upper left corner stays in place
     /// when the size of the widget changes.
     void setMiddleKept(bool kept) noexcept { middleKept_ = kept; }
+
+    /// The model as seen in a part of the screen beside this widget (ModelPanes).
+    struct OtherView {
+        Viewport viewport{};
+        std::vector<SeenView> seen{};
+        SceneCache scene{};
+    };
+    /// Set while there are such parts.
+    void setDivided(bool divided) noexcept { divided_ = divided; }
+    /// The drawing with the selection and what the running command shows, as seen there.
+    void paintOther(QPainter& painter, OtherView& other);
+    void zoomOther(OtherView& other, const QWheelEvent& event);
+    void panOther(OtherView& other, const QPointF& delta);
+    void zoomOtherToExtents(OtherView& other);
+    /// The work moves there; the running command goes on.
+    void exchangeView(OtherView& other);
 
     void setDocumentAndUndoStack(
         core::model::Document* document,
@@ -287,6 +329,11 @@ public:
     void setPromptOptions(std::vector<PromptOption> options) { promptOptions_ = std::move(options); }
 
 signals:
+    /// Another space is shown; its view comes back only after this.
+    void spaceShown();
+    void repainted();
+    /// VPORTS in the model.
+    void modelDivisionRequested(std::size_t count, core::model::ViewArrangement arrangement);
     void preferencesChanged();
     void cursorWorldPositionChanged(double worldX, double worldY);
     void canvasContextMenuRequested(const QPoint& globalPos);
@@ -359,6 +406,13 @@ private:
     /// A badge being typed into, or with a value that holds.
     void drawFieldBadge(QPainter& painter, const QPointF& screenPos, const QString& text, bool active, bool selected) const;
     [[nodiscard]] static QSizeF dimensionBadgeSize(const QString& text);
+    /// The whole view being painted, which may be another than that of this widget.
+    [[nodiscard]] QRectF paintedRect() const noexcept { return {QPointF{}, viewport_.screenSize()}; }
+    /// `action` works on that view as if it were shown here.
+    void inOther(OtherView& other, const std::function<void()>& action);
+    [[nodiscard]] double wheelFactor(const QWheelEvent& event) const noexcept;
+    /// To the present size of the widget.
+    void fitToSize();
     /// Tells where it has put the text.
     QRectF drawDimensionBadge(
         QPainter& painter,
@@ -446,6 +500,8 @@ private:
 
     Viewport viewport_{};
     bool middleKept_{false};
+    bool divided_{false};
+    bool paintsOther_{false};
     CanvasPreferences prefs_{}; ///< but for `snap`, which the snapEngine_ has
     /// After a change of one of them.
     void preferenceSet();
@@ -477,28 +533,10 @@ private:
 
     core::model::SelectionSet selection_{};
 
-    struct SceneCacheKey {
-        std::uintptr_t document{0};
-        std::uint64_t documentRevision{0};
-        std::uint64_t selectionRevision{0};
-        std::uint64_t viewRevision{0};
-        QSize size{};
-        int dprPercent{100};
-        bool gridVisible{true};
-        bool gripsShown{false};
-        bool lineweightsShown{true};
-        bool lockedFaded{true};
-        std::uint64_t space{0};
-        std::uint64_t activeViewRevision{0};
-        std::uint64_t walkRevision{0};
-        std::uint64_t editedText{0};
-        std::uint32_t shownLook{0};
-        bool othersShown{false};
-
-        bool operator==(const SceneCacheKey&) const = default;
-    };
-    QPixmap sceneCache_{};
-    std::optional<SceneCacheKey> sceneCacheKey_{};
+    SceneCache scene_{};
+    std::uint64_t sceneLook_{0};
+    /// For changes that nothing else in the key tells.
+    void drawScenesAnew() noexcept { ++sceneLook_; }
     std::optional<core::model::EntityId> hoveredEntityId_{};
     std::optional<GripHandle> hoveredGrip_{};
     std::optional<GripHandle> activeGrip_{};

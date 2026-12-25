@@ -28,6 +28,7 @@
 #include <utility>
 
 #include <microcad/ui/DrawingDraft.hpp>
+#include "ModelPanes.hpp"
 #include "Translated.hpp"
 
 namespace microcad::ui {
@@ -381,7 +382,7 @@ void MainWindow::editBlock(std::string name) {
     auto draft = chatDraft_->take();
     blockEdit_.emplace(BlockEdit{
         block->name, std::exchange(document_, std::move(contents)), std::exchange(undoStack_, {}), 0,
-        canvasWidget_->viewport(), std::exchange(canvasWidget_->toolSettings().layerIsolation, {}),
+        canvasWidget_->viewport(), modelPanes_->take(), std::exchange(canvasWidget_->toolSettings().layerIsolation, {}),
         std::move(draft)
     });
     blockEdit_->savedRevision = document_.revision();
@@ -497,12 +498,14 @@ void MainWindow::leaveBlockEditor() {
     undoStack_ = std::move(blockEdit_->undo);
     canvasWidget_->toolSettings().layerIsolation = std::move(blockEdit_->layerIsolation);
     const auto viewport = blockEdit_->viewport;
+    auto division = std::move(blockEdit_->division);
     const QString name = QString::fromStdString(blockEdit_->name);
     auto draft = std::move(blockEdit_->chatDraft);
     blockEdit_.reset();
     showBlockEditBar();
     canvasWidget_->setDocumentAndUndoStack(&document_, &undoStack_);
     chatDraft_->restore(std::move(draft));
+    modelPanes_->set(std::move(division));
     canvasWidget_->setViewport(viewport);
     layerHistory_.clear();
     onDocumentChanged();

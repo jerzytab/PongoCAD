@@ -244,6 +244,11 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"REDRAW", CadIconId::Redraw},
         {"VIEW", CadIconId::NamedViews},
         {"MVIEW", CadIconId::SheetView},
+        {"VPORTS", CadIconId::SheetViews4},
+        {"VPORTS1", CadIconId::SheetView},
+        {"VPORTS2", CadIconId::SheetViews2},
+        {"VPORTS3", CadIconId::SheetViews3},
+        {"VPORTS4", CadIconId::SheetViews4},
         {"LAYOUTTEMPLATE", CadIconId::LayoutFromTemplate},
         {"HYPERLINK", CadIconId::Hyperlink},
         {"PAN", CadIconId::Pan},
@@ -270,7 +275,7 @@ CanvasWidget::CanvasWidget(QWidget* parent)
     setCursor(Qt::BlankCursor);
 
     connect(&ImageStore::instance(), &ImageStore::loaded, this, [this] {
-        sceneCacheKey_.reset();
+        drawScenesAnew();
         update();
     });
 
@@ -304,13 +309,21 @@ QPointF CanvasWidget::worldToScreen(const core::geometry::Vec2& worldPos) const 
 }
 
 void CanvasWidget::resizeEvent(QResizeEvent* event) {
-    if (middleKept_) {
-        viewport_.resizeAroundMiddle(QSizeF{size()});
-    } else {
-        viewport_.setScreenSize(QSizeF{size()});
-    }
+    fitToSize();
     placeTextEditor();
     QWidget::resizeEvent(event);
+}
+
+void CanvasWidget::fitToSize() {
+    const QSizeF now{size()};
+    if (viewport_.screenSize() == now) {
+        return; // the scene is still good
+    }
+    if (middleKept_ || divided_) {
+        viewport_.resizeAroundMiddle(now);
+    } else {
+        viewport_.setScreenSize(now);
+    }
 }
 
 bool CanvasWidget::isGridVisible() const noexcept {
@@ -355,7 +368,7 @@ void CanvasWidget::setPreferences(const CanvasPreferences& preferences) {
 }
 
 void CanvasWidget::preferenceSet() {
-    sceneCacheKey_.reset();
+    drawScenesAnew();
     update();
     emit preferencesChanged();
 }
@@ -385,7 +398,7 @@ void CanvasWidget::setDocumentAndUndoStack(
     document_ = document;
     undoStack_ = undoStack;
     closeTextEditor(); // the text belongs to the previous drawing
-    sceneCacheKey_.reset(); // another document may reuse the address and revision
+    drawScenesAnew(); // another document may reuse the address and revision
     trackingPoints_.clear();
     heldCurves_.clear();
     trackingHit_.reset();
@@ -405,6 +418,7 @@ void CanvasWidget::setDocumentAndUndoStack(
     hoveredGrip_.reset();
     dropGrip();
     selectionBoxActive_ = false;
+    emit spaceShown();
     update();
 }
 
@@ -423,8 +437,8 @@ bool CanvasWidget::isPaperSpace() const noexcept {
 
 void CanvasWidget::setViewport(const Viewport& viewport) {
     viewport_ = viewport;
-    viewport_.setScreenSize(QSizeF{size()});
-    sceneCacheKey_.reset();
+    fitToSize();
+    drawScenesAnew();
     update();
 }
 
@@ -454,14 +468,16 @@ void CanvasWidget::showSpace(core::model::SpaceId space) {
         otherViews_.insert_or_assign(space_.value, viewport_);
         space_ = space;
         document_->setCurrentSpace(space);
+        emit spaceShown();
         if (const auto known = otherViews_.find(space.value); known != otherViews_.end()) {
             viewport_ = known->second;
-            viewport_.setScreenSize(QSizeF{size()});
+            fitToSize();
         } else {
+            fitToSize();
             zoomExtents();
         }
         hoveringViewCube_ = false;
-        sceneCacheKey_.reset(); // the other view may have the same revision
+        drawScenesAnew(); // the other view may have the same revision
     }
     document_->setCurrentSpace(space);
     update();
@@ -947,6 +963,10 @@ public:
 
     void setSnapSettings(const core::snap::SnapSettings& settings) override {
         canvas_.setSnapSettings(settings);
+    }
+
+    void divideModel(std::size_t count, core::model::ViewArrangement arrangement) override {
+        emit canvas_.modelDivisionRequested(count, arrangement);
     }
 
     [[nodiscard]] core::geometry::Angle levelDirection() const override {
@@ -1910,7 +1930,7 @@ void CanvasWidget::endPanning() {
 }
 
 void CanvasWidget::redraw() {
-    sceneCacheKey_.reset();
+    drawScenesAnew();
     update();
 }
 
@@ -2569,10 +2589,14 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
     QWidget::mouseDoubleClickEvent(event); // a second press
 }
 
+double CanvasWidget::wheelFactor(const QWheelEvent& event) const noexcept {
+    const double step = 1.0 + prefs_.zoomStep / 100.0;
+    return (event.angleDelta().y() > 0) != prefs_.wheelReversed ? step : 1.0 / step;
+}
+
 void CanvasWidget::wheelEvent(QWheelEvent* event) {
     const QPointF cursorPos = event->position();
-    const double step = 1.0 + prefs_.zoomStep / 100.0;
-    const double zoomFactor = (event->angleDelta().y() > 0) != prefs_.wheelReversed ? step : 1.0 / step;
+    const double zoomFactor = wheelFactor(*event);
     rememberMove();
 
     if (activeView_) {

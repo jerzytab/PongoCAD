@@ -157,3 +157,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - centre marks, gaps in dimensions and viewports that follow objects ([ADR 0115](adr/0115-more-that-follows.md))
   - trimming, extending and offsetting multilines ([ADR 0116](adr/0116-editing-multilines.md))
   - linked files and fonts in packages ([ADR 0117](adr/0117-linked-files-and-fonts-in-packages.md))
+  - the model in several parts of the screen ([ADR 0118](adr/0118-model-in-several-parts.md))

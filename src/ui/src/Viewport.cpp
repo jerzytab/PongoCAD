@@ -31,6 +31,14 @@ void Viewport::resizeAroundMiddle(const QSizeF& size) noexcept {
     keepWorldPointAt(middle, {size.width() * 0.5, size.height() * 0.5});
 }
 
+void Viewport::resizeKeepingHeight(const QSizeF& size) noexcept {
+    const double before = screenSize_.height();
+    resizeAroundMiddle(size);
+    if (before > 0.0 && size.height() > 0.0) {
+        zoomAt({size.width() * 0.5, size.height() * 0.5}, size.height() / before);
+    }
+}
+
 QSizeF Viewport::screenSize() const noexcept {
     return screenSize_;
 }

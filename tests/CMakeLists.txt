@@ -151,6 +151,7 @@ if(TARGET MicroCAD::ui)
         ui/test_transmit.cpp
         ui/test_find.cpp
         ui/test_views.cpp
+        ui/test_model_panes.cpp
         ui/test_format.cpp
         ui/test_tools_menu.cpp
         ui/test_draw_menu.cpp

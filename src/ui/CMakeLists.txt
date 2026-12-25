@@ -2,6 +2,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/AboutDialog.hpp
     include/microcad/ui/CadIcons.hpp
     include/microcad/ui/CanvasWidget.hpp
+    include/microcad/ui/ModelDivision.hpp
     include/microcad/ui/CommandLineDock.hpp
     include/microcad/ui/CommandPrompt.hpp
     include/microcad/ui/DocumentFile.hpp
@@ -70,6 +71,7 @@ add_library(microcad_ui STATIC
     src/CadIcons.cpp
     src/CanvasWidget.cpp
     src/CanvasWidgetOnceSnap.cpp
+    src/CanvasWidgetOther.cpp
     src/CanvasWidgetOverlays.cpp
     src/CanvasWidgetPaint.cpp
     src/CanvasWidgetTies.cpp
@@ -100,6 +102,8 @@ add_library(microcad_ui STATIC
     src/DockTitle.hpp
     src/DockTitle.cpp
     src/DrawingPane.hpp
+    src/ModelPanes.hpp
+    src/ModelPanes.cpp
     src/DrawingPane.cpp
     src/LibraryPanel.cpp
     src/MakePackageDialog.cpp

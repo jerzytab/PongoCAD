@@ -87,11 +87,12 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     if (dynamicInputActive_ && !isPanning_) {
         drawDynamicInput(painter);
     }
+    emit repainted();
 }
 
 void CanvasWidget::drawGrid(QPainter& painter) const {
-    const double w = static_cast<double>(width());
-    const double h = static_cast<double>(height());
+    const double w = paintedRect().width();
+    const double h = paintedRect().height();
     if (w <= 0.0 || h <= 0.0 || viewport_.pixelsPerUnit() <= 0.0) {
         return;
     }
@@ -261,7 +262,7 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         document_ ? document_->revision() : 0,
         selection_.revision(),
         viewport_.revision(),
-        size(),
+        paintedRect().size().toSize(),
         qRound(dpr * 100.0),
         prefs_.grid,
         gripsShown(),
@@ -272,16 +273,17 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         walkRevision_,
         editedText_ ? editedText_->value : 0,
         document_ ? document_->shownLook() : 0,
-        document_ && document_->othersShown()
+        document_ && document_->othersShown(),
+        sceneLook_
     };
-    if (!sceneCacheKey_ || *sceneCacheKey_ != key) {
-        const QSize pixelSize = (QSizeF{size()} * dpr).toSize();
-        if (sceneCache_.size() != pixelSize) {
-            sceneCache_ = QPixmap{pixelSize};
+    if (scene_.key != key) {
+        const QSize pixelSize = (paintedRect().size() * dpr).toSize();
+        if (scene_.picture.size() != pixelSize) {
+            scene_.picture = QPixmap{pixelSize};
         }
-        sceneCache_.setDevicePixelRatio(dpr);
-        QPainter cachePainter{&sceneCache_};
-        cachePainter.fillRect(rect(), colors().background);
+        scene_.picture.setDevicePixelRatio(dpr);
+        QPainter cachePainter{&scene_.picture};
+        cachePainter.fillRect(paintedRect(), colors().background);
         if (isPaperSpace()) {
             drawSheet(cachePainter);
         } else if (prefs_.grid) {
@@ -289,9 +291,9 @@ void CanvasWidget::drawSceneLayer(QPainter& painter) {
         }
         drawEntities(cachePainter);
         drawGrips(cachePainter);
-        sceneCacheKey_ = key;
+        scene_.key = key;
     }
-    painter.drawPixmap(0, 0, sceneCache_);
+    painter.drawPixmap(0, 0, scene_.picture);
 }
 
 bool CanvasWidget::gripsShown() const noexcept {
@@ -647,10 +649,10 @@ QRectF CanvasWidget::drawDimensionBadge(
     // other side of the cursor.
     double left = screenPos.x();
     double top = screenPos.y();
-    if (left + textW > width() - 4.0) {
+    if (left + textW > paintedRect().width() - 4.0) {
         left = std::max(4.0, screenPos.x() - textW - 32.0);
     }
-    if (top + boxH > height() - 4.0) {
+    if (top + boxH > paintedRect().height() - 4.0) {
         top = std::max(4.0, screenPos.y() - boxH - 36.0);
     }
     const QRectF boxRect{left, top, textW, boxH};
@@ -675,8 +677,8 @@ void CanvasWidget::drawFieldBadge(QPainter& painter, const QPointF& screenPos, c
     constexpr double kLock = 14.0;
     const double boxW = std::max(active ? 64.0 : 0.0, textW + 14.0 + (active ? 0.0 : kLock));
     const QRectF box{
-        std::clamp(screenPos.x(), 4.0, std::max(4.0, width() - boxW - 4.0)),
-        std::clamp(screenPos.y(), 4.0, std::max(4.0, height() - 24.0)), boxW, 20.0
+        std::clamp(screenPos.x(), 4.0, std::max(4.0, paintedRect().width() - boxW - 4.0)),
+        std::clamp(screenPos.y(), 4.0, std::max(4.0, paintedRect().height() - 24.0)), boxW, 20.0
     };
     painter.setPen(QPen{QColor{0x35, 0x74, 0xf0}, 1.4});
     painter.setBrush(active ? QColor{Qt::white} : QColor{0x2b, 0x2d, 0x30, 230});
@@ -760,7 +762,7 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
     }
     drawMeasures(
         painter, preview.measures, [this](const core::geometry::Vec2& p) { return worldToScreen(p); },
-        QRectF{rect()}.adjusted(4.0, 4.0, -4.0, -4.0),
+        paintedRect().adjusted(4.0, 4.0, -4.0, -4.0),
         isPaperSpace() ? QColor{Qt::white} : colors().background
     );
     drawLabels(painter, preview.labels);
@@ -768,6 +770,9 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
 }
 
 void CanvasWidget::drawLabels(QPainter& painter, const std::vector<tools::PreviewLabel>& labels) const {
+    if (paintsOther_) {
+        return; // numbers are read at the cursor, elsewhere they cover the drawing
+    }
     for (const auto& label : labels) {
         const QPointF at = worldToScreen(label.anchor) + QPointF{label.offsetX, label.offsetY};
         const bool second = label.field == tools::PreviewField::Angle || label.field == tools::PreviewField::Height;

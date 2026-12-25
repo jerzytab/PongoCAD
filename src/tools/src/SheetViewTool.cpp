@@ -1,4 +1,5 @@
 // MVIEW: windows in a layout that show the model at a scale.
+// VPORTS: the same on a layout; in the model, parts of the screen with views of their own.
 
 #include "BuiltinTools.hpp"
 
@@ -23,9 +24,18 @@ public:
           count_{kind == ToolKind::TwoSheetViews ? 2U : kind == ToolKind::ThreeSheetViews ? 3U : kind == ToolKind::FourSheetViews ? 4U : 1U} {}
 
     [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
-    [[nodiscard]] bool acquiresPoints() const noexcept override { return !choosing_; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return !choosing_ && !choosingCount_; }
 
     void start(ToolHost& host) override {
+        inModel_ = host.document().currentSpace().isModel() && kind_ != ToolKind::SheetView;
+        if (inModel_) {
+            if (count_ == 1) {
+                askCount(host);
+            } else {
+                askArrangement(host);
+            }
+            return;
+        }
         if (host.document().findLayout(host.document().currentSpace()) == nullptr) {
             host.prompt("MVIEW Viewports are placed on a layout. Open a layout tab or add one with the + button.");
             markFinished();
@@ -39,6 +49,14 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (choosingCount_) {
+            const auto count = std::string_view{"NTRO"}.find(keyword); // one, two, three, four
+            if (keyword.size() != 1 || count == std::string_view::npos) {
+                return false;
+            }
+            chooseCount(host, count + 1);
+            return true;
+        }
         if (choosing_) {
             const auto chosen = std::ranges::find(kArrangements, keyword, &Arrangement::key);
             if (chosen == std::end(kArrangements) || (chosen->forThree && count_ != 3)) {
@@ -64,7 +82,7 @@ public:
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        if (choosing_) {
+        if (!acquiresPoints()) {
             return;
         }
         if (points_.empty()) {
@@ -81,7 +99,9 @@ public:
     }
 
     void finish(ToolHost& host) override {
-        if (choosing_) {
+        if (choosingCount_) {
+            chooseCount(host, 2);
+        } else if (choosing_) {
             arrange(host, count_ == 2 ? ViewArrangement::Columns : ViewArrangement::LargeLeft);
         } else {
             Tool::finish(host);
@@ -111,8 +131,19 @@ private:
         {"R", ViewArrangement::LargeRight, true}, {"T", ViewArrangement::LargeTop, true}, {"B", ViewArrangement::LargeBottom, true},
     };
 
+    void askCount(ToolHost& host) {
+        choosingCount_ = true;
+        host.prompt("VPORTS How many parts to show the model in [One (N)/Two (T)/Three (R)/Four (O)] <Two>:");
+    }
+
+    void chooseCount(ToolHost& host, std::size_t count) {
+        choosingCount_ = false;
+        count_ = count;
+        askArrangement(host);
+    }
+
     void askArrangement(ToolHost& host) {
-        if (count_ == 4) {
+        if (count_ == 4 || count_ == 1) {
             arrange(host, ViewArrangement::Grid);
             return;
         }
@@ -127,6 +158,16 @@ private:
     void arrange(ToolHost& host, ViewArrangement arrangement) {
         arrangement_ = arrangement;
         choosing_ = false;
+        if (inModel_) {
+            host.divideModel(count_, arrangement_);
+            if (count_ == 1) {
+                host.prompt("VPORTS The model is shown in one part.");
+            } else {
+                host.prompt(msg("VPORTS Parts showing the model: {}. Click in one to work there; a command begun in another goes on.", count_));
+            }
+            markFinished();
+            return;
+        }
         host.prompt("MVIEW Specify the first corner of the area for them or [Fit sheet (F)]:");
     }
 
@@ -160,6 +201,8 @@ private:
     std::size_t count_;
     ViewArrangement arrangement_{ViewArrangement::Grid};
     bool choosing_{false}; ///< the arrangement
+    bool choosingCount_{false};
+    bool inModel_{false};
 };
 
 } // namespace
