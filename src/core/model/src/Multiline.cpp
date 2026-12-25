@@ -68,15 +68,43 @@ private:
         const double right = line_.offsetOf(order_.back());
         const bool roundStart = index == 0 && line_.style.start.outerArc && hasCapAt(true);
         const bool roundEnd = index + 1 == segments_.size() && line_.style.end.outerArc && hasCapAt(false);
-        const auto startOf = [&](double offset) { return segment.at(segment.startSlant * offset, offset); };
-        const auto endOf = [&](double offset) { return segment.at(segment.length + segment.endSlant * offset, offset); };
+        const auto startOf = [&](double offset, std::size_t element) {
+            const double whole = segment.startSlant * offset;
+            return segment.at(whole + (index == 0 ? missingAtStart(element) : 0.0), offset);
+        };
+        const auto endOf = [&](double offset, std::size_t element) {
+            const double whole = segment.length + segment.endSlant * offset;
+            const auto left = index + 1 == segments_.size() ? leftAtEnd(element) : std::nullopt;
+            return segment.at(left ? segment.startSlant * offset + *left : whole, offset);
+        };
         geo::Polyline outline; // gaps in the lines leave it whole, as in AutoCAD
         outline.closed = true;
-        outline.vertices.emplace_back(startOf(right));
-        outline.vertices.emplace_back(endOf(right), roundEnd ? 1.0 : 0.0);
-        outline.vertices.emplace_back(endOf(left));
-        outline.vertices.emplace_back(startOf(left), roundStart ? 1.0 : 0.0);
+        outline.vertices.emplace_back(startOf(right, order_.back()));
+        outline.vertices.emplace_back(endOf(right, order_.back()), roundEnd ? 1.0 : 0.0);
+        outline.vertices.emplace_back(endOf(left, order_.front()));
+        outline.vertices.emplace_back(startOf(left, order_.front()), roundStart ? 1.0 : 0.0);
         out_.fill.push_back(std::move(outline));
+    }
+
+    /// At a joint or a trimmed end the fill ends where the outermost elements do.
+    [[nodiscard]] double missingAtStart(std::size_t element) const {
+        if (line_.closed || line_.startCap) {
+            return 0.0;
+        }
+        const auto cut = std::ranges::find_if(line_.cuts, [&](const MultilineCut& c) {
+            return c.segment == 0 && c.element == element && geo::isZero(c.from) && c.to;
+        });
+        return cut != line_.cuts.end() ? *cut->to : 0.0;
+    }
+    /// Measured from where the element starts; nothing when it is whole.
+    [[nodiscard]] std::optional<double> leftAtEnd(std::size_t element) const {
+        if (line_.closed || line_.endCap) {
+            return std::nullopt;
+        }
+        const auto cut = std::ranges::find_if(line_.cuts, [&](const MultilineCut& c) {
+            return c.segment + 1 == segments_.size() && c.element == element && !c.to;
+        });
+        return cut != line_.cuts.end() ? std::optional{cut->from} : std::nullopt;
     }
 
     void addJoints() {

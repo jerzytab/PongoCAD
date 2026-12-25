@@ -1,5 +1,7 @@
 #include <microcad/core/model/EditGeometry.hpp>
 
+#include <microcad/core/model/MultilineEdit.hpp>
+
 #include <microcad/core/geometry/PolylineOffset.hpp>
 #include <microcad/core/geometry/Angle.hpp>
 #include <microcad/core/geometry/Intersections.hpp>
@@ -720,6 +722,11 @@ std::expected<std::vector<EntityGeometry>, EditError> trimGeometry(
         return stretchesAfterTrim(1.0, ellipse->isFull(), cutParams(*ellipse, cutters), fractionAt(*ellipse, pick))
             .transform([&](const auto& left) { return piecesOf(*ellipse, left); });
     }
+    if (const auto* lines = std::get_if<Multiline>(&target)) {
+        return trimmed(*lines, cutters, pick).transform([](const auto& left) {
+            return std::vector<EntityGeometry>(left.begin(), left.end());
+        });
+    }
     const Shape shape = shapeOf(target);
     const Path& path = shape.path;
     if (path.segments.empty()) {
@@ -738,6 +745,10 @@ std::vector<EntityGeometry> offsetObject(const EntityGeometry& target, double di
             std::ranges::for_each(moved, [&](auto& part) { geo::setWidth(part, width); });
         }
         return {std::make_move_iterator(moved.begin()), std::make_move_iterator(moved.end())};
+    }
+    if (const auto* lines = std::get_if<Multiline>(&target)) {
+        const auto moved = offsetMultiline(*lines, distance, sidePoint);
+        return {moved.begin(), moved.end()};
     }
     if (const auto* region = std::get_if<geo::Region>(&target)) {
         auto moved = region->offset(region->contains(sidePoint) ? -std::abs(distance) : std::abs(distance));
@@ -850,6 +861,9 @@ std::expected<EntityGeometry, EditError> extendGeometry(
 ) {
     if (const auto* line = std::get_if<geo::ConstructionLine>(&target)) {
         return extendRay(*line, boundaries);
+    }
+    if (const auto* lines = std::get_if<Multiline>(&target)) {
+        return extended(*lines, boundaries, pick);
     }
     if (const auto* spline = std::get_if<geo::Spline>(&target); spline != nullptr && !spline->closed) {
         return extendSpline(*spline, boundaries, fractionAt(*spline, pick) < 0.5);

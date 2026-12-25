@@ -1,5 +1,8 @@
 #include <microcad/core/model/MultilineEdit.hpp>
 
+#include <microcad/core/geometry/ConstructionLine.hpp>
+#include <microcad/core/geometry/PolylineOffset.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -379,7 +382,361 @@ std::size_t nearestElement(const Multiline& line, const Vec2& point) {
     return best;
 }
 
+// --- Trimming and extending -------------------------------------------------
+
+/// Where something crosses a segment. Another multiline has two sides; of
+/// anything else both are the same. Everything is measured along the segment.
+struct Stop {
+    std::size_t track{0};
+    double lower{0.0}; ///< on the middle of the elements
+    double upper{0.0};
+    std::vector<double> before{}; ///< where the elements of a part before it end
+    std::vector<double> after{};  ///< where those of a part after it start
+};
+
+double middleOf(const Multiline& line) {
+    const auto order = line.fromLeft();
+    return 0.5 * (line.offsetOf(order.front()) + line.offsetOf(order.back()));
+}
+
+geometry::ConstructionLine carrierOf(const Track& track, double offset) {
+    return {track.segment.at(0.0, offset), track.segment.direction};
+}
+
+/// Where an open multiline starts or ends along its first or last segment: in
+/// the middle, when its elements end in different places.
+double tipOf(const Multiline& line, const Track& track, bool atStart) {
+    const auto order = line.fromLeft();
+    double sum = 0.0;
+    for (const auto e : {order.front(), order.back()}) {
+        const double start = track.startOf(line, e);
+        double tip = atStart ? start : start + track.lengthOf(line, e);
+        for (const auto& cut : line.cuts) {
+            if (isOf(cut, track.index, e) && (atStart ? cut.from <= kEps && cut.to.has_value() : !cut.to)) {
+                tip = start + (atStart ? *cut.to : cut.from);
+            }
+        }
+        sum += tip;
+    }
+    return 0.5 * sum;
+}
+
+/// The nearest crossing to one on the middle; straight across where the edge
+/// does not reach.
+double alongNear(const Multiline& line, const Track& track, std::size_t element, const EntityGeometry& piece, const EntityGeometry& whole, double middle) {
+    const auto carrier = carrierOf(track, line.offsetOf(element));
+    const double most = 6.0 * line.width(); // of an edge at 10 degrees
+    for (const auto* edge : {&piece, &whole}) {
+        std::optional<double> best;
+        for (const auto& hit : intersectGeometries(carrier, *edge)) {
+            const double at = carrier.along(hit);
+            if (std::abs(at - middle) <= most && (!best || std::abs(at - middle) < std::abs(*best - middle))) {
+                best = at;
+            }
+        }
+        if (best) {
+            return *best;
+        }
+    }
+    return middle;
+}
+
+void addStops(std::vector<Stop>& out, const Multiline& line, const Track& track, const Multiline& other) {
+    const double middle = middleOf(line);
+    const double otherMiddle = middleOf(other);
+    const auto order = other.fromLeft();
+    for (const auto& b : tracksOf(other)) {
+        if (areParallel(track, b)) {
+            continue;
+        }
+        const auto normal = b.segment.normal();
+        const auto crossingAt = [&](double offset, std::size_t f) {
+            return (other.offsetOf(f) - (track.segment.at(0.0, offset) - b.segment.origin).dot(normal)) / track.segment.direction.dot(normal);
+        };
+        auto near = order.front();
+        auto far = order.back();
+        if (crossingAt(middle, near) > crossingAt(middle, far)) {
+            std::swap(near, far);
+        }
+        Stop stop{track.index, crossingAt(middle, near), crossingAt(middle, far), {}, {}};
+        const double across = b.segment.along(track.segment.at(0.5 * (stop.lower + stop.upper), middle));
+        if (across < b.segment.startSlant * otherMiddle - kEps || across > b.segment.length + b.segment.endSlant * otherMiddle + kEps) {
+            continue;
+        }
+        for (std::size_t e = 0; e < line.style.elements.size(); ++e) {
+            stop.before.push_back(crossingAt(line.offsetOf(e), near));
+            stop.after.push_back(crossingAt(line.offsetOf(e), far));
+        }
+        out.push_back(std::move(stop));
+    }
+}
+
+void addStops(std::vector<Stop>& out, const Multiline& line, const Track& track, const EntityGeometry& edge) {
+    if (const auto* other = std::get_if<Multiline>(&edge)) {
+        if (other->isValid()) {
+            addStops(out, line, track, *other);
+        }
+        return;
+    }
+    const auto axis = carrierOf(track, middleOf(line));
+    if (intersectGeometries(axis, edge).empty()) {
+        return;
+    }
+    // Sides one by one: that of the next one may be nearer at another element.
+    auto pieces = explodeGeometry(edge);
+    if (pieces.empty()) {
+        pieces.push_back(edge);
+    }
+    for (const auto& piece : pieces) {
+        for (const auto& hit : intersectGeometries(axis, piece)) {
+            const double at = axis.along(hit);
+            Stop stop{track.index, at, at, {}, {}};
+            for (std::size_t e = 0; e < line.style.elements.size(); ++e) {
+                stop.before.push_back(alongNear(line, track, e, piece, edge, at));
+            }
+            stop.after = stop.before;
+            out.push_back(std::move(stop));
+        }
+    }
+}
+
+/// Those on the line itself, in order.
+std::vector<Stop> stopsOn(const Multiline& line, std::span<const EntityGeometry> edges) {
+    std::vector<Stop> out;
+    const double middle = middleOf(line);
+    const auto tracks = tracksOf(line);
+    for (const auto& track : tracks) {
+        const auto& s = track.segment;
+        const bool starts = !line.closed && track.index == 0;
+        const bool ends = !line.closed && track.index + 1 == tracks.size();
+        // An edge that touches an end cuts nothing.
+        const double from = starts ? tipOf(line, track, true) + kEps : s.startSlant * middle - kEps;
+        const double to = ends ? tipOf(line, track, false) - kEps : s.length + s.endSlant * middle + kEps;
+        std::vector<Stop> here;
+        for (const auto& edge : edges) {
+            addStops(here, line, track, edge);
+        }
+        std::erase_if(here, [&](const Stop& stop) {
+            const double at = 0.5 * (stop.lower + stop.upper);
+            return at <= from || at >= to;
+        });
+        std::ranges::sort(here, {}, [](const Stop& stop) { return stop.lower + stop.upper; });
+        out.append_range(std::move(here));
+    }
+    return out;
+}
+
+/// endedAt() for a line that gets shorter: what is missing at the end stays so.
+std::optional<Multiline> shortenedTo(const Multiline& line, const Track& track, bool before, std::vector<double> ends) {
+    auto out = line;
+    for (std::size_t e = 0; e < ends.size(); ++e) {
+        const double start = track.startOf(line, e);
+        const double end = start + track.lengthOf(line, e);
+        ends[e] = std::clamp(ends[e], std::min(start, end), std::max(start, end));
+        for (const auto& cut : line.cuts) {
+            if (!isOf(cut, track.index, e)) {
+                continue;
+            }
+            if (before && !cut.to) {
+                ends[e] = std::min(ends[e], start + cut.from);
+            } else if (!before && cut.from <= kEps) {
+                ends[e] = std::max(ends[e], cut.to ? start + *cut.to : end);
+            }
+        }
+        std::erase_if(out.cuts, [&](const MultilineCut& cut) {
+            return isOf(cut, track.index, e) && cut.to && (before ? start + cut.from >= ends[e] - kEps : start + *cut.to <= ends[e] + kEps);
+        });
+    }
+    auto ended = endedAt(out, track, before, ends);
+    if (ended) {
+        for (auto& cut : ended->cuts) {
+            cut.from = std::max(cut.from, 0.0);
+        }
+    }
+    return ended;
+}
+
+/// A closed line opened at the segment `first`, which it then has at both ends.
+Multiline openedAt(const Multiline& line, std::size_t first) {
+    const std::size_t n = line.points.size();
+    const auto track = tracksOf(line)[first];
+    auto out = line;
+    out.closed = false;
+    out.startCap = false;
+    out.endCap = false;
+    out.points.clear();
+    for (std::size_t i = 0; i < n + 2; ++i) {
+        out.points.push_back(line.points[(first + i) % n]);
+    }
+    out.cuts.clear();
+    for (auto cut : line.cuts) {
+        const bool twice = cut.segment == first;
+        cut.segment = twice ? n : (cut.segment + n - first) % n;
+        out.cuts.push_back(cut);
+        if (twice) { // the first one starts straight across
+            const double start = track.startOf(line, cut.element);
+            cut.segment = 0;
+            cut.from = cut.from <= kEps ? 0.0 : std::max(cut.from + start, 0.0);
+            if (cut.to) {
+                *cut.to = std::max(*cut.to + start, 0.0);
+            }
+            out.cuts.push_back(cut);
+        }
+    }
+    return out;
+}
+
+std::unexpected<EditError> fail(const char* message) {
+    return std::unexpected{EditError{message}};
+}
+
 } // namespace
+
+std::expected<std::vector<Multiline>, EditError> trimmed(
+    const Multiline& line, std::span<const EntityGeometry> cutters, const Vec2& pick
+) {
+    if (!line.isValid()) {
+        return fail("This object cannot be trimmed.");
+    }
+    const auto stops = stopsOn(line, cutters);
+    const auto picked = nearestTrack(line, pick);
+    const std::pair at{picked.index, picked.segment.along(pick)};
+    const Stop* low = nullptr;
+    const Stop* high = nullptr;
+    for (const auto& stop : stops) { // inside another multiline both are the same
+        if (std::pair{stop.track, stop.lower} < at) {
+            low = &stop;
+        }
+        if (high == nullptr && std::pair{stop.track, stop.upper} > at) {
+            high = &stop;
+        }
+    }
+    const auto tracks = tracksOf(line);
+    std::vector<Multiline> left;
+    if (!line.closed) {
+        if (low != nullptr) {
+            if (auto part = shortenedTo(line, tracks[low->track], true, low->before)) {
+                left.push_back(std::move(*part));
+            }
+        }
+        if (high != nullptr) {
+            if (auto part = shortenedTo(line, tracks[high->track], false, high->after)) {
+                left.push_back(std::move(*part));
+            }
+        }
+        if (left.empty()) {
+            return fail("This part is not between cutting edges.");
+        }
+        return left;
+    }
+    const bool inside = low != nullptr && low == high;
+    if (stops.empty() || (stops.size() == 1 && !inside)) {
+        return fail("A closed object must be cut in at least two places.");
+    }
+    low = low != nullptr ? low : &stops.back();
+    high = high != nullptr ? high : &stops.front();
+    const auto open = openedAt(line, high->track);
+    const std::size_t n = line.points.size();
+    const std::size_t last = low->track != high->track ? (low->track + n - high->track) % n : low->lower > high->upper ? 0 : n;
+    auto part = shortenedTo(open, tracksOf(open)[last], true, low->before);
+    if (part) {
+        part = shortenedTo(*part, tracksOf(*part).front(), false, high->after);
+    }
+    if (!part) {
+        return fail("This part is not between cutting edges.");
+    }
+    left.push_back(std::move(*part));
+    return left;
+}
+
+std::expected<Multiline, EditError> extended(const Multiline& line, std::span<const EntityGeometry> boundaries, const Vec2& pick) {
+    if (!line.isValid()) {
+        return fail("This object cannot be extended.");
+    }
+    if (line.closed) {
+        return fail("A closed object cannot be extended.");
+    }
+    const auto tracks = tracksOf(line);
+    const auto picked = nearestTrack(line, pick);
+    double way = std::clamp(picked.segment.along(pick), 0.0, picked.segment.length);
+    double whole = 0.0;
+    for (const auto& track : tracks) {
+        way += track.index < picked.index ? track.segment.length : 0.0;
+        whole += track.segment.length;
+    }
+    const bool atStart = way < 0.5 * whole;
+    const auto& track = atStart ? tracks.front() : tracks.back();
+    const double tip = tipOf(line, track, atStart);
+    std::vector<Stop> stops;
+    for (const auto& edge : boundaries) {
+        addStops(stops, line, track, edge);
+    }
+    const auto ahead = [&](const Stop& stop) { return atStart ? tip - stop.upper : stop.lower - tip; };
+    std::erase_if(stops, [&](const Stop& stop) { return ahead(stop) <= kEps; });
+    if (stops.empty()) {
+        return fail("There is no edge to extend to in this direction.");
+    }
+    const auto nearest = std::ranges::min_element(stops, {}, ahead);
+    auto longer = endedAt(line, track, !atStart, atStart ? nearest->after : nearest->before);
+    if (!longer) {
+        return fail("The object could not be extended.");
+    }
+    return std::move(*longer);
+}
+
+std::vector<Multiline> offsetMultiline(const Multiline& line, double distance, const Vec2& sidePoint) {
+    std::vector<Multiline> out;
+    if (!line.isValid()) {
+        return out;
+    }
+    const auto picked = nearestTrack(line, sidePoint);
+    const bool left = (sidePoint - picked.segment.origin).dot(picked.segment.normal()) >= middleOf(line);
+    const double by = left ? std::abs(distance) : -std::abs(distance);
+    const auto segments = line.segments();
+    // The ends move straight across, whatever the angle of the caps.
+    const auto startSlant = [&](std::size_t i) { return !line.closed && i == 0 ? 0.0 : segments[i].startSlant; };
+    const auto endSlant = [&](std::size_t i) { return !line.closed && i + 1 == segments.size() ? 0.0 : segments[i].endSlant; };
+    auto moved = line;
+    moved.points.clear();
+    bool whole = true;
+    for (std::size_t i = 0; i < segments.size(); ++i) {
+        const auto& s = segments[i];
+        moved.points.push_back(s.at(startSlant(i) * by, by));
+        whole = whole && s.length + (endSlant(i) - startSlant(i)) * by > kEps;
+    }
+    if (!line.closed) {
+        moved.points.push_back(segments.back().at(segments.back().length, by));
+    }
+    if (whole) {
+        for (auto& cut : moved.cuts) {
+            const double shift = startSlant(cut.segment) * by;
+            cut.from = cut.from <= kEps ? 0.0 : std::max(cut.from - shift, 0.0);
+            if (cut.to) {
+                *cut.to = std::max(*cut.to - shift, 0.0);
+            }
+        }
+        std::erase_if(moved.cuts, [](const MultilineCut& cut) { return cut.to && *cut.to - cut.from <= kEps; });
+        out.push_back(std::move(moved));
+        return out;
+    }
+    geometry::Polyline path;
+    path.closed = line.closed;
+    for (const auto& point : line.points) {
+        path.vertices.emplace_back(point);
+    }
+    const auto beside = picked.segment.at(0.5 * picked.segment.length, (left ? 1e-3 : -1e-3) * picked.segment.length);
+    for (const auto& part : geometry::offsetPolyline(path, std::abs(distance), beside)) {
+        auto next = line;
+        next.cuts.clear();
+        next.closed = part.closed;
+        next.points.clear();
+        for (const auto& vertex : part.vertices) {
+            next.points.push_back(vertex.position);
+        }
+        out.push_back(std::move(next));
+    }
+    return out;
+}
 
 std::optional<JoinedMultilines> joined(
     const Multiline& first, const Vec2& firstAt, const Multiline& second, const Vec2& secondAt, MultilineJoint joint

@@ -1,9 +1,13 @@
 #pragma once
 
 #include <microcad/core/geometry/Vec2.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
 #include <microcad/core/model/Multiline.hpp>
 
+#include <expected>
 #include <optional>
+#include <span>
+#include <vector>
 
 namespace microcad::core::model {
 
@@ -36,5 +40,18 @@ struct JoinedMultilines {
 [[nodiscard]] std::optional<Multiline> withVertexAt(const Multiline& line, const geometry::Vec2& point);
 /// Without the vertex nearest to the point; nothing when too few would stay.
 [[nodiscard]] std::optional<Multiline> withoutVertexAt(const Multiline& line, const geometry::Vec2& point);
+
+/// TRIM: see trimGeometry(). Every element ends at the edge, also at a slanted
+/// one. What stays ends at the near side of another multiline, not inside it.
+[[nodiscard]] std::expected<std::vector<Multiline>, EditError> trimmed(
+    const Multiline& line, std::span<const EntityGeometry> cutters, const geometry::Vec2& pick
+);
+/// EXTEND: see extendGeometry().
+[[nodiscard]] std::expected<Multiline, EditError> extended(
+    const Multiline& line, std::span<const EntityGeometry> boundaries, const geometry::Vec2& pick
+);
+/// OFFSET: all of it moved to the side of the point. Its gaps stay beside the
+/// old ones, unless segments vanish.
+[[nodiscard]] std::vector<Multiline> offsetMultiline(const Multiline& line, double distance, const geometry::Vec2& sidePoint);
 
 } // namespace microcad::core::model

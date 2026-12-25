@@ -7,7 +7,10 @@
 #include <microcad/core/model/MultilineEdit.hpp>
 #include <microcad/tools/EntityProperties.hpp>
 
+#include <microcad/core/model/EditGeometry.hpp>
+
 #include <algorithm>
+#include <cmath>
 #include <optional>
 
 using namespace microcad::test;
@@ -231,4 +234,150 @@ TEST_CASE("A multiline follows its style and knows when it is used", "[model][mu
     styles.styles.front().elements.push_back({0.0});
     doc.setMultilineStyles(styles);
     CHECK(std::get<model::Multiline>(doc.findEntity(id)->geometry).pieces().lines.size() == 3);
+}
+
+namespace {
+
+/// What is left of the first one of the objects, clicked at the point.
+std::vector<model::Multiline> trimmedAt(FakeHost& host, const model::Multiline& target, const geo::Vec2& pick, ToolKind kind = ToolKind::Trim) {
+    const auto id = host.doc.addEntity(target);
+    std::vector<model::EntityId> others;
+    for (const auto& e : host.doc.entities()) {
+        if (e.id != id) {
+            others.push_back(e.id);
+        }
+    }
+    started(kind, host)->onPoint(host, pick);
+    std::vector<model::Multiline> out;
+    for (const auto& e : host.doc.entities()) {
+        if (!std::ranges::contains(others, e.id)) {
+            out.push_back(geometryOf<model::Multiline>(e));
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("TRIM cuts a multiline between slanted and curved edges", "[tools][multiline][modify]") {
+    FakeHost host;
+    host.doc.addEntity(geo::LineSegment{{20, -20}, {60, 20}}); // crosses the middle at 40
+    host.doc.addEntity(geo::Circle{{100, 0}, 20});             // at 80 and 120
+    const auto left = trimmedAt(host, line({{0, 0}, {200, 0}}), {60, 5});
+    REQUIRE(left.size() == 2);
+    CHECK(hasSegment(left[0], {0, 5}, {45, 5}));
+    CHECK(hasSegment(left[0], {0, -5}, {35, -5}));
+    const double rim = 100 - std::sqrt(400.0 - 25.0);
+    CHECK(hasSegment(left[1], {rim, 5}, {200, 5}));
+    CHECK(hasSegment(left[1], {rim, -5}, {200, -5}));
+
+    // Clicked once more where nothing is to be cut.
+    const auto again = model::trimGeometry(left[0], std::vector<model::EntityGeometry>{geo::LineSegment{{20, -20}, {60, 20}}}, {10, 5});
+    CHECK_FALSE(again);
+    host.undoLast();
+    CHECK(host.doc.entityCount() == 3);
+}
+
+TEST_CASE("TRIM ends a multiline at the near side of another one", "[tools][multiline][modify]") {
+    for (const bool inside : {false, true}) {
+        FakeHost host;
+        host.doc.addEntity(line({{50, -50}, {50, 50}}));
+        const auto left = trimmedAt(host, line({{0, 0}, {100, 0}}), inside ? geo::Vec2{50, 5} : geo::Vec2{80, 5});
+        REQUIRE(left.size() == (inside ? 2U : 1U));
+        CHECK(hasSegment(left[0], {0, 5}, {45, 5}));
+        CHECK(hasSegment(left[0], {0, -5}, {45, -5}));
+        if (inside) {
+            CHECK(hasSegment(left[1], {55, 5}, {100, 5}));
+        }
+    }
+}
+
+TEST_CASE("TRIM keeps gaps of a multiline and opens a closed one", "[tools][multiline][modify]") {
+    FakeHost host;
+    host.doc.addEntity(geo::LineSegment{{40, -20}, {40, 20}});
+    const auto gapped = model::cutBetween(line({{0, 0}, {100, 0}}), {60, 5}, {70, 5}, true);
+    const auto left = trimmedAt(host, gapped, {20, 5});
+    REQUIRE(left.size() == 1);
+    CHECK(hasSegment(left[0], {40, 5}, {60, 5}));
+    CHECK(hasSegment(left[0], {70, 5}, {100, 5}));
+
+    for (const auto& pick : {geo::Vec2{45, 5}, geo::Vec2{100, 45}}) {
+        FakeHost ring;
+        ring.doc.addEntity(geo::LineSegment{{30, -20}, {30, 20}});
+        ring.doc.addEntity(geo::LineSegment{{60, -20}, {60, 20}});
+        auto frame = line({{0, 0}, {100, 0}, {100, 100}, {0, 100}});
+        frame.closed = true;
+        const auto rest = trimmedAt(ring, frame, pick);
+        REQUIRE(rest.size() == 1);
+        CHECK_FALSE(rest[0].closed);
+        const bool between = pick.x == 45;
+        CHECK(hasSegment(rest[0], {30, 5}, {60, 5}) != between);
+        CHECK(hasSegment(rest[0], {60, 5}, {95, 5}) == between);
+        CHECK(hasSegment(rest[0], {5, 5}, {30, 5}) == between);
+        CHECK(hasSegment(rest[0], {5, 5}, {5, 95}) == between);
+    }
+
+    auto frame = line({{0, 0}, {100, 0}, {100, 100}, {0, 100}});
+    frame.closed = true;
+    const std::vector<model::EntityGeometry> one{geo::LineSegment{{30, -20}, {30, 20}}};
+    CHECK_FALSE(model::trimGeometry(frame, one, {50, 5}));
+}
+
+TEST_CASE("EXTEND lengthens a multiline to an edge or to another multiline", "[tools][multiline][modify]") {
+    FakeHost host;
+    host.doc.addEntity(geo::LineSegment{{130, -20}, {170, 20}}); // the middle meets it at 150
+    host.doc.addEntity(line({{-50, -50}, {-50, 50}}));
+    auto left = trimmedAt(host, line({{0, 0}, {100, 0}}), {90, 5}, ToolKind::Extend);
+    REQUIRE(left.size() == 1);
+    CHECK(hasSegment(left[0], {0, 5}, {155, 5}));
+    CHECK(hasSegment(left[0], {0, -5}, {145, -5}));
+
+    started(ToolKind::Extend, host)->onPoint(host, {10, 5});
+    const auto both = geometryOf<model::Multiline>(host.doc.entities().back());
+    CHECK(hasSegment(both, {-45, 5}, {155, 5}));
+    CHECK(hasSegment(both, {-45, -5}, {145, -5}));
+    // It is there already.
+    CHECK_FALSE(model::extendGeometry(both, std::vector<model::EntityGeometry>{geo::LineSegment{{130, -20}, {170, 20}}}, {140, 5}));
+}
+
+TEST_CASE("OFFSET moves a multiline with its gaps", "[tools][multiline][modify]") {
+    const auto wall = model::cutBetween(line({{0, 0}, {100, 0}, {100, 80}}), {40, 5}, {50, 5}, true);
+    const auto moved = model::offsetObject(wall, 20, {50, 30});
+    REQUIRE(moved.size() == 1);
+    const auto& inner = std::get<model::Multiline>(moved.front());
+    CHECK(hasSegment(inner, {0, 25}, {40, 25}));
+    CHECK(hasSegment(inner, {50, 25}, {75, 25}));
+    CHECK(hasSegment(inner, {75, 25}, {75, 80}));
+    const auto outside = model::offsetObject(wall, 20, {50, -30});
+    REQUIRE(outside.size() == 1);
+    CHECK(hasSegment(std::get<model::Multiline>(outside.front()), {50, -25}, {125, -25}));
+
+    // The short side has no room inside.
+    const auto narrow = model::offsetObject(line({{0, 0}, {100, 0}, {100, 10}, {0, 10}}), 20, {50, -30});
+    REQUIRE(narrow.size() == 1);
+    CHECK(std::get<model::Multiline>(narrow.front()).points.size() == 4);
+    for (const auto& part : model::offsetObject(line({{0, 0}, {100, 0}, {100, 10}, {200, 10}}), 20, {50, 30})) {
+        CHECK(std::get<model::Multiline>(part).isValid());
+    }
+
+    FakeHost host;
+    host.selected = {host.doc.addEntity(wall)};
+    host.settings().offsetDistance = 20;
+    started(ToolKind::Offset, host)->onPoint(host, {50, 30});
+    CHECK(host.doc.entityCount() == 2);
+}
+
+TEST_CASE("The fill of a trimmed multiline ends at the edge", "[tools][multiline][modify]") {
+    auto wall = line({{0, 0}, {200, 0}});
+    wall.style.fill = model::ColorRgb{10, 20, 30};
+    const std::vector<model::EntityGeometry> edges{geo::LineSegment{{80, -20}, {120, 20}}};
+    for (const double pick : {50.0, 150.0}) {
+        const auto left = model::trimGeometry(wall, edges, {pick, 5});
+        REQUIRE(left);
+        const auto fill = std::get<model::Multiline>(left->front()).pieces().fill;
+        REQUIRE(fill.size() == 1);
+        for (const auto& corner : {geo::Vec2{105, 5}, {95, -5}}) {
+            CHECK(std::ranges::any_of(fill[0].vertices, [&](const auto& v) { return geo::areClose(v.position, corner, 1e-6); }));
+        }
+    }
 }

@@ -434,7 +434,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"(d = {}) Specify a point on the side to offset or type a new distance:", "(d = {}) Określ punkt po stronie odsunięcia lub wpisz nową odległość:"},
     {"(d = {}) Select the object to offset or type a distance:", "(d = {}) Wybierz obiekt do odsunięcia lub wpisz odległość:"},
     {"(d = {}) Specify a point on the side to offset or type a distance:", "(d = {}) Określ punkt po stronie odsunięcia lub wpisz odległość:"},
-    {"Click directly on an object (line, arc, circle, polyline, ellipse, spline, region):", "Kliknij bezpośrednio w obiekt (linię, łuk, okrąg, polilinię, elipsę, splajn, region):"},
+    {"Click directly on an object (line, arc, circle, polyline, multiline, ellipse, spline, region):", "Kliknij bezpośrednio w obiekt (linię, łuk, okrąg, polilinię, multilinię, elipsę, splajn, region):"},
     {"(d = {}) Select the next object to offset [or Enter/Esc]:", "(d = {}) Wybierz kolejny obiekt do odsunięcia [lub Enter/Esc]:"},
     {"Set d = {}. Select the object to offset:", "Ustawiono d = {}. Wybierz obiekt do odsunięcia:"},
     {"Objects erased: {}", "Usunięto obiektów: {}"},

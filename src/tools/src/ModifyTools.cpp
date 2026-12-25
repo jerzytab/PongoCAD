@@ -382,7 +382,7 @@ public:
                     shownLength(host.document(), distance_)
                 ));
             } else {
-                host.prompt("OFFSET Click directly on an object (line, arc, circle, polyline, ellipse, spline, region):");
+                host.prompt("OFFSET Click directly on an object (line, arc, circle, polyline, multiline, ellipse, spline, region):");
             }
             return;
         }

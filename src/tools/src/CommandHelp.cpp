@@ -150,7 +150,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      ""},
     {"TRIM", "Editing",
      "Cuts off the part of an object between its crossings with others.",
-     "Click the parts you want to remove. All objects are cutting edges.|Enter ends.",
+     "Click the parts you want to remove. All objects are cutting edges.|A multiline stays a multiline; at another one it ends at its near side.|Enter ends.",
      ""},
     {"EXTEND", "Editing",
      "Lengthens an object to the nearest one in its way.",
