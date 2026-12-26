@@ -14,7 +14,9 @@ with the program, and in the repository <https://gitea.jerzytab.pl/jerzytab/Pong
 | winpthreads (MinGW-w64) | threads on Windows | MIT and BSD | `WINPTHREADS.txt` | <https://www.mingw-w64.org/> |
 
 The Qt libraries can be replaced with an own, compatible version: it is enough to replace the DLL files
-in the folder of the program. The package for Linux has no Qt nor GCC libraries: it uses those of the system. Qt also contains parts by other authors, listed at
+in the folder of the program. The packages for Linux have no Qt nor GCC libraries: they use those of the system.
+The AppImage contains Qt and other libraries of Debian 13; their licenses are in its folder `usr/share/doc`, their source code at
+<https://sources.debian.org/>, and `PongoCAD-<version>-x86_64.AppImage --appimage-extract` unpacks it to replace them. Qt also contains parts by other authors, listed at
 <https://doc.qt.io/qt-6/licenses-used-in-qt.html>.
 
 The icons of the program are its own and have the same license as PongoCAD.

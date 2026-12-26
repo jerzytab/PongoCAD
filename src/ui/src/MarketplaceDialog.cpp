@@ -186,7 +186,7 @@ QWidget* MarketplaceDialog::packagesPage() {
     title_->setWordWrap(true);
     auto font = title_->font();
     font.setBold(true);
-    font.setPointSizeF(font.pointSizeF() * 1.3);
+    font.setPixelSize(17); // the font of the program is set in pixels too
     title_->setFont(font);
     text->addWidget(title_);
     details_ = new QPlainTextEdit{about}; // plain: the text comes from strangers

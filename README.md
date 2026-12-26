@@ -3,7 +3,7 @@
         title="PongoCAD" alt="PongoCAD logo" width="120" />
     <h1>PongoCAD</h1>
     <p>
-        PongoCAD is a user-friendly, free and open-source 2D CAD program for Windows, with a first version for Linux.
+        PongoCAD is a user-friendly, free and open-source 2D CAD program for Windows and Linux.
     </p>
 </div>
 
@@ -11,7 +11,7 @@
 
 [![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-orange.svg)](#project-status)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D4.svg)](#platforms)
-[![Linux: first version](https://img.shields.io/badge/Linux-first%20version-FCC624.svg)](#platforms)
+[![Linux: Fedora, Debian, Ubuntu, Arch](https://img.shields.io/badge/Linux-Fedora%20%7C%20Debian%20%7C%20Ubuntu%20%7C%20Arch-FCC624.svg)](#platforms)
 [![Languages: English and Polish](https://img.shields.io/badge/languages-English%20%7C%20Polski-3574F0.svg)](#made-to-feel-familiar)
 [![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg)](LICENSE)
 
@@ -26,6 +26,8 @@ step by step.
 
 There is no account to create and nothing to pay for. Your drawings are ordinary files on your computer.
 [What PongoCAD keeps and sends](PRIVACY.md) is described on one page.
+
+The name comes from *Pongo*, the Latin name of the orangutan you can see in the logo.
 
 - [What you can do](#what-you-can-do)
 - [Getting PongoCAD](#getting-pongocad)
@@ -56,6 +58,7 @@ There is no account to create and nothing to pay for. Your drawings are ordinary
 ### Print and share
 - Sheets with views of the drawing, each in its own scale
 - Printing and PDF, also all sheets in one file
+- Drawings kept in small `.pongo` files
 - Opening and saving **DXF**, to exchange drawings with AutoCAD and other programs
 
 ### Let the computer do the boring part
@@ -71,15 +74,38 @@ There is no account to create and nothing to pay for. Your drawings are ordinary
 ## Getting PongoCAD
 
 > [!NOTE]
-> There is no ready version to download yet. For now you have to build PongoCAD yourself:
-> [see the instructions](docs/BUILDING.md).
+> The first version is not published yet. When it is, its files will be on the
+> [releases page](https://gitea.jerzytab.pl/jerzytab/PongoCAD/releases). Until then you can
+> [build PongoCAD yourself](docs/BUILDING.md): one command makes the installer or the packages below.
 
 ### Platforms
 
-| System | Status |
-| :--- | :--- |
-| Windows | Supported |
-| Linux | First version, for Fedora 45, Debian 13, Ubuntu 25.04 or newer and Arch Linux. Tested automatically, not yet in daily use |
+| System | File | Status |
+| :--- | :--- | :--- |
+| Windows | installer `.exe`, or `.zip` to unpack and run | Supported |
+| Fedora 45 | `.rpm` | First version |
+| Debian 13, Ubuntu 25.04 or newer | `.deb` | First version |
+| Arch Linux | `.pkg.tar.zst` | First version |
+| Other Linux, not older than Ubuntu 24.04 | `.AppImage`, runs without installing | First version |
+
+"First version" means that it installs, starts and passes the automatic tests, but nobody has used it daily yet.
+
+### Installing on Linux
+
+Open a terminal in the folder with the file:
+
+```
+sudo dnf install ./pongocad-0.1.0-1.fc45.x86_64.rpm         # Fedora
+sudo apt install ./pongocad_0.1.0_amd64.deb                 # Debian and Ubuntu
+sudo pacman -U ./pongocad-0.1.0-1-x86_64.pkg.tar.zst        # Arch Linux
+```
+
+The AppImage only has to be allowed to run:
+
+```
+chmod +x PongoCAD-0.1.0-x86_64.AppImage
+./PongoCAD-0.1.0-x86_64.AppImage
+```
 
 ## Your first drawing
 
@@ -108,8 +134,7 @@ the shape instead of `C`.
 
 ## Project status
 
-PongoCAD is at version 0.1.0 and still being built. Some entries in the menu are greyed out because they
-are not ready.
+PongoCAD is at version 0.1.0: it is ready to be tried, but still young, and you may find errors.
 
 - Keep copies of important drawings.
 - **DWG** files cannot be opened yet. Save them as DXF first.

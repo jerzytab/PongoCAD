@@ -18,7 +18,8 @@ namespace pongocad::ui {
 namespace {
 
 // Fusion underlines menu mnemonics all the time; JetBrains IDEs (and native
-// Windows) show them only while Alt is held.
+// Windows) show them only while Alt is held. On Linux it also puts icons of the
+// desktop on buttons such as Close, dark on our dark ones.
 class JetBrainsStyle final : public QProxyStyle {
 public:
     using QProxyStyle::QProxyStyle;
@@ -29,7 +30,7 @@ public:
         const QWidget* widget,
         QStyleHintReturn* returnData
     ) const override {
-        if (hint == SH_UnderlineShortcut) {
+        if (hint == SH_UnderlineShortcut || hint == SH_DialogButtonBox_ButtonsHaveIcons) {
             return 0;
         }
         return QProxyStyle::styleHint(hint, option, widget, returnData);

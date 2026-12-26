@@ -67,14 +67,15 @@ On Windows, with [Docker Desktop](https://www.docker.com/products/docker-desktop
 make-release-linux.cmd
 ```
 
-It builds PongoCAD in containers and puts three packages in `build\linux`:
+It builds PongoCAD in containers and puts four files in `build\linux`:
 
 - `pongocad-<version>-1.fc45.x86_64.rpm` for Fedora 45. A package fits one release of Fedora;
 - `pongocad_<version>_amd64.deb` for Debian 13 and Ubuntu 25.04 or newer. Older ones have no Qt 6.8;
-- `pongocad-<version>-1-x86_64.pkg.tar.zst` for Arch Linux of the same day or newer.
+- `pongocad-<version>-1-x86_64.pkg.tar.zst` for Arch Linux of the same day or newer;
+- `PongoCAD-<version>-x86_64.AppImage`, one file that runs without installing on Ubuntu 24.04, Fedora 40 and newer systems.
 
 The first time it downloads the systems with a compiler and Qt (about 2 GB). `make-release-linux.cmd debian` makes only one of
-the packages, and `make-release-linux.cmd fedora 44` one for another release.
+them (`fedora`, `debian`, `arch`, `appimage`), and `make-release-linux.cmd fedora 44` one for another release.
 
 On Linux itself the package of that system lands in `build/linux/packages`:
 

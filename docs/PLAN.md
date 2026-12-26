@@ -172,3 +172,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the name PongoCAD instead of MicroCAD ([ADR 0130](adr/0130-pongocad.md))
   - the package for Debian and Ubuntu ([ADR 0131](adr/0131-debian-package.md))
   - the package for Arch Linux ([ADR 0132](adr/0132-arch-package.md))
+  - the AppImage ([ADR 0133](adr/0133-appimage.md))

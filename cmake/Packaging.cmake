@@ -6,6 +6,8 @@ set(_component PongoCAD)
 if(UNIX AND NOT APPLE)
     # Where Linux looks for programs, their icons and the files they open.
     set_target_properties(pongocad_app PROPERTIES OUTPUT_NAME pongocad)
+    # Qt adds libraries of OpenGL that PongoCAD does not use and not every system has.
+    target_link_options(pongocad_app PRIVATE LINKER:--as-needed)
     install(TARGETS pongocad_app RUNTIME DESTINATION bin COMPONENT ${_component})
     install(FILES LICENSE DESTINATION share/licenses/pongocad COMPONENT ${_component})
     install(DIRECTORY licenses/ DESTINATION share/licenses/pongocad COMPONENT ${_component})

@@ -3,6 +3,7 @@ rem Makes the packages for Linux on Windows, in containers of Docker Desktop, in
 rem   pongocad-<version>-1.fc<release>.x86_64.rpm   Fedora
 rem   pongocad_<version>_amd64.deb                  Debian and Ubuntu
 rem   pongocad-<version>-1-x86_64.pkg.tar.zst      Arch Linux
+rem   PongoCAD-<version>-x86_64.AppImage           one file for many systems, without installing
 rem One of them:      make-release-linux.cmd debian
 rem Another release:  make-release-linux.cmd fedora 44
 
@@ -14,10 +15,12 @@ if "%~1"=="" (
     call :package fedora 45 || goto failed
     call :package debian 13 || goto failed
     call :package arch latest || goto failed
+    call :package appimage 13 || goto failed
 ) else if "%~2"=="" (
     if "%~1"=="fedora" call :package fedora 45 || goto failed
     if "%~1"=="debian" call :package debian 13 || goto failed
     if "%~1"=="arch" call :package arch latest || goto failed
+    if "%~1"=="appimage" call :package appimage 13 || goto failed
 ) else (
     call :package %1 %2 || goto failed
 )
