@@ -163,7 +163,7 @@ TEST_CASE("Choices are matched by their place", "[language]") {
     CHECK(choices.keyword("_UNDO") == "U");
     CHECK(choices.keyword("_Z").empty());
     CHECK(choices.keyword("U").empty());
-    const PromptChoices kinds{Message{"ELLIPSE Specify the axis endpoint of the ellipse or [Center (C)]:"}};
+    const PromptChoices kinds{Message{"ELLIPSE Specify the axis endpoint of the elliptical arc or [Center (C)]:"}};
     for (const char* typed : {"S", "ŚRODEK", "SRODEK", "_CENTER"}) {
         CHECK(kinds.keyword(typed) == "C");
     }

@@ -243,7 +243,7 @@ TEST_CASE("Modify tools act on the selection as one undo step", "[tools]") {
     SECTION("Move") {
         auto tool = started(ToolKind::Move, host);
         CHECK(tool->requiresSelection());
-        CHECK(host.prompts.back() == "PRZESUŃ Określ punkt bazowy:");
+        CHECK(host.prompts.back() == "PRZESUŃ Określ punkt bazowy lub [Przesunięcie (P)]:");
         tool->onPoint(host, geo::Vec2{0.0, 0.0});
         CHECK(tool->treatsPairAsRelative());
         CHECK_FALSE(tool->preview(host.doc, host.selected, geo::Vec2{1.0, 1.0}).shapes.empty());

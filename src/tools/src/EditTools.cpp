@@ -11,6 +11,8 @@
 #include <microcad/core/model/Measure.hpp>
 #include <microcad/core/model/MultilineEdit.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <expected>
 #include <format>
 #include <optional>
@@ -39,11 +41,13 @@ bool isOnVisibleLayer(const model::Document& document, const model::Entity& enti
 std::vector<EntityGeometry> edgesFor(
     const model::Document& document,
     model::EntityId exclude,
-    std::optional<geo::BoundingBox> area
+    std::optional<geo::BoundingBox> area,
+    std::span<const model::EntityId> chosen = {} ///< only these, unless there are none
 ) {
     std::vector<EntityGeometry> out;
     const auto take = [&](const model::Entity& entity) {
-        if (entity.id != exclude && isOnVisibleLayer(document, entity)) {
+        if (entity.id != exclude && isOnVisibleLayer(document, entity)
+            && (chosen.empty() || std::ranges::contains(chosen, entity.id))) {
             out.push_back(entity.geometry);
         }
     };
@@ -97,73 +101,231 @@ const model::Entity* pickOrExplain(ToolHost& host, const geo::Vec2& point, std::
 
 // --- TRIM / EXTEND ------------------------------------------------------
 
-/// Both work in AutoCAD's quick mode: every visible object is an edge, and
-/// each click edits one more piece until Enter.
-class TrimTool final : public Tool {
+/// Every visible object is an edge, unless some are chosen, and each click
+/// edits one more piece until Enter.
+class EdgeTool final : public Tool {
 public:
-    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Trim; }
-    [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
+    explicit EdgeTool(ToolKind kind) : kind_{kind} {}
 
+    [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
+    [[nodiscard]] bool wantsMoreObjects() const noexcept override { return asked_ == Asked::Edges && !isFinished(); }
+    [[nodiscard]] bool acceptsNoObjects() const noexcept override { return true; }
+
+    /// Called once more when the edges are selected.
     void start(ToolHost& host) override {
-        host.prompt("TRIM All objects are cutting edges. Select the part to remove [Enter = done]:");
+        if (asked_ == Asked::Edges) {
+            edges_.assign(host.selection().begin(), host.selection().end());
+            host.clearSelection();
+            ask(host, Asked::Piece);
+        } else {
+            ask(host, host.settings().trimAsksForEdges ? Asked::Edges : Asked::Piece);
+        }
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (asked_ == Asked::Mode && (keyword == "Q" || keyword == "S")) {
+            host.settings().trimAsksForEdges = keyword == "S";
+            edges_.clear();
+            ask(host, keyword == "S" ? Asked::Edges : Asked::Piece);
+            return true;
+        }
+        if (asked_ != Asked::Piece) {
+            return false;
+        }
+        if (keyword == (trims() ? "T" : "B")) {
+            ask(host, Asked::Edges);
+        } else if (keyword == "C") {
+            ask(host, Asked::FirstCorner);
+        } else if (keyword == "O") {
+            ask(host, Asked::Mode);
+        } else if (keyword == "R" && trims()) {
+            ask(host, Asked::Erase);
+        } else if (keyword == "U") {
+            if (steps_ > 0) {
+                --steps_;
+                host.undoLast();
+            }
+            ask(host, Asked::Piece);
+        } else {
+            return false;
+        }
+        return true;
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        const auto* entity = pickOrExplain(host, point, "TRIM");
-        if (entity == nullptr) {
-            return;
+        switch (asked_) {
+            case Asked::FirstCorner:
+                corner_ = point;
+                level_ = host.levelDirection();
+                ask(host, Asked::SecondCorner);
+                break;
+            case Asked::SecondCorner:
+                editCrossed(host, point);
+                break;
+            case Asked::Piece:
+                editPicked(host, point);
+                break;
+            case Asked::Erase:
+                if (const auto* entity = pickOrExplain(host, point, name())) {
+                    host.execute(std::make_unique<core::commands::RemoveEntitiesCommand>(std::vector{entity->id}, std::string{name()}));
+                    ++steps_;
+                    ask(host, Asked::Erase);
+                }
+                break;
+            case Asked::Mode:
+            case Asked::Edges:
+                break;
         }
-        const auto area = model::searchBounds(entity->geometry).inflated(geo::kDefaultEps);
-        const auto edges = edgesFor(host.document(), entity->id, area);
-        auto result = model::trimGeometry(entity->geometry, edges, point);
-        if (!result) {
-            host.prompt(msg("TRIM {} Select another part:", Message::ofProgram(result.error().message)));
-            return;
+    }
+
+    void finish(ToolHost& host) override {
+        if (asked_ == Asked::Piece) {
+            Tool::finish(host);
+        } else {
+            ask(host, Asked::Piece);
         }
-        replace(host, {entity->id}, std::move(*result), *entity, "TRIM");
-        host.prompt("TRIM Select the next part to remove [Enter = done]:");
     }
 
     [[nodiscard]] ToolPreview preview(
         const model::Document& document, std::span<const model::EntityId> /*selection*/, const geo::Vec2& target
     ) const override {
         ToolPreview out;
-        const auto* entity = pointedEntity() ? document.findEntity(*pointedEntity()) : nullptr;
+        if (asked_ == Asked::SecondCorner) {
+            addFrame(out, windowTo(target), level_);
+            return out;
+        }
+        const auto* entity = trims() && asked_ == Asked::Piece && pointedEntity() ? document.findEntity(*pointedEntity()) : nullptr;
         // After a cut the cursor may rest where the object no longer is.
         if (entity == nullptr || entity->distanceToPoint(target) > pickReach()) {
             return out;
         }
-        const auto area = model::searchBounds(entity->geometry).inflated(geo::kDefaultEps);
-        if (auto left = model::trimGeometry(entity->geometry, edgesFor(document, entity->id, area), target)) {
+        if (auto left = edited(document, *entity, target)) {
             out.leaving = PreviewLeaving{entity->id, std::move(*left)};
         }
         return out;
     }
-};
 
-class ExtendTool final : public Tool {
-public:
-    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Extend; }
-    [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
+private:
+    enum class Asked { Piece, Edges, Mode, Erase, FirstCorner, SecondCorner };
 
-    void start(ToolHost& host) override {
-        host.prompt("EXTEND All objects are boundaries. Select an object near the end to extend [Enter = done]:");
+    [[nodiscard]] bool trims() const noexcept { return kind_ == ToolKind::Trim; }
+    [[nodiscard]] std::string_view name() const noexcept { return trims() ? "TRIM" : "EXTEND"; }
+
+    /// What becomes of the object pointed at there.
+    [[nodiscard]] std::expected<std::vector<EntityGeometry>, model::EditError> edited(
+        const model::Document& document, const model::Entity& entity, const geo::Vec2& at
+    ) const {
+        if (trims()) {
+            const auto area = model::searchBounds(entity.geometry).inflated(geo::kDefaultEps);
+            return model::trimGeometry(entity.geometry, edgesFor(document, entity.id, area, edges_), at);
+        }
+        return model::extendGeometry(entity.geometry, edgesFor(document, entity.id, std::nullopt, edges_), at)
+            .transform([](EntityGeometry longer) { return std::vector{std::move(longer)}; });
     }
 
-    void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        const auto* entity = pickOrExplain(host, point, "EXTEND");
+    void editPicked(ToolHost& host, const geo::Vec2& point) {
+        const auto* entity = pickOrExplain(host, point, name());
         if (entity == nullptr) {
             return;
         }
-        const auto edges = edgesFor(host.document(), entity->id, std::nullopt);
-        auto result = model::extendGeometry(entity->geometry, edges, point);
+        auto result = edited(host.document(), *entity, point);
         if (!result) {
-            host.prompt(msg("EXTEND {} Select another object:", Message::ofProgram(result.error().message)));
+            const auto why = Message::ofProgram(result.error().message);
+            host.prompt(trims() ? msg("TRIM {} Select another part:", why) : msg("EXTEND {} Select another object:", why));
             return;
         }
-        replace(host, {entity->id}, {std::move(*result)}, *entity, "EXTEND");
-        host.prompt("EXTEND Select the next object to extend [Enter = done]:");
+        replace(host, {entity->id}, std::move(*result), *entity, trims() ? "TRIM" : "EXTEND");
+        ++steps_;
+        ask(host, Asked::Piece);
     }
+
+    [[nodiscard]] geo::BoundingBox windowTo(const geo::Vec2& corner) const {
+        return geo::BoundingBox::fromTwoPoints(corner_.rotated(-level_), corner.rotated(-level_));
+    }
+
+    /// Where the window crosses or holds the object, as if it was clicked there.
+    [[nodiscard]] std::optional<geo::Vec2> pickIn(
+        const geo::BoundingBox& window, const EntityGeometry& frame, const EntityGeometry& geometry
+    ) const {
+        const auto crossings = model::intersectGeometries(geometry, frame);
+        const auto middle = crossings.size() >= 2 ? geo::midpoint(crossings[0], crossings[1])
+            : crossings.size() == 1               ? crossings[0]
+                                                  : window.center().rotated(level_);
+        const auto nearest = model::nearestOn(geometry, middle);
+        if (!nearest) {
+            return std::nullopt;
+        }
+        const bool inside = window.inflated(geo::kDefaultEps).contains(nearest->point.rotated(-level_));
+        return inside || !crossings.empty() ? std::optional{nearest->point} : std::nullopt;
+    }
+
+    /// All that the window touches, as one step.
+    void editCrossed(ToolHost& host, const geo::Vec2& point) {
+        const auto window = windowTo(point);
+        ToolPreview outline;
+        addFrame(outline, window, level_);
+        const auto& frame = outline.shapes.front().geometry;
+        std::vector<model::EntityId> removed;
+        std::vector<AddEntitiesCommand::NewEntitySpec> specs;
+        for (const auto* entity : host.document().queryEntities(std::get<geo::Polyline>(frame).boundingBox())) {
+            const auto* layer = host.document().findLayer(entity->layerId);
+            if (!isOnVisibleLayer(host.document(), *entity) || (layer != nullptr && layer->locked)) {
+                continue;
+            }
+            const auto at = pickIn(window, frame, entity->geometry);
+            const auto result = at ? edited(host.document(), *entity, *at) : std::vector<EntityGeometry>{};
+            if (!result || result->empty()) {
+                continue;
+            }
+            removed.push_back(entity->id);
+            for (std::size_t i = 0; i < result->size(); ++i) {
+                specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*entity, (*result)[i]));
+                if (i == 0) {
+                    specs.back().keeps = entity->id;
+                }
+            }
+        }
+        if (!removed.empty()) {
+            host.execute(std::make_unique<ReplaceEntitiesCommand>(std::move(removed), std::move(specs), std::string{name()}));
+            ++steps_;
+        }
+        ask(host, Asked::Piece);
+    }
+
+    void ask(ToolHost& host, Asked asked) {
+        asked_ = asked;
+        switch (asked) {
+            case Asked::Piece:
+                host.prompt(
+                    trims() ? "TRIM Select the part to remove or [Cutting edges (T)/Crossing (C)/Mode (O)/Erase (R)/Undo (U)] [Enter = done]:"
+                            : "EXTEND Select an object near the end to extend or [Boundary edges (B)/Crossing (C)/Mode (O)/Undo (U)] [Enter = done]:"
+                );
+                break;
+            case Asked::Edges:
+                host.prompt(
+                    trims() ? "TRIM Select the cutting edges and press Enter [Enter alone = all objects]:"
+                            : "EXTEND Select the boundary edges and press Enter [Enter alone = all objects]:"
+                );
+                break;
+            case Asked::Mode:
+                host.prompt(msg(
+                    "{} Mode [Quick (Q)/Standard (S)] (quick: all objects are edges; standard: it asks for them first) <{}>:", name(),
+                    host.settings().trimAsksForEdges ? "Standard" : "Quick"
+                ));
+                break;
+            case Asked::Erase: host.prompt("TRIM Select an object to erase [Enter = back to trimming]:"); break;
+            case Asked::FirstCorner: host.prompt(msg("{} Specify the first corner:", name())); break;
+            case Asked::SecondCorner: host.prompt(msg("{} Specify the opposite corner:", name())); break;
+        }
+    }
+
+    ToolKind kind_;
+    Asked asked_{Asked::Piece};
+    std::vector<model::EntityId> edges_; ///< none: all objects
+    std::size_t steps_{0};
+    geo::Vec2 corner_{};
+    geo::Angle level_{};
 };
 
 // --- LENGTHEN ---------------------------------------------------------------
@@ -489,7 +651,55 @@ public:
 
     void start(ToolHost& host) override { askFirst(host); }
 
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (askedTrim_) {
+            if (keyword != "T" && keyword != "N") {
+                return false;
+            }
+            host.settings().trimCorners = keyword == "T";
+            backToFirst(host);
+            return true;
+        }
+        if (first_ || polylineMode_) {
+            return false;
+        }
+        if (keyword == "P") {
+            polylineMode_ = true;
+            host.prompt(msg("{} Select a 2D polyline:", name()));
+        } else if (keyword == "T") {
+            askedTrim_ = true;
+            host.prompt(msg(
+                "{} Shorten the objects to the corner? [Trim (T)/No trim (N)] <{}>:", name(),
+                host.settings().trimCorners ? "Trim" : "No trim"
+            ));
+        } else if (keyword == "M") {
+            multiple_ = true;
+            askFirst(host);
+        } else if (keyword == "U") {
+            if (steps_ > 0) {
+                --steps_;
+                host.undoLast();
+            }
+            askFirst(host);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    void finish(ToolHost& host) override {
+        if (askedTrim_ || polylineMode_) {
+            backToFirst(host);
+        } else {
+            Tool::finish(host);
+        }
+    }
+
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (askedTrim_) {
+            backToFirst(host);
+            return;
+        }
         const auto* entity = pickOrExplain(host, point, name());
         if (entity == nullptr) {
             return;
@@ -531,6 +741,15 @@ public:
             first_.reset();
             return;
         }
+        if (!host.settings().trimCorners) {
+            std::vector<EntityGeometry> bridges;
+            if (edit->bridge) {
+                bridges.push_back(*edit->bridge);
+            }
+            addBridges(host, *firstEntity, std::move(bridges));
+            oneDone(host);
+            return;
+        }
         // Each object keeps its own layer and colour; the bridge takes the first's.
         std::vector<AddEntitiesCommand::NewEntitySpec> specs{
             AddEntitiesCommand::NewEntitySpec::like(*firstEntity, edit->first),
@@ -545,8 +764,8 @@ public:
         host.execute(std::make_unique<ReplaceEntitiesCommand>(
             std::vector<model::EntityId>{first_->id, entity->id}, std::move(specs), std::string{name()}
         ));
-        host.prompt("Command:");
-        markFinished();
+        ++steps_;
+        oneDone(host);
     }
 
 protected:
@@ -566,20 +785,56 @@ protected:
         const geo::Polyline& polyline
     ) const = 0;
 
-    /// The [Polyline] keyword: the next pick is a polyline.
-    bool startPolylineMode(ToolHost& host, std::string_view keyword) {
-        if (keyword != "P") {
-            return false;
-        }
-        polylineMode_ = true;
-        first_.reset();
-        host.prompt(msg(
-            "{} Select a 2D polyline:", name()
-        ));
-        return true;
-    }
+    [[nodiscard]] const char* trimState(ToolHost& host) const { return host.settings().trimCorners ? "" : ", no trim"; }
 
 private:
+    void backToFirst(ToolHost& host) {
+        askedTrim_ = polylineMode_ = false;
+        first_.reset();
+        askFirst(host);
+    }
+
+    void oneDone(ToolHost& host) {
+        if (multiple_) {
+            backToFirst(host);
+            return;
+        }
+        host.prompt("Command:");
+        markFinished();
+    }
+
+    void addBridges(ToolHost& host, const model::Entity& like, std::vector<EntityGeometry> bridges) {
+        std::vector<AddEntitiesCommand::NewEntitySpec> specs;
+        for (auto& bridge : bridges) {
+            specs.push_back(AddEntitiesCommand::NewEntitySpec::like(like, std::move(bridge)));
+            specs.back().source.reset(); // no piece of the object
+        }
+        if (!specs.empty()) {
+            host.execute(std::make_unique<AddEntitiesCommand>(std::move(specs), std::string{name()}));
+            ++steps_;
+        }
+    }
+
+    /// The pieces of `cut` that go beside `line`.
+    [[nodiscard]] static std::vector<EntityGeometry> bridgesOf(const geo::Polyline& line, const geo::Polyline& cut) {
+        std::vector<EntityGeometry> out;
+        for (std::size_t i = 0; i < cut.segmentCount(); ++i) {
+            const auto& from = cut.vertices[i];
+            const auto to = cut.vertices[(i + 1) % cut.vertices.size()].position;
+            const auto half = 0.5 * (to - from.position);
+            const auto middle = from.position + half + geo::Vec2{half.y, -half.x} * from.bulge;
+            if (line.distanceToPoint(middle) <= geo::kDefaultEps) {
+                continue;
+            }
+            if (const auto arc = geo::bulgeToArc(from.position, to, from.bulge)) {
+                out.emplace_back(*arc);
+            } else {
+                out.emplace_back(geo::LineSegment{from.position, to});
+            }
+        }
+        return out;
+    }
+
     void onPolyline(ToolHost& host, const model::Entity& entity) {
         const auto* poly = std::get_if<geo::Polyline>(&entity.geometry);
         if (poly == nullptr) {
@@ -598,13 +853,17 @@ private:
                 "{} No corner had room for the change (too short: {}).", name(), result->skipped
             ));
         } else {
-            replace(host, {entity.id}, {result->polyline}, entity, name() == "CHAMFER" ? "CHAMFER" : "FILLET");
+            if (host.settings().trimCorners) {
+                replace(host, {entity.id}, {result->polyline}, entity, name() == "CHAMFER" ? "CHAMFER" : "FILLET");
+                ++steps_;
+            } else {
+                addBridges(host, entity, bridgesOf(*poly, result->polyline));
+            }
             host.prompt(result->skipped == 0
                     ? msg("{} Corners changed: {}.", name(), result->corners)
                     : msg("{} Corners changed: {}, too short: {}.", name(), result->corners, result->skipped));
         }
-        host.prompt("Command:");
-        markFinished();
+        oneDone(host);
     }
 
     struct Pick {
@@ -613,6 +872,9 @@ private:
     };
     std::optional<Pick> first_;
     bool polylineMode_{false};
+    bool askedTrim_{false};
+    bool multiple_{false};
+    std::size_t steps_{0};
 };
 
 class FilletTool final : public CornerTool {
@@ -626,7 +888,7 @@ public:
             ));
             return true;
         }
-        return startPolylineMode(host, keyword);
+        return CornerTool::onKeyword(host, keyword);
     }
 
     /// A number sets the radius (after P, or straight away).
@@ -654,8 +916,8 @@ private:
 
     void askFirst(ToolHost& host) override {
         host.prompt(msg(
-            "FILLET (radius = {}) Select the first object or [Radius/Polyline]:",
-            shownLength(host.document(), host.settings().filletRadius)
+            "FILLET (radius = {}{}) Select the first object or [Undo (U)/Polyline (P)/Radius (R)/Trim (T)/Multiple (M)]:",
+            shownLength(host.document(), host.settings().filletRadius), trimState(host)
         ));
     }
 
@@ -682,14 +944,45 @@ public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Chamfer; }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (keyword == "D") {
+        if (keyword == "D" && awaiting_ == Awaiting::Nothing) {
             awaiting_ = Awaiting::FirstDistance;
             host.prompt(msg(
                 "CHAMFER Enter the first chamfer distance <{}>:", shownLength(host.document(), host.settings().chamferFirstDistance)
             ));
             return true;
         }
-        return startPolylineMode(host, keyword);
+        if (awaiting_ == Awaiting::Method && (keyword == "D" || keyword == "A")) {
+            host.settings().chamferByAngle = keyword == "A";
+            again(host);
+            return true;
+        }
+        if (awaiting_ != Awaiting::Nothing) {
+            return false;
+        }
+        if (keyword == "A") {
+            awaiting_ = Awaiting::Length;
+            host.prompt(msg(
+                "CHAMFER Type the length along the first object <{}>:", shownLength(host.document(), host.settings().chamferLength)
+            ));
+            return true;
+        }
+        if (keyword == "E") {
+            awaiting_ = Awaiting::Method;
+            host.prompt(msg(
+                "CHAMFER The chamfer is given by [Distance (D)/Angle (A)] <{}>:", host.settings().chamferByAngle ? "Angle" : "Distance"
+            ));
+            return true;
+        }
+        return CornerTool::onKeyword(host, keyword);
+    }
+
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        return awaiting_ == Awaiting::Angle ? NumberKind::Turn : NumberKind::Length;
+    }
+
+    void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        awaiting_ = Awaiting::Nothing;
+        CornerTool::onPoint(host, point);
     }
 
     bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
@@ -697,6 +990,28 @@ public:
             return false;
         }
         auto& settings = host.settings();
+        if (awaiting_ == Awaiting::Method) {
+            return false;
+        }
+        if (awaiting_ == Awaiting::Length) {
+            settings.chamferLength = value;
+            awaiting_ = Awaiting::Angle;
+            host.prompt(msg(
+                "CHAMFER Type the angle from the first object <{}>:",
+                model::formatSpan(host.document().units(), geo::Angle::fromDegrees(settings.chamferAngle).radians())
+            ));
+            return true;
+        }
+        if (awaiting_ == Awaiting::Angle) {
+            if (value <= 0.0 || value >= 180.0) {
+                return false;
+            }
+            settings.chamferAngle = value;
+            settings.chamferByAngle = true;
+            again(host);
+            return true;
+        }
+        settings.chamferByAngle = false;
         if (awaiting_ == Awaiting::SecondDistance) {
             settings.chamferSecondDistance = value;
             awaiting_ = Awaiting::Nothing;
@@ -714,6 +1029,22 @@ public:
 
     /// Enter while asked for the second distance keeps it equal to the first.
     void finish(ToolHost& host) override {
+        if (awaiting_ == Awaiting::Length) {
+            onNumber(host, host.settings().chamferLength, {});
+            return;
+        }
+        if (awaiting_ == Awaiting::Angle) {
+            onNumber(host, host.settings().chamferAngle, {});
+            return;
+        }
+        if (awaiting_ == Awaiting::FirstDistance) {
+            onNumber(host, host.settings().chamferFirstDistance, {});
+            return;
+        }
+        if (awaiting_ == Awaiting::Method) {
+            again(host);
+            return;
+        }
         if (awaiting_ == Awaiting::SecondDistance) {
             host.settings().chamferSecondDistance = host.settings().chamferFirstDistance;
             awaiting_ = Awaiting::Nothing;
@@ -724,7 +1055,12 @@ public:
     }
 
 private:
-    enum class Awaiting { Nothing, FirstDistance, SecondDistance };
+    enum class Awaiting { Nothing, FirstDistance, SecondDistance, Length, Angle, Method };
+
+    void again(ToolHost& host) {
+        awaiting_ = Awaiting::Nothing;
+        askFirst(host);
+    }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "CHAMFER"; }
     [[nodiscard]] std::string_view whatItTakes() const noexcept override {
@@ -736,11 +1072,20 @@ private:
     }
 
     void askFirst(ToolHost& host) override {
-        host.prompt(msg(
-            "CHAMFER (dist. 1 = {}, dist. 2 = {}) Select the first object or [Distance/Polyline]:",
-            shownLength(host.document(), host.settings().chamferFirstDistance),
-            shownLength(host.document(), host.settings().chamferSecondDistance)
-        ));
+        const auto& settings = host.settings();
+        const auto shown = [&](double value) { return shownLength(host.document(), value); };
+        const char* options = "Undo (U)/Polyline (P)/Distance (D)/Angle (A)/Trim (T)/Method (E)/Multiple (M)";
+        if (settings.chamferByAngle) {
+            host.prompt(msg(
+                "CHAMFER (length = {}, angle = {}{}) Select the first object or [{}]:", shown(settings.chamferLength),
+                model::formatSpan(host.document().units(), geo::Angle::fromDegrees(settings.chamferAngle).radians()), trimState(host), options
+            ));
+        } else {
+            host.prompt(msg(
+                "CHAMFER (dist. 1 = {}, dist. 2 = {}{}) Select the first object or [{}]:", shown(settings.chamferFirstDistance),
+                shown(settings.chamferSecondDistance), trimState(host), options
+            ));
+        }
     }
 
     [[nodiscard]] std::expected<model::CurveCornerEdit, model::EditError> corner(
@@ -751,6 +1096,17 @@ private:
         const geo::Vec2& secondPick
     ) const override {
         const auto& settings = host.settings();
+        if (settings.chamferByAngle) {
+            const auto* a = std::get_if<geo::LineSegment>(&first);
+            const auto* b = std::get_if<geo::LineSegment>(&second);
+            const auto reach = a != nullptr && b != nullptr
+                ? model::chamferReach(*a, firstPick, *b, secondPick, settings.chamferLength, geo::Angle::fromDegrees(settings.chamferAngle))
+                : std::nullopt;
+            if (!reach) {
+                return std::unexpected{model::EditError{"A chamfer by an angle needs two lines that it can reach."}};
+            }
+            return model::chamferCurves(first, firstPick, second, secondPick, settings.chamferLength, *reach);
+        }
         return model::chamferCurves(
             first, firstPick, second, secondPick, settings.chamferFirstDistance, settings.chamferSecondDistance
         );
@@ -761,6 +1117,9 @@ private:
         const geo::Polyline& polyline
     ) const override {
         const auto& settings = host.settings();
+        if (settings.chamferByAngle) {
+            return model::chamferPolylineByAngle(polyline, settings.chamferLength, geo::Angle::fromDegrees(settings.chamferAngle));
+        }
         return model::chamferPolyline(polyline, settings.chamferFirstDistance, settings.chamferSecondDistance);
     }
 
@@ -893,9 +1252,9 @@ public:
 std::unique_ptr<Tool> makeEditTool(ToolKind kind) {
     switch (kind) {
         case ToolKind::Trim:
-            return std::make_unique<TrimTool>();
+            return std::make_unique<EdgeTool>(kind);
         case ToolKind::Extend:
-            return std::make_unique<ExtendTool>();
+            return std::make_unique<EdgeTool>(kind);
         case ToolKind::Lengthen:
             return std::make_unique<LengthenTool>();
         case ToolKind::Fillet:

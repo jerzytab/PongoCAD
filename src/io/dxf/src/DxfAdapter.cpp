@@ -1064,12 +1064,16 @@ public:
         // Fit points may come with end tangents or knots of another kind.
         // They are kept only when they give the very same curve, so that
         // dragging one does not reshape the rest.
-        const auto fitted = geo::Spline::throughPoints(through, spline.closed);
-        if (fitted && fitted->controls.size() == spline.controls.size()
-            && std::ranges::equal(fitted->controls, spline.controls, [](const geo::Vec2& a, const geo::Vec2& b) {
-                   return a.distanceTo(b) <= 1e-6;
-               })) {
+        for (const auto spacing : {geo::KnotSpacing::Chord, geo::KnotSpacing::SquareRoot, geo::KnotSpacing::Uniform}) {
+            const auto fitted = geo::Spline::throughPoints(through, spline.closed, spacing);
+            if (!fitted || fitted->controls.size() != spline.controls.size()
+                || !std::ranges::equal(fitted->controls, spline.controls, [](const geo::Vec2& a, const geo::Vec2& b) {
+                       return a.distanceTo(b) <= 1e-6;
+                   })) {
+                continue;
+            }
             spline.fitPoints = fitted->fitPoints;
+            break;
         }
         add(*data, std::move(spline));
     }

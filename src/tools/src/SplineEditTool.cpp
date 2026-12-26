@@ -35,7 +35,7 @@ std::optional<geo::Spline> shapedBy(const geo::Polyline& frame, const geo::Splin
         points.push_back(vertex.position);
     }
     return like.fitPoints.empty() ? geo::Spline::fromControls(points, frame.closed)
-                                  : geo::Spline::throughPoints(points, frame.closed);
+                                  : geo::Spline::throughPoints(points, frame.closed, like.knotSpacing());
 }
 
 /// Drawn anew from its points it would be another curve, e.g. no longer an ellipse.

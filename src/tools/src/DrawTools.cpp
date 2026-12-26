@@ -13,6 +13,7 @@
 #include <microcad/core/geometry/Spline.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 #include <microcad/core/geometry/WidePolyline.hpp>
+#include <microcad/core/model/EditGeometry.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -186,34 +187,78 @@ private:
     std::vector<std::optional<core::model::EntityId>> segments_{}; ///< drawn to each of the points
 };
 
+/// The bulge of the arc from `from` to `to` through `on`; 0 when they are in line.
+double bulgeThrough(const geo::Vec2& from, const geo::Vec2& on, const geo::Vec2& to) {
+    const auto a = from - on;
+    const auto b = to - on;
+    const double inscribed = std::atan2(std::abs(a.cross(b)), a.dot(b));
+    const double size = std::tan(0.5 * (geo::kPi - inscribed));
+    return (on - from).cross(to - on) >= 0.0 ? size : -size;
+}
+
 class PolylineTool : public Tool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Polyline; }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        if (asked_ != Asked::Point) {
-            askNext(host);
-            return;
+        switch (asked_) {
+            case Asked::Point:
+                addPoint(host, point);
+                break;
+            case Asked::OnArc:
+                onArc_ = point;
+                asked_ = Asked::ArcEnd;
+                break;
+            case Asked::ArcEnd:
+                asked_ = Asked::Point;
+                append(point, bulgeThrough(points_.back(), onArc_, point));
+                break;
+            case Asked::Direction:
+                if (!geo::areClose(points_.back(), point)) {
+                    direction_ = (point - points_.back()).angle();
+                }
+                asked_ = Asked::Point;
+                break;
+            case Asked::Length:
+            case Asked::StartWidth:
+            case Asked::EndWidth:
+                break;
         }
-        if (points_.empty() && canBeWide()) {
-            start_ = end_ = host.settings().polylineWidth;
-        }
-        if (!points_.empty()) {
-            widths_.emplace_back(start_, end_);
-            start_ = end_; // a tapered segment is one; the next goes on from its end
-        }
-        points_.push_back(point);
         askNext(host);
     }
 
-    [[nodiscard]] bool acquiresPoints() const noexcept override { return asked_ == Asked::Point; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override {
+        return asked_ != Asked::Length && asked_ != Asked::StartWidth && asked_ != Asked::EndWidth;
+    }
+
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        return asked_ == Asked::Direction ? NumberKind::Direction : NumberKind::Length;
+    }
 
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {
-        if (asked_ != Asked::Point) {
-            return takeWidth(host, value);
+        if (asked_ == Asked::StartWidth || asked_ == Asked::EndWidth) {
+            return takeWidth(host, halves_ ? 2.0 * value : value);
         }
         const auto last = lastPoint();
-        if (!last || value <= geo::kDefaultEps) {
+        if (!last) {
+            return false;
+        }
+        if (asked_ == Asked::Direction) {
+            direction_ = geo::Angle::fromDegrees(value);
+            asked_ = Asked::Point;
+            askNext(host);
+            return true;
+        }
+        if (asked_ == Asked::Length) {
+            if (geo::isZero(value)) {
+                return false;
+            }
+            asked_ = Asked::Point;
+            append(*last + geo::Vec2{value, 0.0}.rotated(heading()), 0.0);
+            askNext(host);
+            return true;
+        }
+        if (value <= geo::kDefaultEps) {
             return false;
         }
         onPoint(host, pointTowards(*last, cursor, value));
@@ -221,24 +266,46 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (asked_ != Asked::Point) {
+        if (asked_ != Asked::Point || points_.empty()) {
             return false;
         }
-        if (keyword == "W" && canBeWide() && !points_.empty()) {
-            asked_ = Asked::StartWidth;
-            askNext(host);
+        if (keyword == "C" && (points_.size() > 2 || (arc_ && points_.size() == 2))) {
+            close(host);
             return true;
         }
-        if (keyword != "C" || points_.size() < 3) {
+        if (!canBeWide()) {
             return false;
         }
-        place(host, drawn(true));
+        if (keyword == "W" || keyword == "H") {
+            halves_ = keyword == "H";
+            asked_ = Asked::StartWidth;
+        } else if (keyword == "U") {
+            takeBack();
+        } else if (keyword == "A" && !arc_) {
+            arc_ = true;
+        } else if (keyword == "L" && arc_) {
+            arc_ = false;
+        } else if (keyword == "L") {
+            asked_ = Asked::Length;
+        } else if (keyword == "S" && arc_) {
+            asked_ = Asked::OnArc;
+        } else if (keyword == "D" && arc_) {
+            asked_ = Asked::Direction;
+        } else {
+            return false;
+        }
+        askNext(host);
         return true;
     }
 
     void finish(ToolHost& host) override {
-        if (asked_ != Asked::Point) {
+        if (asked_ == Asked::StartWidth || asked_ == Asked::EndWidth) {
             takeWidth(host, asked_ == Asked::StartWidth ? start_ : end_);
+            return;
+        }
+        if (asked_ != Asked::Point) {
+            asked_ = Asked::Point;
+            askNext(host);
             return;
         }
         if (points_.size() < 2) {
@@ -271,10 +338,16 @@ public:
             return out;
         }
         auto line = drawn(false);
-        if (asked_ == Asked::Point) {
+        if (asked_ == Asked::Point || asked_ == Asked::ArcEnd) {
+            line.vertices.back().bulge = asked_ == Asked::ArcEnd ? bulgeThrough(*last, onArc_, target)
+                : arc_                                           ? tangentBulge(target).value_or(0.0)
+                                                                 : 0.0;
             line.vertices.emplace_back(target);
+        } else if (asked_ == Asked::OnArc || asked_ == Asked::Direction) {
+            addGuide(out, *last, target);
         }
-        if (geo::isWide(line)) {
+        const bool curved = std::ranges::any_of(line.vertices, [](const auto& vertex) { return vertex.bulge != 0.0; });
+        if (curved || geo::isWide(line)) {
             out.shapes.push_back(PreviewShape{std::move(line), PreviewStyle::Rubber});
         } else {
             for (std::size_t i = 0; i + 1 < line.vertices.size(); ++i) {
@@ -290,7 +363,7 @@ public:
     }
 
 protected:
-    /// Signs have looks of their own.
+    /// Signs have looks of their own: straight and thin.
     [[nodiscard]] virtual bool canBeWide() const noexcept { return true; }
 
     virtual void place(ToolHost& host, geo::Polyline line) {
@@ -301,15 +374,85 @@ protected:
     }
 
 private:
-    enum class Asked { Point, StartWidth, EndWidth };
+    enum class Asked { Point, StartWidth, EndWidth, Length, OnArc, ArcEnd, Direction };
+
+    struct Segment {
+        double startWidth;
+        double endWidth;
+        double bulge;
+    };
+
+    void addPoint(ToolHost& host, const geo::Vec2& point) {
+        if (points_.empty()) {
+            level_ = host.document().ucs().angle;
+            if (canBeWide()) {
+                start_ = end_ = host.settings().polylineWidth;
+            }
+            points_.push_back(point);
+            return;
+        }
+        if (!arc_) {
+            append(point, 0.0);
+        } else if (const auto bulge = tangentBulge(point)) {
+            append(point, *bulge);
+        }
+    }
+
+    void append(const geo::Vec2& point, double bulge) {
+        segments_.push_back({start_, end_, bulge});
+        start_ = end_; // a tapered segment is one; the next goes on from its end
+        direction_.reset();
+        points_.push_back(point);
+    }
+
+    void takeBack() {
+        points_.pop_back();
+        direction_.reset();
+        if (!segments_.empty()) {
+            start_ = segments_.back().startWidth;
+            end_ = segments_.back().endWidth;
+            segments_.pop_back();
+        }
+    }
+
+    void close(ToolHost& host) {
+        auto line = drawn(true);
+        if (arc_) {
+            line.vertices.back().bulge = tangentBulge(points_.front()).value_or(0.0);
+        }
+        place(host, std::move(line));
+    }
+
+    /// Where the last segment goes at its end.
+    [[nodiscard]] geo::Angle heading() const {
+        if (direction_) {
+            return *direction_;
+        }
+        if (segments_.empty()) {
+            return level_;
+        }
+        const auto chord = (points_.back() - points_[points_.size() - 2]).angle();
+        return chord + geo::Angle::fromRadians(2.0 * std::atan(segments_.back().bulge));
+    }
+
+    /// Of the arc that goes on smoothly to `end`; none straight back.
+    [[nodiscard]] std::optional<double> tangentBulge(const geo::Vec2& end) const {
+        const auto chord = (end - points_.back()).rotated(-heading());
+        const double turn = std::atan2(chord.y, chord.x);
+        if (geo::areClose(points_.back(), end) || std::abs(turn) > geo::kPi - 1e-6) {
+            return std::nullopt;
+        }
+        return geo::isZero(turn) ? 0.0 : std::tan(0.5 * turn);
+    }
 
     /// The last vertex has the width of the segment to come.
     [[nodiscard]] geo::Polyline drawn(bool closed) const {
         auto line = polylineThrough(points_, closed);
         for (std::size_t i = 0; i < line.vertices.size(); ++i) {
-            const auto [start, end] = i < widths_.size() ? widths_[i] : std::pair{start_, end_};
-            line.vertices[i].startWidth = start;
-            line.vertices[i].endWidth = end;
+            const auto segment = i < segments_.size() ? segments_[i] : Segment{start_, end_, 0.0};
+            line.vertices[i].startWidth = segment.startWidth;
+            line.vertices[i].endWidth = segment.endWidth;
+            line.vertices[i].bulge = segment.bulge;
         }
         return line;
     }
@@ -331,25 +474,53 @@ private:
     }
 
     void askNext(ToolHost& host) const {
-        if (asked_ == Asked::StartWidth) {
-            host.prompt(msg("PLINE Type the width at the start of the segment <{}>:", shownLength(host.document(), start_)));
-        } else if (asked_ == Asked::EndWidth) {
-            host.prompt(msg("PLINE Type the width at the end of the segment <{}>:", shownLength(host.document(), end_)));
-        } else if (!canBeWide()) {
+        const auto width = [&](double value) { return shownLength(host.document(), halves_ ? 0.5 * value : value); };
+        switch (asked_) {
+            case Asked::StartWidth:
+                host.prompt(
+                    halves_ ? msg("PLINE Type the halfwidth at the start of the segment <{}>:", width(start_))
+                            : msg("PLINE Type the width at the start of the segment <{}>:", width(start_))
+                );
+                return;
+            case Asked::EndWidth:
+                host.prompt(
+                    halves_ ? msg("PLINE Type the halfwidth at the end of the segment <{}>:", width(end_))
+                            : msg("PLINE Type the width at the end of the segment <{}>:", width(end_))
+                );
+                return;
+            case Asked::Length: host.prompt("PLINE Type the length of the segment:"); return;
+            case Asked::OnArc: host.prompt("PLINE Specify the second point of the arc:"); return;
+            case Asked::ArcEnd: host.prompt("PLINE Specify the end point of the arc:"); return;
+            case Asked::Direction: host.prompt("PLINE Specify the direction at the start of the arc:"); return;
+            case Asked::Point: break;
+        }
+        if (!canBeWide()) {
             host.prompt("Specify the next point or [Close (C)/Finish (Enter)]:");
-        } else if (start_ > 0.0 || end_ > 0.0) {
-            host.prompt(msg(
-                "PLINE Width {}. Specify the next point or [Width (W)/Close (C)/Finish (Enter)]:", shownLength(host.document(), end_)
-            ));
+            return;
+        }
+        if (points_.empty()) {
+            host.prompt("PLINE Specify the start point:");
+            return;
+        }
+        const Message question = arc_
+            ? "Specify the end point of the arc or [Close (C)/Direction (D)/Halfwidth (H)/Line (L)/Second point (S)/Undo (U)/Width (W)] [Enter = done]:"
+            : "Specify the next point or [Arc (A)/Close (C)/Halfwidth (H)/Length (L)/Undo (U)/Width (W)] [Enter = done]:";
+        if (start_ > 0.0 || end_ > 0.0) {
+            host.prompt(msg("PLINE Width {}. {}", shownLength(host.document(), end_), question));
         } else {
-            host.prompt("PLINE Specify the next point or [Width (W)/Close (C)/Finish (Enter)]:");
+            host.prompt(msg("PLINE {}", question));
         }
     }
 
     Asked asked_{Asked::Point};
+    bool arc_{false};
+    bool halves_{false}; ///< the width asked for is one side of it
+    geo::Vec2 onArc_{};
+    geo::Angle level_{}; ///< where an arc goes when nothing is before it
+    std::optional<geo::Angle> direction_; ///< asked for, of the next arc
     double start_{0.0}; ///< width of the segment to come
     double end_{0.0};
-    std::vector<std::pair<double, double>> widths_; ///< of the segments drawn
+    std::vector<Segment> segments_; ///< the drawn ones
 };
 
 /// Draws lines or outlines that look like a sign of the Library, one after another.
@@ -520,10 +691,21 @@ public:
 
     void start(ToolHost& host) override {
         byFit_ = host.settings().splineByFit;
+        knots_ = host.settings().splineKnots;
         ask(host);
     }
 
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return asked_ == Asked::Point; }
+
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (asked_ == Asked::Object) {
+            replaceObject(host, point);
+            return;
+        }
+        if (asked_ == Asked::Knots) {
+            ask(host);
+            return;
+        }
         if (const auto last = lastPoint(); !last || !geo::areClose(*last, point)) {
             points_.push_back(point);
         }
@@ -540,6 +722,28 @@ public:
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (asked_ == Asked::Knots) {
+            if (keyword != "C" && keyword != "S" && keyword != "U") {
+                return false;
+            }
+            knots_ = keyword == "C" ? geo::KnotSpacing::Chord
+                : keyword == "S"    ? geo::KnotSpacing::SquareRoot
+                                    : geo::KnotSpacing::Uniform;
+            host.settings().splineKnots = knots_;
+            asked_ = Asked::Point;
+            ask(host);
+            return true;
+        }
+        if (keyword == "K" && byFit_ && points_.empty()) {
+            asked_ = Asked::Knots;
+            ask(host);
+            return true;
+        }
+        if (keyword == "O" && points_.empty()) {
+            asked_ = Asked::Object;
+            ask(host);
+            return true;
+        }
         if (keyword == "F" || keyword == "V") {
             byFit_ = keyword == "F";
             host.settings().splineByFit = byFit_;
@@ -561,7 +765,10 @@ public:
     }
 
     void finish(ToolHost& host) override {
-        if (auto spline = through(points_, false)) {
+        if (asked_ != Asked::Point) {
+            asked_ = Asked::Point;
+            ask(host);
+        } else if (auto spline = through(points_, false)) {
             add(host, std::move(*spline));
         } else {
             Tool::finish(host);
@@ -600,8 +807,32 @@ public:
     }
 
 private:
+    enum class Asked { Point, Knots, Object };
+
+    /// A polyline becomes a curve shaped by its vertices.
+    void replaceObject(ToolHost& host, const geo::Vec2& point) {
+        const auto id = host.pickEntity(point);
+        const auto* entity = id ? host.document().findEntity(*id) : nullptr;
+        const auto* line = entity != nullptr ? std::get_if<geo::Polyline>(&entity->geometry) : nullptr;
+        std::vector<geo::Vec2> points;
+        for (const auto& vertex : line != nullptr ? line->vertices : std::vector<geo::PolylineVertex>{}) {
+            points.push_back(vertex.position);
+        }
+        auto spline = through(points, line != nullptr && line->closed);
+        if (!spline) {
+            ask(host);
+            return;
+        }
+        using Spec = core::commands::AddEntitiesCommand::NewEntitySpec;
+        std::vector specs{Spec::like(*entity, std::move(*spline))};
+        specs.front().keeps = entity->id;
+        host.execute(std::make_unique<core::commands::ReplaceEntitiesCommand>(std::vector{entity->id}, std::move(specs), "SPLINE"));
+        host.prompt("Command:");
+        markFinished();
+    }
+
     [[nodiscard]] std::optional<geo::Spline> through(std::span<const geo::Vec2> points, bool closed) const {
-        return byFit_ ? geo::Spline::throughPoints(points, closed) : geo::Spline::fromControls(points, closed);
+        return byFit_ ? geo::Spline::throughPoints(points, closed, knots_) : geo::Spline::fromControls(points, closed);
     }
 
     void add(ToolHost& host, geo::Spline spline) {
@@ -613,8 +844,12 @@ private:
     void ask(ToolHost& host) const {
         const char* which = byFit_ ? "fit point" : "control vertex";
         const char* method = byFit_ ? "Control vertices (V)" : "Fit (F)";
-        if (points_.empty()) {
-            host.prompt(msg("SPLINE Specify the first {} or [{}]:", which, method));
+        if (asked_ == Asked::Object) {
+            host.prompt("SPLINE Select a polyline to change into a spline:");
+        } else if (asked_ == Asked::Knots) {
+            host.prompt("SPLINE Knot spacing [Chord (C)/Square root (S)/Uniform (U)]:");
+        } else if (points_.empty()) {
+            host.prompt(msg("SPLINE Specify the first {} or [{}{}/Object (O)]:", which, method, byFit_ ? "/Knots (K)" : ""));
         } else {
             host.prompt(msg(
                 "SPLINE Specify the next {} or [{}Undo (U)/{}] [Enter = done]:", which, points_.size() >= 3 ? "Close (C)/" : "", method
@@ -623,23 +858,161 @@ private:
     }
 
     bool byFit_{true};
+    geo::KnotSpacing knots_{geo::KnotSpacing::Chord};
+    Asked asked_{Asked::Point};
 };
 
 class RectangleTool final : public SingleShotTool {
 public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Rectangle; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override {
+        return asked_ == Asked::Corner || asked_ == Asked::Side || asked_ == Asked::Rotation;
+    }
+
+    void start(ToolHost& host) override { ask(host, Asked::Corner); }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        if (points_.empty()) {
+        if (asked_ == Asked::Rotation) {
+            if (!geo::areClose(points_.front(), point)) {
+                angle_ = (point - points_.front()).angle();
+            }
+            ask(host, Asked::Corner);
+        } else if (asked_ == Asked::Side) {
+            add(host, cornerTowards(host.document(), point));
+        } else if (asked_ == Asked::Corner && points_.empty()) {
             points_.push_back(point);
-            host.prompt("Specify the other corner or type the size [width,height]:");
-            return;
+            ask(host, Asked::Corner);
+        } else if (asked_ == Asked::Corner) {
+            add(host, point);
         }
-        const auto cornerA = points_.front();
-        if (!geo::areClose(cornerA, point)) {
-            addEntity(host, host.document().ucs().rectangle(cornerA, point), "RECTANG");
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (asked_ == Asked::AreaSide && (keyword == "L" || keyword == "W")) {
+            ask(host, keyword == "L" ? Asked::AreaLength : Asked::AreaWidth);
+            return true;
         }
-        done(host);
+        if (asked_ != Asked::Corner) {
+            return false;
+        }
+        const bool before = points_.empty();
+        if (before && keyword == "C") {
+            ask(host, Asked::FirstDistance);
+        } else if (before && keyword == "F") {
+            ask(host, Asked::Radius);
+        } else if (before && keyword == "W") {
+            ask(host, Asked::LineWidth);
+        } else if (!before && keyword == "A") {
+            ask(host, Asked::Area);
+        } else if (!before && keyword == "D") {
+            ask(host, Asked::Length);
+        } else if (!before && keyword == "R") {
+            ask(host, Asked::Rotation);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    [[nodiscard]] NumberKind numberKind() const noexcept override {
+        return asked_ == Asked::Rotation ? NumberKind::Direction : NumberKind::Length;
+    }
+
+    bool onNumber(ToolHost& host, double value, const geo::Vec2& /*cursor*/) override {
+        auto& settings = host.settings();
+        const bool isSize = value > geo::kDefaultEps;
+        switch (asked_) {
+            case Asked::FirstDistance:
+            case Asked::SecondDistance:
+            case Asked::Radius:
+            case Asked::LineWidth:
+                if (value < 0.0) {
+                    return false;
+                }
+                break;
+            case Asked::Area:
+            case Asked::AreaLength:
+            case Asked::AreaWidth:
+            case Asked::Length:
+            case Asked::Width:
+                if (!isSize) {
+                    host.prompt("RECTANG The size must be above zero:");
+                    return false;
+                }
+                break;
+            case Asked::Rotation:
+                break;
+            case Asked::Corner:
+            case Asked::Side:
+            case Asked::AreaSide:
+                return false;
+        }
+        switch (asked_) {
+            case Asked::FirstDistance:
+                settings.rectangleFirst = value;
+                settings.rectangleRadius = 0.0;
+                ask(host, Asked::SecondDistance);
+                break;
+            case Asked::SecondDistance:
+                settings.rectangleSecond = value;
+                ask(host, Asked::Corner);
+                break;
+            case Asked::Radius:
+                settings.rectangleRadius = value;
+                settings.rectangleFirst = settings.rectangleSecond = 0.0;
+                ask(host, Asked::Corner);
+                break;
+            case Asked::LineWidth:
+                settings.rectangleWidth = value;
+                ask(host, Asked::Corner);
+                break;
+            case Asked::Area:
+                area_ = value;
+                ask(host, Asked::AreaSide);
+                break;
+            case Asked::AreaLength:
+                size_ = {value, area_ / value};
+                ask(host, Asked::Side);
+                break;
+            case Asked::AreaWidth:
+                size_ = {area_ / value, value};
+                ask(host, Asked::Side);
+                break;
+            case Asked::Length:
+                size_.x = value;
+                ask(host, Asked::Width);
+                break;
+            case Asked::Width:
+                size_.y = value;
+                ask(host, Asked::Side);
+                break;
+            case Asked::Rotation:
+                angle_ = geo::Angle::fromDegrees(value);
+                ask(host, Asked::Corner);
+                break;
+            case Asked::Corner:
+            case Asked::Side:
+            case Asked::AreaSide:
+                break;
+        }
+        return true;
+    }
+
+    /// Enter keeps what was offered.
+    void finish(ToolHost& host) override {
+        const auto& settings = host.settings();
+        switch (asked_) {
+            case Asked::Corner: Tool::finish(host); break;
+            case Asked::FirstDistance: onNumber(host, settings.rectangleFirst, {}); break;
+            case Asked::SecondDistance: onNumber(host, settings.rectangleFirst, {}); break;
+            case Asked::AreaSide: ask(host, Asked::AreaLength); break;
+            case Asked::Side: {
+                const auto frame = frameOf(host.document());
+                add(host, points_.front() + frame.directionToWorld(size_));
+                break;
+            }
+            default: ask(host, Asked::Corner); break;
+        }
     }
 
     /// "w,h" after the first corner means the opposite corner's offset.
@@ -654,23 +1027,114 @@ public:
         if (points_.empty()) {
             return out;
         }
-        const auto ucs = document.ucs();
         const auto base = points_.front();
+        if (asked_ == Asked::Rotation) {
+            addGuide(out, base, target);
+            return out;
+        }
+        if (asked_ != Asked::Corner && asked_ != Asked::Side) {
+            return out;
+        }
+        const auto frame = frameOf(document);
+        const auto corner = asked_ == Asked::Side ? cornerTowards(document, target) : target;
         out.fieldBase = base;
-        out.shapes.push_back(PreviewShape{ucs.rectangle(base, target), PreviewStyle::Rubber});
-        addGuide(out, base, target);
-        const auto p1 = ucs.fromWorld(base);
-        const auto p2 = ucs.fromWorld(target);
+        out.shapes.push_back(PreviewShape{shape(frame, corner), PreviewStyle::Rubber});
+        addGuide(out, base, corner);
+        const auto p1 = frame.fromWorld(base);
+        const auto p2 = frame.fromWorld(corner);
+        // Typed sizes go along the axes of the drawing.
+        const bool typed = asked_ == Asked::Corner && !angle_;
         out.labels.push_back(PreviewLabel{
-            ucs.toWorld({(p1.x + p2.x) * 0.5, std::max(p1.y, p2.y)}),
-            -28.0, -24.0, shownLength(document, std::abs(p2.x - p1.x)), true, PreviewField::Width
+            frame.toWorld({(p1.x + p2.x) * 0.5, std::max(p1.y, p2.y)}),
+            -28.0, -24.0, shownLength(document, std::abs(p2.x - p1.x)), true, typed ? PreviewField::Width : PreviewField::None
         });
         out.labels.push_back(PreviewLabel{
-            ucs.toWorld({std::max(p1.x, p2.x), (p1.y + p2.y) * 0.5}),
-            8.0, -10.0, shownLength(document, std::abs(p2.y - p1.y)), false, PreviewField::Height
+            frame.toWorld({std::max(p1.x, p2.x), (p1.y + p2.y) * 0.5}),
+            8.0, -10.0, shownLength(document, std::abs(p2.y - p1.y)), false, typed ? PreviewField::Height : PreviewField::None
         });
         return out;
     }
+
+private:
+    enum class Asked {
+        Corner, FirstDistance, SecondDistance, Radius, LineWidth, Area, AreaSide, AreaLength, AreaWidth, Length, Width, Rotation, Side
+    };
+
+    [[nodiscard]] core::model::Ucs frameOf(const core::model::Document& document) const {
+        auto frame = document.ucs();
+        frame.angle = angle_.value_or(frame.angle);
+        return frame;
+    }
+
+    /// The corner opposite to the first one, with the size given, on the side of `point`.
+    [[nodiscard]] geo::Vec2 cornerTowards(const core::model::Document& document, const geo::Vec2& point) const {
+        const auto frame = frameOf(document);
+        const auto to = frame.directionFromWorld(point - points_.front());
+        return points_.front() + frame.directionToWorld({to.x < 0.0 ? -size_.x : size_.x, to.y < 0.0 ? -size_.y : size_.y});
+    }
+
+    [[nodiscard]] geo::Polyline shape(const core::model::Ucs& frame, const geo::Vec2& corner) const {
+        auto out = frame.rectangle(points_.front(), corner);
+        const auto cut = radius_ > 0.0 ? core::model::filletPolyline(out, radius_)
+            : first_ + second_ > 0.0   ? core::model::chamferPolyline(out, first_, second_)
+                                       : core::model::PolylineCornerResult{out, 0, 0};
+        if (cut && cut->skipped == 0) { // else too small for its corners
+            out = cut->polyline;
+        }
+        for (auto& vertex : out.vertices) {
+            vertex.startWidth = vertex.endWidth = width_;
+        }
+        return out;
+    }
+
+    void add(ToolHost& host, const geo::Vec2& corner) {
+        const auto frame = frameOf(host.document());
+        const auto across = frame.directionFromWorld(corner - points_.front());
+        if (geo::isZero(across.x) || geo::isZero(across.y)) {
+            host.prompt("RECTANG The rectangle must have a length and a width. Specify the other corner:");
+            return;
+        }
+        addEntity(host, shape(frame, corner), "RECTANG");
+        done(host);
+    }
+
+    void ask(ToolHost& host, Asked asked) {
+        asked_ = asked;
+        const auto& settings = host.settings();
+        radius_ = settings.rectangleRadius;
+        first_ = settings.rectangleFirst;
+        second_ = settings.rectangleSecond;
+        width_ = settings.rectangleWidth;
+        const auto shown = [&](double value) { return shownLength(host.document(), value); };
+        switch (asked) {
+            case Asked::Corner:
+                host.prompt(points_.empty()
+                        ? "RECTANG Specify the first corner or [Chamfer (C)/Fillet (F)/Width (W)]:"
+                        : "RECTANG Specify the other corner, type width,height or choose [Area (A)/Dimensions (D)/Rotation (R)]:");
+                break;
+            case Asked::FirstDistance: host.prompt(msg("RECTANG Enter the first chamfer distance <{}>:", shown(first_))); break;
+            case Asked::SecondDistance: host.prompt(msg("RECTANG Enter the second chamfer distance <{}>:", shown(first_))); break;
+            case Asked::Radius: host.prompt(msg("RECTANG Enter the fillet radius <{}>:", shown(radius_))); break;
+            case Asked::LineWidth: host.prompt(msg("RECTANG Type the width of the line, 0 = a thin line <{}>:", shown(width_))); break;
+            case Asked::Area: host.prompt("RECTANG Type the area:"); break;
+            case Asked::AreaSide: host.prompt("RECTANG Which side is known? [Length (L)/Width (W)] <Length>:"); break;
+            case Asked::AreaLength:
+            case Asked::Length: host.prompt("RECTANG Type the length:"); break;
+            case Asked::AreaWidth:
+            case Asked::Width: host.prompt("RECTANG Type the width:"); break;
+            case Asked::Rotation: host.prompt("RECTANG Specify the rotation angle:"); break;
+            case Asked::Side: host.prompt("RECTANG Specify the side on which it lies [Enter = right and up]:"); break;
+        }
+    }
+
+    Asked asked_{Asked::Corner};
+    std::optional<geo::Angle> angle_; ///< of the length, when not along the axes
+    geo::Vec2 size_{};
+    double area_{0.0};
+    double radius_{0.0};
+    double first_{0.0};
+    double second_{0.0};
+    double width_{0.0};
 };
 
 /// By the centre and a circle, or by one edge.
@@ -1377,20 +1841,26 @@ private:
 /// other half-axis. ELA goes on to ask for the start and end angle.
 class EllipseTool final : public SingleShotTool {
 public:
-    explicit EllipseTool(ToolKind kind) : kind_{kind}, byCenter_{kind == ToolKind::EllipseCenter} {}
+    explicit EllipseTool(ToolKind kind) : kind_{kind}, byCenter_{kind == ToolKind::EllipseCenter}, arc_{kind == ToolKind::EllipseArc} {}
 
     [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
 
     void start(ToolHost& host) override {
-        host.prompt(byCenter_ ? "ELLIPSE Specify the center of the ellipse:"
-                              : "ELLIPSE Specify the axis endpoint of the ellipse or [Center (C)]:");
+        if (byCenter_) {
+            host.prompt("ELLIPSE Specify the center of the ellipse:");
+        } else {
+            host.prompt(
+                arc_ ? "ELLIPSE Specify the axis endpoint of the elliptical arc or [Center (C)]:"
+                     : "ELLIPSE Specify the axis endpoint of the ellipse or [Arc (A)/Center (C)]:"
+            );
+        }
     }
 
     bool onKeyword(ToolHost& host, std::string_view keyword) override {
-        if (byCenter_ || !points_.empty() || keyword != "C") {
+        if (byCenter_ || !points_.empty() || (keyword != "C" && (arc_ || keyword != "A"))) {
             return false;
         }
-        byCenter_ = true;
+        (keyword == "C" ? byCenter_ : arc_) = true;
         start(host);
         return true;
     }
@@ -1505,7 +1975,7 @@ private:
         }
         ellipse_.ratio = radius / ellipse_.majorRadius();
         ellipse_ = ellipse_.normalized();
-        if (kind_ != ToolKind::EllipseArc) {
+        if (!arc_) {
             addEntity(host, ellipse_, "ELLIPSE");
             done(host);
             return;
@@ -1528,6 +1998,7 @@ private:
 
     ToolKind kind_;
     bool byCenter_;
+    bool arc_;
     Stage stage_{Stage::Axis};
     geo::Ellipse ellipse_{};
 };

@@ -1312,7 +1312,7 @@ void CanvasWidget::finishActiveTool() {
     if (awaitingToolSelection_) {
         pruneInvalidSelections();
         awaitingToolSelection_ = false;
-        if (selection_.empty()) {
+        if (selection_.empty() && !(tool_ && tool_->acceptsNoObjects())) {
             tool_.reset();
             emit consoleMessageRequested(tl("Command: <No objects selected>"));
             update();
@@ -2496,6 +2496,10 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             hoveredEntityId_.reset();
         }
         updateActiveSnap();
+        if (tool_ && !awaitingToolSelection_ && tool_->followsCursor()) {
+            tool_->setPickReach(viewport_.pixelsToWorld(pickReach()));
+            tool_->onMove(screenToWorld(currentMousePos_));
+        }
     }
 
     const auto worldPos = isPointAcquisitionActive()

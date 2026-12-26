@@ -2227,6 +2227,45 @@ std::expected<PolylineCornerResult, EditError> filletPolyline(const geo::Polylin
     });
 }
 
+namespace {
+
+/// By the law of sines; `corner` is the angle between what is kept.
+std::optional<double> reachAcross(double distance, double angle, double corner) {
+    if (angle <= 0.0 || corner <= 1e-9 || angle + corner >= geo::kPi - 1e-9) {
+        return std::nullopt;
+    }
+    return distance * std::sin(angle) / std::sin(angle + corner);
+}
+
+} // namespace
+
+std::optional<double> chamferReach(
+    const geo::LineSegment& first, const Vec2& firstPick, const geo::LineSegment& second, const Vec2& secondPick, double distance,
+    geo::Angle angle
+) {
+    const Vec2 a = (first.end - first.start).normalized();
+    const Vec2 b = (second.end - second.start).normalized();
+    const double across = a.cross(b);
+    if (std::abs(across) <= 1e-9) {
+        return std::nullopt;
+    }
+    const Vec2 corner = first.start + a * ((second.start - first.start).cross(b) / across);
+    const Vec2 u = (firstPick - corner).dot(a) < 0.0 ? -a : a;
+    const Vec2 v = (secondPick - corner).dot(b) < 0.0 ? -b : b;
+    return reachAcross(distance, angle.radians(), std::acos(std::clamp(u.dot(v), -1.0, 1.0)));
+}
+
+std::expected<PolylineCornerResult, EditError> chamferPolylineByAngle(const geo::Polyline& polyline, double distance, geo::Angle angle) {
+    if (distance < 0.0) {
+        return fail("The chamfer distance cannot be negative.");
+    }
+    return cutCorners(polyline, [&](const Vec2& back, const Vec2& forward) -> std::optional<CornerCut> {
+        const double corner = std::acos(std::clamp(back.dot(forward), -1.0, 1.0));
+        const auto reach = corner < geo::kPi - 1e-9 ? reachAcross(distance, angle.radians(), corner) : std::nullopt;
+        return reach ? std::optional{CornerCut{distance, *reach, 0.0}} : std::nullopt;
+    });
+}
+
 std::expected<PolylineCornerResult, EditError> chamferPolyline(
     const geo::Polyline& polyline,
     double firstDistance,

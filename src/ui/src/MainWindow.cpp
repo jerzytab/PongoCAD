@@ -1404,7 +1404,7 @@ void MainWindow::registerCommandHandlers() {
     on("XLINE", tool(ActiveDrawTool::ConstructionLine));
     on("RAY", tool(ActiveDrawTool::Ray));
     on("POLYGON", tool(ActiveDrawTool::Polygon));
-    on("RECTANG", tool(ActiveDrawTool::Rectangle, tl("RECTANG Specify the first corner:")));
+    on("RECTANG", tool(ActiveDrawTool::Rectangle));
     on("ARC", tool(ActiveDrawTool::Arc));
     on("POINT", tool(ActiveDrawTool::Point));
     on("MULTIPLE", tool(ActiveDrawTool::PointMultiple));

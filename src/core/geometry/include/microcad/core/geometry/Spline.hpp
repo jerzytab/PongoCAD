@@ -13,6 +13,10 @@
 
 namespace microcad::core::geometry {
 
+/// How far apart the knots at the fit points are: by the distance between the
+/// points, by its square root, or evenly.
+enum class KnotSpacing { Chord, SquareRoot, Uniform };
+
 /// NURBS curve, as in DXF. The curve runs over knots[degree] .. knots[n], n
 /// being the number of control points. The functions below expect isValid().
 struct Spline {
@@ -29,7 +33,11 @@ struct Spline {
     /// The smooth cubic curve through the points, with free (natural) ends or
     /// closed without a corner. Repeated points are dropped; nullopt when
     /// fewer than 2 (closed: 3) are left.
-    [[nodiscard]] static std::optional<Spline> throughPoints(std::span<const Vec2> points, bool closed);
+    [[nodiscard]] static std::optional<Spline> throughPoints(
+        std::span<const Vec2> points, bool closed, KnotSpacing spacing = KnotSpacing::Chord
+    );
+    /// Of a curve with fit points.
+    [[nodiscard]] KnotSpacing knotSpacing() const noexcept;
     /// The cubic curve pulled by the points, of lower degree when they are few.
     [[nodiscard]] static std::optional<Spline> fromControls(std::span<const Vec2> points, bool closed);
 

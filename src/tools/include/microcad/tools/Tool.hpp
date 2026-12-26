@@ -256,7 +256,14 @@ struct ToolSettings {
     double multilineScale{20.0};
     core::model::MultilineAlign multilineAlign{core::model::MultilineAlign::Top};
     MultilineEdit multilineEdit{MultilineEdit::ClosedCross};
+    double rectangleRadius{0.0}; ///< of its rounded corners; or
+    double rectangleFirst{0.0};  ///< and Second: how much is cut off them
+    double rectangleSecond{0.0};
+    double rectangleWidth{0.0};  ///< of the line
     double offsetDistance{15.0};
+    bool offsetErases{false};         ///< the object it was made from
+    bool offsetToCurrentLayer{false}; ///< not to the one of the object
+    bool trimAsksForEdges{false};     ///< TRIM and EXTEND: else all objects are edges
     double lengthenDelta{0.0};
     double lengthenPercent{100.0};
     double lengthenTotal{1.0};
@@ -264,6 +271,10 @@ struct ToolSettings {
     bool blendSmooth{false}; ///< BLEND keeps the curvature, too
     double chamferFirstDistance{0.0};
     double chamferSecondDistance{0.0};
+    double chamferLength{0.0}; ///< along the first object, with chamferAngle
+    double chamferAngle{45.0}; ///< degrees, from the first object
+    bool chamferByAngle{false};
+    bool trimCorners{true};    ///< FILLET and CHAMFER shorten the objects
     double textHeight{2.5};
     TextSpacing textSpacing{TextSpacing::Kept};
     double textGap{5.0};       ///< between the frames
@@ -276,6 +287,7 @@ struct ToolSettings {
     bool boundaryAsRegion{false}; ///< not polylines
     bool boundaryIslands{true};   ///< outlines within the area too
     bool splineByFit{true};    ///< through the points, not pulled by them
+    core::geometry::KnotSpacing splineKnots{core::geometry::KnotSpacing::Chord};
     double donutInside{10.0};     ///< diameter
     double donutOutside{20.0};    ///< diameter
     bool wipeoutRectangle{false}; ///< not a polygon
@@ -285,6 +297,9 @@ struct ToolSettings {
     int polygonSides{4};
     bool polygonInscribed{true}; ///< in the circle, not around it
     bool cloudPolygon{false};  ///< not a rectangle
+    bool cloudFreehand{false}; ///< neither of them
+    bool cloudPen{false};      ///< arcs as if drawn with a broad pen
+    std::string cloudLayer;    ///< empty: the current one
     std::string insertBlock;   ///< name; empty until one is made or chosen
     std::string insertLook;    ///< of that block; the first one when it has none such
     double insertScaleX{1.0};
@@ -448,6 +463,11 @@ public:
     /// True when, after start(), the tool wants another set of objects: the user
     /// selects it like the first one and start() is called again.
     [[nodiscard]] virtual bool wantsMoreObjects() const noexcept;
+    /// Enter without a selection is an answer, too.
+    [[nodiscard]] virtual bool acceptsNoObjects() const noexcept { return false; }
+    /// Whether onMove() is to be called.
+    [[nodiscard]] virtual bool followsCursor() const noexcept { return false; }
+    virtual void onMove(const core::geometry::Vec2& /*point*/) {}
     /// Whether keywords may be typed while the user selects those objects.
     [[nodiscard]] virtual bool choosesWhileSelecting() const noexcept { return false; }
     virtual void start(ToolHost& host);
@@ -498,9 +518,9 @@ public:
     [[nodiscard]] std::optional<core::geometry::Vec2> lastPoint() const noexcept;
     /// How far from the cursor an object still counts as pointed at; changes with the view.
     void setPickReach(double world) noexcept { pickReach_ = world; }
-    /// What a click would give to onTouch() now; for the preview.
     /// The object under the cursor that could be picked.
     void setPointedEntity(std::optional<core::model::EntityId> id) noexcept { pointedEntity_ = id; }
+    /// What a click would give to onTouch() now; for the preview.
     void setPointedTouch(std::optional<core::snap::Touch> touch) { pointedTouch_ = std::move(touch); }
     [[nodiscard]] bool isFinished() const noexcept;
 

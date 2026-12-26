@@ -80,6 +80,7 @@ add_executable(microcad_tests
     tools/test_lasso.cpp
     tools/test_sight_and_touch.cpp
     tools/test_frames_and_leaders.cpp
+    tools/test_command_options.cpp
     tools/test_multilines.cpp
     tools/test_blend.cpp
     tools/test_leader_tool.cpp

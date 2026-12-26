@@ -176,5 +176,24 @@ struct PolylineCornerResult {
     double firstDistance,
     double secondDistance
 );
+/// The same by the distance along the incoming segment and the angle between it
+/// and the slanted one; between straight segments only.
+[[nodiscard]] std::expected<PolylineCornerResult, EditError> chamferPolylineByAngle(
+    const geometry::Polyline& polyline,
+    double distance,
+    geometry::Angle angle
+);
+
+/// How far along the second line a chamfer reaches that begins `distance` from
+/// the corner on the first one and leaves it at `angle`. The picks say which
+/// sides are kept. nullopt when it never gets there.
+[[nodiscard]] std::optional<double> chamferReach(
+    const geometry::LineSegment& first,
+    const geometry::Vec2& firstPick,
+    const geometry::LineSegment& second,
+    const geometry::Vec2& secondPick,
+    double distance,
+    geometry::Angle angle
+);
 
 } // namespace microcad::core::model

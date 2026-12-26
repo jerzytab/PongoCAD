@@ -137,6 +137,25 @@ std::optional<AreaMeasure> measureArea(const EntityGeometry& geometry) {
     return out;
 }
 
+std::optional<std::pair<geometry::Vec2, geometry::Vec2>> openEnds(const EntityGeometry& geometry) {
+    if (const auto* line = std::get_if<geometry::LineSegment>(&geometry)) {
+        return std::pair{line->start, line->end};
+    }
+    if (const auto* arc = std::get_if<geometry::Arc>(&geometry)) {
+        return std::pair{arc->startPoint(), arc->endPoint()};
+    }
+    if (const auto* poly = std::get_if<geometry::Polyline>(&geometry); poly != nullptr && !poly->closed && !poly->vertices.empty()) {
+        return std::pair{poly->vertices.front().position, poly->vertices.back().position};
+    }
+    if (const auto* spline = std::get_if<geometry::Spline>(&geometry); spline != nullptr && !spline->closed) {
+        return std::pair{spline->startPoint(), spline->endPoint()};
+    }
+    if (const auto* ellipse = std::get_if<geometry::Ellipse>(&geometry); ellipse != nullptr && !ellipse->isFull()) {
+        return std::pair{ellipse->pointAt(ellipse->startParam), ellipse->pointAt(ellipse->endParam)};
+    }
+    return std::nullopt;
+}
+
 std::optional<CurvePoint> nearestOn(const EntityGeometry& geometry, const geo::Vec2& point) {
     if (const auto* line = std::get_if<geo::ConstructionLine>(&geometry)) {
         const double along = line->along(point);

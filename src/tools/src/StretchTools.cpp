@@ -52,7 +52,7 @@ public:
                     return;
                 }
                 stage_ = Stage::Base;
-                host.prompt(msg("STRETCH Objects: {}. Specify the base point:", count));
+                host.prompt(msg("STRETCH Objects: {}. Specify the base point or [Displacement (D)]:", count));
                 break;
             }
             case Stage::Base:
@@ -64,6 +64,16 @@ public:
                 apply(host, point - points_.front());
                 break;
         }
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (stage_ != Stage::Base || keyword != "D") {
+            return false;
+        }
+        points_.push_back(host.document().ucs().origin);
+        stage_ = Stage::Target;
+        host.prompt("STRETCH Specify the displacement as x,y or as a point seen from 0,0:");
+        return true;
     }
 
     bool onNumber(ToolHost& host, double value, const geo::Vec2& cursor) override {

@@ -300,6 +300,26 @@ public:
     MultilineTextTool() { text_.alignV = geo::TextAlignV::Top; }
 
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::TextMultiline; }
+    [[nodiscard]] bool wantsText() const noexcept override { return stage_ == Stage::Style; }
+    [[nodiscard]] bool showsTypedText() const noexcept override { return false; }
+    void onTextChanged(std::string_view typed) override { typed_ = typed; }
+
+    /// The name of a style.
+    void onText(ToolHost& host, std::string_view line) override {
+        const std::string name{line.empty() ? std::string_view{text_.style.name} : line};
+        typed_.clear();
+        const auto* style = host.document().findTextStyle(name);
+        if (style == nullptr) {
+            host.prompt(msg("MTEXT There is no text style \"{}\". Type the name of a style:", name));
+            return;
+        }
+        text_.style = *style;
+        text_.annotation = core::model::newAnnotation(host.document(), style->annotative);
+        if (style->fixedHeight > 0.0) {
+            text_.height = style->fixedHeight * text_.annotation.unitsPerMm();
+        }
+        askCorner(host);
+    }
     [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override { return lastPoint(); }
 
     void start(ToolHost& host) override {
@@ -332,6 +352,8 @@ public:
                 onNumber(host, first_.distanceTo(point), point);
                 break;
             case Stage::Justify:
+            case Stage::Spacing:
+            case Stage::Style:
                 break;
         }
     }
@@ -366,6 +388,12 @@ public:
         } else if (keyword == "W") {
             stage_ = Stage::Width;
             host.prompt("MTEXT Specify the frame width (0: no word wrap):");
+        } else if (keyword == "L") {
+            stage_ = Stage::Spacing;
+            host.prompt(msg("MTEXT Type how many times the usual line spacing, from 0.25 to 4 <{}>:", fixed(text_.spacingFactor, 2)));
+        } else if (keyword == "S") {
+            stage_ = Stage::Style;
+            host.prompt(msg("MTEXT Type the name of a text style <{}>:", Message::verbatim(text_.style.name)));
         } else {
             return false;
         }
@@ -399,9 +427,17 @@ public:
                 text_.columnWidth = value;
                 edit(host);
                 return true;
+            case Stage::Spacing:
+                if (value < 0.25 || value > 4.0) {
+                    return false;
+                }
+                text_.spacingFactor = value;
+                askCorner(host);
+                return true;
             case Stage::First:
             case Stage::Corner:
             case Stage::Justify:
+            case Stage::Style:
                 return false;
         }
         return false;
@@ -411,6 +447,8 @@ public:
     void finish(ToolHost& host) override {
         if (stage_ == Stage::First || stage_ == Stage::Corner) {
             Tool::finish(host);
+        } else if (stage_ == Stage::Style) {
+            onText(host, std::string{typed_});
         } else {
             askCorner(host);
         }
@@ -441,7 +479,9 @@ public:
     }
 
 private:
-    enum class Stage { First, Corner, Height, Justify, Rotation, Width };
+    enum class Stage { First, Corner, Height, Justify, Rotation, Width, Spacing, Style };
+
+    std::string typed_;
 
     static constexpr std::array<std::string_view, 9> kPlaces{"TL", "TC", "TR", "ML", "MC", "MR", "BL", "BC", "BR"};
 
@@ -460,7 +500,7 @@ private:
 
     void askCorner(ToolHost& host) {
         stage_ = Stage::Corner;
-        host.prompt("MTEXT Specify the opposite corner or [Height (H)/Justify (J)/Rotation (R)/Width (W)]:");
+        host.prompt("MTEXT Specify the opposite corner or [Height (H)/Justify (J)/Line spacing (L)/Rotation (R)/Style (S)/Width (W)]:");
     }
 
     void open(ToolHost& host, const geo::Vec2& corner) {

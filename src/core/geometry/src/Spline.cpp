@@ -272,6 +272,11 @@ struct Net {
     }
 };
 
+double knotStep(const Vec2& a, const Vec2& b, KnotSpacing spacing) noexcept {
+    const double chord = a.distanceTo(b);
+    return spacing == KnotSpacing::Chord ? chord : spacing == KnotSpacing::SquareRoot ? std::sqrt(chord) : 1.0;
+}
+
 /// Two clamped curves of one degree, the second starting where the first ends.
 Spline joined(Spline a, const Spline& b) {
     const std::size_t p = degreeOf(a);
@@ -292,7 +297,27 @@ Spline joined(Spline a, const Spline& b) {
 
 } // namespace
 
-std::optional<Spline> Spline::throughPoints(std::span<const Vec2> points, bool closed) {
+KnotSpacing Spline::knotSpacing() const noexcept {
+    const std::size_t pieces = closed ? fitPoints.size() : fitPoints.size() - 1;
+    if (fitPoints.size() < 2 || knots.size() != pieces + 7) {
+        return KnotSpacing::Chord;
+    }
+    for (const auto spacing : {KnotSpacing::Chord, KnotSpacing::SquareRoot, KnotSpacing::Uniform}) {
+        double unit = 0.0;
+        bool fits = true;
+        for (std::size_t i = 0; i < pieces && fits; ++i) {
+            const double ratio = (knots[i + 4] - knots[i + 3]) / knotStep(fitPoints[i], fitPoints[(i + 1) % fitPoints.size()], spacing);
+            unit = i == 0 ? ratio : unit;
+            fits = std::abs(ratio - unit) <= 1e-6 * unit;
+        }
+        if (fits) {
+            return spacing;
+        }
+    }
+    return KnotSpacing::Chord;
+}
+
+std::optional<Spline> Spline::throughPoints(std::span<const Vec2> points, bool closed, KnotSpacing spacing) {
     Spline out;
     out.closed = closed;
     out.fitPoints = withoutRepeats(points, closed);
@@ -302,9 +327,9 @@ std::optional<Spline> Spline::throughPoints(std::span<const Vec2> points, bool c
         return std::nullopt;
     }
     const std::size_t pieces = closed ? n : n - 1;
-    std::vector<double> at{0.0}; // by the length of the chords
+    std::vector<double> at{0.0};
     for (std::size_t i = 0; i < pieces; ++i) {
-        at.push_back(at.back() + fit[i].distanceTo(fit[(i + 1) % n]));
+        at.push_back(at.back() + knotStep(fit[i], fit[(i + 1) % n], spacing));
     }
     const auto tangents = smoothTangents(fit, at, closed);
 
@@ -762,7 +787,7 @@ Spline Spline::withGripMoved(std::size_t grip, const Vec2& to) const {
         }
         auto points = fitPoints;
         points[grip] = to;
-        auto moved = throughPoints(points, closed);
+        auto moved = throughPoints(points, closed, knotSpacing());
         // A point dragged onto its neighbour would vanish for good.
         return moved && moved->fitPoints.size() == points.size() ? std::move(*moved) : *this;
     }

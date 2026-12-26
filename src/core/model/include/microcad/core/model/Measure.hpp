@@ -27,6 +27,9 @@ struct CurvePoint {
     geometry::Vec2 direction; ///< unit; the way the curve runs
 };
 
+/// Both ends of a line or a curve; nullopt when it is closed or no curve.
+[[nodiscard]] std::optional<std::pair<geometry::Vec2, geometry::Vec2>> openEnds(const EntityGeometry& geometry);
+
 /// The point of the curve nearest to `point`; nullopt when it is no curve.
 [[nodiscard]] std::optional<CurvePoint> nearestOn(const EntityGeometry& geometry, const geometry::Vec2& point);
 

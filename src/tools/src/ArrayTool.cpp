@@ -5,6 +5,9 @@
 #include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
+#include <microcad/core/model/Measure.hpp>
+
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <utility>
@@ -44,7 +47,7 @@ public:
     [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::Array; }
     [[nodiscard]] bool requiresSelection() const noexcept override { return true; }
     [[nodiscard]] bool acquiresPoints() const noexcept override {
-        return stage_ == Stage::Spacing || stage_ == Stage::RowSpacing || stage_ == Stage::Centre;
+        return stage_ == Stage::Spacing || stage_ == Stage::RowSpacing || stage_ == Stage::Centre || stage_ == Stage::Base;
     }
     [[nodiscard]] bool treatsPairAsRelative() const noexcept override { return stage_ == Stage::Spacing; }
 
@@ -62,7 +65,7 @@ public:
     }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
-        const auto offset = ucs_.fromWorld(point) - bounds_.min;
+        const auto offset = ucs_.directionFromWorld(point - start());
         if (stage_ == Stage::Spacing) {
             setSpacing(host, offset);
         } else if (stage_ == Stage::RowSpacing) {
@@ -71,6 +74,11 @@ public:
             centre_ = point;
             points_.assign(1, point);
             ask(host, Stage::Count);
+        } else if (stage_ == Stage::Base) {
+            base_ = point;
+            ask(host, Stage::Kind);
+        } else if (stage_ == Stage::Path) {
+            pickPath(host, point);
         }
     }
 
@@ -127,9 +135,37 @@ public:
                 angle_ = value;
                 ask(host, Stage::Turn);
                 return true;
+            case Stage::PathCount: {
+                const auto count = wholeNumber(value);
+                if (!count) {
+                    host.prompt("ARRAY Enter a whole number, at least 1.");
+                    ask(host, stage_);
+                } else if (isReasonable(host, static_cast<std::size_t>(*count))) {
+                    settings.arrayCount = *count;
+                    layPath(host, model::dividedAt(path_, pathStart_ ? *count - 1 : *count), true);
+                } else {
+                    ask(host, stage_);
+                }
+                return true;
+            }
+            case Stage::PathStep: {
+                const double length = model::curveLength(path_).value_or(0.0);
+                if (value <= geo::kDefaultEps || value > length) {
+                    host.prompt(msg("ARRAY Enter a spacing above zero and not above the length of the path ({}).", shownLength(host.document(), length)));
+                    ask(host, stage_);
+                } else if (isReasonable(host, static_cast<std::size_t>(length / value) + 1)) {
+                    layPath(host, model::measuredAt(path_, value, pathStart_ ? pathStart_->point : picked_), false);
+                } else {
+                    ask(host, stage_);
+                }
+                return true;
+            }
             case Stage::Kind:
             case Stage::Centre:
             case Stage::Turn:
+            case Stage::Base:
+            case Stage::Path:
+            case Stage::PathAlign:
                 break;
         }
         return false;
@@ -141,12 +177,20 @@ public:
                 ask(host, Stage::Columns);
             } else if (keyword == "P") {
                 ask(host, Stage::Centre);
+            } else if (keyword == "PA") {
+                ask(host, Stage::Path);
+            } else if (keyword == "B") {
+                ask(host, Stage::Base);
             } else {
                 return false;
             }
             return true;
         }
-        if (stage_ == Stage::Turn) {
+        if (stage_ == Stage::PathCount && keyword == "S") {
+            ask(host, Stage::PathStep);
+            return true;
+        }
+        if (stage_ == Stage::Turn || stage_ == Stage::PathAlign) {
             if (keyword == "Y") {
                 turnItems_ = true;
             } else if (keyword == "N") {
@@ -180,8 +224,19 @@ public:
                 onNumber(host, settings.arrayAngle, {});
                 break;
             case Stage::Turn:
+            case Stage::PathAlign:
                 onKeyword(host, "Y");
                 break;
+            case Stage::PathCount:
+                onNumber(host, settings.arrayCount, {});
+                break;
+            case Stage::PathStep:
+                ask(host, Stage::PathCount);
+                break;
+            case Stage::Base:
+                ask(host, Stage::Kind);
+                break;
+            case Stage::Path:
             case Stage::Spacing:
                 setSpacing(host, usualSpacing());
                 break;
@@ -200,16 +255,18 @@ public:
         ToolPreview out;
         std::vector<Placement> placements;
         if (stage_ == Stage::Spacing || stage_ == Stage::RowSpacing) {
-            const auto offset = ucs_.fromWorld(target) - bounds_.min;
+            const auto offset = ucs_.directionFromWorld(target - start());
             const geo::Vec2 spacing{stage_ == Stage::Spacing ? offset.x : spacing_.x, offset.y};
             placements = grid(spacing);
             out.labels.push_back(PreviewLabel{
                 target, 18.0, -24.0,
                 std::format("{} × {}   {} × {}", columns_, rows_, shownLength(document, spacing.x), shownLength(document, spacing.y)), true
             });
-            addGuide(out, ucs_.toWorld(bounds_.min), target);
+            addGuide(out, start(), target);
         } else if (stage_ == Stage::Angle || stage_ == Stage::Turn) {
             placements = circle();
+        } else if (stage_ == Stage::PathAlign) {
+            placements = alongPath();
         }
         for (const auto& placement : placements) {
             for (const auto id : selection) {
@@ -225,14 +282,60 @@ public:
     }
 
 private:
-    enum class Stage { Kind, Columns, Rows, Spacing, RowSpacing, Centre, Count, Angle, Turn };
+    enum class Stage {
+        Kind, Columns, Rows, Spacing, RowSpacing, Centre, Count, Angle, Turn, Base, Path, PathCount, PathStep, PathAlign
+    };
+
+    void pickPath(ToolHost& host, const geo::Vec2& point) {
+        const auto id = host.pickEntity(point);
+        const auto* entity = id ? host.document().findEntity(*id) : nullptr;
+        const auto length = entity != nullptr ? model::curveLength(entity->geometry) : std::nullopt;
+        if (!length || std::ranges::contains(host.selection(), *id)) {
+            host.prompt("ARRAY The path is a line, polyline, arc, circle, ellipse or spline, and none of the objects.");
+            ask(host, Stage::Path);
+            return;
+        }
+        path_ = entity->geometry;
+        picked_ = point;
+        pathStart_.reset();
+        pathEnd_.reset();
+        if (const auto ends = model::openEnds(path_)) {
+            const auto middle = base_.value_or(ucs_.toWorld(bounds_.center()));
+            const bool turned = ends->second.distanceTo(middle) < ends->first.distanceTo(middle);
+            pathStart_ = model::nearestOn(path_, turned ? ends->second : ends->first);
+            pathEnd_ = model::nearestOn(path_, turned ? ends->first : ends->second);
+        }
+        ask(host, Stage::PathCount);
+    }
+
+    /// The object stays where it is, as if it was at the first point.
+    void layPath(ToolHost& host, std::vector<model::CurvePoint> points, bool withEnd) {
+        if (pathStart_) {
+            points.insert(points.begin(), *pathStart_);
+            if (withEnd && pathEnd_) {
+                points.push_back(*pathEnd_);
+            }
+        }
+        along_ = std::move(points);
+        ask(host, Stage::PathAlign);
+    }
+
+    [[nodiscard]] std::vector<Placement> alongPath() const {
+        std::vector<Placement> out;
+        for (std::size_t i = 1; i < along_.size(); ++i) {
+            const auto turn = turnItems_ ? along_[i].direction.angle() - along_.front().direction.angle() : geo::Angle{};
+            const auto held = base_.value_or(along_.front().point);
+            out.push_back(Placement{held, turn, along_[i].point - along_.front().point});
+        }
+        return out;
+    }
 
     void ask(ToolHost& host, Stage stage) {
         stage_ = stage;
         const auto& settings = host.settings();
         switch (stage) {
             case Stage::Kind:
-                host.prompt("ARRAY Enter the type [Rectangular (R)/Polar (P)] <R>:");
+                host.prompt("ARRAY Enter the type [Rectangular (R)/Path (PA)/Polar (P)/Base point (B)] <R>:");
                 break;
             case Stage::Columns:
                 host.prompt(msg("ARRAY Enter the number of columns <{}>:", settings.arrayColumns));
@@ -273,6 +376,21 @@ private:
             case Stage::Turn:
                 host.prompt("ARRAY Rotate the items around the center? [Yes (Y)/No (N)] <Y>:");
                 break;
+            case Stage::Base:
+                host.prompt("ARRAY Specify the base point of the objects:");
+                break;
+            case Stage::Path:
+                host.prompt("ARRAY Select the path, a line or a curve:");
+                break;
+            case Stage::PathCount:
+                host.prompt(msg("ARRAY Enter the number of items along the path or [Spacing (S)] <{}>:", settings.arrayCount));
+                break;
+            case Stage::PathStep:
+                host.prompt("ARRAY Enter the spacing along the path:");
+                break;
+            case Stage::PathAlign:
+                host.prompt("ARRAY Turn the items along the path? [Yes (Y)/No (N)] <Y>:");
+                break;
         }
     }
 
@@ -296,7 +414,7 @@ private:
             ask(host, Stage::Columns);
             return;
         }
-        points_.assign(1, ucs_.toWorld(bounds_.min));
+        points_.assign(1, start());
         ask(host, Stage::Spacing);
     }
 
@@ -360,7 +478,7 @@ private:
             if (turnItems_) {
                 out.push_back(Placement{centre_, turn, {}});
             } else {
-                const auto middle = ucs_.toWorld(bounds_.center());
+                const auto middle = base_.value_or(ucs_.toWorld(bounds_.center()));
                 out.push_back(Placement{{}, {}, middle.rotatedAround(centre_, turn) - middle});
             }
         }
@@ -368,7 +486,7 @@ private:
     }
 
     void apply(ToolHost& host) {
-        const auto placements = columnsAndRows_ ? grid(spacing_) : circle();
+        const auto placements = !along_.empty() ? alongPath() : columnsAndRows_ ? grid(spacing_) : circle();
         std::vector<AddEntitiesCommand::NewEntitySpec> specs;
         const auto ids = core::model::inDrawOrder(host.document(), host.selection());
         for (const auto& placement : placements) {
@@ -386,6 +504,15 @@ private:
         markFinished();
     }
 
+    /// What the spacings are measured from.
+    [[nodiscard]] geo::Vec2 start() const { return base_.value_or(ucs_.toWorld(bounds_.min)); }
+
+    std::optional<geo::Vec2> base_; ///< of the objects, when chosen
+    model::EntityGeometry path_{};
+    geo::Vec2 picked_{};
+    std::optional<model::CurvePoint> pathStart_; ///< none on a closed path
+    std::optional<model::CurvePoint> pathEnd_;
+    std::vector<model::CurvePoint> along_;
     Stage stage_{Stage::Kind};
     model::Ucs ucs_{};
     geo::BoundingBox bounds_{}; ///< in the UCS
