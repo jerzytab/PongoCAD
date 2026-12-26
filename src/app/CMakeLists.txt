@@ -9,7 +9,10 @@ target_link_libraries(microcad_app
         microcad_sanitizers
 )
 
-target_compile_definitions(microcad_app PRIVATE MICROCAD_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(microcad_app PRIVATE
+    MICROCAD_VERSION="${PROJECT_VERSION}"
+    MICROCAD_RELEASE_NAME="${MICROCAD_RELEASE_NAME}"
+)
 
 if(WIN32)
     configure_file(microcad.rc.in microcad.rc @ONLY)

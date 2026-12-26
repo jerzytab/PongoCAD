@@ -179,6 +179,7 @@ if(TARGET MicroCAD::ui)
         ui/test_style_names.cpp
         ui/test_about.cpp
         ui/test_array_ui.cpp
+        ui/test_splash.cpp
         ui/test_block_ui.cpp
         ui/test_table_ui.cpp
         ui/test_block_editor.cpp

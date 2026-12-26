@@ -1,6 +1,7 @@
 #include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/ProgramSettings.hpp>
+#include <microcad/ui/SplashScreen.hpp>
 #include <microcad/ui/Theme.hpp>
 
 #include <QApplication>
@@ -24,9 +25,14 @@ int main(int argc, char* argv[]) {
         QLocale::setDefault(QLocale{QLocale::English, QLocale::UnitedKingdom}); // 2.5, not 2,5
     }
 
+    using Step = microcad::ui::SplashScreen::Step;
+    microcad::ui::SplashScreen splash{QApplication::applicationVersion(), QStringLiteral(MICROCAD_RELEASE_NAME)};
+    splash.say(Step::Window);
     microcad::ui::MainWindow window;
+    splash.say(Step::Arrangement);
     window.restoreArrangement();
     window.show();
+    splash.leaveOver(window);
 
     // After the window is on screen, so dialogs have a parent to sit on.
     const QStringList arguments = QApplication::arguments();
