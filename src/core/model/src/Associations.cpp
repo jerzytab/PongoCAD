@@ -14,6 +14,7 @@
 #include <cmath>
 #include <format>
 #include <functional>
+#include <iterator>
 #include <string>
 #include <utility>
 
@@ -104,7 +105,7 @@ Spots spotsOf(const Entity& entity) {
         constexpr std::size_t kMostParts = 10'000;
         if (insert->block && insert->block->partCount <= kMostParts) {
             for (const auto& part : partsOf(entity)) {
-                for (const auto& spot : spotsOf(part).list) {
+                for (const auto spots = spotsOf(part); const auto& spot : spots.list) {
                     add(AnchorSpot::Part, spot.point, out.count++);
                 }
             }
@@ -1031,7 +1032,7 @@ private:
 bool followBreaks(const Touched& touched, const Entity& before, Entity& after, Links& links) {
     const auto had = links.crossed;
     if (!touched.changes.added.empty()) { // a crossing object may have been cut to pieces
-        links.crossed.append_range(crossersOf(touched.document, before, touched.changes.added));
+        std::ranges::copy(crossersOf(touched.document, before, touched.changes.added), std::back_inserter(links.crossed));
         std::ranges::sort(links.crossed);
         const auto repeated = std::ranges::unique(links.crossed);
         links.crossed.erase(repeated.begin(), repeated.end());

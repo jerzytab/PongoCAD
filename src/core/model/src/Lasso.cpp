@@ -87,7 +87,7 @@ private:
         }
     }
     void add(const Multiline& line) {
-        for (const auto& piece : line.pieces().lines) {
+        for (const auto pieces = line.pieces(); const auto& piece : pieces.lines) {
             std::visit([this](const auto& shape) { add(shape); }, piece.shape);
         }
     }

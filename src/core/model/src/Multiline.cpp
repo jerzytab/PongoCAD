@@ -301,7 +301,7 @@ Multiline Multiline::withGripMoved(std::size_t grip, const Vec2& to) const {
 
 geo::BoundingBox Multiline::boundingBox() const {
     geo::BoundingBox box;
-    for (const auto& piece : pieces().lines) {
+    for (const auto made = pieces(); const auto& piece : made.lines) {
         std::visit([&](const auto& shape) { box.expandToInclude(shape.boundingBox()); }, piece.shape);
     }
     // The points are grips, which may lie beside what is drawn.
@@ -314,7 +314,7 @@ geo::BoundingBox Multiline::boundingBox() const {
 Vec2 Multiline::closestPoint(const Vec2& point) const {
     auto best = points.empty() ? Vec2{} : points.front();
     double nearest = std::numeric_limits<double>::infinity();
-    for (const auto& piece : pieces().lines) {
+    for (const auto made = pieces(); const auto& piece : made.lines) {
         const auto found = std::visit([&](const auto& shape) { return shape.closestPoint(point); }, piece.shape);
         if (const double distance = found.distanceTo(point); distance < nearest) {
             nearest = distance;

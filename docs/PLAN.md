@@ -170,3 +170,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the installer and one file that makes a release ([ADR 0128](adr/0128-installer.md))
   - the package for Fedora ([ADR 0129](adr/0129-linux-package.md))
   - the name PongoCAD instead of MicroCAD ([ADR 0130](adr/0130-pongocad.md))
+  - the package for Debian and Ubuntu ([ADR 0131](adr/0131-debian-package.md))

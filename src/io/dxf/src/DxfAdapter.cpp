@@ -2254,7 +2254,7 @@ private:
             return std::nullopt;
         }
         std::vector<std::string> expected;
-        for (const auto& text : table.parts().texts) {
+        for (const auto parts = table.parts(); const auto& text : parts.texts) {
             expected.push_back(letters(text.content));
         }
         std::ranges::sort(shown);

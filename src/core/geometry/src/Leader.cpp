@@ -3,6 +3,7 @@
 #include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
+#include <iterator>
 #include <ranges>
 #include <utility>
 
@@ -113,7 +114,7 @@ DimensionParts Leader::parts() const {
 std::vector<Vec2> Leader::gripPoints() const {
     auto out = points;
     for (const auto& branch : branches) {
-        out.append_range(branch);
+        std::ranges::copy(branch, std::back_inserter(out));
     }
     return out;
 }

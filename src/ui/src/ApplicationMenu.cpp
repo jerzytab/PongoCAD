@@ -63,7 +63,7 @@ protected:
         if (hasPage_) {
             const QPointF tip{width() - 10.0, height() / 2.0};
             painter.setPen(Qt::NoPen);
-            painter.setBrush(usable_ ? CadPalette::kGray11 : CadPalette::kGray7);
+            painter.setBrush(QColor{usable_ ? CadPalette::kGray11 : CadPalette::kGray7});
             painter.drawPolygon(std::array{tip, tip + QPointF{-5, -4.5}, tip + QPointF{-5, 4.5}}.data(), 3);
         }
     }

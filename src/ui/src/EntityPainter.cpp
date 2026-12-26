@@ -385,7 +385,7 @@ void EntityPainter::drawShape(
                 painter.setPen(pen);
                 drawText(painter, parts.text);
             } else if constexpr (std::is_same_v<T, core::model::Multiline>) {
-                for (const auto& piece : item.pieces().lines) {
+                for (const auto pieces = item.pieces(); const auto& piece : pieces.lines) {
                     std::visit([&](const auto& shape) { drawShape(painter, shape, pen); }, piece.shape);
                 }
             } else if constexpr (std::is_same_v<T, core::geometry::Table>) {
@@ -832,7 +832,7 @@ void EntityPainter::drawMultilineFill(QPainter& painter, const core::model::Enti
     const auto rgb = document_.resolveEntityColor(look, looksHere_);
     QPainterPath path; // all at once, or thin lines would show between the segments
     path.setFillRule(Qt::WindingFill);
-    for (const auto& outline : line.pieces().fill) {
+    for (const auto pieces = line.pieces(); const auto& outline : pieces.fill) {
         QPolygonF polygon;
         for (const auto& p : flattened(outline, chordError())) {
             polygon.append(worldToScreen(p));

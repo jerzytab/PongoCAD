@@ -694,7 +694,7 @@ std::vector<EntityGeometry> explodeGeometry(const EntityGeometry& geom) {
         return piecesOf(leader->parts());
     }
     if (const auto* multiline = std::get_if<Multiline>(&geom)) {
-        for (const auto& piece : multiline->pieces().lines) {
+        for (const auto pieces = multiline->pieces(); const auto& piece : pieces.lines) {
             std::visit([&](const auto& shape) { parts.emplace_back(shape); }, piece.shape);
         }
         return parts;

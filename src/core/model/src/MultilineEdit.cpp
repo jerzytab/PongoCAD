@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <span>
 #include <utility>
@@ -542,7 +543,7 @@ std::vector<Stop> stopsOn(const Multiline& line, std::span<const EntityGeometry>
             return at <= from || at >= to;
         });
         std::ranges::sort(here, {}, [](const Stop& stop) { return stop.lower + stop.upper; });
-        out.append_range(std::move(here));
+        std::ranges::move(here, std::back_inserter(out));
     }
     return out;
 }

@@ -1,5 +1,7 @@
 // A script dropped on the window: consent, its own command, the question for a point.
 
+#include "drag_enter.hpp"
+
 #include <pongocad/automation/PythonFinder.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CommandLineDock.hpp>
@@ -111,7 +113,7 @@ struct Desk {
     bool drop(const QString& path) {
         QMimeData data;
         data.setUrls({QUrl::fromLocalFile(path)});
-        QDragEnterEvent enter{QPointF{10, 10}, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier};
+        auto enter = pongocad::test::dragEnter(data);
         enter.ignore();
         QApplication::sendEvent(&window, &enter);
         if (!enter.isAccepted()) {

@@ -335,7 +335,7 @@ std::vector<Primitive> primitivesOf(const EntityGeometry& geometry) {
         return {*spline};
     }
     std::vector<Primitive> out;
-    for (const auto& seg : shapeOf(geometry).path.segments) {
+    for (const auto shape = shapeOf(geometry); const auto& seg : shape.path.segments) {
         if (seg.a.distanceTo(seg.b) > kLengthEps) {
             out.push_back(primitiveOf(seg));
         }
@@ -722,7 +722,7 @@ void addTouchable(Touchable& out, const EntityGeometry& geometry) {
             addTouchable(out, part.geometry);
         }
     } else {
-        out.curves.append_range(primitivesOf(geometry));
+        std::ranges::copy(primitivesOf(geometry), std::back_inserter(out.curves));
     }
 }
 
@@ -1360,7 +1360,7 @@ std::vector<geo::Spline> splinesOf(const EntityGeometry& geometry) {
         return {geo::Spline::fromEllipse(*ellipse)};
     }
     std::vector<geo::Spline> out;
-    for (const auto& seg : shapeOf(geometry).path.segments) {
+    for (const auto shape = shapeOf(geometry); const auto& seg : shape.path.segments) {
         if (seg.a.distanceTo(seg.b) <= kLengthEps) {
             continue;
         }

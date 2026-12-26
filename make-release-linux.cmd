@@ -1,0 +1,39 @@
+@echo off
+rem Makes the packages for Linux on Windows, in containers of Docker Desktop, in build\linux:
+rem   pongocad-<version>-1.fc<release>.x86_64.rpm   Fedora
+rem   pongocad_<version>_amd64.deb                  Debian and Ubuntu
+rem One of them:      make-release-linux.cmd debian
+rem Another release:  make-release-linux.cmd fedora 44
+
+setlocal
+cd /d "%~dp0"
+docker info >nul 2>nul || (echo Start Docker Desktop first.& goto failed)
+if not exist build\linux mkdir build\linux
+if "%~1"=="" (
+    call :package fedora 45 || goto failed
+    call :package debian 13 || goto failed
+) else if "%~2"=="" (
+    if "%~1"=="fedora" call :package fedora 45 || goto failed
+    if "%~1"=="debian" call :package debian 13 || goto failed
+) else (
+    call :package %1 %2 || goto failed
+)
+echo.
+echo === Ready: %CD%\build\linux ===
+dir /b build\linux\pongocad*
+if not defined NO_PAUSE pause
+exit /b 0
+
+:package
+echo.
+echo === %1 %2 ===
+docker build -t pongocad-%1:%2 --build-arg RELEASE=%2 -f packaging/linux/%1.Dockerfile . || exit /b 1
+rem The build itself stays in a volume: it is much faster there, and the next one builds only what has changed.
+docker run --rm -v "%CD%:/source:ro" -v pongocad-%1-%2:/build -v "%CD%\build\linux:/out" -e BUILD_DIR=/build pongocad-%1:%2 sh -c "rm -rf /build/packages && sh /source/make-release-linux.sh && cp /build/packages/pongocad*.[rd][pe][mb] /out/"
+exit /b %ERRORLEVEL%
+
+:failed
+echo.
+echo === It did not work. The reason is above. ===
+if not defined NO_PAUSE pause
+exit /b 1

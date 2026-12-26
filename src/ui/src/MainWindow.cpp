@@ -861,7 +861,8 @@ void MainWindow::editTable(core::model::EntityId id) {
 
 void MainWindow::editSelectedText() {
     if (canvasWidget_) {
-        const std::vector<core::model::EntityId> selected{std::from_range, canvasWidget_->selectedEntityIds()};
+        const auto ids = canvasWidget_->selectedEntityIds();
+        const std::vector<core::model::EntityId> selected(ids.begin(), ids.end());
         if (std::ranges::any_of(selected, [this](auto id) { return canvasWidget_->editText(id); })) {
             return;
         }

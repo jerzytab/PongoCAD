@@ -551,7 +551,7 @@ BoundingBox Table::boundingBox() const {
     for (const auto& corner : corners()) {
         box.expandToInclude(corner);
     }
-    for (const auto& text : parts().texts) {
+    for (const auto made = parts(); const auto& text : made.texts) {
         box.expandToInclude(text.boundingBox()); // a long word may stick out
     }
     return box;

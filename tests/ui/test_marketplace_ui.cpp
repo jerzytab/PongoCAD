@@ -197,7 +197,7 @@ TEST_CASE("Marketplace lists packages and downloads the chosen one", "[ui][marke
     CHECK_FALSE(shop.get->isEnabled());
     CHECK(shop.status->text().contains(QStringLiteral("Zainstalowano")));
     CHECK(market.asked == QStringList{QStringLiteral("/m/index.json"), QStringLiteral("/m/packages/drzewa.pongopack")});
-    CHECK(market.lastRequest.contains("User-Agent: PongoCAD\r\n"));
+    CHECK(market.lastRequest.toLower().contains("user-agent: pongocad\r\n")); // Qt before 6.9 writes the name in small letters
     CHECK_FALSE(market.lastRequest.toLower().contains("cookie"));
 }
 

@@ -351,7 +351,8 @@ TEST_CASE("Names kept by the core are translated", "[language]") {
     for (const auto& pattern : core::geometry::hatchPatterns()) {
         check(pattern.description);
     }
-    for (const auto& linetype : core::model::Document{}.linetypes()) {
+    const core::model::Document document;
+    for (const auto& linetype : document.linetypes()) {
         check(linetype.description);
     }
     for (const auto& unit : core::model::insertUnits()) {

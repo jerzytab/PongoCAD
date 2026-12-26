@@ -1,5 +1,7 @@
 // The library panel, inserting from it, dropped packages and the PACKAGE dialog.
 
+#include "drag_enter.hpp"
+
 #include <pongocad/automation/PythonFinder.hpp>
 #include <pongocad/core/geometry/Tolerance.hpp>
 #include <pongocad/core/model/Block.hpp>
@@ -245,7 +247,7 @@ TEST_CASE("Dropped package asks about its script before anything runs", "[ui][li
     });
     QMimeData data;
     data.setUrls({QUrl::fromLocalFile(path)});
-    QDragEnterEvent enter{QPointF{10, 10}, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier};
+    auto enter = pongocad::test::dragEnter(data);
     enter.ignore();
     QApplication::sendEvent(&desk.window, &enter);
     REQUIRE(enter.isAccepted());

@@ -79,7 +79,7 @@ There is no account to create and nothing to pay for. Your drawings are ordinary
 | System | Status |
 | :--- | :--- |
 | Windows | Supported |
-| Linux | First version, for Fedora 45. Tested automatically, not yet in daily use |
+| Linux | First version, for Fedora 45, Debian 13 and Ubuntu 25.04 or newer. Tested automatically, not yet in daily use |
 
 ## Your first drawing
 

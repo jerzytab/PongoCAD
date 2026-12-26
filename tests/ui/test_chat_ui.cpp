@@ -1,5 +1,7 @@
 // The AI chat, with a provider that answers what the test says.
 
+#include "drag_enter.hpp"
+
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/ChatPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
@@ -586,7 +588,7 @@ void paste(QPlainTextEdit* input, QMimeData* data) {
 }
 
 void drop(QWidget& onto, const QMimeData& data) {
-    QDragEnterEvent enter{QPointF{10.0, 10.0}, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier};
+    auto enter = pongocad::test::dragEnter(data);
     QApplication::sendEvent(&onto, &enter);
     REQUIRE(enter.isAccepted());
     QDropEvent event{{10.0, 10.0}, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier};
@@ -668,7 +670,7 @@ TEST_CASE("Files dropped on the chat are added and can be taken away", "[ui][cha
 
     QMimeData other;
     other.setUrls({QUrl::fromLocalFile(folder.filePath(QStringLiteral("a.dxf")))});
-    QDragEnterEvent enter{QPointF{10.0, 10.0}, Qt::CopyAction, &other, Qt::LeftButton, Qt::NoModifier};
+    auto enter = pongocad::test::dragEnter(other);
     enter.ignore();
     QApplication::sendEvent(&chat.panel, &enter);
     CHECK_FALSE(enter.isAccepted());

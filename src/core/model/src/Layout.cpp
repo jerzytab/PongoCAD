@@ -7,6 +7,7 @@
 #include <charconv>
 #include <cmath>
 #include <format>
+#include <iterator>
 
 namespace pongocad::core::model {
 
@@ -177,7 +178,7 @@ std::vector<geo::BoundingBox> dividedFrame(const geo::BoundingBox& frame, std::s
         case ViewArrangement::Grid: {
             std::vector<geo::BoundingBox> out;
             for (const auto& row : split(frame, (count + 1) / 2, true)) {
-                out.append_range(split(row, 2, false));
+                std::ranges::copy(split(row, 2, false), std::back_inserter(out));
             }
             return out;
         }
@@ -188,7 +189,7 @@ std::vector<geo::BoundingBox> dividedFrame(const geo::BoundingBox& frame, std::s
     const bool first = arrangement == ViewArrangement::LargeLeft || arrangement == ViewArrangement::LargeTop;
     const auto halves = split(frame, 2, above);
     std::vector<geo::BoundingBox> out{first ? halves[0] : halves[1]};
-    out.append_range(split(first ? halves[1] : halves[0], count - 1, !above));
+    std::ranges::copy(split(first ? halves[1] : halves[0], count - 1, !above), std::back_inserter(out));
     return out;
 }
 

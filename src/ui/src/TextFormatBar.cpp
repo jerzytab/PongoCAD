@@ -66,7 +66,7 @@ QIcon listIcon() {
             p.drawLine(QPointF{7.0, y}, QPointF{16.0, y});
         }
         p.setPen(Qt::NoPen);
-        p.setBrush(kAccent);
+        p.setBrush(QColor{kAccent});
         for (const double y : {4.0, 9.0, 14.0}) {
             p.drawEllipse(QPointF{3.0, y}, 1.5, 1.5);
         }
@@ -94,7 +94,7 @@ QIcon placeIcon(geo::TextAlignH h, geo::TextAlignV v) {
         const double x = h == geo::TextAlignH::Left ? 5.5 : h == geo::TextAlignH::Center ? 9.0 : 12.5;
         const double y = v == geo::TextAlignV::Top ? 5.5 : v == geo::TextAlignV::Middle ? 9.0 : 12.5;
         p.setPen(Qt::NoPen);
-        p.setBrush(kAccent);
+        p.setBrush(QColor{kAccent});
         p.drawRect(QRectF{x - 2.0, y - 2.0, 4.0, 4.0});
     });
 }

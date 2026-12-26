@@ -9,7 +9,7 @@ if(UNIX AND NOT APPLE)
     install(TARGETS pongocad_app RUNTIME DESTINATION bin COMPONENT ${_component})
     install(FILES LICENSE DESTINATION share/licenses/pongocad COMPONENT ${_component})
     install(DIRECTORY licenses/ DESTINATION share/licenses/pongocad COMPONENT ${_component})
-    install(FILES README.md DESTINATION share/doc/pongocad COMPONENT ${_component})
+    install(FILES README.md packaging/linux/copyright DESTINATION share/doc/pongocad COMPONENT ${_component})
     install(FILES packaging/linux/pongocad.desktop DESTINATION share/applications COMPONENT ${_component})
     install(FILES packaging/linux/pongocad.xml DESTINATION share/mime/packages COMPONENT ${_component})
     foreach(_side 16 24 48 256)
@@ -81,10 +81,19 @@ endif()
 
 set(CPACK_GENERATOR ZIP)
 
-# The package for Fedora (make-release-fedora.sh). It takes Qt from the system.
+# The packages for Linux (make-release-linux.sh). They take Qt from the system.
 if(UNIX AND NOT APPLE)
     set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
+    set(CPACK_STRIP_FILES ON) # without data for debuggers
 endif()
+set(CPACK_DEBIAN_PACKAGE_NAME pongocad)
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "PongoCAD authors")
+set(CPACK_DEBIAN_PACKAGE_DESCRIPTION "2D CAD program\nPongoCAD draws and edits 2D drawings, and reads and writes DXF files.")
+set(CPACK_DEBIAN_PACKAGE_SECTION graphics)
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+# Scripts, more kinds of pictures and windows without X11.
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "python3, qt6-image-formats-plugins, qt6-wayland")
 set(CPACK_RPM_PACKAGE_NAME pongocad)
 set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
 set(CPACK_RPM_PACKAGE_RELEASE_DIST ON)

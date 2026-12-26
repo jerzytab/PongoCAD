@@ -165,7 +165,7 @@ std::vector<FilterCondition> conditionsLike(const model::Document& document, std
     if (types.size() == 1) {
         rows.push_back(typeRow(*types.begin()));
     }
-    for (auto& row : describeSelection(document, objects).rows) {
+    for (auto sheet = describeSelection(document, objects); auto& row : sheet.rows) {
         if (row.key == "layer" || row.key == "color") {
             rows.push_back(std::move(row));
         }

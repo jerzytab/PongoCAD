@@ -391,7 +391,7 @@ private:
     DrawingUnits units_{};
     PointStyle pointStyle_{};
     ImageSettings imageSettings_{};
-    std::vector<double> scales_{std::from_range, standardScales()};
+    std::vector<double> scales_{standardScales().begin(), standardScales().end()};
     AnnotationSettings annotation_{};
     std::optional<BlockBehavior> blockBehavior_{};
     BlockBehavior drawingTies_{};

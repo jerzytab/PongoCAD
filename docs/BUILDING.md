@@ -3,9 +3,9 @@
 PongoCAD is written in **C++23** with **Qt 6 Widgets** and built with **CMake**.
 
 ## Requirements
-- A compiler that supports **C++23** (GCC 13+, Clang 17+, MSVC 19.38+)
+- A compiler that supports **C++23** (GCC 14+, Clang 17+, MSVC 19.38+)
 - **CMake 3.25+**
-- **Qt 6** (`Core`, `Gui`, `Network`, `Widgets`, `PrintSupport`, `Svg`)
+- **Qt 6.8+** (`Core`, `Gui`, `Network`, `Widgets`, `PrintSupport`, `Svg`)
 - **Catch2 v3**, for the tests (downloaded by `FetchContent` or taken from `vcpkg`)
 
 ## In CLion
@@ -59,23 +59,28 @@ cpack --preset package-source
 cpack --preset installer
 ```
 
-## A package for Fedora
+## Packages for Linux
 
 On Windows, with [Docker Desktop](https://www.docker.com/products/docker-desktop/) running:
 
 ```
-make-release-fedora.cmd
+make-release-linux.cmd
 ```
 
-It builds PongoCAD in a container and puts `pongocad-<version>-1.fc<fedora>.x86_64.rpm` in `build\fedora`. The first time it
-downloads Fedora with a compiler and Qt (about 0.5 GB). A package fits one release of Fedora; another one than the newest is
-chosen with `set FEDORA=44`.
+It builds PongoCAD in containers and puts two packages in `build\linux`:
 
-On Fedora itself the package lands in `build/fedora/packages`:
+- `pongocad-<version>-1.fc45.x86_64.rpm` for Fedora 45. A package fits one release of Fedora;
+- `pongocad_<version>_amd64.deb` for Debian 13 and Ubuntu 25.04 or newer. Older ones have no Qt 6.8.
+
+The first time it downloads the systems with a compiler and Qt (about 1 GB). `make-release-linux.cmd debian` makes only one of
+the packages, and `make-release-linux.cmd fedora 44` one for another release.
+
+On Linux itself the package of that system lands in `build/linux/packages`:
 
 ```
-sudo dnf install $(cat packaging/linux/fedora-packages.txt)
-sh make-release-fedora.sh
+sudo dnf install $(cat packaging/linux/fedora-packages.txt)    # Fedora
+sudo apt install $(cat packaging/linux/debian-packages.txt)    # Debian and Ubuntu
+sh make-release-linux.sh
 ```
 
 Installing it, and removing it again:
@@ -83,6 +88,9 @@ Installing it, and removing it again:
 ```
 sudo dnf install ./pongocad-0.1.0-1.fc45.x86_64.rpm
 sudo dnf remove pongocad
+
+sudo apt install ./pongocad_0.1.0_amd64.deb
+sudo apt remove pongocad
 ```
 
 ## Where things are

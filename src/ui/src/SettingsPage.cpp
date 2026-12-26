@@ -55,7 +55,7 @@ QPixmap cursorSample(const CanvasPreferences& p, qreal devicePixelRatio) {
     painter.drawLine(from, to);
     painter.setRenderHint(QPainter::Antialiasing, false);
     painter.setPen(QColor{0xdf, 0xe1, 0xe5});
-    painter.setBrush(CadPalette::kBlue);
+    painter.setBrush(QColor{CadPalette::kBlue});
     const double half = p.grip / 2.0;
     for (const QPointF& at : {from, (from + to) / 2.0, to}) {
         painter.drawRect(QRectF{std::round(at.x()) - half, std::round(at.y()) - half, 2.0 * half, 2.0 * half});
@@ -476,7 +476,7 @@ void SettingsPage::addLanguagePage() {
     auto* combo = new QComboBox;
     combo->setObjectName(QStringLiteral("language"));
     combo->setMinimumWidth(200);
-    for (const auto language : InstalledLanguages::here().all) {
+    for (const auto installed = InstalledLanguages::here(); const auto language : installed.all) {
         combo->addItem(nameOf(language), static_cast<int>(language));
     }
     form->addRow(tl("Language of the program:"), combo);

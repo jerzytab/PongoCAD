@@ -211,7 +211,8 @@ void MainWindow::replaceAttributeValues() {
     if (!canvasWidget_) {
         return;
     }
-    ReplaceAttributesDialog dialog{document_, {std::from_range, canvasWidget_->selectedEntityIds()}, this};
+    const auto ids = canvasWidget_->selectedEntityIds();
+    ReplaceAttributesDialog dialog{document_, {ids.begin(), ids.end()}, this};
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }

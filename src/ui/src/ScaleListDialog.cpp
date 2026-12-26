@@ -44,7 +44,8 @@ ScaleListDialog::ScaleListDialog(std::vector<double> scales, QWidget* parent) : 
     button("scaleAdd", tl("Add..."), &ScaleListDialog::add);
     remove_ = button("scaleRemove", tl("Delete"), &ScaleListDialog::remove);
     button("scaleReset", tl("Reset"), [this] {
-        scales_.assign_range(core::model::standardScales());
+        const auto standard = core::model::standardScales();
+        scales_.assign(standard.begin(), standard.end());
         fill(1.0);
     })->setToolTip(tl("Brings back the scales every new drawing has"));
     side->addStretch();

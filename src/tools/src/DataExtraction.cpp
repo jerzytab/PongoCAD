@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <iterator>
 #include <map>
 #include <numbers>
 #include <optional>
@@ -204,12 +205,12 @@ DataSheet extractData(
     for (const auto& [key, sums] : rows) {
         total.add(sums);
         sheet.rows.push_back(key);
-        sheet.rows.back().append_range(sums.cells(quantities));
+        std::ranges::copy(sums.cells(quantities), std::back_inserter(sheet.rows.back()));
     }
     if (options.total && rows.size() > 1) {
         sheet.total = true;
         sheet.rows.emplace_back(rows.begin()->first.size());
-        sheet.rows.back().append_range(total.cells(quantities));
+        std::ranges::copy(total.cells(quantities), std::back_inserter(sheet.rows.back()));
     }
     return sheet;
 }

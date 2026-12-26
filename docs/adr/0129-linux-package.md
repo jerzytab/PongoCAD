@@ -15,8 +15,8 @@ everybody ([digital public good](../DIGITAL_PUBLIC_GOOD.md)) should not need a p
   the menu and the type of `.pongo` files where the system looks for them.
 - **Qt comes from the system**, not from the package: 6 MB instead of about 60, and Fedora repairs the libraries. So a
   package fits one release of Fedora. An AppImage or Flatpak for all systems may come later.
-- **It is built in a container** with `make-release-fedora.cmd`, so that it can be made on Windows, or on Fedora itself with
-  `make-release-fedora.sh`. Both do the same. The source is read-only in the container.
+- **It is built in a container** with `make-release-linux.cmd`, so that it can be made on Windows, or on Fedora itself with
+  `make-release-linux.sh`. Both do the same. The source is read-only in the container.
 - **Warnings are not errors in this build**: the compiler of Fedora is newer than ours and finds new ones.
 - **The frame of the window is the one of the desktop.** Only on Windows does PongoCAD draw it itself.
 - **On a screen smaller than its usual size the first window is maximized.** Otherwise the console was below the edge.
