@@ -5,7 +5,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 
 | Parameter | Decision |
 |---|---|
-| Platform | Desktop: Windows, macOS, Linux |
+| Platform | Desktop: Windows, Linux |
 | Programming language | C++23 |
 | GUI | Qt 6 Widgets |
 | Build | CMake + vcpkg |
@@ -173,3 +173,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the package for Debian and Ubuntu ([ADR 0131](adr/0131-debian-package.md))
   - the package for Arch Linux ([ADR 0132](adr/0132-arch-package.md))
   - the AppImage ([ADR 0133](adr/0133-appimage.md))
+  - automatic checks on GitHub ([ADR 0134](adr/0134-checks-on-github.md))

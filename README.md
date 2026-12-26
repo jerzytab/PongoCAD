@@ -14,6 +14,8 @@
 [![Linux: Fedora, Debian, Ubuntu, Arch](https://img.shields.io/badge/Linux-Fedora%20%7C%20Debian%20%7C%20Ubuntu%20%7C%20Arch-FCC624.svg)](#platforms)
 [![Languages: English and Polish](https://img.shields.io/badge/languages-English%20%7C%20Polski-3574F0.svg)](#made-to-feel-familiar)
 [![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg)](LICENSE)
+[![CI](https://github.com/jerzytab/PongoCAD/actions/workflows/ci.yml/badge.svg)](https://github.com/jerzytab/PongoCAD/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jerzytab/PongoCAD/badge)](https://scorecard.dev/viewer/?uri=github.com/jerzytab/PongoCAD)
 
 ![A flat drawn in PongoCAD: walls, doors, dimensions and a table of rooms](docs/images/pongocad.png)
 
@@ -151,6 +153,7 @@ Please report security problems [privately](SECURITY.md).
 ## For developers
 
 - [Building the program](docs/BUILDING.md)
+- [Copy of the repository on GitHub](https://github.com/jerzytab/PongoCAD), where the automatic tests run. Work goes on here, on Gitea
 - [How the code is organized](docs/architecture.md)
 - [Plan of the project](docs/PLAN.md) and [the reasons behind decisions](docs/adr)
 - [PongoCAD and the Digital Public Goods Standard](docs/DIGITAL_PUBLIC_GOOD.md)

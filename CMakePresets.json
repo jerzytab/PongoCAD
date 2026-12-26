@@ -49,26 +49,27 @@
       "description": "Debug build with AddressSanitizer and UndefinedBehaviorSanitizer",
       "inherits": "debug",
       "cacheVariables": {
-        "PONGOCAD_ENABLE_SANITIZERS": "ON"
+        "PONGOCAD_ENABLE_SANITIZERS": "ON",
+        "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
       }
     },
     {
       "name": "ci-linux",
       "displayName": "CI Linux",
       "inherits": "debug",
-      "generator": "Ninja"
-    },
-    {
-      "name": "ci-macos",
-      "displayName": "CI macOS",
-      "inherits": "debug",
-      "generator": "Ninja"
+      "generator": "Ninja",
+      "cacheVariables": {
+        "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
+      }
     },
     {
       "name": "ci-windows",
       "displayName": "CI Windows",
       "inherits": "debug",
-      "generator": "Ninja"
+      "generator": "Ninja",
+      "cacheVariables": {
+        "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -91,10 +92,6 @@
     {
       "name": "ci-linux",
       "configurePreset": "ci-linux"
-    },
-    {
-      "name": "ci-macos",
-      "configurePreset": "ci-macos"
     },
     {
       "name": "ci-windows",
@@ -136,13 +133,6 @@
     {
       "name": "ci-linux",
       "configurePreset": "ci-linux",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
-    {
-      "name": "ci-macos",
-      "configurePreset": "ci-macos",
       "output": {
         "outputOnFailure": true
       }

@@ -75,7 +75,8 @@ It builds PongoCAD in containers and puts four files in `build\linux`:
 - `PongoCAD-<version>-x86_64.AppImage`, one file that runs without installing on Ubuntu 24.04, Fedora 40 and newer systems.
 
 The first time it downloads the systems with a compiler and Qt (about 2 GB). `make-release-linux.cmd debian` makes only one of
-them (`fedora`, `debian`, `arch`, `appimage`), and `make-release-linux.cmd fedora 44` one for another release.
+them (`fedora`, `debian`, `arch`, `appimage`).
+Before a release run `set FRESH=1` first: the AppImage contains libraries of Debian, and this downloads the repaired ones.
 
 On Linux itself the package of that system lands in `build/linux/packages`:
 

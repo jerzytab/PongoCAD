@@ -69,10 +69,13 @@ TEST_CASE("Text style dialog edits only what the user touched", "[ui][text]") {
 
     CHECK_FALSE(dialog.addStyle(QStringLiteral("STANDARD")));
     REQUIRE(dialog.addStyle(QStringLiteral("Opis")));
-    dialog.findChild<QComboBox*>(QStringLiteral("font"))->setCurrentText(QStringLiteral("Arial"));
+    auto* fonts = dialog.findChild<QComboBox*>(QStringLiteral("font"));
+    REQUIRE(fonts->count() > 0);
+    const auto installed = fonts->itemText(0);
+    fonts->setCurrentText(installed);
     CHECK(dialog.styles().current == 1);
-    CHECK(dialog.styles().styles[1].font == "Arial");
-    CHECK(dialog.styles().styles[0].font != "Arial");
+    CHECK(dialog.styles().styles[1].font == installed.toStdString());
+    CHECK(dialog.styles().styles[0].font == "Czcionka, której nie ma");
 }
 
 TEST_CASE("Dimension style picks its text style", "[ui][text][dimension]") {

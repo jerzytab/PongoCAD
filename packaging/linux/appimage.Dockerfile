@@ -1,9 +1,9 @@
 # What an AppImage of PongoCAD is made with; used by make-release-linux.cmd.
 # Debian, because the file runs on systems with the same or newer libraries.
-ARG RELEASE=13
-FROM docker.io/library/debian:${RELEASE}
+FROM docker.io/library/debian:13@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
 COPY packaging/linux/debian-packages.txt /tmp/
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $(cat /tmp/debian-packages.txt) \
+# The libraries go into the file, so they have to be repaired ones.
+RUN apt-get update && apt-get upgrade -y && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $(cat /tmp/debian-packages.txt) \
     qt6-image-formats-plugins qt6-svg-plugins qt6-wayland && rm -rf /var/lib/apt/lists/*
 # One version of each tool, so that every AppImage is made the same way.
 ADD --chmod=755 --checksum=sha256:c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d \

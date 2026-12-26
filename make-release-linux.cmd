@@ -5,7 +5,7 @@ rem   pongocad_<version>_amd64.deb                  Debian and Ubuntu
 rem   pongocad-<version>-1-x86_64.pkg.tar.zst      Arch Linux
 rem   PongoCAD-<version>-x86_64.AppImage           one file for many systems, without installing
 rem One of them:      make-release-linux.cmd debian
-rem Another release:  make-release-linux.cmd fedora 44
+rem Before a release: set FRESH=1, to download the repaired libraries of these systems
 
 setlocal
 cd /d "%~dp0"
@@ -16,13 +16,11 @@ if "%~1"=="" (
     call :package debian 13 || goto failed
     call :package arch latest || goto failed
     call :package appimage 13 || goto failed
-) else if "%~2"=="" (
+) else (
     if "%~1"=="fedora" call :package fedora 45 || goto failed
     if "%~1"=="debian" call :package debian 13 || goto failed
     if "%~1"=="arch" call :package arch latest || goto failed
     if "%~1"=="appimage" call :package appimage 13 || goto failed
-) else (
-    call :package %1 %2 || goto failed
 )
 echo.
 echo === Ready: %CD%\build\linux ===
@@ -33,7 +31,9 @@ exit /b 0
 :package
 echo.
 echo === %1 %2 ===
-docker build -t pongocad-%1:%2 --build-arg RELEASE=%2 -f packaging/linux/%1.Dockerfile . || exit /b 1
+set again=
+if defined FRESH set again=--no-cache
+docker build %again% -t pongocad-%1:%2 -f packaging/linux/%1.Dockerfile . || exit /b 1
 rem The build itself stays in a volume: it is much faster there, and the next one builds only what has changed.
 docker run --rm -v "%CD%:/source:ro" -v pongocad-%1-%2:/build -v "%CD%\build\linux:/out" -e BUILD_DIR=/build -e COPY_TO=/out pongocad-%1:%2 sh /source/make-release-linux.sh
 exit /b %ERRORLEVEL%
