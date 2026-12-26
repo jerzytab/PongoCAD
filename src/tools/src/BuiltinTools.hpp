@@ -73,7 +73,7 @@ enum class BlockPair { None, Size, Polar };
 [[nodiscard]] std::unique_ptr<Tool> makeChangeSpaceTool();
 [[nodiscard]] std::unique_ptr<Tool> makeStretchTool();
 [[nodiscard]] std::unique_ptr<Tool> makeMatchTool();
-[[nodiscard]] std::unique_ptr<Tool> makeArrayTool();
+[[nodiscard]] std::unique_ptr<Tool> makeArrayTool(ToolKind kind);
 [[nodiscard]] std::unique_ptr<Tool> makeClipboardTool(ToolKind kind);
 
 /// What a dimension or a measurement can be taken from: a straight piece or a round one.

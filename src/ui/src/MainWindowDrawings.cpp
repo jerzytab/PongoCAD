@@ -361,6 +361,7 @@ void MainWindow::parkDrawing() {
     // Whatever is under way belongs to this drawing.
     unitsDraft_.reset();
     blockDraft_.reset();
+    arrayDraft_.reset();
     referenceDraft_.reset();
     imageDraft_.reset();
     selectedLayouts_.clear();

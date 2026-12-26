@@ -21,6 +21,7 @@ add_library(microcad_tools STATIC
     src/ConstraintTools.cpp
     src/BlockTools.cpp
     src/BoundaryTool.cpp
+    src/ArrayForm.cpp
     src/ArrayTool.cpp
     src/ClipboardTools.cpp
     src/AlignImageTool.cpp

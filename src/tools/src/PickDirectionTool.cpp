@@ -4,6 +4,8 @@
 
 #include <microcad/core/geometry/Tolerance.hpp>
 
+#include <utility>
+
 namespace microcad::tools::detail {
 
 namespace {
@@ -50,8 +52,13 @@ public:
 
     void start(ToolHost& host) override {
         host.settings().pickedPoint.reset();
+        if (const auto from = std::exchange(host.settings().pickFrom, std::nullopt)) {
+            points_.push_back(*from);
+        }
         host.prompt(host.settings().pickPrompt);
     }
+
+    [[nodiscard]] std::optional<geo::Vec2> trackingBase() const noexcept override { return lastPoint(); }
 
     void onPoint(ToolHost& host, const geo::Vec2& point) override {
         host.settings().pickedPoint = point;
@@ -61,9 +68,13 @@ public:
     [[nodiscard]] ToolPreview preview(
         const core::model::Document& /*document*/,
         std::span<const core::model::EntityId> /*selection*/,
-        const geo::Vec2& /*target*/
+        const geo::Vec2& target
     ) const override {
-        return {};
+        ToolPreview out;
+        if (!points_.empty()) {
+            out.shapes.push_back({geo::LineSegment{points_.front(), target}, PreviewStyle::Guide});
+        }
+        return out;
     }
 };
 

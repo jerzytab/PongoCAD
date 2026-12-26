@@ -9,6 +9,7 @@
 #include <microcad/core/model/Ids.hpp>
 #include <microcad/core/snap/SnapEngine.hpp>
 #include <microcad/core/snap/TouchingLine.hpp>
+#include <microcad/tools/ArrayForm.hpp>
 #include <microcad/tools/Message.hpp>
 
 #include <memory>
@@ -190,6 +191,7 @@ enum class ToolKind {
     ThreeSheetViews,
     FourSheetViews,
     Array,
+    ArrayPreview, ///< of the window of ARRAYCLASSIC
     CopyClip,
     CutClip,
     CopyBase, ///< to the clipboard, with a chosen base point
@@ -309,6 +311,7 @@ struct ToolSettings {
     std::string clipReference; ///< name, or file of a picture; the next clipping takes it without asking
     std::optional<double> pickedDirection; ///< by PickDirection; radians
     Message pickPrompt;                    ///< what PickPoint asks
+    std::optional<core::geometry::Vec2> pickFrom;    ///< what PickPoint measures from; it ends with it
     std::optional<core::geometry::Vec2> pickedPoint; ///< by PickPoint
     bool objectsPicked{false};             ///< PickObjects was not given up
     std::string listing;       ///< what LIST found last
@@ -318,6 +321,8 @@ struct ToolSettings {
     int arrayRows{3};
     int arrayCount{6};        ///< with the original
     double arrayAngle{360.0}; ///< degrees
+    ArrayForm arrayForm{};    ///< of the window, which offers it the next time
+    bool arrayMade{false};    ///< by ArrayPreview
     /// What PASTECLIP places, taken from the clipboard just before.
     std::shared_ptr<const core::model::Document> pasted;
     core::geometry::Vec2 pastedBase{};

@@ -2,10 +2,10 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
 #include <microcad/core/geometry/Tolerance.hpp>
 
 #include <microcad/core/model/Measure.hpp>
+#include <microcad/tools/ArrayForm.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -19,24 +19,10 @@ namespace {
 
 namespace geo = core::geometry;
 namespace model = core::model;
-using core::commands::AddEntitiesCommand;
-
-constexpr std::size_t kMaxNewObjects = 100'000;
-
-/// Where one copy goes: turned around the centre, then moved.
-struct Placement {
-    geo::Vec2 centre{};
-    geo::Angle turn{};
-    geo::Vec2 delta{};
-
-    [[nodiscard]] model::EntityGeometry of(const model::EntityGeometry& geometry) const {
-        const auto turned = turn.radians() == 0.0 ? geometry : model::rotateGeometry(geometry, centre, turn);
-        return model::translateGeometry(turned, delta);
-    }
-};
+using Placement = ArrayPlacement;
 
 std::optional<int> wholeNumber(double value) {
-    if (value < 1.0 || value > static_cast<double>(kMaxNewObjects) || value != std::floor(value)) {
+    if (value < 1.0 || value > static_cast<double>(kMostArrayed) || value != std::floor(value)) {
         return std::nullopt;
     }
     return static_cast<int>(value);
@@ -400,8 +386,8 @@ private:
             host.prompt("ARRAY An array needs at least 2 items.");
             return false;
         }
-        if ((items - 1) * host.selection().size() > kMaxNewObjects) {
-            host.prompt(msg("ARRAY Too many objects (at most {}).", kMaxNewObjects));
+        if ((items - 1) * host.selection().size() > kMostArrayed) {
+            host.prompt(msg("ARRAY Too many objects (at most {}).", kMostArrayed));
             return false;
         }
         return true;
@@ -487,18 +473,9 @@ private:
 
     void apply(ToolHost& host) {
         const auto placements = !along_.empty() ? alongPath() : columnsAndRows_ ? grid(spacing_) : circle();
-        std::vector<AddEntitiesCommand::NewEntitySpec> specs;
-        const auto ids = core::model::inDrawOrder(host.document(), host.selection());
-        for (const auto& placement : placements) {
-            for (const auto id : ids) {
-                if (const auto* entity = host.document().findEntity(id)) {
-                    specs.push_back(AddEntitiesCommand::NewEntitySpec::like(*entity, placement.of(entity->geometry)));
-                }
-            }
-        }
-        const auto count = specs.size();
-        if (count > 0) {
-            host.execute(std::make_unique<AddEntitiesCommand>(std::move(specs), "ARRAY"));
+        const auto count = placements.size() * host.selection().size();
+        if (auto command = arrayCommand(host.document(), host.selection(), placements)) {
+            host.execute(std::move(command));
         }
         host.prompt(msg("ARRAY Objects added: {}", count));
         markFinished();
@@ -526,9 +503,59 @@ private:
     bool turnItems_{true};
 };
 
+/// The array of the window, shown in the drawing before it is made.
+class ArrayPreviewTool final : public Tool {
+public:
+    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::ArrayPreview; }
+    [[nodiscard]] bool requiresSelection() const noexcept override { return true; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
+
+    void start(ToolHost& host) override {
+        host.settings().arrayMade = false;
+        const auto& form = host.settings().arrayForm;
+        placements_ = form.placements(host.document().ucs(), middleOf(host.document(), host.selection()));
+        host.prompt("ARRAYCLASSIC Press Enter to make the array, or click to go back to the window:");
+    }
+
+    void onPoint(ToolHost& /*host*/, const geo::Vec2& /*point*/) override { markFinished(); }
+
+    void finish(ToolHost& host) override {
+        if (auto command = arrayCommand(host.document(), host.selection(), placements_)) {
+            host.execute(std::move(command));
+            host.settings().arrayMade = true;
+        }
+        markFinished();
+    }
+
+    void cancel(ToolHost& /*host*/) override { markFinished(); }
+
+    [[nodiscard]] ToolPreview preview(
+        const model::Document& document, std::span<const model::EntityId> selection, const geo::Vec2& /*target*/
+    ) const override {
+        ToolPreview out;
+        for (const auto& placement : placements_) {
+            for (const auto id : selection) {
+                if (out.shapes.size() >= kMaxGhosts) {
+                    return out;
+                }
+                if (const auto* entity = document.findEntity(id)) {
+                    out.shapes.push_back(PreviewShape{placement.of(entity->geometry), PreviewStyle::Ghost});
+                }
+            }
+        }
+        return out;
+    }
+
+private:
+    std::vector<Placement> placements_;
+};
+
 } // namespace
 
-std::unique_ptr<Tool> makeArrayTool() {
+std::unique_ptr<Tool> makeArrayTool(ToolKind kind) {
+    if (kind == ToolKind::ArrayPreview) {
+        return std::make_unique<ArrayPreviewTool>();
+    }
     return std::make_unique<ArrayTool>();
 }
 

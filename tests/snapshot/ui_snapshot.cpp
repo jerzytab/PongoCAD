@@ -798,7 +798,7 @@ int main(int argc, char* argv[]) {
         };
         view.setSelection(std::array{slotId});
         view.startDrawTool(microcad::tools::ToolKind::Array);
-        type({"K", "0,0", "8"});
+        type({"B", "0,0", "8"});
         settle();
         okChange = view.grab().save(out.filePath(QStringLiteral("array_polar.png"))) && okChange;
         view.cancelActiveTool();

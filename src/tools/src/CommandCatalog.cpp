@@ -136,6 +136,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"MIRROR", "MI", "LUSTRO", "LUS"},
     {"OFFSET", "O", "ODSUNIĘCIE", "OD", {"ODSUŃ"}},
     {"ARRAY", "AR", "SZYK", "SZ"},
+    {"ARRAYCLASSIC", "", "SZYKKLAS", ""},
     {"MOVE", "M", "PRZESUŃ", "PRS"},
     {"ROTATE", "RO", "OBRÓĆ", "OB"},
     {"SCALE", "SC", "SKALA", "S"},

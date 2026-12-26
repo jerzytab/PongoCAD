@@ -1545,6 +1545,7 @@ void MainWindow::registerCommandHandlers() {
     on("STRETCH", tool(ActiveDrawTool::Stretch));
     on("MATCHPROP", tool(ActiveDrawTool::MatchProperties));
     on("ARRAY", tool(ActiveDrawTool::Array));
+    on("ARRAYCLASSIC", [this] { openArrayDialog(); });
     // While a text is typed there is nothing of the drawing to copy.
     const auto clip = [this](ActiveDrawTool kind) {
         return [this, kind] {
@@ -1713,6 +1714,7 @@ void MainWindow::setupPropertiesPanel() {
                 return;
             }
             blockPickEnded(kind);
+            arrayPickEnded(kind);
             referencePickEnded(kind);
             imagePickEnded(kind);
             fieldPickEnded(kind);

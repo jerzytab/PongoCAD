@@ -60,6 +60,7 @@ add_library(microcad_ui STATIC
     include/microcad/ui/Transmit.hpp
     include/microcad/ui/TransmitDialog.hpp
     include/microcad/ui/ReferencesDialog.hpp
+    include/microcad/ui/ArrayDialog.hpp
     include/microcad/ui/MakeBlockDialog.hpp
     include/microcad/ui/LinetypeDialog.hpp
     include/microcad/ui/UnitsDialog.hpp
@@ -206,6 +207,8 @@ add_library(microcad_ui STATIC
     src/TransmitDialog.cpp
     src/ZipFile.cpp
     src/ZipFile.hpp
+    src/ArrayDialog.cpp
+    src/MainWindowArray.cpp
     src/MakeBlockDialog.cpp
     src/MainWindowBlocks.cpp
     src/MainWindowBlockLooks.cpp

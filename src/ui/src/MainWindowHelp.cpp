@@ -111,7 +111,7 @@ void MainWindow::searchHelp(const QString& text) {
     helpView_->focusSearch();
 }
 
-void MainWindow::toggleHelpOver(QWidget& dialog) {
+void MainWindow::toggleHelpOver(QWidget& dialog, QString command) {
     const QString name = QStringLiteral("HelpWindow");
     if (dialog.objectName() == name) {
         dialog.close();
@@ -130,7 +130,10 @@ void MainWindow::toggleHelpOver(QWidget& dialog) {
     auto* view = createHelpView(window);
     layout->addWidget(view);
     connect(view, &HelpView::leftWithEscape, window, &QWidget::close);
-    if (const QString command = commandForHelp(); !command.isEmpty()) {
+    if (command.isEmpty()) {
+        command = commandForHelp();
+    }
+    if (!command.isEmpty()) {
         view->showCommand(command);
     }
     window->resize(kUsualSize);

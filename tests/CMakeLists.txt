@@ -80,6 +80,7 @@ add_executable(microcad_tests
     tools/test_lasso.cpp
     tools/test_sight_and_touch.cpp
     tools/test_frames_and_leaders.cpp
+    tools/test_array_form.cpp
     tools/test_command_options.cpp
     tools/test_multilines.cpp
     tools/test_blend.cpp
@@ -177,6 +178,7 @@ if(TARGET MicroCAD::ui)
         ui/test_units_ui.cpp
         ui/test_style_names.cpp
         ui/test_about.cpp
+        ui/test_array_ui.cpp
         ui/test_block_ui.cpp
         ui/test_table_ui.cpp
         ui/test_block_editor.cpp

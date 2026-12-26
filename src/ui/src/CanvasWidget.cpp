@@ -162,6 +162,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"MIRROR", CadIconId::ModMirror},
         {"OFFSET", CadIconId::ModOffset},
         {"ARRAY", CadIconId::ModArray},
+        {"ARRAYCLASSIC", CadIconId::ModArray},
         {"MOVE", CadIconId::ModMove},
         {"ROTATE", CadIconId::ModRotate},
         {"SCALE", CadIconId::ModScale},

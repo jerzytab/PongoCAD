@@ -292,7 +292,8 @@ QMenu* MainWindow::addModifyMenu(QMenuBar* bar) {
     addMenuItem(menu, tl("&Copy"), QStringLiteral("COPY"), CadIconId::ModCopy);
     addMenuItem(menu, tl("M&irror"), QStringLiteral("MIRROR"), CadIconId::ModMirror);
     addMenuItem(menu, tl("Off&set"), QStringLiteral("OFFSET"), CadIconId::ModOffset);
-    addMenuItem(menu, tl("&Array..."), QStringLiteral("ARRAY"), CadIconId::ModArray);
+    addMenuItem(menu, tl("&Array"), QStringLiteral("ARRAY"), CadIconId::ModArray);
+    addMenuItem(menu, tl("Array in a &Window..."), QStringLiteral("ARRAYCLASSIC"), CadIconId::ModArray);
     menu->addSeparator();
     addMenuItem(menu, tl("Mo&ve"), QStringLiteral("MOVE"), CadIconId::ModMove);
     addMenuItem(menu, tl("&Rotate"), QStringLiteral("ROTATE"), CadIconId::ModRotate);

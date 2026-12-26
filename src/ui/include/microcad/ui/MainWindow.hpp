@@ -233,7 +233,8 @@ private:
     void searchHelp(const QString& text);
     void showHelpPanel();
     /// The same in a window of its own, as `dialog` blocks the panel.
-    void toggleHelpOver(QWidget& dialog);
+    /// About `command`, or else about the running one.
+    void toggleHelpOver(QWidget& dialog, QString command = {});
     [[nodiscard]] QString commandForHelp() const;
     // Drawings open at once (MainWindowDrawings.cpp)
     QWidget* createDrawingTabs(QWidget* parent);
@@ -406,6 +407,18 @@ private:
     void makeBlock(BlockForm form);
     void pickForBlock(tools::ToolKind kind, BlockForm form, bool accepted);
     void blockPickEnded(tools::ToolKind kind);
+    // ARRAYCLASSIC (MainWindowArray.cpp)
+    struct ArrayDraft {
+        tools::ArrayForm form;
+        std::vector<core::model::EntityId> objects;
+        tools::ArrayPick pick{};
+        std::vector<core::geometry::Vec2> points; ///< picked so far
+    };
+    void openArrayDialog();
+    void showArrayDialog(ArrayDraft draft);
+    void pickForArray(ArrayDraft draft);
+    void arrayPickEnded(tools::ToolKind kind);
+    void arrayMade(std::size_t objects);
     [[nodiscard]] bool isBlockEditModified() const noexcept;
     /// Puts the contents into the drawing and stays in the editor.
     bool applyBlockEdit();
@@ -775,6 +788,7 @@ private:
         bool accepted{false}; ///< OK was pressed: no dialog after the picking
     };
     std::optional<BlockDraft> blockDraft_{};
+    std::optional<ArrayDraft> arrayDraft_{}; ///< while something is picked for it
     struct ReferenceDraft {
         QString file;
         core::commands::ReferencePlace place;

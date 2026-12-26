@@ -280,7 +280,8 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
         case ToolKind::MatchProperties:
             return detail::makeMatchTool();
         case ToolKind::Array:
-            return detail::makeArrayTool();
+        case ToolKind::ArrayPreview:
+            return detail::makeArrayTool(kind);
         case ToolKind::CopyClip:
         case ToolKind::CutClip:
         case ToolKind::CopyBase:
