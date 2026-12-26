@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <span>
 #include <utility>
 
 namespace pongocad::io::dxf {
@@ -144,8 +145,7 @@ bool isOtherSide(const Multiline& line, const Vertex& vertex) {
 }
 
 std::optional<Multiline> multilineOf(const std::vector<Group>& record, const RawMultilines& known) {
-    const auto begin = partBegin(record, kSubclass);
-    const std::vector<Group> own(begin, record.end());
+    const std::span<const Group> own{partBegin(record, kSubclass), record.end()};
     if (own.empty()) {
         return std::nullopt;
     }

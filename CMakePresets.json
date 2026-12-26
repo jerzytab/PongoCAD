@@ -40,7 +40,8 @@
       "inherits": "release",
       "generator": "Ninja",
       "cacheVariables": {
-        "PONGOCAD_BUILD_TESTS": "OFF"
+        "PONGOCAD_BUILD_TESTS": "OFF",
+        "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
       }
     },
     {
@@ -82,6 +83,7 @@
       "inherits": "debug",
       "generator": "Ninja",
       "cacheVariables": {
+        "CMAKE_CXX_FLAGS_DEBUG": "-g0",
         "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
       }
     }

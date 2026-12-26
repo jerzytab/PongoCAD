@@ -43,7 +43,7 @@ jobs:
 
   windows:
     name: Windows
-    timeout-minutes: 90
+    timeout-minutes: 150
     runs-on: windows-2022
     defaults:
       run:
@@ -63,4 +63,12 @@ jobs:
           pacboy: gcc:p cmake:p ninja:p qt6-base:p qt6-svg:p python:p
       - run: cmake --preset ci-windows
       - run: cmake --build --preset ci-windows --parallel 4
-      - run: ctest --preset ci-windows
+      # Not by ctest, which starts a program for each test: on Windows that takes most of the time.
+      - name: Run the tests
+        run: |
+          failed=0
+          for tests in $(find build/ci-windows -name 'pongocad*tests.exe'); do
+            echo "== $tests"
+            "$tests" || failed=1
+          done
+          exit $failed

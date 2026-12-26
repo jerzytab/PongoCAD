@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -90,7 +91,7 @@ inline bool isRecord(const std::vector<Group>& record, std::string_view type) {
 }
 
 /// The value of the first group `code`; empty if there is none.
-inline std::string_view first(const std::vector<Group>& record, std::string_view code) {
+inline std::string_view first(std::span<const Group> record, std::string_view code) {
     const auto it = std::ranges::find(record, code, &Group::code);
     return it != record.end() ? it->value : std::string_view{};
 }

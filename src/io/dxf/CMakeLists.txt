@@ -43,6 +43,10 @@ set_target_properties(pongocad_libdxfrw PROPERTIES
 )
 # Third-party code: our warning policy does not apply to it.
 target_compile_options(pongocad_libdxfrw PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-w> $<$<CXX_COMPILER_ID:MSVC>:/w>)
+if(PONGOCAD_BUILD_FUZZERS)
+    # Of a hatch with an edge before its first loop it reads a flag that was never set. The edge is dropped either way.
+    target_compile_options(pongocad_libdxfrw PRIVATE -fno-sanitize=bool)
+endif()
 target_include_directories(pongocad_libdxfrw SYSTEM PUBLIC ${libdxfrw_SOURCE_DIR}/src)
 
 add_library(pongocad_io_dxf STATIC
