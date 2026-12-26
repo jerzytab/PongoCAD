@@ -1,0 +1,8 @@
+base-devel
+cmake
+ninja
+git
+qt6-base
+qt6-svg
+noto-fonts
+python

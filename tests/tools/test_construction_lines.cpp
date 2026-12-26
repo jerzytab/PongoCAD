@@ -194,7 +194,8 @@ TEST_CASE("Trimming construction lines leaves rays and lines", "[model][xline]")
     CHECK_FALSE(model::trimGeometry(kLevel, {}, {0, 10}));
 
     // They cut and bound others, however far away they are drawn from.
-    const std::vector<model::EntityGeometry> far{ConstructionLine{{1e6, 1e6}, {-kHalf, -kHalf}, false}};
+    // Not in braces: GCC 16.2 crashes on them here.
+    const std::vector<model::EntityGeometry> far(1, ConstructionLine{{1e6, 1e6}, {-kHalf, -kHalf}, false});
     left = model::trimGeometry(geo::LineSegment{{0, 10}, {20, 10}}, far, {1, 10}).value();
     REQUIRE(left.size() == 1);
     CHECK(geo::areClose(std::get<geo::LineSegment>(left[0]).start, {10, 10}, 1e-8));

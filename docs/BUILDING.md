@@ -67,12 +67,13 @@ On Windows, with [Docker Desktop](https://www.docker.com/products/docker-desktop
 make-release-linux.cmd
 ```
 
-It builds PongoCAD in containers and puts two packages in `build\linux`:
+It builds PongoCAD in containers and puts three packages in `build\linux`:
 
 - `pongocad-<version>-1.fc45.x86_64.rpm` for Fedora 45. A package fits one release of Fedora;
-- `pongocad_<version>_amd64.deb` for Debian 13 and Ubuntu 25.04 or newer. Older ones have no Qt 6.8.
+- `pongocad_<version>_amd64.deb` for Debian 13 and Ubuntu 25.04 or newer. Older ones have no Qt 6.8;
+- `pongocad-<version>-1-x86_64.pkg.tar.zst` for Arch Linux of the same day or newer.
 
-The first time it downloads the systems with a compiler and Qt (about 1 GB). `make-release-linux.cmd debian` makes only one of
+The first time it downloads the systems with a compiler and Qt (about 2 GB). `make-release-linux.cmd debian` makes only one of
 the packages, and `make-release-linux.cmd fedora 44` one for another release.
 
 On Linux itself the package of that system lands in `build/linux/packages`:
@@ -80,6 +81,7 @@ On Linux itself the package of that system lands in `build/linux/packages`:
 ```
 sudo dnf install $(cat packaging/linux/fedora-packages.txt)    # Fedora
 sudo apt install $(cat packaging/linux/debian-packages.txt)    # Debian and Ubuntu
+sudo pacman -S --needed $(cat packaging/linux/arch-packages.txt)    # Arch Linux
 sh make-release-linux.sh
 ```
 
@@ -91,6 +93,9 @@ sudo dnf remove pongocad
 
 sudo apt install ./pongocad_0.1.0_amd64.deb
 sudo apt remove pongocad
+
+sudo pacman -U ./pongocad-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -R pongocad
 ```
 
 ## Where things are
